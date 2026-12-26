@@ -1,3 +1,4 @@
+import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -40,7 +41,7 @@ const REACHABLE_AGAIN_AT: ReadonlySet<string> = nodeNameSet([
 function findUnreachableRange(
   decl: SyntaxNode,
 ): { from: SyntaxNode; to: SyntaxNode } | null {
-  let cur = decl.nextSibling;
+  let cur = nodeAfter(decl);
   let first: SyntaxNode | null = null;
   let last: SyntaxNode | null = null;
   while (cur) {
@@ -49,7 +50,7 @@ function findUnreachableRange(
       if (!first) first = cur;
       last = cur;
     }
-    cur = cur.nextSibling;
+    cur = nodeAfter(cur);
   }
   if (!first || !last) return null;
   return { from: first, to: last };

@@ -1,3 +1,4 @@
+import { statementHolding } from "../../syntax/cstTraversal";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { namesValue } from "../../syntax/alternators";
 import { ChangeDesc, MapMode, Range } from "@codemirror/state";
@@ -109,13 +110,8 @@ function isAtDeclarationSite(node: any): boolean {
 
 function topLevelStart(tree: Tree, pos: number): number {
   const clamped = Math.max(0, Math.min(pos, tree.length));
-  let node: SyntaxNode | null = tree.resolveInner(clamped, -1);
-  let outermost: SyntaxNode | null = null;
-  while (node?.parent) {
-    outermost = node;
-    node = node.parent;
-  }
-  return outermost ? Math.min(outermost.from, clamped) : clamped;
+  const statement = statementHolding(tree.resolveInner(clamped, -1));
+  return statement ? Math.min(statement.from, clamped) : clamped;
 }
 
 const DEFINE_FIELD_HOLDERS: ReadonlySet<string> = new Set([

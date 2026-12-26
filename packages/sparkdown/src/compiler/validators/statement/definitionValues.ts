@@ -1,8 +1,10 @@
 import { closeMatchDataOf, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
-import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
-import { pathNames } from "../../lower/expression/lowerExpression";
+import { type ConfigField, defineReadingContext, readDefine } from "../../lower/define/configDefineReading";
+import { pathNames, withoutCasts } from "../../lower/expression/lowerExpression";
+import { rangeOf } from "../../lower/luau/luauAst";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { hasTypedValueCheck, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { readsLocal } from "../../typecheck/bridge/bodyLocals";
 import { DiagnosticSeverity, UNRESOLVED_PATH_CODE } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY, READ_FIELD } from "../inputTables";
@@ -12,14 +14,21 @@ import { isDefined, isDefinitionKind } from "./amendTargets";
 import { oneOf } from "./definitionProperties";
 
 const hasUnlistedNames = (read: ProjectReadView, kind: string): boolean =>
-  kind === "layer" || OWN_KEYWORD_KINDS.has(kind) || isFileAssetType(kind) || isRecursiveType(read, kind);
+  kind === "layer" || isFileAssetType(kind) || isRecursiveType(read, kind);
 
 const isCheckedElsewhere = (read: ProjectReadView, [kind, name, ...fields]: readonly string[]): boolean =>
   fields.length === 0 && (hasTypedValueCheck(kind!) || (name === "none" && read.get(BUILTIN_ENTRY, [kind!, KIND_DEFAULTS])));
 
 function closestPaths(read: ProjectReadView, path: readonly string[]): string[] | undefined {
   const [kind, name] = path;
-  if (!kind || !name || !isDefinitionKind(read, kind) || hasUnlistedNames(read, kind) || isCheckedElsewhere(read, path)) return undefined;
+  if (!kind || !name) return undefined;
+  const closest = (at: number, names: readonly string[]) => closeMatches(path[at]!, names).map((match) => path.with(at, match).join("."));
+  if (OWN_KEYWORD_KINDS.has(kind)) {
+    if (read.get(READ_FIELD, [path, 1])) return undefined;
+    if (path.length > 2) return [];
+    return isDefined(read, kind, name) ? undefined : closest(1, read.names(kind));
+  }
+  if (!isDefinitionKind(read, kind) || hasUnlistedNames(read, kind) || isCheckedElsewhere(read, path)) return undefined;
   const owned = isDefined(read, kind, name);
   const first = owned ? 2 : 1;
   let amended = false;
@@ -29,8 +38,7 @@ function closestPaths(read: ProjectReadView, path: readonly string[]): string[] 
     const property = knownProperty(known, kind, path[at]!);
     if (!property) {
       if (read.get(READ_FIELD, [path, at])) return undefined;
-      const names = [...(at === 1 ? read.names(kind) : []), ...known.properties.map(({ key }) => key)];
-      return closeMatches(path[at]!, names).map((match) => path.with(at, match).join("."));
+      return closest(at, [...(at === 1 ? read.names(kind) : []), ...known.properties.map(({ key }) => key)]);
     }
     amended ||= property.amended === true;
   }
@@ -46,10 +54,11 @@ export const DEFINITION_VALUES: StatementValidator<NodeView> = {
         if (field.kind === "pending") return [];
         const { value } = field;
         if (value.kind === "table") return value.fields.flatMap(check);
-        const path = pathNames(value.expr)?.map(({ name }) => name) ?? [];
+        const expr = withoutCasts(value.expr);
+        const path = pathNames(expr)?.map(({ name }) => name) ?? [];
         const closest = closestPaths(read, path);
-        if (!closest) return [];
-        const { from, to } = value.span;
+        const { from, to } = rangeOf(expr.location, defineReadingContext(define, text));
+        if (!closest || readsLocal(define, text, from)) return [];
         const unresolved = path.join(".");
         const problem = `Cannot find item or path named \`${unresolved}\``;
         const [match, ...others] = closest;

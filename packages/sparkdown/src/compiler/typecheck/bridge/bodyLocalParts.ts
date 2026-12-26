@@ -1,4 +1,5 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
+import { statementsFrom, statementStartingAt } from "../../syntax/cstTraversal";
 import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
@@ -55,11 +56,11 @@ export function readParts(nodes: readonly SyntaxNode[], text: string, index: Lin
 }
 
 export function rereadParts(
-  top: SyntaxNode,
+  tree: Tree,
   text: string,
   index: LineIndex,
   window: ReparsedWindow,
-  before: { top: SyntaxNode; parts: readonly PlacedPart[] },
+  before: { tree: Tree; parts: readonly PlacedPart[] },
 ): PlacedPart[] {
   const reader = new PartReader(text, index, window);
   const parts: PlacedPart[] = [];
@@ -72,10 +73,10 @@ export function rereadParts(
       parts.push(placed);
     }
   }
-  for (let child = top.childAfter(window.from - 1); child; child = child.nextSibling) {
+  for (const child of statementsFrom(tree, window.from)) {
     if (child.from > window.to) {
       const was = child.from - window.shift;
-      if (childStartingAt(before.top, was, child.name)?.to === child.to - window.shift) {
+      if (statementStartingAt(before.tree, was, child.name)?.to === child.to - window.shift) {
         for (const { at, part } of before.parts) {
           if (at >= was) parts.push({ at: at + window.shift, part });
         }
@@ -181,9 +182,4 @@ export function placeParts(entries: readonly ScopeEntry<Part>[], origin: number,
     else if (entry.kind === "choose") for (const body of [...entry.bodies, entry.gather]) placeParts(body, origin, parts);
     else if (entry.kind !== "local") placeParts(entry.entries, origin, parts);
   }
-}
-
-function childStartingAt(container: SyntaxNode, from: number, name: string): SyntaxNode | null {
-  const child = container.childAfter(from);
-  return child && child.from === from && child.name === name ? child : null;
 }

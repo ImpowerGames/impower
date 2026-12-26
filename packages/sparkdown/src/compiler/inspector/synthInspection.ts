@@ -3,6 +3,7 @@ import { defineDeclarationAt } from "./definitionDeclarationAt";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { getContextEntry } from "../syntax/contextEntries";
 import type { Tree } from "@lezer/common";
+import { topLevelNodes } from "../syntax/cstTraversal";
 import type { DiagnosticDocument } from "../types/documentTypes";
 import { type Range, DiagnosticSeverity } from "../types/diagnosticTypes";
 import {
@@ -86,7 +87,7 @@ export function synthNumberFields(
 ): SynthNumberField[] {
   const fields: SynthNumberField[] = [];
   const docCache = cache ?? new LuauDocumentCache();
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     if (node.name !== "LuauDefine") continue;
     const line = document.positionAt(node.from).line;
     const declaration = asSynthDeclaration(defineDeclarationAt(document, tree, line), program);
