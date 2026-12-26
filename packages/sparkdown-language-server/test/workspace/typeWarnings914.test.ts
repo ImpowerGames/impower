@@ -1,5 +1,6 @@
 import { withinLimit } from "@impower/sparkdown/src/typecheck/withinLimit";
 import { HeldAnalysis } from "@impower/sparkdown/test/typecheck/heldAnalysis";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
@@ -424,6 +425,339 @@ describe("the checker's completions through the workspace (I-4050)", () => {
         time.mockRestore();
       }
     }, LIMIT);
+
+    describe("whichever program answers for a file", () => {
+      const LUAU_MOVED = "file:///project/moved.luau";
+      const NESTED_MAIN = "file:///project/part/main.sd";
+      const NESTED_LUAU = "file:///project/part/tools.luau";
+      const FIRST = "file:///project/first.sd";
+      const LUAU = "--!strict\nlocal place = { size = 1 }\nplace.\n";
+      const LUAU_AGAIN = "--!strict\nlocal place = { seen = 1 }\nplace.\n";
+      const RUN = 'run "tools"';
+      const reads = (name: string, run = RUN, line = "local n = 1") =>
+        ["---", "typecheck: strict", "---", run, `scene ${name}`, `  ${line}`, "end", ""].join("\n");
+      const FIELDS = ["name", "wide", "long", "deep"];
+
+      const readBy = (workspace: TypedWorkspace, program: string, uri: string, isRead = true) =>
+        vi.waitFor(() => {
+          const { program: held } = (workspace as any).getProgramState(program);
+          expect(held?.uri).toBe(program);
+          expect(held.scripts[uri] !== undefined).toBe(isRead);
+        }, WAIT);
+      const version = (workspace: TypedWorkspace, uri: string) => (workspace as any)._documentVersions.get(uri) as number;
+      const writeRun = (workspace: TypedWorkspace, uri: string, run: string, before: string) =>
+        type(workspace, version(workspace, uri) + 1, 3, run, uri, [0, before.length]);
+      const restore = async (workspace: TypedWorkspace, uri: string, text: string) => {
+        const [, name, ext] = /([^/]+)\.(\w+)$/.exec(uri)!;
+        const languageId = ext === "sd" ? "sparkdown" : "sparkdown-luau";
+        (workspace as any).loadFile = async () => ({ uri, type: "script", name, ext, text, version: 1, languageId });
+        await quietly(() => workspace.createFile(uri));
+      };
+      const reopen = async (workspace: TypedWorkspace, uri: string, text: string) => {
+        await workspace.closeTextDocument({ textDocument: { uri } });
+        await openToo(workspace, uri, text);
+      };
+
+      type Case = {
+        name: string;
+        files: Record<string, string>;
+        opened: string;
+        change?: (workspace: TypedWorkspace) => Promise<unknown>;
+        asked?: string;
+        answers: string;
+      };
+      const luauCases: Case[] = [
+        { name: "nothing reads it", files: { [TOOLS]: LUAU }, opened: TOOLS, answers: TOOLS },
+        { name: "`main.sd` does not read it", files: { [MAIN]: reads("start", ""), [TOOLS]: LUAU }, opened: TOOLS, answers: TOOLS },
+        { name: "`main.sd` reads it", files: { [MAIN]: reads("start"), [TOOLS]: LUAU }, opened: TOOLS, answers: MAIN },
+        { name: "`main.sd` reads it and has an error", files: { [MAIN]: reads("start", RUN, "local = 3"), [TOOLS]: LUAU }, opened: TOOLS, answers: MAIN },
+        {
+          name: "`main.sd` begins to read it",
+          files: { [MAIN]: reads("start", ""), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await openToo(workspace, MAIN, reads("start", ""));
+            await writeRun(workspace, MAIN, RUN, "");
+            await readBy(workspace, MAIN, TOOLS);
+          },
+          answers: MAIN,
+        },
+        {
+          name: "`main.sd` stops reading it",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await openToo(workspace, MAIN, reads("start"));
+            await writeRun(workspace, MAIN, "", RUN);
+            await readBy(workspace, MAIN, TOOLS, false);
+          },
+          answers: TOOLS,
+        },
+        {
+          name: "`main.sd` is deleted",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => quietly(() => workspace.deleteFile(MAIN)),
+          answers: TOOLS,
+        },
+        {
+          name: "`main.sd` is renamed",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(MAIN));
+            await restore(workspace, FIRST, reads("start"));
+            await openToo(workspace, FIRST, reads("start"));
+            await readBy(workspace, FIRST, TOOLS);
+          },
+          answers: FIRST,
+        },
+        {
+          name: "`main.sd` is deleted and restored",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(MAIN));
+            await restore(workspace, MAIN, reads("start"));
+            await openToo(workspace, MAIN, reads("start"));
+            await readBy(workspace, MAIN, TOOLS);
+          },
+          answers: MAIN,
+        },
+        {
+          name: "it is closed and opened again with another text, and nothing reads it",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => reopen(workspace, TOOLS, LUAU_AGAIN),
+          answers: TOOLS,
+        },
+        {
+          name: "it is closed and opened again with another text, and `main.sd` reads it",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => reopen(workspace, TOOLS, LUAU_AGAIN),
+          answers: MAIN,
+        },
+        {
+          name: "it is renamed",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await workspace.closeTextDocument({ textDocument: { uri: TOOLS } });
+            await quietly(() => workspace.deleteFile(TOOLS));
+            await restore(workspace, LUAU_MOVED, LUAU);
+            await openToo(workspace, LUAU_MOVED, LUAU);
+          },
+          asked: LUAU_MOVED,
+          answers: LUAU_MOVED,
+        },
+        {
+          name: "it is deleted and restored",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await workspace.closeTextDocument({ textDocument: { uri: TOOLS } });
+            await quietly(() => workspace.deleteFile(TOOLS));
+            await restore(workspace, TOOLS, LUAU_AGAIN);
+            await openToo(workspace, TOOLS, LUAU_AGAIN);
+            await readBy(workspace, MAIN, TOOLS);
+          },
+          answers: MAIN,
+        },
+        ...[
+          { name: "two scripts read it and the first stops", stops: [FIRST], answers: FIRST },
+          { name: "two scripts read it and the second stops", stops: [ALONE], answers: FIRST },
+          { name: "two scripts read it and both stop", stops: [FIRST, ALONE], answers: TOOLS },
+          { name: "two scripts read it and the first is deleted", gone: FIRST, answers: ALONE },
+          { name: "two scripts read it and the second is deleted", gone: ALONE, answers: FIRST },
+        ].map(({ name, stops = [], gone, answers }: { name: string; stops?: string[]; gone?: string; answers: string }) => ({
+          name,
+          files: { [FIRST]: reads("first"), [ALONE]: reads("alone"), [TOOLS]: LUAU },
+          opened: FIRST,
+          change: async (workspace: TypedWorkspace) => {
+            await readBy(workspace, FIRST, TOOLS);
+            await openToo(workspace, ALONE, reads("alone"));
+            await readBy(workspace, ALONE, TOOLS);
+            await openToo(workspace, TOOLS, LUAU);
+            if (gone) await quietly(() => workspace.deleteFile(gone));
+            for (const uri of stops) await writeRun(workspace, uri, "", RUN);
+            for (const uri of [FIRST, ALONE].filter((uri) => uri !== gone)) {
+              await vi.waitFor(() => expect(workspace.program(uri)?.scripts).toMatchObject(Object.fromEntries(stops.map((stopped) => [stopped, 2]))), WAIT);
+              await readBy(workspace, uri, TOOLS, stops.length < 2);
+            }
+          },
+          asked: TOOLS,
+          answers,
+        })),
+        {
+          name: "two `main.sd` files read it",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+          },
+          asked: NESTED_LUAU,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "two `main.sd` files read it and the nearer one stops",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+            await writeRun(workspace, NESTED_MAIN, "", RUN);
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU, false);
+          },
+          asked: NESTED_LUAU,
+          answers: MAIN,
+        },
+        {
+          name: "the compiler restarts and nothing reads it",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => quietly(() => workspace.restartCompiler()),
+          answers: TOOLS,
+        },
+        {
+          name: "the compiler restarts and `main.sd` reads it",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => quietly(() => workspace.restartCompiler()),
+          answers: MAIN,
+        },
+      ];
+      const scriptCases: Case[] = [
+        { name: "it is beside `main.sd`", files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") }, opened: SECOND, answers: MAIN },
+        { name: "there is no `main.sd`", files: { [SECOND]: typed("size", "second") }, opened: SECOND, answers: SECOND },
+        {
+          name: "`main.sd` is deleted",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => quietly(() => workspace.deleteFile(MAIN)),
+          answers: SECOND,
+        },
+        {
+          name: "`main.sd` is created",
+          files: { [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => restore(workspace, MAIN, typed("size")),
+          answers: MAIN,
+        },
+        {
+          name: "`main.sd` is deleted and restored",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(MAIN));
+            await restore(workspace, MAIN, typed("size"));
+          },
+          answers: MAIN,
+        },
+        {
+          name: "it is closed and opened again with another text",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => reopen(workspace, SECOND, typed("seen", "second")),
+          answers: MAIN,
+        },
+        {
+          name: "it is renamed",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: async (workspace) => {
+            await workspace.closeTextDocument({ textDocument: { uri: SECOND } });
+            await quietly(() => workspace.deleteFile(SECOND));
+            await restore(workspace, RENAMED, typed("size", "second"));
+            await openToo(workspace, RENAMED, typed("size", "second"));
+          },
+          asked: RENAMED,
+          answers: MAIN,
+        },
+        {
+          name: "the compiler restarts",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => quietly(() => workspace.restartCompiler()),
+          answers: MAIN,
+        },
+      ];
+
+      it.each([
+        ...luauCases.map((of) => ({ ...of, kind: "a Luau file", line: 1, columns: [16, 20] as [number, number], place: LUAU_PLACE })),
+        ...scriptCases.map((of) => ({ ...of, kind: "a script", line: 4, columns: [18, 22] as [number, number], place: PLACE })),
+      ])("lists, waits, announces and compiles by the right one: $kind when $name", async ({ files, opened, change, asked, answers, line, columns, place }) => {
+        const workspace = await open(files, opened);
+        const target = workspace as any;
+        const uri = asked ?? opened;
+        if (uri === opened) await lists(workspace, uri, ["size"], place);
+        await change?.(workspace);
+
+        const letter = (field: string) => type(workspace, version(workspace, uri) + 1, line, field, uri, columns);
+        const [first, late, soon] = FIELDS as [string, string, string];
+        await letter(first);
+        await lists(workspace, uri, [first], place);
+        await vi.waitFor(() => expect(target.typesProgram(uri)?.uri).toBe(answers), WAIT);
+        await lists(workspace, uri, [first], place);
+
+        const question = new AsyncLocalStorage<true>();
+        const compiledByQuestion: string[] = [];
+        for (const name of ["compileDocument", "publishLuauDocument"]) {
+          const compile = target[name].bind(workspace);
+          target[name] = (compiled: string) => {
+            if (question.getStore()) compiledByQuestion.push(compiled);
+            return compile(compiled);
+          };
+        }
+        const typeOf = { line, character: columns[0] - 10 };
+        expect(await question.run(true, () => listed(workspace, uri, place))).toEqual([first]);
+        expect(await question.run(true, () => quietly(() => workspace.typeAt(uri, typeOf)))).toMatchObject({ status: "ok" });
+        expect(compiledByQuestion).toEqual([]);
+
+        const publish = target.publishCheckedTypes.bind(workspace);
+        let checked: { program: string; typeCheck: number }[] = [];
+        target.publishCheckedTypes = (params: (typeof checked)[number]) => checked.push(params);
+        const times = (answering: number, others: number) => {
+          for (const program of target.checkedPrograms.keys()) {
+            target.checkedPrograms.set(program, { lastCheckMs: program === answers ? answering : others });
+          }
+        };
+        const atOnce = () => Promise.race([listed(workspace, uri, place), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+        const answered = () =>
+          vi.waitFor(() => {
+            expect(target.typesProgram(uri)).toMatchObject({ uri: answers, scripts: { [uri]: version(workspace, uri) } });
+            const awaited = target.typeWarnings.pending.get(answers)?.typeCheck;
+            expect(checked.some(({ program, typeCheck }) => program === answers && typeCheck === awaited)).toBe(true);
+          }, WAIT);
+
+        workspace.announced.length = 0;
+        times(501, 0);
+        await letter(late);
+        expect(await atOnce()).toBe("outdated");
+        await answered();
+        for (const params of checked.filter(({ program }) => program !== answers)) publish(params);
+        expect(workspace.announced).toEqual([]);
+        for (const params of checked.filter(({ program }) => program === answers)) publish(params);
+        expect(workspace.announced).toEqual([uri]);
+        expect(await listed(workspace, uri, place)).toEqual([late]);
+
+        checked = [];
+        times(0, 501);
+        await letter(soon);
+        expect(await question.run(true, atOnce)).toBe("waited");
+        await answered();
+        const readers = target.programsReading(uri).map((program: { uri: string }) => program.uri);
+        expect([uri, ...readers]).toEqual(expect.arrayContaining(compiledByQuestion));
+        target.publishCheckedTypes = publish;
+        checked.forEach(publish);
+        await lists(workspace, uri, [soon], place);
+      }, LIMIT);
+    });
 
     describe("a Luau file that `main.sd` reads", () => {
       const LUAU = "--!strict\nlocal place = { size = 1 }\nplace.\n";
