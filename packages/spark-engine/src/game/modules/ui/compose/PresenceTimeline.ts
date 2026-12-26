@@ -390,7 +390,7 @@ export class PresenceTimeline {
         return joined(groups.map((group) => this.present(group, presence, record, beat, owner)));
       }
     }
-    const bend = this._styleBends.presence(elements, presence);
+    const bend = this._styleBends.presence(elements, presence, (element) => this._returning.has(element));
     const motions = new Map<Element, PresenceRecord>();
     for (const element of elements) {
       const returns = presence === "show" && this._returning.delete(element);

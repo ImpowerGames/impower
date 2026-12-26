@@ -601,6 +601,9 @@ export class StyleImageController<B extends LineBeat> {
       this.bends.depart(asked.bend, asked.element, params);
       return;
     }
+    if (!asked && params.bend !== undefined) {
+      return;
+    }
     const element = this._tree.findElementById(params.element);
     if (!element || !this.holdsStyleImage(element) || this._port.leaving(element)) {
       return;
@@ -674,6 +677,9 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   noteStart(element: Element, picture: string): void {
+    if (this._styleImageSeen.has(element) && this.pictureIn(this.shownOn(element)) === picture) {
+      return;
+    }
     const record = this.openedRecord(element, true);
     if (!record.held) {
       record.shows = [showOf(picture)];

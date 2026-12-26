@@ -479,6 +479,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
+    this.styleImages.bends.forget();
     const dropped = this.stateStore.loaded();
     this.morphs.advance();
     this.image.forgetCleared();

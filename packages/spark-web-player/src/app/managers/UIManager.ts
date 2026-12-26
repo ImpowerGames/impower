@@ -857,6 +857,7 @@ export default class UIManager extends Manager {
     discard: (instructions) => this.discardPrepared(instructions),
     write: (target, instructions, elements) => this.writeImage(target, instructions, undefined, elements, undefined, false, true),
     show: (holder) => this.showHolder(holder),
+    refit: () => this.refitAdopted(),
     report: (params) => this.app.emit(StyleImageMessage.type.notification(params)),
   });
 

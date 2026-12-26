@@ -103,6 +103,8 @@ const FADES = `opacity = 1
 const FOLDS = `(@initial) { image = "${picture("small")}" }
   (@hide) { image = "${picture("small")}" }`;
 
+const HIDES = `(@hide) { image = "${picture("small")}" }`;
+
 const GUEST = (...lines: string[]) => `define config.ui {
   layouts_initial = { "main", "stage" }
 }
@@ -244,7 +246,7 @@ const told = (frames: BendSample[][]) =>
       [
         `${i}:`,
         boxes
-          .map((s) => `${s.at} ms w=${s.width} ${s.shown} wide=${s.wide} ${s.presence} o=${s.opacity.toFixed(2)} letters=${s.letters}${s.leaving ? " leaving" : ""}`)
+          .map((s) => `${s.at} ms w=${s.width} ${s.shown} wide=${s.wide} ${s.presence} o=${s.opacity.toFixed(2)} letters=${s.letters}${s.unfitted ? ` unfitted=${s.unfitted}` : ""}${s.leaving ? " leaving" : ""}`)
           .join(" | "),
       ].join(" "),
     )
@@ -336,8 +338,21 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
     });
   }, 60_000);
 
-  test("an element a line hides, and one shown again while it leaves", async () => {
-    await played(GUEST("[[show guest bunny]] Quietly.", "[[hide guest]] <speed=0>Gone.", "[[show guest bunny]] Again."), async (probe) => {
+  test("a picture drawn ahead for an element that arrives later in its line is fitted to its box in the frame it arrives", async () => {
+    await played(GUEST("[[show guest bunny after 0.4s]] Quietly."), async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".guest", 1500);
+      const seen = firstWhere(frames, (s) => s.presence === "show" && s.opacity > 0);
+      expect(seen, told(frames)).toBeGreaterThan(0);
+      expect(frames.every(([s]) => s!.unfitted === 0), told(frames)).toBe(true);
+    });
+  }, 60_000);
+
+  test.each([
+    ["with a picture for its arrival and one for its departure", FOLDS],
+    ["with a picture for its departure alone", HIDES],
+  ])("an element a line hides, and one shown again while it leaves, %s", async (_, pictures) => {
+    const source = GUEST("[[show guest bunny]] Quietly.", "[[hide guest]] <speed=0>Gone.", "[[show guest bunny]] Again.").replace(FOLDS, pictures);
+    await played(source, async (probe) => {
       await probe("advance", ".box", ".guest", 900);
       const hidden: BendSample[][] = await probe("advance", ".box", ".guest", 150);
       const [before] = hidden[0]!;

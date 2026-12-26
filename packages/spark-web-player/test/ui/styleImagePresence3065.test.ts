@@ -199,7 +199,7 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
       expect(record?.wrote).toBe("ui_box");
       record.held = true;
       delete record.shows;
-      expect(ui.styleImages.bends.presence([ui.findElementById(id)], "show")).toBeDefined();
+      expect(ui.styleImages.bends.presence([ui.findElementById(id)], "show", () => false)).toBeDefined();
       sent.length = 0;
       ui.redrawStylePictures(["box"]);
       await flushMicrotasks(10);

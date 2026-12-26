@@ -677,11 +677,15 @@ export class BeatComposer {
 
   protected carriedBends(c: Composition): Set<string> {
     return new Set(
-      c.messages.flatMap((message) =>
-        StyleBendsMessage.type.isRequest(message as RequestMessage)
-          ? (message as RequestMessage<string, StyleBendsParams>).params.choices.map(({ element }) => element)
-          : [],
-      ),
+      c.messages.flatMap((message) => {
+        const request = message as RequestMessage<string, any>;
+        const bends: StyleBendsParams | undefined = StyleBendsMessage.type.isRequest(request)
+          ? request.params
+          : PresenceElementsMessage.type.isRequest(request)
+            ? request.params.bend
+            : undefined;
+        return bends?.choices.map(({ element }) => element) ?? [];
+      }),
     );
   }
 

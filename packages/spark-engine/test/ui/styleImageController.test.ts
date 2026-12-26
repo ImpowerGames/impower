@@ -213,17 +213,35 @@ describe("a bend another one interrupts", () => {
     ]);
   });
 
-  test("writes a picture the page answers late at once, without a bend", async () => {
+  test("draws nothing for a picture the page answers after the next line's pictures were sent", async () => {
     const t = bending();
     const first = t.turn(1, "left");
     first.motion.settle();
     const second = t.turn(2, "right");
+    const before = t.writes.length;
     first.sample.answer({ [t.box.id]: "lefty" });
     await t.answered();
-    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: true, bends: false });
+    expect(t.writes).toHaveLength(before);
     second.sample.answer({ [t.box.id]: "righty" });
     await t.answered();
-    expect(t.writes.at(-1)).toMatchObject({ picture: "righty", from: "lefty", instant: false, bends: true });
+    expect(t.writes.slice(before)).toMatchObject([{ picture: "righty", from: "calm", instant: false, bends: true }]);
+  });
+
+  test.each([
+    ["nothing", {}],
+    ["its own picture", { box: "lefty" }],
+  ])("drops a report kept for a line when the page answers it %s after the next line's pictures were sent", async (_, answer: { box?: string }) => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    t.styles.receiveStyleImage({ element: t.box.id, image: "stale" });
+    const second = t.turn(2, "right");
+    const before = t.writes.length;
+    first.sample.answer(answer.box ? { [t.box.id]: answer.box } : {});
+    await t.answered();
+    expect(t.writes).toHaveLength(before);
+    second.sample.answer({ [t.box.id]: "righty" });
+    await t.answered();
+    expect(t.writes.slice(before)).toMatchObject([{ picture: "righty", from: "calm", bends: true }]);
   });
 
   test("writes the picture at once when it settled in its own beat before the page answered", async () => {
@@ -321,7 +339,7 @@ describe("a checkpoint in the middle of a bend", () => {
   test("leaves out the picture an arriving element only passes through", async () => {
     const t = controllerOf(STYLES);
     const box = t.holder("box");
-    const bend = t.styles.bends.presence([box], "show")!;
+    const bend = t.styles.bends.presence([box], "show", () => false)!;
     t.now.presence = bend;
     t.styles.bends.carried(bend, () => false);
     t.styles.receiveStyleImage({ element: box.id, image: "faint", bend: bend.id });

@@ -25,8 +25,8 @@ export class StyleChoices {
     protected readonly _port: StyleChoicePort,
   ) {}
 
-  line(element: Element): StylePictureChoice {
-    const unknown = !this._images.styleImageSeen(element) && this._port.moving();
+  line(element: Element, unreported: boolean): StylePictureChoice {
+    const unknown = (unreported || !this._images.styleImageSeen(element)) && this._port.moving();
     return this.choice(element, [...this.next(element), ...(unknown ? this.bent(element, this._images.stylePicturesOf(element)) : [])]);
   }
 

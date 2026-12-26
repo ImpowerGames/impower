@@ -19,6 +19,7 @@ export interface BendSample {
   opacity: number;
   letters: number;
   leaving: boolean;
+  unfitted: number;
 }
 
 let booted: BootedPlayer;
@@ -160,6 +161,7 @@ const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample 
   opacity: Number(getComputedStyle(sized).opacity),
   letters: visibleLetters(),
   leaving: box.closest("[data-leaving]") != null,
+  unfitted: (booted.ui as unknown as { _adopted: unknown[] })._adopted.length,
 });
 
 const samples = (box: string, sized: string, at: number): BendSample[] =>

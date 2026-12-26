@@ -36,6 +36,7 @@ export interface StyleBendsHost {
   discard(instructions: readonly WriteImageInstruction[]): void;
   write(target: string, instructions: WriteImageInstruction[], elements: string[]): Promise<void>;
   show(holder: HTMLElement): void;
+  refit(): void;
   report(params: StyleImageParams): void;
 }
 
@@ -63,8 +64,13 @@ const startNamed = (choice: StylePictureChoice, picture: string | undefined): St
 const writeOf = (choice: StylePictureChoice, picture: string, from: string | undefined): StylePictureWrite | undefined =>
   choice.writes.find((write) => write.picture === picture && write.from === from);
 
+const standsOn = (choice: StylePictureChoice, picture: string, standing: string | undefined): boolean =>
+  !choice.initial && standing === picture && choice.writes.some(({ from }) => from === standing);
+
 const lineWriteOf = (choice: StylePictureChoice, picture: string, standing: string | undefined): StylePictureWrite | undefined =>
-  (standing === undefined ? undefined : writeOf(choice, picture, standing)) ?? writeOf(choice, picture, undefined);
+  standsOn(choice, picture, standing)
+    ? undefined
+    : ((standing === undefined ? undefined : writeOf(choice, picture, standing)) ?? writeOf(choice, picture, undefined));
 
 const hiddenWithin = (el: Element | null, root: Element, view: Window): boolean => {
   for (let at: Element | null = el; at; at = at.parentElement) {
@@ -171,6 +177,7 @@ export class StyleBends implements PresenceTurns {
       return undefined;
     }
     const played = parked.map((bend) => this.play(bend));
+    this._host.refit();
     parked.forEach((bend) => this.discard(bend));
     return Promise.all(played);
   }
@@ -358,7 +365,8 @@ export class StyleBends implements PresenceTurns {
     const sampled = this._host.sample(holder);
     const picture = holder.closest(`[${PRESENCE_ATTRIBUTE}="show"]`) ? sampled : (this._shown.get(holder) ?? sampled);
     this._shown.delete(holder);
-    const write = choice.initial ? (from === picture ? undefined : writeOf(choice, picture, from)) : lineWriteOf(choice, picture, this.standing(choice));
+    const standing = this.standing(choice);
+    const write = choice.initial ? (from === picture ? undefined : writeOf(choice, picture, from)) : lineWriteOf(choice, picture, standing);
     const plays = write !== undefined && (write.instant || this._host.drawn(write.instructions));
     if (plays) {
       ends.push(this.draw(choice, write, holder));
@@ -366,11 +374,12 @@ export class StyleBends implements PresenceTurns {
         moved.push(choice.element);
       }
     }
+    const drawn = from ?? (picture && standing !== picture ? standing : undefined);
     this._host.report({
       element: choice.element,
       image: picture,
       bend: bend.id,
-      ...(plays || (from !== undefined && from === picture) ? { played: true as const } : from !== undefined ? { from } : {}),
+      ...(plays || (from !== undefined && from === picture) || standsOn(choice, picture, standing) ? { played: true as const } : drawn !== undefined ? { from: drawn } : {}),
     });
     return Promise.all(ends);
   }

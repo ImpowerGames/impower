@@ -101,6 +101,66 @@ scene start
 end
 `;
 
+const LATE_GUEST = `define config.ui {
+  layouts_initial = { "textbox", "stage" }
+}
+
+define morph.unfold {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.3
+  }
+}
+
+screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+layout stage {
+  guest {
+    image
+    box { image }
+  }
+}
+
+define style.guest {
+  opacity = 1
+  transition = "opacity 0.3s linear"
+  (@initial) { opacity = 0 }
+}
+
+define style.box {
+  image = "${SPEECH}"
+  (@showing(action)) { image = "${ACTION}" }
+  (@initial) { image = "${SMALL}" }
+}
+
+scene start
+  SAM: Hello.
+  [[show guest ${SPEECH} after 0.4s]] They leave.
+end
+`;
+
+const LEAVING_GUEST = LATE_GUEST.replace("  (@initial) { opacity = 0 }", "  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }")
+  .replace(`(@initial) { image = "${SMALL}" }`, `(@hide) { image = "${SMALL}" }`)
+  .replace(/scene start[\s\S]*/, `scene start
+  [[show guest ${SPEECH}]] SAM: Hello.
+  [[hide guest]] <speed=0>Gone.
+  [[show guest ${SPEECH}]] SAM: Again.
+end
+`);
+
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) => (m?.method === "ui/batch" && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m]));
 
@@ -158,14 +218,14 @@ async function player(source = SOURCE) {
     h.game.connection.receive({ jsonrpc: "2.0", id: request.id, method: request.method, result } as any);
   };
   const report = (params: object) => h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params } as any);
-  const pump = async (rounds = 10) => {
+  const pump = async (rounds = 10, ends = true) => {
     for (let i = 0; i < rounds; i += 1) {
       await flushMicrotasks(20);
       for (const request of wire(h.messages)) {
         if (!("id" in request) || answered.has(request.id)) {
           continue;
         }
-        if (request.method === "ui/presence") {
+        if (request.method === "ui/presence" && ends) {
           answer(request, request.params.effects.map((e: any) => e.element));
         } else if (request.method === "ui/layout") {
           answer(request, []);
@@ -175,14 +235,14 @@ async function player(source = SOURCE) {
     }
     await flushMicrotasks(20);
   };
-  const line = async () => {
+  const line = async (ends = true) => {
     const beat = h.nextBeat();
     if (!beat) {
       throw new Error("the scene has no more beats");
     }
     h.reset();
     coordinator = new Coordinator(h.game, beat);
-    await pump();
+    await pump(10, ends);
   };
   const click = async () => {
     coordinator!.onMessage({ jsonrpc: "2.0", method: "event", params: { type: "pointerdown", button: 0 } } as any);
@@ -257,6 +317,102 @@ describe("the batch that changes what a style may choose carries the writes for 
     await p.pump();
     expect(shownBy(recordOf(p.h, box))).toBe(ACTION);
     expect(shownBy(recordOf(p.h, box, JSON.parse(p.h.game.save()).modules.ui))).toBe(ACTION);
+  });
+
+  test("a line that returns to the first picture, sent before the page reported the line between, holds the write back from every picture", async () => {
+    const p = await player();
+    const box = await shownFirst(p);
+    await p.line();
+    const [between] = bendsIn(p.h.messages);
+    await p.click();
+
+    await p.line();
+    const [next] = bendsIn(p.h.messages);
+    const back = next!.choices[0]!.writes.filter((write) => write.picture === SPEECH);
+    expect(back.map(({ from }) => from).sort()).toEqual([ACTION, SMALL]);
+    expect(back.every((write) => !write.instant && drawnBy(write).join() === SPEECH)).toBe(true);
+
+    p.report({ element: box, image: ACTION, played: true, bend: between!.message.params.bend });
+    p.report({ element: box, image: SPEECH, played: true, bend: next!.message.params.bend });
+    await p.pump();
+    expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
+    expect(requestsIn(p.h.messages, "ui/write-image").filter((m) => m.params.target === "box")).toEqual([]);
+  });
+
+  test("a line whose picture the page could not play draws it over the one the page says it stands on", async () => {
+    const p = await player();
+    const box = await shownFirst(p);
+    await p.line();
+    await p.click();
+    await p.line();
+    const [next] = bendsIn(p.h.messages);
+    p.report({ element: box, image: SPEECH, from: ACTION, bend: next!.message.params.bend });
+    await p.pump();
+    const writes = requestsIn(p.h.messages, "ui/write-image").filter((m) => m.params.target === "box");
+    expect(writes.map((m) => m.params.instructions.flatMap((i: any) => (i.content ? [i.content.imageNames] : [])))).toEqual([[SPEECH]]);
+    expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
+  });
+
+  test("a report for a bend that has ended changes nothing", async () => {
+    const p = await player();
+    const box = await shownFirst(p);
+    await p.line();
+    const [bend] = bendsIn(p.h.messages);
+    const { bend: id } = bend!.message.params;
+    p.report({ element: box, image: ACTION, played: true, bend: id });
+    p.answer(bend!.message, [box]);
+    await p.pump();
+    const sent = p.h.messages.length;
+    p.report({ element: box, image: SMALL, played: true, bend: id });
+    p.report({ element: box, image: SMALL, bend: id });
+    await flushMicrotasks(20);
+    expect(shownBy(recordOf(p.h, box))).toBe(ACTION);
+    expect(requestsIn(p.h.messages.slice(sent), "ui/write-image")).toEqual([]);
+  });
+
+  test("a report for a bend sent before a save was loaded changes nothing", async () => {
+    const p = await player();
+    const box = await shownFirst(p);
+    const checkpoint = p.h.game.save();
+    await p.line();
+    const [bend] = bendsIn(p.h.messages);
+    p.h.game.load(checkpoint);
+    await flushMicrotasks(20);
+    const sent = p.h.messages.length;
+    p.report({ element: box, image: ACTION, played: true, bend: bend!.message.params.bend });
+    await flushMicrotasks(20);
+    expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
+    expect(requestsIn(p.h.messages.slice(sent), "ui/write-image")).toEqual([]);
+  });
+
+  test("a box that arrives later in a line that also changes its picture is chosen for by its arrival alone", async () => {
+    const p = await player(LATE_GUEST);
+    await p.line();
+    const [box] = idsOf(p.h, "box");
+    await p.line();
+    const arrivals = requestsIn(p.h.messages, "ui/presence").flatMap((m) => m.params.bend?.choices ?? []);
+    expect(arrivals.map(({ element }: any) => element)).toEqual([box]);
+    expect(bendsIn(p.h.messages).flatMap(({ choices }) => choices.map(({ element }) => element))).not.toContain(box);
+  });
+
+  test("a box with a picture for its departure alone, shown again while it leaves, bends back from that picture", async () => {
+    const p = await player(LEAVING_GUEST);
+    const box = await shownFirst(p);
+    await p.line(false);
+    const [hide] = requestsIn(p.h.messages, "ui/presence");
+    expect(hide.params.bend.choices.map(({ element }: any) => element)).toEqual([box]);
+    p.report({ element: box, image: SMALL, played: true, bend: hide.params.bend.bend });
+
+    await p.line(false);
+    const [show] = requestsIn(p.h.messages, "ui/presence");
+    expect(show.params.effects).toMatchObject([{ presence: "show", returns: true }]);
+    const [choice] = show.params.bend.choices;
+    expect(choice.element).toBe(box);
+    expect(choice.initial.map(({ picture }: any) => picture)).toEqual([SMALL]);
+    expect(choice.writes.filter(({ from }: any) => from === SMALL).map(({ picture }: any) => picture).sort()).toEqual([ACTION, SPEECH]);
+    p.report({ element: box, image: SPEECH, played: true, bend: show.params.bend.bend });
+    await p.pump();
+    expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
   });
 
   test("a game whose styles name no picture sends no bend and no choice", async () => {

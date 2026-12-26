@@ -86,7 +86,7 @@ interface Player {
   holdBends(): void;
   releaseBends(): Promise<void>;
   holdReports(): void;
-  releaseReports(unplayed?: boolean): any[];
+  releaseReports(unplayed?: boolean, first?: number): any[];
   releasePresence(): Promise<void>;
   raw(message: any): void;
 }
@@ -298,12 +298,12 @@ async function player(): Promise<Player> {
     holdReports() {
       stalled ??= [];
     },
-    releaseReports(unplayed = false) {
+    releaseReports(unplayed = false, first = Infinity) {
       const reports = stalled ?? [];
       stalled = undefined;
-      for (const { message, from } of reports) {
+      for (const [i, { message, from }] of reports.entries()) {
         const { played, ...params } = message.params;
-        receive(unplayed ? { ...message, params: { ...params, ...(from ? { from } : {}) } } : message);
+        receive(unplayed && i < first ? { ...message, params: { ...params, ...(from ? { from } : {}) } } : message);
       }
       return reports;
     },
@@ -656,6 +656,23 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(writesTo(p, "box").slice(before).map((write) => [shown(write), write.params.instant])).toEqual([["ui_box", true]]);
   });
 
+  test("an arrival the page played, reported after the arrival is settled, stays out of a save and ends on the settled picture", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    p.holdReports();
+    await ui.openLayout("badge");
+    await flushMicrotasks(20);
+    const [tag] = (ui as any).findIds("tag") as string[];
+    ui.setMotion(false);
+    const before = writesTo(p, "tag").length;
+    expect(p.releaseReports().map(({ message }) => message.params)).toMatchObject([{ image: "ui_box:shape.folded", played: true }]);
+    expect(JSON.parse(p.h.game.save()).modules.ui.styleImage?.[tag!]).toBeUndefined();
+    await p.pump();
+    expect(writesTo(p, "tag").slice(before).map((write) => [shown(write), write.params.instant])).toEqual([["ui_box", true]]);
+    expect(JSON.parse(p.h.game.save()).modules.ui.styleImage?.[tag!]).toMatchObject({ wrote: "ui_box" });
+  });
+
   test("an arrival the page could not play bends from the drawn `@initial` picture to the reported one", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;
@@ -738,21 +755,21 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const p = await player();
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
+    p.holdBends();
     p.holdReports();
     await ui.openLayout("menu");
     await p.pump(2);
     const box = (ui as any).findIds("box")[0] as string;
-    const [arrival] = p.releaseReports();
-    void ui.image.write("box", [{ control: "hide" }] as any, false);
+    void (ui as any).timeline.present([(ui as any).findElementById(box)], "hide");
     await flushMicrotasks(20);
     expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toContainEqual({
       element: box,
       presence: "hide",
-      lifts: true,
     });
     const before = writesTo(p, "box").length;
-    const { played, ...params } = arrival.message.params;
-    p.raw({ ...arrival.message, params: unplayed ? { ...params, from: arrival.from } : { ...params, played } });
+    const [arrival] = p.releaseReports(unplayed, 1);
+    expect(arrival.message.params).toMatchObject({ element: box, image: "ui_box" });
+    expect((ui as any).styleImages.bends.asked(arrival.message.params)?.element.id).toBe(box);
     await flushMicrotasks(20);
     expect(writesTo(p, "box").slice(before).map(shown)).toEqual([]);
     expect((ui as any).timeline._presence.get((ui as any).findElementById(box))?.presence).toBe("hide");
