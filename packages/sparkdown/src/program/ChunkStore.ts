@@ -69,6 +69,7 @@ import {
 } from "./ProgramRoot";
 import { identityOf, StatementWatch } from "./StatementWatch";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
+import { sameNumbers, TwinLikeness, unlikeness, type AlignmentNesting } from "./TwinLikeness";
 import {
   anonymousSymbol,
   parentScene,
@@ -568,6 +569,8 @@ export class ChunkStore {
           { length: previous ? blockCount(chunk) : 0 },
           (_, k) => previous!.body(chunk, k)?.arrays.chunks ?? [],
         ),
+      oldSyntax: (chunk: ProgramChunk) => this._info.get(chunk)?.syntax,
+      placed: (block: object) => this._byBlock.get(block) ?? this._byDeclaration.get(block),
     };
     const window =
       program.changed && previous
@@ -2353,10 +2356,7 @@ export class ChunkStore {
     statements: readonly StatementSource[],
     kept: readonly (ProgramChunk | undefined)[],
     previous: ProgramRoot,
-    nesting: {
-      owner(statement: StatementSource): StatementSource | undefined;
-      oldLine(chunk: ProgramChunk): number;
-    },
+    nesting: Omit<AlignmentNesting, "oldOwner">,
     reused: readonly (ProgramChunk | undefined)[],
     checked: { used: Set<ProgramChunk>; inherit: Map<StatementSource, ProgramChunk> },
   ): void {
@@ -2582,12 +2582,7 @@ export class ChunkStore {
     statements: readonly StatementSource[],
     old: readonly ProgramChunk[],
     kept: readonly (ProgramChunk | undefined)[],
-    nesting?: {
-      owner(statement: StatementSource): StatementSource | undefined;
-      oldOwner(chunk: ProgramChunk): ProgramChunk | undefined;
-      oldLine?(chunk: ProgramChunk): number;
-      oldBodies?(chunk: ProgramChunk): (readonly ProgramChunk[])[];
-    },
+    nesting?: AlignmentNesting,
   ): (ProgramChunk | undefined)[] {
     const used = this._used;
     const oldEntry = new Map<ProgramChunk, number>();
@@ -2733,94 +2728,7 @@ export class ChunkStore {
         return outer;
       };
     };
-    const contents = new Map<string, number>();
-    const contentOf = (key: string): number => {
-      let content = contents.get(key);
-      if (content === undefined) {
-        content = contents.size;
-        contents.set(key, content);
-      }
-      return content;
-    };
-    let keptChunks:
-      | {
-          listed: Set<StatementSource>;
-          of: Map<StatementSource, ProgramChunk>;
-          all: Set<ProgramChunk>;
-        }
-      | undefined;
-    const keptChunksOf = () => {
-      if (!keptChunks) {
-        keptChunks = { listed: new Set(statements), of: new Map(), all: new Set() };
-        for (let i = 0; i < kept.length; i += 1) {
-          const chunk = kept[i];
-          if (chunk) {
-            keptChunks.of.set(statements[i]!, chunk);
-            keptChunks.all.add(chunk);
-          }
-        }
-      }
-      return keptChunks;
-    };
-    const newContents = new Map<StatementSource, number>();
-    const newContent = (statement: StatementSource): number => {
-      let content = newContents.get(statement);
-      if (content === undefined) {
-        const chunk = keptChunksOf().of.get(statement);
-        content = contentOf(
-          chunk
-            ? `${chunkId(chunk)}`
-            : JSON.stringify([statement.syntax(), newBodies(statement)]),
-        );
-        newContents.set(statement, content);
-      }
-      return content;
-    };
-    const newBodies = (statement: StatementSource): number[][] =>
-      (statement.bodies ?? []).map((body) => body.statements.map(newContent));
-    const oldContents = new Map<ProgramChunk, number>();
-    const oldContent = (chunk: ProgramChunk): number => {
-      let content = oldContents.get(chunk);
-      if (content === undefined) {
-        content = contentOf(
-          keptChunksOf().all.has(chunk)
-            ? `${chunkId(chunk)}`
-            : JSON.stringify([this._info.get(chunk)?.syntax ?? null, oldBodies(chunk)]),
-        );
-        oldContents.set(chunk, content);
-      }
-      return content;
-    };
-    const oldBodies = (chunk: ProgramChunk): number[][] =>
-      (nesting?.oldBodies?.(chunk) ?? []).map((body) => body.map(oldContent));
-    const newAround = (statement: StatementSource): number[] => {
-      const { listed, of } = keptChunksOf();
-      const around: number[] = [];
-      for (let at = nesting?.owner(statement); at; at = nesting?.owner(at)) {
-        if (!listed.has(at)) {
-          const chunk = this._byBlock.get(at.block) ?? this._byDeclaration.get(at.block);
-          around.push(chunk ? contentOf(`${chunkId(chunk)}`) : -1);
-          break;
-        }
-        around.push(newContent(at));
-        if (of.has(at)) {
-          break;
-        }
-      }
-      return around;
-    };
-    const oldAround = (chunk: ProgramChunk): number[] => {
-      const { all } = keptChunksOf();
-      const around: number[] = [];
-      for (let at = nesting?.oldOwner(chunk); at; at = nesting?.oldOwner(at)) {
-        if (!oldEntry.has(at) || all.has(at)) {
-          around.push(contentOf(`${chunkId(at)}`));
-          break;
-        }
-        around.push(oldContent(at));
-      }
-      return around;
-    };
+    const likeness = nesting && new TwinLikeness(statements, old, kept, nesting);
     const outermostNew = outermostOf(statements, nesting?.owner);
     const outermostOld = outermostOf(old, nesting?.oldOwner);
     const matchTwins = (
@@ -2830,7 +2738,7 @@ export class ChunkStore {
     ): Set<number> => {
       const paired = new Set<number>();
       const oldLine = nesting?.oldLine;
-      if (!oldLine) {
+      if (!likeness || !oldLine) {
         return paired;
       }
       const alike = new Map<string, { news: number[]; olds: number[] }>();
@@ -2889,9 +2797,7 @@ export class ChunkStore {
             bodied: (statement.bodies?.length ?? 0) > 0,
             alternating: writesAlternators(statement),
             choosing: raisesChoices(statement),
-            shape: (statement.bodies ?? []).map((body) => body.statements.length),
-            inside: newBodies(statement).flat(),
-            around: newAround(statement),
+            look: likeness.ofNew(statement),
           };
         });
         const chunks = group.olds.map((o) => {
@@ -2903,9 +2809,7 @@ export class ChunkStore {
             bodied: blockCount(chunk) > 0,
             alternating: info.alternators.length > 0,
             choosing: info.choices.length > 0,
-            shape: (nesting?.oldBodies?.(chunk) ?? []).map((body) => body.length),
-            inside: oldBodies(chunk).flat(),
-            around: oldAround(chunk),
+            look: likeness.ofOld(chunk),
           };
         });
         const pairs = pairInOrder(n, m, (s, l) => {
@@ -2922,11 +2826,7 @@ export class ChunkStore {
           const moved = twin.line - chunk.line;
           return (
             Math.min(Math.abs(moved - above), Math.abs(moved - below)) +
-            (!sameNumbers(twin.shape, chunk.shape)
-              ? misshapen
-              : sameNumbers(twin.inside, chunk.inside)
-                ? misshapen / (4 + 4 * sharedStart(twin.around, chunk.around))
-                : misshapen / 2)
+            misshapen * unlikeness(twin.look, chunk.look)
           );
         });
         for (const [s, l] of pairs) {
@@ -3403,17 +3303,6 @@ export class ChunkStore {
     return this._info.get(chunk)?.defines;
   }
 }
-
-const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
-  a.length === b.length && a.every((n, i) => n === b[i]);
-
-const sharedStart = (a: readonly number[], b: readonly number[]): number => {
-  let shared = 0;
-  while (shared < a.length && shared < b.length && a[shared] === b[shared]) {
-    shared += 1;
-  }
-  return shared;
-};
 
 const TWIN_SLACK = 16;
 const TWIN_CELLS = 1 << 20;
