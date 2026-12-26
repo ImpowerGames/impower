@@ -138,12 +138,10 @@ export const JUMP_ARGUMENTS = 2;
 export const COUNT_TURNS = 1;
 export const COUNT_VISITED = 2;
 
-export const CHOICE_CONDITION = 1;
-export const CHOICE_START = 2;
-export const CHOICE_ONLY = 4;
-export const CHOICE_INVISIBLE_DEFAULT = 8;
-export const CHOICE_ONCE = 16;
-export const CHOICE_DECISION = 32;
+export const CHOICE_START = 1;
+export const CHOICE_ONLY = 2;
+export const CHOICE_INVISIBLE_DEFAULT = 4;
+export const CHOICE_ONCE = 8;
 
 export const DONE_HOLD = 1;
 

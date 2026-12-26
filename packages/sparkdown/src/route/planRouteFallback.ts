@@ -381,7 +381,7 @@ const verdictOrder = (
   if (gate) {
     return [gate.verdict];
   }
-  return (stop.on === "jump" ? stop.value : null) === false
+  return stop.value === false
     ? [false, true]
     : [true, false];
 };

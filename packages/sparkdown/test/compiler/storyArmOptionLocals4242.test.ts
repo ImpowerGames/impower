@@ -42,7 +42,7 @@ const READ = "{tostring(a)} {tostring(b)}";
 const MENUS: Menu[] = [
   { name: "an option's text and body", held: ["& local a = 1", `+ Held ${READ}`, `  Picked ${READ}.`, `  Again ${READ}.`] },
   { name: "a closure in an option's body", held: ["& local a = 1", "+ Held", "  & local f = function() a = a + 1; return a end", `  Picked {f()} ${READ}.`] },
-  { name: "a condition of an option", held: ["& local a = 1", `+ if a == 1 then Held ${READ}`, `  Picked ${READ}.`, `+ if a == 5 then Hidden`, "  Hidden."] },
+  { name: "a condition around an option", held: ["& local a = 1", "if a == 1 then", `  + Held ${READ}`, `    Picked ${READ}.`, "end", "if a == 5 then", "  + Hidden", "    Hidden.", "end"] },
   { name: "two options", held: ["& local a = 1", `+ Held ${READ}`, `  Picked ${READ}.`, `+ More ${READ}`, `  Took ${READ}.`] },
   { name: "a local in an option's body", held: ["+ Held", "  & local a = 1", `  Picked ${READ}.`, `+ More ${READ}`, `  Took ${READ}.`] },
   { name: "a local between two options", held: ["& local a = 1", "+ Held", `  Picked ${READ}.`, "if true then", `  + Inner ${READ}`, `    Inner ${READ}.`, "end", `+ More ${READ}`, `  Took ${READ}.`] },

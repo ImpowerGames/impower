@@ -14,7 +14,7 @@ const RUN_FIELDS = { standing: STANDING, diagnostics: [], conditions: [], draws:
 
 const DECISION = {
   op: "run",
-  stop: { kind: "decision", site: "main.sd:2:3", on: "jump", value: true, raised: [] },
+  stop: { kind: "decision", site: "main.sd:2:3", value: true, raised: [] },
   ...RUN_FIELDS,
 };
 

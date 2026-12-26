@@ -3,12 +3,24 @@ scene start
 end
 scene main
   choose
-    * if true one
-    * if false not displayed
-    * (name) if true two
-    * if false also not displayed
-    * if true three
-    * if true four
+    if true then
+      * one
+    end
+    if false then
+      * not displayed
+    end
+    if true then
+      * (name) two
+    end
+    if false then
+      * also not displayed
+    end
+    if true then
+      * three
+    end
+    if true then
+      * four
+    end
   end
   done
 end

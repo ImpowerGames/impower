@@ -6,14 +6,14 @@ scene start
       RAFFLES: Someone will come.
     * BUNNY: Pick the lock
     * BUNNY (O.S.) [send]: Hello[ there]! # quiet
-    * (lock) if true BUNNY: Labelled
+    * (lock) BUNNY: Labelled
     * Pick the lock
     * [Say nothing]
     * [Wait] Let's wait.
     * Note: the door is open
     * Note\: the door is open
     * Meet at 10:30
-    * if true [Wait]: Hello
+    * [Wait]: Hello
     * -> next : later
     * Ask about [Chapter 1: The Key] the key
     * Pick the lock # sfx: click
@@ -30,7 +30,7 @@ scene start
     * BUNNY [send] (quietly): Pick the lock
     * BUNNY [ < ]: ..never mind
     * BUNNY [a\]b]: Pick the lock
-    * if true
+    *
       BUNNY: Pick the lock
   end
 end
