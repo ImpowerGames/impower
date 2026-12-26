@@ -671,6 +671,27 @@ describe("an arm's own lines around its options", () => {
   }, 120_000);
 });
 
+describe("a function in an option calls the global function, not a local of an option taken before", () => {
+  const option = (name: string, lines: string[]) => [`* ${name}`, ...lines.map((line) => `  ${line}`)];
+  const horse = option("Horse", ["local helper = function() return 1 end", "Horse {helper()}.", "-> hub"]);
+  const mule = option("Mule", ["local ask = function() return helper() end", "Mule {ask()}."]);
+  const inArm = (lines: string[]) => ["  |", ...lines.map((line) => `    ${line}`)];
+
+  it.each([
+    ["in the same menu", [...horse, ...mule]],
+    ["in the same arm", ["cycle", ...inArm([...horse, ...mule]), "end"]],
+    ["in the next arm", ["cycle", ...inArm(horse), ...inArm(mule), "end"]],
+    ["after the alternator", ["cycle", ...inArm(horse), "end", ...mule]],
+    ["in an arm after the option", [...horse, "cycle", ...inArm(mule), "end"]],
+    ["in the same arm, after an `if`", ["cycle", ...inArm(["if yes then", ...horse.map((line) => `  ${line}`), "end", ...mule]), "end"]],
+    ["in an alternator in the arm", ["cycle", ...inArm([...horse, "cycle", ...inArm(mule), "end"]), "end"]],
+    ["after an alternator in the arm", ["cycle", ...inArm(["cycle", ...inArm(horse), "end", ...mule]), "end"]],
+  ])("%s", (_, menu) => {
+    const text = menuScript(menu).replace("scene start", "function helper()\n  return 99\nend\n\nscene start\n  label hub");
+    expect(played(text, [0, 0]).beats).toEqual(["Horse", "Horse 1.", "Mule", "Mule 99.", "After."]);
+  });
+});
+
 describe("a typed declaration before an option", () => {
   const BLOCKS: [string, string, string][] = [
     ["an if", "if yes then", ""],

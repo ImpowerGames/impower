@@ -377,15 +377,36 @@ export function readStoryArmScopes<P extends PartWithOptions>(
   partOf: (node: SyntaxNodeLike) => P,
   found: ArmFindings,
 ): ScopeEntry<P>[] {
-  const entries: ScopeEntry<P>[] = [];
+  const to = alternator.to - from;
+  const preamble: ScopeEntry<P>[] = [];
+  const bodies: MenuBody<P>[] = [];
+  let hasOption = false;
+  let entries = preamble;
+  const openBody = (node: SyntaxNodeLike, isOption: boolean) => {
+    entries = [];
+    bodies.push({ at: node.from - from, isOption, entries });
+  };
   const readWithin = (node: SyntaxNodeLike): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (holdsLabel(child)) found.labels.push(child.from - from);
-      if (isExplicitRuleName(child.name, "Choice")) found.hasOption = true;
-      if (STORY_ALTERNATORS.has(child.name)) entries.push(...readStoryArmScopes(child, from, text, partOf, found));
-      else if (isOwnStatement(child, text) || isAlternator(child)) {
+      if (isExplicitRuleName(child.name, "Choice")) {
+        hasOption = true;
+        openBody(child, true);
+      } else if (isExplicitRuleName(child.name, "LuauAlternatorSeparator")) openBody(child, false);
+      if (STORY_ALTERNATORS.has(child.name)) {
+        const inner: ArmFindings = { labels: found.labels, hasOption: false };
+        const arms = readStoryArmScopes(child, from, text, partOf, inner);
+        if (inner.hasOption) {
+          hasOption = true;
+          openBody(child, false);
+        }
+        entries.push(...arms);
+      } else if (isOwnStatement(child, text) || isAlternator(child)) {
         const part = partOf(child);
-        if (part.holdsOptions) found.hasOption = true;
+        if (part.holdsOptions) {
+          hasOption = true;
+          openBody(child, false);
+        }
         entries.push({ kind: "statement", at: child.from - from, part });
       }
       else if (isDialogue(child) || isFunctionValue(child)) continue;
@@ -393,8 +414,12 @@ export function readStoryArmScopes<P extends PartWithOptions>(
     }
   };
   readWithin(alternator);
-  if (entries.length === 0) return entries;
-  return [{ kind: "arms", to: alternator.to - from, entries }];
+  if (!hasOption) {
+    const inArms = [...preamble, ...bodies.flatMap((body) => body.entries)];
+    return inArms.length === 0 ? inArms : [{ kind: "arms", to, entries: inArms }];
+  }
+  found.hasOption = true;
+  return [{ kind: "arms", to, entries: [{ kind: "choose", to, thenAt: undefined, preamble, bodies, gather: [] }] }];
 }
 
 export function readStatementScopes<P extends PartWithOptions>(
