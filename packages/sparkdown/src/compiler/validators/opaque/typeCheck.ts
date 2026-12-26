@@ -1,14 +1,11 @@
 import { Tree } from "@lezer/common";
 import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
-import type { BuiltinTypes } from "../../builtins/preludeTypes";
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
-import { annotationLookup, annotationsIn } from "../../lint/definitionAnnotationTypes";
 import { readDefinitionReads } from "../../lint/definitionReads";
-import { readDefinitionValues } from "../../lint/definitionValues";
 import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
@@ -35,6 +32,8 @@ import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
+import { annotationLookup, annotationsIn, type BuiltinTypes } from "./definitionAnnotationTypes";
+import { readDefinitionValues } from "./definitionValueTypes";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
 export interface TypeCheckHost {

@@ -1,16 +1,16 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { rangesMeet } from "../diagnostics/compilerDiagnostics";
-import { takesTimeMessage } from "../diagnostics/messageFormatting";
-import type { ConfigField, ConfigValue } from "../lower/define/configDefineReading";
-import { listedKeyframes } from "../lower/define/definitionShape";
-import { timeValue } from "../../display/storyParts";
-import { amendRejection } from "../syntax/amendHeaders";
-import { amendModeOf } from "../syntax/amendSyntax";
-import { configDefineBodyKind } from "../syntax/defineSyntax";
-import { globalsIn } from "../typecheck/bridge/definitionShapes";
-import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
-import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
-import { messagePlace } from "../typecheck/bridge/unitDiagnostics";
+import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
+import { takesTimeMessage } from "../../diagnostics/messageFormatting";
+import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
+import { listedKeyframes } from "../../lower/define/definitionShape";
+import { timeValue } from "../../../display/storyParts";
+import { amendRejection } from "../../syntax/amendHeaders";
+import { amendModeOf } from "../../syntax/amendSyntax";
+import { configDefineBodyKind } from "../../syntax/defineSyntax";
+import { globalsIn } from "../../typecheck/bridge/definitionShapes";
+import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { messagePlace } from "../../typecheck/bridge/unitDiagnostics";
 import {
   AstExprConstantBool,
   AstExprConstantNil,
@@ -39,18 +39,18 @@ import {
   type AstExprTableItem,
   type AstStat,
   type AstType,
-} from "../typecheck/luau/Ast";
-import { sparkdownValue } from "../typecheck/luau/AstUtils";
-import { Location, Position } from "../typecheck/luau/Location";
-import type { Range } from "../types/diagnosticTypes";
-import { SYNTH_TYPE } from "../types/inspectionTypes";
-import type { ProgramDefinitions } from "../validators/opaque/undeclaredProperties";
-import type { AssignedValueType } from "../validators/tables/declarationExpectations";
-import { type ExpectedType, isTime, ITEM, OPEN_KEY } from "../validators/tables/definitionProperties";
+} from "../../typecheck/luau/Ast";
+import { sparkdownValue } from "../../typecheck/luau/AstUtils";
+import { Location, Position } from "../../typecheck/luau/Location";
+import type { Range } from "../../types/diagnosticTypes";
+import { SYNTH_TYPE } from "../../types/inspectionTypes";
+import type { ProgramDefinitions } from "./undeclaredProperties";
+import type { AssignedValueType } from "../tables/declarationExpectations";
+import { type ExpectedType, isTime, ITEM, OPEN_KEY } from "../tables/definitionProperties";
 import { type DefinedTarget, definedTarget } from "./definitionAnnotationTypes";
 import { definitionReading, type PlacedReading } from "./definitionReadings";
-import { getDocumentLintFacts } from "./luauLintFacts";
-import { statementsUnit } from "./statementsUnit";
+import { getDocumentLintFacts } from "../../lint/luauLintFacts";
+import { statementsUnit } from "../../lint/statementsUnit";
 
 const VALUE_TYPES = "\u0001value";
 const NEXT_PART = "\u0002";
@@ -188,6 +188,15 @@ interface CheckedValue {
   message: string | undefined;
 }
 
+interface CheckedDocument {
+  uri: string;
+  text: string;
+  definitions: Definitions;
+  errors: readonly Range[];
+  ownGlobals: ReadonlySet<string>;
+  cache: LuauDocumentCache;
+}
+
 class DefinitionValues {
   private readonly found: CheckedValue[] = [];
   private readonly readsNumbers: boolean;
@@ -196,16 +205,11 @@ class DefinitionValues {
 
   constructor(
     private readonly reading: PlacedReading,
-    private readonly text: string,
     define: SyntaxNode,
     private readonly target: DefinedTarget,
-    private readonly definitions: Definitions,
-    private readonly errors: readonly Range[],
-    private readonly ownGlobals: ReadonlySet<string>,
-    private readonly cache: LuauDocumentCache,
-    private readonly uri: string,
+    private readonly document: CheckedDocument,
   ) {
-    const read = (from: number, to: number) => text.slice(from, to);
+    const read = (from: number, to: number) => document.text.slice(from, to);
     this.readsNumbers = configDefineBodyKind(define, read) !== null;
     this.amends = amendModeOf(define, read) !== undefined;
     this.isTopLevel = define.parent?.parent === null;
@@ -229,7 +233,7 @@ class DefinitionValues {
 
   private isRefusedSynth(): boolean {
     const header = this.reading.line + this.reading.movedBy.lines;
-    return this.target.type === SYNTH_TYPE && this.errors.some(({ start }) => start.line === header);
+    return this.target.type === SYNTH_TYPE && this.document.errors.some(({ start }) => start.line === header);
   }
 
   private fields(fields: readonly ConfigField[], path: readonly string[]): void {
@@ -254,8 +258,8 @@ class DefinitionValues {
 
   private expected(path: readonly string[]): ExpectedType | undefined {
     const { type, name } = this.target;
-    const expected = this.definitions.expectedType(type, name, path);
-    const isDeclaredHere = expected?.declaredIn === name && expected.amended === this.amends && !isWrittenElsewhere(expected, this.uri);
+    const expected = this.document.definitions.expectedType(type, name, path);
+    const isDeclaredHere = expected?.declaredIn === name && expected.amended === this.amends && !isWrittenElsewhere(expected, this.document.uri);
     return isDeclaredHere ? undefined : expected;
   }
 
@@ -280,11 +284,11 @@ class DefinitionValues {
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
     const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
     if (time === undefined ? isKnownToFit(expr, expected, this.readsNumbers) : readsAsTime(time)) return;
-    if (!this.isTopLevel && globalsIn(expr).some(({ name }) => !this.definitions.isType(name))) return;
+    if (!this.isTopLevel && globalsIn(expr).some(({ name }) => !this.document.definitions.isType(name))) return;
     const { begin, end } = expr.location;
     const { lines } = this.reading.movedBy;
     const range = { start: { line: begin.line + lines, character: begin.column }, end: { line: end.line + lines, character: end.column } };
-    if (this.errors.some((error) => rangesMeet(error, range))) return;
+    if (this.document.errors.some((error) => rangesMeet(error, range))) return;
     const written = this.textAt(expr.location);
     if (time !== undefined) {
       const key = path.at(-1)!;
@@ -301,7 +305,7 @@ class DefinitionValues {
     const replacesDefault = isInList && expected.written.startsWith("a") && fields.length > 0 && fields.every(({ kind }) => kind === "field");
     if (!isWrong && !replacesDefault) return;
     const { offset, lines } = this.reading.movedBy;
-    const index = this.cache.lineIndex(this.text);
+    const index = this.document.cache.lineIndex(this.document.text);
     const positionOf = (at: number) => {
       const { line, column } = index.position(at + offset);
       return new Position(line - lines, column);
@@ -317,26 +321,26 @@ class DefinitionValues {
   private kindOfMissing(expr: AstExpr, path: readonly string[], written: string): string | undefined {
     if (!(expr instanceof AstExprIndexName) || !(expr.expr instanceof AstExprGlobal)) return undefined;
     const kind = expr.expr.name;
-    if (!this.definitions.isType(kind) || this.definitions.view.entry(kind, expr.index) !== undefined) return undefined;
+    if (!this.document.definitions.isType(kind) || this.document.definitions.view.entry(kind, expr.index) !== undefined) return undefined;
     return this.assigned(path, written)?.typeOf === "object" ? kind : undefined;
   }
 
   private typeSetElsewhere(expr: AstExpr, path: readonly string[], written: string): string | undefined {
     const global = globalAt(expr);
-    if (global === undefined || this.ownGlobals.has(global) || this.definitions.isType(global)) return undefined;
+    if (global === undefined || this.document.ownGlobals.has(global) || this.document.definitions.isType(global)) return undefined;
     const assigned = this.assigned(path, written);
     if (!assigned || !SCALARS.has(assigned.typeOf)) return undefined;
     return this.readsNumbers && assigned.holdsNumber ? "number" : assigned.typeOf;
   }
 
   private assigned(path: readonly string[], written: string): AssignedValueType | undefined {
-    return this.definitions.assignedType(this.target.type, this.target.name, path.join("."), written);
+    return this.document.definitions.assignedType(this.target.type, this.target.name, path.join("."), written);
   }
 
   private textAt({ begin, end }: Location): string {
-    const { starts } = this.cache.lineIndex(this.text);
+    const { starts } = this.document.cache.lineIndex(this.document.text);
     const { lines } = this.reading.movedBy;
-    return this.text.slice(starts[begin.line + lines]! + begin.column, starts[end.line + lines]! + end.column);
+    return this.document.text.slice(starts[begin.line + lines]! + begin.column, starts[end.line + lines]! + end.column);
   }
 
   private check(value: AstExpr, expected: ExpectedType, written: string): void {
@@ -361,10 +365,10 @@ export function readDefinitionValues(
   const read = (from: number, to: number) => text.slice(from, to);
   const units = readDocumentUnits(tree, text, false, cache);
   const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
-  const ownGlobals = globalsSetIn(units.prelude.root);
+  const document = { uri, text, definitions, errors, ownGlobals: globalsSetIn(units.prelude.root), cache };
   return defines.flatMap((define) => {
     const target = definedTarget(define, read);
     if (!target || !definitions.isType(target.type) || amendRejection(define, read)) return [];
-    return new DefinitionValues(definitionReading(define, tree, text, cache), text, define, target, definitions, errors, ownGlobals, cache, uri).unit();
+    return new DefinitionValues(definitionReading(define, tree, text, cache), define, target, document).unit();
   });
 }

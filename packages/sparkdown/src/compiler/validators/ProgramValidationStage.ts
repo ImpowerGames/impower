@@ -8,7 +8,6 @@ import type { LoweredStatements } from "../diagnostics/loweringDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
-import type { BuiltinTypes } from "../builtins/preludeTypes";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import type { VariableLiterals } from "../syntax/contextEntries";
 import { propSpan } from "../syntax/styleSyntax";
@@ -26,6 +25,7 @@ import {
   type FastTierScripts,
 } from "./FastTierCopy";
 import type { OpaquePass } from "./OpaquePass";
+import type { BuiltinTypes } from "./opaque/definitionAnnotationTypes";
 import {
   lintGlobalNames,
   type GlobalNameLintsHost,

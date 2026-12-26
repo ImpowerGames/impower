@@ -4,8 +4,8 @@ import { H_CODE_WORDS, HEADER_WORDS } from "../program/ProgramChunk";
 import { flagsOf, Op, opOf, SET_DECLARE, SET_GLOBAL } from "../program/ProgramInstructions";
 import type { ProgramRoot } from "../program/ProgramRoot";
 import BUILTINS_PRELUDE from "./builtins/builtins.sd?raw";
-import { BUILTINS_PRELUDE_URI, type BuiltinTypes, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
-import { annotationsIn } from "./lint/definitionAnnotationTypes";
+import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
+import { annotationsIn, type BuiltinTypes } from "./validators/opaque/definitionAnnotationTypes";
 import { projectLayersOf } from "./materialize/definitionLayersChannel";
 import { SparkdownCompiler } from "./SparkdownCompiler";
 import { createSparkdownParser } from "./syntax/parser";
@@ -164,5 +164,4 @@ export const PRELUDE_PROVIDER: PreludeProvider = {
   compiled: getCompiledPrelude,
   globalNames: getPreludeGlobalNames,
   typeNames: getPreludeTypeNames,
-  types: getPreludeTypes,
 };

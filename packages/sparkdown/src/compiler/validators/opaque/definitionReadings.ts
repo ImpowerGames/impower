@@ -1,12 +1,12 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { type ConfigField, readDefine } from "../lower/define/configDefineReading";
-import { blockLevel, levelOpenAnnotations, propertyBlock } from "../syntax/definitionAnnotations";
-import { defineMemberContent, propertyAnnotation } from "../syntax/defineSyntax";
-import { annotationText } from "../typecheck/bridge/annotationTypes";
-import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
-import { readLuauType } from "../typecheck/bridge/readLuauAst";
-import type { AstType } from "../typecheck/luau/Ast";
-import { ITEM, OPEN_KEY } from "../validators/tables/definitionProperties";
+import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
+import { blockLevel, levelOpenAnnotations, propertyBlock } from "../../syntax/definitionAnnotations";
+import { defineMemberContent, propertyAnnotation } from "../../syntax/defineSyntax";
+import { annotationText } from "../../typecheck/bridge/annotationTypes";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { readLuauType } from "../../typecheck/bridge/readLuauAst";
+import type { AstType } from "../../typecheck/luau/Ast";
+import { ITEM, OPEN_KEY } from "../tables/definitionProperties";
 
 export interface WrittenAnnotation {
   type: AstType | undefined;

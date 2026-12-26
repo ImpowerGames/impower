@@ -1,5 +1,5 @@
 import { STORY_VM_BACKEND, type ProgramVmBackend } from "../program/ProgramVmBackend";
-import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./compiledPrelude";
+import { declaredGlobalNames, getPreludeTypes, lintBuiltinNames, PRELUDE_PROVIDER } from "./compiledPrelude";
 import { CompileSessionTracker } from "./CompileSessionTracker";
 import { IncrementalContextBuilder } from "./context/IncrementalContextBuilder";
 import { synthValuesOf } from "./context/synthValues";
@@ -246,7 +246,7 @@ export class SparkdownCompiler {
       get preludeUri() { return workspace.preludeUri; },
       inherit: (base: any, override: any) => inheritDefaults(base, override),
       lintBuiltinNames,
-      builtinTypes: () => (workspace.config.useBuiltinsPrelude === false ? undefined : PRELUDE_PROVIDER.types()),
+      builtinTypes: () => (workspace.config.useBuiltinsPrelude === false ? undefined : getPreludeTypes()),
       builtinGlobalNames: () => (workspace.config.useBuiltinsPrelude === false ? new Set<string>() : PRELUDE_PROVIDER.globalNames()),
       displayScriptPath: (scriptUri: string, mainUri: string) => workspace.displayScriptPath(scriptUri, mainUri),
       scriptFacts: (uri: string) => workspace.scriptFacts(uri),

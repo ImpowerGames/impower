@@ -1,11 +1,12 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import type { ConfigField } from "../lower/define/configDefineReading";
-import { amendModeOf, KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { defineHeader, defineKindNode } from "../syntax/defineSyntax";
+import type { ConfigField } from "../../lower/define/configDefineReading";
+import { amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { defineHeader, defineKindNode } from "../../syntax/defineSyntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { typedDefines } from "../typecheck/bridge/annotationTypes";
-import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
-import { type AnnotationOf, ITEM, OPEN_KEY } from "../validators/tables/definitionProperties";
+import { typedDefines } from "../../typecheck/bridge/annotationTypes";
+import type { LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { type AnnotationOf, ITEM, OPEN_KEY } from "../tables/definitionProperties";
 import { definitionReading } from "./definitionReadings";
 
 type Read = (from: number, to: number) => string;
@@ -29,6 +30,11 @@ const placeOf = (type: string, name: string, path: readonly string[], amended: b
 const annotationsRead = new WeakMap<Tree, ReadonlyMap<string, string>>();
 
 export type AnnotationsByPlace = ReadonlyMap<string, string>;
+
+export interface BuiltinTypes {
+  annotations: AnnotationsByPlace;
+  declares: LuauUnit;
+}
 
 export function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache): AnnotationsByPlace {
   let found = annotationsRead.get(tree);
