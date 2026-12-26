@@ -197,6 +197,26 @@ describe("the built-in definitions' values across edits", () => {
     expect(tool()).toMatchObject({ c: RED });
   });
 
+  test("a value that ran for too long without them runs again over them", { timeout: 600_000 }, () => {
+    const session = programSession(`function f()\n  while color == nil do end\n  return 1\nend\nstore c = f()\n${SCENE}`);
+    const store = session.compiler.chunkStore!;
+    const build = store.build.bind(store);
+    let reads = true;
+    store.build = (source, ...rest) =>
+      build("flows" in source && !reads ? { ...source, builtins: undefined } : source, ...rest);
+    const valueAfter = (before: string, after: string) => {
+      const runs = store.initializerRuns;
+      session.edit(before, after);
+      expect(store.initializerRuns).toBe(runs + 1);
+      return startOf(session.compiler);
+    };
+    expect(startOf(session.compiler)).toBe("1");
+    reads = false;
+    expect(valueAfter("hello", "hello there")).toBe("nil");
+    reads = true;
+    expect(valueAfter("hello there", "hello")).toBe("1");
+  });
+
   test("a compile without the built-in definitions reads none of them", () => {
     const session = programSession(`store c = { a = color.red.value }\n${SCENE}`);
     const compile = (useBuiltinsPrelude: boolean) => {

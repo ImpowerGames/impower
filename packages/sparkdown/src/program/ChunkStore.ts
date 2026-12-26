@@ -945,10 +945,11 @@ export class ChunkStore {
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
     }
-    if (!declarationsChanged) {
-      carryOverruns(previous, root);
+    const runsAgain = declarationsChanged || !this.declaredOverBuiltinsOf(root);
+    if (!runsAgain) {
+      carryOverruns(previous!, root);
     }
-    const diagnostics = declarationsChanged || !this.declaredOverBuiltinsOf(root)
+    const diagnostics = runsAgain
       ? this.declarationDiagnostics(root, commit)
       : this._declarationDiagnostics;
     this.declarationReportsLastBuild = this.declarationReports(diagnostics, byScript, root);
