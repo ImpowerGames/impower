@@ -32,7 +32,7 @@
   },
   "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts": {
     "max-lines": 5404,
-    "max-lines-per-function": 248,
+    "max-lines-per-function": 184,
     "complexity": 95
   },
   "packages/spark-engine/src/game/modules/ui/constructors/optional_style.ts": {
