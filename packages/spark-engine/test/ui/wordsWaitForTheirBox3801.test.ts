@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
+import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
 import { click, clickToContinue, coordinator } from "./harness/reactiveDrivers";
 import type { SlotLists } from "./harness/slotLists";
@@ -105,10 +106,12 @@ const started = async (source: string, lists?: SlotLists) => {
   return story;
 };
 
-const nextLine = async (story: Story) => {
+const nextLine = async (story: Story, afresh = true) => {
   await finish(story);
-  story.h.reset();
-  story.sounds.length = 0;
+  if (afresh) {
+    story.h.reset();
+    story.sounds.length = 0;
+  }
   story.h.game.clickedToContinue();
   await flushMicrotasks(20);
   await step(story, 0);
@@ -116,9 +119,9 @@ const nextLine = async (story: Story) => {
 
 const asked = (h: UIHarness) => h.heldWords().flatMap((request) => request.params.texts as { waits: string; until: string[]; elements: string[] }[]);
 
-const instantWrites = (h: UIHarness, target: string) =>
+const instantWrites = (h: UIHarness, target: string | RegExp) =>
   wire(h.messages)
-    .filter((m: any) => m?.method === "ui/write-text" && m.params.target === target && m.params.instant && !m.params.held && m.params.instructions.length > 0)
+    .filter((m: any) => m?.method === "ui/write-text" && (typeof target === "string" ? m.params.target === target : target.test(m.params.target)) && m.params.instant && !m.params.held && m.params.instructions.length > 0)
     .map((m: any) => m.params.instructions.map((event: any) => event.text).join(""));
 
 const letters = (text: string) => [...text].map((letter, i) => ({ text: letter, after: i * 0.05 }));
@@ -416,13 +419,11 @@ SAM: Three.`;
   test.each([
     ["a box that resizes", "layout 300ms", ""],
     ["a line that waits for motion", "opacity 300ms", 'start_after = "motion"'],
-  ])("lets go of what it still held, beside the next line: %s", async (_, box, typewriter) => {
+  ])("shows what it still held whole with the next line, and only where that line does not write: %s", async (_, box, typewriter) => {
     const { h, start } = await left(box, typewriter);
-    const texts = h.startedTexts();
-    expect(texts.filter(({ text }) => text.startsWith("Hello there.")).map(({ at }) => at)).toContain(start);
-    const notes = texts.filter(({ target }) => target === "note");
-    expect(notes.map(({ text }) => text)).toEqual(["A note."]);
-    expect(notes[0]!.at).toBeGreaterThan(start);
+    expect(instantWrites(h, "note")).toEqual(["A note."]);
+    expect(instantWrites(h, /said-1$/).map((text) => text.trim())).toEqual(["Hello there."]);
+    expect(instantWrites(h, "dialogue")).toEqual([]);
     expect(imageTimes(h).at(-1)).toBeGreaterThan(start);
   });
 
@@ -430,6 +431,86 @@ SAM: Three.`;
     const story = await left("layout 300ms", "");
     expect(story.sounds).toEqual([]);
     expect(story.h.heldWords().length).toBeGreaterThan(0);
+  });
+});
+
+describe("a choice made while the words of its line wait (I-4424)", () => {
+  const CHOICES = `define config.ui {
+  layouts_initial = { }
+}
+
+define image.HERO {
+  src = "https://example.com/hero.png"
+}
+
+screen page {
+  margin {
+    slot
+  }
+}
+
+layout main in page {
+  portrait { image }
+  box {
+    dialogue #clear { text }
+  }
+  note { text }
+  choice.0 #clear { text }
+}
+
+layout log {
+  stream.history {
+    template.dialogue.said { text }
+  }
+}
+
+define style.box {
+  transition = "layout 2s"
+}
+
+scene start
+  [[open log]] SAM: One.
+  choose
+    SAM: Two words. (write note Remember this)
+    + Yes
+      SAM: Picked.
+  end
+  SAM: After.
+  SAM: Later.
+end
+`;
+
+  const send = async (story: Story, params: object) => {
+    await story.h.game.onReceive(EventMessage.type.notification(params as never));
+    await step(story, 16);
+  };
+
+  test.each([
+    ["the key", async (story: Story) => send(story, { type: "keydown", key: "1" })],
+    ["a click", async (story: Story) => {
+      story.h.emitEvent("click", story.h.game.module.ui.findIds("choice 0")[0]!, { button: 0 } as never);
+      await step(story, 16);
+    }],
+  ])("keeps them in the log, and the note beside them, with %s", async (_, choose) => {
+    const story = await ready(CHOICES);
+    const { h } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    await nextLine(story);
+    expect(h.heldWords()).toHaveLength(1);
+    expect(instantWrites(h, "note")).toEqual([]);
+    await choose(story);
+    const line = () => (coordinator(h)?._instructions.text?.dialogue ?? []).map(({ text }: { text: string }) => text).join("");
+    for (let i = 0; i < 4 && line() !== "Later."; i += 1) {
+      await nextLine(story, false);
+    }
+    expect(line()).toBe("Later.");
+    const written = (target: RegExp) =>
+      wire(h.messages)
+        .filter((m: any) => m?.method === "ui/write-text" && !m.params.held && target.test(m.params.target))
+        .map((m: any) => m.params.instructions.map((event: any) => event.text).join("").trim());
+    expect(written(/^note$/)).toEqual(["Remember this"]);
+    expect(written(/said-1$/)).toEqual(["Two words."]);
   });
 });
 

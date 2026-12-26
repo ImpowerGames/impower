@@ -29,6 +29,7 @@ import { LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMoti
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import type { SettledPictures } from "./SettledPictures";
+import { LeftWrites } from "./LeftWrites";
 import { WordWaits } from "./WordWaits";
 
 export interface EndComposeOptions {
@@ -66,6 +67,8 @@ export class BeatComposer {
   protected _beatRemovals = false;
 
   protected readonly _words: WordWaits;
+
+  protected readonly _left = new LeftWrites();
 
   constructor(
     protected readonly _store: UIStateStore,
@@ -223,6 +226,10 @@ export class BeatComposer {
 
   waitingText(write: IMessage): WaitingText | undefined {
     return this._words.textOf(write);
+  }
+
+  leave(messages: readonly IMessage[]): void {
+    this._left.add(messages);
   }
 
   exitReport(request: IMessage): Promise<unknown> | undefined {
@@ -399,6 +406,7 @@ export class BeatComposer {
   forgetSent(): void {
     this._showingSent = undefined;
     this._lineSent = undefined;
+    this._left.forget();
   }
 
   joinBeat(): void {
@@ -643,6 +651,7 @@ export class BeatComposer {
       this.flush(lineMarks && !defersLine, true);
       this._compose = undefined;
     }
+    c.messages.unshift(...this._left.take(c.messages));
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
     const ask = holder && this._words.askWith(c, holder);

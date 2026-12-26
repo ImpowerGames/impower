@@ -36,6 +36,7 @@ function motionsOf() {
   };
   const log: string[] = [];
   const sent: { params: any; beat: number }[] = [];
+  const left: any[] = [];
   const afterSent: (() => void)[] = [];
   const waiting = new Map<IMessage, WaitingText>();
   let serial = 0;
@@ -67,6 +68,7 @@ function motionsOf() {
         log.push(`end ${JSON.stringify(options)}`);
       },
       flush: () => {},
+      leave: (messages) => left.push(...messages),
       waitingText: (write) => waiting.get(write),
       sendBatch: (params, beat) => sent.push({ params, beat }),
     },
@@ -131,7 +133,7 @@ function motionsOf() {
     motions.beatSent(beat, beat.motions.length > 0);
     await answered();
   };
-  return { motions, now, log, sent, waiting, afterSent, elements, beatOf, motion, play, said: () => log.splice(0) };
+  return { motions, now, log, sent, left, waiting, afterSent, elements, beatOf, motion, play, said: () => log.splice(0) };
 }
 
 describe("the motions of a line", () => {
@@ -370,14 +372,12 @@ describe("a line whose words wait for their box", () => {
     expect(t.said()).toEqual([]);
   });
 
-  test("a line followed by the next line lets go of what it held, and an answer after that starts nothing", async () => {
+  test("a line followed by the next line leaves it what it held, and an answer after that starts nothing", async () => {
     const t = asking();
     await t.play(t.beat);
     t.beatOf(2000);
-    expect(t.sent.map(({ params }) => params.messages.map((m: any) => [m.method, m.params.time]))).toEqual([
-      [["ui/write-text", LED], ["ui/write-image", LED]],
-    ]);
-    t.sent.length = 0;
+    expect(t.left.map((m) => m.method)).toEqual(["ui/write-text", "ui/write-image"]);
+    expect(t.left[1].params.time).toBe(LED);
     t.said();
     await t.answer({ line: 1010, resize: 1210 });
     expect(t.typesAt()).toBeNull();

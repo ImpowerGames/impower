@@ -6,7 +6,7 @@ import type { Element } from "../classes/helpers/Element";
 import { EndLeaveMessage } from "../classes/messages/EndLeaveMessage";
 import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
 import type { WordStarts } from "../classes/messages/StartWordsMessage";
-import type { WriteImageParams } from "../classes/messages/WriteImageMessage";
+import { WriteImageMessage, type WriteImageParams } from "../classes/messages/WriteImageMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ElementTree } from "../tree/ElementTree";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
@@ -327,9 +327,7 @@ export class BeatMotions {
   protected abandonBeat(beat = this._beat): void {
     if (beat && this._beat === beat) {
       this.endBeat(beat);
-      if (!beat.started && beat.held.length > 0) {
-        this.releaseHeld(beat, this.clockFrom(beat, [], this.leadTime()));
-      }
+      this.leaveHeld(beat);
       for (const motion of beat.motions) {
         if (motion.started) {
           void motion.started.then(() => motion.finish());
@@ -343,6 +341,19 @@ export class BeatMotions {
         ).then(() => this.runAfterLeave(beat));
       }
     }
+  }
+
+  protected leaveHeld(beat: BeatWait): void {
+    const clock = this.clockFrom(beat, [], this.leadTime());
+    const writes = beat.held.splice(0).filter((message) => {
+      const request = message as RequestMessage<string, any>;
+      if (WriteImageMessage.type.isRequest(request)) {
+        placeAfterWords(request.params, beat, clock);
+        return true;
+      }
+      return WriteTextMessage.type.isRequest(request);
+    });
+    this._composer.leave(sparing(writes, this._port.retiring()));
   }
 
   protected dropHeld(beat: BeatWait): void {
