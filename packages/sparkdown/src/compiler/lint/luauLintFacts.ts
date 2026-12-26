@@ -19,7 +19,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import { chooseOptions, optionBodyEnd } from "../syntax/alternators";
-import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
+import { endKeywordOf, flowBlockHolding, nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
 import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
@@ -377,22 +377,16 @@ function choiceRanges(nodes: SyntaxNode[]): NameRange[] {
 
 function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
   const flows: { from: number; to: number; names: Set<string> }[] = [];
-  const open: { from: number; to: number; names: Set<string> }[] = [];
   for (const node of topLevelNodes(tree)) {
-    if (node.name === "LuauEndKeyword") {
-      const closed = open.pop();
-      if (closed) closed.to = node.to;
-      continue;
-    }
     if (!FLOW_HEADERS.has(node.name)) continue;
-    const flow = { from: node.from, to: tree.length, names: new Set<string>() };
+    const block = flowBlockHolding(node)!;
+    const flow = { from: node.from, to: endKeywordOf(block)?.to ?? block.to, names: new Set<string>() };
     node.cursor().iterate((inner) => {
       if (!isExplicitRuleName(inner.name, "LuauFunctionParameter")) return true;
       flow.names.add(text.slice(inner.from, inner.to));
       starts.add(inner.from);
       return false;
     });
-    open.push(flow);
     if (flow.names.size) flows.push(flow);
   }
   return flows;

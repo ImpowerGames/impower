@@ -270,10 +270,14 @@ export class BodyLocals {
       }
     }
     for (let flow = last; flow >= 0; flow = flows[flow]!.parent) {
-      const { endSlot } = flows[flow]!;
-      if (endSlot < 0 || at <= this.endOf(endSlot)) around.add(flow);
+      if (this.reaches(flows[flow]!, at)) around.add(flow);
     }
     return around;
+  }
+
+  protected reaches({ endSlot }: Flow, at: number): boolean {
+    if (endSlot < 0) return true;
+    return this.parts[endSlot]!.part.kind === "end" ? at <= this.endOf(endSlot) : at < this.startOf(endSlot);
   }
 }
 
@@ -285,11 +289,10 @@ function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
   const index: LocalsIndex = { declarations: new Map(), flows: [], labels: [], loops: [] };
   const open: number[] = [];
   parts.forEach(({ part }, slot) => {
-    if (part.kind === "end") {
-      const flow = open.pop();
-      if (flow !== undefined) index.flows[flow]!.endSlot = slot;
-      return;
+    if (part.kind === "flow" || part.kind === "end") {
+      for (const flow of open.splice(part.depth)) index.flows[flow]!.endSlot = slot;
     }
+    if (part.kind === "end") return;
     if (part.kind === "flow") {
       index.flows.push({ slot, endSlot: -1, parent: open[open.length - 1] ?? -1 });
       open.push(index.flows.length - 1);
