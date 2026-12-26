@@ -6,21 +6,21 @@
   "nativeSha256": {
     "bridge.cpp": "fc636306e82b11c5b2e65c92bb0b01468b6300c9a96529d2b4583be2ca1ec93c",
     "completions.cpp": "256bfe46ee50590c689f98f860f94cae871299f47152bf5c8936d4e8f6511f29",
-    "definition-types.cpp": "df7c7ecc54afc9583fecf38a0da9d7640ecc5ba6b287dcbe4da74c7a84f52696",
+    "definition-types.cpp": "f2f5c9541cb47995ef012915287f6ca04f64d12eb3ed96b18dd53e20b5ccc3d2",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "453d2d3eaf5ea96163c47b37e90226bdf1a1bd1152a06f54c52428ce25b3f74b",
     "sparkdown-types.cpp": "d19bfd302bc4c7709510f9cc967efe14755cbd4ed8a4b53a42a1b2cd9526e81c",
     "unit-ast.cpp": "8d739a4a4511a886b94634601b952dd8367470b7e2790917da7e2271cb88b9ba",
     "unit-exports.cpp": "0b98ad10210f1a6b66242409df0eb8fe1c4f8d59fa67cee4ccf129f989b02cfb",
-    "units.cpp": "2ecd1e8d23eaa7f50cfc8d69be5afe8f029ac0275c58537bf7f35c1ffbc370c3",
+    "units.cpp": "baa4046c9bc2491693939d401392c6dfb0d9c6d367979d36fd516404e162b73c",
     "completions.h": "298f90257d7889b5ed457253a677600a4396f7de94543be9e0b29e00b7558c7c",
-    "definition-types.h": "9a257699036f0da384eba29d603852420f87f2509db33685d7c3fb3c7e19dc27",
+    "definition-types.h": "6a6566a1b09a261e1ca8d3110dfd077e5604d530979b82b3ed5cf6c78501fd24",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
     "global-reads.h": "da96829c8666557f2e79ff63012c12e21295f5937c10d1abdd34b09f27568fb7",
     "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
     "unit-ast.h": "a6d4d61eab25295dd151ba2e02f94aa683417825e018c1f22af3cfb55c886ff0",
     "unit-exports.h": "e5779abefdabe3e6c84ee2551e7c911822214aa03558fec7f816fef2e3c4f8a7",
-    "units.h": "a7e249552b94526819049d1c8f99d3db74de8b32792505199804809a4d536ef1",
+    "units.h": "6e816ee9142ff4b07d0f1afcd3cd65502bfbc49538ff43df36d231a62f64d22d",
     "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb",
     "patches/luau-750-infinite-type-finder.patch": "889f9f6e23b5e8adf1b9c3e7515293348ace9a5af639ae98be34764ff06d6be5"
   },
@@ -60,8 +60,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "ba5596af0f17739629ff6e9091af929ee672ca0d5d0d6292762a9c8dd511c164",
-      "bytes": 3488285
+      "sha256": "6aafc2221ea02ff75052f1143d66a018f26b79150c687e7da8211723ae454892",
+      "bytes": 3506125
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",
