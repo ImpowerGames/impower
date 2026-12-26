@@ -268,7 +268,7 @@ describe("an edit to a definition", { timeout: LIMIT }, () => {
     expect((await step()).warm).toEqual([mood, strenght]);
 
     edit(compiler, home, '  name = "Hero"\n', '  name = "Hero"\n  declare mood = 1\n');
-    expect(await step()).toEqual({ warm: [strenght], checked: 2 });
+    expect(await step()).toEqual({ warm: [strenght], checked: 1 });
 
     edit(compiler, home, "strength = 3", "strenght = 3");
     expect((await step()).warm).toEqual([]);

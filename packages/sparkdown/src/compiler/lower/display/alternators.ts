@@ -19,6 +19,7 @@ import {
   ALTERNATOR_CANDIDATES,
   alternatorHeadNodes,
   armSeparators,
+  STORY_ALTERNATORS,
 } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
@@ -384,13 +385,6 @@ function readArmsIn({ expr, valued }: ReadAlternator, ctx: LowerContext, needsNa
     return { key, body, from: separator.from, to };
   });
 }
-
-const STORY_ALTERNATORS = nodeNameSet([
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
-  "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSequentialAlternatorBlock",
-]);
 
 function armElements(content: SyntaxNode | null): SyntaxNode[][] {
   const elements: SyntaxNode[][] = [];

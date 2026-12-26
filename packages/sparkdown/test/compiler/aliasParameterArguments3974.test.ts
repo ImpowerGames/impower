@@ -135,7 +135,7 @@ describe("a call may leave out an argument whose type is reached through an alia
     const verdicts = async (cases: readonly (readonly [string, string])[]) => {
       const refused: string[] = [];
       for (const [name, text] of cases) {
-        const { compiler } = programCompiler({ [MAIN_URI]: `---\ntypecheck: strict\n---\n${text.replace("is {g()}.", "& g()")}` });
+        const { compiler } = programCompiler({ [MAIN_URI]: `---\ntypecheck: strict\n---\n${text.replace("is {g()}.", "& local h = g\n  & h()")}` });
         const { program } = await compileWithTypes(compiler, { textDocument: { uri: MAIN_URI } }, checks);
         if (messages(warningsOf(program)).includes(MISMATCH)) refused.push(name);
       }

@@ -8,10 +8,12 @@ import {
   AstExprFunction,
   AstExprGlobal,
   AstExprIndexName,
+  AstExprTypeAssertion,
   AstExprUnary,
   QuoteStyle,
   UnaryOp,
   type AstLocal,
+  type AstType,
 } from "../luau/Ast";
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
@@ -195,8 +197,8 @@ export function readLuauExpression(
   documentText: string,
   cache?: LuauDocumentCache,
   options: Pick<ReadOptions, "arms"> = {},
+  index: LineIndex = lineIndexFor(documentText, cache),
 ): { expr: AstExpr; errors: LuauSyntaxError[] } {
-  const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   const list: readonly SyntaxNodeLike[] = Array.isArray(nodes) ? nodes : [nodes as SyntaxNodeLike];
   for (const node of list) tokenizer.read(node);
@@ -205,14 +207,23 @@ export function readLuauExpression(
   return parseLoneTokens(tokenizer, documentText, index, options);
 }
 
-export function readLuauTypeErrors(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): LuauSyntaxError[] {
+function readAnnotated(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.synthetic("keyword", "nil", annotation.from);
   tokenizer.synthetic("symbol", "::", annotation.from);
   const type = new LuauTokenizer(documentText, index);
   type.read(annotation);
   appendAll(tokenizer.tokens, type.tokens.slice(1));
-  return parseLoneTokens(tokenizer, documentText, index).errors;
+  return parseLoneTokens(tokenizer, documentText, index);
+}
+
+export function readLuauTypeErrors(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): LuauSyntaxError[] {
+  return readAnnotated(annotation, documentText, index).errors;
+}
+
+export function readLuauType(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): AstType | undefined {
+  const { expr, errors } = readAnnotated(annotation, documentText, index);
+  return errors.length === 0 && expr instanceof AstExprTypeAssertion ? expr.annotation : undefined;
 }
 
 export function isWholeLuauType(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): boolean {

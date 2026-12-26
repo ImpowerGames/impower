@@ -14,17 +14,22 @@ extern const char* const kAnyValueName;
 extern const char* const kStringValueName;
 extern const char* const kStoryTextValueName;
 extern const char* const kMakeName;
+extern const char* const kValueName;
+extern const char* const kAnnotationMark;
 
 struct NewValue {
     Luau::AstExprGroup* value;
     Luau::AstExpr* any;
     Luau::AstExpr* made;
+    Luau::AstExpr* typed;
+    const char* kind;
 };
 
 struct StoryBlock {
     Luau::AstStatBlock* block;
     Luau::AstArray<Luau::AstStat*> own;
     Luau::AstArray<Luau::AstStat*> withStory;
+    Luau::AstArray<Luau::AstStat*> withReads;
 };
 
 struct ReturnsAny {
@@ -64,6 +69,17 @@ public:
     ~ReadForDefinitions();
     ReadForDefinitions(const ReadForDefinitions&) = delete;
     ReadForDefinitions& operator=(const ReadForDefinitions&) = delete;
+
+private:
+    const DefinitionReading& reading;
+};
+
+class ReadForTypes {
+public:
+    ReadForTypes(const DefinitionReading& reading, const std::set<std::string>& kinds);
+    ~ReadForTypes();
+    ReadForTypes(const ReadForTypes&) = delete;
+    ReadForTypes& operator=(const ReadForTypes&) = delete;
 
 private:
     const DefinitionReading& reading;

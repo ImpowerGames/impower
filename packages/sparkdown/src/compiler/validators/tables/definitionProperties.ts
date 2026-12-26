@@ -4,11 +4,13 @@ import { LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
+import { storyTextOf } from "../../../display/storyParts";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
 import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
+import { EXPECTED_SELECTOR_TYPES, SCHEMA_SCALAR_TYPES } from "./declarationExpectations";
+import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson, WRITTEN_VALUES } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -20,11 +22,18 @@ export interface KnownProperty {
   owner: PropertyOwner;
   ownedHere: boolean;
   amended?: boolean;
+  openMarks?: number;
+}
+
+export interface OpenMark {
+  name: string;
+  amended: boolean;
 }
 
 export interface KnownDefinitionProperties {
   described: boolean;
   open: boolean;
+  openMarks: readonly OpenMark[];
   listed: boolean;
   styled: boolean;
   properties: readonly KnownProperty[];
@@ -42,11 +51,14 @@ type DefinitionKey = readonly [amends: boolean, type: string, name: string, ...p
 
 const KEYFRAMES = "keyframes";
 
-const ITEM = "0";
+export const ITEM = "0";
+
+export const OPEN_KEY = "...";
 
 const NOTHING_KNOWN: KnownDefinitionProperties = Object.freeze({
   described: false,
   open: false,
+  openMarks: Object.freeze([]),
   listed: false,
   styled: false,
   properties: Object.freeze([]),
@@ -140,11 +152,13 @@ const stepInto = (layers: readonly Layer[], segment: string): Layer[] => {
 
 const propertiesOf = (layers: readonly Layer[]): KnownProperty[] => {
   const properties = new Map<string, KnownProperty>();
+  let openMarks = 0;
   for (const { shape, introduced, owner, own, amended } of layers) {
+    if (shape.open) openMarks++;
     for (const [key, { declares }] of Object.entries(shape.keys ?? {})) {
       if (key.startsWith("$") || properties.has(key)) continue;
       if (declares === "own" || (declares === "within" && introduced)) {
-        properties.set(key, { key, owner, ownedHere: own, ...(amended ? { amended } : {}) });
+        properties.set(key, { key, owner, ownedHere: own, ...(amended ? { amended } : {}), ...(openMarks > 0 ? { openMarks } : {}) });
       }
     }
   }
@@ -164,9 +178,11 @@ const knownAt = (layers: readonly Layer[], type: string, path: readonly string[]
   if (layers.length === 0) return NOTHING_KNOWN;
   const properties = propertiesOf(layers);
   const listed = properties.length === 0 && layers.some(({ shape }) => shape.items !== undefined);
+  const openMarks = layers.flatMap(({ shape, owner, amended = false }) => (shape.open ? [{ name: owner.name ?? KIND_DEFAULTS, amended }] : []));
   return {
     described: listed || layers.some(({ shape }) => shape.keys !== undefined || shape.open === true),
-    open: layers.some(({ shape }) => shape.open === true),
+    open: openMarks.length > 0,
+    openMarks,
     listed,
     styled: type === "animation" && path.length === 2 && path[0] === KEYFRAMES,
     properties,
@@ -205,26 +221,192 @@ export const PROPERTY_PATHS: DerivedTable<
 
 const UNWRITABLE = /[\n\0]/;
 
-const writeShape = (lines: string[], layers: readonly Layer[], type: string, path: readonly string[]): void => {
-  const { open, properties } = knownAt(layers, type, path);
-  if (open) lines.push("O");
-  for (const { key } of properties) {
+const NEXT_TYPE = "\u0001";
+const ANY_TYPE = "x";
+const SCALAR_TYPE = /^[nsbt]$/;
+
+export type AnnotationOf = (type: string, name: string, path: readonly string[], amended: boolean) => string | undefined;
+
+export interface DeclaredValue {
+  text: string;
+  type: string | undefined;
+}
+
+export interface WrittenTypes {
+  annotationOf: AnnotationOf;
+  declaredValue(type: string, name: string, path: readonly string[]): DeclaredValue | undefined;
+}
+
+export interface PropertyTypes extends WrittenTypes {
+  read: ProjectReadView;
+  found: Map<string, string>;
+  ownNames: Map<string, string>;
+}
+
+const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
+  path
+    .reduce<unknown[]>(
+      (values, segment) => values.flatMap((held) => (Array.isArray(held) && isIndex(segment) ? held : [ownValue(held, segment)])),
+      [value],
+    )
+    .filter((held) => held !== undefined && held !== null);
+
+const SCALAR_CODES: Readonly<Record<string, string>> = { number: "n", string: "s", boolean: "b" };
+
+const TIMES: Readonly<Record<string, readonly string[]>> = { animation: ["timing.delay", "timing.duration", "timing.end_delay"] };
+
+export const isTime = (type: string, path: readonly string[]): boolean => Object.hasOwn(TIMES, type) && TIMES[type]!.includes(path.join("."));
+
+const TYPE_NAME = /^[A-Za-z_]\w*$/;
+
+const namedType = (name: string): string => (TYPE_NAME.test(name) ? `r${name}` : ANY_TYPE);
+
+const typeOfValue = (value: unknown): string => {
+  const scalar = storyTextOf(value) === undefined ? SCALAR_CODES[typeof value] : "t";
+  if (scalar) return scalar;
+  const named = ownValue(value, "$type");
+  if (typeof named === "string") return namedType(named);
+  const items = Array.isArray(value) ? [...new Set(value.map(typeOfValue))].sort() : [];
+  return items.length > 0 && items.every((item) => SCALAR_TYPE.test(item)) ? `l${items.join("")}` : ANY_TYPE;
+};
+
+interface OpenType {
+  declaredIn: string;
+  amended: boolean;
+  written: string;
+  mark: number;
+}
+
+const openTypeOf = ({ annotationOf }: PropertyTypes, type: string, marks: readonly OpenMark[], path: readonly string[]): OpenType | undefined => {
+  for (const [mark, { name, amended }] of marks.entries()) {
+    const annotation = annotationOf(type, name, [...path, OPEN_KEY], amended);
+    if (annotation !== undefined) return { declaredIn: name, amended, written: `a${annotation}`, mark };
+  }
+  return undefined;
+};
+
+const holdsFor = (open: OpenType | undefined, property: KnownProperty | undefined): open is OpenType =>
+  open !== undefined && (!property || (property.openMarks ?? 0) > open.mark);
+
+const hasOwnTypes = (read: ProjectReadView, type: string, name: string): boolean =>
+  read.entry(type, `$schema:${name}`) !== undefined ||
+  read.entry(type, `$optional:${name}`) !== undefined ||
+  read.get(CONFIGURED_DEFINITIONS, "optionals")?.[type]?.[`$optional:${name}`] !== undefined;
+
+const ownNameOf = ({ read, ownNames }: PropertyTypes, type: string, name: string): string => {
+  const key = `${type}${NEXT_TYPE}${name}`;
+  let found = ownNames.get(key);
+  if (found === undefined) ownNames.set(key, (found = hasOwnTypes(read, type, name) ? name : ""));
+  return found;
+};
+
+const typeDeclaredAt = ({ read, declaredValue }: PropertyTypes, type: string, name: string, path: readonly string[]): string | undefined => {
+  const declared = declaredValue(type, name, path);
+  if (!declared) return undefined;
+  const value = read.get(WRITTEN_VALUES, [type, name]).find(({ key, written }) => key === path.join(".") && written === declared.text)?.value;
+  return value === undefined || value === null ? (declared.type ?? ANY_TYPE) : typeOfValue(value);
+};
+
+const propertyType = (types: PropertyTypes, type: string, name: string, property: KnownProperty, path: readonly string[], nested: boolean, open: OpenType | undefined): string => {
+  const openType = holdsFor(open, property) ? open.written : "";
+  const place = [type, property.owner.name ?? KIND_DEFAULTS, ownNameOf(types, type, name), property.amended ? "amended" : "", nested ? "nested" : "", openType, ...path].join(NEXT_TYPE);
+  let found = types.found.get(place);
+  if (found === undefined) types.found.set(place, (found = typeWritten(types, type, name, property, path, nested, openType)));
+  return found;
+};
+
+const typeWritten = (
+  types: PropertyTypes,
+  type: string,
+  name: string,
+  { owner, amended = false }: KnownProperty,
+  path: readonly string[],
+  nested: boolean,
+  openType: string,
+): string => {
+  const { read, annotationOf } = types;
+  const declaredIn = owner.name ?? KIND_DEFAULTS;
+  const annotation = annotationOf(type, declaredIn, path, amended);
+  if (annotation !== undefined) return `a${annotation}`;
+  if (openType) return openType;
+  const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
+  let declared = valuesAt(written, path);
+  const optional = declared.length === 0 && owner.name === undefined;
+  if (optional) declared = optionalValues(read, type, name).map((value) => valuesAt(value, path)).find((values) => values.length > 0) ?? [];
+  const typeDeclared = amended && !nested ? typeDeclaredAt(types, type, declaredIn, path) : undefined;
+  if (declared.length === 0 && !typeDeclared) return "";
+  const at = [type, name, path.join(".")] as const;
+  const others = [
+    ...(read.get(SCHEMA_SCALAR_TYPES, at) ?? []).flatMap((scalar) => SCALAR_CODES[scalar] ?? []),
+    ...read.get(EXPECTED_SELECTOR_TYPES, at).map(namedType),
+    ...(isTime(type, path) ? [SCALAR_CODES["number"]!, SCALAR_CODES["string"]!] : []),
+  ];
+  if (nested) return others.some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
+  const found = [...new Set([...(typeDeclared ? [typeDeclared] : declared.map(typeOfValue)), ...others])];
+  if (found.includes(ANY_TYPE)) return "";
+  return [...found.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
+};
+
+const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
+  const { openMarks, properties } = knownAt(layers, type, path);
+  const open = openTypeOf(types, type, openMarks, path);
+  if (openMarks.length > 0) lines.push(`O${open?.written ?? ""}`);
+  for (const property of properties) {
+    const { key } = property;
     const inner = stepInto(layers, key);
+    const at = [...path, key];
+    const nested = knownAt(inner, type, at).described;
     if (UNWRITABLE.test(key)) {
       lines.push("O");
-    } else if (knownAt(inner, type, [...path, key]).described) {
-      lines.push(`N${key}`);
-      writeShape(lines, inner, type, [...path, key]);
-    } else {
-      lines.push(`P${key}`);
+      continue;
     }
+    const written = propertyType(types, type, name, property, at, nested, open);
+    if (written) lines.push(`T${written}`);
+    lines.push(`${nested ? "N" : "P"}${key}`);
+    if (nested) writeShape(lines, types, inner, type, name, at);
   }
   const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {
     lines.push(type === "animation" && path.length === 1 && path[0] === KEYFRAMES ? "K" : "I");
-    writeShape(lines, items, type, [...path, ITEM]);
+    writeShape(lines, types, items, type, name, [...path, ITEM]);
   }
   lines.push("E");
+};
+
+export interface ExpectedType {
+  declaredIn: string;
+  path: readonly string[];
+  inner: readonly string[];
+  written: string;
+  amended: boolean;
+}
+
+export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[]): ExpectedType | undefined => {
+  const { read } = types;
+  const at = itemPath(type, path);
+  let declaredIn = KIND_DEFAULTS;
+  let amended = false;
+  let written = "";
+  for (let depth = 0; depth < at.length; depth++) {
+    const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
+    const property = known.properties.find(({ key }) => key === at[depth]);
+    const open = openTypeOf(types, type, known.openMarks, at.slice(0, depth));
+    if (!property && !open) {
+      if (known.listed && isIndex(at[depth]!)) continue;
+      return undefined;
+    }
+    const place = at.slice(0, depth + 1);
+    const nested = knownDefinitionProperties(read, type, name, place, true).described;
+    written = property ? propertyType(types, type, name, property, place, nested, open) : open!.written;
+    if (holdsFor(open, property) && written === open.written) {
+      return { declaredIn: open.declaredIn, amended: open.amended, written, path: [...at.slice(0, depth), OPEN_KEY], inner: at.slice(depth + 1) };
+    }
+    declaredIn = property!.owner.name ?? KIND_DEFAULTS;
+    amended = property!.amended ?? false;
+    if (written.startsWith("a") || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1) };
+    if (written === ANY_TYPE || (!written && !nested)) return undefined;
+  }
+  return { declaredIn, amended, written, path: at, inner: [] };
 };
 
 const OWN: DefinitionShape = { declares: "own" };
@@ -252,25 +434,22 @@ const readableLayers = (read: ProjectReadView, type: string, name: string): Laye
   return [...layers, { owner: { type, name }, own: false, shape: FILE_SHAPE, introduced: true }];
 };
 
-export const TYPE_SHAPES: DerivedTable<string, string | undefined> = {
-  name: "definitionTypeShapes",
-  compute: (type, read) => {
-    const lines = ["O"];
-    const made = chainOf(read, true, type, KIND_DEFAULTS);
-    if (knownAt(made, type, []).described) {
-      lines.push("D");
-      writeShape(lines, made, type, []);
-    }
-    for (const name of read.names(type)) {
-      if (name.startsWith("$") || UNWRITABLE.test(name)) continue;
-      const layers = readableLayers(read, type, name);
-      if (!knownAt(layers, type, []).described) continue;
-      lines.push(`N${name}`);
-      writeShape(lines, layers, type, []);
-    }
-    return lines.length > 1 ? `${[...lines, "E"].join("\n")}\n` : undefined;
-  },
-  equal: (a, b) => a === b,
+export const definitionTypeShape = (types: PropertyTypes, type: string): string | undefined => {
+  const { read } = types;
+  const lines = ["O"];
+  const made = chainOf(read, true, type, KIND_DEFAULTS);
+  if (knownAt(made, type, []).described) {
+    lines.push("D");
+    writeShape(lines, types, made, type, KIND_DEFAULTS, []);
+  }
+  for (const name of read.names(type)) {
+    if (name.startsWith("$") || UNWRITABLE.test(name)) continue;
+    const layers = readableLayers(read, type, name);
+    if (!knownAt(layers, type, []).described) continue;
+    lines.push(`N${name}`);
+    writeShape(lines, types, layers, type, name, []);
+  }
+  return lines.length > 1 ? `${[...lines, "E"].join("\n")}\n` : undefined;
 };
 
 export const RECURSIVE_TYPES: DerivedTable<string, boolean> = {

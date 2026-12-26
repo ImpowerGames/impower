@@ -10,7 +10,7 @@ There are three modes, as in Luau:
 - `strict` also works out the types of the code you did not annotate, and warns about every mismatch.
 - `nocheck` checks nothing.
 
-The types you write in a definition are checked in both `nonstrict` and `strict`; see [Types in a definition](#types-in-a-definition). The functions you write in one follow the mode; see [Functions in a definition](#functions-in-a-definition).
+The values and types you write in a definition are checked in both `nonstrict` and `strict`; see [Values in a definition](#values-in-a-definition) and [Types in a definition](#types-in-a-definition). The functions you write in one follow the mode; see [Functions in a definition](#functions-in-a-definition).
 
 ## Choosing a mode
 
@@ -51,6 +51,37 @@ end
 
 The editor underlines `42`, with the warning "Expected this to be 'string', but got 'number'".
 
+## Values in a definition
+
+The properties of a definition have types, and you do not have to write them: a property has the type of the value its kind gives it. Here every `item` has a number as its `sharpness`, and a number as the `duration` of its `timing`:
+
+```sparkdown
+define item {
+  sharpness = 1
+  timing {
+    duration = 1
+  }
+}
+
+define item.sword {
+  sharpness = "very"
+}
+
+override item.sword {
+  timing { duration = "slow" }
+}
+```
+
+The editor underlines `"very"` and `"slow"`, each with the warning "Expected this to be 'number', but got 'string'". The values of a `define`, an `override` and a `replace` are all checked in this way.
+
+- A property whose first value is `nil` takes any value, until you [write its type](#types-in-a-definition).
+- A property whose first value is another definition, such as `equipped = weapon.axe`, takes any definition, of any kind. To let it take only a `weapon`, write its type: `equipped: weapon = weapon.axe`.
+- A property of a built-in kind takes what the game reads there: in the `timing { … }` block of an animation, `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`, and `fill` can be `"both"` or `"none"`, but not `"sideways"`.
+- A property that you add with `declare` has the type of the value you add it with, in every other block that gives it a value.
+- A block or a table such as `timing { duration = 2 }` changes only what it names, so you can leave out the rest. A list takes the place of the kind's list, so where the kind writes a type for it, such as `points: { Point }`, each table in your list needs every field that `Point` requires.
+
+A script that uses the definition knows these types too. In a `strict` script, `item.sword.sharpness = "blunt"` and `local label: string = item.sword.sharpness` are both warned about, and so are the same lines about what `new item()` makes.
+
 ## Types in a definition
 
 A property of a `define` can say what it holds, with `:` and a type before the `=`:
@@ -72,17 +103,32 @@ define hero {
 - `string?` is a string or nothing, and `"calm" | "angry"` is one of those two words.
 - `type Mood = …` gives a type a name. Write it at the top of the script and use it in any definition there.
 - Write a property's type on one line. If it is too long for that, give it a name with `type` first.
-- `...: number` lets any property be added to `stats`, and says each one is a number.
+- `...: number` lets any property be added to `stats`, and says each one is a number. This holds for `define hero.bob { stats { agility = 5 } }`, for an `override` and for `hero.bob.stats.agility = 5` in a script too.
 
-A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". The value of a property without a type is not checked, except for what its functions do. The types change nothing in the story: the definition holds the same values with or without them.
+A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". A property without a type has the type of its value. The types change nothing in the story: the definition holds the same values with or without them.
 
-An `override` or `replace` block takes types in the same way. A definition inside a function is checked too, and its types and values can name the function's parameters, locals and types. So is one inside a scene or a branch: write the types it uses at the top of the script.
+An `override` or `replace` block takes types in the same way. A definition inside a function is checked too, and its types and values can name the function's parameters, locals and types. A definition inside a scene or a branch is an error: write it at the top of the script.
 
 A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
 
 `= nil` works in a definition that names a kind, such as `define hero`. In a definition of that kind, such as `define hero.ann`, and in an `override`, `= nil` is an error with or without a type, so leave the property out there: it keeps the value it has.
 
 A type does nothing in a `style`, and the editor says so if you write one there.
+
+A type that you write in a kind holds for every definition of that kind:
+
+```sparkdown
+define hero {
+  hp: number = 10
+  mood: "calm" | "angry" = "calm"
+}
+
+define hero.bob {
+  mood = "sleepy"
+}
+```
+
+The editor underlines `"sleepy"`, with the warning "Expected this to be '"angry" | "calm"', but got '"sleepy"'".
 
 ## Functions in a definition
 
@@ -181,9 +227,31 @@ end
 
 Write `sword.weight = 2` there, and the editor says "Cannot add property `weight` to item". What `new` makes has the properties its `define` lists, so list a property there even when only `init` gives it a value. After `sword = somethingElse`, the local is checked by what it holds now. A `store` is not checked, since any scene can put another value in it.
 
+## Expressions in your text
+
+An expression in a line, a choice or any other text of a scene is checked as one in your script is:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+function half(n: number): number
+  return n / 2
+end
+
+scene start
+  & local name = "Ann"
+  {name} has {half(name)} coins.
+end
+```
+
+The editor underlines the second `name`, with the warning "Expected this to be 'number', but got 'string'". A local has the type that it has at that line.
+
 ## What is not checked
 
-- A scene or a `define` is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Where you use a `define`, only the names of its properties are checked, not their values.
+- A scene is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. A `store` of another file is still checked where a definition uses it as a value.
+- The values of a `style` are not checked, and neither are the expressions in the attributes and handlers of a `layout`, `screen` or `component`, except for the names of the properties they read from your definitions.
 - A `store` whose annotation is the `typeof` a value, such as `store hp: typeof(base) = 3`, is accepted as any type if a line above that value names the store, for example in a function. Write the type itself, `store hp: number = 3`, to have it checked everywhere.
 - Sparkdown's own expressions, such as `plural(n)|one=>"is"|other=>"are"` or `-> start`, are accepted as any type too.
 - A scene and its branches share one `...`. Where they give it different types, such as `branch first(...: string)` and `branch second(...: number)`, `...` is accepted as any type in that scene.

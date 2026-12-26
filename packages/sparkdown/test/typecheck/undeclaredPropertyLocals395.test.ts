@@ -433,11 +433,14 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
     expect(await check(DEFINITIONS + store + start)).toEqual([sharpnes, sharpnes, sharpnes]);
   });
 
-  test("adds no other type warning, in either mode", async () => {
-    for (const mode of ["nonstrict", "strict"]) {
+  test("is one type warning, beside those of the line's other mistakes in a `strict` script", async () => {
+    for (const [mode, reported] of [
+      ["nonstrict", ["sharpnes"]],
+      ["strict", ["n.x", "(nil).x", "sharpnes"]],
+    ] as const) {
       const text = lines("---", `typecheck: ${mode}`, "---") + DEFINITIONS + lines("scene start", "  & local sword = new item()", "  & local n = 1", "  {n.x} {sword.sharpnes + {}} {(nil).x}", "end");
       const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-      expect((program.diagnostics?.[MAIN] ?? []).filter(({ origin }) => origin === "types").map(({ code }) => code)).toEqual(["UnknownProperty"]);
+      expect((program.diagnostics?.[MAIN] ?? []).filter(({ origin }) => origin === "types").map((diagnostic) => place(text, diagnostic).split(" UnknownProperty")[0])).toEqual(reported);
     }
   });
 

@@ -69,9 +69,9 @@ describe.each([...OWN_KEYWORD_KINDS])("a definition value that names a %s (I-434
     expect(messages(`define tool { declare c = ${kind}.shpo.title }`)).toEqual([[1, missing(`${kind}.shpo.title`)]]);
   });
 
-  test("keeps the one error of a property that holds a number", () => {
+  test("is the one message of a property that holds a number", () => {
     const lines = [shop, "define tool { c = 1 }", `define tool.saw { c = ${kind}.shpo }`];
-    expect(messagesOf(lines)).toEqual([[2, "Cannot assign 'object' to 'number' property"]]);
+    expect(messagesOf(lines)).toEqual([[2, missing(`${kind}.shpo`, `${kind}.shop`)]]);
   });
 
   test("is silent for a parameter or a local of the same name", () => {

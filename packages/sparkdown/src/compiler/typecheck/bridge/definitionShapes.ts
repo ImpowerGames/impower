@@ -1,4 +1,4 @@
-import { AstExprGlobal, AstExprSparkdownNew, visitAst, type AstNode } from "../luau/Ast";
+import { AstExprGlobal, AstExprSparkdownNew, AstTypeReference, visitAst, type AstNode } from "../luau/Ast";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
 const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : []));
@@ -8,29 +8,39 @@ export interface DefinitionShapes {
   shapeOf(type: string): string | undefined;
 }
 
-const globalsRead = new WeakMap<AstNode, AstExprGlobal[]>();
+interface NamesRead {
+  globals: readonly AstExprGlobal[];
+  types: ReadonlySet<string>;
+}
 
-export function globalsIn(root: AstNode): readonly AstExprGlobal[] {
-  let found = globalsRead.get(root);
+const namesRead = new WeakMap<AstNode, NamesRead>();
+
+function namesIn(root: AstNode): NamesRead {
+  let found = namesRead.get(root);
   if (!found) {
     const globals: AstExprGlobal[] = [];
+    const types = new Set<string>();
     const visitor = {
       visit(node: AstNode) {
         if (node instanceof AstExprGlobal) globals.push(node);
+        if (node instanceof AstTypeReference && !node.prefix) types.add(node.name);
         if (node instanceof AstExprSparkdownNew && node.definition) visitAst(node.definition, visitor);
         return true;
       },
     };
     visitAst(root, visitor);
-    globalsRead.set(root, (found = globals));
+    namesRead.set(root, (found = { globals, types }));
   }
   return found;
 }
 
+export const globalsIn = (root: AstNode): readonly AstExprGlobal[] => namesIn(root).globals;
+
 export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: DefinitionShapes): Map<string, string> {
   const read = new Map<string, string>();
   for (const unit of units) {
-    for (const { name } of [unit.root, ...storyExpressions(unit)].flatMap(globalsIn)) {
+    const names = [unit.root, ...storyExpressions(unit)].map(namesIn);
+    for (const name of names.flatMap(({ globals, types }) => [...globals.map((global) => global.name), ...types])) {
       if (read.has(name) || !shapes.isType(name)) continue;
       const shape = shapes.shapeOf(name);
       if (shape !== undefined) read.set(name, shape);

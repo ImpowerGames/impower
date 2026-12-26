@@ -22,6 +22,11 @@ struct ProgramNames {
     std::set<std::string> onlyTypes;
 };
 
+struct AnnotationPass {
+    AnnotationInputs given;
+    std::shared_ptr<const UnitExports> found;
+};
+
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
     DefinitionReading reading;
@@ -29,6 +34,13 @@ struct Unit {
     std::string prelude;
     bool onlyDefinitions = false;
     std::set<std::string> mentions;
+    std::set<std::string> values;
+    bool holdsAnnotations = false;
+    std::vector<AnnotationPass> passes;
+    bool passesOutdated = false;
+    AnnotationInputs given;
+    std::vector<std::shared_ptr<const void>> held;
+    Luau::ScopePtr kinds;
     std::optional<GlobalReads> reads;
     bool declaresTypeFunctions = false;
     Luau::ModulePtr module;
@@ -48,7 +60,7 @@ public:
 
     void setSource(const std::string& name, UnitAst ast);
     void setContext(const std::string& name, Luau::Mode mode, const std::string& prelude, bool onlyDefinitions);
-    void remove(const std::string& name) { units.erase(name); }
+    void remove(const std::string& name);
     void setProgramNames(ProgramNames names);
     void setDefinitionShape(const std::string& type, const std::string& shape);
     void forgetChecks();
@@ -60,12 +72,20 @@ public:
 private:
     std::map<std::string, Unit> units;
     ProgramNames programNames;
+    std::vector<AnnotationTypes> passes;
+    bool passesEnded = true;
     DefinitionTypes definitions;
     Luau::ScopePtr programScope;
     std::size_t nextSerial = 0;
 
     void prepareProgramScope(Luau::Frontend& frontend, const SparkdownTypes& types);
-    void checkUnit(Luau::Frontend& frontend, const std::string& name, Unit& unit, double seconds);
+    void checkUnit(Luau::Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, const AnnotationTypes& written);
+    AnnotationTypes writtenAnnotations() const;
+    std::map<std::string, Unit*> unitsWithAnnotations();
+    bool keepsAnnotations(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, std::set<std::string>& fresh);
+    bool passAnnotations(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, std::set<std::string>& fresh);
+    void leaveOutAnnotations(Unit& unit);
+    void markStale(const std::set<std::string>& names);
     void refreshExports(Luau::Frontend& frontend, const std::string& name, Unit& prelude);
 };
 

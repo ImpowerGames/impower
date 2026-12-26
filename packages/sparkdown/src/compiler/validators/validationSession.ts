@@ -231,6 +231,10 @@ export class ValidationSession {
     return (this._view ??= this.recorder([]));
   }
 
+  get inputs(): ProjectInputs {
+    return (this._inputs ??= this.readInputs());
+  }
+
   refreshInputs(): void {
     this._inputs = undefined;
   }
@@ -421,7 +425,7 @@ export class ValidationSession {
     id: string,
     entry: TableEntry | undefined,
   ): Value {
-    const value = table.input(key, (this._inputs ??= this.readInputs()));
+    const value = table.input(key, this.inputs);
     if (
       entry &&
       (entry.value === value || table.equal?.(entry.value as Value, value))

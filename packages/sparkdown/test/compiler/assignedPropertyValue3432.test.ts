@@ -1,9 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { compileTyped } from "../typecheck/compiledTypes";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const URI = "file:///project/main.sd";
 const STORY = "scene start\n  A coin.\nend\n\n";
+
+const MISTYPED = /^(?:Cannot assign|Expected this to be) /;
 
 const DEFINITIONS = {
   schemas: {
@@ -15,7 +20,7 @@ const DEFINITIONS = {
   },
 };
 
-function compile(source: string) {
+async function compile(source: string) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: true,
@@ -24,7 +29,7 @@ function compile(source: string) {
       { uri: URI, type: "script", name: "main", ext: "sd", text: STORY + source, version: 1, languageId: "sparkdown" },
     ],
   } as never);
-  return compiler.compile({ textDocument: { uri: URI } } as never).program;
+  return (await compileTyped(compiler, URI)).program;
 }
 
 const problems = (program: SparkProgram) =>
@@ -42,41 +47,41 @@ const colorTexts = (program: SparkProgram, text: string) => {
 };
 
 describe("a define property's value is checked against the property it is assigned to", () => {
-  test("a value whose type differs from the property's default is reported on the value", () => {
-    const program = compile(`define character.bob {
+  test("a value whose type differs from the property's default is reported on the value", async () => {
+    const program = await compile(`define character.bob {
   name = 5
 }
 `);
-    expect(problems(program)).toContainEqual({ message: "Cannot assign 'number' to 'string' property", line: 5, character: 9 });
+    expect(problems(program)).toContainEqual({ message: "Expected this to be 'StoryText | string', but got 'number'", line: 5, character: 9 });
   });
 
-  test("a value of the property's own type reports nothing", () => {
-    const program = compile(`define character.bob {
+  test("a value of the property's own type reports nothing", async () => {
+    const program = await compile(`define character.bob {
   name = "BOB"
 }
 `);
-    expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
+    expect(problems(program).filter(({ message }) => MISTYPED.test(message))).toEqual([]);
   });
 
-  test("a variable, whose type is known only when the story runs, reports nothing", () => {
-    const program = compile(`store shown = "Bob"
+  test("a variable, whose type is known only when the story runs, reports nothing", async () => {
+    const program = await compile(`store shown = "Bob"
 
 define character.bob {
   name = shown
 }
 `);
-    expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
+    expect(problems(program).filter(({ message }) => MISTYPED.test(message))).toEqual([]);
   });
 
-  test("a string naming a definition is accepted where the default is a definition, as the builtin channels write their mixer", () => {
-    const program = compile(`define channel.loud {
+  test("a string naming a definition is accepted where the default is a definition, as the builtin channels write their mixer", async () => {
+    const program = await compile(`define channel.loud {
   mixer = "music"
 }
 `);
-    expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
+    expect(problems(program).filter(({ message }) => MISTYPED.test(message))).toEqual([]);
   });
 
-  test("a colour definition assigned to a colour property is a colour annotation", () => {
+  test("a colour definition assigned to a colour property is a colour annotation", async () => {
     const source = `define color.brick {
   value = "#aa3322"
 }
@@ -85,10 +90,10 @@ define character.bob {
   color = color.brick
 }
 `;
-    expect(colorTexts(compile(source), source)).toEqual(["color.brick"]);
+    expect(colorTexts(await compile(source), source)).toEqual(["color.brick"]);
   });
 
-  test("an edit far into a long define's body checks its value as a fresh compile does", () => {
+  test("an edit far into a long define's body checks its value as a fresh compile does", async () => {
     const padding = Array.from({ length: 40 }, (_, i) => `  prop_${i} = ${i}`).join("\n");
     const before = `define color.brick {
   value = "#aa3322"
@@ -113,7 +118,7 @@ ${padding}
         { uri: URI, type: "script", name: "main", ext: "sd", text: STORY + before, version: 1, languageId: "sparkdown" },
       ],
     } as never);
-    compiler.compile({ textDocument: { uri: URI } } as never);
+    await compileTyped(compiler, URI);
     const lines = (STORY + before).split("\n");
     const at = (search: string) => {
       const line = lines.findIndex((text) => text.includes(search));
@@ -127,15 +132,15 @@ ${padding}
         { range: at('name = "Bob"'), text: "name = 5" },
       ],
     } as never);
-    const edited = compiler.compile({ textDocument: { uri: URI } } as never).program;
-    const fresh = compile(after);
-    expect(problems(fresh)).toContainEqual({ message: "Cannot assign 'number' to 'string' property", line: 53, character: 9 });
+    const edited = (await compileTyped(compiler, URI)).program;
+    const fresh = await compile(after);
+    expect(problems(fresh)).toContainEqual({ message: "Expected this to be 'StoryText | string', but got 'number'", line: 53, character: 9 });
     expect(problems(edited)).toEqual(problems(fresh));
     expect(colorTexts(edited, after)).toEqual(["color.crimson"]);
   });
 
-  test("style values, which compile to text and accept CSS values the schema does not list, report nothing", () => {
-    const program = compile(`define style.panel {
+  test("style values, which compile to text and accept CSS values the schema does not list, report nothing", async () => {
+    const program = await compile(`define style.panel {
   opacity = 0.5
   text_align = "justify"
   isolation = "isolate"

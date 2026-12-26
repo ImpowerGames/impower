@@ -2,7 +2,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
-import { documentLine, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
+import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit } from "./LuauDocumentChecker";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
 
 export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
@@ -19,6 +19,7 @@ export interface TypecheckDiagnostic {
   code: string;
   message: string;
   unknownGlobal?: string;
+  displayed?: true;
   undeclared?: UndeclaredProperty;
 }
 
@@ -50,6 +51,8 @@ function failureMessage({ kind, header, reportedIn }: LuauUnit, failure: string)
       return unchecked(`The types in ${reportedIn && reportedIn.length > 1 ? "these functions" : "this function"}`);
     case "definitionRead":
       return unchecked("The properties read here");
+    case "definitionValue":
+      return unchecked("The values in this definition");
   }
 }
 
@@ -88,18 +91,31 @@ export function withoutRepeatedFailures(failures: ReadonlyMap<LuauUnit, string>)
   );
 }
 
+function beginsInside(bodies: readonly Location[], { line, column }: Pick<Position, "line" | "column">): boolean {
+  const at = new Position(line, column);
+  return bodies.some(({ begin, end }) => begin.le(at) && end.gt(at));
+}
+
+const UNPLACED_RETURN_CODE = "TypePackMismatch";
+
+const isAtReturn = ({ story }: LuauUnit, { line, column }: Pick<Position, "line" | "column">): boolean =>
+  story !== undefined && story.returns.some((at) => at.line === line && at.column === column);
+
+export const messagePlace = ({ line, column }: Pick<Position, "line" | "column">): string => `${line}:${column}`;
+
 export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Set<string>();
 
   add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
-    if (!reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column)) return;
+    if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
+    if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
       code,
-      message: inDocumentLines(unit, message),
-      ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+      message: unit.messages?.get(messagePlace(begin)) ?? inDocumentLines(unit, message),
+      ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
       ...(undeclared === undefined ? {} : { undeclared }),
     };
     const { start, end: last } = diagnostic;

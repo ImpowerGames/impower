@@ -1,7 +1,8 @@
 #pragma once
-#include "Luau/Type.h"
+#include "unit-exports.h"
 #include "Luau/Module.h"
 #include "Luau/Scope.h"
+#include "Luau/Type.h"
 #include "Luau/TypeArena.h"
 #include <map>
 #include <memory>
@@ -24,25 +25,63 @@ struct UndeclaredProperty {
     bool written;
 };
 
+struct ShapeLevel {
+    std::string type;
+    std::map<std::string, std::string> leaves;
+    std::map<std::string, ShapeLevel> inner;
+    std::unique_ptr<ShapeLevel> items;
+    std::unique_ptr<ShapeLevel> made;
+    bool keyed = false;
+    bool open = false;
+    std::string openType;
+};
+
+using AnnotationTypes = std::map<std::string, std::shared_ptr<const UnitExports>>;
+using AnnotationInputs = std::vector<std::shared_ptr<const UnitExports>>;
+
+struct DefinitionTables {
+    Luau::TypeArena arena;
+    std::map<Luau::TypeId, DefinitionLevel> levels;
+    AnnotationInputs annotations;
+    Luau::TypeId table = nullptr;
+    std::optional<Luau::TypeId> made;
+    bool typed = false;
+};
+
+struct DefinitionScope {
+    Luau::ScopePtr scope;
+    std::vector<std::shared_ptr<const void>> tables;
+    std::set<std::string> kinds;
+};
+
 class DefinitionTypes {
 public:
     bool setShape(const std::string& type, const std::string& shape);
+    std::set<std::string> kindsAnnotatedIn(const std::set<std::string>& documents) const;
+    AnnotationInputs inputsOf(const std::set<std::string>& mentions, const AnnotationTypes& written) const;
+    void keepTablesOf(const std::vector<AnnotationTypes>& passes);
     void forgetTypes();
 
-    Luau::ScopePtr scopeFor(const std::set<std::string>& mentions, const Luau::ScopePtr& visible, const Luau::ScopePtr& program, Luau::AstNameTable& names, const Luau::BuiltinTypes& builtins);
+    std::optional<DefinitionScope> scopeFor(const AnnotationTypes* written, const std::set<std::string>& mentions, const Luau::ScopePtr& visible, const Luau::ScopePtr& program,
+        Luau::AstNameTable& names, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
     std::vector<UndeclaredProperty> undeclaredIn(const Luau::Module& module, const Luau::SourceModule& source) const;
-    const DefinitionLevel* levelOf(Luau::TypeId type) const;
+    void dropPropertyErrors(Luau::Module& module) const;
+    const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
 private:
     struct Kind {
-        std::string shape;
-        std::unique_ptr<Luau::TypeArena> arena;
-        Luau::TypeId table = nullptr;
+        std::string text;
+        ShapeLevel shape;
+        std::set<std::string> documents;
+        std::shared_ptr<DefinitionTables> untyped;
+        std::map<AnnotationInputs, std::shared_ptr<DefinitionTables>> typed;
+
+        AnnotationInputs inputs(const AnnotationTypes& written) const;
     };
     std::map<std::string, Kind> kinds;
-    std::map<Luau::TypeId, DefinitionLevel> levels;
+    std::map<const Luau::TypeArena*, std::weak_ptr<const DefinitionTables>> arenas;
 
-    void forgetTable(Kind& kind);
+    std::shared_ptr<DefinitionTables> tablesOf(const std::string& name, Kind& kind, const AnnotationTypes* written, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
 };
 
 }

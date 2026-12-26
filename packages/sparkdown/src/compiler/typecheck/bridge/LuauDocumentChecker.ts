@@ -6,6 +6,7 @@ import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typech
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
+import { declareAnnotations } from "./annotationTypes";
 import type { TreeNodeRef } from "./luauReadTypes";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError, type ReadOptions } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
@@ -23,7 +24,7 @@ export function modeFromName(name: string): Mode | undefined {
 }
 
 export interface LuauUnit {
-  kind: "file" | "prelude" | "flow" | "definition" | "definitionFunction" | "definitionRead";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionFunction" | "definitionRead" | "definitionValue";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -35,11 +36,14 @@ export interface LuauUnit {
   markRanges: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
+  messages?: ReadonlyMap<string, string>;
+  functionBodies?: readonly Location[];
   story?: UnitStory;
 }
 
 export interface UnitStory {
   statements: StoryStatements;
+  returns: readonly Position[];
   lines: number[];
   key: string;
 }
@@ -50,13 +54,18 @@ export interface DefinitionReads {
 }
 
 export const STORY_LINES = 1 << 24;
+export const HIDDEN_LINES = 1 << 26;
+
+export const isHiddenLine = (line: number): boolean => line >= HIDDEN_LINES / 2;
+
+export const isStoryLine = (line: number): boolean => line >= STORY_LINES;
 
 export function documentPosition(unit: LuauUnit, position: Pick<Position, "line" | "column">): { line: number; character: number } {
   return { line: documentLine(unit, position.line), character: position.column };
 }
 
 export function documentLine(unit: LuauUnit, line: number): number {
-  if (line >= STORY_LINES) return unit.story?.lines[line - STORY_LINES] ?? 0;
+  if (isStoryLine(line)) return unit.story?.lines[line - STORY_LINES] ?? 0;
   const index = Math.min(Math.max(line, 0), unit.lines.length - 1);
   return unit.lines[index] ?? 0;
 }
@@ -82,6 +91,7 @@ function checkedUnit(read: LuauAstUnit): LuauUnit {
 export interface SparkdownUnits {
   prelude: LuauUnit;
   flows: LuauUnit[];
+  emptyFlows: LuauUnit[];
   definitions: LuauUnit[];
   definitionFunctions: LuauUnit[];
 }
@@ -99,9 +109,9 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, LINTED_UNITS, cache), flows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
+      ? { prelude: readLuauFile(tree, documentText, LINTED_UNITS, cache), flows: [], emptyFlows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, LINTED_UNITS, cache);
-    for (const unit of [read.prelude, ...read.flows, ...read.definitions, ...read.definitionFunctions]) readSparkdownStatements(unit.root);
+    for (const unit of [read.prelude, ...read.flows, ...read.emptyFlows, ...read.definitions, ...read.definitionFunctions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;
@@ -113,9 +123,12 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
   const read = readDocumentUnits(tree, documentText, false, cache);
   let units = storeUnits.get(read);
   if (!units) {
+    const written = checkedUnit(read.prelude);
+    const { root, texts } = declareAnnotations(declareStores(read.prelude.root), tree, documentText);
     units = {
-      prelude: { ...checkedUnit(read.prelude), root: declareStores(read.prelude.root) },
+      prelude: { ...written, root, key: [written.key, ...texts].join("\u0000") },
       flows: read.flows.map(checkedUnit),
+      emptyFlows: read.emptyFlows.map(checkedUnit),
       definitions: read.definitions.map(checkedUnit),
       definitionFunctions: read.definitionFunctions.map(checkedUnit),
     };

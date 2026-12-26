@@ -1,9 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
+import { withTypes } from "../typecheck/compiledTypes";
 import { REFUSED_LOGIC, REFUSED_VALUE } from "./valueRefusals";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const STORES = `store hp = 5
 store flag = false
@@ -22,8 +25,15 @@ const GADGET = `define gadget {
 }
 `;
 
-const compiled = (blocks: string): SparkProgram =>
-  programCompiler({ [MAIN_URI]: `${STORES}${blocks}${SCENE}` }, { seedBuiltinsIntoStory: true }).compile().program;
+const projectOf = (blocks: string) =>
+  programCompiler({ [MAIN_URI]: `${STORES}${blocks}${SCENE}` }, { seedBuiltinsIntoStory: true });
+
+const compiled = (blocks: string): SparkProgram => projectOf(blocks).compile().program;
+
+const typed = async (blocks: string): Promise<SparkProgram> => {
+  const project = projectOf(blocks);
+  return (await withTypes(project.compiler, project.compile().program)).program;
+};
 
 const reports = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {})
@@ -153,9 +163,9 @@ override gadget.mine {
   expect(program.context!["gadget"]!["mine"].value).toEqual({ size: 3 });
 });
 
-test("a value of the wrong type is still reported as one", () => {
-  const program = compiled(`${GADGET}define gadget.mine {\n  value = "tall"\n}\n`);
-  expect(reports(program).map(({ message }) => message)).toEqual(["Cannot assign 'string' to 'number' property"]);
+test("a value of the wrong type is still reported as one", async () => {
+  const program = await typed(`${GADGET}define gadget.mine {\n  value = "tall"\n}\n`);
+  expect(reports(program).map(({ message }) => message)).toEqual(["Expected this to be 'number', but got 'string'"]);
   expect(program.context!["gadget"]!["mine"].value).toBe("tall");
 });
 
@@ -195,10 +205,10 @@ test.each([
   ["hp + * 2", 5],
   ["(1 2)", 1],
   ["10px", 0],
-])("`%s`, which has a syntax error, gets no type message and holds what the running story holds", (value, held) => {
-  const program = compiled(`${GADGET}define gadget.mine {\n  value = ${value}\n}\n`);
+])("`%s`, which has a syntax error, gets no type message and holds what the running story holds", async (value, held) => {
+  const program = await typed(`${GADGET}define gadget.mine {\n  value = ${value}\n}\n`);
   expect(reports(program).length).toBeGreaterThan(0);
-  expect(reports(program).map(({ message }) => message)).not.toContain("Cannot assign 'string' to 'number' property");
+  expect(reports(program).map(({ message }) => message)).not.toContainEqual(expect.stringMatching(/^(?:Cannot assign|Expected this to be) /));
   expect(program.context!["gadget"]!["mine"].value).toBe(held);
   expect(running(program, "gadget", "mine").value).toBe(held);
 });

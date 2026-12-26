@@ -25,6 +25,7 @@ import {
   type FastTierScripts,
 } from "./FastTierCopy";
 import type { OpaquePass } from "./OpaquePass";
+import type { BuiltinTypes } from "./opaque/definitionAnnotationTypes";
 import {
   lintGlobalNames,
   type GlobalNameLintsHost,
@@ -60,6 +61,7 @@ export interface ValidationStageHost {
   readonly documents: SparkdownDocumentRegistry;
   readonly config: SparkdownCompilerConfig;
   readonly preludeUri: string;
+  builtinTypes(): BuiltinTypes | undefined;
   inherit(base: any, override: any): any;
   lintBuiltinNames(): ReadonlySet<string>;
   builtinGlobalNames(): ReadonlySet<string>;
@@ -145,6 +147,7 @@ export class ProgramValidationStage {
   protected _activeVariableLiterals: VariableLiterals = new Map();
   protected _activeCensusEntries?: readonly string[];
   protected _activeMorphSources?: MorphSources;
+  protected _activeSession?: ValidationSession;
   protected readonly _morphIssues: (program: SparkProgram) => void;
 
   copyFastTierOverride?: (
@@ -214,10 +217,12 @@ export class ProgramValidationStage {
     const prevLiterals = this._activeVariableLiterals;
     const prevCensus = this._activeCensusEntries;
     const prevMorphSources = this._activeMorphSources;
+    const prevSession = this._activeSession;
     this._activeCommit = commit;
     this._activeVariableLiterals = plan.variableLiterals;
     this._activeCensusEntries = plan.censusEntries;
     this._activeMorphSources = plan.morphSources;
+    this._activeSession = plan.session;
 
     try {
       this._runner.finishRun(plan.session, {
@@ -238,6 +243,7 @@ export class ProgramValidationStage {
       });
     } finally {
       this._activeMorphSources = prevMorphSources;
+      this._activeSession = prevSession;
       this._activeCommit = prevCommit;
       this._activeVariableLiterals = prevLiterals;
       this._activeCensusEntries = prevCensus;
@@ -305,10 +311,10 @@ export class ProgramValidationStage {
         name: "reconcile",
         reconcile: (placed) => this.reconcile(program, placed, fastTier),
       },
-      opaque("typecheck-mode", "validateTypes", () => runTypeCheck(program)),
       opaque("synth-fields", "validateSynthFields", () =>
         checkSynthFields(this.synthFieldsHost, program),
       ),
+      opaque("typecheck-mode", "validateTypes", () => runTypeCheck(program)),
     ];
   }
 
@@ -404,7 +410,9 @@ export class ProgramValidationStage {
       censusEntries: this._activeCensusEntries,
       globalFunctionsOf: (uri) => this._host.globalFunctionsOf(uri, this._runner.work),
       preludeUri: this._host.preludeUri,
+      builtinTypes: () => this._host.builtinTypes(),
       definitions: this._host.config.definitions,
+      inputs: this._activeSession?.inputs,
       profilerId: this._profilerId,
     };
   }

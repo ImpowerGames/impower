@@ -17,10 +17,12 @@ const char* const kAnyValueName = "\x01" "any";
 const char* const kStringValueName = "\x01" "string";
 const char* const kStoryTextValueName = "\x01" "StoryText";
 const char* const kMakeName = "\x01" "make";
+const char* const kValueName = "\x01" "value";
+const char* const kAnnotationMark = "\x04";
 
 namespace {
 
-constexpr std::uint32_t kFormat = 2;
+constexpr std::uint32_t kFormat = 3;
 
 enum class Tag : std::uint32_t {
     Absent,
@@ -285,16 +287,26 @@ private:
         AstExprGroup* value = sparkdownValue(where, kAnyValueName);
         AstExpr* any = value->expr;
         AstName name = source->names->getOrAdd(kMakeName);
-        AstExpr* made = a.alloc<AstExprIndexName>(where, required<AstExpr>(), name, where, where.begin, '.');
+        AstExpr* definition = required<AstExpr>();
+        AstExpr* made = a.alloc<AstExprIndexName>(where, definition, name, where, where.begin, '.');
+        AstExpr* typed = definition->is<AstExprGlobal>() ? made : definition;
+        AstExpr* root = definition;
+        while (auto path = root->as<AstExprIndexName>()) root = path->expr;
+        auto kind = root->as<AstExprGlobal>();
         const AstArray<AstExpr*> args = any->as<AstExprCall>()->args;
         if (args.size > 0) {
-            std::vector<AstExprTable::Item> items;
-            for (AstExpr* arg : args) items.push_back({AstExprTable::Item::Kind::List, nullptr, arg});
-            AstExpr* key = a.alloc<AstExprConstantString>(where, AstArray<char>{const_cast<char*>(name.value), std::strlen(name.value)}, AstExprConstantString::QuoteStyle::QuotedSimple);
-            items.push_back({AstExprTable::Item::Kind::Record, key, made});
-            made = a.alloc<AstExprIndexName>(where, a.alloc<AstExprTable>(where, copy(items)), name, where, where.begin, '.');
+            auto withArguments = [&](AstExpr* result) {
+                std::vector<AstExprTable::Item> items;
+                for (AstExpr* arg : args) items.push_back({AstExprTable::Item::Kind::List, nullptr, arg});
+                AstExpr* key = a.alloc<AstExprConstantString>(where, AstArray<char>{const_cast<char*>(name.value), std::strlen(name.value)}, AstExprConstantString::QuoteStyle::QuotedSimple);
+                items.push_back({AstExprTable::Item::Kind::Record, key, result});
+                return a.alloc<AstExprIndexName>(where, a.alloc<AstExprTable>(where, copy(items)), name, where, where.begin, '.');
+            };
+            const bool isMade = typed == made;
+            made = withArguments(made);
+            typed = isMade ? made : withArguments(typed);
         }
-        reading.newValues.push_back({value, any, made});
+        reading.newValues.push_back({value, any, made, typed, kind ? kind->name.value : nullptr});
         return value;
     }
     void findUnfollowed() {
@@ -333,17 +345,24 @@ private:
         std::uint32_t count = number();
         if (count == 0) return;
         const AstArray<AstStat*> own = block->body;
-        std::vector<AstStat*> all;
+        std::vector<AstStat*> all, reads;
         std::size_t next = 0;
+        auto addOwn = [&](std::size_t end) {
+            for (; next < end; ++next) {
+                all.push_back(own.data[next]);
+                reads.push_back(own.data[next]);
+            }
+        };
         for (std::uint32_t i = 0; i < count; ++i) {
             std::size_t before = number();
             if (before < next || before > own.size) fail("Invalid unit AST story statement");
-            while (next < before) all.push_back(own.data[next++]);
+            addOwn(before);
             AstExpr* expr = node<AstExpr>();
             all.push_back(expr ? source->allocator->alloc<AstStatExpr>(expr->location, expr) : forgottenLocals());
+            if (expr && flag()) reads.push_back(all.back());
         }
-        while (next < own.size) all.push_back(own.data[next++]);
-        reading.storyBlocks.push_back({block, own, copy(all)});
+        addOwn(own.size);
+        reading.storyBlocks.push_back({block, own, copy(all), copy(reads)});
     }
 
     AstNode* read() {
@@ -689,6 +708,18 @@ ReadForDefinitions::~ReadForDefinitions() {
     for (const NewValue& value : reading.newValues) value.value->expr = value.any;
     for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.own;
     for (const ReturnsAny& result : reading.unfollowed) result.function->returnAnnotation = nullptr;
+}
+
+ReadForTypes::ReadForTypes(const DefinitionReading& reading, const std::set<std::string>& kinds)
+    : reading(reading) {
+    for (const NewValue& value : reading.newValues)
+        if (value.kind && kinds.count(value.kind)) value.value->expr = value.typed;
+    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.withReads;
+}
+
+ReadForTypes::~ReadForTypes() {
+    for (const NewValue& value : reading.newValues) value.value->expr = value.any;
+    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.own;
 }
 
 bool KnownValues::visit(AstStatLocal* node) {

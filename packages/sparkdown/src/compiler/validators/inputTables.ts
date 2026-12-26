@@ -77,6 +77,11 @@ export const PROGRAM_FILE: InputTable<string, boolean> = {
   input: (src, inputs) => own(inputs.files, src) !== undefined,
 };
 
+export const BUILTIN_DEFINITIONS: InputTable<string, object | undefined> = {
+  name: "builtinDefinitions",
+  input: (type, inputs) => own(inputs.builtinContext, type) as object | undefined,
+};
+
 export const BUILTIN_ENTRY: InputTable<readonly [type: string, name: string], boolean> = {
   name: "builtinEntry",
   input: ([type, name], inputs) => own(own(inputs.builtinContext, type) as object | undefined, name) !== undefined,

@@ -36,6 +36,7 @@ export interface AnalysisDocumentInput {
   mode: TypecheckModeName;
   cache?: LuauDocumentCache;
   definitionReads?: DefinitionReads;
+  declares?: LuauUnit;
 }
 
 export interface AnalyzedDocument {
@@ -91,18 +92,21 @@ interface PlacedDocument {
 
 const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 
-export function unitsToCheck({ uri, text, tree, cache, definitionReads }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
+export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
+  if (declares) return { units: [declares], isFile: false };
   const read = checkingUnits(uri, text, tree, cache);
   if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
+  const storyOf = (unit: LuauUnit) => definitionReads?.story.get(unit.root.body.at(-1)!);
   const withStory = (unit: LuauUnit): LuauUnit => {
-    const story = definitionReads?.story.get(unit.root.body.at(-1)!);
+    const story = storyOf(unit);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
-  return { units: [read.prelude, ...read.flows.map(withStory), ...read.definitions.map(withStory), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
+  const flows = [...read.flows, ...read.emptyFlows.filter(storyOf)];
+  return { units: [read.prelude, ...flows.map(withStory), ...read.definitions.map(withStory), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
-  if (unit.kind === "definition") return documentMode === "nocheck" ? documentMode : "strict";
+  if (unit.kind === "definition" || unit.kind === "definitionValue") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:
       return "strict";
@@ -135,7 +139,7 @@ function readDocument(input: AnalysisDocumentInput): ReadDocument {
 const checkedUnits = (read: readonly ReadDocument[]): LuauUnit[] =>
   read.flatMap(({ input, units }) => units.filter((unit) => unitMode(unit, input.mode) !== "nocheck"));
 
-const SEES_PRELUDE: ReadonlySet<LuauUnit["kind"]> = new Set(["flow", "definition", "definitionFunction"]);
+const SEES_PRELUDE: ReadonlySet<LuauUnit["kind"]> = new Set(["flow", "definition", "definitionFunction", "definitionValue"]);
 
 function takeMatches(units: readonly LuauUnit[], before: readonly PlacedUnit[]): (PlacedUnit | undefined)[] {
   const byKind = new Map<LuauUnit["kind"], Map<string, PlacedUnit[]>>();
@@ -308,6 +312,7 @@ export class SparkdownAnalysis {
       const failure = failures.get(unit);
       if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
       for (const { range, kind, message, unknownGlobal } of diagnostics) {
+        if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
         published.add(unit, {
           begin: range.start,
           end: range.end,

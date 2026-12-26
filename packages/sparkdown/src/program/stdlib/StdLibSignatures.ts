@@ -59,6 +59,12 @@ export const STDLIB_ALIAS_NAMES: ReadonlySet<string> = new Set(
   ),
 );
 
+export const INK_BUILTIN_NAMES: ReadonlySet<string> = new Set(
+  Object.values(DEFINITION.inkAliases).flatMap((aliases) =>
+    Object.values(aliases).map(({ target }) => target),
+  ),
+);
+
 const STDLIB_NAMESPACES: ReadonlySet<string> = new Set(
   [...STDLIB_SIGNATURES.keys()].flatMap((name) => {
     const segments = name.split(".");

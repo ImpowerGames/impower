@@ -133,7 +133,7 @@ describe("incremental type checking in the TypeScript checker", () => {
     const { warm, cold, stats } = session.edit("local total: number = count + 1", "local total: string = count + 1");
     expect(warm).toEqual(cold);
     expect(warm.warnings).toEqual(["17:24-17:33 TypeMismatch: Expected this to be 'string', but got 'number'"]);
-    expect(stats).toEqual({ checked: 1, reused: 2 });
+    expect(stats).toEqual({ checked: 1, reused: 3 });
 
     const back = session.edit("local total: string = count + 1", "local total: number = count + 1");
     expect(back.warm).toEqual(back.cold);
@@ -150,19 +150,19 @@ describe("incremental type checking in the TypeScript checker", () => {
     const first = session.edit("  Alpha stretches.\n", "  Alpha stretches, then yawns.\n  Somebody knocks.\n");
     expect(first.warm).toEqual(first.cold);
     expect(first.warm.warnings).toEqual(["14:24-14:38 TypeMismatch: Expected this to be 'number', but got 'string'"]);
-    expect(first.stats).toEqual({ checked: 0, reused: 3 });
+    expect(first.stats).toEqual({ checked: 0, reused: 4 });
 
     const back = session.edit("  Alpha stretches, then yawns.\n  Somebody knocks.\n", "  Nobody comes.\n");
     expect(back.warm).toEqual(back.cold);
     expect(back.warm.warnings).toEqual(["13:24-13:38 TypeMismatch: Expected this to be 'number', but got 'string'"]);
-    expect(back.stats).toEqual({ checked: 0, reused: 3 });
+    expect(back.stats).toEqual({ checked: 0, reused: 4 });
   });
 
   test("an edit to a comment in a scene's Luau reuses the scene", () => {
     const session = new Session(BASE.replace("  & count = count + 1\n", "  & count = count + 1 -- one more visit\n"));
     const { warm, cold, stats } = session.edit("-- one more visit", "-- one more visit to the alpha room");
     expect(warm).toEqual(cold);
-    expect(stats).toEqual({ checked: 0, reused: 3 });
+    expect(stats).toEqual({ checked: 0, reused: 4 });
   });
 
   test("lines added after a .luau file's last token move its end-of-input error, as a cold check places it", () => {
@@ -191,7 +191,7 @@ describe("incremental type checking in the TypeScript checker", () => {
     const session = new Session(BASE);
     const { warm, cold, stats } = session.edit("Alpha looks around.", "Alpha looks around, then leaves.\n  Beta waves.");
     expect(warm).toEqual(cold);
-    expect(stats).toEqual({ checked: 0, reused: 3 });
+    expect(stats).toEqual({ checked: 0, reused: 4 });
   });
 
   test("adding and removing a declaration", () => {
@@ -199,7 +199,7 @@ describe("incremental type checking in the TypeScript checker", () => {
     let step = session.edit("local count: number = 0\n", "local count: number = 0\nlocal bonus: string = 1\n");
     expect(step.warm).toEqual(step.cold);
     expect(step.warm.warnings).toEqual(["5:22-5:23 TypeMismatch: Expected this to be 'string', but got 'number'"]);
-    expect(step.stats).toEqual({ checked: 3, reused: 0 });
+    expect(step.stats).toEqual({ checked: 3, reused: 1 });
     step = session.edit("local bonus: string = 1\n", "");
     expect(step.warm).toEqual(step.cold);
     expect(step.warm.warnings).toEqual([]);
@@ -207,7 +207,7 @@ describe("incremental type checking in the TypeScript checker", () => {
     step = session.edit('  local label: string = greet("Alpha")\n', '  local label: string = greet("Alpha")\n  local extra: boolean = label\n');
     expect(step.warm).toEqual(step.cold);
     expect(step.warm.warnings).toEqual(["13:25-13:30 TypeMismatch: Expected this to be 'boolean', but got 'string'"]);
-    expect(step.stats).toEqual({ checked: 1, reused: 2 });
+    expect(step.stats).toEqual({ checked: 1, reused: 3 });
     step = session.edit("  local extra: boolean = label\n", "");
     expect(step.warm).toEqual(step.cold);
     expect(step.warm.warnings).toEqual([]);
@@ -221,11 +221,11 @@ describe("incremental type checking in the TypeScript checker", () => {
       "12:30-12:37 TypeMismatch: Expected this to be 'number', but got 'string'",
       "18:29-18:35 TypeMismatch: Expected this to be 'number', but got 'string'",
     ]);
-    expect(stats).toEqual({ checked: 3, reused: 0 });
+    expect(stats).toEqual({ checked: 3, reused: 1 });
 
     const body = session.edit('  return "Hi " .. name', '  return "Hello " .. tostring(name)');
     expect(body.warm).toEqual(body.cold);
-    expect(body.stats).toEqual({ checked: 1, reused: 2 });
+    expect(body.stats).toEqual({ checked: 1, reused: 3 });
   });
 
   test("typing inside a function body reuses scenes without hiding a new prelude warning", () => {
@@ -233,11 +233,11 @@ describe("incremental type checking in the TypeScript checker", () => {
     const step = session.edit('return "Hi " .. name', 'return 42');
     expect(step.warm).toEqual(step.cold);
     expect(step.warm.warnings).toEqual(["7:9-7:11 TypeMismatch: Expected this to be 'string', but got 'number'"]);
-    expect(step.stats).toEqual({ checked: 1, reused: 2 });
+    expect(step.stats).toEqual({ checked: 1, reused: 3 });
     const back = session.edit('return 42', 'return "Hello " .. name');
     expect(back.warm).toEqual(back.cold);
     expect(back.warm.warnings).toEqual([]);
-    expect(back.stats).toEqual({ checked: 1, reused: 2 });
+    expect(back.stats).toEqual({ checked: 1, reused: 3 });
   });
 
   test("swapping a prelude type between two aliases of the same shape checks the flows that use it again", () => {
@@ -246,12 +246,12 @@ describe("incremental type checking in the TypeScript checker", () => {
     let step = value.edit("local item: A", "local item: B");
     expect(step.warm).toEqual(step.cold);
     expect(step.warm.warnings).toEqual(["9:24-9:28 TypeMismatch: Expected this to be 'string', but got 'B'"]);
-    expect(step.stats).toEqual({ checked: 2, reused: 0 });
+    expect(step.stats).toEqual({ checked: 2, reused: 1 });
     const defaults = new Session(`${aliases}type Box<T = A> = T\n\nscene alpha\n  local item: Box = { value = 1 }\n  local wrong: string = item\nend\n`);
     step = defaults.edit("T = A", "T = B");
     expect(step.warm).toEqual(step.cold);
     expect(step.warm.warnings).toEqual(["10:24-10:28 TypeMismatch: Expected this to be 'string', but got 'B'"]);
-    expect(step.stats).toEqual({ checked: 2, reused: 0 });
+    expect(step.stats).toEqual({ checked: 2, reused: 1 });
   });
 
   test("changing a type alias checks the flows that use it again", () => {
@@ -259,7 +259,7 @@ describe("incremental type checking in the TypeScript checker", () => {
     const { warm, cold, stats } = session.edit("type Score = number", "type Score = string");
     expect(warm).toEqual(cold);
     expect(warm.warnings).toEqual(["7:23-7:24 TypeMismatch: Expected this to be 'string', but got 'number'"]);
-    expect(stats).toEqual({ checked: 2, reused: 0 });
+    expect(stats).toEqual({ checked: 2, reused: 1 });
   });
 
   test("changing only a type alias parameter's default checks the flows that use it again", () => {
@@ -267,7 +267,7 @@ describe("incremental type checking in the TypeScript checker", () => {
     const { warm, cold, stats } = session.edit("T = number", "T = string");
     expect(warm).toEqual(cold);
     expect(warm.warnings).toEqual(["7:21-7:22 TypeMismatch: Expected this to be 'string', but got 'number'"]);
-    expect(stats).toEqual({ checked: 2, reused: 0 });
+    expect(stats).toEqual({ checked: 2, reused: 1 });
   });
 
   test("changing the end of a type alias default longer than a message prints checks the flows that use it again", () => {
@@ -278,7 +278,7 @@ describe("incremental type checking in the TypeScript checker", () => {
     const { warm, cold, stats } = session.edit("z: number", "z: string");
     expect(warm).toEqual(cold);
     expect(warm.warnings).toEqual(["8:24-8:30 TypeMismatch: Expected this to be 'number', but got 'string'"]);
-    expect(stats).toEqual({ checked: 2, reused: 0 });
+    expect(stats).toEqual({ checked: 2, reused: 1 });
   });
 });
 
