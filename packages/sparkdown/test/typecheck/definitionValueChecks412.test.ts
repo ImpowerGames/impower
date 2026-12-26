@@ -236,12 +236,12 @@ describe("edits in a scene and of its `end` (I-412)", { timeout: LIMIT }, () => 
       expect(warm).toEqual(await reports(now));
       return warm;
     };
-    const typed = [wrong('"dull"', "number", "string"), wrong('"a"', "number", "string"), wrong('"b"', "number", "string")];
+    const called = (value: string) => `${value}: the function 'math.abs' expects to get a number as its 1st argument, but is being given a string`;
     const first = await step();
-    expect(first).toEqual(expect.arrayContaining(typed));
+    expect(first).toEqual([called('"a"'), called('"b"'), "nmae: Key `nmae` not found in table `axe`. Did you mean `name`?", wrong('"dull"', "number", "string")]);
     expect(await step("Last line.", "Last lines.")).toEqual(first);
-    expect(await step("{n}", "{n + true}")).not.toEqual(first);
-    expect(await step("{n + true}", "{n}")).toEqual(first);
+    expect(await step("{n}", '{math.abs("c")}')).toContain(called('"c"'));
+    expect(await step('{math.abs("c")}', "{n}")).toEqual(first);
     await step("Last lines.\nend\n", "Last lines.\n");
     await step("{n}", "{n}!");
     await step('"dull"', '"blunt"');
