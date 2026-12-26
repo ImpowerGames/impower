@@ -1,3 +1,4 @@
+import { LABEL_CLASH } from "../compiler/story/unsupportedConstructMessage";
 import { createProgramTable, reseedProgramTable, type ProgramTable } from "./ProgramTable";
 import {
   alternatorSourceOf,
@@ -929,7 +930,7 @@ export class ChunkStore {
     const clash = definitions.clash ? labelClash(root, flows, symbols) : undefined;
     if (clash) {
       return {
-        unsupported: { construct: "a label named as another", ...clash },
+        unsupported: { construct: LABEL_CLASH, ...clash },
         coverage,
         declarationsChanged: true,
       };

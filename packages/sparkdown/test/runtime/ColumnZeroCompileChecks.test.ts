@@ -25,7 +25,7 @@ end
     const errors = diagnoseDetailed(source).filter((d) => d.severity === 1);
     expect(errors.map((d) => [d.message, d.range])).toEqual([
       [
-        "next must be called as a function: ~ next()",
+        "A function can't be diverted to: call `next` instead, as `& next()` on a line of its own or `{next()}` in a line.",
         { start: { line: 1, character: 5 }, end: { line: 1, character: 9 } },
       ],
     ]);
@@ -80,17 +80,16 @@ end
     expect(ctx.story.ContinueMaximally()).toBe("3\n");
   });
 
-  test("any other repeated name is an error", (context) => {
+  test("any other repeated name holds the last argument", (context) => {
     const ctx = makeRuntimeStoryFromSource(`function f(a, a)
   return a
 end
 
 scene start
-  Hello.
+  {f(1, 2)}
 end
 `, context);
-    expect(ctx.errorMessages).toEqual([
-      "Multiple arguments with the same name: `a`",
-    ]);
+    expect(ctx.errorMessages).toEqual([]);
+    expect(ctx.story.ContinueMaximally()).toBe("2\n");
   });
 });

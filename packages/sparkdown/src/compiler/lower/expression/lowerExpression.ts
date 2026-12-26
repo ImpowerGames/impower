@@ -596,18 +596,18 @@ function lowerCall(
       args,
     );
   }
+  const called = new Identifier(name);
+  const { from, to } = rangeOf(func.location, ctx);
+  called.debugMetadata = buildDebugMetadata(from, to, ctx);
   const functionCall = makeGlobalFunctionCall(
-    new Identifier(name),
+    called,
     args,
     rangeOf(call.location, ctx),
     ctx,
     callPaths === "some",
   );
   functionCall.proxyDivert.argumentsMalformed = call.malformed;
-  if (ctx.outsideStatements) {
-    const { from, to } = rangeOf(func.location, ctx);
-    functionCall.proxyDivert.uncheckedCalleeAt = buildDebugMetadata(from, to, ctx);
-  }
+  functionCall.proxyDivert.checksCallee = !!ctx.outsideStatements;
   return functionCall;
 }
 
@@ -667,7 +667,7 @@ function resolveStdlibMethodCall(
   }
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
-    const builtinCall = new FunctionCall(new Identifier(builtin), args);
+    const builtinCall = new FunctionCall(astIdentifier({ name: builtin, location: func.location }, ctx), args);
     builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
     builtinCall.mayReadLocal = hidingPaths === "some";
     builtinCall.isColonCall = isColonForm;
@@ -743,7 +743,9 @@ function lowerMethodCall(
   }
 
   const native = isColonForm ? builtinMethodNative(methodName) : null;
-  if (native) return new FunctionCall(new Identifier(native), [receiver, ...args]);
+  if (native) {
+    return new FunctionCall(astIdentifier({ name: native, location: func.indexLocation }, ctx), [receiver, ...args]);
+  }
 
   const key = new StringExpression([new Text(methodName)]);
   if (isColonForm) {
@@ -792,15 +794,13 @@ function coerceFunctionCallShorthand(
         );
       }
       const functionCall = makeGlobalFunctionCall(
-        new Identifier(nameStr),
+        path[0],
         [],
         range,
         ctx,
         callPaths === "some",
       );
-      if (ctx.outsideStatements) {
-        functionCall.proxyDivert.uncheckedCalleeAt = path[0].debugMetadata;
-      }
+      functionCall.proxyDivert.checksCallee = !!ctx.outsideStatements;
       return functionCall;
     }
     return new CallValueExpression(expr, []);
