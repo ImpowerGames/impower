@@ -138,6 +138,8 @@ const nameNode = getDescendent("LuauFunctionName", funcDefNode);
 
 There are also `getDescendents` (plural, returns array), `getDescendentInsideParent` (bounded search), and `getNodesInsideParent`. They're in the same `utils/` directory.
 
+To step from one statement of the script to the next, use `nodeAfter`, `nodeBefore` and the other functions of `syntax/cstTraversal.ts`, and `topLevelNodes` for the whole list. A scene or a branch is one node of the tree, so a raw `nextSibling` stops at the edge of its body and lands on the block itself from outside; these functions step over the block's own nodes to its header, its statements and its `end`. A lint rule refuses a raw read of the root.
+
 ### 5.0 Always type nodes as `GrammarSyntaxNode<SparkdownNodeName>`
 
 The base `SyntaxNode` from `@lezer/common` types its `.name` field as `string`. That means a typo like `getDescendent("LuauFunctinName", node)` (note the missing `o`) compiles fine and silently returns `null` at runtime — and you spend an afternoon wondering why your lowerer doesn't see the name node.

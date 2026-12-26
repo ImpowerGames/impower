@@ -1,96 +1,101 @@
 sparkdown [0..82]
- ├─ Scene [0..11]
- │   ├─ Scene_begin [0..6]
- │   │   ├─ Scene_begin_c1 0
- │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ Scene_begin_c2 [0..5]
- │   │   │   └─ SceneKeyword [0..5]: "scene"
- │   │   └─ Scene_begin_c3 [5..6]
- │   │       └─ RequiredWhitespace [5..6]: " "
- │   ├─ Scene_content [6..11]
- │   │   └─ SceneWithoutParametersDeclaration [6..11]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
- │   │       │   └─ SceneDeclarationName [6..11]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 11
- │   └─ Scene_end 11
- ├─ Newline [11..12]: "\n"
- ├─ LuauSparkdownChooseBlock [12..77]
- │   ├─ LuauSparkdownChooseBlock_begin [12..20]
- │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [12..14]
- │   │   │   └─ OptionalWhitespace [12..14]: "  "
- │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [14..20]
- │   │   │   └─ LuauChooseKeyword [14..20]: "choose"
- │   │   └─ LuauSparkdownChooseBlock_begin_c3 20
- │   │       └─ LuauSparkdownChooseBlock_begin_c3 20
- │   │           └─ OptionalWhitespace 20
- │   ├─ LuauSparkdownChooseBlock_content [20..72]
- │   │   ├─ Newline [20..21]: "\n"
- │   │   ├─ Choice [21..56]
- │   │   │   ├─ Choice_begin [21..37]
- │   │   │   │   ├─ Choice_begin_c1 [21..25]
- │   │   │   │   │   └─ OptionalWhitespace [21..25]: "    "
- │   │   │   │   ├─ Choice_begin_c2 [25..27]
- │   │   │   │   │   └─ ChoiceMark [25..27]: "* "
- │   │   │   │   ├─ Choice_begin_c3 [27..36]
- │   │   │   │   │   └─ Label [27..36]
- │   │   │   │   │       ├─ Label_c1 [27..28]
- │   │   │   │   │       │   └─ LabelBeginMark [27..28]: "("
- │   │   │   │   │       ├─ Label_c2 28
- │   │   │   │   │       ├─ Label_c3 [28..35]
- │   │   │   │   │       │   └─ LabelDeclarationName [28..35]: "has_key"
- │   │   │   │   │       ├─ Label_c4 35
- │   │   │   │   │       ├─ Label_c5 [35..36]
- │   │   │   │   │       │   └─ LabelEndMark [35..36]: ")"
- │   │   │   │   │       └─ Label_c6 36
- │   │   │   │   │           └─ Label_c6 36
- │   │   │   │   │               └─ OptionalWhitespace 36
- │   │   │   │   └─ Choice_begin_c4 [36..37]
- │   │   │   │       └─ Newline [36..37]: "\n"
- │   │   │   ├─ Choice_content [37..56]
- │   │   │   │   └─ ChoiceStartText [37..56]
- │   │   │   │       ├─ ChoiceStartText_begin 37
- │   │   │   │       ├─ ChoiceStartText_content [37..56]
- │   │   │   │       │   ├─ ChoiceStartTextContent [37..45]
- │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [37..45]
- │   │   │   │       │   │       ├─ Space [37..38]: " "
- │   │   │   │       │   │       ├─ Space [38..39]: " "
- │   │   │   │       │   │       ├─ Space [39..40]: " "
- │   │   │   │       │   │       ├─ Space [40..41]: " "
- │   │   │   │       │   │       └─ Word [41..45]: "Next"
- │   │   │   │       │   ├─ ChoiceSpanMarkText [45..46]: "-"
- │   │   │   │       │   └─ ChoiceStartTextContent [46..56]
- │   │   │   │       │       └─ ChoiceStartTextContent_c1 [46..56]
- │   │   │   │       │           ├─ Word [46..50]: "line"
- │   │   │   │       │           ├─ Space [50..51]: " "
- │   │   │   │       │           └─ Word [51..56]: "label"
- │   │   │   │       └─ ChoiceStartText_end 56
- │   │   │   └─ Choice_end 56
- │   │   ├─ Newline [56..57]: "\n"
- │   │   ├─ Choice [57..71]
- │   │   │   ├─ Choice_begin [57..63]
- │   │   │   │   ├─ Choice_begin_c1 [57..61]
- │   │   │   │   │   └─ OptionalWhitespace [57..61]: "    "
- │   │   │   │   ├─ Choice_begin_c2 [61..63]
- │   │   │   │   │   └─ ChoiceMark [61..63]: "* "
- │   │   │   │   ├─ Choice_begin_c3 63
- │   │   │   │   └─ Choice_begin_c4 63
- │   │   │   ├─ Choice_content [63..71]
- │   │   │   │   └─ ChoiceStartText [63..71]
- │   │   │   │       ├─ ChoiceStartText_begin 63
- │   │   │   │       ├─ ChoiceStartText_content [63..71]
- │   │   │   │       │   └─ ChoiceStartTextContent [63..71]
- │   │   │   │       │       └─ ChoiceStartTextContent_c1 [63..71]
- │   │   │   │       │           └─ Word [63..71]: "Fallback"
- │   │   │   │       └─ ChoiceStartText_end 71
- │   │   │   └─ Choice_end 71
- │   │   └─ Newline [71..72]: "\n"
- │   └─ LuauSparkdownChooseBlock_end [72..77]
- │       ├─ LuauSparkdownChooseBlock_end_c1 [72..74]
- │       │   └─ LuauSparkdownChooseBlock_end_c1 [72..74]
- │       │       └─ OptionalWhitespace [72..74]: "  "
- │       ├─ LuauSparkdownChooseBlock_end_c2 [74..77]
- │       │   └─ LuauEndKeyword [74..77]: "end"
- │       └─ LuauSparkdownChooseBlock_end_c3 77
- ├─ Newline [77..78]: "\n"
- ├─ LuauEndKeyword [78..81]: "end"
+ ├─ SceneBlock [0..81]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..78]
+ │   │   ├─ Scene [0..11]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..11]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │   │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   │   │   └─ Scene_end 11
+ │   │   ├─ Newline [11..12]: "\n"
+ │   │   ├─ LuauSparkdownChooseBlock [12..77]
+ │   │   │   ├─ LuauSparkdownChooseBlock_begin [12..20]
+ │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [12..14]
+ │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [14..20]
+ │   │   │   │   │   └─ LuauChooseKeyword [14..20]: "choose"
+ │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 20
+ │   │   │   │       └─ LuauSparkdownChooseBlock_begin_c3 20
+ │   │   │   │           └─ OptionalWhitespace 20
+ │   │   │   ├─ LuauSparkdownChooseBlock_content [20..72]
+ │   │   │   │   ├─ Newline [20..21]: "\n"
+ │   │   │   │   ├─ Choice [21..56]
+ │   │   │   │   │   ├─ Choice_begin [21..37]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [21..25]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [21..25]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [25..27]
+ │   │   │   │   │   │   │   └─ ChoiceMark [25..27]: "* "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 [27..36]
+ │   │   │   │   │   │   │   └─ Label [27..36]
+ │   │   │   │   │   │   │       ├─ Label_c1 [27..28]
+ │   │   │   │   │   │   │       │   └─ LabelBeginMark [27..28]: "("
+ │   │   │   │   │   │   │       ├─ Label_c2 28
+ │   │   │   │   │   │   │       ├─ Label_c3 [28..35]
+ │   │   │   │   │   │   │       │   └─ LabelDeclarationName [28..35]: "has_key"
+ │   │   │   │   │   │   │       ├─ Label_c4 35
+ │   │   │   │   │   │   │       ├─ Label_c5 [35..36]
+ │   │   │   │   │   │   │       │   └─ LabelEndMark [35..36]: ")"
+ │   │   │   │   │   │   │       └─ Label_c6 36
+ │   │   │   │   │   │   │           └─ Label_c6 36
+ │   │   │   │   │   │   │               └─ OptionalWhitespace 36
+ │   │   │   │   │   │   └─ Choice_begin_c4 [36..37]
+ │   │   │   │   │   │       └─ Newline [36..37]: "\n"
+ │   │   │   │   │   ├─ Choice_content [37..56]
+ │   │   │   │   │   │   └─ ChoiceStartText [37..56]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 37
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [37..56]
+ │   │   │   │   │   │       │   ├─ ChoiceStartTextContent [37..45]
+ │   │   │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [37..45]
+ │   │   │   │   │   │       │   │       ├─ Space [37..38]: " "
+ │   │   │   │   │   │       │   │       ├─ Space [38..39]: " "
+ │   │   │   │   │   │       │   │       ├─ Space [39..40]: " "
+ │   │   │   │   │   │       │   │       ├─ Space [40..41]: " "
+ │   │   │   │   │   │       │   │       └─ Word [41..45]: "Next"
+ │   │   │   │   │   │       │   ├─ ChoiceSpanMarkText [45..46]: "-"
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [46..56]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [46..56]
+ │   │   │   │   │   │       │           ├─ Word [46..50]: "line"
+ │   │   │   │   │   │       │           ├─ Space [50..51]: " "
+ │   │   │   │   │   │       │           └─ Word [51..56]: "label"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 56
+ │   │   │   │   │   └─ Choice_end 56
+ │   │   │   │   ├─ Newline [56..57]: "\n"
+ │   │   │   │   ├─ Choice [57..71]
+ │   │   │   │   │   ├─ Choice_begin [57..63]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [57..61]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [57..61]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [61..63]
+ │   │   │   │   │   │   │   └─ ChoiceMark [61..63]: "* "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 63
+ │   │   │   │   │   │   └─ Choice_begin_c4 63
+ │   │   │   │   │   ├─ Choice_content [63..71]
+ │   │   │   │   │   │   └─ ChoiceStartText [63..71]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 63
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [63..71]
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [63..71]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [63..71]
+ │   │   │   │   │   │       │           └─ Word [63..71]: "Fallback"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 71
+ │   │   │   │   │   └─ Choice_end 71
+ │   │   │   │   └─ Newline [71..72]: "\n"
+ │   │   │   └─ LuauSparkdownChooseBlock_end [72..77]
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [72..74]
+ │   │   │       │   └─ LuauSparkdownChooseBlock_end_c1 [72..74]
+ │   │   │       │       └─ OptionalWhitespace [72..74]: "  "
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [74..77]
+ │   │   │       │   └─ LuauEndKeyword [74..77]: "end"
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c3 77
+ │   │   └─ Newline [77..78]: "\n"
+ │   └─ SceneBlock_end [78..81]
+ │       └─ SceneBlock_end_c1 [78..81]
+ │           └─ LuauEndKeyword [78..81]: "end"
  └─ Newline [81..82]: "\n"
