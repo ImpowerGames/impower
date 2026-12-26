@@ -22,6 +22,8 @@ const IGNORABLE_SIBLINGS: ReadonlySet<string> = nodeNameSet([
   "EndOfLine",
   "Annotation",
   "LuauComment",
+  "SparkdownLineComment",
+  "SparkdownBlockComment",
 ]);
 
 const REACHABLE_AGAIN_AT: ReadonlySet<string> = nodeNameSet([
