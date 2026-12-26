@@ -294,6 +294,118 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     expect(await answer).toEqual({ status: "outdated" });
   }, LIMIT);
 
+  describe("in every script of a project (I-596)", () => {
+    const ALONE = "file:///project/alone.sd";
+    const RENAMED = "file:///project/renamed.sd";
+    const typed = (field: string, name = "start") => scene(`local place = { ${field} = 1 }`, "& place.").replace("start", name);
+    const LUAU_PLACE = { line: 2, character: 6 };
+    const listed = async (workspace: TypedWorkspace, uri: string, place = PLACE) => {
+      const answer = await quietly(() => workspace.completionsAt(uri, place));
+      return answer.status === "ok" ? answer.entries.map(({ name }) => name) : answer.status;
+    };
+    const lists = (workspace: TypedWorkspace, uri: string, names: string[], place = PLACE) =>
+      vi.waitFor(async () => expect(await listed(workspace, uri, place)).toEqual(names), WAIT);
+    const openToo = (workspace: TypedWorkspace, uri: string, text: string) =>
+      quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text } }));
+
+    it("answers in a script beside `main.sd` when it is opened, edited, and when only `main.sd` is edited", async () => {
+      const main = typed("size");
+      const workspace = await open({ [MAIN]: main, [SECOND]: typed("count", "second") }, SECOND);
+      await lists(workspace, SECOND, ["count"]);
+      await type(workspace, 2, 4, "score", SECOND, [18, 23]);
+      await lists(workspace, SECOND, ["score"]);
+      await openToo(workspace, MAIN, main);
+      await type(workspace, 2, 4, "length", MAIN, [18, 22]);
+      await lists(workspace, MAIN, ["length"]);
+      await lists(workspace, SECOND, ["score"]);
+    }, LIMIT);
+
+    it("answers in a script that is opened after the first check", async () => {
+      const second = typed("count", "second");
+      const workspace = await open({ [MAIN]: typed("size"), [SECOND]: second });
+      await lists(workspace, MAIN, ["size"]);
+      await openToo(workspace, SECOND, second);
+      await lists(workspace, SECOND, ["count"]);
+    }, LIMIT);
+
+    it("answers in a script that has no `main.sd`", async () => {
+      const workspace = await open({ [ALONE]: typed("size") }, ALONE);
+      await lists(workspace, ALONE, ["size"]);
+      await type(workspace, 2, 4, "name", ALONE, [18, 22]);
+      await lists(workspace, ALONE, ["name"]);
+    }, LIMIT);
+
+    it.each<[string, Record<string, string>]>([
+      ["without a `main.sd`", {}],
+      ["that no script reads", { [MAIN]: typed("count") }],
+      ["that a script reads", { [MAIN]: 'run "tools"\n' }],
+    ])("answers in a Luau file %s, also for the letter just typed", async (_name, others) => {
+      const text = "--!strict\nlocal place = { size = 1 }\nplace.\n";
+      const workspace = await open({ ...others, [TOOLS]: text }, TOOLS);
+      const typeOfPlace = () => quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 8 }));
+      await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+      await type(workspace, 2, 1, "name", TOOLS, [16, 20]);
+      expect(await typeOfPlace()).toMatchObject({ status: "ok" });
+      await lists(workspace, TOOLS, ["name"], LUAU_PLACE);
+    }, LIMIT);
+
+    it.each([[true], [false]])("compiles a Luau file once for its last letter and shows its warnings, with the types asked for: %s", async (asks) => {
+      const line = "local n: number = 1";
+      const workspace = await open({ [MAIN]: typed("count"), [TOOLS]: `--!strict\n${line}\n` }, TOOLS);
+      await vi.waitFor(() => expect(workspace.warnings(TOOLS)).toEqual([]), WAIT);
+      const compiles = vi.spyOn(workspace, "publishLuauDocument");
+      const letters = [..."5 .. true"];
+      const edits = letters.map((letter, index) =>
+        type(workspace, index + 2, 1, letter, TOOLS, [line.length + index, line.length + index]),
+      );
+      await Promise.all(edits);
+      const last = letters.length + 1;
+      if (asks) {
+        expect(await quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 6 }))).toMatchObject({ status: "ok", type: "number" });
+      }
+      await vi.waitFor(() => expect(workspace.published.findLast(({ uri, diagnostics }) => uri === TOOLS && diagnostics.length > 0)?.version).toBe(last), WAIT);
+      expect(workspace.warnings(TOOLS)).toEqual([expect.stringContaining("1: ")]);
+      expect((workspace as any)._luauDocumentCompiles.size).toBe(0);
+      expect(compiles).toHaveBeenCalledTimes(1);
+    }, LIMIT);
+
+    it("does not queue a Luau file's compiles while an author types and asks for every letter", async () => {
+      const line = "local n = 1";
+      const workspace = await open({ [TOOLS]: `--!strict\n${line}\n` }, TOOLS);
+      await vi.waitFor(() => expect(workspace.warnings(TOOLS)).toEqual([]), WAIT);
+      const compiles = vi.spyOn(workspace, "publishLuauDocument");
+      workspace.page.hold();
+      const waiting: Promise<unknown>[] = [];
+      for (let index = 0; index < 6; index++) {
+        waiting.push(type(workspace, index + 2, 1, "0", TOOLS, [line.length + index, line.length + index]));
+        waiting.push(quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 6 })));
+      }
+      const last = waiting.at(-1);
+      workspace.page.release();
+      await Promise.all(waiting);
+      expect(await last).toMatchObject({ status: "ok", type: "number" });
+      expect(compiles.mock.calls.length).toBeLessThanOrEqual(2);
+    }, LIMIT);
+
+    it("answers without a wait again after the script is renamed or deleted, until its next check", async () => {
+      const text = typed("size");
+      const workspace = await open({ [ALONE]: text }, ALONE);
+      const atOnce = (uri: string) => Promise.race([listed(workspace, uri), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+      await lists(workspace, ALONE, ["size"]);
+      held.hold("check-units");
+      await quietly(() => workspace.deleteFile(ALONE));
+      (workspace as any).publishCheckedTypes({ program: ALONE, typeCheck: 1, status: "checked", diagnostics: {} });
+      for (const uri of [RENAMED, ALONE]) {
+        await openToo(workspace, uri, text);
+        await vi.waitFor(() => expect(workspace.program(uri)?.scripts[uri]).toBe(1), WAIT);
+        expect(await atOnce(uri)).toBe("outdated");
+      }
+      held.release();
+      await lists(workspace, RENAMED, ["size"]);
+      await lists(workspace, ALONE, ["size"]);
+    }, LIMIT);
+  });
+
   it("has no answer for a document that the workspace does not hold", async () => {
     const workspace = await open({ [MAIN]: TEXT });
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);

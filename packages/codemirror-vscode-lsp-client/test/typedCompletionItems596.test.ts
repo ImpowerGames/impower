@@ -12,7 +12,7 @@ import { history, undo } from "@codemirror/commands";
 import { EditorState, type Extension, type Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type * as lsp from "vscode-languageserver-protocol";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { completionChanges, completionPreview, serverCompletions, serverCompletionSource, type CompletionPreviewEvent } from "../src/completion";
@@ -23,6 +23,7 @@ import { getDocumentVersion, versioning } from "../src/version";
 const views: EditorView[] = [];
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   for (const view of views.splice(0)) view.destroy();
 });
@@ -43,6 +44,7 @@ function editing(doc: string, response: lsp.CompletionItem[] | lsp.CompletionLis
     client: {
       hasCapability: () => true,
       sync: () => undefined,
+      cancelRequest: () => undefined,
       serverCapabilities: { completionProvider: { triggerCharacters: ["."] } },
       request: async () => response,
     },
@@ -187,10 +189,14 @@ describe("completions that carry types in the web editor (I-596)", () => {
 });
 
 describe("asking again once the types are checked (I-596)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+  });
+
   const EMPTY: lsp.CompletionList = { isIncomplete: true, items: [] };
   const LISTED: lsp.CompletionList = { isIncomplete: true, items: [{ label: "first" }, { label: "second" }] };
 
-  function typing(...answers: lsp.CompletionList[]) {
+  function typing(...answers: (lsp.CompletionList | Promise<lsp.CompletionList>)[]) {
     const view = editing("s", EMPTY, serverCompletions({ override: true }).editorExtension);
     const asked: lsp.CompletionContext[] = [];
     const { client, ...plugin } = LSPPlugin.get(view) as any;
@@ -218,7 +224,7 @@ describe("asking again once the types are checked (I-596)", () => {
     return { view, asked, checked, labels, settled };
   }
 
-  const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
+  const rest = () => vi.advanceTimersByTimeAsync(1_000);
 
   test("an empty answer without types is asked for once more, as the same request, and its list opens", async () => {
     const { asked, checked, labels, settled } = typing(EMPTY, LISTED);
@@ -264,5 +270,44 @@ describe("asking again once the types are checked (I-596)", () => {
     checked();
     await rest();
     expect(asked).toHaveLength(1);
+  });
+
+  test("an answer that was given up, and comes late, does not stand in for the newer empty one", async () => {
+    let answerFirst!: (answer: lsp.CompletionList) => void;
+    const first = new Promise<lsp.CompletionList>((resolve) => (answerFirst = resolve));
+    const { view, asked, checked, labels, settled } = typing(first, EMPTY, LISTED);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    view.dispatch({ selection: { anchor: 0 } });
+    view.dispatch({ changes: { from: 0, insert: "." }, selection: { anchor: 1 }, userEvent: "input.type" });
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    await settled();
+    answerFirst(EMPTY);
+    await rest();
+    checked();
+    await vi.waitFor(() => expect(labels()).toEqual(["first", "second"]));
+    expect(asked).toHaveLength(3);
+  });
+
+  test.each<[string, (view: EditorView) => void]>([
+    ["the text has changed", (view) => view.dispatch({ changes: { from: 0, insert: "a" } })],
+    ["the cursor has moved", (view) => view.dispatch({ selection: { anchor: 0 } })],
+  ])("nor does an answer that nobody gave up but that comes after %s", async (_name, act) => {
+    let answerFirst!: (answer: lsp.CompletionList) => void;
+    const first = new Promise<lsp.CompletionList>((resolve) => (answerFirst = resolve));
+    const { view, asked, checked, labels } = typing(EMPTY);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    const { client } = LSPPlugin.get(view) as any;
+    const ask = (answer: lsp.CompletionList | Promise<lsp.CompletionList>) => {
+      client.request = async () => answer;
+      return serverCompletionSource(new CompletionContext(view.state, view.state.selection.main.head, false, view));
+    };
+    const late = ask(first);
+    act(view);
+    await ask(EMPTY);
+    answerFirst(EMPTY);
+    await late;
+    client.request = async () => LISTED;
+    checked();
+    await vi.waitFor(() => expect(labels()).toEqual(["first", "second"]));
   });
 });

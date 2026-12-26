@@ -303,8 +303,9 @@ export const serverCompletionSource: CompletionSource = (context) => {
         return 0;
       });
       if (items.length === 0) {
-        if (isIncomplete && view && !context.explicit) {
-          emptyAnswers.set(view, { doc: state.doc, pos, askedAgain: false });
+        const empty = { doc: state.doc, pos, askedAgain: false };
+        if (isIncomplete && view && !context.explicit && !context.aborted && isAt(empty, view.state)) {
+          emptyAnswers.set(view, empty);
         }
         return null;
       }
