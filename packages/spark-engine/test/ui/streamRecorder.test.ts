@@ -198,6 +198,8 @@ describe("when a stream empties", () => {
     t.beat({ text: { whisper: says("Psst.") } } as unknown as Instructions);
     expect(t.words()).toEqual(["one"]);
     t.now.ends = true;
+    t.beat(t.line("two"));
+    expect(t.words()).toEqual(["one", "two"]);
     t.beat({ text: { whisper: says("Psst.") } } as unknown as Instructions);
     expect(t.words()).toEqual([]);
     expect(t.state()).toMatchObject({ cleared: 1, restart: { carried: 0 } });
@@ -241,6 +243,13 @@ describe("the lines a run has ahead", () => {
     expect(t.words()).toEqual(["one", "two"]);
     t.beat(t.line("one"), t.laneOf(t.line("one"), [t.line("reply", "send"), t.line("three")]));
     expect(t.words()).toEqual(["one", "one", "reply", "three"]);
+  });
+
+  test("a line that joins after its own beat holds its own entry while its run has another line", () => {
+    const t = recorderOf();
+    t.beat(t.line("reply", "send"), t.laneOf(t.line("reply", "send"), [t.line("two")]));
+    expect(t.words()).toEqual(["reply", "two"]);
+    expect(t.state()).toMatchObject({ reserved: 2 });
   });
 
   test("a run that waits for a click counts no lines where turns count", () => {

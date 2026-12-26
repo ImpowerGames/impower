@@ -355,19 +355,23 @@ describe("what a stream draws", () => {
   });
 
   test("an entry held for a line ahead is drawn hidden with its words, and shown in place at its beat", () => {
-    const t = streamOf({ entries: [entryOf(0, "one"), entryOf(1, "two")], current: 0, reserved: 1 });
+    const t = streamOf({ entries: [entryOf(0, "one"), entryOf(1, "two", { speaker: "mia" })], current: 0, reserved: 1 });
     const mount = t.mount();
     t.channel.show(false);
     const log = t.took();
     const [, two] = mount.element.children;
     expect(log.filter(([kind]) => kind === "text").map(([, , words, how]) => [words, how])).toEqual([["one", "timed"], ["two", "held"]]);
     expect(log).toContainEqual(["set", two!.id, { visibility: "hidden", "data-latest": null }]);
+    expect(log).not.toContainEqual(["set", two!.id, { "data-typing": "" }]);
+    expect(log.filter(([kind]) => kind === "avatar").map(([, , asset]) => asset)).toEqual([undefined, "mia_face"]);
     expect(mount.latest).toBe(mount.entries[0]);
     t.set({ entries: t.state.entries, current: 1 });
     t.channel.show(false, 9);
     expect(mount.element.children[1]).toBe(two);
     const shown = t.took();
     expect(shown).toContainEqual(["set", two!.id, { visibility: null }]);
+    expect(shown).toContainEqual(["set", two!.id, { "data-typing": "" }]);
+    expect(shown.filter(([kind]) => kind === "avatar")).toEqual([]);
     expect(shown.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "9,,,false", 0]]);
   });
 
