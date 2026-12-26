@@ -6,6 +6,7 @@ import { listedKeyframes } from "../../lower/define/definitionShape";
 import { timeValue } from "../../../display/storyParts";
 import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
+import { isStatement } from "../../syntax/cstTraversal";
 import { configDefineBodyKind } from "../../syntax/defineSyntax";
 import { globalsIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
@@ -212,7 +213,7 @@ class DefinitionValues {
     const read = (from: number, to: number) => document.text.slice(from, to);
     this.readsNumbers = configDefineBodyKind(define, read) !== null;
     this.amends = amendModeOf(define, read) !== undefined;
-    this.isTopLevel = define.parent?.parent === null;
+    this.isTopLevel = isStatement(define);
   }
 
   unit(): LuauUnit[] {

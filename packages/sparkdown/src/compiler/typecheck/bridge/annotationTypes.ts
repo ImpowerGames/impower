@@ -1,5 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { topLevelNodes } from "../../syntax/cstTraversal";
 import { definitionAnnotations } from "../../syntax/definitionAnnotations";
 import { AstLocal, AstStatBlock, AstStatLocal, type AstStat } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
@@ -32,7 +33,7 @@ export function typedDefines(tree: Tree, text: string): readonly SyntaxNode[] {
   let found = typedDefinesRead.get(tree);
   if (!found) {
     const defines: SyntaxNode[] = [];
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    for (const node of topLevelNodes(tree)) {
       if (node.name === "LuauDefine" && holdsCheckedTypes(node, text)) defines.push(node);
     }
     typedDefinesRead.set(tree, (found = defines));
