@@ -142,6 +142,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       locate: () => ({}) as never,
       mayResize: () => false,
       turnsWords: () => false,
+      removedIds: () => new Set(),
     },
   );
   const emitSettled = async <R>(request: unknown): Promise<R | undefined> => {

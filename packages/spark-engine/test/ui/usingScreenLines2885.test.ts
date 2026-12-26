@@ -410,7 +410,7 @@ layout settings in menu {
     const ui: any = h.game.module.ui;
     await ui.openLayout("pause", undefined, true);
     await ui.openLayout("settings", undefined, true);
-    const frame = ui._mountedScreens.get("menu").element.id;
+    const frame = ui._mountedLayouts.frame("menu").element.id;
     h.reset();
     const closing = ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
     await flushMicrotasks(40);
@@ -759,7 +759,7 @@ end
     try {
       await flushMicrotasks(40);
       await ui.closeLayout("pause", undefined, true);
-      expect(ui._mountedScreens.has("menu")).toBe(true);
+      expect(ui._mountedLayouts.frame("menu") !== undefined).toBe(true);
       h.reset();
       await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
       await flushMicrotasks(40);

@@ -46,11 +46,6 @@ const presenceRequests = (h: UIHarness, presence?: "show" | "hide") =>
         (Array.isArray(m.params?.effects) && m.params.effects.some((e: any) => e.presence === presence))),
   );
 
-const textWrites = (h: UIHarness, target: string) =>
-  wire(h.messages).filter(
-    (m: any) => m?.method === "ui/write-text" && m.params?.target === target && (m.params?.instructions?.length ?? 0) > 0,
-  );
-
 async function advanceBeat(
   h: UIHarness,
   options: {

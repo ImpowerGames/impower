@@ -344,7 +344,7 @@ export class ReactiveTreeReconciler {
     scope.regions.push(region);
     this._regions.place(region);
     const slot = scope.slots?.get(node.name ?? "");
-    slot?.host?.(region);
+    slot?.host?.(region, node);
     if (slot) {
       region.content = this.mountChildren(
         parent,
