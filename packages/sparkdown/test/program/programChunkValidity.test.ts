@@ -134,7 +134,7 @@ describe("a label inserted between choices an `if` gates (#1632)", () => {
 
   it("is refused as a cold compile refuses it, in the fuzz's reduction", () => {
     const before =
-      "scene start\n    choose\n      if has_key then\n        * Unlock door 0\n      Anoth\n      * if gold < 9 [Take a coin] and pocket it\nend\n";
+      "scene start\n    choose\n      if has_key then\n        * Unlock door 0\n      Anoth\n      if gold < 9 then\n        * [Take a coin] and pocket it\n      end\nend\n";
     const { incremental, cold } = editOnce(
       before,
       offsetOf(before, 4, 3),

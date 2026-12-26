@@ -48,8 +48,10 @@ scene start
   HERO:
     Start here.
   choose
-    + if key [Show key.]
-      chosen = 1
+    if key then
+      + [Show key.]
+        chosen = 1
+    end
     + [Wait.]
       chosen = 2
   end
