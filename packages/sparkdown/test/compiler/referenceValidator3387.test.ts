@@ -138,7 +138,7 @@ describe("the reference validator's statements and items (#3387)", () => {
     expect(diagnostics(program)).toEqual(coldDiagnostics(after));
   });
 
-  it("evaluates only the statement that holds the reference an edit changes", () => {
+  it("evaluates only the reference an edit changes, and keeps the others of its statement", () => {
     const buttons = Array.from({ length: 6 }, (_, i) => `    button "Go ${i}" @click=go_${i}`);
     const text = `function go_0()\nend\n\nlayout hud {\n  column {\n${buttons.join("\n")}\n  }\n}\n\nscene start\n  Hello.\nend\n`;
     const compiler = compilerFor(text);
@@ -151,7 +151,7 @@ describe("the reference validator's statements and items (#3387)", () => {
     expect(handlers(program)).toBe(4);
     expect(work(compiler)).toMatchObject({ evaluated: 1, evaluatedIn: { [URI]: 1 } });
     expect(work(compiler).reused).toBeGreaterThan(0);
-    expect(evaluatedItems()).toBeGreaterThanOrEqual(buttons.length);
+    expect(evaluatedItems()).toBe(1);
     expect(diagnostics(program)).toEqual(coldDiagnostics(after));
 
     const restored = edit(compiler, after, '"Go 3" @click=go_0', '"Go 3" @click=go_3', 3);
