@@ -43,7 +43,6 @@ export type ScopeEntry<P> =
   | { kind: "local"; name: string; at: number; visibleFrom: number }
   | BlockEntry<P>
   | ChooseEntry<P>
-  | { kind: "arms"; to: number; entries: ScopeEntry<P>[] }
   | { kind: "statement"; at: number; part: P; to?: number };
 
 interface Span {
@@ -377,49 +376,44 @@ export function readStoryArmScopes<P extends PartWithOptions>(
   partOf: (node: SyntaxNodeLike) => P,
   found: ArmFindings,
 ): ScopeEntry<P>[] {
-  const to = alternator.to - from;
-  const preamble: ScopeEntry<P>[] = [];
-  const bodies: MenuBody<P>[] = [];
-  let hasOption = false;
-  let entries = preamble;
-  const openBody = (node: SyntaxNodeLike, isOption: boolean) => {
+  const arms: BlockEntry<P>[] = [];
+  let menu: ChooseEntry<P> | undefined;
+  let entries: ScopeEntry<P>[] = [];
+  const openBody = (at: number, isOption: boolean): void => {
+    found.hasOption = true;
+    menu ??= { kind: "choose", to: 0, thenAt: undefined, preamble: entries, bodies: [], gather: [] };
     entries = [];
-    bodies.push({ at: node.from - from, isOption, entries });
+    menu.bodies.push({ at: at - from, isOption, entries });
+  };
+  const endArm = (at: number): void => {
+    const to = at - from;
+    if (menu) menu.to = to;
+    const held = menu ? [menu] : entries;
+    if (held.length > 0) arms.push({ kind: "block", to, awaitsCondition: false, entries: held });
+    menu = undefined;
+    entries = [];
   };
   const readWithin = (node: SyntaxNodeLike): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.name === "LuauAlternatorSeparator") endArm(child.from);
       if (holdsLabel(child)) found.labels.push(child.from - from);
-      if (isExplicitRuleName(child.name, "Choice")) {
-        hasOption = true;
-        openBody(child, true);
-      } else if (isExplicitRuleName(child.name, "LuauAlternatorSeparator")) openBody(child, false);
+      if (isExplicitRuleName(child.name, "Choice")) openBody(child.from, true);
       if (STORY_ALTERNATORS.has(child.name)) {
         const inner: ArmFindings = { labels: found.labels, hasOption: false };
-        const arms = readStoryArmScopes(child, from, text, partOf, inner);
-        if (inner.hasOption) {
-          hasOption = true;
-          openBody(child, false);
-        }
-        entries.push(...arms);
+        const held = readStoryArmScopes(child, from, text, partOf, inner);
+        if (inner.hasOption) openBody(child.from, false);
+        entries.push(...held);
       } else if (isOwnStatement(child, text) || isAlternator(child)) {
         const part = partOf(child);
-        if (part.holdsOptions) {
-          hasOption = true;
-          openBody(child, false);
-        }
+        if (part.holdsOptions) openBody(child.from, false);
         entries.push({ kind: "statement", at: child.from - from, part });
-      }
-      else if (isDialogue(child) || isFunctionValue(child)) continue;
+      } else if (isDialogue(child) || isFunctionValue(child)) continue;
       else readWithin(child);
     }
   };
   readWithin(alternator);
-  if (!hasOption) {
-    const inArms = [...preamble, ...bodies.flatMap((body) => body.entries)];
-    return inArms.length === 0 ? inArms : [{ kind: "arms", to, entries: inArms }];
-  }
-  found.hasOption = true;
-  return [{ kind: "arms", to, entries: [{ kind: "choose", to, thenAt: undefined, preamble, bodies, gather: [] }] }];
+  endArm(alternator.to);
+  return arms;
 }
 
 export function readStatementScopes<P extends PartWithOptions>(

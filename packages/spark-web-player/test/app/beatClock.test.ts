@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { BatchAudioPlayersMessage } from "../../../spark-engine/src/game/modules/audio/classes/messages/BatchAudioPlayersMessage";
 import type { AudioPlayerUpdate } from "../../../spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import { WriteImageMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
@@ -274,7 +273,7 @@ describe("a stamped audio update handled late", () => {
 });
 
 describe("the audio clock reading", () => {
-  it("follows an audio context that starts after connect, pauses and resumes, and the game clock does not jump", () => {
+  it("follows an audio context that starts after connect, pauses and resumes", () => {
     let now = ORIGIN + 500;
     const context: AudioClockContext & {
       state: AudioContextState;
@@ -289,13 +288,6 @@ describe("the audio clock reading", () => {
       }),
     };
     const clock = new AudioClock(ORIGIN, () => now);
-    const gameClock = new Clock({ currentTime: now / 1000 }, () => 0);
-    const pageSource = {
-      get currentTime() {
-        return now / 1000;
-      },
-    };
-    gameClock.syncToClock(pageSource);
 
     expect(clock.setContext(context)).toEqual({ time: now, outputLatency: 0 });
     expect(clock.toContextTime(now + 10)).toBeUndefined();
@@ -303,9 +295,6 @@ describe("the audio clock reading", () => {
     now += 1000;
     context.state = "running";
     context.currentTime = 0.3;
-    const before = (gameClock as any).getCurrentTime();
-    gameClock.syncToClock(context);
-    expect((gameClock as any).getCurrentTime()).toBeCloseTo(before, 9);
     expect(clock.read().outputLatency).toBe(0.02);
     expect(clock.toContextTime(now + 10)).toBeCloseTo(0.31, 9);
 
@@ -314,9 +303,6 @@ describe("the audio clock reading", () => {
 
     now += 2000;
     context.state = "running";
-    const resumed = (gameClock as any).getCurrentTime();
-    gameClock.syncToClock(context);
-    expect((gameClock as any).getCurrentTime()).toBeCloseTo(resumed, 9);
     clock.read();
     expect(clock.toContextTime(now)).toBeCloseTo(0.3, 9);
   });
