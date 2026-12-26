@@ -72,6 +72,7 @@ import {
   loopOf,
 } from "../compiler/lower/memo/statementShape";
 import { parsedChildren } from "../compiler/lower/weave/parsedChildren";
+import { PlacedUnit, placeAmongKept, placed, UNIT_PLACE } from "./unitPlaces";
 
 export function resetSubtreeRuntime(node: ParsedObject): void {
   node.ResetRuntime();
@@ -221,13 +222,12 @@ const flowAt = (story: Story, flow: FlowBase): FlowBase | null => {
   return found;
 };
 
-class Unit {
+class Unit extends PlacedUnit {
   members: ParsedObject[] = [];
   skipGeneration: Set<ParsedObject> | null = null;
   flow: FlowBase | null = null;
   block: object | null = null;
   context = "";
-  index = 0;
   record: UnitRecord | null = null;
   next: UnitRecord | null = null;
   fresh = false;
@@ -238,7 +238,9 @@ class Unit {
   constructor(
     readonly key: object,
     readonly kind: "weave" | "flow" | "header",
-  ) {}
+  ) {
+    super();
+  }
 }
 
 interface FlowNode {
@@ -286,10 +288,6 @@ interface MemoTally extends MemoSite {
   declares: string[];
   localScopes: Map<string, boolean>;
 }
-
-const UNIT_PLACE = "@unit";
-
-const placed = (how: string, unit: Unit) => how.replaceAll(UNIT_PLACE, `@${unit.index}`);
 
 const LOWERING = "@lowering";
 const LOWERING_NUMBER = new RegExp(`${LOWERING}[0-9]+`);
@@ -499,6 +497,7 @@ export class ProgramResolver {
     this._functionValues = null;
     this._globalWrites = null;
     passes.units = this._order.length;
+    placeAmongKept(previous, this._order);
 
     const renamed = new Set<Unit>();
     for (const obj of input.renamed) {
@@ -542,6 +541,7 @@ export class ProgramResolver {
     const declared = new Map<string, string[]>();
     const declare = (unit: Unit, { defs, fieldWrites }: UnitShape, sign: "+" | "-") => {
       const written = [...fieldWrites].map((name) => [name, ["field"]] as const);
+      const place = sign === "+" ? unit.place : unit.previousPlace;
       for (const [name, how] of [...defs, ...written]) {
         let list = declared.get(name);
         if (!list) {
@@ -549,7 +549,7 @@ export class ProgramResolver {
           declared.set(name, list);
         }
         for (const h of how) {
-          list.push(`${sign}${placed(h, unit)}`);
+          list.push(`${sign}${placed(h, place)}`);
         }
       }
     };
@@ -557,8 +557,9 @@ export class ProgramResolver {
       shapes.set(unit, this.shapeOf(unit));
     }
     this.decideWrites(fresh, shapes);
-    for (const unit of fresh) {
-      declare(unit, shapes.get(unit)!, "+");
+    const passed = this._order.filter((unit) => !unit.fresh && unit.place !== unit.previousPlace);
+    for (const unit of [...fresh, ...passed]) {
+      declare(unit, shapes.get(unit) ?? unit.record!.shape, "+");
       if (unit.record && !cold) {
         declare(unit, unit.record.shape, "-");
       }
@@ -1094,7 +1095,6 @@ export class ProgramResolver {
     unit.flow = null;
     unit.block = null;
     unit.context = context;
-    unit.index = this._order.length;
     this._order.push(unit);
     return unit;
   }

@@ -106,6 +106,21 @@ function session(texts: Record<string, string>) {
       program = quietly(() => c.compile().program);
       return program;
     },
+    editInUpdates(changes: readonly [find: string, replace: string][]): SparkProgram {
+      for (const [find, replace] of changes) {
+        const offset = text.indexOf(find);
+        expect(offset, `"${find}" is in the script`).toBeGreaterThanOrEqual(0);
+        const range = { start: posAt(text, offset), end: posAt(text, offset + find.length) };
+        text = text.slice(0, offset) + replace + text.slice(offset + find.length);
+        version += 1;
+        c.compiler.updateDocument({
+          textDocument: { uri: MAIN_URI, version },
+          contentChanges: [{ range, text: replace }],
+        });
+      }
+      program = quietly(() => c.compile().program);
+      return program;
+    },
     preview(find: string, replace: string): void {
       const offset = text.indexOf(find);
       expect(offset, `"${find}" is in the script`).toBeGreaterThanOrEqual(0);
@@ -445,7 +460,7 @@ const expectReadersResolvedAgain = (s: ReturnType<typeof session>, name: string)
   const readers = ((resolver as any)._order as any[]).filter((unit) => unit.record?.reads.has(name));
   expect(readers.length, `a statement reads \`${name}\``).toBeGreaterThan(0);
   expect(
-    readers.filter((unit) => !unit.fresh).map((unit) => unit.index),
+    readers.filter((unit) => !unit.fresh).map((unit) => unit.place),
     `every statement that reads \`${name}\` is resolved again`,
   ).toEqual([]);
 };
@@ -1038,6 +1053,7 @@ describe("a local moved by one compile across the statements that read it (#2088
       ]),
       {},
     ],
+    ["a `then` clause that writes the name", script(clause(["    & here = 5", "    Here {here}."])), {}],
     ["a statement of the flow far from both changes", script(["  Here {here}."], 30, [...quiet("Below", 30), ...clause([])]), {}],
     [
       "a `then` clause, with another script reading the name",
@@ -1061,6 +1077,185 @@ describe("a local moved by one compile across the statements that read it (#2088
     ]);
     expectReadersResolvedAgain(s, "here");
     sameAsCold(s, others);
+  });
+});
+
+describe("a local moved across a statement that keeps its block (I-2126)", () => {
+  it("by one update that rebuilds the block leaves a statement served from its memo reading the name as a cold compile does", () => {
+    const declared = "  local table = { value = 2 }";
+    const quiet = (tag: string, indent = "  ") => FILLER.map((line) => `${indent}${tag}, ${line}\n`).join("");
+    const clause = `  choose\n    + [Go on]\n      You go on.\n  then\n    Warm line.\n${quiet("Then", "    ")}    Value {table.value}.\n${quiet("After", "    ")}  end\n`;
+    const s = session({
+      [MAIN_URI]: `scene MAIN\n  Opening line.\n${declared}\n${quiet("Above")}${clause}${quiet("Below")}  Closing line.\nend\n`,
+    });
+    const unresolved = () => diagnostics(s.program).filter((d) => d.includes("`table.value`")).length;
+    s.edit("Warm line.", "Warm line!");
+    expect(unresolved()).toBe(0);
+    s.editAll([
+      [`${declared}\n`, ""],
+      ["  Closing line.", declared],
+    ]);
+    expect(unresolved()).toBe(1);
+    sameAsCold(s);
+    s.editAll([
+      [declared, "  Closing line."],
+      ["  Opening line.\n", `  Opening line.\n${declared}\n`],
+    ]);
+    expect(unresolved()).toBe(0);
+    sameAsCold(s);
+  });
+
+  const DECLARED = "  local here = 2";
+  const lines = (tag: string, n: number, indent = "  ") =>
+    Array.from({ length: n }, (_, i) => `${indent}${tag}, line ${i}.`);
+  const block = (rows: readonly string[]) => rows.map((row) => `${row}\n`).join("");
+  const LIBRARY_NAMED = "  local table = { value = 2 }";
+  const readers: [string, readonly string[], string, string, Record<string, string>?][] = [
+    ["a line", ["  Here {here}."], "here", DECLARED],
+    [
+      "a line, with a statement in another script reading the name",
+      ["  Here {here}."],
+      "here",
+      DECLARED,
+      { "inmemory:///scripts/other.sd": "scene OTHER\n  Other opening.\n  Other {here}.\nend\n" },
+    ],
+    ["a line that reads a library's name", ["  Value {table.value}."], "table", LIBRARY_NAMED],
+    [
+      "a `then` clause",
+      [
+        "  choose",
+        "    + [Go on]",
+        "      You go on.",
+        "  then",
+        ...lines("Then", 4, "    "),
+        "    Here {here}.",
+        "  end",
+      ],
+      "here",
+      DECLARED,
+    ],
+    [
+      "a nested `if` body",
+      ["  if true then", "    if true then", "      Here {here}.", "    end", "  end"],
+      "here",
+      DECLARED,
+    ],
+  ];
+  const resolverOf = (s: ReturnType<typeof session>) => (s.compiler as any).programResolver;
+  const unitsOf = (s: ReturnType<typeof session>) => resolverOf(s)._order as any[];
+  const declaringAt = (s: ReturnType<typeof session>, name = "here") => {
+    const at = unitsOf(s).findIndex((unit) => unit.record.shape.defs.has(name));
+    expect(at, `a statement declares \`${name}\``).toBeGreaterThanOrEqual(0);
+    return at;
+  };
+  const expectKeptReadersResolvedByName = (s: ReturnType<typeof session>, name: string, count: number) => {
+    expect(resolverOf(s).changedNamesLastResolve).toContain(name);
+    const kept = unitsOf(s).filter((unit) => unit.record.reads.has(name) && unit.invalidated);
+    expect(kept.map((unit) => unit.reason)).toEqual(Array(count).fill(`name ${name}`));
+    expectReadersResolvedAgain(s, name);
+  };
+
+  it.each(readers)("down past %s, to the place in the story it had, is reported and read again", (_, reader, name, declared, others = {}) => {
+    const moveDown = (above: number) => {
+      const top = block([...lines("Top", above), declared]);
+      const s = session({
+        [MAIN_URI]: `scene MAIN\n${top}${block([...lines("Mid", 12), ...reader, ...lines("Low", 12)])}  Closing line.\nend\n`,
+        ...others,
+      });
+      const from = declaringAt(s, name);
+      s.editInUpdates([
+        [top, ""],
+        ["  Closing line.", declared],
+      ]);
+      return { s, from, to: declaringAt(s, name) };
+    };
+    const tried = moveDown(1);
+    const { s, from, to } = moveDown(1 + tried.to - tried.from);
+    expect(to).toBe(from);
+    sameAsCold(s, others);
+    expectKeptReadersResolvedByName(s, name, 1 + Object.keys(others).length);
+  });
+
+  it.each(readers)("up past %s, to the place in the story it had, is reported and read again", (_, reader, name, declared, others = {}) => {
+    const moveUp = (above: number) => {
+      const s = session({
+        [MAIN_URI]: `scene MAIN\n  Opening line.\n${block([...lines("Mid", 12), ...reader, ...lines("Low", 12)])}${declared}\nend\n`,
+        ...others,
+      });
+      const from = declaringAt(s, name);
+      s.editInUpdates([
+        [declared, "  Closing line."],
+        ["  Opening line.\n", block([...lines("Top", above), declared])],
+      ]);
+      return { s, from, to: declaringAt(s, name) };
+    };
+    const tried = moveUp(1);
+    const { s, from, to } = moveUp(1 + tried.from - tried.to);
+    expect(to).toBe(from);
+    sameAsCold(s, others);
+    expectKeptReadersResolvedByName(s, name, 1 + Object.keys(others).length);
+  });
+
+  it("by a story that places the kept declaration on the other side of the kept reader is reported and read again, in both directions", () => {
+    const resolve = vi.spyOn(ProgramResolver.prototype, "resolve");
+    const s = session({
+      [MAIN_URI]: `scene MAIN\n${block([...lines("Top", 3), DECLARED, ...lines("Mid", 3), "  Here {here}.", ...lines("Low", 3)])}end\n`,
+    });
+    const [story, input] = resolve.mock.calls.at(-1)!;
+    resolve.mockRestore();
+    const resolver = resolverOf(s);
+    const again = () => {
+      quietly(() => resolver.resolve(story, { ...input, renamed: [], memoCandidates: undefined }, () => {}));
+      resolver.committed();
+    };
+    const { content } = (story as any).subFlowsByName.get("MAIN")._weave;
+    const declaration = unitsOf(s)[declaringAt(s)].members[0];
+    const from = content.indexOf(declaration);
+    expect(from).toBeGreaterThanOrEqual(0);
+
+    again();
+    expect(resolver.passesLastResolve.cold).toBe(false);
+    expect(resolver.changedNamesLastResolve).toEqual([]);
+    expect(resolver.freshLastResolve()).toEqual([]);
+
+    const expectOnlyReadersResolvedAgain = () => {
+      expect(resolver.changedNamesLastResolve).toEqual(expect.arrayContaining(["here", "*vars"]));
+      expect(resolver.passesLastResolve.cold).toBe(false);
+      expectReadersResolvedAgain(s, "here");
+      expect(resolver.freshLastResolve().map(({ reason }: { reason: string }) => reason)).toEqual(
+        unitsOf(s).filter((unit) => unit.record.reads.has("here")).map(() => "name here"),
+      );
+    };
+
+    content.push(...content.splice(from, 1));
+    again();
+    expectOnlyReadersResolvedAgain();
+
+    again();
+    expect(resolver.freshLastResolve()).toEqual([]);
+
+    content.splice(from, 0, content.pop());
+    again();
+    expectOnlyReadersResolvedAgain();
+  });
+
+  it("is not reported when statements are only added or removed above it", () => {
+    const s = session({
+      [MAIN_URI]: `scene MAIN\n${block([...lines("Top", 12), DECLARED, ...lines("Mid", 12), "  Here {here}.", ...lines("Low", 3)])}end\n`,
+    });
+    s.editInUpdates([
+      ["  Top, line 0.\n", "  Top, line 0.\n  Added.\n"],
+      [`${DECLARED}\n`, `${DECLARED}\n  Added after.\n`],
+    ]);
+    expect(unitsOf(s).find((unit) => unit.record.shape.defs.has("here")).reason).toBe("new");
+    expect(resolverOf(s).changedNamesLastResolve).not.toContain("here");
+    sameAsCold(s);
+    s.editInUpdates([
+      ["  Added.\n", ""],
+      ["  Added after.\n", ""],
+    ]);
+    expect(resolverOf(s).changedNamesLastResolve).not.toContain("here");
+    sameAsCold(s);
   });
 });
 
