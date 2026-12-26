@@ -121,35 +121,45 @@ export abstract class SparkdownAnnotator<
     for (const { from } of emitted.marks) {
       if (from < walkFrom || from > walkTo) addedOutside.add(from);
     }
-    const removedOutside: Range<AnnotationType>[] = [];
+    const replacedOutside: Range<AnnotationType>[] = [];
     const sharingPlace: Range<AnnotationType>[] = [];
-    let survivors = this.current;
-    const isReplaced = (from: number, to: number, value: AnnotationType) => {
-      if (!replaced.delete(value)) return false;
-      if (to < walkFrom || from > walkTo) removedOutside.push(value.range(from, to) as Range<AnnotationType>);
-      return true;
-    };
-    const clearPlace = (filterFrom: number, filterTo: number) => {
+    let survivors = this.current.update({
+      filterFrom: walkFrom,
+      filterTo: walkTo,
+      filter: (from, to, value) => {
+        if (!value.offNode || replaced.delete(value)) return false;
+        if (from < walkFrom || from > walkTo) return true;
+        sharingPlace.push(value.range(from, to) as Range<AnnotationType>);
+        return false;
+      },
+    });
+    for (const place of addedOutside) {
       survivors = survivors.update({
-        filterFrom,
-        filterTo,
+        filterFrom: place,
+        filterTo: place,
         filter: (from, to, value) => {
-          if (value.offNode ? isReplaced(from, to, value) : to >= walkFrom && from <= walkTo) return false;
-          if (from < filterFrom || from > filterTo) return true;
-          sharingPlace.push(value.range(from, to) as Range<AnnotationType>);
+          if (from !== place) return addedOutside.has(from) || !replaced.delete(value);
+          const mark = value.range(from, to) as Range<AnnotationType>;
+          if (replaced.delete(value)) replacedOutside.push(mark);
+          sharingPlace.push(mark);
           return false;
         },
       });
-    };
-    clearPlace(walkFrom, walkTo);
-    for (const from of addedOutside) clearPlace(from, from);
-    if (replaced.size > 0) {
-      survivors = survivors.update({ filter: (from, to, value) => !isReplaced(from, to, value) });
     }
-    const { marks, sources } = keepUnchanged(emitted, removedOutside);
+    if (replaced.size > 0) {
+      survivors = survivors.update({ filter: (_from, _to, value) => !replaced.delete(value) });
+    }
+    const { marks, sources, unchanged } = keepUnchanged(emitted, replacedOutside);
+    const dropped = new Set<SparkdownAnnotation>();
+    for (const { value } of replacedOutside) if (!unchanged.has(value)) dropped.add(value);
     this.sources = this.sources.update({ add: sources, sort: true });
     this.current = survivors.update({
-      add: this.inEmissionOrder(marks, sources, sharingPlace),
+      add: this.inEmissionOrder(
+        marks,
+        sources,
+        sharingPlace.filter(({ value }) => !dropped.has(value)),
+        unchanged,
+      ),
       sort: true,
     });
   }
@@ -158,6 +168,7 @@ export abstract class SparkdownAnnotator<
     marks: Range<AnnotationType>[],
     sources: Range<AnnotationSource>[],
     kept: Range<AnnotationType>[],
+    unchanged: ReadonlySet<SparkdownAnnotation>,
   ): Range<AnnotationType>[] {
     if (kept.length === 0) return marks;
     const waiting = new Map<number, Range<AnnotationType>[]>();
@@ -169,12 +180,18 @@ export abstract class SparkdownAnnotator<
     const addedFrom = new Map(sources.map(({ from, value }) => [value.annotation, from]));
     const ordered: Range<AnnotationType>[] = [];
     for (const mark of marks) {
-      const queue = waiting.get(mark.from);
-      if (queue) {
-        const emittedFrom = addedFrom.get(mark.value) ?? mark.from;
-        while (queue.length > 0 && this.emittingNodeFrom(queue[0]!) < emittedFrom) {
-          ordered.push(queue.shift()!);
-        }
+      const queue = waiting.get(mark.from) ?? [];
+      if (unchanged.has(mark.value)) {
+        ordered.push(...queue.splice(0, queue.findIndex(({ value }) => value === mark.value) + 1));
+        continue;
+      }
+      const emittedFrom = addedFrom.get(mark.value) ?? mark.from;
+      while (
+        queue.length > 0 &&
+        !unchanged.has(queue[0]!.value) &&
+        this.emittingNodeFrom(queue[0]!) < emittedFrom
+      ) {
+        ordered.push(queue.shift()!);
       }
       ordered.push(mark);
     }

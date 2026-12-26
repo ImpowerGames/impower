@@ -272,6 +272,31 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     expect(snapshot(incremental)).toEqual(snapshot(open(text)));
   });
 
+  it("goes with its node when the last of several changes in one update deletes the line", () => {
+    const script = "while    & trust = trust + 1\n\n";
+    const incremental = open(script);
+    const changes: [number, number, string][] = [
+      [23, 23, "."],
+      [5, 5, " w"],
+      [7, 32, ""],
+    ];
+    let text = script;
+    const contentChanges = changes.map(([from, to, insert]) => {
+      const range = { start: positionAt(text, from), end: positionAt(text, to) };
+      text = text.slice(0, from) + insert + text.slice(to);
+      return { range, text: insert };
+    });
+    incremental.update({ textDocument: { uri: URI, version: version++ }, contentChanges });
+    expect(snapshot(incremental)).toEqual(snapshot(open(text)));
+  });
+
+  it("keeps its place among the marks at its offset when its node is walked again and theirs are not", () => {
+    const script = `${"The rain falls. ".repeat(6)}The end.\nfunction f(a)\n  local c = a..\nend\n`;
+    const incremental = open(script);
+    const text = edit(incremental, script, script.length, script.length, "scene e\n");
+    expect(snapshot(incremental)).toEqual(snapshot(open(text)));
+  });
+
   it.each([
     ["deleted", ""],
     ["replaced by a story line", "  A bunny came by.\n"],

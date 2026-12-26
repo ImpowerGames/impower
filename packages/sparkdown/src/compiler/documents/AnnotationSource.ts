@@ -32,30 +32,30 @@ export function recordSources<T extends SparkdownAnnotation>(
 
 export function keepUnchanged<T extends SparkdownAnnotation>(
   { marks, sources }: EmittedAnnotations<T>,
-  removedOutside: Range<T>[],
-): EmittedAnnotations<T> {
-  if (removedOutside.length === 0) return { marks, sources };
-  const removedFrom = new Map<number, Range<T>[]>();
-  for (const mark of removedOutside) {
-    const found = removedFrom.get(mark.from);
+  replacedOutside: Range<T>[],
+): EmittedAnnotations<T> & { unchanged: ReadonlySet<SparkdownAnnotation> } {
+  if (replacedOutside.length === 0) return { marks, sources, unchanged: new Set() };
+  const replacedFrom = new Map<number, Range<T>[]>();
+  for (const mark of replacedOutside) {
+    const found = replacedFrom.get(mark.from);
     if (found) found.push(mark);
-    else removedFrom.set(mark.from, [mark]);
+    else replacedFrom.set(mark.from, [mark]);
   }
-  const unchanged = new Map<SparkdownAnnotation, T>();
+  const keptFor = new Map<SparkdownAnnotation, T>();
   const kept = marks.map((mark) => {
-    const candidates = mark.value.offNode ? removedFrom.get(mark.from) : undefined;
+    const candidates = mark.value.offNode ? replacedFrom.get(mark.from) : undefined;
     const index = candidates?.findIndex(({ to, value }) => to === mark.to && sameJson(value.type, mark.value.type)) ?? -1;
     if (index < 0) return mark;
     const [same] = candidates!.splice(index, 1);
-    unchanged.set(mark.value, same!.value);
+    keptFor.set(mark.value, same!.value);
     return same!;
   });
-  if (unchanged.size === 0) return { marks, sources };
   return {
     marks: kept,
     sources: sources.map((source) => {
-      const same = unchanged.get(source.value.annotation);
+      const same = keptFor.get(source.value.annotation);
       return same ? new AnnotationSource(same).range(source.from, source.to) : source;
     }),
+    unchanged: new Set(keptFor.values()),
   };
 }
