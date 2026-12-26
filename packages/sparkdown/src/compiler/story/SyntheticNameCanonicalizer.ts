@@ -220,9 +220,16 @@ export class SyntheticNameCanonicalizer {
   protected _synthFreeSubtrees = new WeakMap<object, number>();
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
+  protected _remapLastRun: ReadonlyMap<string, string> = new Map();
 
   get renamedNamesLastRun(): readonly ParsedObject[] {
     return this._renamedNames;
+  }
+
+  get syntheticNamesLastRun(): ReadonlyMap<string, string> {
+    return new Map(
+      [...this._remapLastRun].map(([key, next]) => [nameOfKey(key), next]),
+    );
   }
 
   get rolledBackNames(): ParsedObject[] {
@@ -275,6 +282,11 @@ export class SyntheticNameCanonicalizer {
     };
     this.collectTree(sites, root, { scope: "=", owner: "" }, commit);
     assignRemapNames(sites);
+    const lastRun = this._remapLastRun;
+    previewUndo?.push(() => {
+      this._remapLastRun = lastRun;
+    });
+    this._remapLastRun = sites.remap;
     if (!sites.changed) {
       return;
     }

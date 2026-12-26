@@ -159,6 +159,7 @@ export class StoryAssembler {
   get capturedSceneAssets(): CapturedProgramAssets | undefined { return this._chunks.capturedSceneAssets; }
   get lastCapturedSceneAssets(): CapturedProgramAssets | undefined { return this._chunks.lastCapturedSceneAssets; }
   get renamedNamesLastRun(): readonly ParsedObject[] { return this._syntheticNames.renamedNamesLastRun; }
+  get syntheticNamesLastRun(): ReadonlyMap<string, string> { return this._syntheticNames.syntheticNamesLastRun; }
   set disableFlowReuseNextCompile(value: boolean) { this._flowRuns.disableNextCompile = value; }
 
   invalidateResolver(): void { this._programResolver?.invalidate(); }
