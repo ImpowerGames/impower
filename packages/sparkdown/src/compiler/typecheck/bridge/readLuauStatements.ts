@@ -7,8 +7,6 @@ import {
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
-  AstExprSparkdownConditionalAlternator,
-  AstExprSparkdownSequentialAlternator,
   AstLocal,
   AstStat,
   AstStatAssign,
@@ -41,7 +39,6 @@ import {
   describe,
   isEnoughValues,
   returnSuffixSpan,
-  sparkdownExpression,
   UnitLineIndex,
 } from "./luauLexUtils";
 import {
@@ -65,6 +62,7 @@ import {
   parseValue,
 } from "./readLuauExpressions";
 import { parseGenericTypeList, parseType } from "./readLuauTypes";
+import { isAlternatorExpr, readSparkdownExpression } from "./readAlternatorArms";
 
 export function readsAsParameterList(p: LuauParserState): boolean {
   const open = p.current();
@@ -76,12 +74,20 @@ export function readsAsParameterList(p: LuauParserState): boolean {
 }
 
 export function parseChunk(p: LuauParserState): AstStatBlock {
-  const result = parseBlock(p);
+  return parseWholeInput(p, parseBlock);
+}
+
+export function parseOpenChunk(p: LuauParserState): AstStatBlock {
+  return parseWholeInput(p, parseBlockNoScope);
+}
+
+function parseWholeInput(p: LuauParserState, parse: (p: LuauParserState) => AstStatBlock): AstStatBlock {
+  const result = parse(p);
   while (p.current().kind !== "eof") {
     p.report(p.rejected().location, `Expected <eof>, got ${describe(p.current())}`);
     p.pastChunkEnd = p.current().location;
     p.next();
-    const rest = parseBlock(p);
+    const rest = parse(p);
     appendAll(result.body, rest.body);
   }
   return result;
@@ -321,8 +327,8 @@ function parseSpecialStat(p: LuauParserState, token: Token): AstStat | undefined
     return new AstStatBlock(token.location, []);
   }
   if (token.kind === "sparkdown" && token.node) {
-    const alternator = sparkdownExpression(token, p.visibleLocals());
-    if (alternator instanceof AstExprSparkdownSequentialAlternator || alternator instanceof AstExprSparkdownConditionalAlternator) {
+    const alternator = readSparkdownExpression(p, token);
+    if (isAlternatorExpr(alternator)) {
       p.next();
       return new AstStatExpr(alternator.location, alternator);
     }
@@ -542,12 +548,12 @@ function parseDo(p: LuauParserState): AstStat {
 function parseBreak(p: LuauParserState): AstStat {
   const start = p.current().location;
   p.next();
-  if (p.currentFunction().loopDepth === 0) return p.reportStatError(start, [], [new AstStatBreak(start)], "break statement must be inside a loop");
+  if (p.isOutsideLoop()) return p.reportStatError(start, [], [new AstStatBreak(start)], "break statement must be inside a loop");
   return new AstStatBreak(start);
 }
 
 function parseContinue(p: LuauParserState, start: Location): AstStat {
-  if (p.currentFunction().loopDepth === 0) {
+  if (p.isOutsideLoop()) {
     return p.reportStatError(start, [], [new AstStatContinue(start)], "continue statement must be inside a loop");
   }
   return new AstStatContinue(start);

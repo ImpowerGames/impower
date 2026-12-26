@@ -442,6 +442,16 @@ export class ProgramStory {
     const address = addressOf(this._declarationRunning, 0);
     this.amendments.push({ address, fields: copyFields(table, () => true) });
   }
+  protected _amendmentsRun = new Map<string, ObjectValue>();
+
+  runAmendment(table: ObjectValue): ObjectValue | undefined {
+    if (this._declarationRunning === null) return undefined;
+    const at = this.root.locationOf(addressOf(this._declarationRunning, 0));
+    const block = `${at?.startLine}:${at?.uri}`;
+    const earlier = this._amendmentsRun.get(block);
+    this._amendmentsRun.set(block, new ObjectValue(new Map(table.value!)));
+    return earlier;
+  }
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
   protected _declarationOffset = 0;
@@ -3412,6 +3422,7 @@ export class ProgramStory {
     const state = this._state;
     this._declarationsClean = false;
     this.amendments = [];
+    this._amendmentsRun.clear();
     const pause = this.pauseBeforeEvaluatingConditions;
     this.pauseBeforeEvaluatingConditions = false;
     const onExecute = this.onExecute;

@@ -5,7 +5,7 @@ import { findExplicitChild, isExplicitRuleName, luauNameAtStart, nodeNameSet } f
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
-import { isSparkdownExpression, LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
+import { isFunctionValue, isSparkdownExpression, LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
 import { findDescendant, isErrorNode, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
 import { BLOCK_CLOSERS, type Name, type ScopeListener, type Token } from "./luauReadTypes";
 import { parseChunk } from "./readLuauStatements";
@@ -33,8 +33,8 @@ export type ScopeEntry<P> =
   | { kind: "local"; name: string; at: number; visibleFrom: number }
   | BlockEntry<P>
   | ChooseEntry<P>
-  | { kind: "arms"; to: number; outlived: boolean; entries: ScopeEntry<P>[] }
-  | { kind: "statement"; at: number; part: P };
+  | { kind: "arms"; to: number; entries: ScopeEntry<P>[] }
+  | { kind: "statement"; at: number; part: P; to?: number };
 
 interface Span {
   from: number;
@@ -74,12 +74,6 @@ function firstWord(node: SyntaxNodeLike, text: string): string | undefined {
   return luauNameAtStart(text.slice(from, Math.min(node.to, from + 16)));
 }
 
-function isFunctionValue(node: SyntaxNodeLike): boolean {
-  if (!isExplicitRuleName(node.name, "LuauFunctionDefinition")) return false;
-  const content = findExplicitChild(node, `${node.name}_content`);
-  return !content || !findExplicitChild(content, "LuauFunctionDeclarationName");
-}
-
 function isOwnStatement(node: SyntaxNodeLike, text: string): boolean {
   return LUAU_STATEMENTS.has(node.name) && !BLOCK_CLOSERS.has(firstWord(node, text) ?? "") && !isFunctionValue(node);
 }
@@ -106,8 +100,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
   readonly knownParts = new Map<number, P>();
   protected run: OpenRun | undefined;
   protected knownAt = 0;
-  readonly alternators: SyntaxNodeLike[] = [];
-  readonly labels: number[] = [];
+  readonly storyAlternators: SyntaxNodeLike[] = [];
   declares = false;
   protected started = false;
   protected functionDepth = 0;
@@ -116,7 +109,8 @@ class StatementTokenizer<P> extends LuauTokenizer {
     text: string,
     index: LineIndex,
     protected readonly statement: SyntaxNodeLike,
-    protected readonly known: readonly KnownRun<P>[],
+    readonly labels: number[],
+    protected readonly known: readonly KnownRun<P>[] = [],
   ) {
     super(text, index);
     this.islandCut = null;
@@ -202,7 +196,10 @@ class StatementTokenizer<P> extends LuauTokenizer {
       this.pushStatement(this.settle(node), node.from, node.to, node);
       return;
     } else if (isAlternator(node)) {
-      if (this.functionDepth === 0 && node.to > this.lexedTo) this.alternators.push(node);
+      if (this.functionDepth === 0 && node.to > this.lexedTo) {
+        if (STORY_ALTERNATORS.has(node.name)) this.storyAlternators.push(node);
+        else this.declares = true;
+      }
       super.read(node);
     } else if (unread && isOwnStatement(node, this.text) && !this.continuesStatement(node)) {
       this.pushStatement(this.settle(node), node.from, node.to, node);
@@ -231,6 +228,20 @@ class StatementTokenizer<P> extends LuauTokenizer {
     if (isExplicitRuleName(statement.name, "LuauFunctionAttributes")) return true;
     const opener = this.tokens[0];
     return opener?.kind === "keyword" && LOOP_OPENERS.has(opener.text) && firstWord(node, this.text) === "do";
+  }
+}
+
+class ArmTokenizer<P> extends StatementTokenizer<P> {
+  protected override started = true;
+
+  override readOwn(statement: SyntaxNodeLike, own: readonly SyntaxNodeLike[]): void {
+    if (!isExplicitRuleName(statement.name, "LuauUntilCondition")) {
+      super.readOwn(statement, own);
+      return;
+    }
+    this.read(statement);
+    const held = this.tokens[this.tokens.length - 1];
+    if (held?.kind === "statement" && held.node === statement) held.to = own[own.length - 1]!.to;
   }
 }
 
@@ -290,7 +301,8 @@ class ScopeRecorder<P> implements ScopeListener {
 
   held(token: Token): void {
     if (token.kind === "statement") {
-      this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token) });
+      const endsEarly = token.node !== undefined && token.to < token.node.to;
+      this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token), ...(endsEarly && { to: token.to - this.statement.from }) });
       return;
     }
     const scope = this.open[this.open.length - 1];
@@ -308,8 +320,12 @@ class ScopeRecorder<P> implements ScopeListener {
     return { kind: "choose", to: this.length, choices: [], thenAt: undefined, bodies: [preamble], gather: [] };
   }
 
-  finish(end: Token): void {
-    while (this.open.length > 0) this.closed(end);
+  get depth(): number {
+    return this.open.length;
+  }
+
+  unwind(depth: number, at: Token): void {
+    while (this.open.length > depth) this.closed(at);
   }
 
   protected get length(): number {
@@ -329,7 +345,7 @@ class ScopeRecorder<P> implements ScopeListener {
   }
 }
 
-export function readArmScopes<P>(
+export function readStoryArmScopes<P>(
   alternator: SyntaxNodeLike,
   from: number,
   text: string,
@@ -340,15 +356,15 @@ export function readArmScopes<P>(
   const readWithin = (node: SyntaxNodeLike): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (holdsLabel(child)) labels.push(child.from - from);
-      if (isOwnStatement(child, text)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
-      else if (isAlternator(child)) entries.push(...readArmScopes(child, from, text, partOf, labels));
+      if (STORY_ALTERNATORS.has(child.name)) entries.push(...readStoryArmScopes(child, from, text, partOf, labels));
+      else if (isOwnStatement(child, text) || isAlternator(child)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
       else if (isDialogue(child) || isFunctionValue(child)) continue;
       else readWithin(child);
     }
   };
   readWithin(alternator);
   if (entries.length === 0) return entries;
-  return [{ kind: "arms", to: alternator.to - from, outlived: STORY_ALTERNATORS.has(alternator.name), entries }];
+  return [{ kind: "arms", to: alternator.to - from, entries }];
 }
 
 export function readStatementScopes<P>(
@@ -358,11 +374,13 @@ export function readStatementScopes<P>(
   partOf: (node: SyntaxNodeLike) => P,
   known: readonly KnownRun<P>[] = [],
 ): StatementScopes<P> {
-  const tokenizer = new StatementTokenizer(text, index, statement, known);
+  const labelsAt: number[] = [];
+  const tokenizer = new StatementTokenizer(text, index, statement, labelsAt, known);
   tokenizer.read(statement);
   const { tokens } = tokenizer;
-  const labels = tokenizer.labels.map((at) => at - statement.from);
-  const arms = tokenizer.alternators.flatMap((node) => readArmScopes(node, statement.from, text, partOf, labels));
+  const labelsInArms: number[] = [];
+  const arms = tokenizer.storyAlternators.flatMap((node) => readStoryArmScopes(node, statement.from, text, partOf, labelsInArms));
+  const labels = () => [...labelsAt.map((at) => at - statement.from), ...labelsInArms];
   const within = (span: Span): Span => ({ from: span.from - statement.from, to: span.to - statement.from });
   const settled = tokenizer.runs
     .filter(({ from, last }) => last > from)
@@ -372,19 +390,20 @@ export function readStatementScopes<P>(
       statements: statements.map(within),
       labels: labels.map(within),
     }));
-  if (!tokenizer.declares) return { entries: arms, settled, labels };
+  if (!tokenizer.declares) return { entries: arms, settled, labels: labels() };
   const start = tokens[0]!.location.begin;
   const parser = new LuauParserState([...tokens], { text, index }, new Location(start, start));
   const recorder = new ScopeRecorder(statement, index, (token) => tokenizer.knownParts.get(token.from) ?? partOf(token.node!));
   parser.scopes = recorder;
+  parser.armTokenizer = () => new ArmTokenizer(text, index, statement, labelsAt);
   try {
     parseChunk(parser);
   } catch (caught) {
     parser.fatalError(caught);
   }
-  recorder.finish(parser.eof);
+  recorder.unwind(0, parser.eof);
   const last = recorder.entries[recorder.entries.length - 1];
   const lastToken = tokens.findLast(({ kind }) => kind !== "break");
   if (last?.kind === "block" && lastToken?.kind === "keyword" && lastToken.text === "until") last.awaitsCondition = true;
-  return { entries: [...arms, ...recorder.entries], settled, labels };
+  return { entries: [...arms, ...recorder.entries], settled, labels: labels() };
 }

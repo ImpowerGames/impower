@@ -13,7 +13,7 @@ export function synthValuesOf(
   return {
     resolve: (binding) => (binding === "$default" ? defaults : readProgramDefine(defines, program, binding, defaults)),
     written: ({ uri, line }) => {
-      const ran = amendments.find((amendment) => amendment.uri === uri && amendment.line === line);
+      const ran = amendments.findLast((amendment) => amendment.uri === uri && amendment.line === line);
       return ran && levelProps(ran.fields);
     },
   };

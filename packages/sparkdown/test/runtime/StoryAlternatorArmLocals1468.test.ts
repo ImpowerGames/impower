@@ -100,7 +100,7 @@ describe("a builtin's name an arm that did not run declares (I-1468)", () => {
   });
 });
 
-describe("a top-level function's name an arm declares, called in a closure after the alternator (I-4024)", () => {
+describe("a top-level function's name an arm declares, called in a closure after the alternator (I-4242)", () => {
   const FUNCTION = ["store f = nil", "function g()", '  return "global"', "end"];
   const calls = ["& f = function() return g() end", "After {f()} and {g()}."];
   const own = 'local g = function() return "own" end';
@@ -126,27 +126,27 @@ const FOUR_PLACES: [name: string, place: (lines: readonly string[]) => string[],
   ["a story alternator's arm", (lines) => ["cycle", "| Lead.", ...indented(lines), "| Second.", "end"], ["Lead."]],
 ];
 
-const TAKEN: [name: string, top: string[], declared: string, use: string, expected: string][] = [
-  ["nothing else has the name", [], "local a = 1", "a", "1"],
-  ["a store has the name", ["store a = 5"], "local a = 1", "a", "5"],
-  ["a const has the name", ["const a = 5"], "local a = 1", "a", "5"],
-  ["a top-level function has the name", ["function g()", '  return "global"', "end"], 'local g = function() return "own" end', "g()", "global"],
-  ["a library has the name", [], 'local math = { abs = function() return "own" end }', "math.abs(-3)", "3"],
+const TAKEN: [name: string, top: string[], declared: string, use: string, own: string, below: string][] = [
+  ["nothing else has the name", [], "local a = 1", "a", "1", "nil"],
+  ["a store has the name", ["store a = 5"], "local a = 1", "a", "1", "5"],
+  ["a const has the name", ["const a = 5"], "local a = 1", "a", "1", "5"],
+  ["a top-level function has the name", ["function g()", '  return "global"', "end"], 'local g = function() return "own" end', "g()", "own", "global"],
+  ["a library has the name", [], 'local math = { abs = function() return "own" end }', "math.abs(-3)", "own", "3"],
 ];
 
 const BRACED = FOUR_PLACES.flatMap(([place, build, lead]) =>
-  TAKEN.map(([name, top, declared, use, expected]) => ({ title: `${place}, where ${name}`, top, build, lead, declared, use, expected })),
+  TAKEN.map(([name, top, declared, use, own, below]) => ({ title: `${place}, where ${name}`, top, build, lead, declared, use, own, below })),
 );
 
-describe("a local declared in an alternator in braces on a dialogue line, as it is read today (I-4024)", () => {
-  test.for(BRACED)("by a closure after the alternator, in $title", ({ top, build, lead, declared, use, expected }, context) => {
+describe("a local declared in an alternator in braces on a dialogue line ends with its arm (I-4024)", () => {
+  test.for(BRACED)("by a closure after the alternator, in $title", ({ top, build, lead, declared, use, below }, context) => {
     const body = build([`Shown {cycle | ${declared} 1 | 2 end} here.`, `& f = function() return ${use} end`, "After {tostring(f())}."]);
-    expect(playPicking(scene(body, ["store f = nil", ...top]), [0], context)).toEqual(plays(...lead, "Shown 1 here.", `After ${expected}.`));
+    expect(playPicking(scene(body, ["store f = nil", ...top]), [0], context)).toEqual(plays(...lead, "Shown 1 here.", `After ${below}.`));
   });
 
-  test.for(BRACED)("by a closure in the arm that declares it, in $title", ({ top, build, lead, declared, use, expected }, context) => {
+  test.for(BRACED)("by a closure in the arm that declares it, in $title", ({ top, build, lead, declared, use, own }, context) => {
     const body = build([`Shown {cycle | ${declared} (function() return ${use} end)() | 2 end} here.`]);
-    expect(playPicking(scene(body, ["store f = nil", ...top]), [0], context)).toEqual(plays(...lead, `Shown ${expected} here.`));
+    expect(playPicking(scene(body, ["store f = nil", ...top]), [0], context)).toEqual(plays(...lead, `Shown ${own} here.`));
   });
 
   const OWN_MATH = 'local math = { abs = function() return "own" end }';
@@ -156,9 +156,9 @@ describe("a local declared in an alternator in braces on a dialogue line, as it 
     expect(playPicking(scene(body), [0], context)).toEqual(plays(...lead, "Shown 1 here.", "After 3 and true."));
   });
 
-  test.for(FOUR_PLACES)("by a direct call in the arm that declares it, which reaches the library, in %s", ([, build, lead], context) => {
+  test.for(FOUR_PLACES)("by a direct call in the arm that declares it, which reaches the local, in %s", ([, build, lead], context) => {
     const body = build([`Shown {cycle | ${OWN_MATH} math.abs(-3) | 2 end} here.`]);
-    expect(playPicking(scene(body), [0], context)).toEqual(plays(...lead, "Shown 3 here."));
+    expect(playPicking(scene(body), [0], context)).toEqual(plays(...lead, "Shown own here."));
   });
 });
 

@@ -3,7 +3,7 @@ import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-gramm
 import { braceBodyHolds } from "./braceBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName, findFrom } from "./cstTraversal";
-import { nodeNameSet, type NameSet } from "./ruleNames";
+import { ATTRIBUTES, nodeNameSet, type NameSet } from "./ruleNames";
 import {
   containerValueNodes,
   endsLine,
@@ -278,7 +278,6 @@ const BLOCK_STATEMENTS = nodeNameSet([
   "LuauDefine", "LuauLayout", "LuauScreen", "LuauComponent", "LuauStrayCloser",
 ]);
 
-const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);
 
 function attributedFunction(node: SyntaxNodeLike): SyntaxNodeLike | null {
   if (node.name === "LuauAttributedFunctionValue") return findFrom(node, (inner) => inner.name === "LuauFunctionDefinition");
