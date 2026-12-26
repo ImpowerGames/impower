@@ -1,11 +1,13 @@
 import { ChangeDesc, Line, Range, RangeSet, Text } from "@codemirror/state";
 import { type SyntaxNodeRef, Tree } from "@lezer/common";
+import type { AnnotationSource, EmittedAnnotations } from "./AnnotationSource";
 import { SparkdownAnnotation } from "./SparkdownAnnotation";
 
 const NON_WHITESPACE_REGEX = /\S/;
 
 export interface SparkdownAnnotatorSnapshot {
   current: RangeSet<any>;
+  sources: RangeSet<AnnotationSource>;
   tree?: Tree;
   text?: Text;
   uri?: string;
@@ -16,6 +18,8 @@ export abstract class SparkdownAnnotator<
   ConfigType extends Record<string, any> = {},
 > {
   current: RangeSet<AnnotationType> = RangeSet.empty;
+
+  protected sources: RangeSet<AnnotationSource> = RangeSet.empty;
 
   config?: ConfigType;
 
@@ -42,6 +46,7 @@ export abstract class SparkdownAnnotator<
   snapshot(): SparkdownAnnotatorSnapshot {
     return {
       current: this.current,
+      sources: this.sources,
       tree: this.tree,
       text: this.text,
       uri: this.uri,
@@ -50,6 +55,7 @@ export abstract class SparkdownAnnotator<
 
   restore(snapshot: SparkdownAnnotatorSnapshot) {
     this.current = snapshot.current as RangeSet<AnnotationType>;
+    this.sources = snapshot.sources;
     this.tree = snapshot.tree;
     this.text = snapshot.text;
     this.uri = snapshot.uri;
@@ -59,8 +65,97 @@ export abstract class SparkdownAnnotator<
 
   end() {}
 
-  rederived(_from: number, _to: number, _value: AnnotationType): boolean {
-    return false;
+  clear() {
+    this.current = RangeSet.empty;
+    this.sources = RangeSet.empty;
+  }
+
+  mapThrough(changes: ChangeDesc) {
+    this.current = this.current.map(changes);
+    this.sources = this.sources.map(changes);
+  }
+
+  replaceAll({ marks, sources }: EmittedAnnotations<AnnotationType>) {
+    this.current = marks.length > 0 ? RangeSet.of(marks, true) : RangeSet.empty;
+    this.sources = sources.length > 0 ? RangeSet.of(sources, true) : RangeSet.empty;
+  }
+
+  replaceEmittedWithin(
+    walkFrom: number,
+    walkTo: number,
+    { marks, sources }: EmittedAnnotations<AnnotationType>,
+  ) {
+    const replaced = new Set<SparkdownAnnotation>();
+    this.sources = this.sources.update({
+      filterFrom: walkFrom,
+      filterTo: walkTo,
+      filter: (_from, _to, source) => {
+        replaced.add(source.annotation);
+        return false;
+      },
+      add: sources,
+      sort: true,
+    });
+    const addedOutside = new Set<number>();
+    for (const { from } of marks) {
+      if (from < walkFrom || from > walkTo) addedOutside.add(from);
+    }
+    const sharingPlace: Range<AnnotationType>[] = [];
+    const survivors = this.current.update({
+      filter: (from, to, value) => {
+        if (value.offNode ? replaced.has(value) : to >= walkFrom && from <= walkTo) return false;
+        if (addedOutside.has(from) || (from >= walkFrom && from <= walkTo)) {
+          sharingPlace.push(value.range(from, to) as Range<AnnotationType>);
+          return false;
+        }
+        return true;
+      },
+    });
+    this.current = survivors.update({
+      add: this.inEmissionOrder(marks, sources, sharingPlace),
+      sort: true,
+    });
+  }
+
+  private inEmissionOrder(
+    marks: Range<AnnotationType>[],
+    sources: Range<AnnotationSource>[],
+    kept: Range<AnnotationType>[],
+  ): Range<AnnotationType>[] {
+    if (kept.length === 0) return marks;
+    const waiting = new Map<number, Range<AnnotationType>[]>();
+    for (const mark of kept) {
+      const queue = waiting.get(mark.from);
+      if (queue) queue.push(mark);
+      else waiting.set(mark.from, [mark]);
+    }
+    const addedFrom = new Map(sources.map(({ from, value }) => [value.annotation, from]));
+    const ordered: Range<AnnotationType>[] = [];
+    for (const mark of marks) {
+      const queue = waiting.get(mark.from);
+      if (queue) {
+        const emittedFrom = addedFrom.get(mark.value) ?? mark.from;
+        while (queue.length > 0 && this.emittingNodeFrom(queue[0]!) < emittedFrom) {
+          ordered.push(queue.shift()!);
+        }
+      }
+      ordered.push(mark);
+    }
+    for (const queue of waiting.values()) ordered.push(...queue);
+    return ordered;
+  }
+
+  private emittingNodeFrom(mark: Range<AnnotationType>): number {
+    if (!mark.value.offNode) return mark.from;
+    let nodeFrom: number | undefined;
+    const find = (from: number, _to: number, source: AnnotationSource) => {
+      if (source.annotation !== mark.value) return undefined;
+      nodeFrom = from;
+      return false;
+    };
+    this.sources.between(mark.from, mark.to, find);
+    if (nodeFrom === undefined) this.sources.between(0, Infinity, find);
+    return nodeFrom ?? mark.from;
   }
 
   enter(

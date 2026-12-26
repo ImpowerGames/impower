@@ -3,6 +3,8 @@ import { RangeValue } from "@codemirror/state";
 export class SparkdownAnnotation<T = unknown> extends RangeValue {
   type: T;
 
+  offNode = false;
+
   constructor(type: T) {
     super();
     this.type = type;
