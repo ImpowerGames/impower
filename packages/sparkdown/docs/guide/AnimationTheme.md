@@ -549,6 +549,10 @@ A few rules hold for both words:
 
 - Every `define` in the project is read first, so a block can stand above the
   definition it changes, or in another file.
+- A `store`, a definition or a block that reads a property gets the value the
+  blocks give it, wherever they stand. A definition can read only a definition
+  written above it. Two blocks that read each other apply in the order they are
+  written.
 - Several blocks on one definition apply in the order they are written: an
   `override` adds to what came before it, and a `replace` drops it.
 - They are written at the top level of a script, outside every `scene`, `branch`

@@ -28,6 +28,7 @@ import {
 
 export interface Reference {
   usage?: "divert" | "handler";
+  called?: true;
   declaration?:
     | "function"
     | "scene"
