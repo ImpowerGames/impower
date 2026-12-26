@@ -342,6 +342,21 @@ export class SparkdownCombinedAnnotator {
     }
   }
 
+  protected reannotateUnderHeaders(
+    before: ParsedText | undefined,
+    after: ParsedText,
+    from: number,
+    to: number | undefined,
+    annotate?: Set<keyof SparkdownAnnotators>,
+  ): number | undefined {
+    if (!before || to == null) return to;
+    const ends = changedHeaderEnds(before, after, from, to);
+    const referencesTo = Math.max(ends.path, changedContinuationsEnd(before, after, to));
+    this.reannotateBody(after.tree, to, referencesTo, READS_HEADER_PATH, annotate);
+    this.reannotateBody(after.tree, to, ends.kind, READS_HEADER_KIND, annotate);
+    return ends.kind;
+  }
+
   protected reannotateBody(
     tree: Tree,
     from: number,
@@ -402,15 +417,9 @@ export class SparkdownCombinedAnnotator {
     }
     this.reannotate(tree, editStart, windowTo, annotate, changeDesc);
     this.current.compilations.settle();
-    const bodyEnds =
-      before && windowTo != null ? changedHeaderEnds(before, { tree, text }, editStart, windowTo) : undefined;
-    if (before && bodyEnds && windowTo != null) {
-      const referencesTo = Math.max(bodyEnds.path, changedContinuationsEnd(before, { tree, text }, windowTo));
-      this.reannotateBody(tree, windowTo, referencesTo, READS_HEADER_PATH, annotate);
-      this.reannotateBody(tree, windowTo, bodyEnds.kind, READS_HEADER_KIND, annotate);
-    }
+    const validateTo = this.reannotateUnderHeaders(before, { tree, text }, editStart, windowTo, annotate);
     if (!annotate || annotate.has("validations")) {
-      this.reannotateValidationWindow(tree, text, editStart, bodyEnds?.kind ?? windowTo);
+      this.reannotateValidationWindow(tree, text, editStart, validateTo);
     }
     if (runsCompilations) {
       this.relowerStaleCompilations(tree);
