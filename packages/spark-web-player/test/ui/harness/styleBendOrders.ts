@@ -39,6 +39,7 @@ export const ORDER_EVENTS = [
   "a script's picture held until after the motion",
   "a script's hide",
   "a hover",
+  "a hover that ends a script's picture",
   "a line skipped",
   "motion turned off",
   "two lines crossing",
@@ -455,8 +456,13 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const frame = (): boolean => {
     const changed = boxes.map((box) => at(box.id)).filter((holder) => !page.asked.get(holder.id) && page.sampled.get(holder.id) !== named(holder));
     for (const holder of changed) {
+      if (holder.closest(`[${PRESENCE_ATTRIBUTE}]`)?.getAttribute(PRESENCE_ATTRIBUTE) === "hide") {
+        page.strays.add(holder.id);
+      }
       tell({ element: holder.id, image: sample(holder) });
-      toEngine.push({ name: `${holder.id} put right`, run: () => void page.strays.delete(holder.id) });
+      if (page.strays.has(holder.id) && named(holder) !== PICTURES.hide) {
+        toEngine.push({ name: `${holder.id} put right`, run: () => void page.strays.delete(holder.id) });
+      }
     }
     return changed.length > 0;
   };
@@ -465,6 +471,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   let scripts = 0;
   let early = false;
   const kept = new Map<Drawn, string>();
+  const hovers = new Set<Drawn>();
   const hide = (element: Drawn, kind: "image" | "text" = "image") => {
     const clear = () => {
       if (kind === "image" && element !== group) {
@@ -494,6 +501,9 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     count("a script's hide");
     styles.holdStyleImageElements([element], [{ control: "hide" }]);
     kept.set(element, "");
+    if (hovers.has(element)) {
+      stirred.add(element);
+    }
     hide(element);
   };
   const scripted = next() < 0.5;
@@ -506,6 +516,9 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     const picture = `W${scripts}`;
     styles.holdStyleImageElements([element], [{ control: "show", assets: [picture], speaker: "" }]);
     kept.set(element, picture);
+    if (hovers.has(element)) {
+      stirred.add(element);
+    }
     void draw(element, picture, false, timed, true);
     motions.notePicture([element], () => written(element, picture, true) as never);
   };
@@ -614,6 +627,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     },
     () => {
       if (!visible(group) || (rushed && boxes.some(holds)) || next() < 0.5) return "";
+      if (composer.composing) boxes.forEach((box) => stirred.add(box));
       hide(group);
       return "hide";
     },
@@ -639,7 +653,12 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       const box = boxes[pick(2)]!;
       const { id } = box;
       count("a hover");
-      stirred.add(box);
+      if (hovers.has(box) || scriptWaits(box) || composer.composing || toPage.length > 0) {
+        stirred.add(box);
+      } else if (kept.delete(box)) {
+        count("a hover that ends a script's picture");
+      }
+      hovers.add(box);
       if (!page.hovered.delete(id)) page.hovered.add(id);
       return `hover ${id}`;
     },
@@ -704,6 +723,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
           const problem = atRest();
           boxes.filter((box) => !holds(box)).forEach((box) => {
             kept.delete(box);
+            hovers.delete(box);
             stirred.delete(box);
           });
           return problem;

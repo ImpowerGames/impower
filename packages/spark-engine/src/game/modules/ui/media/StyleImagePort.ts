@@ -27,6 +27,7 @@ export interface StyleBend<B extends LineBeat> {
   wrote: Map<Element, string>;
   pending: Map<Element, string>;
   moved: Set<string>;
+  settles: Set<Element>;
   writes: Promise<unknown>[];
   sent?: true;
   asks?: true;

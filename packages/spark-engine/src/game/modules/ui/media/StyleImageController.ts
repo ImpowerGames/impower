@@ -350,6 +350,7 @@ export class StyleImageController<B extends LineBeat> {
       list.some((conditions) => styleConditionKeys(conditions).some((key) => changed.has(key)));
     const affected = this.styleImageElements().filter((element) => tests(this.styleImagesOf(element)));
     for (const element of affected) {
+      this.bends.forgetNamed(element);
       const record = this._store.state.styleImage?.[element.id];
       if (record?.held) {
         delete record.held;
@@ -397,7 +398,7 @@ export class StyleImageController<B extends LineBeat> {
         delete record.due;
         record.shows = structuredClone(state ?? []);
         if (this.bends.unsure(element)) {
-          delete record.wrote;
+          record.wrote = this.bends.named(element);
         }
       }
     }
@@ -669,6 +670,7 @@ export class StyleImageController<B extends LineBeat> {
   noteReported(element: Element, picture: string): void {
     this._reportedStylePictures.set(element.id, picture);
     this._reportedStyleConditions = this.styleConditionTruth();
+    this.bends.noteNamed(element, picture);
   }
 
   notePlayed(element: Element, picture: string, transient: boolean): void {

@@ -637,18 +637,22 @@ describe("an element nobody can say the picture of", () => {
     const box = t.holder("box");
     t.report(box, "calm");
     t.styles.noteStyleConditions();
+    const written = () => {
+      t.styles.holdStyleImageElements([box], [{ control: "show", assets: ["written"], speaker: "" }]);
+      t.standing.set(box.id, "written");
+    };
     const lose = () => {
       expect(t.styles.bends.owned(t.styles.bends.presence([box], "hide", () => false)!)).toBeUndefined();
     };
-    return { ...t, box, lose };
+    return { ...t, box, lose, written };
   };
 
   test("keeps a picture the script writes on it, and lets the style's next change take it back", async () => {
     const t = doubted();
-    t.standing.set(t.box.id, "lefty");
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
     t.lose();
-    t.styles.holdStyleImageElements([t.box], [{ control: "show", assets: ["written"], speaker: "" }]);
-    t.standing.set(t.box.id, "written");
+    t.written();
     const before = t.writes.length;
     await t.answered();
     t.samples[0]!.answer({ [t.box.id]: "lefty" });
@@ -659,8 +663,69 @@ describe("an element nobody can say the picture of", () => {
     expect(t.writes.at(-1)).toMatchObject({ picture: "hovered", from: "written" });
   });
 
+  test.each([
+    ["hovered", 1],
+    ["calm", 0],
+  ])("whose style names %s once the page answers gives its style %i writes over the script's picture", async (named, writes) => {
+    const t = doubted();
+    t.lose();
+    t.written();
+    const before = t.writes.length;
+    await t.answered();
+    t.samples[0]!.answer({ [t.box.id]: named });
+    await t.answered();
+    expect(t.writes.slice(before).map(({ picture }) => picture)).toEqual(Array(writes).fill(named));
+  });
+
+  test("is asked about again when the script writes during the question and the style has changed too", async () => {
+    const t = doubted();
+    t.lose();
+    await t.answered();
+    t.written();
+    t.samples[0]!.answer({ [t.box.id]: "hovered" });
+    await t.answered();
+    expect(t.samples).toHaveLength(2);
+    t.samples[1]!.answer({ [t.box.id]: "hovered" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "hovered", from: "written" });
+  });
+
+  test("remembers what a line's late report says its style names", async () => {
+    const t = doubted();
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
+    const line = t.bend(1);
+    t.now.presence = t.styles.bends.presence([t.box], "hide", () => false)!;
+    t.styles.bends.carried(t.now.presence, () => false);
+    t.choose(t.box, "lefty", line.params.bend, false);
+    t.written();
+    expect(t.styles.recordOf(t.box)).toMatchObject({ held: true, wrote: "lefty" });
+  });
+
+  test("forgets what a line's report says its style names when a newer line changed that before the report came", async () => {
+    const t = doubted();
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
+    const line = t.bend(1);
+    t.store.state.line = {};
+    t.styles.noteStyleConditions();
+    const newer = t.bend(2);
+    t.choose(t.box, "lefty", line.params.bend, false);
+    t.written();
+    const before = t.writes.length;
+    line.answer([]);
+    newer.answer([]);
+    await t.answered();
+    t.samples[0]!.answer({ [t.box.id]: "calm" });
+    await t.answered();
+    expect(t.writes).toHaveLength(before);
+    expect(t.styles.recordOf(t.box)).toMatchObject({ held: true, wrote: "calm" });
+  });
+
   test("gets its style's picture when the script's picture on it is cleared before the page answers", async () => {
     const t = doubted();
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
     t.lose();
     t.styles.holdStyleImageElements([t.box], [{ control: "show", assets: ["written"], speaker: "" }]);
     t.tree.clearReach = () => [t.box];
@@ -668,9 +733,9 @@ describe("an element nobody can say the picture of", () => {
     t.standing.set(t.box.id, "");
     t.empty.add(t.box);
     await t.answered();
-    t.samples[0]!.answer({ [t.box.id]: "calm" });
+    t.samples[0]!.answer({ [t.box.id]: "lefty" });
     await t.answered();
-    expect(t.writes.at(-1)).toMatchObject({ picture: "calm" });
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty" });
     expect(t.store.state.styleImage?.[t.box.id]).not.toHaveProperty("held");
   });
 
@@ -713,6 +778,32 @@ describe("an element nobody can say the picture of", () => {
     expect(t.pictured).toEqual([]);
     expect(t.writes.at(-1)).toMatchObject({ picture: undefined, from: "away", instant: true });
     expect(t.store.state.styleImage?.[t.box.id]).toMatchObject({ wrote: "", shows: [] });
+  });
+
+  test("is drawn when a line reports that its picture stands in an element that was hidden with what else it held", async () => {
+    const t = doubted();
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
+    t.standing.set(t.box.id, "lefty");
+    t.empty.add(t.box);
+    const line = t.bend(1);
+    const before = t.writes.length;
+    t.choose(t.box, "lefty", line.params.bend, false);
+    expect(t.writes.slice(before)).toMatchObject([{ picture: "lefty" }]);
+  });
+
+  test("is drawn whole when the page answers after its line's motion that the picture its style names stands", async () => {
+    const t = doubted();
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
+    const line = t.bend(1);
+    t.standing.set(t.box.id, "lefty");
+    line.answer([]);
+    await t.answered();
+    expect(t.restored).toEqual([]);
+    t.samples[0]!.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.restored).toEqual([{ id: t.box.id, picture: "lefty" }]);
   });
 
   test("is drawn again when its picture stands but the element was hidden with what else it held", async () => {

@@ -33,6 +33,8 @@ export class StyleBends<B extends LineBeat> {
 
   protected _asked = new WeakMap<Element, { shows?: ImageState[] }>();
 
+  protected _named = new WeakMap<Element, string>();
+
   protected _askScheduled = false;
 
   protected readonly _choices: StyleChoices;
@@ -53,6 +55,7 @@ export class StyleBends<B extends LineBeat> {
     this._latest = new WeakMap();
     this._doubted.clear();
     this._asked = new WeakMap();
+    this._named = new WeakMap();
   }
 
   awaits(element: Element, beat?: B): boolean {
@@ -165,6 +168,9 @@ export class StyleBends<B extends LineBeat> {
       return;
     }
     bend.awaiting.delete(element);
+    if (bend.settles.has(element)) {
+      this.noteNamed(element, reported.image);
+    }
     const standing = { ...reported, stands: bend.wrote.get(element) ?? reported.stands };
     const lost = bend.presence ? !this._port.ownsPresence(bend, element) : this._port.moves(element, "hide");
     if (lost || this._latest.get(element) !== bend) {
@@ -195,6 +201,23 @@ export class StyleBends<B extends LineBeat> {
 
   unsure(element: Element): boolean {
     return this._doubted.has(element) || this.awaited(element);
+  }
+
+  named(element: Element): string | undefined {
+    return this._named.get(element);
+  }
+
+  noteNamed(element: Element, picture: string): void {
+    this._named.set(element, picture);
+    const held = this._images.heldRecord(element);
+    if (held) {
+      held.wrote ??= picture;
+    }
+  }
+
+  forgetNamed(element: Element): void {
+    this._named.delete(element);
+    this._open.forEach((bend) => bend.settles.delete(element));
   }
 
   askSoon(): void {
@@ -254,7 +277,7 @@ export class StyleBends<B extends LineBeat> {
       }
       return;
     }
-    this.take(bend, element, { image, stands }, this.over(bend), passes);
+    this.take(bend, element, { image, stands, drew }, this.over(bend), passes);
   }
 
   protected open(opened: Pick<StyleBend<B>, "beat" | "elements" | "leaving" | "presence">): StyleBend<B> {
@@ -267,6 +290,7 @@ export class StyleBends<B extends LineBeat> {
       wrote: new Map(),
       pending: new Map(),
       moved: new Set(),
+      settles: new Set(),
       writes: [],
       settled: false,
     };
@@ -290,6 +314,9 @@ export class StyleBends<B extends LineBeat> {
     for (const element of bend.elements) {
       bend.awaiting.add(element);
       this._latest.set(element, bend);
+      if (!bend.presence && !this.moves(element, "hide", "show", "initial")) {
+        bend.settles.add(element);
+      }
       const record = this._images.recordOf(element);
       if (record?.held && record.shows) {
         bend.held.set(element, record.shows);
@@ -361,16 +388,24 @@ export class StyleBends<B extends LineBeat> {
     const held = this._images.heldRecord(element);
     const later = held !== undefined && held.shows !== shows;
     this._images.noteReported(element, standing.image);
-    if (later || this._images.scriptKeeps(element, standing.image)) {
+    if (this._images.scriptKeeps(element, standing.image)) {
       this._images.keepScript(element, standing.image, later ? undefined : standing.stands);
+    } else if (later) {
+      this.doubt(element);
     } else {
-      const hidden = standing.image !== "" && this._port.empty(element);
-      this.take(bend, element, hidden ? { ...standing, stands: "" } : standing, !bend || bend.settled);
+      this.take(bend, element, standing, !bend || bend.settled || standing.stands === standing.image);
     }
   }
 
-  protected take(bend: StyleBend<B> | undefined, element: Element, { image, stands }: StyleStanding, over: boolean, passes = false): void {
-    if (stands === image) {
+  protected take(
+    bend: StyleBend<B> | undefined,
+    element: Element,
+    { image, stands, drew }: StyleStanding & Pick<StyleBendReport, "drew">,
+    over: boolean,
+    passes = false,
+  ): void {
+    const hidden = image !== "" && !drew && this._port.empty(element);
+    if (stands === image && !hidden) {
       this._images.notePlayed(element, image, passes);
       if (over) {
         this._images.writeStyleImageNow(element, image);
@@ -379,7 +414,7 @@ export class StyleBends<B extends LineBeat> {
       }
       return;
     }
-    this._images.noteStands(element, stands, !image);
+    this._images.noteStands(element, hidden ? "" : stands, !image);
     const instant = over || (passes && Boolean(bend?.presence) && !this._images.presenceImages(element).has("initial"));
     const written = this._images.applyStyleImage(element, image, instant, passes, bend && this.number(bend));
     if (written && !over && !passes) {
