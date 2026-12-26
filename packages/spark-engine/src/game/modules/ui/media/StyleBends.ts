@@ -193,15 +193,21 @@ export class StyleBends<B extends LineBeat> {
     return hidden ? undefined : this._images.departsFrom(element);
   }
 
+  unsure(element: Element): boolean {
+    return this._doubted.has(element) || this.awaited(element);
+  }
+
   askSoon(): void {
     if (this._doubted.size === 0 || this._askScheduled) {
       return;
     }
     this._askScheduled = true;
-    queueMicrotask(() => {
-      this._askScheduled = false;
-      void this.ask();
-    });
+    queueMicrotask(() =>
+      this._port.afterSent(() => {
+        this._askScheduled = false;
+        void this.ask();
+      }),
+    );
   }
 
   protected doubt(element: Element): void {
@@ -318,6 +324,10 @@ export class StyleBends<B extends LineBeat> {
   }
 
   async ask(bend?: StyleBend<B>): Promise<void> {
+    if (this._port.composing()) {
+      this.askSoon();
+      return;
+    }
     for (const element of this._doubted) {
       if (!this._port.attached(element) || this._port.leaving(element)) {
         this._doubted.delete(element);
@@ -330,13 +340,13 @@ export class StyleBends<B extends LineBeat> {
       return;
     }
     questions.forEach(({ element, question }) => this._asked.set(element, question));
-    const answers = (await this._port.sample(questions.map(({ element }) => element.id))) ?? {};
+    const answers = await this._port.sample(questions.map(({ element }) => element.id));
     for (const { element, question } of questions) {
       if (this._asked.get(element) !== question) {
         continue;
       }
       this._asked.delete(element);
-      if (!this.settles(element)) {
+      if (!answers || !this.settles(element)) {
         continue;
       }
       this._doubted.delete(element);
@@ -354,7 +364,8 @@ export class StyleBends<B extends LineBeat> {
     if (later || this._images.scriptKeeps(element, standing.image)) {
       this._images.keepScript(element, standing.image, later ? undefined : standing.stands);
     } else {
-      this.take(bend, element, standing, !bend || bend.settled);
+      const hidden = standing.image !== "" && this._port.empty(element);
+      this.take(bend, element, hidden ? { ...standing, stands: "" } : standing, !bend || bend.settled);
     }
   }
 
@@ -368,7 +379,7 @@ export class StyleBends<B extends LineBeat> {
       }
       return;
     }
-    this._images.noteStands(element, stands);
+    this._images.noteStands(element, stands, !image);
     const instant = over || (passes && Boolean(bend?.presence) && !this._images.presenceImages(element).has("initial"));
     const written = this._images.applyStyleImage(element, image, instant, passes, bend && this.number(bend));
     if (written && !over && !passes) {

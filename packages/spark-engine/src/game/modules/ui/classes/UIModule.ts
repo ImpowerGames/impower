@@ -1441,6 +1441,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.elementTree.noteEntryUpdate(element, { style: { display: null } });
     },
     empty: (element) => this.timeline.contentsOf(element).size === 0,
+    composing: () => this.composer.composing,
+    afterSent: (work) => this.composer.afterSent(work),
     bend: (params, beat) => {
       this.composer.flush();
       const request = StyleBendsMessage.type.request(params);

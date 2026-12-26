@@ -43,6 +43,8 @@ export const ORDER_EVENTS = [
   "motion turned off",
   "two lines crossing",
   "a question",
+  "a script's picture that has to stay",
+  "a style's picture that has to stand",
 ] as const;
 
 export type OrderEvent = (typeof ORDER_EVENTS)[number];
@@ -181,13 +183,11 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   };
   const draw = (element: Drawn, picture: string, instant: boolean, timed = false, revealLayer = false): Promise<unknown> => {
     motions.supersedeBeatPictures([element]);
-    const arriving = picture ? reveal(element, revealLayer) : [];
     if (!picture) {
-      timeline.contentsOf(element).delete("image");
-      if (!visible(element)) {
-        update(element, { style: { display: "none" }, attributes: timeline.settleMark(element) });
-      }
+      hide(element);
+      return Promise.resolve();
     }
+    const arriving = reveal(element, revealLayer);
     composer.flush();
     if (arriving.length > 0) {
       void timeline.present(arriving, "show");
@@ -233,6 +233,8 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
         timeline.contentsOf(element).add("image");
       },
       empty: (element) => timeline.contentsOf(element).size === 0,
+      composing: () => composer.composing,
+      afterSent: (work) => composer.afterSent(work),
       bend: (params) => {
         composer.flush();
         return emitSettled(StyleBendsMessage.type.request(params));
@@ -279,6 +281,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     return box;
   });
   timeline.setMotion(true);
+  const stirred = new Set<Drawn>();
   const owned = styles.bends.owned.bind(styles.bends);
   styles.bends.owned = (bend) => {
     const { size } = bend.elements;
@@ -288,13 +291,21 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     }
     return kept;
   };
+  const appear = styles.bends.presence.bind(styles.bends);
+  styles.bends.presence = (elements, presence, returns) => {
+    const bend = appear(elements, presence, returns);
+    if (bend && !bend.leaving) {
+      bend.elements.forEach((element) => stirred.add(element));
+    }
+    return bend;
+  };
 
   const overlay = document.createElement("div");
   overlay.innerHTML = `<div id="group"><div id="one"><div class="image"></div></div><div id="two"><div class="image"></div></div></div>`;
   document.body.replaceChildren(overlay);
   const at = (id: string) => overlay.querySelector<HTMLElement>(`#${id}`)!;
   ["group", "one", "two"].forEach((id) => Object.assign(at(id), { __sdId: id }));
-  const page = { variant: "none", hovered: new Set<string>(), asked: new Map<string, number>(), sampled: new Map<string, string>(), turns: new Map<string, () => void>(), appeared: new Set<string>(), overtaken: new Set<string>(), applying: false };
+  const page = { variant: "none", hovered: new Set<string>(), asked: new Map<string, number>(), sampled: new Map<string, string>(), turns: new Map<string, () => void>(), appeared: new Set<string>(), strays: new Set<string>(), overtaken: new Set<string>(), applying: false };
   const named = (holder: HTMLElement): string => {
     const mark = holder.closest(`[${PRESENCE_ATTRIBUTE}]`)?.getAttribute(PRESENCE_ATTRIBUTE) as Block | null | undefined;
     if (mark && blocks.includes(mark)) {
@@ -365,6 +376,9 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
         for (const holder of boxes.map((box) => at(box.id)).filter((each) => element.contains(each) && !player.choosing(each))) {
           tell({ element: holder.id, image: sample(holder), presence: "show" });
           page.appeared.add(holder.id);
+          if (holder.getAttribute(PRESENCE_ATTRIBUTE) === "hide") {
+            page.strays.add(holder.id);
+          }
         }
         player.after(element);
       }
@@ -389,6 +403,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const apply = (message: Request): void => {
     const { method, params } = message;
     if (method === "ui/batch") {
+      early ||= (params.messages as Request[]).some((each) => StyleImagesMessage.type.isRequest(each as never));
       (params.messages as Request[]).forEach(apply);
     } else if (UpdateElementMessage.type.isRequest(message as never)) {
       if (params.element === "root") {
@@ -439,12 +454,17 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   };
   const frame = (): boolean => {
     const changed = boxes.map((box) => at(box.id)).filter((holder) => !page.asked.get(holder.id) && page.sampled.get(holder.id) !== named(holder));
-    changed.forEach((holder) => tell({ element: holder.id, image: sample(holder) }));
+    for (const holder of changed) {
+      tell({ element: holder.id, image: sample(holder) });
+      toEngine.push({ name: `${holder.id} put right`, run: () => void page.strays.delete(holder.id) });
+    }
     return changed.length > 0;
   };
 
   let line = 0;
   let scripts = 0;
+  let early = false;
+  const kept = new Map<Drawn, string>();
   const hide = (element: Drawn, kind: "image" | "text" = "image") => {
     const clear = () => {
       if (kind === "image" && element !== group) {
@@ -473,6 +493,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const hideByScript = (element: Drawn) => {
     count("a script's hide");
     styles.holdStyleImageElements([element], [{ control: "hide" }]);
+    kept.set(element, "");
     hide(element);
   };
   const scripted = next() < 0.5;
@@ -484,6 +505,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     count(timed ? "a script's picture held until after the motion" : "a script's picture");
     const picture = `W${scripts}`;
     styles.holdStyleImageElements([element], [{ control: "show", assets: [picture], speaker: "" }]);
+    kept.set(element, picture);
     void draw(element, picture, false, timed, true);
     motions.notePicture([element], () => written(element, picture, true) as never);
   };
@@ -556,10 +578,17 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       store.state.line = { variant };
       update(root, { attributes: { variant } });
     }
+    const changed = variant !== spoken;
+    spoken = variant;
     work();
+    if (changed) {
+      kept.clear();
+      boxes.filter((box) => timeline.keepsLook(box)).forEach((box) => stirred.add(box));
+    }
     void composer.end();
     motions.closeBeat();
   };
+  let spoken = "none";
   let rushed = false;
   const actions: (() => string)[] = [
     () => {
@@ -607,8 +636,10 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       return "motion off";
     },
     () => {
-      const { id } = boxes[pick(2)]!;
+      const box = boxes[pick(2)]!;
+      const { id } = box;
       count("a hover");
+      stirred.add(box);
       if (!page.hovered.delete(id)) page.hovered.add(id);
       return `hover ${id}`;
     },
@@ -630,7 +661,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   };
   const passed = (): string | undefined => {
     const saved = store.saved().styleImage ?? {};
-    const wrong = boxes.find((box) => !saved[box.id]?.passing && Object.values(PICTURES).includes(saved[box.id]?.wrote ?? ""));
+    const wrong = boxes.find((box) => !page.strays.has(box.id) && !saved[box.id]?.passing && Object.values(PICTURES).includes(saved[box.id]?.wrote ?? ""));
     return wrong ? `a save names ${saved[wrong.id]!.wrote} on ${wrong.id}` : undefined;
   };
   const atRest = (): string | undefined => {
@@ -642,8 +673,21 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     if (doubted.length > 0) {
       return `${doubted} stay in doubt`;
     }
+    if (early) {
+      return "a question goes out before the motion of its line";
+    }
     for (const box of boxes.filter(({ id }) => !page.overtaken.has(id))) {
       const record = styles.recordOf(box);
+      if (!stirred.has(box)) {
+        count(kept.has(box) ? "a script's picture that has to stay" : "a style's picture that has to stand");
+        const held = record?.held ? pictureOf(record.shows) : undefined;
+        if (held !== kept.get(box)) {
+          return `${box.id} holds ${held} instead of ${kept.get(box)}`;
+        }
+      }
+      if (visible(box) !== (at(box.id).style.display !== "none")) {
+        return `${box.id} is ${visible(box) ? "hidden" : "shown"} on the page only`;
+      }
       const saved = store.saved().styleImage?.[box.id];
       const seen = { wants: named(at(box.id)), stands: player.standing(box.id) ?? "", wrote: record?.wrote, shows: pictureOf(record?.shows), saved: saved?.wrote, savedShows: pictureOf(saved?.shows) };
       const picture = record?.held ? seen.shows : seen.wants;
@@ -656,7 +700,14 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const settle = async (): Promise<string | undefined> => {
     for (let i = 0; i < 900; i += 1) {
       if (toPage.length + toEngine.length + running.length === 0) {
-        if (!frame()) return atRest();
+        if (!frame()) {
+          const problem = atRest();
+          boxes.filter((box) => !holds(box)).forEach((box) => {
+            kept.delete(box);
+            stirred.delete(box);
+          });
+          return problem;
+        }
         log.push("  frame");
       } else {
         const turn = pick(3);
@@ -692,7 +743,13 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
 
   frame();
   toEngine.splice(0).forEach(({ run }) => run());
-  boxes.filter(() => base).forEach((box) => timeline.contentsOf(box).add("image"));
+  for (const box of boxes) {
+    if (base) {
+      timeline.contentsOf(box).add("image");
+    } else {
+      at(box.id).style.display = "none";
+    }
+  }
   timeline.contentsOf(group).add("image");
   styles.noteStyleConditions();
   await quiet();

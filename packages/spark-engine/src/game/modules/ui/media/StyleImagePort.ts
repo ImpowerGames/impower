@@ -60,6 +60,8 @@ export interface StyleBendPort<B extends LineBeat> {
   leaving(element: Element): boolean;
   moves(element: Element, presence: PresenceMotion): boolean;
   empty(element: Element): boolean;
+  composing(): boolean;
+  afterSent(work: () => void): void;
   ownsPresence(bend: StyleBend<B>, element: Element): boolean;
   own(beat: B, motion: OwnedMotion): void;
   bend(params: StyleBendsParams, beat?: number): Promise<string[] | undefined>;

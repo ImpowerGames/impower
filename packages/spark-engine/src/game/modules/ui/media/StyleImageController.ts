@@ -396,6 +396,9 @@ export class StyleImageController<B extends LineBeat> {
         record.held = true;
         delete record.due;
         record.shows = structuredClone(state ?? []);
+        if (this.bends.unsure(element)) {
+          delete record.wrote;
+        }
       }
     }
   }
@@ -562,6 +565,11 @@ export class StyleImageController<B extends LineBeat> {
       return;
     }
     for (const element of new Set(targets.flatMap((target) => this._tree.clearReach(target, "marked", this._store.state.line)))) {
+      const record = this._store.state.styleImage?.[element.id];
+      if (record?.held && record.wrote === undefined) {
+        delete record.held;
+        record.due = true;
+      }
       if (
         !this.holdsStyleImage(element) ||
         this.showsOwnStylePicture(element) ||
@@ -569,7 +577,6 @@ export class StyleImageController<B extends LineBeat> {
       ) {
         continue;
       }
-      const record = this._store.state.styleImage?.[element.id];
       const picture = drawnPicture(record?.wrote);
       if (!record || !picture) {
         continue;
@@ -678,6 +685,10 @@ export class StyleImageController<B extends LineBeat> {
 
   noteStands(element: Element, picture: string, leaves = false): void {
     if (!picture && this._port.empty(element)) {
+      const record = this.recordOf(element);
+      if (record && !record.held && !leaves) {
+        record.due = true;
+      }
       return;
     }
     const known = Boolean(this.heldRecord(element)) || this._styleImageSeen.has(element);
