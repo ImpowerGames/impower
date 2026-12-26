@@ -46,11 +46,14 @@ test("every source of the grammar corpus stands in a category", () => {
 
 describe("the statement list of every grammar corpus script", () => {
   for (const { category, scripts } of categories) {
-    test(category, async () => {
-      const listed = scripts.map(({ file, text }) =>
-        [`# ${file}`, ...topLevelNodes(parseSource(text)).map(span)].join("\n"),
-      );
-      await expect(`${listed.join("\n\n")}\n`).toMatchFileSnapshot(join(SNAPSHOTS_DIR, "statements", `${category}.snap`));
+    describe(category, () => {
+      for (const { file, text } of scripts) {
+        const name = file.slice(0, -".sd".length);
+        test(name, async () => {
+          const listed = topLevelNodes(parseSource(text)).map((node) => `${span(node)}\n`);
+          await expect(listed.join("")).toMatchFileSnapshot(join(SNAPSHOTS_DIR, "statements", category, `${name}.snap`));
+        });
+      }
     });
   }
 });
