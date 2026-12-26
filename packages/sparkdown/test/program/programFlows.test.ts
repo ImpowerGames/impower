@@ -1,3 +1,4 @@
+import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { afterEach, describe, expect, it } from "vitest";
 import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
@@ -1172,7 +1173,7 @@ describe("symbols", () => {
       .filter((d) => d.severity === 1)
       .map((d) => [d.range.start.line, typeof d.message === "string" ? d.message : d.message.value]);
     expect(errors).toEqual([
-      [1, "This statement cannot be compiled: a label named as another."],
+      [1, unsupportedConstructMessage(LABEL_CLASH)],
     ]);
   });
 });

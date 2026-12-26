@@ -241,7 +241,9 @@ export const prunesNode = (
     candidate.left === 0 &&
     pinKeys.every((key) => candidate.met.includes(key));
   if (complete) {
-    return node.left > 0 || beatenBy(node, candidate.plan);
+    return (
+      node.left + node.passedPins.length > 0 || beatenBy(node, candidate.plan)
+    );
   }
   return (
     node.left > 0 &&

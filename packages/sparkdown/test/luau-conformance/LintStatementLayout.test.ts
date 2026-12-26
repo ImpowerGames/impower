@@ -47,6 +47,39 @@ describe("statement layout diagnostics", () => {
     expect(layout(source)).toEqual([]);
   });
 
+  const branch = (header: string, body = "    {cups} cups.\n") =>
+    `scene start\n  -> tea(2)\n  ${header}\n${body}  end\nend\n`;
+
+  test.each([
+    ["under `branch`", branch("branch tea(\n    cups\n  )")],
+    ["left of `branch`", branch("branch tea(\n    cups\n)")],
+    ["right of `branch`", branch("branch tea(\n    cups\n    )")],
+    ["after several parameters", branch("branch tea(\n    cups,\n    milk\n  )")],
+    ["after parameters under `branch`", branch("branch tea(\n  cups,\n  milk\n  )")],
+    ["after typed and optional parameters", branch("branch tea(\n    cups: number,\n    milk: string?\n  )")],
+    ["after `...` under `branch`", branch("branch tea(\n    cups\n  ,\n  ...\n  )")],
+    ["of a branch in a scene that has parameters", "scene start\n  -> tea(2)\nend\n\nscene tea(\n  cups\n)\n  -> pour(1)\n  branch pour(\n    n\n  )\n    {n + cups}\n  end\nend\n"],
+    ["of a branch inside a branch", "scene start\n  branch outer(n)\n    branch tea(\n      cups\n    )\n      {cups} cups.\n    end\n  end\nend\n"],
+    ["of a branch inside a branch's `if`", "scene start\n  branch outer(n)\n    if n > 0 then\n      branch tea(\n        cups\n      )\n        {cups} cups.\n      end\n    end\n  end\nend\n"],
+    ["under `scene`", "scene start\n  -> tea(2)\nend\n\nscene tea(\n  cups\n)\n  {cups} cups.\nend\n"],
+    ["under an indented `scene`", "scene start\n  -> tea(2)\nend\n\n  scene tea(\n    cups\n  )\n    {cups} cups.\n  end\n"],
+    ["under `local function`", "function pour(n)\n  local function tea(\n    cups\n  )\n    return cups\n  end\n  return tea(n)\nend\n"],
+    ["under `function`", "function tea(\n  cups\n)\n  return cups\nend\n"],
+  ])("does not report the closing bracket of a parameter list %s", (_, source) => {
+    expect(layout(source)).toEqual([]);
+  });
+
+  test("still reports statements in the body of a branch whose header spans lines", () => {
+    const report = (body: string) =>
+      layout(branch("branch tea(\n    cups\n  )", body)).map((d) => [d.code, d.range?.start]);
+    expect(report("  if math.max(cups,\n  2) > 1 then\n    Hot.\n  end\n")).toEqual([
+      ["MultiLineStatement", { line: 6, character: 2 }],
+    ]);
+    expect(report("    & print(cups) print(2)\n")).toEqual([
+      ["SameLineStatement", { line: 5, character: 18 }],
+    ]);
+  });
+
   test("same-line statements inside a table's function are still checked", () => {
     expect(layout("function f()\n local _t = {function() print(1) print(2) end}\nend\n").map((d) => d.code)).toEqual(["SameLineStatement"]);
   });

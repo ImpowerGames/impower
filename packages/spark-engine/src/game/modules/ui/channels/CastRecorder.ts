@@ -17,6 +17,7 @@ import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import { pageKey } from "../../../core/utils/pageKey";
 import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import type { UIContext } from "../media/PictureResolver";
+import { showingName } from "../navigation/layoutPaths";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import { PAGE_SCROLLER, type PageEntry } from "../types/PageState";
@@ -46,8 +47,9 @@ export interface CastRecorderPort {
   sparkle(): SparkProgram["sparkle"];
   context(): UIContext;
   mountedEnv(key: string): ScopeEnv | undefined;
-  openedLayoutsAfter(events: LayoutInstruction[]): readonly string[];
-  layoutsClosedBy(events: readonly LayoutInstruction[]): ReadonlySet<string>;
+  showingAt(layout: string): string;
+  showingsAfter(events: readonly LayoutInstruction[]): readonly string[];
+  showingsClosedBy(events: readonly LayoutInstruction[]): ReadonlySet<string>;
 }
 
 type Looks<T> = Record<string, Record<string, T>>;
@@ -114,7 +116,7 @@ export class CastRecorder {
   }
 
   entries(layout: string, index = 0): readonly CastEntry[] {
-    return this.cast(streamKey(layout, index))?.entries ?? [];
+    return this.cast(streamKey(this._port.showingAt(layout), index))?.entries ?? [];
   }
 
   pictureNames(): string[] {
@@ -158,11 +160,12 @@ export class CastRecorder {
     const writes: CastWrite[] = [];
     const beat = this._page.state.shown ?? 0;
     const page = pageKey(instructions);
-    const opened = this._port.openedLayoutsAfter(events);
-    const closed = this._port.layoutsClosedBy(events);
+    const showings = this._port.showingsAfter(events);
+    const closed = this._port.showingsClosedBy(events);
+    const opened = showings.map(showingName);
     const showing = this.linesShowing(opened);
-    for (const layout of opened) {
-      layoutCasts(sparkle, layout).forEach((node, index) => {
+    for (const layout of showings) {
+      layoutCasts(sparkle, showingName(layout)).forEach((node, index) => {
         const key = streamKey(layout, index);
         let cast: CastState = (!closed.has(layout) && states[key]) || { entries: [], next: 0 };
         if ((cast.beat === beat && cast.key === page) || instructions.hold) {

@@ -11,6 +11,7 @@ import {
   AstExprGlobal,
   AstExprIndexName,
   AstExprLocal,
+  AstExprSparkdownFlowArgument,
   AstExprSparkdownNew,
   AstExprTable,
   AstExprVarargs,
@@ -40,7 +41,7 @@ import {
 import { armFlowOf, doesCallError, getFallthrough } from "../typecheck/luau/DataFlowGraph";
 import type { Location } from "../typecheck/luau/Location";
 import { isAuthoredLuauName, type LuauNameFacts, type NameRange } from "./luauNames";
-import { AlternatorArmBlock, isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
+import { AlternatorArmBlock, ArmBlock, isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
 import {
   duplicateFunctionMessage,
   functionUnusedMessage,
@@ -586,7 +587,7 @@ export function lintStatementLayout(
     if (node instanceof AstExprFunction && !readToEnd(node)) return false;
     if (node instanceof AstStatBlock) {
       if (!node.hasEnd) return false;
-      const bar = node instanceof AlternatorArmBlock ? node.bar : undefined;
+      const bar = node instanceof ArmBlock ? node.bar : undefined;
       for (const stat of node.body) {
         if (!complete(stat)) continue;
         const { begin } = stat.explicitMark ?? stat.location;
@@ -597,7 +598,7 @@ export function lintStatementLayout(
       }
       return false;
     }
-    if (node instanceof AstExprTable) return false;
+    if (node instanceof AstExprTable || node instanceof AstExprSparkdownFlowArgument) return false;
     if (node instanceof AstStatRepeat) {
       walk(node.body);
       return false;

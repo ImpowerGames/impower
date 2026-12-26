@@ -23,7 +23,7 @@ export interface Retirement {
   element: Element;
   epoch: number;
   root: Element | undefined;
-  pin?: string;
+  pins: readonly string[];
   holders?: Set<RetirementHolder>;
   swaps?: boolean;
 }

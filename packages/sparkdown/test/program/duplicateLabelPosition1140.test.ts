@@ -1,3 +1,4 @@
+import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { describe, expect, it } from "vitest";
 import { errorsOf, MAIN_URI, programCompiler } from "./programHarness";
 
@@ -234,7 +235,7 @@ describe("a label named as another inside a block's body (impower-internal#1140)
     const [label] = linesWith(LABEL_AND_BRANCH);
     const errors = cold(LABEL_AND_BRANCH);
     expect(errors).toEqual([
-      [label, "This statement cannot be compiled: a label named as another."],
+      [label, unsupportedConstructMessage(LABEL_CLASH)],
     ]);
     expect(afterRepeating(LABEL_AND_BRANCH, label!)).toEqual({ before: [], after: errors });
   });

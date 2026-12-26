@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
-import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/syntax";
+import { endsDialogueBlock, endsOptionBody, isFlowBlockPart, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { getDocumentSymbols } from "../../sparkdown-language-server/src/utils/providers/getDocumentSymbols";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LSPClient } from "../src/client";
@@ -107,7 +107,7 @@ const flatten = (source: string): FlatNode[] => {
   const nodes: FlatNode[] = [];
   treeOf(source).iterate({
     enter: (node) => {
-      if (node.type.isTop || SPACING.includes(node.name)) return;
+      if (node.type.isTop || isFlowBlockPart(node) || SPACING.includes(node.name)) return;
       const raw = source.slice(node.from, node.to);
       const text = raw.trim();
       if (!text) return;
@@ -195,12 +195,12 @@ const enclosingKindAt = (source: string, offset: number) => {
     node = node.parent
   ) {
     if (node.name === "LuauSparkdownChooseThenClause") return "then";
-    if (node.name === "LuauSparkdownChooseBlock_content") {
+    if (node.parent) {
       let choice = false;
       for (let child = node.firstChild; child; child = child.nextSibling) {
         if (child.from > offset) break;
         if (child.name === "Choice") choice = true;
-        if (child.name === "LuauSparkdownChooseThenClause") choice = false;
+        else if (endsOptionBody(child)) choice = false;
       }
       if (choice) return "option";
     }
@@ -213,17 +213,7 @@ const enclosingKindAt = (source: string, offset: number) => {
   return "scene";
 };
 
-const nodeNamesOf = (source: string) => {
-  const names: string[] = [];
-  for (
-    let node = treeOf(source).topNode.firstChild;
-    node;
-    node = node.nextSibling
-  ) {
-    names.push(node.name);
-  }
-  return names;
-};
+const nodeNamesOf = (source: string) => topLevelNodes(treeOf(source)).map(({ name }) => name);
 
 const contextAt = (source: string, offset: number) =>
   insertContext(source, offset, scenesOf(source));
@@ -883,7 +873,7 @@ describe("insertions checked against the reparsed script", () => {
     expect(nodeNamesOf(source)).not.toContain("BlockDialogue");
     const dialogue = apply(source, caretAt(source, "Before."), "dialogue")!;
     const tree = treeOf(dialogue.text);
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    for (const node of topLevelNodes(tree)) {
       if (node.name === "BlockDialogue") {
         expect(dialogue.text.slice(node.from, node.to)).not.toContain(
           "Existing narration.",
@@ -1099,6 +1089,60 @@ describe("placement inside the construct at the caret", () => {
     expect(dialogue.inside).toBe("option");
   });
 
+  it.each([
+    ["an if", "    if true then", "      * Horse", "        It neighs.", "        "],
+    ["a cycle", "    cycle", "      | * Horse", "          It neighs.", "          "],
+    ["a match", "    match 1", "      | 1 => * Horse", "            It neighs.", "            "],
+  ])("adds a story block inside an option of %s after a plain option", (_, opener, option, body, indent) => {
+    const source = lines(
+      "scene start",
+      "  choose",
+      "    * Stay",
+      "      You stay.",
+      opener,
+      option,
+      body,
+      "    end",
+      "    * Leave",
+      "  end",
+      "end",
+      "",
+    );
+    expect(diagnosticsOf(source)).toEqual([]);
+    for (const marker of ["Horse", "neighs"]) {
+      const dialogue = apply(source, caretAt(source, marker), "dialogue")!;
+      expect(dialogue.inside).toBe("option");
+      const block = lines(`${indent}CHARACTER:`, `${indent}  What do they say?`);
+      expect(dialogue.text).toBe(
+        marker === "Horse"
+          ? source.replace(option, lines(option, block))
+          : source.replace(body, lines(body, block)),
+      );
+    }
+  });
+
+  it("adds after the whole menu when the caret is on an if that holds options", () => {
+    const source = lines(
+      "scene start",
+      "  choose",
+      "    * Stay",
+      "    if true then",
+      "      * Horse",
+      "    end",
+      "  end",
+      "end",
+      "",
+    );
+    const dialogue = apply(source, caretAt(source, "if true"), "dialogue")!;
+    expect(dialogue.inside).toBe("scene");
+    expect(dialogue.text).toBe(
+      source.replace(
+        lines("", "  end", "end"),
+        lines("", "  end", "  CHARACTER:", "    What do they say?", "end"),
+      ),
+    );
+  });
+
   it("adds a story block inside a branch, after the caret's line", () => {
     const source = lines(
       "scene start",
@@ -1144,6 +1188,13 @@ describe("placement inside the construct at the caret", () => {
     expect(branch.text).toContain(lines("    Again.", "  branch new_branch"));
     expect(diagnosticsOf(dialogue.text)).toEqual([]);
     expect(diagnosticsOf(branch.text)).toEqual([]);
+  });
+
+  it("adds a story block at the scene's own indent after an option that stands outside a choice menu", () => {
+    const source = lines("scene start", "  + [First]", "  Took it.", "end", "");
+    expect(nodeNamesOf(source)).toContain("Choice");
+    const dialogue = planInsertion(source, caretAt(source, "Took it."), "dialogue", structureOf(source))!;
+    expect(dialogue.insert).toBe(lines("", "  CHARACTER:", "    What do they say?"));
   });
 });
 

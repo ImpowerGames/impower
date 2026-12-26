@@ -1,0 +1,49 @@
+text.source.sparkdown [0..121]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..13]: "kitchen"
+ ├─ meta.parameter.luau [13..14]
+ │   └─ punctuation.definition.template-expression.begin.sd [13..14]: "("
+ ├─ Newline [14..15]: "\n"
+ ├─ meta.parameter.luau [15..22]
+ │   └─ meta.embedded.block.luau [15..22]
+ │       ├─ punctuation.whitespace.extra.sd [15..17]: "  "
+ │       └─ variable.parameter.function.luau [17..22]: "guest"
+ ├─ Newline [22..23]: "\n"
+ ├─ invalid.illegal.unknown-statement.sd [23..36]: "scene hallway"
+ ├─ Newline [36..37]: "\n"
+ ├─ punctuation.whitespace.optional.sd [37..39]: "  "
+ ├─ string.display.text.chunk.sd [39..56]
+ │   ├─ markup.raw.text.sd [39..42]: "The"
+ │   ├─ markup.raw.space.sd [42..43]: " "
+ │   ├─ markup.raw.text.sd [43..48]: "floor"
+ │   ├─ markup.raw.space.sd [48..49]: " "
+ │   ├─ markup.raw.text.sd [49..55]: "creaks"
+ │   └─ markup.raw.punctuation.sd [55..56]: "."
+ ├─ Newline [56..57]: "\n"
+ ├─ punctuation.whitespace.optional.sd [57..59]: "  "
+ ├─ keyword.control.branch.sd [59..65]: "branch"
+ ├─ punctuation.whitespace.required.sd [65..66]: " "
+ ├─ keyword.control.section.sd [66..72]: "stairs"
+ ├─ meta.parameter.luau [72..73]
+ │   └─ punctuation.definition.template-expression.begin.sd [72..73]: "("
+ ├─ Newline [73..74]: "\n"
+ ├─ meta.parameter.luau [74..82]
+ │   └─ meta.embedded.block.luau [74..82]
+ │       ├─ punctuation.whitespace.extra.sd [74..78]: "    "
+ │       └─ variable.parameter.function.luau [78..82]: "step"
+ ├─ Newline [82..83]: "\n"
+ ├─ invalid.illegal.unknown-statement.sd [83..96]: "  branch door"
+ ├─ Newline [96..97]: "\n"
+ ├─ punctuation.whitespace.optional.sd [97..101]: "    "
+ ├─ string.display.text.chunk.sd [101..110]
+ │   ├─ markup.raw.text.sd [101..103]: "It"
+ │   ├─ markup.raw.space.sd [103..104]: " "
+ │   ├─ markup.raw.text.sd [104..109]: "opens"
+ │   └─ markup.raw.punctuation.sd [109..110]: "."
+ ├─ Newline [110..111]: "\n"
+ ├─ punctuation.whitespace.sd [111..113]: "  "
+ ├─ keyword.control.end.luau [113..116]: "end"
+ ├─ Newline [116..117]: "\n"
+ ├─ keyword.control.end.luau [117..120]: "end"
+ └─ Newline [120..121]: "\n"

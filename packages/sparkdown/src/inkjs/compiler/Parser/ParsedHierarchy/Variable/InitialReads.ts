@@ -9,7 +9,7 @@ import type { Changes, GivenCall, Reference } from "../Flow/FunctionReads";
 import { FunctionCall } from "../FunctionCall";
 import type { ParsedObject } from "../Object";
 import type { VariableAssignment } from "./VariableAssignment";
-import { VariableReference } from "./VariableReference";
+import { GLOBALS_TABLE_NAME, VariableReference } from "./VariableReference";
 
 export interface Target {
   readonly kind: string;
@@ -50,7 +50,10 @@ function defined({ expression }: VariableAssignment): Pick<InitialReads, "define
   };
 }
 
-const referenceOf = ({ path, name }: VariableReference): Reference => ({ name: path[0] ?? name, member: path[1] });
+function referenceOf({ path, name }: VariableReference): Reference {
+  const [first, member] = path[0] === GLOBALS_TABLE_NAME && path.length > 1 ? path.slice(1) : path;
+  return { name: first ?? name, member };
+}
 
 function readInitially(declaration: VariableAssignment): InitialReads {
   const references: Reference[] = [];

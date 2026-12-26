@@ -1,4 +1,5 @@
-import { AstExprGlobal, AstExprSparkdownNew, visitAst, type AstNode } from "../luau/Ast";
+import { AstExprGlobal, AstExprSparkdownNew, AstStatExpr, visitAst, type AstNode } from "../luau/Ast";
+import { armFlowOf } from "../luau/DataFlowGraph";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
 const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : []));
@@ -18,6 +19,7 @@ export function globalsIn(root: AstNode): readonly AstExprGlobal[] {
       visit(node: AstNode) {
         if (node instanceof AstExprGlobal) globals.push(node);
         if (node instanceof AstExprSparkdownNew && node.definition) visitAst(node.definition, visitor);
+        if (node instanceof AstStatExpr) for (const block of armFlowOf(node)?.blocks ?? []) visitAst(block, visitor);
         return true;
       },
     };

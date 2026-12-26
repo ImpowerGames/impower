@@ -1,0 +1,22 @@
+text.source.sparkdown [0..50]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..13]: "kitchen"
+ ├─ Newline [13..14]: "\n"
+ ├─ punctuation.whitespace.optional.sd [14..16]: "  "
+ ├─ string.display.text.chunk.sd [16..30]
+ │   ├─ markup.raw.text.sd [16..23]: "Morning"
+ │   ├─ markup.raw.space.sd [23..24]: " "
+ │   ├─ markup.raw.text.sd [24..29]: "light"
+ │   └─ markup.raw.punctuation.sd [29..30]: "."
+ ├─ Newline [30..31]: "\n"
+ ├─ keyword.control.end.luau [31..34]: "end"
+ ├─ Newline [34..35]: "\n"
+ ├─ keyword.control.end.luau [35..38]: "end"
+ ├─ Newline [38..39]: "\n"
+ ├─ string.display.text.chunk.sd [39..45]
+ │   ├─ markup.raw.text.sd [39..44]: "After"
+ │   └─ markup.raw.punctuation.sd [44..45]: "."
+ ├─ Newline [45..46]: "\n"
+ ├─ keyword.control.end.luau [46..49]: "end"
+ └─ Newline [49..50]: "\n"

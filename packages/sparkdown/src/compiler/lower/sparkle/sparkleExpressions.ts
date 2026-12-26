@@ -143,6 +143,7 @@ export function lowerBinding(
   ctx: LowerContext,
   extraParams: string[] = [],
   scope: ReadingErrorScope = "string",
+  isHandler = false,
 ): Binding {
   const exprId = bindingId(interpNode.from, ctx);
   const source = ctx.read(interpNode.from, interpNode.to);
@@ -160,6 +161,7 @@ export function lowerBinding(
       ]),
       loopVars.map((n) => new Argument(new Identifier(n), false, false)),
     );
+    fn.isHandler = isHandler;
     stampDebugMetadata([fn], interpNode.from, interpNode.to, ctx);
     closeFunctionBody(ctx, body, fn, interpNode, [], true);
     ctx.hoistedKnots.push(fn);
@@ -298,7 +300,7 @@ function readEvents(lineNode: SyntaxNode, ctx: LowerContext): EventBinding[] {
     }
     const handlerNode = handlerContent(firstDescendant(attr, EVENT_CONTENT));
     if (handlerNode) {
-      add({ kind: "call", binding: lowerBinding(handlerNode, ctx, ["event"]) });
+      add({ kind: "call", binding: lowerBinding(handlerNode, ctx, ["event"], "string", true) });
     }
   }
   return events;
@@ -356,6 +358,7 @@ function lowerHandlerClosure(
       [...hoisted, ...stmts, ...nested],
       loopVars.map((n) => new Argument(new Identifier(n), false, false)),
     );
+    fn.isHandler = true;
     stampDebugMetadata([fn], closureNode.from, closureNode.to, ctx);
     closeFunctionBody(ctx, shape, fn, closureNode, hoisted, true);
     ctx.hoistedKnots.push(fn);

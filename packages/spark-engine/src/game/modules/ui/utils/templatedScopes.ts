@@ -30,7 +30,8 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
-import { callBase, type ElementPlace } from "../inspect/LayoutCatalog";
+import { callBase, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
+import { showingName } from "../navigation/layoutPaths";
 import type { LoopEntry } from "./loopItems";
 
 export type ScopeEnv = Record<string, unknown>;
@@ -38,6 +39,7 @@ export type ScopeEnv = Record<string, unknown>;
 export interface ScopeReads {
   sparkle(): SparkProgram["sparkle"] | undefined;
   moved(layout: string): boolean;
+  showingOf(name: string): string;
   waiting(): readonly Instructions[];
   tracking(): boolean;
   resolve(prop: PropValue, env: ScopeEnv): unknown;
@@ -349,7 +351,7 @@ export class TemplatedScopes {
     node: IfNode | MatchNode | ForNode,
     mounted: () => number | undefined,
   ): number | undefined {
-    const { regions } = templatedPaths(this._reads.sparkle(), layout);
+    const { regions } = templatedPaths(this._reads.sparkle(), showingName(layout));
     const paths = regions.get(node);
     if (!paths || !this.moved(layout)) {
       return mounted();
@@ -381,7 +383,7 @@ export class TemplatedScopes {
 
   shows(layout: string, node: StreamNode): boolean {
     return (
-      !canHide(this._reads.sparkle(), layout, node) ||
+      !canHide(this._reads.sparkle(), showingName(layout), node) ||
       this.kept(this.now.shows, layout, node, () => this.ownerShows(layout, node))
     );
   }
@@ -452,7 +454,7 @@ export class TemplatedScopes {
   }
 
   protected surroundings(layout: string) {
-    const { owners, regions } = templatedPaths(this._reads.sparkle(), layout);
+    const { owners, regions } = templatedPaths(this._reads.sparkle(), showingName(layout));
     return {
       nodes: [...regions.keys()] as (IfNode | MatchNode | ForNode)[],
       live: ([...owners.keys()] as StreamNode[]).map((node) => ({ node, props: livePropsOf(node) })),
@@ -512,13 +514,14 @@ export class TemplatedScopes {
 
   protected updateCarries(line: Instructions, changed: Deps): void {
     for (const event of Object.values(line.layout ?? {}).flat()) {
+      const layout = this._reads.showingOf(event.name);
       event.carry = event.carry?.map((got, index) => {
         const node = layoutStreams(this._reads.sparkle(), event.name)[index];
         if (!node || !liveStreamProps(node).includes("carry")) {
           return got;
         }
-        const read = this.readAfter(event.name, changed, new Map(), () =>
-          this.valueOf(event.name, node, "carry", () => this.envOf(event.name, node, undefined)),
+        const read = this.readAfter(layout, changed, new Map(), () =>
+          this.valueOf(layout, node, "carry", () => this.envOf(layout, node, undefined)),
         );
         return read.touched && !read.failed ? (read.value ?? null) : got;
       });
@@ -633,11 +636,11 @@ export class TemplatedScopes {
   }
 
   protected pathsTo(layout: string, node: StreamNode): readonly LayoutTreePath[] {
-    return templatedPaths(this._reads.sparkle(), layout).owners.get(node) ?? [];
+    return templatedPaths(this._reads.sparkle(), showingName(layout)).owners.get(node) ?? [];
   }
 
   protected ownerShows(layout: string, element: ElementNode): boolean {
-    const owners = [...templatedPaths(this._reads.sparkle(), layout).owners] as [StreamNode, readonly LayoutTreePath[]][];
+    const owners = [...templatedPaths(this._reads.sparkle(), showingName(layout)).owners] as [StreamNode, readonly LayoutTreePath[]][];
     const paths = owners.flatMap(([owner, of]) =>
       owner === element || owner.templates.includes(element) ? of : [],
     );
@@ -689,7 +692,7 @@ export class TemplatedScopes {
           const slot = from.slots?.get(node.name ?? "");
           return from.slots
             ? this.drawnFrom(slot?.children, { ...(slot?.from ?? from), pass: from.pass })
-            : [{ certain: true, children: [] }];
+            : [slotPlace(node)];
         }
         case "element":
           return isTemplated(node) ? [] : this.drawnElement(node, from);

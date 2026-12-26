@@ -6,7 +6,7 @@ import {
   type AstAttr,
   type AstExprBinary,
   type AstExprCall,
-  AstExprConstantBool,
+  type AstExprConstantBool,
   type AstExprConstantNumber,
   type AstExprConstantString,
   type AstExprError,
@@ -28,7 +28,6 @@ import {
   type AstNode,
   type AstStatAssign,
   AstStatBlock,
-  AstStatBreak,
   type AstStatCompoundAssign,
   type AstStatDeclareExternType,
   type AstStatDeclareFunction,
@@ -45,7 +44,7 @@ import {
   type AstStatReturn,
   type AstStatTypeAlias,
   type AstStatTypeFunction,
-  AstStatWhile,
+  type AstStatWhile,
   type AstTableIndexer,
   type AstTypeError,
   type AstTypeFunction,
@@ -65,7 +64,7 @@ import {
 } from "../compiler/typecheck/luau/Ast";
 import type { ForgottenLocals, StoryRead, StoryStatements } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
-import { armFlowOf, getFallthrough, hasBreak } from "../compiler/typecheck/luau/DataFlowGraph";
+import { armFlowOf } from "../compiler/typecheck/luau/DataFlowGraph";
 import { Location, type Position } from "../compiler/typecheck/luau/Location";
 
 export const UNIT_AST_FORMAT = 2;
@@ -184,14 +183,15 @@ class ByteWriter {
 }
 
 function luauFlowOfArms(stat: AstStatExpr): AstStat | undefined {
-  if (!armFlowOf(stat)) return undefined;
-  const end = new Location(stat.location.end, stat.location.end);
+  const flow = armFlowOf(stat);
+  if (!flow) return undefined;
+  const { begin, end } = stat.location;
   const value = new AstExprGroup(stat.expr.location, stat.expr);
-  if (!getFallthrough(stat)) {
-    return new AstStatWhile(stat.location, new AstExprConstantBool(end, true), new AstStatBlock(stat.location, [new AstStatExpr(stat.location, value)]), true, end);
-  }
-  if (hasBreak(stat)) return new AstStatIf(stat.location, value, new AstStatBlock(end, [new AstStatBreak(end)]), undefined, end, undefined);
-  return undefined;
+  return flow.blocks.reduceRight<AstStat | undefined>((rest, block, i) => {
+    if (!rest && flow.alwaysRunsOne) return block;
+    const from = i === 0 ? begin : block.location.begin;
+    return new AstStatIf(new Location(from, end), value, block, rest, new Location(from, from), undefined);
+  }, undefined);
 }
 
 class UnitAstEncoder {

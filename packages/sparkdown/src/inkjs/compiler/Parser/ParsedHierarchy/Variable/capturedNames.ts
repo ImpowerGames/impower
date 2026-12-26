@@ -4,12 +4,25 @@ import {
   isStdLibFunctionName,
   isStdLibNamespaceName,
 } from "../../../../../program/stdlib/StdLibSignatures";
+import { flowCallMessage } from "../../../../../compiler/story/unsupportedConstructMessage";
 import { VARARGS_LOCAL_NAME } from "../../../../../program/ProgramSymbols";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
+import { FlowBase } from "../Flow/FlowBase";
 import { Identifier } from "../Identifier";
 import type { ParsedObject } from "../Object";
 import { Path } from "../Path";
 import type { Story } from "../Story";
 import { GLOBALS_TABLE_NAME } from "./VariableReference";
+
+export class CapturePlace extends Identifier {
+  constructor(
+    name: string,
+    readonly isCallee: boolean,
+    readonly isTypeChecked: boolean,
+  ) {
+    super(name);
+  }
+}
 
 const isLibraryName = (name: string): boolean =>
   name === GLOBALS_TABLE_NAME ||
@@ -17,20 +30,32 @@ const isLibraryName = (name: string): boolean =>
   isStdLibConstantName(name) ||
   isStdLibNamespaceName(name);
 
-const isDeclaredAt = (name: string, capture: ParsedObject, story: Story): boolean =>
+const mayHoldValueAt = (name: string, capture: ParsedObject, story: Story): boolean =>
   story.constants.has(name) ||
   story.ResolveVariableWithName(name, capture).found ||
-  new Path([new Identifier(name)]).ResolveFromContext(capture) !== null ||
   story.IsExternal(name) ||
   story.MayAssignGlobally(name);
 
-export function reportUndeclaredCapture(
+export function reportCapture(
   name: string,
-  writtenAt: readonly Identifier[],
+  writtenAt: readonly CapturePlace[],
   capture: ParsedObject,
   story: Story,
 ): void {
-  if (writtenAt.length === 0 || name === VARARGS_LOCAL_NAME || isLibraryName(name) || isDeclaredAt(name, capture, story)) return;
-  const { message, detail } = unresolvedVariable(name);
-  for (const place of writtenAt) capture.Error(message, place, true, capture, detail);
+  if (writtenAt.length === 0 || name === VARARGS_LOCAL_NAME || isLibraryName(name) || mayHoldValueAt(name, capture, story)) return;
+  const found = new Path([new Identifier(name)]).ResolveFromContext(capture);
+  if (!found) {
+    const { message, detail } = unresolvedVariable(name);
+    for (const place of writtenAt) if (!place.isTypeChecked) capture.Error(message, place, true, capture, detail);
+    return;
+  }
+  const flow = asOrNull(found, FlowBase);
+  if (flow?.isFunction) return;
+  const message = flowCallMessage({
+    name,
+    kind: flow?.authoredKind ?? "label",
+    place: "value",
+    takesArguments: false,
+  });
+  for (const place of writtenAt) if (place.isCallee) capture.Error(message, place);
 }

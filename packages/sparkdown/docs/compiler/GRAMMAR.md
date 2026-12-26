@@ -262,9 +262,9 @@ Two consequences flow from this:
 - Make your `begin:` pattern **specific enough** that it doesn't false-match input that wasn't meant to open this scope. A loose opener locks the parser into the wrong scope for a long stretch of input.
 - Make your `end:` pattern cover **every plausible legitimate close**, including bail-outs. Most existing `Scoped` rules use `(?={{BEAT}})` as a bail-out so a forgotten closer doesn't cause the rule to eat the rest of the document.
 
-**Property 2: An edit that moves where the scope closes re-reads the text whose scope changes.** Typing a character inside a scope re-reads the lines around it, whatever the scope's size. Adding or removing an opener or a closer re-reads as far as the scope's new or old end, because everything up to there now sits in a different scope. The compiler also lowers a `Scoped` rule at the document root as one unit. See §16 for both costs.
+**Property 2: An edit that moves where the scope closes re-reads the text whose scope changes.** Typing a character inside a scope re-reads the lines around it, whatever the scope's size. Adding or removing an opener or a closer re-reads as far as the scope's new or old end, because everything up to there now sits in a different scope. The compiler also lowers each statement of a script as one unit, and a `Scoped` rule at the document root is one statement unless `cstTraversal.ts` reads through it. See §16 for both costs.
 
-**When NOT to use a `Scoped` rule.** If the region will cover a large part of the document (a whole scene, a whole branch, a top-level document section), capture the _boundary_ (the declaration line) rather than wrapping the entire body. An edit that opens or closes the region then re-reads a few lines, and each statement in it stays a unit of its own for the compiler. `Scene` and `Branch` are scoped only over their declaration lines; their bodies live at root and the lowerer reconstructs the hierarchy. See §16.3.
+**A region that can cover a large part of the document** (a whole scene, a whole branch, a top-level document section) can be one `Scoped` rule, as `SceneBlock` and `BranchBlock` are. An edit that opens or closes it re-reads the text up to its end, and its statements stay units of their own for the compiler only when `cstTraversal.ts` reads through the region to them. See §16.3.
 
 ### 3.2 The biggest gotcha: text a rule passes over
 
@@ -902,7 +902,26 @@ Reading the end pattern:
 
 In plain English: "this block stays open as long as every following non-blank line has at least the same indent as the line that opened it." The first under-indented line ends the block (and crucially, doesn't consume that line — the parent rule gets it).
 
-This is the **canonical way** to express "indented block" in a TextMate grammar. Every block construct in sparkdown that needs indentation scoping (`BlockHeading`, `BlockAction`, `BlockTitle`, `BlockWrite`, `BlockTransitional`, `BlockDialogue`) uses this exact shape. **Copy it; don't invent variations.**
+This is the **canonical way** to express "indented block" in a TextMate grammar. Every block construct in sparkdown that needs indentation scoping (`BlockHeading`, `BlockAction`, `BlockTitle`, `BlockWrite`, `BlockTransitional`, `BlockDialogue`) uses this exact shape when it opens at a line's start. **Copy it; don't invent variations.**
+
+**A block that opens after other text on its line (I-4054).** A cue or mark that ends its line also opens a block after an arm's `|` or `=>`, after `then`, `else`, `do` or `repeat`, after a comment, and after `choose` and a block's `end`. It does not open after a `label` on the same line, whatever the label's name (`label friend GUIDE:`, `label choose GUIDE:`), or after more than 40 blanks. Without such a block, the `Inline*` rule of the same mark would read a line with no text. The lines after such a block are often indented past the line it opened on, so that line's indent cannot end it:
+
+```sparkdown
+cycle
+  | GUIDE:
+      Welcome.
+    Narration.
+  | Other.
+end
+```
+
+The first line under the cue sets the block's indent instead, and a line indented less than it ends the block. A begin cannot see the next line, so `MidLineBlockDialogue` and its siblings (each a `variantOf` the `Block*` rule of the same mark, whose node name it keeps) read only the cue's line, and these rules read the rest:
+
+- `MidLineBlockBody` begins at the line break after the cue and captures the indent of the cue's line. Until the block has a line, `\G` holds at each line's start, and a line no deeper than the cue's line ends the block without any.
+- `MidLineBlockLines` begins at the first line that is not blank and holds more than comments, and captures its indent in a lookahead. It ends before a line that lacks that indent. `\G` no longer holds there, which ends the body and the block too.
+- `MidLineBlockCommentLines` does the same for a block whose first text follows a comment of several lines, on the comment's last line. It begins at the line the comment starts on and captures that line's indent. Each line of text, or later comment of several lines, with the blanks and comments after it, is a `MidLineBlockCommentText`, so that a comment further down can't end the rule. Where no text follows the comment (`MID_LINE_BLOCK_COMMENT_ALONE`), the rule ends and the block still has no line.
+
+A blank line or one that holds only comments, at any indent, neither sets the indent nor ends the block. Every block reads its comments with `BlockLineComment`, which also takes a `//` comment or blanks after a `*/`, so that `BlockLineContinue` does not read them as text. A comment of several lines is judged by the line it starts on (`MID_LINE_BLOCK_JUDGED_LINE`), because the text after it has no line start of its own: one indented less than the block's first line, or before that no deeper than the cue's line, ends the block, as it does for a block that opens at a line's start. One at column 0 stays in the block and gives it no indent, so when the block's first text follows such a comment, the next line of text sets the indent (a known limit). A line with text after a comment (`/* A note. */ Welcome.`) does both, by the indent it begins with, and a line indented further than the first one stays in it. A line that begins with `|` ends the block at any indent, because it may open the next arm. A block of dialogue also ends where `BLOCK_DIALOGUE_STATEMENT_END` says, as one that opens at a line's start does. An option's cue (`* GUIDE:`) is a `ChoiceCue` and an arm of a one-line alternator is plain text, so neither opens a block.
 
 **A `define`'s method (I-1454).** `LuauMethodDefinition` opens at `name(` where a line of a define's body starts, after optional whitespace and block comments that close on the line (`--[[c]] f()`, `LUAU_LINE_LEADING_BLOCK_COMMENTS`, which also reads a comment of level four or more that holds a `]`, at the cost of passing over code between two such comments), or right after a brace body's `{` (`(?<=[{])`, so `define X { f() … end }` opens the method; the begin's first group holds that `{`, `_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_1_`, and the end's line-start alternatives hold only while it is empty, so that method ends at its own `end` or before the body's `}`, whatever the indentation of its body's lines). A method's indentation, the one its end compares later lines with, is the whitespace its header's line begins with (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUP_3_`, the begin's third group, read behind the name), whatever stands between that whitespace and the name: block comments (`  --[[c]] f()` has the indentation of `  f()`) or the body's `{`. The whitespace right before the name is a separate group that `OptionalWhitespace` formats to one space, and it never decides where the method ends (I-3156). A `name(` after other code on its line (`y = 1; print(1)`) is `LuauBlockBody`'s call statement, since the define's body tries its patterns again at every position, so an unanchored begin would let that call take the `end` of a method on a later line. No pattern on that line can tell a method's header from a call written as a line of the body (`print("x")`). Besides its own `end`, a method ends before any `}` it reaches, which closes the define's body: a table in the method takes its own `}`. A method that begins its line also ends before a code line at its indentation (the define's next member, `LUAU_METHOD_SAME_INDENT_CODE_LINE`), including one that begins with block comments of levels 0 to 8, each read to the close of its own level (`--[[c]] g()`, which then opens its own method), but not before `--[[c]] end`, which is its own `end`; a blank line, or one that holds only a comment, decides nothing. The end consumes the method's own `end` before it tries that code-line alternative, so order, not a lookahead, keeps a plain `end` at the method's indentation from ending it there. Any other line stays in the method: one indented deeper, and one written left of the header that is not `end`, so a body written less indented than its header is still the method's and the formatter indents it (fixture `format/luau/define-methods`). No code line ends a method on the header's line, so its body may be written at any indentation, the header line's included; a member written below a header-line call (`define X { print()`, then `value = 1`) is therefore read into it, since no indentation tells a body line from the define's next member there. A method its body leaves open (an `if` that the method's `end` closes) ends there without its `end`, and reports the official parser's error for the function it stands for, while the define keeps its `}` and the story line after it stays story (I-1402). A candidate that holds no line below its header and takes no `end` is a call, a statement of the define's body; the grammar cannot rename it, so `isDefineMethodCall` (`compiler/syntax/defineSyntax.ts`) decides it from the tree, and the define's lowering reads it as a statement (I-1411). Within the method, Luau's rules decide which block an `end` closes; indentation decides only where the method stops. **Known limits:** indentation is compared as text, so whitespace that mixes tabs and spaces within one line's indentation can be judged deeper or shallower than it looks. A block comment of level 9 or more at the start of a member line is not passed over, so that line ends no method.
 
@@ -1285,7 +1304,7 @@ This is the order to follow when introducing a new construct to the language. It
 1. **Sketch the desired parse tree.** Write the source on the left, draw the node hierarchy on the right. This is where you decide what nodes you need. (Apply the Golden Rule, §5: every meaningful piece gets its own named node.)
 2. **Add variables** for any new keywords or operator patterns. Use arrays for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
 3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin`/`end` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
-   - **For region-shaped constructs, ask "how much of the document will this capture?"** If it will capture a very large region (a scene, a branch, a top-level section), scope only the boundary and let the body live at root. An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. (§16)
+   - **For region-shaped constructs, ask "how much of the document will this capture?"** An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. If it will capture a very large region (a scene, a branch, a top-level section) whose statements should each be lowered on their own, teach its nodes to `cstTraversal.ts`, as `SceneBlock` and `BranchBlock` are. (§16.3)
 4. **Add captures** for every sub-token the lowerer or formatter might want to address. Use `emit: true` if the capture would otherwise be invisible. (§6)
 5. **Decide where this rule plugs in.** Add it to the relevant parent's `patterns:` list. **Order matters** — put it before any rule it might conflict with. (§10) For block-shaped constructs in two contexts, write both `LuauX` and `LuauSparkdownX` variants. (§13)
 6. **Build the JSON** — `cd definitions && npm run build`. (Or `npm run watch` while iterating.)
@@ -1373,7 +1392,7 @@ This matters because the **same grammar file** ships to the VS Code extension. S
 
 ## 16. Incremental re-parse and scope size
 
-**The TL;DR:** typing inside a block re-reads the lines around the edit, however long the block is. A long block costs something in two places: an edit that changes where it ends re-reads up to that end, and the compiler lowers a top-level block as one unit.
+**The TL;DR:** typing inside a block re-reads the lines around the edit, however long the block is. A long block costs something in two places: an edit that changes where it ends re-reads up to that end, and the compiler lowers each statement of a script as one unit, so an edit in a long `if`, `choose` or function lowers it again, where an edit in a scene lowers only the statements around it.
 
 ### 16.1 What an edit re-reads
 
@@ -1384,16 +1403,37 @@ A character typed inside a block leaves the open scopes at the next line as they
 ### 16.2 What a large block costs
 
 - **An edit that changes where a block ends re-reads up to the new or the old end.** An unclosed `if` typed near the top of a long scene puts every line below it inside the `if`, so no recorded state matches until the `if` ends. An `end` typed early in a block takes the lines below it out of the block, and they are re-read too. The same test file pins both. Only the edit that opens or closes the block costs this; the next character typed re-reads a few lines again. To time it, run `node scripts/bench/preview-bench.mjs --project <dir> --line <n> --structural --text "if x then"` and read the `incrementalParse` row.
-- **The compiler lowers each node at the root of the tree as one unit** (`CompilationAnnotator.enter`). An edit anywhere in a top-level block lowers that block again. The statements in its body are memoized, so those the edit does not affect are reused, but the block itself is still walked. `packages/sparkdown/test/compiler/passWork3386.test.ts` shows it: changing one word of a line in a top-level `choose` lowers the `choose`, the line's cue and the line, and serves the other statements. The body of a scene has no such unit around it, since each of its statements is a root-level node.
+- **The compiler lowers each statement of a script as one unit** (`CompilationAnnotator.enter`). The statements are the nodes `topLevelNodes` lists: those at the root of the tree, with a scene or a branch given as its header, the statements of its body and its `end`. An edit anywhere in a statement that is a block lowers that block again. The statements in its body are memoized, so those the edit does not affect are reused, but the block itself is still walked. `packages/sparkdown/test/compiler/passWork3386.test.ts` shows it: changing one word of a line in a top-level `choose` lowers the `choose`, the line's cue and the line, and serves the other statements. The body of a scene or a branch has no such unit around it, since each of its statements is one of the script's.
 
 ### 16.3 The decision rule for new constructs
 
 When picking a shape for a new region-shaped construct, ask: **would a user ever write something this large?**
 
 - **No** (a parenthesized expression, a quoted string, a single declaration line) → `Scoped` rule is fine.
-- **Yes** (a scene, a branch, a top-level document section) → don't `Scoped`-wrap it. Capture the _boundary_ (the declaration line, the marker keyword) and let the body live at root. The lowerer can reconstruct the logical hierarchy after the fact.
+- **Yes** (a scene, a branch, a top-level document section) → a `Scoped` rule still fits, since typing inside it re-reads only the lines around the edit. Decide two things for it: which edits move its end, since each of those re-reads up to that end, and whether the compiler should lower it whole. A region whose statements should stay units of their own is read through by `packages/sparkdown/src/compiler/syntax/cstTraversal.ts`, the module that lists a script's statements.
 
-`Scene` and `Branch` are the canonical examples. Both are `Scoped` rules, but they're scoped only over the **declaration line** (`scene Name(...)` / `branch Name`) — the body lives at root and the lowerer reconstructs the hierarchy. Concretely, `Scene`'s definition looks like:
+`SceneBlock` and `BranchBlock` are the canonical examples. Each holds the header, the body and the `end`, so the tree answers which scene holds a line and where the scene ends (`flowBlockHolding`, `flowBlockHeader`, `flowBlockStatements` and `endKeywordOf`). `SceneBlock` looks like:
+
+```yaml
+SceneBlock:
+  begin: (?={{SCENE_HEADER}}) # opens before the header and takes nothing
+  patterns:
+    - { include: "#Scene" } # the header
+    - { include: "$self" } # then whatever the document root holds
+  end: (end){{LUAU_NAME_END}}|(?!\G)(?={{SCENE_HEADER}})
+  endCaptures:
+    1: { patterns: [{ include: "#LuauEndKeyword" }] }
+```
+
+- **The header is the first node of the block's `_content`, and `_begin` is empty.** `Scene` reads the header, and its parameter list can take several lines. A begin that took the header line and read it again through a capture would cut the list at the line's end, since a capture's rules see only the captured text.
+- **`(?!\G)` keeps the block from closing where it opened.** Its own header matches the lookahead that ends the block. A block that opens and closes at one position without taking text makes both engines stop the line there. `\G` holds only at that position, so the next `scene` line ends the block and the block's own does not.
+- **An unclosed block ends where the next one begins.** A scene ends at the next `scene` header, a branch at the next `scene` or `branch` header, and both at the end of the file. At a `scene` header inside an unclosed branch the branch closes first, then the scene, at the same position.
+- **Neither block has a scope name**, so VS Code colours the text as if the block were not there.
+- **Its statements stay the script's.** `topLevelNodes` lists the header, the statements of the body and the `end` beside the nodes at the root, and `nodeAfter`, `nodeBefore` and `statementHolding` step over the block's own nodes. The compiler therefore lowers each statement of a scene as one unit, and never the scene.
+
+A `branch` header or a stray `end` typed near the top of a long scene re-reads the scene to its end, as an unclosed `if` at that line does. The keys typed after it re-read a few lines.
+
+`Scene` and `Branch`, the headers, are `Scoped` over the declaration alone. `Scene`'s definition looks like:
 
 ```yaml
 Scene:
@@ -1410,8 +1450,6 @@ Scene:
   end: $ # closes at end-of-line
 ```
 
-Note the `end` pattern: end-of-line. The scope closes after the declaration; the body — the actual scene content — is parsed at root level. The way the parser identifies the _next_ scene's boundary (so this scene's body knows where to stop logically) is the `BEAT` lookahead mechanism shown in §11.
-
 The content `patterns:` deliberately **tile the entire declaration line** — any trailing comment, annotation, or stray text is consumed — so the rule reaches `end: $` having read every character, and stray text is highlighted and reported as `Unknown` rather than passed over unread (§17.2).
 
 ### 16.4 The compromise: `LuauFunctionDefinition`
@@ -1426,7 +1464,7 @@ The costs are those of §16.2: an unclosed block typed in a long function re-rea
 
 Each engine searches a line once for every token on it, so any check that reads back to the line's start makes a long line cost time in proportion to the square of its length (I-2306).
 
-- **A lookbehind that must reach the line's start is guarded by one that reads only nearby text.** `_BLOCK_DISPLAY_START_` captures the indent and bar before a block display line with `(?<=^({{WS}}*)(?:([|]){{WS}}*)?)`. Before it, `(?<![^\s|]{{WS}}*|[^\s|]{{WS}}*[|]{{WS}}*|[|]{{WS}}*[|]{{WS}}*)` rejects a position with anything but blanks and one bar before it, after reading back over at most two runs of blanks. Every condition is implied by the lookbehind it guards, so nothing matches differently.
+- **A lookbehind has a longest length, or a cheap condition before it.** Oniguruma tries a lookbehind of no fixed longest length at every length back to the line's start, and a rule that may start anywhere tries it at every position. `_MID_LINE_BLOCK_START_` therefore reads back over at most 40 blanks to the `|`, `=>`, keyword or comment before a block, and first over at most one blank, which is enough to reject almost every word of a text. `MidLineBlockBody` has to capture the indent of the line its block opened on, with `(?<=^({{WS}}*)\S[^\r\n]*)`, so `(?={{NL}})` before it keeps it to the line's end.
 - **A display rule keeps its pattern even where a faster one would read some lines differently.** The display rules run at every token a line holds, so a rewrite that starts them only at some positions changes how lines are coloured. `TextCommand` passes its content to further rules through captures, which vscode-textmate re-reads from the line's start, so a line of many `<…>` commands grows faster than its length in VS Code.
 - **A long line of Luau still grows faster than its length in VS Code.** vscode-textmate re-reads the line from its start for every capture that has `patterns`, and a rule tried at each name of a long call, list or path reads the rest of it each time. The tree parser has neither cost.
 - `unclosedBraceGrowth2306.test.ts` pins the tree parser's growth on long lines of Luau and story text, and VS Code's on long lines of story text. ImpowerGames/impower-internal#2465 tracks the lines that stay slow in VS Code.
@@ -1513,9 +1551,12 @@ All 151 `begin`/`end` rules were audited for this class. Grouped by `end`-patter
 | `end` shape | count | examples | verdict |
 | --- | --- | --- | --- |
 | `(?=^(?!$\|//\|{{SPARKDOWN_BLOCK_COMMENT_START}}\|\1{{WS}}))` (indentation block) | 14 | `BlockAction`, `BlockDialogue`, `BlockTitle`, `BlockHeading`, `BlockTransitional`, `BlockWrite`, `ImplicitAction`, `FrontMatterField`, the `Inline*` variants | **Ambiguity-free.** Both engines hold the scope across blank/indented/comment lines identically (§17.3). |
+| `(?=^)` after `MidLineBlockBody` (block that opens after other text) | 6 | `MidLineBlockAction`, `MidLineBlockDialogue`, `MidLineBlockWrite` | **Ambiguity-free.** In both engines `\G` holds at a line's start until the block's first line (§11.1). |
 | `end: $` (boundary line) | 5 | `Scene`, `Branch`, `ImageCommand`, `AudioCommand`, `LuauSparkdownSingleLineAlternatorArms` | **Ambiguity-free after this fix.** `Scene`/`Branch` now tile their line (§16.3). `ImageCommand`/`AudioCommand` already close at `$` _or_ their `]]`/`))` terminator, so an unterminated marker is line-bounded, not run-on. |
 | `(?=…)` lookahead | 96 | expression / operator / declaration / loop / `if`-block rules | **Ambiguity-free for valid input.** Verified across the full snapshot corpus. |
 | other (`$\|…`, explicit `\n`, bracket-balanced) | 36 | strings, tables, parentheticals, `LuauIfBlockCondition`, interpolation | **Ambiguity-free for valid input.** Verified across the corpus. |
+
+`SceneBlock` and `BranchBlock` close at their `end`, or at the start of the line that opens the next scene or branch, and both engines hold them open to the same place (§16.3).
 
 **Known residual (invalid/incomplete input only, not gated):** an `if` / `for` / `while` header written _without_ its `then` / `do` terminator (a transient mid-edit state) leaves the condition/header expression — which legitimately includes `Newline` so multi-line conditions can parse — running across lines until it hits a `{{BEAT}}` or `end`, or, for a loop, an indented line that a statement's word begins (§3.2, I-3944). The two engines scope that run-on region differently. This is invalid syntax and a separate, deeper concern than the boundary-tiling class; it is characterized here rather than fixed, because bounding the condition to one line would break valid multi-line conditions.
 
@@ -1576,7 +1617,7 @@ A condensed list of the things that bite hardest in practice. Each line links ba
 - **Don't pile keywords into a hand-written alternation.** Use an array variable; word boundaries are free. (§7.1)
 - **Don't disambiguate via lookahead** when a rule reorder works. (§10)
 - **Don't lump captures together.** One capture per meaningful sub-token. (§6.3)
-- **Don't wrap potentially-large regions in a `Scoped` rule without a reason.** An edit that moves the region's end re-reads the text up to that end, and the compiler lowers a top-level region as one unit. Scope only the boundary (the declaration line); let the body live at root. (§16)
+- **Don't let a potentially-large region become one statement by accident.** The compiler lowers a region at the root of the tree as one unit, on every edit inside it, unless `cstTraversal.ts` reads through it to its statements, as it does for `SceneBlock` and `BranchBlock`. An edit that moves the region's end also re-reads the text up to that end. (§16)
 - **Don't write a loose `begin` pattern on a `Scoped` rule.** Once `begin` matches, the parser commits to the scope and won't back out. (§3.1)
 - **Don't forget the `(?={{BEAT}})` bail-out in `Scoped` rule `end:` patterns.** Without it, a forgotten closer lets the rule eat the rest of the document. (§3.1)
 - **Don't reference `_cN` node names from the lowerer.** Capture-index names shift whenever the begin/end regex gains or loses a capture group. Wrap semantically-important captures in named rules instead. (§6.4)
