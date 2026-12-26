@@ -131,7 +131,7 @@ struct TableBuilder {
     }
     TypeId annotated(const std::string& place) {
         std::size_t end = place.find(kNextPart);
-        auto found = annotation ? annotation(place.substr(0, end), place.substr(end + 1)) : std::nullopt;
+        auto found = annotation(place.substr(0, end), place.substr(end + 1));
         return found.value_or(builtins.anyType);
     }
     TypeId listOf(const std::string& codes) {
@@ -247,8 +247,13 @@ struct TableBuilder {
         TableType table;
         for (const auto& [key, inner] : root.inner) {
             const bool addsNothing = root.made && sameShape(inner, *root.made);
-            table.props[key] = Property::rw(addsNothing ? *tables.made : within(key, [&, &inner = inner] { return tableOf(inner, true); }), builtins.anyType);
-            if (!addsNothing) values.emplace(key, lookup(within(key, [&, &inner = inner] { return valuesOf(inner); })));
+            if (addsNothing) {
+                table.props[key] = Property::rw(*tables.made, builtins.anyType);
+                continue;
+            }
+            writes = within(key, [&, &inner = inner] { return valuesOf(inner); });
+            values.emplace(key, lookup(writes));
+            table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, true); }), builtins.anyType);
         }
         table.props[kValueName] = Property::readonly(lookup(values));
         table.name = "typeof(" + at.type + ")";
@@ -398,49 +403,63 @@ bool DefinitionTypes::setShape(const std::string& type, const std::string& shape
     return true;
 }
 
-std::set<std::string> DefinitionTypes::setAnnotations(const std::string& document, std::shared_ptr<const UnitExports> types) {
-    if (types) annotations[document] = std::move(types);
-    else annotations.erase(document);
-    std::set<std::string> changed;
-    for (auto& [name, kind] : kinds)
-        if (kind.documents.count(document)) {
-            kind.tables.erase(PropertyTypes::Written);
-            changed.insert(name);
-        }
-    return changed;
+std::set<std::string> DefinitionTypes::kindsAnnotatedIn(const std::set<std::string>& documents) const {
+    std::set<std::string> found;
+    for (const auto& [name, kind] : kinds)
+        if (std::any_of(kind.documents.begin(), kind.documents.end(), [&](const std::string& document) { return documents.count(document) != 0; })) found.insert(name);
+    return found;
 }
 
-bool DefinitionTypes::holdAnnotations(const std::set<std::string>& mentions) const {
-    return std::any_of(mentions.begin(), mentions.end(), [&](const std::string& name) {
-        auto found = kinds.find(name);
-        return found != kinds.end() && !found->second.documents.empty();
-    });
+AnnotationInputs DefinitionTypes::Kind::inputs(const AnnotationTypes& written) const {
+    AnnotationInputs given;
+    for (const std::string& document : documents) {
+        auto found = written.find(document);
+        given.push_back(found == written.end() ? nullptr : found->second);
+    }
+    return given;
+}
+
+AnnotationInputs DefinitionTypes::inputsOf(const std::set<std::string>& mentions, const AnnotationTypes& written) const {
+    AnnotationInputs all;
+    for (const std::string& name : mentions) {
+        auto kind = kinds.find(name);
+        if (kind == kinds.end()) continue;
+        AnnotationInputs given = kind->second.inputs(written);
+        all.insert(all.end(), given.begin(), given.end());
+    }
+    return all;
+}
+
+void DefinitionTypes::keepTablesOf(const std::vector<AnnotationTypes>& passes) {
+    for (auto& [name, kind] : kinds) {
+        std::set<AnnotationInputs> used{kind.inputs({})};
+        for (const AnnotationTypes& pass : passes) used.insert(kind.inputs(pass));
+        for (auto tables = kind.typed.begin(); tables != kind.typed.end();) tables = used.count(tables->first) ? std::next(tables) : kind.typed.erase(tables);
+    }
 }
 
 void DefinitionTypes::forgetTypes() {
-    annotations.clear();
     arenas.clear();
-    for (auto& [type, kind] : kinds) kind.tables.clear();
+    for (auto& [type, kind] : kinds) {
+        kind.untyped = nullptr;
+        kind.typed.clear();
+    }
 }
 
-std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& name, Kind& kind, PropertyTypes properties, const BuiltinTypes& builtins, TypeId storyText) {
-    if (properties == PropertyTypes::Written && kind.documents.empty()) properties = PropertyTypes::Unannotated;
-    std::shared_ptr<DefinitionTables>& tables = kind.tables[properties];
+std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& name, Kind& kind, const AnnotationTypes* written, const BuiltinTypes& builtins, TypeId storyText) {
+    AnnotationInputs given = written ? kind.inputs(*written) : AnnotationInputs{};
+    std::shared_ptr<DefinitionTables>& tables = written ? kind.typed[given] : kind.untyped;
     if (tables) return tables;
     tables = std::make_shared<DefinitionTables>();
-    TableBuilder::Annotation annotation;
-    if (properties == PropertyTypes::Written) {
-        for (const std::string& document : kind.documents)
-            if (auto found = annotations.find(document); found != annotations.end()) tables->annotations.push_back(found->second);
-        annotation = [&](const std::string& document, const std::string& text) -> std::optional<TypeId> {
-            auto found = annotations.find(document);
-            if (found == annotations.end()) return std::nullopt;
-            auto local = found->second->values.find(kAnnotationMark + text);
-            return local == found->second->values.end() ? std::nullopt : std::optional<TypeId>(local->second.typeId);
-        };
-    }
+    tables->annotations = std::move(given);
+    auto annotation = [&](const std::string& document, const std::string& text) -> std::optional<TypeId> {
+        auto found = written->find(document);
+        if (found == written->end()) return std::nullopt;
+        auto local = found->second->values.find(kAnnotationMark + text);
+        return local == found->second->values.end() ? std::nullopt : std::optional<TypeId>(local->second.typeId);
+    };
     TableBuilder builder{*tables, builtins, storyText, {name, {}}, annotation, {}};
-    if (properties == PropertyTypes::Any) builder.withoutTypes(kind.shape);
+    if (!written) builder.withoutTypes(kind.shape);
     else {
         tables->typed = true;
         builder.withTypes(kind.shape);
@@ -450,7 +469,7 @@ std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& n
     return tables;
 }
 
-std::optional<DefinitionScope> DefinitionTypes::scopeFor(PropertyTypes properties, const std::set<std::string>& mentions, const ScopePtr& visible, const ScopePtr& program,
+std::optional<DefinitionScope> DefinitionTypes::scopeFor(const AnnotationTypes* written, const std::set<std::string>& mentions, const ScopePtr& visible, const ScopePtr& program,
     AstNameTable& names, const BuiltinTypes& builtins, TypeId storyText) {
     std::optional<DefinitionScope> found;
     for (const std::string& name : mentions) {
@@ -458,7 +477,7 @@ std::optional<DefinitionScope> DefinitionTypes::scopeFor(PropertyTypes propertie
         if (kind == kinds.end()) continue;
         Symbol symbol(names.getOrAdd(name.c_str()));
         if (!program->bindings.count(symbol) || (visible != program && visible->bindings.count(symbol))) continue;
-        auto tables = tablesOf(name, kind->second, properties, builtins, storyText);
+        auto tables = tablesOf(name, kind->second, written, builtins, storyText);
         if (!found) {
             found.emplace(DefinitionScope{std::make_shared<Scope>(visible), {}, {}});
             found->scope->builtinTypeNames = visible->builtinTypeNames;

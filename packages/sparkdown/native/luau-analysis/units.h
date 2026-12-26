@@ -22,6 +22,11 @@ struct ProgramNames {
     std::set<std::string> onlyTypes;
 };
 
+struct AnnotationPass {
+    AnnotationInputs given;
+    std::shared_ptr<const UnitExports> found;
+};
+
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
     DefinitionReading reading;
@@ -31,6 +36,9 @@ struct Unit {
     std::set<std::string> mentions;
     std::set<std::string> values;
     bool holdsAnnotations = false;
+    std::vector<AnnotationPass> passes;
+    bool passesOutdated = false;
+    AnnotationInputs given;
     std::vector<std::shared_ptr<const void>> held;
     Luau::ScopePtr kinds;
     std::optional<GlobalReads> reads;
@@ -64,15 +72,18 @@ public:
 private:
     std::map<std::string, Unit> units;
     ProgramNames programNames;
-    std::map<std::string, std::shared_ptr<UnitExports>> annotations;
+    std::vector<AnnotationTypes> passes;
+    bool passesEnded = true;
     DefinitionTypes definitions;
     Luau::ScopePtr programScope;
     std::size_t nextSerial = 0;
 
     void prepareProgramScope(Luau::Frontend& frontend, const SparkdownTypes& types);
-    void checkUnit(Luau::Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, PropertyTypes properties);
-    void refreshAnnotations(Luau::Frontend& frontend, const std::string& document, const Unit& unit);
-    void forgetAnnotations(const std::string& document);
+    void checkUnit(Luau::Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, const AnnotationTypes& written);
+    AnnotationTypes writtenAnnotations() const;
+    std::map<std::string, Unit*> unitsWithAnnotations();
+    bool keepsAnnotations(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, std::set<std::string>& fresh);
+    bool passAnnotations(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, std::set<std::string>& fresh);
     void leaveOutAnnotations(Unit& unit);
     void markStale(const std::set<std::string>& names);
     void refreshExports(Luau::Frontend& frontend, const std::string& name, Unit& prelude);

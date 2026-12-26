@@ -15,12 +15,18 @@ using namespace Luau;
 namespace {
 
 constexpr std::size_t kRetainedExportVersions = 4;
+constexpr std::size_t kAnnotationPasses = 4;
 
 bool isAnnotation(const std::string& name) { return name.compare(0, std::strlen(kAnnotationMark), kAnnotationMark) == 0; }
 
 bool declaresAnnotation(AstStat* statement) {
     auto local = statement->as<AstStatLocal>();
     return local && local->vars.size > 0 && isAnnotation(local->vars.data[0]->name.value);
+}
+
+bool sameAnnotations(const UnitExports& left, const UnitExports& right) {
+    const auto changed = changedExports(left, right).names;
+    return std::none_of(changed.begin(), changed.end(), isAnnotation);
 }
 
 struct Mentions : AstVisitor {
@@ -210,7 +216,7 @@ void Units::setSource(const std::string& name, UnitAst ast) {
     unit.mentions.clear();
     unit.values.clear();
     unit.declaresTypeFunctions = false;
-    if (std::exchange(unit.holdsAnnotations, false)) forgetAnnotations(unit.source->name);
+    unit.holdsAnnotations = false;
     Mentions mentions(unit);
     ReadForDefinitions forDefinitions(unit.reading);
     unit.source->root->visit(&mentions);
@@ -219,10 +225,7 @@ void Units::setSource(const std::string& name, UnitAst ast) {
 }
 
 void Units::remove(const std::string& name) {
-    auto unit = units.find(name);
-    if (unit == units.end()) return;
-    if (unit->second.holdsAnnotations) forgetAnnotations(unit->second.source->name);
-    units.erase(unit);
+    units.erase(name);
 }
 
 void Units::setContext(const std::string& name, Mode mode, const std::string& prelude, bool onlyDefinitions) {
@@ -260,7 +263,8 @@ void Units::markStale(const std::set<std::string>& names) {
 
 void Units::forgetChecks() {
     definitions.forgetTypes();
-    annotations.clear();
+    passes.clear();
+    passesEnded = true;
     for (auto& [name, unit] : units) unit.forgetCheck();
     programScope = nullptr;
 }
@@ -293,7 +297,7 @@ void Units::prepareProgramScope(Frontend& frontend, const SparkdownTypes& types)
     programScope->bindings[symbol(kStoryTextValueName)] = Binding{types.makeStoryText, Location()};
 }
 
-void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, PropertyTypes properties) {
+void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, const AnnotationTypes& written) {
     std::shared_ptr<UnitExports> environment;
     if (!unit.prelude.empty()) {
         auto prelude = units.find(unit.prelude);
@@ -303,11 +307,11 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (!unit.reads) unit.reads = findGlobalReads(*unit.source, NotNull{&frontend.iceHandler});
     const ScopePtr& visible = environment ? environment->valuesIn(programScope) : programScope;
     const Mode mode = unit.onlyDefinitions ? Mode::NoCheck : unit.mode;
-    auto definitionsIn = [&](const std::set<std::string>& names, PropertyTypes properties) {
-        return definitions.scopeFor(properties, names, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes, types.storyText);
+    auto definitionsIn = [&](const std::set<std::string>& names, const AnnotationTypes* written) {
+        return definitions.scopeFor(written, names, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes, types.storyText);
     };
     std::optional<DefinitionScope> typed;
-    if (mode != Mode::NoCheck) typed = definitionsIn(unit.mentions, properties);
+    if (mode != Mode::NoCheck) typed = definitionsIn(unit.mentions, &written);
     const ScopePtr& parent = typed ? typed->scope : visible;
     AliasInstances aliases;
     TypeCheckLimits limits;
@@ -368,7 +372,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     });
     unit.undeclared.clear();
     if (unit.mode != Mode::NoCheck)
-        if (auto untyped = definitionsIn(unit.values, PropertyTypes::Any)) {
+        if (auto untyped = definitionsIn(unit.values, nullptr)) {
             ReadForDefinitions forDefinitions(unit.reading);
             unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);
         }
@@ -377,6 +381,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     unit.kinds = typed ? typed->scope : nullptr;
     unit.module = std::move(module);
     unit.environment = std::move(environment);
+    unit.given = definitions.inputsOf(unit.mentions, written);
     unit.stale = false;
 }
 
@@ -403,11 +408,6 @@ void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& pr
         if (unit.prelude == name && !unit.stale && unit.environment && unit.environment->serial < oldest) unit.stale = true;
 }
 
-void Units::forgetAnnotations(const std::string& document) {
-    annotations.erase(document);
-    markStale(definitions.setAnnotations(document, nullptr));
-}
-
 void Units::leaveOutAnnotations(Unit& unit) {
     AstStatBlock* root = unit.source->root;
     auto leaveOut = [](AstArray<AstStat*>& body) {
@@ -420,34 +420,114 @@ void Units::leaveOutAnnotations(Unit& unit) {
     unit.holdsAnnotations = false;
     unit.reads.reset();
     unit.forgetCheck();
-    forgetAnnotations(unit.source->name);
 }
 
-void Units::refreshAnnotations(Frontend& frontend, const std::string& document, const Unit& unit) {
-    auto next = captureExports(frontend, unit.module, *unit.source);
-    next->held = unit.held;
-    auto known = annotations.find(document);
-    if (known != annotations.end()) {
-        auto changed = changedExports(*known->second, *next).names;
-        if (std::none_of(changed.begin(), changed.end(), isAnnotation)) return;
+AnnotationTypes Units::writtenAnnotations() const { return passes.empty() ? AnnotationTypes{} : passes.back(); }
+
+std::map<std::string, Unit*> Units::unitsWithAnnotations() {
+    std::map<std::string, Unit*> found;
+    for (auto& [name, unit] : units)
+        if (unit.holdsAnnotations && unit.prelude.empty()) found.emplace(name, &unit);
+    return found;
+}
+
+bool Units::keepsAnnotations(Frontend& frontend, const SparkdownTypes& types, double seconds, std::set<std::string>& fresh) {
+    const AnnotationTypes written = writtenAnnotations();
+    const AnnotationTypes given = passesEnded ? written : passes[passes.size() - 2];
+    const auto holders = unitsWithAnnotations();
+    if (holders.size() != written.size()) return false;
+    for (const auto& [name, unit] : holders)
+        if (!written.count(unit->source->name)) return false;
+    for (const auto& [name, held] : holders) {
+        Unit& unit = *held;
+        if (!unit.stale) continue;
+        confineFailure(unit, [&, &name = name] { checkUnit(frontend, types, name, unit, seconds, given); });
+        unit.stale = true;
+        if (unit.failure) return false;
+        auto next = captureExports(frontend, unit.module, *unit.source);
+        if (!sameAnnotations(*written.at(unit.source->name), *next)) return false;
+        unit.passesOutdated = true;
+        unit.stale = unit.given != definitions.inputsOf(unit.mentions, written);
+        if (!unit.stale) fresh.insert(name);
     }
-    annotations[document] = next;
-    markStale(definitions.setAnnotations(document, std::move(next)));
+    return true;
+}
+
+bool Units::passAnnotations(Frontend& frontend, const SparkdownTypes& types, double seconds, std::set<std::string>& fresh) {
+    const auto holders = unitsWithAnnotations();
+    std::map<std::string, std::vector<AnnotationPass>> before;
+    for (const auto& [name, unit] : holders) {
+        before[name] = unit->passes;
+        if (unit->stale || unit->passesOutdated) unit->passes.clear();
+        unit->passesOutdated = false;
+    }
+    std::vector<AnnotationTypes> next;
+    std::set<std::string> checked;
+    bool ended = false;
+    while (!ended && next.size() < kAnnotationPasses) {
+        const AnnotationTypes given = next.empty() ? AnnotationTypes{} : next.back();
+        AnnotationTypes found;
+        for (const auto& [name, held] : holders) {
+            Unit& unit = *held;
+            const AnnotationInputs inputs = definitions.inputsOf(unit.mentions, given);
+            auto known = std::find_if(unit.passes.begin(), unit.passes.end(), [&](const AnnotationPass& pass) { return pass.given == inputs; });
+            if (known != unit.passes.end()) {
+                found[unit.source->name] = known->found;
+                continue;
+            }
+            std::shared_ptr<const UnitExports> result;
+            confineFailure(unit, [&, &name = name] {
+                checkUnit(frontend, types, name, unit, seconds, given);
+                auto exports = captureExports(frontend, unit.module, *unit.source);
+                exports->held = unit.held;
+                result = std::move(exports);
+            });
+            unit.stale = true;
+            if (unit.failure) {
+                leaveOutAnnotations(unit);
+                return false;
+            }
+            for (const auto* earlier : {&before[name], &unit.passes})
+                for (const AnnotationPass& pass : *earlier)
+                    if (pass.found != result && sameAnnotations(*pass.found, *result)) result = pass.found;
+            unit.passes.push_back({inputs, result});
+            checked.insert(name);
+            found[unit.source->name] = result;
+        }
+        ended = !next.empty() && found == next.back();
+        if (!ended) next.push_back(std::move(found));
+    }
+    const AnnotationTypes written = writtenAnnotations();
+    const AnnotationTypes last = next.back();
+    std::set<std::string> changed;
+    for (const auto& [document, result] : written)
+        if (auto found = last.find(document); found == last.end() || found->second != result) changed.insert(document);
+    for (const auto& [document, result] : last)
+        if (!written.count(document)) changed.insert(document);
+    markStale(definitions.kindsAnnotatedIn(changed));
+    passes = std::move(next);
+    passesEnded = ended;
+    for (const auto& [name, unit] : holders) {
+        std::set<AnnotationInputs> used{definitions.inputsOf(unit->mentions, {})};
+        for (const AnnotationTypes& pass : passes) used.insert(definitions.inputsOf(unit->mentions, pass));
+        auto unused = std::remove_if(unit->passes.begin(), unit->passes.end(), [&](const AnnotationPass& pass) { return !used.count(pass.given); });
+        unit->passes.erase(unused, unit->passes.end());
+        if (!checked.count(name) || unit->given != definitions.inputsOf(unit->mentions, last)) continue;
+        unit->stale = false;
+        fresh.insert(name);
+    }
+    return true;
 }
 
 UnitCounts Units::check(Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report) {
     prepareProgramScope(frontend, types);
     std::set<std::string> fresh;
-    for (auto& [name, unit] : units) {
-        if (!unit.stale || !unit.holdsAnnotations || !unit.prelude.empty()) continue;
-        confineFailure(unit, [&] {
-            checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Unannotated);
-            refreshAnnotations(frontend, unit.source->name, unit);
-        });
-        if (unit.failure) leaveOutAnnotations(unit);
-        unit.stale = unit.stale || definitions.holdAnnotations(unit.mentions);
-        if (!unit.stale) fresh.insert(name);
+    if (!keepsAnnotations(frontend, types, seconds, fresh)) {
+        fresh.clear();
+        while (!passAnnotations(frontend, types, seconds, fresh)) continue;
     }
+    definitions.keepTablesOf(passes);
+    const AnnotationTypes written = writtenAnnotations();
     std::set<std::string> preludes;
     for (const auto& [name, unit] : units)
         if (!unit.prelude.empty()) preludes.insert(unit.prelude);
@@ -458,7 +538,7 @@ UnitCounts Units::check(Frontend& frontend, const SparkdownTypes& types, double 
     UnitCounts counts;
     auto settle = [&](const std::string& name, Unit& unit) {
         bool changed = unit.stale || fresh.count(name);
-        if (unit.stale) confineFailure(unit, [&] { checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Written); });
+        if (unit.stale) confineFailure(unit, [&] { checkUnit(frontend, types, name, unit, seconds, written); });
         if (!unit.failure && preludes.count(name)) {
             confineFailure(unit, [&] { refreshExports(frontend, name, unit); });
             changed = changed || unit.failure;
