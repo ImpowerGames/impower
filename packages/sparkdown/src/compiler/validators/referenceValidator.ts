@@ -15,6 +15,7 @@ import {
 import { OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
 import { typedImageTypes } from "../syntax/imageResolution";
 import { ASSET_TYPES } from "../syntax/styleConstants";
+import { isStdLibFunctionName } from "../../program/stdlib/StdLibSignatures";
 import { DiagnosticSeverity, UNRESOLVED_VARIABLE_CODE, type AssetCollision } from "../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { SparkSelector } from "../types/programTypes";
@@ -69,7 +70,6 @@ type ReportOutcome = (
   severity: DiagnosticSeverity,
   message: string,
   data?: Partial<CloseMatchData & MissingAssetData>,
-  supersedes?: readonly string[],
 ) => void;
 
 const layoutElementName = (selector: SparkSelector | undefined) => {
@@ -401,7 +401,7 @@ const checkReference = (
   const reference = item.value;
   const outcomes: Outcome[] = [];
   const { from, to } = item;
-  const report: ReportOutcome = (code, severity, message, data, supersedes) => {
+  const report: ReportOutcome = (code, severity, message, data) => {
     outcomes.push({
       kind: "diagnostic",
       from,
@@ -410,7 +410,6 @@ const checkReference = (
       severity,
       message: { value: message, kind: "markdown" },
       ...(data ? { data } : {}),
-      ...(supersedes ? { supersedes } : {}),
     });
   };
   const collision = collisionOf(item, read);
@@ -421,13 +420,20 @@ const checkReference = (
   if (reference.usage === "handler") {
     const name = reference.symbolIds?.[0];
     if (name && !read.get(CALLABLE, name)) {
-      report(
-        REFERENCE_CODES.missingHandler,
-        DiagnosticSeverity.Warning,
-        `Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``,
-        undefined,
-        [UNRESOLVED_VARIABLE_CODE],
-      );
+      const value =
+        !reference.called && isStdLibFunctionName(name)
+          ? `\`${name}\` is a library function, which a handler runs only as a call — write \`${name}(…)\`, or use an inline handler \`{ … }\``
+          : `Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``;
+      outcomes.push({
+        kind: "diagnostic",
+        from,
+        to,
+        code: REFERENCE_CODES.missingHandler,
+        severity: DiagnosticSeverity.Warning,
+        message: { value, kind: "markdown" },
+        supersedes: [UNRESOLVED_VARIABLE_CODE],
+        ...(reference.called ? { onlySuperseding: true as const } : {}),
+      });
     }
     return outcomes;
   }
