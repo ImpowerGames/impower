@@ -30,7 +30,7 @@ describe("Functions — clean-compile invariants", () => {
       "function-call-restrictions",
     );
     expect(
-      ctx.errorMessages.some((m) => /hasn't been marked as a function/.test(m)),
+      ctx.errorMessages.some((m) => /^`aKnot` is a scene, not a function: go to it with `-> aKnot`/.test(m)),
     ).toBe(true);
     expect(
       ctx.errorMessages.some((m) =>

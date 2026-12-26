@@ -366,6 +366,8 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     return String(this.flowLevel);
   }
 
+  public isHandler: boolean = false;
+
   override get authoredKind(): string {
     if (this.isFunction) {
       return "function";
