@@ -303,6 +303,11 @@ describe("an internal error of the type checker (I-4191)", () => {
       [...["define item {", "  uses = 1", "}"], ...["define pack {", "  size = function()", `    local deep = ${nested(150).replace("1", "item.uses")}`, "    return deep", "  end", "}"], ...scene("start", MISTAKE)],
       [mistakeAt(13), `7:2-7:19 TypecheckUnavailable: ${FUNCTION_FAILED}`],
     ],
+    [
+      "a function whose property has a type, in a definition in a function, which is named once",
+      ["define hero {", "  greet()", "    define middle {", "      go: any = function()", `        ${TOO_DEEP}`, "      end", "    }", "  end", "}", ...scene("start", MISTAKE)],
+      [mistakeAt(13), `6:6-6:26 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+    ],
   ])("in a function of a definition is shown at that function: %s", async (_place, source, expected) => {
     const { checks, compiler } = start(source);
     expect(shown(await check(checks, compiler))).toEqual(expected);

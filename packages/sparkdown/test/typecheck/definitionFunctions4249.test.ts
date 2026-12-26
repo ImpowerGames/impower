@@ -234,6 +234,20 @@ describe("the typed properties of a definition written in a definition's functio
   });
 });
 
+describe("a function whose property has a type is checked once, with that type, in a definition written in a function", () => {
+  const middle = ["define middle {", "  f: (any) -> () = function(x)", "    local a: number = x", "    local b: string = x", "    nope()", "  end", "}"];
+  test.each([
+    ["a definition's function", inHero("greet()", ...middle.map((line) => `  ${line}`), "end")],
+    ["a definition's function with a type", inHero("greet: any = function()", ...middle.map((line) => `  ${line}`), "end")],
+    ["a definition in a function", `function outer()\n${inHero("greet()", ...middle.map((line) => `  ${line}`), "end")}end\n`],
+    ["a function", `function outer()\n${middle.join("\n")}\nend\n`],
+  ])("in %s", async (_name, text) => {
+    expect(await warningsIn("strict", text)).toEqual([unknown(text, "nope")]);
+    expect(await warningsIn("nonstrict", text)).toEqual([unknown(text, "nope")]);
+    expect(await warningsIn("nocheck", text)).toEqual([]);
+  });
+});
+
 describe("a function between two typed properties follows the script's mode, also when it holds a definition with types", () => {
   const middle = [
     "define middle {",

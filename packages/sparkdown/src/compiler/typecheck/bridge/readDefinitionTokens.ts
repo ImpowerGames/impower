@@ -329,7 +329,7 @@ export function readDefinition(define: SyntaxNodeLike, text: string, index: Line
     let holdsDefinition = false;
     const tokenizer = functionTokens(found, text, index, (inner) => {
       holdsDefinition = true;
-      return functionTokensIn(inner, text, index);
+      return functionTokensIn(inner, text, index, cache);
     });
     if (holdsDefinition) {
       const written: DefinitionTokensRead[] = [];
@@ -407,9 +407,10 @@ export function holdsTypesInFunctions(define: SyntaxNodeLike, text: string, inde
   );
 }
 
-function functionTokensIn(define: SyntaxNodeLike, text: string, index: LineIndex): Token[] {
-  const readInner = (inner: SyntaxNodeLike) => functionTokensIn(inner, text, index);
-  return functionsIn(define, text, index).flatMap((found) => functionTokens(found, text, index, readInner).tokens);
+function functionTokensIn(define: SyntaxNodeLike, text: string, index: LineIndex, cache?: LuauDocumentCache): Token[] {
+  const readInner = (inner: SyntaxNodeLike) => functionTokensIn(inner, text, index, cache);
+  const { functions } = splitDefinition(define, text, index, cache);
+  return functions.flatMap((found) => functionTokens(found, text, index, readInner).tokens);
 }
 
 function functionTokens(
