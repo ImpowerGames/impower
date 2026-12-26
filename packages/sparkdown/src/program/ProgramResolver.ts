@@ -72,6 +72,7 @@ import {
   loopOf,
 } from "../compiler/lower/memo/statementShape";
 import { parsedChildren } from "../compiler/lower/weave/parsedChildren";
+import { placeAmongKept, placed, UNIT_PLACE } from "./unitPlaces";
 
 export function resetSubtreeRuntime(node: ParsedObject): void {
   node.ResetRuntime();
@@ -289,32 +290,6 @@ interface MemoTally extends MemoSite {
   declares: string[];
   localScopes: Map<string, boolean>;
 }
-
-const UNIT_PLACE = "@unit";
-
-const placed = (how: string, place: number) => how.replaceAll(UNIT_PLACE, `@${place}`);
-
-const placeAmongKept = (previous: readonly Unit[], order: readonly Unit[]): void => {
-  for (let i = 0; i < previous.length; i += 1) {
-    previous[i]!.previousIndex = i;
-    previous[i]!.kept = false;
-  }
-  let last = -1;
-  let passed = 0;
-  for (const unit of order) {
-    unit.kept = unit.previousIndex > last;
-    if (unit.kept) {
-      last = unit.previousIndex;
-      passed += 1;
-    }
-    unit.place = unit.kept ? 2 * passed - 1 : 2 * passed;
-  }
-  passed = 0;
-  for (const unit of previous) {
-    passed += unit.kept ? 1 : 0;
-    unit.previousPlace = unit.kept ? 2 * passed - 1 : 2 * passed;
-  }
-};
 
 const LOWERING = "@lowering";
 const LOWERING_NUMBER = new RegExp(`${LOWERING}[0-9]+`);
