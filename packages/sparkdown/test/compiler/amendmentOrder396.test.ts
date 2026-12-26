@@ -204,7 +204,7 @@ const projectOf = (block: string) =>
 const reportsIn = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .filter(({ severity, origin }) => severity === 1 || origin === "types")
+    .filter(({ severity, origin }) => severity === 1 || origin === "types" || origin === "definition-values")
     .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, range }));
 
 const reports = (block: string) => reportsIn(projectOf(block).compile().program);
@@ -219,7 +219,7 @@ describe("a value a definition cannot hold", () => {
     ["price = ware.lamp.prcie", "Cannot find item or path named `ware.lamp.prcie`"],
     ["price = 1 + 2", REFUSED_VALUE],
     ['price = "tall"', "Expected this to be 'number', but got 'string'"],
-    ["price = ware.stand", "Expected this to be 'number', but got 'ware'"],
+    ["price = ware.stand", "Cannot find item or path named `ware.stand`"],
     [
       "price = ...",
       "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value",

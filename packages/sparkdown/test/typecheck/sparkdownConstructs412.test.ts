@@ -176,6 +176,13 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect(await reports(stores + own("hp") + SCENE)).toEqual([]);
   });
 
+  test("a layout given as a value gets no warning, whatever the property's default or type is", async () => {
+    const layout = lines('layout shop { text "x" }');
+    for (const view of ["view = nil", 'view = "main"', "view = 1", 'view: string = "main"', 'view: any = "main"'])
+      for (const block of [["define item.a {"], ["define item.a {", "}", "override item.a {"], ["define item.a {", "}", "replace item.a {"]])
+        expect(await reports(STRICT + layout + lines("define item {", `  ${view}`, "}", ...block, "  view = layout.shop", "}") + SCENE)).toEqual([]);
+  });
+
   test("a definition given as a value is one of its kind, and one that nothing defines is reported by its name alone", async () => {
     const text = ITEM + lines("define item.axe {", "  sharpness = item.sword", "  name = item.missing", "}") + SCENE;
     expect(await reports(text)).toEqual(["item.missing: Cannot find item or path named `item.missing`", wrong("item.sword", "number", "item")]);
@@ -430,6 +437,24 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     for (const set of [["& _G.f = print"], ['& _G["f"] = print'], ['& local key = "f"', "& _G[key] = print"]]) expect(await reports(inScene(...set, "It is {f()}."))).toEqual([]);
   });
 
+  test("a function written in a line may return a value, and what it does is checked", async () => {
+    const half = lines("function half(n: number): number", "  return n / 2", "end");
+    const line = (body: string) => STRICT + half + inScene('& local s = "x"', `First {(function() ${body} end)()} and {tostring((function() return 1, 2 end)())}.`);
+    expect(await reports(line("return 1"))).toEqual([]);
+    expect(await reports(line("return half(2)"))).toEqual([]);
+    expect(await reports(line("return half(s)"))).toEqual([wrong("s", "number", "string")]);
+    expect(await reports(line("return missing"))).toEqual(["missing: Cannot find variable named `missing`"]);
+  });
+
+  test("an unknown name in an alternator's arm is reported once, in its text and in its statements", async () => {
+    const missing = "missing: Cannot find variable named `missing`";
+    const arms = (...arm: string[]) => STRICT + inScene("queue", ...arm, "| Two.", "end");
+    expect(await reports(arms("| Shown {missing}."))).toEqual([missing]);
+    expect(await reports(arms("| & print(missing)", "  One."))).toEqual([missing]);
+    expect(await reports(STRICT + inScene("Shown {cycle|{missing}|2}."))).toEqual([missing]);
+    expect(await reports(STRICT + inFunction("queue", "| print(missing)", "| print(1)", "end") + SCENE)).toEqual([missing]);
+  });
+
   test("not where it is not an expression, nor in a file that is not checked", async () => {
     expect(await reports(STRICT.replace("strict", "nocheck") + inScene('& local s = "a"', "The blade {math.abs(s)}."))).toEqual([]);
     expect((await reports(STRICT + inScene("The blade {red|blue}."))).filter((report) => !report.startsWith("severity 1"))).toEqual(["red: Cannot find variable named `red`"]);
@@ -456,6 +481,11 @@ describe("a type the checker cannot finish (I-412)", { timeout: LIMIT }, () => {
 });
 
 describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
+  test.each(["define item.a", "override item.sword", "replace item.sword"])("a name of the kind that nothing has, in `%s`, with a type and without", async (block) => {
+    for (const property of ["sharpness", "sharpness: number"])
+      expect(await reports(ITEM + lines(`${block} {`, `  ${property} = item.stand`, "}") + SCENE)).toEqual(["item.stand: Cannot find item or path named `item.stand`"]);
+  });
+
   test.each<[string, string, string[]]>([
     ["a value of the wrong type", lines("define item.a {", '  sharpness = "x"', "}") + SCENE, ['"x"']],
     ["a value whose own type it breaks", lines("override item.sword {", '  sharpness: number = "x"', "}") + SCENE, ['"x"']],

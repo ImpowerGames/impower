@@ -20,7 +20,7 @@ describe("a local of an arm in braces, below the arm (I-4024)", () => {
         .filter((line) => /named|Unknown/.test(line));
     };
     const belowIf = await unknown("if true then", "  & local a = 1", "  Shown {a}.", "end");
-    expect(belowIf).toEqual(["1:18 Unknown global 'a'; consider assigning to it first"]);
+    expect(belowIf).toEqual(["1:18 Unknown global 'a'; consider assigning to it first", "2:9 Unknown global 'a'; consider assigning to it first"]);
     expect(await unknown("Shown {cycle | local a = 1 a | 2 end}.")).toEqual(belowIf);
   });
 });

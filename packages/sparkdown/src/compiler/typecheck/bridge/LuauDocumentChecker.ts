@@ -43,6 +43,7 @@ export interface LuauUnit {
 
 export interface UnitStory {
   statements: StoryStatements;
+  returns: readonly Position[];
   lines: number[];
   key: string;
 }

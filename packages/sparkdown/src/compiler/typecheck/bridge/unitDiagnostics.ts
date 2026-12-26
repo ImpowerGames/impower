@@ -96,6 +96,11 @@ function beginsInside(bodies: readonly Location[], { line, column }: Pick<Positi
   return bodies.some(({ begin, end }) => begin.le(at) && end.gt(at));
 }
 
+const UNPLACED_RETURN_CODE = "TypePackMismatch";
+
+const isAtReturn = ({ story }: LuauUnit, { line, column }: Pick<Position, "line" | "column">): boolean =>
+  story !== undefined && story.returns.some((at) => at.line === line && at.column === column);
+
 export const messagePlace = ({ line, column }: Pick<Position, "line" | "column">): string => `${line}:${column}`;
 
 export class DocumentDiagnostics {
@@ -104,6 +109,7 @@ export class DocumentDiagnostics {
 
   add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
+    if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),

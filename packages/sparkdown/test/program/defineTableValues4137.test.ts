@@ -21,11 +21,12 @@ vi.setConfig({ testTimeout: 240_000 });
 
 const script = (lines: readonly string[]) => [...lines, ""].join("\n");
 
-const NAMES_NOTHING = "Expected this to be 'number', but got 'ware'";
+const NAMES_NOTHING = "Cannot find item or path named `ware.stand`";
+const NAMES_ANOTHER_WRITE = "Expected this to be 'number', but got 'ware'";
 
 const mismatchesOf = async ({ program, compiler }: ReturnType<typeof compileScript>): Promise<[number, string][]> => {
   expect(errorsOf(program)).toEqual([]);
-  return warningsOf((await withTypes(compiler, program)).program).filter(([, message]) => message.startsWith("Expected this to be"));
+  return warningsOf((await withTypes(compiler, program)).program).filter(([, message]) => message === NAMES_NOTHING || message.startsWith("Expected this to be"));
 };
 
 const scene = (line: string) => ["scene start", `  Got ${line}.`, "end"];
@@ -351,7 +352,7 @@ describe("a field a definition gains as the story plays", () => {
 describe("a write to a local or a parameter that has the name of a kind", () => {
   const PRICED = ["define ware { price = 1 }", "define ware.other {", "  price = ware.stand", "}"];
   const mismatchesIn = (lines: readonly string[]) => mismatchesOf(compileScript(script([...PRICED, ...lines, ...scene("it")])));
-  const REPORTED = [[2, NAMES_NOTHING]];
+  const REPORTED = [[2, NAMES_ANOTHER_WRITE]];
 
   test.each([
     ["a local", ["function set()", "  local ware = {}", "  ware.stand = 3", "end"]],

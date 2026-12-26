@@ -15,6 +15,7 @@ import {
   AstStatLocal,
   AstStatLocalFunction,
   AstStatRepeat,
+  AstStatReturn,
   AstStatWhile,
   visitAst,
   type AstExpr,
@@ -151,8 +152,20 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
   return placed;
 }
 
+function returnsIn(expr: AstExpr): Position[] {
+  const found: Position[] = [];
+  visitAst(expr, {
+    visit(node) {
+      if (node instanceof AstStatReturn) found.push(node.location.begin);
+      return true;
+    },
+  });
+  return found;
+}
+
 export function unitStory(placed: readonly PlacedStatement[], text: string, offsets: Offsets): UnitStory {
   const statements = new Map<AstStatBlock, (StoryRead | ForgottenLocals)[]>();
+  const returns: Position[] = [];
   const lines: number[] = [];
   const key: string[] = [];
   for (const { block, at, locals, ...statement } of placed) {
@@ -168,9 +181,11 @@ export function unitStory(placed: readonly PlacedStatement[], text: string, offs
     const { begin, end } = expr.location;
     const from = offsets.of(new Position(before + begin.line, begin.column));
     const to = offsets.of(new Position(before + end.line, end.column));
-    others.push({ at, expr, displayed, locals, firstLine: begin.line - STORY_LINES - lines.length });
+    const firstLine = begin.line - STORY_LINES - lines.length;
+    others.push({ at, expr, displayed, locals, firstLine });
+    if (displayed) returns.push(...returnsIn(expr).map(({ line, column }) => new Position(line - firstLine, column)));
     for (let line = begin.line; line <= end.line; line++) lines.push(before + line);
     key.push(`${displayed ? "show" : "read"} ${where} ${begin.column} ${text.slice(from, to)}`);
   }
-  return { statements, lines, key: key.join("\n") };
+  return { statements, returns, lines, key: key.join("\n") };
 }
