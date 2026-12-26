@@ -25,7 +25,10 @@ import {
   type DiagnosticOrigin,
 } from "../types/diagnosticTypes";
 import type { SparkProgram } from "../types/programTypes";
-import { unsupportedConstructMessage } from "./unsupportedConstructMessage";
+import {
+  REPORTED_WHERE_WRITTEN,
+  unsupportedConstructMessage,
+} from "./unsupportedConstructMessage";
 
 export type StoryDiagnosticCallback = (
   message: string,
@@ -296,13 +299,16 @@ export function buildDeferredStoryDiagnostics(params: {
       lineSource(unsupported.uri, unsupported.line),
       uri,
       "unsupported-construct",
-      {
-        startLine: unsupported.line,
-        endLine: unsupported.line,
-        matchMessage: message,
-      },
+      REPORTED_WHERE_WRITTEN.has(unsupported.construct)
+        ? { startLine: 0, endLine: Infinity }
+        : {
+            startLine: unsupported.line,
+            endLine: unsupported.line,
+            matchMessage: message,
+          },
     );
     if (entry) {
+      entry.diagnostic.construct = unsupported.construct;
       deferred.push(entry);
     }
   }

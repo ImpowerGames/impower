@@ -1,7 +1,6 @@
-import type { Identifier } from "../Identifier";
 import { ParsedObject } from "../Object";
 import type { Story } from "../Story";
-import { reportUndeclaredCapture } from "./capturedNames";
+import { reportCapture, type CapturePlace } from "./capturedNames";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op, SET_DECLARE, SET_GLOBAL } from "../../../../../program/ProgramInstructions";
 
@@ -20,7 +19,7 @@ export class DefineCellBinding extends ParsedObject {
   constructor(
     public readonly cellName: string,
     public readonly variableName: string,
-    public readonly capturedAt: readonly Identifier[] = [],
+    public readonly capturedAt: readonly CapturePlace[] = [],
   ) {
     super();
   }
@@ -36,7 +35,7 @@ export class DefineCellBinding extends ParsedObject {
 
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
-    reportUndeclaredCapture(this.variableName, this.capturedAt, this, context);
+    reportCapture(this.variableName, this.capturedAt, this, context);
   }
 
   public override EmitProgram(emitter: ProgramEmitter): void {

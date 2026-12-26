@@ -5,6 +5,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
 import { recordFunctionReads } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import type { CapturePlace } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/capturedNames";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { defineMemberContent, isDefineMethodCall } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
@@ -22,7 +23,7 @@ import {
   type CapturePlaces,
 } from "../expression/lowerFunction";
 import { lowerStatements } from "../lower";
-import { functionBindings, lowerArguments, syntheticId } from "../luau/functionBindings";
+import { bindingLastOfEachName, functionBindings, lowerArguments, syntheticId } from "../luau/functionBindings";
 import { getFunctionBodyContent, methodSyntaxErrors, readBlockAst } from "../luau/luauAst";
 import { reportErasedConstErrors } from "../luau/publishesConst";
 import { closeFunctionBody, openFunctionBody } from "../memo/statementShape";
@@ -102,7 +103,7 @@ export function lowerDefineMethod(
   ctx: LowerContext,
   headerIsRead: boolean,
   cellName: (local: string) => string,
-): { closure: Expression; cells: { cell: string; local: string; capturedAt: readonly Identifier[] }[] } | null {
+): { closure: Expression; cells: { cell: string; local: string; capturedAt: readonly CapturePlace[] }[] } | null {
   const content = getFunctionBodyContent(node);
   if (!content) return null;
 
@@ -120,11 +121,11 @@ export function lowerDefineMethod(
     places,
   }).filter((n) => n !== "self");
   recordCaptureRead(ctx, upvals);
-  const finalArgs: Argument[] = [
+  const finalArgs = bindingLastOfEachName([
     ...upvals.map((n) => new Argument(new Identifier(n), false, false, false, true)),
     new Argument(new Identifier("self"), false, false),
     ...userArgs,
-  ];
+  ]);
 
   const nested: ParsedObject[] = [];
   const bodyAst = reading?.unit.root ?? null;

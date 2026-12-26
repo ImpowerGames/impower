@@ -1,13 +1,14 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
+import { ALTERNATOR_CANDIDATES, armSeparators } from "../../syntax/alternators";
 import { scopeOf } from "../../syntax/declarations";
 import { RUN_WRAPPER_SUFFIX } from "../../syntax/parser";
 import { isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
 import { AstStatBlock } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
 import { bodyLocalsOf } from "./bodyLocals";
-import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL } from "./LuauUnitNodes";
+import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL, STORY_ALTERNATORS } from "./LuauUnitNodes";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { lineIndexFor, type KeptDefinition, type LuauDocumentCache } from "./luauDocumentCache";
@@ -32,6 +33,7 @@ import type {
 } from "./luauReadTypes";
 import { brokenTypeSpan, type DefinitionTokensRead, holdsCheckedTypes, holdsFunctions, holdsTypesInFunctions, readDefinition, withOneErrorPerType, writeTypesTo } from "./readDefinitionTokens";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
+import { holdsArmStatements, readArmsAsBranches } from "./storyArms";
 
 export const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
 const WRAPPER = /_(begin|content|end)(_c\d+)*$/;
@@ -115,6 +117,12 @@ function unitKey(
   return parts.join("\n");
 }
 
+function armsOfAlternator({ kind, node, location }: Token, index: LineIndex): Location[] {
+  if (kind !== "sparkdown" || !node || !ALTERNATOR_CANDIDATES.has(node.name)) return [];
+  const bar = armSeparators(node as SyntaxNode)[0];
+  return bar ? [new Location(index.position(bar.from), location.end)] : [];
+}
+
 function readUnit(
   kind: LuauAstUnit["kind"],
   tokenizer: LuauTokenizer,
@@ -160,8 +168,9 @@ function readUnit(
   if (lines) {
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
-    unit.markRanges = tokens.filter(({ kind }) => kind === "mark").map(({ location }) => location);
-    unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument").map(({ location }) => location);
+    unit.markRanges = tokens.filter(({ kind, arm }) => kind === "mark" && !arm).map(({ location }) => location);
+    unit.armRanges = tokens.flatMap((token) => (token.arm ? [token.location] : armsOfAlternator(token, index)));
+    unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument" && !token.arm).map(({ location }) => location);
   }
   return unit;
 }
@@ -469,6 +478,8 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
       add(node, undefined);
     } else if (LUAU_STATEMENTS.has(node.name) || node.name === "LuauFunctionDefinition") {
       add(node, open[open.length - 1]);
+    } else if (STORY_ALTERNATORS.has(node.name) && open.length > 0) {
+      add(node, open[open.length - 1]);
     } else if (node.name === STATEMENT_SEPARATOR && last && last.from === statements[i - 1]?.from) {
       add(node, last.flow);
     }
@@ -582,25 +593,47 @@ function readFlow(
 ): { unit: LuauAstUnit; definitions: DefinitionUnits } | undefined {
   let holdsTypes = false;
   let holdsBodies = false;
+  let holdsArms = false;
   const plain = new LuauTokenizer(documentText, index);
   plain.readDefinition = (define) => {
     holdsTypes ||= holdsCheckedTypes(define, documentText) || holdsTypesInFunctions(define, documentText, index);
     holdsBodies ||= holdsFunctions(define, documentText, index);
     return [];
   };
-  const unit = readFlowUnit(plain, flow, tree, documentText, index, options);
+  plain.readStoryArms = (alternator) => {
+    holdsArms ||= holdsArmStatements(alternator as SyntaxNode);
+  };
+  const readPlain = (tokenizer: LuauTokenizer) => readFlowUnit(tokenizer, flow, tree, documentText, index, options, () => holdsArms);
+  const unit = readPlain(plain);
   if (!unit) return undefined;
+  holdsArms ||= plain.tokens.some(({ kind, node }) => kind === "sparkdown" && !!node && ALTERNATOR_CANDIDATES.has(node.name));
+  const readWithArms = (tokenizer: LuauTokenizer): LuauAstUnit | undefined => {
+    tokenizer.readStoryArms = readArmsAsBranches(tokenizer);
+    return readFlowUnit(tokenizer, flow, tree, documentText, index, { ...options, ...(options.arms && { arms: "beside" }) });
+  };
+  const addArms = (to: LuauAstUnit, read: () => LuauAstUnit | undefined) => {
+    const branched = holdsArms ? read() : undefined;
+    if (branched) to.withArms = { ...branched, errors: [] };
+  };
+  addArms(unit, () => readWithArms(new LuauTokenizer(documentText, index)));
   const definitions: DefinitionUnits = { types: [], functions: [] };
   if (holdsTypes) {
-    const typed = new LuauTokenizer(documentText, index);
-    const written = writeDefinitionsInto(typed, cache);
-    const checked = readFlowUnit(typed, flow, tree, documentText, index, options);
-    if (checked && written.length > 0) definitions.types.push(reportDefinitionsAlone(checked, written));
+    const readTypes = (read: typeof readPlain) => {
+      const typed = new LuauTokenizer(documentText, index);
+      const written = writeDefinitionsInto(typed, cache);
+      const checked = read(typed);
+      return checked && written.length > 0 ? reportDefinitionsAlone(checked, written) : undefined;
+    };
+    const types = readTypes(readPlain);
+    if (types) {
+      addArms(types, () => readTypes(readWithArms));
+      definitions.types.push(types);
+    }
   }
   if (holdsBodies) {
     const untyped = new LuauTokenizer(documentText, index);
     const written = writeFunctionsInto(untyped, cache);
-    const checked = readFlowUnit(untyped, flow, tree, documentText, index, options);
+    const checked = readWithArms(untyped);
     if (checked && written.length > 0) definitions.functions.push(reportFunctionsAlone(checked, written));
   }
   return { unit, definitions };
@@ -613,6 +646,7 @@ function readFlowUnit(
   documentText: string,
   index: LineIndex,
   options: ReadOptions,
+  keepsEmpty: () => boolean = () => false,
 ): LuauAstUnit | undefined {
   const nodes: TreeNodeRef[] = [];
   const opening = flow.sceneHeader ?? flow.header;
@@ -641,7 +675,7 @@ function readFlowUnit(
     }
     tokenizer.source = -1;
   }
-  if (statements === 0) return undefined;
+  if (statements === 0 && !keepsEmpty()) return undefined;
 
   if (flow.end) {
     const [from, to] = trimmedRange(documentText, flow.end.from, flow.end.to);

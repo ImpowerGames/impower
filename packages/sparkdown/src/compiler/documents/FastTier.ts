@@ -86,7 +86,7 @@ export class FastTier {
       rules: isPrelude
         ? NO_RULE_DIAGNOSTICS
         : this._scriptRules.diagnostics(document, tree, { uri, ...this._names, loweredTypes: this._lowering.builtinTypeNames, luauCache }),
-      lowering: hasLuauExtension(uri)
+      lowering: isPrelude || hasLuauExtension(uri)
         ? []
         : loweringDiagnostics(uri, document, {
             compilations: annotations.compilations,

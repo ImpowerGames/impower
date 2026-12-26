@@ -96,6 +96,8 @@ export interface LuauAstUnit {
   markRanges?: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
+  armRanges?: readonly Location[];
+  withArms?: LuauAstUnit;
 }
 
 export type ArmReading = "children" | "beside" | "besideInFunctions";
@@ -184,6 +186,7 @@ export interface Token {
   openInterpolations?: number[];
   written?: true;
   luauCodeStore?: true;
+  arm?: true;
 }
 
 interface BinaryOpPriority {

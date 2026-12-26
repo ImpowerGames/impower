@@ -233,6 +233,7 @@ export interface SparkDiagnostic {
   relatedInformation?: DiagnosticRelatedInformation[];
   data?: any;
   origin?: DiagnosticOrigin;
+  construct?: string;
 }
 
 export interface OutcomeSpan {
@@ -261,6 +262,7 @@ export type Outcome =
       severity: DiagnosticSeverity;
       message: string | MarkupContent;
       supersedes?: readonly string[];
+      onlySuperseding?: true;
       suppressedBy?: readonly string[];
       suppressedAt?: SuppressionScope;
       relatedInformation?: DiagnosticRelatedInformation[];

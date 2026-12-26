@@ -366,6 +366,8 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     return String(this.flowLevel);
   }
 
+  public isHandler: boolean = false;
+
   override get authoredKind(): string {
     if (this.isFunction) {
       return "function";
@@ -1118,21 +1120,6 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
           SymbolType.Arg,
           "argument",
         );
-      }
-
-      // Separately, check for duplicate arugment names, since they aren't Parsed.Objects,
-      // so have to be checked independently. The bare `_` is Luau's name for
-      // an unused parameter and may repeat (`function(_, _, value)`); any
-      // other name, one starting with `_` included, may not.
-      for (let ii = 0; ii < this.args.length; ii += 1) {
-        for (let jj = ii + 1; jj < this.args.length; jj += 1) {
-          const name = this.args[ii]!.identifier?.name;
-          if (name !== "_" && name == this.args[jj]!.identifier?.name) {
-            this.Error(
-              `Multiple arguments with the same name: \`${this.args[ii]!.identifier}\``,
-            );
-          }
-        }
       }
     }
 

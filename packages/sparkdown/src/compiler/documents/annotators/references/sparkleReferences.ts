@@ -33,11 +33,6 @@ const EVENT_ATTR_CONTENT = nodeNameSet([
   "LuauSparkleEventParenAttribute_content",
 ]);
 const EVENT_HANDLER_CLOSURE = nodeNameSet(["LuauSparkleHandlerClosure"]);
-const EVENT_HANDLER_NAME = nodeNameSet([
-  "LuauSparkleEventHandlerName",
-  "LuauFunctionName",
-  "LuauVariableName",
-]);
 
 function pushPropAssetPath(annotations: RefRange[], attribute: SyntaxNode, read: ReadText): void {
   const literal = getDescendent("InlinePropWordValue", attribute);
@@ -113,15 +108,17 @@ export function collectEventHandlerReference(nodeRef: SparkdownSyntaxNodeRef, re
   const content = firstDescendant(nodeRef.node, EVENT_ATTR_CONTENT);
   const hasClosure = !!firstDescendant(nodeRef.node, EVENT_HANDLER_CLOSURE);
   if (!content || hasClosure) return null;
-  const raw = read(content.from, content.to).trim();
+  const written = read(content.from, content.to);
+  const raw = written.trim();
   const callee = raw.replace(/\s*\([\s\S]*\)\s*$/, "");
   if (!isLuauName(callee)) return null;
-  const nameNode = firstDescendant(content, EVENT_HANDLER_NAME) ?? content;
+  const from = content.from + written.indexOf(callee);
   return SparkdownAnnotation.mark<Reference>({
     usage: "handler",
+    ...(callee !== raw ? { called: true } : {}),
     symbolIds: [callee],
     kind: "read",
-  }).range(nameNode.from, nameNode.to);
+  }).range(from, from + callee.length);
 }
 
 function braceBlockPath(node: SyntaxNode, read: ReadText): string[] {

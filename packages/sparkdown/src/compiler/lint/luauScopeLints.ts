@@ -11,6 +11,7 @@ import {
   AstExprGlobal,
   AstExprIndexName,
   AstExprLocal,
+  AstExprSparkdownFlowArgument,
   AstExprSparkdownNew,
   AstExprTable,
   AstExprVarargs,
@@ -597,7 +598,7 @@ export function lintStatementLayout(
       }
       return false;
     }
-    if (node instanceof AstExprTable) return false;
+    if (node instanceof AstExprTable || node instanceof AstExprSparkdownFlowArgument) return false;
     if (node instanceof AstStatRepeat) {
       walk(node.body);
       return false;
