@@ -1,0 +1,295 @@
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { describe, expect, test, vi } from "vitest";
+import { TextDocument } from "vscode-languageserver-textdocument";
+vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import { getCodeActions } from "../../src/utils/providers/getCodeActions";
+import { getHover } from "../../src/utils/providers/getHover";
+import { getReferences } from "../../src/utils/providers/getReferences";
+import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
+import { compileProject, complete } from "./completionHarness";
+
+const URI = "file:///proj/main.sd";
+
+const PAGES = `layout home {
+  text "Home"
+}
+
+layout settings {
+  text "Settings"
+  slot { audio | controls }
+}
+
+layout audio {
+  text "Audio"
+}
+
+layout controls {
+  text "Controls"
+}
+`;
+
+const story = (menu: string, line = "", rest = "") => `${menu}
+
+${PAGES}
+${rest}
+scene start
+  ${line}
+  Hello.
+end
+`;
+
+const OWN = ["home", "settings", "audio", "controls", "menu"];
+
+describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => {
+  const PROGRAM = compileProject(story("layout menu {\n  slot { home }\n}"));
+
+  const offered = (menu: string, rest = "", program = PROGRAM) => {
+    const at = complete(story(menu, "", rest), { program });
+    return { ...at, own: at.labels.filter((label) => OWN.includes(label)) };
+  };
+
+  test.each([
+    ["right after the brace", "layout menu {\n  slot { @1 }\n}", ["home", "settings", "audio", "controls"]],
+    ["in an empty pair", "layout menu {\n  slot {@1}\n}", ["home", "settings", "audio", "controls"]],
+    ["after a bar", "layout menu {\n  slot { home | @1 }\n}", ["settings", "audio", "controls"]],
+    ["after a bar with a name after it", "layout menu {\n  slot { home | @1 | audio }\n}", ["settings", "controls"]],
+    ["over a name being typed", "layout menu {\n  slot { home | se@1 }\n}", ["settings", "audio", "controls"]],
+    ["after a bar on a line of its own", "layout menu {\n  slot {\n    | home\n    | @1\n  }\n}", ["settings", "audio", "controls"]],
+    ["inside an element", "layout menu {\n  panel {\n    slot { @1 }\n  }\n}", ["home", "settings", "audio", "controls"]],
+  ])("%s", (_, menu, expected) => {
+    const { own, labels, detail } = offered(menu);
+    expect(own).toEqual(expected);
+    expect(labels.filter((label) => ["main", "loading", "ending"].includes(label))).toEqual([]);
+    expect(detail(expected[0]!)).toBe("layout");
+  });
+
+  test("leaves out a layout that would show the one being written, directly or through others", () => {
+    const { own } = offered("layout menu {\n  slot { home }\n}", "layout sound {\n  slot { @1 }\n}\n");
+    expect(own).toEqual(["menu", "home", "settings", "audio", "controls"]);
+    const text = story("layout menu {\n  slot { settings }\n}").replace('text "Audio"', "slot { @1 }");
+    const through = complete(text, { program: compileProject(story("layout menu {\n  slot { settings }\n}")) });
+    expect(through.labels.filter((label) => OWN.includes(label))).toEqual(["home", "controls"]);
+  });
+
+  test("the name typed so far is replaced, and nothing beside it", () => {
+    const { items } = offered("layout menu {\n  slot { home | se@1 }\n}");
+    const line = story("layout menu {\n  slot { home | se }\n}").split("\n")[1]!;
+    expect(items.find(({ label }) => label === "settings")?.textEdit).toEqual({
+      range: { start: { line: 1, character: line.indexOf("se") }, end: { line: 1, character: line.indexOf("se") + 2 } },
+      newText: "settings",
+    });
+  });
+
+  test.each([
+    ["after a name, where a bar belongs", "layout menu {\n  slot { home @1 }\n}"],
+    ["in a component's `slot`", "component card {\n  slot { @1 }\n}"],
+    ["in `main`", "replace layout main {\n  slot { @1 }\n}"],
+  ])("offers nothing %s", (_, block) => {
+    expect(offered(block).labels).toEqual([]);
+  });
+
+  test("offers nothing before the project's first compile", () => {
+    expect(complete(story("layout menu {\n  slot { @1 }\n}")).labels).toEqual([]);
+  });
+});
+
+describe("completion after `to` for a layout with a list (I-3865)", { timeout: 60_000 }, () => {
+  const MENU = "layout menu {\n  slot { settings | home }\n}";
+
+  const after = (line: string) => {
+    const source = story(MENU, line);
+    return complete(source, { program: compileProject(source.replace("@1", "")) });
+  };
+
+  test.each([
+    ["[[open menu to @1]]", ["settings", "home"]],
+    ["[[open menu to ho@1]]", ["settings", "home"]],
+    ["[[open menu to settings to @1]]", ["audio", "controls"]],
+    ["[[open menu to home to @1]]", []],
+    ["[[open audio to @1]]", []],
+  ])("%s offers what the name before it lists, the default first", (line, expected) => {
+    const { items, labels, detail } = after(line);
+    expect(labels).toEqual(expected);
+    expect([...items].sort((a, b) => a.sortText!.localeCompare(b.sortText!)).map(({ label }) => label)).toEqual(expected);
+    expect(items.filter(({ preselect }) => preselect).map(({ label }) => label)).toEqual(expected.slice(0, 1));
+    if (expected.length > 0) {
+      expect(expected.map(detail)).toEqual(["layout, default", "layout"]);
+    }
+  });
+
+  test("`to` is offered after a layout that has a list, and not after one that has none", () => {
+    expect(after("[[open menu @1]]").labels).toContain("to");
+    expect(after("[[open menu to settings @1]]").labels).toContain("to");
+    expect(after("[[open menu to home @1]]").labels).not.toContain("to");
+    expect(after("[[open menu @1 to home]]").labels).not.toContain("to");
+    expect(after("[[open home @1]]").labels).not.toContain("to");
+  });
+});
+
+describe("the hover on a slot's list (I-3865)", { timeout: 60_000 }, () => {
+  const hoverAt = async (text: string, needle: string, word = needle) => {
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    documents.set({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(URI)!;
+    const at = text.indexOf(needle) + needle.indexOf(word) + 1;
+    const hover = await getHover(document, documents.tree(URI), documents.annotations(URI), compileProject(text), undefined, document.positionAt(at));
+    return hover ? { value: (hover.contents as { value: string }).value, marked: document.getText(hover.range) } : null;
+  };
+
+  const MENU = "layout menu {\n  slot { home | settings }\n}";
+
+  test("on `slot`, names the default and the directive that shows another", async () => {
+    const hover = await hoverAt(story(MENU), "slot {");
+    expect(hover?.marked).toBe("slot");
+    expect(hover?.value).toContain(
+      "One of the layouts listed here shows at a time. `home` is the default, so it shows when `menu` opens. `[[open menu to settings]]` shows `settings` in its place.",
+    );
+    expect(hover?.value).toContain("Layouts.md#63-layouts-inside-a-layout");
+  });
+
+  test("on the `slot` of a layout that is listed itself, gives the full path", async () => {
+    const hover = await hoverAt(story(MENU), "slot { audio");
+    expect(hover?.value).toContain("`audio` is the default");
+    expect(hover?.value).toContain("`[[open menu to settings to controls]]` shows `controls` in its place.");
+  });
+
+  test("on a name, gives the path that opens it here", async () => {
+    const listed = await hoverAt(story(MENU), "| settings", "settings");
+    expect(listed?.marked).toBe("settings");
+    expect(listed?.value).toContain("`[[open menu to settings]]` shows `settings` here.");
+    expect(listed?.value).not.toContain("default");
+    expect((await hoverAt(story(MENU), "{ home", "home"))?.value).toContain(
+      "It is the default, so `[[open menu]]` shows it too.",
+    );
+  });
+
+  test("on the name of a kind's layout, keeps the hover that layout has", async () => {
+    const hover = await hoverAt(story("layout letter {\n  slot { home | note }\n}", "", "layout note {\n  note { text }\n}\n"), "| note", "note");
+    expect(hover?.value).toContain("A line written with `@note:` opens it");
+    expect(hover?.value).toContain("`[[open letter to note]]` shows `note` here.");
+  });
+
+  test("shows nothing about a list while the block does not parse, and in a component the hover is the one it had", async () => {
+    const about = async (text: string, needle = "slot") => (await hoverAt(text, needle))?.value ?? "";
+    expect(await about(`layout menu {\n  slot { home | settings\n}\n\n${PAGES}`)).not.toContain("listed here");
+    expect(await about(story("layout menu {\n  slot { home, settings }\n}"))).not.toContain("listed here");
+    expect(await about(story("component card {\n  slot { home | settings }\n}"))).toBe(await about(story("component card {\n  slot\n}")));
+  });
+});
+
+describe("the full-path quick fix (I-3865)", { timeout: 60_000 }, () => {
+  const MENU = "layout menu {\n  slot { home | settings }\n}\n\nlayout pause {\n  slot { settings }\n}";
+
+  const reported = (text: string) =>
+    (compileProject(text).diagnostics?.[URI] ?? []).filter(({ code }) => code === "listed-layout");
+
+  const fixes = (text: string, diagnostics = reported(text)) => {
+    const document = TextDocument.create(URI, "sparkdown", 1, text);
+    return getCodeActions(document, diagnostics).map(({ title, edit }) => ({
+      title,
+      line: TextDocument.applyEdits(document, edit!.changes![URI]!).split("\n").find((line) => line.includes("[[")),
+    }));
+  };
+
+  test("gives one fix for each path in declaration order, and keeps the line's clauses", () => {
+    expect(fixes(story(MENU, "[[open settings]]"))).toEqual([
+      { title: "Change to `[[open menu to settings]]`", line: "  [[open menu to settings]]" },
+      { title: "Change to `[[open pause to settings]]`", line: "  [[open pause to settings]]" },
+    ]);
+    expect(fixes(story(MENU, "[[open settings using fade over 0.5 with shake wait]] You look."))).toEqual([
+      {
+        title: "Change to `[[open menu to settings using fade over 0.5 with shake wait]]`",
+        line: "  [[open menu to settings using fade over 0.5 with shake wait]] You look.",
+      },
+      {
+        title: "Change to `[[open pause to settings using fade over 0.5 with shake wait]]`",
+        line: "  [[open pause to settings using fade over 0.5 with shake wait]] You look.",
+      },
+    ]);
+  });
+
+  test("writes every step of a deeper path, and keeps the steps already written", () => {
+    expect(fixes(story(MENU, "[[open controls]]")).map(({ line }) => line)).toEqual([
+      "  [[open menu to settings to controls]]",
+      "  [[open pause to settings to controls]]",
+    ]);
+    expect(fixes(story(MENU, "[[open settings to controls]]")).map(({ line }) => line)).toEqual([
+      "  [[open menu to settings to controls]]",
+      "  [[open pause to settings to controls]]",
+    ]);
+  });
+
+  test("the directive a fix writes is not reported", () => {
+    const [fix] = fixes(story(MENU, "[[open controls wait]]"));
+    expect(reported(story(MENU, fix!.line!.trim()))).toEqual([]);
+  });
+
+  test("is not offered when the line changed since the report, for `close`, or for a layout that is in no list", () => {
+    const diagnostics = reported(story(MENU, "[[open settings]]"));
+    expect(diagnostics).toHaveLength(1);
+    expect(fixes(story(MENU, "[[open settling]]"), diagnostics)).toEqual([]);
+    expect(fixes(story(MENU, "[[open settings wait]]"), diagnostics)).toEqual([]);
+    expect(fixes(story(MENU, "[[close settings]]"))).toEqual([]);
+    expect(reported(story(MENU, "[[open menu]]"))).toEqual([]);
+  });
+});
+
+describe("a name in a slot's list is a reference to its layout (I-3865)", { timeout: 60_000 }, () => {
+  const TEXT = story(
+    "layout menu {\n  slot { home | settings }\n}\n\nlayout pause {\n  slot {\n    | settings\n  }\n}",
+    "[[open menu to settings to audio]] [[open pause to settings]] [[clear settings]]",
+  );
+  const LINES = TEXT.split("\n");
+
+  const setup = () => {
+    const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
+    documents.set({ textDocument: { uri: URI, text: TEXT, version: 1, languageId: "sparkdown" } });
+    const workspace = {
+      annotations: (uri: string) => documents.annotations(uri),
+      document: (uri: string) => documents.get(uri),
+      tree: (uri: string) => documents.tree(uri),
+      uris: () => [...documents.keys()],
+      compilerConfig: undefined,
+      findFiles: () => [],
+    } as any;
+    return { documents, workspace };
+  };
+
+  const PLACES: [string, string][] = [
+    ["a list on one line", "| settings }"],
+    ["a list over several lines", "| settings\n"],
+    ["the declaration", "layout settings"],
+    ["a path", "to settings to"],
+  ];
+
+  const positionIn = (needle: string) => {
+    const before = TEXT.slice(0, TEXT.indexOf(needle) + needle.indexOf("settings") + 1).split("\n");
+    return { line: before.length - 1, character: before.at(-1)!.length };
+  };
+
+  const places = (ranges: { start: { line: number; character: number }; end: { character: number } }[]) =>
+    ranges
+      .map(({ start, end }) => `${start.line}: ${LINES[start.line]!.slice(start.character, end.character)}`)
+      .sort();
+
+  const ALL = LINES.flatMap((line, at) => [...line.matchAll(/\bsettings\b/g)].map(() => `${at}: settings`)).sort();
+
+  test.each(PLACES)("find references from %s", (_, needle) => {
+    const { documents, workspace } = setup();
+    const { references } = getReferences(documents.get(URI), documents.tree(URI), undefined, workspace, positionIn(needle), {
+      searchOtherFiles: false,
+      includeDeclaration: true,
+      includeInterdependent: false,
+      includeLinks: false,
+    });
+    expect(places((references ?? []).map(({ range }) => range))).toEqual(ALL);
+  });
+
+  test.each(PLACES)("rename from %s changes the name in every list and path", (_, needle) => {
+    const { documents, workspace } = setup();
+    const edits = getRenameEdits(undefined, documents.get(URI), documents.tree(URI), undefined, workspace, "options", positionIn(needle));
+    const changes = edits?.changes?.[URI] ?? [];
+    expect(changes.every(({ newText }) => newText === "options")).toBe(true);
+    expect(places(changes.map(({ range }) => range))).toEqual(ALL);
+  });
+});

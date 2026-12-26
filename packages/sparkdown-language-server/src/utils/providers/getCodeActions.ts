@@ -27,7 +27,7 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import { redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import { listedLayoutOf, redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   CodeAction,
@@ -176,6 +176,10 @@ const reportedFixes = (
   if (redefinition) {
     return redefinitionFixes(document, diagnostic, redefinition);
   }
+  const listed = listedLayoutOf(diagnostic.data);
+  if (listed) {
+    return fullPathFixes(document, diagnostic, listed);
+  }
   const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
   if (byMessage) {
     return byMessage(document, diagnostic, startSceneMissingIn);
@@ -292,6 +296,31 @@ const redefinitionFixes = (
   ];
 };
 
+const fullPathFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+  { paths, before, after }: NonNullable<ReturnType<typeof listedLayoutOf>>,
+): CodeAction[] => {
+  const text = document.getText();
+  const from = document.offsetAt(diagnostic.range.start);
+  const to = document.offsetAt(diagnostic.range.end);
+  if (from < before.length || !text.startsWith(before, from - before.length) || !text.startsWith(after, to)) {
+    return [];
+  }
+  return paths.map((path, at) => {
+    const newText = path.join(" to ");
+    const written = `${before}${newText}${after}`;
+    return quickFix(
+      `Change to \`${written}\``,
+      `Changed to \`${written}\`.`,
+      document,
+      diagnostic,
+      [{ range: diagnostic.range, newText }],
+      at === 0,
+    );
+  });
+};
+
 export const getDiagnosticActions = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
@@ -341,7 +370,8 @@ const fixKindOf = (diagnostic: ActionableDiagnostic): FixKind | undefined =>
     : closeMatchOf(diagnostic.data) ||
         unknownPropertyOf(diagnostic.data) ||
         redundantDeclareOf(diagnostic.data) ||
-        redefinitionOf(diagnostic.data)
+        redefinitionOf(diagnostic.data) ||
+        listedLayoutOf(diagnostic.data)
       ? "name"
       : undefined;
 

@@ -1,0 +1,253 @@
+sparkdown [0..182]
+ ├─ LuauLayout [0..54]
+ │   ├─ LuauLayout_begin [0..7]
+ │   │   ├─ LuauLayout_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [6..7]
+ │   │       └─ LuauLayout_begin_c3 [6..7]
+ │   │           └─ OptionalWhitespace [6..7]: " "
+ │   ├─ LuauLayout_content [7..54]
+ │   │   ├─ LuauLayoutNameAndInheritance [7..12]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..11]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [7..11]
+ │   │   │   │       └─ LuauDefineName [7..11]: "menu"
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [11..12]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [11..12]
+ │   │   │           └─ Whitespace [11..12]: " "
+ │   │   └─ LuauSparkleBraceBody [12..54]
+ │   │       ├─ LuauSparkleBraceBody_begin [12..13]
+ │   │       │   └─ LuauSparkleBraceBody_begin_c1 [12..13]
+ │   │       │       └─ LuauStructBlockOpen [12..13]: "{"
+ │   │       ├─ LuauSparkleBraceBody_content [13..53]
+ │   │       │   ├─ Newline [13..14]: "\n"
+ │   │       │   ├─ Whitespace [14..16]: "  "
+ │   │       │   ├─ LuauSparkleElement [16..52]
+ │   │       │   │   ├─ LuauSparkleElement_begin [16..20]
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [16..20]
+ │   │       │   │   │   │   └─ LuauSparkleEntryElementName [16..20]: "slot"
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 20
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c3 20
+ │   │       │   │   ├─ LuauSparkleElement_content [20..52]
+ │   │       │   │   │   ├─ LuauSparkleElementAssign [20..21]
+ │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [20..21]
+ │   │       │   │   │   │       └─ Whitespace [20..21]: " "
+ │   │       │   │   │   └─ LuauSparkleSlotList [21..52]
+ │   │       │   │   │       ├─ LuauSparkleSlotList_begin [21..22]
+ │   │       │   │   │       │   └─ LuauSparkleSlotList_begin_c1 [21..22]
+ │   │       │   │   │       │       └─ LuauStructBlockOpen [21..22]: "{"
+ │   │       │   │   │       ├─ LuauSparkleSlotList_content [22..51]
+ │   │       │   │   │       │   ├─ Whitespace [22..23]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [23..27]
+ │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [23..27]
+ │   │       │   │   │       │   │       └─ LuauSparkleSlotLayoutName [23..27]: "home"
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListUnknown [27..28]: ","
+ │   │       │   │   │       │   ├─ Whitespace [28..29]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [29..37]
+ │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [29..37]
+ │   │       │   │   │       │   │       └─ LuauSparkleSlotLayoutName [29..37]: "settings"
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListUnknown [37..38]: ";"
+ │   │       │   │   │       │   ├─ Whitespace [38..39]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [39..44]
+ │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [39..44]
+ │   │       │   │   │       │   │       └─ LuauSparkleSlotLayoutName [39..44]: "audio"
+ │   │       │   │   │       │   ├─ Whitespace [44..45]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListUnknown [45..48]: "\"x\""
+ │   │       │   │   │       │   ├─ Whitespace [48..49]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListBar [49..50]: "|"
+ │   │       │   │   │       │   └─ Whitespace [50..51]: " "
+ │   │       │   │   │       └─ LuauSparkleSlotList_end [51..52]
+ │   │       │   │   │           └─ LuauSparkleSlotList_end_c1 [51..52]
+ │   │       │   │   │               └─ LuauStructBlockClose [51..52]: "}"
+ │   │       │   │   └─ LuauSparkleElement_end 52
+ │   │       │   └─ Newline [52..53]: "\n"
+ │   │       └─ LuauSparkleBraceBody_end [53..54]
+ │   │           └─ LuauSparkleBraceBody_end_c1 [53..54]
+ │   │               └─ LuauStructBlockClose [53..54]: "}"
+ │   └─ LuauLayout_end 54
+ │       └─ LuauLayout_end_c1 54
+ ├─ Newline [54..55]: "\n"
+ ├─ Newline [55..56]: "\n"
+ ├─ LuauLayout [56..109]
+ │   ├─ LuauLayout_begin [56..63]
+ │   │   ├─ LuauLayout_begin_c1 56
+ │   │   │   └─ OptionalWhitespace 56
+ │   │   ├─ LuauLayout_begin_c2 [56..62]
+ │   │   │   └─ LuauLayoutKeyword [56..62]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [62..63]
+ │   │       └─ LuauLayout_begin_c3 [62..63]
+ │   │           └─ OptionalWhitespace [62..63]: " "
+ │   ├─ LuauLayout_content [63..109]
+ │   │   ├─ LuauLayoutNameAndInheritance [63..72]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [63..71]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [63..71]
+ │   │   │   │       └─ LuauDefineName [63..71]: "settings"
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [71..72]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [71..72]
+ │   │   │           └─ Whitespace [71..72]: " "
+ │   │   └─ LuauSparkleBraceBody [72..109]
+ │   │       ├─ LuauSparkleBraceBody_begin [72..73]
+ │   │       │   └─ LuauSparkleBraceBody_begin_c1 [72..73]
+ │   │       │       └─ LuauStructBlockOpen [72..73]: "{"
+ │   │       ├─ LuauSparkleBraceBody_content [73..108]
+ │   │       │   ├─ Newline [73..74]: "\n"
+ │   │       │   ├─ Whitespace [74..76]: "  "
+ │   │       │   ├─ LuauSparkleElement [76..107]
+ │   │       │   │   ├─ LuauSparkleElement_begin [76..87]
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [76..80]
+ │   │       │   │   │   │   └─ LuauSparkleEntryElementName [76..80]: "slot"
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 [80..81]
+ │   │       │   │   │   │   └─ ExtraWhitespace [80..81]: " "
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c3 [81..87]
+ │   │       │   │   │       └─ LuauSparkleSlotName [81..87]: "footer"
+ │   │       │   │   ├─ LuauSparkleElement_content [87..107]
+ │   │       │   │   │   ├─ LuauSparkleElementAssign [87..88]
+ │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [87..88]
+ │   │       │   │   │   │       └─ Whitespace [87..88]: " "
+ │   │       │   │   │   └─ LuauSparkleSlotList [88..107]
+ │   │       │   │   │       ├─ LuauSparkleSlotList_begin [88..89]
+ │   │       │   │   │       │   └─ LuauSparkleSlotList_begin_c1 [88..89]
+ │   │       │   │   │       │       └─ LuauStructBlockOpen [88..89]: "{"
+ │   │       │   │   │       ├─ LuauSparkleSlotList_content [89..106]
+ │   │       │   │   │       │   ├─ Whitespace [89..90]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [90..95]
+ │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [90..95]
+ │   │       │   │   │       │   │       └─ LuauSparkleSlotLayoutName [90..95]: "audio"
+ │   │       │   │   │       │   ├─ Whitespace [95..96]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListBar [96..97]: "|"
+ │   │       │   │   │       │   ├─ Whitespace [97..98]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [98..105]
+ │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [98..105]
+ │   │       │   │   │       │   │       └─ LuauSparkleHyphenatedName [98..105]: "my-page"
+ │   │       │   │   │       │   └─ Whitespace [105..106]: " "
+ │   │       │   │   │       └─ LuauSparkleSlotList_end [106..107]
+ │   │       │   │   │           └─ LuauSparkleSlotList_end_c1 [106..107]
+ │   │       │   │   │               └─ LuauStructBlockClose [106..107]: "}"
+ │   │       │   │   └─ LuauSparkleElement_end 107
+ │   │       │   └─ Newline [107..108]: "\n"
+ │   │       └─ LuauSparkleBraceBody_end [108..109]
+ │   │           └─ LuauSparkleBraceBody_end_c1 [108..109]
+ │   │               └─ LuauStructBlockClose [108..109]: "}"
+ │   └─ LuauLayout_end 109
+ │       └─ LuauLayout_end_c1 109
+ ├─ Newline [109..110]: "\n"
+ ├─ Newline [110..111]: "\n"
+ ├─ LuauLayout [111..149]
+ │   ├─ LuauLayout_begin [111..118]
+ │   │   ├─ LuauLayout_begin_c1 111
+ │   │   │   └─ OptionalWhitespace 111
+ │   │   ├─ LuauLayout_begin_c2 [111..117]
+ │   │   │   └─ LuauLayoutKeyword [111..117]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [117..118]
+ │   │       └─ LuauLayout_begin_c3 [117..118]
+ │   │           └─ OptionalWhitespace [117..118]: " "
+ │   ├─ LuauLayout_content [118..149]
+ │   │   ├─ LuauLayoutNameAndInheritance [118..124]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [118..123]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [118..123]
+ │   │   │   │       └─ LuauDefineName [118..123]: "pause"
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [123..124]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [123..124]
+ │   │   │           └─ Whitespace [123..124]: " "
+ │   │   └─ LuauSparkleBraceBody [124..149]
+ │   │       ├─ LuauSparkleBraceBody_begin [124..125]
+ │   │       │   └─ LuauSparkleBraceBody_begin_c1 [124..125]
+ │   │       │       └─ LuauStructBlockOpen [124..125]: "{"
+ │   │       ├─ LuauSparkleBraceBody_content [125..148]
+ │   │       │   ├─ Newline [125..126]: "\n"
+ │   │       │   ├─ Whitespace [126..128]: "  "
+ │   │       │   ├─ LuauSparkleElement [128..132]
+ │   │       │   │   ├─ LuauSparkleElement_begin [128..132]
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [128..132]
+ │   │       │   │   │   │   └─ LuauSparkleEntryElementName [128..132]: "slot"
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 132
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c3 132
+ │   │       │   │   └─ LuauSparkleElement_end 132
+ │   │       │   ├─ Newline [132..133]: "\n"
+ │   │       │   ├─ Whitespace [133..135]: "  "
+ │   │       │   ├─ LuauSparkleElementBlock [135..147]
+ │   │       │   │   ├─ LuauSparkleElementBlock_begin [135..136]
+ │   │       │   │   │   └─ LuauSparkleElementBlock_begin_c1 [135..136]
+ │   │       │   │   │       └─ LuauStructBlockOpen [135..136]: "{"
+ │   │       │   │   ├─ LuauSparkleElementBlock_content [136..146]
+ │   │       │   │   │   ├─ Whitespace [136..137]: " "
+ │   │       │   │   │   ├─ LuauSparkleElement [137..145]
+ │   │       │   │   │   │   ├─ LuauSparkleElement_begin [137..141]
+ │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [137..141]
+ │   │       │   │   │   │   │       └─ BuiltinComponentName [137..141]: "text"
+ │   │       │   │   │   │   ├─ LuauSparkleElement_content [141..145]
+ │   │       │   │   │   │   │   └─ LuauSparkleElementParts [141..145]
+ │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [141..145]
+ │   │       │   │   │   │   │           ├─ RequiredWhitespace [141..142]: " "
+ │   │       │   │   │   │   │           └─ LuauElementContentStringPlain [142..145]
+ │   │       │   │   │   │   │               ├─ LuauElementContentStringPlain_c1 [142..143]
+ │   │       │   │   │   │   │               │   └─ PunctuationStringOpen [142..143]: "\""
+ │   │       │   │   │   │   │               ├─ LuauElementContentStringPlain_c2 [143..144]
+ │   │       │   │   │   │   │               │   └─ PlainStringContent [143..144]
+ │   │       │   │   │   │   │               │       └─ PlainStringContent_c1 [143..144]
+ │   │       │   │   │   │   │               │           └─ StringCharacter [143..144]: "x"
+ │   │       │   │   │   │   │               └─ LuauElementContentStringPlain_c3 [144..145]
+ │   │       │   │   │   │   │                   └─ PunctuationStringClose [144..145]: "\""
+ │   │       │   │   │   │   └─ LuauSparkleElement_end 145
+ │   │       │   │   │   └─ Whitespace [145..146]: " "
+ │   │       │   │   └─ LuauSparkleElementBlock_end [146..147]
+ │   │       │   │       └─ LuauSparkleElementBlock_end_c1 [146..147]
+ │   │       │   │           └─ LuauStructBlockClose [146..147]: "}"
+ │   │       │   └─ Newline [147..148]: "\n"
+ │   │       └─ LuauSparkleBraceBody_end [148..149]
+ │   │           └─ LuauSparkleBraceBody_end_c1 [148..149]
+ │   │               └─ LuauStructBlockClose [148..149]: "}"
+ │   └─ LuauLayout_end 149
+ │       └─ LuauLayout_end_c1 149
+ ├─ Newline [149..150]: "\n"
+ ├─ Newline [150..151]: "\n"
+ └─ LuauLayout [151..182]
+     ├─ LuauLayout_begin [151..158]
+     │   ├─ LuauLayout_begin_c1 151
+     │   │   └─ OptionalWhitespace 151
+     │   ├─ LuauLayout_begin_c2 [151..157]
+     │   │   └─ LuauLayoutKeyword [151..157]: "layout"
+     │   └─ LuauLayout_begin_c3 [157..158]
+     │       └─ LuauLayout_begin_c3 [157..158]
+     │           └─ OptionalWhitespace [157..158]: " "
+     └─ LuauLayout_content [158..182]
+         ├─ LuauLayoutNameAndInheritance [158..164]
+         │   ├─ LuauLayoutNameAndInheritance_begin [158..163]
+         │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [158..163]
+         │   │       └─ LuauDefineName [158..163]: "phone"
+         │   └─ LuauLayoutNameAndInheritance_end [163..164]
+         │       └─ LuauLayoutNameAndInheritance_end_c1 [163..164]
+         │           └─ Whitespace [163..164]: " "
+         └─ LuauSparkleBraceBody [164..182]
+             ├─ LuauSparkleBraceBody_begin [164..165]
+             │   └─ LuauSparkleBraceBody_begin_c1 [164..165]
+             │       └─ LuauStructBlockOpen [164..165]: "{"
+             └─ LuauSparkleBraceBody_content [165..182]
+                 ├─ Newline [165..166]: "\n"
+                 ├─ Whitespace [166..168]: "  "
+                 ├─ LuauSparkleElement [168..181]
+                 │   ├─ LuauSparkleElement_begin [168..172]
+                 │   │   ├─ LuauSparkleElement_begin_c1 [168..172]
+                 │   │   │   └─ LuauSparkleEntryElementName [168..172]: "slot"
+                 │   │   ├─ LuauSparkleElement_begin_c2 172
+                 │   │   └─ LuauSparkleElement_begin_c3 172
+                 │   ├─ LuauSparkleElement_content [172..181]
+                 │   │   ├─ LuauSparkleElementAssign [172..173]
+                 │   │   │   └─ LuauSparkleElementAssign_c1 [172..173]
+                 │   │   │       └─ Whitespace [172..173]: " "
+                 │   │   └─ LuauSparkleSlotList [173..181]
+                 │   │       ├─ LuauSparkleSlotList_begin [173..174]
+                 │   │       │   └─ LuauSparkleSlotList_begin_c1 [173..174]
+                 │   │       │       └─ LuauStructBlockOpen [173..174]: "{"
+                 │   │       ├─ LuauSparkleSlotList_content [174..180]
+                 │   │       │   ├─ Whitespace [174..175]: " "
+                 │   │       │   ├─ LuauSparkleSlotListEntry [175..179]
+                 │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [175..179]
+                 │   │       │   │       └─ LuauSparkleSlotLayoutName [175..179]: "chat"
+                 │   │       │   └─ Newline [179..180]: "\n"
+                 │   │       └─ LuauSparkleSlotList_end [180..181]
+                 │   │           └─ LuauSparkleSlotList_end_c1 [180..181]
+                 │   │               └─ LuauStructBlockClose [180..181]: "}"
+                 │   └─ LuauSparkleElement_end 181
+                 └─ Newline [181..182]: "\n"

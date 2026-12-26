@@ -60,7 +60,7 @@ layout note {
 }
 ```
 
-With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. A layout that is in a screen shares that screen's elements, as [6.3](#63-screens-pages-that-take-turns) describes.
+With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. The layouts in a screen share that screen's elements, as [6.3](#the-text-boxs-shared-elements) describes.
 
 A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
 
@@ -525,13 +525,13 @@ scene explore
 
 `open` mounts and reveals the layout; `close` hides and tears it down (freeing its state). Reopening builds it fresh: the pictures and text the script showed in it are gone, including a picture shown while it was closed, and an element whose style sets `image` shows the style's picture. Show them again after the `open` to bring them back. A layout that opens and closes by itself starts fresh in the same way.
 
-The built-in `loading` and `ending` layouts are engine-managed: `load` opens and closes `loading`, `fin` opens `ending`, navigation never closes either, and neither is recorded in a checkpoint. Keep them out of any `screen`. See [Loading & Preloading](./Loading.md) and [6.5 The ending screen](#65-the-ending-screen).
+The built-in `loading` and `ending` layouts are engine-managed: `load` opens and closes `loading`, `fin` opens `ending`, navigation never closes either, and neither is recorded in a checkpoint. They open by themselves, so none of them goes in another layout's `slot`. See [Loading & Preloading](./Loading.md) and [6.5 The ending screen](#65-the-ending-screen).
 
 ---
 
-## 6.3 Screens: pages that take turns
+## 6.3 Layouts inside a layout
 
-A **screen** is a set of layouts that take turns, like the pages of a menu. Define a screen with the `screen` keyword, and put layouts in it with `in <screen>`:
+A layout can hold other layouts that take turns, like the pages of a menu. Write `slot` in its body where they go, and list them between braces with a `|` between names:
 
 ```sparkdown
 function start() end
@@ -540,57 +540,122 @@ function go_settings() end
 
 function go_back() end
 
-screen menu {
-}
-
-layout home in menu {
-  column #child_gap=16 {
-    text "My Game"
-    button "Play" @click=start
-    button "Settings" @click=go_settings
-  }
-}
-
-layout settings in menu {
-  column #child_gap=16 {
-    text "Settings"
-    button "Back" @click=go_back
-  }
-}
-```
-
-Layouts join the screen with `in <screen>`, and referencing a screen you never defined is a compile error, which catches typos.
-
-### The screen's own elements and `slot`
-
-A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `[[open menu to settings]]` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout."
-
-The open layout is placed where the body writes `slot`, the same word a component uses for its caller's content, so a shared frame can wrap the layout and fit it:
-
-```sparkdown
-function start() end
-
-function go_back() end
-
-screen menu {
+layout menu {
   panel {
     header { text "My Game" }
-    slot
+    slot { home | settings }
   }
 }
 
-layout home in menu {
+layout home {
   button "Play" @click=start
+  button "Settings" @click=go_settings
 }
 
-layout settings in menu {
+layout settings {
+  text "Settings"
   button "Back" @click=go_back
+}
+
+scene start
+  [[open menu]]
+end
+```
+
+One of the listed layouts shows at a time, in the place of the `slot`. **The first one is the default**: `[[open menu]]` shows `menu` with `home` in it.
+
+What `menu` holds around its `slot` stays on screen while the layout inside it changes: `panel` and its `header` appear when `menu` opens, stay the same elements while `settings` takes the place of `home`, and leave when `menu` closes. So a frame, a heading or a backdrop is written once.
+
+A long list reads better with one name on each line, each led by a `|`. A single name needs no `|`.
+
+```sparkdown
+layout journal {
+  slot {
+    | quests
+    | people
+    | places
+  }
+}
+
+layout quests {
+  text "Quests"
+}
+
+layout people {
+  text "People"
+}
+
+layout places {
+  text "Places"
+}
+
+layout notebook {
+  slot { journal }
 }
 ```
 
-Here `panel` and its `header` stay on screen while the menu moves between `home` and `settings`, and each page's button appears inside `panel`, below the header. With no `slot`, the layout is placed after the screen's own elements. A screen with an empty body has no elements of its own and only groups its layouts.
+A listed layout can have a list of its own, to any depth, as `journal` does inside `notebook`, and one layout can be in the lists of several layouts. A layout has one `slot`, and in a layout a `slot` always has its list. A [component's `slot`](./Components.md#43-slots) is the place for what the caller writes, and takes no list.
 
-A screen's own elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
+### Opening a layout inside another
+
+Name the way to a layout with `to`:
+
+```sparkdown
+layout menu {
+  slot { home | settings }
+}
+
+layout home {
+  text "Home"
+}
+
+layout settings {
+  text "Settings"
+  slot { audio | controls }
+}
+
+layout audio {
+  text "Audio"
+}
+
+layout controls {
+  text "Controls"
+}
+
+scene menus
+  [[open menu]]
+  -- the menu shows `home`
+  [[open menu to settings]]
+  -- `settings` takes the place of `home`, and shows `audio` in it
+  [[open menu to settings to controls]]
+  -- `controls` takes the place of `audio`
+  [[close menu]]
+end
+```
+
+- Each name after a `to` is in the list of the name before it. A layout that is not open yet opens with what the line names inside it, and any list the line does not reach shows its default.
+- On a menu that is open, the line changes only what it names. `[[open menu]]` on an open `menu` changes nothing, and neither does `[[open menu to settings]]` while `settings` shows, whatever `settings` itself shows.
+- A layout that leaves its place closes. It starts fresh the next time it shows, as a layout does that you close and open again: `settings` shows `audio` when you come back to it, and a message thread is empty.
+- `[[close menu]]` closes `menu` and everything showing in it. Opened again, it starts from its defaults. `close` and `clear` take no `to`.
+
+`to` goes right after the layout's name, before `using` and the line's other clauses. The editor offers `to` after a layout that has a list, and then the layouts in that list, with the default first.
+
+A layout that is in a list opens by its full path. When you write `[[open controls]]`, the editor reports "`controls` shows inside `settings`: open it by its path, as `[[open menu to settings to controls]]`", and a quick fix writes that path for you, one fix for each way to the layout, with the line's other clauses kept. `[[close controls]]` is reported too: close the outer layout, or open another of its layouts.
+
+The editor also reports a name after `to` that is not in the list ("`menu` does not list `hud` in its slot"), a name in a list that no layout has, a layout that would show inside itself, and `main`, `loading` or `ending` in a list, because those three open by themselves.
+
+**Beside or in place of:**
+
+- `[[open inventory]]` adds a layout that is in no list to what is showing, and `[[close inventory]]` takes it off again. Good for dialogs, HUD panels and popups.
+- `[[open menu to settings]]` changes which layout shows inside `menu`. Good for the pages of a menu.
+
+A layout's root element is named after the layout, so `override style.menu { … }` styles it, unless its body holds an element of that name, in which case the root is named `layoutmenu`. A layout named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle`, so `override style.title { … }` styles the title text and `override style.layouttitle { … }` styles the root. Checkpoints and saves restore an open layout with the layouts showing in it.
+
+### The text box's shared elements
+
+The built-in `textbox` that the text layouts share is declared with the `screen` keyword: `screen textbox { … }` holds the shared elements, its `slot` takes no list, and each text layout joins it with `in textbox`, as `replace layout dialogue in textbox { … }` does. A text or picture part in a screen's own body follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in a screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout." A screen's root is named after the screen in the same way, with the prefix `screen` when its body holds an element of its name.
+
+The shared elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
 
 ```sparkdown
 replace screen textbox {
@@ -615,24 +680,6 @@ define morph.box_shape {
 ```
 
 The box bends to its action shape while an action line shows and back when a dialogue line follows. The bend starts in the frame the line starts, with any move or resize the line causes, and the line's text waits for it. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
-
-The screen's root element is named after the screen, so `override style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `override style.title { … }` styles the title text and `override style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
-
-Show a layout in its screen's place with **`[[open <screen> to <layout>]]`**. `[[open menu to settings]]` shows `settings` inside `menu` and closes whatever `menu` was showing. A screen that is not showing yet appears with it.
-
-```sparkdown
-scene menus
-  [[open menu to home]]
-  -- player clicks Settings →
-  [[open menu to settings]]
-```
-
-**Beside or in place of:**
-
-- `[[open settings]]` adds a layout to what is showing, and `[[close settings]]` takes it off again. Good for dialogs, HUD panels and popups.
-- `[[open menu to settings]]` switches which layout the screen shows. Good for the pages of a menu.
-
-`to` goes right after the screen's name, before `using` and the line's other clauses, and names a layout that is in that screen. The editor offers those layouts after `to`, and reports a layout that is not in the screen: "`menu` does not list `hud` in its slot". `close` and `clear` take no `to`.
 
 ---
 
@@ -659,7 +706,7 @@ end
 
 `using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `[[open menu to settings]]`, the layouts that close and the layout that opens play their halves at the same time, each lasting as long as the stretched transition makes it: `using fade over 2s` fades the old page out and the new one in over the same 2 seconds, and `using screenfade over 2s` changes the pages after 1 second, while the screen is black. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
 
-A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the layouts the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a layout shown in it (`layout pause in menu`), never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line, beside both halves, so `[[open menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
+A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every layout that shows others in a `slot` and outside the layouts the line opens or closes: a layer in the body of `menu`, or in a layout showing inside it, never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line, beside both halves, so `[[open menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
 
 Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
 
@@ -684,7 +731,7 @@ scene start
 end
 ```
 
-The page open in `menu` fades out over the same 2 seconds in which the `settings` page fades in, so the line waits 2 seconds. The new page stands at its place from its first frame, drawn over the old one. The same line on a screen with nothing open plays only its arriving half and also waits 2 seconds. Closing a screen's last layout takes the screen's own elements with it, so `[[close pause]] [[open settings]]` fades out the whole screen beside a new one, and `[[open menu to settings]]` changes only the page inside it. A screen line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
+The page open in `menu` fades out over the same 2 seconds in which the `settings` page fades in, so the line waits 2 seconds. The new page stands at its place from its first frame, drawn over the old one. The same line while `menu` is closed plays only its arriving half and also waits 2 seconds. `[[close menu]]` takes the menu's own elements with it, and `[[open menu to settings]]` changes only the page inside it. A line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 

@@ -24,6 +24,7 @@ import {
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkleBlockEntries";
+import { readSlotList } from "./slotList";
 import { joinSparkleContinuations } from "./sparkleContinuations";
 import {
   PROP_NAME,
@@ -86,7 +87,7 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
 }
 
 function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
-  const { name, slotName, args, block } = sparkleElementParts(node);
+  const { name, slotName, args, block, list } = sparkleElementParts(node);
   const tag = name ? ctx.read(name.from, name.to).trim() : "";
   const parts = [...sparklePartNodes(node), ...continuationPartNodes(node.from, ctx)];
   const blockContent = block
@@ -105,10 +106,11 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     }
   };
   if (tag === "slot" || tag === "fill") {
-    reportSlotHeadParts(SLOT_HEAD_TAKES[tag], args, parts, ctx);
+    const takes = tag === "slot" && ctx.sparkleSlots?.kind === "layout" ? LAYOUT_SLOT_TAKES : SLOT_HEAD_TAKES[tag];
+    reportSlotHeadParts(takes, args, parts, ctx);
     const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
     return tag === "slot"
-      ? { kind: "slot", ...named }
+      ? { kind: "slot", ...named, ...readSlotList({ word: name!, name: slotName, list }, ctx) }
       : { kind: "fill", ...named, children: buildBlockEntries() };
   }
   const read = readParts(parts, ctx);
@@ -163,6 +165,8 @@ const SLOT_HEAD_TAKES = {
   slot: "A `slot` takes a name and nothing else, as in `slot footer`",
   fill: "A `fill` takes a name and its `{ … }` block and nothing else, as in `fill footer { … }`",
 };
+
+const LAYOUT_SLOT_TAKES = "A `slot` in a layout takes its list and nothing else, as in `slot { home | settings }`";
 
 const HEAD_PART_LABELS: Readonly<Record<string, string>> = {
   LuauSparkleElementClass: "class",
