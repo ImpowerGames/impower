@@ -32,7 +32,7 @@ const bar = (left: string, right: string) => `
         </div>
       </div>
       <div id="middle-items"></div>
-      <div id="right-items"><div id="size-label">${right}</div></div>
+      <div id="right-items"><button id="aspect-ratio-button" class="toolbar-button bar-menu-button"><span id="size-label">${right}</span></button></div>
     </div>
   </div>`;
 
@@ -74,7 +74,7 @@ describe("the Game Preview's bar in a 320px preview", () => {
     try {
       const fit = await page.evaluate(() => {
         const toolbar = document.querySelector("#toolbar")!.getBoundingClientRect();
-        const size = document.querySelector("#size-label")!.getBoundingClientRect();
+        const size = document.querySelector("#aspect-ratio-button")!.getBoundingClientRect();
         const left = document.querySelector("#left-items")!.getBoundingClientRect();
         return { sizeInside: size.right <= toolbar.right + 0.5, leftClear: left.right <= size.left + 0.5 };
       });

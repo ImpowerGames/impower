@@ -22,7 +22,6 @@ const SWITCHES = [
 ] as const;
 
 let container: HTMLElement;
-let menuHost: { current: HTMLElement };
 const onChange = vi.fn();
 const onOpenSettings = vi.fn();
 const onOpenMenu = vi.fn();
@@ -38,11 +37,10 @@ const show = ({
         controls: {},
         previewSettings: {
           values: { ...DEFAULTS, ...values },
-          menuHost,
-          onOpenMenu,
           onChange,
           onOpenSettings,
         },
+        onOpenMenu,
       }),
       container,
     );
@@ -50,15 +48,13 @@ const show = ({
 
 beforeEach(() => {
   container = document.createElement("div");
-  menuHost = { current: document.createElement("div") };
-  document.body.append(menuHost.current, container);
+  document.body.append(container);
   vi.clearAllMocks();
 });
 
 afterEach(() => {
   act(() => render(null, container));
   container.remove();
-  menuHost.current.remove();
 });
 
 const findGear = () =>
@@ -188,7 +184,7 @@ describe("the Preview settings menu's rows", () => {
     });
     expect(
       rows()
-        .filter((r) => r.querySelector(".preview-settings-mark")!.firstChild)
+        .filter((r) => r.querySelector(".bar-menu-mark")!.firstChild)
         .map((r) => r.textContent),
     ).toEqual(["Auto-play beats", "Play beat audio", "Interactive Fiction"]);
   });
