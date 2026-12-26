@@ -13,12 +13,22 @@ import { parseChunk } from "./readLuauStatements";
 const LOOP_OPENERS: ReadonlySet<string> = new Set(["for", "while"]);
 const DECLARING_KEYWORDS: ReadonlySet<string> = new Set(["local", "for"]);
 
+export interface PartWithOptions {
+  holdsOptions?: true;
+}
+
+export interface MenuBody<P> {
+  at: number;
+  isOption: boolean;
+  entries: ScopeEntry<P>[];
+}
+
 export interface ChooseEntry<P> {
   kind: "choose";
   to: number;
-  choices: number[];
   thenAt: number | undefined;
-  bodies: ScopeEntry<P>[][];
+  preamble: ScopeEntry<P>[];
+  bodies: MenuBody<P>[];
   gather: ScopeEntry<P>[];
 }
 
@@ -51,10 +61,14 @@ export interface KnownRun<P> extends SettledRun {
   statements: readonly (Span & { part: P })[];
 }
 
-export interface StatementScopes<P> {
+export interface ArmFindings {
+  labels: number[];
+  hasOption: boolean;
+}
+
+export interface StatementScopes<P> extends ArmFindings {
   entries: ScopeEntry<P>[];
   settled: SettledRun[];
-  labels: number[];
 }
 
 interface OpenRun extends SettledRun {
@@ -101,6 +115,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
   protected knownAt = 0;
   readonly storyAlternators: SyntaxNodeLike[] = [];
   declares = false;
+  hasOption = false;
   protected started = false;
   protected functionDepth = 0;
 
@@ -190,6 +205,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
       this.started = true;
       super.read(node);
     } else if (unread && isChoice) {
+      this.hasOption = true;
       this.push("choice", node.from, node.to, node);
     } else if (unread && this.functionDepth === 0 && STORY_ALTERNATORS.has(node.name)) {
       this.pushStatement(this.settle(node), node.from, node.to, node);
@@ -250,8 +266,9 @@ interface OpenScope<P> {
   options?: ChooseEntry<P>;
 }
 
-class ScopeRecorder<P> implements ScopeListener {
+class ScopeRecorder<P extends PartWithOptions> implements ScopeListener {
   readonly entries: ScopeEntry<P>[] = [];
+  hasOption = false;
   protected readonly open: OpenScope<P>[] = [];
 
   constructor(
@@ -288,7 +305,7 @@ class ScopeRecorder<P> implements ScopeListener {
 
   chooseOpened(): void {
     const entry = this.chooseEntry([]);
-    this.open.push({ entry, options: entry, entries: entry.bodies[0]! });
+    this.open.push({ entry, options: entry, entries: entry.preamble });
   }
 
   chooseThen(at: Token): void {
@@ -300,23 +317,31 @@ class ScopeRecorder<P> implements ScopeListener {
 
   held(token: Token): void {
     if (token.kind === "statement") {
+      const part = this.partOf(token);
+      if (part.holdsOptions) {
+        this.hasOption = true;
+        this.openBody(token, false);
+      }
       const endsEarly = token.node !== undefined && token.to < token.node.to;
-      this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token), ...(endsEarly && { to: token.to - this.statement.from }) });
+      this.add({ kind: "statement", at: this.placeOf(token), part, ...(endsEarly && { to: token.to - this.statement.from }) });
       return;
     }
+    this.openBody(token, true);
+  }
+
+  protected openBody(token: Token, isOption: boolean): void {
     const scope = this.open[this.open.length - 1];
     if (!scope?.entry) return;
     if (scope.entry.kind === "block" && !scope.options) {
       scope.options = this.chooseEntry(scope.entry.entries);
       scope.entry.entries = [scope.options];
     }
-    scope.options!.choices.push(this.placeOf(token));
     scope.entries = [];
-    scope.options!.bodies.push(scope.entries);
+    scope.options!.bodies.push({ at: this.placeOf(token), isOption, entries: scope.entries });
   }
 
   protected chooseEntry(preamble: ScopeEntry<P>[]): ChooseEntry<P> {
-    return { kind: "choose", to: this.length, choices: [], thenAt: undefined, bodies: [preamble], gather: [] };
+    return { kind: "choose", to: this.length, thenAt: undefined, preamble, bodies: [], gather: [] };
   }
 
   get depth(): number {
@@ -344,26 +369,45 @@ class ScopeRecorder<P> implements ScopeListener {
   }
 }
 
-export function readStoryArmScopes<P>(
+export function readStoryArmScopes<P extends PartWithOptions>(
   alternator: SyntaxNodeLike,
   from: number,
   text: string,
   partOf: (node: SyntaxNodeLike) => P,
-  labels: number[],
+  found: ArmFindings,
 ): ScopeEntry<P>[] {
   const arms: BlockEntry<P>[] = [];
+  let menu: ChooseEntry<P> | undefined;
   let entries: ScopeEntry<P>[] = [];
+  const openBody = (at: number, isOption: boolean): void => {
+    found.hasOption = true;
+    menu ??= { kind: "choose", to: 0, thenAt: undefined, preamble: entries, bodies: [], gather: [] };
+    entries = [];
+    menu.bodies.push({ at: at - from, isOption, entries });
+  };
   const endArm = (at: number): void => {
-    if (entries.length > 0) arms.push({ kind: "block", to: at - from, awaitsCondition: false, entries });
+    const to = at - from;
+    if (menu) menu.to = to;
+    const held = menu ? [menu] : entries;
+    if (held.length > 0) arms.push({ kind: "block", to, awaitsCondition: false, entries: held });
+    menu = undefined;
     entries = [];
   };
   const readWithin = (node: SyntaxNodeLike): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.name === "LuauAlternatorSeparator") endArm(child.from);
-      if (holdsLabel(child)) labels.push(child.from - from);
-      if (STORY_ALTERNATORS.has(child.name)) entries.push(...readStoryArmScopes(child, from, text, partOf, labels));
-      else if (isOwnStatement(child, text) || isAlternator(child)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
-      else if (isDialogue(child) || isFunctionValue(child)) continue;
+      if (holdsLabel(child)) found.labels.push(child.from - from);
+      if (isExplicitRuleName(child.name, "Choice")) openBody(child.from, true);
+      if (STORY_ALTERNATORS.has(child.name)) {
+        const inner: ArmFindings = { labels: found.labels, hasOption: false };
+        const held = readStoryArmScopes(child, from, text, partOf, inner);
+        if (inner.hasOption) openBody(child.from, false);
+        entries.push(...held);
+      } else if (isOwnStatement(child, text) || isAlternator(child)) {
+        const part = partOf(child);
+        if (part.holdsOptions) openBody(child.from, false);
+        entries.push({ kind: "statement", at: child.from - from, part });
+      } else if (isDialogue(child) || isFunctionValue(child)) continue;
       else readWithin(child);
     }
   };
@@ -372,7 +416,7 @@ export function readStoryArmScopes<P>(
   return arms;
 }
 
-export function readStatementScopes<P>(
+export function readStatementScopes<P extends PartWithOptions>(
   statement: SyntaxNodeLike,
   text: string,
   index: LineIndex,
@@ -383,9 +427,9 @@ export function readStatementScopes<P>(
   const tokenizer = new StatementTokenizer(text, index, statement, labelsAt, known);
   tokenizer.read(statement);
   const { tokens } = tokenizer;
-  const labelsInArms: number[] = [];
-  const arms = tokenizer.storyAlternators.flatMap((node) => readStoryArmScopes(node, statement.from, text, partOf, labelsInArms));
-  const labels = () => [...labelsAt.map((at) => at - statement.from), ...labelsInArms];
+  const inArms: ArmFindings = { labels: [], hasOption: tokenizer.hasOption };
+  const arms = tokenizer.storyAlternators.flatMap((node) => readStoryArmScopes(node, statement.from, text, partOf, inArms));
+  const labels = () => [...labelsAt.map((at) => at - statement.from), ...inArms.labels];
   const within = (span: Span): Span => ({ from: span.from - statement.from, to: span.to - statement.from });
   const settled = tokenizer.runs
     .filter(({ from, last }) => last > from)
@@ -395,7 +439,7 @@ export function readStatementScopes<P>(
       statements: statements.map(within),
       labels: labels.map(within),
     }));
-  if (!tokenizer.declares) return { entries: arms, settled, labels: labels() };
+  if (!tokenizer.declares) return { entries: arms, settled, labels: labels(), hasOption: inArms.hasOption };
   const start = tokens[0]!.location.begin;
   const parser = new LuauParserState([...tokens], { text, index }, new Location(start, start));
   const recorder = new ScopeRecorder(statement, index, (token) => tokenizer.knownParts.get(token.from) ?? partOf(token.node!));
@@ -410,5 +454,5 @@ export function readStatementScopes<P>(
   const last = recorder.entries[recorder.entries.length - 1];
   const lastToken = tokens.findLast(({ kind }) => kind !== "break");
   if (last?.kind === "block" && lastToken?.kind === "keyword" && lastToken.text === "until") last.awaitsCondition = true;
-  return { entries: [...arms, ...recorder.entries], settled, labels: labels() };
+  return { entries: [...arms, ...recorder.entries], settled, labels: labels(), hasOption: inArms.hasOption || recorder.hasOption };
 }

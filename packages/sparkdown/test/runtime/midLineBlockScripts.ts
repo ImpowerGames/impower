@@ -1,0 +1,304 @@
+export type Beat = [text: string, routing: string];
+
+type Line = [level: number, text: string];
+
+export interface Level {
+  name: string;
+  unit: string;
+}
+
+export interface BlockScript {
+  name: string;
+  written: Record<string, (level: Level) => string>;
+  formatted: (level: Level) => string;
+  beats: Beat[];
+  options: string[];
+}
+
+export const LEVELS: Level[] = [
+  { name: "two spaces", unit: "  " },
+  { name: "four spaces", unit: "    " },
+  { name: "one tab", unit: "\t" },
+];
+
+const script =
+  (lines: Line[]) =>
+  ({ unit }: Level) =>
+    ["store gold = 5", "", ...lines.map(([level, text]) => (text ? unit.repeat(level) + text : "")), ""].join("\n");
+
+const lowered = (lines: Line[], by: number): Line[] => lines.map(([level, text]) => [level + by, text]);
+
+type Layout = (opened: number, later: number) => Line[];
+
+const inScene =
+  (first: string, opened: Line[], after: Line[]): Layout =>
+  (openedLevel, laterLevel) => [
+    [0, "scene start"],
+    [1, "cycle"],
+    [2, `| ${first}`],
+    ...lowered(opened, 2 + openedLevel),
+    ...lowered(after, 2 + laterLevel),
+    [2, "| Other."],
+    [1, "end"],
+    [0, "end"],
+    [0, ""],
+    [0, "scene hall"],
+    [1, "The hall."],
+    [0, "end"],
+  ];
+
+const inMenu =
+  (first: string, opened: Line[], after: Line[]): Layout =>
+  (openedLevel, laterLevel) => [
+    [0, "scene start"],
+    [1, "choose"],
+    [2, "cycle"],
+    [3, `| ${first}`],
+    ...lowered(opened, 3 + openedLevel),
+    ...lowered(after, 3 + laterLevel),
+    [3, "| * Buy a mule"],
+    [2, "end"],
+    [2, "* Leave"],
+    [1, "end"],
+    [0, "end"],
+  ];
+
+const blockScript = (name: string, layout: Layout, beats: Beat[], options: string[] = []): BlockScript => ({
+  name,
+  written: {
+    "with every line one level too high": script(layout(1, 0)),
+    "with the later lines at the level of the `|`": script(layout(2, 0)),
+  },
+  formatted: script(layout(2, 1)),
+  beats,
+  options,
+});
+
+const WELCOME: Beat = ["Welcome.", "dialogue:GUIDE"];
+const NARRATION: Beat = ["Narration.", "action:"];
+
+const afterDialogue: [name: string, after: Line[], beats: Beat[], options?: string[]][] = [
+  ["narration", [[0, "Narration."]], [NARRATION]],
+  ["two lines of narration", [[0, "Narration."], [0, "More."]], [NARRATION, ["More.", "action:"]]],
+  ["a second cue", [[0, "BOB:"], [1, "Hi."], [0, "Narration."]], [["Hi.", "dialogue:BOB"], NARRATION]],
+  ["a cue with its text on the same line", [[0, "BOB: Hi."], [0, "Narration."]], [["Hi.", "dialogue:BOB"], NARRATION]],
+  ["an if", [[0, "if gold > 1 then"], [1, "Rich."], [0, "end"]], [["Rich.", "action:"]]],
+  ["a choose", [[0, "choose"], [1, "* Stay"], [1, "* Leave"], [0, "end"]], [], ["Stay", "Leave"]],
+  ["another alternator", [[0, "queue"], [1, "| First."], [1, "| Second."], [0, "end"]], [["First.", "action:"]]],
+  ["a statement", [[0, "& gold = 9"], [0, "You have {gold}."]], [["You have 9.", "action:"]]],
+  ["an arrow", [[0, "-> hall"]], [["The hall.", "action:"]]],
+];
+
+const otherBlocks: [name: string, opener: string, routing: string][] = [
+  ["a title", "^:", "title:"],
+  ["a heading", "$:", "heading:"],
+  ["a transitional", "%:", "transitional:"],
+  ["a write", "@hud:", "hud:"],
+  ["an action", ":", "action:"],
+];
+
+export const AFTER_OPENING_BLOCK: BlockScript[] = [
+  ...afterDialogue.map(([name, after, beats, options]) =>
+    blockScript(`${name} after dialogue`, inScene("GUIDE:", [[0, "Welcome."]], after), [WELCOME, ...beats], options),
+  ),
+  ...otherBlocks.map(([name, opener, routing]) =>
+    blockScript(`narration after ${name} block`, inScene(opener, [[0, "Welcome."]], [[0, "Narration."]]), [
+      ["Welcome.", routing],
+      NARRATION,
+    ]),
+  ),
+  blockScript(
+    "an option after dialogue",
+    inMenu("GUIDE:", [[0, "Welcome."]], [[0, "* Buy a horse"], [1, "It neighs."]]),
+    [WELCOME],
+    ["Buy a horse", "Leave"],
+  ),
+];
+
+const withLater = (name: string, first: string, after: Line[], beats: Beat[]): BlockScript => {
+  const layout = inScene(first, [], after);
+  return {
+    name,
+    written: { "with the later lines at the level of the `|`": script(layout(2, 0)) },
+    formatted: script(layout(2, 1)),
+    beats,
+    options: [],
+  };
+};
+
+export const AFTER_CUE_WITHOUT_BLOCK: BlockScript[] = [
+  withLater("narration after a cue with its text on the `|` line", "GUIDE: Welcome.", [[0, "Narration."]], [
+    WELCOME,
+    NARRATION,
+  ]),
+  withLater("narration after a cue on a line of its own", "One.", [[0, "GUIDE:"], [1, "Welcome."], [0, "Narration."]], [
+    ["One.", "action:"],
+    WELCOME,
+    NARRATION,
+  ]),
+];
+
+const said = (...texts: string[]): Beat[] => [[texts.join("\n"), "dialogue:GUIDE"]];
+
+const kept = (name: string, opened: Line[], after: Line[], beats: Beat[]): BlockScript => ({
+  name,
+  written: {},
+  formatted: script(inScene("GUIDE:", opened, after)(2, 1)),
+  beats,
+  options: [],
+});
+
+export const INSIDE_OPENING_BLOCK: BlockScript[] = [
+  kept("a blank line before the first line", [[0, ""], [0, "Welcome."]], [[0, "Narration."]], [
+    ...said("", "Welcome."),
+    NARRATION,
+  ]),
+  kept("a comment before the first line", [[0, "// A note."], [0, "Welcome."]], [[0, "Narration."]], [WELCOME, NARRATION]),
+  kept(
+    "a comment over two lines before the first line",
+    [[0, "/* A note\nthat goes on. */"], [0, "Welcome."]],
+    [[0, "Narration."]],
+    [WELCOME, NARRATION],
+  ),
+  kept(
+    "a blank line between two lines",
+    [[0, "Welcome."], [0, ""], [0, "Come in."]],
+    [[0, "Narration."]],
+    [...said("Welcome.", "", "Come in."), NARRATION],
+  ),
+  kept(
+    "a comment between two lines",
+    [[0, "Welcome."], [0, "// A note."], [0, "Come in."]],
+    [[0, "Narration."]],
+    [...said("Welcome.", "Come in."), NARRATION],
+  ),
+  kept(
+    "a blank line and a comment before the narration",
+    [[0, "Welcome."]],
+    [[0, ""], [0, "// A note."], [0, "Narration."]],
+    [WELCOME, NARRATION],
+  ),
+  kept(
+    "a comment before the next arm",
+    [[0, "Welcome."]],
+    [[0, "/* A note. */"], [0, "// Another."]],
+    [WELCOME],
+  ),
+  {
+    ...kept("a line indented further than the first", [[0, "Welcome."], [0, "Come in."]], [[0, "Narration."]], [
+      ...said("Welcome.", "Come in."),
+      NARRATION,
+    ]),
+    written: {
+      "with that line one level deeper": script(
+        inScene("GUIDE:", [[0, "Welcome."], [1, "Come in."]], [[0, "Narration."]])(2, 1),
+      ),
+      "with the first line one level under the `|`": script(
+        inScene("GUIDE:", [[0, "Welcome."], [1, "Come in."]], [[0, "Narration."]])(1, 0),
+      ),
+    },
+  },
+];
+
+interface Place {
+  name: string;
+  before: Line[];
+  opening: Line;
+  content: number;
+  after: Line[];
+}
+
+const place = (name: string, before: Line[], opening: Line, content: number, after: Line[] = [[1, "end"]]): Place => ({
+  name,
+  before,
+  opening,
+  content,
+  after,
+});
+
+const MATCH = place("the `=>` of a `match` arm", [[1, "match gold"]], [2, "| 5 =>"], 4, [
+  [2, "| other => Other."],
+  [1, "end"],
+]);
+
+const THEN = place("the `then` of an `if`", [], [1, "if gold > 1 then"], 2);
+
+const PLACES: Place[] = [
+  MATCH,
+  place("the `=>` of a `plural` arm", [[1, "plural gold"]], [2, "| other =>"], 4),
+  THEN,
+  place("the `then` of an `elseif`", [[1, "if gold > 9 then"], [2, "Rich."]], [1, "elseif gold > 1 then"], 2),
+  place("an `else`", [[1, "if gold > 9 then"], [2, "Rich."]], [1, "else"], 2),
+  place("a `do`", [], [1, "do"], 2),
+  place("the `do` of a `for`", [], [1, "for i = 1, 1 do"], 2),
+  place("a `repeat`", [], [1, "repeat"], 2, [[1, "until true"]]),
+  place("a comment", [], [1, "/* A note. */"], 1, []),
+  place("a comment after an arm's `|`", [[1, "cycle"]], [2, "| /* A note. */"], 3, [[2, "| Other."], [1, "end"]]),
+  place("the `then` of an `if` on an arm's `|` line", [[1, "cycle"]], [2, "| if gold > 1 then"], 4, [
+    [3, "end"],
+    [2, "| Other."],
+    [1, "end"],
+  ]),
+];
+
+const opensAfter = (
+  { name, before, opening: [level, text], content, after }: Place,
+  block: string,
+  opener: string,
+  routing: string,
+): BlockScript => {
+  const layout = (openedLevel: number, laterLevel: number): Line[] => [
+    [0, "scene start"],
+    ...before,
+    [level, `${text} ${opener}`],
+    [openedLevel, "Welcome."],
+    [openedLevel, ""],
+    [openedLevel, "Come in."],
+    [laterLevel, "Narration."],
+    ...after,
+    [0, "end"],
+  ];
+  return {
+    name: `${block} after ${name}`,
+    written: {
+      "with every line one level too deep": script(layout(content + 2, content + 1)),
+      "with the later line at the level of the opening line": script(layout(level + 1, level)),
+    },
+    formatted: script(layout(content + 1, content)),
+    beats: [["Welcome.\n\nCome in.", routing], NARRATION],
+    options: [],
+  };
+};
+
+const saysAfter = ({ name, before, opening: [level, text], content, after }: Place): BlockScript => {
+  const layout = (laterLevel: number): Line[] => [
+    [0, "scene start"],
+    ...before,
+    [level, `${text} GUIDE: Welcome.`],
+    [laterLevel, "Narration."],
+    ...after,
+    [0, "end"],
+  ];
+  return {
+    name: `a cue and its text after ${name}`,
+    written: {
+      "with the later line one level too deep": script(layout(content + 1)),
+      "with the later line at the level of the opening line": script(layout(level)),
+    },
+    formatted: script(layout(content)),
+    beats: [WELCOME, NARRATION],
+    options: [],
+  };
+};
+
+export const CUES_AFTER_OTHER_TEXT: BlockScript[] = PLACES.map((where) =>
+  opensAfter(where, "a cue", "GUIDE:", "dialogue:GUIDE"),
+);
+
+export const AFTER_OTHER_TEXT: BlockScript[] = [
+  ...CUES_AFTER_OTHER_TEXT,
+  ...PLACES.map(saysAfter),
+  ...[MATCH, THEN].flatMap((where) =>
+    otherBlocks.map(([name, opener, routing]) => opensAfter(where, name, opener, routing)),
+  ),
+];

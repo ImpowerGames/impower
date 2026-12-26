@@ -1,0 +1,58 @@
+scene start
+  cycle
+    | GUIDE:
+        Welcome.
+          A deeper line.
+      // A note.
+      Narration.
+    | $:
+        A HEADING
+      Narration.
+    | GUIDE: # calm
+
+        /* A note
+        over two lines. */
+        Welcome.
+        | Not a line of GUIDE.
+  end
+  match mood
+    | sad => GUIDE (softly):
+          Welcome.
+        BOB:
+          Hi.
+        Narration.
+    | "calm" => :
+          An action.
+        -> start
+  end
+  if gold > 5 then @hud:
+      Rich.
+    Narration.
+  elseif gold > 2 then ^:
+      A TITLE
+    Narration.
+  else %:
+      CUT TO
+    Narration.
+  end
+  repeat GUIDE:
+      Welcome.
+      & gold += 1
+    Narration.
+  until gold > 5
+  /* A note. */ GUIDE:
+    Welcome.
+  Narration.
+  She said GUIDE:
+    Welcome.
+  do GUIDE: Welcome.
+      Narration.
+  end
+  cycle | GUIDE: | Other. end
+    Narration.
+  choose
+    * GUIDE:
+        Narration.
+    * Leave
+  end
+end

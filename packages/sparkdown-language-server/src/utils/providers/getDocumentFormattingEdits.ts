@@ -1,5 +1,6 @@
+import { optionBodyEnd } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
-import { ALTERNATOR_CANDIDATES, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
+import { ALTERNATOR_CANDIDATES, armLevelsUnder, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
 import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
@@ -82,11 +83,14 @@ function shouldInsertSpaceBetween(
 ): boolean {
   if (prevChar === " " || prevChar === "\t") return false;
   if (nextChar === " " || nextChar === "\t") return false;
+  if (prevChar === "|" && nextChar === ":") return true;
   if (NO_SPACE_BEFORE.has(nextChar)) return false;
   if (NO_SPACE_AFTER.has(prevChar)) return false;
   if (CALL_LIKE_OPENERS.has(nextChar) && isWordChar(prevChar)) return false;
   return true;
 }
+
+const ACTION_OPENINGS = nodeNameSet(["BlockAction_begin", "InlineAction_begin"] as SparkdownNodeName[]);
 
 const INDENTING_BLOCKS = nodeNameSet([
   "BlockTitle",
@@ -153,19 +157,23 @@ const CHOICE_SCOPE_TERMINATORS = nodeNameSet([
 
 function countChoiceBodies(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  bodyEnds: Map<number, number>,
 ): number {
+  const bodyEndOf = (choice: SyntaxNode): number => {
+    const end = bodyEnds.get(choice.from) ?? optionBodyEnd(choice);
+    bodyEnds.set(choice.from, end);
+    return end;
+  };
   let count = 0;
   for (const node of stack) {
     if (!node || !node.node) continue;
-    if (node.name === "Choice") continue;
-    if (node.name === "LuauSparkdownChooseThenClause") continue;
     if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
 
     let sibling = node.node.prevSibling;
     while (sibling) {
       if (CHOICE_SCOPE_TERMINATORS.has(sibling.name)) break;
       if (sibling.name === "Choice") {
-        count += 1;
+        if (node.from < bodyEndOf(sibling)) count += 1;
         break;
       }
       sibling = sibling.prevSibling;
@@ -422,6 +430,58 @@ function spansLineBreak(lineBreak: SyntaxNode) {
   return false;
 }
 
+const ALTERNATORS = nodeNameSet([
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+  "LuauSequentialAlternatorBlock",
+  "LuauConditionalAlternatorBlock",
+  "LuauSequentialAlternatorLineStart",
+  "LuauConditionalAlternatorLineStart",
+] as SparkdownNodeName[]);
+
+const ALTERNATOR_ARMS = nodeNameSet([
+  "LuauAlternatorArms",
+  "LuauAlternatorArms_content",
+  "LuauSparkdownAlternatorArmLines",
+  "LuauSparkdownAlternatorArmLines_content",
+] as SparkdownNodeName[]);
+
+function levelsUnderBar(
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  contentIndex: number,
+): number {
+  let i = contentIndex - 1;
+  while (i >= 0 && ALTERNATOR_ARMS.has(stack[i]!.name)) i -= 1;
+  const line = stack[i];
+  if (!line || line.name === "LuauAlternatorSeparator") return 0;
+  for (let before = line.node.prevSibling; before; before = before.prevSibling) {
+    if (before.name === "LuauAlternatorSeparator") return armLevelsUnder(before);
+  }
+  return 0;
+}
+
+const COMMENTS_AND_BLANKS = nodeNameSet([
+  "SparkdownBlockComment",
+  "SparkdownLineComment",
+  "Newline",
+  "BlockLineBlank",
+] as SparkdownNodeName[]);
+
+function outsideEndedBlock(
+  document: SparkdownDocument,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  indentation: string,
+): GrammarSyntaxNode<SparkdownNodeName>[] {
+  const lines = stack.findIndex((node) => node?.name === "MidLineBlockLines");
+  if (lines < 2) return stack;
+  const firstLine = document.getLineText(document.positionAt(stack[lines]!.from).line);
+  if (indentation.startsWith(INDENT_REGEX.exec(firstLine)![0])) return stack;
+  for (let node: SyntaxNode | null = stack[lines - 2]!.node; node; node = node.nextSibling) {
+    if (!COMMENTS_AND_BLANKS.has(node.name)) return stack;
+  }
+  return stack.slice(stack.findIndex((node, i) => i > lines && INDENTING_BLOCKS.has(node.name)));
+}
+
 function computeBlockIndent(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
 ): number {
@@ -453,6 +513,7 @@ function computeBlockIndent(
     if (node.name === "LuauDefine" && stack[i - 2]?.name === "LuauDefineBody") continue;
 
     level += 1;
+    if (ALTERNATORS.has(node.name)) level += levelsUnderBar(stack, i - 1);
   }
   return level;
 }
@@ -618,6 +679,7 @@ export const getFormatting = (
     });
   };
 
+  const choiceBodyEnds = new Map<number, number>();
   const listSource: ListSource = { text: document.getText(), lists: new Map(), blocks: new Map() };
 
   const processIndent = (from: number, to: number) => {
@@ -652,7 +714,11 @@ export const getFormatting = (
       const lineText = document.read(lineStart, lineEnd);
       const firstNonWs = lineText.search(/\S/);
       const stackPos = firstNonWs >= 0 ? lineStart + firstNonWs : from;
-      const stack = getStack<SparkdownNodeName>(tree, stackPos, 1);
+      const stack = outsideEndedBlock(
+        document,
+        getStack<SparkdownNodeName>(tree, stackPos, 1),
+        currentIndentation,
+      );
 
       const sparkleContentNode =
         firstNonWs >= 0
@@ -767,7 +833,7 @@ export const getFormatting = (
 
       newIndentLevel += sceneActive ? 1 : 0;
       newIndentLevel += branchActive ? 1 : 0;
-      newIndentLevel += countChoiceBodies(stack);
+      newIndentLevel += countChoiceBodies(stack, choiceBodyEnds);
 
       const frontMatterNode = stack.find(
         (n) => n && n.name === "FrontMatter",
@@ -880,8 +946,11 @@ export const getFormatting = (
     const char = Array.from(document.read(to, to + 2))[0] ?? "";
     return char === "." && document.read(to, to + 3) === "..." ? "_" : char;
   };
+  const opensAction = (at: number) =>
+    !!tree && getStack<SparkdownNodeName>(tree, at, 1).some((node) => node && ACTION_OPENINGS.has(node.name));
   const insertsSeparatorSpace = (from: number, to: number) =>
-    shouldInsertSpaceBetween(charBefore(from), charAfter(to));
+    shouldInsertSpaceBetween(charBefore(from), charAfter(to)) ||
+    (charAfter(to) === ":" && charBefore(from).trim() !== "" && opensAction(to));
   const separatorKeepsSpace = (from: number, to: number) =>
     from !== to &&
     (separatorAt.has(from) || separatorAt.has(to)) &&

@@ -141,6 +141,7 @@ scene street
         The first pick ends here.
       + Second pick.
         & local second = 4
+        The second pick starts here.
         do
           + Third pick.
             & local third = 5
@@ -380,6 +381,44 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
+  it("is carried over edits that give a block in a menu options and take them away again", () => {
+    const editor = new Editor(
+      `scene street
+  choose
+    & local before = 1
+    * Stay.
+      & local stayed = 2
+    if before > 0 then
+      You look at the horses.
+    end
+    cycle
+      | It rains.
+      | It pours.
+    end
+    & local between = 3
+    choose
+      * Wait.
+        & local waited = 4
+    end
+    * Leave.
+      & local left = 5
+  end
+end
+`,
+    );
+    for (const [find, insert] of [
+      ["You look at the horses.", "* Buy a horse."],
+      ["| It pours.", "| * Buy a mule."],
+    ] as const) {
+      const undo = editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+      undo();
+      expect(editor.difference(unread), find).toBe("");
+      editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+    }
+  }, 120_000);
+
   it.each(RUN_EDITS)("is carried over %s and back, in blocks of unchanged lines (I-1468)", (_, find, insert) => {
     const editor = new Editor(RUNS);
     const undo = editor.edit(find, insert);
@@ -434,13 +473,13 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(seenAt("picked")).toEqual(["The first pick", "The street"]);
   });
 
-  it("ends the local of a choice in a block at the next choice (I-1468)", () => {
+  it("ends the local of a choice in a block at the next choice, or at a block that holds one (I-1468, I-4054)", () => {
     const table = new Editor(GATED).table();
-    const lines = ["The gate opens", "First pick", "The first pick", "Second pick", "The third pick", "Fourth pick", "The second pick", "Last pick", "The street empties"];
+    const lines = ["The gate opens", "First pick", "The first pick", "Second pick", "The second pick starts", "The third pick", "Fourth pick", "The second pick ends", "Last pick", "The street empties"];
     const seenAt = (name: string) => lines.filter((line) => table.answer(name, GATED.indexOf(line)) === LOCAL_BY_NAME);
-    expect(seenAt("shared")).toEqual(["First pick", "The first pick", "Second pick", "The third pick", "Fourth pick", "The second pick"]);
+    expect(seenAt("shared")).toEqual(["First pick", "The first pick", "Second pick", "The second pick starts", "The third pick", "Fourth pick", "The second pick ends"]);
     expect(seenAt("first")).toEqual(["The first pick"]);
-    expect(seenAt("second")).toEqual(["The third pick", "Fourth pick", "The second pick"]);
+    expect(seenAt("second")).toEqual(["The second pick starts"]);
     expect(seenAt("third")).toEqual(["The third pick"]);
     expect(seenAt("last")).toEqual([]);
   });

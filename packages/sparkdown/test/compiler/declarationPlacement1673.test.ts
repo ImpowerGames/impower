@@ -101,6 +101,25 @@ describe("a local outside a flow", () => {
     ).toEqual([{ message: LOCAL, text: "local x = 1" }]);
   });
 
+  it.each([
+    ["in an if that holds options, after another choice", ["  if true then", "    local x = 1", "    * Stay", "  end"]],
+    ["in the else of an if whose then part holds an option", ["  if true then", "    * Stay", "  else", "    local x = 1", "  end"]],
+    ["in the arm after one that holds an option", ["  cycle", "    | * Stay", "    | local x = 1", "  end"]],
+    ["after an if that holds options", ["  if true then", "    * Stay", "  end", "  local x = 1", "  * Leave"]],
+  ])("refuses a local %s in a top-level choose", (_, text) => {
+    expect(
+      placementErrors(lines("choose", "  * Go", "    Went.", ...text, "end")),
+    ).toEqual([{ message: LOCAL, text: "local x = 1" }]);
+  });
+
+  it("compiles a local in an if without options in the body of a top-level choice", () => {
+    expect(
+      placementErrors(
+        lines("choose", "  * Go", "    if true then", "      local x = 1", "      Value {x}.", "    end", "  * Leave", "end"),
+      ),
+    ).toEqual([]);
+  });
+
   it("refuses a local Luau reads after a top-level store on its line, past a block comment", () => {
     expect(placementErrors(lines("store x = 1 --[[c]] local y = 2", "Hello."))).toEqual([
       { message: LOCAL, text: "local y = 2" },

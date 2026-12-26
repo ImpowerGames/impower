@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { explicitRuleNames } from "./ruleNames";
@@ -29,6 +30,9 @@ export function alternatorArms<N extends SyntaxNodeLike>(node: N): NodeOf<N> | n
   }
   return null;
 }
+
+export const armLevelsUnder = (separator: SyntaxNode): number =>
+  getDescendent("LuauAlternatorAssignmentOperator", separator) ? 2 : 1;
 
 export function headSeparator<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
   const content = findChildByName(node as unknown as LinkedNode, `${node.name}_content`);
@@ -157,13 +161,30 @@ const BRANCHES: ReadonlySet<string> = new Set([
   "LuauSparkdownElseBlock",
 ]);
 
-const gather = (
-  parent: SyntaxNode,
-  options: SyntaxNode[],
-  menu: boolean,
-  enteredAfterOption: boolean,
-): void => {
-  let afterOption = enteredAfterOption;
+export const keepsItsOptions = (node: SyntaxNodeLike): boolean =>
+  node.name === CHOOSE_BLOCK || node.name === FUNCTION;
+
+export const holdsMenuOption = (node: SyntaxNodeLike): boolean => {
+  if (keepsItsOptions(node)) {
+    return false;
+  }
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.name === CHOICE || holdsMenuOption(child)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+export const endsOptionBody = (next: SyntaxNodeLike): boolean =>
+  next.name === CHOICE ||
+  next.name === THEN_CLAUSE ||
+  next.name === ARM_SEPARATOR ||
+  BRANCHES.has(next.name) ||
+  holdsMenuOption(next);
+
+const gather = (parent: SyntaxNode, options: SyntaxNode[]): void => {
+  let afterOption = false;
   for (let child = parent.firstChild; child; child = child.nextSibling) {
     if (child.name === THEN_CLAUSE) {
       return;
@@ -172,17 +193,18 @@ const gather = (
       options.push(child);
       afterOption = true;
     } else if (child.name === ARM_SEPARATOR) {
-      afterOption = enteredAfterOption;
+      afterOption = false;
     } else if (BRANCHES.has(child.name)) {
-      gather(child, options, false, enteredAfterOption);
-    } else if (child.name === FUNCTION || (menu && afterOption)) {
+      gather(child, options);
+    } else if (child.name === FUNCTION) {
       continue;
     } else if (child.name === CHOOSE_BLOCK) {
       if (!afterOption) {
         options.push(...chooseOptions(child));
       }
-    } else {
-      gather(child, options, false, afterOption);
+    } else if (!afterOption || holdsMenuOption(child)) {
+      afterOption = false;
+      gather(child, options);
     }
   }
 };
@@ -191,7 +213,7 @@ export const chooseOptions = (block: SyntaxNode): SyntaxNode[] => {
   const options: SyntaxNode[] = [];
   const content = block.getChild(CHOOSE_CONTENT);
   if (content) {
-    gather(content, options, true, false);
+    gather(content, options);
   }
   return options;
 };
@@ -199,20 +221,24 @@ export const chooseOptions = (block: SyntaxNode): SyntaxNode[] => {
 export const holdsOption = (
   options: readonly SyntaxNode[],
   node: { from: number; to: number },
-): boolean =>
-  options.some((option) => option.from >= node.from && option.to <= node.to);
+): boolean => {
+  let lo = 0;
+  let hi = options.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (options[mid]!.from < node.from) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  const first = options[lo];
+  return first !== undefined && first.to <= node.to;
+};
 
-export const optionBodyEnd = (
-  options: readonly SyntaxNode[],
-  choice: SyntaxNode,
-): number => {
+export const optionBodyEnd = (choice: SyntaxNode): number => {
   for (let next = choice.nextSibling; next; next = next.nextSibling) {
-    if (
-      next.name === THEN_CLAUSE ||
-      next.name === ARM_SEPARATOR ||
-      BRANCHES.has(next.name) ||
-      holdsOption(options, next)
-    ) {
+    if (endsOptionBody(next)) {
       return next.from;
     }
   }

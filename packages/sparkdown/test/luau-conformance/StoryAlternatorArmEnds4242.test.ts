@@ -189,6 +189,32 @@ describe("a local of a story alternator's arm holds through the arm (I-4242)", (
     ],
   ];
 
+  const menu = (...held: string[]) => scene(["choose", ...indented(held), "  + Last {tostring(a)}", "    Last {tostring(a)}.", "end", AFTER]);
+  const PICKED = ["+ Held {a} {b}", "  Picked {a} {b}."];
+
+  const OPTIONS: [name: string, story: string[], picks: number[], expected: string[]][] = [
+    ["its text and body", menu(...arm(...PICKED)), [0], ["Held 1 7", "Picked 1 7.", "After 5 7."]],
+    ["a later option of the arm", menu(...arm(...PICKED, "+ More {a}", "  Took {a}.")), [1], ["More 1", "Took 1.", "After 5 7."]],
+    ["the option after the alternator", menu(...arm(...PICKED)), [1], ["Last 5", "Last 5.", "After 5 7."]],
+    [
+      "an option of a second arm",
+      menu("match 2", "| 1 =>", "  & local a = 8", "  + Never {a}", "| 2 =>", "  & local a = 1", ...indented(PICKED), "end"),
+      [0],
+      ["Held 1 7", "Picked 1 7.", "After 5 7."],
+    ],
+    [
+      "a label in the option's body",
+      menu(...arm("+ Held", "  label again", "  & passes = passes + 1", "  Pass {passes} {a}.", "  if passes < 3 then", "    -> again", "  end")),
+      [0],
+      ["Held", "Pass 1 1.", "Pass 2 1.", "Pass 3 1.", "After 5 7."],
+    ],
+    ["a local the option's body declares", menu("match 1", "| 1 =>", "  + Held", "    & local a = 1", "    Picked {a}.", "| other => Other.", "end"), [0], ["Held", "Picked 1.", "After 5 7."]],
+  ];
+
+  test.for(OPTIONS)("in an option of the arm: %s", ([, story, picks, expected], context) => {
+    expect(playPicking(story, picks, context)).toEqual({ texts: expected, errors: [] });
+  });
+
   test.for(BODIES)("through %s", ([, story, expected], context) => {
     expect(playPicking(story, [0], context)).toEqual({ texts: expected, errors: [] });
   });

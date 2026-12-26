@@ -99,6 +99,7 @@ import type { CompiledBlock } from "../types";
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
 import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
+import { ArmOptions } from "./armOptions";
 import { buildDisplayCall, separateTags } from "./displayCall";
 import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
 import { PartObject, pieceObjects } from "./partObjects";
@@ -376,33 +377,41 @@ export function lowerStoryArms(content: SyntaxNode | null, ctx: LowerContext, ne
   let armNodes: SyntaxNode[] = [];
   let statements: SyntaxNode[] = [];
   let block: ArmBlock | null = null;
-  const endArm = () => {
-    reportArmReading(armNodes, ctx, false);
+  const reportStatements = () => {
     const unnamed = needsNames && current?.key === null;
     if (statements[0] && !unnamed) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
-    if (current && block) current.body = closeArmBlock(block, current.body, ctx);
-    armNodes = [];
     statements = [];
   };
+  const endArm = () => {
+    reportArmReading(armNodes, ctx, false);
+    reportStatements();
+    if (current && block) current.body = closeArmBlock(block, current.body, ctx);
+    armNodes = [];
+  };
+  const options = new ArmOptions(content, ctx);
+
   for (const part of armElements(content)) {
     const first = part[0]!;
     if (first.name === "LuauAlternatorSeparator") {
       endArm();
       block = openArmBlock(first, ctx);
+      options.startArm(block !== null);
       current = { key: readArmKey(first, ctx), body: [], from: first.from, to: first.to };
       arms.push(current);
     } else if (current) {
       const last = part[part.length - 1]!;
       if (!isTrivia(first)) current.to = last.to;
+      if (options.leavesBody(part)) reportStatements();
       const element = { ...current, body: [] };
       const lowerElement = () => {
-        lowerArmElement(part, element, armNodes, ctx);
+        options.lower(part, element, (arm) => lowerArmElement(part, arm, armNodes, ctx));
         return element.body;
       };
       current.body.push(...lowerEvaluatorStatement(ctx, block?.body, first, last, lowerElement));
       statements.push(...part.filter((node) => readsAsArmStatement(node, statements[statements.length - 1], ctx)));
     }
   }
+  options.finish();
   endArm();
   return arms;
 }
