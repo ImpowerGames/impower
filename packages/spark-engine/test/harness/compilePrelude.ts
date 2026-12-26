@@ -4,7 +4,7 @@ import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 import { programDefinesOf } from "./compileProgram";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
-const BUILTINS_PRELUDE = readFileSync(
+export const BUILTINS_PRELUDE = readFileSync(
   new URL(
     "../../../sparkdown/src/compiler/builtins/builtins.sd",
     import.meta.url,

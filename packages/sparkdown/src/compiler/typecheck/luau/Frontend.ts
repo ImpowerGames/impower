@@ -155,7 +155,13 @@ export class Frontend {
     return { success: true, module: checkedModule, parseErrors: [] };
   }
 
-  checkSourceModule(sourceModule: SourceModule, defaultMode: Mode, environmentScope?: Scope, limits: TypeCheckLimits = {}): CheckResult {
+  checkSourceModule(
+    sourceModule: SourceModule,
+    defaultMode: Mode,
+    environmentScope?: Scope,
+    limits: TypeCheckLimits = {},
+    prepareModuleScope?: (moduleName: string, scope: Scope) => void,
+  ): CheckResult {
     const mode = sourceModule.mode ?? defaultMode;
     sourceModule.mode = mode;
     const module = check(
@@ -166,7 +172,7 @@ export class Frontend {
       this.moduleResolver,
       environmentScope ?? this.globals.globalScope,
       this.globals.globalTypeFunctionScope,
-      undefined,
+      prepareModuleScope,
       limits,
     );
     if (mode === Mode.NoCheck) module.errors = [];
