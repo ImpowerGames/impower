@@ -585,25 +585,17 @@ std::optional<DefinitionScope> DefinitionTypes::scopeFor(const AnnotationTypes& 
 
 void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& source) const {
     std::optional<IndexedKeys> indexed;
-    auto isInDefinition = [&](AstExpr* expr) {
-        while (expr) {
-            const TypeId* type = module.astTypes.find(expr);
-            if (type && levelOf(*type, true)) return true;
-            if (auto name = expr->as<AstExprIndexName>()) expr = name->expr;
-            else if (auto index = expr->as<AstExprIndexExpr>()) expr = index->expr;
-            else return false;
-        }
-        return false;
-    };
-    auto isTableMethod = [&](const TypeError& error, const std::string& key) {
-        if (!kTableMethods.count(key)) return false;
+    auto isTableMethod = [&](const TypeError& error, const MissedKey& missed) {
+        const std::vector<TypeId> holders = optionsOf(missed.table);
+        const bool isTable = std::all_of(holders.begin(), holders.end(), [](TypeId holder) { return get<TableType>(follow(holder)) || get<MetatableType>(follow(holder)); });
+        if (!isTable || !kTableMethods.count(missed.key)) return false;
         if (!indexed) source.root->visit(&indexed.emplace());
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
-        return site != indexed->sites.end() && site->second.called && isInDefinition(site->second.holder);
+        return site != indexed->sites.end() && site->second.called;
     };
     auto isReportedApart = [&](const TypeError& error) {
         auto missed = missedKey(error);
-        return missed && (missed->key == kMakeName || missed->key == kValueName || levelOf(missed->table, true) || isTableMethod(error, missed->key));
+        return missed && (missed->key == kMakeName || missed->key == kValueName || levelOf(missed->table, true) || isTableMethod(error, *missed));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
 }

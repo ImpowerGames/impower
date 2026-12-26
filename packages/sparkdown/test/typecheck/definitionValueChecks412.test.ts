@@ -224,6 +224,32 @@ describe("a store of another file is a definition's value at every level (I-412)
   });
 });
 
+describe("edits in a scene and of its `end` (I-412)", { timeout: LIMIT }, () => {
+  test("give the warnings of a new session after each step", async () => {
+    const text = ITEM + lines("define item.axe {", '  sharpness = "dull"', "}", "scene start", "  & local n = 1", '  Sharp {math.abs("a")} {n}.', "  Last line.", "end", "scene other", '  Also {math.abs("b")} {item.axe.nmae}.', "end");
+    const compiler = compilerOf({ [MAIN]: text });
+    const checks = newTypeChecks();
+    const step = async (from?: string, to = "") => {
+      if (from !== undefined) edit(compiler, MAIN, from, to);
+      const now = textOf(compiler, MAIN);
+      const warm = withoutUnused((await compileTyped(compiler, MAIN, checks)).program.diagnostics?.[MAIN]).map((diagnostic) => shown(now, diagnostic));
+      expect(warm).toEqual(await reports(now));
+      return warm;
+    };
+    const typed = [wrong('"dull"', "number", "string"), wrong('"a"', "number", "string"), wrong('"b"', "number", "string")];
+    const first = await step();
+    expect(first).toEqual(expect.arrayContaining(typed));
+    expect(await step("Last line.", "Last lines.")).toEqual(first);
+    expect(await step("{n}", "{n + true}")).not.toEqual(first);
+    expect(await step("{n + true}", "{n}")).toEqual(first);
+    await step("Last lines.\nend\n", "Last lines.\n");
+    await step("{n}", "{n}!");
+    await step('"dull"', '"blunt"');
+    await step('"blunt"', '"dull"');
+    expect(await step("Last lines.\n", "Last lines.\nend\n")).toEqual(first);
+  });
+});
+
 describe("a table where the type takes none (I-412)", { timeout: LIMIT }, () => {
   const kind = lines('type Mood = "calm" | "angry"', "type Timing = { duration: number, delay: number? }", "type Either = Mood | Timing", "define hero {", '  mood: Mood = "calm"', '  either: Either = "calm"', '  tags = { "old" }', "  none = {}", "}");
   const hero = (...body: string[]) => reports(kind + lines("define hero.bob {", ...body.map((line) => `  ${line}`), "}") + SCENE);

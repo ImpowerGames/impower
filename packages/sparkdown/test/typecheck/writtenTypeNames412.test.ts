@@ -161,6 +161,41 @@ describe("the methods of a table in a definition (I-412)", { timeout: LIMIT }, (
   });
 });
 
+describe("the methods of any other table (I-4417)", { timeout: LIMIT }, () => {
+  const key = (written: string, name: string, table: string) => `${written}: Key '${name}' not found in table '${table}'`;
+  const CALLS = ["find(1)", "len()", "insert(2)", "sort()"];
+
+  test.each<[string, (call: string) => string]>([
+    ["a local list in a scene", (call) => inScene("& local t = { 1 }", `& print(t:${call})`)],
+    ["a local list in a story line", (call) => inScene("& local t = { 1 }", `Value {t:${call}}.`)],
+    ["a local list in a function", (call) => lines("function total()", "  local t = { 1 }", `  return t:${call}`, "end") + inScene("& print(total())")],
+    ["a table with a named field", (call) => inScene("& local t = { a = 1 }", `& print(t:${call})`)],
+    ["one of two lists", (call) => inScene("& local t: { number } | { string } = { 1 }", `& print(t:${call})`)],
+    ["a table with a metatable", (call) => inScene("& local t = setmetatable({ a = 1 }, { __index = { b = 2 } })", `& print(t:${call})`)],
+    ["a parameter", (call) => lines("function total(items: { number })", `  return items:${call}`, "end") + inScene("& print(total({ 1 }))")],
+  ])("%s has them in either mode", async (_, script) => {
+    for (const mode of MODES) for (const call of CALLS) expect(await reports(mode + script(call))).toEqual([]);
+  });
+
+  test("a misspelt one, and one that is read without a call, are still reported in `strict`", async () => {
+    const list = (...uses: string[]) => inScene("& local t = { 1 }", ...uses);
+    expect(await reports(STRICT + list("& print(t:fnd(1))", "& print(t.find)", "Value {t:fnd(1)}."))).toEqual([
+      key("t:fnd", "fnd", "{number}"),
+      key("t.find", "find", "{number}"),
+      key("t:fnd", "fnd", "{number}"),
+    ]);
+    expect(await reports(list("& print(t:fnd(1))", "& print(t.find)"))).toEqual([]);
+  });
+
+  test("a value that is no table does not have them, and a table's own field keeps its type", async () => {
+    const said = async (...body: string[]) => (await reports(STRICT + inScene(...body))).join(" / ");
+    expect(await said("& local n = 1", "& print(n:len())")).toContain("n:len: Type 'number' does not have key 'len'");
+    expect(await said("& local b = true", "& print(b:len())")).toContain("b:len: Type 'boolean' does not have key 'len'");
+    expect(await said("& local m: { number }? = nil", "& print(m:len())")).toContain("could be nil");
+    expect(await said("& local own = { len = 1 }", "& print(own:len())")).toContain("Cannot call a value of type number");
+  });
+});
+
 describe("in `strict` (I-412)", { timeout: LIMIT }, () => {
   test("one message for each mistake, and Luau's own where the names are known to be free", async () => {
     const kind = STRICT + lines("type Timing = { duration: number, delay: number? }", "define item {", "  block: Timing = { duration = 1 }", "  blocks {", "    ...: Timing", "  }", "}", "define item.sword {", "  blocks {", "    more = { duration = 1 }", "  }", "}");

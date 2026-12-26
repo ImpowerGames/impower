@@ -359,10 +359,10 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
         settle(all ? reads.withEarlyFunctions : reads.apart, all ? reads.withEarlyFunctions : reads.functionsToSettle);
     }
     if (ownFunctions) ownFunctions->dropUnknown(*module);
+    definitions.dropPropertyErrors(*module, *unit.source);
     ownFunctions.reset();
     forTypes.reset();
     if (mode == Mode::NoCheck) module->errors.clear();
-    definitions.dropPropertyErrors(*module, *unit.source);
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
     for (auto& error : module->errors)

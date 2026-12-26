@@ -167,6 +167,7 @@ Syntax has one owner: the converter reads the Luau, the validator and the checke
 - A table given to a property whose written type has a kind in it, such as `image: Picture`, is not reported, since the type of a kind is a table. One given to a property whose type cannot be a table is.
 - A list of plain values is held to that only where its default holds one: a property whose default is `{}` takes any table.
 - A table that a definition takes from a `store` is not checked for the names that only an open level (`...: number`) admits; one written in the definition is.
+- A table's own methods (`t:find(1)`, `t:len()`) are Sparkdown's, and Luau's types have no names for them. `dropPropertyErrors` leaves out Luau's report of such a call on a table, and the result of the call is `any`, so `local n: string = t:len()` is not reported. The methods that only Sparkdown gives a string (`s:trim()`) are still reported as missing in `strict`.
 - `self` is `any` in a definition's functions.
 - A string that a script gives to a block of properties (`item.sword.timing = "long"`) is not reported, unless a field of the block has the name of one of Luau's string functions. In a definition it is.
 - A script that replaces a whole block with an open mark (`hero.bob.stats = { agility = "bad" }`, where `stats` holds `...: number`) is not told about a name that only the mark gives a type. With that type as the indexer of what the block takes, Luau would report a function's result that fits. A write of the one name, `hero.bob.stats.agility = "bad"`, is reported.
