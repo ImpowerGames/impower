@@ -72,6 +72,13 @@ interface PendingOpen {
   done: () => void;
 }
 
+interface RestoreWait {
+  prepared: readonly ShownLayout[];
+  epoch: number;
+  dropped: Promise<void>;
+  drop: () => void;
+}
+
 interface FrameHold {
   frame: string;
   epoch: number;
@@ -100,7 +107,7 @@ const code = (word: string) => "`" + word + "`";
 export class LayoutNavigator {
   protected readonly _pending = new Set<PendingOpen>();
 
-  protected readonly _restoring = new Set<readonly ShownLayout[]>();
+  protected readonly _restoring = new Set<RestoreWait>();
 
   protected readonly _frameHolds = new Set<FrameHold>();
 
@@ -111,6 +118,8 @@ export class LayoutNavigator {
   protected readonly _work = new Set<Promise<void>>();
 
   protected readonly _unknownVerbs = new Set<string>();
+
+  protected _resets = 0;
 
   constructor(
     protected readonly _mounted: MountedLayouts,
@@ -144,13 +153,18 @@ export class LayoutNavigator {
 
   dropUnsettled(which: "all" | "superseded"): void {
     const past = ({ epoch }: { epoch: number }) => which === "all" || this._port.superseded(epoch);
+    if (which === "all") {
+      this._resets += 1;
+    }
     [...this._frameHolds].filter(past).forEach((hold) => this._frameHolds.delete(hold));
     const forgotten = [...this._pending].filter(past);
     this.cancel(forgotten);
     forgotten.forEach(({ done }) => done());
+    const restoring = [...this._restoring].filter(past);
+    restoring.forEach(({ drop }) => drop());
     this._leaving.forEach((leaving) => this.gone(leaving));
     this.aheadTops().forEach((showing) => this.discard(showing));
-    forgotten.forEach(({ prepared }) => this.forget(prepared));
+    [...forgotten, ...restoring].forEach(({ prepared }) => this.forget(prepared));
     this.releaseIdleFrames();
   }
 
@@ -306,7 +320,7 @@ export class LayoutNavigator {
     if (instructions.some((e) => !e.auto)) {
       this._stage.elements.screenEdits += 1;
     }
-    const epoch = this._port.epoch();
+    const past = this.untilPast();
     const segments: LayoutStep[][] = [[]];
     for (const step of steps) {
       if (opensInside(step.e)) {
@@ -316,19 +330,19 @@ export class LayoutNavigator {
       }
     }
     for (const segment of segments) {
-      if (this._port.superseded(epoch)) {
+      if (past()) {
         return;
       }
       const [first] = segment;
       if (first && opensInside(first.e)) {
         await this.take(first, instant);
       } else if (first) {
-        await this.takeTogether(segment, instant, epoch);
+        await this.takeTogether(segment, instant, past);
       }
     }
   }
 
-  protected async takeTogether(steps: readonly LayoutStep[], instant: boolean, epoch: number): Promise<void> {
+  protected async takeTogether(steps: readonly LayoutStep[], instant: boolean, past: () => boolean): Promise<void> {
     const byLayout = new Map<string, LayoutStep[]>();
     for (const step of steps) {
       const key = step.e.name ?? "";
@@ -341,7 +355,7 @@ export class LayoutNavigator {
       Promise.all(
         [...byLayout.values()].map(async (group) => {
           for (const step of group) {
-            if (this._port.superseded(epoch)) {
+            if (past()) {
               return;
             }
             await this.take(step, instant);
@@ -349,6 +363,12 @@ export class LayoutNavigator {
         }),
       ),
     );
+  }
+
+  protected untilPast(): () => boolean {
+    const epoch = this._port.epoch();
+    const resets = this._resets;
+    return () => this._resets !== resets || this._port.superseded(epoch);
   }
 
   protected take(step: LayoutStep, instant: boolean): Promise<void> {
@@ -568,22 +588,42 @@ export class LayoutNavigator {
     fonts: Promise<unknown>,
     mount: (path: LayoutPath) => void,
   ): Promise<boolean> {
-    const epoch = this._port.epoch();
-    this._restoring.add(missing);
+    const wait = this.beginRestore(missing);
+    let moved: Promise<boolean> | undefined;
     try {
-      await fonts;
-      if (this._port.superseded(epoch)) {
+      await Promise.race([fonts, wait.dropped]);
+      if (!this._restoring.has(wait) || this._port.superseded(wait.epoch)) {
         return false;
       }
-      if (!samePath(this.standing(path), path)) {
-        return (await this.mountRestored(path, mount)) ?? true;
+      if (samePath(this.standing(path), path)) {
+        mount(path);
+      } else {
+        moved = this.mountRestored(path, mount);
       }
-      mount(path);
-      return true;
     } finally {
-      this._restoring.delete(missing);
-      this.forget(missing);
+      if (this._restoring.delete(wait)) {
+        this.forget(missing);
+      }
     }
+    return (await moved) ?? true;
+  }
+
+  protected beginRestore(prepared: readonly ShownLayout[]): RestoreWait {
+    let resolve = () => {};
+    const dropped = new Promise<void>((done) => {
+      resolve = done;
+    });
+    const wait: RestoreWait = {
+      prepared,
+      epoch: this._port.epoch(),
+      dropped,
+      drop: () => {
+        this._restoring.delete(wait);
+        resolve();
+      },
+    };
+    this._restoring.add(wait);
+    return wait;
   }
 
   protected prepare(showings: readonly ShownLayout[]): Promise<unknown> | undefined {
@@ -652,7 +692,7 @@ export class LayoutNavigator {
 
   protected wantedKeys(): Set<string> {
     const opening = [...this._pending].flatMap(({ path }) => this._tree.showings(path));
-    return new Set([...opening, ...[...this._restoring].flat()].map(({ key }) => key));
+    return new Set([...opening, ...[...this._restoring].flatMap(({ prepared }) => prepared)].map(({ key }) => key));
   }
 
   protected aheadTops(): MountedLayout[] {

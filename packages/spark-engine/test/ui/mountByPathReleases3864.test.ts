@@ -16,6 +16,7 @@ import {
   type Harness,
   type HarnessOptions,
 } from "./harness/showings";
+import { listInSlots, type SlotLists } from "./harness/slotLists";
 import { compileUI, flushMicrotasks } from "./harness/uiTestHarness";
 
 const PLAYING: HarnessOptions = {
@@ -75,9 +76,10 @@ const drawn = (h: Harness, element: any): boolean => ui(h).findElementById(eleme
 
 const frameOf = (h: Harness): any => ui(h)._mountedLayouts.frame("menu").element;
 
-const edited = (h: Harness, source: string): void => {
+const edited = (h: Harness, source: string, lists: SlotLists = {}): void => {
   const { program, errors } = compileUI(source);
   expect(errors).toEqual([]);
+  listInSlots(program, lists);
   h.game.updateProgram(program as never);
 };
 
@@ -235,6 +237,82 @@ ${scene("Hi.")}`);
     await ready("pause");
     await Promise.all(steps);
     expect([keys(h), pins().includes("menu/pause")]).toEqual([["menu/pause"], true]);
+  });
+
+  const steppingBack = async (...slow: string[]) => {
+    const h = await start(MENU + scene("One.", "[[open pause]] Two.", "Three.", "[[close pause]] Four."));
+    for (let line = 0; line < 3; line += 1) {
+      await next(h);
+    }
+    const fonts = pinned(h, ...slow);
+    const back = h.game.rollBack("beat");
+    await flushMicrotasks(20);
+    expect([keys(h), fonts.pins()]).toEqual([[], ["menu/pause"]]);
+    return { h, back, ...fonts };
+  };
+
+  test("a reset while a step back brings a layout back", async () => {
+    const { h, back, ready, pins } = await steppingBack("pause");
+    h.game.reset();
+    expect(pins()).toEqual([]);
+
+    await ready("pause");
+    await back;
+    await flushMicrotasks(20);
+    expect([keys(h), frames(h).includes("menu"), pins().includes("menu/pause")]).toEqual([[], false, false]);
+  });
+
+  test("a step back that later ones pass lets go before its fonts are ready", async () => {
+    const { h, back, ready, pins } = await steppingBack("pause");
+    const later = [h.game.rollBack("beat"), h.game.rollBack("beat")];
+    await flushMicrotasks(20);
+    expect(pins()).not.toContain("menu/pause");
+
+    ui(h).premountOpened([open("pause")]);
+    const opening = ui(h).applyLayoutInstructions([open("pause")], true);
+    await flushMicrotasks(5);
+    expect(pins()).toContain("menu/pause");
+    await ui(h).applyLayoutInstructions([close("pause")], true);
+    await flushMicrotasks(10);
+    expect([keys(h), frames(h).includes("menu"), pins().includes("menu/pause")]).toEqual([[], false, false]);
+
+    await ready("pause");
+    await Promise.all([back, ...later, opening]);
+    await flushMicrotasks(20);
+    expect([keys(h), frames(h).includes("menu"), pins().includes("menu/pause")]).toEqual([[], false, false]);
+  });
+
+  test("an edit moves a layout a step back brings back into another that has yet to load", async () => {
+    const { h, back, ready, pins } = await steppingBack("pause", "shell");
+    edited(
+      h,
+      `${FEED}${SCREEN}${SETTINGS}layout shell {
+  box { slot }
+}
+layout pause {
+  feed("mia")
+}
+${scene("One.", "[[open pause]] Two.", "Three.", "[[close pause]] Four.")}`,
+      { shell: ["pause"] },
+    );
+    await ready("pause");
+    expect(pins()).toEqual(["shell", "shell/pause"]);
+
+    await ready("shell");
+    await back;
+    expect(keys(h)).toEqual(["shell", "shell/pause"]);
+    expect(pins()).toEqual(expect.arrayContaining(["shell", "shell/pause"]));
+  });
+
+  test("a reset while a line's first layout waits", async () => {
+    const h = await connected(MENU + scene("Hi."), PLAYING);
+    const { ready, pins } = pinned(h, "settings");
+    const opening = ui(h).applyLayoutInstructions([open("menu", "settings"), open("menu", "pause")], true);
+    await flushMicrotasks(5);
+    h.game.reset();
+    await ready("settings");
+    await opening;
+    expect([keys(h), frames(h), pins()]).toEqual([[], [], []]);
   });
 
   test("further steps back pass a layout the first was bringing back", async () => {
