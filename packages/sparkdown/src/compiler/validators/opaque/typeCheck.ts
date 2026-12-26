@@ -5,9 +5,11 @@ import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDi
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
+import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { annotationLookup, annotationsIn } from "../../lint/definitionAnnotationTypes";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import { readDefinitionValues } from "../../lint/definitionValues";
+import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile } from "../../syntax/parser";
@@ -65,6 +67,7 @@ export interface TypeCheckRequest {
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
   counted: ReadonlyMap<string, readonly CountedCall[]>;
+  throughGlobals: ReadonlySet<string> | "any";
 }
 
 type TypeCheckReporter = (
@@ -84,12 +87,12 @@ const LIBRARY_NAMES: ReadonlySet<string> = new Set([...[...STDLIB_SIGNATURES.key
 const knownMode = (name: unknown): TypecheckModeName | undefined =>
   TYPECHECK_MODE_NAMES.find((mode) => mode === name);
 
-function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): string[] {
+function namesIn(host: TypeCheckHost, scripts: readonly string[]): LuauNameFacts[] {
   return scripts.flatMap((uri) => {
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
+    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names;
   });
 }
 
@@ -222,7 +225,8 @@ function typeDiagnosticsOf(
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
-      ({ unknownGlobal, code, start, end }) =>
+      ({ unknownGlobal, displayed, code, start, end }) =>
+        !(displayed && unknownGlobal !== undefined && (request.throughGlobals === "any" || request.throughGlobals.has(unknownGlobal))) &&
         !unresolved.some(({ name, range }) =>
           unknownGlobal === undefined
             ? code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end)
@@ -290,6 +294,7 @@ export function checkTypes(
     globalNames.length + definitionNames.length;
   host.passWork.pass("validateTypes", "top-level nodes");
   const builtins = host.builtinTypes();
+  const names = namesIn(host, userScripts);
   const definitions = programDefinitions(
     program,
     {
@@ -298,7 +303,7 @@ export function checkTypes(
       writtenValues: host.inputs?.writtenValues,
       builtinContext: host.inputs?.builtinContext,
     },
-    assignedGlobals(host, userScripts),
+    names.flatMap(({ globals }) => globals.map(({ name }) => name)),
     annotationLookup([
       ...userScripts.flatMap((scriptUri) => {
         const doc = host.documents.get(scriptUri);
@@ -326,6 +331,7 @@ export function checkTypes(
       ]),
     ),
     counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
+    throughGlobals: namesThroughGlobals(names.flatMap(({ references }) => references)),
   };
   profile("end", host.profilerId, "validateTypes", uri);
   return request;

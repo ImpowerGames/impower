@@ -19,7 +19,6 @@ import { Mode, parseMode } from "../luau/Module";
 import {
   checkingUnits,
   documentLine,
-  isStoryLine,
   type DefinitionReads,
   type LuauUnit,
 } from "./LuauDocumentChecker";
@@ -313,7 +312,7 @@ export class SparkdownAnalysis {
       const failure = failures.get(unit);
       if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
       for (const { range, kind, message, unknownGlobal } of diagnostics) {
-        if (unknownGlobal !== undefined && (unit.kind === "definitionValue" || isStoryLine(range.start.line))) continue;
+        if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
         published.add(unit, {
           begin: range.start,
           end: range.end,

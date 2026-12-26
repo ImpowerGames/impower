@@ -2,7 +2,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
-import { documentLine, documentPosition, isHiddenLine, type LuauUnit } from "./LuauDocumentChecker";
+import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit } from "./LuauDocumentChecker";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
 
 export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
@@ -19,6 +19,7 @@ export interface TypecheckDiagnostic {
   code: string;
   message: string;
   unknownGlobal?: string;
+  displayed?: true;
   undeclared?: UndeclaredProperty;
 }
 
@@ -108,7 +109,7 @@ export class DocumentDiagnostics {
       end: documentPosition(unit, end),
       code,
       message: unit.messages?.get(messagePlace(begin)) ?? inDocumentLines(unit, message),
-      ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+      ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
       ...(undeclared === undefined ? {} : { undeclared }),
     };
     const { start, end: last } = diagnostic;

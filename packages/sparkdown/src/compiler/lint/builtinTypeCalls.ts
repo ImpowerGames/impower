@@ -1,5 +1,5 @@
 import { AstExprCall, AstExprConstantString, AstExprIndexExpr, AstExprIndexName, AstExprSparkdownCallShorthand } from "../typecheck/luau/Ast";
-import type { LuauNameFacts, LuauProgramNames, NameHolder, NameRange, ProgramNameReference } from "./luauNames";
+import type { LuauNameFacts, LuauNameReference, LuauProgramNames, NameHolder, NameRange, ProgramNameReference } from "./luauNames";
 
 export interface BuiltinTypeCall extends NameRange {
   uri: string;
@@ -17,6 +17,19 @@ function memberName(holder: NameHolder | undefined): string | undefined {
   return undefined;
 }
 
+export function namesThroughGlobals(references: readonly LuauNameReference[]): ReadonlySet<string> | "any" {
+  const names = new Set<string>();
+  for (const { name, local, access, holder } of references) {
+    if (local) continue;
+    if (name === FUNCTION_ENVIRONMENT) return "any";
+    if (name !== GLOBALS_TABLE || access === "write") continue;
+    const member = memberName(holder);
+    if (member === undefined || member === GLOBALS_TABLE) return "any";
+    names.add(member);
+  }
+  return names;
+}
+
 const isCall = (holder: NameHolder | undefined): boolean =>
   holder instanceof AstExprCall || holder instanceof AstExprSparkdownCallShorthand;
 
@@ -30,12 +43,11 @@ export function findBuiltinTypeCalls(
 ): BuiltinTypeCall[] {
   const uncertain = new Map(scripts.map(({ uri, uncertainGlobalUses }) => [uri, uncertainGlobalUses]));
   const makesCallable = scripts.some(({ names }) => names.namesCallMetamethod);
-  const throughGlobals = (program.globals.get(GLOBALS_TABLE)?.reads ?? []).map(({ holder }) => memberName(holder));
-  const anyGlobalWritten = program.globals.has(FUNCTION_ENVIRONMENT) || throughGlobals.includes(undefined) || throughGlobals.includes(GLOBALS_TABLE);
-  if (anyGlobalWritten) return [];
+  const throughGlobals = program.globals.has(FUNCTION_ENVIRONMENT) ? "any" : namesThroughGlobals(program.globals.get(GLOBALS_TABLE)?.reads ?? []);
+  if (throughGlobals === "any") return [];
   const found: BuiltinTypeCall[] = [];
   for (const [name, { definitions, reads }] of program.globals) {
-    if (!builtins.has(name) || definitions.length > 0 || throughGlobals.includes(name)) continue;
+    if (!builtins.has(name) || definitions.length > 0 || throughGlobals.has(name)) continue;
     if (program.uncertainNames.has(name) || (makesCallable && reads.some(usedAsValue))) continue;
     for (const { uri, from, to, holder, inType, ignored } of reads) {
       if (inType || ignored || !isCall(holder) || uncertain.get(uri)?.has(from)) continue;

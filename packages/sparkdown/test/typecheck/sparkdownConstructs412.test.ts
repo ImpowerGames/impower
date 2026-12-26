@@ -424,9 +424,10 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     expect(await reports(text)).toEqual([wrong("n", "number", "string")]);
   });
 
-  test("a name that nothing declares is reported by the compiler alone, and not at all where a script may set it", async () => {
+  test("a name that nothing declares is reported once, and not at all where a script may set it", async () => {
     expect(await reports(STRICT + inScene("It is {nowhere()}.", "& nowhere()"))).toEqual(["nowhere: Cannot find variable named `nowhere`", "nowhere: Unknown global 'nowhere'; consider assigning to it first"]);
-    for (const set of [["& _G.f = print"], ['& local key = "f"', "& _G[key] = print"]]) expect(await reports(inScene(...set, "It is {f()}."))).toEqual([]);
+    expect(await reports(inScene("{x}", "& local x = 5"))).toEqual(["x: Unknown global 'x'; consider assigning to it first"]);
+    for (const set of [["& _G.f = print"], ['& _G["f"] = print'], ['& local key = "f"', "& _G[key] = print"]]) expect(await reports(inScene(...set, "It is {f()}."))).toEqual([]);
   });
 
   test("not where it is not an expression, nor in a file that is not checked", async () => {
