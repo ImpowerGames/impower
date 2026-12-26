@@ -1110,8 +1110,15 @@ describe("a local moved across a statement that keeps its block (I-2126)", () =>
     Array.from({ length: n }, (_, i) => `${indent}${tag}, line ${i}.`);
   const block = (rows: readonly string[]) => rows.map((row) => `${row}\n`).join("");
   const LIBRARY_NAMED = "  local table = { value = 2 }";
-  const readers: [string, readonly string[], string, string][] = [
+  const readers: [string, readonly string[], string, string, Record<string, string>?][] = [
     ["a line", ["  Here {here}."], "here", DECLARED],
+    [
+      "a line, with a statement in another script reading the name",
+      ["  Here {here}."],
+      "here",
+      DECLARED,
+      { "inmemory:///scripts/other.sd": "scene OTHER\n  Other opening.\n  Other {here}.\nend\n" },
+    ],
     ["a line that reads a library's name", ["  Value {table.value}."], "table", LIBRARY_NAMED],
     [
       "a `then` clause",
@@ -1141,18 +1148,19 @@ describe("a local moved across a statement that keeps its block (I-2126)", () =>
     expect(at, `a statement declares \`${name}\``).toBeGreaterThanOrEqual(0);
     return at;
   };
-  const expectKeptReaderResolvedByName = (s: ReturnType<typeof session>, name: string) => {
+  const expectKeptReadersResolvedByName = (s: ReturnType<typeof session>, name: string, count: number) => {
     expect(resolverOf(s).changedNamesLastResolve).toContain(name);
     const kept = unitsOf(s).filter((unit) => unit.record.reads.has(name) && unit.invalidated);
-    expect(kept.map((unit) => unit.reason)).toEqual([`name ${name}`]);
+    expect(kept.map((unit) => unit.reason)).toEqual(Array(count).fill(`name ${name}`));
     expectReadersResolvedAgain(s, name);
   };
 
-  it.each(readers)("down past %s, to the place in the story it had, is reported and read again", (_, reader, name, declared) => {
+  it.each(readers)("down past %s, to the place in the story it had, is reported and read again", (_, reader, name, declared, others = {}) => {
     const moveDown = (above: number) => {
       const top = block([...lines("Top", above), declared]);
       const s = session({
         [MAIN_URI]: `scene MAIN\n${top}${block([...lines("Mid", 12), ...reader, ...lines("Low", 12)])}  Closing line.\nend\n`,
+        ...others,
       });
       const from = declaringAt(s, name);
       s.editInUpdates([
@@ -1161,25 +1169,31 @@ describe("a local moved across a statement that keeps its block (I-2126)", () =>
       ]);
       return { s, from, to: declaringAt(s, name) };
     };
-    const { to: landing } = moveDown(1);
-    const { s, from, to } = moveDown(landing - 1);
+    const tried = moveDown(1);
+    const { s, from, to } = moveDown(1 + tried.to - tried.from);
     expect(to).toBe(from);
-    sameAsCold(s);
-    expectKeptReaderResolvedByName(s, name);
+    sameAsCold(s, others);
+    expectKeptReadersResolvedByName(s, name, 1 + Object.keys(others).length);
   });
 
-  it.each(readers)("up past %s, to the place in the story it had, is reported and read again", (_, reader, name, declared) => {
-    const s = session({
-      [MAIN_URI]: `scene MAIN\n  Opening line.\n${block([...lines("Mid", 12), ...reader, ...lines("Low", 12)])}${declared}\nend\n`,
-    });
-    const from = declaringAt(s, name);
-    s.editInUpdates([
-      [declared, "  Closing line."],
-      ["  Opening line.\n", block([...lines("Top", from - 1), declared])],
-    ]);
-    expect(declaringAt(s, name)).toBe(from);
-    sameAsCold(s);
-    expectKeptReaderResolvedByName(s, name);
+  it.each(readers)("up past %s, to the place in the story it had, is reported and read again", (_, reader, name, declared, others = {}) => {
+    const moveUp = (above: number) => {
+      const s = session({
+        [MAIN_URI]: `scene MAIN\n  Opening line.\n${block([...lines("Mid", 12), ...reader, ...lines("Low", 12)])}${declared}\nend\n`,
+        ...others,
+      });
+      const from = declaringAt(s, name);
+      s.editInUpdates([
+        [declared, "  Closing line."],
+        ["  Opening line.\n", block([...lines("Top", above), declared])],
+      ]);
+      return { s, from, to: declaringAt(s, name) };
+    };
+    const tried = moveUp(1);
+    const { s, from, to } = moveUp(1 + tried.from - tried.to);
+    expect(to).toBe(from);
+    sameAsCold(s, others);
+    expectKeptReadersResolvedByName(s, name, 1 + Object.keys(others).length);
   });
 
   it("by a story that places the kept declaration on the other side of the kept reader is reported and read again, in both directions", () => {
