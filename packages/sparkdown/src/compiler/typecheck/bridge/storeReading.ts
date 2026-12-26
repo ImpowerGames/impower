@@ -1,6 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "../../syntax/cstTraversal";
-import { nodeAt } from "../../syntax/cstTraversal";
+import { findChildByName, nodeAfter, nodeAt } from "../../syntax/cstTraversal";
 import { unclosedIslandEnd } from "../../syntax/storyBlocks";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import { inLuauFunction, luauReadingReportsAllAt, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY, storyStoreOf } from "./LuauUnitNodes";
@@ -54,7 +53,7 @@ function readDeclarationLine(
   const found = documentText[declaration.to - 1] === "\n" ? declaration.to : documentText.indexOf("\n", declaration.to);
   const lineEnd = found < 0 ? documentText.length : found;
   let storyEnd = declaration.to;
-  for (let n = declaration.nextSibling; n && n.from < lineEnd && n.name !== "Newline" && n.name !== "Divert" && !n.name.startsWith("Luau"); n = n.nextSibling) {
+  for (let n = nodeAfter(declaration); n && n.from < lineEnd && n.name !== "Newline" && n.name !== "Divert" && !n.name.startsWith("Luau"); n = nodeAfter(n)) {
     storyEnd = Math.min(n.to, lineEnd);
   }
   const story = /\S/.test(documentText.slice(declaration.to, storyEnd));

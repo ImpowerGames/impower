@@ -3,6 +3,7 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
 import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
+import { topLevelNodes } from "../../syntax/cstTraversal";
 import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
 
@@ -39,7 +40,7 @@ function trimmed(read: Read, from: number, to: number): TypecheckSetting {
 }
 
 export function frontMatterTypecheckSetting(tree: Tree, read: Read): TypecheckSetting | undefined {
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     if (node.name !== "FrontMatter") continue;
     const setting = frontMatterSetting(node, read);
     if (setting) return setting;
@@ -97,7 +98,7 @@ export function configTypecheckSettings<Script extends SettingScript>(
   for (const script of scripts) {
     const { tree, read } = script;
     let defined: TypecheckSetting | undefined;
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    for (const node of topLevelNodes(tree)) {
       if (!definesTypecheck(node, read)) continue;
       if (amendModeOf(node, read)) amendments.push({ script, node });
       else defined ??= writtenMode(node, read);

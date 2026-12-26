@@ -18,7 +18,7 @@ import {
 import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
-import { topLevelNodes } from "../syntax/cstTraversal";
+import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
 import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
@@ -214,8 +214,7 @@ function expressionAround(node: SyntaxNode, text: string, lineOf: LineOf): Synta
     list = list.parent;
   }
   if (!list) return [part];
-  const children: SyntaxNode[] = [];
-  for (let child = list.firstChild; child; child = child.nextSibling) children.push(child);
+  const children = nodesBeside(part);
   if (isExplicitRuleName(list.name, "LuauAlternatorArms_content")) return armPartAround(children, part);
   const at = children.findIndex((child) => child.from === part.from && child.to === part.to && child.name === part.name);
   let first = at;

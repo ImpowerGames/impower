@@ -5,7 +5,7 @@ import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, nodePast } from "../../syntax/cstTraversal";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
 import { BRACE_HEADERS, missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { nodeNameSet } from "../../syntax/ruleNames";
@@ -73,12 +73,9 @@ const STORY_BLOCKS = nodeNameSet([
 ]);
 
 function nextAfter(node: SyntaxNode): SyntaxNode | null {
-  for (let at: SyntaxNode | null = node; at; at = at.parent) {
-    let next = at.nextSibling;
-    while (next && skippable(next)) next = next.nextSibling;
-    if (next) return next;
-  }
-  return null;
+  let next = nodePast(node);
+  while (next && skippable(next)) next = nodePast(next);
+  return next;
 }
 
 function firstToken(node: SyntaxNode): SyntaxNode | null {

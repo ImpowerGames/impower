@@ -3,7 +3,7 @@ import type { ProgramRoot } from "./ProgramRoot";
 import { StoryVm, createStoryVm } from "../ts-vm/storyVm/StoryVm";
 
 export interface ProgramVmBackend {
-  create(root: ProgramRoot, host: Host, options?: VmOptions): VmCreated;
+  create(root: ProgramRoot, host: Host, options?: VmOptions, builtins?: ProgramRoot): VmCreated;
   update(vm: Vm, root: ProgramRoot): ProgramSet;
   amendments?(vm: Vm): readonly { readonly address: number; readonly fields: ValueMap }[];
 }

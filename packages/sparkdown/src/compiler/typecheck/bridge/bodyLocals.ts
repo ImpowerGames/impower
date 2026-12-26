@@ -1,7 +1,8 @@
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { topLevelNodes } from "../../syntax/cstTraversal";
-import type { BodyDeclarations } from "../../syntax/localBinding";
+import { type BodyDeclarations, LocalBindings } from "../../syntax/localBinding";
 import { LOOPS, REPEAT_LOOPS } from "../../syntax/storyBlocks";
 import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
@@ -105,6 +106,13 @@ export function bodyDeclarationsOf(tree: Tree, documentText: () => string, cache
   return { declarationOf: (name, at) => bodyLocalsOf(tree, documentText, cache).declarationOf(name, at) };
 }
 
+export function readsLocal(node: SyntaxNodeLike, read: (from: number, to: number) => string, at: number): boolean {
+  let top = node;
+  while (top.parent) top = top.parent;
+  const { tree } = top as Partial<SyntaxNode>;
+  return !!tree && new LocalBindings(tree, read, bodyDeclarationsOf(tree, () => read(0, tree.length))).bindingOf(at) !== null;
+}
+
 export function carryBodyLocals(
   before: Tree | undefined,
   after: Tree,
@@ -117,7 +125,7 @@ export function carryBodyLocals(
   if (!table || reparsed?.reparsedFrom == null) return;
   const text = documentText();
   const parts = rereadParts(
-    after.topNode,
+    after,
     text,
     lineIndexFor(text, cache),
     {
@@ -125,7 +133,7 @@ export function carryBodyLocals(
       to: Math.max(reparsed.reparsedTo ?? EVERYWHERE, edit.toB),
       shift: edit.toB - edit.toA,
     },
-    { top: before.topNode, parts: table.parts },
+    { tree: before, parts: table.parts },
   );
   tables.set(after, new BodyLocals(parts, table));
 }

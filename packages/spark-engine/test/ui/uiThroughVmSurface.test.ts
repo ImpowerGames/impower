@@ -110,6 +110,8 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/channels/ImagePort.ts",
     "modules/ui/channels/TargetPatchChannels.ts",
     "modules/ui/channels/PageChannel.ts",
+    "modules/ui/channels/CastRecorder.ts",
+    "modules/ui/channels/CastChannel.ts",
     "modules/ui/reactive/VmBindingRuntime.ts",
     "modules/ui/reactive/ScopeRefArena.ts",
     "modules/ui/reactive/PropResolver.ts",

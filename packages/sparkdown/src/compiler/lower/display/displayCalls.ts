@@ -6,6 +6,7 @@ import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Di
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
+import { nodeBefore } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -411,8 +412,8 @@ const BRANCHING_BLOCKS: ReadonlySet<string> = nodeNameSet([
 function precedingConstruct(node: SyntaxNode): SyntaxNode | null {
   let current = node;
   for (;;) {
-    let sib = current.prevSibling;
-    while (sib && GLUE_SKIP_SIBLINGS.has(sib.name)) sib = sib.prevSibling;
+    let sib = nodeBefore(current);
+    while (sib && GLUE_SKIP_SIBLINGS.has(sib.name)) sib = nodeBefore(sib);
     if (sib && !BRANCH_OPENERS.has(sib.name)) return sib;
     if (!current.parent || !BRANCH_BODIES.has(current.parent.name)) {
       return null;
