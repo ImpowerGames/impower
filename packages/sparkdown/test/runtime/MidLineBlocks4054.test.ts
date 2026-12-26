@@ -1,16 +1,29 @@
 import { describe, expect, test } from "vitest";
 import {
   AFTER_CUE_WITHOUT_BLOCK,
+  AFTER_EMPTY_BLOCK,
+  AFTER_LABEL,
   AFTER_OPENING_BLOCK,
   AFTER_OTHER_TEXT,
   INSIDE_OPENING_BLOCK,
   LEVELS,
   type BlockScript,
 } from "./midLineBlockScripts";
-import { continueBeats, makeRuntimeStoryFromSource, type RuntimeStory } from "./runtimeRecordingHarness";
-import { makeRuntimeStoryFromSource as makeUnrecordedStory } from "./runtimeTestHarness";
+import {
+  continueBeats,
+  makeRuntimeStoryFromSource,
+  makeUnrecordedStoryFromSource,
+  type RuntimeStory,
+} from "./runtimeRecordingHarness";
 
-const SCRIPTS = [...AFTER_OPENING_BLOCK, ...AFTER_CUE_WITHOUT_BLOCK, ...INSIDE_OPENING_BLOCK, ...AFTER_OTHER_TEXT];
+const SCRIPTS = [
+  ...AFTER_OPENING_BLOCK,
+  ...AFTER_CUE_WITHOUT_BLOCK,
+  ...INSIDE_OPENING_BLOCK,
+  ...AFTER_OTHER_TEXT,
+  ...AFTER_EMPTY_BLOCK,
+  ...AFTER_LABEL,
+];
 
 const expectPlay = (
   { story, errorMessages }: { story: RuntimeStory; errorMessages: string[] },
@@ -31,7 +44,7 @@ describe("a script plays the same as written and as formatted, at each level siz
       );
       expectPlay(makeRuntimeStoryFromSource(first!, context), script, first!);
       for (const source of sources) {
-        expectPlay(makeUnrecordedStory(source), script, source);
+        expectPlay(makeUnrecordedStoryFromSource(source, context), script, source);
       }
     });
   }
