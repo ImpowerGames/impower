@@ -6,6 +6,7 @@ import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
+import { listInSlots, type SlotLists } from "@impower/spark-engine/test/ui/harness/slotLists";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const MAIN_URI = "inmemory:///main.sd";
@@ -26,6 +27,8 @@ export const flush = async (rounds = 10) => {
 
 export const assetFiles: object[] = [];
 
+export const slotLists: SlotLists = {};
+
 function compile(source: string) {
   const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
@@ -44,7 +47,9 @@ function compile(source: string) {
       ...assetFiles,
     ] as never,
   });
-  return compiler.compile({ textDocument: { uri: MAIN_URI } }).program;
+  const { program } = compiler.compile({ textDocument: { uri: MAIN_URI } });
+  listInSlots(program, slotLists);
+  return program;
 }
 
 export interface BootedPlayer {

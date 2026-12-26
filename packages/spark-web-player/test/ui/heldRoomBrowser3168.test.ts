@@ -220,7 +220,7 @@ layout phone in handset_screen {
   "",
 );
 
-const openPage = async (source: string, browserClock = false) => {
+const openPage = async (source: string) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
@@ -232,14 +232,13 @@ const openPage = async (source: string, browserClock = false) => {
     source,
     css,
     "position: relative; width: 640px; height: 480px;",
-    browserClock,
   );
   return { page, first };
 };
 
 describe("in Chromium, on the browser's clock, a reserved message of a gathered run (I-3210)", () => {
   test("is laid out with no letter revealed while reserved, and types out letter by letter once its line starts", async () => {
-    const { page, first } = await openPage(EXAMPLE, true);
+    const { page, first } = await openPage(EXAMPLE);
     try {
       const doors = (sample: Sample) => sample.entries.find((e) => e.text === "doors locked")!;
       const reserved = doors(first);

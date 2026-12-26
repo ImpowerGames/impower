@@ -18,6 +18,7 @@ export interface BeatWait {
   number: number;
   waitsForMotion?: boolean;
   turns?: boolean;
+  entersInTurn?: boolean;
   started?: boolean;
   asks: WordsAsked[];
   composition?: Composition;

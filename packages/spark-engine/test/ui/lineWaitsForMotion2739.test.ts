@@ -653,11 +653,12 @@ define style.bubble {
     ...extra,
   });
 
-  test("holds the line's typing until the thread has made room for the entry", async () => {
+  test("types from the moment the entry arrives, once the thread has made room for it", async () => {
     const h = createHarness(PHONE, 0, {
       reactive: true,
       autoOpenAll: false,
       holdPresence: true,
+      holdLayout: true,
       holdWords: true,
       beforeConnect: playing,
     });
@@ -671,14 +672,21 @@ define style.bubble {
         },
       }),
     );
-    await settleLine(h);
+    for (let i = 0; i < 4; i += 1) {
+      h.releaseLayout();
+      await settleLine(h);
+    }
     await tick(first, 1);
     h.reset();
 
+    const bubbles = () => motions(h).filter((m: any) => m.presence === "show" && m.element.includes("bubble"));
+    const typing = () => h.startedTexts().filter(({ target }) => target.includes("bubble"));
     await play(h, said("doors locked"));
-    expect(motions(h).filter((m: any) => m.presence === "show")).toHaveLength(1);
-    expect(h.startedTexts("dialogue")).toEqual([]);
-    await settleLine(h);
-    expect(h.startedTexts("dialogue").map(({ text }) => text)).toEqual(["doors locked"]);
+    expect(bubbles()).toEqual([]);
+    expect(typing()).toEqual([]);
+    h.releaseLayout();
+    await flushMicrotasks(40);
+    expect(bubbles()).toHaveLength(1);
+    expect(typing().map(({ text }) => text)).toEqual(["doors locked"]);
   });
 });

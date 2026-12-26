@@ -4125,7 +4125,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected sync(
-        presented: { instant: boolean; time?: number; lag?: number },
+        presented: { instant: boolean; time?: number; clock?: LineClock; lag?: number },
         rewriteFrom?: number,
         arriving = false,
         fresh = false,
@@ -4148,7 +4148,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected render(
         mount: MountedStream,
-        presented?: { instant: boolean; time?: number; lag?: number },
+        presented?: { instant: boolean; time?: number; clock?: LineClock; lag?: number },
         rewriteFrom?: number,
         arriving = false,
         fresh = false,
@@ -4163,7 +4163,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           presented ? undefined : current,
         );
         const instant = presented?.instant ?? true;
-        const time = presented?.time;
+        const { time, clock, lag } = presented ?? {};
         const epoch = `${stream?.cleared ?? 0}:`;
         const signatures = entries.map((entry) => this.signatureOf(stream, entry));
         let kept = 0;
@@ -4287,9 +4287,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             entry,
             atOnce
               ? { complete: true }
-              : (reveal ?? { complete: false, time, lag: presented?.lag }),
+              : (reveal ?? { complete: false, time, clock, lag }),
             undefined,
-            fresh && (!reveal || (reveal.time === time && reveal.lag === presented?.lag)),
+            fresh && (!reveal || (reveal.time === time && reveal.lag === lag)),
           );
           const travels =
             arriving && i >= shown && $.timeline.moving() && ((!instant && entry.id === joined) || !atOnce) && this.travel(mount, view, entry);
@@ -4396,7 +4396,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       protected continueInPlace(
         mount: MountedStream,
         index: number,
-        presented: { instant: boolean; time?: number; lag?: number } | undefined,
+        presented: { instant: boolean; time?: number; clock?: LineClock; lag?: number } | undefined,
         fresh: boolean,
       ): void {
         const entry = $._state.streams?.[mount.key]?.entries[index];
@@ -4410,7 +4410,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           entry,
           presented?.instant ?? true
             ? { complete: true }
-            : { complete: false, time: presented?.time, lag: presented?.lag },
+            : { complete: false, time: presented?.time, clock: presented?.clock, lag: presented?.lag },
           undefined,
           fresh,
         );

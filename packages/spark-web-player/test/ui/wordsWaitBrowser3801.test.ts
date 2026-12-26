@@ -1,0 +1,530 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { VM_IN_PAGE } from "./harness/vmInPage";
+import type { Fault, Shown, Told } from "./harness/wordsWaitPage";
+
+const BEFORE = "Hello there.";
+
+const LONG = "The harbour is empty now and the boats have all gone out with the tide.";
+
+const SHORT = "Look at that.";
+
+interface Look {
+  typewriter?: string;
+  box?: string;
+  portrait?: string;
+  extra?: string;
+  line?: string;
+  layouts?: string;
+}
+
+const LAYOUTS = `screen page {
+  margin { slot }
+}
+
+layout main in page {
+  portrait #clear { image }
+  box {
+    speakername #clear { text }
+    dialogue #clear { text }
+  }
+}
+`;
+
+const SOURCE = ({ typewriter = "", box = 'transition = "layout 0.3s linear"', portrait = "0.6s", extra = "", line = `MIA: [[mia]] ${LONG}`, layouts = LAYOUTS }: Look) => `define config.ui {
+  layouts_initial = { }
+}
+
+define character.sam {
+  name = "SAM"
+}
+
+define character.mia {
+  name = "MIA"
+}
+
+define image.sam {
+  src = "https://example.com/sam.png"
+}
+
+define image.mia {
+  src = "https://example.com/mia.png"
+}
+
+${typewriter ? `override typewriter.dialogue {\n  ${typewriter}\n}\n` : ""}
+${layouts}
+
+define style.margin {
+  position = "static"
+}
+
+define style.box {
+  display = "block"
+  position = "static"
+  width = "300px"
+  padding = "10px"
+  background = "rgb(0, 0, 90)"
+  ${box}
+}
+
+define style.speakername {
+  position = "static"
+  height = "20px"
+}
+
+define style.dialogue {
+  position = "static"
+  font_size = "16px"
+}
+
+define style.portrait {
+  width = "120px"
+  height = "160px"
+  opacity = 1
+  transition = "opacity ${portrait} linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+${extra}
+
+scene start
+  SAM: [[sam]] ${BEFORE}
+  ${line}
+  SAM: The last line.
+end
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "words-wait-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/wordsWaitPage.ts")],
+    bundle: true,
+    define: VM_IN_PAGE,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+}, 60_000);
+
+interface Played {
+  seen: Shown[];
+  told: Told[];
+  start: number;
+}
+
+async function onPage<T>(work: (page: Page) => Promise<T>): Promise<T> {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.error(error.message));
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.waitForFunction(() => "wordsProbe" in window);
+    return await work(page);
+  } finally {
+    await context.close();
+  }
+}
+
+const boot = (page: Page, source: string, latency = 0, lists: Record<string, string[]> = {}) =>
+  page.evaluate(([source, css, latency, lists]) => (window as any).wordsProbe.boot(source, css, latency, lists), [source, css, latency, lists] as const);
+
+const advance = (page: Page, ms: number, clicks: number[] = [], before = BEFORE) =>
+  page.evaluate(([before, ms, clicks]) => (window as any).wordsProbe.advance(before, ms, clicks), [before, ms, clicks] as const) as Promise<Played>;
+
+const play = (look: Look, { ms = 1500, latency = 0, fault = {}, clicks = [] }: { ms?: number; latency?: number; fault?: Fault; clicks?: number[] } = {}) =>
+  onPage(async (page) => {
+    await boot(page, SOURCE(look), latency);
+    await page.evaluate((fault) => (window as any).wordsProbe.breakWith(fault), fault);
+    return advance(page, ms, clicks);
+  });
+
+const tell = ({ seen }: Pick<Played, "seen">) =>
+  seen
+    .map(
+      (s, i) =>
+        `${i}: ${Math.round(s.at)} words=${s.words}${s.old ? " old" : ""} name=${s.name}@${s.nameOpacity.toFixed(2)} box=${s.width.toFixed(1)}x${s.height.toFixed(1)}@${s.boxOpacity.toFixed(2)} ${s.portraits.map(({ picture, shown }) => `${picture}@${shown.toFixed(2)}`).join(" ")}`,
+    )
+    .join("\n");
+
+const FADES = `MIA: [[show portrait mia over 0.6s]] `;
+
+const changed = ({ seen }: Played) => seen.findIndex((s) => !s.old);
+
+const typedAt = ({ seen }: Played) => seen.findIndex((s) => s.words > 0);
+
+const resizedAt = ({ seen }: Played) => seen.findLastIndex((s, i) => i > 0 && Math.abs(s.height - seen[i - 1]!.height) > 0.05);
+
+const fadedAt = ({ seen }: Played) => {
+  const last = seen.findLastIndex(({ portraits }) => portraits.some(({ picture, shown }) => picture === "sam" && shown > 0) || portraits.some(({ picture, shown }) => picture === "mia" && shown < 1));
+  return last + 1;
+};
+
+const beeps = ({ told }: Played) => told.filter(({ method, params }) => method === "audio/batch" && params.updates.some((update: any) => update.control === "start"));
+
+const wholeOf = (text: string) => text.replace(/ /g, "").length;
+
+describe("in Chromium, when a line's words start (I-3801)", () => {
+  test.each([
+    ["typed text", "", LONG, "resized"],
+    ["typed text", 'start_after = "resize"', LONG, "resized"],
+    ["typed text", 'start_after = "motion"', LONG, "faded"],
+    ["typed text", 'start_after = "nothing"', LONG, "changed"],
+    ["text that shows all at once", "letter_pause = 0", LONG, "changed"],
+    ["text that shows all at once", 'letter_pause = 0 start_after = "resize"', LONG, "resized"],
+    ["text that shows all at once", 'letter_pause = 0 start_after = "motion"', LONG, "faded"],
+    ["text that shows all at once", 'letter_pause = 0 start_after = "nothing"', LONG, "changed"],
+    ["typed text in a box that keeps its size", "", SHORT, "changed"],
+    ["typed text in a box that keeps its size", 'start_after = "motion"', SHORT, "faded"],
+  ])("%s with { %s } starts at the right frame", async (_, typewriter, text, when) => {
+    const played = await play({ typewriter, line: FADES + text });
+    const told = tell(played);
+    const from = { resized: resizedAt, faded: fadedAt, changed }[when as "resized" | "faded" | "changed"](played);
+    const typed = typedAt(played);
+    expect(changed(played), told).toBeGreaterThan(0);
+    if (text === LONG) {
+      expect(played.seen[resizedAt(played)]!.at - played.seen[changed(played)]!.at, told).toBeGreaterThan(200);
+    } else {
+      expect(resizedAt(played), told).toBe(-1);
+    }
+    expect(played.seen[fadedAt(played)]!.at - played.seen[changed(played)]!.at, told).toBeGreaterThan(500);
+    expect(typed, told).toBeGreaterThanOrEqual(from);
+    expect(typed - from, told).toBeLessThanOrEqual(2);
+    if (typewriter.includes("letter_pause = 0")) {
+      expect(played.seen[typed]!.words, told).toBe(wholeOf(text));
+    }
+  }, 120_000);
+
+  test.each([
+    ["a box that resizes", LONG, 60],
+    ["a box that keeps its size", SHORT, 60],
+    ["a box that keeps its size", SHORT, 250],
+  ])("beside %s its letters and its beeps share one start (%s, %i ms of sound delay)", async (_, text, latency) => {
+    const played = await play({ line: FADES + text }, { latency });
+    const told = tell(played);
+    const sounds = beeps(played);
+    expect(sounds).toHaveLength(1);
+    const heard = sounds[0]!.params.time + latency - played.start;
+    const typed = typedAt(played);
+    expect(typed, told).toBeGreaterThan(0);
+    expect(played.seen[typed]!.at, told).toBeGreaterThan(heard - 17);
+    expect(played.seen[typed - 1]!.at, told).toBeLessThan(heard + 17);
+    expect(played.seen[changed(played)]!.at, told).toBeGreaterThan(latency);
+    const from = text === LONG ? resizedAt(played) : changed(played);
+    expect(typed - from, told).toBeGreaterThanOrEqual(0);
+    expect(typed - from, told).toBeLessThanOrEqual(2);
+  }, 120_000);
+
+  test("text that shows all at once is in its box in every frame, and a new name shows in the frame the old portrait starts to go", async () => {
+    const played = await play({ typewriter: "letter_pause = 0", line: FADES + LONG });
+    const told = tell(played);
+    expect(played.seen.filter(({ words, old }) => !old && words !== wholeOf(LONG)), told).toEqual([]);
+    const named = played.seen.findIndex(({ name }) => name === "MIA");
+    const fades = played.seen.findIndex(({ portraits }) => portraits.some(({ picture }) => picture === "mia"));
+    expect(fades, told).toBeGreaterThan(0);
+    expect(named, told).toBe(fades);
+    expect(named, told).toBe(changed(played));
+  }, 120_000);
+
+  const ARRIVES = LAYOUTS.replace("dialogue #clear { text }", "dialogue #clear { text }\n    action #clear { text }");
+  const arrival = (style: string, initial: string) => `define style.action {
+  position = "static"
+  font_size = "16px"
+  transition = "${style}"
+  (@initial) { ${initial} }
+}`;
+
+  test.each([
+    ["fades in", arrival("opacity 0.6s linear", "opacity = 0.01")],
+    ["slides in", arrival("translate 0.6s linear", 'translate = "0 40px"')],
+    ["scales in", arrival("scale 0.6s linear", 'scale = "0.5"')],
+    ["moves for ever", `define animation.sways {
+  keyframes = { { translate = "0 0" }, { translate = "8px 0" }, { translate = "0 0" } }
+  timing = { duration = "0.4s", iterations = "infinite" }
+}
+
+define style.action {
+  position = "static"
+  font_size = "16px"
+  animation = "sways 0.4s linear infinite"
+}`],
+  ])("text whose element %s without changing size starts with the line", async (_, extra) => {
+    const played = await play({ layouts: ARRIVES, extra, line: SHORT, box: 'height = "80px" transition = "layout 0.3s linear"' }, { ms: 1000 });
+    const told = tell(played);
+    expect(typedAt(played) - changed(played), told).toBeLessThanOrEqual(2);
+    expect(typedAt(played), told).toBeGreaterThanOrEqual(changed(played));
+  }, 120_000);
+
+  test.each(["resize", "motion"])("a layout opened with a looping animation holds no words with start_after = \"%s\" (I-3086)", async (waits) => {
+    const extra = `define animation.shake {
+  keyframes { { transform = "translateX(0)" }, { transform = "translateX(8px)" }, { transform = "translateX(0)" } }
+  timing { duration = "0.4s" }
+}
+
+layout ticker {
+  text "Ticker"
+}`;
+    const played = await play({ typewriter: `start_after = "${waits}"`, portrait: "0s", extra, line: `SAM: ${SHORT} [[open ticker with shake loop]]` }, { ms: 1500 });
+    const told = tell(played);
+    expect(typedAt(played), told).toBeGreaterThan(0);
+    expect(typedAt(played) - changed(played), told).toBeLessThanOrEqual(2);
+    expect(played.seen.at(-1)!.words, told).toBe(wholeOf(SHORT));
+  }, 120_000);
+
+  test("one click while the words wait shows the whole line, and the next one moves on", async () => {
+    const played = await play({ line: FADES + LONG }, { clicks: [200, 500], ms: 1600 });
+    const told = tell(played);
+    const typed = typedAt(played);
+    const clicked = played.seen.findIndex(({ at }) => at >= 200);
+    expect(typed, told).toBeGreaterThanOrEqual(clicked);
+    expect(typed - clicked, told).toBeLessThanOrEqual(4);
+    expect(played.seen[typed]!.words, told).toBe(wholeOf(LONG));
+    expect(played.seen.at(-1)!.words, told).toBe(wholeOf("The last line."));
+  }, 120_000);
+});
+
+describe("in Chromium, clicks around a line whose words wait (I-3801)", () => {
+  test.each([
+    ["before the line is shown", 250, 100],
+    ["in the last frames of the box's change", 0, 350],
+    ["in the last frames of the box's change", 0, 366],
+    ["in the last frames of the box's change", 0, 383],
+    ["in the last frames of the box's change", 0, 400],
+  ])("one %s (%i ms of sound delay, %i ms after the first) shows the line whole once", async (_, latency, at) => {
+    const played = await play({ line: FADES + LONG }, { latency, clicks: [at], ms: 1000 });
+    const told = tell(played);
+    expect(played.seen.at(-1)!.words, told).toBe(wholeOf(LONG));
+    const whole = played.seen.findIndex(({ words }) => words === wholeOf(LONG));
+    const due = played.seen.findIndex((seen) => seen.at >= at + latency);
+    expect(whole - due, told).toBeLessThanOrEqual(6);
+    expect(played.seen.slice(whole).every(({ words }) => words === wholeOf(LONG)), told).toBe(true);
+  }, 120_000);
+
+  test("an answer that reaches the game after the click changes nothing", async () => {
+    await onPage(async (page) => {
+      await boot(page, SOURCE({ line: FADES + LONG }));
+      await page.evaluate(() => (window as any).wordsProbe.breakWith({ keep: true }));
+      const played = await advance(page, 700, [200]);
+      expect(played.seen.at(-1)!.words, tell(played)).toBe(wholeOf(LONG));
+      expect(await page.evaluate(() => (window as any).wordsProbe.giveBack())).toBe(1);
+      const after = await advance(page, 1200, [], LONG);
+      expect(after.seen.at(-1)!.words, tell(after)).toBe(wholeOf("The last line."));
+    });
+  }, 120_000);
+});
+
+describe("in Chromium, a line whose start the page tells late, badly or not at all (I-3801)", () => {
+  const settles = async (text: string, options: Parameters<typeof play>[1]) => {
+    const played = await play({ line: FADES + text }, { ms: 3000, latency: 40, ...options });
+    const told = tell(played);
+    expect(beeps(played), told).toHaveLength(1);
+    expect(played.seen.at(-1)!.words, told).toBe(wholeOf(text));
+    return { ...played, told };
+  };
+
+  test.each([
+    ["a box that resizes", LONG],
+    ["a box that keeps its size", SHORT],
+  ])("beside %s its letters keep their start when the answer reaches the game late", async (_, text) => {
+    const played = await settles(text, { fault: { delay: 120 } });
+    const from = text === LONG ? resizedAt(played) : changed(played);
+    expect(typedAt(played) - from, played.told).toBeLessThanOrEqual(2);
+  }, 120_000);
+
+  test.each([
+    ["a box that resizes", LONG],
+    ["a box that keeps its size", SHORT],
+  ])("beside %s its letters and beeps start together while the page is busy", async (_, text) => {
+    await settles(text, { fault: { busy: 90 } });
+  }, 120_000);
+
+  test("a refused answer starts the words with the line", async () => {
+    await settles(SHORT, { fault: { refuse: true } });
+  }, 120_000);
+});
+
+describe("in Chromium, whose box a line's words wait for (I-3801)", () => {
+  const BESIDE = `screen page {
+  margin { slot }
+}
+
+layout main in page {
+  portrait #clear { image }
+  box {
+    speakername #clear { text }
+    dialogue #clear { text }
+  }
+}
+
+layout notes {
+  sheet {
+    if lines > 1 then
+      extra { text "More" }
+    end
+  }
+}`;
+
+  const SHEET = `store lines = 1
+
+define style.sheet {
+  position = "absolute"
+  top = "300px"
+  left = "0"
+  padding = "4px"
+  transition = "layout 0.6s linear"
+}
+
+define style.extra {
+  position = "static"
+  height = "60px"
+}`;
+
+  test("another layout that resizes for longer holds nothing", async () => {
+    const played = await onPage(async (page) => {
+      const source = SOURCE({ layouts: BESIDE, extra: SHEET, line: `& lines = 2\n  ${FADES}${LONG}` }).replace("SAM: [[sam]]", "SAM: [[open notes]] [[sam]]");
+      await boot(page, source);
+      return advance(page, 1500);
+    });
+    const told = tell(played);
+    expect(resizedAt(played), told).toBeGreaterThan(changed(played));
+    expect(typedAt(played) - resizedAt(played), told).toBeGreaterThanOrEqual(0);
+    expect(typedAt(played) - resizedAt(played), told).toBeLessThanOrEqual(2);
+  }, 120_000);
+
+  test("a layout shown in two places types in both at once, after the last of its two boxes has settled", async () => {
+    const twice = `define config.ui {
+  layouts_initial = { }
+}
+
+define character.sam {
+  name = "SAM"
+}
+
+layout phone {
+  handset { slot }
+}
+
+layout tablet {
+  sheet { slot }
+}
+
+layout talk {
+  box { dialogue #clear { text } }
+}
+
+define style.handset {
+  position = "absolute"
+  left = "0"
+  width = "600px"
+  transition = "layout 0.2s linear"
+}
+
+define style.sheet {
+  position = "absolute"
+  left = "700px"
+  width = "300px"
+  transition = "layout 0.5s linear"
+}
+
+define style.box {
+  position = "static"
+  display = "block"
+}
+
+define style.dialogue {
+  position = "static"
+}
+
+scene start
+  [[open phone to talk]] [[open tablet to talk]] SAM: ${BEFORE}
+  SAM: ${LONG} ${LONG}
+end
+`;
+    const seen = await onPage(async (page) => {
+      await boot(page, twice, 0, { phone: ["talk"], tablet: ["talk"] });
+      return page.evaluate(() => (window as any).wordsProbe.compare(".handset, .sheet", 1500)) as Promise<{ words: number; height: number }[][]>;
+    });
+    const told = seen.map((places, i) => `${i}: ${places.map(({ words, height }) => `${words}@${height.toFixed(1)}`).join(" ")}`).join("\n");
+    expect(seen[0], told).toHaveLength(2);
+    const cleared = seen.findIndex((places) => places.every(({ words }) => words === 0));
+    const settled = [0, 1].map((place) => seen.findLastIndex((places, i) => i > 0 && Math.abs(places[place]!.height - seen[i - 1]![place]!.height) > 0.05));
+    const typed = [0, 1].map((place) => seen.findIndex((places, i) => i > cleared && places[place]!.words > 0));
+    expect(cleared, told).toBeGreaterThan(0);
+    expect(settled[1]! - settled[0]!, told).toBeGreaterThan(8);
+    expect(typed[0], told).toBe(typed[1]);
+    expect(typed[0]! - settled[1]!, told).toBeGreaterThanOrEqual(0);
+    expect(typed[0]! - settled[1]!, told).toBeLessThanOrEqual(2);
+  }, 120_000);
+
+  test("a picture before the words that says `wait` and lasts longer than the box holds them", async () => {
+    const played = await play({ line: `MIA: [[show portrait mia over 0.6s wait]] ${LONG}` });
+    const told = tell(played);
+    const faded = fadedAt(played);
+    expect(played.seen[faded]!.at, told).toBeGreaterThan(played.seen[resizedAt(played)]!.at + 200);
+    expect(typedAt(played) - faded, told).toBeGreaterThanOrEqual(-2);
+    expect(typedAt(played) - faded, told).toBeLessThanOrEqual(4);
+  }, 120_000);
+
+  test("a picture before the words that says `wait` and ends before the box holds them no longer than the box", async () => {
+    const played = await play({ line: `MIA: [[show portrait mia over 0.1s wait]] ${LONG}` });
+    const told = tell(played);
+    const settled = resizedAt(played);
+    expect(played.seen[fadedAt(played)]!.at, told).toBeLessThan(played.seen[settled]!.at - 100);
+    expect(typedAt(played) - settled, told).toBeGreaterThanOrEqual(0);
+    expect(typedAt(played) - settled, told).toBeLessThanOrEqual(2);
+  }, 120_000);
+});
+
+describe("in Chromium, a game that leaves or comes back while its words wait (I-3801)", () => {
+  test("a step back shows its line whole at once", async () => {
+    await onPage(async (page) => {
+      await boot(page, SOURCE({ line: FADES + LONG }));
+      await advance(page, 900);
+      const back = await page.evaluate(async () => {
+        await (window as any).wordsProbe.stepBack(".portrait");
+        return (window as any).wordsProbe.text();
+      });
+      expect(back).toBe(BEFORE);
+    });
+  }, 120_000);
+
+  test("a game saved while its words wait loads with the line whole, and moves on", async () => {
+    const loaded = await onPage(async (page) => {
+      const source = SOURCE({ line: FADES + LONG });
+      await boot(page, source);
+      await advance(page, 150);
+      return page.evaluate(
+        async ([source, css, text]) => {
+          const probe = (window as any).wordsProbe;
+          await probe.loadSave(source, css, ".portrait", probe.save());
+          return { text: probe.text(), next: await probe.advance(text, 900) };
+        },
+        [source, css, LONG] as const,
+      );
+    });
+    expect(loaded.text).toBe(LONG);
+    expect(loaded.next.seen.at(-1)!.words, tell(loaded.next)).toBe(wholeOf("The last line."));
+  }, 120_000);
+});

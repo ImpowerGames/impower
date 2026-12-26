@@ -4,13 +4,14 @@ import { resizesBox } from "../../../core/utils/boxSizeStyles";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
 import { StartWordsMessage, type WaitingText, type WordStarts } from "../classes/messages/StartWordsMessage";
-import { removesInTurn } from "../utils/togetherMotions";
+import { arrivesInTurn, removesInTurn } from "../utils/togetherMotions";
 import type { BeatWait, Composition } from "./Composition";
 
 export interface WordWaitsPort {
   mayResize(elements: readonly Element[]): boolean;
   turnsWords(): boolean;
   removedIds(): ReadonlySet<string>;
+  inside(element: Element, roots: WeakSet<Element>): boolean;
   expect<R>(request: RequestMessage): Promise<R>;
 }
 
@@ -54,7 +55,10 @@ export class WordWaits {
     if (beat.waitsForMotion) {
       return undefined;
     }
-    const texts = c.messages.filter((message) => beat.held.includes(message) && this._texts.has(message));
+    beat.entersInTurn ||= beat.motions.some(arrivesInTurn);
+    const held = c.messages.filter((message) => beat.held.includes(message) && this._texts.has(message));
+    const later = beat.entersInTurn ? held.filter((message) => this.enters(message, beat)) : [];
+    const texts = held.filter((message) => !later.includes(message));
     if (c.beat !== beat) {
       return texts.length > 0 ? this.request(beat, texts, beat.time) : undefined;
     }
@@ -62,7 +66,7 @@ export class WordWaits {
     if (texts.some((text) => this.waitsForPage(text))) {
       return this.request(beat, texts);
     }
-    beat.held = beat.turns ? beat.held.filter((message) => !texts.includes(message)) : [];
+    beat.held = beat.turns ? beat.held.filter((message) => !texts.includes(message)) : later;
     return undefined;
   }
 
@@ -80,6 +84,11 @@ export class WordWaits {
       answer: this._port.expect<WordStarts>(request).catch(() => undefined),
     });
     return request;
+  }
+
+  protected enters(write: IMessage, { staged }: BeatWait): boolean {
+    const { elements } = this._texts.get(write)!;
+    return staged !== undefined && elements.some((element) => staged.has(element) || this._port.inside(element, staged));
   }
 
   protected waitsForPage(write: IMessage): boolean {

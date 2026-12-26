@@ -197,7 +197,7 @@ describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
   test.each([
     ["`#replace=run` and `#carry=1`", RUNS(1)],
     ["`[[clear phone]]` and `#carry=1`", CLEARED],
-  ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together; the first line starts once the thread has settled", async (_, source) => {
+  ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together; the first line starts as its entry arrives after the move", async (_, source) => {
     const h = await clearFrom(source);
     const two = idOf(h, "two");
 
@@ -226,15 +226,14 @@ describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
     await flushMicrotasks(40);
     expect(motions(h).slice(1)).toEqual([{ element: three, presence: "show" }]);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
-    expect(typedTexts(h, "three")).toEqual([]);
+    expect(typedTexts(h, "three")).toHaveLength(1);
 
     h.releasePresence();
-    h.releaseWords();
     await flushMicrotasks(40);
     for (let i = 0; i < 3; i += 1) {
       await tick(h, 100);
     }
-    expect(typedTexts(h, "three").length).toBeGreaterThan(0);
+    expect(typedTexts(h, "three")).toHaveLength(1);
 
     await reach(h, "four");
     await waitAtEnd(h);

@@ -175,6 +175,37 @@ When both `letter_pause` and `word_pause` are positive, `word_pause` adds an ext
 
 The name above the line keeps its own typewriter (`typewriter.speakername`), and the cue's parenthetical uses the typewriter named after `config.interpreter.fallbacks.text_cue` (`typewriter.speakerparen` by default; see [Writing Text to the Screen](./WritingText.md#speaker-cue-parentheticals-and-the-text_cue-fallback)).
 
+### When a text starts
+
+A typewriter's `start_after` says what its text waits for:
+
+| Value | The text starts |
+| --- | --- |
+| `"resize"` | when its box has its size and shape |
+| `"motion"` | when nothing in its box is moving |
+| `"nothing"` | when the line starts |
+
+Without it, text that types waits as with `"resize"`, and text that shows all at once waits for nothing. So letters never type into a box that is still growing, and a box that does not change types its line from the first moment.
+
+```sparkdown
+override typewriter.title {
+  start_after = "motion"
+}
+
+define typewriter.receive {
+  letter_pause = 0
+  start_after = "resize"
+}
+```
+
+- The box of a text is every element that holds it, up to and including the screen its layout is shown in, or its outermost layout when it is shown in no screen. The box is changing while one of those elements changes size, by a `layout` transition or by a transition or an animation of its own width, height, padding or border, or while a [picture its style draws](./StyleProps.md#image) in that layout or screen bends to another. A box that only fades, slides or scales is not changing size, and a portrait, a background, a looping picture or a `filter` transition does not count.
+- `"motion"` also waits for everything else that is moving in the same layout and its screen, such as the fade of a portrait there. An animation that never ends holds nothing.
+- An entry of a stream arrives once the others have left and moved, and its text starts no earlier than the entry does ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)).
+- A picture that a box keeps while it arrives, with `(@show) { image = … }`, bends when the arrival has ended, and the text does not wait for that bend.
+- Each text follows its own typewriter, so a name can show at once above words that wait. The sounds, the voice, the shakes and the flashes written on the line start with the last of its texts, and the time to an automatic advance counts from there. A picture before the first word that says `wait` still holds the words until its motion has ended ([Pictures that start with the line](./StyleProps.md#pictures-that-start-with-the-line)).
+- One click while a text waits shows the whole line, and the next one moves on. The editor preview on a line, a step back and a loaded save wait for nothing.
+- Another value gets a warning in the editor, and the text then starts as if `start_after` were not written.
+
 ### Prefix and suffix
 
 Every typewriter takes two string properties, `prefix` and `suffix`, both empty by default except `parenthetical` and `speakerparen`, which ship with `(` and `)`. A typewriter types its `prefix` before the first text of a box and its `suffix` after the last, at the typewriter's own pace. A cue's name (`speakername`) and parenthetical (`text_cue`, `speakerparen` by default) are each their own box, and each entry in a stream is its own box. A box that types no text, such as hidden text after `<!>` or a line that holds only directives, gets no pair.

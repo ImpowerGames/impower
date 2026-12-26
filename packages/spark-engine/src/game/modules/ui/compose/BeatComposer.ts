@@ -81,6 +81,7 @@ export class BeatComposer {
       mayResize: _port.mayResize,
       turnsWords: _port.turnsWords,
       removedIds: _port.removedIds,
+      inside: _port.inside,
       expect: (request) => _port.wire.expect(request),
     });
   }

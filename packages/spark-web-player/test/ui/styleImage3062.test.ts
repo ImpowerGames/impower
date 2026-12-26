@@ -5,6 +5,7 @@ import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { cascadeStyleImages, captureStyleImageReports } from "./styleImageBridge";
 import { underMarks } from "./harness/rootMarks";
+import { wordWaits } from "./harness/wordWaits";
 import type { StyleImageParams } from "../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -399,7 +400,7 @@ end
     expect(h.overlay.querySelector(".action")?.textContent).toContain("The door opens.");
   });
 
-  test("releases the line's text only after the player finishes the bend", async () => {
+  test("holds the line's text for the length of the bend", async () => {
     const sent: any[] = [];
     const h = createDOMHarness(LIVE, 0, {
       files: FILES,
@@ -416,11 +417,7 @@ end
     await step(h);
     await read(h);
     await flushMicrotasks(20);
-    let finishBend!: () => void;
-    const bend = new Promise<void>((resolve) => {
-      finishBend = resolve;
-    });
-    const wait = vi.spyOn(MorphPlayback.for(h.overlay), "after").mockReturnValue(bend);
+    const waits = wordWaits(h);
     sent.length = 0;
     const beat = h.nextBeat();
     expect(beat).toBeDefined();
@@ -436,16 +433,8 @@ end
       messages.flatMap((m) => (Array.isArray(m?.params?.messages) ? inner(m.params.messages) : [m]));
     const textWrites = () =>
       inner(sent).filter((m) => m?.method === "ui/write-text" && m.params.target === "action" && m.params.instructions.length);
-    try {
-      await tick();
-      expect(wait).toHaveBeenCalledTimes(1);
-      expect(textWrites().map((m) => Boolean(m.params.held))).toEqual([true]);
-      finishBend();
-      await tick();
-      expect(textWrites().some((m) => !m.params.held)).toBe(true);
-    } finally {
-      finishBend();
-      wait.mockRestore();
-    }
+    await tick();
+    expect(textWrites().map((m) => Boolean(m.params.held))).toEqual([true]);
+    expect(waits()).toEqual([80]);
   });
 });

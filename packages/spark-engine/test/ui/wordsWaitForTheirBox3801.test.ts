@@ -1,0 +1,473 @@
+import { describe, expect, test } from "vitest";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import type { Game } from "../../src/game/core/classes/Game";
+import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
+import { click, clickToContinue, coordinator } from "./harness/reactiveDrivers";
+import type { SlotLists } from "./harness/slotLists";
+import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+import { wire } from "./harness/wireMessages";
+
+const SOURCE = ({ box = "layout 300ms", typewriter = "", lines = "" } = {}) => `define config.ui {
+  layouts_initial = { }
+}
+
+define image.HERO {
+  src = "https://example.com/hero.png"
+}
+
+define style.box {
+  transition = "${box}"
+}
+
+override typewriter.dialogue {
+  ${typewriter}
+}
+
+screen page {
+  margin {
+    slot
+  }
+}
+
+layout main in page {
+  portrait { image }
+  box {
+    speakername #clear { text }
+    dialogue #clear { text }
+  }
+}
+
+scene start
+${lines
+  .trim()
+  .split("\n")
+  .map((line) => `  ${line.trim()}`)
+  .join("\n")}
+end
+`;
+
+interface Story {
+  h: UIHarness;
+  clock: { now: number };
+  sounds: number[];
+}
+
+const playing = (game: Game) => {
+  game.context.system.previewing = undefined;
+  game.context.system.composeBeats = true;
+};
+
+const ready = async (source: string, lists?: SlotLists, loadCheckpoint?: string, holdLayout = false): Promise<Story> => {
+  const h = createHarness(source, 0, {
+    reactive: true,
+    autoOpenAll: false,
+    holdWords: true,
+    beforeConnect: playing,
+    holdLayout,
+    ...(lists ? { lists } : {}),
+    ...(loadCheckpoint ? { loadCheckpoint } : {}),
+  });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  const clock = { now: 0 };
+  h.game.context.system.now = () => clock.now;
+  const audio = h.game.module.audio as any;
+  const sounds: number[] = [];
+  let next = 0;
+  audio.schedule = () => (next += 1);
+  audio.isReady = () => true;
+  audio.triggerAll = (ids: number[], time: number) => {
+    if (ids.length > 0) {
+      sounds.push(time);
+    }
+  };
+  return { h, clock, sounds };
+};
+
+const step = async ({ h, clock }: Story, ms = 100) => {
+  clock.now += ms;
+  coordinator(h)?.onUpdate({ deltaMS: ms });
+  await flushMicrotasks(20);
+};
+
+const finish = async (story: Story) => {
+  for (let i = 0; i < 100 && !coordinator(story.h)?._finishedExecution; i += 1) {
+    story.h.releaseWords();
+    await step(story);
+  }
+  expect(coordinator(story.h)?._finishedExecution).toBe(true);
+};
+
+const started = async (source: string, lists?: SlotLists) => {
+  const story = await ready(source, lists);
+  story.h.game.start();
+  await flushMicrotasks(20);
+  return story;
+};
+
+const nextLine = async (story: Story) => {
+  await finish(story);
+  story.h.reset();
+  story.sounds.length = 0;
+  story.h.game.clickedToContinue();
+  await flushMicrotasks(20);
+  await step(story, 0);
+};
+
+const asked = (h: UIHarness) => h.heldWords().flatMap((request) => request.params.texts as { waits: string; until: string[]; elements: string[] }[]);
+
+const instantWrites = (h: UIHarness, target: string) =>
+  wire(h.messages)
+    .filter((m: any) => m?.method === "ui/write-text" && m.params.target === target && m.params.instant && !m.params.held && m.params.instructions.length > 0)
+    .map((m: any) => m.params.instructions.map((event: any) => event.text).join(""));
+
+const letters = (text: string) => [...text].map((letter, i) => ({ text: letter, after: i * 0.05 }));
+
+const imageTimes = (h: UIHarness) =>
+  wire(h.messages)
+    .filter((m: any) => m?.method === "ui/write-image" && m.params.target === "portrait" && m.params.instructions.length > 0)
+    .map((m: any) => m.params.time + Number.parseFloat(m.params.instructions[0].content?.enterAnimations[0].timing.delay ?? "0") * 1000);
+
+describe("what a line's text waits for (I-3801)", () => {
+  test.each([
+    ["typed text", "", ["resize"]],
+    ["typed text", 'start_after = "resize"', ["resize"]],
+    ["typed text", 'start_after = "motion"', ["motion"]],
+    ["typed text", 'start_after = "nothing"', []],
+    ["text that shows all at once", "letter_pause = 0", []],
+    ["text that shows all at once", 'letter_pause = 0, start_after = "resize"', ["resize"]],
+    ["text that shows all at once", 'letter_pause = 0, start_after = "motion"', ["motion"]],
+    ["text that shows all at once", 'letter_pause = 0, start_after = "nothing"', []],
+  ])("%s with { %s } waits for %j", async (_, typewriter, waits) => {
+    const { h } = await started(SOURCE({ typewriter, lines: "SAM: Hello there." }));
+    expect(asked(h).map((text) => text.waits)).toEqual(waits);
+    if (waits.length === 0) {
+      expect(h.startedTexts("dialogue").map(({ text, at }) => ({ text, at }))).toEqual([{ text: "Hello there.", at: BEAT_LEAD_MS }]);
+    } else {
+      expect(h.startedTexts("dialogue")).toEqual([]);
+    }
+    expect(h.startedTexts("speakername").map(({ text, at }) => ({ text, at }))).toEqual([{ text: "SAM", at: BEAT_LEAD_MS }]);
+  });
+
+  test.each(["opacity 300ms", "translate 300ms, scale 300ms", "none"])("a box whose transition is `%s` holds nothing", async (box) => {
+    const { h } = await started(SOURCE({ box, lines: "SAM: Hello there." }));
+    expect(asked(h)).toEqual([]);
+    expect(h.startedTexts("dialogue").map(({ at }) => at)).toEqual([BEAT_LEAD_MS]);
+  });
+});
+
+describe("a line whose words start after its box has settled (I-3801)", () => {
+  const LINE = {
+    text: { dialogue: letters("Hello there.") },
+    audio: { sound: [{ control: "play", assets: ["beep"] }] },
+    image: {
+      portrait: [{ control: "animate", with: [{ name: "shake" }], after: 0 }],
+    },
+    auto: true,
+    pause: 0.5,
+    end: 0.6,
+  };
+
+  const play = async (beat: Record<string, unknown>, wait: number) => {
+    const story = await ready(SOURCE({ lines: "SAM: Hello there." }));
+    story.h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "main" }] as any, true);
+    await flushMicrotasks(20);
+    story.h.reset();
+    const line = new Coordinator(story.h.game, structuredClone(beat) as any);
+    await flushMicrotasks(20);
+    (line as any)._onTick?.(0);
+    await flushMicrotasks(20);
+    expect(asked(story.h)).toHaveLength(1);
+    expect(story.sounds).toEqual([]);
+    story.h.releaseWords({ resize: wait });
+    await flushMicrotasks(20);
+    let advanced = 0;
+    for (let ms = 0; ms < 4_000 && advanced === 0; ms += 10) {
+      if (line.shouldContinue() === 1) {
+        advanced = ms;
+      }
+      story.clock.now += 10;
+      (line as any)._onTick?.(10);
+      (line as any)._elapsedMS += 10;
+      await flushMicrotasks(4);
+    }
+    return { ...story, advanced };
+  };
+
+  test("a first answer 200 ms later moves its words, its sound, its [[animate]] and its automatic advance by 200 ms", async () => {
+    const at = await play(LINE, 0);
+    const later = await play(LINE, 200);
+    expect(at.h.startedTexts("dialogue").map((text) => text.at)).toEqual([BEAT_LEAD_MS]);
+    expect(later.h.startedTexts("dialogue").map((text) => text.at)).toEqual([BEAT_LEAD_MS + 200]);
+    expect(at.sounds).toEqual([BEAT_LEAD_MS]);
+    expect(later.sounds).toEqual([BEAT_LEAD_MS + 200]);
+    expect(imageTimes(at.h)).toEqual([BEAT_LEAD_MS]);
+    expect(imageTimes(later.h)).toEqual([BEAT_LEAD_MS + 200]);
+    expect(at.advanced).toBeGreaterThan(1_000);
+    expect(Math.abs(later.advanced - at.advanced - 200)).toBeLessThanOrEqual(10);
+  });
+
+  test("a picture part-way through the words keeps its distance from them", async () => {
+    const apart: number[] = [];
+    for (const wait of [0, 200]) {
+      const story = await started(SOURCE({ lines: "SAM: One.\nSAM: Look over [[show portrait HERO]] there." }));
+      await nextLine(story);
+      expect(imageTimes(story.h)).toEqual([]);
+      story.h.releaseWords({ resize: wait });
+      await flushMicrotasks(20);
+      const [words] = story.h.startedTexts("dialogue");
+      const [picture] = imageTimes(story.h);
+      expect(words?.at).toBe(story.clock.now + BEAT_LEAD_MS + wait);
+      apart.push(picture! - words!.at);
+    }
+    expect(apart[0]).toBeGreaterThan(200);
+    expect(apart[1]).toBeCloseTo(apart[0]!, 3);
+  });
+});
+
+describe("a click while a line's words wait (I-3801)", () => {
+  const LINES = "SAM: One.\nSAM: Two words.\nSAM: Three.";
+
+  test("shows the whole line, the next click moves on, and the page's answer changes nothing after that", async () => {
+    const story = await started(SOURCE({ lines: LINES }));
+    const { h } = story;
+    await nextLine(story);
+    expect(asked(h)).toHaveLength(1);
+    expect(h.startedTexts("dialogue")).toEqual([]);
+
+    await click(h);
+    expect(instantWrites(h, "dialogue")).toEqual(["Two words."]);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+
+    const sent = h.messages.length;
+    h.releaseWords({ resize: 300 });
+    await flushMicrotasks(20);
+    expect(wire(h.messages.slice(sent)).filter((m: any) => m?.method === "ui/write-text")).toEqual([]);
+    expect(instantWrites(h, "dialogue")).toEqual(["Two words."]);
+
+    h.reset();
+    await click(h);
+    await flushMicrotasks(20);
+    expect(h.heldWords()).toHaveLength(1);
+    await finish(story);
+    expect(h.startedTexts("dialogue").map(({ text }) => text)).toEqual(["Three."]);
+  });
+
+  test("a line whose question the page answers with an error starts with its words", async () => {
+    const story = await started(SOURCE({ lines: LINES }));
+    const { h } = story;
+    await nextLine(story);
+    const [request] = h.heldWords();
+    h.game.connection.receive({ jsonrpc: "2.0", id: request.id, method: request.method, error: { code: -1, message: "gone" } } as any);
+    await flushMicrotasks(20);
+    expect(h.startedTexts("dialogue").map(({ text }) => text)).toEqual(["Two words."]);
+  });
+
+  test("a game saved while its words wait loads with the line whole", async () => {
+    const source = SOURCE({ lines: LINES });
+    const story = await started(source);
+    await nextLine(story);
+    expect(asked(story.h)).toHaveLength(1);
+    const save = story.h.game.checkpointJson(story.h.game.newestCheckpoint())!;
+    const loaded = await ready(source, undefined, save);
+    await flushMicrotasks(20);
+    expect(asked(loaded.h)).toEqual([]);
+    await clickToContinue(loaded.h);
+    expect(loaded.h.game.module.ui.findIds("dialogue")).toHaveLength(1);
+  });
+});
+
+describe("a text in a stream entry that arrives after the others have moved (I-3801)", () => {
+  const THREAD = (typewriter: string) => `define config.ui {
+  layouts_initial = { }
+}
+
+override typewriter.dialogue {
+  ${typewriter}
+}
+
+define style.bubble {
+  transition = "opacity 300ms, layout 300ms"
+  (@initial) { opacity = 0 }
+}
+
+layout phone {
+  stream.thread #advance=auto #pause=0.5s {
+    template.dialogue.bubble { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  SAM: One.
+  SAM: Two.
+  SAM: Three.
+end
+`;
+
+  const shown = ({ h }: Story) => (coordinator(h)._instructions?.text?.["dialogue"] ?? []).map((event: { text: string }) => event.text).join("");
+
+  const until = async (story: Story, reached: () => boolean) => {
+    for (let i = 0; i < 400 && !reached(); i += 1) {
+      await step(story, 10);
+    }
+    expect(reached()).toBe(true);
+  };
+
+  const sliding = async (typewriter: string) => {
+    const story = await ready(THREAD(typewriter), undefined, undefined, true);
+    story.h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 400 && shown(story) !== "Two."; i += 1) {
+      story.h.releaseLayout();
+      story.h.releaseWords();
+      await step(story, 10);
+    }
+    expect(shown(story)).toBe("Two.");
+    await until(story, () => story.h.heldLayout().length > 0);
+    return story;
+  };
+
+  test("starts as the entry starts to arrive, and the line's automatic advance counts from there", async () => {
+    const story = await sliding("letter_pause = 0.02");
+    const { h, clock } = story;
+    const texts = () => h.startedTexts().filter(({ text }) => text === "Two.");
+    await step(story, 700);
+    expect(texts()).toEqual([]);
+    expect(shown(story)).toBe("Two.");
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    expect(texts().map(({ at }) => at)).toEqual([clock.now + BEAT_LEAD_MS]);
+    const from = clock.now;
+    await until(story, () => shown(story) === "Three.");
+    expect(clock.now - from).toBeGreaterThanOrEqual(500);
+  });
+
+  test("that shows all at once does not let the line move on before the entry has shown", async () => {
+    const story = await sliding("letter_pause = 0");
+    await step(story, 700);
+    expect(shown(story)).toBe("Two.");
+    story.h.releaseLayout();
+    await flushMicrotasks(20);
+    const from = story.clock.now;
+    await until(story, () => shown(story) === "Three.");
+    expect(story.clock.now - from).toBeGreaterThanOrEqual(490);
+    expect(story.clock.now - from).toBeLessThan(700);
+  });
+});
+
+describe("a chat line that comes on screen after the words' start has moved (I-3801)", () => {
+  const LOG = `layout log {
+  stream.history {
+    template.dialogue.said { text }
+  }
+}
+
+`;
+
+  test.each([0, 200])("types on the line's own letters and beeps, where the words waited %d ms", async (wait) => {
+    const lines = "[[open log]] SAM: One.\nSAM: Hello there.";
+    const story = await started(LOG + SOURCE({ typewriter: "letter_pause = 0.05", lines }));
+    const { h, sounds, clock } = story;
+    await nextLine(story);
+    const from = clock.now + BEAT_LEAD_MS + wait;
+    h.releaseWords({ resize: wait });
+    await flushMicrotasks(20);
+    expect(h.startedTexts("dialogue").map(({ at }) => at)).toEqual([from]);
+    for (let i = 0; i < 25; i += 1) {
+      await step(story, 10);
+    }
+    const { ui } = h.game.module;
+    void ui.closeLayout("log");
+    await flushMicrotasks(40);
+    h.reset();
+    void ui.openLayout("log");
+    await flushMicrotasks(40);
+    expect(h.startedTexts().filter(({ text }) => text === "Hello there.").map(({ at }) => at)).toEqual([from]);
+    expect(sounds.at(0)).toBe(from);
+  });
+});
+
+describe("the element a text's box ends at (I-3801)", () => {
+  const HOSTS = `define config.ui {
+  layouts_initial = { }
+}
+
+define style.box {
+  transition = "layout 300ms"
+}
+
+define style.handset {
+  transition = "layout 300ms"
+}
+
+define style.sheet {
+  transition = "layout 300ms"
+}
+
+screen page {
+  margin {
+    slot
+  }
+}
+
+layout phone in page {
+  handset { slot }
+}
+
+layout tablet {
+  sheet { slot }
+}
+
+layout talk {
+  dialogue #clear { text }
+}
+
+layout plain {
+  box { action #clear { text } }
+}
+`;
+
+  const story = (lines: string) => `${HOSTS}
+scene start
+${lines
+  .trim()
+  .split("\n")
+  .map((line) => `  ${line.trim()}`)
+  .join("\n")}
+end
+`;
+
+  const LISTS: SlotLists = { phone: ["talk"], tablet: ["talk"] };
+
+  const roots = (h: UIHarness) => {
+    const mounted = (h.game.module.ui as any)._mountedLayouts;
+    return {
+      page: mounted.frame("page")?.element.id as string | undefined,
+      showing: (key: string) => mounted.get(key)?.element.id as string | undefined,
+    };
+  };
+
+  test("is its layout's when it is shown in no screen", async () => {
+    const { h } = await started(story("[[open plain]] Hello there."));
+    const [text] = asked(h);
+    expect(text?.until).toEqual([roots(h).showing("plain")]);
+  });
+
+  test("is the screen's for a layout inside another", async () => {
+    const { h } = await started(story("[[open phone to talk]] SAM: Hello there."), LISTS);
+    const [text] = asked(h);
+    expect(roots(h).page).toBeDefined();
+    expect(text?.until).toEqual([roots(h).page]);
+  });
+
+  test("is that of each copy where one layout is shown in two places", async () => {
+    const { h } = await started(story("[[open phone to talk]] [[open tablet to talk]] SAM: Hello there."), LISTS);
+    const texts = asked(h);
+    const { page, showing } = roots(h);
+    expect(showing("tablet")).toBeDefined();
+    expect(texts.flatMap(({ elements }) => elements).sort()).toEqual([...h.game.module.ui.findIds("dialogue")].sort());
+    expect(texts.flatMap(({ elements }) => elements)).toHaveLength(2);
+    expect([...new Set(texts.flatMap(({ until }) => until))].sort()).toEqual([page, showing("tablet")].sort());
+  });
+});

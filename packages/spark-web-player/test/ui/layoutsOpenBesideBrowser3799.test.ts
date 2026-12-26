@@ -547,8 +547,8 @@ end
     });
   }, 120_000);
 
-  test("a click while both layouts move leaves the new one alone at its place", async () => {
-    await inPage(MENU("[[open menu to settings using fade over 2s]] <speed=0>Now."), async (page) => {
+  test("a click while both layouts move and the line types leaves the new one alone at its place", async () => {
+    await inPage(MENU("[[open menu to settings using fade over 2s]] The settings are open now, and this line is still typing."), async (page) => {
       const moving = await call<Moment[]>(page, "press", [".paused", ".chosen"], 300);
       expect(moving.at(-1)!.seen[".paused"]).toHaveLength(1);
       const cut = await call<Moment[]>(page, "press", [".paused", ".chosen"], 100);
@@ -556,7 +556,7 @@ end
       expect(cut.at(-1)!.seen[".chosen"]).toMatchObject([{ shown: 1, leaving: false }]);
       expect(await call(page, "marked")).toBe(0);
     });
-    await inPage(BUILTIN({ lines: TO_NARRATION, leave: "3s", arrive: "3s" }), async (page) => {
+    await inPage(BUILTIN({ lines: TO_NARRATION.replace(NARRATION, NARRATION.replace("<speed=0>", "")), leave: "3s", arrive: "3s" }), async (page) => {
       await call(page, "press", [], 300);
       const cut = await call<Moment[]>(page, "press", [".dialogue", ".action"], 100);
       expect(cut.at(-1)!.seen[".dialogue"]).toEqual([]);

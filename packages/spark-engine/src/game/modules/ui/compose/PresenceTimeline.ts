@@ -180,18 +180,16 @@ export class PresenceTimeline {
     return (
       this._inlineResize ||
       this._styleBends.moving ||
-      elements.some((element) => this.looksOf(this.presenceScope(element)).resize)
+      elements.some((element) => this.rootsAround(element).some((root) => this.looksOf(this._presenceRoots.get(root)!).resize))
     );
   }
 
   boxEnd(element: Element): Element {
-    let end = element;
-    for (let node: Element | null = element; node; node = node.parent) {
-      if (this.isRoot(node)) {
-        end = node;
-      }
-    }
-    return end;
+    return this.rootsAround(element).at(-1) ?? element;
+  }
+
+  protected rootsAround(element: Element | null): Element[] {
+    return element ? [...(this.isRoot(element) ? [element] : []), ...this.rootsAround(element.parent)] : [];
   }
 
   transitionsLayout(): boolean {

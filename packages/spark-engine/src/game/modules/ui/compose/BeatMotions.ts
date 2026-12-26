@@ -355,10 +355,17 @@ export class BeatMotions {
 
   protected async playOut(beat: BeatWait): Promise<void> {
     let anyMoved = false;
-    let words = beat.waitsForMotion || beat.turns ? undefined : this.openWords(beat);
+    let enter = () => {};
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    let words = beat.waitsForMotion || beat.turns ? undefined : this.openWords(beat, entered);
     const left = new Set<OwnedMotion>();
     const play = async (phase: MotionPhase) => {
       const due = this.startPhase(beat, phase);
+      if (phase === "arrive") {
+        enter();
+      }
       if (phase === "leave") {
         for (const motion of due) {
           left.add(motion);
@@ -382,7 +389,7 @@ export class BeatMotions {
     const compose = (swap: boolean) => {
       const turned = this.composeRemovals(beat, swap);
       if (beat.turns) {
-        words = this.openWords(beat, turned);
+        words = this.openWords(beat, entered, turned);
       }
     };
     if (swaps) {
@@ -434,12 +441,15 @@ export class BeatMotions {
     this.closeWait(beat);
   }
 
-  protected async openWords(beat: BeatWait, turned?: Promise<unknown>): Promise<void> {
-    if (!turned && beat.asks.length === 0 && beat.held.length === 0) {
+  protected async openWords(beat: BeatWait, entered: Promise<void>, turned?: Promise<unknown>): Promise<void> {
+    if (!turned && !beat.entersInTurn && beat.asks.length === 0 && beat.held.length === 0) {
       this.startWords(beat, { line: beat.time, words: beat.time + beat.hold });
       return;
     }
     await turned;
+    if (beat.entersInTurn) {
+      await entered;
+    }
     const { asks } = beat;
     let answers: (WordStarts | undefined)[];
     do {
@@ -450,7 +460,7 @@ export class BeatMotions {
       return;
     }
     const typing = new Set(asks.flatMap(({ writes }, i) => (answers[i] ? writes : [])));
-    const late = asks.length === 0 || answers.includes(undefined) ? this.leadTime() : undefined;
+    const late = beat.entersInTurn || asks.length === 0 || answers.includes(undefined) ? this.leadTime() : undefined;
     this.releaseHeld(beat, this.clockFrom(beat, answers, late), typing);
   }
 
