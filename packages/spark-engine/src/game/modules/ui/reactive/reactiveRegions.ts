@@ -5,6 +5,7 @@ import type {
   ForNode,
   IfNode,
   MatchNode,
+  SlotNode,
   StreamNode,
 } from "@impower/sparkdown/src/compiler/types";
 import type { Element } from "../classes/helpers/Element";
@@ -74,7 +75,7 @@ export type SlotMap = Map<
   {
     children: BodyNode[];
     scope: ReactiveScope;
-    host?: (region: SlotRegion) => void;
+    host?: (region: SlotRegion, node: SlotNode) => void;
   }
 >;
 

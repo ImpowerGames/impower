@@ -1,6 +1,7 @@
 import { holdsMenuOption } from "../../syntax/alternators";
 import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
+import { BETWEEN_STATEMENTS } from "../../syntax/storyBlocks";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -12,17 +13,6 @@ import { wrapInWeave } from "../weave/blockWrappers";
 import { makeSource } from "../weave/debugMetadata";
 
 const UNNECESSARY_TAG = 1;
-
-const IGNORABLE_SIBLINGS: ReadonlySet<string> = nodeNameSet([
-  "Newline",
-  "Whitespace",
-  "ExtraWhitespace",
-  "OptionalWhitespace",
-  "RequiredWhitespace",
-  "EndOfLine",
-  "Annotation",
-  "LuauComment",
-]);
 
 const REACHABLE_AGAIN_AT: ReadonlySet<string> = nodeNameSet([
   "LuauEndKeyword",
@@ -47,7 +37,7 @@ function findUnreachableRange(
   let last: SyntaxNode | null = null;
   while (cur) {
     if (REACHABLE_AGAIN_AT.has(cur.name) || holdsMenuOption(cur)) break;
-    if (!IGNORABLE_SIBLINGS.has(cur.name)) {
+    if (!BETWEEN_STATEMENTS.has(cur.name)) {
       if (!first) first = cur;
       last = cur;
     }

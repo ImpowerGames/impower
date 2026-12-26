@@ -261,13 +261,13 @@ describe("opening a layout inside its screen ([[open <screen> to <layout>]])", (
     await drive(h);
     await drive(h);
     expect(ui._mountedLayouts.has("main")).toBe(true);
-    expect(ui._mountedLayouts.has("hud")).toBe(true);
-    expect(ui._mountedLayouts.has("pause")).toBe(true);
+    expect(ui._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui._mountedLayouts.has("menu/pause")).toBe(true);
 
     await drive(h);
-    expect(ui._mountedLayouts.has("settings")).toBe(true);
-    expect(ui._mountedLayouts.has("pause")).toBe(false);
-    expect(ui._mountedLayouts.has("hud")).toBe(true);
+    expect(ui._mountedLayouts.has("menu/settings")).toBe(true);
+    expect(ui._mountedLayouts.has("menu/pause")).toBe(false);
+    expect(ui._mountedLayouts.has("overlay/hud")).toBe(true);
     expect(ui._mountedLayouts.has("main")).toBe(true);
     expect(h.snapshotFiltered("ui/destroy").length).toBeGreaterThan(0);
   });
@@ -281,9 +281,9 @@ describe("opening a layout inside its screen ([[open <screen> to <layout>]])", (
     await drive(h);
     await drive(h);
     await drive(h);
-    expect(ui._mountedLayouts.get("settings")?.screen).toBe("menu");
-    expect(ui._mountedLayouts.get("hud")?.screen).toBe("overlay");
-    expect(ui._mountedLayouts.get("main")?.screen).toBeUndefined();
+    expect(ui._mountedLayouts.get("menu/settings")?.path).toEqual(["menu", "settings"]);
+    expect(ui._mountedLayouts.get("overlay/hud")?.path).toEqual(["overlay", "hud"]);
+    expect(ui._mountedLayouts.get("main")?.path).toEqual(["main"]);
   });
 });
 
@@ -345,8 +345,8 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await drive(h1);
     await drive(h1);
     const ui1: any = h1.game.module.ui;
-    expect(ui1._mountedLayouts.has("hud")).toBe(true);
-    expect(ui1._mountedLayouts.has("pause")).toBe(true);
+    expect(ui1._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui1._mountedLayouts.has("menu/pause")).toBe(true);
     const cp = h1.game.save();
     expect(typeof cp).toBe("string");
 
@@ -358,8 +358,8 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await h2.ready;
     const ui2: any = h2.game.module.ui;
     expect(ui2._mountedLayouts.has("main")).toBe(true);
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(true);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
   });
 
   test("restore after an open inside a screen shows the opened layout, not the one it replaced", async () => {
@@ -379,9 +379,9 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     });
     await h2.ready;
     const ui2: any = h2.game.module.ui;
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("settings")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(false);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/settings")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(false);
   });
 
   test("UNCONNECTED route simulation records the open-set (real production scrub path)", async () => {
@@ -404,12 +404,12 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     });
     await h2.ready;
     const ui2: any = h2.game.module.ui;
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(true);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
     await h2.preview(27);
     await flushMicrotasks(10);
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("settings")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(false);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/settings")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(false);
   });
 });

@@ -1785,17 +1785,25 @@ export class ChunkStore {
     }
     const chunkAt = (entry: number) => build.chunkOf.get(list[entry]!);
     const lineAt = (entry: number) => list[entry]!.firstLine - firstLine;
-    const same = (entry: number, oldEntry: number, delta: number) =>
-      chunkAt(entry) === old.chunks[oldEntry] &&
-      lineAt(entry) === old.lineStarts[oldEntry]! + delta;
-    if (head > 0 && !(same(0, 0, 0) && same(head - 1, head - 1, 0))) {
+    const same = (from: number, oldFrom: number, length: number, delta: number) => {
+      for (let i = 0; i < length; i += 1) {
+        if (
+          lineAt(from + i) !== old.lineStarts[oldFrom + i]! + delta ||
+          chunkAt(from + i) !== old.chunks[oldFrom + i]
+        ) {
+          return false;
+        }
+      }
+      return true;
+    };
+    if (!same(0, 0, head, 0)) {
       return undefined;
     }
     let delta = 0;
     if (tail > 0) {
       const oldFrom = oldCount - tail;
       delta = lineAt(count - tail) - old.lineStarts[oldFrom]!;
-      if (!(same(count - tail, oldFrom, delta) && same(count - 1, oldCount - 1, delta))) {
+      if (!same(count - tail, oldFrom, tail, delta)) {
         return undefined;
       }
     }

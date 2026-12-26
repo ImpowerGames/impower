@@ -3,6 +3,7 @@ import { identifierAt, statementSource } from "../weave/debugMetadata";
 import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
+  BETWEEN_STATEMENTS,
   type ChoiceText,
   choiceTextMarkerKind,
   choiceTextMarkers,
@@ -49,7 +50,7 @@ import {
 import { readCueNode } from "../display/cueSource";
 import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
-import { recordAlternatorSource } from "../memo/statementShape";
+import { recordAlternatorSource, recordEndsFlow } from "../memo/statementShape";
 import { wrapInWeave } from "../weave/blockWrappers";
 
 function isInsideChoose(node: SyntaxNode): boolean {
@@ -210,6 +211,7 @@ export function lowerChoice(
 
   const divertNode = getDescendent("Divert", nodeRef.node);
   const endsFlow = !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
+  recordEndsFlow(ctx, endsFlow);
   const hasVisibleText =
     startContent.content.length > 0 ||
     choiceOnlyContent.content.length > 0 ||
@@ -523,20 +525,9 @@ function collectTrailingWhitespace(
 }
 
 
-const CHOICE_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
-  "Newline",
-  "Whitespace",
-  "ExtraWhitespace",
-  "OptionalWhitespace",
-  "RequiredWhitespace",
-  "EndOfLine",
-  "LuauComment",
-  "Annotation",
-]);
-
 function nextSignificantSiblingIsTerminator(choiceNode: SyntaxNode): boolean {
   let cur = nodeAfter(choiceNode);
-  while (cur && CHOICE_BODY_SKIP.has(cur.name)) {
+  while (cur && BETWEEN_STATEMENTS.has(cur.name)) {
     cur = nodeAfter(cur);
   }
   return cur?.name === "DoneStatement" || cur?.name === "FinStatement";
