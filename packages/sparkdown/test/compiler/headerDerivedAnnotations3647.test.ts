@@ -237,6 +237,19 @@ describe("annotations that take their meaning from a header above them (I-3647)"
     expect(work(120)).toEqual(short);
   });
 
+  it("are validated once when the kind changes below another statement", () => {
+    const script = `const x = 1\ndefine --[[ a ]] character.mara {\n${lines(60, (i) => `  prop_${i} = "blue"`)}\n}\n`;
+    const registry = open(script);
+    let text = script;
+    const again = nodesEntered(ValidationAnnotator, () => {
+      text = edit(registry, script, ...spanOf(script, "character"), "style");
+    });
+    const cold = nodesEntered(ValidationAnnotator, () => open(text));
+    expect(again).toBeGreaterThan(cold / 2);
+    expect(again).toBeLessThan(cold * 1.5);
+    expectSameAsCold(registry, text);
+  });
+
   it.each([1, 2, 3, 4, 5, 6])("match a cold read over edits of header and key lines (seed %i)", (seed) => {
     let state = (seed * 7919) >>> 0;
     const pick = (count: number) => {

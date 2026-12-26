@@ -133,7 +133,7 @@ export interface SparkdownAnnotators {
 
 const READS_HEADER_PATH: readonly (keyof SparkdownAnnotators)[] = ["references"];
 
-const READS_HEADER_KIND: readonly (keyof SparkdownAnnotators)[] = ["colors", "semantics", "validations"];
+const READS_HEADER_KIND: readonly (keyof SparkdownAnnotators)[] = ["colors", "semantics"];
 
 export interface SparkdownCombinedAnnotatorSnapshot {
   annotators: Map<string, SparkdownAnnotatorSnapshot>;
@@ -324,9 +324,10 @@ export class SparkdownCombinedAnnotator {
     text: Text,
     editStart: number,
     windowTo: number | undefined,
+    headersTo: number | undefined,
   ): void {
     let changedFrom = editStart;
-    let changedTo = windowTo;
+    let changedTo = headersTo;
     for (const island of this.current.validations.changedCutIslands()) {
       changedFrom = Math.min(changedFrom, island.from);
       if (changedTo != null) changedTo = Math.max(changedTo, island.to);
@@ -417,9 +418,9 @@ export class SparkdownCombinedAnnotator {
     }
     this.reannotate(tree, editStart, windowTo, annotate, changeDesc);
     this.current.compilations.settle();
-    const validateTo = this.reannotateUnderHeaders(before, { tree, text }, editStart, windowTo, annotate);
+    const headersTo = this.reannotateUnderHeaders(before, { tree, text }, editStart, windowTo, annotate);
     if (!annotate || annotate.has("validations")) {
-      this.reannotateValidationWindow(tree, text, editStart, validateTo);
+      this.reannotateValidationWindow(tree, text, editStart, windowTo, headersTo);
     }
     if (runsCompilations) {
       this.relowerStaleCompilations(tree);
