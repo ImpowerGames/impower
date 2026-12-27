@@ -4,9 +4,8 @@ import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/E
 import {
   ObjectExpression,
   ObjectExpressionEntry,
-  type ObjectExpressionKey,
+  writtenKeyText,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
-import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { ClearedKeys, OwnValues } from "../../types/definitionTypes";
@@ -14,16 +13,12 @@ import { type DefineProperty, isMapTable } from "./defineScalars";
 
 const isFields = (expr: Expression): expr is ObjectExpression => expr instanceof ObjectExpression && isMapTable(expr);
 
-const keyText = (key: ObjectExpressionKey): string | null => {
-  if (typeof key === "string" || typeof key === "number") return String(key);
-  return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
-};
-
 function withoutNil(table: ObjectExpression): ObjectExpression {
   let isChanged = false;
+  const cleared = new Set<string | null>(table.writtenFields?.cleared);
   const entries = table.entries.flatMap((entry) => {
     const { key, value } = entry;
-    if (value instanceof NullExpression) {
+    if (value instanceof NullExpression || cleared.has(writtenKeyText(key))) {
       isChanged = true;
       return [];
     }
@@ -67,7 +62,7 @@ export function markCleared(entries: readonly ObjectExpressionEntry[]): boolean 
 export function clearedKeys(entries: readonly ObjectExpressionEntry[]): ClearedKeys {
   const cleared: ClearedKeys = {};
   for (const { key, value } of entries) {
-    const name = keyText(key);
+    const name = writtenKeyText(key);
     if (name === null) continue;
     if (value instanceof NullExpression) setStructField(cleared, name, true);
     else if (isFields(value)) {
@@ -83,7 +78,7 @@ function ownValue(expr: Expression): OwnValues {
   if (!isFields(expr)) return true;
   const fields: OwnValues = {};
   for (const { key, value } of expr.entries) {
-    const name = keyText(key);
+    const name = writtenKeyText(key);
     if (name === null) return true;
     setStructField(fields, name, ownValue(value));
   }

@@ -5,7 +5,6 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import {
   AstExpr,
-  AstExprConstantNumber,
   AstExprError,
   AstExprConstantString,
   AstExprTable,
@@ -20,6 +19,7 @@ import { nodeWithin, offsetAt, rangeOf, type LuauSource } from "../luau/luauAst"
 import { reportValueInVain } from "../luau/lineContinuation";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
 import { asOneValue, lowerExpression } from "./lowerExpression";
+import { staticNumberKey } from "./literalNumbers";
 
 export function lowerTable(
   table: AstExprTable,
@@ -70,9 +70,8 @@ export function lowerTable(
 const ASSIGNMENT_OPERATION = nodeNameSet(["LuauAssignmentOperation"]);
 
 function staticKey(key: AstExpr, ctx: LowerContext): string | number | null {
-  if (key instanceof AstExprConstantNumber) {
-    return key.malformed || Number.isNaN(key.value) ? null : key.value;
-  }
+  const number = staticNumberKey(key);
+  if (number !== null) return number;
   if (!(key instanceof AstExprConstantString)) return null;
   const range = rangeOf(key.location, ctx);
   const value = stringLiteralBytes(
