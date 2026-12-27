@@ -748,6 +748,8 @@
     "test/ui/voiceClipSpeech2113.test.ts": 2.5,
     "test/ui/whenUnseen2845.test.ts": 8.2,
     "test/ui/whenUnseenChain2845.test.ts": 13.1,
+    "test/ui/wordsWaitBoxBrowser3801.test.ts": 145.5,
+    "test/ui/wordsWaitBrowser3801.test.ts": 141.4,
     "test/unansweredPreviewDisplay.test.ts": 1.6,
     "test/utils/profile.test.ts": 2.5,
     "test/worker/autoPlayBeats2257.test.ts": 52,

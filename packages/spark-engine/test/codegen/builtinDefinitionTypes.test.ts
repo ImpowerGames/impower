@@ -162,6 +162,7 @@ const WORDS_OF_A_STRING = {
   ],
   "a browser takes more than the listed words, such as `550`, `100 900` and `oblique 10deg`": ["font.font_style", "font.font_weight"],
   "the text is the author's": ["typewriter.prefix", "typewriter.suffix"],
+  "the built-in typewriter leaves the property out, so it has no type to compare with the words": ["typewriter.start_after"],
 };
 
 const engine = readEngineTypes();
