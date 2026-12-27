@@ -279,7 +279,7 @@ end
 
 Both the web editor and VS Code assist while writing text directives and typewriter pairs:
 
-- **Element completion:** After `(write ` or `(erase `, the editor offers every element name declared by your project's layouts, screens and components, together with the layout that declares it. Names that belong only to a style class are omitted, and no element list is offered after `\(` or inside a backtick span.
+- **Element completion:** After `(write ` or `(erase `, the editor offers every element name declared by your project's layouts and components, together with the layout that declares it. Names that belong only to a style class are omitted, and no element list is offered after `\(` or inside a backtick span.
 - **Directive and target hover:** Hovering `write` or `erase` explains that the directive adds no click and uses the typewriter named after its target. Hovering a target element name shows the layout that declares it.
 - **Bare and cue parenthetical hover:** Hovering a bare `(text)` shows which `fallbacks.text` target it uses and whether that target is written to a declared element or typed where written. Hovering a speaker cue's `(text)` shows the same for `fallbacks.text_cue`.
 - **Fallback and typewriter field hover:** Hovering `text` or `text_cue` inside `override config.interpreter { fallbacks = { ... } }`, or `prefix` or `suffix` inside a `typewriter` definition, explains what each field sets.

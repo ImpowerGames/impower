@@ -116,12 +116,12 @@ end
 
 describe("a screen's elements are layers a directive can name", () => {
   test("hiding an element that only a screen's body holds is not reported missing", () => {
-    const { diagnostics } = compile(`screen menu {
+    const { diagnostics } = compile(`layout menu {
   weather_overlay
-  slot
+  slot { home }
 }
 
-layout home in menu {
+layout home {
   home_page
 }
 

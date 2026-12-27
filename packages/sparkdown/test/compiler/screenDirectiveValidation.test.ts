@@ -74,12 +74,13 @@ describe("layout lifecycle directive validation ([[open/close LAYOUT]])", () => 
   });
 });
 
-const MENU = `screen menu {
+const MENU = `layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 `;
@@ -115,6 +116,7 @@ describe("directive validation of a layout opened inside its screen ([[open SCRE
 
   test("a layout that shows no other layout, named before `to`, is reported", () => {
     expect(diagnosticsFor(MENU + inStart("[[open pause to settings]]"))).toEqual([
+      "`pause` shows inside `menu`: open it by its path, as `[[open menu to pause]]`",
       "`pause` does not list `settings` in its slot",
     ]);
   });

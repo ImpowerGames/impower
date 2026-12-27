@@ -98,7 +98,7 @@ layout hud {
 component card(title) {
   --[[ note ]] other
 }
-screen menu {
+layout menu {
 --[[ note ]] extra
 }
 define animation.fade {

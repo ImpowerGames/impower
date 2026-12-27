@@ -18,7 +18,7 @@ scene start
 end
 `;
 
-export const SCREEN_ONLY = `screen menu {
+export const SCREEN_ONLY = `layout menu {
   caption #clear {
     text
   }
