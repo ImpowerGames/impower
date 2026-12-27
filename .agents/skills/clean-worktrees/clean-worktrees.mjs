@@ -20,6 +20,7 @@ const isUnder = (child, parent) => {
   const rel = path.relative(norm(parent), norm(child));
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 };
+const isInside = (p, dir) => samePath(p, dir) || isUnder(p, dir);
 const n = (count, noun, plural = `${noun}s`) => `${count} ${count === 1 ? noun : plural}`;
 
 export function pidAlive(pid, kill = process.kill) {
@@ -472,22 +473,63 @@ function recordReason(gitDir, p, deps) {
   return `its .git names the record of another worktree of this repository, ${recorded}, so that one's directory is here now; move it back there by hand`;
 }
 
-function gitDirOf(p, deps) {
+function leadsOut(p, dir, deps) {
   try {
-    return gitDirNamedIn(p, deps);
-  } catch (err) {
-    if (err.code !== "EISDIR") throw err;
-    return path.join(p, ".git");
+    return !isInside(physicalPath(p, deps), physicalPath(dir, deps));
+  } catch {
+    return true;
   }
 }
 
-function isOutside(p, dir, deps) {
-  if (isGone(p, deps)) return false;
-  const [physical, top] = [physicalPath(p, deps), physicalPath(dir, deps)];
-  return !samePath(physical, top) && !isUnder(physical, top);
+function coreSettings(gitDir, deps) {
+  const found = { worktree: [], bare: [] };
+  for (const name of ["config", "config.worktree"]) {
+    let text;
+    try {
+      text = (deps.readFile ?? liveDeps.readFile)(path.join(gitDir, name));
+    } catch (err) {
+      if (["ENOENT", "ENOTDIR"].includes(err.code)) continue;
+      throw err;
+    }
+    let section = "";
+    for (const line of text.split(/\r?\n/)) {
+      const [, header, rest] = /^\s*(?:\[([^\]]*)\])?\s*(.*)$/.exec(line);
+      if (header !== undefined) section = header.trim().toLowerCase();
+      const m = section === "core" ? /^(worktree|bare)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|(.*?)\s*(?:[#;].*)?$)/i.exec(rest) : null;
+      if (m) found[m[1].toLowerCase()].push((m[2] ?? m[3]).replace(/\\(.)/g, "$1"));
+    }
+  }
+  return found;
+}
+
+function isNamedIn(dir, gitDir, deps) {
+  const pending = [dir];
+  while (pending.length) {
+    const at = pending.pop();
+    for (const entry of (deps.readEntries ?? liveDeps.readEntries)(at)) {
+      if (entry.isDirectory()) pending.push(path.join(at, entry.name));
+      else if (entry.name.toLowerCase() === ".git" && entry.isFile()) {
+        const named = /^gitdir:\s*(.+?)\s*$/m.exec((deps.readFile ?? liveDeps.readFile)(path.join(at, entry.name)))?.[1];
+        if (named && samePath(physicalPath(path.resolve(at, named), deps), physicalPath(gitDir, deps))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function checkoutOutside(gitDir, dir, deps) {
+  const { worktree, bare } = coreSettings(gitDir, deps);
+  const checkouts = worktree.map((p) => path.resolve(gitDir, p));
+  const outside = checkouts.find((p) => leadsOut(p, dir, deps));
+  if (outside) return `${outside} is outside`;
+  const isBare = !bare.length || ["true", "yes", "on", "1"].includes(bare.at(-1).toLowerCase());
+  if (checkouts.length || isBare || path.basename(gitDir).toLowerCase() === ".git") return null;
+  return isNamedIn(dir, gitDir, deps) ? null : "is nowhere in";
 }
 
 function linkedOutside(store, abs, deps) {
+  const checkout = checkoutOutside(store, abs, deps);
+  if (checkout) return `whose checkout ${checkout} it and would lose its commits; left for a person`;
   const records = path.join(store, "worktrees");
   const absent = (err) => ["ENOENT", "ENOTDIR"].includes(err.code);
   const names = deps.listDirs(records, (err) => {
@@ -501,8 +543,8 @@ function linkedOutside(store, abs, deps) {
       if (absent(err)) continue;
       throw err;
     }
-    const away = isGone(linked, deps) && !isUnder(linked, abs) && deps.exists(path.join(records, name, "locked"));
-    if (away || isOutside(linked, abs, deps)) return linked;
+    const needed = !isGone(linked, deps) || deps.exists(path.join(records, name, "locked"));
+    if (needed && leadsOut(linked, abs, deps)) return `whose worktree ${linked} is outside it and would lose its commits; remove that worktree first`;
   }
   return null;
 }
@@ -510,22 +552,21 @@ function linkedOutside(store, abs, deps) {
 function repoReason(abs, scan, ctx, deps, { any = false } = {}) {
   const records = recordsOf(ctx);
   for (const p of scan.repos ?? []) {
-    const what = samePath(p, abs) ? "it is" : `it holds ${p},`;
     if (any) return `it holds a .git at ${p}, so whether a repository or worktree there has uncommitted changes cannot be told; check it by hand, then delete it by hand`;
     try {
-      const gitDir = gitDirOf(p, deps);
-      if (gitDir && isRecordOf(gitDir, records, deps)) return `${what} a worktree of this repository that git does not list there, moved or copied there by hand; move it out by hand first`;
+      const gitDir = gitDirNamedIn(p, deps);
+      if (gitDir && isRecordOf(gitDir, records, deps)) return `it holds ${p}, a worktree of this repository that git does not list there, moved or copied there by hand; move it out by hand first`;
       if (gitDir && isInRecords(gitDir, records, deps)) return `it holds the submodule ${p}, and git removes no worktree that has one; left for a person`;
-      if (gitDir && isOutside(gitDir, abs, deps)) return `${what} a worktree of another repository (its .git names ${gitDir}); move it out by hand first`;
+      if (gitDir && !isGone(gitDir, deps) && leadsOut(gitDir, abs, deps)) return `it holds ${p}, a worktree of another repository (its .git names ${gitDir}); move it out by hand first`;
     } catch (err) {
-      if (!["ENOENT", "ENOTDIR"].includes(err.code)) return `whether ${p} inside it is a worktree of this repository could not be read (${err.code ?? err.message}); left for a person`;
+      if (!["ENOENT", "ENOTDIR", "EISDIR"].includes(err.code)) return `whether ${p} inside it is a worktree of this repository could not be read (${err.code ?? err.message}); left for a person`;
     }
   }
   for (const store of scan.stores ?? []) {
     if (any) return `it holds a repository at ${store}, so whether that one has commits no other has cannot be told; check it by hand, then delete it by hand`;
     try {
       const linked = linkedOutside(store, abs, deps);
-      if (linked) return `it holds the repository ${store}, whose worktree ${linked} is outside it and would lose its commits; remove that worktree first`;
+      if (linked) return `it holds the repository ${store}, ${linked}`;
     } catch (err) {
       return `whether the repository ${store} inside it has a worktree outside it could not be read (${err.code ?? err.message}); left for a person`;
     }
@@ -1496,18 +1537,26 @@ export function checkoutSpellings(p) {
   return [...out];
 }
 
-function holdingReason(dir, scan, ctx, deps, inventory = ctx.nestingInventory ?? worktreeInventory(ctx, deps)) {
-  if (!scan) return "it could not be read, so whether it holds a worktree cannot be told";
-  if (scan.unreadable.length) return `${unreadIn(scan, dir)}, so whether it holds a worktree cannot be told; left for a person`;
-  const nesting = nestingOf(dir, inventory, deps);
+const nestingIn = (dir, ctx, deps, fresh) => nestingOf(dir, (fresh ? null : ctx.nestingInventory) ?? worktreeInventory(ctx, deps), deps);
+
+function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps, fresh)) {
+  if (nesting.unknown) return heldReason(nesting);
   if (nesting.self) return "it is itself a worktree git lists, and its own row says what becomes of it";
-  const goesFirst = (p) => (ctx.goingFirst ?? []).some((r) => samePath(p, r.entry.path) || (r.physical && samePath(physicalPath(p, deps), r.physical)));
-  return heldReason(nesting) ?? repoReason(dir, { ...scan, repos: [dir, ...scan.repos].filter((p) => !goesFirst(p)) }, ctx, deps);
+  const has = (name) => !isGone(path.join(dir, name), deps);
+  return has(".git") || ["HEAD", "objects", "refs"].every(has) ? "it is itself a repository or a worktree of one, so whether that has work no other copy has cannot be told; left for a person" : null;
 }
 
-function unlessHolding(verdict, dir, scan, ctx, deps, inventory) {
-  const holds = verdict.remove ? holdingReason(dir, scan, ctx, deps, inventory) : null;
-  return holds ? { remove: false, reason: holds } : verdict;
+function holdingReason(dir, scan, ctx, deps, fresh) {
+  if (!scan) return "it could not be read, so whether it holds a worktree cannot be told";
+  if (scan.unreadable.length) return `${unreadIn(scan, dir)}, so whether it holds a worktree cannot be told; left for a person`;
+  const nesting = nestingIn(dir, ctx, deps, fresh);
+  const stays = (p) => !(ctx.goingFirst ?? []).some((r) => isInside(p, r.entry.path) || (r.physical && isInside(physicalPath(p, deps), r.physical)));
+  return itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting) ?? repoReason(dir, { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) }, ctx, deps, { any: true });
+}
+
+function unless(verdict, reasonOf) {
+  const reason = verdict.remove ? reasonOf() : null;
+  return reason ? { remove: false, reason } : verdict;
 }
 
 export function driverDirKeeps(dir, deps, nowMs, processes) {
@@ -1636,7 +1685,7 @@ export async function cleanDriverDirs(ctx, deps, apply, record, rows) {
       why = recorded.keep;
     } else {
       const keep = driverDirKeeps(dir, deps, nowMs, ctx.processes);
-      const holds = keep.length ? null : holdingReason(dir, scan, ctx, deps);
+      const holds = keep.length ? null : holdingReason(dir, scan, ctx, deps, apply);
       if (holds) keep.push(holds);
       if (keep.length) {
         decision = apply ? "kept" : "keep";
@@ -1789,11 +1838,6 @@ export function embeddedRepoDependency(repo, kind, jobDir, deps) {
   const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
   const readFile = deps.readFile ?? liveDeps.readFile;
   const readEntries = deps.readEntries ?? liveDeps.readEntries;
-  const inside = (p, dir) => samePath(p, dir) || isUnder(p, dir);
-  const outside = (p) => {
-    try { return !inside(p, jobDir) || !inside(physicalPath(p, deps), physicalPath(jobDir, deps)); }
-    catch { return true; }
-  };
   if (kind === "file") {
     let text;
     try { text = readFile(path.join(repo, ".git")); }
@@ -1801,9 +1845,13 @@ export function embeddedRepoDependency(repo, kind, jobDir, deps) {
     const m = /^gitdir:\s*(.+?)\s*$/m.exec(text);
     if (!m) return "its .git file names no gitdir";
     const gitDir = path.resolve(repo, m[1]);
-    return outside(gitDir) ? `it is a worktree of a repository outside the job directory (${gitDir})` : null;
+    return leadsOut(gitDir, jobDir, deps) ? `it is a worktree of a repository outside the job directory (${gitDir})` : null;
   }
   const gitDir = kind === "dir" ? path.join(repo, ".git") : repo;
+  let checkout;
+  try { checkout = checkoutOutside(gitDir, jobDir, deps); }
+  catch (err) { return `where its checkout is could not be read (${why(err)})`; }
+  if (checkout) return `its checkout ${checkout} the job directory`;
   const worktrees = path.join(gitDir, "worktrees");
   let entries;
   try { entries = readEntries(worktrees); }
@@ -1815,7 +1863,7 @@ export function embeddedRepoDependency(repo, kind, jobDir, deps) {
     try { text = readFile(file); }
     catch (err) { return `its linked worktree record ${file} could not be read (${why(err)})`; }
     const linked = path.dirname(path.resolve(gitDir, text.trim()));
-    if (outside(linked)) return `its linked worktree ${linked} is outside the job directory`;
+    if (leadsOut(linked, jobDir, deps)) return `its linked worktree ${linked} is outside the job directory`;
   }
   return null;
 }
@@ -2191,7 +2239,7 @@ export async function cleanScratch(ctx, deps, apply, record) {
       const dir = path.join(g.root, name);
       const scan = await deps.scan(dir).catch(() => null);
       const size = scan?.bytes ?? null;
-      const verdict = unlessHolding(g.classify(dir, deps, ctx), dir, scan, ctx, deps);
+      const verdict = unless(g.classify(dir, deps, ctx), () => holdingReason(dir, scan, ctx, deps, apply));
       let decision = verdict.remove ? "remove" : "keep";
       let why = verdict.reason;
       if (verdict.remove) {
@@ -2351,9 +2399,10 @@ export function cleanRootFiles(ctx, deps, apply, record) {
   let failed = 0;
   let removable = 0;
   let bytes = 0;
+  const itself = itselfReason(ctx.root, ctx, deps, apply);
   for (const name of names) {
     const file = path.join(ctx.root, name);
-    const verdict = classifyRootFile(file, deps, ctx);
+    const verdict = unless(classifyRootFile(file, deps, ctx), () => itself && `the worktrees root cannot be cleaned: ${itself}`);
     let size = null;
     try { size = deps.lstat(file).size; } catch { size = null; }
     let decision = verdict.remove ? "remove" : "keep";
@@ -2431,10 +2480,6 @@ async function prefetchTicketStates(items, ctx, deps) {
 
 const DESKTOP_PROJECT = /^[0-9a-f]{16}$/;
 const SESSION_ARTIFACT = /^(writer|launch|resume)-(\d+)-/;
-const within = (child, parent) => {
-  const rel = path.relative(path.resolve(parent), path.resolve(child));
-  return rel === "" || (Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel));
-};
 const worktreesRootOf = (ctx) => ctx.root ?? path.join(path.dirname(ctx.mainRoot), `${path.basename(ctx.mainRoot)}.worktrees`);
 const isGone = (p, deps) => {
   try {
@@ -2447,8 +2492,8 @@ const isGone = (p, deps) => {
 function namesCheckout(worktree, ctx, deps) {
   if (typeof worktree !== "string" || !path.isAbsolute(worktree)) return false;
   const own = [ctx.mainRoot, worktreesRootOf(ctx)];
-  const around = [...own, ...(ctx.ownWorktrees ?? [])].filter((p) => within(worktree, p));
-  for (let at = path.resolve(worktree); around.some((p) => within(at, p)); at = path.dirname(at)) {
+  const around = [...own, ...(ctx.ownWorktrees ?? [])].filter((p) => isInside(worktree, p));
+  for (let at = path.resolve(worktree); around.some((p) => isInside(at, p)); at = path.dirname(at)) {
     if (!isGone(path.join(at, ".git"), deps)) return samePath(at, ctx.mainRoot) || gitLinkOf(at, ctx, deps).ours;
     if (path.dirname(at) === at) break;
   }
@@ -2509,7 +2554,7 @@ export function runPointers(ctx, deps) {
 }
 
 function pointerReason(dir, pointers) {
-  const named = pointers.records.filter((p) => within(p.record, dir));
+  const named = pointers.records.filter((p) => isInside(p.record, dir));
   if (named.length) return named.map((p) => `the coordinator pointer ${p.pointer} names its run record ${p.record}`).join("; ");
   if (pointers.unreadable.length) return `the coordinator pointer ${pointers.unreadable[0].pointer} could not be read (${pointers.unreadable[0].why}), so whether it names a run record here cannot be told`;
   return null;
@@ -2597,7 +2642,8 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
   let bytes = 0;
   let count = 0;
   let shownRoot = null;
-  const judge = (dir, layout, foreign, scan, inventory) => unlessHolding(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), dir, scan, ctx, deps, inventory);
+  const judge = (dir, layout, foreign, scan, fresh) => unless(classifyWriterArtifacts(dir, deps, ctx, layout, foreign), () => holdingReason(dir, scan, ctx, deps, fresh));
+  const judgeFiles = (item, verdicts, now, fresh) => unless(classifySessionFiles(item.scratch, verdicts, deps, now, item.layout), () => itselfReason(item.scratch, now, deps, fresh));
   const recheck = (classify) => () => {
     ctx.pointers = runPointers(ctx, deps);
     const again = classify();
@@ -2640,22 +2686,22 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
     for (const dir of item.dirs) {
       const scan = await deps.scan(dir).catch(() => null);
       const size = scan?.bytes ?? null;
-      const verdict = judge(dir, item.layout, foreign, scan);
+      const verdict = judge(dir, item.layout, foreign, scan, false);
       const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
-      const { decision, why } = await settle(dir, verdict, size, () => removeJobDir(dir, recheck(() => judge(dir, item.layout, foreignOf(), scan, worktreeInventory(ctx, deps)))));
+      const { decision, why } = await settle(dir, verdict, size, () => removeJobDir(dir, recheck(() => judge(dir, item.layout, foreignOf(), scan, true))));
       verdicts.push({ writer, remove: decision === "remove" || decision === "removed" });
       rows.push({ path: dir, decision, why, size });
       log(`${decision.padEnd(DECISION_WIDTH)}  ${path.relative(item.root, dir)}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
     }
     if (item.files.length) {
-      const verdict = classifySessionFiles(item.scratch, verdicts, deps, ctx, item.layout);
+      const verdict = judgeFiles(item, verdicts, ctx, false);
       let size = 0;
       for (const name of item.files) { try { size += deps.lstat(path.join(item.scratch, name)).size ?? 0; } catch {} }
       const label = path.join(path.relative(item.root, item.scratch), `(${n(item.files.length, "file")})`);
       const { decision, why } = await settle(item.scratch, verdict, size, () => {
         const fresh = { ...ctx, pointers: runPointers(ctx, deps), processes: deps.processes?.() ?? ctx.processes };
         const now = sessionArtifactDirs(item.scratch, deps).map((dir) => ({ ...classifyWriterArtifacts(dir, deps, fresh, item.layout, foreignOf()), writer: path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null }));
-        const again = classifySessionFiles(item.scratch, [...verdicts.filter((v) => v.writer && v.remove), ...now], deps, fresh, item.layout);
+        const again = judgeFiles(item, [...verdicts.filter((v) => v.writer && v.remove), ...now], fresh, true);
         if (!again.remove) throw new Refusal(again.reason);
         if (now.length) throw new Refusal("a directory is still in it at removal time, so its session's work is not finished");
         for (const name of item.files) deps.removeFile(path.join(item.scratch, name));

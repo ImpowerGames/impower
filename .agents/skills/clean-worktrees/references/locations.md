@@ -4,7 +4,7 @@ What clean-worktrees lists after the worktrees, and when each goes.
 
 ## A worktree inside one of these
 
-A driver directory, a redgreen snapshot, a test-suite run or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first), one moved or copied there by hand, a worktree of another repository, or the repository of a worktree elsewhere, as [classification](classification.md) describes. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
+A driver directory, a redgreen snapshot, a test-suite run or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first) or anything else with a `.git`, or a bare repository, whose work the run cannot judge: check it by hand, then delete it by hand. The loose files of a session's scratchpad and of the worktrees root stay while that directory is itself a worktree or a repository. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
 
 ## Web editor driver directories
 
