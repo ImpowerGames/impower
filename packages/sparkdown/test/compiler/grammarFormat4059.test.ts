@@ -68,6 +68,17 @@ repository:
     expect(await readBoth(grammar, "ab=12")).toEqual(["w", "w", "", "n", "n"]);
   });
 
+  test("`$self` in a list of rules stands for the rules a script starts on", async () => {
+    const grammar = build(String.raw`
+repository:
+  Root: { patterns: [Block, Word] }
+  Block: { name: b, begin: '[{]', patterns: [$self], end: '[}]' }
+  Word: { name: w, match: '[a-z]' }
+`);
+    expect(grammar.repository.Block.patterns).toEqual([{ include: "$self" }]);
+    expect(await readBoth(grammar, "a{b{c}}")).toEqual(["w", "b", "b w", "b b", "b b w", "b b", "b"]);
+  });
+
   test("the groups of an inserted pattern capture only where that pattern refers back to them", async () => {
     const grammar = build(String.raw`
 repository:

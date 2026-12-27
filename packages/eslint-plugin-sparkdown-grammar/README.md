@@ -1,8 +1,10 @@
 # `@impower/eslint-plugin-sparkdown-grammar`
 
 ESLint rules that enforce sparkdown-grammar YAML conventions over the
-grammar's two source files, `definitions/yaml/sparkdown.language-grammar.yaml`
-and `definitions/yaml/sparkdown-luau.language-grammar.yaml`. The rules surface
+grammar's sources: the topic files in `definitions/yaml/grammar/`, and
+`definitions/yaml/sparkdown.language-grammar.yaml` and
+`definitions/yaml/sparkdown-luau.language-grammar.yaml` for the topics that
+have not moved there. The rules surface
 mistakes _while authors are writing the grammar_, instead of at
 build time (or worse, at runtime in the editor).
 
@@ -35,6 +37,23 @@ pointer back to the rationale.
 
 The root `eslint.config.js` enables every rule at the level shown, which
 is also the plugin's `recommended` configuration.
+
+### Topic files
+
+A topic file is written in the short format (GRAMMAR.md §1.4). The rules
+read each of its rules as the build does: a `{{#Rule}}` stands for that
+rule's own pattern, a list for its alternatives, and `stopBefore` for the
+part of the end that takes nothing. So a rule that names `end:` above
+covers `stopBefore` too, and names in a `patterns:` list count as includes.
+
+- `no-handwritten-alternation` reports any `|` between alternatives, which a
+  topic file writes as a list, and a list of three or more alternatives that
+  are all words, which it writes as `words:`. A list that is right as it is,
+  since its words may follow a number directly, carries an
+  `# eslint-disable-next-line` comment.
+- `capturing-var-naming` and `prefix-matches-file` do not apply: a variable
+  there never captures, and a topic holds its story and its Luau rules together.
+- No topic file has a baseline. Every finding in one is an error.
 
 ### Writing a `# lookaround:` comment
 
@@ -98,22 +117,23 @@ rules and variables as the known-exception lists in
 The repo wires this plugin up automatically via the root
 `eslint.config.js`. Install the recommended VS Code extension
 (`dbaeumer.vscode-eslint`) and the rules show as squiggles in the
-YAML files. The configuration names the two sources in the plugin's
-`sparkdown-grammar` settings (`story` and `luau`), so a rule linting one
-file reads the other as well: an include, a `{{VAR}}` reference or a
-repeated fragment across the two counts, and each file reports only its
-own rules and variables. A file outside those settings is linted alone.
+YAML files. The configuration names the sources in the plugin's
+`sparkdown-grammar` settings (`story`, `luau` and the folder `topics`), so a
+rule linting one file reads the others as well: an include, a `{{VAR}}`
+reference or a repeated fragment across files counts, and each file reports
+only its own rules and variables. A file outside those settings is linted
+alone.
 
 To run from the command line:
 
 ```
-npx eslint --max-warnings 0 definitions/yaml/sparkdown.language-grammar.yaml definitions/yaml/sparkdown-luau.language-grammar.yaml
+npx eslint --max-warnings 0 definitions/yaml/sparkdown.language-grammar.yaml definitions/yaml/sparkdown-luau.language-grammar.yaml definitions/yaml/grammar/*.yaml
 ```
 
 The typecheck workflow (`.github/workflows/typecheck.yml`) runs that
 command on every pull request that changes `definitions/yaml/**`, so a
 warning fails CI as an error does. The same job runs the rule tests,
-`node --test packages/eslint-plugin-sparkdown-grammar/src/rules/*.test.ts`.
+`node --test packages/eslint-plugin-sparkdown-grammar/test/rules/*.test.ts`.
 
 ## Implementation notes
 

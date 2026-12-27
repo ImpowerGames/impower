@@ -31,6 +31,8 @@ export interface GrammarFormatResult {
 
 const SECTIONS = ["variables", "repository", "variants"] as const;
 
+const SELF = "$self";
+
 const KIND = { variables: "variable", repository: "rule", variants: "set" };
 
 const endPattern = (fields: Record<string, unknown>): PatternNode => {
@@ -67,7 +69,7 @@ export const includedIn = (value: unknown): string[] => {
   if (Array.isArray(value)) return value.flatMap(includedIn);
   if (!isRecord(value)) return [];
   return Object.entries(value).flatMap(([key, item]) =>
-    key === "include" && typeof item === "string" ? [item.slice(1)] : includedIn(item),
+    key === "include" && typeof item === "string" ? item.match(/(?<=^#).+/) ?? [] : includedIn(item),
   );
 };
 
@@ -229,6 +231,7 @@ class GrammarFormat {
 
   private patternsList(names: string[]): { include: string }[] {
     return names.map((name) => {
+      if (name === SELF) return { include: SELF };
       this.expansion.checkRuleName(name);
       const listed = this.rules.get(name);
       if (listed && isBare(listed)) throw this.bareRule(name, "in a list of rules");

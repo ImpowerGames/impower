@@ -65,7 +65,7 @@ const wordList = (words: string[], boundary: "STORY_NAME" | "LUAU_NAME") =>
 
 export const withCalledGroups = (pattern: string, calledGroups: ReadonlyMap<string, string>): string => {
   let text = pattern;
-  for (const [, name] of text.matchAll(/\g<([A-Za-z_][A-Za-z0-9_]*)>/g)) {
+  for (const [, name] of text.matchAll(/\\g<([A-Za-z_][A-Za-z0-9_]*)>/g)) {
     if (!text.includes(`(?<${name}>`)) text = withCalledGroups(text + (calledGroups.get(name!) ?? ""), calledGroups);
   }
   return text;

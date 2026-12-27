@@ -28,6 +28,16 @@ const parser = new TextmateGrammarParser(grammar);
 parser.parse("this is my script");
 ```
 
+### 3. Groups that call themselves
+
+A pattern may call a named group with `\g<name>`, as Oniguruma allows. The group is written once, with `{0}` after it, and may call itself. This is how one pattern reads nested brackets:
+
+```
+\g<braces>(?<braces>[{](?:[^{}]|\g<braces>)*[}]){0}
+```
+
+JavaScript has no such call, so the parser writes the group out in its place, up to the 20 levels that Oniguruma follows. The levels of all the calls that are open at one place count together. A numbered or relative call, and a call to a group written without the `{0}`, are not supported.
+
 ## Thanks / Third-party licenses
 
 Originally forked from cm-tarnation [cm-tarnation](https://github.com/Monkatraz/cm-tarnation) by Monkatraz, covered by the [MPL 2.0 License](https://github.com/Monkatraz/cm-tarnation/blob/master/LICENSE).
