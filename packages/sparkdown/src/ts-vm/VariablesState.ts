@@ -746,14 +746,14 @@ export class VariablesState extends VariablesStateAccessor<
 
   public InitTableAtAnchor(
     anchor: string,
-  ): { table: ObjectValue; restore: boolean } | null {
+  ): { table: ObjectValue; restore: boolean; isOwn: boolean } | null {
     const path = VariablesState.ParseAnchor(anchor);
     const table = path ? this.InitTableAtPath(path) : null;
     if (!table) return null;
-    if (this.passesHeldDefinition(path!) && this._initTablePaths.get(table.value!) !== anchor) return null;
     return {
       table,
       restore: !this._constantInitTables.has(table.value!),
+      isOwn: this._initTablePaths.get(table.value!) === anchor || !this.passesHeldDefinition(path!),
     };
   }
 

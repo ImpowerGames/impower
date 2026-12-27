@@ -27,7 +27,17 @@ import { namingTable } from "./NamedDefinitions";
 import { completeOldChanges } from "./StdLib";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
-import { changedDefinitionMeta, changedDefinitionOf, definitionOf, holdsMember, setOwnField, shadowedField } from "./typeFields";
+import {
+  changedDefinitionMeta,
+  changedDefinitionOf,
+  changedPaths,
+  changesAt,
+  definitionOf,
+  holdsMember,
+  setOwnField,
+  shadowedField,
+  type FieldPath,
+} from "./typeFields";
 
 interface WriterMemo {
   nextId: number;
@@ -113,13 +123,13 @@ export class JsonSerialisation {
   private static _loadSessionConstantCells = new Set<VariablePointerValue>();
 
   private static _loadSessionAnchorResolver:
-    | ((anchor: string) => { table: ObjectValue; restore: boolean } | null)
+    | ((anchor: string) => { table: ObjectValue; restore: boolean; isOwn: boolean } | null)
     | null = null;
 
   public static SetLoadSessionAnchorResolver(
     resolve: (
       anchor: string,
-    ) => { table: ObjectValue; restore: boolean } | null,
+    ) => { table: ObjectValue; restore: boolean; isOwn: boolean } | null,
   ): void {
     this._loadSessionAnchorResolver = resolve;
   }
@@ -162,7 +172,14 @@ export class JsonSerialisation {
     if (Object.keys(changes).length === 0 && !rewritten.has(parseInt(String(token["objid"])))) return;
     const [kind, name] = this.nameIn(token["obj"]);
     delete token["anchor"];
-    Object.assign(token, { obj: changes, defref: `${kind}.${name}`, changed: 1, old: true });
+    Object.assign(token, { obj: changes, defref: `${kind}.${name}`, changed: this.fieldPathsIn(changes), old: true });
+  }
+
+  private static fieldPathsIn(content: Record<string, any>): FieldPath[] {
+    return Object.entries(content).flatMap(([key, field]): FieldPath[] => {
+      const below: FieldPath[] = field && typeof field === "object" && field["obj"] ? this.fieldPathsIn(field["obj"]) : [];
+      return below.length === 0 ? [[key]] : below.map((path) => [key, ...path]);
+    });
   }
 
   private static nameIn(content: Record<string, any>): (string | null)[] {
@@ -223,7 +240,7 @@ export class JsonSerialisation {
     token?: Record<string, any>,
   ): { table: ObjectValue; restore: boolean } | null {
     const found = this._loadSessionAnchorResolver?.(anchor) ?? null;
-    if (!found || found.table.value === null || (token && !this.loadsInto(found.table, token))) return null;
+    if (!found?.isOwn || found.table.value === null || (token && !this.loadsInto(found.table, token))) return null;
     if (objid !== undefined) {
       const id = parseInt(String(objid));
       const slot = this._loadSessionObjectsById.get(id);
@@ -296,7 +313,17 @@ export class JsonSerialisation {
         defInfo.kind === "named" ? "defself" : "defref",
         defInfo.name,
       );
-      if (isChanged) writer.WriteIntProperty("changed", 1);
+      if (isChanged) {
+        writer.WritePropertyStart("changed");
+        writer.WriteArrayStart();
+        for (const path of changedPaths(objVal)) {
+          writer.WriteArrayStart();
+          for (const key of path) writer.Write(key);
+          writer.WriteArrayEnd();
+        }
+        writer.WriteArrayEnd();
+        writer.WritePropertyEnd();
+      }
     } else if (objVal.metatable) {
       writer.WritePropertyStart("mt");
       this.WriteRuntimeObject(writer, objVal.metatable);
@@ -425,15 +452,17 @@ export class JsonSerialisation {
       if (token["changed"] !== undefined) {
         const [kind, name] = className.split(".");
         if (!cls) for (const [key, value] of namingTable(kind!, name!).value!) obj.value!.set(key, value);
-        else if (token["old"] === true) this._changedDefinitionsOfOldSaves.set(obj, cls);
-        else if (changedDefinitionOf(obj)?.definition !== cls) obj.metatable = changedDefinitionMeta(cls, new ObjectValue(new Map()));
+        else {
+          obj.metatable = changedDefinitionMeta(cls, changesAt(token["changed"]));
+          if (token["old"] === true) this._changedDefinitionsOfOldSaves.set(obj, cls);
+        }
       } else if (cls instanceof ObjectValue) {
         const mt = new Map<string, AbstractValue>();
         mt.set("__index", cls);
         obj.metatable = new ObjectValue(mt);
       }
     }
-    for (const [obj, cls] of this._changedDefinitionsOfOldSaves) completeOldChanges(obj, cls);
+    for (const [obj, cls] of this._changedDefinitionsOfOldSaves) completeOldChanges(obj, cls, changedDefinitionOf(obj)?.changes);
     this._pendingDefineRefs = [];
   }
 

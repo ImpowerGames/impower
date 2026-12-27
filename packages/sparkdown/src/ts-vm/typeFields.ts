@@ -95,6 +95,38 @@ export const changedDefinitionOf = (table: ObjectValue): { definition: ObjectVal
 export const definitionOf = (table: ObjectValue): ObjectValue | null =>
   isDefinition(table) ? table : (changedDefinitionOf(table)?.definition ?? null);
 
+export type FieldPath = readonly string[];
+
+export const changedPaths = (record: ObjectValue): FieldPath[] => {
+  const paths: FieldPath[] = [];
+  const list = (changes: ObjectValue, held: AbstractValue | undefined, path: FieldPath, within: ReadonlySet<ObjectValue>) => {
+    const isListed = changes !== held && held instanceof ObjectValue && !changes.metatable && !within.has(changes);
+    const fields = isListed ? [...changes.value!] : [];
+    if (fields.length === 0 && path.length > 0) paths.push(path);
+    for (const [key, change] of fields) {
+      if (change instanceof ObjectValue) list(change, (held as ObjectValue).value!.get(key), [...path, key], new Set(within).add(changes));
+      else paths.push([...path, key]);
+    }
+  };
+  const changed = changedDefinitionOf(record);
+  if (changed) list(changed.changes, record, [], new Set());
+  return paths;
+};
+
+export const changesAt = (paths: readonly FieldPath[]): ObjectValue => {
+  const changes = new ObjectValue(new Map());
+  for (const path of paths) {
+    let level = changes;
+    for (const key of path) {
+      const below = level.value!.get(key);
+      const next = below instanceof ObjectValue ? below : new ObjectValue(new Map());
+      level.value!.set(key, next);
+      level = next;
+    }
+  }
+  return changes;
+};
+
 const isSameValue = (value: AbstractValue, other: AbstractValue | undefined): boolean => {
   if (value === other) return true;
   if (!(value instanceof Value) || !(other instanceof Value) || value instanceof ObjectValue) return false;

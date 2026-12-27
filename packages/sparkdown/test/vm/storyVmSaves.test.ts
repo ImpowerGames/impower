@@ -238,3 +238,51 @@ test.each([["plain", ""], ["store", "store "]])("a load publishes the held defin
     expect(JSON.stringify(soldiers!["x"])).not.toMatch(/edge/);
   }
 });
+
+test("a load into a script whose block changes another field publishes the fields that the save changed", () => {
+  const source = (block: string) =>
+    script(
+      "define weapon { store power = 1 }",
+      'define weapon.axe { power = 4, wood = "yew", edge = { width = 2, length = 9 } }',
+      "define soldier { store held = weapon.axe }",
+      "define soldier.max { held = weapon.axe }",
+      `override soldier.max { held { ${block} } }`,
+      "scene start",
+      "  One.",
+      "end",
+    );
+  const { vm } = vmOf(source('wood = "elm"'));
+  vm.run();
+  const saved = vm.toSave("");
+  if (!saved.ok) throw new Error("no save");
+  for (const block of ['wood = "elm"', "power = 5", "power = 4", "edge { width = 7 }", "edge { width = 2 }", 'wood = "ash"']) {
+    const other = vmOf(source(block)).vm;
+    expect(other.loadSave(saved.save)).toMatchObject({ ok: true });
+    for (const story of [vm, other]) {
+      expect(buildDefinesContext(story.defines())["soldier"]).toHaveProperty(["max", "held"], { $type: "weapon", $name: "axe", wood: "elm" });
+    }
+  }
+});
+
+test.each([
+  ["a table of the held definition that holds itself", ["soldier.max.held.edge.loop = soldier.max.held.edge"]],
+  ["a table of the held definition that holds that definition", ["soldier.max.held.edge.loop = soldier.max.held"]],
+  ["tables that hold themselves in the definition and in its changed copy", ["weapon.axe.edge.loop = weapon.axe.edge", "soldier.max.held.edge.loop = soldier.max.held.edge"]],
+  ["a held definition that holds itself", ["soldier.max.held.me = soldier.max.held"]],
+])("publishes %s once", (_name, writes) => {
+  const { vm } = vmOf(
+    script(
+      "define weapon { edge = { width = 1 } }",
+      "define weapon.axe { edge = { width = 2 } }",
+      "define soldier { store held = weapon.axe }",
+      "define soldier.max { held = weapon.axe }",
+      "override soldier.max { held { edge { width = 7 } } }",
+      "scene start",
+      ...writes.map((write) => `  & ${write}`),
+      "  One.",
+      "end",
+    ),
+  );
+  runToStop(vm);
+  expect(buildDefinesContext(vm.defines())["soldier"]).toHaveProperty(["max", "held"], { $type: "weapon", $name: "axe", edge: { width: 7 } });
+});

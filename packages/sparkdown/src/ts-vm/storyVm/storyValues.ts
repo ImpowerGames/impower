@@ -78,12 +78,13 @@ const isRecord = (value: InkObject | undefined): value is ObjectValue =>
 const isCopyOf = (value: InkObject, source: InkObject | undefined): boolean =>
   isRecord(value) && (isRecord(source) || isDefinition(source)) && definitionOf(value) === definitionOf(source);
 
-const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectValue | null, path: Set<ObjectValue>): ValueMap => {
+const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectValue | null, within: Set<ObjectValue>): ValueMap => {
+  const path = new Set(within).add(record);
   const fields: [string, Value][] = [];
   for (const [key, value] of changedFields(record, source, changes)) {
     const original = source.value!.get(key);
     const change = changes?.value!.get(key);
-    const field = isCopyOf(value, original)
+    const field = isCopyOf(value, original) && !path.has(value as ObjectValue)
       ? copyChanges(value as ObjectValue, original as ObjectValue, change instanceof ObjectValue ? change : null, path)
       : copyEntry(record, key, value, path);
     if (field !== undefined) fields.push([key, field]);
@@ -101,7 +102,7 @@ const copyEntry = (
   if (isDefinitionField(holder, one, key)) return copyName(one);
   const isMet = one instanceof ObjectValue && path.has(one);
   const changed = one instanceof ObjectValue && !isMet ? changedDefinitionOf(one) : null;
-  if (changed) return { ...copyName(changed.definition), ...copyChanges(one as ObjectValue, changed.definition, changed.changes, new Set(path).add(one as ObjectValue)) };
+  if (changed) return { ...copyName(changed.definition), ...copyChanges(one as ObjectValue, changed.definition, changed.changes, path) };
   return isMet ? undefined : copyOutOrUndefined(one, path);
 };
 

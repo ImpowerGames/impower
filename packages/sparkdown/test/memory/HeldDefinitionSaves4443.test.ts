@@ -114,6 +114,26 @@ test("a save written after a scene wrote to that table loads into a script with 
   expect(load(story, "again")).toEqual(["K 9 yew axe A 4."]);
 });
 
+test("a save written when a block had put definitions in a held one loads with those definitions", (context) => {
+  const story = memoryStory(
+    lines(
+      "define weapon { store power = 1 }",
+      "define weapon.axe { power = 4 }",
+      "define weapon.bow { power = 2 }",
+      "define soldier { store held = weapon.bow }",
+      "define soldier.max { held = weapon.bow }",
+      "override soldier.max { held { spare = weapon.axe, kit = { weapon.axe, { main = weapon.bow } } } }",
+      "scene start",
+      "  One.",
+      "  Two.",
+      "  M {soldier.max.held.power} {soldier.max.held.spare.power} {soldier.max.held.spare == weapon.axe} {soldier.max.held.kit[1].power} {soldier.max.held.kit[1] == weapon.axe} {soldier.max.held.kit[2].main == weapon.bow}.",
+      "end",
+    ),
+    context,
+  );
+  expect(load(story, story.store("before", fixture("program-save-pre-4443-block.json")))).toEqual(["M 2 4 true 4 true true."]);
+});
+
 describe("a save of a definition that a block changed for one property", () => {
   test("loads to the changed values, and leaves the definition alone", (context) => {
     const story = memoryStory(

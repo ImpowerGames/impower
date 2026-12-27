@@ -2361,19 +2361,27 @@ function changedDefinition(
 export const definitionWithChanges = (definition: ObjectValue, changes: ObjectValue): ObjectValue =>
   changedDefinition(definition, changes, () => {}, new Set(), new NamedDefinitions());
 
-export function completeOldChanges(record: ObjectValue, source: ObjectValue): void {
+export function completeOldChanges(
+  record: ObjectValue,
+  source: ObjectValue,
+  changes: ObjectValue | null = null,
+  completed = new Set<ObjectValue>(),
+): void {
+  if (completed.has(record)) return;
+  completed.add(record);
   const definition = definitionOf(source);
   for (const [key, value] of source.value!) {
     const own = record.value!.get(key);
     if (own === undefined) {
       if (definition !== source) record.value!.set(key, copyRecords(value));
     } else if (own !== value && isPlainRecord(own) && isMergeable(value)) {
-      completeOldChanges(own, value);
+      const change = changes?.value!.get(key);
+      completeOldChanges(own, value, change instanceof ObjectValue ? change : null, completed);
     }
   }
   if (!definition) return;
   copyStoreDefaults(defineChain(definition), record);
-  record.metatable = changedDefinitionMeta(definition, new ObjectValue(new Map()));
+  if (!isChangedDefinition(record)) record.metatable = changedDefinitionMeta(definition, changes ?? new ObjectValue(new Map()));
 }
 
 function mergedRecord(
