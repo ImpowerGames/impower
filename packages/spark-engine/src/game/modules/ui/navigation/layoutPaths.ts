@@ -9,8 +9,7 @@ export const pathStartsWith = (path: LayoutPath, start: LayoutPath): boolean =>
 
 export const samePath = (a: LayoutPath, b: LayoutPath): boolean => a.length === b.length && pathStartsWith(a, b);
 
-export const isInside = (path: LayoutPath, outer: LayoutPath): boolean =>
-  path.length > outer.length && pathStartsWith(path, outer);
+export const sameTop = (a: LayoutPath, b: LayoutPath): boolean => topOf(a) === topOf(b);
 
 export const pathKey = (path: LayoutPath): string => path.join("/");
 

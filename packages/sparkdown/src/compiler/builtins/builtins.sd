@@ -3574,10 +3574,6 @@ define style.textstreamend {
   letter_spacing = "0.1em"
 }
 
-define screen {
-  ["$recursive"] = true
-}
-
 layout loading {
   loadingbackdrop
   loadingcontent {

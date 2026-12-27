@@ -159,7 +159,6 @@ describe("a hoisted declaration inside a flow", () => {
     ["const", ["const x = 1"], "const declaration must be at the top level", "const x = 1"],
     ["define", ["define D {", "  k = 1", "}"], "define must be at the top level", "define D {"],
     ["layout", ["layout L {", "}"], "layout must be at the top level", "layout L {"],
-    ["screen", ["screen Sc {", "}"], "screen must be at the top level", "screen Sc {"],
     ["component", ["component C() {", "}"], "component must be at the top level", "component C() {"],
     ["function", ["function f()", "  return 1", "end"], "function declaration must be at the top level", "function f()"],
     ["type", ["type T = number"], "type declaration must be at the top level", "type T = number"],

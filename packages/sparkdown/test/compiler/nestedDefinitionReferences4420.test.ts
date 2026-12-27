@@ -77,7 +77,7 @@ describe("keys written after a definition nested in an unclosed define (I-4420)"
     expectEditCompilesAsCold(script, at, at, "x");
   });
 
-  it.each(["layout", "screen", "component"])("of an outer %s belong to it after a define", (kind) => {
+  it.each(["layout", "component"])("of an outer %s belong to it after a define", (kind) => {
     const script = `${kind} main {\n  row\n${FINN}  box\n  label\n}\n`;
     const elements = /^(?:row|box|column|label)$/;
     const ids = (...names: string[]) => names.map((name) => `${kind}.main.${name}`);

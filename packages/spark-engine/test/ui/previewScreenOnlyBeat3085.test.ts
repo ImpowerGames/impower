@@ -141,7 +141,7 @@ describe("screen lines before the previewed line that are not merged into it (#3
     "Five.",
   ]);
 
-  test("screen lines keep their order: a layout reopened after its screen swapped it out stays open", async () => {
+  test("screen lines keep their order: a layout reopened after its slot swapped it out stays open", async () => {
     const four = await preview(swapped, "Four.", true);
     expect(Object.keys(four.held?.layout ?? {})).toEqual(["pause"]);
     const still = await preview(swapped, "Four.", false);
@@ -149,7 +149,7 @@ describe("screen lines before the previewed line that are not merged into it (#3
     expect(openNames(still.ui)).not.toContain("settings");
   });
 
-  test("a checkpoint saved for a later line keeps a layout reopened after its screen swapped it out", async () => {
+  test("a checkpoint saved for a later line keeps a layout reopened after its slot swapped it out", async () => {
     const line = lineOf(swapped, "Five.");
     const h = createHarness(swapped, line, { connect: false, reactive: true, autoOpenAll: false });
     h.game.setStartFrom({ file: MAIN_URI, line });

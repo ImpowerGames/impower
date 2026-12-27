@@ -280,13 +280,6 @@ describe("the full-path quick fix (I-3865)", { timeout: 60_000 }, () => {
     expect(fixes(story(MENU, line))).toEqual([]);
   });
 
-  test("gives one fix when a `screen` and a layout of the same name both show the layout", () => {
-    const boxes = `screen box {\n  slot\n}\n\nlayout box {\n  slot { item }\n}\n\nlayout item in box {\n  text "Item"\n}`;
-    expect(fixes(story(boxes, "[[open item]]"))).toEqual([
-      { title: "Change to `[[open box to item]]`", line: "  [[open box to item]]" },
-    ]);
-  });
-
   test("is not offered when the line changed since the report, for `close`, or for a layout that is in no list", () => {
     const diagnostics = reported(story(MENU, "[[open settings]]"));
     expect(diagnostics).toHaveLength(1);

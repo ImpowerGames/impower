@@ -44,10 +44,9 @@ describe("a declaration of something built in warns on its target", () => {
     ["define style {\n}\n", "0:7-0:12", "`style`", "override style { … }", "change"],
     ["define morph {\n}\n", "0:7-0:12", "`morph`", "override morph { … }", "change"],
     ['layout main {\n  text "x"\n}\n', "0:0-0:11", "layout `main`", "replace layout main { … }", "replace"],
-    ['layout dialogue  in menu {\n  text "x"\n}\n', "0:0-0:15", "layout `dialogue`", "replace layout dialogue in menu { … }", "replace"],
+    ['layout dialogue  {\n  text "x"\n}\n', "0:0-0:15", "layout `dialogue`", "replace layout dialogue { … }", "replace"],
     ['layout loading {\n  text "x"\n}\n', "0:0-0:14", "layout `loading`", "replace layout loading { … }", "replace"],
     ['layout textbox {\n  text "x"\n}\n', "0:0-0:14", "layout `textbox`", "replace layout textbox { … }", "replace"],
-    ['layout loading as main {\n  text "x"\n}\n', "0:0-0:14", "layout `loading`", "replace layout loading as main { … }", "replace"],
   ])("%s", (text, at, shown, suggestion, purpose) => {
     expect(redefinitions(compile(text))).toEqual([`main.sd ${at} warning ${builtin(shown, suggestion, purpose)}`]);
   });
@@ -87,7 +86,6 @@ describe("a second definition of the project's own", () => {
     ["define style {\n  opacity = 1\n}\n", 7, "`style`", "style", "override style { … }", "change", "error", "error"],
     ["define animation.sway {\n}\n", 7, "animation `sway`", "animation.sway", "override animation.sway { … }", "change", "error", "error"],
     ['layout menu {\n  text "x"\n}\n', 0, "layout `menu`", "layout menu", "replace layout menu { … }", "replace", "warning", "error"],
-    ["screen menu {\n}\n", 0, "screen `menu`", "screen menu", "replace screen menu { … }", "replace", "warning", "warning"],
     ['component card(title) {\n  text "x"\n}\n', 0, "component `card`", "component card", "replace component card(title) { … }", "replace", "warning", "error"],
   ])("%s", (text, column, shown, target, suggestion, purpose, here, across) => {
     const seen = text.includes("seen") ? "store seen = 1\n" : "";

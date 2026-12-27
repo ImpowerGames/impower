@@ -19,7 +19,6 @@ const FILLED: readonly (keyof SparkProgram)[] = [
   "storeTypes",
   "context",
   "layouts",
-  "screens",
   "components",
   "styles",
   "assets",

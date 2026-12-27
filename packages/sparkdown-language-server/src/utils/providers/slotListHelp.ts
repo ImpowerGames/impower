@@ -8,7 +8,6 @@ import {
   layoutPathsTo,
   MANAGED_LAYOUTS,
   openDirective,
-  type LayoutLists,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -40,7 +39,7 @@ const ancestorNamed = (node: SyntaxNode | null, names: readonly string[]): Synta
 const slotListAround = (node: SyntaxNode | null): SyntaxNode | null => ancestorNamed(node, ["LuauSparkleSlotList"]);
 
 const inLayout = (list: SyntaxNode, read: Read): SlotList | undefined => {
-  const block = ancestorNamed(list, ["LuauLayout", "LuauComponent", "LuauScreen"]);
+  const block = ancestorNamed(list, ["LuauLayout", "LuauComponent"]);
   const declared = block?.name === "LuauLayout" ? getDescendent("LuauDefineName", block) : undefined;
   return block && declared ? { list, layout: block, name: read(declared.from, declared.to).trim() } : undefined;
 };
@@ -91,7 +90,7 @@ export const getSlotListCompletions = (
 };
 
 export const holdsSlot = (kind: string, name: string): boolean =>
-  kind === "screen" || (kind === "layout" && !MANAGED_LAYOUTS.has(name));
+  kind === "layout" && !MANAGED_LAYOUTS.has(name);
 
 export const slotCompletion = (): CompletionItem => ({
   label: "slot",
@@ -99,33 +98,27 @@ export const slotCompletion = (): CompletionItem => ({
   labelDetails: { description: "where the open layout goes" },
 });
 
-const joinedTo = (screen: string, { order, screenOf }: LayoutLists): string[] =>
-  order.filter((layout) => screenOf(layout) === screen);
-
-export const holdsLayouts = (program: SparkProgram | undefined, outer: string): boolean => {
-  const lists = layoutListsOf(program);
-  return lists.listOf(outer).length > 0 || joinedTo(outer, lists).length > 0;
-};
+export const holdsLayouts = (program: SparkProgram | undefined, outer: string): boolean =>
+  layoutListsOf(program).listOf(outer).length > 0;
 
 export const opensByPath = (program: SparkProgram | undefined, layout: string): boolean => {
   const lists = layoutListsOf(program);
   return lists.listing(layout).length > 0 && layoutPathsTo(layout, lists).length > 0;
 };
 
-export const pathStepCompletions = (program: SparkProgram | undefined, outer: string): CompletionItem[] => {
-  const lists = layoutListsOf(program);
-  const listed = lists.listOf(outer);
-  return [...new Set([...listed, ...joinedTo(outer, lists)])].map((name, index) => {
-    const isDefault = name === listed[0];
-    return {
-      label: name,
-      labelDetails: { description: isDefault ? "layout, default" : "layout" },
-      kind: CompletionItemKind.Constructor,
-      sortText: String(index).padStart(4, "0"),
-      ...(isDefault ? { preselect: true } : {}),
-    };
-  });
-};
+export const pathStepCompletions = (program: SparkProgram | undefined, outer: string): CompletionItem[] =>
+  layoutListsOf(program)
+    .listOf(outer)
+    .map((name, index) => {
+      const isDefault = index === 0;
+      return {
+        label: name,
+        labelDetails: { description: isDefault ? "layout, default" : "layout" },
+        kind: CompletionItemKind.Constructor,
+        sortText: String(index).padStart(4, "0"),
+        ...(isDefault ? { preselect: true } : {}),
+      };
+    });
 
 const parses = ({ list, layout }: SlotList): boolean => {
   const body = keywordBraceBody(layout);

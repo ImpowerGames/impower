@@ -8,12 +8,12 @@ sparkdown [0..552]
  │   │   └─ LuauLayout_begin_c3 [6..7]
  │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..551]
- │   │   ├─ LuauLayoutNameAndInheritance [7..17]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..16]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [7..16]
+ │   │   ├─ LuauLayoutNameHeader [7..17]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [7..16]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [7..16]
  │   │   │   │       └─ LuauDefineName [7..16]: "inventory"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [16..17]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [16..17]
+ │   │   │   └─ LuauLayoutNameHeader_end [16..17]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [16..17]
  │   │   │           └─ Whitespace [16..17]: " "
  │   │   └─ LuauSparkleBraceBody [17..551]
  │   │       ├─ LuauSparkleBraceBody_begin [17..18]

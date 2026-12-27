@@ -309,12 +309,12 @@ sparkdown [0..181]
  │   │   └─ LuauLayout_begin_c3 [168..169]
  │   │       └─ OptionalWhitespace [168..169]: " "
  │   ├─ LuauLayout_content [169..180]
- │   │   ├─ LuauLayoutNameAndInheritance [169..173]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [169..172]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [169..172]
+ │   │   ├─ LuauLayoutNameHeader [169..173]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [169..172]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [169..172]
  │   │   │   │       └─ LuauDefineName [169..172]: "hud"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [172..173]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [172..173]
+ │   │   │   └─ LuauLayoutNameHeader_end [172..173]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [172..173]
  │   │   │           └─ Whitespace [172..173]: " "
  │   │   └─ LuauSparkleBraceBody [173..180]
  │   │       ├─ LuauSparkleBraceBody_begin [173..174]

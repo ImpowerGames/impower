@@ -8,14 +8,14 @@ import { UIStateStore } from "../../../src/game/modules/ui/state/UIStateStore";
 import { elementParts } from "./elementParts";
 import { compileUI } from "./uiTestHarness";
 
-export const PHONE = `screen phone {
-  frame { slot }
+export const PHONE = `layout phone {
+  frame { slot { chat | calls } }
 }
-layout chat in phone {
+layout chat {
   title { text }
   portrait { image }
 }
-layout calls in phone {
+layout calls {
   title { text }
 }
 layout note {
