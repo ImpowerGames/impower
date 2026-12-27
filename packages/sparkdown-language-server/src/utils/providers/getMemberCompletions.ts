@@ -47,7 +47,7 @@ import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, type CompletionItem } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import { standardLibraryMembers } from "./standardLibraryCompletions";
-import { holdsCode, stringPartNodeAt } from "./defineValueAt";
+import { holdsCode, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 
 type Quote = '"' | "'";
 
@@ -108,7 +108,7 @@ const MEMBER_BEFORE = /([.:])\s*([A-Za-z_0-9]*)$/;
 
 const WORD_AFTER = /^[A-Za-z_0-9]*/;
 
-const PLAIN_FIELD = /^[A-Za-z_][A-Za-z_0-9]*$/;
+export const PLAIN_FIELD = /^[A-Za-z_][A-Za-z_0-9]*$/;
 
 const METHOD_COLON = /:(?=\s*\w+\s*$)/;
 
@@ -236,22 +236,21 @@ const readsMember = (operator: SyntaxNode): boolean => {
   return dangling || operator.name === "LuauAccessorOperator";
 };
 
+export const isMemberOperator = (tree: Tree, from: number): boolean => {
+  const operator = tree.resolveInner(from, 1);
+  return operator.from === from && readsMember(operator);
+};
+
 const quotedIndexSite = (tree: Tree, offset: number, read: Read): MemberSite | null => {
   const string = stringPartNodeAt(tree, offset);
   const node = string?.node;
   if (string?.part !== "text" || !node || holdsCode(node)) return null;
   const content = node.parent;
   if (content?.name !== "LuauPropertyIndexer_content") return null;
-  const quote = read(node.from, node.from + 1);
-  if (quote !== '"' && quote !== "'") return null;
+  const text = quotedTextAt(node, offset, read);
+  if (text?.open !== '"' && text?.open !== "'") return null;
   if (significantChild(content)?.from !== node.from || significantChild(content, true)?.to !== node.to) return null;
-  const end = node.getChild(`${node.name}_end`);
-  return {
-    receiver: readReceiver(tree, content.parent!.from, read),
-    operator: quote,
-    from: node.from + 1,
-    to: end && end.from < end.to && read(end.from, end.to) === quote ? end.from : offset,
-  };
+  return { receiver: readReceiver(tree, content.parent!.from, read), operator: text.open, from: text.from, to: text.to };
 };
 
 const continuesOnNextLine = (operator: SyntaxNode, offset: number, luauFile: boolean): boolean => {
@@ -269,8 +268,8 @@ const memberSiteAt = (tree: Tree, offset: number, read: Read, luauFile: boolean)
   const member = MEMBER_BEFORE.exec(read(Math.max(0, offset - 256), offset));
   if (!member) return null;
   const operatorFrom = offset - member[0].length;
+  if (!isMemberOperator(tree, operatorFrom)) return null;
   const operator = tree.resolveInner(operatorFrom, 1);
-  if (operator.from !== operatorFrom || !readsMember(operator)) return null;
   const from = offset - member[2]!.length;
   const to = offset + WORD_AFTER.exec(read(offset, offset + 256))![0].length;
   if (member[0].includes("\n") && (RESERVED.has(read(from, to)) || !continuesOnNextLine(operator, offset, luauFile))) return null;

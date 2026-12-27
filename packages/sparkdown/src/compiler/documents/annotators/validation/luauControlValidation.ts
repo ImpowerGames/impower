@@ -104,7 +104,8 @@ function isValue(part: SyntaxNode, read: (from: number, to: number) => string): 
     return !!operator && isValue(operator, read);
   }
   if (!part.name.endsWith("Operator")) return true;
-  if (!UNARY_OPERATORS.has(read(part.from, part.to).trim())) return false;
+  const token = findExplicitChild(part, `${part.name}_begin`);
+  if (!token || !UNARY_OPERATORS.has(read(token.from, token.to).trim())) return false;
   const operand = firstPart(part.parent, part.nextSibling);
   return !!operand && isValue(operand, read);
 }

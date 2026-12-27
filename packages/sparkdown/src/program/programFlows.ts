@@ -293,7 +293,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     const end = input.flowEndLine?.(record.uri, record.line);
     statements.push(
       runsOwn
-        ? flowEnd(header!, end ?? lineAfter(statements, record.line), false)
+        ? flowEnd(header!, lineAfter(statements, record.line, end), false)
         : flowEnd(header!, end ?? record.line + 1, true),
     );
     const source: FlowSource = {
@@ -618,10 +618,7 @@ const lineRange = (line: number): DebugMetadata => {
   return range;
 };
 
-const lineAfter = (
-  statements: readonly StatementSource[],
-  header: number,
-): number => {
+const lineAfter = (statements: readonly StatementSource[], header: number, end?: number): number => {
   let last = header;
   for (const statement of statements) {
     last = Math.max(
@@ -629,7 +626,7 @@ const lineAfter = (
       statement.range ? statement.range.endLineNumber - 1 : statement.firstLine,
     );
   }
-  return last + 1;
+  return end !== undefined && last <= end ? end : last + 1;
 };
 
 const flowEndKeys = new WeakMap<object, Map<string, object>>();

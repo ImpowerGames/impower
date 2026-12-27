@@ -32,12 +32,17 @@ describe("a list item of a definition written with its number (I-4465)", () => {
     ["after an item without a number", ["{ x = 1 }", '[2] = { opacity = "x" }']],
     ["out of order", ['[2] = { opacity = "x" }', "[1] = { x = 5 }"]],
     ["as a sum", ['[0 + 1] = { opacity = "x" }']],
-    ["with a number left out before it", ['[2] = { opacity = "x" }']],
-    ["with 0", ['[0] = { opacity = "x" }']],
-    ["with a negative number", ['[-1] = { opacity = "x" }']],
-    ["with a fraction", ['[1.5] = { opacity = "x" }']],
   ])("is held to the item's type: %s", async (_, items) => {
     expect(await inBoth("shadow", "layers", ...items)).toEqual([OPACITY]);
+  });
+
+  it.each([
+    ["a number left out before it", "2"],
+    ["0", "0"],
+    ["a negative number", "-1"],
+    ["a fraction", "1.5"],
+  ])("is held to the item's type where its number is out of the list's run: %s", async (_, number) => {
+    expect((await inBoth("shadow", "layers", `[${number}] = { opacity = "x" }`)).sort()).toEqual([OPACITY, `${number}: The numbers of a list must run from 1 without a gap.`].sort());
   });
 
   it("is held to the item's type in a nested block that has no `=`", async () => {
@@ -54,7 +59,7 @@ describe("a list item of a definition written with its number (I-4465)", () => {
     const inBlock = (written: string) => `write it in a block instead of a table: \`${written}\``;
     expect(await reports(QUEST + table("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", inBlock("steps { [1] { declare gaol = … } }")));
     expect(await reports(QUEST + block("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", inBlock("[1] { declare gaol = … }")));
-    expect(await reports(QUEST + block("shadow", "layers", "[2] = { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", inBlock("[2] { declare opacty = … }")));
+    expect(await reports(QUEST + block("shadow", "layers", "[1] = { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", inBlock("[1] { declare opacty = … }")));
     expect(await reports(QUEST + block("shadow", "layers", "[1] { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", "write `declare opacty`"));
   });
 

@@ -379,7 +379,7 @@ export const writeTypesTo =
     return [...(types?.tokenizer.tokens ?? []), ...typesInFunctions.flatMap(({ tokenizer }) => tokenizer.tokens)];
   };
 
-interface DefinitionFunction {
+export interface DefinitionFunction {
   node: SyntaxNodeLike;
   name: SyntaxNodeLike | null;
 }
@@ -394,7 +394,7 @@ function memberFunctionName(member: SyntaxNodeLike, index: LineIndex): SyntaxNod
   return (declared && getDescendent("LuauFunctionName", declared)) ?? null;
 }
 
-function functionsIn(define: SyntaxNodeLike, text: string, index: LineIndex): DefinitionFunction[] {
+export function functionsIn(define: SyntaxNodeLike, text: string, index: LineIndex): DefinitionFunction[] {
   const read = (from: number, to: number) => text.slice(from, to);
   if (!MAY_HOLD_FUNCTION.test(read(define.from, define.to)) || configDefineBodyKind(define, read) || amendRejection(define, read)) return [];
   const found = new Map<number, DefinitionFunction>();

@@ -908,6 +908,9 @@
     "__amend": {
       "arity": 5
     },
+    "__definition": {
+      "arity": 2
+    },
     "__adjust_iter": {
       "arity": 3
     },

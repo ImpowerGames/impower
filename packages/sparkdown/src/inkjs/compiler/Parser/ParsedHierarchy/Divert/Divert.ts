@@ -703,20 +703,13 @@ export class Divert extends ParsedObject {
       this.CheckArgumentValidity();
     }
 
-    // A divert bound to a builtin global's variable (`-> game`, whether the
-    // slot holds the prelude's marker or an authored override) can never
-    // reach a flow of that name and fails when run; the compiler reports each
-    // one from `context.builtinGlobalDiverts`. Recorded here, once per compile
-    // for reused diverts too. Not recorded: a Luau call (`game()` lowers to a
-    // divert too, but names no scene, branch, or label). A divert whose name
-    // the author binds, by a parameter or local of its enclosing flow or by
-    // an assignment to the global anywhere, is recorded as uncertain
-    // (`warning`): whether that binding holds a divert target when the
-    // divert runs depends on the path taken (see `hasAuthoredBinding`).
     const capturedBy = this.variableDivertName;
     if (
       capturedBy != null &&
       !this.isFunctionCall &&
+      !this.isReportedByCount &&
+      (!(this.parent instanceof DivertTarget) ||
+        this.missesFlowForBuiltin(context)) &&
       context.builtinGlobalNames.has(capturedBy)
     ) {
       const entry = {
@@ -782,7 +775,7 @@ export class Divert extends ParsedObject {
       if (isBuiltIn || isExternal) {
         // A scene or branch may share a builtin's name (`scene next`), and a
         // divert that found it goes there.
-        if (!this.isFunctionCall && !targetWasFound) {
+        if (!this.isFunctionCall && !targetWasFound && !this.isReportedByCount) {
           // Placed on the target's name, like `target not found` below: the
           // divert itself may have no position but its scene's.
           super.Error(
@@ -835,11 +828,31 @@ export class Divert extends ParsedObject {
         this.ReportUnknownCallee(this.target.firstComponent, context);
         return;
       }
+      if (this.isReportedByCount) {
+        return;
+      }
       this.Error(
         `target not found: \`${this.target}\``,
         this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
       );
     }
+  }
+
+  public missesFlowForBuiltin(story: Story): boolean {
+    const name = this.variableDivertName;
+    if (
+      name == null ||
+      !story.builtinGlobalNames.has(name) ||
+      this.hasAuthoredBinding(name, story)
+    ) {
+      return false;
+    }
+    const meant = this.target?.ResolveBaseTarget(this) ?? null;
+    return meant !== null && !asOrNull(meant, FlowBase)?.isFunction;
+  }
+
+  private get isReportedByCount(): boolean {
+    return this.parent instanceof DivertTarget && this.parent.isReportedByCount;
   }
 
   private get callsNoFunction(): boolean {

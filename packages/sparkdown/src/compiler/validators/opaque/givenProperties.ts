@@ -47,15 +47,16 @@ import {
 import { sparkdownValue } from "../../typecheck/luau/AstUtils";
 import { armFlowOf } from "../../typecheck/luau/DataFlowGraph";
 import type { Location } from "../../typecheck/luau/Location";
-import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, LIST_GAP_CODE, OUT_OF_RANGE_CODE, type Range, type SparkDiagnostic } from "../../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import { closeMatchOf } from "../../diagnostics/messageFormatting";
 import { isLuauName } from "../../syntax/ruleNames";
 import { isNamedByType, isRecursiveType, ITEM, knownDefinitionProperties, knownProperty, writesProperty } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
+import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
 import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
-import { type CheckedDocument, givenValuesUnits, globalsSetIn, type OutOfRangeValue, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
+import { type CheckedDocument, type DefinitionWarning, givenValuesUnits, globalsSetIn, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
 import { type ProgramDefinitions, undeclaredProperty } from "./undeclaredProperties";
 
 const UNUSED_CODE = "UnusedNewArgument";
@@ -271,7 +272,7 @@ export function initsWrittenIn(scripts: readonly WrittenScript[], isKind: (name:
 class GivenToNew {
   readonly units: LuauUnit[] = [];
   readonly diagnostics: SparkDiagnostic[] = [];
-  readonly outOfRange: OutOfRangeValue[] = [];
+  readonly warnings: DefinitionWarning[] = [];
   private readonly values = new Map<AstLocal, AstExpr>();
   private readonly assigned = new Set<string>();
 
@@ -370,6 +371,10 @@ class GivenToNew {
     this.diagnostics.push({ range, code, severity: DiagnosticSeverity.Warning, ...told, source: LANGUAGE_NAME, origin: "types" });
   }
 
+  private warn(range: Range, code: string, message: string): void {
+    if (!this.hasError(range)) this.warnings.push({ range, code, message });
+  }
+
   private table(target: DefinedTarget, given: AstExprTable, part: ReadPart): void {
     const locations = new Map<SourceSpan, Location>();
     const keys = new Map<ConfigField, Location>();
@@ -377,9 +382,9 @@ class GivenToNew {
     this.unnamed(target, given, part);
     this.names(target, fields, [], (field) => rangeIn(part, keys.get(field)!));
     for (const found of numbersOutOfRange(fields, target, this.schemas)) {
-      const range = rangeIn(part, locations.get(found.field.value.span)!);
-      if (!this.hasError(range)) this.outOfRange.push({ range, message: outOfRangeMessage(found) });
+      this.warn(rangeIn(part, locations.get(found.field.value.span)!), OUT_OF_RANGE_CODE, outOfRangeMessage(found));
     }
+    for (const item of listGaps(fields, target, this.definitions.view)) this.warn(rangeIn(part, keys.get(item)!), LIST_GAP_CODE, LIST_GAP_MESSAGE);
     const units = givenValuesUnits(
       {
         target,
@@ -399,10 +404,11 @@ class GivenToNew {
       const inner = withoutGroups(expr);
       const span = { from: 0, to: 0 };
       const settled = inner instanceof AstExprTable ? undefined : this.settled(inner, part);
-      const value: ConfigValue =
-        inner instanceof AstExprTable
-          ? { kind: "table", form: "table", fields: this.fieldsOf(inner, part, locations, keys), span, open: 0, close: 0 }
-          : { kind: "scalar", expr: settled ?? inner, span, reported: settled === undefined };
+      const tableOf = (table: AstExprTable): ConfigValue => {
+        const fields = this.fieldsOf(table, part, locations, keys);
+        return { kind: "table", form: "table", fields, span, open: 0, close: 0, ...(fields.length < table.items.length && { dropsKeys: true }) };
+      };
+      const value: ConfigValue = inner instanceof AstExprTable ? tableOf(inner) : { kind: "scalar", expr: settled ?? inner, span, reported: settled === undefined };
       locations.set(value.span, inner.location);
       return value;
     };
@@ -410,7 +416,10 @@ class GivenToNew {
       if (item.kind === TableItemKind.List) return [{ kind: "item", line: span, value: valueOf(item.value) }];
       if (!(item.key instanceof AstExprConstantString)) {
         const number = item.key ? constantNumber(item.key) : null;
-        return number === null ? [] : [{ kind: "item", number, line: span, value: valueOf(item.value) }];
+        if (!item.key || number === null) return [];
+        const numbered: ConfigField = { kind: "item", number, line: span, value: valueOf(item.value) };
+        keys.set(numbered, item.key.location);
+        return [numbered];
       }
       const field: ConfigField = { kind: "field", key: item.key.value, keySpan: span, line: span, value: valueOf(item.value) };
       keys.set(field, item.key.location);
@@ -497,7 +506,7 @@ function readsOutside(expr: AstExpr, locals: Locals): boolean {
 
 const MAKES = /\bnew\b/;
 
-const NOTHING_GIVEN: Pick<GivenToNew, "units" | "diagnostics" | "outOfRange"> = { units: [], diagnostics: [], outOfRange: [] };
+const NOTHING_GIVEN: Pick<GivenToNew, "units" | "diagnostics" | "warnings"> = { units: [], diagnostics: [], warnings: [] };
 
 export function readGivenProperties(
   input: AnalysisDocumentInput,
@@ -505,7 +514,7 @@ export function readGivenProperties(
   errors: readonly Range[],
   setsInit: (type: string) => boolean,
   schemas: Schemas,
-): Pick<GivenToNew, "units" | "diagnostics" | "outOfRange"> {
+): Pick<GivenToNew, "units" | "diagnostics" | "warnings"> {
   const { uri, text } = input;
   if (!MAKES.test(text)) return NOTHING_GIVEN;
   const parts = partsOf(unitsToCheck(input).units);

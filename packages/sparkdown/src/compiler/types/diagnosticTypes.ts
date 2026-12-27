@@ -20,6 +20,7 @@ export const ARGUMENT_COUNT_CODE = "argument-count";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
 export const UNKNOWN_PROPERTY_CODE = "unknown-property";
 export const OUT_OF_RANGE_CODE = "out-of-range";
+export const LIST_GAP_CODE = "list-gap";
 export const REDUNDANT_DECLARE_CODE = "redundant-declare";
 export const REDEFINITION_CODE = "redefinition";
 export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";

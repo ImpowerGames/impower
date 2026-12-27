@@ -117,7 +117,7 @@ export function validateLineEndOperator(
   host: LuauValidationHost,
   nodeRef: SparkdownSyntaxNodeRef,
 ): void {
-  if (!LINE_BREAK_BINARY_OPERATORS.has(nodeRef.name) || !/[\r\n]/.test(host.read(nodeRef.from, nodeRef.to))) {
+  if (!LINE_BREAK_BINARY_OPERATORS.has(nodeRef.name) || !findExplicitChild(nodeRef.node, `${nodeRef.name}_content`)?.getChild("Newline")) {
     return;
   }
   const got = luauTokenAt(host, nodeRef.to);

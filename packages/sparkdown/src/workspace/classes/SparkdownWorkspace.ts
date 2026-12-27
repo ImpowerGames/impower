@@ -1077,7 +1077,7 @@ export abstract class SparkdownWorkspace {
     }
   }
 
-  private standaloneRootsFor(uri: string): string[] {
+  protected standaloneRootsFor(uri: string): string[] {
     const roots: string[] = [];
     for (const [root, { program }] of this._programStates) {
       if (program?.uri === root && Object.hasOwn(program.scripts, uri) && this.holdsScript(root)) {
@@ -1093,10 +1093,12 @@ export abstract class SparkdownWorkspace {
     return roots.includes(uri) ? uri : roots[0] ?? uri;
   }
 
-  async compile(
-    uri: string,
-    force: boolean,
-  ): Promise<SparkProgram | undefined> {
+  async compile(uri: string, force: boolean): Promise<SparkProgram | undefined> {
+    if (!this.holdsScript(uri)) {
+      const main = this.getMainScriptUri(uri);
+      this._compiles.answer(uri, undefined);
+      return void (main && (await this.compile(main, true)));
+    }
     let anyDocChanged = false;
     for (let [documentUri] of this._programStates) {
       const state = this.getProgramState(documentUri);
@@ -1122,7 +1124,7 @@ export abstract class SparkdownWorkspace {
       if (program ? this.programCurrent(program) : answer === undefined) {
         return program;
       }
-      return this.holdsScript(uri) ? this.compile(uri, false) : undefined;
+      return this.compile(uri, false);
     }
     for (;;) {
       const answer = await this.startCompile(uri);
@@ -1288,8 +1290,8 @@ export abstract class SparkdownWorkspace {
 
   protected _strippedMarkdown?: Map<string, string>;
 
-  stripMarkdown(markdown: string): string {
-    if (!markdown) return "";
+  stripMarkdown({ kind, value: markdown }: MarkupContent): string {
+    if (kind === "plaintext") return markdown;
     const memo = (this._strippedMarkdown ??= new Map());
     const known = memo.get(markdown);
     if (known !== undefined) return known;
@@ -1332,7 +1334,7 @@ export abstract class SparkdownWorkspace {
     }
     for (const d of diagnostics) {
       if (typeof d.message !== "string") {
-        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message.value)), d.message);
+        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message)), d.message);
       }
     }
     return written;
@@ -1364,7 +1366,7 @@ export abstract class SparkdownWorkspace {
       return diagnostics;
     }
     return diagnostics.map((d) =>
-      typeof d.message === "string" ? d : { ...d, message: this.stripMarkdown(d.message.value) },
+      typeof d.message === "string" ? d : { ...d, message: this.stripMarkdown(d.message) },
     );
   }
 
@@ -1452,12 +1454,10 @@ export abstract class SparkdownWorkspace {
 
   protected _compiledFilesRevisions = new Map<string, number | undefined>();
 
-  async currentProgram(
-    uri: string,
-    options?: { debounced?: boolean },
-  ): Promise<SparkProgram | undefined> {
+  async currentProgram(uri: string, options?: { debounced?: boolean }): Promise<SparkProgram | undefined> {
     for (;;) {
       await this._fileUpdates;
+      if (!this.holdsScript(uri)) return undefined;
       const entry = this.compileEntryFor(uri);
       const program = this.program(entry);
       if (program && this.programCurrent(program)) {
@@ -1474,7 +1474,6 @@ export abstract class SparkdownWorkspace {
         );
       }
       await this._compiles.nextSettled();
-      if (!this.holdsScript(uri)) return undefined;
     }
   }
 

@@ -1,9 +1,8 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { endKeywordOf, flowBlockHolding } from "@impower/sparkdown/src/compiler/syntax";
+import { endKeywordOf, flowBlockHolding, flowBlocksAround } from "@impower/sparkdown/src/compiler/syntax";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { Position, Range } from "vscode-languageserver-textdocument";
-import { flowBlocksAround } from "../syntax/flowBlocksAround";
 
 export interface DeclarationHeading {
   type: "scene" | "branch" | "function" | "label";
