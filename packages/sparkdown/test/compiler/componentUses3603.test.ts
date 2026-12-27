@@ -132,7 +132,7 @@ component tile {
     expect(warned(text)).toEqual([`11 #lang=fr | ${SEVERAL("#lang", "tile")}`]);
   });
 
-  test("a use inside a component, a screen, a branch and a loop", () => {
+  test("a use inside a component, a layout, a branch and a loop", () => {
     const text = `${PAIR}
 component around {
   box { pair #lang=a }

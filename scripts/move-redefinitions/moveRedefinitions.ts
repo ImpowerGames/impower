@@ -16,7 +16,7 @@ interface Redefinitions {
 }
 
 const MAIN = "file://proj/main.sd";
-const HEADER = /\b(?:define|layout|screen|component)\s/;
+const HEADER = /\b(?:define|layout|component)\s/;
 const NONE: Redefinitions = { edits: [], unread: [] };
 
 const found = new Map<string, Redefinitions>();

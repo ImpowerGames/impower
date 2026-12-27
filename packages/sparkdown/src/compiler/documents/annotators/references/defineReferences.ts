@@ -29,7 +29,6 @@ type RefRange = Range<SparkdownAnnotation<Reference>>;
 
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
   LuauLayout: "layout",
-  LuauScreen: "screen",
   LuauComponent: "component",
 };
 

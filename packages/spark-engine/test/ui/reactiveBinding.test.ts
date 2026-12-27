@@ -22,8 +22,8 @@ function findFirstBinding(sparkle: any): any {
     }
     return undefined;
   };
-  for (const screen of Object.values(sparkle?.layouts ?? {})) {
-    const f = walk((screen as any).children);
+  for (const layout of Object.values(sparkle?.layouts ?? {})) {
+    const f = walk((layout as any).children);
     if (f) return f;
   }
   return undefined;

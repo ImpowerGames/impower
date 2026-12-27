@@ -115,8 +115,8 @@ describe("`#add` in the editor (I-3171)", () => {
     expect(hover?.value).toBe("`#add` only applies to a `template` inside a stream.");
   });
 
-  test("hover over `#add` on a stream template in a screen describes the prop", async () => {
-    const hover = await hoverAt("screen chat {\n  stream {\n    template.dialogue #add=after { text }\n  }\n}\n", "add=");
+  test("hover over `#add` on a stream template in a component describes the prop", async () => {
+    const hover = await hoverAt("component chat {\n  stream {\n    template.dialogue #add=after { text }\n  }\n}\n", "add=");
     expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
   });
 

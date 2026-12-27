@@ -33,7 +33,6 @@ const misplaced = (reports: readonly Report[]) => reports.filter(({ message }) =
 const DECLARATIONS = [
   { type: "layout", keyword: "layout", name: "form", lines: ["layout form {", '  text "Hi"', "}"] },
   { type: "component", keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
-  { type: "screen", keyword: "screen", name: "menu", lines: ["screen menu {", "}"] },
   { type: "style", keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"] },
   { type: "animation", keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"] },
   { type: "theme", keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"] },

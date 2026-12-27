@@ -23,8 +23,8 @@ scene start
 end
 `;
 
-describe("a screen's shared element in the player", () => {
-  test("keeps its DOM node while the screen's layouts swap", async () => {
+describe("an outer layout's shared element in the player", () => {
+  test("keeps its DOM node while its slot's layouts swap", async () => {
     const h = createDOMHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,

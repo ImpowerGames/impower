@@ -338,7 +338,7 @@ end
     expect(effects(h).map((a) => a.name)).toEqual(["waitin"]);
   });
 
-  test("a part whose layer is in the screen frame the line opens does not play", async () => {
+  test("a part whose layer is in the outer layout the line opens does not play", async () => {
     const { h, ui } = await start(`${MAIN}layout menu {
   screen {
     animation
@@ -387,39 +387,6 @@ end
     await closing;
     await flushMicrotasks(40);
     expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === root)).toHaveLength(1);
-  });
-
-  test("closing a screen with several open layouts plays no part on a layer in its frame, and removes the frame after their halves", async () => {
-    const h = createHarness(
-      `${MAIN}screen menu {
-  screen {
-    animation
-  }
-  slot
-}
-layout pause in menu {
-  text "Paused"
-}
-layout settings in menu {
-  text "Settings"
-}
-`,
-      0,
-      { reactive: true, autoOpenAll: false, holdAnimations: true },
-    );
-    await h.ready;
-    const ui: any = h.game.module.ui;
-    await ui.openLayout("pause", undefined, true);
-    await ui.openLayout("settings", undefined, true);
-    const frame = ui._mountedLayouts.frame("menu").element.id;
-    h.reset();
-    const closing = ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
-    await flushMicrotasks(40);
-    expect(effects(h).map((a) => a.name)).toEqual(["waitout", "waitout"]);
-    h.releaseAnimations();
-    await closing;
-    await flushMicrotasks(40);
-    expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === frame)).toHaveLength(1);
   });
 
   const SCREEN_MAIN = `layout main {
@@ -484,23 +451,6 @@ layout inventory {
     }
   });
 
-  const MENU_FRAME_LAYER = `${MAIN}screen menu {
-  screen {
-    animation
-  }
-  slot
-}
-layout pause in menu {
-  text "Paused"
-}
-layout settings in menu {
-  text "Settings"
-}
-layout inventory {
-  text "Bag"
-}
-`;
-
   const holdFonts = (h: ReturnType<typeof createHarness>, layout: string) => {
     let release!: () => void;
     const fonts = new Promise<void>((resolve) => {
@@ -511,28 +461,6 @@ layout inventory {
       .mockImplementation((name: string) => (name === layout ? fonts : undefined) as any);
     return { release, restore: () => prepare.mockRestore() };
   };
-
-  test("closing the last open layout of a screen whose sibling is still opening plays no part on the frame's layer", async () => {
-    const h = createHarness(MENU_FRAME_LAYER, 0, { reactive: true, autoOpenAll: false });
-    await h.ready;
-    const ui: any = h.game.module.ui;
-    await ui.openLayout("pause", undefined, true);
-    const [layer] = ui.findIds("screen");
-    const fonts = holdFonts(h, "settings");
-    const opening = ui.openLayout("settings", undefined, true);
-    try {
-      await flushMicrotasks(40);
-      h.reset();
-      await ui.applyLayoutInstructions([{ control: "close", name: "pause", using: "screenfade", over: 2 }], false);
-      await flushMicrotasks(40);
-      expect(ui.findIds("screen")).toEqual([layer]);
-      expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([]);
-    } finally {
-      fonts.release();
-      await opening;
-      fonts.restore();
-    }
-  });
 
   const HUD = `${MAIN}layout hud {
   screen {
@@ -598,13 +526,6 @@ layout inventory {
   text "Bag"
 }
 `;
-
-  const joined = (source: string) =>
-    source
-      .replace("layout menu {", "screen menu {")
-      .replace("slot { pause | settings }", "slot")
-      .replace("layout pause {", "layout pause in menu {")
-      .replace("layout settings {", "layout settings in menu {");
 
   const layers = (ui: any) => {
     const ids: string[] = ui.findIds("screen");
@@ -756,29 +677,6 @@ end
     await flushMicrotasks(60);
   });
 
-  test("closing a screen kept only by a pending open pulses the layer that stays", async () => {
-    const h = createHarness(joined(TWO_LAYERS), 0, { reactive: true, autoOpenAll: false });
-    await h.ready;
-    const ui: any = h.game.module.ui;
-    await ui.openLayout("pause", undefined, true);
-    const { main } = layers(ui);
-    const fonts = holdFonts(h, "settings");
-    const opening = ui.openLayout("settings", undefined, true);
-    try {
-      await flushMicrotasks(40);
-      await ui.closeLayout("pause", undefined, true);
-      expect(ui._mountedLayouts.frame("menu") !== undefined).toBe(true);
-      h.reset();
-      await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
-      await flushMicrotasks(40);
-      expect(effects(h).filter((a) => a.name === "blackpulse").map((a) => a.element)).toEqual([main]);
-    } finally {
-      fonts.release();
-      await opening;
-      fonts.restore();
-    }
-  });
-
   test("an `open … to …` with nothing to replace starts its parts with its font-delayed arrival, not before", async () => {
     const h = createHarness(
       `${SCREEN_MAIN}layout menu {
@@ -816,7 +714,7 @@ layout settings {
     }
   });
 
-  describe("a screen frame being taken away gets no part", () => {
+  describe("an outer layout being taken away gets no part", () => {
     const STYLED_MENU = `layout main {
   textbox {
     dialogue #clear {
@@ -856,56 +754,19 @@ layout inventory {
     const mainLayer = (ui: any) => (ui.findIds("screen") as string[]).find((id) => id.includes("-main-"));
     const menuLayer = (ui: any) => (ui.findIds("screen") as string[]).find((id) => id.includes("-menu-"));
 
-    test.each([false, true])(
-      "closing a screen whose open is waiting for fonts through a line pulses only main (open sibling: %s)",
-      async (keepPause) => {
-        const h = createHarness(joined(STYLED_MENU), 0, { reactive: true, autoOpenAll: false });
-        await h.ready;
-        const ui: any = h.game.module.ui;
-        await ui.openLayout("pause", undefined, true);
-        const main = mainLayer(ui);
-        const fonts = holdFonts(h, "settings");
-        const opening = ui.applyLayoutInstructions([{ control: "open", name: "settings" }], false);
-        try {
-          await flushMicrotasks(40);
-          if (!keepPause) {
-            await ui.closeLayout("pause", undefined, true);
-          }
-          expect(menuLayer(ui)).toBeDefined();
-          h.reset();
-          await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
-          await opening;
-          await flushMicrotasks(40);
-          expect(ui.findIds("screen")).toEqual([main]);
-          expect(pulses(h)).toEqual([main]);
-        } finally {
-          fonts.release();
-          await opening;
-          fonts.restore();
-        }
-      },
-    );
-
-    test("a close later in the same batch skips a frame whose only pending open was cancelled", async () => {
-      const h = createHarness(joined(STYLED_MENU), 0, { reactive: true, autoOpenAll: false });
+    test("closing a layout whose slot is waiting for fonts to turn pulses only main", async () => {
+      const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
       await h.ready;
       const ui: any = h.game.module.ui;
       await ui.openLayout("pause", undefined, true);
-      await ui.openLayout("inventory", undefined, true);
       const main = mainLayer(ui);
       const fonts = holdFonts(h, "settings");
-      const opening = ui.openLayout("settings", undefined, true);
+      const opening = ui.applyLayoutInstructions([{ control: "open", name: "menu", to: ["settings"] }], false);
       try {
-        await ui.closeLayout("pause", undefined, true);
+        await flushMicrotasks(40);
         expect(menuLayer(ui)).toBeDefined();
         h.reset();
-        await ui.applyLayoutInstructions(
-          [
-            { control: "close", name: "menu" },
-            { control: "close", name: "inventory", using: "screenfade", over: 2 },
-          ],
-          false,
-        );
+        await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
         await opening;
         await flushMicrotasks(40);
         expect(ui.findIds("screen")).toEqual([main]);
@@ -917,37 +778,7 @@ layout inventory {
       }
     });
 
-    test("a close skips the frame of a screen whose two unowned departures are in flight", async () => {
-      const h = createHarness(joined(STYLED_MENU), 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
-      await h.ready;
-      const ui: any = h.game.module.ui;
-      await ui.openLayout("pause", undefined, true);
-      await ui.openLayout("settings", undefined, true);
-      await ui.openLayout("inventory", undefined, true);
-      const main = mainLayer(ui);
-      const menu = menuLayer(ui);
-      h.reset();
-      const first = ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "fade", over: 3 }], false);
-      let second: Promise<void> | undefined;
-      try {
-        await flushMicrotasks(40);
-        expect(effects(h).filter((a) => a.name === "fadeout")).toHaveLength(2);
-        expect(ui.findIds("screen")).toContain(menu);
-        second = ui.applyLayoutInstructions(
-          [{ control: "close", name: "inventory", using: "screenfade", over: 2 }],
-          false,
-        );
-        await flushMicrotasks(40);
-        expect(pulses(h)).toEqual([main]);
-      } finally {
-        h.releaseAnimations();
-        await Promise.all([first, second]);
-        await flushMicrotasks(40);
-      }
-      expect(ui.findIds("screen")).toEqual([main]);
-    });
-
-    test("a part on a layer inside a screen frame the line does not touch does not play", async () => {
+    test("a part on a layer inside a layout that hosts others and the line does not touch does not play", async () => {
       const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
       await h.ready;
       const ui: any = h.game.module.ui;

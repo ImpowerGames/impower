@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SCREEN = `define character.HERO {
+const LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
@@ -29,11 +29,11 @@ layout main {
 `;
 
 function story(body: string) {
-  return `${SCREEN}\n\n\nscene start\n${body}\nend\n`;
+  return `${LAYOUT}\n\n\nscene start\n${body}\nend\n`;
 }
 
 describe("dom render", () => {
-  test("screen tree renders into overlay", async () => {
+  test("layout tree renders into overlay", async () => {
     const harness = createDOMHarness(story(`  Hi.`));
     await harness.ready;
     expect(harness.snapshotDOM()).toMatchSnapshot();
@@ -70,7 +70,7 @@ describe("dom render", () => {
   });
 });
 
-const IMAGE_SCREEN = `define image.BG {
+const IMAGE_LAYOUT = `define image.BG {
   src = "https://example.com/bg.png"
 }
 
@@ -99,7 +99,7 @@ layout main {
 `;
 
 function imageStory(body: string) {
-  return `${IMAGE_SCREEN}\n\n\nscene start\n${body}\nend\n`;
+  return `${IMAGE_LAYOUT}\n\n\nscene start\n${body}\nend\n`;
 }
 
 async function runImageBeats(body: string) {
@@ -156,7 +156,7 @@ describe("dom render · image lifecycle", () => {
   });
 });
 
-const CHOICE_SCREEN = `layout main {
+const CHOICE_LAYOUT = `layout main {
   dialogue #clear {
     text
   }
@@ -169,7 +169,7 @@ const CHOICE_SCREEN = `layout main {
 }
 `;
 
-const CHOICE_STORY = `${CHOICE_SCREEN}
+const CHOICE_STORY = `${CHOICE_LAYOUT}
 
 
 scene start

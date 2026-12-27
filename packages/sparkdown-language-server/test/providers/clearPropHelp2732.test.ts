@@ -41,7 +41,7 @@ describe("#clear in the editor (I-2732)", () => {
     expect(result.text).toBe(source.replace(/#\w*\|/, "#clear"));
   });
 
-  test.each(["component card", "screen desk"])("completion and hover offer clear in a %s", async (head) => {
+  test.each(["component card", "layout desk"])("completion and hover offer clear in a %s", async (head) => {
     const source = `${head} {\n  portrait #|\n}\n`;
     expect(completeAt(source, undefined, "#").map((i) => i.label)).toContain("clear");
     const hover = await hoverAt(source.replace("#|", "#clear={flag} { image }"), "clear");
@@ -49,7 +49,7 @@ describe("#clear in the editor (I-2732)", () => {
     expect(hover?.value).toContain("lasts as long as the line that put it there");
   });
 
-  test("completion does not offer clear after # outside a layout, a screen and a component", () => {
+  test("completion does not offer clear after # outside a layout and a component", () => {
     const source = "define style.card {\n  portrait #|\n}\n";
     expect(completeAt(source, undefined, "#").map((i) => i.label)).not.toContain("clear");
   });
