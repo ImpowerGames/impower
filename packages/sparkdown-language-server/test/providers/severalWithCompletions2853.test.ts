@@ -10,7 +10,7 @@ const program = {
 
 const labels = (source: string) => completeAt(source.replace("|", "@0"), { program }).labels;
 
-describe("a picture or screen line offers `with` again, and each `with` its own timing (I-2853)", () => {
+describe("a picture or layout line offers `with` again, and each `with` its own timing (I-2853)", () => {
   it.each([
     "[[animate portrait with shake |]]",
     "[[animate portrait with shake over 1s |]]",

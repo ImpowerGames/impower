@@ -26,7 +26,7 @@ const CASES: Case[] = [
     shownIn: "phone",
   },
   {
-    name: "an element in the layout's screen body",
+    name: "an element in the outer layout's body",
     source: `layout inbox {
   dialogue #variant=receive { text }
   slot { phone }

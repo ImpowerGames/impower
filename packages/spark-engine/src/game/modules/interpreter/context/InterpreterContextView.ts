@@ -22,7 +22,7 @@ import { presenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import {
   pictureLineEnd,
-  screenLineEnd,
+  layoutLineEnd,
   withTiming,
   type AnimationContext,
 } from "../../ui/utils/lineAnimations";
@@ -106,7 +106,7 @@ export class InterpreterContextView {
     return Boolean(this.presenting || !this.context?.system?.simulating);
   }
 
-  get composesScreenTransitions(): boolean {
+  get composesLayoutTransitions(): boolean {
     const system = this.context?.system;
     return Boolean(system?.composeBeats && system.transitions !== false);
   }
@@ -248,7 +248,7 @@ export class InterpreterContextView {
     return getSynthEnvelopeDuration(synth?.envelope);
   }
 
-  screenHold(chunk: Chunk): number {
+  layoutHold(chunk: Chunk): number {
     const line = chunk.clauses as
       | { after?: number; over?: number; ease?: string; using?: string }
       | undefined;
@@ -270,7 +270,7 @@ export class InterpreterContextView {
       name: chunk.target ?? "",
       ...(chunk.to ? { to: chunk.to } : {}),
     };
-    return screenLineEnd(
+    return layoutLineEnd(
       this.context as unknown as AnimationContext,
       { ...opened, turns: this.layoutsTurned(opened).length > 0 },
       clauses,

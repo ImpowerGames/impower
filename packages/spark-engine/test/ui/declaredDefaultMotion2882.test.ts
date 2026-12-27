@@ -134,7 +134,7 @@ end
     expect(held(beat)).toBe(1.25);
   });
 
-  it("`wait` on a screen's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
+  it("`wait` on a layout's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
     const h = createHarness(
       `${MIXED}
 layout main { textbox { dialogue #clear { text } } }
