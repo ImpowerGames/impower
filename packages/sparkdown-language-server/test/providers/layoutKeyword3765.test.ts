@@ -17,6 +17,10 @@ describe("completion for a piece of interface (I-3855, I-3860)", () => {
     expect(complete("scene start\n  l@0\nend\n").labels).not.toContain("layout");
   });
 
+  test.each(["s@0\n", "scr@0\n", "scene start\n  Hi.\nend\n\ns@0\n"])("does not offer `screen` at the start of a line: %j", (source) => {
+    expect(complete(source).labels).not.toContain("screen");
+  });
+
   test("`#from` offers the words of the compiled piece in a `layout`, and none in a `view`", () => {
     const source = (keyword: string, dock: string) =>
       `${keyword} phone {\n${dock}  stream {\n    template.dialogue.bubble #from=@0 {\n      text\n    }\n  }\n}\n`;

@@ -41,7 +41,7 @@ function compileUI(source: string): {
   };
 }
 
-describe("screen · named-element tree", () => {
+describe("layout · named-element tree", () => {
   test("nested elements + scalars + bare markers", () => {
     const r = compileUI(`layout main {
   stage {
@@ -75,7 +75,7 @@ end
   });
 });
 
-describe("screen · classed element with content", () => {
+describe("layout · classed element with content", () => {
   test("`text.h1 \"…\"` splits into key = tag + classes, value = content", () => {
     const r = compileUI(`layout main {
   column {
@@ -118,7 +118,7 @@ end
   });
 });
 
-describe("screen · reactive content interpolation", () => {
+describe("layout · reactive content interpolation", () => {
   test("interpolated content compiles cleanly (binding evaluators hoisted)", () => {
     const r = compileUI(`store hp = 100
 store max_hp = 100
@@ -133,7 +133,7 @@ end
   });
 });
 
-describe("screen · adjacency content", () => {
+describe("layout · adjacency content", () => {
   test("`tag \"content\"` puts its content in the context struct", () => {
     const r = compileUI(`layout main {
   stage {
@@ -150,7 +150,7 @@ end
   });
 });
 
-describe("screen · inline events", () => {
+describe("layout · inline events", () => {
   test("`@event` handlers are dropped from the static struct + compile cleanly", () => {
     const r = compileUI(`store hp = 100
 function use_item()
@@ -173,7 +173,7 @@ end
   });
 });
 
-describe("screen · classes", () => {
+describe("layout · classes", () => {
   test("classes stay in the static struct key; content is the value", () => {
     const r = compileUI(`layout main {
   stage {
@@ -192,7 +192,7 @@ end
   });
 });
 
-describe("screen · control flow", () => {
+describe("layout · control flow", () => {
   test("if/elseif/else compiles cleanly (condition evaluators hoisted)", () => {
     const r = compileUI(`store dead = false
 store hp = 100
@@ -212,7 +212,7 @@ end
   });
 });
 
-describe("screen · for loop", () => {
+describe("layout · for loop", () => {
   test("for/in/do/else compiles cleanly (iterable binding hoisted)", () => {
     const r = compileUI(`store inventory = {}
 function use_item()
@@ -231,7 +231,7 @@ end
   });
 });
 
-describe("screen · match", () => {
+describe("layout · match", () => {
   test("match/case/else compiles cleanly (matched expr hoisted)", () => {
     const r = compileUI(`store player_class = "knight"
 layout sheet {
@@ -282,8 +282,8 @@ end
   });
 });
 
-describe("screen · coexistence", () => {
-  test("screen + style + narrative compile together", () => {
+describe("layout · coexistence", () => {
+  test("layout + style + narrative compile together", () => {
     const r = compileUI(`define style.title {
   font_size = "lg"
 }

@@ -58,9 +58,9 @@ describe("the guide's `image` examples (#3062)", () => {
   });
 
   test("the text box drawn as a picture compiles", () => {
-    const screens = sparkdownBlocks(section(chapter("Layouts.md"), "The shared elements can hold a picture", "## 6.4 Transitions"));
-    expect(screens).toHaveLength(1);
-    const program = compile(screens[0]!);
+    const blocks = sparkdownBlocks(section(chapter("Layouts.md"), "The shared elements can hold a picture", "## 6.4 Transitions"));
+    expect(blocks).toHaveLength(1);
+    const program = compile(blocks[0]!);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
     expect(program.styleImages).toEqual({ box: { showing: ["action"], always: true } });
   });

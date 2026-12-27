@@ -92,7 +92,7 @@ layout plain {
     expect([...catalog.lineWatched()]).toEqual(["variant"]);
   });
 
-  test("names the fonts of a layout's elements, their components and their screen", () => {
+  test("names the fonts of a layout's own elements and their components, and not those of the layout around it", () => {
     const context: LayoutCatalogContext = {
       font: {
         $default: {},

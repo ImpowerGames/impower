@@ -247,8 +247,8 @@ text.source.sparkdown [0..438]
  │   └─ meta.embedded.block.luau [359..360]
  │       └─ punctuation.definition.template-expression.end.sd [359..360]: "}"
  ├─ Newline [360..361]: "\n"
- ├─ meta.screen.luau [361..383]
- │   ├─ keyword.control.screen.luau [361..367]: "screen"
+ ├─ meta.layout.luau [361..383]
+ │   ├─ keyword.control.layout.luau [361..367]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [367..368]: " "
  │   ├─ comment.block.luau [368..378]
  │   │   ├─ comment.luau [368..371]: "--["
@@ -264,7 +264,7 @@ text.source.sparkdown [0..438]
  │       ├─ punctuation.whitespace.sd [381..382]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [382..383]: "{"
  ├─ Newline [383..384]: "\n"
- ├─ meta.screen.luau [384..385]
+ ├─ meta.layout.luau [384..385]
  │   └─ meta.embedded.block.luau [384..385]
  │       └─ punctuation.definition.template-expression.end.sd [384..385]: "}"
  ├─ Newline [385..386]: "\n"

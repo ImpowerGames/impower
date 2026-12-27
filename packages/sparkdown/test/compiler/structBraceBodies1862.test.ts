@@ -35,7 +35,6 @@ const SCENE = "\nscene start\n  Hi.\nend\n";
 const SPARKLE: Record<string, string> = {
   layout: "layouts",
   component: "components",
-  screen: "screens",
 };
 
 const withoutOffsets = (value: unknown): unknown =>
@@ -64,12 +63,11 @@ const PAIRS: {
   extra?: string;
 }[] = [
   {
-    label: "a layout with `in` and `as` and control blocks",
+    label: "a layout with control blocks",
     kind: "layout",
     name: "title",
-    header: "layout title in menu as base",
+    header: "layout title",
     body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.footer { text "v1" }\n',
-    extra: "screen menu {\n}\nlayout base {\n}\n",
   },
   {
     label: "a component with parameters and a parent",
@@ -80,10 +78,10 @@ const PAIRS: {
     extra: "component box {\n}\n",
   },
   {
-    label: "an empty screen",
-    kind: "screen",
+    label: "an empty layout",
+    kind: "layout",
     name: "menu",
-    header: "screen menu",
+    header: "layout menu",
     body: "",
   },
 ];
@@ -112,11 +110,11 @@ describe("an unindented entry named like a declaration keyword", () => {
   const COMPONENT = "component theme(label) {\n  text label\n}\n";
   for (const [label, entries] of [
     ["with a block comment after it", ["theme --[[ note ]]", "theme --[====[ note ] extra ]====]"]],
-    ["with a word after it", ["theme label", "screen label"]],
+    ["with a word after it", ["theme label", "stat label"]],
   ] as const) {
     test(`${label} stays in the brace body`, () => {
       const body = `${entries.join("\n")}\n`;
-      const extra = "component screen(label) {\n  text label\n}\n";
+      const extra = "component stat(label) {\n  text label\n}\n";
       const braceForm = compile(`${COMPONENT}${extra}layout main    {\n${body}}\n${SCENE}`);
       const layout = compiled(braceForm.program, "layout", "main");
       expect((layout.sparkle as any)?.children?.length).toBeGreaterThanOrEqual(entries.length);
@@ -127,7 +125,7 @@ describe("an unindented entry named like a declaration keyword", () => {
 
 describe("a closed brace body whose entries are shaped like declaration headers", () => {
   const ENTRIES = [
-    "screen label {",
+    "component label {",
     "}",
     "function f()",
     "run x",
@@ -161,7 +159,6 @@ describe("valid brace bodies report nothing", () => {
   const FORMS = [
     ["style", "define style.s", '  color = "red"'],
     ["layout", "layout main", "  box {\n  }"],
-    ["screen", "screen menu", ""],
     ["component", "component card(t)", "  box {\n  }"],
     ["animation", "define animation.a", "  timing { duration = 1 }"],
     ["theme", "define theme.t", "  x = 1"],
@@ -184,7 +181,7 @@ describe("a brace body opened in the wrong place", () => {
     const source = `layout panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
-      [1, "A layout's `{` goes at the end of its header line: `layout NAME [in SCREEN] [as PARENT] {`."],
+      [1, "A layout's `{` goes at the end of its header line: `layout NAME {`."],
     ]);
     const context = compile(source).program.context as any;
     expect(context?.layout?.panel).toBeDefined();
@@ -196,7 +193,7 @@ describe("a brace body opened in the wrong place", () => {
       e.message.includes("cannot be read past"),
     );
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`layout NAME [in SCREEN] [as PARENT] {`");
+    expect(errs[0]!.message).toContain("`layout NAME {`");
   });
 });
 

@@ -77,7 +77,6 @@ export const SPARKDOWN_ONLY = new Set([
   "LuauSparkdownChooseBlock_end",
   "LuauDefine",
   "LuauLayout",
-  "LuauScreen",
   "LuauComponent",
   ...STORY_ALTERNATORS,
 ].flatMap(explicitRuleNames));
@@ -261,7 +260,6 @@ export const STATEMENT_BREAKS = new Set([
   "LuauFunctionTypeDeclaration",
   "LuauDefine",
   "LuauLayout",
-  "LuauScreen",
   "LuauComponent",
 ]);
 

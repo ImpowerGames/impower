@@ -767,7 +767,6 @@ export const getFormatting = (
               (n) =>
                 n &&
                 (n.name === "LuauLayout_content" ||
-                  n.name === "LuauScreen_content" ||
                   n.name === "LuauComponent_content"),
             )
           : undefined;

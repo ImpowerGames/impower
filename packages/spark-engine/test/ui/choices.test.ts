@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   dialogue #clear {
     text
   }
@@ -17,7 +17,7 @@ const SCREEN = `layout main {
 }
 `;
 
-const CHOICE_STORY = `${SCREEN}
+const CHOICE_STORY = `${LAYOUT}
 
 
 scene start

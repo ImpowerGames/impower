@@ -222,7 +222,7 @@ const CARD = `component card(title) {
 }
 `;
 
-describe("replace on layouts, screens and components", () => {
+describe("replace on layouts and components", () => {
   const cases = [
     { header: "layout main", type: "layout", name: "main", holds: 'text "New"' },
     { header: "layout dialogue", type: "layout", name: "dialogue", holds: 'text "New"' },
@@ -286,7 +286,6 @@ ${block}`);
 
   for (const [kind, name] of [
     ["layout", "main"],
-    ["screen", "textbox"],
     ["component", "card"],
   ] as const) {
     test(`override on a ${kind}`, () => {

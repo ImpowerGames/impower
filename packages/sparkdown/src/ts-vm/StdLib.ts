@@ -277,18 +277,31 @@ function requireTableArg(
   return raw as ObjectValue;
 }
 
-export function luauTableBorder(x: Map<string, any>): number {
+function findTableBorder(x: ReadonlyMap<string, any>): number {
   const cap: number = (x as any).__luauCapacity ?? 0;
-  if (cap > 0 && x.has(String(cap))) {
-    let n = cap;
-    while (x.has(String(n + 1))) n++;
-    return n;
-  }
-  let b: number = (x as any).__luauBoundary ?? 0;
-  while (b > 0 && !x.has(String(b))) b--;
+  const least = cap > 0 && x.has(String(cap)) ? cap : 0;
+  let b: number = Math.max((x as any).__luauBoundary ?? 0, least);
+  while (b > least && !x.has(String(b))) b--;
   while (x.has(String(b + 1))) b++;
+  return b;
+}
+
+export function luauTableBorder(x: Map<string, any>): number {
+  const b = findTableBorder(x);
   (x as any).__luauBoundary = b;
   return b;
+}
+
+export function tableLength(story: any, table: ObjectValue): number {
+  const map = table.value!;
+  if (isBlock(table)) return findTableBorder(blockFields(table));
+  const hint = (map as any).__luauBoundary;
+  story.state.variablesState.PrepareTableWrite?.(table);
+  const border = luauTableBorder(map);
+  if ((map as any).__luauBoundary !== hint) {
+    story.state.variablesState.BookkeepingBarrier(table);
+  }
+  return border;
 }
 
 export function luauTypeOf(v: any): string {
@@ -1581,10 +1594,8 @@ function unpackImpl(story: any, args: any[], fnName: string): any[] {
     return [];
   }
   const map = readFields(story, args[0]);
-  let len = 0;
-  while (map.has(String(len + 1))) len++;
   const i = args.length > 1 ? (coerceNumber(args[1]) ?? 1) : 1;
-  const j = args.length > 2 ? (coerceNumber(args[2]) ?? len) : len;
+  const j = (args.length > 2 ? coerceNumber(args[2]) : null) ?? findTableBorder(map);
   if (j - i + 1 > 7999) {
     throw new StoryException("too many results to unpack");
   }
@@ -2456,7 +2467,7 @@ function rootTableFor(
     : null;
 }
 
-const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
+const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "component"]);
 
 function copyRecords(
   value: AbstractValue,
@@ -3161,17 +3172,9 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   },
 
   rawlen: (story, [v]) => {
-    if (isBlock(v)) return luauTableBorder(new Map(readFields(story, v)));
     if (isPlainTable(v)) {
-      readTable(story, v);
-      const map = v.value as Map<string, any>;
-      const hint = (map as any).__luauBoundary;
-      story.state.variablesState.PrepareTableWrite?.(v);
-      const border = luauTableBorder(map);
-      if ((map as any).__luauBoundary !== hint) {
-        story.state.variablesState.BookkeepingBarrier(v);
-      }
-      return border;
+      readFields(story, v);
+      return tableLength(story, v);
     }
     if (v instanceof StringValue) return (v.value ?? "").length;
     return story.Error(
@@ -3919,10 +3922,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.getn: argument must be a table");
       return 0;
     }
-    const map = readFields(story, t);
-    let n = 0;
-    while (map.has(String(n + 1))) n++;
-    return n;
+    readFields(story, t);
+    return tableLength(story, t);
   },
   "table.maxn": (story, [t]) => {
     if (!(t instanceof ObjectValue)) {
@@ -3946,9 +3947,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const map = readFields(story, t);
     let sep = "";
     const i = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
-    let len = 0;
-    while (map.has(String(len + 1))) len++;
-    const j = args.length > 3 ? (coerceNumber(args[3]) ?? len) : len;
+    const j = (args.length > 3 ? coerceNumber(args[3]) : null) ?? findTableBorder(map);
     const items: unknown[] = [];
     for (let k = i; k <= j; k++) items.push(map.get(String(k)));
     if (args.length > 1 && args[1] != null && !(args[1] instanceof NullValue) && !(args[1] instanceof PartsValue)) {
@@ -4100,8 +4099,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const map = t.value!;
     const held = blockFields(t);
-    let len = 0;
-    while (held.has(String(len + 1))) len++;
+    const len = tableLength(story, t);
     let pos: number;
     let value: any;
     if (args.length === 2) {
@@ -4121,6 +4119,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
           const existing = held.get(String(k));
           if (existing !== undefined) {
             map.set(String(k + 1), existing);
+          } else {
+            map.delete(String(k + 1));
           }
         }
       }
@@ -4147,8 +4147,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const held = readFields(story, t);
     const map = t.value!;
-    let len = 0;
-    while (held.has(String(len + 1))) len++;
+    const len = tableLength(story, t);
     if (len === 0) return null;
     let pos: number;
     if (args.length < 2) {
@@ -4197,12 +4196,11 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const map = t.value!;
     const held = blockFields(t);
-    let len = 0;
-    while (held.has(String(len + 1))) len++;
+    const len = findTableBorder(held);
     if (len < 2) return undefined;
     const arr: AbstractValue[] = [];
     for (let k = 1; k <= len; k++) {
-      arr.push(held.get(String(k)) as AbstractValue);
+      arr.push(held.get(String(k)) ?? new NullValue());
     }
     const compArg = args.length > 1 ? args[1] : null;
     const comp =
@@ -4259,7 +4257,9 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (aborted) return undefined;
     writtenIn(story)(t);
     for (let k = 1; k <= len; k++) {
-      map.set(String(k), arr[k - 1]!);
+      const sorted = arr[k - 1]!;
+      if (sorted instanceof NullValue) map.delete(String(k));
+      else map.set(String(k), sorted);
     }
     return undefined;
   },
@@ -4270,8 +4270,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       return undefined;
     }
     const map = t.value!;
-    let len = 0;
-    while (map.has(String(len + 1))) len++;
+    const len = findTableBorder(map);
     const prevCap = (map as any).__luauCapacity ?? 0;
     writtenIn(story)(t);
     map.clear();

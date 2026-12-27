@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   action #clear {
     text
   }
@@ -11,7 +11,7 @@ const SCREEN = `layout main {
 
 async function beatFor(body: string, instant = true) {
   const harness = createHarness(
-    `${SCREEN}\n-> start\n\nscene start\n${body}\nend\n`,
+    `${LAYOUT}\n-> start\n\nscene start\n${body}\nend\n`,
   );
   await harness.ready;
   harness.jumpToFlow("start");
@@ -37,7 +37,7 @@ describe("display() call → rendered beat (engine wiring)", () => {
 
   test("consecutive display() calls render as separate beats", async () => {
     const harness = createHarness(
-      `${SCREEN}\n-> start\n\nscene start\n` +
+      `${LAYOUT}\n-> start\n\nscene start\n` +
         `  & display({ target = "action", text = "first" })\n` +
         `  & display({ target = "action", text = "second" })\n` +
         `end\n`,

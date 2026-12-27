@@ -8,7 +8,7 @@ import {
 } from "../../src/game/modules/interpreter/parse/storyLineTokens";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   action #clear {
     text
   }
@@ -46,7 +46,7 @@ async function runFirstBeat(source: string) {
 
 describe("inline effect tags in story text (#3242)", () => {
   test("A <wobble>bc</wobble> d gives b and c wobble at 0 and 1, no other letter an effect, and strips the tags", async () => {
-    const beat = await runFirstBeat(`${SCREEN}
+    const beat = await runFirstBeat(`${LAYOUT}
 scene start
   A <wobble>bc</wobble> d
 end
@@ -62,7 +62,7 @@ end
   });
 
   test("unclosed tag reaches end of text, nested tags preserve order, ~~ inside tag gives both, and tag in inserted value plays", async () => {
-    const openBeat = await runFirstBeat(`${SCREEN}
+    const openBeat = await runFirstBeat(`${LAYOUT}
 scene start
   A <wobble>bc
 end
@@ -72,7 +72,7 @@ end
     expect(openChars[2]).toMatchObject({ text: "b", effects: [{ name: "wobble", index: 0 }] });
     expect(openChars[3]).toMatchObject({ text: "c", effects: [{ name: "wobble", index: 1 }] });
 
-    const nestedBeat = await runFirstBeat(`${SCREEN}
+    const nestedBeat = await runFirstBeat(`${LAYOUT}
 scene start
   <wobble><rainbow>x</rainbow></wobble>
 end
@@ -87,7 +87,7 @@ end
       ],
     });
 
-    const markInsideBeat = await runFirstBeat(`${SCREEN}
+    const markInsideBeat = await runFirstBeat(`${LAYOUT}
 scene start
   <wobble>a ~~b~~</wobble>
 end
@@ -104,7 +104,7 @@ end
       ],
     });
 
-    const insertedBeat = await runFirstBeat(`${SCREEN}
+    const insertedBeat = await runFirstBeat(`${LAYOUT}
 scene start
   & local msg = @\`<wobble>hi</wobble>\`
   Say {msg}!
@@ -118,7 +118,7 @@ end
   });
 
   test("<wobble=2> still plays wobble without the value, and built-in <mark> wins over texteffect mark", async () => {
-    const valBeat = await runFirstBeat(`${SCREEN}
+    const valBeat = await runFirstBeat(`${LAYOUT}
 scene start
   <wobble=2>hi</wobble>
 end
@@ -128,7 +128,7 @@ end
     expect(valChars[0]).toMatchObject({ text: "h", effects: [{ name: "wobble", index: 0 }] });
     expect(valChars[1]).toMatchObject({ text: "i", effects: [{ name: "wobble", index: 1 }] });
 
-    const extraBeat = await runFirstBeat(`${SCREEN}
+    const extraBeat = await runFirstBeat(`${LAYOUT}
 scene start
   <wobble extra>hi</wobble extra>
 end
@@ -138,7 +138,7 @@ end
     expect(extraChars[0]!.effects).toBeUndefined();
     expect(extraChars[1]!.effects).toBeUndefined();
 
-    const clashBeat = await runFirstBeat(`${SCREEN}
+    const clashBeat = await runFirstBeat(`${LAYOUT}
 define texteffect.mark {
   keyframes {
     { rotate = "6deg" }
@@ -173,7 +173,7 @@ end
   });
 
   test("tag-only custom effect suffix emits no extra closing beat on untaken extension", async () => {
-    const harness = createHarness(`${SCREEN}
+    const harness = createHarness(`${LAYOUT}
 define typewriter.action {
   prefix = "<wobble>"
   suffix = "</wobble>"

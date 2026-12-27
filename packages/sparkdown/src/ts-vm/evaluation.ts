@@ -32,12 +32,12 @@ import {
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
-  luauTableBorder,
   readFields,
   readInheritedEntry,
   readMetatable,
   readTable,
   stepBuiltinIterator,
+  tableLength,
   unwrapArgsForPureStdLibFn,
   type StdLibEntry,
 } from "./StdLib";
@@ -1347,7 +1347,8 @@ export function callNativeFunction(
     return mmResult;
   }
   if (fname === "LEN" && isBlock(operand)) {
-    return new IntValue(luauTableBorder(new Map(readFields(story, operand))));
+    readFields(story, operand);
+    return new IntValue(tableLength(story, operand));
   }
   const table = fname === "LEN" && operand instanceof ObjectValue ? operand : null;
   const hint = table ? (table.value as any)?.__luauBoundary : undefined;

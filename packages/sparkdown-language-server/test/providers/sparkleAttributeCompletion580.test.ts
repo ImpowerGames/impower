@@ -27,8 +27,8 @@ describe("event completion after `@` on an element (I-580)", () => {
     expect(labels(inLayout(body), "@")).toEqual([...SPARKLE_EVENTS]);
   });
 
-  test.each(["screen", "component"])("a %s offers them too", (kind) => {
-    expect(labels(`${kind} hud {\n  button "Go" @|\n}\n`, "@")).toContain("click");
+  test("a component offers them too", () => {
+    expect(labels(`component hud {\n  button "Go" @|\n}\n`, "@")).toContain("click");
   });
 
   test("the events are labelled as events", () => {

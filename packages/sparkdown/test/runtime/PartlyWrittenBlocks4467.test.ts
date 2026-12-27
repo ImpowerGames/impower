@@ -47,9 +47,26 @@ describe("a block that a definition writes in part", () => {
     expect(play(definitions, [AXE], context)).toEqual([shown]);
   });
 
-  test("counts and lists every field, and is as long as the kind's", (context) => {
+  test("lists every field and shows no metatable", (context) => {
     const definitions = ["function _names(t)", "  local names = {}", "  for name in pairs(t) do", "    table.insert(names, name)", "  end", "  table.sort(names)", "  return table.concat(names, ' ')", "end", ITEM, axe("stats { strength = 4 }")];
     expect(play(definitions, ["{_names(item.axe.stats)}, {_names(item.axe.stats.deep)}, {rawget(item.axe.stats, 'luck')}, {getmetatable(item.axe.stats) == nil}"], context)).toEqual(["deep luck marks strength, one two, 5, true"]);
+  });
+
+  test("with numbered items is as long as its own and the kind's items together", (context) => {
+    const kind = lines("define item {", "  stats = { 7, 8, strength = 3 }", "}");
+    const lengths = "{#item.axe.stats} {table.getn(item.axe.stats)} {rawlen(item.axe.stats)} {select('#', table.unpack(item.axe.stats))}";
+    const body = [
+      lengths,
+      "& table.insert(item.stats, 9)",
+      lengths,
+      "& table.insert(item.axe.stats, 10)",
+      "{#item.axe.stats} {item.axe.stats[4]} {#item.stats}",
+      "& local gone = table.remove(item.axe.stats)",
+      "{gone} {#item.axe.stats} {table.concat(item.axe.stats, '-')}",
+      "& table.sort(item.axe.stats, function(a, b) return a > b end)",
+      "{table.concat(item.axe.stats, '-')} {table.concat(item.stats, '-')}",
+    ];
+    expect(play([kind, axe("stats = { strength = 4 }")], body, context)).toEqual(["2 2 2 2", "3 3 3 3", "4 10 3", "10 3 7-8-9", "9-8-7 7-8-9"]);
   });
 
   test("is another table than the kind's, and a write to it changes it alone", (context) => {

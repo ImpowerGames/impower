@@ -80,7 +80,7 @@ export const collectLayoutElementNames = (
   target: Set<string>,
 ): void => {
   if (sparkle) {
-    for (const kind of ["layouts", "screens", "components"] as const) {
+    for (const kind of ["layouts", "components"] as const) {
       for (const tree of Object.values(sparkle[kind] ?? {})) {
         for (const name of sparkleElementNames(tree).named) target.add(name);
       }
@@ -183,7 +183,7 @@ const slotFills = (children: readonly BodyNode[] | undefined): Map<string, BodyN
 };
 
 export const imageHoldersIn = (
-  kind: "layouts" | "screens" | "components",
+  kind: "layouts" | "components",
   name: string,
   tree: unknown,
   components: Readonly<Record<string, unknown>>,
@@ -281,7 +281,7 @@ export const imageHoldersIn = (
 export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntry[] => {
   const components: Partial<Sparkle["components"]> = program?.sparkle?.components ?? {};
   const layoutNamed = (name: string) => ownEntry(program?.sparkle?.layouts, name);
-  return (["layouts", "screens", "components"] as const).flatMap((kind) =>
+  return (["layouts", "components"] as const).flatMap((kind) =>
     Object.entries(program?.sparkle?.[kind] ?? {}).flatMap(([name, tree]) => imageHoldersIn(kind, name, tree, components, layoutNamed)),
   );
 };
@@ -295,7 +295,7 @@ export const layoutNames = (program: SparkProgram | undefined): Set<string> =>
 
 export const showingNames = (program: SparkProgram | undefined): Set<string> => {
   const elements = [
-    ...(["layouts", "screens", "components"] as const)
+    ...(["layouts", "components"] as const)
       .flatMap((kind) => Object.values(program?.sparkle?.[kind] ?? {}))
       .map(sparkleElementNames),
     ...Object.values(program?.context?.["layout"] ?? {}).map(structElementNames),
