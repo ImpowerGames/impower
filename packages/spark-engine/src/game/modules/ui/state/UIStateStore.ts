@@ -12,6 +12,9 @@ export interface LineLabels {
   speaker?: string;
 }
 
+export const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
+  a?.variant === b?.variant && a?.speaker === b?.speaker;
+
 export interface LineText extends LineLabels {
   text: TextState[];
   emptied?: string[];
@@ -151,6 +154,8 @@ export class UIStateStore {
 
   protected readonly _passing = new Map<string, StyleImageRecord | undefined>();
 
+  protected _imageRecordsBeforeWrite?: ImageRecords;
+
   get passing(): number {
     return this._passing.size;
   }
@@ -213,6 +218,20 @@ export class UIStateStore {
 
   restoreImageRecords(records: ImageRecords): void {
     writeImageRecords(this.state, records);
+  }
+
+  noteImageRecordsBeforeWrite(): void {
+    this._imageRecordsBeforeWrite ??= this.imageRecords();
+  }
+
+  takeImageRecordsBeforeWrite(): ImageRecords | undefined {
+    const records = this._imageRecordsBeforeWrite;
+    this._imageRecordsBeforeWrite = undefined;
+    return records;
+  }
+
+  savedTargets(): string[] {
+    return [...new Set([...Object.keys(this.state.text ?? {}), ...Object.keys(this.state.image ?? {})])];
   }
 
   styleImageRecords(): StyleImageRecords {
