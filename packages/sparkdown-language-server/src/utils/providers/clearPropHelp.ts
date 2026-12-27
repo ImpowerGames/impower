@@ -11,7 +11,7 @@ import {
   type Range,
 } from "vscode-languageserver";
 import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
-import { ADD_PROP_DOCUMENTATION, addPropPlace, PROP_ATTRIBUTES, STREAM_BODIES, type AddPropPlace } from "./addPropHelp";
+import { ADD_PROP_DOCUMENTATION, addPropPlace, propAttributeAt, STREAM_BODIES, type AddPropPlace } from "./addPropHelp";
 import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
 import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
@@ -108,9 +108,10 @@ export const getClearPropHover = (
   position: Position,
   program?: SparkProgram,
 ): Hover | null => {
-  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
+  const offset = document.offsetAt(position);
+  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const name = stack.find((node) => node.name === "StyleAttributeName");
-  const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
+  const attribute = propAttributeAt(stack, offset);
   if (!name || !attribute || document.read(name.from, name.to) !== "clear") {
     return null;
   }

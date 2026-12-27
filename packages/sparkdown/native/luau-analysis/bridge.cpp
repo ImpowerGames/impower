@@ -31,19 +31,24 @@ std::string quote(const std::string& s) {
     return r + "\"";
 }
 std::string location(const Luau::Location& l);
-std::string diagnostic(const Luau::TypeError& e) {
+std::string listed(const std::vector<std::string>& names) {
+    std::string text;
+    for (const auto& name : names) text += (text.empty() ? "" : ",") + quote(name);
+    return "[" + text + "]";
+}
+std::string missedField(const SparkdownAnalysis::MissedField& field) {
+    std::string owners;
+    for (const auto& owner : field.owners) owners += (owners.empty() ? "" : ",") + std::string("{\"name\":") + quote(owner.name) + ",\"path\":" + listed(owner.path) + "}";
+    return ",\"missed\":{\"key\":" + quote(field.key) + ",\"owners\":[" + owners + "]}";
+}
+std::string diagnostic(const Luau::TypeError& e, const std::string& missed = "") {
     std::string unknownName;
     if (auto symbol = Luau::get<Luau::UnknownSymbol>(e); symbol && symbol->context == Luau::UnknownSymbol::Binding)
         unknownName = ",\"unknownGlobal\":" + quote(symbol->name);
     return "{\"module\":" + quote(e.moduleName) + ",\"code\":" + std::to_string(e.code()) + ",\"kind\":" + quote(SparkdownAnalysis::errorKind(e)) +
-        unknownName + ",\"message\":" + quote(SparkdownAnalysis::withoutSeparateNames(Luau::toString(e))) + ",\"range\":" + location(e.location) + "}";
+        unknownName + missed + ",\"message\":" + quote(SparkdownAnalysis::withoutSeparateNames(Luau::toString(e))) + ",\"range\":" + location(e.location) + "}";
 }
 std::string undeclaredProperty(const std::string& module, const SparkdownAnalysis::UndeclaredProperty& e) {
-    auto listed = [](const std::vector<std::string>& names) {
-        std::string text;
-        for (const auto& name : names) text += (text.empty() ? "" : ",") + quote(name);
-        return "[" + text + "]";
-    };
     return "{\"module\":" + quote(module) + ",\"kind\":" + quote(e.written ? "CannotExtendTable" : "UnknownProperty") + ",\"type\":" + quote(e.level.type) +
         ",\"path\":" + listed(e.level.path) + (e.level.added.empty() ? "" : ",\"added\":" + listed(e.level.added)) + ",\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
 }
@@ -414,7 +419,12 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
             const Luau::Module& module = *unit.module;
             lists += "{\"unit\":" + quote(name) + ",\"diagnostics\":[";
             bool first = true;
-            for (const auto& e : module.errors) { if (!first) lists += ','; first = false; lists += diagnostic(e); }
+            for (const auto& e : module.errors) {
+                if (!first) lists += ',';
+                first = false;
+                auto missed = unit.missed.find(&e);
+                lists += diagnostic(e, missed == unit.missed.end() ? std::string() : missedField(missed->second));
+            }
             lists += "],\"undeclared\":[";
             first = true;
             for (const auto& e : unit.undeclared) { if (!first) lists += ','; first = false; lists += undeclaredProperty(unit.source->name, e); }

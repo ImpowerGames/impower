@@ -411,12 +411,12 @@ describe("an expression in a display line is checked like any other (I-412)", { 
 
     test("has after an alternator the values that its arms leave", async () => {
       expect(await after("cycle", "| & s = 1", "| & s = 2", "end")).toEqual([]);
-      expect(await after("queue", "| & s = 1", "  {half(s)}", "| {half(s)}", "end")).toEqual([either]);
+      expect((await after("queue", "| & s = 1", "  {half(s)}", "| {half(s)}", "end")).sort()).toEqual([wrong("s", "number", "string"), either].sort());
       expect(await after("cycle", '| & s = "b"', '| & s = "c"', "end")).toEqual([wrong("s", "number", "string")]);
     });
 
     test("has its value in the option, in an arm, a loop and an `if`, and either after it", async () => {
-      expect(await after("choose", "  queue", "  |", "    * One {half(s)}", "      & s = 1", "      {half(s)}", "  | Two.", "  end", "end")).toEqual([either]);
+      expect(await after("choose", "  queue", "  |", "    * One {half(s)}", "      & s = 1", "      {half(s)}", "  | Two.", "  end", "end")).toEqual([wrong("s", "number", "string"), either]);
       expect(await after("choose", "  for i = 1, 2 do", "    * One {half(i)}", "      & s = 1", "      {half(s)}", "  end", "end")).toEqual([either]);
       expect(await after("choose", "  if true then", "    * One {half(s)}", "      & s = 1", "      {half(s)}", "  end", "  * Two {half(s)}", "end")).toEqual([wrong("s", "number", "string"), either, either]);
     });
@@ -425,7 +425,7 @@ describe("an expression in a display line is checked like any other (I-412)", { 
   test("a scene whose only code is in an arm has its lines and its arm checked", async () => {
     const typo = "sharpnes: Key `sharpnes` not found in table `item`. Did you mean `sharpness`?";
     const text = STRICT + ITEM + inScene("cycle", "|", "  & local one: item = new item()", "  & print(one.sharpnes)", "  {one.sharpnes} {one.sharpness} {math.abs(`x`)}", "| Two.", "end", "{math.abs(`y`)}");
-    expect((await reports(text)).sort()).toEqual([wrong("`y`", "number", "string"), typo, typo].sort());
+    expect((await reports(text)).sort()).toEqual([wrong("`x`", "number", "string"), wrong("`y`", "number", "string"), typo, typo].sort());
   });
 
   test("a string in script code is checked once, with its statement", async () => {

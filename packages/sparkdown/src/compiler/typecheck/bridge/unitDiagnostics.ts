@@ -14,6 +14,16 @@ export interface UndeclaredProperty {
   key: string;
 }
 
+export interface FieldOwner {
+  name: string;
+  path: readonly string[];
+}
+
+export interface MissedField {
+  key: string;
+  owners: readonly FieldOwner[];
+}
+
 export interface TypecheckDiagnostic {
   start: { line: number; character: number };
   end: { line: number; character: number };
@@ -23,6 +33,7 @@ export interface TypecheckDiagnostic {
   displayed?: true;
   definitionValue?: true;
   undeclared?: UndeclaredProperty;
+  missed?: MissedField;
 }
 
 export interface UnitDiagnostic {
@@ -32,6 +43,7 @@ export interface UnitDiagnostic {
   message: string;
   unknownGlobal?: string;
   undeclared?: UndeclaredProperty;
+  missed?: MissedField;
 }
 
 export function inDocumentLines(unit: LuauUnit, message: string): string {
@@ -109,8 +121,7 @@ export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Map<string, TypecheckDiagnostic>();
 
-  add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
-    if (!undeclared && isWithin(unit.armRanges ?? [], begin.line, begin.column)) return;
+  add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared, missed }: UnitDiagnostic): void {
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     const diagnostic: TypecheckDiagnostic = {
@@ -120,6 +131,7 @@ export class DocumentDiagnostics {
       message: unit.messages?.get(messagePlace(begin)) ?? inDocumentLines(unit, message),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
       ...(undeclared === undefined ? {} : { undeclared }),
+      ...(missed === undefined ? {} : { missed }),
     };
     const { start, end: last } = diagnostic;
     const key = `${start.line}:${start.character}-${last.line}:${last.character} ${diagnostic.message}`;

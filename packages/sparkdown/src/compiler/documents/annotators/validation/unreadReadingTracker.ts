@@ -69,6 +69,12 @@ function outermostStatementOf(statement: SyntaxNode): SyntaxNode {
   return top;
 }
 
+function readingRootedAt(node: SyntaxNode): SyntaxNode | null {
+  if (!node.name.startsWith("Luau") || node.name.startsWith("LuauSparkdown")) return null;
+  if (SPARKDOWN_ONLY.has(node.name.replace(/_content$/, "")) || MEMBER_CONTENT.has(node.name)) return null;
+  return outermostStatementOf(node) === node ? readingAround(node) : null;
+}
+
 export function bodiesWalkedHoldUnreadToken(tree: Tree | undefined, from: number, to: number): boolean {
   if (!tree) return false;
   let found = false;
@@ -77,7 +83,10 @@ export function bodiesWalkedHoldUnreadToken(tree: Tree | undefined, from: number
     if (found) return false;
     const handler = nodeRef.name === "LuauSparkleHandlerClosure_content";
     if (!handler && MEMBER_CONTENT.has(nodeRef.name)) return true;
-    if (!handler && !PURE_LUAU_BODY_CONTENT.has(nodeRef.name) && !MEMBER_FUNCTIONS.has(nodeRef.name)) return true;
+    if (!handler && !PURE_LUAU_BODY_CONTENT.has(nodeRef.name) && !MEMBER_FUNCTIONS.has(nodeRef.name)) {
+      found = readingRootedAt(nodeRef.node) !== null && containsUnreadToken(nodeRef.node);
+      return !found;
+    }
     found = containsUnreadToken(handler ? nodeRef.node : outermostStatementOf(nodeRef.node));
     return false;
   });
@@ -197,8 +206,7 @@ export function unreadStatementsTouching(
       if (arm) add(arm, arm);
       return false;
     }
-    if (!PURE_LUAU_BODY_CONTENT.has(parent)) return true;
-    const reading = readingAround(node);
+    const reading = PURE_LUAU_BODY_CONTENT.has(parent) ? readingAround(node) : readingRootedAt(node);
     if (!reading) return true;
     for (const statement of unreadStatementsIn(reading, documentText, cache, luauCache).values()) add(statement, reading);
     return true;

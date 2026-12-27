@@ -10,7 +10,7 @@ import {
 } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { joinSparkleContinuations } from "../lower/sparkle/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { sparkleElementKeyParts } from "../syntax/braceBlocks";
+import { sparkleAttributeName, sparkleElementKeyParts } from "../syntax/braceBlocks";
 import { appliedConfigKind } from "../syntax/amendHeaders";
 import type { TreeAndText } from "../syntax/definitionHeaders";
 import { defineHeader, defineWrittenKindNode } from "../syntax/defineSyntax";
@@ -28,6 +28,7 @@ import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
   "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
   "LuauDefine",
 ]);
 
@@ -154,12 +155,13 @@ export const readStylePictureProp = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StylePictureProp | undefined => {
-  if (node.name === "LuauSparklePropAttribute") {
-    const keyNode = firstDescendantIn(node, new Set(["StyleAttributeName"]));
+  if (node.name === "LuauSparklePropAttribute" || node.name === "LuauSparklePropClosureAttribute") {
+    const keyNode = sparkleAttributeName(node);
     if (!keyNode) return undefined;
     const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
     if (!PICTURE_PROPS.has(name)) return undefined;
     const bound = firstDescendantIn(node, BOUND_VALUES);
+    if (bound && read(bound.from, bound.to).includes("\n")) return undefined;
     const literal = firstDescendantIn(node, new Set(["InlinePropLiteralValue"]));
     return {
       property: name as StylePictureName,
@@ -372,7 +374,7 @@ const readInlineImageSliceProps = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StyleImageSliceProp[] => {
-  const keyNode = firstDescendantIn(node, new Set(["StyleAttributeName"]));
+  const keyNode = sparkleAttributeName(node);
   if (!keyNode) return [];
   const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
   if (name !== "image-slice" || firstDescendantIn(node, BOUND_VALUES)) return [];
