@@ -6,6 +6,7 @@ type Written = (table: ObjectValue) => void;
 export const DEFINE_MARKER = "__define";
 export const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
+const CHANGES = "__changes";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
 const RESTATED_FIELDS = "__restatedFields";
@@ -47,13 +48,18 @@ const setFieldIn = (
   changeMeta(type, (meta) => meta.set(kind, new ObjectValue(fields)), written);
 };
 
+export const isDefinition = (value: unknown): value is ObjectValue =>
+  value instanceof ObjectValue && metaText(value, DEFINE_PARENT_MARKER) !== null;
+
+const isKind = (type: ObjectValue): boolean => metaText(type, DEFINE_PARENT_MARKER) === null;
+
 export const isMemberNamed = (
   type: ObjectValue,
   value: unknown,
   key: string,
 ): value is ObjectValue => {
   if (!(value instanceof ObjectValue)) return false;
-  if (metaText(value, DEFINE_MARKER) !== key) return false;
+  if (metaText(value, DEFINE_MARKER) !== key || !isKind(type)) return false;
   const seen = new Set<ObjectValue>();
   let level = metaEntry(value, INDEX_MARKER);
   while (level instanceof ObjectValue && !seen.has(level)) {
@@ -65,9 +71,31 @@ export const isMemberNamed = (
 };
 
 export const isDeclaredUnder = (type: ObjectValue, value: unknown, key: string): value is ObjectValue => {
-  if (!(value instanceof ObjectValue) || metaText(value, DEFINE_MARKER) !== key) return false;
+  if (!(value instanceof ObjectValue) || metaText(value, DEFINE_MARKER) !== key || !isKind(type)) return false;
   const declaredType = metaText(value, DEFINE_PARENT_MARKER);
   return declaredType !== null && declaredType === metaText(type, DEFINE_MARKER);
+};
+
+export const holdsDefinition = (holder: ObjectValue, value: unknown, key: string): value is ObjectValue =>
+  isDefinition(value) && !isMemberNamed(holder, value, key);
+
+export const changedDefinitionMeta = (definition: ObjectValue, changes: ObjectValue): ObjectValue =>
+  new ObjectValue(
+    new Map([
+      [INDEX_MARKER, definition],
+      [CHANGES, changes],
+    ]),
+  );
+
+export const changedDefinitionOf = (table: ObjectValue): { definition: ObjectValue; changes: ObjectValue } | null => {
+  const [definition, changes] = [metaEntry(table, INDEX_MARKER), metaEntry(table, CHANGES)];
+  return definition instanceof ObjectValue && changes instanceof ObjectValue ? { definition, changes } : null;
+};
+
+export const definitionNameField = (table: ObjectValue, field: string): AbstractValue | undefined => {
+  if (field !== "$type" && field !== "$name") return undefined;
+  const definition = isDefinition(table) ? table : changedDefinitionOf(table)?.definition;
+  return definition && metaEntry(definition, field === "$type" ? DEFINE_PARENT_MARKER : DEFINE_MARKER);
 };
 
 export const holdsMember = (type: ObjectValue, key: string): boolean =>

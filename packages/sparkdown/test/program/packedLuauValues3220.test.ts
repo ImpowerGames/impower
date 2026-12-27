@@ -260,7 +260,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     const { program } = compileScript(text);
     expect(errorsOf(program)).toEqual([]);
     const root = program.chunks!;
-    const sword = ['Str "$type"', 'Str "unit"', 'Str "$name"', 'Str "sword"', "MakeTable 2"];
+    const sword = ['Str "unit"', 'Str "sword"', "CallStd __definition/2"];
     const ops = everyInstruction(root).join("\n");
     expect(ops).toContain(["Int 1", ...sword, 'Str "label"', 'Str "main"', "MakeTable 2"].join("\n"));
     expect(ops).toContain(["Int 10", ...sword, "MakeTable 1"].join("\n"));

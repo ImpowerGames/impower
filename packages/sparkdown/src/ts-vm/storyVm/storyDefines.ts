@@ -1,5 +1,5 @@
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
-import { DEFINE_MARKER, DEFINE_PARENT_MARKER, inheritedEntries, isDeclaredUnder, metaText } from "../typeFields";
+import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, metaText } from "../typeFields";
 import { ObjectValue, VariablePointerValue } from "../Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
@@ -17,7 +17,8 @@ const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): Valu
   while (level?.value && levels.length < MAX_LEVELS) {
     let copy = copies.get(level);
     if (!copy) {
-      copy = copyFields(level, (field) => !isDefine(field), inheritedEntries(level));
+      const holder = level;
+      copy = copyFields(holder, (field, key) => !isDefine(field) || holdsDefinition(holder, field, key), inheritedEntries(holder));
       copies.set(level, copy);
     }
     levels.push(copy);
@@ -68,7 +69,7 @@ export const definesOf = (story: ProgramStory): Define[] => {
     list(value);
     const lister = metaText(value, DEFINE_MARKER)!;
     for (const [key, member] of value.value ?? []) {
-      if (isDefine(member)) {
+      if (isDefine(member) && !holdsDefinition(value, member, key)) {
         list(member);
         if (isDeclaredUnder(value, member, key)) {
           within.get(member)!.add(lister);

@@ -323,13 +323,15 @@ function readName(
   const written = writtenPath(names);
   options.named?.push(written);
   const reference = names.length === 2 ? { $type: names[0]!.name, $name: names[1]!.name } : undefined;
+  const isPicture = isPictureKind(names[0]!.name);
   if (options.variables) {
-    if (reference && isPictureKind(reference.$type)) return reference;
+    if (isPicture && reading === "style" && reference) return reference;
     const expression = definitionRead(lowerNamePath(names, expr.location, ctx));
     const { from, to } = rangeOf(expr.location, ctx);
     if (names.length > 1) expression.valueRange = buildDebugMetadata(from, to, ctx);
-    if (expression instanceof DefinitionReference && isStdLibNamespaceName(names[0]!.name)) {
-      expression.libraryRefusal = UNREADABLE_VALUE;
+    if (expression instanceof DefinitionReference) {
+      expression.namesFile = isPicture;
+      if (isStdLibNamespaceName(names[0]!.name)) expression.libraryRefusal = UNREADABLE_VALUE;
     }
     return new ConfigVariable(expression);
   }

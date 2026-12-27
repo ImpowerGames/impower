@@ -8,7 +8,7 @@ import {
   ObjectValue,
 } from "./Value";
 import type { GlobalSource } from "./BuiltinValues";
-import { setOwnField } from "./typeFields";
+import { holdsDefinition, isMemberNamed, setOwnField } from "./typeFields";
 import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
 import { StoryException } from "./StoryException";
@@ -676,27 +676,29 @@ export class VariablesState extends VariablesStateAccessor<
     this._initCellPaths = new Map();
     this._constantInitTables = new Set();
     const queue: { table: ObjectValue; path: string[] }[] = [];
+    const held: { table: ObjectValue; path: string[] }[] = [];
     for (const [name, value] of this._defaultGlobalVariables) {
       if (value instanceof ObjectValue && value.value !== null) {
         this._initRoots.set(name, value);
         queue.push({ table: value, path: [name] });
       }
     }
-    for (let i = 0; i < queue.length; i++) {
+    for (let i = 0; i < queue.length || held.length > 0; i++) {
+      if (i === queue.length) queue.push(held.shift()!);
       const { table, path } = queue[i]!;
       const map = table.value!;
       if (this._initTablePaths.has(map)) continue;
       this._initTablePaths.set(map, JSON.stringify(path));
       const edges = new Map<string, ObjectValue>();
       this._initEdges.set(map, edges);
-      const follow = (segment: string, child: ObjectValue) => {
+      const follow = (segment: string, child: ObjectValue, isHeld = false) => {
         if (child.value === null) return;
         edges.set(segment, child);
-        queue.push({ table: child, path: [...path, segment] });
+        (isHeld ? held : queue).push({ table: child, path: [...path, segment] });
       };
       for (const [key, entry] of map as Map<string, InkObject>) {
         if (entry instanceof ObjectValue) {
-          follow("." + key, entry);
+          follow("." + key, entry, holdsDefinition(table, entry, key));
         } else if (entry instanceof VariablePointerValue && entry.isClosed) {
           let cells = this._initCellEdges.get(map);
           if (!cells) {
@@ -730,8 +732,8 @@ export class VariablesState extends VariablesStateAccessor<
       this._constantInitTables.add(map);
       watched.add(table);
       closesOverCells ||= this._initCellEdges.has(map);
-      for (const child of this._initEdges.get(map)?.values() ?? []) {
-        constants.push(child);
+      for (const [segment, child] of this._initEdges.get(map) ?? []) {
+        if (!segment.startsWith(".") || !holdsDefinition(table, child, segment.slice(1))) constants.push(child);
       }
     }
     this._constantWatch =
@@ -752,6 +754,12 @@ export class VariablesState extends VariablesStateAccessor<
       table,
       restore: !this._constantInitTables.has(table.value!),
     };
+  }
+
+  public InitDefinition(kind: string, name: string): ObjectValue | null {
+    const type = this._initRoots.get(kind);
+    const member = type?.value!.get(name);
+    return type && isMemberNamed(type, member, name) ? member : null;
   }
 
   public InitCellAnchors(): Map<VariablePointerValue, string> {

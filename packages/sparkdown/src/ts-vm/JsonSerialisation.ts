@@ -25,7 +25,7 @@ import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
-import { holdsMember, setOwnField, shadowedField } from "./typeFields";
+import { holdsMember, isDefinition, setOwnField, shadowedField } from "./typeFields";
 
 interface WriterMemo {
   nextId: number;
@@ -122,12 +122,34 @@ export class JsonSerialisation {
     this._loadSessionAnchorResolver = resolve;
   }
 
+  private static _loadSessionDefinitionResolver: ((kind: string, name: string) => ObjectValue | null) | null = null;
+
+  public static SetLoadSessionDefinitionResolver(
+    resolve: (kind: string, name: string) => ObjectValue | null,
+  ): void {
+    this._loadSessionDefinitionResolver = resolve;
+  }
+
+  private static definitionNamedBy(token: Record<string, any>): ObjectValue | null {
+    const { obj: content, anchor, objid } = token;
+    if (anchor === undefined || token["mt"] !== undefined || Object.keys(content).length !== 2) return null;
+    const [kind, name] = [content["$type"], content["$name"]].map((field) =>
+      asOrNull(this.JTokenToRuntimeObject(field), StringValue),
+    );
+    const definition = kind?.value && name?.value ? this._loadSessionDefinitionResolver?.(kind.value, name.value) : null;
+    if (definition && objid !== undefined && !this._loadSessionObjectsById.has(parseInt(objid))) {
+      this._loadSessionObjectsById.set(parseInt(objid), definition);
+    }
+    return definition ?? null;
+  }
+
   private static anchoredObjectForLoad(
     anchor: string,
     objid: unknown,
+    isTable = false,
   ): { table: ObjectValue; restore: boolean } | null {
     const found = this._loadSessionAnchorResolver?.(anchor) ?? null;
-    if (!found || found.table.value === null) return null;
+    if (!found || found.table.value === null || (isTable && isDefinition(found.table))) return null;
     if (objid !== undefined) {
       const id = parseInt(String(objid));
       const slot = this._loadSessionObjectsById.get(id);
@@ -152,6 +174,7 @@ export class JsonSerialisation {
     this._loadSessionCellsById = new Map();
     this._loadSessionConstantCells = new Set();
     this._loadSessionAnchorResolver = null;
+    this._loadSessionDefinitionResolver = null;
     this._loadSessionCellAnchorResolver = null;
     this._loadSessionSymbolDecoder = null;
     this._pendingDefineRefs = [];
@@ -856,11 +879,14 @@ export class JsonSerialisation {
         const objContent = obj["obj"] as Record<string, any>;
         const isDefine =
           obj["defref"] !== undefined || obj["defself"] !== undefined;
+        const named = isDefine ? null : JsonSerialisation.definitionNamedBy(obj);
+        if (named) return named;
         const anchored =
           obj["anchor"] !== undefined
             ? JsonSerialisation.anchoredObjectForLoad(
                 String(obj["anchor"]),
                 obj["objid"],
+                !isDefine,
               )
             : null;
         if (anchored) {
@@ -887,7 +913,9 @@ export class JsonSerialisation {
           if (anchored.restore) {
             table.RestoreFrozen(!!obj["frz"]);
             if (!isDefine) {
-              table.metatable = asOrNull(mtParsed, ObjectValue);
+              if (mtParsed || !JsonSerialisation.defineSerializationInfo(table)) {
+                table.metatable = asOrNull(mtParsed, ObjectValue);
+              }
               if (obj["cap"] !== undefined) {
                 (target as any).__luauCapacity = parseInt(obj["cap"]);
               } else {
@@ -902,10 +930,12 @@ export class JsonSerialisation {
           }
           return table;
         }
-        const result =
+        const loaded =
           obj["objid"] !== undefined
             ? JsonSerialisation.objectForLoadSessionId(parseInt(obj["objid"]))
-            : new ObjectValue(new Map<string, AbstractValue>());
+            : null;
+        const result =
+          loaded && (isDefine || !isDefinition(loaded)) ? loaded : new ObjectValue(new Map<string, AbstractValue>());
         const entries = result.value!;
         for (const key in objContent) {
           if (!Object.prototype.hasOwnProperty.call(objContent, key)) continue;

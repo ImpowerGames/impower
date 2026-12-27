@@ -3,7 +3,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
-import { inheritedEntry, setOwnField } from "./typeFields";
+import { definitionNameField, inheritedEntry, isDefinition, isMemberNamed, setOwnField } from "./typeFields";
 import { PartsValue } from "./PartsValue";
 import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
@@ -66,6 +66,10 @@ export const literalOfValue = (
   if (value instanceof PartsValue) {
     return storyTextLiteral(value.parts);
   }
+  if (isDefinition(value)) {
+    const nameEntry = (key: string) => ({ key, value: literalOfValue(definitionNameField(value, key)) ?? null });
+    return { entries: [nameEntry("$type"), nameEntry("$name")] };
+  }
   if (value instanceof ObjectValue && !value.metatable && depth < 8) {
     const map = value.value as Map<string, AbstractValue>;
     if (map.has("__closure_fn") || stdLibMarkerMapName(map) !== null) {
@@ -102,20 +106,31 @@ export const literalOfValue = (
   return undefined;
 };
 
-export const valueOfLiteral = (literal: Literal, context: VmContext): AbstractValue => {
+const definitionIn = (story: ProgramStory, { entries }: LiteralTable): ObjectValue | null => {
+  if (entries.length !== 2) return null;
+  const [kind, name] = ["$type", "$name"].map((field) => entries.find((entry) => "key" in entry && entry.key === field)?.value);
+  if (typeof kind !== "string" || typeof name !== "string") return null;
+  const type = story.state.variablesState.GetGlobalVariableValue(kind);
+  const member = type instanceof ObjectValue ? type.value!.get(name) : null;
+  return type instanceof ObjectValue && isMemberNamed(type, member, name) ? member : null;
+};
+
+export const valueOfLiteral = (literal: Literal, context: VmContext, story?: ProgramStory): AbstractValue => {
   if (literal === null) {
     return new NullValue();
   }
   if (isLiteralTable(literal)) {
     const storyText = storyTextOfLiteral(literal);
     if (storyText) return new PartsValue(storyText);
+    const definition = story && definitionIn(story, literal);
+    if (definition) return definition;
     const pairs: AbstractValue[] = [];
     let position = 1;
     for (const entry of literal.entries) {
       const key = "key" in entry ? entry.key : position++;
       pairs.push(
         typeof key === "string" ? new StringValue(key) : valueOfLiteral(key, context),
-        valueOfLiteral(entry.value, context),
+        valueOfLiteral(entry.value, context, story),
       );
     }
     return tableFromPairs(context, pairs, 0);
@@ -284,7 +299,7 @@ export const storeWritable = (story: ProgramStory, path: readonly string[]): boo
 
 export const writeStore = (story: ProgramStory, path: readonly string[], literal: Literal): void => {
   const variables = story.state.variablesState;
-  const value = valueOfLiteral(literal, story.context);
+  const value = valueOfLiteral(literal, story.context, story);
   if (path.length === 1) {
     variables.SetGlobal(path[0]!, value);
     return;
@@ -352,7 +367,7 @@ export const bindStartArguments = (
     : -1;
   const flowScope = owner >= 0 ? scopes?.[1 + owner] : undefined;
   params.forEach((name, i) => {
-    const value = valueOfLiteral(args[i] ?? null, story.context);
+    const value = valueOfLiteral(args[i] ?? null, story.context, story);
     if (flowScope) {
       flowScope.set(name, value);
     } else {

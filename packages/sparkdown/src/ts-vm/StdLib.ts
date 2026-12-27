@@ -12,12 +12,17 @@ import { PartsValue } from "./PartsValue";
 import { joinedStoryTextList } from "./storyTextValues";
 import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
+import type { NamedDefinitions } from "./NamedDefinitions";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
+  changedDefinitionMeta,
+  changedDefinitionOf,
   displacedField,
+  holdsDefinition,
   inheritedEntries,
   inheritedEntry,
   isDeclaredUnder,
+  isDefinition,
   isMemberNamed,
   isUndeclared,
   markDeclared,
@@ -2102,6 +2107,61 @@ function typeTableNamed(story: any, name: string): ObjectValue | null {
   return isDefineTable(flat) ? flat : null;
 }
 
+function linksMovedTo(
+  earlier: ObjectValue,
+  definition: ObjectValue,
+  story: any,
+  type: ObjectValue,
+  written: Written,
+): void {
+  const children = structuralChildren.get(definition);
+  if (children) {
+    structuralChildren.delete(definition);
+    structuralChildren.set(earlier, children);
+  }
+  for (const child of children ?? []) {
+    written(child.metatable);
+    metatableMap(child)?.set("__index", earlier);
+  }
+  const copied = structuralStoreCopies.get(definition);
+  if (copied) structuralStoreCopies.set(earlier, copied);
+  structuralStoreCopies.delete(definition);
+  const parent = metatableMap(earlier)?.get("__index");
+  const siblings = parent instanceof ObjectValue ? structuralChildren.get(parent) : undefined;
+  for (const listed of [siblings ?? [], ...(pendingStructuralParents.get(type)?.values() ?? [])]) {
+    const at = listed.indexOf(definition);
+    if (at >= 0) listed[at] = earlier;
+  }
+  for (const waiting of pendingConfigParents.get(story) ?? []) {
+    if (waiting.child === definition) waiting.child = earlier;
+  }
+}
+
+function definedAs(
+  story: any,
+  type: ObjectValue,
+  kindName: string,
+  name: string,
+  table: ObjectValue,
+  written: Written,
+): { definition: ObjectValue; replaced: ObjectValue | null } {
+  const held = type.value!.get(name);
+  const defined = isMemberNamed(type, held, name) && held !== table && isDeclaredUnder(type, held, name) ? held : null;
+  const definition = defined ?? story.namedDefinitions.take(kindName, name);
+  if (!definition) return { definition: table, replaced: null };
+  let replaced: ObjectValue | null = null;
+  if (defined) {
+    replaced = new ObjectValue(new Map(defined.value));
+    replaced.metatable = defined.metatable;
+    linksMovedTo(replaced, defined, story, type, written);
+  }
+  written(definition);
+  definition.value!.clear();
+  for (const [key, value] of table.value!) definition.value!.set(key, value);
+  Object.assign(definition.value!, table.value);
+  return { definition, replaced };
+}
+
 function configParentIn(
   story: any,
   typeTable: ObjectValue,
@@ -2118,7 +2178,7 @@ function configParentIn(
     const member = own && table === typeTable ? null : (table.value!.get(parentName) ?? null);
     if (isMemberNamed(table, member, parentName) && member !== child) return member;
     for (const [key, entry] of table.value!) {
-      if (key === "style" || !isDefineTable(entry)) continue;
+      if (key === "style" || !isDefineTable(entry) || holdsDefinition(table, entry, key)) continue;
       const subtype = typeTableNamed(story, key);
       if (subtype && !seen.has(subtype)) queue.push(subtype);
     }
@@ -2228,11 +2288,12 @@ function restateMemberField(
   value: AbstractValue,
   written: Written,
   active: Set<ObjectValue>,
+  definitions: NamedDefinitions,
 ): void {
   const held = shadowedField(type, key);
   const merged =
     isMergeable(held) && isRecordTable(value)
-      ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active)
+      ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active, definitions)
       : null;
   if (displacedField(type, key) !== undefined || isUndeclared(type)) {
     setDisplacedField(type, key, merged ?? value, written);
@@ -2257,15 +2318,55 @@ function newRecord(fields: ObjectValue, stated: ObjectValue, inherited: ObjectVa
   return record;
 }
 
+const isPlainRecord = (value: AbstractValue): value is ObjectValue => isRecordTable(value) && !value.metatable;
+
+const isChangedDefinition = (value: AbstractValue): value is ObjectValue =>
+  value instanceof ObjectValue && changedDefinitionOf(value) !== null;
+
+function changedDefinition(
+  definition: ObjectValue,
+  changes: ObjectValue,
+  written: Written,
+  active: Set<ObjectValue>,
+  definitions: NamedDefinitions,
+): ObjectValue {
+  const merged = (): ObjectValue => {
+    const record = newRecord(definition, changes, definition);
+    active.add(definition);
+    mergeEntries(record, changes, written, active, definitions);
+    active.delete(definition);
+    return record;
+  };
+  const record = merged();
+  if (changes.metatable) return record;
+  record.metatable = changedDefinitionMeta(definition, copyRecords(changes) as ObjectValue);
+  const fields = new Map(definition.value);
+  definitions.atEnd(() => {
+    const held = definition.value!;
+    if (held.size === fields.size && [...held].every(([key, value]) => fields.get(key) === value)) return;
+    record.value!.clear();
+    for (const [key, value] of merged().value!) record.value!.set(key, value);
+  });
+  return record;
+}
+
 function mergedRecord(
   held: ObjectValue,
   value: ObjectValue,
   written: Written,
   active: Set<ObjectValue>,
+  definitions: NamedDefinitions,
 ): ObjectValue {
+  if (isDefinition(held)) return changedDefinition(held, value, written, active, definitions);
+  const changed = value.metatable ? null : changedDefinitionOf(held);
+  if (changed) {
+    const changes = copyRecords(changed.changes) as ObjectValue;
+    mergeEntries(changes, value, written, active, definitions);
+    return changedDefinition(changed.definition, changes, written, active, definitions);
+  }
   const merged = newRecord(held, value, held);
   active.add(held);
-  mergeEntries(merged, value, written, active);
+  mergeEntries(merged, value, written, active, definitions);
   active.delete(held);
   return merged;
 }
@@ -2275,6 +2376,7 @@ function mergeEntries(
   from: ObjectValue,
   written: Written,
   active: Set<ObjectValue>,
+  definitions: NamedDefinitions,
 ): void {
   written(into);
   const map = into.value!;
@@ -2282,17 +2384,17 @@ function mergeEntries(
     const held = map.get(key) ?? null;
     if (into.metatable && held !== value && isMemberNamed(into, held, key)) {
       const displaced = isUndeclared(into) || displacedField(into, key) !== undefined;
-      restateMemberField(into, key, value, written, active);
+      restateMemberField(into, key, value, written, active, definitions);
       if (displaced || !isRecordTable(value)) continue;
     }
     if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isRecordTable(value)) {
       map.set(key, value);
     } else if (isMemberNamed(into, held, key)) {
       active.add(held);
-      mergeEntries(held, value, written, active);
+      mergeEntries(held, value, written, active, definitions);
       active.delete(held);
     } else {
-      map.set(key, isMergeable(held) ? mergedRecord(held, value, written, active) : value);
+      map.set(key, isMergeable(held) ? mergedRecord(held, value, written, active, definitions) : value);
     }
   }
 }
@@ -2302,6 +2404,7 @@ function fillMissingEntries(
   from: ObjectValue,
   written: Written,
   active: Set<ObjectValue>,
+  definitions: NamedDefinitions,
 ): void {
   const map = into.value!;
   for (const [key, value] of from.value!) {
@@ -2310,6 +2413,9 @@ function fillMissingEntries(
     if (own === undefined) {
       written(into);
       map.set(key, value);
+    } else if (isPlainRecord(own) && (holdsDefinition(from, value, key) || isChangedDefinition(value))) {
+      written(into);
+      map.set(key, mergedRecord(value, own, written, active, definitions));
     } else if (
       own !== value &&
       !active.has(own as ObjectValue) &&
@@ -2318,7 +2424,7 @@ function fillMissingEntries(
     ) {
       const filled = newRecord(own, own, value);
       active.add(own);
-      fillMissingEntries(filled, value, written, active);
+      fillMissingEntries(filled, value, written, active, definitions);
       active.delete(own);
       written(into);
       map.set(key, filled);
@@ -2334,7 +2440,7 @@ function mergeIntoRootTable(
 ): ObjectValue | null {
   const target = rootTableFor(story, name, table);
   if (!target) return null;
-  mergeEntries(target, table, written, new Set([target]));
+  mergeEntries(target, table, written, new Set([target]), story.namedDefinitions);
   markDeclared(target, written);
   const into = target.value!;
   for (const [key, member] of into) {
@@ -2408,11 +2514,11 @@ function rewriteDefinition(target: ObjectValue, table: ObjectValue, written: Wri
   copyStructuralStoreDefaults(target, written);
 }
 
-function mergeDefinition(target: ObjectValue, table: ObjectValue, written: Written): void {
+function mergeDefinition(target: ObjectValue, table: ObjectValue, written: Written, definitions: NamedDefinitions): void {
   const copies = new Set(structuralStoreCopies.get(target));
   const own = new ObjectValue(new Map([...target.value!].filter(([key]) => !copies.has(key))));
   keepPropertyLists(table, own);
-  fillMissingEntries(table, own, written, new Set([table]));
+  fillMissingEntries(table, own, written, new Set([table]), definitions);
   for (const [key, value] of own.value!) {
     if (!table.value!.has(key)) table.value!.set(key, value);
   }
@@ -4139,9 +4245,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     return inst;
   },
+  "__definition": (story, [kindArg, nameArg]) => {
+    const kindName = coerceString(kindArg) ?? "";
+    const name = coerceString(nameArg) ?? "";
+    return definedTable(story, kindName, name) ?? story.namedDefinitions.named(kindName, name);
+  },
   "__def": (story, [tableArg, nameArg, kindArg, parentArg]) => {
     if (!(tableArg instanceof ObjectValue)) return tableArg ?? null;
-    const table = tableArg;
     const name = coerceString(nameArg) ?? "";
     const kindName = coerceString(kindArg) ?? "";
     const parentName = coerceString(parentArg) ?? "";
@@ -4168,20 +4278,23 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       mt.set("__index", kind);
     }
     const written = writtenIn(story);
+    const { definition: table, replaced: rewritten } = kind
+      ? definedAs(story, kind, kindName, name, tableArg, written)
+      : { definition: tableArg, replaced: null };
     written(table);
     table.metatable = new ObjectValue(mt);
 
     if (kind) {
-      const replaced = kind.value!.get(name);
+      const replaced = rewritten ?? kind.value!.get(name);
       if (
         replaced !== table &&
         isPlainTable(replaced) &&
         isMemberNamed(kind, replaced, name)
       ) {
-        fillMissingEntries(table, replaced, written, new Set([table]));
+        fillMissingEntries(table, replaced, written, new Set([table]), story.namedDefinitions);
       }
       if (parentName) {
-        const parent = kind.value!.get(parentName) ?? null;
+        const parent = (parentName === name ? replaced : kind.value!.get(parentName)) ?? null;
         if (isMemberNamed(kind, parent, parentName) && parent !== table) {
           linkStructuralParent(table, parent, written);
         } else {
@@ -4200,7 +4313,6 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   },
   "__defs": (story, [tableArg, nameArg, typeArg, parentArg]) => {
     if (!(tableArg instanceof ObjectValue)) return tableArg ?? null;
-    const table = tableArg;
     const name = coerceString(nameArg) ?? "";
     const typeName = coerceString(typeArg) ?? "";
     const parentName = coerceString(parentArg) ?? "";
@@ -4225,6 +4337,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     mt.set(DEFINE_PARENT_MARKER, new StringValue(typeName));
     mt.set("__index", typeTable);
     const written = writtenIn(story);
+    const { definition: table, replaced: rewritten } = definedAs(story, typeTable, typeName, name, tableArg, written);
     written(table);
     table.metatable = new ObjectValue(mt);
 
@@ -4236,13 +4349,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         waitForConfigParent(story, typeName, typeTable, parentName, table);
       }
     }
-    const replaced = typeTable.value!.get(name);
+    const replaced = rewritten ?? typeTable.value!.get(name);
     if (
       !WHOLE_BLOCK_TYPES.has(typeName) &&
       replaced !== table &&
       isMemberNamed(typeTable, replaced, name)
     ) {
-      fillMissingEntries(table, replaced, written, new Set([table]));
+      fillMissingEntries(table, replaced, written, new Set([table]), story.namedDefinitions);
     }
     copyStructuralStoreDefaults(table, written);
 
@@ -4283,7 +4396,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       else if (table.value!.size > 0) defineStyle(story, name, table);
     } else if (target) {
       if (replaces) rewriteDefinition(target, tableArg, written);
-      else mergeDefinition(target, tableArg, written);
+      else mergeDefinition(target, tableArg, written, story.namedDefinitions);
     }
     return done;
   },
