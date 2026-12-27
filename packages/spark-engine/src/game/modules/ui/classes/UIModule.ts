@@ -82,6 +82,7 @@ import { LiveClears } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { StandingScreen } from "../types/StandingScreen";
 import { LayoutCatalog, type NamesRead } from "../inspect/LayoutCatalog";
+import { UndeclaredTargets } from "../inspect/UndeclaredTargets";
 import { DisplayTargetMarks } from "../tree/DisplayTargetMarks";
 import { ElementEvents } from "../tree/ElementEvents";
 import { ElementTree } from "../tree/ElementTree";
@@ -284,6 +285,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly catalog = new LayoutCatalog({
     sparkle: () => this._game.program?.sparkle,
     context: () => this.context,
+  });
+
+  protected readonly undeclaredTargets = new UndeclaredTargets({
+    sparkle: () => this._game.program?.sparkle,
+    warn: (message) => this._game.warn(message),
   });
 
   constructor(game: Game) {
@@ -1683,48 +1689,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.elementTree.searchForAll(parent, target, found);
   }
 
-  protected _warnedWriteTargets = new Set<string>();
-
-  protected warnUndeclaredWriteTarget(target: string): void {
-    const name = target.split("#")[0];
-    const sparkle = this._game.program?.sparkle;
-    if (!name || !sparkle?.layouts || this._warnedWriteTargets.has(name)) {
-      return;
-    }
-    const content = ["text", "image", "stroke", "mask"];
-    const declares = (value: unknown): boolean => {
-      if (Array.isArray(value)) {
-        return value.some(declares);
-      }
-      if (!value || typeof value !== "object") {
-        return false;
-      }
-      const node = value as Record<string, unknown>;
-      if (
-        node["kind"] === "element" &&
-        [node["tag"], node["name"]].some(
-          (n) => n === name && !content.includes(n),
-        )
-      ) {
-        return true;
-      }
-      return Object.values(node).some(
-        (v) => v !== null && typeof v === "object" && declares(v),
-      );
-    };
-    if (
-      [sparkle.layouts, sparkle.screens, sparkle.components].some((trees) =>
-        declares(Object.values(trees ?? {})),
-      )
-    ) {
-      return;
-    }
-    this._warnedWriteTargets.add(name);
-    this._game.warn(
-      `No layout element is named \`${name}\`, so the line written to it draws nothing.`,
-    );
-  }
-
   findIds(target: string): string[] {
     return this.findElements(target, true).map((c) => c.id);
   }
@@ -1856,7 +1820,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       updateElementUncounted: (element, state) => this.elements.updateElementUncounted(element, state),
       textEffectsFor: (instructions) => this.textEffectsFor(instructions),
       namesWriteElements: (target, elements) => this.namesWriteElements(target, elements),
-      warnUndeclaredWriteTarget: (target) => this.warnUndeclaredWriteTarget(target),
+      warnUndeclaredWriteTarget: (target) => this.undeclaredTargets.warnOnce(target),
       emitSettled: (request) => this.emitSettled(request),
     },
   );

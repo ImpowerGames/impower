@@ -1,0 +1,42 @@
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+
+export interface UndeclaredTargetPort {
+  sparkle(): SparkProgram["sparkle"];
+  warn(message: string): void;
+}
+
+const CONTENT = new Set<unknown>(["text", "image", "stroke", "mask"]);
+
+const declares = (value: unknown, name: string): boolean => {
+  if (Array.isArray(value)) {
+    return value.some((entry) => declares(entry, name));
+  }
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const node = value as Record<string, unknown>;
+  const named = node["tag"] === name || node["name"] === name;
+  if (node["kind"] === "element" && named && !CONTENT.has(name)) {
+    return true;
+  }
+  return Object.values(node).some((child) => declares(child, name));
+};
+
+export class UndeclaredTargets {
+  protected readonly _warned = new Set<string>();
+
+  constructor(protected readonly _port: UndeclaredTargetPort) {}
+
+  warnOnce(target: string): void {
+    const name = target.split("#")[0];
+    const sparkle = this._port.sparkle();
+    if (!name || !sparkle?.layouts || this._warned.has(name)) {
+      return;
+    }
+    if ([sparkle.layouts, sparkle.screens, sparkle.components].some((trees) => declares(Object.values(trees ?? {}), name))) {
+      return;
+    }
+    this._warned.add(name);
+    this._port.warn(`No layout element is named \`${name}\`, so the line written to it draws nothing.`);
+  }
+}
