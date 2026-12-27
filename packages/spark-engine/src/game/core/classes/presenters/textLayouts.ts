@@ -31,9 +31,6 @@ export const PRESENTED_TEXT_ELEMENTS: readonly string[] = [
   "choice",
 ];
 
-export const UNSHOWN_TEXT_MESSAGE =
-  "No open layout shows this text. Open textbox or textstream.";
-
 const DIALOGUE_BOX_ELEMENTS: readonly string[] = ["textbox", "dialogue"];
 
 const MENU_ELEMENT = "choice";

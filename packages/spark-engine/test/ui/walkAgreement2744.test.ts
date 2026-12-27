@@ -63,20 +63,6 @@ layout radio {
     entries: "stream",
   },
   {
-    name: "a stream template in the layout's screen body",
-    source: `screen inbox {
-  stream {
-    template.dialogue #variant=receive { text }
-  }
-  slot
-}
-
-layout phone in inbox {
-  decoration
-}`,
-    shownIn: "dialogue",
-  },
-  {
     name: "a component inside a stream template",
     source: `component incoming {
   dialogue { text }
@@ -247,11 +233,9 @@ async function play(source: string, opened?: string) {
 
 const NOTE_CASES: [string, string, boolean][] = [
   ["an element in the layout", "layout note {\n  note { text }\n}", true],
-  ["an element in the layout's screen body", "screen paper {\n  note { text }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", true],
   ["an element in a component", "component memo {\n  note { text }\n}\n\nlayout note {\n  memo\n}", true],
   ["a stream template in the layout", "layout note {\n  stream {\n    template.note { text }\n  }\n}", true],
   ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      note { text }\n    }\n  }\n}", true],
-  ["a stream template in the layout's screen body", "screen paper {\n  stream {\n    template.note { text }\n  }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", false],
   ["a cast template in the layout", "layout note {\n  cast {\n    template.actor {\n      note { text }\n    }\n  }\n}", true],
   ["an element matched by its class, not its tag", "layout note {\n  memo.note { text }\n}", true],
   ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", false],

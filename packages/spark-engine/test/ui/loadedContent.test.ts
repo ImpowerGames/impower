@@ -32,7 +32,7 @@ function loadedOf(state: UIState = {}) {
     catalog: {
       ownPaths: now.own,
       transientTargets: new Set(["passing"]),
-      tree: layoutTreeOf(() => ({ layouts: LAYOUTS, screens: {} }) as never),
+      tree: layoutTreeOf(() => ({ layouts: LAYOUTS }) as never),
     } as never,
     layouts: { values: () => now.mounted.values() } as never,
     tree,

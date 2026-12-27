@@ -454,38 +454,6 @@ export class LayoutCatalog {
       : layoutName;
   }
 
-  protected treeHolds(children: unknown, wanted: Set<string>): boolean {
-    const components = this.sparkle?.components ?? {};
-    const expanded = new Set<string>();
-    const visit = (value: unknown): boolean => {
-      if (Array.isArray(value)) {
-        return value.some(visit);
-      }
-      if (!value || typeof value !== "object") {
-        return false;
-      }
-      const node = value as Record<string, any>;
-      if (node["kind"] === "element") {
-        const names = [node["tag"], node["name"], ...(node["classes"] ?? [])];
-        if (names.some((n) => typeof n === "string" && wanted.has(n))) {
-          return true;
-        }
-        const tag = node["tag"];
-        const body = typeof tag === "string" ? ownEntry(components, tag) : undefined;
-        if (body && !expanded.has(tag)) {
-          expanded.add(tag);
-          if (visit(body.children)) {
-            return true;
-          }
-        }
-      }
-      return Object.values(node).some(
-        (v) => v !== null && typeof v === "object" && visit(v),
-      );
-    };
-    return visit(children);
-  }
-
   layoutHolds(
     layoutName: string,
     elements: readonly string[],

@@ -349,11 +349,11 @@ describe("in text page mode (I-3866)", () => {
 });
 
 describe("the initial list leaves closed a layout that shows inside another (I-3866)", () => {
-  const story = (initial: string, page: string) => `define config.ui {
+  const story = (initial: string) => `define config.ui {
   layouts_initial = { ${initial} }
 }
 
-${page} {
+layout page {
   text "Page"
 }
 
@@ -376,32 +376,23 @@ scene start
 end
 `;
 
-  const JOINED = `screen frame {
-  slot
-}
-
-layout page in frame`;
-
-  const layoutsIn = (open: string[]) => expectedMounts(open).filter((name) => name !== "frame");
-
-  const LISTS: [string, string, string, string[]][] = [
-    ["a layout in a list of the project's own", `"page"`, "layout page", []],
-    ["a kind of text in the text box's list", `"dialogue"`, "layout page", []],
-    ["the listed layout and the one that lists it", `"page", "letter"`, "layout page", ["letter/cover"]],
-    ["a listed layout after one that opens on its own", `"tray", "page"`, "layout page", ["tray"]],
-    ["a listed layout that joins a screen", `"page"`, JOINED, ["frame/page"]],
+  const LISTS: [string, string, string[]][] = [
+    ["a layout in a list of the project's own", `"page"`, []],
+    ["a kind of text in the text box's list", `"dialogue"`, []],
+    ["the listed layout and the one that lists it", `"page", "letter"`, ["letter/cover"]],
+    ["a listed layout after one that opens on its own", `"tray", "page"`, ["tray"]],
   ];
 
-  test.each(LISTS)("in play: %s", async (_name, initial, page, open) => {
-    const h = await start(story(initial, page));
+  test.each(LISTS)("in play: %s", async (_name, initial, open) => {
+    const h = await start(story(initial));
     expect(openLayouts(h)).toEqual(open);
-    expect(mounted(h)).toEqual(layoutsIn(open));
+    expect(mounted(h)).toEqual(expectedMounts(open));
     await next(h);
     expect(openLayouts(h)).toEqual([...open, "textbox/action auto"]);
   });
 
-  test.each(LISTS)("in the stopped preview: %s", async (_name, initial, page, open) => {
-    const source = `${DEFS}\n${story(initial, page)}`;
+  test.each(LISTS)("in the stopped preview: %s", async (_name, initial, open) => {
+    const source = `${DEFS}\n${story(initial)}`;
     const at = source.split("\n").findIndex((text) => text.endsWith("First."));
     const h = createHarness(source, at, { reactive: true, autoOpenAll: false, connect: false });
     h.game.setStartFrom({ file: MAIN_URI, line: at });
@@ -410,7 +401,7 @@ layout page in frame`;
     await h.game.preview(MAIN_URI, at);
     await flushMicrotasks(40);
     expect(openLayouts(h)).toEqual([...open, "textbox/action auto"]);
-    expect(mounted(h)).toEqual(layoutsIn([...open, "textbox/action"]));
+    expect(mounted(h)).toEqual(expectedMounts([...open, "textbox/action"]));
   });
 });
 
@@ -424,7 +415,7 @@ describe("a line turns a layout that its own directives open, without the first 
     expect(createdSince(h)).not.toContain("layoutdialogue");
   });
 
-  test.each(["[[open hud to letter]]", "[[close hud]] [[open hud to letter]]"])("when the layout joins a screen and the line writes %s", async (directive) => {
+  test.each(["[[open hud to letter]]", "[[close hud]] [[open hud to letter]]"])("when the layout opens inside another and the line writes %s", async (directive) => {
     const h = await start(`layout hud {
   slot { letter }
 }
@@ -545,7 +536,7 @@ layout cover {
 }
 `;
 
-  test("when a line opens a layout in its screen and turns it", async () => {
+  test("when a line opens a layout inside another and turns it", async () => {
     const h = await start(`${HUD}
 scene start
   [[open hud to letter]] [[open hud to letter to cover]] MARA: Hello.

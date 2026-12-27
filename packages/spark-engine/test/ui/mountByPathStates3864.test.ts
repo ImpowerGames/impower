@@ -5,7 +5,6 @@ import {
   close,
   connected,
   elementOf,
-  frames,
   hidden,
   keys,
   lines,
@@ -64,17 +63,6 @@ layout settings {
 }
 `;
 
-const JOINED_MENU = `screen menu {
-  panel { slot }
-}
-layout pause in menu {
-  text "Paused"
-}
-layout settings in menu {
-  text "Settings"
-}
-`;
-
 describe("a layout that leaves with a written animation (I-3864)", () => {
   const FADE = `define config.ui {
   layouts_initial = {}
@@ -88,8 +76,8 @@ define animation.fade {
 
   const drawn = (h: Harness, element: any): boolean => ui(h).findElementById(element.id) !== undefined;
 
-  const showingIn = async (menu: string, ...opened: LayoutInstruction[]) => {
-    const h = await connected(FADE + menu + PHONE + scene("Hi."), {
+  const showing = async (...opened: LayoutInstruction[]) => {
+    const h = await connected(FADE + MENU + PHONE + scene("Hi."), {
       ...PLAYING,
       holdAnimations: true,
     });
@@ -97,8 +85,6 @@ define animation.fade {
     ui(h).setMotion(true);
     return h;
   };
-
-  const showing = (...opened: LayoutInstruction[]) => showingIn(MENU, ...opened);
 
   const during = async (h: Harness, ...instructions: LayoutInstruction[]) => {
     const work: Promise<void> = ui(h).applyLayoutInstructions(instructions, false);
@@ -110,7 +96,7 @@ define animation.fade {
     };
   };
 
-  test("can open again in its screen before the animation ends", async () => {
+  test("can open again before the animation of the layout around it ends", async () => {
     const h = await showing(open("menu", "pause"));
     const before = elementOf(h, "menu/pause");
     const end = await during(h, fading(close("menu")));
@@ -175,18 +161,6 @@ ${scene("[[open phone to talk]] MIA: One.", "MIA: Two.")}`,
     expect(release).not.toHaveBeenCalled();
   });
 
-  test("keeps its screen until every layout that leaves with it has gone", async () => {
-    const h = await showingIn(JOINED_MENU, open("pause"), open("settings"));
-    const [pause, settings] = [elementOf(h, "menu/pause"), elementOf(h, "menu/settings")];
-    const end = await during(h, fading(close("menu")));
-    expect(keys(h)).toEqual([]);
-    expect(frames(h)).toEqual(["menu"]);
-    expect([pause, settings].map((element) => drawn(h, element))).toEqual([true, true]);
-    await end();
-    expect(frames(h)).toEqual([]);
-    expect([pause, settings].map((element) => drawn(h, element))).toEqual([false, false]);
-  });
-
   test.each<[string, string, string[]]>([
     ["a line without it", "One.", []],
     ["a line that shows it", "[[open menu to pause]] One.", ["menu", "menu/pause"]],
@@ -240,22 +214,10 @@ ${scene("[[open phone to talk]] MIA: One.", "MIA: Two.")}`,
     expect(drawn(h, pause)).toBe(true);
   });
 
-  test("does not hold its screen in a game that was reset before the animation ends", async () => {
-    const h = await showingIn(JOINED_MENU, open("pause"), open("settings"));
-    const end = await during(h, fading(close("pause")));
-    h.game.reset();
-    await ui(h).applyLayoutInstructions([open("pause")], true);
-    expect(frames(h)).toEqual(["menu"]);
-    await ui(h).applyLayoutInstructions([close("pause")], true);
-    expect(frames(h)).toEqual([]);
-    await end();
-    expect(frames(h)).toEqual([]);
-  });
-
   test.each<[string, LayoutInstruction[], LayoutInstruction, string]>([
     ["a close", [open("phone")], close("phone"), "phone"],
-    ["a close of its screen", [open("menu", "pause")], close("menu"), "menu/pause"],
-    ["a trade in its screen", [open("menu", "pause")], open("menu", "settings"), "menu/pause"],
+    ["a close of the layout around it", [open("menu", "pause")], close("menu"), "menu/pause"],
+    ["a turn of its slot", [open("menu", "pause")], open("menu", "settings"), "menu/pause"],
     ["a turn of its slot", [open("phone")], open("phone", "map"), "phone/chat"],
   ])("goes at once when %s is written again without the animation", async (_, opened, move, key) => {
     const h = await showing(...opened);
@@ -328,7 +290,7 @@ end
   });
 });
 
-describe("a layout inside a layout that joins a screen (I-3864)", () => {
+describe("a layout inside a layout that another lists (I-3864)", () => {
   test("starts afresh when one line leaves the layout around it and comes back", async () => {
     const h = await start(
       `${FEED}layout menu {
@@ -416,7 +378,7 @@ ${scene("Hi.")}`,
     expect(keys(h)).toEqual([]);
   });
 
-  test("holds neither the game nor its screen once the game has connected again", async () => {
+  test("holds neither the game nor the layout around it once the game has connected again", async () => {
     const { h, ready, opening } = await waiting("settings", "menu");
     vi.mocked(h.game.module.assets!.prepareLayout).mockRestore();
     await h.reconnect();

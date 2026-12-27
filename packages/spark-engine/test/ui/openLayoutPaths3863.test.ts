@@ -214,9 +214,21 @@ end
     expect(JSON.parse(data).modules.ui.layout).toEqual([{ path: ["menu", "pause"] }, { path: ["log"] }, BOX]);
     const { h, logged } = await start(STORY, byName(data, STORY_OPENED, ["textbox"]));
     expect(shown(h)).toBe("Five.");
-    expect(h.game.module.ui.state.screensClosed).toBeUndefined();
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
     expect(mounted(h)).toEqual(["action", "hud", "main", "textbox"]);
+    expect(logged).toEqual([]);
+  });
+
+  test("records no closed screen after `[[close textbox]]`, and loads a save that holds one", async () => {
+    const data = await savedAt("Five.");
+    const save = JSON.parse(data);
+    expect(save.modules.ui).not.toHaveProperty("screensClosed");
+    save.modules.ui.screensClosed = ["textbox", "menu"];
+    const { h, logged } = await start(STORY, JSON.stringify(save));
+    expect(shown(h)).toBe("Five.");
+    expect(stored(h)).toEqual([{ path: ["menu", "pause"] }, { path: ["log"] }, BOX]);
+    await playTo(h, "Six.");
+    expect(stored(h)).toEqual([{ path: ["menu", "settings"] }, { path: ["log"] }, BOX]);
     expect(logged).toEqual([]);
   });
 
@@ -362,7 +374,6 @@ end
     const { h: fresh } = await start(source, data, mode);
     const { h, logged } = await start(source, inOldShape(data), mode);
     expect(stored(h)).toEqual(list);
-    expect(h.game.module.ui.state.screensClosed).toBeUndefined();
     expect(onScreen(h)).toEqual(onScreen(fresh));
     await pickFirst(fresh);
     await pickFirst(h);
@@ -377,7 +388,6 @@ end
     await playToMenu(played);
     const { h, logged } = await start(source, byName(played.game.saveHere()!.data, [{ name: "hud" }]));
     expect(stored(h)).toEqual([CHOICES]);
-    expect(h.game.module.ui.state.screensClosed).toBeUndefined();
     await pickFirst(h);
     expect(drawnElements(h)("dialogue")).toEqual(["Stayed."]);
     expect(logged).toEqual([]);

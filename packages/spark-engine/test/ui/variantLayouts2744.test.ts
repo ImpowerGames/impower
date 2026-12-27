@@ -305,25 +305,6 @@ end
     expect(writtenTo(h, "dialogue", receive.element)).toEqual(["hello"]);
   });
 
-  test("a stream in a screen's body does not pick a layout, so the line shows in the dialogue box", async () => {
-    const h = await play(`${DEFS}
-screen inbox {
-  stream { template.dialogue.bubble #variant=receive { text } }
-  slot
-}
-
-layout phone in inbox {
-  decoration
-}
-
-scene start
-  BUNNY [receive]: hello
-end
-`);
-    expect(shown(h)).toBe("hello");
-    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
-  });
-
   test("a [receive] line opens the layout that uses a component holding a receive dialogue element", async () => {
     const h = await play(`${DEFS}
 component incoming {

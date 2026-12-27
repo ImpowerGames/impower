@@ -210,9 +210,9 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/navigation/LayoutNavigator.ts` | `_pending`, `_restoring`, `_frameHolds`, `_leaving`, `_mountWaiters`, `_work`, `_unknownVerbs`, `_resets`. Opens and closes layouts one after another, with their transitions, and mounts them ahead of a beat that opens them. |
-| `packages/spark-engine/src/game/modules/ui/navigation/LayoutMounts.ts` | No state. Mounts one layout inside its screen and draws the mounted ones again. |
-| `packages/spark-engine/src/game/modules/ui/navigation/MountedLayouts.ts` | `_showings`, `_roots`. The layouts and screens that are mounted. |
+| `packages/spark-engine/src/game/modules/ui/navigation/LayoutNavigator.ts` | `_pending`, `_restoring`, `_leaving`, `_mountWaiters`, `_work`, `_unknownVerbs`, `_resets`. Opens and closes layouts one after another, with their transitions, and mounts them ahead of a beat that opens them. |
+| `packages/spark-engine/src/game/modules/ui/navigation/LayoutMounts.ts` | No state. Mounts one layout, in the slot of the layout that lists it when it is inside one, and draws the mounted ones again. |
+| `packages/spark-engine/src/game/modules/ui/navigation/MountedLayouts.ts` | `_showings`, `_roots`. The layouts that are mounted. |
 | `packages/spark-engine/src/game/modules/ui/navigation/OpenShowings.ts` | `_afterBeat`. Which layouts the state says are open, and which will be after some instructions. |
 | `packages/spark-engine/src/game/modules/ui/navigation/LineClaims.ts` | No state. Whether an open layout, or a closed one, shows a line with these labels in an element. |
 | `packages/spark-engine/src/game/modules/ui/navigation/ScreenLayouts.ts` | No state. Mounts the first layouts, opens the starting ones, mounts the open ones again after a load, and refreshes them when the story's values change. |
@@ -253,8 +253,8 @@ These files hold what one collaborator or one group of them needs, and are not b
 | `packages/spark-engine/src/game/modules/ui/compose/PresencePort.ts` | No state. The port of `PresenceTimeline`. |
 | `packages/spark-engine/src/game/modules/ui/channels/TextPort.ts` | No state. The port of `TextChannel`. |
 | `packages/spark-engine/src/game/modules/ui/channels/ImagePort.ts` | No state. The port of `ImageChannel`. |
-| `packages/spark-engine/src/game/modules/ui/navigation/layoutPaths.ts` | No state. The path of a layout inside its screens, and its key. |
-| `packages/spark-engine/src/game/modules/ui/navigation/layoutTree.ts` | `indexes`. Which layout opens in which screen, indexed once for each compiled program. |
+| `packages/spark-engine/src/game/modules/ui/navigation/layoutPaths.ts` | No state. The path of a layout inside the layouts that list it, and its key. |
+| `packages/spark-engine/src/game/modules/ui/navigation/layoutTree.ts` | `indexes`. Which layouts each layout's slot lists, indexed once for each compiled program. |
 | `packages/spark-engine/src/game/modules/ui/navigation/openLayouts.ts` | No state. The open layouts after some instructions, as plain records. |
 
 ## The story VM and the values it lends
@@ -267,7 +267,7 @@ A binding can return a table or a function. The VM lends it as a numeric id, and
 | --- | --- |
 | A branch, a row, a component or a slot closes | `ReactiveTreeReconciler.removeGroup`, once its elements have left |
 | A stream entry or a character is removed | `StreamChannel` or `CastChannel`, through `removeGroup` or `destroyGroup` |
-| A layout or a screen closes | `PresenceTimeline`, which destroys the element once its closing motion ends |
+| A layout closes | `PresenceTimeline`, which destroys the element once its closing motion ends |
 | The page is drawn from nothing, or a replay replaces it | `ReactiveTreeReconciler.endRegionsWithin` |
 | A line that waited is shown or dropped | `TemplatedScopes` |
 | The game resets or is destroyed | `ScopeRefArena.releaseAll` |

@@ -17,7 +17,6 @@ import {
   textstreamOpenAfter,
 } from "./presenters/InteractiveFictionPresenter";
 import type { PresentOptions, Presenter } from "./presenters/Presenter";
-import { StagePresenter } from "./presenters/StagePresenter";
 import {
   holdsForClosing,
   layoutEvents,
@@ -25,7 +24,6 @@ import {
   presentsText,
   routeLine,
   textLayoutOpenAfter,
-  UNSHOWN_TEXT_MESSAGE,
 } from "./presenters/textLayouts";
 import { advancesInStream, streamRun } from "./presenters/streamRuns";
 import { VisualNovelPresenter } from "./presenters/VisualNovelPresenter";
@@ -56,8 +54,6 @@ const CHOICE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const NEXT_KEYS = ["ArrowDown", "ArrowRight"];
 
 const PREVIOUS_KEYS = ["ArrowUp", "ArrowLeft"];
-
-const reportedUnshownText = new WeakSet<Game>();
 
 const endsAtOnce = (instructions: Instructions): boolean =>
   Boolean(instructions.onward) && !instructions.end && !instructions.wordsAfter;
@@ -367,19 +363,7 @@ export class Coordinator<G extends Game> {
   protected presenters(options: Omit<PresentOptions, "stage">): Presenter[] {
     const game = this._game;
     const instructions = this._instructions;
-    const open = PRESENTERS.filter((kind) => kind.presents(game, instructions));
-    if (open.length === 0) {
-      if (
-        presentsText(instructions) &&
-        !game.replaying &&
-        !reportedUnshownText.has(game)
-      ) {
-        reportedUnshownText.add(game);
-        game.warn(UNSHOWN_TEXT_MESSAGE, instructions.source);
-      }
-      return [new StagePresenter(game, instructions, { ...options, stage: true })];
-    }
-    return open.map((kind, index) =>
+    return PRESENTERS.filter((kind) => kind.presents(game, instructions)).map((kind, index) =>
       kind.create(game, instructions, { ...options, stage: index === 0 }),
     );
   }
