@@ -3,7 +3,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
-import { definitionNameField, inheritedEntry, isDefinition, isMemberNamed, setOwnField } from "./typeFields";
+import { changedDefinitionOf, definitionNameField, inheritedEntry, isDefinition, isMemberNamed, setOwnField } from "./typeFields";
 import { PartsValue } from "./PartsValue";
 import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
@@ -22,9 +22,12 @@ import type { ProgramStory } from "./ProgramStory";
 import { flowScopeOwners } from "./ProgramStoryState";
 import { SymbolKind } from "../program/ProgramSymbols";
 import { countedPlaces, globalsDeclaredBy, parametersOf } from "../program/rootStartingValues";
+import { definitionWithChanges } from "./StdLib";
+import { storedFieldNames } from "./storedFields";
 import { SurfaceStory } from "./storyVm/SurfaceStory";
 import { readableStoredFieldsOf } from "./storyVm/storyDefines";
 import {
+  definedNameOf,
   fieldPath,
   isLiteralTable,
   isWholeCount,
@@ -34,6 +37,7 @@ import {
   visitsKey,
   type Literal,
   type LiteralTable,
+  type NamedDefine,
   type StartSetting,
 } from "../program/startingValueLiterals";
 
@@ -66,9 +70,18 @@ export const literalOfValue = (
   if (value instanceof PartsValue) {
     return storyTextLiteral(value.parts);
   }
-  if (isDefinition(value)) {
-    const nameEntry = (key: string) => ({ key, value: literalOfValue(definitionNameField(value, key)) ?? null });
-    return { entries: [nameEntry("$type"), nameEntry("$name")] };
+  const changed = value instanceof ObjectValue ? changedDefinitionOf(value) : null;
+  if (value instanceof ObjectValue && (changed || isDefinition(value)) && depth < 8) {
+    const table: LiteralTable = {
+      entries: ["$type", "$name"].map((key) => ({ key, value: literalOfValue(definitionNameField(value, key)) ?? null })),
+    };
+    for (const key of changed ? new Set([...changed.changes.value!.keys(), ...storedFieldNames(value, 64)]) : []) {
+      const field = value.value!.get(key);
+      const item = literalOfValue(field, depth + 1);
+      if (item !== undefined) table.entries.push({ key: literalKeyOfText(key), value: item });
+      else if (field !== undefined) table.partial = true;
+    }
+    return table;
   }
   if (value instanceof ObjectValue && !value.metatable && depth < 8) {
     const map = value.value as Map<string, AbstractValue>;
@@ -106,10 +119,7 @@ export const literalOfValue = (
   return undefined;
 };
 
-const definitionIn = (story: ProgramStory, { entries }: LiteralTable): ObjectValue | null => {
-  if (entries.length !== 2) return null;
-  const [kind, name] = ["$type", "$name"].map((field) => entries.find((entry) => "key" in entry && entry.key === field)?.value);
-  if (typeof kind !== "string" || typeof name !== "string") return null;
+const definitionNamed = (story: ProgramStory, { type: kind, name }: NamedDefine): ObjectValue | null => {
   const type = story.state.variablesState.GetGlobalVariableValue(kind);
   const member = type instanceof ObjectValue ? type.value!.get(name) : null;
   return type instanceof ObjectValue && isMemberNamed(type, member, name) ? member : null;
@@ -122,18 +132,21 @@ export const valueOfLiteral = (literal: Literal, context: VmContext, story?: Pro
   if (isLiteralTable(literal)) {
     const storyText = storyTextOfLiteral(literal);
     if (storyText) return new PartsValue(storyText);
-    const definition = story && definitionIn(story, literal);
-    if (definition) return definition;
+    const named = story ? definedNameOf(literal) : null;
+    const definition = named && definitionNamed(story!, named);
+    if (definition && named.changes.length === 0) return definition;
+    const entries = definition ? named.changes : literal.entries;
     const pairs: AbstractValue[] = [];
     let position = 1;
-    for (const entry of literal.entries) {
+    for (const entry of entries) {
       const key = "key" in entry ? entry.key : position++;
       pairs.push(
         typeof key === "string" ? new StringValue(key) : valueOfLiteral(key, context),
         valueOfLiteral(entry.value, context, story),
       );
     }
-    return tableFromPairs(context, pairs, 0);
+    const table = tableFromPairs(context, pairs, 0);
+    return definition ? definitionWithChanges(definition, table) : table;
   }
   return Value.Create(literal)!;
 };
@@ -228,6 +241,9 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
           continue;
         }
         if (value instanceof ObjectValue && value.metatable) {
+          if (!name.startsWith("$") && (isDefinition(value) || changedDefinitionOf(value))) {
+            targets.set(storeKey(name), [name]);
+          }
           for (const field of readableStoredFieldsOf(value)) {
             targets.set(storeKey(fieldPath(listedName, field)), [name, field]);
           }

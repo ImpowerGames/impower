@@ -78,6 +78,7 @@ describe("a save written when the property held a table that named the definitio
   test.for([
     ["a scene had given the property another definition", REASSIGNED, "program-save-pre-4443-reassigned.json", "K 8 false true 8 true M 8 true A 6 8 bow."],
     ["a scene had written to that table", WRITTEN_THROUGH, "program-save-pre-4443.json", "K 9 false true 2 true M 2 true A 4 2 axe."],
+    ["a scene had written to that table after the first beat of the save", WRITTEN_THROUGH, "program-save-pre-4443-beats.json", "K 9 false true 2 true M 2 true A 4 2 axe."],
   ] as const)("loads with the definitions in the properties when %s", ([, writes, file, shown], context) => {
     const story = memoryStory(script(writes), context);
     expect(load(story, story.store("before", fixture(file)))).toEqual([shown]);
@@ -112,6 +113,70 @@ describe("a save of a definition that a block changed for one property", () => {
   });
 });
 
+describe("a save of a changed definition loads its values", () => {
+  const armed = (property: readonly string[]): string =>
+    lines(
+      "define weapon {",
+      "  store power = 1",
+      "}",
+      'define weapon.bow { power = 2, wood = "yew", grip = { color = "red", size = 3 } }',
+      'define weapon.axe { power = 4, wood = "oak", grip = { color = "tan", size = 6 } }',
+      "define soldier {",
+      "  store held = weapon.bow",
+      "}",
+      ...property,
+      "scene start",
+      "  One.",
+      "  & soldier.max.held.power = 7",
+      "  Two.",
+      "  M {soldier.max.held.power} {soldier.max.held.wood} {soldier.max.held.grip.color} {soldier.max.held.grip.size} {soldier.max.held['$name']} {soldier.max.held == weapon.bow} A {weapon.axe.power} B {weapon.bow.power}.",
+      "end",
+    );
+  const BLOCK = 'override soldier.max { held { power = 5, wood = "elm", grip { size = 9 } } }';
+  const SAVED = armed(["define soldier.max { held = weapon.bow }", BLOCK]);
+
+  test.for([
+    ["without the block", ["define soldier.max { held = weapon.bow }"], "M 7 elm red 9 bow false A 4 B 2."],
+    ["with another definition in the property and no block", ["define soldier.max { held = weapon.axe }"], "M 7 elm red 9 bow false A 4 B 2."],
+    ["with another definition in the property and a block", ["define soldier.max { held = weapon.axe }", "override soldier.max { held { power = 5 } }"], "M 7 elm red 9 bow false A 4 B 2."],
+    ["with a plain table in the property", ["define soldier.max { held = { power = 1 } }"], "M 7 elm red 9 bow false A 4 B 2."],
+    ["with a block that changes another field", ["define soldier.max { held = weapon.bow }", 'override soldier.max { held { wood = "ash" } }'], "M 7 ash red 3 bow false A 4 B 2."],
+  ] as const)("into the script %s", ([, property, shown], context) => {
+    for (const options of [{}, { rewindBeats: 16 }]) {
+      const story = memoryStory(SAVED, context, options);
+      save(story);
+      expect(story.edit(mainFile(armed(property)))).toMatchObject({ ok: true });
+      expect(load(story)).toEqual([shown]);
+    }
+  });
+
+  test("and the definition itself where the script changed it only after the save", (context) => {
+    const story = memoryStory(armed(["define soldier.max { held = weapon.bow }"]), context);
+    save(story);
+    expect(story.edit(mainFile(SAVED))).toMatchObject({ ok: true });
+    expect(load(story)).toEqual(["M 7 yew red 3 bow true A 4 B 7."]);
+  });
+});
+
+test("a table that a script writes with a definition's $type and $name stays that table in a save", (context) => {
+  const story = memoryStory(
+    lines(
+      "define weapon { store power = 1 }",
+      "define weapon.axe { power = 4 }",
+      'store plain = { ["$type"] = "weapon", ["$name"] = "axe" }',
+      "scene start",
+      "  One.",
+      "  Two.",
+      "  {plain == weapon.axe} {type(plain.power)} {plain['$name']}.",
+      "end",
+    ),
+    context,
+  );
+  save(story);
+  expect(playOn(story).beats).toEqual(["false nil axe."]);
+  expect(load(story)).toEqual(["false nil axe."]);
+});
+
 describe("a snapshot", () => {
   test("restores the property and the definition it holds", (context) => {
     const story = memoryStory(script(REASSIGNED), context);
@@ -142,5 +207,74 @@ describe("the save values", () => {
       skipped: [],
     });
     expect(playOn(story).beats).toEqual(["Two.", "K 4 true true 2 true M 4 false A 4 2 axe."]);
+  });
+
+  test("give a changed definition by its name and its changed and stored fields, and take it back", (context) => {
+    const story = memoryStory(
+      lines(
+        "define weapon {",
+        "  store power = 1",
+        "}",
+        'define weapon.bow { power = 2, wood = "yew", grip = 3 }',
+        "define soldier {",
+        "  store held = weapon.bow",
+        "}",
+        "define soldier.max { held = weapon.bow }",
+        'override soldier.max { held { wood = "elm" } }',
+        "scene start",
+        "  One.",
+        "  Two.",
+        "  M {soldier.max.held.power} {soldier.max.held.wood} {soldier.max.held.grip} {soldier.max.held['$name']} {soldier.max.held == weapon.bow} B {weapon.bow.power}.",
+        "end",
+      ),
+      context,
+    );
+    expect(runText(story)).toBe("One.");
+    const value = (power: number) => ({
+      entries: [...named("bow").entries, { key: "wood", value: "elm" }, { key: "power", value: power }],
+    });
+    const held = () => story.perform({ op: "saveValues" }).values.find(({ key }) => key === KEY)?.value;
+    expect(held()).toEqual(value(2));
+    story.perform({ op: "applySaveValues", changes: [{ key: KEY, value: value(8) }] });
+    expect(held()).toEqual(value(8));
+    expect(playOn(story).beats).toEqual(["Two.", "M 8 elm 3 bow false B 2."]);
+  });
+
+  test("give a store that starts with a held definition", (context) => {
+    const story = memoryStory(
+      lines(
+        "define weapon {",
+        "  store power = 1",
+        "}",
+        "define weapon.axe { power = 4 }",
+        "define weapon.bow { power = 2 }",
+        "define soldier.kim { equipped = weapon.axe, spare = weapon.bow }",
+        "override soldier.kim { spare { power = 6 } }",
+        "define soldier { }",
+        "function pick(name) return soldier.kim[name] end",
+        'store chosen = pick("equipped")',
+        'store second = pick("spare")',
+        "scene start",
+        "  One.",
+        "  Two.",
+        "  {chosen.power} {chosen == weapon.bow} {second.power} {weapon.bow.power}.",
+        "end",
+      ),
+      context,
+    );
+    expect(runText(story)).toBe("One.");
+    const { values } = story.perform({ op: "saveValues" });
+    expect(values.filter(({ key }) => /^store:(chosen|second)/.test(key))).toEqual([
+      { key: "store:chosen", value: named("axe") },
+      { key: "store:chosen.power", value: 4 },
+      { key: "store:second", value: { entries: [...named("bow").entries, { key: "power", value: 6 }] } },
+      { key: "store:second.power", value: 6 },
+    ]);
+    const changes = [
+      { key: "store:chosen", value: named("bow") },
+      { key: "store:second.power", value: 11 },
+    ];
+    expect(story.perform({ op: "applySaveValues", changes })).toEqual({ op: "applySaveValues", skipped: [] });
+    expect(playOn(story).beats).toEqual(["Two.", "2 true 11 2."]);
   });
 });

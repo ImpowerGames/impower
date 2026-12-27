@@ -6,7 +6,7 @@ type Written = (table: ObjectValue) => void;
 export const DEFINE_MARKER = "__define";
 export const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
-const CHANGES = "__changes";
+export const CHANGES_MARKER = "__changes";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
 const RESTATED_FIELDS = "__restatedFields";
@@ -77,18 +77,18 @@ export const isDeclaredUnder = (type: ObjectValue, value: unknown, key: string):
 };
 
 export const holdsDefinition = (holder: ObjectValue, value: unknown, key: string): value is ObjectValue =>
-  isDefinition(value) && !isMemberNamed(holder, value, key);
+  isDefinition(value) && !isMemberNamed(holder, value, key) && !isDeclaredUnder(holder, value, key);
 
 export const changedDefinitionMeta = (definition: ObjectValue, changes: ObjectValue): ObjectValue =>
   new ObjectValue(
     new Map([
       [INDEX_MARKER, definition],
-      [CHANGES, changes],
+      [CHANGES_MARKER, changes],
     ]),
   );
 
 export const changedDefinitionOf = (table: ObjectValue): { definition: ObjectValue; changes: ObjectValue } | null => {
-  const [definition, changes] = [metaEntry(table, INDEX_MARKER), metaEntry(table, CHANGES)];
+  const [definition, changes] = [metaEntry(table, INDEX_MARKER), metaEntry(table, CHANGES_MARKER)];
   return definition instanceof ObjectValue && changes instanceof ObjectValue ? { definition, changes } : null;
 };
 

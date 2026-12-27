@@ -8,7 +8,7 @@ import {
   ObjectValue,
 } from "./Value";
 import type { GlobalSource } from "./BuiltinValues";
-import { holdsDefinition, isMemberNamed, setOwnField } from "./typeFields";
+import { CHANGES_MARKER, holdsDefinition, isMemberNamed, setOwnField } from "./typeFields";
 import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
 import { StoryException } from "./StoryException";
@@ -698,6 +698,7 @@ export class VariablesState extends VariablesStateAccessor<
       };
       for (const [key, entry] of map as Map<string, InkObject>) {
         if (entry instanceof ObjectValue) {
+          if (path.at(-1) === "@mt" && key === CHANGES_MARKER) continue;
           follow("." + key, entry, holdsDefinition(table, entry, key));
         } else if (entry instanceof VariablePointerValue && entry.isClosed) {
           let cells = this._initCellEdges.get(map);

@@ -23,9 +23,10 @@ import { InkObject } from "./Object";
 import { asOrNull } from "../compiler/types/TypeAssertion";
 import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
+import { definitionWithChanges } from "./StdLib";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
-import { holdsMember, isDefinition, setOwnField, shadowedField } from "./typeFields";
+import { changedDefinitionOf, holdsMember, isDefinition, setOwnField, shadowedField } from "./typeFields";
 
 interface WriterMemo {
   nextId: number;
@@ -130,26 +131,51 @@ export class JsonSerialisation {
     this._loadSessionDefinitionResolver = resolve;
   }
 
-  private static definitionNamedBy(token: Record<string, any>): ObjectValue | null {
-    const { obj: content, anchor, objid } = token;
-    if (anchor === undefined || token["mt"] !== undefined || Object.keys(content).length !== 2) return null;
+  private static _loadSessionRewrittenTables: ReadonlySet<number> = new Set();
+
+  public static SetLoadSessionRewrittenTables(ids: ReadonlySet<number>): void {
+    this._loadSessionRewrittenTables = ids;
+  }
+
+  private static definitionNamedIn(content: Record<string, any>): ObjectValue | null {
     const [kind, name] = [content["$type"], content["$name"]].map((field) =>
       asOrNull(this.JTokenToRuntimeObject(field), StringValue),
     );
-    const definition = kind?.value && name?.value ? this._loadSessionDefinitionResolver?.(kind.value, name.value) : null;
-    if (definition && objid !== undefined && !this._loadSessionObjectsById.has(parseInt(objid))) {
-      this._loadSessionObjectsById.set(parseInt(objid), definition);
+    return kind?.value && name?.value ? (this._loadSessionDefinitionResolver?.(kind.value, name.value) ?? null) : null;
+  }
+
+  private static definitionNamedBy(token: Record<string, any>): ObjectValue | null {
+    const { obj: content, anchor, objid } = token;
+    if (anchor === undefined || token["mt"] !== undefined || Object.keys(content).length !== 2) return null;
+    const id = parseInt(String(objid));
+    if (this._loadSessionRewrittenTables.has(id)) return null;
+    const place = this._loadSessionAnchorResolver?.(String(anchor))?.table;
+    if (!place || (!isDefinition(place) && !changedDefinitionOf(place))) return null;
+    const definition = this.definitionNamedIn(content);
+    if (definition && !this._loadSessionObjectsById.has(id)) {
+      this._loadSessionObjectsById.set(id, definition);
     }
-    return definition ?? null;
+    return definition;
+  }
+
+  private static loadsInto(table: ObjectValue, token: Record<string, any>): boolean {
+    if (token["defself"] !== undefined) return true;
+    if (isDefinition(table)) return false;
+    const changed = changedDefinitionOf(table);
+    if (token["defref"] === undefined) return !changed || this.definitionNamedIn(token["obj"]) === changed.definition;
+    if (!changed || token["changes"] === undefined) return !changed && token["changes"] === undefined;
+    const [kind, name] = String(token["defref"]).split(".");
+    const definition = this._loadSessionDefinitionResolver?.(kind!, name ?? "");
+    return !definition || definition === changed.definition;
   }
 
   private static anchoredObjectForLoad(
     anchor: string,
     objid: unknown,
-    isTable = false,
+    token: Record<string, any> | null = null,
   ): { table: ObjectValue; restore: boolean } | null {
     const found = this._loadSessionAnchorResolver?.(anchor) ?? null;
-    if (!found || found.table.value === null || (isTable && isDefinition(found.table))) return null;
+    if (!found || found.table.value === null || (token && !this.loadsInto(found.table, token))) return null;
     if (objid !== undefined) {
       const id = parseInt(String(objid));
       const slot = this._loadSessionObjectsById.get(id);
@@ -166,7 +192,7 @@ export class JsonSerialisation {
     VariablePointerValue
   >();
 
-  private static _pendingDefineRefs: { obj: ObjectValue; className: string }[] =
+  private static _pendingDefineRefs: { obj: ObjectValue; className: string; changes: ObjectValue | null }[] =
     [];
 
   public static ResetObjectLoadSession(): void {
@@ -175,6 +201,7 @@ export class JsonSerialisation {
     this._loadSessionConstantCells = new Set();
     this._loadSessionAnchorResolver = null;
     this._loadSessionDefinitionResolver = null;
+    this._loadSessionRewrittenTables = new Set();
     this._loadSessionCellAnchorResolver = null;
     this._loadSessionSymbolDecoder = null;
     this._pendingDefineRefs = [];
@@ -218,6 +245,12 @@ export class JsonSerialisation {
         defInfo.kind === "named" ? "defself" : "defref",
         defInfo.name,
       );
+      const changed = changedDefinitionOf(objVal);
+      if (changed) {
+        writer.WritePropertyStart("changes");
+        this.WriteRuntimeObject(writer, changed.changes);
+        writer.WritePropertyEnd();
+      }
     } else if (objVal.metatable) {
       writer.WritePropertyStart("mt");
       this.WriteRuntimeObject(writer, objVal.metatable);
@@ -262,6 +295,10 @@ export class JsonSerialisation {
       return null;
     }
     before(table);
+    const anchored =
+      token["anchor"] !== undefined
+        ? (this._loadSessionAnchorResolver?.(String(token["anchor"])) ?? null)
+        : null;
     const content = token["obj"];
     if (
       (token["defself"] !== undefined || token["defref"] !== undefined) &&
@@ -269,10 +306,6 @@ export class JsonSerialisation {
       typeof content === "object"
     ) {
       const info = this.defineSerializationInfo(table);
-      const anchored =
-        token["anchor"] !== undefined
-          ? (this._loadSessionAnchorResolver?.(String(token["anchor"])) ?? null)
-          : null;
       if (info && (!anchored || anchored.restore)) {
         for (const name of info.storeNames) {
           if (Object.prototype.hasOwnProperty.call(content, name)) continue;
@@ -281,7 +314,7 @@ export class JsonSerialisation {
         }
       }
     }
-    if (token["anchor"] !== undefined) {
+    if (anchored?.table === table) {
       this.JTokenToRuntimeObject(token);
       return table;
     }
@@ -340,16 +373,24 @@ export class JsonSerialisation {
   private static registerPendingDefineRef(
     obj: ObjectValue,
     className: string,
+    changes: ObjectValue | null,
   ): void {
-    this._pendingDefineRefs.push({ obj, className });
+    this._pendingDefineRefs.push({ obj, className, changes });
   }
 
   static RelinkPendingDefineRefs(
     resolve: (className: string) => ObjectValue | null,
   ): void {
-    for (const { obj, className } of this._pendingDefineRefs) {
+    for (const { obj, className, changes } of this._pendingDefineRefs) {
       const cls = resolve(className);
-      if (cls instanceof ObjectValue) {
+      if (cls instanceof ObjectValue && changes) {
+        const record = definitionWithChanges(cls, changes);
+        const stores = new Set(storedFieldNames(record, 64));
+        for (const [key, value] of record.value!) {
+          if (!obj.value!.has(key) && !stores.has(key)) obj.value!.set(key, value);
+        }
+        obj.metatable = record.metatable;
+      } else if (cls instanceof ObjectValue) {
         const mt = new Map<string, AbstractValue>();
         mt.set("__index", cls);
         obj.metatable = new ObjectValue(mt);
@@ -886,7 +927,7 @@ export class JsonSerialisation {
             ? JsonSerialisation.anchoredObjectForLoad(
                 String(obj["anchor"]),
                 obj["objid"],
-                !isDefine,
+                obj,
               )
             : null;
         if (anchored) {
@@ -895,9 +936,11 @@ export class JsonSerialisation {
             ? (table.value as Map<string, AbstractValue>)
             : new Map<string, AbstractValue>();
           if (anchored.restore && !isDefine) target.clear();
+          const isNamed = !isDefine && changedDefinitionOf(table) !== null;
           for (const key in objContent) {
             if (!Object.prototype.hasOwnProperty.call(objContent, key))
               continue;
+            if (isNamed && (key === "$type" || key === "$name")) continue;
             const child = this.JTokenToRuntimeObject(objContent[key]);
             const childVal = asOrNull(child, AbstractValue);
             if (childVal && isDefine && anchored.restore && holdsMember(table, key)) {
@@ -910,12 +953,11 @@ export class JsonSerialisation {
             !isDefine && obj["mt"] !== undefined
               ? this.JTokenToRuntimeObject(obj["mt"])
               : null;
+          if (obj["changes"] !== undefined) this.JTokenToRuntimeObject(obj["changes"]);
           if (anchored.restore) {
             table.RestoreFrozen(!!obj["frz"]);
             if (!isDefine) {
-              if (mtParsed || !JsonSerialisation.defineSerializationInfo(table)) {
-                table.metatable = asOrNull(mtParsed, ObjectValue);
-              }
+              if (!isNamed) table.metatable = asOrNull(mtParsed, ObjectValue);
               if (obj["cap"] !== undefined) {
                 (target as any).__luauCapacity = parseInt(obj["cap"]);
               } else {
@@ -930,12 +972,10 @@ export class JsonSerialisation {
           }
           return table;
         }
-        const loaded =
+        const result =
           obj["objid"] !== undefined
             ? JsonSerialisation.objectForLoadSessionId(parseInt(obj["objid"]))
-            : null;
-        const result =
-          loaded && (isDefine || !isDefinition(loaded)) ? loaded : new ObjectValue(new Map<string, AbstractValue>());
+            : new ObjectValue(new Map<string, AbstractValue>());
         const entries = result.value!;
         for (const key in objContent) {
           if (!Object.prototype.hasOwnProperty.call(objContent, key)) continue;
@@ -947,6 +987,7 @@ export class JsonSerialisation {
           JsonSerialisation.registerPendingDefineRef(
             result,
             String(obj["defref"]),
+            obj["changes"] !== undefined ? asOrNull(this.JTokenToRuntimeObject(obj["changes"]), ObjectValue) : null,
           );
         } else if (obj["defself"] !== undefined) {
           (result as any).__loadDefSelf = String(obj["defself"]);

@@ -925,6 +925,19 @@ describe("edits to a save", () => {
     });
   });
 
+  test("keeps a store that holds a define apart from the define's fields", () => {
+    const axe = '{ ["$type"] = "weapon", ["$name"] = "axe" }';
+    const bow = '{ ["$type"] = "weapon", ["$name"] = "bow" }';
+    const values = { "store:held": axe, "store:held.power": "4" };
+    expect(withSavedValue(values, "store:held.power", "9")).toEqual({ "store:held": axe, "store:held.power": "9" });
+    expect(withSavedValue(values, "store:held", bow)).toEqual({ "store:held": bow });
+    const changed = { "store:held": '{ ["$type"] = "weapon", ["$name"] = "axe", power = 5 }', "store:held.power": "5" };
+    expect(withSavedValue(changed, "store:held.power", "9")).toEqual({
+      "store:held": '{ ["$type"] = "weapon", ["$name"] = "axe", power = 9 }',
+      "store:held.power": "9",
+    });
+  });
+
   test("keeps a list store and its items in step", () => {
     const values = { "store:bag": "{ 4, 5, 6 }", "store:bag[1]": "4", "store:bag[2]": "5", "store:bag[3]": "6" };
     expect(withSavedValue(values, "store:bag[2]", "9")).toEqual({

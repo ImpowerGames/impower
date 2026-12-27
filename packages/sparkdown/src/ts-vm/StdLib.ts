@@ -12,7 +12,7 @@ import { PartsValue } from "./PartsValue";
 import { joinedStoryTextList } from "./storyTextValues";
 import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
-import type { NamedDefinitions } from "./NamedDefinitions";
+import { NamedDefinitions } from "./NamedDefinitions";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   changedDefinitionMeta,
@@ -2349,6 +2349,9 @@ function changedDefinition(
   });
   return record;
 }
+
+export const definitionWithChanges = (definition: ObjectValue, changes: ObjectValue): ObjectValue =>
+  changedDefinition(definition, changes, () => {}, new Set(), new NamedDefinitions());
 
 function mergedRecord(
   held: ObjectValue,
