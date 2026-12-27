@@ -152,11 +152,6 @@ struct Unsettled : TypeOnceVisitor {
 
 constexpr char kSeparateMark = '\x01';
 
-std::string withoutSeparateNames(std::string text) {
-    text.erase(std::remove(text.begin(), text.end(), kSeparateMark), text.end());
-    return text;
-}
-
 GlobalRead separateRead(const SourceModule& source, AstExprGlobal* node) {
     std::string separate = std::string(node->name.value) + kSeparateMark;
     return {node, node->name, source.names->getOrAdd(separate.c_str())};
@@ -164,13 +159,9 @@ GlobalRead separateRead(const SourceModule& source, AstExprGlobal* node) {
 
 }
 
-std::string messageOf(const TypeError& error) {
-    std::string text = toString(error);
-    if (auto missing = get<MissingProperties>(error); missing && missing->properties.size() == 2) {
-        const std::string last = ", and '" + missing->properties.back() + "'";
-        text.erase(text.size() - last.size(), 1);
-    }
-    return withoutSeparateNames(std::move(text));
+std::string withoutSeparateNames(std::string text) {
+    text.erase(std::remove(text.begin(), text.end(), kSeparateMark), text.end());
+    return text;
 }
 
 GlobalReads findGlobalReads(const SourceModule& source, NotNull<InternalErrorReporter> reporter) {

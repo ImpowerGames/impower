@@ -88,9 +88,9 @@ describe("a warning about a table names only fields a script can write (I-4453)"
     expect(await reports(STRICT + KINDS + inFunction("local x: typeof(item) = { sword = 5 }", "return x"))).toEqual(["5: Expected this to be 'item', but got 'number'"]);
   });
 
-  test("two fields are joined by `and`, three by commas", async () => {
+  test("two fields and three are listed in Luau's words", async () => {
     const [two] = await fieldsMissing("{}", "typeof(pair)");
-    expect(two).toMatch(/^'[pq]' and '[pq]'$/);
+    expect(two).toMatch(/^'[pq]', and '[pq]'$/);
     expect(sorted(two!)).toEqual(["'p'", "'q'"]);
     const [three] = await fieldsMissing("{}", "typeof(trio)");
     expect(three).toMatch(/^'[pqr]', '[pqr]', and '[pqr]'$/);
@@ -130,6 +130,61 @@ describe("the reasons of a mismatch name only fields a script can write (I-4453)
     expect(more).toEqual([]);
     expect(message).toMatch(/property `sword` of the 1st return value/);
     expect(message).not.toMatch(/make|value\.|\$default/);
+  });
+});
+
+describe("a script's type function meets only the names a script can write (I-4453)", { timeout: LIMIT }, () => {
+  const USES = lines(
+    "type function keys(t)",
+    "  local all = nil",
+    "  for key in t:properties() do",
+    "    all = if all then types.unionof(all, key) else key",
+    "  end",
+    "  return all",
+    "end",
+    "type function flags(t)",
+    "  local made = types.newtable()",
+    "  for key in t:properties() do",
+    "    made:setproperty(key, types.boolean)",
+    "  end",
+    "  return made",
+    "end",
+    "type function same(t)",
+    "  return t",
+    "end",
+    "type function say(t)",
+    "  for key in t:properties() do",
+    "    print(key:value())",
+    "  end",
+    "  return types.number",
+    "end",
+    "type function fail(t)",
+    "  local names = {}",
+    "  for key in t:properties() do",
+    "    table.insert(names, key:value())",
+    "  end",
+    "  error(table.concat(names, ','))",
+    "end",
+  );
+  const given = (type: string, value: string) => messagesOf(STRICT + KINDS + USES + inFunction(`local x: ${type} = ${value}`, "return x"));
+
+  test("a type made from the names holds no other", async () => {
+    expect(await given("keys<typeof(item)>", "5")).toEqual(["Expected this to be '\"sword\"', but got 'number'"]);
+    expect(await given("keys<typeof(word)>", "5")).toEqual(["Expected this to be '\"make\" | \"value\"', but got 'number'"]);
+    expect(await given("flags<typeof(item)>", "{ sword = true }")).toEqual([]);
+    expect(await given("flags<typeof(word)>", "{ make = true, value = false }")).toEqual([]);
+    expect(await given("flags<typeof(word)>", "{ make = true }")).toEqual([missing("", "{ make: boolean }", "{ make: boolean, value: boolean }", "field 'value'").slice(2)]);
+  });
+
+  test("a type given back prints no other", async () => {
+    expect(await given("same<typeof(item)>", "5")).toEqual(["Expected this to be '{ [string]: any, read sword: { sharpness: number }, write sword: any }', but got 'number'"]);
+  });
+
+  test("what it prints and the error it raises hold no other", async () => {
+    expect(await given("say<typeof(item)>", "5")).toEqual(["sword"]);
+    const failed = (await given("fail<typeof(item)>", "5")).join("\n");
+    expect(failed).toMatch(/errored at runtime: .*: sword$/m);
+    expect(failed).not.toMatch(/make|value/);
   });
 });
 

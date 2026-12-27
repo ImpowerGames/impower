@@ -43,7 +43,7 @@ describe("a table in a list is held to the type of the list's items (I-412)", { 
   });
 
   test("a list with a type takes no empty table and no list where the type asks for fields", async () => {
-    const missing = (value: string, table: string) => `${value}: Table type '${table}' not compatible with type 'Point' because the former is missing fields 'level' and 'time'`;
+    const missing = (value: string, table: string) => `${value}: Table type '${table}' not compatible with type 'Point' because the former is missing fields 'level', and 'time'`;
     const points = (value: string) => POINTS + lines("define gadget.a {", `  points = { ${value} }`, "}") + SCENE;
     expect(await reports(points("{}"))).toEqual([missing("{}", "{  }")]);
     expect(await reports(points("{ 1, 2 }"))).toEqual([missing("{ 1, 2 }", "{any}")]);
