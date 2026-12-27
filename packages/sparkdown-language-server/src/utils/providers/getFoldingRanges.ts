@@ -19,6 +19,7 @@ const INDENT_REGEX = /^([ \t]+)/;
 
 const DEFINE_BRACE_BODY = "LuauDefineBody";
 const DEFINE_BLOCK = "LuauDefineBlock";
+const SLOT_LIST = "LuauSparkleSlotList";
 
 function defineBlockOwner(block: SyntaxNode): SyntaxNode {
   const assignment = block.parent?.parent;
@@ -33,7 +34,7 @@ const getBraceFoldingRanges = (
   const visit = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       const keywordBody = KEYWORD_BRACE_BODY_NAMES.has(child.name) || child.name === DEFINE_BRACE_BODY;
-      if (keywordBody || BRACE_BODY_NAMES.has(child.name) || child.name === DEFINE_BLOCK) {
+      if (keywordBody || BRACE_BODY_NAMES.has(child.name) || child.name === SLOT_LIST || child.name === DEFINE_BLOCK) {
         const owner = keywordBody
           ? (node.parent ?? node)
           : child.name === DEFINE_BLOCK

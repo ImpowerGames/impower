@@ -2434,6 +2434,7 @@ repository:
       - { include: "#LuauStructBlockItemMark" }
       - { include: "#LuauStructInvalidHeader" }
       - { include: "#LuauSparkleSlotElement" }
+      - { include: "#LuauSparkleFillElement" }
       - { include: "#LuauSparkleElement" }
       - { include: "#LuauSparkleElementBlock" }
       - { include: "#LuauSparkleBlockUnknown" }
@@ -2461,7 +2462,25 @@ repository:
 
   LuauSparkleSlotElement:
     variantOf: LuauSparkleElement
-    begin: ({{SPARKLE_SLOT_KEYWORD}})(?:({{LUAU_DEFINE_KEY_GAP}})({{SPARKLE_SLOT_NAME}}))?
+    replace:
+      LuauSparkleElementBlock: LuauSparkleSlotList
+    begin: ({{SPARKLE_SLOT_KEYWORD}}){{_SPARKLE_SLOT_NAME_AFTER_KEYWORD_}}
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#LuauSparkleEntryElementName" }
+      2:
+        patterns:
+          - { include: "#LuauBlockComment" }
+          - { include: "#ExtraWhitespace" }
+      3:
+        patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
+          - { include: "#LuauSparkleSlotName" }
+
+  LuauSparkleFillElement:
+    variantOf: LuauSparkleElement
+    begin: ({{SPARKLE_FILL_KEYWORD}}){{_SPARKLE_SLOT_NAME_AFTER_KEYWORD_}}
     beginCaptures:
       1:
         patterns:
@@ -3063,6 +3082,56 @@ repository:
       1:
         patterns:
           - { include: "#LuauStructBlockClose" }
+
+  LuauSparkleSlotList:
+    brackets: true
+    begin: ([{])
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#LuauStructBlockOpen" }
+    patterns:
+      - { include: "#LuauComment" }
+      - { include: "#LuauSparkleStraySlash" }
+      - { include: "#Whitespace" }
+      - { include: "#Newline" }
+      - { include: "#LuauSparkleSlotListBar" }
+      - { include: "#LuauSparkleSlotListEntry" }
+      - { include: "#LuauSparkleSlotListStraySeparator" }
+      - { include: "#LuauSparkleSlotListUnknown" }
+    end: ([}])|(?={{SPARKLE_BLOCK_BAIL}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#LuauStructBlockClose" }
+
+  LuauSparkleSlotListBar:
+    tag: operator
+    name: keyword.operator.slot-list.sd
+    match: ([|])
+
+  LuauSparkleSlotListEntry:
+    match: ({{SPARKLE_SLOT_NAME_TEXT}})
+    captures:
+      1:
+        patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
+          - { include: "#LuauSparkleSlotLayoutName" }
+
+  LuauSparkleSlotLayoutName:
+    tag: typeName
+    name: entity.name.type.layout.slot.sd
+    match: (.+)
+
+  LuauSparkleSlotListStraySeparator:
+    tag: invalid
+    name: invalid.illegal.sparkle-slot-list.sd
+    match: ([,;])
+
+  LuauSparkleSlotListUnknown:
+    tag: invalid
+    name: invalid.illegal.sparkle-slot-list.sd
+    match: ({{STRUCT_BLOCK_QUOTED}}|[{]|[^\s;{},"|]+)
 
   LuauSparkleBlockUnknown:
     tag: invalid

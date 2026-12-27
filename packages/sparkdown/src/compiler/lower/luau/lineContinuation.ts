@@ -49,6 +49,7 @@ const BLOCK_NAMES = nodeNameSet([
   "LuauSparkdownInlineGluedConditionalAlternatorBlock",
   "FrontMatterStringBlock",
   "LuauSparkleElementBlock",
+  "LuauSparkleSlotList",
   "LuauSparkdownControlBlock",
   "LuauControlBlock",
   "LuauSparkdownForLoop",

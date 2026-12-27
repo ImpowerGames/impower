@@ -8,13 +8,6 @@ type Harness = ReturnType<typeof createHarness>;
 
 const ui = (h: Harness): any => h.game.module.ui;
 
-const LISTS = {
-  phone: ["chat", "map"],
-  chat: ["room"],
-  desk: ["chat"],
-  settings: ["sound", "keys"],
-};
-
 const INTERFACE = `define config.ui {
   layouts_initial = { "textbox" }
 }
@@ -29,16 +22,16 @@ layout main {
 }
 
 layout phone {
-  handset { slot }
+  handset { slot { chat | map } }
 }
 
 layout desk {
-  drawer { slot }
+  drawer { slot { chat } }
 }
 
 layout chat {
   heading { text "Chat" }
-  body { slot }
+  body { slot { room } }
 }
 
 layout map {
@@ -58,7 +51,7 @@ layout pause in menu {
 }
 
 layout settings in menu {
-  tabs { slot }
+  tabs { slot { sound | keys } }
 }
 
 layout sound {
@@ -87,7 +80,6 @@ end
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
-    lists: LISTS,
     beforeConnect: (game) => {
       game.context.system.previewing = undefined;
     },
@@ -284,11 +276,11 @@ define character.sam {
 }
 
 layout left {
-  frame { slot }
+  frame { slot { seat } }
 }
 
 layout right {
-  frame { slot }
+  frame { slot { empty | seat } }
 }
 
 layout empty {
@@ -321,7 +313,6 @@ describe("a cast that shows in two places (I-3864)", () => {
     const h = createHarness(SEATS, 0, {
       reactive: true,
       autoOpenAll: false,
-      lists: { left: ["seat"], right: ["empty", "seat"] },
       assets: PICTURES as never,
     });
     await h.ready;
@@ -345,7 +336,7 @@ describe("a cast that shows in two places (I-3864)", () => {
   });
 });
 
-const TURNS = `${INTERFACE}
+const TURNS = `${INTERFACE.replace("slot { chat | map }", "slot { map | log }")}
 layout log {
   stream {
     template.dialogue.bubble { text }
@@ -365,7 +356,6 @@ describe("rolling back over a turned slot (I-3864)", () => {
     const h = createHarness(TURNS, 0, {
       reactive: true,
       autoOpenAll: false,
-      lists: { ...LISTS, phone: ["map", "log"] },
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
       },

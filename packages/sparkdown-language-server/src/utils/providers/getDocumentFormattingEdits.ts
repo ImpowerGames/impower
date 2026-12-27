@@ -577,6 +577,7 @@ function computeBlockIndent(
 
 const BRACE_INDENTERS = nodeNameSet([
   "LuauSparkleElementBlock",
+  "LuauSparkleSlotList",
   "LuauSparkleBraceBody",
   "LuauSparkleHandlerClosure",
   "LuauSparklePropClosure",

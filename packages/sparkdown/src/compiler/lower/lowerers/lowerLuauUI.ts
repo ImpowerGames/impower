@@ -105,7 +105,9 @@ export function lowerLuauUI(
     ctx.sparkleLoopVars = [...(savedLoopVars ?? []), ...params];
   }
   ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, uiType, name, ctx);
+  ctx.sparkleSlots = { kind: uiType, name };
   const children = buildSparkleBody(contentNode, ctx);
+  ctx.sparkleSlots = undefined;
   ctx.sparkleLoopVars = savedLoopVars;
   ctx.sparkleOwner = savedOwner;
   reportTemplateWarnings({ name, children }, ctx);
@@ -166,7 +168,9 @@ export function lowerLuauScreen(
   const savedOwner = ctx.sparkleOwner;
   ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, "screen", name, ctx);
   ctx.sparkleInScreen = true;
+  ctx.sparkleSlots = { kind: "screen", name };
   const children = buildSparkleBody(contentNode, ctx);
+  ctx.sparkleSlots = undefined;
   ctx.sparkleInScreen = undefined;
   ctx.sparkleOwner = savedOwner;
   reportTemplateWarnings({ name, children }, ctx);
