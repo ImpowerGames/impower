@@ -23,6 +23,7 @@ const STRING_INDEX = nodeNameSet(["LuauDoubleQuotedString", "LuauSingleQuotedStr
 const LIST_SEPARATOR = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator", "Newline"]);
 const KEYED_ASSIGNMENT_CONTENT = nodeNameSet(["LuauVariableAssignment_content", "LuauBracketKeyAssignment_content"]);
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
+const FUNCTION_CALL = nodeNameSet(["LuauFunctionCall"]);
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
   let sibling = nodeBefore(node);
@@ -202,6 +203,17 @@ function pushAccessPathSegments(annotations: RefRange[], root: SyntaxNode, name:
   }
 }
 
+const isDivertTargetName = (functionName: SyntaxNode): boolean =>
+  ancestorMatching(functionName, FUNCTION_CALL)?.parent?.name === "DivertTarget_content";
+
+const divertReference = (path: string): SparkdownAnnotation<Reference> =>
+  SparkdownAnnotation.mark<Reference>({
+    usage: "divert",
+    symbolIds: ["." + path, path],
+    firstMatchOnly: true,
+    kind: "read",
+  });
+
 export function collectLuauHeaderReference(
   nodeRef: SparkdownSyntaxNodeRef,
   divertPathParts: string[],
@@ -209,6 +221,9 @@ export function collectLuauHeaderReference(
 ): RefRange | null | undefined {
   if (nodeRef.name === "LuauFunctionName") {
     const isDeclaration = !!ancestorMatching(nodeRef.node, FUNCTION_DECL_NAME);
+    if (!isDeclaration && isDivertTargetName(nodeRef.node)) {
+      return divertReference(read(nodeRef.from, nodeRef.to)).range(nodeRef.from, nodeRef.to);
+    }
     return SparkdownAnnotation.mark<Reference>({
       ...(isDeclaration ? { declaration: "function" } : {}),
       symbolIds: [read(nodeRef.from, nodeRef.to)],
@@ -244,13 +259,7 @@ export function collectLuauHeaderReference(
     return null;
   }
   if (nodeRef.name === "DivertPartName") {
-    const divertPath = divertPathParts.join("");
-    return SparkdownAnnotation.mark<Reference>({
-      usage: "divert",
-      symbolIds: ["." + divertPath, divertPath],
-      firstMatchOnly: true,
-      kind: "read",
-    }).range(nodeRef.from, nodeRef.to);
+    return divertReference(divertPathParts.join("")).range(nodeRef.from, nodeRef.to);
   }
   return undefined;
 }
