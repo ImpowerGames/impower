@@ -391,17 +391,20 @@ class DefinitionValues {
       const block = expected.path.reduce((name, key) => (key === ITEM ? `${name}[1]` : `${name}.${key}`), this.target.type);
       return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), wantsBlockMessage(block));
     }
-    const place = typeAt(this.target.type, expected);
     const elsewhere = this.typeOfValue(expr, path, written);
     const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : literalType(expr) === undefined && (this.assigned(path, written)?.storyText ?? true);
-    const isText = mayBeText && takesText(expected);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
     const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : withSettledParts(expr, keepsWords);
     const mayBeNil = !clears && annotation === undefined && mayGiveNil(expr);
+    this.add(value, this.typeTaking(expected, mayBeText, mayBeNil));
+  }
+
+  private typeTaking(expected: ExpectedType, mayBeText: boolean, mayBeNil: boolean): AstType {
+    const place = typeAt(this.target.type, expected);
+    const isText = mayBeText && takesText(expected);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
-    const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
-    this.add(value, type);
+    return others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
   }
 
   private clears(expr: AstExpr, { written }: ExpectedType, path: readonly string[]): boolean {
