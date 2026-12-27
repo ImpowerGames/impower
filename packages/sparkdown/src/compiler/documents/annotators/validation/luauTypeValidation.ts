@@ -7,6 +7,7 @@ import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isReadLuau, loweredExpressionOf, RESERVED } from "../../../typecheck/bridge/LuauUnitNodes";
 import { storyRunOnStart } from "../../../typecheck/bridge/luauStatementError";
+import { FUNCTION_AS_TYPE } from "../../../typecheck/bridge/readLuauTypes";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
@@ -159,11 +160,7 @@ function validateMissingTypeOrMethodColon(
           ? { text: inIsland.text, to: inIsland.from + inIsland.text.length }
           : luauTokenAfter(host, nodeRef.to);
     if (!got) return;
-    host.error(
-      `${MISSING_TYPE}, got ${got.text == null ? "<eof>" : `'${got.text}'`}`,
-      from,
-      missingTypeEnd(host, from, got.to),
-    );
+    reportMissingType(host, from, got);
     return;
   }
   const token = tokenAfterTrivia(host, nodeRef.to, authoredEnd);
@@ -238,6 +235,18 @@ function validateTypeCastOrAnnotation(host: LuauValidationHost, nodeRef: Sparkdo
   return false;
 }
 
+function reportMissingType(host: LuauValidationHost, from: number, got: { text: string | null; to: number }): void {
+  if (got.text === "function") {
+    host.error(FUNCTION_AS_TYPE, got.to - got.text.length, got.to);
+    return;
+  }
+  host.error(
+    `${MISSING_TYPE}, got ${got.text == null ? "<eof>" : `'${got.text}'`}`,
+    from,
+    missingTypeEnd(host, from, got.to),
+  );
+}
+
 function validateEmptyAtEndOperation(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {
   if (!EMPTY_AT_END_OPERATIONS.has(nodeRef.name) || isReadLuau(nodeRef.node, (from, to) => host.read(from, to))) {
     return false;
@@ -250,11 +259,7 @@ function validateEmptyAtEndOperation(host: LuauValidationHost, nodeRef: Sparkdow
   const from = colon.from + host.read(colon.from, colon.to).indexOf(":") + 1;
   const got = luauTokenAfter(host, from);
   if (!got) return true;
-  host.error(
-    `${MISSING_TYPE}, got ${got.text == null ? "<eof>" : `'${got.text}'`}`,
-    from,
-    missingTypeEnd(host, from, got.to),
-  );
+  reportMissingType(host, from, got);
   return true;
 }
 
