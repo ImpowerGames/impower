@@ -1681,6 +1681,7 @@ export class ProgramStoryState {
       if (found?.restore) snapshots?.keepTable(found.table);
       return found;
     });
+    JsonSerialisation.SetLoadSessionDefinitionResolver((kind, name) => this.variablesState.InitDefinition(kind, name));
     JsonSerialisation.SetLoadSessionCellAnchorResolver((anchor) => {
       const found = this.variablesState.InitCellAtAnchor(anchor);
       if (found?.restore) snapshots?.keepCell(found.cell);

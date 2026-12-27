@@ -154,7 +154,7 @@ export const setVariableIn = (
     if (variables.constantNames.has(name)) {
       return { ok: false, failure: { kind: "constant" } };
     }
-    variables.SetGlobal(name, valueOfLiteral(value, story.context));
+    variables.SetGlobal(name, valueOfLiteral(value, story.context, story));
     return { ok: true };
   }
   const found = elementOf(story, scope.thread, scope.frame);
@@ -170,6 +170,6 @@ export const setVariableIn = (
   if (held.get(name) instanceof VariablePointerValue) {
     return { ok: false, failure: { kind: "boundElsewhere" } };
   }
-  held.set(name, valueOfLiteral(value, story.context));
+  held.set(name, valueOfLiteral(value, story.context, story));
   return { ok: true };
 };

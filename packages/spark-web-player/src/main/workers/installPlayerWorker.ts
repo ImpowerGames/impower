@@ -90,7 +90,8 @@ import { PlayableSaveMessage } from "./messages/PlayableSaveMessage";
 import { SaveListingMessage } from "./messages/SaveListingMessage";
 import { SaveStartingValuesMessage } from "./messages/SaveStartingValuesMessage";
 import { putAtStartPoint } from "./putAtStartPoint";
-import { spansHold, startRefusalAt } from "../utils/startRefusal";
+import { inPlayableScene } from "../utils/playableScene";
+import { spansHold } from "../utils/startRefusal";
 import { planRouteForSelection, routeGameTo } from "./planRouteForSelection";
 import {
   RouteSearchLog,
@@ -832,14 +833,11 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     if (params.save !== undefined) {
       return playSave(game, program, params.save);
     }
-    const refusal = params.startFrom
-      ? startRefusalAt(program, params.startFrom)
-      : null;
-    if (refusal) {
+    if (params.startFrom && !inPlayableScene(program, params.startFrom)) {
       return {
         built: true,
         compiled: isRunnableProgram(program),
-        refusal,
+        refusal: OUTSIDE_EVERY_SCENE_REFUSAL,
       };
     }
     const start = params.startFrom
@@ -924,7 +922,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     point: StartPoint,
     beat: "first" | "last",
   ): { point: StartPoint; beat: "first" | "last" } | undefined =>
-    spansHold(program.sceneSpans, point)
+    inPlayableScene(program, point)
       ? startPointInScene(program, point, beat)
       : undefined;
 

@@ -103,6 +103,35 @@ try {
     const linkedVerdict = classifyJob(linkedOut.name, linkedOut.dir, deps, ctx);
     assert.equal(linkedVerdict.remove, false, 'a repository with a linked worktree outside the job directory was removable');
     assert.match(linkedVerdict.reason, /linked worktree .* is outside the job directory/);
+    const relocated = [['checkout', (dir) => {
+      git('init', path.join(dir, 'moved', 'repo'));
+      fs.mkdirSync(path.join(dir, 'checkout'));
+      fs.writeFileSync(path.join(dir, 'checkout', '.git'), `gitdir: ${path.join(dir, 'moved', 'repo', '.git')}\n`);
+    }, /worktree of a repository outside the job directory/], ['repo', (dir) => {
+      git('init', path.join(dir, 'repo'));
+      fs.mkdirSync(path.join(dir, 'repo', '.git', 'worktrees', 'probe'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'moved', 'probe'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'repo', '.git', 'worktrees', 'probe', 'gitdir'), `${path.join(dir, 'moved', 'probe', '.git')}\n`);
+    }, /linked worktree .* is outside the job directory/]];
+    for (const [what, build, why] of relocated) {
+      const made = job();
+      build(made.dir);
+      const away = path.join(scratch, `moved-${what}`);
+      fs.renameSync(path.join(made.dir, 'moved'), away);
+      fs.symlinkSync(away, path.join(made.dir, 'moved'), process.platform === 'win32' ? 'junction' : 'dir');
+      const verdict = classifyJob(made.name, made.dir, deps, ctx);
+      assert.equal(verdict.remove, false, `a job directory was removable though a link in it leads to what its ${what} needs or serves`);
+      assert.match(verdict.reason, why);
+    }
+    const separate = job();
+    git('init', `--separate-git-dir=${path.join(separate.dir, 'separate.git')}`, path.join(scratch, 'separate-checkout'));
+    const separateVerdict = classifyJob(separate.name, separate.dir, deps, ctx);
+    assert.equal(separateVerdict.remove, false, 'a job directory was removable though it holds the repository of a checkout outside it');
+    assert.match(separateVerdict.reason, /its checkout is nowhere in the job directory/);
+    git('init', `--separate-git-dir=${path.join(inside.dir, 'separate.git')}`, path.join(inside.dir, 'separate-checkout'));
+    assert.equal(classifyJob(inside.name, inside.dir, deps, ctx).remove, true, 'a repository kept the job directory its checkout is in too');
+    git('--git-dir', path.join(separate.dir, 'separate.git'), 'config', 'core.worktree', path.join(scratch, 'separate-checkout'));
+    assert.match(classifyJob(separate.name, separate.dir, deps, ctx).reason, /its checkout .*separate-checkout is outside the job directory/);
     const linkedIn = job();
     const innerRepo = path.join(linkedIn.dir, 'repo');
     git('init', innerRepo);

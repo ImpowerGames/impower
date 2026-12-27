@@ -316,3 +316,17 @@ Hello.
 `,
   );
 });
+
+test("formatting keeps the spaces around comments between an operator and its operand", () => {
+  const source = `function f(a, t)
+  local b = - --[[c]] (2)
+  local c = 3 - --[[c]] --[[d]] (2)
+  local d = 3 + --[[c]] - --[[d]] a
+  local e = #--[[c]] t
+  local g = not --[[c]] (a)
+  local h = 3 .. --[[c]] --[[d]] if a then 1 else 2
+  return b
+end
+`;
+  expectFormatsTo(source, source);
+});
