@@ -43,6 +43,17 @@ describe("a call of a definition's function", () => {
     expect(await reports(STRICT + GREETER + inScene(`& ${call}`))).toEqual([wrong("5", "string", "number")]);
   });
 
+  test("is held to the number of arguments in `strict`, with `self` counted", async () => {
+    const calls = inScene("& hero.ann:greet()", '& hero.ann:greet("a", 1)', '& hero.ann.greet("a")', '& hero.greet("a")');
+    const expected = ["but only 1 is specified", "but 3 are specified", "but only 1 is specified", "but only 1 is specified"];
+    expect(await reports(STRICT + GREETER + calls)).toEqual(expected.map((given) => expect.stringContaining(`Function expects 2 arguments, ${given}`)));
+    expect(await reports(GREETER + calls)).toEqual([]);
+  });
+
+  test("may stand where the function is known to be there", async () => {
+    expect(await reports(STRICT + GREETER + inScene("if hero.ann.greet then", '  & hero.ann:greet("a")', "  & hero.ann:greet(5)", "end"))).toEqual([wrong("5", "string", "number")]);
+  });
+
   test("is checked through a local and a parameter of the kind's type", async () => {
     const taking = lines("function take(h: hero)", "  h:greet(5)", "end");
     expect(await reports(STRICT + GREETER + taking + inScene("& local h = hero.ann", "& h:greet(6)", "& take(h)"))).toEqual([wrong("5", "string", "number"), wrong("6", "string", "number")]);
@@ -196,6 +207,12 @@ describe("`new` holds its arguments to the nearest `init`", () => {
     const rightly = inScene('& local a = new hero("a")', '& local b = new hero.ann("b")', "& local c = new hero.bob(1)", "& local d = new hero.kid(2)", "{a.owner}");
     expect(await reports(STRICT + MAKERS + rightly)).toEqual([]);
     expect(await reports(MAKERS + wrongly)).toEqual([]);
+  });
+  test("and to their number in `strict`", async () => {
+    const calls = inScene("& local a = new hero()", '& local b = new hero("b", 2)');
+    const expected = ["but none are specified", "but 2 are specified"];
+    expect(await reports(STRICT + MAKERS + calls)).toEqual(expected.map((given) => expect.stringContaining(`Function expects 1 argument, ${given}`)));
+    expect(await reports(MAKERS + calls)).toEqual([]);
   });
   test("and says nothing where there is none, or none with types", async () => {
     const definitions = lines("define plain {", "  size = 1", "}", "define loose {", "  init(a)", "  end", "}");

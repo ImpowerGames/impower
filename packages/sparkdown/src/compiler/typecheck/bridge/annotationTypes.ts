@@ -8,11 +8,10 @@ import { HIDDEN_LINES } from "./LuauDocumentChecker";
 import { LineIndex } from "./luauReadTypes";
 import { readLuauType } from "./readLuauAst";
 import type { LuauDocumentCache } from "./luauDocumentCache";
-import { type FunctionSignature, readSignature } from "./functionSignatures";
+import { type FunctionSignature, readSignature, shapeText } from "./functionSignatures";
 import { functionsIn, holdsCheckedTypes } from "./readDefinitionTokens";
 
 const ANNOTATION_MARK = "\u0004";
-const UNWRITABLE: Readonly<Record<string, string>> = { "\0": "", "\u0001": "", "\u0002": "", "\r": "", "\n": "\u0003" };
 
 class HiddenLineIndex extends LineIndex {
   override position(offset: number): Position {
@@ -22,11 +21,7 @@ class HiddenLineIndex extends LineIndex {
 }
 
 export function annotationText(annotation: SyntaxNodeLike, text: string): string {
-  return text
-    .slice(annotation.from, annotation.to)
-    .replace(/^\s*:/, "")
-    .trim()
-    .replace(/[\0\u0001\u0002\r\n]/g, (character) => UNWRITABLE[character]!);
+  return shapeText(text.slice(annotation.from, annotation.to).replace(/^\s*:/, "").trim());
 }
 
 const typedDefinesRead = new WeakMap<Tree, readonly SyntaxNode[]>();

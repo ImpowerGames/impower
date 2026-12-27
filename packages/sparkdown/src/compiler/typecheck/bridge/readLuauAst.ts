@@ -1,5 +1,6 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   AstExpr,
   AstExprConstantBool,
@@ -351,7 +352,7 @@ export function readLuauMethod(
   return parseLoneTokens(tokenizer, documentText, index, options);
 }
 
-const HEADER_PARTS: ReadonlySet<string> = new Set(["LuauGenericsDeclaration", "LuauFunctionParameters", "LuauFunctionReturnType"]);
+const HEADER_PARTS = nodeNameSet(["LuauGenericsDeclaration", "LuauFunctionParameters", "LuauFunctionReturnType"]);
 
 export function readLuauHeader(node: SyntaxNodeLike, documentText: string, index: LineIndex): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const tokenizer = new LuauTokenizer(documentText, index);

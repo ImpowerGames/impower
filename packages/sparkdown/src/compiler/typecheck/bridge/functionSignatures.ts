@@ -23,6 +23,8 @@ const TYPE_NAMES = /TypeReference ([^\s\u0003]+)/g;
 
 const UNWRITABLE: Readonly<Record<string, string>> = { "\0": "", "\u0001": "", "\u0002": "", "\r": "", "\n": "\u0003" };
 
+export const shapeText = (text: string): string => text.replace(/[\0\u0001\u0002\r\n]/g, (character) => UNWRITABLE[character]!);
+
 export interface FunctionSignature {
   type: AstTypeFunction;
   text: string;
@@ -51,7 +53,7 @@ export function signatureOf(written: AstExprFunction, takesSelf: boolean): Funct
   const returns = written.returnAnnotation ?? new AstTypePackExplicit(at, { types: [], tailType: anyValues() });
   const type = new AstTypeFunction(at, [], written.generics, written.genericPacks, { types, ...tail }, types.map(() => undefined), returns);
   if (holdsTypeof(type)) return undefined;
-  return { type, text: `function ${printAst(type).replace(/[\0\u0001\u0002\r\n]/g, (character) => UNWRITABLE[character]!)}` };
+  return { type, text: `function ${shapeText(printAst(type))}` };
 }
 
 export function readSignature(node: SyntaxNodeLike, takesSelf: boolean, text: string, index: LineIndex): FunctionSignature | undefined {
