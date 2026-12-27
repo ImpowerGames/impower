@@ -931,6 +931,7 @@ const ops = (sent: any[]): any[] =>
 
 const after = (p: Player) => {
   const sent = p.sent();
+  const built = (p.game.module.ui as any).screenBuild._built as { writes: boolean } | undefined;
   const step = {
     frame: atRest(p.h.snapshotDOM()),
     path: p.lastPath(),
@@ -940,7 +941,7 @@ const after = (p: Player) => {
       .filter((m) => m?.result && typeof m.result === "object" && "displayed" in m.result)
       .map((m) => m.result),
     targetWrote: (p.game as any)._planner.routeTargetWrote as boolean | undefined,
-    treeWrites: (p.game.module.ui as any).screenBuild._built?.writes as boolean | undefined,
+    treePure: built && !built.writes,
   };
   p.watched.reset();
   return step;
@@ -1502,7 +1503,7 @@ describe("the classes the in-place design found (#1806)", () => {
       return after(p);
     });
     expectFull(a, "calls");
-    expect(a.treeWrites).toBe(true);
+    expect(a.treePure).toBe(false);
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
 
@@ -1513,7 +1514,7 @@ describe("the classes the in-place design found (#1806)", () => {
       return after(p);
     });
     expectFull(a, "calls");
-    expect(a.treeWrites).toBe(true);
+    expect(a.treePure).toBe(false);
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
 
@@ -1833,7 +1834,7 @@ end
     await p.edit("Second.", "Third.");
     const refused = after(p);
     expectFull(refused, "calls");
-    expect(refused.treeWrites).toBe(true);
+    expect(refused.treePure).toBe(false);
   }, 120_000);
 
   it("(i) connects in full over a tree whose building changed a stored table in place (rawset)", async () => {
@@ -1842,7 +1843,7 @@ end
       return after(p);
     });
     expectFull(a, "calls");
-    expect(a.treeWrites).toBe(true);
+    expect(a.treePure).toBe(false);
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
 
@@ -1856,7 +1857,7 @@ end
       return after(p);
     });
     expectFull(a, "calls");
-    expect(a.treeWrites).toBe(true);
+    expect(a.treePure).toBe(false);
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
 
@@ -1868,7 +1869,7 @@ end
     await p.edit("Spoken.", "Edited.");
     const refused = after(p);
     expectFull(refused, "calls");
-    expect(refused.treeWrites).toBe(true);
+    expect(refused.treePure).toBe(false);
     expect(start).toMatch(/^table: 0x/);
     expect(badge(p)).toMatch(/^table: 0x/);
     expect(badge(p)).not.toBe(start);
@@ -1881,7 +1882,7 @@ end
     await p.edit("Spoken.", "Edited.");
     const refused = after(p);
     expectFull(refused, "calls");
-    expect(refused.treeWrites).toBe(true);
+    expect(refused.treePure).toBe(false);
   }, 120_000);
 
   it("(i) connects in full over a tree whose building drew a random number", async () => {
@@ -1893,7 +1894,7 @@ end
         return after(p);
       });
       expectFull(a, "calls");
-      expect(a.treeWrites).toBe(true);
+      expect(a.treePure).toBe(false);
       expect(a.frame).toEqual(full.frame);
     } finally {
       vi.useRealTimers();
@@ -1914,7 +1915,7 @@ end
       });
       expect(shows(a.start.frame, "1700000000")).toBe(true);
       expectFull(a.edited, "calls");
-      expect(a.edited.treeWrites).toBe(true);
+      expect(a.edited.treePure).toBe(false);
       expect(shows(a.edited.frame, "1700000001")).toBe(true);
       expect(a.edited.frame).toEqual(full.edited.frame);
     } finally {
