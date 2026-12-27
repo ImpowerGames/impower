@@ -82,6 +82,19 @@ describe.each(MODES)("what new is given when its kind has no init, in %s (I-4448
     expect(await inText(text)).toEqual([wrong('"a"', "number", "string")]);
   });
 
+  test("a story line reads a local's value as it was where the local was declared", async () => {
+    const shown = (...body: string[]) => inText("define other {\n  sharp = 2\n}\n" + inScene(...body));
+    expect(await shown("& local item = item", "Sharp {(new item { shrap = 2 }).sharp}.")).toEqual([unknown("shrap", "item", "`sharp`")]);
+    expect(await shown("& local other = other", "Sharp {(new item(other)).sharp}.")).toEqual([]);
+    expect(await shown("& local a = other", "& local other = 5", "Sharp {(new item(a)).sharp}{other}.")).toEqual([]);
+    expect(await shown("& local kind = item", "& local item = other", "Sharp {(new kind { shrap = 2 }).sharp}{item.sharp}.")).toEqual([unknown("shrap", "item", "`sharp`")]);
+  });
+
+  test("a local that a branch of its scene gives another value is not certain", async () => {
+    const text = lines("scene start", '  & local s = "a"', "  & local _made = new item { sharp = s }", "  Made {s}.", "  -> later", "  branch later", "    & s = 2", "    & local _other = new item { sharp = s }", "    Made {s}.", "  end", "end");
+    expect(await inText(text)).toEqual([]);
+  });
+
   test("values and kinds held by locals, only where they are certain", async () => {
     const made = (...body: string[]) => inText(inScene(...body, show));
     expect(await made('& local s = "a"', "& local _made = new item { sharp = s }")).toEqual([wrong("s", "number", "string")]);
@@ -135,6 +148,9 @@ describe("where the kind gets an init elsewhere (I-4448)", () => {
     ["a local that holds the kind", "function _give()\n  local kind = item\n  kind.init = function(self, _a, _b) self.sharp = 2 end\nend\n"],
     ["a method of the kind that gives it to self", "override item {\n  function _setup(give)\n    self.init = give\n  end\n}\n"],
     ["a function on the kind that gives it to self", "function item:_setup(give)\n  self.init = give\nend\n"],
+    ["a function that a method of the kind sets on self", "override item {\n  function _setup(give)\n    function self:_inner()\n      self.init = give\n    end\n  end\n}\n"],
+    ["the self of a function inside a method of another kind", "define flag {\n  on = false\n  function reset(give)\n    local each = function(self) self.init = give end\n    each(item)\n  end\n}\n"],
+    ["a local with a type written after its value", "function _give(give)\n  local kind = item :: any\n  kind.init = give\nend\n"],
     ["a parameter that may be the kind", "function _give(kind)\n  kind.init = function(self, _a, _b) self.sharp = 2 end\nend\n"],
     ["_G", "function _give()\n  _G.item.init = function(self, _a, _b) self.sharp = 2 end\nend\n"],
   ])("%s", async (_, text) => {

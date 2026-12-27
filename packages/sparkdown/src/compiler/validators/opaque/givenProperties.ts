@@ -25,6 +25,7 @@ import {
   AstExprSparkdownNew,
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
+  AstExprTypeAssertion,
   AstExprUnary,
   AstExprVarargs,
   AstStatAssign,
@@ -57,19 +58,20 @@ import { type ProgramDefinitions, undeclaredProperty } from "./undeclaredPropert
 const UNUSED_CODE = "UnusedNewArgument";
 const UNKNOWN_NAME_CODE = "CannotExtendTable";
 const INIT = "init";
+const SELF = "self";
 
 type Locals = ReadonlyMap<string, AstLocal>;
 
 interface InitWrite {
   on: AstExpr;
   value: AstExpr | undefined;
-  owner: AstExpr | undefined;
 }
 
 interface NamesWritten {
   made: readonly AstExprSparkdownNew[];
   values: ReadonlyMap<AstLocal, AstExpr>;
   assigned: ReadonlySet<string>;
+  owners: ReadonlyMap<AstLocal, AstExpr>;
   inits: readonly InitWrite[];
 }
 
@@ -93,13 +95,11 @@ function namesWrittenIn(root: AstNode): NamesWritten {
   const values = new Map<AstLocal, AstExpr>();
   const assigned = new Set<string>();
   const inits: InitWrite[] = [];
-  const owners: { at: Location; owner: AstExpr }[] = [];
+  const owners = new Map<AstLocal, AstExpr>();
   const write = (target: AstExpr, value?: AstExpr): void => {
     const name = nameOf(target);
     if (name !== undefined) assigned.add(name);
-    if (!(target instanceof AstExprIndexName) || target.index !== INIT) return;
-    const { begin } = target.location;
-    inits.push({ on: target.expr, value, owner: owners.findLast(({ at }) => begin.ge(at.begin) && at.end.ge(begin))?.owner });
+    if (target instanceof AstExprIndexName && target.index === INIT) inits.push({ on: target.expr, value });
   };
   const visitor = {
     visit(node: AstNode) {
@@ -109,14 +109,14 @@ function namesWrittenIn(root: AstNode): NamesWritten {
       else if (node instanceof AstStatCompoundAssign) write(node.variable);
       else if (node instanceof AstStatFunction) {
         write(node.name, node.func);
-        if (node.name instanceof AstExprIndexName) owners.push({ at: node.func.location, owner: node.name.expr });
-      }
-      else if (node instanceof AstStatExpr) for (const block of armFlowOf(node)?.blocks ?? []) visitAst(block, visitor);
+        const receiver = node.func.self ?? node.func.args[0];
+        if (node.name instanceof AstExprIndexName && receiver?.name === SELF) owners.set(receiver, node.name.expr);
+      } else if (node instanceof AstStatExpr) for (const block of armFlowOf(node)?.blocks ?? []) visitAst(block, visitor);
       return true;
     },
   };
   visitAst(root, visitor);
-  const found = { made, values, assigned, inits };
+  const found = { made, values, assigned, owners, inits };
   written.set(root, found);
   return found;
 }
@@ -144,14 +144,16 @@ type KindWritten = string | typeof NO_KIND | undefined;
 
 const isWrittenValue = (expr: AstExpr): boolean => expr instanceof AstExprTable || typeWritten(expr) !== undefined;
 
-function kindOfInit({ on, value, owner }: InitWrite, { values, assigned }: NamesWritten, kindAround: () => string | undefined): KindWritten {
+function kindOfInit({ on, value }: InitWrite, { values, assigned, owners }: NamesWritten, kindAround: () => string | undefined): KindWritten {
   const kindOf = (expr: AstExpr): KindWritten => {
-    if (expr instanceof AstExprGroup || expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr) return kindOf(expr.expr);
+    if (expr instanceof AstExprGroup || expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr || expr instanceof AstExprTypeAssertion) return kindOf(expr.expr);
     if (expr instanceof AstExprGlobal) return expr.name === "_G" ? undefined : expr.name;
     if (expr instanceof AstExprSparkdownNew || expr instanceof AstExprFunction || isWrittenValue(expr)) return NO_KIND;
     if (!(expr instanceof AstExprLocal) || assigned.has(expr.local.name)) return undefined;
-    if (expr.local.name === "self") return owner ? kindOf(owner) : kindAround();
-    const held = values.get(expr.local);
+    const { local } = expr;
+    const held = owners.get(local) ?? values.get(local);
+    const isReceiver = local.name === SELF && (!held || (held instanceof AstExprTypeAssertion && held.expr instanceof AstExprConstantNil));
+    if (isReceiver) return local.functionDepth <= 1 ? kindAround() : undefined;
     return held && kindOf(held);
   };
   const kind = kindOf(on);
@@ -209,7 +211,7 @@ class GivenToNew {
 
   private read({ definition, args }: AstExprSparkdownNew, part: ReadPart): void {
     if (args.length === 0 || !definition) return;
-    const target = this.kindOf(definition, part);
+    const target = this.kindOf(definition, part.locals);
     if (!target || this.setsInit(target.type)) return;
     const { view } = this.definitions;
     const known = knownDefinitionProperties(view, target.type, target.name, [], true);
@@ -219,18 +221,18 @@ class GivenToNew {
     this.unused(target, args, part);
   }
 
-  private valueOf(expr: AstExpr, { locals }: ReadPart): { local: AstLocal; value: AstExpr | undefined } | undefined {
+  private valueOf(expr: AstExpr, locals: Locals): { local: AstLocal; value: AstExpr | undefined } | undefined {
     const local = expr instanceof AstExprLocal ? expr.local : expr instanceof AstExprGlobal ? locals.get(expr.name) : undefined;
     return local && { local, value: this.assigned.has(local.name) ? undefined : this.values.get(local) };
   }
 
-  private kindOf(expr: AstExpr, part: ReadPart): DefinedTarget | undefined {
-    if (expr instanceof AstExprGroup) return this.kindOf(expr.expr, part);
-    const held = this.valueOf(expr, part);
-    if (held) return held.value && this.kindOf(held.value, part);
+  private kindOf(expr: AstExpr, locals: Locals): DefinedTarget | undefined {
+    if (expr instanceof AstExprGroup) return this.kindOf(expr.expr, locals);
+    const held = this.valueOf(expr, locals);
+    if (held) return held.value && this.kindOf(held.value, NO_LOCALS);
     if (expr instanceof AstExprGlobal) return this.definitions.isType(expr.name) ? { type: expr.name, name: KIND_DEFAULTS } : undefined;
     if (!(expr instanceof AstExprIndexName)) return undefined;
-    const kind = this.kindOf(expr.expr, part);
+    const kind = this.kindOf(expr.expr, locals);
     const isNamed = kind?.name === KIND_DEFAULTS && this.definitions.view.entry(kind.type, expr.index) !== undefined;
     return isNamed ? { type: kind.type, name: expr.index } : undefined;
   }
@@ -241,18 +243,18 @@ class GivenToNew {
     return type === "number" || type === "string" || type === "boolean" ? type : undefined;
   }
 
-  private isNoTable(expr: AstExpr, part: ReadPart): boolean {
-    if (expr instanceof AstExprGroup) return this.isNoTable(expr.expr, part);
-    if (expr instanceof AstExprIfElse) return this.isNoTable(expr.trueExpr, part) && this.isNoTable(expr.falseExpr, part);
+  private isNoTable(expr: AstExpr, locals: Locals): boolean {
+    if (expr instanceof AstExprGroup) return this.isNoTable(expr.expr, locals);
+    if (expr instanceof AstExprIfElse) return this.isNoTable(expr.trueExpr, locals) && this.isNoTable(expr.falseExpr, locals);
     if (expr instanceof AstExprFunction || (expr instanceof AstExprUnary && expr.op === UnaryOp.Not)) return true;
-    const held = this.valueOf(expr, part);
-    if (held) return this.typeHeldBy(held.local) !== undefined || (held.value !== undefined && this.isNoTable(held.value, part));
+    const held = this.valueOf(expr, locals);
+    if (held) return this.typeHeldBy(held.local) !== undefined || (held.value !== undefined && this.isNoTable(held.value, NO_LOCALS));
     const type = typeWritten(expr);
     return type !== undefined && type !== "nil";
   }
 
   private unused(target: DefinedTarget, args: readonly AstExpr[], part: ReadPart): void {
-    const unused = args.filter((arg, at) => (at === 0 ? this.isNoTable(arg, part) : holdsValue(arg)));
+    const unused = args.filter((arg, at) => (at === 0 ? this.isNoTable(arg, part.locals) : holdsValue(arg)));
     if (unused.length === 0) return;
     const { start } = rangeIn(part, unused[0]!.location);
     const { end } = rangeIn(part, unused.at(-1)!.location);
@@ -316,7 +318,7 @@ class GivenToNew {
   private settled(expr: AstExpr, part: ReadPart): AstExpr | undefined {
     const { location } = expr;
     if (expr instanceof AstExprConstantNil) return undefined;
-    const held = this.valueOf(expr, part);
+    const held = this.valueOf(expr, part.locals);
     if (held) {
       const type = this.typeHeldBy(held.local);
       if (type) return valueOfType(location, typeNamed(type));
