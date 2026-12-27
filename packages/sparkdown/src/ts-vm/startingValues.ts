@@ -3,7 +3,8 @@ import { VariableAssignment } from "./VariableAssignment";
 import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
-import { definitionNameField, definitionOf, inheritedEntry, isMemberNamed, setOwnField } from "./typeFields";
+import { blockFields, definitionNamedBy, fieldOf, isBlock, nameFieldOf } from "./definitionBlocks";
+import { isMemberNamed, setOwnField } from "./typeFields";
 import { PartsValue } from "./PartsValue";
 import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
@@ -53,6 +54,7 @@ const literalKeyOfText = (text: string): FieldKey => {
 export const literalOfValue = (
   value: InkObject | null | undefined,
   depth = 0,
+  source: AbstractValue | undefined = undefined,
 ): Literal | undefined => {
   if (value == null || value instanceof NullValue) {
     return null;
@@ -69,20 +71,22 @@ export const literalOfValue = (
   if (value instanceof PartsValue) {
     return storyTextLiteral(value.parts);
   }
-  const definition = value instanceof ObjectValue ? definitionOf(value) : null;
+  const above = source instanceof ObjectValue ? source : null;
+  const definition = value instanceof ObjectValue ? definitionNamedBy(value) : null;
   if (value instanceof ObjectValue && definition && depth < 8) {
     const table: LiteralTable = {
-      entries: ["$type", "$name"].map((key) => ({ key, value: literalOfValue(definitionNameField(value, key)) ?? null })),
+      entries: ["$type", "$name"].map((key) => ({ key, value: literalOfValue(nameFieldOf(value, key)) ?? null })),
     };
-    for (const [key, field] of definition === value ? [] : value.value!) {
-      const item = literalOfValue(field, depth + 1);
+    for (const [key, field] of definition === value ? [] : blockFields(value)) {
+      const item = literalOfValue(field, depth + 1, fieldOf(definition, key));
       if (item === undefined) table.partial = true;
       else table.entries.push({ key: literalKeyOfText(key), value: item });
     }
     return table;
   }
-  if (value instanceof ObjectValue && !value.metatable && depth < 8) {
-    const map = value.value as Map<string, AbstractValue>;
+  if (value instanceof ObjectValue && (!value.metatable || isBlock(value)) && depth < 8) {
+    const map = blockFields(value, undefined, above) as Map<string, AbstractValue>;
+    const itemOf = (key: string) => literalOfValue(map.get(key), depth + 1, above ? fieldOf(above, key) : undefined);
     if (map.has("__closure_fn") || stdLibMarkerMapName(map) !== null) {
       return undefined;
     }
@@ -90,7 +94,7 @@ export const literalOfValue = (
     let position = 1;
     let gap = false;
     for (; map.has(String(position)); position++) {
-      const item = literalOfValue(map.get(String(position)), depth + 1);
+      const item = itemOf(String(position));
       if (item === undefined) {
         gap = true;
         table.partial = true;
@@ -100,12 +104,12 @@ export const literalOfValue = (
         table.entries.push({ value: item });
       }
     }
-    for (const [key, field] of map) {
+    for (const key of map.keys()) {
       if (/^[1-9]\d*$/.test(key) && Number(key) < position) {
         continue;
       }
       const keyed = /^__(tableid|stdlibfn):/.test(key);
-      const item = keyed ? undefined : literalOfValue(field, depth + 1);
+      const item = keyed ? undefined : itemOf(key);
       if (item === undefined) {
         table.partial = true;
         continue;
@@ -166,21 +170,6 @@ const scriptNameOf = (
     : undefined;
 };
 
-export const fieldOf = (table: ObjectValue, field: string): AbstractValue | undefined => {
-  let current: ObjectValue | null = table;
-  for (let guard = 0; current && guard < 64; guard++) {
-    const own = inheritedEntry(current, field);
-    if (own !== undefined) {
-      return own;
-    }
-    const index: AbstractValue | undefined = current.metatable
-      ? (current.metatable.value as Map<string, AbstractValue>).get("__index")
-      : undefined;
-    current = index instanceof ObjectValue ? index : null;
-  }
-  return undefined;
-};
-
 interface Targets {
   stores?: Map<string, string[]>;
   counts?: Map<string, number>;
@@ -239,7 +228,7 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
           continue;
         }
         if (value instanceof ObjectValue && value.metatable) {
-          if (!name.startsWith("$") && definitionOf(value)) {
+          if (!name.startsWith("$") && definitionNamedBy(value)) {
             targets.set(storeKey(name), [name]);
           }
           for (const field of readableStoredFieldsOf(value)) {

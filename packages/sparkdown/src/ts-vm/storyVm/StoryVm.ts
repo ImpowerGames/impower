@@ -6,6 +6,7 @@ import { StepLimitExceeded } from "../../program/StepLimitExceeded";
 import { StoryException } from "../StoryException";
 import { VmContext } from "../VmContext";
 import { BuiltinValues } from "../BuiltinValues";
+import { blockFields } from "../definitionBlocks";
 import {
   type AbstractValue,
   NullValue,
@@ -645,7 +646,8 @@ export class StoryVm implements Vm {
         return null;
       }
       const entries: TableEntry[] = [];
-      for (const [key, value] of map) {
+      const known = this._refs.table(table);
+      for (const [key, value] of known ? blockFields(known) : map) {
         if (!isKeyedByReference(key)) {
           entries.push({
             key: canonicalNumber(key) ?? key,

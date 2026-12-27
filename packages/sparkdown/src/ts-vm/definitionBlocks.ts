@@ -1,0 +1,244 @@
+import { INDEX_DEPTH_LIMIT } from "./storedFields";
+import { stdLibMarkerMapName } from "./StdLibMarker";
+import {
+  changedDefinitionOf,
+  changesWithin,
+  DEFINE_MARKER,
+  definitionNameField,
+  definitionOf,
+  INDEX_MARKER,
+  inheritedEntry,
+  isSameValue,
+  metaEntry,
+  metaText,
+} from "./typeFields";
+import { ObjectValue, StringValue, type AbstractValue } from "./Value";
+
+const HOLDER_MARKER = "__blockHolder";
+const FIELD_MARKER = "__blockField";
+
+type Fields = ReadonlyMap<string, AbstractValue>;
+type Read = (table: ObjectValue) => void;
+
+const unread: Read = () => {};
+
+export const isPlainTable = (value: unknown): value is ObjectValue =>
+  value instanceof ObjectValue &&
+  value.value !== null &&
+  !value.value.has("__closure_fn") &&
+  !value.value.has("__userdata") &&
+  stdLibMarkerMapName(value.value) === null;
+
+export const isDefineTable = (value: unknown): value is ObjectValue =>
+  value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
+
+const isList = (fields: Fields): boolean => {
+  for (let i = 1; i <= fields.size; i += 1) {
+    if (!fields.has(String(i))) return false;
+  }
+  return fields.size > 0;
+};
+
+export const isRecordTable = (value: unknown): value is ObjectValue =>
+  isPlainTable(value) && metaText(value, DEFINE_MARKER) === null && !isList(value.value!);
+
+export const isMergeable = (value: unknown): value is ObjectValue =>
+  isRecordTable(value) || isDefineTable(value) || isBlock(value);
+
+export interface BlockPlace {
+  readonly holder: ObjectValue;
+  readonly field: string;
+}
+
+export const blockPlace = (table: ObjectValue): BlockPlace | null => {
+  if (table.metatable === null) return null;
+  const [holder, field] = [metaEntry(table, HOLDER_MARKER), metaText(table, FIELD_MARKER)];
+  return holder instanceof ObjectValue && field !== null ? { holder, field } : null;
+};
+
+export const isBlock = (value: unknown): value is ObjectValue => value instanceof ObjectValue && blockPlace(value) !== null;
+
+export const isPlacedAt = (value: unknown, holder: ObjectValue, field: string): value is ObjectValue => {
+  const place = value instanceof ObjectValue ? blockPlace(value) : null;
+  return place !== null && place.holder === holder && place.field === field;
+};
+
+export const writtenInPlace = new WeakSet<ObjectValue>();
+
+export const settleWritten = (table: ObjectValue): void => {
+  for (const entry of table.value!.values()) {
+    if (entry instanceof ObjectValue && writtenInPlace.delete(entry)) settleWritten(entry);
+  }
+};
+
+const blockMeta = ({ holder, field }: BlockPlace): ObjectValue =>
+  new ObjectValue(
+    new Map<string, AbstractValue>([
+      [HOLDER_MARKER, holder],
+      [FIELD_MARKER, new StringValue(field)],
+    ]),
+  );
+
+export const blockIn = (holder: ObjectValue, field: string, fields: Fields): ObjectValue => {
+  const block = new ObjectValue(new Map(fields));
+  block.metatable = blockMeta({ holder, field });
+  return block;
+};
+
+const indexOf = (table: ObjectValue): ObjectValue | null => {
+  const index = metaEntry(table, INDEX_MARKER);
+  return isPlainTable(index) ? index : null;
+};
+
+export const inheritedFrom = (table: ObjectValue, read = unread, depth = 0): ObjectValue | null => {
+  const place = blockPlace(table);
+  if (!place) return indexOf(table);
+  if (depth > INDEX_DEPTH_LIMIT) return null;
+  const from = inheritedFrom(place.holder, read, depth + 1);
+  const above = from && fieldOf(from, place.field, read, depth + 1);
+  return isMergeable(above) && above !== table ? above : null;
+};
+
+export const fieldOf = (table: ObjectValue, field: string, read = unread, depth = 0): AbstractValue | undefined => {
+  let level: ObjectValue | null = table;
+  for (let at = depth; level && at <= INDEX_DEPTH_LIMIT; at += 1) {
+    read(level);
+    const own = inheritedEntry(level, field);
+    if (own !== undefined) return own;
+    level = inheritedFrom(level, read, at);
+  }
+  return undefined;
+};
+
+export const definitionNamedBy = (table: ObjectValue, read = unread): ObjectValue | null => {
+  let level: ObjectValue | null = table;
+  for (let depth = 0; level && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    const definition = definitionOf(level);
+    if (definition || blockPlace(level) === null) return definition;
+    level = inheritedFrom(level, read);
+  }
+  return null;
+};
+
+export const nameFieldOf = (table: ObjectValue, field: string, read = unread): AbstractValue | undefined => {
+  const isName = field === "$type" || field === "$name";
+  const definition = isName ? definitionNamedBy(table, read) : null;
+  return definition ? definitionNameField(definition, field) : undefined;
+};
+
+const levelsUntil = (table: ObjectValue, source: ObjectValue | null, read = unread): ObjectValue[] => {
+  const levels: ObjectValue[] = [];
+  let level: ObjectValue | null = table;
+  for (let depth = 0; level && level !== source && !isDefineTable(level) && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    read(level);
+    levels.unshift(level);
+    level = blockPlace(level) ? inheritedFrom(level, read) : null;
+  }
+  return levels;
+};
+
+export const blockFields = (table: ObjectValue, read = unread, source: ObjectValue | null = null): Fields =>
+  blockPlace(table) === null
+    ? table.value!
+    : new Map(levelsUntil(table, source, read).flatMap((level) => [...level.value!]));
+
+export const storeCopies = new WeakMap<ObjectValue, string[]>();
+
+const isRecord = (value: unknown): value is ObjectValue =>
+  isRecordTable(value) && (value.metatable === null || isBlock(value) || changedDefinitionOf(value) !== null);
+
+const isSameTable = (table: AbstractValue, source: AbstractValue | undefined, depth = 0): boolean => {
+  if (!isPlainTable(table) || !isPlainTable(source)) return isSameValue(table, source);
+  if (table === source) return true;
+  const isPlain = [table, source].every((side) => side.metatable === null || isBlock(side));
+  if (!isPlain || depth > INDEX_DEPTH_LIMIT || definitionNamedBy(table) !== definitionNamedBy(source)) return false;
+  const [fields, originals] = [blockFields(table), blockFields(source)];
+  return fields.size === originals.size && [...fields].every(([key, field]) => isSameTable(field, originals.get(key), depth + 1));
+};
+
+export interface FieldChange {
+  readonly value: AbstractValue;
+  readonly isWritten: boolean;
+  readonly isPlaced: boolean;
+  readonly within: { readonly record: ObjectValue; readonly source: ObjectValue; readonly changes: ObjectValue | null } | null;
+}
+
+const isWrittenIn = (level: ObjectValue, key: string, changes: ObjectValue | null): boolean =>
+  blockPlace(level) ? !storeCopies.get(level)?.includes(key) : ((changedDefinitionOf(level)?.changes ?? changes)?.value!.has(key) ?? false);
+
+const reaches = (table: ObjectValue, source: ObjectValue): boolean => {
+  let level: ObjectValue | null = table;
+  for (let depth = 0; level && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    if (level === source) return true;
+    level = blockPlace(level) ? inheritedFrom(level) : null;
+  }
+  return false;
+};
+
+const holdsOnly = (table: ObjectValue, changes: ObjectValue | null, depth = 0): boolean =>
+  changes !== null &&
+  depth <= INDEX_DEPTH_LIMIT &&
+  [...table.value!].every(
+    ([key, field]) => changes.value!.has(key) && (!isRecord(field) || holdsOnly(field, changesWithin(changes.value!.get(key)), depth + 1)),
+  );
+
+const isPartOf = (value: ObjectValue, source: ObjectValue, isWritten: boolean, changes: ObjectValue | null): boolean => {
+  if (changedDefinitionOf(value) !== null || reaches(value, source)) return true;
+  if (isWritten) return changes !== null && (isBlock(value) || !holdsOnly(value, changes));
+  return [...blockFields(source).keys()].every((key) => key.startsWith("__") || value.value!.has(key));
+};
+
+export const fieldChanges = (
+  record: ObjectValue,
+  source: ObjectValue,
+  changes: ObjectValue | null = null,
+): Map<string, FieldChange> => {
+  const written = new Set<string>();
+  const fields = new Map<string, FieldChange>();
+  for (const level of levelsUntil(record, source)) {
+    for (const [key, value] of level.value as Map<string, AbstractValue>) {
+      if (isWrittenIn(level, key, changes)) written.add(key);
+      const original = fieldOf(source, key);
+      const isWritten = written.has(key);
+      if (!isWritten && isSameTable(value, original)) {
+        fields.delete(key);
+        continue;
+      }
+      const nested = changesWithin((changedDefinitionOf(level)?.changes ?? changes)?.value!.get(key));
+      const isWithin =
+        isRecord(value) &&
+        isMergeable(original) &&
+        definitionNamedBy(value) === definitionNamedBy(original) &&
+        isPartOf(value, original, isWritten, nested);
+      const within = isWithin ? { record: value, source: changedDefinitionOf(value)?.definition ?? original, changes: nested } : null;
+      fields.set(key, { value, isWritten, isPlaced: isPlacedAt(value, level, key), within });
+    }
+  }
+  return fields;
+};
+
+export const continues = (table: ObjectValue, above: AbstractValue | undefined): above is ObjectValue =>
+  blockPlace(table) !== null && above !== undefined && inheritedFrom(table) === above;
+
+export interface BlockOrigin {
+  readonly from: ObjectValue;
+  readonly path: readonly string[];
+}
+
+export const blockOrigin = (table: ObjectValue): BlockOrigin | null => {
+  const path: string[] = [];
+  let holder = table;
+  for (let place = blockPlace(holder); place && path.length <= INDEX_DEPTH_LIMIT; place = blockPlace(holder)) {
+    path.unshift(place.field);
+    holder = place.holder;
+  }
+  const from = indexOf(holder);
+  return from && path.length > 0 ? { from, path } : null;
+};
+
+export const blockMetaAt = ({ from, path }: BlockOrigin): ObjectValue => {
+  const top = new ObjectValue(new Map());
+  top.metatable = new ObjectValue(new Map([[INDEX_MARKER, from]]));
+  const holder = path.slice(0, -1).reduce((above, field) => blockIn(above, field, new Map()), top);
+  return blockMeta({ holder, field: path.at(-1)! });
+};

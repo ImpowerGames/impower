@@ -32,6 +32,8 @@ import {
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
+  luauTableBorder,
+  readFields,
   readInheritedEntry,
   readMetatable,
   readTable,
@@ -52,8 +54,8 @@ import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
+import { fieldOf, isBlock, nameFieldOf } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
-import { definitionNameField } from "./typeFields";
 import { StringBuilder } from "./StringBuilder";
 import { asOrNull } from "../compiler/types/TypeAssertion";
 
@@ -183,8 +185,10 @@ function indexThroughMetatable(
   const direct =
     depth > 0 ? readInheritedEntry(story, base, keyStr) : base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;
-  const named = depth > 0 ? undefined : definitionNameField(base, keyStr);
+  const read = (table: ObjectValue) => readMetatable(story, table);
+  const named = depth > 0 ? undefined : nameFieldOf(base, keyStr, read);
   if (named) return named;
+  if (isBlock(base)) return fieldOf(base, keyStr, read) ?? null;
   const indexFn = readMetamethod(story, base, "__index");
   if (indexFn == null) return null;
   if (isMetamethodFunction(indexFn)) {
@@ -679,7 +683,7 @@ function stepIteratorCall(story: any, iterator: ObjectValue, count: number): voi
     iterator,
     iterState as AbstractValue,
     iterCtrl as AbstractValue,
-    (table) => readTable(story, table),
+    (table) => readFields(story, table),
   );
   story.state.PushEvaluationStack(result);
 }
@@ -1341,6 +1345,9 @@ export function callNativeFunction(
   }
   if (mmResult !== null) {
     return mmResult;
+  }
+  if (fname === "LEN" && isBlock(operand)) {
+    return new IntValue(luauTableBorder(new Map(readFields(story, operand))));
   }
   const table = fname === "LEN" && operand instanceof ObjectValue ? operand : null;
   const hint = table ? (table.value as any)?.__luauBoundary : undefined;

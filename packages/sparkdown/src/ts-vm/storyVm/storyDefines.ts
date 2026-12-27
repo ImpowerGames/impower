@@ -1,29 +1,64 @@
+import { continues, fieldChanges, fieldOf, inheritedFrom } from "../definitionBlocks";
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
-import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, isDefinitionField, metaText } from "../typeFields";
+import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, isDefinitionField, metaText, type FieldPath } from "../typeFields";
 import { ObjectValue, VariablePointerValue } from "../Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
 import { copyFields } from "./storyValues";
 
-const INDEX_MARKER = "__index";
 const MAX_LEVELS = 64;
 
 const isDefine = (value: unknown): value is ObjectValue =>
   value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
 
-const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): ValueMap[] => {
+const replaces = (value: unknown, held: unknown): boolean =>
+  value instanceof ObjectValue && held instanceof ObjectValue && value !== held && !isDefine(value);
+
+const replacedWithin = (record: ObjectValue, source: ObjectValue): FieldPath[] =>
+  [...fieldChanges(record, source)].flatMap(([key, { value, within }]): FieldPath[] => {
+    if (within) return replacedWithin(within.record, within.source).map((path) => [key, ...path]);
+    return replaces(value, fieldOf(source, key)) ? [[key]] : [];
+  });
+
+const replacedFields = (table: ObjectValue, above: ObjectValue): FieldPath[] =>
+  [...inheritedEntries(table)].flatMap(([key, value]): FieldPath[] => {
+    const held = value instanceof ObjectValue ? fieldOf(above, key) : undefined;
+    if (!replaces(value, held)) return [];
+    const block = value as ObjectValue;
+    return continues(block, held) ? replacedWithin(block, held).map((path) => [key, ...path]) : [[key]];
+  });
+
+const withoutField = (fields: ValueMap, [key, ...rest]: FieldPath): ValueMap => {
+  const { [key!]: field, ...others } = fields;
+  if (field === undefined || rest.length === 0) return others;
+  if (field === null || typeof field !== "object" || Array.isArray(field)) return fields;
+  return { ...fields, [key!]: withoutField(field as ValueMap, rest) };
+};
+
+interface PublishedLevel {
+  readonly fields: ValueMap;
+  readonly replaced: readonly FieldPath[];
+}
+
+const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, PublishedLevel>): ValueMap[] => {
   const levels: ValueMap[] = [];
+  const replaced: FieldPath[] = [];
   let level: ObjectValue | null = define;
   while (level?.value && levels.length < MAX_LEVELS) {
     let copy = copies.get(level);
     if (!copy) {
       const holder = level;
-      copy = copyFields(holder, (field, key) => !isDefine(field) || isDefinitionField(holder, field, key), inheritedEntries(holder));
+      const isField = (field: unknown, key: string) => !isDefine(field) || isDefinitionField(holder, field, key);
+      const above = inheritedFrom(holder);
+      copy = {
+        fields: copyFields(holder, isField, inheritedEntries(holder), above),
+        replaced: above ? replacedFields(holder, above) : [],
+      };
       copies.set(level, copy);
     }
-    levels.push(copy);
-    const index: unknown = level.metatable?.value?.get(INDEX_MARKER);
-    level = index instanceof ObjectValue ? index : null;
+    levels.push(replaced.reduce(withoutField, copy.fields));
+    replaced.push(...copy.replaced);
+    level = inheritedFrom(level);
   }
   return levels;
 };
@@ -35,7 +70,7 @@ export const defineTableOf = (value: unknown): ObjectValue | null => {
     if (metaText(table, DEFINE_MARKER) !== null) {
       return table;
     }
-    level = table.metatable?.value?.get(INDEX_MARKER);
+    level = inheritedFrom(table);
   }
   return null;
 };
@@ -77,7 +112,7 @@ export const definesOf = (story: ProgramStory): Define[] => {
       }
     }
   }
-  const copies = new Map<ObjectValue, ValueMap>();
+  const copies = new Map<ObjectValue, PublishedLevel>();
   return order.map((define) => ({
     type: metaText(define, DEFINE_PARENT_MARKER),
     name: metaText(define, DEFINE_MARKER)!,

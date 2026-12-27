@@ -8,8 +8,8 @@ import type { ProgramStory } from "./ProgramStory";
 import { flowScopeOwners } from "./ProgramStoryState";
 import { readLocalKey } from "../program/saveValueSet";
 import { FORM_KEY_PREFIX, SEED_KEY, isFormKey, isPlaceKey } from "../program/startingValueLiterals";
+import { fieldOf } from "./definitionBlocks";
 import {
-  fieldOf,
   literalOfValue,
   startingValueTargets,
   valueOfLiteral,
