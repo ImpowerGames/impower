@@ -304,6 +304,7 @@ const STORY_TEXT = new Set([
   "ChoiceStartTextContent",
   "ChoiceOnlyText",
   "ChoiceOnlyTextContent",
+  "ChoiceInnerText",
 ]);
 const ARM_STORY = new Set(["LuauSparkdownAlternatorArm", "LuauSparkdownInlineGluedAlternatorArm"]);
 const ALTERNATOR_HEADS = new Set(["LuauAlternatorHead", "LuauAlternatorLineStartHead"].flatMap(explicitRuleNames));
@@ -320,7 +321,6 @@ export function enclosingAlternator(node: SyntaxNode | null): SyntaxNode | null 
 
 export function loweredExpressionOf(node: SyntaxNode | null): SyntaxNode | null {
   for (let n = node; n?.parent; n = n.parent) {
-    if (isExplicitRuleName(n.name, "ChoiceCondition")) return n;
     if (ALTERNATOR_HEADS.has(n.name)) return enclosingAlternator(n.parent);
     if (isExplicitRuleName(n.name, "LuauConditionalAlternatorCondition")) {
       const holder = n.parent.parent?.name === STORY_CONDITIONAL_HEAD ? n.parent.parent.parent?.parent : n.parent.parent;

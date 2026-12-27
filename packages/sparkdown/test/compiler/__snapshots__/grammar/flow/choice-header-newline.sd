@@ -1,6 +1,6 @@
 scene start
   choose
-    * if has_key
+    * (has_key)
     Next-line label
     * Fallback
   end

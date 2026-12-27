@@ -8,8 +8,10 @@ scene hub
 end
 scene side
   choose
-    * if false "Unreachable"
-      fin
+    if false then
+      * "Unreachable"
+        fin
+    end
     * -> defaulted
 
   end

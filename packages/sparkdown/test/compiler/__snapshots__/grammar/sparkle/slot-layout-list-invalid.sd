@@ -1,0 +1,16 @@
+layout menu {
+  slot { home, settings; audio "x" | }
+}
+
+layout settings {
+  slot footer { audio | my-page }
+}
+
+layout pause {
+  slot
+  { text "x" }
+}
+
+layout phone {
+  slot { chat
+}

@@ -1,12 +1,12 @@
 import type { SyntaxNode } from "@lezer/common";
 import { isIfStatement } from "../../../syntax/defineSyntax";
 import { isLineContinuation } from "../../../syntax/luauTreeHelpers";
-import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/validation/validateAssignmentValue";
+import { authoredIslandEnd, typeCheckerReportsMissingValue } from "../../../lower/validation/validateAssignmentValue";
 import { ancestorMatching, firstDescendant, nodeAfter } from "../../../syntax/cstTraversal";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isStoryCondition } from "../../../syntax/storyBlocks";
 import { isReadLuau, loweredExpressionOf, storyStoreOf } from "../../../typecheck/bridge/LuauUnitNodes";
-import { luauPositionOffset, readLuauExpressionAfter } from "../../../typecheck/bridge/readLuauAst";
+import { luauPositionOffset } from "../../../typecheck/bridge/readLuauAst";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
@@ -14,6 +14,8 @@ import {
   inOptionReading,
   inPureLuau,
   isRunWrapperEnd,
+  lexedExpressionAfter,
+  lexedTokenAfter,
   lineBreakEnd,
   LUAU_BLOCK_COMMENT_NAMES,
   luauTokenAt,
@@ -178,7 +180,7 @@ function missingIfExpressionPart(
 function reportTernaryMissingElse(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {
   const text = host.documentText();
   const start = firstDescendant(nodeRef.node, LUAU_IF_KEYWORD)?.from ?? nodeRef.from;
-  const error = readLuauExpressionAfter(start, text, authoredIslandEnd(nodeRef.node, text), host.luauCache).errors[0];
+  const error = lexedExpressionAfter(host, start, authoredIslandEnd(nodeRef.node, text)).errors[0];
   if (!error?.message.startsWith(`${IF_EXPRESSION_WITHOUT_ELSE}, got `)) return false;
   let from = luauPositionOffset(error.location.begin, text, host.luauCache);
   let to = luauPositionOffset(error.location.end, text, host.luauCache);
@@ -206,7 +208,7 @@ function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownS
   if (inPureLuau(host, nodeRef.node) && readingReports) return;
   if (
     found.message === IF_EXPRESSION_WITHOUT_VALUE &&
-    typeCheckerReportsMissingValue(nodeRef.node, found.at?.to ?? nodeRef.to, read, () => host.documentText(), host.luauCache)
+    typeCheckerReportsMissingValue(nodeRef.node, found.at?.to ?? nodeRef.to, read, () => host.documentText(), host.luauCache, host.noteLexed)
   ) {
     return;
   }
@@ -220,7 +222,7 @@ function conditionExpressionEnd(host: LuauValidationHost, condition: SyntaxNode)
   if (condition.name === "LuauSparkdownExplicitIfCondition") {
     const text = host.documentText();
     return luauPositionOffset(
-      readLuauExpressionAfter(condition.from, text, condition.to, host.luauCache).expr.location.end,
+      lexedExpressionAfter(host, condition.from, condition.to).expr.location.end,
       text,
       host.luauCache,
     );
@@ -240,7 +242,7 @@ function validateIfStatementCondition(host: LuauValidationHost, nodeRef: Sparkdo
   const text = host.documentText();
   const authoredEnd = authoredIslandEnd(nodeRef.node, text);
   if (authoredEnd !== undefined && isStoryCondition(nodeRef.node)) {
-    const expressionError = readLuauExpressionAfter(nodeRef.from, text, authoredEnd, host.luauCache).errors[0];
+    const expressionError = lexedExpressionAfter(host, nodeRef.from, authoredEnd).errors[0];
     if (expressionError && !expressionError.message.startsWith("Expected the end of the expression")) {
       if (expressionError.message.endsWith("got <eof>")) {
         host.error(expressionError.message, authoredEnd, lineBreakEnd(host, authoredEnd));
@@ -248,14 +250,7 @@ function validateIfStatementCondition(host: LuauValidationHost, nodeRef: Sparkdo
       return;
     }
   }
-  const got = nextSignificantToken(
-    nodeRef.node,
-    conditionExpressionEnd(host, nodeRef.node),
-    (from, to) => host.read(from, to),
-    () => host.documentText(),
-    authoredEnd,
-    host.luauCache,
-  );
+  const got = lexedTokenAfter(host, conditionExpressionEnd(host, nodeRef.node), authoredEnd);
   const eof = authoredEnd ?? host.tree?.length ?? nodeRef.to;
   const eofEnd = authoredEnd !== undefined && isStoryCondition(nodeRef.node) ? lineBreakEnd(host, eof) : eof;
   host.error(

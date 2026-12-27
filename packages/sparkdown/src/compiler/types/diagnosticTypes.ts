@@ -16,6 +16,7 @@ export const BUILTIN_TYPE_CALL_CODE = "builtin-type-call";
 
 export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
 export const UNRESOLVED_PATH_CODE = "unresolved-path";
+export const ARGUMENT_COUNT_CODE = "argument-count";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
 export const UNKNOWN_PROPERTY_CODE = "unknown-property";
 export const REDUNDANT_DECLARE_CODE = "redundant-declare";
@@ -85,6 +86,16 @@ export function redefinitionEdit(
   return from >= 0 && text.startsWith(before, from) ? { from, to: at, insert: `${write} ` } : undefined;
 }
 
+export interface ListedLayoutData {
+  listedLayout: { paths: string[][]; before: string; after: string };
+  expect: string;
+}
+
+export const listedLayoutOf = (data: unknown): ListedLayoutData["listedLayout"] | undefined => {
+  const found = (data as Partial<ListedLayoutData> | null | undefined)?.listedLayout;
+  return Array.isArray(found?.paths) && typeof found.before === "string" && typeof found.after === "string" ? found : undefined;
+};
+
 export interface UnresolvedNameData {
   unresolved: string;
 }
@@ -98,6 +109,12 @@ export const unresolvedNameOf = (data: unknown): string | undefined => {
   const name = (data as Partial<UnresolvedNameData> | null | undefined)?.unresolved;
   return typeof name === "string" ? name : undefined;
 };
+
+export interface ArgumentCountData {
+  called: string;
+}
+
+export const argumentCount = (called: string): { code: string; data: ArgumentCountData } => ({ code: ARGUMENT_COUNT_CODE, data: { called } });
 
 export const FAST_TIER_ORIGIN = "fast-tier";
 
@@ -141,6 +158,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "at-rule-lists",
   "clear-targets",
   "open-paths",
+  "slot-cycles",
   "variant-layouts",
   "speaker-names",
   "entry-templates",
@@ -263,6 +281,7 @@ export type Outcome =
       message: string | MarkupContent;
       supersedes?: readonly string[];
       onlySuperseding?: true;
+      keepsSupersededSeverity?: true;
       suppressedBy?: readonly string[];
       suppressedAt?: SuppressionScope;
       relatedInformation?: DiagnosticRelatedInformation[];

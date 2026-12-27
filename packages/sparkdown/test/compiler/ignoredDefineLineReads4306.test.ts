@@ -121,8 +121,8 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
       const compiler = compilerOf(`define character.ann { name = "Ann" }\n${define("hero", line)}`);
       return listed((await withTypes(compiler, compiled(compiler))).program.diagnostics?.[MAIN]);
     };
-    expect(await typed("return character.ann.nope")).toEqual([ignored("2:2-2:27")]);
-    expect(await typed("x = character.ann.nope")).toContain("2 2:20-2:24 Key `nope` not found in table `ann`");
+    expect(await typed("return character.ann.nope .. 1")).toEqual([ignored("2:2-2:32")]);
+    expect(await typed("x = character.ann.nope .. 1")).toContain("2 2:20-2:24 Key `nope` not found in table `ann`");
   });
 
   test("and the type checker does not check the property of a scene's local that it reads", async () => {

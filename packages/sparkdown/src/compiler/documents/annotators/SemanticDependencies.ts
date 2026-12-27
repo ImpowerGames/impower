@@ -5,20 +5,26 @@ export type BindingKind = "function" | "variable" | "const-variable" | "namespac
 export type Binding = { kind: BindingKind; fromStdlib: boolean };
 
 type Site = { from: number; to: number; name: string };
-type Declaration = Site & { scope: number; kind: BindingKind };
+export type Declaration = Site & { scope: number; kind: BindingKind };
 type Reference = Site & { scopes: number[]; declaration: boolean; nameFallback?: true };
+
+type Scope = { from: number; to: number };
+
+export const GLOBAL_SCOPE = -1;
+
+export const FUNCTION_SCOPE_NAMES: ReadonlySet<string> = new Set([
+  "LuauFunctionDefinition",
+  "LuauFunctionTypeDeclaration",
+]);
 
 function scopesAt(node: SyntaxNode): number[] {
   const scopes: number[] = [];
   for (let parent = node.parent; parent; parent = parent.parent) {
-    if (
-      parent.name === "LuauFunctionDefinition" ||
-      parent.name === "LuauFunctionTypeDeclaration"
-    ) {
+    if (FUNCTION_SCOPE_NAMES.has(parent.name)) {
       scopes.push(parent.from);
     }
   }
-  scopes.push(-1);
+  scopes.push(GLOBAL_SCOPE);
   return scopes;
 }
 
@@ -36,8 +42,10 @@ export class SemanticDependencies {
   private observedDeclarations: Declaration[] = [];
   private observedReferences: Reference[] = [];
   private changedNames = new Set<string>();
+  private scopesPastWindow: Scope[] = [];
 
   begin() {
+    this.scopesPastWindow = [];
     this.observedDeclarations = [];
     this.observedReferences = [];
   }
@@ -74,6 +82,52 @@ export class SemanticDependencies {
     });
   }
 
+  declaredBefore(at: number): Declaration[] {
+    return this.declarations.filter((site) => site.to < at);
+  }
+
+  scopeEndsPast(from: number, to: number) {
+    this.scopesPastWindow.unshift({ from, to });
+  }
+
+  private outerScopes(site: Site): number[] {
+    const holding = this.scopesPastWindow.filter((scope) => site.from < scope.to);
+    return [...holding.map((scope) => scope.from), GLOBAL_SCOPE];
+  }
+
+  private holdsItsScopes(site: Reference, windowTo: number): boolean {
+    const { scopes } = site;
+    let at = 0;
+    while (scopes[at]! > windowTo) at += 1;
+    for (const scope of this.scopesPastWindow) {
+      if (site.from < scope.to && scopes[at++] !== scope.from) return false;
+    }
+    return scopes[at] === GLOBAL_SCOPE;
+  }
+
+  private rescope(windowTo: number) {
+    this.declarations = this.declarations.map((site) => {
+      if (site.from <= windowTo || site.scope > windowTo) return site;
+      const scope = this.outerScopes(site)[0]!;
+      if (scope === site.scope) return site;
+      this.changedNames.add(site.name);
+      return { ...site, scope };
+    });
+    for (const [name, sites] of this.references) {
+      const moved = (site: Reference) => site.from > windowTo && !this.holdsItsScopes(site, windowTo);
+      if (!sites.some(moved)) continue;
+      this.changedNames.add(name);
+      this.references.set(
+        name,
+        sites.map((site) =>
+          moved(site)
+            ? { ...site, scopes: [...site.scopes.filter((scope) => scope > windowTo), ...this.outerScopes(site)] }
+            : site,
+        ),
+      );
+    }
+  }
+
   reference(node: SyntaxNode, name: string, declaration: boolean, nameFallback = false) {
     this.observedReferences.push({
       from: node.from,
@@ -92,7 +146,7 @@ export class SemanticDependencies {
       return from == null || to == null || from > to ? null : { ...site, from, to };
     };
     const mapScope = (scope: number) =>
-      scope < 0 ? scope : changes.mapPos(scope, 1);
+      scope === GLOBAL_SCOPE ? scope : changes.mapPos(scope, 1);
     this.declarations = this.declarations.flatMap((site) => {
       const mapped = mapSite(site);
       if (!mapped) {
@@ -117,6 +171,7 @@ export class SemanticDependencies {
     stdlib: Map<string, Binding>,
     replace: (site: Reference, binding: Binding | undefined) => void,
   ) {
+    this.rescope(to);
     const overlaps = (site: Site) => site.to >= from && site.from <= to;
     const previous = this.declarations.filter(overlaps);
     const key = (site: Declaration) =>
@@ -157,7 +212,7 @@ export class SemanticDependencies {
       const bindings = declarationsByName.get(name) ?? [];
       const visible = new Map<number, Binding>();
       const builtin = stdlib.get(name);
-      if (builtin) visible.set(-1, builtin);
+      if (builtin) visible.set(GLOBAL_SCOPE, builtin);
       let i = 0;
       for (const ref of refs) {
         while (i < bindings.length && bindings[i]!.from <= ref.from) {
@@ -174,8 +229,5 @@ export class SemanticDependencies {
       }
     }
     this.changedNames.clear();
-    return this.declarations
-      .filter((site) => site.scope === -1)
-      .map(({ from: start, name, kind }) => ({ from: start, name, kind }));
   }
 }

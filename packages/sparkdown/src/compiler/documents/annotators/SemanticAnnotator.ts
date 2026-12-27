@@ -1,9 +1,8 @@
-import { statementHolding } from "../../syntax/cstTraversal";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { namesValue } from "../../syntax/alternators";
-import { ChangeDesc, MapMode, Range } from "@codemirror/state";
+import { ChangeDesc, Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { type SyntaxNode, Tree } from "@lezer/common";
+import type { SyntaxNode } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_NAMES, isValueListName, valueListAssignmentName } from "../../syntax/declarations";
@@ -13,7 +12,15 @@ import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lowe
 import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
-import { SemanticDependencies, type Binding, type BindingKind, type SemanticDependenciesSnapshot } from "./SemanticDependencies";
+import {
+  FUNCTION_SCOPE_NAMES,
+  GLOBAL_SCOPE,
+  type Binding,
+  type BindingKind,
+  type Declaration,
+  SemanticDependencies,
+  type SemanticDependenciesSnapshot,
+} from "./SemanticDependencies";
 
 export type SemanticTokenTypes =
   | "namespace"
@@ -58,7 +65,10 @@ export interface SemanticInfo {
   possibleDivertPath?: boolean;
 }
 
-type ScopeFrame = Map<string, { kind: BindingKind; fromStdlib: boolean }>;
+interface ScopeFrame {
+  scope: number;
+  bindings: Map<string, Binding>;
+}
 
 const STDLIB_FUNCTIONS =
   (GRAMMAR_DEFINITION.variables.LUAU_STANDARD_LIB_FUNCTIONS as string[]) ?? [];
@@ -69,14 +79,16 @@ const STDLIB_NAMESPACES = [
     []),
 ];
 
-function makeGlobalScope(): ScopeFrame {
-  const frame: ScopeFrame = new Map();
+function standardLibrary(): Map<string, Binding> {
+  const bindings = new Map<string, Binding>();
   for (const n of STDLIB_FUNCTIONS)
-    frame.set(n, { kind: "function", fromStdlib: true });
+    bindings.set(n, { kind: "function", fromStdlib: true });
   for (const n of STDLIB_NAMESPACES)
-    frame.set(n, { kind: "namespace", fromStdlib: true });
-  return frame;
+    bindings.set(n, { kind: "namespace", fromStdlib: true });
+  return bindings;
 }
+
+const globalFrame = (): ScopeFrame => ({ scope: GLOBAL_SCOPE, bindings: standardLibrary() });
 
 const UNBOUND_NAME: SemanticInfo = { tokenType: "variable", tokenModifiers: [] };
 
@@ -106,12 +118,6 @@ function isAtDeclarationSite(node: any): boolean {
     cur = cur.parent;
   }
   return false;
-}
-
-function topLevelStart(tree: Tree, pos: number): number {
-  const clamped = Math.max(0, Math.min(pos, tree.length));
-  const statement = statementHolding(tree.resolveInner(clamped, -1));
-  return statement ? Math.min(statement.from, clamped) : clamped;
 }
 
 const DEFINE_FIELD_HOLDERS: ReadonlySet<string> = new Set([
@@ -210,63 +216,32 @@ function referenceParts(name: SyntaxNode): [SyntaxNode, SyntaxNode] | null {
   return [parts[0]!, parts[1]!];
 }
 
-type PrimedScopes = {
-  blockStart: number;
-  upTo: number;
-  frames: ScopeFrame[];
-  pendingDeclKind: "variable" | "const-variable" | null;
-} | null;
-
 interface SemanticAnnotatorSnapshot extends SparkdownAnnotatorSnapshot {
   dependencies: SemanticDependenciesSnapshot;
-  globalDecls: { from: number; name: string; kind: BindingKind }[];
-  primed: PrimedScopes;
-  windowFrom: number;
-  windowTo: number;
 }
 
 export class SemanticAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<SemanticInfo>
 > {
   private dependencies = new SemanticDependencies();
-  private bindingNode: SyntaxNode | null = null;
-  scopeStack: ScopeFrame[] = [makeGlobalScope()];
-
-  pendingDeclKind: "variable" | "const-variable" | null = null;
-
-  protected priming = false;
-
-  protected globalDecls: {
-    from: number;
-    name: string;
-    kind: BindingKind;
-  }[] = [];
-
-  protected windowFrom = 0;
-  protected windowTo = 0;
-
-  protected primed: PrimedScopes = null;
+  private scopeStack: ScopeFrame[] = [globalFrame()];
+  private definitionKinds: BindingKind[] = [];
+  private declaredBefore: readonly Declaration[] = [];
+  private declaredBeforeRead = 0;
+  private windowFrom = 0;
+  private windowTo = 0;
 
   override snapshot(): SparkdownAnnotatorSnapshot {
     const snapshot: SemanticAnnotatorSnapshot = {
       ...super.snapshot(),
       dependencies: this.dependencies.snapshot(),
-      globalDecls: this.globalDecls,
-      primed: this.primed,
-      windowFrom: this.windowFrom,
-      windowTo: this.windowTo,
     };
     return snapshot;
   }
 
   override restore(snapshot: SparkdownAnnotatorSnapshot): void {
     super.restore(snapshot);
-    const semantic = snapshot as SemanticAnnotatorSnapshot;
-    this.dependencies.restore(semantic.dependencies);
-    this.globalDecls = semantic.globalDecls;
-    this.primed = semantic.primed;
-    this.windowFrom = semantic.windowFrom;
-    this.windowTo = semantic.windowTo;
+    this.dependencies.restore((snapshot as SemanticAnnotatorSnapshot).dependencies);
   }
 
   override begin(iterateFrom: number, iterateTo: number): void {
@@ -275,22 +250,21 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       this.dependencies = new SemanticDependencies();
     }
     this.dependencies.begin();
-    this.scopeStack = [makeGlobalScope()];
-    this.pendingDeclKind = null;
+    this.scopeStack = [globalFrame()];
+    this.definitionKinds = [];
     this.windowFrom = iterateFrom;
     this.windowTo = iterateTo;
-    if (iterateFrom > 0 && this.tree) {
-      this.primeScopes(this.tree, iterateFrom);
-    }
+    this.declaredBefore = this.dependencies.declaredBefore(iterateFrom);
+    this.declaredBeforeRead = 0;
   }
 
   override end(): void {
     const replaced = new Set<string>();
     const add: Range<SparkdownAnnotation<SemanticInfo>>[] = [];
-    this.globalDecls = this.dependencies.finish(
+    this.dependencies.finish(
       this.windowFrom,
       this.windowTo,
-      makeGlobalScope(),
+      standardLibrary(),
       (site, binding) => {
         replaced.add(`${site.from}:${site.to}`);
         if (binding) {
@@ -317,113 +291,27 @@ export class SemanticAnnotator extends SparkdownAnnotator<
 
   override mapState(changes: ChangeDesc): void {
     this.dependencies.map(changes);
-    if (this.primed) {
-      const upTo = this.primed.upTo;
-      let reachedBehind = false;
-      changes.iterChangedRanges((fromA, _toA, fromB) => {
-        if (fromA < upTo || fromB < upTo) {
-          reachedBehind = true;
-        }
-      });
-      if (reachedBehind) {
-        this.primed = null;
-      }
-    }
-    const mapped: typeof this.globalDecls = [];
-    for (const decl of this.globalDecls) {
-      const from = changes.mapPos(decl.from, -1, MapMode.TrackDel);
-      if (from != null) {
-        mapped.push({ ...decl, from });
-      }
-    }
-    this.globalDecls = mapped;
   }
 
-  protected primeScopes(tree: Tree, upTo: number): void {
-    const globals = this.scopeStack[0]!;
-    for (const decl of this.globalDecls) {
-      if (decl.from >= upTo) {
-        break;
-      }
-      globals.set(decl.name, { kind: decl.kind, fromStdlib: false });
+  private bindDeclaredBefore(at: number): void {
+    for (; this.declaredBeforeRead < this.declaredBefore.length; this.declaredBeforeRead += 1) {
+      const { from, scope, name, kind } = this.declaredBefore[this.declaredBeforeRead]!;
+      if (from >= at) return;
+      this.scopeStack.find((frame) => frame.scope === scope)?.bindings.set(name, { kind, fromStdlib: false });
     }
-    const from = topLevelStart(tree, upTo);
-    if (from >= upTo) {
-      return;
-    }
-    if (this.primed?.upTo === upTo && this.primed.blockStart === from) {
-      this.scopeStack = this.primed.frames.map((frame) => new Map(frame));
-      this.pendingDeclKind = this.primed.pendingDeclKind;
-      return;
-    }
-    const discard: Range<SparkdownAnnotation<SemanticInfo>>[] = [];
-    this.priming = true;
-    try {
-      this.replayScopes(tree, from, upTo, discard);
-    } finally {
-      this.priming = false;
-    }
-    this.primed = {
-      blockStart: from,
-      upTo,
-      frames: this.scopeStack.map((frame) => new Map(frame)),
-      pendingDeclKind: this.pendingDeclKind,
-    };
   }
 
-  private replayScopes(
-    tree: Tree,
-    startAt: number,
-    upTo: number,
-    discard: Range<SparkdownAnnotation<SemanticInfo>>[],
-  ): void {
-    tree.iterate({
-      from: startAt,
-      to: upTo,
-      enter: (nodeRef) => {
-        this.enter(discard, nodeRef as SparkdownSyntaxNodeRef);
-        discard.length = 0;
-        if (nodeRef.to > upTo) {
-          return undefined;
-        }
-        if (
-          nodeRef.name === "LuauFunctionDefinition" &&
-          this.pendingDeclKind === null
-        ) {
-          this.leave(discard, nodeRef as SparkdownSyntaxNodeRef);
-          discard.length = 0;
-          return false;
-        }
-        return undefined;
-      },
-      leave: (nodeRef) => {
-        if (nodeRef.to > upTo) {
-          return;
-        }
-        this.leave(discard, nodeRef as SparkdownSyntaxNodeRef);
-        discard.length = 0;
-      },
-    });
-  }
-
-  lookupBinding(
-    name: string,
-  ): { kind: BindingKind; fromStdlib: boolean } | null {
+  private lookupBinding(name: string): Binding | null {
     for (let i = this.scopeStack.length - 1; i >= 0; i--) {
-      const v = this.scopeStack[i]!.get(name);
+      const v = this.scopeStack[i]!.bindings.get(name);
       if (v) return v;
     }
     return null;
   }
 
-  bindInCurrentScope(name: string, kind: BindingKind): void {
-    if (!name) return;
-    const frame = this.scopeStack[this.scopeStack.length - 1];
-    if (!frame) return;
-    frame.set(name, { kind, fromStdlib: false });
-    if (!this.priming && this.bindingNode) {
-      this.dependencies.bind(this.bindingNode, name, kind);
-    }
+  private bindInCurrentScope(node: SyntaxNode, name: string, kind: BindingKind): void {
+    this.scopeStack.at(-1)!.bindings.set(name, { kind, fromStdlib: false });
+    this.dependencies.bind(node, name, kind);
   }
 
   private enterScopeBindings(nodeRef: SparkdownSyntaxNodeRef): void {
@@ -431,24 +319,25 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       const declName = getDescendent("LuauFunctionDeclarationName", nodeRef.node);
       const nameNode = declName ? getDescendent("LuauFunctionName", declName) : null;
       const name = nameNode ? this.read(nameNode.from, nameNode.to).trim() : "";
-      if (name) this.bindInCurrentScope(name, "function");
-      this.scopeStack.push(new Map());
+      if (name) this.bindInCurrentScope(nodeRef.node, name, "function");
     }
-    if (nodeRef.name === "LuauFunctionTypeDeclaration") {
-      this.scopeStack.push(new Map());
+    if (FUNCTION_SCOPE_NAMES.has(nodeRef.name)) {
+      this.scopeStack.push({ scope: nodeRef.from, bindings: new Map() });
+      if (nodeRef.to > this.windowTo) this.dependencies.scopeEndsPast(nodeRef.from, nodeRef.to);
     }
     if (nodeRef.name === "LuauFunctionParameter") {
       const name = this.read(nodeRef.from, nodeRef.to).trim();
-      if (name) this.bindInCurrentScope(name, "variable");
+      if (name) this.bindInCurrentScope(nodeRef.node, name, "variable");
     }
     if (VARIABLE_DEFINITION_NAMES.has(nodeRef.name)) {
       const scopeNode = getDescendent("LuauScopeModifier", nodeRef.node);
       const scopeText = scopeNode ? this.read(scopeNode.from, scopeNode.to).trim() : "";
-      this.pendingDeclKind = scopeText === "const" ? "const-variable" : "variable";
+      this.definitionKinds.push(scopeText === "const" ? "const-variable" : "variable");
     }
+    const definitionKind = this.definitionKinds.at(-1);
     if (
       isExplicitRuleName(nodeRef.name, "LuauVariableAssignment") &&
-      this.pendingDeclKind &&
+      definitionKind &&
       !valueListAssignmentName(nodeRef.node)
     ) {
       const nameNode = getDescendent("LuauVariableName", nodeRef.node);
@@ -456,8 +345,8 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       if (name) {
         const kind: BindingKind = getDescendent("LuauFunctionDefinition", nodeRef.node)
           ? "function"
-          : this.pendingDeclKind;
-        this.bindInCurrentScope(name, kind);
+          : definitionKind;
+        this.bindInCurrentScope(nodeRef.node, name, kind);
       }
     }
   }
@@ -536,11 +425,9 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     annotations: Range<SparkdownAnnotation<SemanticInfo>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<SemanticInfo>>[] {
-    this.bindingNode = nodeRef.node;
+    this.bindDeclaredBefore(nodeRef.from);
     this.enterScopeBindings(nodeRef);
-    if (!this.priming) {
-      this.emitSemanticAnnotations(annotations, nodeRef);
-    }
+    this.emitSemanticAnnotations(annotations, nodeRef);
     return annotations;
   }
 
@@ -570,15 +457,11 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauDefine") {
       this.configTokens = new Set();
     }
-    if (
-      (nodeRef.name === "LuauFunctionDefinition" ||
-        nodeRef.name === "LuauFunctionTypeDeclaration") &&
-      this.scopeStack.length > 1
-    ) {
+    if (FUNCTION_SCOPE_NAMES.has(nodeRef.name)) {
       this.scopeStack.pop();
     }
     if (VARIABLE_DEFINITION_NAMES.has(nodeRef.name)) {
-      this.pendingDeclKind = null;
+      this.definitionKinds.pop();
     }
     return annotations;
   }

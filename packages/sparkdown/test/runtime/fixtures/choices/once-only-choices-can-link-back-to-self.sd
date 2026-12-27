@@ -4,7 +4,9 @@ end
 scene opts
   choose
     * (firstOpt) [First choice] -> opts
-    * if firstOpt [Second choice] -> opts
+    if firstOpt > 0 then
+      * [Second choice] -> opts
+    end
     * -> end_anchor
   end
 

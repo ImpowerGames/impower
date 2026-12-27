@@ -64,7 +64,7 @@ const painted = (h: Harness): { outside: unknown[]; entries: unknown[] } => {
     }
     return paint;
   };
-  const inside = (el: any) => (h.game.module.ui as any).insideStream(el);
+  const inside = (el: any) => (h.game.module.ui as any).elementTree.insideStream(el);
   return {
     outside: marks.filter((el: any) => !inside(el)).map(read),
     entries: marks.filter(inside).map(read),

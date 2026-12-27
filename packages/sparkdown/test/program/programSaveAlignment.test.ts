@@ -977,7 +977,7 @@ describe("a save at a menu", () => {
           "choose",
           "  * [Apple]",
           "    Ate apple.",
-          ...(pear === "gone" ? [] : ["  * if OK [Pear]", "    Ate pear."]),
+          ...(pear === "gone" ? [] : ["  if OK then", "    * [Pear]", "      Ate pear.", "  end"]),
           "end",
           "After.",
         ],

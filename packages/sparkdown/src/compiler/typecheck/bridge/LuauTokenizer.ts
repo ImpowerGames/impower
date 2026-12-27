@@ -530,12 +530,16 @@ export class LuauTokenizer {
 
   private readFunctionDefinition(node: SyntaxNodeLike): void {
     const content = findChildByName(node, "LuauFunctionDefinition_content");
-    const body = content && findChildByName(content, "LuauFunctionBody");
+    const headerEnd =
+      content && (findChildByName(content, "LuauFunctionHeaderLineBreak") ?? findChildByName(content, "LuauFunctionBody"));
     let listAt: number | undefined;
-    if (content && body && !findChildByName(content, "LuauFunctionParameters")) {
-      let last = body.prevSibling;
+    if (content && headerEnd && !findChildByName(content, "LuauFunctionParameters")) {
+      let last = headerEnd.prevSibling;
       while (last && NEUTRAL.test(last.name)) last = last.prevSibling;
-      if (last) {
+      let name = last;
+      while (name && (NEUTRAL.test(name.name) || COMMENT.test(name.name))) name = name.prevSibling;
+      const named = name !== null && !/[.:]\s*$/.test(this.text.slice(name.from, name.to));
+      if (last && named) {
         const line = this.index.lineAt(Math.max(last.from, last.to - 1));
         if (COMMENT.test(last.name)) {
           if (this.index.lineAt(last.from) === line) listAt = last.from;
@@ -552,7 +556,7 @@ export class LuauTokenizer {
     this.readChildren(node, (child) => {
       if (child.name !== "LuauFunctionDefinition_content") return false;
       this.readChildren(child, (part) => {
-        if (part.name === "LuauFunctionBody") {
+        if (part.name === headerEnd?.name) {
           this.synthetic("symbol", "(", at);
           this.synthetic("symbol", ")", at);
         }
