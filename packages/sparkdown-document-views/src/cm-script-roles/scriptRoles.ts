@@ -7,14 +7,14 @@ import {
   ViewPlugin,
   ViewUpdate,
 } from "@codemirror/view";
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { getStyleTags, tags, type Tag } from "@lezer/highlight";
 
 interface ScriptRole {
   readonly className: string;
   readonly nodes: readonly string[];
   readonly within?: readonly string[];
-  readonly except?: { readonly node: string; readonly tag: Tag };
+  readonly except?: readonly { readonly node: string; readonly tag?: Tag }[];
 }
 
 export const SPEAKER_ROLE: ScriptRole = {
@@ -24,9 +24,15 @@ export const SPEAKER_ROLE: ScriptRole = {
 
 export const DIALOGUE_ROLE: ScriptRole = {
   className: "cm-role-dialogue",
-  nodes: ["TextChunk"],
+  nodes: ["TextChunk", "LuauSparkdownInlineGluedAlternatorArm"],
   within: ["BlockDialogue", "InlineDialogue"],
-  except: { node: "TextDirective", tag: tags.escape },
+  except: [
+    { node: "TextDirective", tag: tags.escape },
+    { node: "LuauInterpolatedStringExpression" },
+    { node: "LuauFunctionCallShorthand" },
+    { node: "ArmDivert" },
+    { node: "ArmTag" },
+  ],
 };
 
 export const DECLARED_NAME_ROLE: ScriptRole = {
@@ -42,7 +48,7 @@ export const DECLARED_NAME_ROLE: ScriptRole = {
 
 export const scriptRole = Facet.define<ScriptRole>();
 
-export const isWithin = (node: SyntaxNode, names: readonly string[]) => {
+const isWithin = (node: SyntaxNode, names: readonly string[]) => {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (names.includes(parent.name)) {
       return true;
@@ -51,23 +57,35 @@ export const isWithin = (node: SyntaxNode, names: readonly string[]) => {
   return false;
 };
 
-const roleRanges = (node: SyntaxNode, except: ScriptRole["except"]) => {
+export const roleRanges = (ref: SyntaxNodeRef, role: ScriptRole) => {
+  const { nodes, within, except } = role;
+  if (!nodes.includes(ref.name) || (within && !isWithin(ref.node, within))) {
+    return [];
+  }
+  const node = ref.node;
   const ranges: { from: number; to: number }[] = [];
   let from = node.from;
+  const add = (to: number) => {
+    if (from < to) {
+      ranges.push({ from, to });
+    }
+  };
   if (except) {
-    node.cursor().iterate((ref) => {
-      if (
-        ref.name === except.node &&
-        getStyleTags(ref)?.tags.includes(except.tag)
-      ) {
-        ranges.push({ from, to: ref.from });
-        from = ref.to;
+    node.cursor().iterate((inner) => {
+      const excluded = except.some(
+        ({ node: name, tag }) =>
+          inner.name === name &&
+          (!tag || getStyleTags(inner)?.tags.includes(tag)),
+      );
+      if (excluded) {
+        add(inner.from);
+        from = inner.to;
         return false;
       }
       return undefined;
     });
   }
-  ranges.push({ from, to: node.to });
+  add(node.to);
   return ranges;
 };
 
@@ -97,10 +115,7 @@ const buildRoleMarks = (view: EditorView): DecorationSet => {
           return;
         }
         for (const { role, mark } of entries) {
-          if (role.within && !isWithin(ref.node, role.within)) {
-            continue;
-          }
-          for (const range of roleRanges(ref.node, role.except)) {
+          for (const range of roleRanges(ref, role)) {
             const start = Math.max(range.from, from);
             const end = Math.min(range.to, to);
             if (start < end) {
