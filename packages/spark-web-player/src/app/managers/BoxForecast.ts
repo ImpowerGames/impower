@@ -5,7 +5,7 @@ import type { TextInstruction } from "../../../../spark-engine/src/game/core/typ
 import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import type { WaitingText } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
-import { StyleBendsMessage, type StylePictureChoice } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
+import { StyleBendsMessage, type StylePictureChoice, type StylePictureWrite } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { WriteTextMessage, type WriteTextParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
@@ -46,6 +46,9 @@ const choicesOf = (op: IMessage): readonly StylePictureChoice[] => {
       ? (request.params.bend?.choices ?? [])
       : [];
 };
+
+const bends = ({ instructions }: StylePictureWrite): boolean =>
+  instructions.some(({ content }) => content?.morph?.plays.some(({ timing }) => timing.trigger === "change"));
 
 const animatesSize = (op: IMessage): boolean => {
   const request = requestOf(op);
@@ -92,7 +95,7 @@ export class BoxForecast {
         }
         const arriving = this.arriving(ops, page);
         return (
-          !ops.flatMap(choicesOf).some((choice) => this.changesPicture(choice, page, view)) &&
+          !ops.flatMap(choicesOf).some((choice) => this.bendsPicture(choice, page, view)) &&
           texts.every((text) => !this.arrivesAnew(text, page, arriving) && this.keeps(text, page, view))
         );
       }) ?? false
@@ -152,14 +155,17 @@ export class BoxForecast {
     );
   }
 
-  protected changesPicture({ element, initial }: StylePictureChoice, page: BatchPage, view: Window): boolean {
+  protected bendsPicture({ element, initial, writes }: StylePictureChoice, page: BatchPage, view: Window): boolean {
     const twin = page.byId(element);
+    if (!twin?.isConnected || twin.closest(`[${LEAVING_ATTRIBUTE}]`)) {
+      return false;
+    }
+    const picture = readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image"));
     return (
-      twin?.isConnected === true &&
-      twin.closest(`[${LEAVING_ATTRIBUTE}]`) === null &&
-      (initial !== undefined ||
-        (this.liveOf(twin) !== undefined &&
-          (this._host.standing(element) ?? "") !== readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image"))))
+      initial !== undefined ||
+      (this.liveOf(twin) !== undefined &&
+        (this._host.standing(element) ?? "") !== picture &&
+        writes.some((write) => write.picture === picture && bends(write)))
     );
   }
 

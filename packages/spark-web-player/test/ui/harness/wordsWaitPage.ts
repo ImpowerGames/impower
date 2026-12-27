@@ -1,5 +1,6 @@
 import AudioPlayer from "../../../../spark-dom/src/classes/AudioPlayer";
-import { boot as bootPage, click, holdLines, loadSave, player, rest, save, step, stepBack } from "./pictureOpacityPage";
+import { assetFiles } from "./playerBoot";
+import { boot as bootPage, click, holdLines, letGo, loadSave, player, rest, save, step, stepBack } from "./pictureOpacityPage";
 
 export interface Shown {
   at: number;
@@ -38,7 +39,7 @@ const RATE = 8000;
 const playerOver = (seconds: number) => {
   const context = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
   const sound = context.createBuffer(1, RATE / 10, RATE);
-  sound.getChannelData(0).fill(1);
+  sound.getChannelData(0).fill(1, 1);
   return { context, player: new AudioPlayer(sound, context as unknown as AudioContext) };
 };
 
@@ -107,6 +108,8 @@ const spend = (ms: number) => {
 
 let lateStarts = 0;
 
+let latency = 0;
+
 let beat: number | undefined;
 
 const holdStartingFrames = () => {
@@ -119,10 +122,31 @@ const holdStartingFrames = () => {
 
 holdStartingFrames();
 
-async function boot(source: string, css: string, latency = 0): Promise<void> {
+const addDrawings = (drawings: Record<string, string>): void => {
+  assetFiles.push(
+    ...Object.entries(drawings).map(([name, data]) => ({
+      uri: `inmemory:///${name}.svg`,
+      type: "image",
+      name,
+      ext: "svg",
+      text: data,
+      data,
+      src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(data)}`,
+    })),
+  );
+};
+
+async function boot(source: string, css: string, delay = 0, drawings: Record<string, string> = {}): Promise<void> {
+  if (player().game) {
+    letGo();
+    player().game.destroy();
+  }
   told = [];
   fault = {};
   kept = [];
+  lateStarts = 0;
+  assetFiles.length = 0;
+  addDrawings(drawings);
   await bootPage(source, css, true, (booting) => {
     game = booting;
     const connect = booting.connect.bind(booting);
@@ -164,13 +188,14 @@ async function boot(source: string, css: string, latency = 0): Promise<void> {
       }
     };
   });
+  latency = delay;
   if (latency > 0) {
     holdLines(latency);
   }
 }
 
 const breakWith = async (next: Fault): Promise<void> => {
-  await rest();
+  await settle();
   fault = next;
 };
 
@@ -221,15 +246,26 @@ const holdGame = (paused: boolean) => {
   }
 };
 
+const STILL_MS = 300;
+
+const STILL_FRAMES = 12;
+
+const settle = () => rest(12 + Math.ceil(latency / 16));
+
 async function follow(selector: string, ms: number, pause?: { at: number; ms: number }): Promise<Followed> {
-  await rest();
+  await settle();
   told = [];
   speaker = playerOver(1).player;
   click();
   const start = performance.now();
   const seen = [{ at: 0, places: places(selector) }];
   let paused: "no" | "yes" | "over" = pause ? "no" : "over";
-  while (performance.now() - start < ms) {
+  let still = { at: start, places: JSON.stringify(seen[0]!.places) };
+  const done = () => {
+    const sounds = speaker.instances.map(({ startedAt }) => startedAt * 1000 + latency);
+    return paused === "over" && sounds.length > 0 && performance.now() - Math.max(still.at, ...sounds) > STILL_MS + (pause?.ms ?? 0);
+  };
+  while (performance.now() - start < ms && !done()) {
     const at = performance.now() - start;
     if (paused === "no" && at >= pause!.at) {
       paused = "yes";
@@ -244,19 +280,27 @@ async function follow(selector: string, ms: number, pause?: { at: number; ms: nu
       await step(16);
     }
     seen.push({ at: performance.now() - start, places: places(selector) });
+    const now = JSON.stringify(seen.at(-1)!.places);
+    still = now === still.places ? still : { at: performance.now(), places: now };
   }
   return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start };
 }
 
 const compare = async (selector: string, ms: number): Promise<Place[][]> => (await follow(selector, ms)).seen.map(({ places }) => places);
 
-async function soundsFrom(when: number, pause: { at: number; ms: number }): Promise<number> {
+async function soundsFrom(when: number, pause: { at: number; ms: number }, fade: number): Promise<{ starts: number; levels: number[] }> {
   const { context, player } = playerOver(3);
-  player.start(when);
-  player.pause(pause.at);
-  player.unpause(pause.at + pause.ms);
+  const at = (time: number, act: (time: number) => void) =>
+    void context.suspend(time).then(() => {
+      act(time);
+      return context.resume();
+    });
+  player.start(when, fade, 1);
+  at(pause.at, (time) => player.pause(time));
+  at(pause.at + pause.ms, (time) => player.unpause(time));
   const samples = (await context.startRendering()).getChannelData(0);
-  return samples.findIndex((sample) => sample > 0) / RATE;
+  const first = samples.findIndex((sample) => sample > 0);
+  return { starts: first / RATE, levels: [first, first + 0.03 * RATE].map((sample) => samples[sample]!) };
 }
 
 const askAloneWhileGrowing = async (before: string): Promise<void> => {
@@ -281,12 +325,13 @@ const askAloneWhileGrowing = async (before: string): Promise<void> => {
   });
 };
 
-async function watch(before: string, ms: number, clicks: readonly number[] = []): Promise<Shown[]> {
+async function watch(before: string, ms: number, clicks: readonly number[] = [], whole = Infinity): Promise<Shown[]> {
   const start = performance.now();
   const seen: Shown[] = [see(0, before)];
   const left = [...clicks];
   let previous = start;
-  while (performance.now() - start < ms) {
+  const typed = () => seen.length > STILL_FRAMES && seen.slice(-STILL_FRAMES).every(({ words }) => words >= whole);
+  while (performance.now() - start < ms && !typed()) {
     if (left.length > 0 && performance.now() - start >= left[0]!) {
       left.shift();
       click();
@@ -298,11 +343,11 @@ async function watch(before: string, ms: number, clicks: readonly number[] = [])
   return seen;
 }
 
-async function advance(before: string, ms: number, clicks: readonly number[] = []): Promise<{ seen: Shown[]; told: Told[]; start: number }> {
-  await rest();
+async function advance(before: string, ms: number, clicks: readonly number[] = [], whole?: number): Promise<{ seen: Shown[]; told: Told[]; start: number }> {
+  await settle();
   told = [];
   const start = performance.now();
-  const seen = await watch(before, ms, [0, ...clicks]);
+  const seen = await watch(before, ms, [0, ...clicks], whole);
   return { seen, told: told.map((each) => ({ ...each, at: each.at - start })), start };
 }
 

@@ -260,6 +260,7 @@ export default class AudioPlayer {
     sourceNode.disconnect();
     if (fadeIn && !willDisconnect) {
       gainNode.gain.cancelScheduledValues(startedAt);
+      gainNode.gain.setValueAtTime(0, instance.startedAt);
       gainNode.gain.setTargetAtTime(
         fadeIn.gain,
         instance.startedAt,
