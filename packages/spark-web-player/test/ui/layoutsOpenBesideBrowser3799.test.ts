@@ -63,15 +63,15 @@ define config.ui {
   layouts_initial = { "main", "menu/pause" }
 }
 
-screen menu {
-  panel { slot }
+layout menu {
+  panel { slot { pause | settings } }
 }
 
-layout pause in menu {
+layout pause {
   paused { text "Paused" }
 }
 
-layout settings in menu {
+layout settings {
   chosen { text "Settings" }
 }
 
@@ -107,7 +107,7 @@ define style.chosen {
 ${extra}
 
 scene start
-  [[open pause]]
+  [[open menu to pause]]
   <speed=0>One.
   ${line}
   <speed=0>Two.
@@ -259,11 +259,11 @@ layout main {
   action #clear { text }
 }
 
-screen talk {
-  talkframe { slot }
+layout talk {
+  talkframe { slot { phone | after } }
 }
 
-layout phone in talk {
+layout phone {
   handset {
     stream.thread #advance=auto #pause=0.3s #replace=run #stack=bottom {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -275,7 +275,7 @@ layout phone in talk {
   }
 }
 
-layout after in talk {
+layout after {
   note { text "After" }
 }
 
@@ -307,10 +307,10 @@ define style.bubble {
 }
 
 scene start
-  [[open phone]]
+  [[open talk to phone]]
   MIA [receive]: One.
   SAM [send]: Got it. >
-  [[close phone]] [[open after]]
+  [[open talk to after]]
   <speed=0>Two.
 end
 `;
@@ -430,15 +430,15 @@ define style.badge {
 
   test("in a slot of a box that is no row or column, narration written before it does not draw over the speech that replaces it", async () => {
     const source = `${PEOPLE}
-screen talk {
-  plain { slot }
+replace layout textbox {
+  plain { slot { dialogue | action } }
 }
 
-layout dialogue in talk {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout action in talk {
+replace layout action {
   action #clear { text }
 }
 

@@ -197,8 +197,8 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
 const SCREENED = EXAMPLE.replace(
   `layout phone {
   handset {`,
-  `screen handset_screen {
-  slot
+  `layout handset_screen {
+  slot { phone }
   compose {
     dialogue.draft #variant=send #clear {
       rule
@@ -207,7 +207,7 @@ const SCREENED = EXAMPLE.replace(
   }
 }
 
-layout phone in handset_screen {
+layout phone {
   handset {`,
 ).replace(
   `    compose {
@@ -218,7 +218,7 @@ layout phone in handset_screen {
     }
 `,
   "",
-);
+).replace("[[open phone]]", "[[open handset_screen to phone]]");
 
 const openPage = async (source: string, browserClock = false) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });

@@ -152,7 +152,7 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { insideFlow, layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
+import { flowBlockHolding, layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -4114,7 +4114,7 @@ const completionsAt = (
             contentNode,
             read,
           );
-          if (!insideFlow(rootLevelNode.node)) {
+          if (!flowBlockHolding(rootLevelNode.node)) {
             for (const word of DECLARATION_WORDS) {
               addTriggeredKeywordCompletions(
                 completions,

@@ -4,7 +4,7 @@ component card(title) {
   }
 }
 
-screen menu {
+layout menu {
   caption {
     text
   }

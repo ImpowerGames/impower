@@ -11,6 +11,7 @@ import {
   type RecordingContext,
 } from "../program/programHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { reports } from "../typecheck/typeReports";
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -446,6 +447,22 @@ describe("`nil` that removes nothing in one definition leaves its values as they
     expect(errorsOf(program)).toEqual([]);
     for (const tables of [program.context as Tables, live(program)]) expect(tables["hero"]!["bob"].steps).toEqual([{ size: 1 }]);
   });
+});
+
+test("`nil` in what `new` is given is no entry: it has no report and removes nothing (I-4299)", async (context) => {
+  const given = "{ title = nil, nickname = nil, stats = nil }";
+  const shown = "{made.title}, {made.nickname}, {made.stats.size}.";
+  const text = `${HERO}scene start
+  & local made = new hero ${given}
+  ${shown}
+  & made = new hero.bob ${given}
+  ${shown}
+  Bob {hero.bob.title}, {hero.bob.nickname}.
+end
+`;
+  expect(told(text, context)).toEqual(["Sir, Al, 1.", "Dr, Bob, 1.", "Bob Dr, Bob."]);
+  expect(await reports(text)).toEqual([]);
+  expect(await reports(text.replace("title = nil", "title = 5"))).toHaveLength(1);
 });
 
 describe("`nil` in a kind that reads its own values is refused (I-4299)", () => {

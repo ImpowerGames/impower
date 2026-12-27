@@ -10,6 +10,7 @@ import type { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarc
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { NUMBERED_SYNTHETIC_NAME } from "../../src/program/ProgramSymbols";
 import { loweredOutsideRebuilt } from "./memoLowering";
+import { treeNodes } from "./treeNodes";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -450,7 +451,9 @@ const loweredBeyondRebuilt = (s: ReturnType<typeof session>) => {
 const loweredOutside = (s: ReturnType<typeof session>) => loweredOutsideRebuilt(s.stats, s.text);
 
 const sameAsCold = (s: ReturnType<typeof session>, texts: Record<string, string> = {}) => {
-  const coldProgram = cold({ ...texts, [MAIN_URI]: s.text });
+  const fresh = programCompiler({ ...texts, [MAIN_URI]: s.text });
+  const coldProgram = quietly(() => fresh.compile().program);
+  expect(treeNodes(s.compiler.documents.tree(MAIN_URI)!)).toEqual(treeNodes(fresh.compiler.documents.tree(MAIN_URI)!));
   expect(describeRoot(s.root)).toEqual(describeRoot(coldProgram.chunks!));
   expect(diagnostics(s.program)).toEqual(diagnostics(coldProgram));
 };

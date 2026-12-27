@@ -472,8 +472,8 @@ inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
 ### Changing an existing definition
 
 `override` and `replace` change a definition that already exists, whether it is
-built in or written elsewhere in your project. `define`, `layout`, `screen` and
-`component` on their own are for new names. On a name that exists, such as
+built in or written elsewhere in your project. `define`, `layout` and `component` on
+their own are for new names. On a name that exists, such as
 `define color.red { … }` or `layout main { … }`, the editor reports it and offers a
 quick fix that writes the word for you:
 
@@ -481,8 +481,8 @@ quick fix that writes the word for you:
 > `override color.red { … }` to change it.
 
 Until you apply it, a plain `define KIND.NAME` on a built-in definition merges as
-`override` does, and a plain `layout`, `screen` or `component` takes the other's
-place as `replace` does.
+`override` does, and a plain `layout` or `component` takes the other's place as
+`replace` does.
 
 `override KIND.NAME { … }` **merges**: the properties you write change, and every
 other property keeps its value.
@@ -513,9 +513,8 @@ replace style.button {
 }
 ```
 
-A layout, a screen or a component is a tree of elements, so it can only be
-replaced. Write the header as you would to define it, with its `in` or its
-parameters:
+A layout or a component is a tree of elements, so it can only be replaced.
+Write the header as you would to define it, with a component's parameters:
 
 ```sparkdown
 replace layout main {

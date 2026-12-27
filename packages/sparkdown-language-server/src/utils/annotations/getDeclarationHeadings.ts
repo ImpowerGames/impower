@@ -1,7 +1,9 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { type Tree } from "@lezer/common";
+import { endKeywordOf, flowBlockHolding } from "@impower/sparkdown/src/compiler/syntax";
+import { type SyntaxNode, type Tree } from "@lezer/common";
 import { Position, Range } from "vscode-languageserver-textdocument";
+import { flowBlocksAround } from "../syntax/flowBlocksAround";
 
 export interface DeclarationHeading {
   type: "scene" | "branch" | "function" | "label";
@@ -16,8 +18,9 @@ export const getDeclarationHeadings = (
   annotations: SparkdownAnnotations,
   tree: Tree | undefined,
 ): DeclarationHeading[] => {
+  if (!tree) return [];
   const top: DeclarationHeading[] = [];
-  const open: DeclarationHeading[] = [];
+  const flows = new Map<number, DeclarationHeading>();
   const functions: { heading: DeclarationHeading; to: number }[] = [];
   const lineEnd = (line: number): Position => ({
     line,
@@ -28,14 +31,18 @@ export const getDeclarationHeadings = (
       })
       .replace(/\r?\n$/, "").length,
   });
-  const closeBefore = (heading: DeclarationHeading, line: number) => {
-    heading.end = lineEnd(Math.max(line - 1, 0));
+  const flowEnd = (block: SyntaxNode): Position => {
+    const end = endKeywordOf(block);
+    if (end) return document.positionAt(end.to);
+    return lineEnd(block.to < document.length ? document.positionAt(block.to).line - 1 : document.lineCount - 1);
   };
-  const place = (heading: DeclarationHeading, parent = open.at(-1)) => {
+  const flowAround = (node: SyntaxNode | null): DeclarationHeading | undefined =>
+    (node ? flowBlocksAround(node) : []).map((block) => flows.get(block.from)).find((heading) => heading !== undefined);
+  const place = (heading: DeclarationHeading, parent: DeclarationHeading | undefined) => {
     (parent ? parent.children : top).push(heading);
   };
   const functionDefinition = (from: number) => {
-    let node = tree?.resolveInner(from, 1) ?? null;
+    let node: SyntaxNode | null = tree.resolveInner(from, 1);
     while (node && node.name !== "LuauFunctionDefinition") {
       node = node.parent;
     }
@@ -48,7 +55,6 @@ export const getDeclarationHeadings = (
       functions.pop();
     }
     const nameRange = document.range(cur.from, cur.to);
-    const line = nameRange.start.line;
     const heading = (type: DeclarationHeading["type"]): DeclarationHeading => ({
       type,
       name: document.getText(nameRange),
@@ -62,38 +68,20 @@ export const getDeclarationHeadings = (
       if (definition) {
         h.end = document.positionAt(definition.to);
       }
-      place(h, functions.at(-1)?.heading ?? open.at(-1));
+      place(h, functions.at(-1)?.heading ?? flowAround(definition));
       functions.push({ heading: h, to: definition?.to ?? cur.to });
     }
-    if (type === "scene") {
-      for (const o of open.splice(0)) {
-        closeBefore(o, line);
-      }
-      const h = heading("scene");
-      place(h);
-      open.push(h);
-    }
-    if (type === "branch") {
-      if (open.at(-1)?.type === "branch") {
-        closeBefore(open.pop()!, line);
-      }
-      const h = heading("branch");
-      place(h);
-      open.push(h);
+    const block = flowBlockHolding(tree.resolveInner(cur.from, 1));
+    if (block && (type === "scene" || type === "branch")) {
+      const h = heading(type);
+      h.end = flowEnd(block);
+      place(h, flowAround(block.parent));
+      flows.set(block.from, h);
     }
     if (type === "label") {
-      place(heading("label"));
-    }
-    if (type === "end") {
-      const closed = open.pop();
-      if (closed) {
-        closed.end = nameRange.end;
-      }
+      place(heading("label"), flowAround(block));
     }
     cur.next();
-  }
-  for (const o of open) {
-    o.end = lineEnd(document.lineCount - 1);
   }
   return top;
 };
