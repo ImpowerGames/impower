@@ -8,21 +8,21 @@ const URI = "file:///proj/main.sd";
 const LINE = "[[open menu to settings]]";
 
 const LINES = [
-  "screen menu {",
-  "  slot",
+  "layout menu {",
+  "  slot { pause | settings }",
   "}",
   "",
-  "layout pause in menu {",
+  "layout pause {",
   '  text "Paused"',
   "}",
   "",
-  "layout settings in menu {",
+  "layout settings {",
   '  text "Settings"',
   "}",
   "",
   "scene start",
   `  ${LINE}`,
-  "  [[open settings]]",
+  "  [[open menu to settings wait]]",
   "  [[close menu]]",
   "end",
   "",
@@ -50,8 +50,8 @@ const setup = () => {
 const written = (ranges: { start: { line: number } }[]) => ranges.map(({ start }) => LINES[start.line]!.trim()).sort();
 
 const NAMED = [
-  ["menu", ["[[close menu]]", LINE, "layout pause in menu {", "layout settings in menu {", "screen menu {"]],
-  ["settings", [LINE, "[[open settings]]", "layout settings in menu {"]],
+  ["menu", ["[[close menu]]", LINE, "[[open menu to settings wait]]", "layout menu {"]],
+  ["settings", [LINE, "[[open menu to settings wait]]", "layout settings {", "slot { pause | settings }"]],
 ] as const;
 
 describe("each name of `[[open menu to settings]]` is a reference to its declaration (I-3862)", { timeout: 60_000 }, () => {

@@ -9,11 +9,10 @@
 > change behaviour that exists in the repo today and imply a migration.
 
 > **Terminology.** The mountable element-tree block is declared with the **`layout`** keyword
-> (`layout NAME [in SCREEN] { … }`); its AST node is `LayoutNode (kind "layout")`.
-> The word **`screen`** is a *separate* top-level keyword — an explicit navigation group
-> that layouts join via `in SCREEN`, driven by `[[open]]` / `[[close]]` /
-> `[[open SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
-> is not covered here. (Other uses of the word "screen" in this doc: the
+> (`layout NAME { … }`); its AST node is `LayoutNode (kind "layout")`.
+> A layout shows other layouts by listing them in its `slot` (`slot { A | B }`), driven by
+> `[[open]]` / `[[close]]` / `[[open LAYOUT to LISTED]]`. That navigation feature postdates
+> this reactive spec and is not covered here. (Uses of the word "screen" in this doc: the
 > `sparkle-screen-renderer` package (archived at commit `b4a21638d9`), the `screen` structural-overlay builtin style, CSS
 > `@screen_size`/`@container`.)
 
@@ -22,8 +21,8 @@
 > by a newline or `;`, and a class is written with a dot (`button.primary`). A data or
 > config kind, a style or an animation among them, is declared with
 > `define KIND.NAME { … }`, with a style's nested rules and an animation's keyframes as
-> parenthesised keys (`(@hovered) { … }`, `(50%) { … }`), and `layout`, `component` and
-> `screen` are declared with `KIND NAME { … }`. Section 4.1's indentation
+> parenthesised keys (`(@hovered) { … }`, `(50%) { … }`), and `layout` and `component`
+> are declared with `KIND NAME { … }`. Section 4.1's indentation
 > rule, decision D1 (the trailing `:`) and section 4.2's class rule are marked
 > **SUPERSEDED** where they stand, and the examples are written in the brace form. The
 > author-facing guide is `packages/sparkdown/docs/guide/`.
@@ -88,8 +87,8 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 
 | # | Decision | Source |
 |---|----------|--------|
-| L1 | A `layout`, `screen` or `component` header is `KIND NAME [as PARENT] { … }`; a data or config kind, `style`, `animation` and `theme` among them, is `define KIND.NAME [as PARENT] { … }`. `as` = inherits. | current grammar + formatter |
-| L2 | `layout` / `screen` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. The same holds inside a story block (`if`, `for`, `while`, `repeat`, `do`, `match`, `choose` or an alternator such as `queue`) and inside a define's property body, and the error names that position: `… cannot be written inside an if block`, `… inside a for loop`, `… inside a define`. A config kind's `define`, such as `define style.NAME`, follows the same rule, with the error on its kind. An `override` or `replace` follows it too, with the error on that word. In a scene or branch, a declaration in a block gets the placement error `layout must be at the top level` instead. | grammar; I-1405; I-1530 |
+| L1 | A `layout` header is `layout NAME { … }` and a `component` header is `component NAME [as PARENT] { … }`; a data or config kind, `style`, `animation` and `theme` among them, is `define KIND.NAME [as PARENT] { … }`. `as` = inherits. | current grammar + formatter |
+| L2 | `layout` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. The same holds inside a story block (`if`, `for`, `while`, `repeat`, `do`, `match`, `choose` or an alternator such as `queue`) and inside a define's property body, and the error names that position: `… cannot be written inside an if block`, `… inside a for loop`, `… inside a define`. A config kind's `define`, such as `define style.NAME`, follows the same rule, with the error on its kind. An `override` or `replace` follows it too, with the error on that word. In a scene or branch, a declaration in a block gets the placement error `layout must be at the top level` instead. | grammar; I-1405; I-1530 |
 | L3 | Reactivity is **engine-side**, emitting the `ElementMessage` protocol. | this session |
 | L4 | Expressions evaluate through **Luau**, not JS. | this session |
 | L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype (archived at commit `b4a21638d9`) is **reference only**. | user, this session |
@@ -104,8 +103,7 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 ### 4.1 Block headers
 
 ```
-layout    NAME [in SCREEN] [as PARENT] { … }
-screen    NAME { … }
+layout    NAME { … }
 component NAME [as PARENT] { … }
 define    style.NAME [as PARENT] { … }
 define    animation.NAME { … }
@@ -114,9 +112,9 @@ define    theme.NAME { … }
 
 - `NAME` is a Luau identifier (snake_case recommended for authors).
 - `as PARENT` makes this block inherit from another block of the same kind, or from a
-  builtin root (`as button`, `as layout`).
-- `layout … in SCREEN` puts the layout in an explicit navigation group (the `screen`); see
-  the terminology note above. The navigation behaviour is out of scope for this reactive spec.
+  builtin root (`as button`). A `layout` takes no parent.
+- A layout's `slot { A | B }` lists the layouts that take turns in it; see the terminology
+  note above. The navigation behaviour is out of scope for this reactive spec.
 - ~~Body indentation is significant and preserved by the formatter.~~
   **SUPERSEDED ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** bodies
   nest by `{ … }` blocks, and indentation is only layout. The formatter indents each line
@@ -432,7 +430,7 @@ type SparkleNode =
   | IfNode | ForNode | MatchNode
   | SlotNode | FillNode;
 
-interface LayoutNode    { kind: "layout";    name: string; extends?: string; screen?: string; children: BodyNode[] }
+interface LayoutNode    { kind: "layout";    name: string; children: BodyNode[] }
 interface ComponentNode { kind: "component"; name: string; extends?: string; params: string[]; children: BodyNode[] }
 interface StyleNode     { kind: "style";     name: string; extends?: string; rules: StyleRule[] }
 interface AnimationNode { kind: "animation"; name: string; /* keyframes/timing struct */ }
@@ -472,7 +470,7 @@ interface MatchNode {
   cases: { value: Binding; children: BodyNode[] }[];
   else?: BodyNode[];
 }
-interface SlotNode { kind: "slot"; name?: string }
+interface SlotNode { kind: "slot"; name?: string; entries?: string[] }
 interface FillNode { kind: "fill"; name?: string; children: BodyNode[] }
 ```
 

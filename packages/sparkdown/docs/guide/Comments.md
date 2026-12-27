@@ -9,7 +9,7 @@ A comment is a note to yourself that the game never shows. A script holds two la
 | A statement on a story line, such as `& x = 1` or `store x = 1` | `//` | `--` | `/* */` around whole statements, `--[[ ]]` inside one |
 | The first line of a scene, a function or a `define` | `//` | `--` | `/* */` around the whole block |
 | Inside a function body, a `define` body or a table that runs over lines | `--` | `--` | `--[[ ]]` |
-| Inside a `layout`, `component` or `screen` body | `--` | `--` | `--[[ ]]` |
+| Inside a `layout` or `component` body | `--` | `--` | `--[[ ]]` |
 | A `.luau` file | `--` | `--` | `--[[ ]]` |
 
 You do not have to remember the table to comment out a line. Press Ctrl+/ (Cmd+/ on a Mac) in the web editor or in VS Code, and the editor writes the marker that fits the line. Press it again to take the marker away.
@@ -171,9 +171,9 @@ The report offers the quick fix "Comment with `--` (`//` is floor division in Lu
 
 Inside `{…}` in a line of text, a `--` comment would take the closing brace with it. Write `--[[ ]]` there, or put the comment after the line.
 
-## 27.4 In a layout, component or screen
+## 27.4 In a layout or component
 
-The body of a `layout`, a `component` or a `screen` is commented like Luau code: `--` on a line of its own or after an entry, and `--[[ ]]` over a span:
+The body of a `layout` or a `component` is commented like Luau code: `--` on a line of its own or after an entry, and `--[[ ]]` over a span:
 
 ```sparkdown
 layout ticket_office {
@@ -190,12 +190,6 @@ component coin_badge {
   -- note: one coin
   text "1" -- note: its value
   --[[ note: no picture yet ]]
-}
-
-screen pause_menu {
-  -- note: covers the game
-  text "Paused" -- note: large
-  --[[ note: no buttons yet ]]
 }
 ```
 

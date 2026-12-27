@@ -4,9 +4,13 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 
 const URI = "file://proj/main.sd";
 
-const LAYOUTS = `screen main {
+const LAYOUTS = `layout menu {
+  slot { page }
 }
-layout inventory in main {
+layout page {
+  text "Page"
+}
+layout inventory {
   text "Bag"
 }
 `;
@@ -41,8 +45,8 @@ describe("`using` on `open`, `close` and `open … to …` (I-2885)", () => {
     "[[open inventory using fade]]",
     "[[open inventory using fade over 0.3s with shake over 0.5s]]",
     "[[close inventory with shake using fade after 1s]]",
-    "[[open main to inventory using fade]]",
-    "[[open main to inventory with shake using fade over 1s]]",
+    "[[open menu to page using fade]]",
+    "[[open menu to page with shake using fade over 1s]]",
   ])("`%s` has no issue", (line) => {
     expect(issuesOn(line)).toEqual([]);
   });
@@ -50,7 +54,7 @@ describe("`using` on `open`, `close` and `open … to …` (I-2885)", () => {
   test.each([
     ["[[open inventory using fade with shake using screenfade]]", "open inventory using fade with shake"],
     ["[[close inventory using fade using screenfade]]", "close inventory using fade with shake"],
-    ["[[open main to inventory using fade using screenfade]]", "open inventory using fade with shake"],
+    ["[[open menu to page using fade using screenfade]]", "open inventory using fade with shake"],
   ])("a second `using` on `%s` is an error on the second `using`", (line, example) => {
     expect(issuesOn(line)).toEqual([`error using: A line takes one \`using\`\n> e.g. \`[[${example}]]\``]);
     expect(diagnosticsOn(line).map((d) => d.character)).toEqual(["  ".length + line.lastIndexOf("using")]);

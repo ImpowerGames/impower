@@ -5,15 +5,15 @@ const SOURCE = (line: string) => `define image.BG {
   src = "https://example.com/bg.png"
 }
 
-screen menu {
-  slot
+layout menu {
+  slot { pause }
 }
 
 layout hud {
   meter { text "HP" }
 }
 
-layout pause in menu {
+layout pause {
   text "Paused"
 }
 
@@ -31,19 +31,20 @@ const labelsAfter = (line: string) => {
 describe("completion after a layout directive offers what the directive may name (I-2740)", { timeout: 60_000 }, () => {
   it.each(["open", "close", "clear"])("[[%s ]] offers layouts and screens, not picture layers", (verb) => {
     const { labels, detail } = labelsAfter(`[[${verb} @1]]`);
-    expect(labels).toEqual(expect.arrayContaining(["hud", "pause", "textbox", "menu"]));
+    expect(labels).toEqual(expect.arrayContaining(["hud", "textbox", "menu"]));
     expect(labels.includes("dialogue"), "listed in textbox").toBe(verb === "clear");
+    expect(labels.includes("pause"), "listed in menu").toBe(verb === "clear");
     expect(labels).not.toContain("backdrop");
     expect(labels).not.toContain("portrait");
     expect(detail("hud")).toBe("layout");
     expect(detail("textbox")).toBe("layout");
-    expect(detail("menu")).toBe("screen");
+    expect(detail("menu")).toBe("layout");
   });
 
   it.each(["[[open menu to @1]]", "[[open menu to pa@1]]"])("%s offers the layouts joined to `menu`, and nothing else", (line) => {
     const { labels, detail } = labelsAfter(line);
     expect(labels).toEqual(["pause"]);
-    expect(detail("pause")).toBe("layout");
+    expect(detail("pause")).toBe("layout, default");
   });
 
   it("[[open hud to ]] offers nothing, since `hud` shows no layout", () => {

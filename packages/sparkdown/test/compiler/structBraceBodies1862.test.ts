@@ -243,6 +243,6 @@ describe("an unclosed brace body", () => {
   });
 
   test("runs to the end of the file", () => {
-    expect(missing(`${SCENE}\nscreen tail {\n  x = 1\n`).map((e) => e.startLine)).toEqual([5]);
+    expect(missing(`${SCENE}\nlayout tail {\n  x = 1\n`).map((e) => e.startLine)).toEqual([5]);
   });
 });

@@ -183,7 +183,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test("marks an element inside a component definition only by a name a layout or screen empties", () => {
     const source = readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8");
-    const component = source.slice(source.indexOf("component card"), source.indexOf("screen menu"));
+    const component = source.slice(source.indexOf("component card"), source.indexOf("layout menu"));
     expect(component).toContain("heading {\n    text\n  }");
     expect(migrateClearProp(source).text).toContain(component.replace("heading {", "heading #clear {"));
     const lone = `${component}\nlayout box {\n  card("A")\n}\n`;

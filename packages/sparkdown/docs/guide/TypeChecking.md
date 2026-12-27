@@ -272,7 +272,7 @@ The editor underlines the second `name`, with the warning "Expected this to be '
 ## What is not checked
 
 - A scene is accepted wherever you use it, as any type, and so is a function that another file declares, and a `store` of another file except for [the names in its table](#stores). Where a definition uses a `store` of another file as a value, the store is checked by the value it starts with, if that is a number, a string, `true` or `false`, or story text.
-- The values of a `style` are not checked, and neither are the expressions in the attributes and handlers of a `layout`, `screen` or `component`, except for the names they read from your definitions and from the table of a `store`.
+- The values of a `style` are not checked, and neither are the expressions in the attributes and handlers of a `layout` or `component`, except for the names they read from your definitions and from the table of a `store`.
 - A `store` whose annotation is the `typeof` a value, such as `store hp: typeof(base) = 3`, is accepted as any type if a line above that value names the store, for example in a function. Write the type itself, `store hp: number = 3`, to have it checked everywhere.
 - The names in a `store` that starts with the result of a function, such as `store bag = make()`, are checked only in `strict`, in the file that declares it. The same goes for a `store` whose type is not a table written out, an alias of one or a union of those.
 - Sparkdown's own expressions, such as `plural(n)|one=>"is"|other=>"are"` or `-> start`, are accepted as any type too.
