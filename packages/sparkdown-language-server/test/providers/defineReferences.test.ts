@@ -303,7 +303,7 @@ describe("provider · references through access paths and bindings (I-1969)", ()
   });
 });
 
-describe("provider · screen/style layer interdependency (D2)", () => {
+describe("provider · layout/style layer interdependency (D2)", () => {
   const source = `layout s {
   backdrop {
     image = "bg"
@@ -314,7 +314,7 @@ define style.backdrop {
 }
 `;
 
-  test("find-references on a screen layer reaches the same-named style block", () => {
+  test("find-references on a layout layer reaches the same-named style block", () => {
     const { documents, workspace } = makeWorkspace(source);
     const { references } = getReferences(
       documents.get(URI),

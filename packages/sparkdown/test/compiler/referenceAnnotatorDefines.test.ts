@@ -114,7 +114,7 @@ hero: Hi.
     expect(nested?.symbolIds).toContain("style.my_button.hovered.color");
   });
 
-  test("screen: layer names emit layer ids + interdependent style ids", () => {
+  test("layout: layer names emit layer ids + interdependent style ids", () => {
     const refs = collectReferences(`layout title_screen {
   stage {
     backdrop {
@@ -123,8 +123,8 @@ hero: Hi.
   }
 }
 `);
-    const screenName = find(refs, "title_screen", "define_variable_name");
-    expect(screenName?.symbolIds).toContain("layout.title_screen");
+    const layoutName = find(refs, "title_screen", "define_variable_name");
+    expect(layoutName?.symbolIds).toContain("layout.title_screen");
 
     const backdrop = find(refs, "backdrop", "property");
     expect(backdrop?.symbolIds).toContain("layer.backdrop");
@@ -134,7 +134,7 @@ hero: Hi.
     expect(backdrop?.interdependentIds).toContain("style.backdrop");
   });
 
-  test("screen layer interdependency links to a same-named style block", () => {
+  test("layout layer interdependency links to a same-named style block", () => {
     const refs = collectReferences(`layout s {
   backdrop {
     image = "bg"

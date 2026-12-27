@@ -44,7 +44,7 @@ describe("reactive sparkle AST", () => {
     expect(forNode.numeric?.step?.source).toBe("2");
   });
 
-  test("screen body lowers to a typed element tree (read from grammar tokens)", () => {
+  test("layout body lowers to a typed element tree (read from grammar tokens)", () => {
     const ast = layoutAst(`layout main {
   stage {
     backdrop {
