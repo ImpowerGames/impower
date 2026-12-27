@@ -1093,11 +1093,12 @@ export abstract class SparkdownWorkspace {
     return roots.includes(uri) ? uri : roots[0] ?? uri;
   }
 
-  async compile(
-    uri: string,
-    force: boolean,
-  ): Promise<SparkProgram | undefined> {
-    if (!this.holdsScript(uri)) return this._compiles.answer(uri, undefined);
+  async compile(uri: string, force: boolean): Promise<SparkProgram | undefined> {
+    if (!this.holdsScript(uri)) {
+      const main = this.getMainScriptUri(uri);
+      this._compiles.answer(uri, undefined);
+      return void (main && (await this.compile(main, true)));
+    }
     let anyDocChanged = false;
     for (let [documentUri] of this._programStates) {
       const state = this.getProgramState(documentUri);

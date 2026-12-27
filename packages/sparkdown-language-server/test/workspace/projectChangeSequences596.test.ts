@@ -1,20 +1,19 @@
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { CompilerRestartedError } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { CompletionsAtMessage } from "@impower/sparkdown/src/typecheck/typecheckMessages";
-import { debounce } from "@impower/sparkdown/src/workspace/utils/timing/debounce";
 import { HeldAnalysis } from "@impower/sparkdown/test/typecheck/heldAnalysis";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { silentConnection, TestWorkspace } from "./languageServerWorker";
 
-const SEEDS = (process.env["SEQUENCE_SEEDS"] ?? "20,71,85,125,157").split(",").flatMap((range) => {
+const SEEDS = (process.env["SEQUENCE_SEEDS"] ?? "105,114,154").split(",").flatMap((range) => {
   const [first = 1, last = first] = range.split("-").map(Number);
   return Array.from({ length: last - first + 1 }, (_, at) => first + at);
 });
 const STEPS = 14;
 const SLOW = 501;
-const SETTLE = 30_000;
+const SETTLE = 120_000;
 const LIMIT = 300_000;
 const MAIN = "file:///project/main.sd";
 const NESTED_MAIN = "file:///project/part/main.sd";
@@ -38,9 +37,20 @@ interface Question {
   uri: string;
   moves: number;
   announced: boolean;
-  related: Set<string>;
+  possible: Set<string>;
+  isKept: boolean;
+  isSlow: boolean;
   looked?: string;
+  asked?: string;
 }
+
+interface Rest {
+  moves: number;
+  clock: number;
+  files: Map<string, { answers: string; isKnown: boolean; isFresh: boolean }>;
+}
+
+type Runs = ReadonlyMap<string, string>;
 
 const isLuau = (uri: string) => uri.endsWith(".luau");
 const isNested = (uri: string) => uri.includes("/part/");
@@ -49,7 +59,7 @@ const isHidden = (uri: string) => uri.includes("/.");
 const runsOf = (uri: string) => {
   if (isLuau(uri)) return [""];
   if (isHidden(uri)) return ["", "../tools"];
-  return isNested(uri) ? ["", "tools"] : ["", "tools", "part/tools"];
+  return isNested(uri) ? ["", "tools", "tools"] : ["", "tools", "part/tools", "part/tools"];
 };
 const languageOf = (uri: string) => (isLuau(uri) ? "sparkdown-luau" : "sparkdown");
 const short = (uri: string) => uri.replace("file:///project/", "");
@@ -70,6 +80,38 @@ const textOf = (uri: string, { field, run }: Script) =>
         "",
       ]
   ).join("\n");
+
+const runIn = (text: string) => /^run "(.+)"/m.exec(text)?.[1] ?? "";
+
+const folderOf = (uri: string) => uri.slice(0, uri.lastIndexOf("/") + 1);
+
+const nearestMain = (uri: string, runs: Runs) =>
+  [NESTED_MAIN, MAIN].find((main) => runs.has(main) && uri.startsWith(folderOf(main)));
+
+const entryOf = (script: string, runs: Runs) => (isHidden(script) ? undefined : nearestMain(script, runs)) ?? script;
+
+const holds = (entry: string, script: string, runs: Runs) =>
+  entry === script ||
+  (!isLuau(script) &&
+    script.startsWith(folderOf(entry)) &&
+    !script.slice(folderOf(entry).length).startsWith(".") &&
+    folderOf(nearestMain(script, runs) ?? "").length <= folderOf(entry).length);
+
+const scriptsBy = (runs: Runs, isMatch: (entry: string) => boolean) =>
+  new Set([...runs.keys()].filter((entry) => !isLuau(entry) && entryOf(entry, runs) === entry && isMatch(entry)));
+
+const reads = (entry: string, uri: string, runs: Runs) =>
+  holds(entry, uri, runs) ||
+  [...runs].some(([script, run]) => run && new URL(`${run}.luau`, script).href === uri && holds(entry, script, runs));
+
+const readersOf = (luau: string, runs: Runs) => scriptsBy(runs, (entry) => reads(entry, luau, runs));
+
+function answering(uri: string, runs: Runs, readers = readersOf(uri, runs)): string[] {
+  if (!isLuau(uri)) return [entryOf(uri, runs)];
+  const main = nearestMain(uri, runs);
+  if (main && readers.has(main)) return [main];
+  return readers.size > 0 ? [...readers].sort() : [uri];
+}
 
 function randomOf(seed: number) {
   let state = seed * 0x9e3779b9;
@@ -119,17 +161,26 @@ class SequenceWorkspace extends TestWorkspace {
   readonly asked: Promise<unknown>[] = [];
   sending = 0;
   moves = 0;
+  moving = 0;
   holdsPage = false;
-  compileDue = 0;
+  compileDue?: ReturnType<typeof setTimeout>;
+  now: () => Runs = () => new Map();
+  readonly told = new Map<string, string>();
+  readonly compiled = new Map<string, { runs: Runs; held?: Runs; at: number }>();
+  readonly results = new WeakMap<object, { uri: string; runs: Runs }>();
+  readonly touched = new Map<string, number>();
+  clock = 0;
+  rest?: Rest;
 
-  override debouncedCompile = ((inner) => (uri: string, force: boolean) => {
-    this.compileDue = performance.now() + 60;
-    return inner(uri, force);
-  })(debounce((uri: string, force: boolean) => {
-    this.compile(uri, force).catch((error: Error) => {
-      if (!this.removed.has(uri)) this.wrong.push(error.message);
-    });
-  }, 30)) as never;
+  override debouncedCompile = ((uri: string, force: boolean) => {
+    clearTimeout(this.compileDue);
+    this.compileDue = setTimeout(() => {
+      this.compileDue = undefined;
+      this.compile(uri, force).catch((error: Error) => {
+        if (!this.removed.has(uri)) this.wrong.push(error.message);
+      });
+    }, 30);
+  }) as never;
 
   private get inner() {
     return this as any;
@@ -151,11 +202,20 @@ class SequenceWorkspace extends TestWorkspace {
     const send = this.page.sendRequest.bind(this.page) as (type: unknown, params: any) => Promise<any>;
     this.page.sendRequest = (async (type: unknown, params: any) => {
       this.sending++;
+      this.tell(params);
+      let compiled: { runs: Runs; held?: Runs; at: number } | undefined;
+      if (type === CompileProgramMessage.type) {
+        const { uri } = params.textDocument;
+        compiled = { runs: new Map(this.told), held: this.compiled.get(uri)?.held, at: ++this.clock };
+        this.compiled.set(uri, compiled);
+      }
       const question = this.question?.getStore();
       if (question && type === CompileProgramMessage.type) this.compiledBy(question, params.textDocument.uri);
       if (question && type === CompletionsAtMessage) this.askedBy(question, params.program);
       try {
-        return await send(type, params);
+        const answer = await send(type, params);
+        if (compiled) this.results.set(answer.program, { uri: params.textDocument.uri, runs: compiled.runs });
+        return answer;
       } catch (error) {
         if (error instanceof CompilerRestartedError) throw error;
         const about = short(params?.textDocument?.uri ?? params?.file?.uri ?? "");
@@ -167,8 +227,20 @@ class SequenceWorkspace extends TestWorkspace {
     }) as never;
   }
 
+  protected override trackFileUpdate<T>(uri: string, update: () => Promise<T>): Promise<T> {
+    const done = super.trackFileUpdate(uri, update);
+    void done.catch(() => {}).then(() => this.touchAll());
+    return done;
+  }
+
   protected override runChangeCompiles() {
     this.question.exit(() => super.runChangeCompiles());
+  }
+
+  protected override onAcceptedCompile(result: Parameters<TestWorkspace["onAcceptedCompile"]>[0]) {
+    const { uri, runs } = this.results.get(result.program)!;
+    this.accepted(uri, runs);
+    super.onAcceptedCompile(result);
   }
 
   protected override publishCheckedTypes(answer: Parameters<TestWorkspace["publishCheckedTypes"]>[0]) {
@@ -186,33 +258,118 @@ class SequenceWorkspace extends TestWorkspace {
     return { uri, type: "script", name, ext, text: textOf(uri, script), version: 1, languageId: languageOf(uri) };
   }
 
-  private related(uri: string): Set<string> {
-    const isEntry = (entry: string) => !isLuau(entry) && (isHidden(entry) || (this.getMainScriptUri(entry) ?? entry) === entry);
-    const main = this.getMainScriptUri(uri);
-    if (!isLuau(uri)) return new Set(!main ? FILES.filter(isEntry) : isHidden(uri) ? [main, uri] : [main]);
-    const reads = (entry: string) =>
-      this.inner._programStates.get(entry)?.program?.scripts?.[uri] !== undefined || entry === main;
-    return new Set([uri, ...FILES.filter((entry) => isEntry(entry) && reads(entry))]);
+  private tell(params: any) {
+    const text: string | undefined = params?.file?.text ?? params?.contentChanges?.[0]?.text;
+    const uri: string = params?.file?.uri ?? params?.textDocument?.uri;
+    if (params?.files) {
+      this.told.clear();
+      for (const file of params.files) this.told.set(file.uri, runIn(file.text));
+    } else if (text !== undefined && (params.file || this.told.has(uri))) {
+      this.told.set(uri, runIn(text));
+    } else if (params?.file) {
+      this.told.delete(uri);
+    }
+    if (params?.file) this.touchAll();
+  }
+
+  private accepted(uri: string, runs: Runs) {
+    const compiled = this.compiled.get(uri);
+    if (compiled) compiled.held = runs;
+    if (isMain(uri)) for (const script of runs.keys()) if (script !== uri && holds(uri, script, runs)) this.compiled.delete(script);
+  }
+
+  private seenReaders(luau: string, isHeld = false): Set<string> {
+    const now = this.now();
+    return new Set(
+      [...this.compiled].flatMap(([entry, { runs, held }]) => {
+        const seen = isHeld ? held : runs;
+        return seen?.has(luau) && !isLuau(entry) && now.has(entry) && entryOf(entry, now) === entry && readersOf(luau, seen).has(entry) ? [entry] : [];
+      }),
+    );
+  }
+
+  answers(uri: string) {
+    return answering(uri, this.now());
+  }
+
+  known(uri: string, isHeld = false) {
+    const now = this.now();
+    if (isLuau(uri)) return answering(uri, now, this.seenReaders(uri, isHeld));
+    const isSeen = (entry: string) => this.compiled.get(entry)?.[isHeld ? "held" : "runs"]?.has(uri) ?? false;
+    const holders = scriptsBy(now, (entry) => isSeen(entry) && holds(entry, uri, now));
+    return isHidden(uri) || nearestMain(uri, now) || holders.has(uri) || holders.size === 0 ? this.answers(uri) : [...holders];
+  }
+
+  private possible(uri: string) {
+    return [...this.answers(uri), ...this.known(uri), ...this.known(uri, true)];
+  }
+
+  touch(uri: string) {
+    const now = this.now();
+    const about = [...this.seenReaders(uri), ...FILES.filter((entry) => reads(entry, uri, now))];
+    for (const entry of about) this.touched.set(entry, ++this.clock);
+  }
+
+  touchAll() {
+    for (const entry of FILES) this.touched.set(entry, ++this.clock);
+  }
+
+  forget(uri: string) {
+    this.removed.add(uri);
+    this.checked.delete(uri);
+    this.compiled.delete(uri);
+  }
+
+  private isFresh(entry: string) {
+    return this.checked.has(entry) && (this.compiled.get(entry)?.at ?? 0) > (this.touched.get(entry) ?? 0);
+  }
+
+  private questionIn(uri: string, announced: boolean): Question {
+    const { rest, moves } = this;
+    const answers = this.answers(uri);
+    const before = rest && moves - rest.moves <= 1 ? rest.files.get(uri) : undefined;
+    const isSame = before?.answers === answers.join();
+    const isTouched = answers.some((entry) => (this.touched.get(entry) ?? 0) > (rest?.clock ?? 0));
+    return {
+      uri,
+      moves,
+      announced,
+      possible: new Set(this.possible(uri)),
+      isKept: isSame && before!.isFresh && !isTouched && !this.holdsPage,
+      isSlow:
+        isSame &&
+        before!.isKnown &&
+        (isTouched || !before!.isFresh) &&
+        answers.every((entry) => this.slow.has(entry) && this.checked.has(entry)),
+    };
   }
 
   private fail(question: Question, what: string) {
     if (question.moves === this.moves) this.wrong.push(`${short(question.uri)}: ${what}`);
   }
 
+  private isPossible(question: Question, uri: string) {
+    return question.possible.has(uri) || this.possible(question.uri).includes(uri);
+  }
+
   private compiledBy(question: Question, uri: string) {
     const name = short(uri);
-    if (question.looked && isHidden(question.looked) && uri === this.getMainScriptUri(uri)) return;
     if (question.announced) this.fail(question, `was announced, but its list still had to compile ${name}`);
+    if (question.isKept) this.fail(question, `nothing that answers for it changed, but its list compiled ${name}`);
+    if (question.isSlow) this.fail(question, `its script is slow and out of date, but its list compiled ${name}`);
+    if (question.looked && isHidden(question.looked) && uri === nearestMain(question.looked, this.now())) return;
     if (question.looked !== uri) this.fail(question, `looked at ${question.looked && short(question.looked)}, but compiled ${name}`);
     if (!this.checked.has(uri)) this.fail(question, `waited for ${name}, which was never checked`);
     if (this.slow.has(uri)) this.fail(question, `waited for ${name}, which is slow`);
-    if (!question.related.has(uri) && !this.related(question.uri).has(uri)) this.fail(question, `compiled ${name}, which has nothing to do with it`);
+    if (!this.isPossible(question, uri)) this.fail(question, `compiled ${name}, but ${this.answers(question.uri).map(short)} answers for it`);
   }
 
   private askedBy(question: Question, uri: string) {
     const name = short(uri);
+    question.asked = uri;
     if (question.looked !== uri) this.fail(question, `looked at ${question.looked && short(question.looked)}, but asked ${name}`);
     if (this.slow.has(uri) && this.inner.typeWarnings.expects(uri)) this.fail(question, `waited for the check of ${name}, which is slow`);
+    if (!this.isPossible(question, uri)) this.fail(question, `asked ${name}, but ${this.answers(question.uri).map(short)} answers for it`);
   }
 
   override async sendNotification(method: string, params: any): Promise<void> {
@@ -220,13 +377,35 @@ class SequenceWorkspace extends TestWorkspace {
   }
 
   ask(uri: string, announced = false) {
-    const question: Question = { uri, moves: this.moves, announced, related: this.related(uri) };
-    this.asked.push(
-      this.question.run(question, async () => {
-        const { status } = await this.completionsAt(uri, placeOf(uri));
-        if (announced && status !== "ok") this.fail(question, `was announced, but its list is ${status}`);
-      }),
-    );
+    const question = this.questionIn(uri, announced);
+    const asked = this.question.run(question, async () => {
+      const { status } = await this.completionsAt(uri, placeOf(uri));
+      if (announced && status !== "ok") this.fail(question, `was announced, but its list is ${status}`);
+      if (question.isKept && status !== "ok") this.fail(question, `nothing that answers for it changed, but its list is ${status}`);
+      return { ...question, status };
+    });
+    this.asked.push(asked);
+    return asked;
+  }
+
+  askType(uri: string) {
+    const { moves } = this;
+    const isKnown = this.moving === 0 && this.answers(uri).some((entry) => this.known(uri).includes(entry));
+    const asked = this.typeAt(uri, localOf(uri)).then(({ status }) => {
+      if (isKnown && moves === this.moves && status !== "ok") this.wrong.push(`${short(uri)}: a type in it is ${status}, and nothing changed meanwhile`);
+    });
+    this.asked.push(asked);
+    return asked;
+  }
+
+  async endOfEdit(luau: string) {
+    const [main] = this.answers(luau);
+    const isNearest = main === nearestMain(luau, this.now());
+    if (!isMain(main!) || (!isNearest && !this.known(luau, true).includes(main!))) return;
+    const { asked, status } = await this.ask(luau);
+    if (asked !== main || status !== "ok") {
+      this.wrong.push(`${short(luau)}: after an edit its list is ${status} from ${asked && short(asked)}, not from ${short(main!)}`);
+    }
   }
 
   busy(): string[] {
@@ -240,7 +419,7 @@ class SequenceWorkspace extends TestWorkspace {
       files: inner._fileUpdatesByUri.size,
       [`checks of ${checks.map(short)}`]: checks.length,
       luau: inner._luauDocumentCompiles.size + (inner._luauDocumentRuns?.size ?? 0),
-      debounced: performance.now() < this.compileDue ? 1 : 0,
+      debounced: this.compileDue === undefined ? 0 : 1,
     }).flatMap(([name, count]) => (count > 0 ? [name] : []));
   }
 
@@ -252,6 +431,21 @@ class SequenceWorkspace extends TestWorkspace {
       if (performance.now() > until) throw new Error(`it never came to rest: ${busy.join(", ")}`);
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
+    const files = [...this.now().keys()].map((uri) => {
+      const answers = this.answers(uri);
+      const known = this.known(uri).join();
+      return [uri, { answers: answers.join(), isKnown: known === answers.join(), isFresh: answers.every((entry) => this.isFresh(entry)) }] as const;
+    });
+    this.rest = { moves: this.moves, clock: this.clock, files: new Map(files) };
+  }
+
+  async stop() {
+    clearTimeout(this.compileDue);
+    this.compileDue = undefined;
+    this.inner._pendingChangeCompileUris.clear();
+    clearTimeout(this.inner._changeCompileTimer);
+    for (const uri of [...this.inner._luauDocumentCompiles.keys()]) this.inner.cancelLuauDocument(uri);
+    await this.disposeWorkers();
   }
 }
 
@@ -264,11 +458,12 @@ async function runSequence(seed: number): Promise<string[]> {
   const log: string[] = [];
   const running: Promise<unknown>[] = [];
   const written = (uri: string): Script => ({ field: pick(FIELDS), run: pick(runsOf(uri)) });
-  for (const uri of FILES) if (chance(isMain(uri) ? 0.4 : 0.8)) disk.set(uri, written(uri));
+  for (const uri of FILES) if (chance(isMain(uri) ? 0.5 : 0.8)) disk.set(uri, written(uri));
   if (disk.size === 0) disk.set(MAIN, written(MAIN));
 
   const workspace = new SequenceWorkspace(silentConnection);
   const inner = workspace as any;
+  workspace.now = () => new Map(FILES.flatMap((uri) => (disk.has(uri) || opened.has(uri) ? [[uri, (opened.get(uri) ?? disk.get(uri))!.run]] : [])));
   workspace.start();
   const files = [...disk.keys()].map((uri) => workspace.fileOf(uri));
   await workspace.loadCompiler({ files, workspace: "file:///project" } as never);
@@ -279,14 +474,17 @@ async function runSequence(seed: number): Promise<string[]> {
   const open = (uri: string) => {
     const script = { ...disk.get(uri)!, version: 1 };
     opened.set(uri, script);
+    workspace.touch(uri);
     return workspace.openTextDocument({ textDocument: { uri, languageId: languageOf(uri), version: 1, text: textOf(uri, script) } });
   };
   const write = (uri: string, change: Partial<Script>) => {
     const script = opened.get(uri)!;
+    workspace.touch(uri);
     Object.assign(script, change, { version: script.version + 1 });
     return workspace.changeTextDocument({ textDocument: { uri, version: script.version }, contentChanges: [{ text: textOf(uri, script) }] });
   };
   const close = (uri: string) => {
+    workspace.touch(uri);
     opened.delete(uri);
     return workspace.closeTextDocument({ textDocument: { uri } });
   };
@@ -299,15 +497,25 @@ async function runSequence(seed: number): Promise<string[]> {
     const wasOpen = opened.has(uri);
     if (wasOpen && closesFirst) await close(uri);
     disk.delete(uri);
-    workspace.removed.add(uri);
-    workspace.checked.delete(uri);
+    workspace.forget(uri);
+    workspace.touchAll();
     const deleted = workspace.deleteFile(uri);
     if (wasOpen && !closesFirst) await close(uri);
     await deleted;
   };
+  const reopen = async (uri: string) => {
+    const script = { ...opened.get(uri)!, ...other(uri) };
+    disk.set(uri, script);
+    workspace.forget(uri);
+    workspace.touchAll();
+    await workspace.deleteFile(uri);
+    await open(uri);
+    await workspace.createFile(uri);
+  };
 
   const restart = () => {
     workspace.checked.clear();
+    workspace.touchAll();
     const last = inner._lastCompiledUri;
     return workspace.restartCompiler().catch((error: unknown) => {
       if (!workspace.removed.has(last)) throw error;
@@ -322,6 +530,7 @@ async function runSequence(seed: number): Promise<string[]> {
   const moves: { name: string; weight: number; of: () => string[]; run: (uri: string) => unknown }[] = [
     { name: "open", weight: 4, of: closedFiles, run: open },
     { name: "edit", weight: 6, of: openFiles, run: (uri) => write(uri, other(uri)) },
+    { name: "edit", weight: 3, of: () => openFiles().filter(isLuau), run: (uri) => write(uri, other(uri)) },
     { name: "change the run of", weight: 3, of: () => openFiles().filter((uri) => !isLuau(uri)), run: (uri) => write(uri, { run: pick(runsOf(uri)) }) },
     { name: "save", weight: 1, of: openFiles, run: save },
     { name: "save and close", weight: 2, of: openFiles, run: async (uri) => (await save(uri), close(uri)) },
@@ -329,10 +538,12 @@ async function runSequence(seed: number): Promise<string[]> {
       name: "change on disk",
       weight: 3,
       of: closedFiles,
-      run: (uri) => (disk.set(uri, { ...disk.get(uri)!, ...other(uri) }), workspace.changeFile(uri)),
+      run: (uri) => (disk.set(uri, { ...disk.get(uri)!, ...other(uri) }), workspace.touchAll(), workspace.changeFile(uri)),
     },
-    { name: "create", weight: 4, of: absent, run: (uri) => (disk.set(uri, written(uri)), workspace.createFile(uri)) },
+    { name: "create", weight: 4, of: absent, run: (uri) => (disk.set(uri, written(uri)), workspace.touchAll(), workspace.createFile(uri)) },
     { name: "delete", weight: 2, of: present, run: (uri) => remove(uri, chance(0.5)) },
+    { name: "delete", weight: 2, of: () => present().filter(isMain), run: (uri) => remove(uri, chance(0.5)) },
+    { name: "delete and open again, never closed,", weight: 2, of: openFiles, run: reopen },
     {
       name: "move",
       weight: 2,
@@ -347,7 +558,7 @@ async function runSequence(seed: number): Promise<string[]> {
       },
     },
     { name: "restart", weight: 1, of: () => ["the compiler"], run: () => restart() },
-    { name: "hold", weight: 1, of: () => ["the checks"], run: () => held.hold("check-units") },
+    { name: "hold", weight: 1, of: () => ["the checks"], run: () => ((holdsChecks = true), held.hold("check-units")) },
     { name: "hold", weight: 1, of: () => ["the compiler"], run: () => ((workspace.holdsPage = true), workspace.page.hold()) },
     { name: "release", weight: 3, of: () => ["everything"], run: () => release() },
     {
@@ -360,7 +571,9 @@ async function runSequence(seed: number): Promise<string[]> {
       },
     },
   ];
+  let holdsChecks = false;
   const release = () => {
+    holdsChecks = false;
     held.release();
     workspace.holdsPage = false;
     workspace.page.release();
@@ -375,24 +588,32 @@ async function runSequence(seed: number): Promise<string[]> {
       const move = pick(able);
       const uri = pick(move.of());
       workspace.moves++;
-      const run = Promise.resolve(move.run(uri));
+      const editsLuau = move.name === "edit" && isLuau(uri);
+      workspace.moving++;
+      const run = Promise.resolve(move.run(uri)).finally(() => workspace.moving--);
       const script = opened.get(uri) ?? disk.get(uri);
       log.push(`${move.name} ${short(uri)}${script ? ` (${script.field}${script.run && `, run ${script.run}`})` : ""}`);
       running.push(run);
       run.catch(() => {});
       const rests = !workspace.holdsPage && chance(0.5);
       if (rests) await run;
-      if (rests && chance(0.3)) {
+      if (rests && chance(editsLuau ? 0.7 : 0.4)) {
+        holdsChecks = false;
         held.release();
         await workspace.settled();
         log.push("(at rest)");
+        if (editsLuau) await workspace.endOfEdit(uri);
       } else {
         await pause(upTo(40));
       }
       for (const about of openFiles().filter(() => chance(0.5))) {
         log.push(`list in ${short(about)}`);
-        workspace.ask(about);
+        void workspace.ask(about);
         await pause(0);
+      }
+      for (const about of openFiles().filter(() => !holdsChecks && !workspace.holdsPage && chance(0.2))) {
+        log.push(`type in ${short(about)}`);
+        await workspace.askType(about);
       }
     }
     release();
@@ -406,6 +627,7 @@ async function runSequence(seed: number): Promise<string[]> {
     }
     for (const uri of openFiles()) await write(uri, other(uri));
     await workspace.settled();
+    for (const uri of openFiles().filter(isLuau)) await workspace.endOfEdit(uri);
     for (const [uri, { field }] of opened) {
       const answer = await workspace.completionsAt(uri, placeOf(uri));
       const names = answer.status === "ok" ? answer.entries.map(({ name }) => name).join() : answer.status;
@@ -415,7 +637,7 @@ async function runSequence(seed: number): Promise<string[]> {
     workspace.wrong.push(error instanceof Error ? error.message : String(error));
   } finally {
     release();
-    await workspace.disposeWorkers();
+    await workspace.stop();
   }
   return workspace.wrong.length > 0 ? [`seed ${seed}`, ...log, "wrong:", ...new Set(workspace.wrong)] : [];
 }

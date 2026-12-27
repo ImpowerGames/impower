@@ -563,6 +563,37 @@ describe("keystroke compiles", () => {
     expect(workspace.compiles).toHaveLength(state === "running" ? 1 : 0);
   });
 
+  it("compile `main.sd` for a script of it that is deleted before its edit is compiled", async () => {
+    const workspace = new TestWorkspace();
+    workspace.answerCompiles = true;
+    const second = "file://proj/second.sd";
+    await open(workspace, second);
+    type(workspace, second);
+    await deleteFile(workspace, second);
+    await vi.advanceTimersByTimeAsync(DELAY * 3);
+    expect(workspace.compiles.map(({ uri }) => uri)).toEqual([MAIN]);
+    expect(workspace.program(MAIN)?.uri).toBe(MAIN);
+    expect(await workspace.compile(second, true)).toBeUndefined();
+    expect(workspace.compiles.map(({ uri }) => uri)).toEqual([MAIN, MAIN]);
+  });
+
+  it("compile `main.sd` when it is edited together with a script of it that is deleted before that", async () => {
+    const workspace = new TestWorkspace();
+    workspace.answerCompiles = true;
+    const second = "file://proj/second.sd";
+    await open(workspace, second);
+    await open(workspace, MAIN);
+    type(workspace, second);
+    type(workspace, MAIN);
+    await deleteFile(workspace, second);
+    await vi.advanceTimersByTimeAsync(DELAY * 3);
+    expect(workspace.compiles.map(({ uri, version }) => ({ uri, version }))).toEqual([{ uri: MAIN, version: 2 }]);
+    expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(2);
+    type(workspace, MAIN);
+    await vi.advanceTimersByTimeAsync(DELAY * 3);
+    expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(3);
+  });
+
   it("give the new program to a request that waits while its script is deleted and created again", async () => {
     const workspace = new TestWorkspace();
     workspace.answerCompiles = true;

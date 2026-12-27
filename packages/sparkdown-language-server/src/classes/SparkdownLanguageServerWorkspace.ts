@@ -41,7 +41,7 @@ import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { projectRootUri } from "@impower/sparkdown/src/compiler/syntax";
 import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import { hasLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
-import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
+import { isInProject, projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   findRunName,
   findRunPath,
@@ -175,7 +175,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._typeWarnings ??= new ProgramTypeWarnings((program) => this.programSources.get(program)));
   }
 
-  private readonly compiledSince = new WeakMap<CompileProgramResult, number>();
+  private _compiledSince?: WeakMap<CompileProgramResult, number>;
+
+  private get compiledSince(): WeakMap<CompileProgramResult, number> {
+    return (this._compiledSince ??= new WeakMap());
+  }
 
   private _checkedPrograms?: Map<string, { lastCheckMs: number }>;
 
@@ -256,13 +260,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected typesSource(uri: string): { entry: string; isCurrent: boolean } {
     const main = this.getMainScriptUri(uri);
-    let entry = main ?? this.compileEntryFor(uri);
-    const held = this.typesProgram(entry)?.scripts;
+    let entry = main && this.belongsToMain(uri) ? main : this.compileEntryFor(uri);
     if (isLuauFile(uri)) {
       const readers = this.standaloneRootsFor(uri);
       entry = readers.find((reader) => reader === main) ?? readers[0] ?? uri;
-    } else if (held && held[uri] === undefined) {
-      entry = uri;
     }
     return { entry, isCurrent: this.typesProgram(entry) !== undefined };
   }
@@ -273,8 +274,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected belongsToMain(uri: string): boolean {
     const main = this.getMainScriptUri(uri);
-    const program = main && this._programStates.get(main)?.program;
-    return main !== undefined && main !== uri && (!program || Object.hasOwn(program.scripts, uri));
+    return (
+      main !== undefined &&
+      main !== uri &&
+      isInProject(projectRootUri(main)!, uri, this.mainScriptFilename, (script) => this._watchedFiles.has(script))
+    );
   }
 
   protected typesProgram(entry: string): SparkProgram | undefined {
@@ -353,7 +357,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!this.typesProgram(uri)) {
       await running()?.catch(() => {});
     }
-    if (!this.typesProgram(uri)) {
+    if (!this.typesProgram(uri) && this.holdsScript(uri)) {
       await (running() ?? this.compileLuauDocument(uri));
     }
     return this.typesProgram(uri);
@@ -1476,7 +1480,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected override onAcceptedCompile(result: CompileProgramResult) {
-    this.typeWarnings.expect(result.program, result.typeCheck, this.compiledSince.get(result)!);
+    this.typeWarnings.expect(result.program, result.typeCheck, this.compiledSince.get(result) ?? performance.now());
     this.useBuiltinGlobalNames(result.builtinGlobalNames);
     this.useBuiltinTypeNames(result.builtinTypeNames);
   }
@@ -1939,6 +1943,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._documents.remove({ textDocument: { uri: file.uri } });
     this.typeWarnings.forget(file.uri);
     this.checkedPrograms.delete(file.uri);
+    this.luauDocumentDiagnostics.delete(file.uri);
     this.closeFastTier(file.uri);
     this.closedScripts.delete(file.uri);
     this._lastFormattedText.delete(file.uri);
@@ -2014,15 +2019,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const version = this._documentVersions.get(uri);
     for (const state of this._programStates.values()) {
       const read = state.program?.scripts?.[uri];
-      if (read !== undefined) {
+      if (read !== undefined && this.holdsScript(state.program!.uri)) {
         entries.set(state.program!.uri, read !== version);
       }
     }
-    if (entries.size === 0) {
-      const mainUri = this.getMainScriptUri(uri);
-      if (mainUri) {
-        entries.set(mainUri, false);
-      }
+    const mainUri = this.getMainScriptUri(uri);
+    if (mainUri && !entries.has(mainUri) && (entries.size === 0 || !this.typesProgram(mainUri))) {
+      return new Map([[mainUri, false], ...entries]);
     }
     return entries;
   }

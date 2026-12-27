@@ -139,7 +139,7 @@ export class CompileOrder {
     });
   }
 
-  answer(uri: string, answer: CompileAnswer): undefined {
+  answer(uri: string, answer: CompileAnswer): void {
     const callbacks = this.waiting.get(uri);
     this.waiting.delete(uri);
     callbacks?.forEach((callback) => callback(answer));
