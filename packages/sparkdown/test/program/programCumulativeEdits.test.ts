@@ -14,7 +14,7 @@ import {
 } from "./functionScreenplay";
 import { LOGIC_INSERTS, logicScreenplay } from "./logicScreenplay";
 import { describeRoot, MAIN_URI, programCompiler, rootChunks } from "./programHarness";
-import { programStatements, uniqueKeys, untouchedChunks } from "./programStatements";
+import { programStatements, type TextEdit, uniqueKeys, untouchedChunks } from "./programStatements";
 
 const silence = () => {
   const { warn, error } = console;
@@ -114,12 +114,6 @@ function firstDifference(incremental: Surface, cold: Surface, field: keyof Surfa
 
 const keysOf = (c: SparkdownCompiler) => uniqueKeys(programStatements(c));
 
-interface Edit {
-  offset: number;
-  end: number;
-  insert: string;
-}
-
 function cumulativeSession(text: string) {
   const c = programCompiler({ [MAIN_URI]: text });
   c.compile();
@@ -129,7 +123,7 @@ function cumulativeSession(text: string) {
   let chunked = 0;
   let checked = 0;
   let previousChunked = true;
-  const update = ({ offset, end, insert }: Edit) => {
+  const update = ({ offset, end, insert }: TextEdit) => {
     version += 1;
     c.compiler.updateDocument({
       textDocument: { uri: MAIN_URI, version },
@@ -150,7 +144,7 @@ function cumulativeSession(text: string) {
     get checked() {
       return checked;
     },
-    edit(n: number, edit: Edit, deleted: number): boolean {
+    edit(n: number, edit: TextEdit, deleted: number): boolean {
       const label = `#${n} insert=${JSON.stringify(edit.insert)} del=${deleted} @${edit.offset}`;
       const current = c.compiler.chunkStore?.current;
       const before = new Set(current ? rootChunks(current) : []);
@@ -165,7 +159,7 @@ function cumulativeSession(text: string) {
         return false;
       }
       const untouched = incremental.chunks
-        ? untouchedChunks(c.compiler, edit.offset, edit.offset + edit.insert.length, keysBefore)
+        ? untouchedChunks(c.compiler, edit, keysBefore)
         : [];
       const statements = programStatements(c.compiler);
       keysBefore = uniqueKeys(statements);
@@ -194,7 +188,7 @@ function cumulativeSession(text: string) {
       previousChunked = !!incremental.chunks;
       return !!incremental.chunks;
     },
-    editAndTakeBack(edit: Edit): void {
+    editAndTakeBack(edit: TextEdit): void {
       const taken = text.slice(edit.offset, edit.end);
       update(edit);
       c.compile();
@@ -212,7 +206,7 @@ const SCREENPLAYS = [
     name: "function",
     text: () => functionScreenplay(3),
     inserts: FUNCTION_INSERTS,
-    seeds: [12345, 99991, 1, 3, 4, 6, 10, 12],
+    seeds: [12345, 99991, 1, 3, 4, 6, 10, 11, 12],
   },
   { name: "capture", text: () => captureScreenplay(3), inserts: CAPTURE_INSERTS, seeds: [2, 7] },
   { name: "flow", text: () => flowScreenplay(3), inserts: FLOW_INSERTS, seeds: [3] },

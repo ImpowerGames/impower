@@ -506,7 +506,7 @@ end
 define character.ADA {
   name = "ADA"
 }
-layout dialogue {
+replace layout dialogue {
   bare { image }
   dialogue #clear { text }
 }
@@ -514,7 +514,7 @@ layout board { bare { image } }
 layout holder { bare { image } }
 scene start
   [[open board]] [[show bare SEAL]] ADA: First.
-  [[close dialogue]] [[open holder]] ADA: Second.
+  [[close textbox]] [[open holder]] ADA: Second.
   ADA: Third.
 end
 `,

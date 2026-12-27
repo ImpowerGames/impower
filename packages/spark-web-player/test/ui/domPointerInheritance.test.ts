@@ -166,7 +166,7 @@ layout hud {
   }
 }
 scene start
-  [[open main]] [[open dialogue]] [[open hud]] ALICE: Hello.
+  [[open main]] [[open textbox to dialogue]] [[open hud]] ALICE: Hello.
 end
 `;
     const { h } = await renderHarness(source, { autoOpenAll: false, flow: "start" });

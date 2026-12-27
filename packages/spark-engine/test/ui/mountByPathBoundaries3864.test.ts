@@ -214,8 +214,8 @@ describe("a checkpoint that names a layout the script no longer has (I-3864)", (
     const saved = (await start(MENU + PAUSE + scene("[[open pause]] Hello."))).game.save();
     const h = await connected(MENU + more + scene("Hello."), { beforeConnect: (game) => game.load(saved) });
     expect(keys(h)).toEqual([]);
-    expect(frames(h)).toEqual(["textbox"]);
-    expect([...ui(h)._mountedLayouts.keys()]).toEqual(["main", "textbox/action"]);
+    expect(frames(h)).toEqual([]);
+    expect([...ui(h)._mountedLayouts.keys()]).toEqual(["main", "textbox", "textbox/action"]);
   });
 });
 

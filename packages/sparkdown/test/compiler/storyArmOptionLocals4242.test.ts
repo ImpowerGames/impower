@@ -31,7 +31,6 @@ const ARMS: [name: string, around: Around, inIf?: Around][] = [
 interface Menu {
   name: string;
   held: string[];
-  isQuietBelow?: boolean;
   top?: string[];
   above?: string[];
   beside?: string[];
@@ -42,7 +41,7 @@ const READ = "{tostring(a)} {tostring(b)}";
 
 const MENUS: Menu[] = [
   { name: "an option's text and body", held: ["& local a = 1", `+ Held ${READ}`, `  Picked ${READ}.`, `  Again ${READ}.`] },
-  { name: "a closure in an option's body", isQuietBelow: true, held: ["& local a = 1", "+ Held", "  & local f = function() a = a + 1; return a end", `  Picked {f()} ${READ}.`] },
+  { name: "a closure in an option's body", held: ["& local a = 1", "+ Held", "  & local f = function() a = a + 1; return a end", `  Picked {f()} ${READ}.`] },
   { name: "a condition around an option", held: ["& local a = 1", "if a == 1 then", `  + Held ${READ}`, `    Picked ${READ}.`, "end", "if a == 5 then", "  + Hidden", "    Hidden.", "end"] },
   { name: "two options", held: ["& local a = 1", `+ Held ${READ}`, `  Picked ${READ}.`, `+ More ${READ}`, `  Took ${READ}.`] },
   { name: "a local in an option's body", held: ["+ Held", "  & local a = 1", `  Picked ${READ}.`, `+ More ${READ}`, `  Took ${READ}.`] },
@@ -115,7 +114,7 @@ describe("an option in a story alternator's arm that declares a local (I-4242)",
 
   test.each(MENUS.map((menu) => [menu.name, menu] as const))("is checked as in an `if`: %s", async (_name, menu) => {
     const nothing: (typeof SHADOWS)[number] = ["nothing has the name", [], []];
-    const asIf = async (around: Around) => (await checkedNames(scriptOf(menu, nothing, around))).filter((line) => !menu.isQuietBelow || !line.startsWith("After "));
+    const asIf = (around: Around) => checkedNames(scriptOf(menu, nothing, around));
     const inIf = await asIf(IF);
     for (const [name, around, alike] of ARMS) {
       const expected = alike ? await asIf(alike) : inIf;

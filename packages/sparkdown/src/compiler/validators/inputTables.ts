@@ -59,6 +59,13 @@ export const WRITTEN_TARGET: InputTable<string, boolean> = {
   input: (target, inputs) => inputs.factKeys?.("write-targets").has(target) ?? false,
 };
 
+export const lineTargetKey = (target: string): string => `@${target}`;
+
+export const LINE_TARGET: InputTable<string, boolean> = {
+  name: "lineTarget",
+  input: (target, inputs) => inputs.factKeys?.("write-targets").has(lineTargetKey(target)) ?? false,
+};
+
 export const CONFIGURED_DEFINITIONS: InputTable<DefinitionsPart, any> = {
   name: "configuredDefinitions",
   input: (part, inputs) => own(inputs.definitions, part),

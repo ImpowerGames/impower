@@ -68,7 +68,7 @@ describe("a stream written in a screen's body (#2900)", () => {
     const h = await play(SCREEN_BODY);
     expect(h.entries()).toEqual([]);
     expect(h.holds()).toBe(false);
-    expect(h.mounted()).toEqual(["phone", "dialogue"]);
+    expect(h.mounted()).toEqual(["phone", "textbox", "dialogue"]);
     expect(h.shown("dialogue")).toBe("hello");
   });
 

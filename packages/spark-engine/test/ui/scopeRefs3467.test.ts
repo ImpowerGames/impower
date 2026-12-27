@@ -625,7 +625,7 @@ component thread(who) {
   }
 }
 
-layout dialogue {
+replace layout dialogue {
   thread(person)
   if shows then
     card(person)

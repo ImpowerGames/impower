@@ -21,11 +21,11 @@ replace layout main {
   }
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue in menu {
   text
 }
 
-replace screen textbox {
+replace screen menu {
   slot
 }
 

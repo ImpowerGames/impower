@@ -416,7 +416,7 @@ describe("keys pick and focus options in both modes (#1990)", () => {
 });
 
 describe("with textbox and textstream both open (#1990)", () => {
-  test("the page holds every line and no box opens, and a pick on the page continues the story", async () => {
+  test("the page holds every line and the box behind it stays empty, and a pick on the page continues the story", async () => {
     const h = createHarness(`${OPEN_BOTH}\n${ASSETS}\n${STORY}`, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -427,8 +427,8 @@ describe("with textbox and textstream both open (#1990)", () => {
     const writes = flattenMessages(h.messages).filter(
       (m: any) => m.method === "ui/write-text",
     );
-    expect(writes.some((m: any) => m.params.target === "dialogue")).toBe(false);
-    expect(h.game.module.ui.findIds("textbox")).toEqual([]);
+    expect(writes.some((m: any) => m.params.target === "dialogue" && m.params.instructions.length > 0)).toBe(false);
+    expect(h.game.module.ui.findIds("textbox")).toHaveLength(1);
     const dialogueEntries = created(h, "textstreamdialogue");
     expect(dialogueEntries.length).toBeGreaterThanOrEqual(4);
     const options = created(h, "textstreamoption");
