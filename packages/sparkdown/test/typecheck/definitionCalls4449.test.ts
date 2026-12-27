@@ -270,6 +270,24 @@ describe("what `new` is given gets one warning", () => {
     expect(await reports(definitions + MADE)).toEqual(byDefault);
   });
 
+  test("for a table where the `init` wants text", async () => {
+    const made = inScene('& local a = new hero { size = "x", nope = 1 }', "{a.size}");
+    expect(await reports(STRICT + plain(...INIT) + made)).toEqual([wrong('{ size = "x", nope = 1 }', "string", "{ nope: number, size: string }")]);
+    expect(await reports(plain(...INIT) + made)).toEqual([]);
+  });
+
+  test("for a list with a gap, which only a kind without an `init` is told about", async () => {
+    const given = "{ layers = { [2] = { x = 1 } } }";
+    const made = inScene(`& local a = new shadow ${given}`, "{a.layers}");
+    const init = (type: string) => lines("override shadow {", `  declare init = function(self, given: ${type}) end`, "}");
+    const gap = "2: The numbers of a list must run from 1 without a gap.";
+    for (const mode of [STRICT, ""]) {
+      expect(await reports(mode + made)).toEqual([gap]);
+      expect(await reports(mode + init("any") + made)).toEqual([]);
+    }
+    expect(await reports(STRICT + init("string") + made)).toEqual([expect.stringContaining(`${given}: Expected this to be 'string'`)]);
+  });
+
   test("and is not held to the only `init` where a `replace` takes it away", async () => {
     const definitions = plain() + lines("define hero.bob {", "  declare init = function(self, name: string) end", "}", "replace hero.bob {}");
     const made = inScene("& local a = new hero.bob(5)", "{a.size}");
