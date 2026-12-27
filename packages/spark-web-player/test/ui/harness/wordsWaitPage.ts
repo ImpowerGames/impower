@@ -380,6 +380,31 @@ async function advance(before: string, ms: number, clicks: readonly number[] = [
   return { seen, told: told.map((each) => ({ ...each, at: each.at - start })), start };
 }
 
+const answersWhileHidden = async (ms: number): Promise<number> => {
+  await settle();
+  told = [];
+  const timeline = document.timeline;
+  const painted = timeline.currentTime;
+  const request = window.requestAnimationFrame.bind(window);
+  const frames: FrameRequestCallback[] = [];
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  Object.defineProperty(timeline, "currentTime", { configurable: true, get: () => painted });
+  window.requestAnimationFrame = (callback) => frames.push(callback);
+  spend(ms);
+  click();
+  for (const until = performance.now() + 600; performance.now() < until; ) {
+    game._coordinator.onUpdate({ deltaMS: 16 });
+    await flush();
+    await new Promise((resolve) => setTimeout(resolve, 16));
+  }
+  const answers = told.filter(({ method }) => method === "answer").length;
+  Reflect.deleteProperty(document, "hidden");
+  Reflect.deleteProperty(timeline, "currentTime");
+  window.requestAnimationFrame = request;
+  frames.forEach((callback) => request(callback));
+  return answers;
+};
+
 const leave = (): void => game.clickedToContinue();
 
 const textIn = (selector: string): string => letters(selector).text;
@@ -393,6 +418,7 @@ const text = (): string => letters(".box .dialogue, .box .action").text;
   follow,
   soundsFrom,
   askAloneWhileGrowing,
+  answersWhileHidden,
   breakWith,
   giveBack,
   lateStarts: () => lateStarts,

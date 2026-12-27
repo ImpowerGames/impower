@@ -3530,7 +3530,7 @@ export default class UIManager extends Manager {
     }
     const shown = this.getDisplayTime(params.time);
     const painted = this.documentNow();
-    const missed = this.preciseNow(painted) - painted;
+    const missed = this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
     if (!Number.isFinite(now) || shown == null || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }

@@ -320,6 +320,13 @@ describe("in Chromium, a line whose start the page tells late, badly or not at a
     expect(played.seen[typed - 1]!.at, told).toBeLessThan(heard + 28);
   }, 120_000);
 
+  test("a line that comes while the page is hidden and paints no frame gets its answer at once", async () => {
+    await onPage(async (page) => {
+      await boot(page, SOURCE({ line: FADES + LONG }));
+      expect(await page.evaluate(() => (window as any).wordsProbe.answersWhileHidden(1200))).toBe(1);
+    });
+  }, 120_000);
+
   test("a refused answer starts the words with the line", async () => {
     await settles(SHORT, { fault: { refuse: true } });
   }, 120_000);
