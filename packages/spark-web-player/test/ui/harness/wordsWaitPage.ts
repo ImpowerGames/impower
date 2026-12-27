@@ -1,5 +1,5 @@
 import AudioPlayer from "../../../../spark-dom/src/classes/AudioPlayer";
-import { assetFiles } from "./playerBoot";
+import { assetFiles, flush } from "./playerBoot";
 import { boot as bootPage, click, holdLines, letGo, loadSave, player, rest, save, step, stepBack } from "./pictureOpacityPage";
 
 export interface Shown {
@@ -26,6 +26,7 @@ export interface Fault {
   busy?: number;
   pause?: number;
   late?: number;
+  stall?: number;
   keep?: boolean;
 }
 
@@ -226,8 +227,11 @@ const places = (selector: string): Place[] =>
     return { words, width, height, left, shown: shownOf(el) };
   });
 
+const bendLeft = (): number =>
+  Math.max(0, ...(player().ui.morphs?.layersIn(document.getElementById("game-ui")!) ?? []).map((layer: { changeLeft(): number }) => layer.changeLeft()));
+
 export interface Followed {
-  seen: { at: number; places: Place[] }[];
+  seen: { at: number; places: Place[]; bends: number }[];
   told: Told[];
   heard: number[];
   start: number;
@@ -250,15 +254,40 @@ const STILL_MS = 300;
 
 const STILL_FRAMES = 12;
 
-const settle = () => rest(12 + Math.ceil(latency / 16));
+const comes = (animation: Animation): boolean =>
+  animation.playState === "running" && Number(animation.currentTime) < Number(animation.effect?.getTiming().delay ?? 0);
+
+const lineShows = (): boolean =>
+  !player().ui.batchWaiting && !document.getElementById("game-ui")!.getAnimations({ subtree: true }).some(comes);
+
+const settle = async () => {
+  await rest(12 + Math.ceil(latency / 16));
+  for (const until = performance.now() + 30_000; !lineShows(); ) {
+    if (performance.now() > until) {
+      throw new Error("the line before is not on screen");
+    }
+    await step(16);
+  }
+};
+
+const press = async () => {
+  if (!fault.stall) {
+    click();
+    return;
+  }
+  spend(fault.stall);
+  click();
+  game._coordinator.onUpdate({ deltaMS: 16 });
+  await flush(30);
+};
 
 async function follow(selector: string, ms: number, pause?: { at: number; ms: number }): Promise<Followed> {
   await settle();
   told = [];
   speaker = playerOver(1).player;
-  click();
   const start = performance.now();
-  const seen = [{ at: 0, places: places(selector) }];
+  const seen = [{ at: 0, places: places(selector), bends: 0 }];
+  await press();
   let paused: "no" | "yes" | "over" = pause ? "no" : "over";
   let still = { at: start, places: JSON.stringify(seen[0]!.places) };
   const done = () => {
@@ -279,7 +308,7 @@ async function follow(selector: string, ms: number, pause?: { at: number; ms: nu
     } else {
       await step(16);
     }
-    seen.push({ at: performance.now() - start, places: places(selector) });
+    seen.push({ at: performance.now() - start, places: places(selector), bends: bendLeft() });
     const now = JSON.stringify(seen.at(-1)!.places);
     still = now === still.places ? still : { at: performance.now(), places: now };
   }
@@ -334,7 +363,7 @@ async function watch(before: string, ms: number, clicks: readonly number[] = [],
   while (performance.now() - start < ms && !typed()) {
     if (left.length > 0 && performance.now() - start >= left[0]!) {
       left.shift();
-      click();
+      await press();
     }
     const now = await step(Math.max(1, performance.now() - previous));
     previous = now;

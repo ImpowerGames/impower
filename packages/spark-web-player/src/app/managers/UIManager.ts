@@ -3529,7 +3529,9 @@ export default class UIManager extends Manager {
       return 0;
     }
     const shown = this.getDisplayTime(params.time);
-    if (!Number.isFinite(now) || shown == null || shown - now > COMMIT_WAIT_LIMIT_MS) {
+    const painted = this.documentNow();
+    const missed = this.preciseNow(painted) - painted;
+    if (!Number.isFinite(now) || shown == null || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
     let first = ops.some((op) => StartWordsMessage.type.isRequest(op as RequestMessage) || (op as RequestMessage<string, WriteImageParams>).params?.startsWithLine)

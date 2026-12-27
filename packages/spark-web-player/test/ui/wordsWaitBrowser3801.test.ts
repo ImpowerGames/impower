@@ -11,6 +11,7 @@ import {
   FADES,
   heardAt,
   LAYOUTS,
+  lineAt,
   LONG,
   onPage,
   openWordsPage,
@@ -299,6 +300,24 @@ describe("in Chromium, a line whose start the page tells late, badly or not at a
       expect(typedAt(played) - settled, told).toBeLessThanOrEqual(2);
       expect(beeps(played), told).toHaveLength(1);
     });
+  }, 120_000);
+
+  test.each([
+    ["a box that resizes", LONG],
+    ["a box that keeps its size", SHORT],
+  ])("beside %s the line shows, types and sounds together where the page was busy just before the line came", async (_, text) => {
+    const { played, told } = await settles(text, { fault: { stall: 1200 } });
+    const pictured = played.seen.findIndex(({ portraits }) => portraits.some(({ picture, shown }) => picture === "mia" && shown > 0));
+    const typed = typedAt(played);
+    const heard = heardAt(played, 40);
+    expect(played.seen[changed(played)]!.at, told).toBeGreaterThan(lineAt(played, 40) - 17);
+    expect(played.seen[changed(played)]!.at, told).toBeLessThan(lineAt(played, 40) + 600);
+    expect(pictured - changed(played), told).toBeLessThanOrEqual(2);
+    expect(played.seen[pictured]!.portraits.find(({ picture }) => picture === "mia")!.shown, told).toBeLessThan(0.3);
+    expect(played.seen.findIndex(({ name }) => name === "MIA") - changed(played), told).toBeLessThanOrEqual(2);
+    expect(typed - (text === LONG ? resizedAt(played) : changed(played)), told).toBeLessThanOrEqual(2);
+    expect(played.seen[typed]!.at, told).toBeGreaterThan(heard - 28);
+    expect(played.seen[typed - 1]!.at, told).toBeLessThan(heard + 28);
   }, 120_000);
 
   test("a refused answer starts the words with the line", async () => {

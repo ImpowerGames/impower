@@ -184,4 +184,7 @@ export const beeps = ({ told }: Played) => told.filter(({ method, params }) => m
 
 export const heardAt = (played: Played, latency: number) => beeps(played)[0]!.params.time + latency - played.start;
 
+export const lineAt = ({ told, start }: Pick<Played, "told" | "start">, latency: number) =>
+  told.find(({ method, params }) => method === "ui/write-text" && params.time != null)!.params.time + latency - start;
+
 export const wholeOf = (text: string) => text.replace(/ /g, "").length;

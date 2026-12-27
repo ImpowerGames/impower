@@ -7,6 +7,7 @@ import {
   changed,
   fadedAt,
   FADES,
+  lineAt,
   LONG,
   onPage,
   openWordsPage,
@@ -529,6 +530,31 @@ end
     expect(appears, told).toBeGreaterThan(0);
     expect(at(typed) - at(appears), told).toBeGreaterThan(280);
     expect(at(typed - 1) - at(appears), told).toBeLessThan(360);
+    expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
+    expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
+  }, 120_000);
+
+  test.each([
+    [0, 0],
+    [1200, 0],
+    [1200, 250],
+  ])("a line that turns the text box's slot to a layout that grows, and bends the box's picture, bends it in step and types after both where the page was busy for %i ms just before (%i ms of sound delay)", async (stall, latency) => {
+    const shape = `image = "ui_box:shape.speech"
+  (@showing(dialogue)) { image = "ui_box:shape.action" }`;
+    const words = `transition = "width 0.2s linear"
+  (@initial) { width = "60px" }`;
+    const followed = await follow(BOX({ shape, words }), latency, undefined, { stall }, ".dialogue", { ui_box: UI_BOX });
+    const { told, typed, appears, moves, heard, at } = read(followed, latency);
+    const whole = followed.seen.at(-1)!.places[0]!.width;
+    const resizing = moves.slice(1, -1).map((i) => followed.seen[i]!);
+    const apart = resizing.map(({ places, bends }) => Math.round(bends - (200 * (whole - places[0]!.width)) / (whole * (1 - 60 / 280))));
+    expect(apart.length, told).toBeGreaterThan(0);
+    expect(Math.min(...apart), JSON.stringify(apart) + told).toBeGreaterThan(80);
+    expect(Math.max(...apart), JSON.stringify(apart) + told).toBeLessThan(160);
+    expect(at(appears), told).toBeGreaterThan(lineAt(followed, latency) - 17);
+    expect(at(appears), told).toBeLessThan(lineAt(followed, latency) + 600);
+    expect(at(typed) - at(moves.at(-1)!), told).toBeGreaterThan(60);
+    expect(at(typed - 1) - at(moves.at(-1)!), told).toBeLessThan(160);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
