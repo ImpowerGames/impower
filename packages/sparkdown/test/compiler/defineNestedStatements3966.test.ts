@@ -545,7 +545,7 @@ test("a field without its `=` and a statement beside it are each reported once",
   expect(plain).toEqual([0, 2]);
 });
 
-test.each(["define style.other", "layout other", "screen other", "component other"])(
+test.each(["define style.other", "layout other", "component other"])(
   "a definition in a nested block gets the report it gets at the top of the body: %s",
   (opening) => {
     for (const kind of CONFIG_KINDS) {
@@ -559,7 +559,7 @@ test.each(["define style.other", "layout other", "screen other", "component othe
 );
 
 describe("a declaration written inside a configuration definition gets one report", () => {
-  const OPENINGS = [["define style.other", "style"], ["layout other", "layout"], ["screen other", "screen"], ["component other", "component"]];
+  const OPENINGS = [["define style.other", "style"], ["layout other", "layout"], ["component other", "component"]];
   const HEADERS = ["define style.mine", "override style", "override style.mine", "replace style.mine", "define animation.mine", "override animation"];
   const PLACES: [string, string[], string[], string?][] = [
     ["at the top of the body", [], []],

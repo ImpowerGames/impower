@@ -119,7 +119,7 @@ end
   return { requested: due.size, played, motionEndedAt, continuedAt, firstLetterAt };
 }
 
-describe("in play, a screen line's `wait` holds until the motion it plays has ended (I-2909)", () => {
+describe("in play, a layout line's `wait` holds until the motion it plays has ended (I-2909)", () => {
   test.each([
     ["[[open menu to settings using fade over 2s wait]]", ["pause"], 2000],
     ["[[open menu to settings using fade over 2s wait]]", [], 2000],
@@ -173,7 +173,7 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
     expect(arriving!.answeredAt).toBeGreaterThanOrEqual(arriving!.sentAt + 2000);
   });
 
-  test("a textless screen line with `wait` closes a text box that opened by itself", async () => {
+  test("a textless layout line with `wait` closes a text box that opened by itself", async () => {
     const h = createHarness(`layout note {
   paper {
     note {

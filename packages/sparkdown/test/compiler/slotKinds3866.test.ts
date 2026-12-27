@@ -119,11 +119,6 @@ ${LISTS("page", "dialogue")}`;
     expect(reports(story(initial))).toEqual(expected);
   });
 
-  test("nothing is reported for a listed layout that joins a screen, which opens there", () => {
-    const text = story(`"page"`).replace("layout page {", "layout page in frame {");
-    expect(reports(`${text}\nscreen frame {\n  slot\n}\n`)).toEqual([]);
-  });
-
   test("a parenthetical written to it is off screen, as the layout stays closed", () => {
     const text = (list: string) =>
       story(`"page"`)

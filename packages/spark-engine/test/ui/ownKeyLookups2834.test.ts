@@ -132,7 +132,6 @@ describe.each(NAMES)("a layout named %s (I-2834)", (name) => {
     await ui.openLayout(name);
     await flushMicrotasks(10);
     expect(ui._mountedLayouts.has(name)).toBe(false);
-    expect(ui.isScreen(name)).toBe(false);
     ui.applyLayoutInstructions([{ control: "open", name }], true);
     await flushMicrotasks(10);
     expect((ui.state.layout ?? []).map((open: any) => open.path.at(-1))).not.toContain(name);

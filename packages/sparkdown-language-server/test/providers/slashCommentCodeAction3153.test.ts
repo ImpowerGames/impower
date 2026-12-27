@@ -110,7 +110,7 @@ const IN_A_SCRIPT: Row[] = [
 ];
 
 const IN_AN_INTERFACE_BODY: Row[] = [
-  ...["layout", "component", "screen"].map((keyword) => ({
+  ...["layout", "component"].map((keyword) => ({
     name: `a comment on its own line in a ${keyword} body`,
     text: inBody(keyword, "// note", 'text "Hi"'),
   })),

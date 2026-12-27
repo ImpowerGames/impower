@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`screen > hide then show screen toggles hidden attribute 1`] = `
+exports[`layout elements > hide then show an element toggles hidden attribute 1`] = `
 [
   {
     "kind": "notification",
@@ -53,7 +53,7 @@ exports[`screen > hide then show screen toggles hidden attribute 1`] = `
 ]
 `;
 
-exports[`screen > screen tree construction (full ui/create stream at connect) 1`] = `
+exports[`layout elements > layout tree construction (full ui/create stream at connect) 1`] = `
 [
   {
     "kind": "notification",

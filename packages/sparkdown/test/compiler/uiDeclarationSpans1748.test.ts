@@ -57,8 +57,6 @@ const SOURCE = [
   '    { scale = "1.1" }',
   "  }",
   "}",
-  "screen menu {",
-  "}",
   "layout main {",
   "  box",
   "}",
@@ -88,7 +86,6 @@ describe("the spans the compiler records for top-level UI declarations", () => {
     ["a framing", "define framing.sofa {", 3],
     ["a morph", "define morph.blink {", 3],
     ["an animation", "define animation.pulse {", 5],
-    ["a screen", "screen menu {", 1],
     ["a layout", "layout main {", 2],
     ["a component", "component divider_line {", 2],
   ] as const)("records %s from its header through its last line", (_name, header, length) => {

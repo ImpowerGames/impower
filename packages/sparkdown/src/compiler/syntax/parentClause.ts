@@ -11,15 +11,14 @@ const PARENT_CLAUSE = "[as PARENT] ";
 
 export const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
   LuauDefine: `KIND.NAME ${PARENT_CLAUSE}{`,
-  LuauLayout: `NAME [in SCREEN] ${PARENT_CLAUSE}{`,
-  LuauScreen: "NAME {",
+  LuauLayout: "NAME {",
   LuauComponent: `NAME[(PARAMETERS)] ${PARENT_CLAUSE}{`,
 };
 
-const KEYWORD_HEADERS: SparkdownNodeName[] = ["LuauLayoutNameAndInheritance", "LuauComponentNameAndInheritance"];
-
 const headerWithParent = (declaration: LinkedNode): LinkedNode | null =>
-  ownKeywordNode(declaration) ? (getDescendent(KEYWORD_HEADERS, declaration) ?? null) : defineHeader(declaration);
+  ownKeywordNode(declaration)
+    ? (getDescendent("LuauComponentNameAndInheritance", declaration) ?? null)
+    : defineHeader(declaration);
 
 export const headerParentNode = ((declaration: LinkedNode): LinkedNode | null => {
   const header = headerWithParent(declaration);
@@ -58,8 +57,7 @@ export function parentWordWithoutName(
   if (!word) return null;
   const next = firstTokenFrom(declaration, word.to);
   if (!next || next.from >= lineTo) return word;
-  const text = read(next.from, next.to);
-  return text === "{" || (declaration.name === "LuauLayout" && text === "in") ? word : null;
+  return read(next.from, next.to) === "{" ? word : null;
 }
 
 export function missingParentMessage(declaration: SyntaxNodeLike, keyword: string): string {

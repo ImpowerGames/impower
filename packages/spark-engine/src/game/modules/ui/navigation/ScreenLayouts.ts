@@ -72,12 +72,10 @@ export class ScreenLayouts {
   }
 
   openInitial(names: readonly string[], settle: boolean, mode: StartingDisplayMode): Promise<void> | undefined {
-    const { store, catalog, layouts, navigator } = this._parts;
+    const { store, layouts, navigator } = this._parts;
     store.state.layout ??= [];
     store.state.displayMode = mode;
-    const closed = names.filter(
-      (name) => !catalog.tree.isScreen(name) && (!MANAGED_LAYOUTS.has(name) || !layouts.has(name)),
-    );
+    const closed = names.filter((name) => !MANAGED_LAYOUTS.has(name) || !layouts.has(name));
     return closed.length > 0
       ? navigator.applyLayoutInstructions(
           closed.map((name) => ({ control: LayoutVerb.open, name })),
@@ -104,7 +102,7 @@ export class ScreenLayouts {
       let remounted = false;
       const mount = (path: LayoutPath) => {
         build.watched(() => {
-          const [root] = mounts.mount(path).filter(({ frame }) => !frame);
+          const [root] = mounts.mount(path);
           if (root) {
             this._port.hideUnwritten(root.element);
           }

@@ -57,7 +57,7 @@ const span = (played: any[]): number =>
 
 type Line = "open menu" | "close menu" | "open menu to inventory";
 
-async function screen(line: Line, effect: string, styled = false) {
+async function layoutLine(line: Line, effect: string, styled = false) {
   const h = createHarness(`${styled ? PRESENCE_STYLE : ""}${DECLARATIONS}`, 0, { reactive: true, autoOpenAll: false });
   await h.ready;
   h.jumpToFlow("start");
@@ -110,7 +110,7 @@ async function picture(directive: string, prefix = "") {
   return { beat, played };
 }
 
-describe("`wait` holds exactly as long as what a screen line plays (I-2882)", () => {
+describe("`wait` holds exactly as long as what a layout line plays (I-2882)", () => {
   it.each<[Line, string]>([
     ["close menu", "using mixed over 2s"],
     ["open menu to inventory", "using mixed over 2s"],
@@ -122,7 +122,7 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
     ["open menu", ""],
     ["close menu", ""],
   ])("`[[%s %s wait]]`", async (line, effect) => {
-    const { beat, played } = await screen(line, effect);
+    const { beat, played } = await layoutLine(line, effect);
     expect(held(beat)).toBe(span(played));
   });
 
@@ -131,14 +131,14 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
     ["open menu", "using only_out", 6],
     ["close menu", "using only_in", 4],
   ] as const)("`[[%s %s wait]]` holds for both halves of the transition (I-2885)", async (line, effect, whole) => {
-    const { beat } = await screen(line, effect);
+    const { beat } = await layoutLine(line, effect);
     expect(held(beat)).toBe(whole);
   });
 
   it.each(["open menu", "close menu"] as const)(
     "`[[%s wait]]` with presence styles plays no default animation and holds for none",
     async (line) => {
-      const { beat, played } = await screen(line, "", true);
+      const { beat, played } = await layoutLine(line, "", true);
       expect(played.map((a) => a.$name)).not.toContain("show");
       expect(played.map((a) => a.$name)).not.toContain("hide");
       expect(held(beat)).toBe(0);
@@ -147,7 +147,7 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
   );
 
   it("`[[open menu to inventory wait]]` arrives by inventory's presence styles, and the layout it leaves, which has none, by the built-in hide", async () => {
-    const { beat, played } = await screen("open menu to inventory", "", true);
+    const { beat, played } = await layoutLine("open menu to inventory", "", true);
     expect(played.map((a) => a.$name)).not.toContain("show");
     expect(played.map((a) => a.$name)).toContain("hide");
     expect(held(beat)).toBe(1.25);
@@ -157,7 +157,7 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
   it.each(["using mixed over 2s", "using only_in", "with late_out"])(
     "`[[open menu to inventory %s wait]]` with presence styles holds for what it plays",
     async (effect) => {
-      const { beat, played } = await screen("open menu to inventory", effect, true);
+      const { beat, played } = await layoutLine("open menu to inventory", effect, true);
       expect(played.length).toBeGreaterThan(0);
       expect(held(beat)).toBe(span(played));
     },

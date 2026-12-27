@@ -104,30 +104,6 @@ ${SCENE}`),
     ]);
   });
 
-  it("warns in a screen's body when two of its layouts would share the element", () => {
-    expect(
-      warningsIn(`screen inbox {
-  dialogue #variant=receive { text }
-  slot
-}
-
-layout phone in inbox {
-  decoration
-}
-
-layout radio in inbox {
-  dial
-}
-${SCENE}`),
-    ).toEqual([
-      {
-        marked: "#variant=receive",
-        message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
-      },
-    ]);
-  });
-
   it("does not count an element given to a component with no slot, which is never shown", () => {
     expect(
       warningsIn(`component frame {

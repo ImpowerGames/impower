@@ -29,7 +29,6 @@ export interface LowerContext {
   filePath?: string;
   chunkFrom?: number;
   sparkleOwner?: string;
-  sparkleInScreen?: boolean;
   sparkleSlots?: SlotOwner;
   sparkleTemplateOwner?: string;
   config?: CompilationConfig;

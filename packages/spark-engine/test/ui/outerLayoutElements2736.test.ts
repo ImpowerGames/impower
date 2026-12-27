@@ -93,19 +93,6 @@ async function drive(h: Harness, instant: boolean) {
   await flushMicrotasks();
 }
 
-const WITHOUT_SLOT = `screen bare {
-  banner { text "Banner" }
-}
-
-layout alone in bare {
-  alone_page { text "Alone" }
-}
-
-scene start
-  [[open alone]] One.
-end
-`;
-
 async function started(source = SOURCE) {
   const h = createHarness(source, 0, { reactive: true, autoOpenAll: false });
   await h.ready;
@@ -113,9 +100,9 @@ async function started(source = SOURCE) {
   return h;
 }
 
-describe("a screen's own elements stay while any of its layouts is open", () => {
+describe("a layout's own elements stay while its slot turns from one layout to another", () => {
   for (const instant of [true, false]) {
-    test(`they mount once, keep their ids across an open inside the screen and leave with the last layout (instant: ${instant})`, async () => {
+    test(`they mount once, keep their ids across an open inside the layout and leave when it closes (instant: ${instant})`, async () => {
       const h = await started();
       expect(findAll(h, "panel")).toEqual([]);
 
@@ -148,19 +135,7 @@ describe("a screen's own elements stay while any of its layouts is open", () => 
     });
   }
 
-  test("with no slot, the open layout is placed after the screen's elements", async () => {
-    const h = await started(WITHOUT_SLOT);
-    await drive(h, true);
-    const banner = only(h, "banner");
-    const root = banner.parent!;
-    expect(root.name).toBe("bare");
-    expect(childNames(root)).toEqual(["banner", "alone"]);
-    expect(only(h, "alone_page").parent?.name).toBe("alone");
-    expect(createdStyle(h, "alone")["position"]).toBeUndefined();
-    expect(createdStyle(h, "alone")["inset"]).toBeUndefined();
-  });
-
-  test("a checkpoint taken with a screen's layout open restores the screen's elements", async () => {
+  test("a checkpoint taken with a listed layout open restores the elements around it", async () => {
     const h = await started();
     await drive(h, true);
     const checkpoint = h.game.save();
@@ -190,10 +165,10 @@ async function bare(source: string, assets?: any[]) {
   return h;
 }
 
-describe("a screen's elements follow its layouts through every route", () => {
+describe("a listed layout follows the slot that shows it", () => {
   test("a slot that moves to another branch takes the open layout with it", async () => {
     const h = await bare(`store left = true
-screen menu {
+component sides {
   if left then
     left_panel { slot }
   else
@@ -201,29 +176,37 @@ screen menu {
   end
 }
 
-layout home in menu {
+layout menu {
+  sides { slot { home | options } }
+}
+
+layout home {
   home_page { text "Home" }
 }
 
-layout options in menu {
+layout options {
   options_page { text "Options" }
 }
 `);
     await ui(h).openLayout("home", undefined, true);
-    expect(only(h, "home_page").parent?.parent?.name).toBe("left_panel");
+    expect(only(h, "home_page").parent?.parent?.name).toBe("left_panel sides");
 
     setGlobal(h.game.vm, "left", false);
     ui(h).refreshLayouts();
-    expect(findAll(h, "left_panel")).toEqual([]);
-    expect(only(h, "home").parent?.name).toBe("right_panel");
+    expect(findAll(h, "left_panel sides")).toEqual([]);
+    expect(only(h, "home").parent?.name).toBe("right_panel sides");
     expect(only(h, "home_page").parent?.name).toBe("home");
 
     await ui(h).applyLayoutInstructions([{ control: "open", name: "menu", to: ["options"] }], true);
     expect(findAll(h, "home")).toEqual([]);
-    expect(only(h, "options").parent?.name).toBe("right_panel");
+    expect(only(h, "options").parent?.name).toBe("right_panel sides");
+
+    setGlobal(h.game.vm, "left", true);
+    ui(h).refreshLayouts();
+    expect(only(h, "options").parent?.name).toBe("left_panel sides");
   });
 
-  test("a slot whose branch leaves puts the open layout after the screen's elements", async () => {
+  test("a slot whose branch leaves puts the open layout after the elements around it", async () => {
     const h = await bare(`store framed = true
 layout menu {
   banner { text "Banner" }
@@ -246,59 +229,7 @@ layout home {
     expect(createdStyle(h, "home")["position"]).toBeUndefined();
   });
 
-  test("a screen element that appears later stays before a layout placed with no slot", async () => {
-    const h = await bare(`store expanded = false
-screen menu {
-  shared_heading { text "My Game" }
-  if expanded then
-    shared_notice { text "Notice" }
-  end
-}
-
-layout home in menu { home_page }
-`);
-    await ui(h).openLayout("home", undefined, true);
-    expect(childNames(only(h, "menu"))).toEqual(["shared_heading", "home"]);
-
-    setGlobal(h.game.vm, "expanded", true);
-    ui(h).refreshLayouts();
-    expect(childNames(only(h, "menu"))).toEqual([
-      "shared_heading",
-      "shared_notice",
-      "home",
-    ]);
-  });
-
-  test("closing every open layout of a screen together with an animation removes its elements", async () => {
-    const h = await bare(`screen menu {
-  shared_heading { text "My Game" }
-  slot
-}
-
-layout home in menu { home_page }
-layout options in menu { options_page }
-layout elsewhere { other_page }
-`);
-    await ui(h).openLayout("home", undefined, true);
-    await ui(h).openLayout("options", undefined, true);
-    only(h, "shared_heading");
-
-    await ui(h).applyLayoutInstructions(
-      [
-        { control: "close", name: "menu", using: "fade", over: 0.1 },
-        { control: "open", name: "elsewhere", using: "fade", over: 0.1 },
-      ],
-      false,
-    );
-    await flushMicrotasks();
-    expect(findAll(h, "home")).toEqual([]);
-    expect(findAll(h, "options")).toEqual([]);
-    only(h, "other_page");
-    expect(findAll(h, "shared_heading")).toEqual([]);
-    expect(ui(h)._mountedLayouts.frames().length).toBe(0);
-  });
-
-  test("opening a screen's layout loads a font only the screen's elements use", async () => {
+  test("opening a listed layout loads a font only the elements around it use", async () => {
     const h = await bare(
       `layout menu {
   shared_heading { text "My Game" #font_family="Fancy" }
@@ -330,8 +261,8 @@ layout home {
   });
 });
 
-describe("a screen's elements count as its layouts' own", () => {
-  test("a layout whose screen holds the dialogue box presents the text", async () => {
+describe("each layout answers for its own elements", () => {
+  test("a layout that lists another presents the text its own dialogue box holds", async () => {
     const h = await bare(`layout conversation {
   textbox { dialogue #clear { text } }
   slot { page }
@@ -346,7 +277,7 @@ layout loose { marker }
     expect(holdsPresentedText(h.game, "loose")).toBe(false);
   });
 
-  test("a #clear text target a screen's body holds clears with each line like a layout's", async () => {
+  test("a #clear text target in a layout that lists another clears with each line", async () => {
     const h = await bare(`layout menu {
   caption #clear { text }
   slot { home }

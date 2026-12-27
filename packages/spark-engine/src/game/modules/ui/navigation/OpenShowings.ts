@@ -10,7 +10,6 @@ import {
   openKeys,
   openLayoutsAfter,
   openNames,
-  screensClosedAfter,
   standingLayouts,
 } from "./openLayouts";
 
@@ -39,7 +38,7 @@ export class OpenShowings {
   }
 
   record(instructions: readonly LayoutInstruction[]): void {
-    this._parts.store.recordOpen(this.layoutsAfter(instructions), this.screensClosedAfter(instructions));
+    this._parts.store.recordOpen(this.layoutsAfter(instructions));
   }
 
   note(instructions: readonly LayoutInstruction[]): void {
@@ -53,17 +52,12 @@ export class OpenShowings {
     }
   }
 
-  screensClosedAfter(instructions: readonly LayoutInstruction[]): string[] {
-    const { store, catalog } = this._parts;
-    return screensClosedAfter(store.state.screensClosed, instructions, catalog.tree) ?? [];
-  }
-
   openLayoutsAfter(instructions: readonly LayoutInstruction[]): readonly OpenLayout[] {
     return [{ path: ["main"] }, ...(this.layoutsAfter(instructions) ?? [])];
   }
 
   openedLayoutsAfter(instructions: readonly LayoutInstruction[]): string[] {
-    return ["main", ...openNames(this.layoutsAfter(instructions), this._parts.catalog.tree)];
+    return ["main", ...openNames(this.layoutsAfter(instructions))];
   }
 
   showingsAfter(instructions: readonly LayoutInstruction[]): string[] {

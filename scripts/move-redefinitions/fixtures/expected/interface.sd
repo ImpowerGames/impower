@@ -19,7 +19,7 @@ replace layout main {
   text "The layout main {"
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   dialogue { text }
 }
 
@@ -42,6 +42,6 @@ scene start
   fin
 end
 
-replace layout loading as main {
+replace layout loading {
   text "Mine"
 }

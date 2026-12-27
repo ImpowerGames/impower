@@ -55,9 +55,9 @@ const namedAfterKind = (program: SparkProgram | undefined, name: string): boolea
 
 const layoutAround = (program: SparkProgram | undefined, name: string): string | undefined => {
   const lists = layoutListsOf(program);
-  const paths = lists.screenOf(name) ? [] : layoutPathsTo(name, lists);
+  const paths = layoutPathsTo(name, lists);
   const path = paths.find((names) => names.slice(0, -1).includes(TEXT_BOX)) ?? paths[0];
-  return path?.slice(0, -1).find((outer) => lists.order.includes(outer));
+  return path?.[0];
 };
 
 const keptOpen = (opened: string): string =>
@@ -129,7 +129,7 @@ export const getKindLayoutHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const name = stack.find((node) => node.name === "LuauDefineName");
-  if (!name || !stack.some((node) => node.name === "LuauLayoutNameAndInheritance")) {
+  if (!name || !stack.some((node) => node.name === "LuauLayoutNameHeader")) {
     return null;
   }
   const value = kindLayoutText(program, document.read(name.from, name.to).trim());

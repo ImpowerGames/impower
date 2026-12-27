@@ -13,18 +13,13 @@ import { sameJson, sameStrings, SPARKLE_DECLARED, SPARKLE_ORDER, SPARKLE_TREE } 
 type LayoutPaths = readonly (readonly string[])[];
 
 const treeOf = (layout: string, read: ProjectReadView) =>
-  read.get(SPARKLE_TREE, ["layouts", layout]) as { screen?: string; children?: readonly BodyNode[] } | undefined;
+  read.get(SPARKLE_TREE, ["layouts", layout]) as { children?: readonly BodyNode[] } | undefined;
 
 export const LAYOUT_LIST: DerivedTable<string, readonly string[]> = {
   name: "layoutList",
   compute: (layout, read) =>
     listedLayouts(layout, treeOf(layout, read)?.children, (name) => read.get(SPARKLE_DECLARED, ["layouts", name])),
   equal: sameStrings,
-};
-
-export const LAYOUT_SCREEN: DerivedTable<string, string | undefined> = {
-  name: "layoutScreen",
-  compute: (layout, read) => treeOf(layout, read)?.screen,
 };
 
 export const LAYOUTS_REACHED: DerivedTable<string, readonly string[]> = {
@@ -63,7 +58,6 @@ export const LAYOUT_PATHS_TO: DerivedTable<string, LayoutPaths> = {
       listing: (layout) => read.get(LAYOUTS_LISTING, layout),
       reachedFrom: (layout) => read.get(LAYOUTS_REACHED, layout),
       pathsBelow: (layout) => read.get(LAYOUT_PATHS, layout),
-      screenOf: (layout) => read.get(LAYOUT_SCREEN, layout),
     }),
   equal: sameJson,
 };

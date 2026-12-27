@@ -83,7 +83,7 @@ export class TemplatedMounts {
     find: typeof layoutStreams,
   ): { key: string; layout: string; index: number } | undefined {
     const showing = this._parts.layouts.around(parent);
-    if (!showing || showing.frame) {
+    if (!showing) {
       return undefined;
     }
     const { key: layout, name } = showing;
