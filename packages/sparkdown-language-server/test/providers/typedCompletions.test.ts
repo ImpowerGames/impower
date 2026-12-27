@@ -1,4 +1,4 @@
-import { run } from "@impower/sparkdown/test/program/programScopes";
+import { runToStop, vmOf } from "@impower/sparkdown/test/vm/storyVmHarness";
 import { describe, expect, test, vi } from "vitest";
 import { CompletionItemKind, CompletionItemTag, type CompletionItem } from "vscode-languageserver";
 import { completionsWithTypes, type TypedCompletionSite } from "../../src/utils/providers/typedCompletions";
@@ -433,6 +433,7 @@ end
   });
 
   describe("a story reads what follows `new` and a name as the list does", () => {
+    const played = (text: string) => runToStop(vmOf(text).vm);
     const story = (form: string) =>
       [
         "define item {\n  sharpness = 3\n  function describe()\n    return self.sharpness + 100\n  end\n}\n\ndefine item.sword {\n  sharpness = 8\n}\n",
@@ -457,12 +458,12 @@ end
         ":describe()": sharpness + 100,
         ...(name === "item.sword" ? { ".sharpness": sharpness } : {}),
       };
-      const told = Object.fromEntries(Object.keys(forms).map((after) => [after, run(story(`new ${name}${after}`)).beats]));
+      const told = Object.fromEntries(Object.keys(forms).map((after) => [after, played(story(`new ${name}${after}`)).texts]));
       expect(told).toEqual(Object.fromEntries(Object.entries(forms).map(([after, shown]) => [after, [`It is ${shown}.`]])));
     });
 
     test("only a definition's name between `new item.` and the next blank", () => {
-      expect(() => run(story("new item.sharpness"))).toThrow(/RUNTIME ERROR/);
+      expect(played(story("new item.sharpness")).last.stop).toMatchObject({ kind: "ended", ending: "error" });
     });
   });
 
