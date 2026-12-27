@@ -105,6 +105,19 @@ describe("ThemeSettings", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  test("words the theme message once the project has breakpoints", () => {
+    const now: { settings?: Record<string, unknown> } = {};
+    const theme = new ThemeSettings({ settings: () => now.settings, warn: () => {} });
+    expect(theme.message({ "--a": "1" })).toBeUndefined();
+    now.settings = { breakpoints: { sm: 400 }, match: 0.5 };
+    expect(theme.message({ "--a": "1", "--b": "2" })!.params).toEqual({
+      breakpoints: { sm: 400 },
+      ...theme.read(),
+      match: 0.5,
+      variables: ["--a", "--b"],
+    });
+  });
+
   test("warns once for each setting it cannot use", () => {
     const warn = vi.fn();
     const theme = new ThemeSettings({

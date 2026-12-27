@@ -1177,7 +1177,7 @@ test("modules/assets enforces max-lines 900, max-lines-per-function 100, complex
   assert.deepEqual(violations, []);
 });
 
-const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive", "compose", "channels"].map(
+const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive", "compose", "channels", "navigation"].map(
   (folder) => `packages/spark-engine/src/game/modules/ui/${folder}/probe.ts`,
 );
 
@@ -1216,6 +1216,24 @@ test("UI foundation collaborators cannot import UIModule, sibling Modules, Game 
 
 const UI_VM_RUNTIME_FILE = "packages/spark-engine/src/game/modules/ui/reactive/VmBindingRuntime.ts";
 
+const UI_MODULE_FILE = "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts";
+
+const UI_NAVIGATOR_FILE = "packages/spark-engine/src/game/modules/ui/navigation/LayoutNavigator.ts";
+
+const UI_WIRING_FILES = [
+  "packages/spark-engine/src/game/modules/ui/wiring/UICollaborators.ts",
+  "packages/spark-engine/src/game/modules/ui/wiring/probe.ts",
+];
+
+const UI_OTHER_FILES = [
+  UI_MODULE_FILE,
+  UI_NAVIGATOR_FILE,
+  ...UI_WIRING_FILES,
+  ...["classes/helpers", "constructors", "types", "utils"].map(
+    (folder) => `packages/spark-engine/src/game/modules/ui/${folder}/probe.ts`,
+  ),
+];
+
 const TYPE_ONLY_FORMS = (spec) => [
   `import type { P } from "${spec}";\nexport type Q = P;\n`,
   `import type * as P from "${spec}";\nexport type Q = P.Vm;\n`,
@@ -1234,14 +1252,14 @@ const RUN_TIME_FORMS = (spec) => [
   `export * as probe from "${spec}";\n`,
 ];
 
-test("only VmBindingRuntime.ts imports the story VM's surface at run time under modules/ui/{state,inspect,tree,media,reactive,compose,channels}", async () => {
+test("only VmBindingRuntime.ts imports the story VM's surface at run time under modules/ui", async () => {
   for (const spec of [
     "@impower/sparkdown/src/vm",
     "@impower/sparkdown/src/vm/Vm",
     "../../../../../../sparkdown/src/vm",
   ]) {
     assert.equal(RUN_TIME_FORMS(spec).length, 13);
-    for (const file of [...UI_FOUNDATION_PROBES, ...UI_RECORD_FILES]) {
+    for (const file of [...UI_FOUNDATION_PROBES, ...UI_RECORD_FILES, ...UI_OTHER_FILES]) {
       for (const code of RUN_TIME_FORMS(spec)) {
         const messages = await lint(file, code);
         assert.equal(messages.length, 1, `${file}: ${code}: ${messages.join("; ")}`);
@@ -1262,6 +1280,88 @@ test("only VmBindingRuntime.ts imports the story VM's surface at run time under 
       assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
     }
   }
+});
+
+const UPWARD_SPECS = [
+  "../classes/UIModule",
+  "../classes/UIModule.ts",
+  "@impower/spark-engine/src/game/modules/ui/classes/UIModule",
+  "../../audio/classes/AudioModule",
+  "../../interpreter/classes/InterpreterModule",
+  "../../../core/classes/Coordinator",
+  "../../../core/classes/Module",
+  "@impower/sparkdown/src/ts-vm/ProgramStory",
+  "@impower/sparkdown/src/program/ProgramVmBackend",
+];
+
+const assertTypesOnly = async (file, spec, message) => {
+  for (const code of RUN_TIME_FORMS(spec)) {
+    const messages = await lint(file, code);
+    assert.equal(messages.length, 1, `${file}: ${code}: ${messages.join("; ")}`);
+    assert.match(messages[0], message);
+  }
+  for (const code of TYPE_ONLY_FORMS(spec)) {
+    assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
+  }
+};
+
+const assertForbidden = async (file, spec, message) => {
+  for (const code of IMPORT_FORMS(spec)) {
+    const messages = await lint(file, code);
+    assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+    assert.match(messages[0], message);
+  }
+};
+
+test("LayoutNavigator.ts stays below UIModule and takes only the type of AssetModule", async () => {
+  for (const spec of [...UPWARD_SPECS, "../../../core/classes/Game"]) {
+    await assertForbidden(UI_NAVIGATOR_FILE, spec, /^no-restricted-syntax: Collaborators under .* stand below UIModule/);
+  }
+  await assertTypesOnly(UI_NAVIGATOR_FILE, "../../assets/classes/AssetModule", /^no-restricted-syntax: LayoutNavigator\.ts names AssetModule/);
+});
+
+test("the files that build the UI's collaborators cannot import UIModule and take only the type of Game", async () => {
+  for (const file of UI_WIRING_FILES) {
+    for (const spec of [...UPWARD_SPECS, "../../assets/classes/AssetModule"]) {
+      await assertForbidden(file, spec, /^no-restricted-syntax: Files under .*modules\/ui\/wiring build the collaborators/);
+    }
+    await assertTypesOnly(file, "../../../core/classes/Game", /^no-restricted-syntax: Files under .*modules\/ui\/wiring reach the game through UIHost/);
+  }
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{navigation,wiring}/**/*.ts"]);
+  assert.ok(results.length >= 17, `only ${results.length} files linted`);
+  assert.deepEqual(results.flatMap((result) => result.messages.map((m) => `${result.filePath}:${m.line}: ${m.message}`)), []);
+});
+
+test("UIModule.ts leaves morph baking, style subjects and the layout nodes to its collaborators", async () => {
+  const message = /^no-restricted-syntax: UIModule\.ts coordinates the collaborators/;
+  for (const spec of [
+    "../media/MorphBakeService",
+    "@impower/spark-web-player/src/app/morph/MorphBakeService.ts",
+    "../utils/styleSubjects",
+    "../utils/styleSubjects.ts",
+    "@impower/spark-engine/src/game/modules/ui/utils/styleSubjects",
+  ]) {
+    await assertForbidden(UI_MODULE_FILE, spec, message);
+  }
+  const types = "@impower/sparkdown/src/compiler/types";
+  for (const node of ["SparkleNode", "BodyNode", "LayoutNode", "ScreenNode", "ComponentNode", "ElementNode", "StreamNode", "IfNode", "ForNode", "MatchNode", "SlotNode", "FillNode"]) {
+    for (const code of [
+      `import type { ${node} } from "${types}";\nexport type N = ${node};\n`,
+      `export type { ${node} } from "${types}";\n`,
+      `export type N = import("${types}").${node};\n`,
+    ]) {
+      const messages = await lint(UI_MODULE_FILE, code);
+      assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+      assert.match(messages[0], message);
+    }
+  }
+  assert.deepEqual(await lint(UI_MODULE_FILE, `import type { SparkProgram } from "${types}";\nexport type P = SparkProgram;\n`), []);
+});
+
+test("UIModule.ts passes the size limits without a baseline entry", async () => {
+  const [result] = await eslint().lintFiles([UI_MODULE_FILE]);
+  assert.deepEqual(result.messages, []);
+  assert.equal(readBaseline()[UI_MODULE_FILE], undefined);
 });
 
 test("UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts cannot import Connection, message classes, Element or ElementTree", async () => {
@@ -1312,7 +1412,7 @@ test("UI foundation collaborators stay inside the size limits with no baseline e
   assert.ok((await lint(probe, long)).some((m) => m.startsWith("max-lines: ")));
   const many = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
   assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${many}`)).some((m) => m.startsWith("max-params: ")));
-  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels}/**/*.ts"]);
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels,navigation}/**/*.ts"]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
   );
