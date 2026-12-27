@@ -302,8 +302,8 @@ describe("arms after the word still make an alternator (I-4019)", () => {
   });
 
   test("a member's name is read on the line after a comment and its dot", (context) => {
-    const values = ["(t)--[[c]].\n k", "(t)--[[c]]. -- c\n k", "(t)--[[c]]. --[[ c\n ]] k", "t --[[ c\n ]].\n k", "t --[[ c\n ]]. -- c\n k", "g(t) --[[ c\n ]]. --[[ c\n ]] k", "t --[[c]] --[[ c\n ]].\n k", "t --[[c]].k", "t --[[ c\n ]].k"];
-    const text = `store t = { k = 3 }\nfunction g(a) return a end\n${values.map((value, i) => `function f${i}()\n  return ${value}\nend\n`).join("")}scene start\n${values.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    const values = ["(t)--[[c]].\n k", "(t)--[[c]]. -- c\n k", "(t)--[[c]]. --[[ c\n ]] k", "t --[[ c\n ]].\n k", "t --[[ c\n ]]. -- c\n k", "g(t) --[[ c\n ]]. --[[ c\n ]] k", "t --[[c]] --[[ c\n ]].\n k", '(t)--[[c]]["sub"].\n k', 'queue[[x]]["sub"].\n k', 'match{ 1 }["sub"].\n k', "queue[[x]].sub.\n k", "t --[[c]].k", "t --[[ c\n ]].k"];
+    const text = `store t = { k = 3, sub = { k = 3 } }\nfunction g(a) return a end\nfunction queue(a) return t end\nfunction match(a) return t end\n${values.map((value, i) => `function f${i}()\n  return ${value}\nend\n`).join("")}scene start\n${values.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
     expect(errorsOf(text)).toEqual([]);
     expect(play(text, context)).toEqual({ errors: [], output: values.map(() => "Value 3.\n").join("") });
   });
