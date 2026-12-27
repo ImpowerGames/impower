@@ -19,6 +19,7 @@ export interface StartWordsParams {
 
 export interface WordStarts extends Partial<Record<WordsWait, number>> {
   line: number;
+  own?: Record<string, number>;
 }
 
 export class StartWordsMessage {

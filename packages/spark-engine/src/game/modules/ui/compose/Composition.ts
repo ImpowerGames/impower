@@ -20,6 +20,7 @@ export interface BeatWait {
   waitsForMotion?: boolean;
   turns?: boolean;
   entersInTurn?: boolean;
+  entersAfterLeave?: boolean;
   started?: boolean;
   asks: WordsAsked[];
   composition?: Composition;

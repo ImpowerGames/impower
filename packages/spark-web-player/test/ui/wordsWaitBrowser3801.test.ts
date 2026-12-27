@@ -639,6 +639,79 @@ end
     }
   }, 120_000);
 
+  test("a text outside a stream types once, and what the line writes there after its words comes once they have typed", async () => {
+    const opening = "Opening words.";
+    const thread = `define config.ui {
+  layouts_initial = { "phone" }
+}
+
+override typewriter.dialogue {
+  letter_pause = 0.02
+}
+
+define typewriter.note {
+  letter_pause = 0.02
+}
+
+layout phone {
+  panel { note { text } }
+  stream.thread {
+    template.dialogue.bubble { text }
+  }
+}
+
+define style.panel {
+  position = "absolute"
+  left = "0"
+  top = "300px"
+  width = "300px"
+  padding = "4px"
+  transition = "layout 0.1s linear"
+}
+
+define style.note {
+  position = "static"
+}
+
+define style.thread {
+  position = "absolute"
+  left = "100px"
+  top = "0"
+  width = "300px"
+  transition = "layout 0.5s linear"
+}
+
+define style.bubble {
+  position = "static"
+  width = "300px"
+  height = "40px"
+  transition = "width 0.3s linear"
+  (@initial) { width = "60px" }
+}
+
+scene start
+  SAM: ${BEFORE}
+  (write note ${opening}) SAM: ${SHORT} (write note End.)
+end
+`;
+    const seen = await onPage(async (page) => {
+      await boot(page, thread);
+      return page.evaluate(() => (window as any).wordsProbe.compare(".note, .bubble", 2000)) as Promise<Place[][]>;
+    });
+    const told = seen.map((places, i) => `${i}: ${places.map(({ words }) => words).join(" ")}`).join(" | ");
+    const note = seen.map(([place]) => place!.words);
+    const entry = seen.map((places) => places[2]?.words ?? 0);
+    const drops = note.flatMap((words, i) => (i > 0 && words < note[i - 1]! ? [i] : []));
+    const whole = note.indexOf(wholeOf(opening));
+    const spoken = entry.indexOf(wholeOf(SHORT));
+    expect(whole, told).toBeGreaterThan(0);
+    expect(entry.findIndex((words) => words > 0), told).toBeGreaterThan(whole);
+    expect(drops, told).toHaveLength(1);
+    expect(spoken, told).toBeGreaterThan(0);
+    expect(drops[0]! - spoken, told).toBeGreaterThanOrEqual(-1);
+    expect(note.at(-1), told).toBe(wholeOf("End."));
+  }, 120_000);
+
   test("a picture before the words that says `wait` and lasts longer than the box holds them", async () => {
     const played = await play({ line: `MIA: [[show portrait mia over 0.6s wait]] ${LONG}` });
     const told = tell(played);

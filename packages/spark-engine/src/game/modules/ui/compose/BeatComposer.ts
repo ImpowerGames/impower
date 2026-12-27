@@ -766,8 +766,9 @@ export class BeatComposer {
 
   protected heldWrite(write: RequestMessage<string, WriteTextParams>): RequestMessage<string, WriteTextParams> {
     const { params } = write;
-    const instructions = this._words.textOf(write) ? undefined : openingOnly(params.instructions);
-    return { ...write, params: { ...params, ...(instructions ? { instructions } : { held: true }) } };
+    const instructions = openingOnly(params.instructions);
+    const held = !instructions || this._words.textOf(write) !== undefined;
+    return { ...write, params: { ...params, ...(instructions ? { instructions } : {}), ...(held ? { held } : {}) } };
   }
 
   protected settledBy(beat: BeatWait): IMessage[] | undefined {

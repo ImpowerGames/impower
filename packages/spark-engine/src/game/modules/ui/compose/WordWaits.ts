@@ -4,6 +4,8 @@ import { resizesBox } from "../../../core/utils/boxSizeStyles";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
 import { StartWordsMessage, type WaitingText, type WordStarts } from "../classes/messages/StartWordsMessage";
+import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
+import { writesOnReached } from "../utils/lineClock";
 import { arrivesInTurn, removesInTurn } from "../utils/togetherMotions";
 import type { BeatWait, Composition } from "./Composition";
 
@@ -20,6 +22,9 @@ interface HeldText {
   text: WaitingText;
   elements: readonly Element[];
 }
+
+const writeOf = (message: IMessage): WriteTextParams | undefined =>
+  WriteTextMessage.type.isRequest(message as RequestMessage) ? (message as RequestMessage<string, WriteTextParams>).params : undefined;
 
 export class WordWaits {
   protected _texts = new WeakMap<IMessage, HeldText>();
@@ -65,13 +70,18 @@ export class WordWaits {
     const later = beat.entersInTurn ? held.filter((message) => this.enters(message, beat)) : [];
     const texts = held.filter((message) => !later.includes(message));
     if (c.beat !== beat) {
-      return texts.length > 0 ? this.request(beat, texts, { line: beat.time }) : undefined;
+      beat.entersAfterLeave ||= c.messages.some((message) => writeOf(message)?.instant === false);
+      return texts.length > 0 ? this.request(beat, texts, { line: beat.time, entry: true }) : undefined;
     }
     beat.turns = beat.motions.some(removesInTurn) && this._port.turnsWords();
     if (texts.some((text) => this.waitsForPage(text))) {
       return this.request(beat, texts);
     }
-    beat.held = beat.turns || beat.entersInTurn ? beat.held.filter((message) => !texts.includes(message)) : [];
+    texts.forEach((message) => this._texts.delete(message));
+    beat.held =
+      beat.turns || beat.entersInTurn
+        ? beat.held.filter((message) => !texts.includes(message) || writesOnReached(writeOf(message)!.instructions))
+        : [];
     return undefined;
   }
 

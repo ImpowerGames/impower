@@ -1,17 +1,28 @@
 import type { TextInstruction } from "../../../core/types/Instruction";
 import type { WordStarts, WordsWait } from "../classes/messages/StartWordsMessage";
 
+type Starts = Partial<Record<WordsWait, number>>;
+
 export interface LineClock extends WordStarts {
   words: number;
-  entry?: Omit<WordStarts, "line">;
+  entry?: Starts;
 }
 
-export const entryClock = (clock: LineClock): LineClock => ({ ...clock, ...clock.entry });
+export const entryClock = (clock: LineClock): LineClock => {
+  const { line, words, own, entry } = clock;
+  return entry ? { ...entry, line, words, own } : clock;
+};
+
+export const clockOf = (clock: LineClock, elements: readonly string[]): LineClock => {
+  const starts = elements.flatMap((id) => clock.own?.[id] ?? []);
+  const start = Math.max(...starts);
+  return starts.length > 0 ? { ...clock, resize: start, motion: start } : clock;
+};
 
 export const startsLate = (clock: LineClock): boolean =>
   [clock, clock.entry].some((starts) => Math.max(starts?.resize ?? 0, starts?.motion ?? 0) > clock.line);
 
-export const latestStarts = (answers: readonly (WordStarts | undefined)[], late: number): Omit<WordStarts, "line"> => {
+export const latestStarts = (answers: readonly (WordStarts | undefined)[], late: number): Starts => {
   const known = answers.length > 0 ? answers : [undefined];
   const latest = (wait: WordsWait) => {
     const starts = known.flatMap((answer) => (answer ? (answer[wait] ?? []) : late));
@@ -39,6 +50,8 @@ const holdOf = (event: TextInstruction | undefined): number => (event?.wordsAfte
 
 const opening = (events: readonly TextInstruction[]): TextInstruction[] =>
   events.filter((event) => !event.reached);
+
+export const writesOnReached = (events: readonly TextInstruction[]): boolean => events.some((event) => event.reached);
 
 const UNREACHED_S = 3600;
 

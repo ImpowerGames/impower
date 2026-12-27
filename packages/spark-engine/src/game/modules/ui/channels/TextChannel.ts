@@ -13,7 +13,7 @@ import type { ElementTree } from "../tree/ElementTree";
 import type { PresentedText } from "../types/Presented";
 import { TEXT_REASONS, type TextClearReason, type TextReason, type TextWriteReason } from "../types/TextReason";
 import type { TextState } from "../types/TextState";
-import { openingHold, placeText, wordsWait, type LineClock } from "../utils/lineClock";
+import { clockOf, openingHold, placeText, wordsWait, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import { sameClasses } from "../utils/parseRichText";
 import { holdsWords } from "../utils/streamTemplate";
@@ -553,7 +553,7 @@ export class TextChannel {
     const waits = wordsWait(words, (event) => this.#effectEnds(event, textEffects));
     const placed =
       clock && !instant && time != null
-        ? placeText(emittedSequence, clock, waits, time, shown)
+        ? placeText(emittedSequence, clockOf(clock, writing.map(({ id }) => id)), waits, time, shown)
         : { time, instructions: emittedSequence };
     const write = WriteTextMessage.type.request({
       target,

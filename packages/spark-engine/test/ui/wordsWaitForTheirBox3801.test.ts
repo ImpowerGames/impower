@@ -431,6 +431,16 @@ end
     expect(reached()).toBe(true);
   };
 
+  const noteWrites = (h: UIHarness, held = false) =>
+    wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-text" && m.params.target === "note" && Boolean(m.params.held) === held && m.params.instructions.length > 0)
+      .map((m: any) => m.params);
+
+  const closingOf = ({ time, instructions }: any) => time + instructions.find((event: any) => event.reached).after * 1000;
+
+  const answer = (h: UIHarness, starts: { line: number; resize?: number; motion?: number; own?: Record<string, number> }, i = 0) =>
+    (h.game as any)._connection.receive({ jsonrpc: "2.0", id: h.heldWords()[i].id, result: starts });
+
   const sliding = async (typewriter: string, resizes = false, holdPresence = false) => {
     const story = await ready(THREAD(typewriter, resizes), undefined, true, holdPresence);
     story.h.game.start();
@@ -554,6 +564,9 @@ layout phone {
       await step(story, 10);
     }
     await until(story, () => h.heldWords().length > 0);
+    const waiting = noteWrites(h, true).at(-1);
+    expect(waiting.instructions[0].after ?? 0).toBe(0);
+    expect(closingOf(waiting)).toBeGreaterThan(clock.now + 60_000);
     const opening = clock.now + BEAT_LEAD_MS + 100;
     h.releaseWords({ resize: 100 });
     await flushMicrotasks(20);
@@ -564,15 +577,159 @@ layout phone {
     const words = clock.now + BEAT_LEAD_MS + 300;
     h.releaseWords({ [waits]: 300 });
     await flushMicrotasks(20);
-    const note = wire(h.messages)
-      .filter((m: any) => m?.method === "ui/write-text" && m.params.target === "note" && !m.params.held && m.params.instructions.length > 0)
-      .at(-1).params;
+    const note = noteWrites(h).at(-1);
     expect(note.time).toBe(opening);
     expect(note.instructions[0].after ?? 0).toBe(0);
-    const closing = note.instructions.find((event: any) => event.reached);
-    expect(note.time + closing.after * 1000).toBeGreaterThan(words);
-    expect(note.time + closing.after * 1000).toBeLessThan(words + 1_000);
+    expect(closingOf(note)).toBeGreaterThan(words);
+    expect(closingOf(note)).toBeLessThan(words + 1_000);
     expect(h.startedTexts().filter(({ text }) => text.startsWith("Two.")).map(({ at }) => at)).toEqual([words]);
+  });
+
+  test("keeps the end of a text outside the stream for the words, where nothing resizes that text", async () => {
+    const source = THREAD("letter_pause = 0.02", true)
+      .replace("[[open phone]]", "[[open phone]]\n  [[open notes]]")
+      .replace("SAM: Two.", "(write note Opening.) SAM: Two. (write note Closing.)")
+      .replace("layout phone {", `define typewriter.note {
+  letter_pause = 0.02
+}
+
+layout notes {
+  note { text }
+}
+
+layout phone {`);
+    const story = await ready(source, undefined, true, true);
+    const { h, clock } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 400 && !shown(story).startsWith("Two."); i += 1) {
+      h.releaseLayout();
+      h.releasePresence();
+      h.releaseWords();
+      await step(story, 10);
+    }
+    await until(story, () => h.heldLayout().length > 0);
+    expect(h.heldWords()).toEqual([]);
+    const line = noteWrites(h).at(-1).time;
+    expect(closingOf(noteWrites(h).at(-1))).toBeGreaterThan(clock.now + 60_000);
+    await step(story, 500);
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    const words = clock.now + BEAT_LEAD_MS + 300;
+    h.releaseWords({ resize: 300 });
+    await flushMicrotasks(20);
+    const note = noteWrites(h).at(-1);
+    expect(note.time).toBe(line);
+    expect(closingOf(note)).toBeGreaterThan(words);
+    expect(closingOf(note)).toBeLessThan(words + 1_000);
+  });
+
+  test("leaves a text outside the stream at its own start, where the entry comes with no look of its own once the line clears the last ones", async () => {
+    const source = `define config.ui {
+  layouts_initial = { }
+}
+
+override typewriter.dialogue {
+  letter_pause = 0.02
+}
+
+define typewriter.note {
+  letter_pause = 0.02
+}
+
+define style.panel {
+  transition = "layout 300ms"
+}
+
+define style.bubble {
+  opacity = 1
+  transition = "opacity 300ms, width 300ms"
+  (@hide) { opacity = 0 }
+}
+
+layout phone {
+  panel { note { text } }
+  stream {
+    template.dialogue.bubble { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  SAM: One.
+  [[clear phone]] (write note Opening.) SAM: Two. (write note Closing.)
+end
+`;
+    const story = await ready(source, undefined, false, true);
+    const { h, clock } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
+      h.releasePresence();
+      h.releaseWords();
+      await step(story, 20);
+    }
+    h.reset();
+    h.game.clickedToContinue();
+    await flushMicrotasks(20);
+    await step(story, 0);
+    const line = clock.now + BEAT_LEAD_MS;
+    const opening = line + 100;
+    const words = line + 800;
+    expect(h.heldWords()).toHaveLength(2);
+    answer(h, { line, resize: opening });
+    answer(h, { line, resize: words }, 1);
+    await flushMicrotasks(20);
+    const notes = noteWrites(h);
+    expect(notes).toHaveLength(1);
+    expect(notes[0].time).toBe(opening);
+    expect(closingOf(notes[0])).toBeGreaterThan(words);
+    expect(closingOf(notes[0])).toBeLessThan(words + 1_000);
+  });
+
+  test("leaves an entry that is there from the line's start at its own start, beside one that comes in turn", async () => {
+    const source = THREAD('letter_pause = 0.02, start_after = "motion"')
+      .replace("[[open phone]]", "[[open phone]]\n  [[open log]]")
+      .replace("layout phone {", `layout log {
+  stream.history {
+    template.dialogue.card { text }
+  }
+}
+
+layout phone {`);
+    const story = await ready(source, undefined, true, true);
+    const { h, clock } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 400 && !coordinator(h)?._finishedExecution; i += 1) {
+      h.releaseLayout();
+      h.releasePresence();
+      h.releaseWords();
+      await step(story, 10);
+    }
+    h.game.clickedToContinue();
+    await until(story, () => h.heldWords().length > 0);
+    const card = asked(h).flatMap(({ elements }) => elements);
+    const line = clock.now + BEAT_LEAD_MS;
+    const opening = line + 100;
+    answer(h, { line, motion: opening, own: Object.fromEntries(card.map((id) => [id, opening])) });
+    await step(story, 500);
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    expect(h.heldWords()).toHaveLength(2);
+    const words = clock.now + BEAT_LEAD_MS + 300;
+    const bubble = (h.heldWords()[1].params.texts as { elements: string[] }[]).flatMap(({ elements }) => elements);
+    answer(h, { line, motion: words, own: Object.fromEntries(bubble.map((id) => [id, words])) }, 1);
+    await flushMicrotasks(20);
+    h.reset();
+    h.game.module.ui.streams.remounted((el) => [...card, ...bubble].includes(el.id), () => false, () => false);
+    await flushMicrotasks(20);
+    const at = (ids: readonly string[]) =>
+      wire(h.messages)
+        .filter((m: any) => m?.method === "ui/write-text" && !m.params.instant && m.params.elements?.some((id: string) => ids.includes(id)))
+        .map((m: any) => m.params.time);
+    expect(at(card)).toEqual([opening]);
+    expect(at(bubble)).toEqual([words]);
   });
 
   test("that shows all at once does not let the line move on before the entry has shown", async () => {
@@ -784,6 +941,103 @@ override typewriter`);
     const hidden = wire(h.messages).filter((m: any) => m?.method === "ui/presence").flatMap((m: any) => m.params.effects).filter(({ presence }: any) => presence === "hide");
     expect(hidden.some(({ element }: any) => h.game.module.ui.findIds("dialogue").includes(element))).toBe(true);
     expect(instantWrites(h, "dialogue")).toEqual([]);
+  });
+});
+
+describe("a line that writes one text in two places (I-3801)", () => {
+  const TWO = `define config.ui {
+  layouts_initial = { }
+}
+
+define style.box {
+  transition = "layout 2s"
+}
+
+override typewriter.dialogue {
+  letter_pause = 0.03
+}
+
+layout main {
+  box {
+    dialogue #clear { text }
+    action #clear { text }
+  }
+  recap {
+    dialogue { text }
+  }
+  choice.0 #clear { text }
+}
+
+scene start
+  [[open main]] SAM: One.
+  choose
+    SAM: Never shown.
+    + Yes
+      They walk away.
+  end
+  SAM: After.
+end
+`;
+
+  test("shows it, once the player has left it, only where the next line leaves it", async () => {
+    const story = await ready(TWO, undefined, false, true);
+    const { h } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 40 && !coordinator(h)?._finishedExecution; i += 1) {
+      h.releaseWords();
+      h.releasePresence();
+      await step(story);
+    }
+    h.game.clickedToContinue();
+    await flushMicrotasks(20);
+    await step(story, 0);
+    expect(h.heldWords()).toHaveLength(1);
+    const [cleared, kept] = h.game.module.ui.findIds("dialogue");
+    expect(kept).toBeDefined();
+    h.reset();
+    await h.game.onReceive(EventMessage.type.notification({ type: "keydown", key: "1" } as never));
+    await step(story, 16);
+    const left = wire(h.messages).filter(
+      (m: any) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instant && m.params.instructions.length > 0,
+    );
+    expect(left.map((m: any) => m.params.elements)).toEqual([[kept]]);
+    expect(cleared).not.toBe(kept);
+  });
+});
+
+describe("two texts of one line in boxes of their own (I-3801)", () => {
+  test("each keeps the start the page gave it, where one is written again part-way through", async () => {
+    const source = SOURCE({ typewriter: "letter_pause = 0.02", lines: "[[open main]] SAM: One.\n(write note Opening.) SAM: Two. (write note Closing.)" })
+      .replace("  box {", "  panel { note { text } }\n  box {")
+      .replace("define style.box", `define typewriter.note {
+  letter_pause = 0.02
+}
+
+define style.panel {
+  transition = "layout 300ms"
+}
+
+define style.box`);
+    const story = await started(source);
+    const { h, clock } = story;
+    await nextLine(story);
+    const line = clock.now + BEAT_LEAD_MS;
+    const [note] = h.game.module.ui.findIds("note");
+    const [dialogue] = h.game.module.ui.findIds("dialogue");
+    (h.game as any)._connection.receive({
+      jsonrpc: "2.0",
+      id: h.heldWords()[0].id,
+      result: { line, resize: line + 700, own: { [note!]: line + 100, [dialogue!]: line + 700 } },
+    });
+    await flushMicrotasks(20);
+    const written = wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-text" && m.params.target === "note" && !m.params.held && m.params.instructions.length > 0)
+      .map((m: any) => m.params);
+    expect(written.map(({ time }: any) => time)).toEqual([line + 100]);
+    const closing = written[0].time + written[0].instructions.find((event: any) => event.reached).after * 1000;
+    expect(closing).toBeGreaterThan(line + 700);
+    expect(closing).toBeLessThan(line + 1_700);
   });
 });
 

@@ -10,7 +10,7 @@ import { WriteImageMessage, type WriteImageParams } from "../classes/messages/Wr
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ElementTree } from "../tree/ElementTree";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
-import { entryClock, latestStarts, placeAfterWords, placeText, startsLate, type LineClock } from "../utils/lineClock";
+import { clockOf, entryClock, latestStarts, placeAfterWords, placeText, startsLate, writesOnReached, type LineClock } from "../utils/lineClock";
 import { begin, endingAlone, leavesInTurn, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
 import type { BeatMotionComposer, BeatMotionPort } from "./BeatMotionPort";
 import type { BeatWait } from "./Composition";
@@ -26,6 +26,8 @@ const moved = (result: unknown): boolean =>
     : Array.isArray(result)
       ? result.length > 0
       : false;
+
+const entersLast = ({ entersInTurn, entersAfterLeave }: BeatWait): boolean => Boolean(entersInTurn || entersAfterLeave);
 
 export class BeatMotions {
   protected _beat?: BeatWait;
@@ -488,10 +490,11 @@ export class BeatMotions {
     const line = Math.max(this.replayTime(beat)!, ...answers.flatMap((answer) => answer?.line ?? []));
     const answered = (byEntry: boolean) => answers.filter((_, i) => Boolean(beat.asks[i]!.entry) === byEntry);
     const opens = answered(false);
-    const starts = opens.length === 0 && beat.entersInTurn ? {} : latestStarts(opens, late);
-    const entry = beat.entersInTurn ? latestStarts(answered(true), late) : undefined;
+    const starts = opens.length === 0 && entersLast(beat) ? {} : latestStarts(opens, late);
+    const entry = entersLast(beat) ? latestStarts(answered(true), late) : undefined;
     return {
       ...starts,
+      own: Object.assign({}, ...answers.map((answer) => answer?.own)),
       ...(entry ? { entry } : {}),
       line,
       words: Math.max(line + beat.hold, ...Object.values(starts), ...Object.values(entry ?? {})),
@@ -499,7 +502,7 @@ export class BeatMotions {
   }
 
   protected entersLater(message: IMessage, beat: BeatWait): boolean {
-    return beat.entersInTurn === true && !beat.asks.some(({ entry, writes }) => !entry && writes.includes(message));
+    return entersLast(beat) && !beat.asks.some(({ entry, writes }) => !entry && writes.includes(message));
   }
 
   protected releaseHeld(beat: BeatWait, clock: LineClock, typing: ReadonlySet<IMessage> = new Set()): void {
@@ -518,16 +521,18 @@ export class BeatMotions {
       return true;
     }
     const params: WriteTextParams = request.params;
+    const { elements = [], waits } = this._composer.waitingText(message) ?? {};
+    const resends = !typing || writesOnReached(params.instructions);
     const { time, instructions, together } = placeText(
       params.instructions,
-      this.entersLater(message, beat) ? entryClock(clock) : clock,
-      this._composer.waitingText(message)?.waits,
+      clockOf(this.entersLater(message, beat) ? entryClock(clock) : clock, elements),
+      waits,
       clock.line,
       params.shown,
     );
     params.time = time;
     params.instructions = instructions;
-    return !typing || !together;
+    return resends || !together;
   }
 
   protected leadTime(): number {

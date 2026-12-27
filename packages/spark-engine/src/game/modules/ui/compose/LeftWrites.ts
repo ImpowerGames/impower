@@ -29,10 +29,7 @@ const staying = (write: TextWrite, leaving: ReadonlySet<string>): TextWrite | fa
   return elements && kept!.length === 0 ? false : { ...write, params: { ...write.params, ...(kept ? { elements: kept } : {}) } };
 };
 
-const replaces = (later: TextWrite, { params: { target, elements } }: TextWrite): boolean =>
-  later.params.elements && elements
-    ? elements.every((id) => later.params.elements!.includes(id))
-    : later.params.target === target && !later.params.elements;
+const replaces = (later: TextWrite, { params: { target } }: TextWrite): boolean => later.params.target === target && !later.params.elements;
 
 export class LeftWrites {
   protected _left: IMessage[] = [];
@@ -50,9 +47,10 @@ export class LeftWrites {
 
   take(next: readonly IMessage[], leaving: ReadonlySet<string>): IMessage[] {
     const writes = next.flatMap((message) => textWrite(message) ?? []);
+    const gone = new Set([...leaving, ...writes.flatMap(({ params }) => params.elements ?? [])]);
     return this._left.splice(0).flatMap((message) => {
       const left = textWrite(message);
-      const write = left && staying(left, leaving);
+      const write = left && staying(left, gone);
       return left && (!write || writes.some((later) => replaces(later, write))) ? [] : [write || message];
     });
   }
