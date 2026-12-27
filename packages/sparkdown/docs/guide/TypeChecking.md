@@ -94,7 +94,7 @@ scene start
 end
 ```
 
-The line reads "Sharp 2." A list you give takes the place of the kind's. The values are checked as a definition's are, in every mode but `nocheck`: `new item { sharpness = "blunt" }` is warned about, and so are a number outside its range, as in `new synth { volume = 1.5 }`, a gap in the numbers of a list, as in `new shadow { layers = { [2] = { x = 1 } } }`, a misspelled name, a value without a name, as in `new item { 5 }`, and anything else you give, as in `new item(5)` or `new item(item.sword)`, which is not used: a definition, or something `new` made, is not a table of properties. If the kind has an `init`, that function gets what you give, and none of this applies.
+The line reads "Sharp 2." A list you give takes the place of the kind's. The values are checked as a definition's are, in every mode but `nocheck`: `new item { sharpness = "blunt" }` is warned about, and so are a number outside its range, as in `new synth { volume = 1.5 }`, a gap in the numbers of a list, as in `new shadow { layers = { [2] = { x = 1 } } }`, a misspelled name, a value without a name, as in `new item { 5 }`, and anything else you give, as in `new item(5)` or `new item(item.sword)`, which is not used: a definition, or something `new` made, is not a table of properties. If the kind has an `init`, that function gets what you give, and none of this applies: in `strict`, what you give is [checked against the types in its header](#functions-in-a-definition) instead.
 
 ## Types in a definition
 
@@ -165,6 +165,9 @@ define hero {
 The editor underlines `"two"`, with the warning "Expected this to be 'number', but got 'string'". In `nonstrict`, it warns there only about what is certainly wrong, such as a name nothing declares. This is so for `function greet()`, for `greet()` and for `greet = function()`.
 
 - `self` is the definition, and is accepted as any type in `function greet()` and `greet()`. `greet = function()` has no `self`, so the editor underlines it there as an unknown name.
+- In `strict`, a call of the function is checked against the types you write in its header: with the `hero` above, `hero:greet(5)` underlines `5`, with the warning "Expected this to be 'string', but got 'number'". `new hero(5)` is checked against the header of `init` in the same way. A function without types in its header takes anything.
+- A table that you give where a `hero` is wanted, as in `local h: hero = { name = "Bob" }`, needs the functions with types in their headers too: in `strict`, the editor names the ones it lacks.
+- When a definition has a `greet` of its own with another header, calls through the kind (`hero:greet(5)`) and calls of its own `greet` are not checked.
 - Another function of the same definition is not known by its name alone: write `self:cheer()` or `hero.cheer()`, not `cheer()`.
 - When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, in a `nonstrict` script too. `nocheck` turns that off as well.
 

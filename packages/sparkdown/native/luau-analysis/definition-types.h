@@ -39,6 +39,7 @@ struct MissedField {
 
 struct ShapeLevel {
     std::string type;
+    std::string maker;
     std::map<std::string, std::string> leaves;
     std::map<std::string, ShapeLevel> inner;
     std::unique_ptr<ShapeLevel> items;
@@ -55,6 +56,7 @@ using AnnotationInputs = std::vector<std::shared_ptr<const UnitExports>>;
 struct DefinitionTables {
     Luau::TypeArena arena;
     std::map<Luau::TypeId, DefinitionLevel> levels;
+    std::set<Luau::TypeId> functions;
     AnnotationInputs annotations;
     Luau::TypeId table = nullptr;
     std::optional<Luau::TypeId> made;
@@ -96,6 +98,7 @@ private:
     std::map<std::string, Kind> kinds;
     std::map<const Luau::TypeArena*, std::weak_ptr<const DefinitionTables>> arenas;
 
+    bool isDefinitionFunction(Luau::TypeId type) const;
     std::shared_ptr<DefinitionTables> tablesOf(const std::string& name, Kind& kind, const AnnotationTypes& written, bool typed, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
 };
 

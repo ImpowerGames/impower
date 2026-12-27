@@ -1,5 +1,6 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   AstExpr,
   AstExprConstantBool,
@@ -349,6 +350,17 @@ export function readLuauMethod(
   if (at >= 0) tokens[at]!.method = name ? documentText.slice(name.from, name.to) : "";
   if (at > 0 && LUAU_SCOPE_MODIFIERS.has(tokens[at - 1]!.text)) tokens.splice(at - 1, 1);
   return parseLoneTokens(tokenizer, documentText, index, options);
+}
+
+const HEADER_PARTS = nodeNameSet(["LuauGenericsDeclaration", "LuauFunctionParameters", "LuauFunctionReturnType"]);
+
+export function readLuauHeader(node: SyntaxNodeLike, documentText: string, index: LineIndex): { expr: AstExpr; errors: LuauSyntaxError[] } {
+  const tokenizer = new LuauTokenizer(documentText, index);
+  tokenizer.synthetic("keyword", "function", node.from, true);
+  const content = findChildByName(node, "LuauFunctionDefinition_content") ?? findChildByName(node, "LuauMethodDefinition_content");
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) if (HEADER_PARTS.has(child.name)) tokenizer.read(child);
+  tokenizer.synthetic("keyword", "end", tokenizer.tokens.at(-1)!.to);
+  return parseLoneTokens(tokenizer, documentText, index);
 }
 
 export function readLuauParameters(

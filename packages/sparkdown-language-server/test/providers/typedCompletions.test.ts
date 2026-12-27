@@ -346,7 +346,7 @@ end
       expect(list.labels).toEqual(expect.arrayContaining(list.untyped));
       return Object.fromEntries(list.items.map(({ label, detail }) => [label, detail]));
     };
-    const ITEM = { sharpness: "number", power: "number", mode: '"fast" | "slow"', owner: "character", stats: "item.stats", describe: "any" };
+    const ITEM = { sharpness: "number", power: "number", mode: '"fast" | "slow"', owner: "character", stats: "item.stats", describe: "(any) -> string" };
 
     test.each([
       ["a path to one", "local a = item.sword.@1"],
@@ -365,15 +365,15 @@ end
     });
 
     test("a kind offers its definitions with their type beside its own properties", async () => {
-      expect(await details("local a = item.@1")).toEqual({ ...Object.fromEntries(Object.keys(ITEM).map((name) => [name, undefined])), sword: "item" });
+      expect(await details("local a = item.@1")).toEqual({ ...Object.fromEntries(Object.keys(ITEM).map((name) => [name, undefined])), describe: ITEM.describe, sword: "item" });
     });
 
-    test("a key in quotes or in brackets offers a kind's definitions and no name of the checker's own", async () => {
+    test("a key in quotes or in brackets offers a kind's definitions, its functions with types, and no name of the checker's own", async () => {
       const quoted = await details('local a = item["@1"]');
       expect(Object.keys(quoted).sort()).toEqual([...Object.keys(ITEM), "sword"].sort());
       expect(quoted["sword"]).toBe("item");
       const list = await (await open("local a = item[@1]")).at("1");
-      expect(list.items.filter(({ label }) => label.startsWith('"')).map(({ label, detail }) => [label, detail])).toEqual([['"sword"', '"sword" | string']]);
+      expect(list.items.filter(({ label }) => label.startsWith('"')).map(({ label, detail }) => [label, detail])).toEqual(['"describe"', '"sword"'].map((key) => [key, '"describe" | "sword" | string']));
     });
 
     test.each(["local a = new item.@1", "local a = new item.s@1", "local a = new item.sw@1()"])(
