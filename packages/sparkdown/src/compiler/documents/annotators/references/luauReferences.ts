@@ -24,6 +24,8 @@ const LIST_SEPARATOR = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparato
 const KEYED_ASSIGNMENT_CONTENT = nodeNameSet(["LuauVariableAssignment_content", "LuauBracketKeyAssignment_content"]);
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
 const FUNCTION_CALL = nodeNameSet(["LuauFunctionCall"]);
+const DIVERT_PATH = nodeNameSet(["DivertPath"]);
+const DIVERT_PART_NAME = nodeNameSet(["DivertPartName"]);
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
   let sibling = nodeBefore(node);
@@ -206,13 +208,17 @@ function pushAccessPathSegments(annotations: RefRange[], root: SyntaxNode, name:
 const isDivertTargetName = (functionName: SyntaxNode): boolean =>
   ancestorMatching(functionName, FUNCTION_CALL)?.parent?.name === "DivertTarget_content";
 
-const divertReference = (path: string): SparkdownAnnotation<Reference> =>
+const divertReference = (path: string, root = 0): SparkdownAnnotation<Reference> =>
   SparkdownAnnotation.mark<Reference>({
     usage: "divert",
     symbolIds: ["." + path, path],
     firstMatchOnly: true,
     kind: "read",
+    ...(root ? { root } : {}),
   });
+
+const firstDivertName = (name: SyntaxNode): SyntaxNode =>
+  firstDescendant(ancestorMatching(name, DIVERT_PATH), DIVERT_PART_NAME)!;
 
 export function collectLuauHeaderReference(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -259,7 +265,8 @@ export function collectLuauHeaderReference(
     return null;
   }
   if (nodeRef.name === "DivertPartName") {
-    return divertReference(divertPathParts.join("")).range(nodeRef.from, nodeRef.to);
+    const root = nodeRef.from - firstDivertName(nodeRef.node).from;
+    return divertReference(divertPathParts.join(""), root).range(nodeRef.from, nodeRef.to);
   }
   return undefined;
 }

@@ -361,6 +361,17 @@ end
     expectOneSymbol(shadowed, [3, "tea"], [[4, "tea"]]);
   });
 
+  test.each([
+    ["a parameter", "scene hall(start)\n  Two.\n  -> start.tea\n", 7],
+    ["a local", "scene hall\n  local start = -> hall\n  -> start.tea\n", 8],
+  ])("a dotted jump that starts with %s is not a jump to the branch it spells", (_what, hall, declared) => {
+    const source = `scene start\n  -> tea\n  branch tea\n    One.\n  end\nend\n${hall}end\n`;
+    expectOneSymbol(source, [1, "start"], []);
+    expectOneSymbol(source, [3, "tea"], [[2, "tea"]]);
+    expectOneSymbol(source, [declared, "start"], [[9, "start"]]);
+    expect(answers({ [MAIN]: source }, [9, "tea"])).toEqual({ definition: [], references: [], rename: [] });
+  });
+
   test("renaming a branch in one scene leaves the other scene as it was", () => {
     const { documents, workspace } = workspaceOf({ [MAIN]: SCRIPT_C });
     const edits = getRenameEdits(undefined, documents.get(MAIN), documents.tree(MAIN), undefined, workspace, "kettle", {
@@ -391,6 +402,14 @@ describe("provider · a script's own branch is not another script's scene of the
     ["a branch above it", "scene start\n  branch coffee\n    -> tea\n  end\n  branch tea\n    One.\n  end\nend\n"],
   ])("a jump from %s stays in the script", (_from, main) => {
     expect(scriptReferences(main)).toEqual([]);
+  });
+
+  test("a dotted jump that starts with a parameter is no jump to the scene of that name", () => {
+    const sources = {
+      [MAIN]: "scene hall(tea)\n  -> tea.mint\nend\n",
+      [OTHER]: "scene tea\n  branch mint\n    Hi.\n  end\nend\n",
+    };
+    expect(getScriptReferences(workspaceOf(sources).workspace, undefined)).toEqual([]);
   });
 
   test.each([
