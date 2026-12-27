@@ -1,6 +1,7 @@
 import { type SparkdownAnnotations, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownCompilerConfig, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
+  type DefinedTarget,
   kindSetByNew,
   newPropertyKeyAt,
   newPropertyPlaceAt,
@@ -84,6 +85,33 @@ const keyframePosition = (position: string): CompletionItem => ({
   kind: CompletionItemKind.Constant,
 });
 
+const declaredProperties = (
+  document: SparkdownDocument,
+  { type, name }: DefinedTarget,
+  place: NewPropertyPlace,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  position: Position,
+): CompletionItem[] => {
+  const { path } = place;
+  if (type === "morph") return morphProperties(document, name, place, program, position);
+  if (KEYFRAME_KINDS.has(type) && path.length === 1 && path[0] === "keyframes") return KEYFRAME_POSITION_KEYWORDS.map(keyframePosition);
+  const line = document.getLineText(position.line);
+  const before = line.slice(0, position.character);
+  const after = TEXT_BEFORE_COMMENT.exec(line.slice(position.character))![0];
+  const customProperty = type === "style" ? CUSTOM_PROPERTY_BEFORE.exec(before)?.[0] : undefined;
+  if (customProperty) {
+    const typing = { typed: customProperty, start: document.offsetAt(position) - customProperty.length };
+    return getCustomPropertyCompletions(program, typing, after, (from, to) => document.range(from, to));
+  }
+  const completions = new Map<string, CompletionItem>();
+  const at = path.map((segment) => `.${segment}`).join("");
+  addStructPropertyNameCompletions(completions, program, config, "", type, name, at, " = ", true, before + after, position, []);
+  addDeclaredPropertyCompletions(completions, program, config, { type, name, amends: true }, path, after, false);
+  if (type === "config") addConfigSettingsAt(completions, config, name, path, after);
+  return [...completions.values()].map(asTableEntry);
+};
+
 export const newPropertyCompletions = (
   document: SparkdownDocument,
   tree: Tree,
@@ -91,38 +119,15 @@ export const newPropertyCompletions = (
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
   position: Position,
-): Map<string, CompletionItem> => {
-  const completions = new Map<string, CompletionItem>();
-  const offset = document.offsetAt(position);
-  const place = program && newPropertyPlaceAt(tree, offset, document.read(0, document.length), document.uri);
+): CompletionItem[] | null => {
+  const place = program && newPropertyPlaceAt(tree, document.offsetAt(position), document.read(0, document.length), document.uri);
   const kind = place && kindAt(place, document.uri, scripts, program, config);
-  if (!kind) return completions;
-  const { type, name } = kind;
+  if (!kind) return null;
   const { path, siblings } = place;
-  const add = (items: readonly CompletionItem[]) => {
-    for (const item of items) completions.set(item.label, item);
-    return completions;
-  };
-  if (type === "morph") return add(morphProperties(document, name, place, program, position));
-  const synthFields = type === "synth" ? synthFieldsAt(withListItems(path), siblings, program, config) : [];
-  if (synthFields.length > 0) return add(synthFields);
-  if (KEYFRAME_KINDS.has(type) && path.length === 1 && path[0] === "keyframes") return add(KEYFRAME_POSITION_KEYWORDS.map(keyframePosition));
-  const line = document.getLineText(position.line);
-  const before = line.slice(0, position.character);
-  const after = TEXT_BEFORE_COMMENT.exec(line.slice(position.character))![0];
-  const customProperty = type === "style" ? CUSTOM_PROPERTY_BEFORE.exec(before)?.[0] : undefined;
-  if (customProperty) {
-    const typing = { typed: customProperty, start: offset - customProperty.length };
-    return add(getCustomPropertyCompletions(program, typing, after, (from, to) => document.range(from, to)));
-  }
-  const at = path.map((segment) => `.${segment}`).join("");
-  addStructPropertyNameCompletions(completions, program, config, "", type, name, at, " = ", true, before + after, position, []);
-  addDeclaredPropertyCompletions(completions, program, config, { type, name, amends: true }, path, after, false);
-  if (type === "config") {
-    addConfigSettingsAt(completions, config, name, path, after);
-    for (const sibling of siblings) completions.delete(sibling);
-  }
-  return add([...completions.values()].map(asTableEntry));
+  const synthFields = kind.type === "synth" ? synthFieldsAt(withListItems(path), siblings, program, config) : null;
+  if (synthFields) return synthFields;
+  const declared = declaredProperties(document, kind, place, program, config, position);
+  return declared.length > 0 ? declared.filter(({ label }) => !siblings.includes(label)) : null;
 };
 
 const propertyText = (

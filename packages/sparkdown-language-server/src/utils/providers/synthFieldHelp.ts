@@ -256,9 +256,10 @@ export const synthFieldsAt = (
   written: readonly string[],
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
-): CompletionItem[] => {
+): CompletionItem[] | null => {
   const field = fieldAt(path, program, config);
-  return field?.shape === "table" ? synthFieldItems(field, new Set(written), program, config) : [];
+  if (!field || field.shape === "value") return null;
+  return field.shape === "table" ? synthFieldItems(field, new Set(written), program, config) : [];
 };
 
 export const synthFieldText = (

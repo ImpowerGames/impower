@@ -1,3 +1,5 @@
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { runToStop, vmOf } from "@impower/sparkdown/test/vm/storyVmHarness";
@@ -12,6 +14,10 @@ vi.setConfig({ testTimeout: 120_000 });
 const MAIN = "file:///proj/main.sd";
 const OTHER = "file:///proj/other.sd";
 const LUAU = "file:///proj/main.luau";
+const definitions = {
+  optionals: DEFAULT_OPTIONAL_DEFINITIONS,
+  schemas: DEFAULT_SCHEMA_DEFINITIONS,
+};
 
 const ITEM = `define item {
   sharp = 1
@@ -30,6 +36,7 @@ define item.sword {
 }
 `;
 const NAMES = ["sharp", "title", "timing", "layers", "tags"];
+const UNWRITTEN = NAMES.filter((name) => name !== "sharp");
 const TIMING = ["duration", "delay"];
 const LAYER = ["size", "tint"];
 
@@ -42,7 +49,7 @@ const openAt = (marked: string, others: Record<string, string> = {}, uri = MAIN)
     return { uri: file, type: "script", name, ext, text, version: 1, languageId: ext === "luau" ? "sparkdown-luau" : "sparkdown" };
   });
   const compiler = new SparkdownCompiler();
-  compiler.configure({ files } as never);
+  compiler.configure({ definitions, files } as never);
   const { program } = compiler.compile({ textDocument: { uri: MAIN in others ? MAIN : uri } } as never);
   const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
   for (const { uri, text, languageId } of files) documents.set({ textDocument: { uri, text, version: 1, languageId } });
@@ -83,20 +90,20 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["an empty table without blanks", "local a = new item {¦}", NAMES],
     ["a word", "local a = new item { sh¦ }", NAMES],
     ["the middle of a name that has a value", "local a = new item { sh¦arp = 2 }", NAMES],
-    ["after a comma", "local a = new item { sharp = 2, ¦ }", NAMES],
-    ["after a semicolon", "local a = new item { sharp = 2; ¦ }", NAMES],
-    ["before another entry", "local a = new item { ¦, sharp = 2 }", NAMES],
-    ["on a line of its own", "local a = new item {\n    sharp = 2,\n    ¦\n  }", NAMES],
+    ["after a comma", "local a = new item { sharp = 2, ¦ }", UNWRITTEN],
+    ["after a semicolon", "local a = new item { sharp = 2; ¦ }", UNWRITTEN],
+    ["before another entry", "local a = new item { ¦, sharp = 2 }", UNWRITTEN],
+    ["on a line of its own", "local a = new item {\n    sharp = 2,\n    ¦\n  }", UNWRITTEN],
     ["after a comment", "local a = new item { -- the axe\n    ¦\n  }", NAMES],
     ["parentheses", "local a = new item({ ¦ })", NAMES],
-    ["parentheses, after a comma", "local a = new item({ sharp = 2, ti¦ })", NAMES],
+    ["parentheses, after a comma", "local a = new item({ sharp = 2, ti¦ })", UNWRITTEN],
     ["a line break before the braces", "local a = new item\n  { ¦ }", NAMES],
     ["a nested block", "local a = new item { timing = { ¦ } }", TIMING],
-    ["a nested block, after a comma", "local a = new item { timing = { delay = 1, du¦ } }", TIMING],
+    ["a nested block, after a comma", "local a = new item { timing = { delay = 1, du¦ } }", ["duration"]],
     ["a nested block under a key in brackets", 'local a = new item { ["timing"] = { ¦ } }', TIMING],
     ["a nested block in parentheses", "local a = new item({ timing = ({ ¦ }) })", TIMING],
     ["a list item", "local a = new item { layers = { { ¦ } } }", LAYER],
-    ["a later list item", "local a = new item { layers = { { size = 1 }, { size = 2, ¦ } } }", LAYER],
+    ["a later list item", "local a = new item { layers = { { size = 1 }, { size = 2, ¦ } } }", ["tint"]],
     ["a list item given by its number", "local a = new item { layers = { [1] = { ¦ } } }", LAYER],
     ["a definition", "local a = new item.sword { ¦ }", [...NAMES, "edge"]],
     ["a definition's nested block", "local a = new item.sword { timing = { ¦ } }", TIMING],
@@ -106,7 +113,7 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["an argument of a call", "main(new item { ¦ })", NAMES],
     ["what is made in a value of another", "local a = new item { title = new item { timing = { ¦ } } }", TIMING],
     ["braces that are not closed", "local a = new item { ¦", NAMES],
-    ["braces that are not closed, with a word", "local a = new item { sharp = 2, ti¦", NAMES],
+    ["braces that are not closed, with a word", "local a = new item { sharp = 2, ti¦", UNWRITTEN],
     ["braces that are not closed, with code below", "local a = new item {\n    ¦\n\n  print(1)", NAMES],
     ["parentheses that are not closed", "local a = new item({ ¦", NAMES],
     ["a nested block that is not closed", "local a = new item { timing = { ¦", TIMING],
@@ -182,6 +189,16 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     expect(offered(ITEM + inFunction("local a = new item { ¦ }"), { [OTHER]: other }).sort()).toEqual([...NAMES].sort());
   });
 
+  test.each<[string, string]>([
+    ["a kind of the script", "local a = new item { timing = { duration = 1, delay = 2, ¦ } }"],
+    ["a block of a synth", "local a = new synth { delay = { on = true, length = 0.1, strength = 0.5, feedback = 0.5, ¦ } }"],
+    ["a list item of a synth", "local a = new synth { envelope = { points = { { time = 0.1, level = 0.5, ¦ } } } }"],
+    ["a list of a synth", "local a = new synth { envelope = { points = { ¦ } } }"],
+  ])("nothing where every name is written: %s", async (_name, code) => {
+    expect(openAt(ITEM + inFunction(code)).items()).toEqual([]);
+    expect((await (await typedDocument(ITEM + inFunction(code.replace("¦", "@1")), SCRIPT)).at("1")).labels).toEqual([]);
+  });
+
   test("a name is written with what a table needs after it", () => {
     const at = (given: string) => ITEM + inFunction(`local a = new item { ${given} }`);
     expect(inserted("sharp", at("¦"))).toBe("sharp = ");
@@ -197,7 +214,7 @@ describe("with the type checker's answer (I-4490)", () => {
     ["an empty table", "local a = new item { @1 }", NAMES],
     ["a word", "local a = new item { sh@1 }", NAMES],
     ["a nested block", "local a = new item { timing = { @1 } }", TIMING],
-    ["parentheses", "local a = new item({ sharp = 2, @1 })", NAMES],
+    ["parentheses", "local a = new item({ sharp = 2, @1 })", UNWRITTEN],
   ])("%s has only the names of the kind", async (_name, code, names) => {
     const { labels } = await (await typedDocument(ITEM + inFunction(code), SCRIPT)).at("1");
     expect(labels.filter((label) => label !== "declare").sort()).toEqual([...names].sort());
@@ -246,6 +263,8 @@ describe("a built-in kind has the names of a definition (I-4490)", () => {
   test.each([
     ["synth", "envelope = { ¦ }"],
     ["synth", "volume = 1, envelope = { attack = 1, ¦ }"],
+    ["synth", "harmonics = { ¦ }"],
+    ["synth", "envelope = { points = { { ¦ } } }"],
     ["shadow", "layers = { { ¦ } }"],
     ["gradient", "stops = { { ¦ } }"],
     ["animation", "timing = { ¦ }"],
@@ -299,8 +318,10 @@ describe("hover text on a property name inside new KIND { … } (I-4490)", () =>
   });
 
   test("a list item", async () => {
-    const given = "harmonics = { { amp¦litude = 1 } }";
-    expect(await openAt(made("synth", given)).hover()).toEqual(await openAt(defined("synth", given)).hover());
+    const given = "envelope = { points = { { ti¦me = 0.1 } } }";
+    const shown = await openAt(defined("synth", given)).hover();
+    expect(shown?.value).toBeTruthy();
+    expect(await openAt(made("synth", given)).hover()).toEqual(shown);
   });
 
   test.each([

@@ -2283,10 +2283,9 @@ const completionsAt = (
     return [];
   }
 
-  for (const [label, item] of newPropertyCompletions(document, tree, scripts, program, config, position)) {
-    completions.set(label, item);
-  }
-  if (completions.size > 0) {
+  const newProperties = newPropertyCompletions(document, tree, scripts, program, config, position);
+  if (newProperties) {
+    for (const item of newProperties) completions.set(item.label, item);
     return buildCompletions();
   }
 
