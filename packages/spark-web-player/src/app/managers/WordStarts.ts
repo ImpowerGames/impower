@@ -107,7 +107,8 @@ export class WordStarts {
       return;
     }
     const now = this._host.now();
-    const fires = fired ? now : now + FRAME_MS * Math.ceil((this._host.preciseNow(now) - now) / FRAME_MS + 1);
+    const missed = (this._host.preciseNow(now) - now) / FRAME_MS;
+    const fires = now + FRAME_MS * (fired ? Math.floor(missed) : Math.ceil(missed + 1));
     for (const { params, lag, answer } of this._asked.splice(0)) {
       const { texts, line } = params;
       answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));

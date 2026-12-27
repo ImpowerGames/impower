@@ -28,7 +28,6 @@ export interface Fault {
   late?: number;
   stall?: number;
   overdue?: number;
-  crowd?: number;
   keep?: boolean;
 }
 
@@ -118,7 +117,6 @@ let beat: number | undefined;
 
 const holdStartingFrames = () => {
   requestAnimationFrame(holdStartingFrames);
-  spend(fault.crowd ?? 0);
   if (fault.late && player().ui?._unfired) {
     lateStarts += 1;
     spend(fault.late);
@@ -403,23 +401,17 @@ async function advance(before: string, ms: number, clicks: readonly number[] = [
   return { seen, told: told.map((each) => ({ ...each, at: each.at - start })), start };
 }
 
-const answersWhileHidden = async (ms: number, hides: "before" | "after"): Promise<boolean> => {
+const answersWhileHidden = async (ms: number): Promise<boolean> => {
   await settle();
   told = [];
   const timeline = document.timeline;
   const painted = timeline.currentTime;
   const request = window.requestAnimationFrame.bind(window);
   const frames: FrameRequestCallback[] = [];
-  const hide = () => {
-    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  };
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
   Object.defineProperty(timeline, "currentTime", { configurable: true, get: () => painted });
   window.requestAnimationFrame = (callback) => frames.push(callback);
   try {
-    if (hides === "before") {
-      hide();
-    }
     spend(ms);
     click();
     const answered = () => told.some(({ method }) => method === "answer");
@@ -427,9 +419,6 @@ const answersWhileHidden = async (ms: number, hides: "before" | "after"): Promis
       game._coordinator.onUpdate({ deltaMS: 16 });
       await flush();
       await new Promise((resolve) => setTimeout(resolve, 16));
-      if (!document.hidden && player().ui.batchWaiting) {
-        hide();
-      }
     }
     return answered();
   } finally {

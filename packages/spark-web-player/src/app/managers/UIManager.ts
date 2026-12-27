@@ -109,7 +109,6 @@ import { answeredInBatch } from "../utils/answeredInBatch";
 import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { remainingMs } from "../utils/remainingMs";
-import { type FrameWaiter, PageFrames } from "../utils/PageFrames";
 import { shiftBatch } from "../utils/shiftBatch";
 import { showingMarks } from "../utils/showingMarks";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
@@ -193,10 +192,7 @@ interface HeldState {
   empty: boolean;
 }
 
-const startsLine = ({ time, swap, settled }: BatchElementsParams, ops: readonly IMessage[]): boolean =>
-  !swap && !settled && (time != null || ops.some((op) => StartWordsMessage.type.isRequest(op as RequestMessage)));
-
-interface PendingBatch extends FrameWaiter {
+interface PendingBatch {
   params: BatchElementsParams;
   ops: IMessage[];
   plan: Map<IMessage, WriteDecision>;
@@ -837,7 +833,7 @@ export default class UIManager extends Manager {
   protected _wordStarts = new WordStarts({
     element: (id) => this.peekElement(id) ?? undefined,
     now: () => this.documentNow(),
-    preciseNow: (now) => this._frames.preciseNow(now),
+    preciseNow: (now) => this.preciseNow(now),
     outputLatency: () => this.app.audioClock.reading.outputLatency * 1000,
     paused: () => this._heldAt != null,
     lag: () => this.lag(),
@@ -1817,7 +1813,7 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired && !this.drawingPending() && !this.followsWords() && !this.awaitsFrame((this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch)) {
+      while (this._waitingBatches.length > 0 && !this._unfired && !this.drawingPending() && !this.followsWords()) {
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
         if (this._unfired || this.drawingPending()) {
@@ -2600,7 +2596,7 @@ export default class UIManager extends Manager {
     if (drawing.length === 0 && !veil) {
       this._batchMarks.ready(params);
     }
-    if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving && !(startsLine(params, ops) && this._frames.stalled()))) {
+    if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       shiftBatch(params, ops, this.lag(now) - lag);
       this.applyBatch(params, ops, plan, veil, force || params.swap === true);
       this.pinLater(later, params.beat);
@@ -3412,24 +3408,22 @@ export default class UIManager extends Manager {
     const now = this.documentNow();
     const due = this.dueAt(pending, now);
     if (due - now <= 0) {
-      if (!this.awaitsFrame(pending)) this.flushPendingBatch();
+      this.flushPendingBatch();
       return;
     }
     if (this._heldAt == null) {
       this._wordStarts.foresee(pending.params, pending.ops, pending.plan, this.lag(now) - pending.lag);
-      pending.timer = setTimeout(() => pending.owner.commitWhenDue(pending), Math.max(0, due - this._frames.preciseNow(now)));
+      pending.timer = setTimeout(() => pending.owner.commitWhenDue(pending), Math.max(0, due - this.preciseNow(now)));
     }
   }
 
-  protected _frames = new PageFrames(() => this.app.overlay?.ownerDocument);
-
-  protected awaitsFrame(pending: PendingBatch | undefined): boolean {
-    return !!pending && startsLine(pending.params, pending.ops) && this._frames.awaits(pending, () => {
-      if ((this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch === pending) {
-        pending.owner.inFrame(() => pending.owner.scheduleCommit());
-        pending.owner.drainWaiting();
-      }
-    });
+  protected preciseNow(now: number): number {
+    const view = this.app.overlay?.ownerDocument.defaultView as (Window & typeof globalThis) | null | undefined;
+    const Timeline = view?.DocumentTimeline;
+    if (!view || typeof Timeline !== "function" || !(view.document.timeline instanceof Timeline)) {
+      return now;
+    }
+    return Math.max(now, view.performance.now());
   }
 
   protected _inFrame = false;
@@ -3450,11 +3444,11 @@ export default class UIManager extends Manager {
     }
     const view = overlay.ownerDocument.defaultView;
     const now = this.documentNow();
-    if (view?.requestAnimationFrame && !this._frames.hidden && now < this.dueAt(pending, now)) {
-      this._frames.next(pending, () => pending.owner.inFrame(() => pending.owner.commitWhenDue(pending)));
+    if (view?.requestAnimationFrame && now < this.dueAt(pending, now)) {
+      view.requestAnimationFrame(() => pending.owner.inFrame(() => pending.owner.commitWhenDue(pending)));
       return;
     }
-    if (!this.awaitsFrame(pending)) this.flushPendingBatch();
+    this.flushPendingBatch();
   }
 
   protected flushPendingBatch(force = false) {
@@ -3535,7 +3529,9 @@ export default class UIManager extends Manager {
       return 0;
     }
     const shown = this.getDisplayTime(params.time);
-    if (!Number.isFinite(now) || shown == null || this._frames.hidden || shown - now - this._frames.missed() > COMMIT_WAIT_LIMIT_MS) {
+    const painted = this.documentNow();
+    const missed = this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
+    if (!Number.isFinite(now) || shown == null || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
     let first = ops.some((op) => StartWordsMessage.type.isRequest(op as RequestMessage) || (op as RequestMessage<string, WriteImageParams>).params?.startsWithLine)
@@ -3801,7 +3797,7 @@ export default class UIManager extends Manager {
         setTimeout(() => this.drainWaiting(), 0);
       }
     };
-    const due = this._frames.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
+    const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
     const frame = (time: number) => {
       if (this._unfired !== unfired) {
         return;
@@ -6087,7 +6083,7 @@ export default class UIManager extends Manager {
       (el as any).__sdImgRev = (el as any).__sdRev ?? 0;
     }
     const targetPlayers: AnimationPlayer[] = [];
-    const now = this._frames.preciseNow(this.documentNow());
+    const now = this.preciseNow(this.documentNow());
     const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
