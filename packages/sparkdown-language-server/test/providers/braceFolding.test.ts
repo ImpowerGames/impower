@@ -154,7 +154,7 @@ define morph.blink {
 
   test("a body on one line does not fold", () => {
     const folds = foldsOf(`define style.blue { text_color = "white" }
-screen menu {}
+layout menu {}
 `);
     expect(folds).toEqual([]);
   });
