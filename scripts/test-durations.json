@@ -1847,6 +1847,7 @@
     "test/program/callErrorPlaces4369.test.ts": 9.7,
     "test/program/chooseLinesPreviewTheMenu2268.test.ts": 2.1,
     "test/program/countCallErrors4149.test.ts": 5.7,
+    "test/program/countTargetErrors4498.test.ts": 6,
     "test/program/declarationLineShift3114.test.ts": 4.9,
     "test/program/defineBraceHeader3301.test.ts": 6.4,
     "test/program/defineConfigKinds3303.test.ts": 5.6,
