@@ -316,9 +316,9 @@ describe("a picture written before a line's first word and first pause starts wi
   });
 
   test.each([
-    ["a pause inside text written before the wait", "  (write location <wait=0.5>Beach)\n  [[show backdrop dawn over 0.5s wait]] It is morning.", "location", "Beach", (box: number) => box + 500],
-    ["a later write to the speaker's name", "  [[show backdrop dawn over 2s wait]] (write speakername Alice) It is morning.", "speakername", "Alice", () => 2000],
-    ["text written between two waiting pictures", "  [[show backdrop dawn over 1s wait]] (write location Beach) [[show portrait mia over 1s wait]] It is morning.", "location", "Beach", () => 1000],
+    ["a pause inside text written before the wait", "  (write location <wait=0.5>Beach)\n  [[show backdrop dawn over 0.5s wait]] It is morning.", "location", "Beach", 500],
+    ["a later write to the speaker's name", "  [[show backdrop dawn over 2s wait]] (write speakername Alice) It is morning.", "speakername", "Alice", 2000],
+    ["text written between two waiting pictures", "  [[show backdrop dawn over 1s wait]] (write location Beach) [[show portrait mia over 1s wait]] It is morning.", "location", "Beach", 1000],
   ])("%s starts on its own clock, whatever the box takes to settle, and again when it is drawn again", async (_, line, target, text, after) => {
     for (const settles of [400, 3000]) {
       const { h, clock, play, settle } = await story(line, {
@@ -330,7 +330,7 @@ describe("a picture written before a line's first word and first pause starts wi
         .flatMap((m: any) => m.params.instructions.map((i: any) => ({ text: i.text, at: Math.round(m.params.time + (i.after ?? 0) * 1000) })));
       const { at } = await play();
       await settle(settles);
-      const start = { text, at: at + after(settles) };
+      const start = { text, at: at + after };
       expect(h.startedTexts(target)).toEqual([expect.objectContaining(start)]);
       clock.now += 100;
       const from = h.messages.length;

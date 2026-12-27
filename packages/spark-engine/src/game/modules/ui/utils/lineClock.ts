@@ -74,7 +74,7 @@ export const wordsWait = (
   if (chosen === "resize" || chosen === "motion") {
     return chosen;
   }
-  const types = opens.some((event) => (event.after ?? 0) * 1000 > holdOf(event) || effectEnds(event));
+  const types = opens.some((event) => (event.after ?? 0) !== (opens[0]!.after ?? 0) || effectEnds(event));
   return types && chosen !== "nothing" ? "resize" : undefined;
 };
 

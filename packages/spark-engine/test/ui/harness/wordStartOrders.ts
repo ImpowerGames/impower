@@ -17,6 +17,10 @@ export const ORDER_EVENTS = [
   "a refused answer",
   "a motion that ends late",
   "an entry that arrives after a move",
+  "a note before and after the words",
+  "such a note beside an entry that comes in turn",
+  "such a note beside a stream the line clears",
+  "such a note beside an entry with no look to come in with",
 ] as const;
 
 export type OrderEvent = (typeof ORDER_EVENTS)[number];
@@ -35,6 +39,13 @@ const KINDS: ((n: number) => string)[] = [
   (n) => `SAM: W${n}w then (write note N${n}n) a note.`,
   (n) => `MIA: [[show portrait MIA over 0.4s wait]] W${n}w after a picture.`,
   (n) => `MIA [log]: W${n}w in the log too.`,
+  (n) => `(write note N${n}n) SAM: W${n}w between notes. (write note N${n}m)`,
+  (n) => `(write note N${n}n) MIA [log]: W${n}w in the log. (write note N${n}m)`,
+  (n) => `(write aside N${n}n) MIA [log]: W${n}w in the log. (write aside N${n}m)`,
+  (n) => `[[clear log]] (write note N${n}n) MIA [log]: W${n}w alone. (write note N${n}m)`,
+  (n) => `(write note N${n}n) SAM [plain]: W${n}w with no look. (write note N${n}m)`,
+  (n) => `[[clear plain]] (write note N${n}n) SAM [plain]: W${n}w alone. (write note N${n}m)`,
+  (n) => `[[clear plain]] (write aside N${n}n) SAM [plain]: W${n}w alone. (write aside N${n}m)`,
 ];
 
 const SOURCE = (lines: readonly string[]) => `define config.ui {
@@ -61,8 +72,28 @@ define style.portrait {
 }
 
 define style.said {
+  opacity = 1
   transition = "opacity 300ms, layout 300ms"
   (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.told {
+  opacity = 1
+  transition = "opacity 300ms, width 300ms"
+  (@hide) { opacity = 0 }
+}
+
+define style.panel {
+  transition = "layout 300ms"
+}
+
+define typewriter.note {
+  letter_pause = 0.02
+}
+
+define typewriter.aside {
+  letter_pause = 0.02
 }
 
 override typewriter.action {
@@ -76,9 +107,13 @@ layout main {
     dialogue #clear { text }
     action #clear { text }
   }
-  note { text }
+  panel { note { text } }
+  aside { text }
   stream.log {
     template.dialogue.said #variant=log { text }
+  }
+  stream.plain {
+    template.dialogue.told #variant=plain { text }
   }
 }
 
@@ -107,6 +142,15 @@ interface Line {
   left?: boolean;
   lasts: number;
   finishedAt?: number;
+  inTurn?: boolean;
+  refused?: boolean;
+  notes: Record<"n" | "m", number[]>;
+  noteAt?: number;
+}
+
+interface NotePlan {
+  line: number;
+  parts: { part: "n" | "m"; at: number }[];
 }
 
 interface Answer {
@@ -114,7 +158,7 @@ interface Answer {
   at: number;
   line: number;
   fires: number;
-  words: number;
+  words: number[];
   refused: boolean;
   held: ReadonlyMap<string, unknown>;
 }
@@ -124,6 +168,20 @@ const textOf = (write: any): string => write.params.instructions.map((event: any
 const numberOf = (text: string): number | undefined => {
   const found = /W(\d+)w/.exec(text);
   return found ? Number(found[1]) : undefined;
+};
+
+const notePlan = ({ params: { instructions, time } }: any, start: number = time): NotePlan | undefined => {
+  const parts: NotePlan["parts"] = [];
+  let line: number | undefined;
+  for (const [reached, part] of [[false, "n"], [true, "m"]] as const) {
+    const events = instructions.filter((event: any) => Boolean(event.reached) === reached);
+    const found = /N([0-9]+)[nm]/.exec(events.map((event: any) => event.text ?? "").join(""));
+    if (found) {
+      line = Number(found[1]);
+      parts.push({ part, at: start + (events[0].after ?? 0) * 1000 });
+    }
+  }
+  return line === undefined ? undefined : { line, parts };
 };
 
 export async function playOrder(seed: number, note: (event: OrderEvent) => void): Promise<string | undefined> {
@@ -149,7 +207,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
   }
   let now = 0;
   h.game.context.system.now = () => now;
-  const lines = Array.from({ length: LINES }, (): Line => ({ starts: [], wholes: 0, sounds: [], asked: false, lasts: 0 }));
+  const lines = Array.from({ length: LINES }, (): Line => ({ starts: [], wholes: 0, sounds: [], asked: false, lasts: 0, notes: { n: [], m: [] } }));
   const current = (): number | undefined => {
     const text = coordinator(h)?._instructions?.text ?? {};
     return numberOf(Object.values<any>(text).flat().map((event) => event.text ?? "").join(""));
@@ -178,6 +236,27 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     }
   };
 
+  const plans = new Map<string, NotePlan>();
+
+  const plays = (element: string, until: number) => {
+    const plan = plans.get(element);
+    for (const { part, at } of plan?.parts ?? []) {
+      const times = lines[plan!.line]!.notes[part];
+      if (at <= until && !times.some((time) => Math.abs(time - at) < 1)) {
+        times.push(at);
+        log.push(`${now}: note N${plan!.line}${part} types at ${at}`);
+      }
+    }
+  };
+
+  const plan = (element: string, next: NotePlan | undefined, from: number) => {
+    plays(element, from);
+    plans.delete(element);
+    if (next) {
+      plans.set(element, next);
+    }
+  };
+
   const hear = () => {
     for (; read < h.messages.length; read += 1) {
       const batch = h.messages[read];
@@ -188,6 +267,13 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
             waiting.delete(element);
             if (message.params.held) {
               waiting.set(element, message);
+            }
+            const note = notePlan(message);
+            if (note) {
+              lines[note.line]!.noteAt ??= message.params.time;
+            }
+            if (note || plans.has(element)) {
+              plan(element, message.params.held || message.params.instant ? undefined : note, Math.max(now, batch.params?.time ?? now));
             }
           }
           const line = numberOf(textOf(message));
@@ -205,10 +291,12 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
           const fires = batch.params.time ?? now + BEAT_LEAD_MS;
           const line = message.params.line ?? fires;
           const report = now + pick([0, 5, 20, 60, 240]);
-          const words = pick([0, 0, 120, 300, 700]);
+          const words: number[] = message.params.texts.map(() => pick([0, 0, 120, 300, 700]));
           answers.push({ request: message, at: report, line, fires: Math.max(line, fires), words, refused: random() < 0.08, held: new Map(waiting) });
           lines[current()!]!.asked = true;
-          log.push(`${now}: line ${current()} asks, answered at ${report} with ${words}`);
+          lines[current()!]!.inTurn ||= message.params.line !== undefined;
+          lines[current()!]!.refused ||= answers.at(-1)!.refused;
+          log.push(`${now}: line ${current()} asks, answered at ${report} with ${message.params.texts.map(({ elements }: any, i: number) => `${elements} ${words[i]}`)}`);
         }
       }
     }
@@ -224,27 +312,38 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
       log.push(`${now}: refused`);
       h.game.connection.receive({ ...told, error: { code: -32000, message: "refused" } } as never);
     } else {
-      const starts = Object.fromEntries(texts.map(({ waits }: any) => [waits, fires + words]));
-      for (const { elements, waits, hold = 0 } of texts) {
+      const starts: Record<string, number> = {};
+      const own: Record<string, number> = {};
+      for (const [i, { elements, waits, hold = 0 }] of texts.entries()) {
+        const start = fires + words[i]!;
+        starts[waits] = Math.max(starts[waits] ?? 0, start);
         for (const element of elements) {
+          own[element] = start;
           const write = standing(element);
-          const own = write && numberOf(textOf(write));
-          if (own !== undefined) {
+          const line = write && numberOf(textOf(write));
+          const note = write && notePlan(write, Math.max(start, from + hold) - hold);
+          if (line !== undefined || note) {
             waiting.delete(element);
-            typed(own, Math.max(starts[waits], from + hold));
+          }
+          if (line !== undefined) {
+            typed(line, Math.max(start, from + hold));
+          }
+          if (note) {
+            lines[note.line]!.noteAt = start;
+            plan(element, note, now);
           }
         }
       }
-      if (fires + words < now) {
+      if (fires + Math.max(...words) < now) {
         note("an answer later than the start it names");
       }
       if (!answered) {
         note(waiting.size > 0 ? "an answer for a line already left" : "an answer after a click");
       }
-      h.game.connection.receive({ ...told, result: { line: from, ...starts } } as never);
+      h.game.connection.receive({ ...told, result: { line: from, ...starts, own } } as never);
       if (random() < 0.1) {
         note("an answer given twice");
-        h.game.connection.receive({ ...told, result: { line: from + 40, ...starts } } as never);
+        h.game.connection.receive({ ...told, result: { line: from + 40, ...starts, own } } as never);
       }
     }
     await flushMicrotasks(20);
@@ -325,6 +424,10 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     await step(50);
   }
 
+  for (const element of [...plans.keys()]) {
+    plays(element, now);
+  }
+
   if (current() !== LINES - 1 || !coordinator(h)._finishedExecution) {
     return problem(`the story stands on line ${current()} at the end`);
   }
@@ -335,7 +438,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
   for (const [n, line] of lines.entries()) {
     const { starts, wholes, sounds, clickedAt, left, lasts, finishedAt } = line;
     const once = script[n]!.includes("<speed=0>");
-    const logged = script[n]!.includes("[log]");
+    const logged = script[n]!.includes("[log]") || script[n]!.includes("[plain]");
     if (starts.length > (logged ? 2 : 1)) {
       return problem(`line ${n} started ${starts.length} times: ${starts}`);
     }
@@ -348,7 +451,8 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     if (sounds.length > 1) {
       return problem(`line ${n} sounded ${sounds.length} times`);
     }
-    const start = starts.length > 0 ? Math.max(...starts) : undefined;
+    const { notes, noteAt, inTurn, refused } = line;
+    const start = starts.length > 0 ? Math.max(...starts, ...notes.n) : undefined;
     if (starts.length > 1) {
       note("an entry that arrives after a move");
     }
@@ -361,6 +465,27 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     note(once ? "a line that shows all at once" : line.asked ? "a line whose words waited" : "a line whose words started with it");
     if (clickedAt !== undefined) {
       continue;
+    }
+    if (script[n]!.includes(`N${n}n`) && script[n]!.includes(`N${n}m`)) {
+      note("a note before and after the words");
+      if (inTurn) {
+        note("such a note beside an entry that comes in turn");
+      }
+      if (script[n]!.includes("[[clear")) {
+        note("such a note beside a stream the line clears");
+      }
+      if (script[n]!.includes("[plain]")) {
+        note("such a note beside an entry with no look to come in with");
+      }
+      if (notes.n.length !== 1 || notes.m.length !== 1) {
+        return problem(`the notes of line ${n} typed at [${notes.n}] and at [${notes.m}]`);
+      }
+      if (!refused && Math.abs(notes.n[0]! - noteAt!) > 1) {
+        return problem(`the first note of line ${n} typed at ${notes.n[0]}, not at ${noteAt}`);
+      }
+      if (notes.m[0]! < start - 1) {
+        return problem(`the second note of line ${n} typed at ${notes.m[0]}, before the words at ${start}`);
+      }
     }
     if (sounds.length === 1 && Math.abs(sounds[0]! - start) > 1) {
       return problem(`line ${n} types at ${start} and sounds at ${sounds[0]}`);

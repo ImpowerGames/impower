@@ -157,6 +157,22 @@ describe("what a line's text waits for (I-3801)", () => {
     expect(h.startedTexts("speakername").map(({ text, at }) => ({ text, at }))).toEqual([{ text: "SAM", at: BEAT_LEAD_MS }]);
   });
 
+  test("a name that shows all at once waits for nothing after a text the line types first", async () => {
+    const source = SOURCE({ typewriter: "letter_pause = 0.02", lines: "[[open main]] SAM: One.\n(write note Open.) SAM: Two." })
+      .replace("  box {", "  note { text }\n  box {")
+      .replace("define style.box", "define typewriter.note {\n  letter_pause = 0.02\n}\n\ndefine style.box");
+    const story = await started(source);
+    await nextLine(story);
+    const { h, clock } = story;
+    const named = h.game.module.ui.findIds("speakername");
+    expect(asked(h).length).toBeGreaterThan(0);
+    expect(asked(h).flatMap(({ elements }) => elements).filter((id) => named.includes(id))).toEqual([]);
+    const [name] = h.startedTexts("speakername");
+    expect(name!.text).toBe("SAM");
+    expect(name!.at).toBeGreaterThan(clock.now + BEAT_LEAD_MS);
+    expect(name!.at).toBeLessThan(clock.now + BEAT_LEAD_MS + 200);
+  });
+
   test.each(["opacity 300ms", "translate 300ms, scale 300ms", "none"])("a box whose transition is `%s` holds nothing", async (box) => {
     const { h } = await started(SOURCE({ box, lines: "SAM: Hello there." }));
     expect(asked(h)).toEqual([]);
