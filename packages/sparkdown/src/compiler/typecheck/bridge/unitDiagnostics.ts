@@ -93,16 +93,42 @@ function failurePlace(unit: LuauUnit, index: LineIndex): { from: number; to: num
   return { from: index.starts[line]! + own.begin.column, to: Math.min(lineEnd, ownEnd) };
 }
 
+const writtenTokens = (unit: LuauUnit): Location[] => unit.tokenRanges.map((token) => documentSpan(unit, token));
+
+const reportedTokens = (unit: LuauUnit): Location[] => unit.tokenRanges.filter(({ begin }) => reportsAt(unit, begin)).map((token) => documentSpan(unit, token));
+
+function statementSpans({ root, lines, firstLine = 0 }: LuauUnit): Location[] {
+  const moved = ({ line, column }: Position) => new Position(lines[line - firstLine]!, column);
+  return root.body.map(({ location: { begin, end } }) => new Location(moved(begin), moved(end)));
+}
+
+const overlaps = (spans: readonly Location[], others: readonly Location[]): boolean =>
+  spans.some(({ begin, end }) => others.some((other) => begin.lt(other.end) && end.gt(other.begin)));
+
 export function withoutRepeatedFailures(failures: ReadonlyMap<LuauUnit, string>): ReadonlyMap<LuauUnit, string> {
   const failed = [...failures.keys()];
-  const flows = new Set(failed.flatMap(({ kind, header }) => (kind === "flow" && header ? [header.from] : [])));
-  const functions = failed.flatMap((unit) => (unit.kind === "definitionFunction" ? (unit.reportedIn ?? [unit.root.location]).map((span) => documentSpan(unit, span)) : []));
-  return new Map(
-    [...failures].filter(([unit]) => {
-      if (unit.kind === "definitionRead") return !isWithin(functions, unit.lines[0]!, unit.root.location.begin.column);
-      return (unit.kind !== "definition" && unit.kind !== "definitionFunction") || !unit.header || !flows.has(unit.header.from);
-    }),
-  );
+  const ofKind = (kind: LuauUnit["kind"]) => failed.filter((unit) => unit.kind === kind);
+  const flows = new Set(ofKind("flow").flatMap(({ header }) => (header ? [header.from] : [])));
+  const functions = ofKind("definitionFunction").flatMap(reportedTokens);
+  const inFunctions = new Set(functions.map(({ begin }) => messagePlace(begin)));
+  const reported = [...functions, ...ofKind("definition").flatMap(reportedTokens)];
+  const reads = ofKind("definitionRead").flatMap(statementSpans);
+  const isRepeated = (unit: LuauUnit): boolean => {
+    const isInFailedFlow = unit.header !== undefined && flows.has(unit.header.from);
+    switch (unit.kind) {
+      case "definitionFunction":
+        return isInFailedFlow;
+      case "definition":
+        return isInFailedFlow || writtenTokens(unit).some(({ begin }) => inFunctions.has(messagePlace(begin)));
+      case "definitionRead":
+        return overlaps(statementSpans(unit), reported);
+      case "definitionValue":
+        return overlaps(statementSpans(unit), [...reported, ...reads]);
+      default:
+        return false;
+    }
+  };
+  return new Map([...failures].filter(([unit]) => !isRepeated(unit)));
 }
 
 function beginsInside(bodies: readonly Location[], { line, column }: Pick<Position, "line" | "column">): boolean {

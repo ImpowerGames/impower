@@ -328,19 +328,18 @@ end
   });
 
   for (const swap of [
-    "[[close a]] [[open box to b]]",
-    "[[close a]] [[open b]]",
+    "[[close box]] [[open box to b]]",
   ]) {
     test(`forgets a screen's picture when ${swap} takes the screen down and brings it back`, async () => {
-      const h = await start(`screen box {
+      const h = await start(`layout box {
   badge { image }
-  slot
+  slot { a | b }
 }
-layout a in box { note { text } }
-layout b in box { word { text } }
+layout a { note { text } }
+layout b { word { text } }
 
 scene start
-  [[open a]] [[show badge SEAL]] First.
+  [[open box to a]] [[show badge SEAL]] First.
   ${swap} Second.
 end
 `);
@@ -603,15 +602,15 @@ end
   });
 
   test("keeps the picture of a screen that stays while its layouts take turns", async () => {
-    const h = await start(`screen box {
+    const h = await start(`layout box {
   badge { image }
-  slot
+  slot { dialogue | action }
 }
-layout dialogue in box { dialogue #clear { text } }
-layout action in box { action #clear { text } }
+layout dialogue { dialogue #clear { text } }
+layout action { action #clear { text } }
 
 scene start
-  HERO: First.
+  [[open box]] HERO: First.
   [[show badge SEAL]]
   HERO: Second.
   Third.

@@ -109,12 +109,13 @@ describe("Replay beat plays a screen line written before the text (#3085)", () =
   });
 });
 
-const MENUS = `screen menu {
+const MENUS = `layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Pause"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 layout hud {
@@ -133,9 +134,9 @@ const openNames = (ui: unknown) =>
 
 describe("screen lines before the previewed line that are not merged into it (#3085)", () => {
   const swapped = scene([
-    "[[open pause]]",
+    "[[open menu to pause]]",
     "[[open menu to settings]]",
-    "[[open pause]]",
+    "[[open menu to pause]]",
     "Four.",
     "Five.",
   ]);
@@ -144,7 +145,8 @@ describe("screen lines before the previewed line that are not merged into it (#3
     const four = await preview(swapped, "Four.", true);
     expect(Object.keys(four.held?.layout ?? {})).toEqual(["pause"]);
     const still = await preview(swapped, "Four.", false);
-    expect(openNames(still.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
+    expect(openNames(still.ui)).toContain("pause");
+    expect(openNames(still.ui)).not.toContain("settings");
   });
 
   test("a checkpoint saved for a later line keeps a layout reopened after its screen swapped it out", async () => {
@@ -159,9 +161,9 @@ describe("screen lines before the previewed line that are not merged into it (#3
       loadCheckpoint: h.game.save(),
     });
     await restored.ready;
-    expect(openNames(JSON.parse(JSON.stringify(restored.game.module.ui.state)))).toEqual(
-      expect.arrayContaining(["pause", "settings"]),
-    );
+    const names = openNames(JSON.parse(JSON.stringify(restored.game.module.ui.state)));
+    expect(names).toContain("pause");
+    expect(names).not.toContain("settings");
   });
 
   test("a cutscene line keeps its own preview, with the screen line above it already shown", async () => {
@@ -172,18 +174,24 @@ describe("screen lines before the previewed line that are not merged into it (#3
   });
 
   test("a screen line above a text line that changes the same layout is shown before it, keeping their order", async () => {
-    const reopened = await preview(scene(["[[open pause]]", "Four. [[open menu to settings]] [[open pause]]"]), "Four.", false);
-    expect(openNames(reopened.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
-    const swappedAbove = await preview(
-      scene(["[[open pause]]", "[[open pause]] [[open menu to settings]]", "Four. [[open pause]]"]),
+    const reopened = await preview(
+      scene(["[[open menu to pause]]", "Four. [[open menu to settings]] [[open menu to pause]]"]),
       "Four.",
       false,
     );
-    expect(openNames(swappedAbove.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
+    expect(openNames(reopened.ui)).toContain("pause");
+    expect(openNames(reopened.ui)).not.toContain("settings");
+    const swappedAbove = await preview(
+      scene(["[[open menu to pause]]", "[[open menu to pause]] [[open menu to settings]]", "Four. [[open menu to pause]]"]),
+      "Four.",
+      false,
+    );
+    expect(openNames(swappedAbove.ui)).toContain("pause");
+    expect(openNames(swappedAbove.ui)).not.toContain("settings");
   });
 
   test("a screen line joined to the text keeps its layouts ahead of the text line's", async () => {
-    const swap = scene(["[[open pause]]", "Four. [[open menu to settings]]"]);
+    const swap = scene(["[[open menu to pause]]", "Four. [[open menu to settings]]"]);
     const replayed = await preview(swap, "Four.", true);
     expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["pause", "settings"]);
     const still = await preview(swap, "Four.", false);
@@ -227,7 +235,11 @@ describe("screen lines before the previewed line that are not merged into it (#3
   });
 
   test("replaying a screen line holds only its own change, not the screen line above it", async () => {
-    const second = await preview(scene(["[[open pause]]", "[[open settings]]", "After."]), "[[open settings]]", true);
+    const second = await preview(
+      scene(["[[open menu to pause]]", "[[open menu to settings]]", "After."]),
+      "[[open menu to settings]]",
+      true,
+    );
     expect(Object.keys(second.held?.layout ?? {})).toEqual(["settings"]);
   });
 });

@@ -85,17 +85,18 @@ end
 
   test("open … to … plays every entry on the layout that enters and the one that leaves", async () => {
     const h = createHarness(
-      `${MAIN}screen menu {
+      `${MAIN}layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
 scene start
-  [[open pause]]
+  [[open menu to pause]]
   Hello.
   [[open menu to settings using fade over 0.3s with shake over 0.5s]]
   Bye.
@@ -147,21 +148,22 @@ end
 
   test("a `using` transition alone plays its one animation, timed by the line", async () => {
     const h = createHarness(
-      `${MAIN}screen menu {
+      `${MAIN}layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
 scene start
-  [[open pause using fade over 0.3s after 0.1s]]
+  [[open menu to pause using fade over 0.3s after 0.1s]]
   Hello.
   [[open menu to settings using fade over 0.4s]]
   Bye.
-  [[close settings using fade over 0.2s]]
+  [[close menu using fade over 0.2s]]
   End.
 end
 `,
