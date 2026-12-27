@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { expectEditCompilesAsCold } from "../program/coldParity";
 
 const URI = "inmemory:///main.sd";
 
@@ -72,6 +73,8 @@ describe("keys written after a definition nested in an unclosed define (I-4420)"
     const text = insertAfter(registry, script, "key_6", "x");
     expect(referencesOf(registry)).toEqual(referencesOf(open(text)));
     expect(idsOf(registry, text, /^key_/)).toEqual(keyIds(owner).map((id) => id.replace("key_6", "key_6x")));
+    const at = script.indexOf("key_6") + "key_6".length;
+    expectEditCompilesAsCold(script, at, at, "x");
   });
 
   it.each(["layout", "screen", "component"])("of an outer %s belong to it after a define", (kind) => {
@@ -83,6 +86,8 @@ describe("keys written after a definition nested in an unclosed define (I-4420)"
     const text = insertAfter(registry, script, "box", "\n  column");
     expect(referencesOf(registry)).toEqual(referencesOf(open(text)));
     expect(idsOf(registry, text, elements)).toEqual(ids("row", "box", "column", "label"));
+    const at = script.indexOf("box") + "box".length;
+    expectEditCompilesAsCold(script, at, at, "\n  column");
   });
 
   it("leave the nested definitions their own keys", () => {
