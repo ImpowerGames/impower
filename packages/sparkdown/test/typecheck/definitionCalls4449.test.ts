@@ -149,6 +149,15 @@ describe("a table given where a value of the kind is wanted", () => {
     expect(await reports(STRICT + given(FITTING))).toEqual([]);
     expect(await reports(given("{}"))).toEqual([]);
   });
+  test("needs a typed `init` as well, and nothing more than all of the fields", async () => {
+    const definitions = STRICT + kind('name = "Ann"', "greet(who: string): string", "  return who", "end", "init(name: string)", "end");
+    const table = (...fields: string[]) => definitions + inScene(`& local h: hero = { ${fields.join(", ")} }`, "{h.name}");
+    const GREET = "greet = function(self, who: string): string return who end";
+    const INIT = "init = function(self, name: string) end";
+    expect(await reports(table('name = "a"'))).toEqual([expect.stringMatching(/missing fields (?=.*'greet').*'init'/)]);
+    expect(await reports(table('name = "a"', GREET))).toEqual([expect.stringContaining("missing field 'init'")]);
+    expect(await reports(table('name = "a"', GREET, INIT))).toEqual([]);
+  });
   test("does not need one without types in its header", async () => {
     expect(await reports(STRICT + kind("greet(who)", "end") + inScene("& local h: hero = {}", "{h.greet}"))).toEqual([]);
   });
