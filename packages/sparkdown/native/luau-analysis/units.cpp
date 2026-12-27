@@ -289,6 +289,7 @@ bool namesUnfinishedType(const std::string& text) {
 void Unit::forgetCheck() {
     module = nullptr;
     undeclared.clear();
+    missed.clear();
     held.clear();
     kinds = nullptr;
     environment = nullptr;
@@ -467,6 +468,11 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
             unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);
             DefinitionTypes::dropRepeated(*module, unit.undeclared);
         }
+    unit.missed.clear();
+    if (!module->errors.empty()) {
+        ReadForTypes withStoryLines(unit.reading, typed ? typed->kinds : std::set<std::string>{});
+        unit.missed = definitions.missedFields(*module, *unit.source, environment.get());
+    }
     unit.held.clear();
     if (typed) unit.held = std::move(typed->tables);
     unit.kinds = typed ? typed->scope : nullptr;

@@ -328,18 +328,19 @@ export class SparkdownCombinedAnnotator {
   ): void {
     let changedFrom = editStart;
     let changedTo = headersTo;
+    const misread = this.current.validations.nodesReadingChangedText();
     for (const span of this.current.validations.changedElsewhere()) {
       changedFrom = Math.min(changedFrom, span.from);
       if (changedTo != null) changedTo = Math.max(changedTo, span.to);
     }
     const wide = this.validationWindow(tree, text, changedFrom, changedTo);
+    const validationsOnly = new Set<keyof SparkdownAnnotators>(["validations"]);
     if (wide.from < editStart || (windowTo != null && (wide.to == null || wide.to > windowTo))) {
-      this.reannotate(
-        tree,
-        wide.from,
-        wide.to,
-        new Set<keyof SparkdownAnnotators>(["validations"]),
-      );
+      this.reannotate(tree, wide.from, wide.to, validationsOnly);
+    }
+    const outside = misread.filter(({ from, to }) => to < wide.from || (wide.to != null && from > wide.to));
+    for (const { from, to } of new Map(outside.map((node) => [`${node.from}:${node.to}`, node])).values()) {
+      this.reannotate(tree, from, to, validationsOnly);
     }
   }
 

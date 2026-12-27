@@ -4,6 +4,7 @@ import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-gramm
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
 import { findExplicitChild, LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
 import { checkerReadsOnTo, isReadInOption, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
+import { nextLuauToken, readLuauExpressionAfter } from "../../../typecheck/bridge/readLuauAst";
 import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
 
@@ -23,6 +24,8 @@ export interface LuauValidationHost {
   error(message: string, from: number, to: number): void;
   markError(message: string, from: number, to: number): void;
   loweredReadingErrors(node: SyntaxNode | null): readonly LoweredReadingError[] | undefined;
+  noteRead(from: number, to: number): void;
+  noteLexed(from: number, to: number): void;
 }
 
 export const MISSING_EXPRESSION = "Expected identifier when parsing expression";
@@ -98,16 +101,43 @@ export function checkerReadsOnToInHost(
   return checkerReadsOnTo(node, tokenFrom, (from, to) => host.read(from, to));
 }
 
+export function lexedTokenAfter(
+  host: LuauValidationHost,
+  pos: number,
+  to?: number,
+): { text: string; from: number } | null {
+  const text = host.documentText();
+  const got = nextLuauToken(pos, text, to, host.luauCache);
+  host.noteLexed(pos, got ? got.from + got.text.length : (to ?? text.length));
+  return got;
+}
+
+export function lexedExpressionAfter(
+  host: LuauValidationHost,
+  pos: number,
+  to?: number,
+): ReturnType<typeof readLuauExpressionAfter> {
+  const reading = readLuauExpressionAfter(pos, host.documentText(), to, host.luauCache);
+  host.noteLexed(pos, reading.readTo);
+  return reading;
+}
+
 export function tokenAfterTrivia(
   host: LuauValidationHost,
   pos: number,
   to = host.text?.length ?? pos,
 ): string {
+  const found = findTokenAfterTrivia(host, pos, to);
+  host.noteRead(pos, found.text ? found.from + found.text.length : to);
+  return found.text;
+}
+
+function findTokenAfterTrivia(host: LuauValidationHost, pos: number, to: number): { text: string; from: number } {
   for (;;) {
-    if (pos >= to) return "";
+    if (pos >= to) return { text: "", from: pos };
     const char = host.read(pos, pos + 1);
     if (!char || isRunWrapperEnd(host, pos)) {
-      return "";
+      return { text: "", from: pos };
     }
     if (/\s/.test(char)) {
       pos += 1;
@@ -119,10 +149,10 @@ export function tokenAfterTrivia(
     }
     if (!node || node.to <= pos) {
       if (!LUAU_NAME_START.test(char)) {
-        return char;
+        return { text: char, from: pos };
       }
       const lineTo = Math.min(to, host.text?.lineAt(pos).to ?? pos + 1);
-      return luauNameAtStart(host.read(pos, lineTo)) ?? char;
+      return { text: luauNameAtStart(host.read(pos, lineTo)) ?? char, from: pos };
     }
     pos = node.to;
   }
@@ -132,6 +162,16 @@ export function luauTokenAt(
   host: LuauValidationHost,
   pos: number,
   to = host.text?.length ?? pos,
+): { text: string; from: number } | null | undefined {
+  const token = findLuauToken(host, pos, to);
+  host.noteRead(pos, token ? token.from + token.text.length : to);
+  return token;
+}
+
+function findLuauToken(
+  host: LuauValidationHost,
+  pos: number,
+  to: number,
 ): { text: string; from: number } | null | undefined {
   const rest = host.read(pos, to);
   let i = 0;

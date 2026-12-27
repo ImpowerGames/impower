@@ -166,6 +166,30 @@ export function braceBodyKey(
   return null;
 }
 
+const CLOSURE_VALUES: Readonly<Record<string, string>> = {
+  LuauSparkleEventClosureAttribute: "LuauSparkleHandlerClosure",
+  LuauSparklePropClosureAttribute: "LuauSparklePropClosure",
+};
+
+export const isSparkleClosureAttribute = (name: string): boolean => Object.hasOwn(CLOSURE_VALUES, name);
+
+export function sparkleAttributeName<N extends SyntaxNodeLike>(attribute: N): NodeOf<N> | null {
+  const named = findChildByName(attribute as unknown as LinkedNode, `${attribute.name}_begin`) ?? attribute;
+  const name = getDescendent(["StyleAttributeName", "EventAttributeName"], named as unknown as LinkedNode);
+  return (name ?? null) as NodeOf<N> | null;
+}
+
+export function sparkleClosureAttributeEnd(attribute: SyntaxNode): number {
+  const inner = findChildByName(attribute, `${attribute.name}_content`);
+  const value = CLOSURE_VALUES[attribute.name];
+  const closure = inner && value ? findChildByName(inner, value) : null;
+  return closure?.to ?? attribute.to;
+}
+
+const LAYOUT_CODE = /Closure(?!Attribute)|Interpolat|CallArguments/;
+
+export const isLayoutCode = (name: string): boolean => LAYOUT_CODE.test(name);
+
 export interface BraceBlockPath {
   path: string[];
   body: SyntaxNode;
@@ -244,7 +268,7 @@ export function insideElementValue(tree: Tree, offset: number): boolean {
     node = node.parent
   ) {
     if (BRACE_BODY_NAMES.has(node.name)) return false;
-    if (ELEMENT_VALUE_NAMES.has(node.name) && offset > node.from) return true;
+    if (ELEMENT_VALUE_NAMES.has(node.name) && offset > node.from && offset <= sparkleClosureAttributeEnd(node)) return true;
   }
   return false;
 }
