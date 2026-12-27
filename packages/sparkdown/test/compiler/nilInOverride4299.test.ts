@@ -10,6 +10,7 @@ import {
   storyBeats,
   type RecordingContext,
 } from "../program/programHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -221,42 +222,204 @@ test("`(nil)` and `nil :: any` are defaults of a kind, as `nil` is (I-4299)", (c
   expect(told(block("define foo", "p = (nil)", "stats { q = nil :: any }") + scene, context)).toEqual(["It is nil, and nil."]);
 });
 
-describe("`nil` in one definition is refused, and its value stays (I-4299)", () => {
+describe("`nil` in an `override` of one definition shows what it inherits (I-4299)", () => {
+  const bobIs = (text: string, nickname: string | undefined, cat = nickname) => {
+    const values = bothContexts(text + NAMES, (struct) => struct.nickname);
+    expect([values["bob"], values["cat"]]).toEqual([nickname, cat]);
+  };
+
+  const OWN_STATS = HERO.replace('  title = "Dr"\n', '  title = "Dr"\n  stats {\n    label = "b"\n    size = 7\n    deep { note = "own" }\n  }\n');
+
+  test.each([
+    ["with a written type", HERO],
+    ["without a written type", HERO.replaceAll(": string?", "")],
+  ])("from the kind, %s", (_label, hero) => {
+    for (const nil of NILS) bobIs(hero + block("override hero.bob", `nickname = ${nil}`), "Al");
+  });
+
+  test("from the kind, in the story", (context) => {
+    expect(told(HERO + block("override hero.bob", "nickname = nil") + NAMES, context)).toEqual(["Hero Al, Ann Al, Bob Al, Cat Al."]);
+  });
+
+  test("from a kind that is cleared too", (context) => {
+    const cleared = HERO + block("override hero.bob", "nickname = nil") + block("override hero", "nickname = nil");
+    bobIs(cleared, undefined);
+    expect(told(cleared + NAMES, context)).toEqual(["Hero nil, Ann nil, Bob nil, Cat nil."]);
+  });
+
+  test("from another definition", (context) => {
+    const hero = HERO.replace("define hero.cat as bob {\n", 'define hero.cat as bob {\n  nickname = "Cat"\n');
+    const cat = block("override hero.cat", "nickname = nil");
+    bobIs(hero + cat, "Bob");
+    bobIs(hero + cat + block("override hero.bob", "nickname = nil"), "Al");
+    expect(told(hero + cat + NAMES, context)).toEqual(["Hero Al, Ann Al, Bob Bob, Cat Bob."]);
+  });
+
+  test("in the order of the blocks", (context) => {
+    const cleared = block("override hero.bob", "nickname = nil");
+    const rob = block("override hero.bob", 'nickname = "Rob"');
+    const replaced = block("replace hero.bob", 'nickname = "Bo"');
+    const cases = [
+      [HERO + rob + cleared, "Al"],
+      [HERO + cleared + rob, "Rob"],
+      [cleared + HERO, "Al"],
+      [HERO + replaced + cleared, "Al"],
+      [HERO + cleared + replaced, "Bo"],
+    ] as const;
+    for (const [text, nickname] of cases) {
+      bobIs(text, nickname);
+      expect(told(text + NAMES, context)).toEqual([`Hero Al, Ann Al, Bob ${nickname}, Cat ${nickname}.`]);
+    }
+  });
+
+  test.each([
+    ["a block", block("override hero.bob", "stats {", "  label = nil", "  deep { note = nil }", "}")],
+    ["a table", block("override hero.bob", "stats = { label = nil :: any, deep = { note = (nil) } }")],
+    ["a bracketed name", block("override hero.bob", "stats {", '  ["label"] = nil', '  ["deep"] = { ["note"] = nil }', "}")],
+  ])("in %s, at each level", (_label, override) => {
+    const statsOf = (text: string) => bothContexts(OWN_STATS + text + NAMES, ({ stats }) => stats)["bob"];
+    const deep = { note: "n", more: 2 };
+    expect(statsOf(override)).toEqual({ label: "x", size: 7, deep });
+    expect(statsOf(override + block("override hero", "stats { label = nil }"))).toEqual({ size: 7, deep });
+    expect(statsOf(block("override hero.bob", "stats = nil"))).toEqual({ label: "x", size: 1, deep });
+  });
+
+  test("in the story, at each level", (context) => {
+    const scene = "scene start\n  Label {hero.bob.stats.label}, size {hero.bob.stats.size}, note {hero.bob.stats.deep.note}, cat {hero.cat.stats.label}.\nend\n";
+    const nested = block("override hero.bob", "stats {", "  label = nil", "  deep { note = nil }", "}");
+    expect(told(OWN_STATS + scene, context)).toEqual(["Label b, size 7, note own, cat b."]);
+    const emptied = OWN_STATS.replace("    size = 7\n", "");
+    expect(told(emptied + nested + scene, context)).toEqual(["Label x, size 1, note n, cat x."]);
+    expect(told(HERO + nested + scene, context)).toEqual(["Label x, size 1, note n, cat x."]);
+    expect(told(HERO + nested.replace("override hero.bob", "replace hero.bob") + scene, context)).toEqual(["Label x, size 1, note n, cat x."]);
+    expect(told(OWN_STATS + block("override hero.bob", "stats = nil") + scene, context)).toEqual(["Label x, size 1, note n, cat x."]);
+  });
+
+  test("as leaving the line out of the definition does, beside a value that stays", (context) => {
+    const scene = "scene start\n  {hero.bob.stats.label}, {hero.bob.stats.size}, {hero.bob.stats.deep.note}.\nend\n";
+    const cleared = OWN_STATS + block("override hero.bob", "stats { label = nil }");
+    const leftOut = OWN_STATS.replace('    label = "b"\n', "");
+    expect(told(cleared + scene, context)).toEqual(told(leftOut + scene, context));
+    expect(bothContexts(cleared + NAMES, ({ stats }) => stats)).toEqual(bothContexts(leftOut + NAMES, ({ stats }) => stats));
+  });
+
+  test("and a block that only the definition declares stays a table", (context) => {
+    const bag = HERO.replace("define hero.bob {\n", "define hero.bob {\n  declare bag { gold = 5 }\n");
+    const scene = "scene start\n  Gold {hero.bob.bag.gold}.\nend\n";
+    expect(told(bag + block("override hero.bob", "bag { gold = nil }") + scene, context)).toEqual(["Gold nil."]);
+    expect(told(HERO.replace("define hero.bob {\n", "define hero.bob {\n  declare bag { gold = nil }\n") + scene, context)).toEqual(["Gold nil."]);
+  });
+
+  test("for a `store` property, which starts with the kind's first value again", (context) => {
+    const hero = HERO.replace('  title = "Sir"', '  store title = "Sir"');
+    const scene = 'scene start\n  Bob {hero.bob.title}, Cat {hero.cat.title}.\n  & hero.title = "Lord"\n  Bob {hero.bob.title}, Ann {hero.ann.title}.\nend\n';
+    const cleared = hero + block("override hero.bob", "title = nil");
+    expect(told(cleared + scene, context)).toEqual(["Bob Sir, Cat Sir.", "Bob Sir, Ann Sir."]);
+    expect(told(cleared + block("override hero", 'title = "Dame"') + scene, context)).toEqual(["Bob Dame, Cat Dame.", "Bob Dame, Ann Dame."]);
+  });
+
+  test("where only the definition itself has the property, which then reads nil", (context) => {
+    const hero = HERO.replace("define hero.bob {\n", 'define hero.bob {\n  declare pet: string? = "Rex"\n');
+    const cleared = hero + block("override hero.bob", "pet = nil");
+    expect(bothContexts(cleared + NAMES, ({ pet }) => pet)).toEqual({});
+    expect(told(`${cleared}scene start\n  Pet {hero.bob.pet}, {hero.cat.pet}.\nend\n`, context)).toEqual(["Pet nil, nil."]);
+  });
+
+  test.for([
+    ["a list", 'x = { "a", "b" }'],
+    ["a table", "x = { size = 1 }"],
+    ["a reference", "x = hero.ann"],
+    ["a function", "x = function() return 1 end"],
+    ["a method", "x() return 1 end"],
+    ["a variable", "x = base"],
+  ])("where its own value is %s", ([, property], context) => {
+    const kind = HERO.replace('  title = "Sir"', '  x: any = "kind"\n  title = "Sir"');
+    const hero = `store base = 3\n${kind.replace('  title = "Dr"', `  title = "Dr"\n  ${property}`)}`;
+    const cleared = hero + block("override hero.bob", "x = nil");
+    expect(bothContexts(cleared + NAMES, ({ x }) => x)).toEqual({ $default: "kind", ann: "kind", bob: "kind", cat: "kind" });
+    const scene = 'scene start\n  Bob {hero.bob.x == "kind"}, Cat {hero.cat.x == "kind"}.\nend\n';
+    expect(told(hero + scene, context)).toEqual(["Bob false, Cat false."]);
+    expect(told(cleared + scene, context)).toEqual(["Bob true, Cat true."]);
+  });
+
+  test("under a key the story computes", (context) => {
+    const override = `store word = "nick"\n${block("override hero.bob", '[word .. "name"] = nil')}`;
+    expect(told(HERO + override + NAMES, context)).toEqual(["Hero Al, Ann Al, Bob Al, Cat Al."]);
+  });
+
+  test("below a call that sets the property again", (context) => {
+    const touch = 'function touch(t)\n  local u = t\n  u.nickname = "again"\n  u.stats.label = "again"\n  return 1\nend\n';
+    const override = block("override hero.bob", "nickname = nil", "stats {", "  label = nil", "  size = 8", "}");
+    const scene = 'scene start\n  {hero.bob.nickname} {hero.bob.stats.label == "again"} {hero.bob.stats.size}.\nend\n';
+    expect(told(`${touch}${OWN_STATS}store done = touch(hero.bob)\n${override}${scene}`, context)).toEqual(["Al false 8."]);
+  });
+
+  test("and a save and its load keep what the scene writes after it", (context) => {
+    const hero = HERO.replace('  title = "Sir"', '  store title = "Sir"');
+    const scene = 'scene start\n  Bob {hero.bob.title} {hero.bob.nickname}.\n  & hero.bob.title = "Own"\n  Bob {hero.bob.title} {hero.bob.nickname}.\n  Cat {hero.cat.title}.\n  & hero.bob.title = nil\n  Bob {hero.bob.title}.\nend\n';
+    const text = hero + block("override hero.bob", "nickname = nil", "title = nil") + scene;
+    const expected = ["Bob Sir Al.", "Bob Own Al.", "Cat Sir.", "Bob Sir."];
+    for (const at of expected.keys()) {
+      const { story } = makeRuntimeStoryFromSource(text, context);
+      story.ChoosePathString("start");
+      const read = (from: typeof story) => (from.Continue() ?? "").trim();
+      const before = expected.slice(0, at).map(() => read(story));
+      const loaded = makeRuntimeStoryFromSource(text, context).story;
+      loaded.state.LoadJson(story.state.toJson());
+      expect([...before, ...expected.slice(at).map(() => read(loaded))]).toEqual(expected);
+    }
+  });
+
+  test("added, changed and removed in a running program, as in a new one", () => {
+    const session = programSession(OWN_STATS + NAMES);
+    const values = (program: SparkProgram) => ({
+      compiled: readBy(program.context as Tables, ({ nickname, stats }) => [nickname, stats]),
+      running: readBy(live(program), ({ nickname, stats }) => [nickname, stats]),
+    });
+    const step = (before: string, after: string) => {
+      session.edit(before, after);
+      const now = values(session.program);
+      expect(now).toEqual(values(compileScript(session.text).program));
+      expect(now.running).toEqual(now.compiled);
+      expect(now.running["cat"]).toEqual(now.running["bob"]);
+      return now.running["bob"];
+    };
+    const own = { label: "b", size: 7, deep: { note: "own", more: 2 } };
+    expect(step("scene start", `${block("override hero.bob", "nickname = nil")}scene start`)).toEqual(["Al", own]);
+    expect(step('nickname: string? = "Al"', 'nickname: string? = "Ali"')).toEqual(["Ali", own]);
+    expect(step("nickname = nil", 'nickname = "Rob"')).toEqual(["Rob", own]);
+    expect(step('nickname = "Rob"', "nickname = (nil)")).toEqual(["Ali", own]);
+    expect(step("nickname = (nil)", "stats { label = nil }")).toEqual(["Bob", { ...own, label: "x" }]);
+    expect(step("stats { label = nil }", "stats { size = nil }")).toEqual(["Bob", { ...own, size: 1 }]);
+    expect(step(block("override hero.bob", "stats { size = nil }"), "")).toEqual(["Bob", own]);
+  });
+});
+
+describe("`nil` that removes nothing in one definition leaves its values as they are (I-4299)", () => {
+  test.each(["define hero.dan", "override hero.ann", "replace hero.bob"])("in `%s`", (head) => {
+    const name = head.split(".")[1]!;
+    for (const nil of NILS) {
+      const { program } = compileScript(HERO + block(head, `nickname = ${nil}`, `stats { label = ${nil} }`) + NAMES);
+      expect(errorsOf(program)).toEqual([]);
+      for (const tables of [program.context as Tables, live(program)]) {
+        expect(tables["hero"]![name]).toMatchObject({ nickname: "Al", title: "Sir", stats: { label: "x", size: 1, deep: { note: "n", more: 2 } } });
+      }
+    }
+  });
+
+  test("while a table of a list is a whole value", () => {
+    const { program } = compileScript(HERO.replace("  title = \"Sir\"", "  steps = { { label = \"a\" } }\n  title = \"Sir\"") + block("override hero.bob", "steps = { { label = nil, size = 1 } }") + NAMES);
+    expect(errorsOf(program)).toEqual([]);
+    for (const tables of [program.context as Tables, live(program)]) expect(tables["hero"]!["bob"].steps).toEqual([{ size: 1 }]);
+  });
+});
+
+describe("`nil` in a kind that reads its own values is refused (I-4299)", () => {
   const at = ({ diagnostics }: SparkProgram) =>
     Object.values(diagnostics ?? {})
       .flat()
       .filter(({ severity }) => severity === 1)
       .map(({ range: { start, end }, message }) => [`${start.line}:${start.character}-${end.line}:${end.character}`, typeof message === "string" ? message : message.value]);
-
-  test.each([
-    ["define hero.dan", INHERITS, "Al"],
-    ["override hero.ann", KEEPS, "Al"],
-    ["override hero.bob", KEEPS, "Bob"],
-    ["replace hero.bob", INHERITS, "Al"],
-  ])("in `%s`", (head, message, kept) => {
-    const line = HERO.split("\n").length;
-    const name = head.split(".")[1]!;
-    for (const nil of NILS) {
-      const { program } = compileScript(HERO + block(head, `nickname = ${nil}`) + NAMES);
-      expect(at(program)).toEqual([[`${line}:13-${line}:${13 + nil.length}`, message]]);
-      for (const tables of [program.context as Tables, live(program)]) expect(tables["hero"]![name].nickname).toBe(kept);
-    }
-  });
-
-  test("also in a block and in a table, beside values that are kept", () => {
-    const line = HERO.split("\n").length;
-    for (const [open, close] of [["stats {", "}"], ["stats = {", "}"]] as const) {
-      const { program } = compileScript(HERO + block("override hero.bob", open, "  label = nil :: any,", "  size = 7", close) + NAMES);
-      expect(at(program)).toEqual([[`${line + 1}:12-${line + 1}:22`, KEEPS]]);
-      for (const tables of [program.context as Tables, live(program)]) expect(tables["hero"]!["bob"].stats).toEqual({ label: "x", size: 7, deep: { note: "n", more: 2 } });
-    }
-  });
-
-  test("but not in a table of a list, which is a whole value", () => {
-    const { program } = compileScript(HERO.replace("  title = \"Sir\"", "  steps = { { label = \"a\" } }\n  title = \"Sir\"") + block("override hero.bob", "steps = { { label = nil, size = 1 } }") + NAMES);
-    expect(at(program)).toEqual([]);
-    for (const tables of [program.context as Tables, live(program)]) expect(tables["hero"]!["bob"].steps).toEqual([{ size: 1 }]);
-  });
 
   test.each([
     ["define animation.fade", INHERITS],
@@ -267,13 +430,20 @@ describe("`nil` in one definition is refused, and its value stays (I-4299)", () 
     ["override style", KEEPS],
     ["override texteffect", KEEPS],
     ["override theme", KEEPS],
-  ])("and in `%s`, whose kind reads its own values", (head, message) => {
+  ])("in `%s`", (head, message) => {
     const { program } = compileScript(block(head, "timing {", "  duration = nil", "}") + NAMES.replace(/\{[^}]*\}/g, "x"));
     expect(at(program)).toEqual([["2:15-2:18", message]]);
   });
 
-  test("and in `override framing`, beside what it says of a wrong zoom", () => {
-    expect(at(compileScript(block("override framing", "zoom = nil")).program)).toContainEqual(["1:9-1:12", KEEPS]);
+  test("with one message at the value, in every such kind", () => {
+    const fields = { animation: "keyframes = nil", framing: "zoom = nil", morph: "keyframes = nil", style: "color = nil", texteffect: "keyframes = nil", theme: "color = nil" };
+    for (const [kind, field] of Object.entries(fields)) {
+      for (const [head, message] of [[`define ${kind}.mine`, INHERITS], [`override ${kind}`, KEEPS]] as const) {
+        const { program } = compileScript(block(head, field) + NAMES.replace(/\{[^}]*\}/g, "x"));
+        const from = 2 + field.indexOf("nil");
+        expect([head, at(program).filter(([place]) => place!.startsWith("1:"))]).toEqual([head, [[`1:${from}-1:${from + 3}`, message]]]);
+      }
+    }
   });
 
   test("while a value that is worked out keeps its own message", () => {

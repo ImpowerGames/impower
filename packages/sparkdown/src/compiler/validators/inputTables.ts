@@ -1,4 +1,4 @@
-import type { DefinitionLayers, WrittenValue } from "../types/definitionTypes";
+import type { DefinitionLayers, DefinitionValues, WrittenValue } from "../types/definitionTypes";
 import type { AssetCollision } from "../types/diagnosticTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
@@ -92,6 +92,12 @@ const NO_VALUES: readonly WrittenValue[] = Object.freeze([]);
 export const WRITTEN_VALUES: InputTable<readonly [type: string, name: string], readonly WrittenValue[]> = {
   name: "writtenValues",
   input: ([type, name], inputs) => inputs.writtenValues?.get(`${type}/${name}`) ?? NO_VALUES,
+  equal: sameJson,
+};
+
+export const DEFINITION_VALUES: InputTable<readonly [type: string, name: string], DefinitionValues | undefined> = {
+  name: "definitionValues",
+  input: ([type, name], inputs) => inputs.definitionValues?.get(`${type}/${name}`),
   equal: sameJson,
 };
 

@@ -165,9 +165,10 @@ const amendedDefinition = (mode: string, target: string, isKind: boolean): strin
   if (mode === "replace") {
     return `Starts \`${target}\` again from the defaults of its kind and the properties written here. Everything its definition set is dropped.`;
   }
+  const takesNil = !isConfigDefineKind(target.split(".")[0]!);
   return isKind
-    ? `Changes the defaults of every \`${target}\`. The defaults not written here stay as they are${isConfigDefineKind(target) ? "" : ", and `nil` clears one"}.`
-    : `Changes the properties written here in \`${target}\`, wherever it is defined, and keeps the rest.`;
+    ? `Changes the defaults of every \`${target}\`. The defaults not written here stay as they are${takesNil ? ", and `nil` clears one" : ""}.`
+    : `Changes the properties written here in \`${target}\`, wherever it is defined, and keeps the rest.${takesNil ? " `nil` removes its own value, so the inherited one shows again." : ""}`;
 };
 
 export const getAmendHover = (

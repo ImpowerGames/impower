@@ -17,7 +17,7 @@ import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { setStructField } from "../../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
-import { writtenKeys } from "../../syntax/inheritDefaults";
+import { withoutCleared, writtenKeys } from "../../syntax/inheritDefaults";
 import type { AmendMode, DefinitionAmendment } from "../../types/definitionTypes";
 import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { LowerContext } from "../context";
@@ -25,7 +25,7 @@ import type { CompiledBlock } from "../types";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { buildDebugMetadata } from "../weave/debugMetadata";
 import { contextValueToExpression } from "./defineScalars";
-import { clearedEntries } from "./nilProperties";
+import { clearedEntries, clearedKeys } from "./nilProperties";
 
 const isListed = ({ entries }: ObjectExpression): boolean =>
   entries.length > 0 && entries.every(({ key }) => typeof key === "number");
@@ -64,7 +64,7 @@ function amendmentDeclaration(
   const { mode, type, name, struct } = record;
   const changesKind = name === KIND_DEFAULTS;
   const entries = table?.entries ?? [];
-  const cleared = changesKind ? clearedEntries(entries) : [];
+  const cleared = clearedEntries(entries);
   const amended = ObjectExpression.ofProperties(
     entries.filter(({ value }) => !(value instanceof NullExpression)).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
   );
@@ -104,11 +104,13 @@ export function amendmentBlock(
   const { $extends: _ignoredParent, ...fields } = struct;
   const table = definedTable(content);
   const variables = type === "style" ? variableNames(table) : {};
+  const cleared = name === KIND_DEFAULTS ? {} : clearedKeys(table?.entries ?? []);
   const record: DefinitionAmendment = {
     mode,
     type,
     name,
-    struct: fields,
+    struct: withoutCleared(fields, cleared),
+    ...(Object.keys(cleared).length > 0 ? { cleared } : {}),
     ...(Object.keys(variables).length > 0 ? { variables } : {}),
   };
   const nameNode = getDescendent("LuauDefineName", node) ?? node;

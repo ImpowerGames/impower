@@ -62,12 +62,69 @@ describe.each([
     expect(await reports(head + HERO + lines("override heroo {", "  nickname = nil", "}") + SCENE)).toEqual([expect.stringMatching(/^heroo: /)]);
   });
 
-  test("is reported once in one definition", async () => {
-    for (const start of ["define hero.bob {", "override hero.ann {"]) {
-      const found = await reports(head + HERO + lines(start, "  hp = nil", "  stats { weight = nil }", "}") + SCENE);
-      expect(found).toEqual([expect.stringMatching(/^severity 1 nil: `nil` does not clear/), expect.stringMatching(/^severity 1 nil: `nil` does not clear/)]);
-    }
+  test("in one definition is not reported where an inherited value shows again", async () => {
+    const own = lines("define hero.bob {", "  hp = 5", "  size = 6", "  stats { deep = 7 }", "}");
+    const cleared = lines("override hero.bob {", "  hp = nil", "  size = (nil)", "  stats { deep = nil :: any }", "}");
+    expect(await reports(head + HERO + own + cleared + SCENE)).toEqual([]);
+    expect(await reports(head + HERO + own + lines("define hero.cat as bob {", "  hp = 9", "}", "override hero.cat {", "  hp = nil", "}") + SCENE)).toEqual([]);
+    expect(await reports(head + HERO + own + cleared + override("nickname = nil") + inScene("{hero.bob.hp + 1}", "& hero.bob.hp = 3"))).toEqual([]);
   });
+
+  test("in one definition is reported with the type where nothing is inherited", async () => {
+    const own = lines("define hero.bob {", "  declare rank: number = 5", "  declare level = 6", "  declare pet: string? = nil", "}");
+    const cleared = (...body: string[]) => lines("override hero.bob {", ...body, "}");
+    expect(await reports(head + HERO + own + cleared("  rank = nil", "  level = nil") + SCENE)).toEqual([wrong("nil", "number", "nil"), wrong("nil", "number", "nil")]);
+    expect(await reports(head + HERO + own.replace("string? = nil", 'string? = "Rex"') + cleared("  pet = nil") + SCENE)).toEqual([]);
+    expect(await reports(head + HERO + lines("define hero.bob {", "  declare rank: number = nil", "}") + SCENE)).toEqual([wrong("nil", "number", "nil")]);
+  });
+
+  test("in one definition is a warning where it removes nothing", async () => {
+    const nothing = (why: string, keeps = "") => `nil: \`nil\` changes nothing here: ${why}. Leave this line out${keeps}.`;
+    const only = "it only removes a value in an `override`";
+    const inherits = (name: string, property: string, from: string) => `, and hero \`${name}\` keeps the \`${property}\` it inherits from ${from}`;
+    const found = (...body: string[]) => reports(head + HERO + lines(...body) + SCENE);
+    const kind = "the kind `hero`";
+    const bob = ["define hero.bob {", '  nickname = "Bob"', "  stats { weight = 3 }", "}"];
+    expect(await found("define hero.dan {", "  nickname = nil", "  stats { weight = nil }", "}")).toEqual([
+      nothing(only, inherits("dan", "nickname", kind)),
+      nothing(only, inherits("dan", "stats.weight", kind)),
+    ]);
+    expect(await found(...bob, "replace hero.bob {", "  nickname = nil", "}")).toEqual([nothing(only, inherits("bob", "nickname", kind))]);
+    expect(await found("override hero.ann {", "  nickname = nil", "}")).toEqual([nothing("hero `ann` has no `nickname` of its own", inherits("ann", "nickname", kind))]);
+    expect(await found(...bob, "override hero.bob {", "  hp = nil", "  stats { deep = nil, weight = nil }", "}")).toEqual([
+      nothing("hero `bob` has no `hp` of its own", inherits("bob", "hp", kind)),
+      nothing("hero `bob` has no `stats.deep` of its own", inherits("bob", "stats.deep", kind)),
+    ]);
+    const cat = ["define hero.cat as bob {", "}", "override hero.cat {", "  nickname = nil", "}"];
+    expect(await found(...bob, ...cat)).toEqual([nothing("hero `cat` has no `nickname` of its own", inherits("cat", "nickname", "hero `bob`"))]);
+    expect(await found(...bob, "override hero.bob {", "  nickname = nil", "}", ...cat)).toEqual([nothing("hero `cat` has no `nickname` of its own", inherits("cat", "nickname", kind))]);
+    expect(await found("define hero.bob {", "  declare pet: string? = nil", "}", "override hero.bob {", "  pet = nil", "}")).toEqual([nothing("hero `bob` has no `pet` of its own")]);
+  });
+
+  test("in one definition is no warning where it may remove a value", async () => {
+    const cleared = lines("override hero.bob {", "  mood = nil", "}");
+    for (const property of ['mood = "own"', "mood = { 1, 2 }", "mood = function() return 1 end", "mood() return 1 end", '["mo" .. "od"] = 1', "mood { a = 1 }"]) {
+      expect(await reports(head + HERO + lines("define hero.bob {", `  ${property}`, "}") + cleared + SCENE)).toEqual([]);
+    }
+    const empty = lines("define hero.bob {", "}");
+    expect(await reports(head + HERO + empty + lines("override hero.bob {", '  mood = "own"', "}") + cleared + SCENE)).toEqual([]);
+    expect(await reports(head + HERO + empty + lines("override hero.bob {", "  declare pet: string? = nil", "}") + SCENE)).toEqual([]);
+  });
+});
+
+test("the reports on one definition in an edited program are those of a new one (I-4299)", async () => {
+  const bob = lines("define hero.bob {", '  nickname = "Bob"', "}");
+  const session = livingSession({ [MAIN]: STRICT + HERO + bob + lines("override hero.bob {", "  nickname = nil", "}") + SCENE });
+  const found = async () => (await session.step()).found.map((report) => report.slice(0, 40));
+  expect(await found()).toEqual([]);
+  session.edit(MAIN, '  nickname = "Bob"\n', "");
+  expect(await found()).toEqual(["nil: `nil` changes nothing here: hero `b"]);
+  session.edit(MAIN, "define hero.bob {\n", 'define hero.bob {\n  nickname = "Rob"\n');
+  expect(await found()).toEqual([]);
+  session.edit(MAIN, 'nickname = "Rob"', "nickname = nil");
+  expect(await found()).toHaveLength(2);
+  session.edit(MAIN, "override hero.bob {\n  nickname = nil\n}\n", "");
+  expect(await found()).toHaveLength(1);
 });
 
 test("the reports of an edited program are those of a new one (I-4299)", async () => {

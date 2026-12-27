@@ -1,10 +1,11 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
+import { isNil } from "../../lower/define/configDefineEval";
 import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
-import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
-import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { amendKeywordNode, amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { defineHeader, defineWrittenKindNode, isConfigDefineKind, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
 import {
   DiagnosticSeverity,
@@ -19,13 +20,18 @@ import { amendHeaderProblem } from "../syntax/amendHeaderForm";
 import { amendsWholeKind, isDefined } from "./amendTargets";
 import {
   hasFixedFields,
+  ITEM,
   isRecursiveType,
   knownDefinitionProperties,
   type KnownDefinitionProperties,
+  type KnownProperty,
   knownProperty,
   type PropertyOwner,
   suggestedProperty,
 } from "../tables/definitionProperties";
+import { hasOwnValue, inheritedFrom } from "../tables/ownValues";
+
+const NIL_CHANGES_NOTHING_CODE = "nil-changes-nothing";
 
 type KeyedField = Exclude<ConfigField, { kind: "item" }>;
 
@@ -37,6 +43,7 @@ interface CheckedDefinition {
   base: number;
   keepsKeysBesideItems: boolean;
   amends: boolean;
+  overrides: boolean;
   outcomes: Outcome[];
 }
 
@@ -79,6 +86,7 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
         base: define.from - node.from,
         keepsKeysBesideItems: !("kind" in reading),
         amends,
+        overrides: amendModeOf(define, text) === "override",
         outcomes: [],
       };
       checkLevel(definition, reading.fields, []);
@@ -120,12 +128,38 @@ function checkField(
     if (!known.open && !isReportedElsewhere(definition, path, field.key)) {
       definition.outcomes.push(unknownProperty(definition, field, path, tables));
     }
-    return;
+    if (!known.open) return;
   }
   if (field.kind === "field") {
+    checkNil(definition, field, property, [...path, field.key]);
+    if (!property) return;
     const inline = field.value.kind === "table" && field.value.form === "table";
     checkValue(definition, field.value, [...path, field.key], inline ? [...tables, luauKeyText(field.key)] : tables);
   }
+}
+
+function checkNil(
+  { read, type, name, base, overrides, outcomes }: CheckedDefinition,
+  { declared, value }: Extract<ConfigField, { kind: "field" }>,
+  property: KnownProperty | undefined,
+  path: readonly string[],
+): void {
+  if (declared || value.kind !== "scalar" || value.reported || !isNil(value.expr)) return;
+  if (name === KIND_DEFAULTS || isConfigDefineKind(type) || path.includes(ITEM)) return;
+  if (overrides && hasOwnValue(read, type, name, path)) return;
+  const written = path.map(luauKeyText).join(".");
+  const definition = ownerText({ type, name });
+  const source = inheritedFrom(read, type, name, path, property && (property.owner.name ?? KIND_DEFAULTS));
+  const why = overrides ? `${definition} has no \`${written}\` of its own` : "it only removes a value in an `override`";
+  const keeps = source && `, and ${definition} keeps the \`${written}\` it inherits from ${source.name === undefined ? `the kind \`${type}\`` : ownerText(source)}`;
+  outcomes.push({
+    kind: "diagnostic",
+    from: value.span.from - base,
+    to: value.span.to - base,
+    code: NIL_CHANGES_NOTHING_CODE,
+    severity: DiagnosticSeverity.Warning,
+    message: `\`nil\` changes nothing here: ${why}. Leave this line out${keeps ?? ""}.`,
+  });
 }
 
 function checkValue(

@@ -38,11 +38,21 @@ export interface WrittenValue {
   nil?: boolean;
 }
 
+export type OwnValues = boolean | { [key: string]: OwnValues };
+
+export interface DefinitionValues {
+  given: OwnValues;
+  kept: OwnValues;
+}
+
+export type ClearedKeys = { [key: string]: true | ClearedKeys };
+
 export interface WrittenValues {
   type: string;
   name: string;
   mode?: AmendMode;
   values: readonly WrittenValue[];
+  own?: OwnValues;
 }
 
 export interface DefinitionAmendment {
@@ -50,6 +60,7 @@ export interface DefinitionAmendment {
   type: string;
   name: string;
   struct: Record<string, unknown>;
+  cleared?: ClearedKeys;
   variables?: Record<string, unknown>;
   tree?: true;
 }

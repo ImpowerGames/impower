@@ -2421,6 +2421,45 @@ function clearEntries(target: ObjectValue, cleared: ObjectValue, written: Writte
   }
 }
 
+function holdsOwnCleared(target: ObjectValue, cleared: ObjectValue): boolean {
+  return [...cleared.value!].some(([key, inner]) => {
+    const held = target.value!.get(key);
+    return inner instanceof ObjectValue ? isRecordTable(held) && holdsOwnCleared(held, inner) : held !== undefined;
+  });
+}
+
+function clearOwnEntries(target: ObjectValue, cleared: ObjectValue, written: Written): void {
+  for (const [key, inner] of cleared.value!) {
+    const held = target.value!.get(key);
+    if (held === undefined) continue;
+    if (!(inner instanceof ObjectValue)) {
+      written(target);
+      target.value!.delete(key);
+    } else if (isRecordTable(held) && holdsOwnCleared(held, inner)) {
+      const kept = newRecord(held, held, held);
+      clearOwnEntries(kept, inner, written);
+      written(target);
+      target.value!.set(key, kept);
+    }
+  }
+}
+
+function isEmptied(value: AbstractValue | undefined, cleared: AbstractValue | undefined): boolean {
+  if (!isRecordTable(value) || !(cleared instanceof ObjectValue)) return false;
+  return [...value.value!].every(([key, entry]) => isEmptied(entry, cleared.value!.get(key)));
+}
+
+function dropEmptied(table: ObjectValue, cleared: ObjectValue, definition: ObjectValue, written: Written): void {
+  const inherited = defineChain(definition).slice(1);
+  for (const [key, inner] of cleared.value!) {
+    if (!isEmptied(table.value!.get(key), inner)) continue;
+    const source = inherited.map((level) => inheritedEntry(level, key)).find((entry) => entry !== undefined);
+    if (!isMergeable(source)) continue;
+    written(table);
+    table.value!.delete(key);
+  }
+}
+
 function rewriteDefinition(target: ObjectValue, table: ObjectValue, written: Written): void {
   written(target);
   target.value!.clear();
@@ -4284,9 +4323,17 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const written = writtenIn(story);
     written(tableArg);
     const root = kindName ? null : rootTableFor(story, name, tableArg);
-    if (root && clearedArg instanceof ObjectValue) clearEntries(root, clearedArg, written);
+    const target = kindName ? definedTable(story, kindName, name) : root;
+    if (target && clearedArg instanceof ObjectValue) {
+      if (kindName) {
+        clearOwnEntries(target, clearedArg, written);
+        for (const table of [target, tableArg]) dropEmptied(table, clearedArg, target, written);
+      } else {
+        clearEntries(target, clearedArg, written);
+      }
+    }
     const earlier = story.runAmendment(tableArg);
-    if (earlier) keepWrittenTables(kindName ? definedTable(story, kindName, name) : root, tableArg, earlier, replaces);
+    if (earlier) keepWrittenTables(target, tableArg, earlier, replaces);
     if (!kindName) {
       if (root) {
         keepPropertyLists(tableArg, root);
@@ -4295,7 +4342,6 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       }
       return done;
     }
-    const target = definedTable(story, kindName, name);
     if (kindName === "style") {
       const table = replaces ? tableArg : mergedStyle(target, tableArg, literalsArg as AbstractValue | null);
       if (target) rewriteDefinition(target, table, written);

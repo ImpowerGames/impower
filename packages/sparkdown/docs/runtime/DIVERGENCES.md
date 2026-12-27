@@ -643,7 +643,9 @@ value of that `store` first or calls a function of the script.
 `nil` in an `override KIND { … }`, in a block of it too, removes the property from
 the kind's defaults, so a definition that has no value of its own reads `nil`. The
 table that Luau makes of the block has no entry for it, so the names to clear go to
-the story beside that table. In a definition with a name, `nil` is an error.
+the story beside that table. In an `override KIND.NAME { … }`, `nil` removes the
+definition's own value, so the value of its parent or its kind shows again. In a
+`define KIND.NAME` or a `replace KIND.NAME` it has nothing to remove.
 
 Script code that assigns `nil` removes only the value of the table it names, as in
 Luau: after `& hero.ann.nickname = nil`, `hero.ann.nickname` reads the kind's value

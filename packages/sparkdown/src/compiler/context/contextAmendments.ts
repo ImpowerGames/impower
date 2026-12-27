@@ -3,7 +3,7 @@ import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { getContextEntry, setContextEntry } from "../syntax/contextEntries";
 import { isConfigDefineKind, isTreeEntry } from "../syntax/defineSyntax";
 import type { DefinitionAmendment } from "../types/definitionTypes";
-import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import { inheritDefaults, isStructMap, withoutCleared } from "../syntax/inheritDefaults";
 
 type Struct = Record<string, unknown>;
 type Definitions = { [type: string]: { [name: string]: any } };
@@ -44,15 +44,17 @@ export function unreadFields(contributed: readonly Definitions[], amendments: re
       for (const [name, variables] of Object.entries(structs)) mark(type, name, getContextEntry(unread, type, name), variables);
     }
   }
-  for (const { mode, type, name, variables } of amendments) {
+  for (const { mode, type, name, variables, cleared = {} } of amendments) {
     if (isConfigDefineKind(type)) continue;
-    const before = getContextEntry(unread, type, name);
+    const written = getContextEntry(unread, type, name);
+    const before = written && withoutCleared(written, cleared);
     if (before || variables) mark(type, name, mode === "override" ? before : undefined, variables);
   }
   return unread;
 }
 
-function mergedAmendment(existing: Struct, { type, struct, variables }: DefinitionAmendment): Struct {
+function mergedAmendment(before: Struct, { type, struct, variables, cleared }: DefinitionAmendment): Struct {
+  const existing = cleared ? withoutCleared(before, cleared) : before;
   const merged = variables
     ? withoutMarks(inheritDefaults(existing, withVariables(struct, variables), type === "style"))
     : inheritDefaults(existing, struct, type === "style");

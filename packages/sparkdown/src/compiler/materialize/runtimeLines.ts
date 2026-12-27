@@ -29,8 +29,10 @@ function writesByTarget(written: readonly WrittenValues[], literals: VariableLit
   const inOrder = [...written.filter(({ mode }) => !mode), ...written.filter(({ mode }) => mode)];
   for (const { type, name, mode, values } of inOrder) {
     const key = `${type}/${name}`;
-    const before = mode === "replace" ? [] : (byTarget.get(key) ?? []);
-    const writes = values.map((entry) => ({ ...entry, clears: entry.nil === true && mode === "override", unknown: entry.runtime === true || isUnknown(entry.value, literals) }));
+    const isDefinition = name !== KIND_DEFAULTS;
+    const cleared = new Set(isDefinition && mode === "override" ? values.filter(({ nil }) => nil).map((entry) => spellingOf(type, entry.key)) : []);
+    const before = mode === "replace" ? [] : (byTarget.get(key) ?? []).filter((entry) => !cleared.has(spellingOf(type, entry.key)));
+    const writes = values.filter(({ nil }) => !(isDefinition && nil)).map((entry) => ({ ...entry, clears: entry.nil === true && mode === "override", unknown: entry.runtime === true || isUnknown(entry.value, literals) }));
     byTarget.set(key, [...before, ...writes]);
   }
   return byTarget;

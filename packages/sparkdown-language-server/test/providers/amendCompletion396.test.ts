@@ -242,7 +242,7 @@ override gadget {
     };
     for (const part of ["override", "gadget.phone {\n  power", "phone {\n  power"]) {
       const value = await hoverAt(text.indexOf(part) + 1);
-      expect(value, part).toContain("and keeps the rest");
+      expect(value, part).toContain("and keeps the rest. `nil` removes its own value");
       expect(value, part).toContain("power = 4");
       expect(value, part).toContain('ringtone = "chime"');
     }

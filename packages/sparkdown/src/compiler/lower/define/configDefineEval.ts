@@ -44,7 +44,6 @@ import type { InkDiagnostic } from "../types";
 import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 import { ConfigConstant, ConfigVariable, contextValueToExpression, definitionRead } from "./defineScalars";
-import { nilRefusal } from "./nilProperties";
 import { reportRepeatedFields } from "./repeatedFields";
 import {
   mergeStyleField,
@@ -374,7 +373,10 @@ function keyframeOffset(key: string): number | null {
   return Number(key.slice(0, -1)) / 100;
 }
 
-const isNil = (expr: AstExpr): boolean =>
+const nilRefusal = (keyword: DefineKeyword): string =>
+  `\`nil\` does not clear a property here. Leave the property out, so that it ${keyword === "override" ? "keeps the value it has" : "has the value it inherits"}.`;
+
+export const isNil = (expr: AstExpr): boolean =>
   expr instanceof AstExprConstantNil || ((expr instanceof AstExprGroup || expr instanceof AstExprTypeAssertion) && isNil(expr.expr));
 
 function reportUnreadableConfigValue(

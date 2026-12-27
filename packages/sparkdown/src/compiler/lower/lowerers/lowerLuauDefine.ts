@@ -71,7 +71,7 @@ import {
   skipSiblingThrough,
   withoutReadsOf,
 } from "../define/defineScalars";
-import { nilRefusal, withoutNilProperties } from "../define/nilProperties";
+import { ownValuesOf, withoutNilProperties } from "../define/nilProperties";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { assignedText } from "../define/writtenValues";
 import { placingValues } from "../expression/lowerExpression";
@@ -407,15 +407,6 @@ function reportInitialValues(
   });
 }
 
-function withoutRefusedNil(define: SyntaxNode, properties: readonly DefineProperty[], ctx: LowerContext): DefineProperty[] {
-  const message = nilRefusal(amendModeOf(define, (from, to) => ctx.read(from, to)) ?? "define");
-  return withoutNilProperties(properties, (range, property) => {
-    const { from, to } = property?.value ? rangeOf(property.value.expr.location, ctx) : (property?.node ?? define);
-    const source: SourceMetadata = range ? { ...range, fileName: null, filePath: ctx.filePath ?? null } : makeSource(from, to, ctx);
-    ctx.diagnostics?.push({ message, severity: ErrorType.Error, source });
-  });
-}
-
 function propertyDefinitions(
   node: SyntaxNode,
   kind: Identifier | null,
@@ -470,7 +461,8 @@ export function lowerLuauDefine(
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);
   const kindIdentifier = kindNode ? identifierAt(kindNode, ctx) : null;
-  const properties = kindNode ? withoutRefusedNil(nodeRef.node, written, ctx) : written;
+  const clearsProperties = !kindNode || amendModeOf(nodeRef.node, (from, to) => ctx.read(from, to)) === "override";
+  const properties = clearsProperties ? written : withoutNilProperties(written);
   const parentNode = defineParentNode(nodeRef.node);
   const parentIdentifier = parentNode ? identifierAt(parentNode, ctx) : null;
   const defineType = (kindIdentifier ?? nameIdentifier).name;
@@ -521,5 +513,7 @@ export function lowerLuauDefine(
     return store;
   });
   const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
-  return Object.assign(block, buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx));
+  const { context, writtenValues } = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx);
+  const own = ownValuesOf(written, methodNodes);
+  return Object.assign(block, context && { context }, writtenValues && { writtenValues: { ...writtenValues, own } });
 }

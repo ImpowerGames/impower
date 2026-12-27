@@ -3,6 +3,7 @@ import { encodeUnitAst } from "../../../analysis-backend/encodeUnitAst";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFormatting";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
+import { isNil } from "../../lower/define/configDefineEval";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { timeValue } from "../../../display/storyParts";
 import { typeNameNode } from "../../lower/luau/fileDeclarations";
@@ -374,6 +375,8 @@ class DefinitionValues {
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
     const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
+    const isNamed = this.target.name !== KIND_DEFAULTS;
+    if (isNamed && isNil(expr) && !path.includes(ITEM) && !this.removesOnlyValue(expected)) return;
     const clears = this.clears(expr, expected, path);
     if (!clears && (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time))) return;
     if (givesFunctionByLogic(expr) || this.readsLocals(expr)) return;
@@ -403,7 +406,11 @@ class DefinitionValues {
 
   private clears(expr: AstExpr, { written }: ExpectedType, path: readonly string[]): boolean {
     const isOptional = writtenType(written) !== undefined || written.split(NEXT_TYPE).includes("?");
-    return !isOptional && this.reading.amends && this.target.name === KIND_DEFAULTS && !path.includes(ITEM) && literalType(expr) === "nil";
+    return !isOptional && this.reading.amends && !path.includes(ITEM) && literalType(expr) === "nil";
+  }
+
+  private removesOnlyValue({ namedIn, declaredIn }: ExpectedType): boolean {
+    return this.reading.amends && (namedIn?.name ?? declaredIn) === this.target.name;
   }
 
   private isString(expr: AstExpr, path: readonly string[], written: string): boolean {

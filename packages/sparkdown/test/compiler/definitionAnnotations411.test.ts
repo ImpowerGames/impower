@@ -127,10 +127,10 @@ describe("an annotated property checks its default (I-411)", () => {
       expect(told(source, context)).toEqual(["nil nil"]);
     });
 
-    test("is refused in a definition of the kind, which keeps the kind's value", async () => {
+    test("changes nothing in a definition of the kind, which keeps the kind's value", async () => {
       const source = `${AL}define hero.ann {\n  ${property}nil\n}\n`;
       const program = await compile(source);
-      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} \`nil\` does not clear a property here. Leave the property out, so that it has the value it inherits.`]);
+      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} \`nil\` changes nothing here: it only removes a value in an \`override\`. Leave this line out, and hero \`ann\` keeps the \`nickname\` it inherits from the kind \`hero\`.`]);
       expect(program.context!["hero"]!["ann"]).toEqual({ $type: "hero", $name: "ann", nickname: "Al" });
     });
   });
