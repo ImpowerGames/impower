@@ -123,7 +123,7 @@ describe("Choices (ported from inkjs)", () => {
     expect(output).toBe("Fallback fired.\n");
     expect(ctx.story.currentChoices).toEqual([]);
   });
-  test("has-read condition uses scene visit count as boolean", (context) => {
+  test("a scene's name in a condition is its visit count", (context) => {
     const ctx = makeRuntimeStoryFromFile("choices", "has-read-on-choice", context);
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.ContinueMaximally();

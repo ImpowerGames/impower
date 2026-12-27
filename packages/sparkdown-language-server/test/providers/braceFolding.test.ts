@@ -50,6 +50,20 @@ button "b"
     expect(folds).toEqual(expect.arrayContaining([[1, 6], [2, 4]]));
   });
 
+  test("a slot's list of layouts over several lines folds from its header to its `}`", () => {
+    expect(
+      foldsOf(`layout menu {
+panel {
+slot {
+| home
+| settings
+}
+}
+}
+`),
+    ).toEqual(expect.arrayContaining([[1, 6], [2, 5]]));
+  });
+
   test("a list entry's braces fold too", () => {
     const folds = foldsOf(`define animation.fade {
 keyframes {

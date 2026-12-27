@@ -70,7 +70,7 @@ describe("Weaves (ported from inkjs)", () => {
     );
   });
 
-  test("conditional choice in weave (rewrite using `* if cond`)", (context) => {
+  test("conditional choice in weave (rewrite using an `if` around the choice)", (context) => {
     const ctx = makeRuntimeStoryFromFile("weaves", "conditional-choice-in-weave", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(

@@ -407,18 +407,20 @@ describe("one-line blocks", () => {
     expect(fifth.children[0].props.width).toEqual({ kind: "literal", value: 5 });
   });
 
-  test("a brace inside a value's run is part of the value", () => {
+  test("a brace right after an unquoted value opens the element's block", () => {
     const text = `layout hud {
-  text #label=a{b} { stroke }
-  row { text #label=a{b}; text "next" }
+  text #label=a{ stroke }
+  row { text #label=a{ stroke }; text "next" }
 }
 `;
     const [label, row] = lowered(text, "layout", "hud").tree.children;
-    expect(label.props.label).toEqual({ kind: "literal", value: "a{b}" });
-    expect(label.children).toHaveLength(1);
-    expect(row.children[0].props.label).toEqual({ kind: "literal", value: "a{b}" });
+    expect(label.props.label).toEqual({ kind: "literal", value: "a" });
+    expect(label.children.map((child: any) => child.tag)).toEqual(["stroke"]);
+    expect(row.children[0].props.label).toEqual({ kind: "literal", value: "a" });
+    expect(row.children[0].children).toHaveLength(1);
     expect(row.children[1].content).toEqual([{ kind: "literal", text: "next" }]);
     expect(errorsOf(text)).toEqual([]);
+    expect(errorsOf("layout hud {\n  text #label=a{b} { stroke }\n}\n")).toHaveLength(1);
   });
 
   test("a comma after an unquoted prop value separates two entries", () => {

@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { Text } from "@codemirror/state";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { lexAheadOnce } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
 import { lexLuauDocumentForTesting, LuauDocumentCache, nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/bridge/readLuauAst";
 
 test.each([
@@ -96,6 +97,41 @@ test("lookups after edits read the tokens a lex of the whole edited document giv
   }
 });
 
+test("the tokens kept across edits are the tokens of a whole lex (I-4438)", () => {
+  let seed = 4438;
+  const random = (n: number) => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return (seed >> 8) % n;
+  };
+  const lines = [
+    "local a, b = 1, end\n",
+    "if x then @y end -- c\n",
+    "`s {f({ 1 })} t` .. z\n",
+    `-- ${"a long comment ".repeat(8)}\n`,
+    "function f(a, b) return a end\n",
+    "local k@, nil, end = t.\n",
+  ];
+  const pieces = ["[[", "]]", "--[==[", "]==]", "--", "'", '"', "`", "`a {", "{", "}", "@", "local y, ", " end ", "\n", " ", "x", "\\"];
+  const seen = (source: string, cache?: LuauDocumentCache) =>
+    lexAheadOnce(source, source.length, cache).map(({ kind, text, from, to, unread, openInterpolations, malformedName }) =>
+      JSON.stringify([kind, text, from, to, unread, openInterpolations, malformedName?.to, malformedName?.text]),
+    );
+  for (let script = 0; script < 25; script++) {
+    let source = Array.from({ length: 30 }, () => lines[random(lines.length)]!).join("");
+    const cache = new LuauDocumentCache();
+    for (let step = 0; step < 30; step++) {
+      lexAheadOnce(source, random(source.length + 1), cache);
+      const at = random(source.length + 1);
+      const removed = random(3) === 0 ? Math.min(random(8), source.length - at) : 0;
+      const inserted = random(4) === 0 ? "" : pieces[random(pieces.length)]!;
+      const before = source;
+      source = source.slice(0, at) + inserted + source.slice(at + removed);
+      cache.noteEdit(before, source, at, at + removed, at + inserted.length);
+      if (random(3) > 0) expect(seen(source, cache), `script ${script}, edit ${step}`).toEqual(seen(source));
+    }
+  }
+});
+
 const block = (i: number) =>
   `function f${i}()\n  local x${i} = ${i} -- note ${i}\n  return x${i}\nend\n\nThe hero walks on, ${i} steps.\n\n`;
 
@@ -111,13 +147,11 @@ function validations(registry: SparkdownDocumentRegistry, uri: string) {
   return found;
 }
 
-function lexedOnEdit(count: number) {
+function lexedOnEdit(count: number, before = "The hero stops.", after = "The hero stops here.") {
   const uri = `inmemory:///validation-window-${count}.sd`;
   const source = Array.from({ length: count }, (_, i) => block(i)).join("") + tail;
   const registry = new SparkdownDocumentRegistry(["validations"]);
   registry.add({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
-  const before = "The hero stops.";
-  const after = "The hero stops here.";
   const offset = source.lastIndexOf(before);
   const text = Text.of(source.split("\n"));
   const position = (at: number) => {
@@ -151,4 +185,11 @@ test("an edit at the bottom of a long document lexes only near the edit", () => 
   console.log("validation window lexing", JSON.stringify({ short, long }));
   expect(long.tokens).toBeLessThanOrEqual(short.tokens + 20);
   expect(long.tokens).toBeLessThan(200);
+});
+
+test("an edit at the top of a long document lexes only near the edit when a check reads ahead at the bottom (I-4438)", () => {
+  const edit = ["The hero walks on, 0 steps.", "The hero walks on, 0 quick steps."] as const;
+  const short = lexedOnEdit(20, ...edit);
+  const long = lexedOnEdit(400, ...edit);
+  expect(long.tokens).toBeLessThanOrEqual(short.tokens + 20);
 });

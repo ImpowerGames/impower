@@ -1,4 +1,4 @@
-text.source.sparkdown [0..83]
+text.source.sparkdown [0..82]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
@@ -6,33 +6,33 @@ text.source.sparkdown [0..83]
  ├─ punctuation.whitespace.optional.sd [12..14]: "  "
  ├─ keyword.control.choose.luau [14..20]: "choose"
  ├─ Newline [20..21]: "\n"
- ├─ entity.choice.sd [21..37]
+ ├─ entity.choice.sd [21..36]
  │   ├─ punctuation.whitespace.optional.sd [21..25]: "    "
  │   ├─ keyword.operator.expression.list.sd [25..27]: "* "
- │   ├─ keyword.control.if.luau [27..29]: "if"
- │   ├─ punctuation.whitespace.optional.sd [29..30]: " "
- │   └─ variable.other.readwrite.luau [30..37]: "has_key"
- ├─ Newline [37..38]: "\n"
- ├─ entity.choice.sd [38..57]
- │   └─ string.choice.sd [38..57]
+ │   ├─ keyword.flow.label.sd [27..28]: "("
+ │   ├─ keyword.control.section.sd [28..35]: "has_key"
+ │   └─ keyword.flow.label.sd [35..36]: ")"
+ ├─ Newline [36..37]: "\n"
+ ├─ entity.choice.sd [37..56]
+ │   └─ string.choice.sd [37..56]
+ │       ├─ markup.raw.space.sd [37..38]: " "
  │       ├─ markup.raw.space.sd [38..39]: " "
  │       ├─ markup.raw.space.sd [39..40]: " "
  │       ├─ markup.raw.space.sd [40..41]: " "
- │       ├─ markup.raw.space.sd [41..42]: " "
- │       ├─ markup.raw.text.sd [42..46]: "Next"
- │       ├─ markup.raw.punctuation.sd [46..47]: "-"
- │       ├─ markup.raw.text.sd [47..51]: "line"
- │       ├─ markup.raw.space.sd [51..52]: " "
- │       └─ markup.raw.text.sd [52..57]: "label"
- ├─ Newline [57..58]: "\n"
- ├─ entity.choice.sd [58..72]
- │   ├─ punctuation.whitespace.optional.sd [58..62]: "    "
- │   ├─ keyword.operator.expression.list.sd [62..64]: "* "
- │   └─ string.choice.sd [64..72]
- │       └─ markup.raw.text.sd [64..72]: "Fallback"
- ├─ Newline [72..73]: "\n"
- ├─ punctuation.whitespace.optional.sd [73..75]: "  "
- ├─ keyword.control.end.luau [75..78]: "end"
- ├─ Newline [78..79]: "\n"
- ├─ keyword.control.end.luau [79..82]: "end"
- └─ Newline [82..83]: "\n"
+ │       ├─ markup.raw.text.sd [41..45]: "Next"
+ │       ├─ markup.raw.punctuation.sd [45..46]: "-"
+ │       ├─ markup.raw.text.sd [46..50]: "line"
+ │       ├─ markup.raw.space.sd [50..51]: " "
+ │       └─ markup.raw.text.sd [51..56]: "label"
+ ├─ Newline [56..57]: "\n"
+ ├─ entity.choice.sd [57..71]
+ │   ├─ punctuation.whitespace.optional.sd [57..61]: "    "
+ │   ├─ keyword.operator.expression.list.sd [61..63]: "* "
+ │   └─ string.choice.sd [63..71]
+ │       └─ markup.raw.text.sd [63..71]: "Fallback"
+ ├─ Newline [71..72]: "\n"
+ ├─ punctuation.whitespace.optional.sd [72..74]: "  "
+ ├─ keyword.control.end.luau [74..77]: "end"
+ ├─ Newline [77..78]: "\n"
+ ├─ keyword.control.end.luau [78..81]: "end"
+ └─ Newline [81..82]: "\n"

@@ -243,6 +243,7 @@ export const getSymbol = (
         n.name === "LuauSparkleEntryElementName" ||
         n.name === "LuauSparkleClassName" ||
         n.name === "LuauSparkleSlotName" ||
+        n.name === "LuauSparkleSlotLayoutName" ||
         n.name === "ComponentName" ||
         n.name === "PropertyName" ||
         n.name === "SelectorPropertyNamePart" ||

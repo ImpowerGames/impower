@@ -753,7 +753,7 @@ const contentsOf = (ui: any): Record<string, string[]> => {
   const contents: Record<string, string[]> = {};
   const visit = (el: any, at: string) => {
     const held = ui.timeline._contents.get(el);
-    const hidden = ui._showingHidden.has(el) ? ["hidden"] : [];
+    const hidden = ui.showing.isHidden(el) ? ["hidden"] : [];
     if (held?.size || hidden.length) {
       contents[at] = [...(held ?? []), ...hidden].sort();
     }
@@ -1013,7 +1013,7 @@ const markTense = (game: any) => {
   ui.reveal = () => {
     reveal();
     if (previewing === tense) {
-      ui.updateElement(ui.findElements("textbox")[0], { attributes: { "data-mood": "tense" } });
+      ui.elements.updateElement(ui.findElements("textbox")[0], { attributes: { "data-mood": "tense" } });
     }
   };
 };

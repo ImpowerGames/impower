@@ -19,8 +19,10 @@ import {
   ALTERNATOR_CANDIDATES,
   alternatorHeadNodes,
   armSeparators,
+  STORY_ALTERNATORS,
 } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { LUAU_BLOCKS } from "../../syntax/localScopes";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
 import {
   containsUnreadToken,
@@ -94,6 +96,7 @@ import {
   topOf,
   type LuauSource,
 } from "../luau/luauAst";
+import { bodyOfBlock, lowerEvaluatorStatement, openBody, recordArmBlock, type BodyShape } from "../memo/statementShape";
 import type { CompiledBlock } from "../types";
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
 import { makeSource, statementSource } from "../weave/debugMetadata";
@@ -337,6 +340,39 @@ function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined, ctx
   return isArmStatement(node) && !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
 }
 
+function declaresOutsideBlocks(node: SyntaxNode): boolean {
+  if (node.name === "LuauScopeModifier") return true;
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    const isBlockBody = LUAU_BLOCKS.has(node.name) && child.name !== `${node.name}_begin`;
+    if (!isBlockBody && declaresOutsideBlocks(child)) return true;
+  }
+  return false;
+}
+
+interface ArmBlock {
+  body: BodyShape | undefined;
+}
+
+function openArmBlock(separator: SyntaxNode, ctx: LowerContext): ArmBlock | null {
+  let declaresLocal = false;
+  let end = separator;
+  for (let node = separator.nextSibling; node && node.name !== separator.name; node = node.nextSibling) {
+    declaresLocal ||= isArmStatement(node) && declaresOutsideBlocks(node);
+    end = node;
+  }
+  recordArmBlock(ctx, declaresLocal);
+  if (!declaresLocal) return null;
+  ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
+  return { body: openBody(ctx, separator.from, separator.to, end.to) };
+}
+
+function closeArmBlock({ body }: ArmBlock, content: ParsedObject[], ctx: LowerContext): ParsedObject[] {
+  ctx.scopeDepth = (ctx.scopeDepth ?? 0) - 1;
+  const scoped = wrapInScope(content);
+  if (body) bodyOfBlock.set(scoped[0]!, body);
+  return scoped;
+}
+
 export function lowerStoryArms(content: SyntaxNode | null, ctx: LowerContext, needsNames = false): AlternatorArm[] {
   return outsideStatements(ctx, () => storyArmsIn(content, ctx, needsNames));
 }
@@ -347,14 +383,16 @@ function storyArmsIn(content: SyntaxNode | null, ctx: LowerContext, needsNames: 
   let current: AlternatorArm | null = null;
   let armNodes: SyntaxNode[] = [];
   let statements: SyntaxNode[] = [];
+  let block: ArmBlock | null = null;
   const reportStatements = () => {
     const unnamed = needsNames && current?.key === null;
     if (statements[0] && !unnamed) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
     statements = [];
   };
-  const reportArm = () => {
+  const endArm = () => {
     reportArmReading(armNodes, ctx, false);
     reportStatements();
+    if (current && block) current.body = closeArmBlock(block, current.body, ctx);
     armNodes = [];
   };
   const options = new ArmOptions(content, ctx);
@@ -362,19 +400,26 @@ function storyArmsIn(content: SyntaxNode | null, ctx: LowerContext, needsNames: 
   for (const part of armElements(content)) {
     const first = part[0]!;
     if (first.name === "LuauAlternatorSeparator") {
-      reportArm();
-      options.startArm();
+      endArm();
+      block = openArmBlock(first, ctx);
+      options.startArm(block !== null);
       current = { key: readArmKey(first, ctx), body: [], from: first.from, to: first.to };
       arms.push(current);
     } else if (current) {
-      if (!isTrivia(first)) current.to = part[part.length - 1]!.to;
+      const last = part[part.length - 1]!;
+      if (!isTrivia(first)) current.to = last.to;
       if (options.leavesBody(part)) reportStatements();
-      options.lower(part, current, (arm) => lowerArmElement(part, arm, armNodes, ctx));
+      const element = { ...current, body: [] };
+      const lowerElement = () => {
+        options.lower(part, element, (arm) => lowerArmElement(part, arm, armNodes, ctx));
+        return element.body;
+      };
+      current.body.push(...lowerEvaluatorStatement(ctx, block?.body, first, last, lowerElement));
       statements.push(...part.filter((node) => readsAsArmStatement(node, statements[statements.length - 1], ctx)));
     }
   }
   options.finish();
-  reportArm();
+  endArm();
   return arms;
 }
 
@@ -393,13 +438,6 @@ function readArmsIn({ expr, valued }: ReadAlternator, ctx: LowerContext, needsNa
     return { key, body, from: separator.from, to };
   });
 }
-
-const STORY_ALTERNATORS = nodeNameSet([
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
-  "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSequentialAlternatorBlock",
-]);
 
 function armElements(content: SyntaxNode | null): SyntaxNode[][] {
   const elements: SyntaxNode[][] = [];

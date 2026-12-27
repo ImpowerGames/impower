@@ -1,0 +1,164 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
+import type { Element } from "../classes/helpers/Element";
+import type { LayoutCatalog } from "../inspect/LayoutCatalog";
+import type { StyleImageController } from "../media/StyleImageController";
+import type { LayoutNavigator } from "../navigation/LayoutNavigator";
+import type { MountedLayouts } from "../navigation/MountedLayouts";
+import type { UIStateStore } from "../state/UIStateStore";
+import type { ElementTree } from "../tree/ElementTree";
+import type { ElementState } from "../types/ElementState";
+import { pictureShown } from "../utils/pictureSequence";
+import type { BeatWait } from "./Composition";
+import type { PresenceTimeline } from "./PresenceTimeline";
+
+export interface ShowingParts {
+  readonly store: Pick<UIStateStore, "state">;
+  readonly catalog: Pick<LayoutCatalog, "showingWatched">;
+  readonly layouts: Pick<MountedLayouts, "values">;
+  readonly navigator: Pick<LayoutNavigator, "hiddenRoots" | "shown">;
+  readonly tree: Pick<ElementTree, "root" | "textElements">;
+  readonly timeline: Pick<PresenceTimeline, "exitingElements" | "isLeavingRoot" | "retiringNames">;
+  readonly styleImages: Pick<StyleImageController<BeatWait>, "styleImageElements" | "stylePinned">;
+}
+
+export interface ShowingPort {
+  textRestorePlan(): ReadonlyMap<string, Element[]>;
+  pictureEmptied(element: Element): boolean;
+}
+
+type ContentLeaf = "text" | "stroke" | "image" | "mask";
+
+export class ShowingClaims {
+  protected readonly _hidden = new WeakSet<Element>();
+
+  protected readonly _content = new WeakSet<Element>();
+
+  constructor(
+    protected readonly _parts: ShowingParts,
+    protected readonly _port: ShowingPort,
+  ) {}
+
+  isHidden(element: Element): boolean {
+    return this._hidden.has(element);
+  }
+
+  noteHidden(element: Element, hidden: boolean): void {
+    if (hidden) {
+      this._hidden.add(element);
+    } else {
+      this._hidden.delete(element);
+    }
+  }
+
+  noteContent(element: Element, holds: boolean): void {
+    if (holds) {
+      this._content.add(element);
+    } else {
+      this._content.delete(element);
+    }
+  }
+
+  noteElementShowing(element: Element, state: ElementState | undefined): void {
+    const content = state?.content;
+    if (content && "text" in content) {
+      this.noteContent(element, Boolean(content.text));
+    }
+  }
+
+  showingNames(): string[] {
+    return [...this.showingClaims().keys()].sort();
+  }
+
+  showingClaims(settled = false): Map<string, number> {
+    const { catalog, layouts: mounted, navigator, tree, timeline } = this._parts;
+    const watched = catalog.showingWatched();
+    const claims = new Map<string, number>();
+    const claim = (names: Iterable<string>) => {
+      for (const name of new Set(names)) {
+        if (watched.has(name)) {
+          claims.set(name, (claims.get(name) ?? 0) + 1);
+        }
+      }
+    };
+    const shown = [...mounted.values()].filter((showing) => navigator.shown(showing));
+    const layouts = new Set(shown.map(({ name }) => name));
+    shown.forEach(({ name }) => claim([name]));
+    if (tree.root) {
+      claim([...this.heldNames(tree.root, settled)].filter((name) => !layouts.has(name)));
+    }
+    if (!settled) {
+      timeline.retiringNames().forEach(claim);
+    }
+    return claims;
+  }
+
+  heldNames(root: Element, settled = false): Set<string> {
+    const { store, navigator, tree, timeline, styleImages } = this._parts;
+    const { state } = store;
+    const held = new Set<string>();
+    const written = new Set<Element>();
+    const writeElement = (el: Element, leaves: ContentLeaf[]) => {
+      written.add(el);
+      for (const leaf of leaves) {
+        for (const child of el.findChildren(leaf)) {
+          written.add(child);
+        }
+      }
+    };
+    const write = (elements: Element[], leaves: ContentLeaf[]) => {
+      for (const el of elements) {
+        writeElement(el, leaves);
+      }
+    };
+    const exiting = timeline.exitingElements();
+    write(settled ? [] : exiting, ["image", "mask"]);
+    for (const [target, elements] of this._port.textRestorePlan()) {
+      if (ownEntry(state.text, target)?.length) {
+        write(elements, ["text", "stroke"]);
+      }
+    }
+    for (const [target, events] of Object.entries(state.image ?? {})) {
+      if (pictureShown(events)) {
+        write(
+          tree
+            .textElements(target, "all")
+            .filter((el) => !this._port.pictureEmptied(el) && !styleImages.stylePinned(el)),
+          ["image", "mask"],
+        );
+      }
+    }
+    if (state.styleImage) {
+      write(
+        styleImages
+          .styleImageElements()
+          .filter((el) => pictureShown(state.styleImage?.[el.id]?.shows) && !this._port.pictureEmptied(el)),
+        ["image", "mask"],
+      );
+    }
+    const premounted = navigator.hiddenRoots;
+    const visit = (el: Element): boolean => {
+      if (premounted.has(el)) {
+        return false;
+      }
+      if (this._hidden.has(el)) {
+        return false;
+      }
+      if (settled && timeline.isLeavingRoot(el)) {
+        return false;
+      }
+      let holds = this._content.has(el) || written.has(el);
+      for (const child of el.children) {
+        if (visit(child)) {
+          holds = true;
+        }
+      }
+      const tag = el.name.split(" ")[0];
+      if (holds && tag) {
+        held.add(tag);
+      }
+      return holds;
+    };
+    visit(root);
+    return held;
+  }
+}

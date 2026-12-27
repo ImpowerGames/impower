@@ -2,7 +2,9 @@ scene start
   start
   gather should be seen
   choose
-    + if true [go to a stitch] -> a_stitch
+    if true then
+      + [go to a stitch] -> a_stitch
+    end
   end
   done
 end

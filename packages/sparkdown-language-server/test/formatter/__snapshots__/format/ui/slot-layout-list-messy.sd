@@ -1,0 +1,25 @@
+layout menu{
+      panel   {
+  slot{home|settings}
+  }
+}
+
+layout settings {
+slot   {
+| audio
+      |controls -- the last page
+        }
+}
+
+layout pause {
+  slot {|home   |   settings}
+}
+
+layout journal {
+    slot {
+  audio
+        |   controls
+      }
+}
+
+layout phone{slot{home}}

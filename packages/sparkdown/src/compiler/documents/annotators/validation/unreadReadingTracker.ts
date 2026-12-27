@@ -11,7 +11,8 @@ import {
   readLuauMethod,
   readLuauStatements,
 } from "../../../typecheck/bridge/readLuauAst";
-import type { LoweredReadingError } from "./luauScanContext";
+import type { LoweredReading } from "./ReadingConsultations";
+import { type HeldSpan, type Span, spanKey } from "./SpansAcrossEdits";
 
 const PURE_LUAU_BODY_CONTENT = nodeNameSet([
   "LuauDefine_content",
@@ -41,13 +42,16 @@ function armNodeOf(node: SyntaxNode | null): SyntaxNode | null {
   return node;
 }
 
-function armHoldsUnreadToken(armNode: SyntaxNode): boolean {
+function unreadArmAround(armNode: SyntaxNode): Span | null {
   let first = armNode;
   while (first.prevSibling && first.prevSibling.name !== "LuauAlternatorSeparator") first = first.prevSibling;
+  let to = first.to;
+  let unread = false;
   for (let node: SyntaxNode | null = first; node && node.name !== "LuauAlternatorSeparator"; node = node.nextSibling) {
-    if (containsUnreadToken(node)) return true;
+    unread ||= containsUnreadToken(node);
+    to = node.to;
   }
-  return false;
+  return unread ? { from: first.from, to } : null;
 }
 
 function bodyStatementOf(node: SyntaxNode | null): SyntaxNode | null {
@@ -65,6 +69,12 @@ function outermostStatementOf(statement: SyntaxNode): SyntaxNode {
   return top;
 }
 
+function readingRootedAt(node: SyntaxNode): SyntaxNode | null {
+  if (!node.name.startsWith("Luau") || node.name.startsWith("LuauSparkdown")) return null;
+  if (SPARKDOWN_ONLY.has(node.name.replace(/_content$/, "")) || MEMBER_CONTENT.has(node.name)) return null;
+  return outermostStatementOf(node) === node ? readingAround(node) : null;
+}
+
 export function bodiesWalkedHoldUnreadToken(tree: Tree | undefined, from: number, to: number): boolean {
   if (!tree) return false;
   let found = false;
@@ -73,24 +83,27 @@ export function bodiesWalkedHoldUnreadToken(tree: Tree | undefined, from: number
     if (found) return false;
     const handler = nodeRef.name === "LuauSparkleHandlerClosure_content";
     if (!handler && MEMBER_CONTENT.has(nodeRef.name)) return true;
-    if (!handler && !PURE_LUAU_BODY_CONTENT.has(nodeRef.name) && !MEMBER_FUNCTIONS.has(nodeRef.name)) return true;
+    if (!handler && !PURE_LUAU_BODY_CONTENT.has(nodeRef.name) && !MEMBER_FUNCTIONS.has(nodeRef.name)) {
+      found = readingRootedAt(nodeRef.node) !== null && containsUnreadToken(nodeRef.node);
+      return !found;
+    }
     found = containsUnreadToken(handler ? nodeRef.node : outermostStatementOf(nodeRef.node));
     return false;
   });
   return found;
 }
 
-export function loweredReadingErrorsFor(
+export function loweredReadingFor(
   node: SyntaxNode | null,
   documentText: () => string,
-  cache: Map<string, readonly LoweredReadingError[]>,
+  cache: Map<string, LoweredReading>,
   luauCache?: LuauDocumentCache,
-): readonly LoweredReadingError[] | undefined {
+): LoweredReading | undefined {
   const body = loweredLuauBodyOf(node);
   if (!body) return undefined;
   const key = `${body.from}:${body.to}`;
-  let errors = cache.get(key);
-  if (!errors) {
+  let lowered = cache.get(key);
+  if (!lowered) {
     const text = documentText();
     const content = body.getChild("LuauSparkleHandlerClosure_content");
     const reading =
@@ -99,20 +112,21 @@ export function loweredReadingErrorsFor(
         : content
           ? readLuauStatements([content], text, luauCache)
           : readLuauBlock([body], text, false, {}, luauCache);
-    errors = closureReadingErrors(reading.errors, body, text, luauCache)
+    const errors = closureReadingErrors(reading.errors, body, text, luauCache)
       .filter((error) => !error.sparkdown && !error.pastChunkEnd)
       .map((error) => ({
         message: error.message,
         from: luauPositionOffset(error.location.begin, text, luauCache),
         to: luauPositionOffset(error.location.end, text, luauCache),
       }));
-    cache.set(key, errors);
+    lowered = { body: { from: body.from, to: body.to }, errors };
+    cache.set(key, lowered);
   }
-  return errors;
+  return lowered;
 }
 
 export function loweredReadingReportsFor(
-  errors: readonly LoweredReadingError[] | undefined,
+  errors: LoweredReading["errors"] | undefined,
   read: (from: number, to: number) => string,
   message: string,
   from: number,
@@ -125,16 +139,24 @@ export function loweredReadingReportsFor(
   );
 }
 
+export type UnreadReadings = Map<string, ReadonlyMap<string, Span>>;
+
+function readingAround(statement: SyntaxNode): SyntaxNode | null {
+  const top = outermostStatementOf(statement);
+  if (isDefineMemberContent(top.parent) && !MEMBER_FUNCTIONS.has(top.name)) return null;
+  return top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;
+}
+
 function unreadStatementsIn(
   reading: SyntaxNode,
   documentText: () => string,
-  cache: Map<string, ReadonlySet<string>>,
+  cache: UnreadReadings,
   luauCache?: LuauDocumentCache,
-): ReadonlySet<string> {
+): ReadonlyMap<string, Span> {
   const key = `${reading.name}:${reading.from}:${reading.to}`;
   const owned = cache.get(key);
   if (owned) return owned;
-  const found = new Set<string>();
+  const found = new Map<string, Span>();
   if (containsUnreadToken(reading)) {
     const text = documentText();
     const ranges =
@@ -145,7 +167,7 @@ function unreadStatementsIn(
           : readLuauBlock([reading], text, false, {}, luauCache).unreadStatements ?? [];
     for (const range of ranges) {
       const statement = bodyStatementOf(reading.resolveInner(range.from, 1));
-      if (statement) found.add(`${statement.from}:${statement.to}`);
+      if (statement) found.set(spanKey(statement), { from: statement.from, to: statement.to });
     }
   }
   cache.set(key, found);
@@ -155,17 +177,39 @@ function unreadStatementsIn(
 export function ownedByUnreadReadingIn(
   node: SyntaxNode,
   documentText: () => string,
-  cache: Map<string, ReadonlySet<string>>,
+  cache: UnreadReadings,
   luauCache?: LuauDocumentCache,
 ): boolean {
   const arm = armNodeOf(node);
-  if (arm) return armHoldsUnreadToken(arm);
+  if (arm) return unreadArmAround(arm) !== null;
   const statement = bodyStatementOf(node);
   if (!statement) return false;
-  const top = outermostStatementOf(statement);
-  if (isDefineMemberContent(top.parent) && !MEMBER_FUNCTIONS.has(top.name)) {
-    return UNREAD_TOKENS.has(statement.name);
-  }
-  const reading = top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;
-  return unreadStatementsIn(reading, documentText, cache, luauCache).has(`${statement.from}:${statement.to}`);
+  const reading = readingAround(statement);
+  if (!reading) return UNREAD_TOKENS.has(statement.name);
+  return unreadStatementsIn(reading, documentText, cache, luauCache).has(spanKey(statement));
+}
+
+export function unreadStatementsTouching(
+  tree: Tree,
+  from: number,
+  to: number,
+  documentText: () => string,
+  cache: UnreadReadings,
+  luauCache?: LuauDocumentCache,
+): HeldSpan[] {
+  const found = new Map<string, HeldSpan>();
+  const add = (span: Span, holder: Span) => found.set(spanKey(span), { ...span, holder: { from: holder.from, to: holder.to } });
+  eachNodeTouching(tree, from, to, ({ node }) => {
+    const parent = node.parent?.name ?? "";
+    if (ALTERNATOR_CONTENT.has(parent)) {
+      const arm = unreadArmAround(node);
+      if (arm) add(arm, arm);
+      return false;
+    }
+    const reading = PURE_LUAU_BODY_CONTENT.has(parent) ? readingAround(node) : readingRootedAt(node);
+    if (!reading) return true;
+    for (const statement of unreadStatementsIn(reading, documentText, cache, luauCache).values()) add(statement, reading);
+    return true;
+  });
+  return [...found.values()];
 }

@@ -18,7 +18,7 @@ import {
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
+import type { LocalSyntaxRule, NodeRule, NodeView, Outcome } from "../contracts";
 import { statementReader, viewReader } from "../viewReader";
 import { validationDiagnostic } from "./validationOutcome";
 
@@ -281,7 +281,7 @@ function clauseValueIssues(outcomes: Outcome[], directive: SourceDirective): voi
   }
 }
 
-export const DIRECTIVE_SYNTAX: LocalSyntaxRule = {
+export const DIRECTIVE_SYNTAX: NodeRule = {
   name: "directiveSyntax",
   nodes: Object.keys(DIRECTIVE_NODE_BRACKETS),
   check(node) {

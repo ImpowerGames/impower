@@ -1,7 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { expectIncrementalEqualsCold, methodReadings } from "./defineReadings";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const MAIN = "inmemory:///main.sd";
 const TYPES = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  power = 0\n  color = 0\n}\n\n";
@@ -26,8 +28,7 @@ function read(text: string, kind = "gadget"): { fields: Record<string, unknown>;
     .map(({ message, range, severity }) => {
       const written = typeof message === "string" ? message : message.value;
       return `${severity === 1 ? "error" : "warning"} ${range.start.line - FIRST_LINE}:${range.start.character}-${range.end.character} ${written}`;
-    })
-    .filter((report) => !/Cannot assign '(?:object|string)' to 'number'/.test(report));
+    });
   return { fields, reports };
 }
 

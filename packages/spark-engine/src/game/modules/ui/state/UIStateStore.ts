@@ -1,4 +1,5 @@
 import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { CastState } from "../types/CastState";
 import type { ImageState } from "../types/ImageState";
 import type { PageState } from "../types/PageState";
@@ -10,6 +11,9 @@ export interface LineLabels {
   variant?: string;
   speaker?: string;
 }
+
+export const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
+  a?.variant === b?.variant && a?.speaker === b?.speaker;
 
 export interface LineText extends LineLabels {
   text: TextState[];
@@ -155,6 +159,8 @@ export class UIStateStore {
 
   protected readonly _passing = new Map<string, StyleImageRecord | undefined>();
 
+  protected _imageRecordsBeforeWrite?: ImageRecords;
+
   get passing(): number {
     return this._passing.size;
   }
@@ -167,6 +173,26 @@ export class UIStateStore {
     const styleImage = { ...records };
     this.putBack(styleImage);
     return { ...this.state, styleImage };
+  }
+
+  saveTargetState(
+    bucket: "style" | "attributes",
+    target: string,
+    patch: Record<string, string | null> | null,
+  ): void {
+    const map = (this.state[bucket] ??= {});
+    const state = ownEntry(map, target) ?? setOwnEntry(map, target, {});
+    if (patch) {
+      for (const [k, v] of Object.entries(patch)) {
+        if (v) {
+          setOwnEntry(state, k, v);
+        } else {
+          delete state[k];
+        }
+      }
+    } else {
+      setOwnEntry(map, target, {});
+    }
   }
 
   recordOpen(layout: OpenLayout[] | undefined, screensClosed: string[]): void {
@@ -198,6 +224,20 @@ export class UIStateStore {
 
   restoreImageRecords(records: ImageRecords): void {
     writeImageRecords(this.state, records);
+  }
+
+  noteImageRecordsBeforeWrite(): void {
+    this._imageRecordsBeforeWrite ??= this.imageRecords();
+  }
+
+  takeImageRecordsBeforeWrite(): ImageRecords | undefined {
+    const records = this._imageRecordsBeforeWrite;
+    this._imageRecordsBeforeWrite = undefined;
+    return records;
+  }
+
+  savedTargets(): string[] {
+    return [...new Set([...Object.keys(this.state.text ?? {}), ...Object.keys(this.state.image ?? {})])];
   }
 
   styleImageRecords(): StyleImageRecords {

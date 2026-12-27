@@ -33,19 +33,19 @@ const closure = "& f = function() return a end";
 const after = "After {tostring(f())} and {tostring(a)}.";
 const plays = (...texts: string[]) => ({ texts, errors: [] });
 
-describe("a closure after a story alternator takes an arm's local by its name (I-1468)", () => {
+describe("a closure after a story alternator does not take its arm's local (I-4242)", () => {
   test.for(KINDS)("after a `%s`", (kind, context) => {
-    expect(play(scene([...running(undefined, kind), closure, after]), context)).toEqual(plays("In.", "After 1 and 1."));
+    expect(play(scene([...running(undefined, kind), closure, after]), context)).toEqual(plays("In.", "After nil and nil."));
   });
 
   const PLACES: [name: string, body: string[], expected: string[]][] = [
-    ["in an `if` after it", [...running(), "if true then", `  ${closure}`, "end", after], ["In.", "After 1 and 1."]],
-    ["in the `if` around it", ["if true then", ...indented([...running(), closure, after]), "end"], ["In.", "After 1 and 1."]],
-    ["in a branch below it", [...running(), "-> b", "branch b", ...indented([closure, after]), "end"], ["In.", "After 1 and 1."]],
+    ["in an `if` after it", [...running(), "if true then", `  ${closure}`, "end", after], ["In.", "After nil and nil."]],
+    ["in the `if` around it", ["if true then", ...indented([...running(), closure, after]), "end"], ["In.", "After nil and nil."]],
+    ["in a branch below it", [...running(), "-> b", "branch b", ...indented([closure, after]), "end"], ["In.", "After nil and nil."]],
     ["that assigns it", [...running(), "& f = function() a = 9 return a end", after], ["In.", "After 9 and 9."]],
-    ["in another closure", [...running(), "& f = function() return (function() return a end)() end", after], ["In.", "After 1 and 1."]],
-    ["after a second alternator that declares it again", [...running(), ...running("local a = 2"), closure, after], ["In.", "In.", "After 2 and 2."]],
-    ["below a local of the flow", ["local a = 3", ...running(), closure, after], ["In.", "After 1 and 1."]],
+    ["in another closure", [...running(), "& f = function() return (function() return a end)() end", after], ["In.", "After nil and nil."]],
+    ["after a second alternator that declares it again", [...running(), ...running("local a = 2"), closure, after], ["In.", "In.", "After nil and nil."]],
+    ["below a local of the flow", ["local a = 3", ...running(), closure, after], ["In.", "After 3 and 3."]],
     ["below a local of the flow, where the arm did not run", ["local a = 3", ...passedOver("local a = 1"), closure, after], ["Other.", "After 3 and 3."]],
   ];
 
@@ -53,15 +53,15 @@ describe("a closure after a story alternator takes an arm's local by its name (I
     expect(play(scene(body), context)).toEqual(plays(...expected));
   });
 
-  test("which ends a loop whose condition reads it", (context) => {
+  test("in the condition of the loop around it", (context) => {
     const until = "until (function() return a ~= nil end)() or passes >= 3";
     const loop = ["repeat", ...indented(["& passes = passes + 1", ...running()]), until, "Done after {passes}."];
-    expect(play(scene(loop, ["store passes = 0"]), context)).toEqual(plays("In.", "Done after 1."));
+    expect(play(scene(loop, ["store passes = 0"]), context)).toEqual(plays("In.", "Other.", "In.", "Done after 3."));
   });
 
-  test("where a store has the same name, as a plain read there does", (context) => {
+  test("but the store of the name, as a plain read there does", (context) => {
     const body = ["& a = 5", ...running(), closure, after];
-    expect(play(scene(body, ["store f = nil", "store a = 0"]), context)).toEqual(plays("In.", "After 1 and 1."));
+    expect(play(scene(body, ["store f = nil", "store a = 0"]), context)).toEqual(plays("In.", "After 5 and 5."));
   });
 });
 
@@ -105,8 +105,8 @@ describe("a top-level function's name an arm declares, called in a closure after
   const calls = ["& f = function() return g() end", "After {f()} and {g()}."];
   const own = 'local g = function() return "own" end';
 
-  test("calls the arm's local where the arm ran, as a plain call there does", (context) => {
-    expect(play(scene([...running(own), ...calls], FUNCTION), context)).toEqual(plays("In.", "After own and own."));
+  test("calls the function where the arm ran, as a plain call there does", (context) => {
+    expect(play(scene([...running(own), ...calls], FUNCTION), context)).toEqual(plays("In.", "After global and global."));
   });
 
   test("calls the function where the arm did not run", (context) => {

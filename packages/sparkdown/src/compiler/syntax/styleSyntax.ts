@@ -408,14 +408,6 @@ export type LayoutDirectiveTargetType = "layout" | "screen";
 
 export const LAYOUT_DIRECTIVE_TARGET_TYPES: readonly LayoutDirectiveTargetType[] = ["layout", "screen"];
 
-export const layoutsShownIn = (
-  layouts: Readonly<Record<string, { screen?: string }>> | undefined,
-  name: string,
-): string[] =>
-  Object.entries(layouts ?? {}).flatMap(([layout, { screen }]) =>
-    screen === name && !layout.startsWith("$") ? [layout] : [],
-  );
-
 export const layoutDirectiveTargetNames = (
   program: SparkProgram | undefined,
 ): Map<string, LayoutDirectiveTargetType> => {
