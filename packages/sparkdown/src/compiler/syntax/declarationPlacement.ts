@@ -1,10 +1,10 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
 import { amendKeywordNode, isAmendKeyword } from "./amendSyntax";
-import { isTopLevelNode, statementPlace } from "./cstTraversal";
+import { flowBlockHolding, isTopLevelNode } from "./cstTraversal";
 import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
-import { EXPLICIT, FLOWS, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
+import { EXPLICIT, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, insideFlow, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
 import { endsOptionBody } from "./alternators";
@@ -94,17 +94,6 @@ const storyBlockLabel = (
   return asBlock(node)?.label.replaceAll("`", "");
 };
 
-const isInFlow = (statement: SyntaxNode): boolean => {
-  const { nodes, index } = statementPlace(statement);
-  let depth = 0;
-  for (let i = 0; i < index; i++) {
-    const { name } = nodes[i]!;
-    if (FLOWS.has(name)) depth += 1;
-    else if (name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
-  }
-  return depth > 0;
-};
-
 export function nestedDeclarationPosition(
   declaration: SyntaxNode,
   read: (from: number, to: number) => string,
@@ -120,7 +109,7 @@ export function nestedDeclarationPosition(
       block = inDefine ? "define" : storyBlockLabel(statement, read);
     }
   }
-  return block && (inDefine || !isInFlow(statement)) ? block : undefined;
+  return block && (inDefine || !insideFlow(statement)) ? block : undefined;
 }
 
 const CHOICES = nodeNameSet(["Choice"]);
@@ -233,8 +222,12 @@ function scanFlowMisplaced(
   }
 }
 
+interface ScriptStatement extends SyntaxNodeLike {
+  inTree<Reading>(read: (node: SyntaxNodeLike) => Reading): Reading;
+}
+
 export function misplacedDeclarations(
-  statements: Iterable<SyntaxNodeLike>,
+  statements: Iterable<ScriptStatement>,
   read: (from: number, to: number) => string,
 ): MisplacedDeclaration[] {
   const found: MisplacedDeclaration[] = [];
@@ -252,19 +245,10 @@ export function misplacedDeclarations(
       ...(fix !== undefined ? { assignment: fix } : {}),
     });
   };
-  let depth = 0;
   for (const node of statements) {
-    if (FLOWS.has(node.name)) {
-      depth += 1;
-    } else if (node.name === "LuauEndKeyword") {
-      depth = Math.max(0, depth - 1);
-    } else if (!holdsStatements(node.name)) {
-      continue;
-    } else if (depth === 0) {
-      scanTopLevelMisplaced(node, node.from, read, report);
-    } else {
-      scanFlowMisplaced(node, false, read, report);
-    }
+    if (!holdsStatements(node.name)) continue;
+    if (node.inTree(flowBlockHolding)) scanFlowMisplaced(node, false, read, report);
+    else scanTopLevelMisplaced(node, node.from, read, report);
   }
   return found;
 }
