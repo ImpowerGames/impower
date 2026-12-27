@@ -867,9 +867,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return true;
     }
     const name = this.getFileName(script);
-    const namesPlace = open.own.some(({ message }: Pick<SparkDiagnostic, "message">) => {
+    const namesPlace = open.own.some(({ message, relatedInformation }: SparkDiagnostic) => {
       const written = typeof message === "string" ? message : message.value;
-      return /line [0-9]/.test(written) && written.includes(name);
+      return (
+        (/line [0-9]/.test(written) && written.includes(name)) ||
+        relatedInformation?.some(({ location }) => location.uri === script)
+      );
     });
     return (
       namesPlace ||
