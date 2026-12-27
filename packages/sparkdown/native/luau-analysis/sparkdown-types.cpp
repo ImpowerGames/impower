@@ -88,6 +88,30 @@ struct MagicStoryTextConcat final : MagicFunction {
     }
 };
 
+void registerStringMethods(GlobalTypes& globals) {
+    TypeArena& arena = globals.globalTypes;
+    auto builtins = globals.builtinTypes;
+    TypeId string = builtins->stringType;
+    TypeId number = builtins->numberType;
+    TypeId optionalString = makeOption(builtins, arena, string);
+    auto method = [&](std::initializer_list<TypeId> parameters, TypeId result) {
+        TypeId function = makeFunction(arena, std::nullopt, parameters, {result});
+        persist(function);
+        return Property{function};
+    };
+    TypeId library = follow(getGlobalBinding(globals, "string"));
+    auto& functions = getMutable<TableType>(library)->props;
+    for (const char* name : {"trim", "trimstart", "trimend"}) functions[name] = method({string}, string);
+    for (const char* name : {"contains", "startswith", "endswith"}) functions[name] = method({string, string}, builtins->booleanType);
+
+    TableType methods = *get<TableType>(library);
+    for (const char* name : {"padstart", "padend"}) methods.props[name] = method({string, number, optionalString}, string);
+    methods.props["at"] = method({string, number}, optionalString);
+    TypeId index = arena.addType(std::move(methods));
+    persist(index);
+    getMutable<TableType>(follow(*getMetatable(string, builtins)))->props["__index"] = Property{index};
+}
+
 }
 
 SparkdownTypes registerSparkdownTypes(GlobalTypes& globals) {
@@ -114,6 +138,7 @@ SparkdownTypes registerSparkdownTypes(GlobalTypes& globals) {
     for (TypeId type : {types.storyTextOrString, types.separator, types.bound}) persist(type);
     if (auto table = getMutable<TableType>(getGlobalBinding(globals, "table")))
         attachMagicFunction(*table->props["concat"].readTy, std::make_shared<MagicStoryTextConcat>(types));
+    registerStringMethods(globals);
     auto makes = [&](TypeId type) {
         TypeId function = arena.addType(FunctionType{builtins->anyTypePack, arena.addTypePack({type})});
         persist(function);

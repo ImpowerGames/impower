@@ -110,7 +110,6 @@ export class DocumentDiagnostics {
   private readonly reported = new Map<string, TypecheckDiagnostic>();
 
   add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
-    if (!undeclared && isWithin(unit.armRanges ?? [], begin.line, begin.column)) return;
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     const diagnostic: TypecheckDiagnostic = {
