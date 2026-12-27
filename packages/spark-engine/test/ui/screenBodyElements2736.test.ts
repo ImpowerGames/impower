@@ -11,35 +11,26 @@ const SOURCE = `layout main {
   }
 }
 
-screen menu {
+layout menu {
   panel {
     header { text "My Game" }
-    slot
+    slot { title | settings }
     footer { text "v1" }
   }
 }
 
-screen bare {
-  banner { text "Banner" }
-}
-
-layout title in menu {
+layout title {
   title_page { text "Title" }
 }
 
-layout settings in menu {
+layout settings {
   settings_page { text "Settings" }
-}
-
-layout alone in bare {
-  alone_page { text "Alone" }
 }
 
 scene start
   [[open menu to title]] One.
   [[open menu to settings]] Two.
-  [[close settings]] Three.
-  [[open alone]] Four.
+  [[close menu]] Three.
 end
 `;
 
@@ -102,8 +93,21 @@ async function drive(h: Harness, instant: boolean) {
   await flushMicrotasks();
 }
 
-async function started() {
-  const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false });
+const WITHOUT_SLOT = `screen bare {
+  banner { text "Banner" }
+}
+
+layout alone in bare {
+  alone_page { text "Alone" }
+}
+
+scene start
+  [[open alone]] One.
+end
+`;
+
+async function started(source = SOURCE) {
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false });
   await h.ready;
   h.jumpToFlow("start");
   return h;
@@ -145,10 +149,8 @@ describe("a screen's own elements stay while any of its layouts is open", () => 
   }
 
   test("with no slot, the open layout is placed after the screen's elements", async () => {
-    const h = await started();
-    for (let i = 0; i < 4; i += 1) {
-      await drive(h, true);
-    }
+    const h = await started(WITHOUT_SLOT);
+    await drive(h, true);
     const banner = only(h, "banner");
     const root = banner.parent!;
     expect(root.name).toBe("bare");
@@ -223,14 +225,14 @@ layout options in menu {
 
   test("a slot whose branch leaves puts the open layout after the screen's elements", async () => {
     const h = await bare(`store framed = true
-screen menu {
+layout menu {
   banner { text "Banner" }
   if framed then
-    frame { slot }
+    frame { slot { home } }
   end
 }
 
-layout home in menu {
+layout home {
   home_page { text "Home" }
 }
 `);
@@ -298,12 +300,12 @@ layout elsewhere { other_page }
 
   test("opening a screen's layout loads a font only the screen's elements use", async () => {
     const h = await bare(
-      `screen menu {
+      `layout menu {
   shared_heading { text "My Game" #font_family="Fancy" }
-  slot
+  slot { home }
 }
 
-layout home in menu {
+layout home {
   home_page { text "Home" }
 }
 `,
@@ -330,26 +332,27 @@ layout home in menu {
 
 describe("a screen's elements count as its layouts' own", () => {
   test("a layout whose screen holds the dialogue box presents the text", async () => {
-    const h = await bare(`screen conversation {
+    const h = await bare(`layout conversation {
   textbox { dialogue #clear { text } }
-  slot
+  slot { page }
 }
 
-layout page in conversation { marker }
+layout page { marker }
 
 layout loose { marker }
 `);
-    expect(holdsPresentedText(h.game, "page")).toBe(true);
+    expect(holdsPresentedText(h.game, "conversation")).toBe(true);
+    expect(holdsPresentedText(h.game, "page")).toBe(false);
     expect(holdsPresentedText(h.game, "loose")).toBe(false);
   });
 
   test("a #clear text target a screen's body holds clears with each line like a layout's", async () => {
-    const h = await bare(`screen menu {
+    const h = await bare(`layout menu {
   caption #clear { text }
-  slot
+  slot { home }
 }
 
-layout home in menu { home_page }
+layout home { home_page }
 
 layout notes { note #clear { text } }
 `);
@@ -368,11 +371,11 @@ component wrapper {
   end
 }
 
-screen menu {
-  wrapper { slot }
+layout menu {
+  wrapper { slot { home } }
 }
 
-layout home in menu { home_page }
+layout home { home_page }
 `);
     await ui(h).openLayout("home", undefined, true);
     expect(only(h, "home").parent?.name).toBe("frame wrapper");
