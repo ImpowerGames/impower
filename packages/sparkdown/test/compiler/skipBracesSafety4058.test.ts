@@ -49,10 +49,17 @@ describe("a line of braces, quotes or brackets is skipped in time linear in its 
   });
 });
 
-describe("a bracketed direction skips the braces it holds (I-4058)", () => {
-  test.each(['{f(")")}', '{{{")"}}}', "{[=[ } ) ]=]}", "{[==[ } ) ]==]}", "{[==[ ) ]=] ]==]}", "{[===[ ]==] } ) ]===]}", "{[==[ ]===] } ) ]==]}"])("(a %s b)", async (braces) => {
-    const direction = `(a ${braces} b)`;
-    const source = `scene start\n  ${direction}\nend\n`;
+describe("a bracketed direction skips the braces it holds by their quotes (I-4058)", () => {
+  const READINGS: [line: string, direction: string][] = [
+    ...['{f(")")}', "{f(')')}", "{f(`)`)}", '{{")"}}', '{{{")"}}}', '{"}" .. ")"}', "{`a {` .. \")\"}", "{`a {`)`} b`}", "{[[ ) ]]}", "{[====[ ) ]====]}", "{t:match(@/)/)}"].map(
+      (braces): [string, string] => [`(a ${braces} b)`, `(a ${braces} b)`],
+    ),
+    ["(a {[[ } ) ]]} b)", "(a {[[ } )"],
+    ["(a {t:match(@/}) /)} b)", "(a {t:match(@/})"],
+  ];
+
+  test.each(READINGS)("%s", async (line, direction) => {
+    const source = `scene start\n  ${line}\nend\n`;
     const read: string[] = [];
     parseSource(source).iterate({
       enter: (node) => {
