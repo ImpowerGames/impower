@@ -41,7 +41,7 @@ import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { projectRootUri } from "@impower/sparkdown/src/compiler/syntax";
 import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import { hasLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
-import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
+import { isInProject, projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   findRunName,
   findRunPath,
@@ -625,7 +625,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected entriesRaisingIn(uri: string) {
     const version = this._documentVersions.get(uri);
     return [...this._entryPrograms]
-      .filter(([entry, program]) => entry !== uri && program.scripts?.[uri] === version)
+      .filter(([entry, program]) => entry !== uri && program.scripts?.[uri] === version && this.compilesByItself(entry))
       .map(([entry, program]) => ({
         entry,
         diagnostics: this.withPlainMessages(
@@ -633,6 +633,15 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         ),
       }))
       .filter(({ diagnostics }) => diagnostics.length > 0);
+  }
+
+  protected compilesByItself(entry: string): boolean {
+    const main = this.getMainScriptUri(entry);
+    return (
+      main === undefined ||
+      main === entry ||
+      !isInProject(projectRootUri(main)!, entry, this.mainScriptFilename, (script) => this._watchedFiles.has(script))
+    );
   }
 
   protected _lastPublishedDiagnostics = new Map<
