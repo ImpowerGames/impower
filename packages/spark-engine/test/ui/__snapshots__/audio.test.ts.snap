@@ -160,7 +160,7 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/batch 1`] =
         },
         "vibrato": {
           "on": true,
-          "rate": 55,
+          "rate": 36,
           "rate_ramp": 0,
           "shape": "sine",
           "strength": 0.5,
