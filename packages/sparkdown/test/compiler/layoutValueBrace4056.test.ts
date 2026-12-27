@@ -135,6 +135,24 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
     }
   });
 
+  test.each([
+    ["#gap={ { 1 } }", "#gap=8"],
+    ["#gap={ { { 1 } } }", "#gap=8"],
+    ["@click={ local t = { { 1 } } }", "@click={ gap = 1 }"],
+  ])("a quote left open after `%s` does not reach back into the value", (value, plain) => {
+    for (const parts of [".wide // don't", "#width=5 // don't", '.wide "a', "// don't", '; text "a', "{ text } // don't", ".wide 'x"]) {
+      const after = compile(`row ${value} ${parts}`);
+      const simple = compile(`row ${plain} ${parts}`);
+      const shape = (result: ReturnType<typeof compile>) => [
+        result.layout.children[0].children.map((e: any) => [e.tag, e.classes, e.props.width, e.children.length]),
+        result.messages,
+        result.marked,
+        result.elsewhere,
+      ];
+      expect([parts, ...shape(after)]).toEqual([parts, ...shape(simple)]);
+    }
+  });
+
   test("a `#clear` in a stream's template is marked alone, on either side of a `{…}` value", () => {
     const marked = (part: string) => {
       const { messages, marked } = compile(`stream { template.dialogue { text ${part} } }`);

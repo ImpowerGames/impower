@@ -1295,7 +1295,7 @@ variables:
   SPARKLE_OPEN_CODE_TOKEN: (?:"(?:\\.|[^"\\\n])*"|{{SPARKLE_SQUOTED}}|`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*`|(?:[-][-])?{{SPARKLE_CLOSED_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^{}"'`\n\[-]|[-](?![-])|[\[](?![=]*[\[]))
   SPARKLE_FLAT_TOKEN: (?:[}]{{WS}}*[/][/][^\n]*$|[{}]|{{SPARKLE_OPEN_CODE_TOKEN}})
   # lookaround: LuauSparklePropClosure and LuauSparkleHandlerClosure own the `}` that closes the value; this only checks the text before it. Matching the `}` here after the token loop would also make V8 far slower to compile the pattern (GRAMMAR.md §11.7).
-  SPARKLE_QUOTES_CLOSE: (?:{{SPARKLE_OPEN_CODE_TOKEN}}*(?=[}])|{{SPARKLE_FLAT_TOKEN}}*$)
+  SPARKLE_QUOTES_CLOSE: (?:(?:{{SPARKLE_OPEN_CODE_TOKEN}}|{{SPARKLE_LINE_HANDLER}})*(?=[}])|{{SPARKLE_FLAT_TOKEN}}*$)
   SPARKLE_OPEN_QUOTE_VALUE: (?:[{][^\r\n]*)
   SPARKLE_LINE_HANDLER: (?:[{](?:{{SPARKLE_OPEN_CODE_TOKEN}}|[{]{{SPARKLE_OPEN_CODE_TOKEN}}*[}])*[}])
   SPARKLE_LINE_CALL: (?:[{]{{SPARKLE_LINE_HANDLER}}[}])
