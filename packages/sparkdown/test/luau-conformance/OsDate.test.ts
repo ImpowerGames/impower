@@ -1,6 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { runConformanceSource } from "./conformanceTestHarness";
+import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
+
+let vm: LuauVm;
+
+beforeAll(async () => {
+  vm = await loadOfficialLuauVm();
+});
 
 const FIXED_EPOCH = 1779287445;
 
@@ -154,32 +162,22 @@ end
 
 describe("os.date — error paths", () => {
   test("unknown conversion errors", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-scene start
-  & run()
-  done
-end
-
-function run()
-host_record(os.date("!%Q", ${FIXED_EPOCH}))
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("%Q");
+    const snippet = `local text = os.date("!%Q", ${FIXED_EPOCH})`;
+    expect(vm(snippet)).toMatchObject({
+      status: "runtime-error",
+      error: "main:1: invalid argument #1 to 'date' (invalid conversion specifier)",
+    });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 
-  test("dangling % errors", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-scene start
-  & run()
-  done
-end
-
-function run()
-host_record(os.date("!%Y-%", ${FIXED_EPOCH}))
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("invalid conversion specifier");
+  test("a % at the end of the format is kept", (context) => {
+    const snippet = `local ok, text = pcall(os.date, "!%Y-%", ${FIXED_EPOCH})
+print(text)`;
+    expect(vm(snippet)).toMatchObject({ status: "ok", error: null, prints: ["2026-%"] });
+    const result = runConformanceSource(snippet, context);
+    expect(result.errorMessages).toEqual([]);
+    expect(result.returnedOK).toBe(true);
   });
 });

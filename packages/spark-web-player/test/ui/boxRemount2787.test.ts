@@ -636,7 +636,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     expect(shown(h)).toBe(mode === "loop" ? before + before : before);
   });
 
-  test("after the line waited for its box to arrive", async () => {
+  test("while the line's box still arrives", async () => {
     const h = createDOMHarness(
       source(`dialogue {
     ${BRANCH}
@@ -652,8 +652,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     timed(h);
     (h.game.context.system as any).composeBeats = true;
     await next(h);
-    await at(400);
-    await at(500);
+    await at(100);
     const before = shown(h);
     expect(before.length).toBeGreaterThan(0);
     expect(before.length).toBeLessThan("slight problem".length);

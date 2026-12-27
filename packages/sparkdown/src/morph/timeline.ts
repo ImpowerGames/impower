@@ -133,6 +133,11 @@ export class MorphTimeline {
     return this.directed(0, 0);
   }
 
+  get firstEnd(): number {
+    const first = this.runs[0];
+    return first ? first.start + this.length(first) : 0;
+  }
+
   protected gapAfter(): number {
     if (!this.gap) return 0;
     return this.gap.min + (this.gap.max - this.gap.min) * this.random();
