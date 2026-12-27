@@ -79,6 +79,7 @@ import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
 import { varargsIn } from "../luau/startupVarargs";
 import type { CompiledBlock } from "../types";
+import { validateTypewriterBody } from "../validation/validateConfigDefineBody";
 import { validateDefineStructure, validateWholeKindDefine } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { identifierAt, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
@@ -478,6 +479,8 @@ export function lowerLuauDefine(
       }
     }
   }
+
+  if (defineType === "typewriter") validateTypewriterBody(properties, ctx);
 
   const { initial, onLine } = splitLineProperties(properties, methodNodes, ctx);
   const { entries, cellBindings, named } = buildDefineEntries(

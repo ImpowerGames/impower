@@ -1,3 +1,4 @@
+import { mayResizeBox, namesTransition } from "../../../core/utils/boxSizeStyles";
 import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { PRESENCE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
@@ -51,6 +52,8 @@ export class PresenceTimeline {
 
   protected _inlineLayout = false;
 
+  protected _inlineResize = false;
+
   protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
   protected _presence = new PresenceRecords<Element, PresenceRecord>();
@@ -72,7 +75,7 @@ export class PresenceTimeline {
   constructor(
     protected readonly _composer: PresenceComposer,
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
-    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "askSoon" | "carried" | "ended" | "owned" | "presence" | "settlePresence">,
+    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "askSoon" | "carried" | "ended" | "moving" | "owned" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
     protected readonly _port: PresencePort,
   ) {}
@@ -123,6 +126,7 @@ export class PresenceTimeline {
     this.settleRetired();
     this._exits.clear();
     this._inlineLayout = false;
+    this._inlineResize = false;
   }
 
   forget(): void {
@@ -157,19 +161,40 @@ export class PresenceTimeline {
   noteLayoutStyle(
     style: Record<string, unknown> | null | undefined,
   ): void {
-    if (this._inlineLayout || !style) {
+    if (!style) {
       return;
     }
+    const named = namesTransition(style);
     for (const [key, value] of Object.entries(style)) {
+      this._inlineResize ||= mayResizeBox(key, value, named);
       if (
         key.includes("transition") &&
         typeof value === "string" &&
         namesLayout(value)
       ) {
         this._inlineLayout = true;
-        return;
       }
     }
+  }
+
+  mayResize(elements: readonly Element[]): boolean {
+    return this._inlineResize || this._styleBends.moving || this.looksAround(elements, "resize");
+  }
+
+  resizesOnArrival(elements: readonly Element[]): boolean {
+    return this.looksAround(elements, "arrivalResize");
+  }
+
+  protected looksAround(elements: readonly Element[], look: "resize" | "arrivalResize"): boolean {
+    return elements.some((element) => this.rootsAround(element).some((root) => this.looksOf(this._presenceRoots.get(root)!)[look]));
+  }
+
+  boxEnd(element: Element): Element {
+    return this.rootsAround(element).at(-1) ?? element;
+  }
+
+  protected rootsAround(element: Element | null): Element[] {
+    return element ? [...(this.isRoot(element) ? [element] : []), ...this.rootsAround(element.parent)] : [];
   }
 
   transitionsLayout(): boolean {
