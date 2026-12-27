@@ -570,7 +570,7 @@ define character.hero {
   name = "HERO"
 }
 
-layout dialogue {
+replace layout dialogue {
   box { image }
   speakername #clear { text }
   dialogue #clear { text }

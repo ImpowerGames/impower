@@ -428,7 +428,7 @@ export class LayoutNavigator {
 
   protected stepsOf(instructions: readonly LayoutInstruction[]): LayoutStep[] {
     let open = this._port.open();
-    return instructions.map((e) => {
+    const steps = instructions.map((e): LayoutStep => {
       open = nextOpenLayouts(open, e, this._tree);
       if (e.control !== LayoutVerb.open) {
         return { e, path: undefined };
@@ -438,6 +438,22 @@ export class LayoutNavigator {
       const alone = !asked && !opensInside(e) && this._tree.isLayout(e.name) ? this._tree.placeOf(e.name) : undefined;
       return { e, path: shows?.path ?? alone };
     });
+    return this.turnedAsTheyOpen(steps);
+  }
+
+  protected turnedAsTheyOpen(steps: readonly LayoutStep[]): LayoutStep[] {
+    const kept: LayoutStep[] = [];
+    for (const step of steps) {
+      const { e, path } = step;
+      const last = e.auto && opensInside(e) && path ? kept.findLastIndex((other) => other.e.name === e.name) : -1;
+      const opening = kept[last];
+      if (path && opening?.path && !this.showsPath(this._tree.unitOf(path))) {
+        kept[last] = { ...opening, path };
+      } else {
+        kept.push(step);
+      }
+    }
+    return kept;
   }
 
   protected unitsNamed(name: string): MountedLayout[] {

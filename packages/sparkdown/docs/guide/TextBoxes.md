@@ -93,7 +93,7 @@ The easing of the last two overshoots and settles, so the box bounces a little a
 
 ## 22.5 A layout for each kind of text
 
-A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). A screen's body holds the elements its layouts share, and `slot` says where the open layout goes ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
+A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself, inside `textbox` when the box lists it, and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). The body of `textbox` holds the elements those layouts share, and its `slot` lists the layouts that take turns there ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
 
 ```sparkdown
 replace layout textbox {
@@ -116,11 +116,11 @@ replace layout heading {
 }
 ```
 
-The frame is the screen's own element, so it stays on screen while `dialogue` and `action` take turns inside it, and it plays its `@hide` only when a line goes to a layout outside the screen, such as `heading`. Its `@initial` plays when the first line of either kind opens the screen.
+The frame is the box's own element, so it stays on screen while `dialogue` and `action` take turns inside it. It plays its `@initial` when the first line of either kind opens the box, and its `@hide` when a line goes to a layout that the box does not list, such as `heading` here, or when a beat has no text.
 
-A menu's options go to the `choices` layout, which opens by itself when a menu comes up and closes when an option is picked ([Menus](./Layouts.md#menus-the-choices-layout)). It is outside the `textbox` screen, so the question stays in its box while the options show.
+A menu's options go to the `choices` layout, which opens by itself when a menu comes up and closes when an option is picked ([Menus](./Layouts.md#menus-the-choices-layout)). The box does not list it, so the question stays in its box while the options show.
 
-To keep the box off screen for a stretch, write `[[close textbox]]`. Lines whose layout is in the screen are then not shown and do not open it, until `[[open textbox]]`.
+To keep the box on screen through beats with no text, write `[[open textbox]]`. It then stays until `[[close textbox]]`, and the line after that opens it again ([Keeping the box on screen](./Layouts.md#keeping-the-box-on-screen)).
 
 ## 22.6 Variants and speakers
 
@@ -164,7 +164,7 @@ layout phone {
 
 ## 22.8 An exchange, step by step
 
-Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
+Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`. The box lists `exchange`, so it shares the frame:
 
 ```sparkdown
 replace layout exchange {

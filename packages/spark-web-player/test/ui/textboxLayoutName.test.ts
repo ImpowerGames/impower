@@ -45,7 +45,7 @@ describe("a layout and an element with the same name", () => {
     const roots = rootsOf(h);
     expect(roots.map((el) => el.className)).toEqual([
       "main",
-      "screentextbox",
+      "layouttextbox",
     ]);
     const named = [...h.overlay.querySelectorAll<HTMLElement>(".textbox")];
     expect(named).toHaveLength(1);

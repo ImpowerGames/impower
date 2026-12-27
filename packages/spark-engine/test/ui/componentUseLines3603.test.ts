@@ -163,7 +163,7 @@ layout gallery {
        First line.`,
     );
     const h = await previewed(source, kind === "dialogue" ? "Chapter" : "First line.");
-    expect(layoutsOpen(h)).toEqual(kind === "dialogue" ? ["gallery", "dialogue"] : ["gallery"]);
+    expect(layoutsOpen(h)).toEqual(kind === "dialogue" ? ["gallery", "textbox", "dialogue"] : ["gallery"]);
     const written = (wire(h.messages) as any[])
       .filter((m) => m?.method === "ui/write-text" && m.params.instructions?.map((event: any) => event.text ?? "").join("") === "Chapter")
       .map(({ params }) => params.target);
@@ -483,7 +483,7 @@ layout phone {
     const showing = await everyWay(source(true), "hello", "She waits.", read);
     expect(showing.play).toEqual({ holds: ["receive"], open: ["phone"] });
     const hidden = await everyWay(source(false), "hello", "She waits.", read);
-    expect(hidden.play).toEqual({ holds: [], open: ["dialogue", "phone"] });
+    expect(hidden.play).toEqual({ holds: [], open: ["dialogue", "phone", "textbox"] });
   });
 });
 

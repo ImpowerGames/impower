@@ -50,7 +50,7 @@ describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
     ["component chip as {", "0:15-0:17", "component"],
     ["component chip(title) as {", "0:22-0:24", "component"],
   ] as const)("%j says that the name is missing, on `as`", (header, range, kind) => {
-    expect(reports(`${header}\n}`)).toEqual([`1 ${range} ${missing(kind)}`]);
+    expect(reports(`${header}\n}\n\nscreen menu {\n  slot\n}`)).toEqual([`1 ${range} ${missing(kind)}`]);
   });
 
   test.each([

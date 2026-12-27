@@ -32,7 +32,7 @@ define config {
 define config.ui {
   declare styles_element_name = "styles"
   declare layouts_element_name = "layouts"
-  declare layouts_initial = { }
+  declare layouts_initial: { string } = { }
   declare breakpoints {
     ...: number
     xs = 600

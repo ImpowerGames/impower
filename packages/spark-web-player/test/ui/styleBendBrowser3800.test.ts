@@ -107,6 +107,16 @@ const FOLDS = `(@initial) { image = "${picture("small")}" }
 
 const HIDES = `(@hide) { image = "${picture("small")}" }`;
 
+const WORDS_IN_CLOSED_SCREEN = `screen quiet {
+  slot
+}
+
+replace layout action in quiet {
+  action #clear { text }
+}
+
+`;
+
 const GUEST = (...lines: string[]) => `define config.ui {
   layouts_initial = { "main", "stage" }
 }
@@ -372,7 +382,9 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
     ["with a picture for its arrival and one for its departure", FOLDS],
     ["with a picture for its departure alone", HIDES],
   ])("an element a line hides, and one shown again while it leaves, %s", async (_, pictures) => {
-    const source = GUEST("[[show guest bunny]] Quietly.", "[[hide guest]] <speed=0>Gone.", "[[show guest bunny]] Again.").replace(FOLDS, pictures);
+    const source =
+      WORDS_IN_CLOSED_SCREEN +
+      GUEST("[[close quiet]] [[show guest bunny]] Quietly.", "[[hide guest]] <speed=0>Gone.", "[[show guest bunny]] Again.").replace(FOLDS, pictures);
     await played(source, async (probe) => {
       await probe("advance", ".box", ".guest", 900);
       const hidden: BendSample[][] = await probe("advance", ".box", ".guest", 150);

@@ -763,8 +763,9 @@ function writtenTo(h: Harness, text: string): string[] {
   for (const m of wire(h.messages)) {
     if (m?.method !== "ui/write-text") continue;
     if ((m.params?.instructions ?? []).map((i: any) => i.text ?? "").join("") !== text) continue;
-    const targets: string[] =
-      m.params.elements ?? live.filter((el) => el.isMatch(m.params.target)).map((el) => el.id);
+    const named = live.filter((el) => el.name === m.params.target);
+    const matched = named.length > 0 ? named : live.filter((el) => el.isMatch(m.params.target));
+    const targets: string[] = m.params.elements ?? matched.map((el) => el.id);
     for (const id of targets) {
       if (ids.has(id)) found.add(id);
     }

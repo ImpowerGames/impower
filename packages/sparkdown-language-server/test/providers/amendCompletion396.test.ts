@@ -80,7 +80,7 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
 
   it("offers layouts, screens and components after a space", () => {
     expect(at("replace layout @1\n").labels).toEqual(expect.arrayContaining(["main", "dialogue"]));
-    expect(at("replace screen te@1\n").labels).toContain("textbox");
+    expect(at("replace screen me@1\n").labels).toContain("menu");
     expect(at("replace component @1\n").labels).toContain("card");
     expect(at("replace layout.@1\n").labels).toEqual([]);
   });

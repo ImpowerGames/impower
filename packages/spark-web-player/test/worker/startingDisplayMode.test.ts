@@ -38,7 +38,7 @@ const harness = async () => {
     ).map((el) => el.textContent?.trim() ?? "");
   const box = () =>
     Array.from(
-      h.overlay.querySelectorAll<HTMLElement>(".screentextbox .textletter"),
+      h.overlay.querySelectorAll<HTMLElement>(".layouttextbox .textletter"),
     )
       .map((l) => l.textContent)
       .join("");

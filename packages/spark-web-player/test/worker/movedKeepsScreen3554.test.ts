@@ -253,6 +253,7 @@ scene start
   HERO: No hud.
   [[open hud]]
   HERO: The hud opens.
+  [[close textbox]]
   ^: Meanwhile.
   HERO: Later on.
   HERO: Even later.
@@ -916,8 +917,8 @@ describe("a click on another line of the scene (I-3554)", () => {
   }, 240_000);
 
   it("puts the layouts that are open one over the other as a full display does", async () => {
-    const shown = await walksAlike(STACKED, ["No hud.", "Meanwhile.", "Later on.", "Even later.", "Later on."]);
-    expect(pathsOf(shown)).toEqual(["checkpoint", "checkpoint", "beat", "checkpoint"]);
+    const shown = await walksAlike(STACKED, ["The hud opens.", "Meanwhile.", "Later on.", "Even later.", "The hud opens."]);
+    expect(pathsOf(shown)).toEqual(["screen", "screen", "beat", "checkpoint"]);
   }, 240_000);
 
   it("shows an element's own words again once no line has written over them", async () => {

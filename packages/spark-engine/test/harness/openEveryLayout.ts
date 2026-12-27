@@ -18,7 +18,7 @@ export function openEveryLayout(game: Game): void {
     }
     const layouts = game.program?.sparkle?.layouts ?? {};
     const textInMain = holdsPresentedText(game, "main");
-    const ownText = textInMain || ui.layoutHolds(TEXTBOX_LAYOUT, ["dialogue"]);
+    const ownText = textInMain || ui.catalog.tree.listOf(TEXTBOX_LAYOUT).length === 0;
     const ownMenu = game.module.ui.layoutHolds("main", ["choice"]);
     return construct(
       ...Object.keys(layouts).filter(

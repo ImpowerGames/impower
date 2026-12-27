@@ -57,8 +57,8 @@ export function startingLayouts(
   if (mode !== TEXTSTREAM_LAYOUT) {
     return [...configured];
   }
-  const swapped = configured.map((name) => (name === TEXTBOX_LAYOUT ? TEXTSTREAM_LAYOUT : name));
-  return [...new Set([...swapped, TEXTSTREAM_LAYOUT])];
+  const named = configured.map((name) => (name === TEXTBOX_LAYOUT ? TEXTSTREAM_LAYOUT : name));
+  return [...new Set(named.includes(TEXTSTREAM_LAYOUT) ? named : [TEXTSTREAM_LAYOUT, ...named])];
 }
 
 function configuredInitialLayouts(

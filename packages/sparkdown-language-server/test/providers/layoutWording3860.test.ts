@@ -56,7 +56,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
     const items = completed(STORY.replace("[[open settings]]", "[[open @0]]"));
     const detail = (label: string) => items.find((item) => item.label === label)?.labelDetails?.description;
     expect(detail("settings")).toBe("layout");
-    expect(detail("dialogue")).toBe("layout");
+    expect(detail("textbox")).toBe("layout");
     expect(detail("menu")).toBe("screen");
   });
 
@@ -120,8 +120,8 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it.each([
-    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that does"],
-    ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line belongs in a different layout"],
+    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds an element named"],
+    ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
     ["the choices layout", "layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
     [
       "`[data-variant=…]`",
@@ -213,7 +213,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   it.each([
     ["screen", "`layout settings in menu { … }` puts a layout in the `menu` screen"],
     ["open", "Shows the layout on screen"],
-    ["aside", "goes to every open layout that does"],
+    ["aside", "goes to every open layout that holds an element named"],
   ])("hover on `%s` calls it a layout", async (word, prose) => {
     const value = await hoverAt(STORY, word);
     expect(value).toContain(prose);

@@ -38,15 +38,24 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
     const hover = await hoverAt(text, "dialogue in");
     expect(hover?.marked).toBe("dialogue");
     expect(hover?.value).toContain("opens by itself");
-    expect(hover?.value).toContain("A dialogue line opens it when no open layout holds an element named `dialogue`");
-    expect(hover?.value).toContain("closes when the next line belongs in a different layout");
+    expect(hover?.value).toContain("A dialogue line goes to every open layout that holds an element named `dialogue` or lists `dialogue` in its `slot`, and the `slot` turns to `dialogue`. When no open layout does, the line opens `dialogue`.");
+    expect(hover?.value).toContain("It then closes when the next line goes to a different layout, or at a beat that shows no text. `[[open dialogue]]` keeps it open until `[[close dialogue]]`, and the next line opens it again after that.");
+  });
+
+  it("says a kind's layout listed in the text box opens the text box, and that the story can hold it (I-3866)", async () => {
+    const text = "layout dialogue {\n  dialogue { text }\n}\n";
+    const hover = await hoverAt(text, "dialogue {");
+    expect(hover?.marked).toBe("dialogue");
+    expect(hover?.value).toContain("When no open layout does, the line opens `textbox` with `dialogue` in it.");
+    expect(hover?.value).toContain("`textbox` then closes when the next line goes to a different layout, or at a beat that shows no text.");
+    expect(hover?.value).toContain("`[[open textbox]]` keeps it open until `[[close textbox]]`, and the next line opens it again after that.");
   });
 
   it("names the @name: line for an author's own kind", async () => {
     const text = "layout note {\n  paper {\n    note { text }\n  }\n}\n";
     const hover = await hoverAt(text, "note {");
     expect(hover?.marked).toBe("note");
-    expect(hover?.value).toContain("A line written with `@note:` opens it");
+    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds an element named `note`");
   });
 
   it("finds the element of the kind's name inside a component the layout calls", async () => {
@@ -54,7 +63,7 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
       "component paper_note {\n  paper {\n    note { text }\n  }\n}\n\nlayout note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
     const hover = await hoverAt(text, "note {", text.indexOf("layout note"));
     expect(hover?.marked).toBe("note");
-    expect(hover?.value).toContain("A line written with `@note:` opens it");
+    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds an element named `note`");
   });
 
   it("finds the element of the kind's name in the body of the layout's screen", async () => {
@@ -71,7 +80,7 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
     expect(hover?.marked).toBe("choices");
     expect(hover?.value).toContain("opens by itself when a menu comes up");
     expect(hover?.value).toContain("It closes when an option is picked.");
-    expect(hover?.value).not.toContain("next line belongs");
+    expect(hover?.value).not.toContain("next line goes");
   });
 
   it("says nothing on a layout that holds no element of its own name", async () => {

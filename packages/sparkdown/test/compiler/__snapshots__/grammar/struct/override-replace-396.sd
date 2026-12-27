@@ -21,12 +21,12 @@ replace layout main {
   }
 }
 
-replace layout dialogue {
+replace layout dialogue in menu {
   text
 }
 
-replace layout textbox {
-  slot { dialogue | action }
+replace screen menu {
+  slot
 }
 
 replace component card(title) {

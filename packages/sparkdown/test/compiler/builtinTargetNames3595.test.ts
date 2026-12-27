@@ -12,7 +12,6 @@ const RENAMED_STYLE_NAMES = [
   "textspace",
   "textletter",
   "cutscenevideo",
-  "screentextbox",
   "layoutdialogue",
   "layoutaction",
   "layouttitle",

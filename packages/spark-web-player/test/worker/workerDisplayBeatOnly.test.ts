@@ -712,7 +712,7 @@ define image.PLAIN {
   src = "https://example.com/plain.png"
 }
 
-layout dialogue {
+replace layout dialogue {
   crest {
     image
   }

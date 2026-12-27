@@ -71,7 +71,7 @@ override style.speakerinfo {
 
 What you leave out keeps its built-in value. To give a state a look of its own, write that state: `(@hovered) { background_color = "navy" }`.
 
-A layout's or a screen's own box covers the whole stage, or fills its slot when it is in a screen. Its place can be changed the same way, with a style of the layout's name:
+A layout's own box covers the whole stage, or fills the `slot` when it shows inside another layout. Its place can be changed the same way, with a style of the layout's name:
 
 ```sparkdown
 define style.inventory {
