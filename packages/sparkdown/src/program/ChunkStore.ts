@@ -14,6 +14,8 @@ import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
+import { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
+import { Expression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { NumberExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { StringExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
@@ -309,6 +311,7 @@ interface ChunkInfo {
   syntax: string;
   reads: string;
   rows: readonly (LineRow | null)[];
+  headValues: string;
   emitReads: readonly string[];
   resolutions: readonly string[];
   globals?: string;
@@ -1623,6 +1626,7 @@ export class ChunkStore {
       syntax: statement.syntax(),
       reads: statement.reads,
       rows: rowsOf(statement),
+      headValues: headValuesOf(statement),
       emitReads: emitted.reads,
       resolutions: emitted.resolutions,
       facts: emitted.facts,
@@ -3208,6 +3212,7 @@ export class ChunkStore {
         this.placementOf(statement),
         paramsOf(statement),
         rowsOf(statement),
+        headValuesOf(statement),
         compilerNamedTexts(statement.objects, exclude),
         resolutionsOf([...statement.objects, ...hoistedLocals(statement)], exclude),
         (statement.bodies ?? []).map((body) => [!!body.fn, body.headLines]),
@@ -3238,6 +3243,7 @@ export class ChunkStore {
         info.placement,
         info.params,
         info.rows,
+        info.headValues,
         info.emitReads,
         info.resolutions,
         blocks,
@@ -3552,18 +3558,48 @@ const entryFunctions = (statement: StatementSource): ParsedObject[] => [
   ...statement.objects.filter((obj) => obj instanceof FlowBase),
 ];
 
-const rowsOf = (statement: StatementSource): (LineRow | null)[] => {
-  const exclude = bodyObjects(statement);
-  const place = placeOf(
+const statementPlace = (statement: StatementSource) =>
+  placeOf(
     { firstLine: statement.firstLine, blocks: statement.bodies, lineEnd: statement.lineEnd },
     statement.source,
   );
+
+const rowsOf = (statement: StatementSource): (LineRow | null)[] => {
+  const exclude = bodyObjects(statement);
+  const place = statementPlace(statement);
   return [
     statement.range,
     ...statement.objects
       .filter((obj) => !exclude?.has(obj))
       .map((obj) => obj.ownDebugMetadata),
   ].map((range) => range && lineRowOf(range, place));
+};
+
+const headValuesOf = (statement: StatementSource): string => {
+  if (!statement.bodies?.length) {
+    return "";
+  }
+  const exclude = bodyObjects(statement);
+  const place = statementPlace(statement);
+  const out: unknown[] = [];
+  const visit = (obj: ParsedObject) => {
+    if (exclude?.has(obj) || obj instanceof FlowBase) {
+      return;
+    }
+    if (obj instanceof ConditionalSingleBranch) {
+      out.push(obj.isElse ? "else" : "branch");
+    }
+    if (obj instanceof Expression) {
+      const range = obj.ownDebugMetadata;
+      out.push([obj.typeName, String(obj), range && lineRowOf(range, place)]);
+    }
+    const children = obj instanceof FunctionCall ? obj.args : obj.content;
+    for (const child of children ?? []) {
+      visit(child);
+    }
+  };
+  statement.objects.forEach(visit);
+  return out.length > 0 ? numberGeneratedNames(JSON.stringify(out)) : "";
 };
 
 const hoistedOf = (statement: StatementSource): string =>
@@ -3661,6 +3697,16 @@ const choiceFingerprint = (
   return `choice|${text(choice.startContent)}[${text(choice.choiceOnlyContent)}]`;
 };
 
+const numberGeneratedNames = (text: string): string => {
+  const generated = new Map<string, number>();
+  return text.replace(NUMBERED_SYNTHETIC_NAMES, (name) => {
+    if (!generated.has(name)) {
+      generated.set(name, generated.size);
+    }
+    return `__synth#${generated.get(name)}`;
+  });
+};
+
 const alternatorFingerprint = (
   sequence: Sequence,
   fingerprintOf?: (from: number, to: number) => string,
@@ -3685,13 +3731,7 @@ const alternatorFingerprint = (
     const own = `${obj.typeName}:${String(obj)}`;
     return children.length > 0 ? `${own}(${children.map(text).join("")})` : own;
   };
-  const generated = new Map<string, number>();
-  return arms(sequence).replace(NUMBERED_SYNTHETIC_NAMES, (name) => {
-    if (!generated.has(name)) {
-      generated.set(name, generated.size);
-    }
-    return `__synth#${generated.get(name)}`;
-  });
+  return numberGeneratedNames(arms(sequence));
 };
 
 const fingerprintOf = (body: BodySource): string => body.partFingerprint?.() ?? "";
