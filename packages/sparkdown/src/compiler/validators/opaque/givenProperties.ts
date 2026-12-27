@@ -147,7 +147,7 @@ const isWrittenValue = (expr: AstExpr): boolean => expr instanceof AstExprTable 
 function kindOfInit({ on, value }: InitWrite, { values, assigned, owners }: NamesWritten, kindAround: () => string | undefined): KindWritten {
   const kindOf = (expr: AstExpr): KindWritten => {
     if (expr instanceof AstExprGroup || expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr || expr instanceof AstExprTypeAssertion) return kindOf(expr.expr);
-    if (expr instanceof AstExprGlobal) return expr.name === "_G" ? undefined : expr.name;
+    if (expr instanceof AstExprGlobal) return expr.name === "_G" ? undefined : expr.name; // not a node name
     if (expr instanceof AstExprSparkdownNew || expr instanceof AstExprFunction || isWrittenValue(expr)) return NO_KIND;
     if (!(expr instanceof AstExprLocal) || assigned.has(expr.local.name)) return undefined;
     const { local } = expr;
