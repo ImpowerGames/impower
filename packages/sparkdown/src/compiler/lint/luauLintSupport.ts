@@ -14,7 +14,7 @@ import {
   type AstVisitor,
 } from "../typecheck/luau/Ast";
 import type { Location, Position } from "../typecheck/luau/Location";
-import { armsBeside, isAlternatorExpr, type ArmBlock, type AstExprAlternator, type LuauAstUnit } from "../typecheck/bridge/readLuauAst";
+import { armsBeside, isAlternatorExpr, type AstExprAlternator, type LuauAstUnit } from "../typecheck/bridge/readLuauAst";
 import { LUAU_NAME_SOURCE } from "../syntax/ruleNames";
 import type { LuauNameFacts, NameRange, NameRoot } from "./luauNames";
 
@@ -116,7 +116,6 @@ export class AlternatorArms {
   private readonly known = new Map<AstExprAlternator, WrittenArms>();
   private readonly linted = new Set<AstExprAlternator>();
   private readonly lintedStarts = new Set<number>();
-  private readonly storyArmStarts = new Set<number>();
   private readonly errors = new Map<Offsets, { location: Location }[]>();
 
   private of(alternator: AstExprAlternator, offsets: Offsets): WrittenArms {
@@ -142,20 +141,6 @@ export class AlternatorArms {
 
   isLintedAt(offset: number): boolean {
     return this.lintedStarts.has(offset);
-  }
-
-  isInStoryArm(offset: number): boolean {
-    return this.storyArmStarts.has(offset);
-  }
-
-  addStoryArm(block: ArmBlock, functions: readonly AstExprFunction[], offsets: Offsets, errors: readonly { location: Location }[]): void {
-    this.errors.set(offsets, [...errors]);
-    const place = (node: AstNode) => {
-      this.storyArmStarts.add(offsets.of(node.location.begin));
-      return true;
-    };
-    visitAst(block, { visit: place });
-    for (const fn of functions) visitAst(fn, { visit: (node) => this.addLocals(node) });
   }
 
   private addLocals(node: AstNode): true {
