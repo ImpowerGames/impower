@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import { TYPE_NAME_EXTRA_QUALIFIER } from "../../../lower/luau/lineContinuation";
-import { authoredIslandEnd, nextSignificantToken } from "../../../lower/validation/validateAssignmentValue";
+import { authoredIslandEnd } from "../../../lower/validation/validateAssignmentValue";
 import { firstDescendant } from "../../../syntax/cstTraversal";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../../syntax/declarations";
 import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";
@@ -13,6 +13,7 @@ import {
   endOfTokenBefore,
   inOptionReading,
   inPureLuau,
+  lexedTokenAfter,
   lineBreakEnd,
   LUAU_NON_TYPE_KEYWORDS,
   luauTokenAfter,
@@ -267,14 +268,7 @@ function inDeclarationRunOn(host: LuauValidationHost, node: SyntaxNode): boolean
 
 function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
   if (inDeclarationRunOn(host, nodeRef.node) || inOptionReading(host, nodeRef.node)) return;
-  const got = nextSignificantToken(
-    nodeRef.node,
-    nodeRef.to,
-    (from, to) => host.read(from, to),
-    () => host.documentText(),
-    undefined,
-    host.luauCache,
-  );
+  const got = lexedTokenAfter(host, nodeRef.to);
   const nameOnLaterLine =
     got != null &&
     /^[A-Za-z_]/.test(got.text) &&

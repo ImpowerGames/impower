@@ -622,10 +622,12 @@ export function typeCheckerReportsMissingValue(
   read: (from: number, to: number) => string,
   document?: () => string,
   cache?: LuauDocumentCache,
+  noteRead?: (from: number, to: number) => void,
 ): boolean {
   const text = wholeDocument(node, read, document);
   const authoredEnd = authoredIslandEnd(node, text);
   const reading = readLuauExpressionAfter(pos, text, authoredEnd, cache);
+  noteRead?.(pos, reading.readTo);
   let expr = reading.expr;
   for (;;) {
     if (expr instanceof AstExprUnary) expr = expr.expr;
@@ -639,6 +641,7 @@ export function typeCheckerReportsMissingValue(
   if (!error?.message.startsWith("Expected identifier when parsing expression")) return false;
   const at = luauPositionOffset(error.location.begin, text, cache);
   const got = nextLuauToken(at, text, authoredEnd, cache);
+  noteRead?.(pos, got ? got.from + got.text.length : (authoredEnd ?? text.length));
   if ((got?.text === ":" || got?.text === "@") && !luauReadingReportsAllAt(node, read)) {
     return false;
   }
