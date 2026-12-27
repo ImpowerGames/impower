@@ -6,9 +6,13 @@ import type { OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import type { LineStart } from "../utils/togetherMotions";
 
+export interface AnsweredStarts extends WordStarts {
+  lag?: number;
+}
+
 export interface WordsAsked {
   writes: readonly IMessage[];
-  answer: Promise<WordStarts | undefined>;
+  answer: Promise<AnsweredStarts | undefined>;
   entry?: boolean;
 }
 

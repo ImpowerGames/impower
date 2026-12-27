@@ -123,6 +123,9 @@ async function boot(source: string, css: string, latency = 0): Promise<void> {
       }, ...others);
     const receive = booting.connection.receive.bind(booting.connection);
     booting.connection.receive = (message: any) => {
+      if (message?.method === "ui/start-words") {
+        told.push({ method: "answer", params: structuredClone(message.result), at: performance.now() });
+      }
       if (message?.method !== "ui/start-words" || !("result" in message)) {
         receive(message);
       } else if (fault.keep) {
@@ -160,6 +163,7 @@ export interface Place {
   width: number;
   height: number;
   left: number;
+  shown: number;
 }
 
 const places = (selector: string): Place[] =>
@@ -170,20 +174,44 @@ const places = (selector: string): Place[] =>
       words += shownOf(node.parentElement!) > 0 ? (node.textContent?.trim().length ?? 0) : 0;
     }
     const { width, height, left } = el.getBoundingClientRect();
-    return { words, width, height, left };
+    return { words, width, height, left, shown: shownOf(el) };
   });
 
-async function compare(selector: string, ms: number): Promise<Place[][]> {
+export interface Followed {
+  seen: { at: number; places: Place[] }[];
+  told: Told[];
+  start: number;
+}
+
+async function follow(selector: string, ms: number, pause?: { at: number; ms: number }): Promise<Followed> {
   await rest();
+  told = [];
   click();
   const start = performance.now();
-  const seen = [places(selector)];
+  const seen = [{ at: 0, places: places(selector) }];
+  let paused: "no" | "yes" | "over" = pause ? "no" : "over";
   while (performance.now() - start < ms) {
-    await step(16);
-    seen.push(places(selector));
+    const at = performance.now() - start;
+    if (paused === "no" && at >= pause!.at) {
+      paused = "yes";
+      game.pause();
+      player().ui.onPause();
+    } else if (paused === "yes" && at >= pause!.at + pause!.ms) {
+      paused = "over";
+      game.unpause();
+      player().ui.onUnpause();
+    }
+    if (paused === "yes") {
+      await new Promise(requestAnimationFrame);
+    } else {
+      await step(16);
+    }
+    seen.push({ at: performance.now() - start, places: places(selector) });
   }
-  return seen;
+  return { seen, told, start };
 }
+
+const compare = async (selector: string, ms: number): Promise<Place[][]> => (await follow(selector, ms)).seen.map(({ places }) => places);
 
 async function watch(before: string, ms: number, clicks: readonly number[] = []): Promise<Shown[]> {
   const start = performance.now();
@@ -220,6 +248,7 @@ const text = (): string => letters(".box .dialogue, .box .action").text;
   boot,
   advance,
   compare,
+  follow,
   breakWith,
   giveBack,
   lateStarts: () => lateStarts,

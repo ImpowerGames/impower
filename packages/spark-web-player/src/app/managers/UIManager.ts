@@ -840,7 +840,7 @@ export default class UIManager extends Manager {
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
-    answer: (request, starts) => this.app.answer(request, Promise.resolve(starts)),
+    answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
   protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends);
@@ -3523,9 +3523,12 @@ export default class UIManager extends Manager {
       params.time += shift;
     }
     for (const op of ops) {
-      const stamped = (op as { params?: { time?: unknown } }).params;
-      if (typeof stamped?.time === "number") {
-        stamped.time += shift;
+      const stamped = (op as { params?: { time?: unknown; line?: unknown } }).params;
+      for (const key of ["time", "line"] as const) {
+        const at = stamped?.[key];
+        if (typeof at === "number") {
+          stamped![key] = at + shift;
+        }
       }
     }
   }

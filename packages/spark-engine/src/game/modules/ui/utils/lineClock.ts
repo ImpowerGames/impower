@@ -19,6 +19,13 @@ export const clockOf = (clock: LineClock, elements: readonly string[]): LineCloc
   return starts.length > 0 ? { ...clock, resize: start, motion: start } : clock;
 };
 
+export const laterBy = ({ line, resize, motion, own = {} }: WordStarts, ms: number): WordStarts => ({
+  line: line + ms,
+  ...(resize !== undefined ? { resize: resize + ms } : {}),
+  ...(motion !== undefined ? { motion: motion + ms } : {}),
+  own: Object.fromEntries(Object.entries(own).map(([id, start]) => [id, start + ms])),
+});
+
 export const startsLate = (clock: LineClock): boolean =>
   [clock, clock.entry].some((starts) => Math.max(starts?.resize ?? 0, starts?.motion ?? 0) > clock.line);
 

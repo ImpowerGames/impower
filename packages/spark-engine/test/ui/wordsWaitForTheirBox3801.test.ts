@@ -502,6 +502,8 @@ end
     await flushMicrotasks(20);
     expect(h.heldPresence().length).toBeGreaterThan(0);
     expect(asked(h).map((text) => text.waits)).toEqual([waits]);
+    const asks = h.messages.filter((m: any) => m?.method === "ui/batch" && m.params.messages.some(({ method }: any) => method === "ui/start-words"));
+    expect((asks.at(-1) as any).params.time).toBeUndefined();
     expect(texts()).toEqual([]);
     const from = clock.now;
     h.releaseWords({ [waits]: 300 });
@@ -553,10 +555,17 @@ layout phone {
     expect(imageTimes(h)[0]).toBeGreaterThanOrEqual(notes()[0]!);
   });
 
+  const pauseFor = ({ h, clock }: Story, ms: number) => {
+    h.game.pause();
+    clock.now += ms;
+    h.game.unpause();
+  };
+
   test.each([
-    ["motion", 'letter_pause = 0.02, start_after = "motion"', false],
-    ["resize", "letter_pause = 0.02", true],
-  ])("leaves a text outside the stream at its own start, where the entry waits for %s", async (waits, typewriter, resizes) => {
+    ["motion", 0, 'letter_pause = 0.02, start_after = "motion"', false],
+    ["resize", 0, "letter_pause = 0.02", true],
+    ["resize", 400, "letter_pause = 0.02", true],
+  ])("leaves a text outside the stream at its own start, where the entry waits for %s and the game pauses for %i ms", async (waits, paused, typewriter, resizes) => {
     const source = THREAD(typewriter, resizes)
       .replace("SAM: Two.", "(write note Opening.) SAM: Two. (write note Closing.)")
       .replace("layout phone {", `define typewriter.note {
@@ -587,6 +596,7 @@ layout phone {
     h.releaseWords({ resize: 100 });
     await flushMicrotasks(20);
     await step(story, 500);
+    pauseFor(story, paused);
     h.releaseLayout();
     await flushMicrotasks(20);
     expect(asked(h).map((text) => text.waits)).toEqual([waits]);
@@ -594,7 +604,7 @@ layout phone {
     h.releaseWords({ [waits]: 300 });
     await flushMicrotasks(20);
     const note = noteWrites(h).at(-1);
-    expect(note.time).toBe(opening);
+    expect(note.time).toBe(opening + paused);
     expect(note.instructions[0].after ?? 0).toBe(0);
     expect(closingOf(note)).toBeGreaterThan(words);
     expect(closingOf(note)).toBeLessThan(words + 1_000);

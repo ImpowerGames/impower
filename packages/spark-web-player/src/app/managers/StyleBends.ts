@@ -8,6 +8,7 @@ import {
   type StylePictureChoice,
   type StylePictureWrite,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
+import { StartWordsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
 import type { StyleBendReport } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { WriteImageMessage, type WriteImageInstruction, type WriteImageParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
@@ -97,6 +98,7 @@ export const keepsLayoutMotion = (ops: readonly IMessage[]): boolean =>
     return (
       StyleBendsMessage.type.isRequest(request) ||
       PresenceElementsMessage.type.isRequest(request) ||
+      StartWordsMessage.type.isRequest(request) ||
       (WriteImageMessage.type.isRequest(request) && request.params.bends === true)
     );
   });

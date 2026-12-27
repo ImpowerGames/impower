@@ -1409,6 +1409,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     mayResize: (elements) => this.timeline.mayResize(elements),
     resizesOnArrival: (elements) => this.timeline.resizesOnArrival(elements),
     removedIds: () => removedIn(this.timeline.retiring),
+    storyLag: () => this._game.storyLag(),
     turnsWords: () =>
       Object.values(this._state.streams ?? {}).some(
         ({ beat, current, entries }) => beat === (this._state.page?.shown ?? 0) && entries.length > current,

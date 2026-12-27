@@ -70,7 +70,7 @@ function motionsOf() {
       flush: () => {},
       leave: (messages) => left.push(...messages),
       waitingText: (write) => waiting.get(write),
-      askEntered: (beat, line, time) => log.push(`ask entered ${beat.number} ${line} ${time}`),
+      askEntered: (beat, line) => log.push(`ask entered ${beat.number} ${line}`),
       sendBatch: (params, beat) => sent.push({ params, beat }),
     },
     { attached: (element) => !now.gone.has(element) },

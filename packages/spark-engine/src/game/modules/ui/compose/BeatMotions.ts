@@ -5,15 +5,14 @@ import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Element } from "../classes/helpers/Element";
 import { EndLeaveMessage } from "../classes/messages/EndLeaveMessage";
 import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
-import type { WordStarts } from "../classes/messages/StartWordsMessage";
 import { WriteImageMessage, type WriteImageParams } from "../classes/messages/WriteImageMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ElementTree } from "../tree/ElementTree";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
-import { clockOf, entryClock, latestStarts, placeAfterWords, placeText, startsLate, writesOnReached, type LineClock } from "../utils/lineClock";
+import { clockOf, entryClock, laterBy, latestStarts, placeAfterWords, placeText, startsLate, writesOnReached, type LineClock } from "../utils/lineClock";
 import { begin, endingAlone, leavesInTurn, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
 import type { BeatMotionComposer, BeatMotionPort } from "./BeatMotionPort";
-import type { BeatWait } from "./Composition";
+import type { AnsweredStarts, BeatWait } from "./Composition";
 
 interface BeatPicture {
   elements: Element[];
@@ -471,10 +470,10 @@ export class BeatMotions {
         this.releaseExits(beat);
         return;
       }
-      this._composer.askEntered(beat, this.replayTime(beat)!, this.leadTime());
+      this._composer.askEntered(beat, this.replayTime(beat)!);
     }
     const { asks } = beat;
-    let answers: (WordStarts | undefined)[];
+    let answers: (AnsweredStarts | undefined)[];
     do {
       answers = await Promise.all(asks.map(({ answer }) => answer));
     } while (answers.length < asks.length);
@@ -486,7 +485,9 @@ export class BeatMotions {
     this.releaseHeld(beat, this.clockFrom(beat, answers, this.leadTime()), typing);
   }
 
-  protected clockFrom(beat: BeatWait, answers: readonly (WordStarts | undefined)[], late: number): LineClock {
+  protected clockFrom(beat: BeatWait, told: readonly (AnsweredStarts | undefined)[], late: number): LineClock {
+    const lag = this._port.storyLag();
+    const answers = told.map((answer) => answer && laterBy(answer, lag - (answer.lag ?? lag)));
     const line = Math.max(this.replayTime(beat)!, ...answers.flatMap((answer) => answer?.line ?? []));
     const answered = (byEntry: boolean) => answers.filter((_, i) => Boolean(beat.asks[i]!.entry) === byEntry);
     const opens = answered(false);

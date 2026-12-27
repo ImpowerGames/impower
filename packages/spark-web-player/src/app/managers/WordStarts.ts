@@ -41,11 +41,11 @@ interface Asked {
 }
 
 interface Foreseen {
-  texts: readonly WaitingText[];
+  params: StartWordsParams;
   after: number;
 }
 
-export const resizes = (animation: globalThis.Animation): boolean =>
+const resizes = (animation: globalThis.Animation): boolean =>
   ((animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? []).some((frame) => Object.keys(frame).some(resizesBox));
 
 export class WordStarts {
@@ -66,16 +66,16 @@ export class WordStarts {
   foresee(batch: { time?: number; sweep?: boolean }, ops: readonly IMessage[], plan: Map<IMessage, string>, lag: number): void {
     const op = this._read.has(batch) ? undefined : ops.find(askOf);
     this._read.add(batch);
-    const { texts, line: asked } = (op && askOf(op)?.params) ?? { texts: [] };
-    const line = batch.time === undefined ? undefined : batch.time + lag;
-    if (!op || line === undefined || asked !== undefined || batch.sweep || !texts.every((text) => text.waits === "resize" && this.standsStill(text))) {
+    const params = op && askOf(op)?.params;
+    const fires = batch.time === undefined ? undefined : batch.time + lag;
+    if (!params || fires === undefined || batch.sweep || !params.texts.every((text) => text.waits === "resize" && this.standsStill(text))) {
       return;
     }
-    if (this._host.keepsSize(texts, ops, plan)) {
-      const after = Math.max(0, this.soonest() - this._host.displayTime(line)!);
-      this._foreseen.set(batch, { texts, after });
-      plan.set(op, "skip");
-      this._host.answer(op as RequestMessage, { line, resize: line + after });
+    if (this._host.keepsSize(params.texts, ops, plan)) {
+      const after = Math.max(0, this.soonest() - this._host.displayTime(fires)!);
+      this._foreseen.set(batch, { params, after });
+      plan.set(op!, "skip");
+      this._host.answer(op as RequestMessage, { line: params.line === undefined ? fires : params.line + lag, resize: fires + after });
     }
   }
 
@@ -87,9 +87,11 @@ export class WordStarts {
     const foreseen = this._foreseen.get(batch);
     if (foreseen) {
       this._foreseen.delete(batch);
-      const line = this._host.displayTime(batch.time!)!;
-      for (const text of foreseen.texts) {
-        this.reveal(text, Math.max(line + foreseen.after, line + (text.hold ?? 0)));
+      const { params, after } = foreseen;
+      const fired = this._host.displayTime(batch.time!)!;
+      const line = params.line === undefined ? fired : this._host.displayTime(params.line)!;
+      for (const text of params.texts) {
+        this.reveal(text, Math.max(fired + after, line + (text.hold ?? 0)));
       }
     }
     const asked = this._asked.splice(0);

@@ -13,6 +13,7 @@ export interface WordWaitsPort {
   mayResize(elements: readonly Element[]): boolean;
   resizesOnArrival(elements: readonly Element[]): boolean;
   turnsWords(): boolean;
+  storyLag(): number;
   removedIds(): ReadonlySet<string>;
   inside(element: Element, roots: WeakSet<Element>): boolean;
   expect<R>(request: RequestMessage): Promise<R>;
@@ -71,7 +72,7 @@ export class WordWaits {
     const texts = held.filter((message) => !later.includes(message));
     if (c.beat !== beat) {
       beat.entersAfterLeave ||= c.messages.some((message) => writeOf(message)?.instant === false);
-      return texts.length > 0 ? this.request(beat, texts, { line: beat.time, entry: true }) : undefined;
+      return texts.length > 0 ? this.request(beat, texts, { line: beat.time + this._port.storyLag() - beat.lag, entry: true }) : undefined;
     }
     beat.turns = beat.motions.some(removesInTurn) && this._port.turnsWords();
     if (texts.some((text) => this.waitsForPage(text))) {
@@ -106,7 +107,10 @@ export class WordWaits {
     });
     beat.asks.push({
       writes: texts,
-      answer: this._port.expect<WordStarts>(request).catch(() => undefined),
+      answer: this._port.expect<WordStarts | undefined>(request).then(
+        (starts) => starts && { ...starts, lag: this._port.storyLag() },
+        () => undefined,
+      ),
       entry,
     });
     return request;

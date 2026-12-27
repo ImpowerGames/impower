@@ -142,6 +142,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       locate: () => ({}) as never,
       mayResize: () => false,
       turnsWords: () => false,
+      storyLag: () => 0,
       removedIds: () => new Set(),
       resizesOnArrival: () => false,
     },

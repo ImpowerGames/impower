@@ -85,6 +85,7 @@ export class BeatComposer {
       mayResize: _port.mayResize,
       resizesOnArrival: _port.resizesOnArrival,
       turnsWords: _port.turnsWords,
+      storyLag: _port.storyLag,
       removedIds: _port.removedIds,
       inside: _port.inside,
       expect: (request) => _port.wire.expect(request),
@@ -230,11 +231,11 @@ export class BeatComposer {
     return this._words.textOf(write);
   }
 
-  askEntered(beat: BeatWait, line: number, time: number): void {
+  askEntered(beat: BeatWait, line: number): void {
     const ask = this._words.askEntered(beat, line);
     if (ask) {
       this.flush();
-      this.afterSent(() => this.sendBatch({ messages: [ask], time }, beat.number));
+      this.afterSent(() => this.sendBatch({ messages: [ask] }, beat.number));
     }
   }
 
