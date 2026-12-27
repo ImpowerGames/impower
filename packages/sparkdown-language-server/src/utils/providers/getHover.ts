@@ -47,6 +47,7 @@ import { getSlotListHover } from "./slotListHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
+import { getStartAfterHover } from "./startAfterHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
 import { getTextDirectiveHover } from "./textDirectiveHelp";
 import { getConfigSettingHover } from "./configSettingHelp";
@@ -584,6 +585,10 @@ export const getHover = async (
     const synthFieldHover = getSynthFieldHover(document, tree, position, program, config);
     if (synthFieldHover) {
       return synthFieldHover;
+    }
+    const startAfterHover = getStartAfterHover(document, tree, position);
+    if (startAfterHover) {
+      return startAfterHover;
     }
     const textDirectiveHover = getTextDirectiveHover(document, tree, position, program);
     if (textDirectiveHover) {

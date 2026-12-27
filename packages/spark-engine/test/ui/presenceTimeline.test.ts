@@ -93,6 +93,11 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       beatSent: (beat, waits) => motions.beatSent(beat, waits),
       stand: () => {},
       locate: () => ({}) as never,
+      mayResize: (elements) => timeline.mayResize(elements),
+      resizesOnArrival: (elements) => timeline.resizesOnArrival(elements),
+      turnsWords: () => false,
+      settledStoryLag: () => 0,
+      removedIds: () => new Set(),
     },
   );
   const emitSettled = async <R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined> => {
@@ -124,6 +129,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       askSoon: () => {},
       carried: ({ id }) => ({ bend: id, choices: [] }),
       ended: () => Promise.resolve(),
+      moving: false,
       owned: (bend) => bend,
       presence: () => undefined,
       settlePresence: () => () => {},

@@ -30,6 +30,8 @@ let router: BootedPlayer["router"];
 let send: unknown;
 const coordinator = () => game?._coordinator;
 
+export const player = () => ({ game, ui });
+
 const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
 function look(el: HTMLElement): Look {

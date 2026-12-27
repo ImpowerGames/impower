@@ -1,9 +1,10 @@
 import type { TextInstruction } from "../../../core/types/Instruction";
 import type { LineLabels } from "../state/UIStateStore";
+import type { LineClock } from "../utils/lineClock";
 
 export interface Presented {
   time?: number;
-  cueTime?: number;
+  clock?: LineClock;
   lag?: number;
   complete: boolean;
   held?: true;

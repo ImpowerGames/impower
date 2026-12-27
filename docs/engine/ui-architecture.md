@@ -150,9 +150,9 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/tree/RootElements.ts` | No state. The root element, the element that holds the layouts, and the style sheets. |
 | `packages/spark-engine/src/game/modules/ui/tree/DisplayTargetMarks.ts` | `_changed`. Marks the elements that style rules on what is showing depend on. |
 | `packages/spark-engine/src/game/modules/ui/tree/ElementEvents.ts` | No state. Starts and stops the page's reports of an event on a target, and runs the script a layout gives for one. |
-| `packages/spark-engine/src/game/modules/ui/compose/BeatComposer.ts` | `_uiBatch`, `_uiBatchScheduled`, `_alone`, `_compose`, `_mountOwners`, `_realizationChange`, `_uiOps`, `_exitReports`, `_showingSent`, `_lineSent`, `_beatSerial`, `_beatTimed`, `_beatRemovals`. The one gateway to the page: gathers messages into a batch, or into one composed beat the page applies at once. |
+| `packages/spark-engine/src/game/modules/ui/compose/BeatComposer.ts` | `_uiBatch`, `_uiBatchScheduled`, `_alone`, `_compose`, `_mountOwners`, `_realizationChange`, `_uiOps`, `_exitReports`, `_showingSent`, `_lineSent`, `_beatSerial`, `_beatTimed`, `_beatRemovals`, `_words`, `_left`. The one gateway to the page: gathers messages into a batch, or into one composed beat the page applies at once. |
 | `packages/spark-engine/src/game/modules/ui/compose/BeatMotions.ts` | `_beat`, `_lineClock`, `_settlingMotion`, `_beatPictures`, `_collectingBeatPictures`. The motions of the beat on screen, and when its words start. |
-| `packages/spark-engine/src/game/modules/ui/compose/PresenceTimeline.ts` | `_motion`, `_still`, `_endsTransitions`, `_inlineLayout`, `_contents`, `_presence`, `_presenceRoots`, `_leaving`, `_leavingScheduled`, `_returning`, `_retiring`, `_leavingRoots`, `_exits`. How elements arrive, move and leave, and when an element that left is destroyed. |
+| `packages/spark-engine/src/game/modules/ui/compose/PresenceTimeline.ts` | `_motion`, `_still`, `_endsTransitions`, `_inlineLayout`, `_inlineResize`, `_contents`, `_presence`, `_presenceRoots`, `_leaving`, `_leavingScheduled`, `_returning`, `_retiring`, `_leavingRoots`, `_exits`. How elements arrive, move and leave, and when an element that left is destroyed. |
 | `packages/spark-engine/src/game/modules/ui/compose/SettledPictures.ts` | No state. The pictures that stand once a beat's motions end, sent with the beat. |
 | `packages/spark-engine/src/game/modules/ui/compose/ShowingClaims.ts` | `_hidden`, `_content`. Which elements are hidden or hold content, and the names style rules may ask for with `@showing`. |
 | `packages/spark-engine/src/game/modules/ui/compose/ScreenStanding.ts` | `_standing`, `_ops`, `_restoredEdits`. What stands on the screen, and whether a preview can show the next beat on it without drawing it again. |
@@ -248,6 +248,8 @@ These files hold what one collaborator or one group of them needs, and are not b
 | `packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreePort.ts` | No state. The port of `ReactiveTreeReconciler`. |
 | `packages/spark-engine/src/game/modules/ui/compose/Composition.ts` | No state. The composed beat, and what waits for its motions. |
 | `packages/spark-engine/src/game/modules/ui/compose/Presence.ts` | No state. The records of `PresenceTimeline`. |
+| `packages/spark-engine/src/game/modules/ui/compose/WordWaits.ts` | `_texts`, `_animatesSize`. Which texts of a beat wait for their box, and the question that asks the page when it has settled, for `BeatComposer`. |
+| `packages/spark-engine/src/game/modules/ui/compose/LeftWrites.ts` | `_left`. What a line still held when the story left it, for the next batch of `BeatComposer`. |
 | `packages/spark-engine/src/game/modules/ui/compose/ComposePort.ts` | No state. The port of `BeatComposer`, and `MessageWire`. |
 | `packages/spark-engine/src/game/modules/ui/compose/BeatMotionPort.ts` | No state. The port of `BeatMotions`. |
 | `packages/spark-engine/src/game/modules/ui/compose/PresencePort.ts` | No state. The port of `PresenceTimeline`. |

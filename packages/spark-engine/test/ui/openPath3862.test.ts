@@ -139,6 +139,6 @@ describe("`[[open menu to settings]]` shows `settings` in place of the layout `m
       .map((a: any) => [a.$name, seconds(a.timing.delay), seconds(a.timing.duration)]);
     expect(played).toEqual(animations);
     const [words] = Object.values<any[]>(beat.text).flat();
-    expect((beat.wordsAfter ?? 0) + (words.after ?? 0)).toBe(held);
+    expect(words.after ?? 0).toBe(held);
   });
 });

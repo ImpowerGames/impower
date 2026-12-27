@@ -1,0 +1,33 @@
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+cognitive-complexity-threshold = 25
+too-many-arguments-threshold = 7
+too-many-lines-threshold = 100
+disallowed-types = [
+  { path = "alloc::rc::Rc", reason = "it is not `Send`, and a VM moves between threads" },
+  { path = "alloc::rc::Weak", reason = "it is not `Send`, and a VM moves between threads" },
+  { path = "core::cell::RefCell", reason = "a conflicting borrow panics when the program runs" },
+  { path = "core::sync::atomic::AtomicBool", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicI8", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicI16", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicI32", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicI64", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicIsize", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicPtr", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicU8", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicU16", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicU32", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicU64", reason = "state lives in a VM, never in the process" },
+  { path = "core::sync::atomic::AtomicUsize", reason = "state lives in a VM, never in the process" },
+  { path = "std::collections::HashMap", reason = "its order differs between runs" },
+  { path = "std::collections::HashSet", reason = "its order differs between runs" },
+  { path = "std::sync::Barrier", reason = "a VM is owned by one thread at a time and holds no lock" },
+  { path = "std::sync::Condvar", reason = "a VM is owned by one thread at a time and holds no lock" },
+  { path = "std::sync::LazyLock", reason = "state lives in a VM, never in the process" },
+  { path = "std::sync::Mutex", reason = "a VM is owned by one thread at a time and holds no lock" },
+  { path = "std::sync::Once", reason = "state lives in a VM, never in the process" },
+  { path = "std::sync::OnceLock", reason = "state lives in a VM, never in the process" },
+  { path = "std::sync::RwLock", reason = "a VM is owned by one thread at a time and holds no lock" },
+]
