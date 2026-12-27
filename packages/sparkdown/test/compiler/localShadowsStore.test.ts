@@ -46,7 +46,10 @@ const fullErrors = (text: string): string[] =>
   Object.values(compile(text).diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
-    .map((d) => `L${d.range.start.line}:${d.range.start.character} ${message(d)}`);
+    .map(
+      ({ range: { start, end }, ...d }) =>
+        `L${start.line}:${start.character}-${end.line}:${end.character} ${message(d)}`,
+    );
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 let consoleWarn: ReturnType<typeof vi.spyOn>;
@@ -147,7 +150,7 @@ describe("a local or parameter that shares a store's name", () => {
         ["store tally = 0", "store tally = 1", "", "scene start", "  Count {tally}.", "end", ""].join("\n"),
       ),
     ).toEqual([
-      "L1:6 Duplicate identifier `tally`. A store named `tally` already exists on line 1 of 'main'",
+      "L1:6-1:11 Duplicate identifier `tally`. A store named `tally` already exists on line 1 of 'main'",
     ]);
   });
 
@@ -203,7 +206,7 @@ describe("a nested local that shares an outer local's name", () => {
         ].join("\n"),
       ).filter((e) => e.includes("Duplicate identifier `i`")),
     ).toEqual([
-      "L2:10 Duplicate identifier `i`. A local named `i` already exists on line 2 of 'main'",
+      "L2:10-2:11 Duplicate identifier `i`. A local named `i` already exists on line 2 of 'main'",
     ]);
   });
 
@@ -224,7 +227,7 @@ describe("a nested local that shares an outer local's name", () => {
         ].join("\n"),
       ).filter((e) => e.includes("Duplicate identifier `k`")),
     ).toEqual([
-      "L2:10 Duplicate identifier `k`. A local named `k` already exists on line 2 of 'main'",
+      "L2:10-2:11 Duplicate identifier `k`. A local named `k` already exists on line 2 of 'main'",
     ]);
   });
 

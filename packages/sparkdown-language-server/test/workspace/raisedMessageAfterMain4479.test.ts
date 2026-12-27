@@ -9,7 +9,10 @@ const TOOLS = "file:///project/tools.luau";
 const TOOLS_TEXT = "error('boom')\n";
 const RUN_LINE = 'run "tools"\n';
 const REST = "scene start\n  Hello.\nend\n";
-const BOOM = "This line raised an error when it ran: boom";
+const BOOM = {
+  range: { start: { line: 0, character: 0 }, end: { line: 0, character: 13 } },
+  message: "This line raised an error when it ran: boom",
+};
 const BUDGET = 300_000;
 
 beforeEach(() => {
@@ -36,7 +39,7 @@ async function project(runner: string, runLine = RUN_LINE) {
   const shown = () =>
     sent.mock.calls
       .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as { uri: string }).uri === TOOLS)
-      .map(([, params]) => (params as { diagnostics: { message: string }[] }).diagnostics.map((d) => d.message))
+      .map(([, params]) => (params as { diagnostics: (typeof BOOM)[] }).diagnostics.map(({ range, message }) => ({ range, message })))
       .at(-1);
 
   await quietly(() => workspace.openTextDocument({ textDocument: { uri: TOOLS, languageId: "sparkdown-luau", version: 1, text: TOOLS_TEXT } }));
