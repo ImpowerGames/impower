@@ -1,4 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { encodeUnitAst } from "../../../analysis-backend/encodeUnitAst";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFormatting";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
@@ -10,7 +11,7 @@ import { isStatement, statementHolding } from "../../syntax/cstTraversal";
 import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
-import { branchesOf, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
+import { branchesOf, givesFunctionByLogic, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
 import { findAll } from "../../typecheck/bridge/luauLexUtils";
 import { messagePlace } from "../../typecheck/bridge/unitDiagnostics";
 import {
@@ -125,7 +126,7 @@ const takesText = (expected: ExpectedType): boolean => writtenType(expected.writ
 
 const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !written.startsWith(`a${uri}${NEXT_PART}`);
 
-const pathText = ({ declaredIn, path, inner }: ExpectedType): string => [declaredIn, ...path, "", ...inner].join(NEXT_PART);
+const BYTES = new TextDecoder("latin1");
 
 const named = (expr: AstExpr, name: string): AstExpr => new AstExprIndexName(HIDDEN, expr, name, HIDDEN, HIDDEN.begin, ".");
 
@@ -211,7 +212,6 @@ const movedUp = ({ begin, end }: Location, lines: number): Location => new Locat
 
 interface CheckedValue {
   statement: AstStat;
-  key: string;
   message: string | undefined;
 }
 
@@ -251,11 +251,11 @@ class DefinitionValues {
     if (this.found.length === 0) return [];
     const found = inOrder(this.found.map((checked) => ({ ...checked, location: checked.statement.location })));
     const { line } = found[0]!.location.begin;
-    const keys = found.map(({ location, key }) => `${location.begin.line - line}:${location.begin.column} ${key}`);
     const messages = new Map(found.flatMap(({ location, message }): [string, string][] => (message ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), message]] : [])));
-    const unit = statementsUnit("definitionValue", found.map(({ statement }) => statement), [this.target.type, ...keys], this.reading.movedBy.lines);
+    const unit = statementsUnit("definitionValue", found.map(({ statement }) => statement), [], this.reading.movedBy.lines);
+    const key = [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flat()].join(NEXT_TYPE);
     const functionBodies = functionBodiesIn(unit.root).map((body) => movedUp(body, line));
-    return [{ ...unit, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }) }];
+    return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }) }];
   }
 
   private isRefusedSynth(): boolean {
@@ -263,7 +263,7 @@ class DefinitionValues {
     return this.target.type === SYNTH_TYPE && this.document.errors.some(({ start }) => start.line === header);
   }
 
-  private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace): void {
+  private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind"): void {
     const open = this.openAt(path);
     for (const field of fields) {
       if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
@@ -273,8 +273,8 @@ class DefinitionValues {
       if (field.kind === "field" && field.typeTo !== undefined) this.annotatedField(field, value, at);
       else {
         const isUnderMark = field.kind === "field" && open !== undefined;
-        const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && { type: around.type, place: within(around.place, key) };
-        this.plainField(value, at, held || undefined, isInOpen || isUnderMark);
+        const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && around !== "kind" && { type: around.type, place: within(around.place, key) };
+        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark);
       }
     }
   }
@@ -295,14 +295,14 @@ class DefinitionValues {
     return !this.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
   }
 
-  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | undefined, isOpen: boolean): void {
+  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean): void {
     const expected = this.expected(path);
-    const isNamedElsewhere = isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path);
-    if (isNamedElsewhere) this.keepFromMark(value);
+    const isOfKind = held === "kind" || (isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path));
+    if (isOfKind) this.keepFromMark(value);
     if (value.kind === "table") {
-      if (!this.table(value, expected, path.includes(ITEM))) this.fields(value.fields, path, isOpen, held);
+      if (!this.table(value, expected, path.includes(ITEM))) this.fields(value.fields, path, isOpen, isOfKind ? "kind" : held);
     } else if (!value.reported && expected) this.value(value.expr, expected, path);
-    else if (held && !isNamedElsewhere) this.typedValue(value, path, held.type, held.place);
+    else if (held && !isOfKind) this.typedValue(value, path, held.type, held.place);
   }
 
   private keepFromMark(value: ConfigValue): void {
@@ -353,7 +353,7 @@ class DefinitionValues {
   }
 
   private typeFits(type: AstType, expected: ExpectedType): void {
-    this.check(valueOfType(type.location, type), expected, `type ${this.textAt(type.location)}`);
+    this.check(valueOfType(type.location, type), expected);
   }
 
   private typedValue(value: ConfigValue, path: readonly string[], type: AstType, place: AstExpr): void {
@@ -369,23 +369,23 @@ class DefinitionValues {
     const { location } = value.expr;
     const written = this.textAt(location);
     const elsewhere = this.typeOfValue(value.expr, path, written);
-    if (elsewhere) this.add(valueOfType(location, typeNamed(elsewhere)), new AstTypeTypeof(HIDDEN, place), `${this.textAt(type.location)} at ${path.join(NEXT_PART)} = ${elsewhere} ${written}`);
+    if (elsewhere) this.add(valueOfType(location, typeNamed(elsewhere)), new AstTypeTypeof(HIDDEN, place));
   }
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
     const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
     if (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time)) return;
-    if (this.readsLocals(expr)) return;
+    if (givesFunctionByLogic(expr) || this.readsLocals(expr)) return;
     const range = this.rangeOf(expr.location);
     if (this.document.errors.some((error) => rangesMeet(error, range))) return;
     const written = this.textAt(expr.location);
     if (time !== undefined) {
       const key = path.at(-1)!;
-      return this.add(expr, typeNamed("number"), `${key}: time = ${written}`, takesTimeMessage(key, "0.5"));
+      return this.add(expr, typeNamed("number"), takesTimeMessage(key, "0.5"));
     }
     if (expected.written === "" && this.isString(expr, path, written)) {
       const block = expected.path.reduce((name, key) => (key === ITEM ? `${name}[1]` : `${name}.${key}`), this.target.type);
-      return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), `${block} = ${written}`, wantsBlockMessage(block));
+      return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), wantsBlockMessage(block));
     }
     const place = typeAt(this.target.type, expected);
     const elsewhere = this.typeOfValue(expr, path, written);
@@ -397,7 +397,7 @@ class DefinitionValues {
     const mayBeNil = annotation === undefined && mayGiveNil(expr);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
     const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
-    this.add(value, type, `${[pathText(expected), ...others].join(" | ")} = ${elsewhere ? `${elsewhere} ` : ""}${written}`);
+    this.add(value, type);
   }
 
   private isString(expr: AstExpr, path: readonly string[], written: string): boolean {
@@ -432,12 +432,12 @@ class DefinitionValues {
     if (!isWrong && !(isInList && isRead && isAnnotated)) return false;
     const location = this.locationOf(span);
     const shape = isListOfScalars(expected) ? valueOfType(location, namedTableType(fields)) : tableShape(fields, location);
-    this.check(isWrong ? shape : keysOf(fields, location), expected, `${isWrong ? "table" : "keys"} ${this.textAt(location)}`);
+    this.check(isWrong ? shape : keysOf(fields, location), expected);
     return isWrong;
   }
 
   private tableGiven(location: Location, fields: readonly ConfigField[], expected: ExpectedType): void {
-    this.check(tableShape(fields, location), { ...expected, path: [...expected.path, TABLE_GIVEN] }, `table ${this.textAt(location)}`);
+    this.check(tableShape(fields, location), { ...expected, path: [...expected.path, TABLE_GIVEN] });
   }
 
   private typeOfValue(expr: AstExpr, path: readonly string[], written: string): string | undefined {
@@ -471,14 +471,14 @@ class DefinitionValues {
     return this.document.text.slice(starts[begin.line + lines]! + begin.column, starts[end.line + lines]! + end.column);
   }
 
-  private check(value: AstExpr, expected: ExpectedType, written: string): void {
-    this.add(value, typeAt(this.target.type, expected), `${pathText(expected)} = ${written}`);
+  private check(value: AstExpr, expected: ExpectedType): void {
+    this.add(value, typeAt(this.target.type, expected));
   }
 
-  private add(value: AstExpr, type: AstType, key: string, message?: string): void {
+  private add(value: AstExpr, type: AstType, message?: string): void {
     const { location } = value;
     const local = new AstLocal("_", new Location(location.begin, location.begin), undefined, 0, 0, type);
-    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), key, message });
+    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), message });
   }
 }
 

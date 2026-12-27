@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { compileTyped, newTypeChecks } from "./compiledTypes";
-import { inScene, ITEM, reports, SCENE, shown, STRICT, withoutUnused, wrong } from "./typeReports";
-import { compilerOf, edit, lines, MAIN, OTHER, textOf } from "./undeclaredPropertyReports";
+import { compileTyped } from "./compiledTypes";
+import { inScene, ITEM, livingSession, reports, SCENE, shown, STRICT, withoutUnused, wrong } from "./typeReports";
+import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 
@@ -258,26 +258,20 @@ describe("a store of another file is a definition's value at every level (I-412)
   });
 
   test("an edit of the store is seen where it is used", async () => {
-    const compiler = compilerOf({ [MAIN]: item("label {", "  width = amount", "}"), [OTHER]: stores });
-    const checks = newTypeChecks();
-    const found = async () => withoutUnused((await compileTyped(compiler, MAIN, checks)).program.diagnostics?.[MAIN]).map((diagnostic) => shown(textOf(compiler, MAIN), diagnostic));
-    expect(await found()).toEqual([]);
-    edit(compiler, OTHER, "amount = 5", 'amount = "x"');
-    expect(await found()).toEqual([wrong("amount", "number", "string")]);
+    const { edit, step } = livingSession({ [MAIN]: item("label {", "  width = amount", "}"), [OTHER]: stores });
+    expect((await step()).found).toEqual([]);
+    edit(OTHER, "amount = 5", 'amount = "x"');
+    expect((await step()).found).toEqual([wrong("amount", "number", "string")]);
   });
 });
 
 describe("edits in a scene and of its `end` (I-412)", { timeout: LIMIT }, () => {
   test("give the warnings of a new session after each step", async () => {
     const text = ITEM + lines("define item.axe {", '  sharpness = "dull"', "}", "scene start", "  & local n = 1", '  Sharp {math.abs("a")} {n}.', "  Last line.", "end", "scene other", '  Also {math.abs("b")} {item.axe.nmae}.', "end");
-    const compiler = compilerOf({ [MAIN]: text });
-    const checks = newTypeChecks();
+    const session = livingSession({ [MAIN]: text });
     const step = async (from?: string, to = "") => {
-      if (from !== undefined) edit(compiler, MAIN, from, to);
-      const now = textOf(compiler, MAIN);
-      const warm = withoutUnused((await compileTyped(compiler, MAIN, checks)).program.diagnostics?.[MAIN]).map((diagnostic) => shown(now, diagnostic));
-      expect(warm).toEqual(await reports(now));
-      return warm;
+      if (from !== undefined) session.edit(MAIN, from, to);
+      return (await session.step()).found;
     };
     const called = (value: string) => `${value}: the function 'math.abs' expects to get a number as its 1st argument, but is being given a string`;
     const first = await step();
@@ -386,5 +380,60 @@ describe("a type that one definition's settings give is its own (I-412)", { time
     } as never);
     const { program } = await compileTyped(compiler, MAIN);
     expect(withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => shown(text, diagnostic))).toEqual([wrong('"str"', "number?", "string")]);
+  });
+});
+
+describe("an edit of a kind's type is seen in a value that stays as it is (I-412)", { timeout: LIMIT }, () => {
+  test.each([
+    ["words", 'mood = flag and "calm" or "angry"', 'mood: string = "calm"', 'mood: "calm" | "angry" = "calm"', 'mood: "calm" | "sad" = "calm"'],
+    ["words and a number", 'mood = flag and "calm" or 1', 'mood: string = "calm"', 'mood: "calm" | number = "calm"', "mood = 1"],
+    ["a nil", "size = flag and 1 or nil", "size = 1", "size: number = 1", 'size = "a"'],
+    ["a text", "mood = `calm {flag}`", 'mood = "calm"', 'mood: string = "calm"', "mood = 1"],
+    ["a store", "size = amount", "size = 1", 'size: string = "a"', "size: number? = nil"],
+    ["a table with names", "tags = { x = 1 }", "tags = 1", 'tags = { "old" }', "tags: { x: string } = {}"],
+    ["a table in a table", "tags = { x = { y = 1 } }", 'tags = "a"', 'tags = { "old" }', "tags: { x: { y: string } } = {}"],
+    ["a list", 'tags = { "a", 2 }', "tags = 1", 'tags = { "old" }', "tags: { number } = {}"],
+    ["a list of tables", "tags = { { x = 1 } }", "tags = 1", 'tags = { "old" }', 'tags = { { x = "a" } }'],
+    ["one value for a block", 'tags = "a"', "tags { x = 1 }", 'tags = { "old" }', "tags = 1"],
+    ["a function", "size = function() return 1 end", "size = 1", "size: () -> string = function() return \"a\" end", "size: () -> number = function() return 1 end"],
+  ])("%s", async (_, value, ...kinds) => {
+    const [first, ...others] = [...kinds, kinds[0]!, kinds[2]!, kinds[1]!];
+    const kind = lines('store amount = "x"', "define hero {", "  stats {", `    ${first}`, "  }", "}");
+    const { edit, step } = livingSession({ [MAIN]: STRICT + lines("store flag = true", "define hero.bob {", "  stats {", `    ${value}`, "  }", "}") + SCENE, [OTHER]: kind });
+    const found = [(await step()).found];
+    let before = first!;
+    for (const after of others) {
+      edit(OTHER, `    ${before}\n`, `    ${after}\n`);
+      before = after;
+      found.push((await step()).found);
+    }
+    expect(new Set(found.map((messages) => messages.join("\n"))).size).toBeGreaterThan(1);
+    expect(found.slice(3)).toEqual([found[0], found[2], found[1]]);
+  });
+});
+
+describe("a property that the kind has under a definition's `...: Type` (I-412)", { timeout: LIMIT }, () => {
+  const kind = lines("define hero {", "  stats {", "    ...", "    bag { ... }", "    steps = { { label = nil } }", "    deep {", "      inner { ... }", "    }", "  }", "}");
+  const under = (type: string, ...body: string[]) => reports(kind + lines("define hero.bob {", "  stats {", `    ...: ${type}`, ...body.map((line) => `    ${line}`), "  }", "}") + SCENE);
+
+  test("keeps everything inside it from that type", async () => {
+    expect(await under("{ count: string }", "bag { count = 2 }", "deep {", "  inner { count = 2 }", "}")).toEqual([]);
+    expect(await under("{ { label: boolean } }", "steps = { { label = 5 } }")).toEqual([]);
+  });
+
+  test("but not from the `...: Type` of a block inside it, and not a name of the definition's own", async () => {
+    expect(await under("number", "deep {", "  inner {", "    ...: string", "    count = 2", "  }", "}")).toEqual([wrong("2", "string", "number")]);
+    expect(await under("{ count: string }", "mine { count = 2 }")).toEqual([wrong("2", "string", "number")]);
+  });
+});
+
+describe("an `and` or an `or` that gives a function (I-412)", { timeout: LIMIT }, () => {
+  const bob = (kind: string, value: string) => reports(lines("store flag = true", "define hero {", "  stats {", `    power${kind}`, "  }", "}", "define hero.bob {", "  stats {", `    power = ${value}`, "  }", "}") + SCENE);
+
+  test("is not compared with the kind's type, and one alone is", async () => {
+    const made = "function() return 1 end";
+    expect(await bob(" = 3", `flag and ${made} or function() return 2 end`)).toEqual([]);
+    expect(await bob(" = 3", made)).toEqual([wrong(made, "number", "(...any) -> number")]);
+    expect(await bob(": (number) -> number = function(n) return n end", "flag and function(n) return n end or function(n) return n + 1 end")).toEqual([]);
   });
 });

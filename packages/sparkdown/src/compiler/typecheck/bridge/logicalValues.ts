@@ -42,6 +42,8 @@ function operandsOf(expr: AstExpr): AstExpr[] {
   return branches.length > 0 ? branches.flatMap(operandsOf) : [expr];
 }
 
+export const givesFunctionByLogic = (expr: AstExpr): boolean => (isLogical(expr) ? operandsOf(expr).some((operand) => operand instanceof AstExprFunction) : !(expr instanceof AstExprTable) && branchesOf(expr).some(givesFunctionByLogic));
+
 const isConstant = (expr: AstExpr): boolean => expr instanceof AstExprConstantBool || expr instanceof AstExprConstantNumber || expr instanceof AstExprConstantString;
 
 export function settledParts(expr: AstExpr, keepsWords: boolean): SettledParts {

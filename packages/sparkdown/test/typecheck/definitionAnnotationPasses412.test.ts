@@ -1,20 +1,11 @@
 import { describe, expect, test } from "vitest";
-import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import type { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
-import { compileTyped, newTypeChecks } from "./compiledTypes";
-import { inScene, reports, shown, STRICT, withoutUnused, wrong } from "./typeReports";
-import { compilerOf, edit, lines, MAIN, textOf } from "./undeclaredPropertyReports";
+import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
+import { lines, MAIN } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 const MOODS = '"angry" | "calm"';
 
 const fileOf = (name: string) => `inmemory:///${name}.sd`;
-
-const reportsOf = (compiler: SparkdownCompiler, checks: ProgramTypeChecks, uri = MAIN) =>
-  compileTyped(compiler, MAIN, checks).then(({ program, stats }) => ({
-    found: withoutUnused(program.diagnostics?.[uri]).map((diagnostic) => shown(textOf(compiler, uri), diagnostic)),
-    checked: stats!.checkedUnits,
-  }));
 
 describe("a type that names a kind has that kind's types (I-412)", { timeout: LIMIT }, () => {
   const hero = lines("define hero {", '  mood: "calm" | "angry" = "calm"', "}", "define hero.ann {", '  mood = "calm"', "}");
@@ -60,56 +51,47 @@ describe("a chain of kinds over three files (I-412)", { timeout: LIMIT }, () => 
     const unrelated = lines("function unrelated()", "  return 1", "end");
     const other = lines("scene other", "  & print(1)", "end", "scene third", "  & hero.ann.hp = 4", "end");
     const files = { [MAIN]: scenes + other, [first]: guilds, [middle]: unrelated + parties, [last]: unrelated.replace("unrelated", "apart") + heroes("number") };
-    const compiler = compilerOf(files);
-    const checks = newTypeChecks();
-    const step = async () => {
-      const warm = await reportsOf(compiler, checks);
-      const texts = Object.fromEntries(Object.keys(files).map((uri) => [uri, textOf(compiler, uri)]));
-      expect(warm.found).toEqual(await reports(texts[MAIN]!, texts));
-      return warm;
-    };
+    const { edit, step } = livingSession(files);
     const all = await step();
     expect(all.found).toEqual([wrong('"x"', "number", "string")]);
 
-    edit(compiler, last, "return 1", "return 2");
+    edit(last, "return 1", "return 2");
     expect(await step()).toEqual({ found: all.found, checked: 1 });
 
-    edit(compiler, middle, "return 1", "return 2");
+    edit(middle, "return 1", "return 2");
     expect(await step()).toEqual({ found: all.found, checked: 1 });
 
-    edit(compiler, last, "hp: number", "hp: string");
+    edit(last, "hp: number", "hp: string");
     const changed = await step();
     expect(changed.found).toEqual([wrong("4", "string", "number")]);
     expect(changed.checked).toBe(all.checked - 3);
 
-    edit(compiler, middle, "leader: hero", "leader: any");
+    edit(middle, "leader: hero", "leader: any");
     const cut = await step();
     expect(cut.found).toEqual([wrong("4", "string", "number")]);
     expect(cut.checked).toBe(all.checked - 6);
 
-    edit(compiler, middle, "leader: any", "leader: hero");
-    edit(compiler, last, "hp: string", "hp: number");
+    edit(middle, "leader: any", "leader: hero");
+    edit(last, "hp: string", "hp: number");
     expect((await step()).found).toEqual(all.found);
   });
 
   test("an edit that changes no type checks one unit, also where a kind names itself", async () => {
     const [own, uses] = [fileOf("own"), inScene('& hero.ann.friend.friend.hp = "x"')];
-    const compiler = compilerOf({ [MAIN]: STRICT + uses, [own]: lines("function unrelated()", "  return 1", "end", "define hero {", "  hp: number = 1", "  friend: hero = hero.ann", "}", "define hero.ann {}") });
-    const checks = newTypeChecks();
-    const { found } = await reportsOf(compiler, checks);
+    const { edit, step } = livingSession({ [MAIN]: STRICT + uses, [own]: lines("function unrelated()", "  return 1", "end", "define hero {", "  hp: number = 1", "  friend: hero = hero.ann", "}", "define hero.ann {}") });
+    const { found } = await step();
     expect(found).toEqual([wrong('"x"', "number", "string")]);
-    edit(compiler, own, "return 1", "return 2");
-    expect(await reportsOf(compiler, checks)).toEqual({ found, checked: 1 });
+    edit(own, "return 1", "return 2");
+    expect(await step()).toEqual({ found, checked: 1 });
   });
 
   test("a file whose types are taken away or put back leaves no old type", async () => {
-    const compiler = compilerOf({ [MAIN]: scenes, [fileOf("a")]: guilds, [fileOf("b")]: parties, [fileOf("c")]: heroes("number") });
-    const checks = newTypeChecks();
-    expect((await reportsOf(compiler, checks)).found).toHaveLength(1);
-    edit(compiler, fileOf("c"), "hp: number = 1", "hp = nil");
-    expect((await reportsOf(compiler, checks)).found).toEqual([]);
-    edit(compiler, fileOf("c"), "hp = nil", "hp: boolean = true");
-    expect((await reportsOf(compiler, checks)).found).toEqual([wrong('"x"', "boolean", "string")]);
+    const { edit, step } = livingSession({ [MAIN]: scenes, [fileOf("a")]: guilds, [fileOf("b")]: parties, [fileOf("c")]: heroes("number") });
+    expect((await step()).found).toHaveLength(1);
+    edit(fileOf("c"), "hp: number = 1", "hp = nil");
+    expect((await step()).found).toEqual([]);
+    edit(fileOf("c"), "hp = nil", "hp: boolean = true");
+    expect((await step()).found).toEqual([wrong('"x"', "boolean", "string")]);
   });
 });
 

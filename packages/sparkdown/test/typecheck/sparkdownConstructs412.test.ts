@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { tokenize } from "../compiler/vscodeGrammarSnapshot";
-import { compileTyped, newTypeChecks } from "./compiledTypes";
-import { inScene, ITEM, notATime, reports, SCENE, shown, STRICT, withoutUnused, written, wrong } from "./typeReports";
-import { compilerOf, edit, inFunction, lines, MAIN, OTHER, textOf } from "./undeclaredPropertyReports";
+import { compileTyped } from "./compiledTypes";
+import { inScene, ITEM, livingSession, notATime, reports, SCENE, STRICT, withoutUnused, written, wrong } from "./typeReports";
+import { compilerOf, inFunction, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 
@@ -264,17 +264,12 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
   });
 
   test("an edit of `...: Type` in one file changes the warnings of another", async () => {
-    const compiler = compilerOf({ [MAIN]: lines("define hero.bob {", "  stats { agility = 5 }", "}") + SCENE, [OTHER]: HERO });
-    const checks = newTypeChecks();
-    const step = async () => {
-      const { program } = await compileTyped(compiler, MAIN, checks);
-      return withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => shown(textOf(compiler, MAIN), diagnostic));
-    };
-    expect(await step()).toEqual([]);
-    edit(compiler, OTHER, "...: number", "...: string");
-    expect(await step()).toEqual([wrong("5", "string", "number")]);
-    edit(compiler, OTHER, "...: string", "...");
-    expect(await step()).toEqual([]);
+    const { edit, step } = livingSession({ [MAIN]: lines("define hero.bob {", "  stats { agility = 5 }", "}") + SCENE, [OTHER]: HERO });
+    expect((await step()).found).toEqual([]);
+    edit(OTHER, "...: number", "...: string");
+    expect((await step()).found).toEqual([wrong("5", "string", "number")]);
+    edit(OTHER, "...: string", "...");
+    expect((await step()).found).toEqual([]);
   });
 
   test("a script with no mistake gets no warning, and what the built-ins write is accepted", async () => {
@@ -629,27 +624,19 @@ describe("edits to a definition's types (I-412)", { timeout: LIMIT }, () => {
       [MAIN]: STRICT + lines("define hero.bob {", "  hp = 3", "}", "scene start", "  & hero.bob.hp = 4", "  {hero.bob.hp}", "end", "scene other", "  & print(1)", "end"),
       [OTHER]: lines("type Points = number", "define hero {", "  hp: Points = 1", "}"),
     };
-    const compiler = compilerOf(files);
-    const checks = newTypeChecks();
-    const step = async () => {
-      const texts = Object.fromEntries(Object.keys(files).map((uri) => [uri, textOf(compiler, uri)]));
-      const { program, stats } = await compileTyped(compiler, MAIN, checks);
-      const warm = Object.fromEntries(Object.keys(files).map((uri) => [uri, withoutUnused(program.diagnostics?.[uri]).map((diagnostic) => shown(texts[uri]!, diagnostic))]));
-      for (const uri of Object.keys(files)) expect(warm[uri]).toEqual(await reports(texts[MAIN]!, { [OTHER]: texts[OTHER]! }, uri));
-      return { main: warm[MAIN]!, checked: stats!.checkedUnits };
-    };
-    expect((await step()).main).toEqual([]);
+    const { edit, step } = livingSession(files);
+    expect((await step()).found).toEqual([]);
 
-    edit(compiler, OTHER, "type Points = number", "type Points = string");
-    expect((await step()).main.sort()).toEqual([wrong("3", "string", "number"), wrong("4", "string", "number")]);
+    edit(OTHER, "type Points = number", "type Points = string");
+    expect((await step()).found.sort()).toEqual([wrong("3", "string", "number"), wrong("4", "string", "number")]);
 
-    edit(compiler, OTHER, "hp: Points", "hp: number");
-    expect((await step()).main).toEqual([]);
+    edit(OTHER, "hp: Points", "hp: number");
+    expect((await step()).found).toEqual([]);
 
-    edit(compiler, MAIN, "hp = 3", 'hp = "x"');
-    expect((await step()).main).toEqual([wrong('"x"', "number", "string")]);
+    edit(MAIN, "hp = 3", 'hp = "x"');
+    expect((await step()).found).toEqual([wrong('"x"', "number", "string")]);
 
-    edit(compiler, MAIN, "scene start\n", "\n\nscene start\n");
-    expect(await step()).toEqual({ main: [wrong('"x"', "number", "string")], checked: 0 });
+    edit(MAIN, "scene start\n", "\n\nscene start\n");
+    expect(await step()).toEqual({ found: [wrong('"x"', "number", "string")], checked: 0 });
   });
 });

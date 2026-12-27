@@ -1,11 +1,8 @@
 import { describe, expect, test } from "vitest";
-import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { METHOD_DISPATCH } from "../../src/ts-vm/MethodDispatch";
 import { ObjectValue } from "../../src/ts-vm/Value";
-import type { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
-import { compileTyped, newTypeChecks } from "./compiledTypes";
-import { inScene, reports, shown, STRICT, withoutUnused } from "./typeReports";
-import { compilerOf, edit, lines, MAIN, OTHER, textOf } from "./undeclaredPropertyReports";
+import { inScene, livingSession, reports, STRICT } from "./typeReports";
+import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 const MODES = [STRICT, ""];
@@ -225,34 +222,23 @@ describe("an edit of a written type in another file (I-412)", { timeout: LIMIT }
   const kind = lines("function unrelated()", "  return 1", "end", "type Timing = { duration: number, delay: number? }", "define item {", "  block: Timing = { duration = 1 }", "}", "define item.sword {}");
   const uses = inScene("& print(item.sword.block.delay)") + lines("scene other", "  & print(1)", "end");
 
-  const reportsOf = async (compiler: SparkdownCompiler, checks: ProgramTypeChecks) => {
-    const { program, stats } = await compileTyped(compiler, MAIN, checks);
-    return { found: withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => shown(textOf(compiler, MAIN), diagnostic)), checked: stats!.checkedUnits };
-  };
-
   test.each(MODES)("gives the names a new session gives, and checks only what uses them", async (mode) => {
-    const compiler = compilerOf({ [MAIN]: mode + uses, [OTHER]: kind });
-    const checks = newTypeChecks();
-    const step = async () => {
-      const warm = await reportsOf(compiler, checks);
-      expect(warm.found).toEqual(await reports(textOf(compiler, MAIN), { [OTHER]: textOf(compiler, OTHER) }));
-      return warm;
-    };
+    const { edit, step } = livingSession({ [MAIN]: mode + uses, [OTHER]: kind });
     const all = await step();
     expect(all.found).toEqual([]);
 
-    edit(compiler, OTHER, "delay: number?", "speed: number?");
+    edit(OTHER, "delay: number?", "speed: number?");
     const renamed = await step();
     expect(renamed.found).toEqual([missing("delay", "sword")]);
     expect(renamed.checked).toBeLessThan(all.checked);
 
-    edit(compiler, OTHER, "return 1", "return 2");
+    edit(OTHER, "return 1", "return 2");
     expect(await step()).toEqual({ found: renamed.found, checked: 1 });
 
-    edit(compiler, OTHER, "speed: number?", "[string]: number");
+    edit(OTHER, "speed: number?", "[string]: number");
     expect((await step()).found).toEqual([]);
 
-    edit(compiler, OTHER, "[string]: number", "delay: number?");
+    edit(OTHER, "[string]: number", "delay: number?");
     expect((await step()).found).toEqual([]);
   });
 });

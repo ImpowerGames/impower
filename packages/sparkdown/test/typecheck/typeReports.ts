@@ -1,6 +1,9 @@
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
-import { compileTyped } from "./compiledTypes";
-import { compilerOf, lines, MAIN } from "./undeclaredPropertyReports";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
+import { expect } from "vitest";
+import { compileTyped, newTypeChecks } from "./compiledTypes";
+import { compilerOf, edit, lines, MAIN, textOf } from "./undeclaredPropertyReports";
 
 export const STRICT = lines("---", "typecheck: strict", "---");
 export const SCENE = lines("scene start", "  A coin.", "end");
@@ -24,6 +27,35 @@ export const reports = async (text: string, files: Record<string, string> = {}, 
   const all: Record<string, string> = { [MAIN]: text, ...files };
   const { program } = await compileTyped(compilerOf(all), MAIN);
   return withoutUnused(program.diagnostics?.[uri]).map((diagnostic) => shown(all[uri]!, diagnostic));
+};
+
+const reportsIn = async (compiler: SparkdownCompiler, texts: Readonly<Record<string, string>>, checks: ProgramTypeChecks) => {
+  const { program, stats } = await compileTyped(compiler, MAIN, checks);
+  const found = Object.fromEntries(Object.entries(texts).map(([uri, text]) => [uri, withoutUnused(program.diagnostics?.[uri]).map((diagnostic) => shown(text, diagnostic))]));
+  return { found, checked: stats!.checkedUnits };
+};
+
+export const newSessionReports = async (texts: Readonly<Record<string, string>>): Promise<Record<string, string[]>> => {
+  const checks = newTypeChecks();
+  try {
+    return (await reportsIn(compilerOf(texts), texts, checks)).found;
+  } finally {
+    await checks.dispose();
+  }
+};
+
+export const livingSession = (files: Readonly<Record<string, string>>) => {
+  const compiler = compilerOf(files);
+  const checks = newTypeChecks();
+  return {
+    edit: (uri: string, from: string, to: string) => edit(compiler, uri, from, to),
+    async step(): Promise<{ found: string[]; checked: number }> {
+      const texts = Object.fromEntries(Object.keys(files).map((uri) => [uri, textOf(compiler, uri)]));
+      const { found, checked } = await reportsIn(compiler, texts, checks);
+      expect(found).toEqual(await newSessionReports(texts));
+      return { found: found[MAIN]!, checked };
+    },
+  };
 };
 
 export const wrong = (value: string, expected: string, found: string) => `${value}: Expected this to be '${expected}', but got '${found}'`;
