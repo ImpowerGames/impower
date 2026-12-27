@@ -132,6 +132,7 @@ const FOLLOWED_BY_IF: Place[] = [
   ["An if after a declaration and comments", (c) => `  local v = ${c}--[[c]] --[=[ d ]=] if v then s = v end`, 3],
   ["An if after an index that ends in two brackets", (c) => `  local k = { "name" } local v = ${c} and WORD("t")[k[1]] if v then s = v end`, 3],
   ["An if after comments that hold brackets", (c) => `  local k = { 3 } s = ${c} + k[1] --[[ a[1] ]] --[=[ b]]c ]=] if s == 6 then s = 3 end`, 3],
+  ["An if after a long string that holds one bracket", () => `  local v = WORD[[a]b]] if v then s = v end`, 3],
   ["An if after a long string that holds brackets", () => `  WORD[=[ a]]b ]=] if s == 0 then s = 3 end`, 3],
   ["A named function", (c) => `  ${c} function g() return 3 end s = g()`, 3],
 ];
