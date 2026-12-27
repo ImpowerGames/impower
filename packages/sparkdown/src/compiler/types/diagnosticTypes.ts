@@ -19,6 +19,7 @@ export const UNRESOLVED_PATH_CODE = "unresolved-path";
 export const ARGUMENT_COUNT_CODE = "argument-count";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
 export const UNKNOWN_PROPERTY_CODE = "unknown-property";
+export const OUT_OF_RANGE_CODE = "out-of-range";
 export const REDUNDANT_DECLARE_CODE = "redundant-declare";
 export const REDEFINITION_CODE = "redefinition";
 export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
@@ -169,6 +170,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
 
 const PROJECT_ORIGINS_FROM_TYPES = [
   "typecheck-mode",
+  "definition-ranges",
   "types",
   "synth-fields",
   "unsupported-construct",
