@@ -38,7 +38,7 @@ import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
-import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
+import { type KindValue, type OutOfRangeValue, readDefinitionValues } from "./definitionValueTypes";
 import { readStoreFields, type StoreFields } from "./storeFields";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
@@ -202,9 +202,7 @@ function documentInput(
   definitions: ProgramDefinitions,
   shapes: DefinitionShapes,
   reported: readonly Range[],
-  kindValues: Map<string, readonly KindValue[]>,
-  report: TypeCheckReporter,
-): AnalysisDocumentInput | undefined {
+): { input: AnalysisDocumentInput; kindValues: readonly KindValue[]; outOfRange: readonly OutOfRangeValue[] } | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
   if (!doc || !tree) return undefined;
@@ -217,9 +215,7 @@ function documentInput(
   const cache = host.documents.luauCacheFor(scriptUri);
   const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), shapes.isType, unreadDefineLines, cache);
   const values = reads && readDefinitionValues(scriptUri, tree, text, definitions, reported, cache, (host.definitions as SparkdownCompilerDefinitions | undefined)?.schemas);
-  if (values) kindValues.set(scriptUri, values.kindValues);
-  for (const { range, message } of values?.outOfRange ?? []) report(scriptUri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
-  return {
+  const input: AnalysisDocumentInput = {
     uri: scriptUri,
     version: doc.version,
     text,
@@ -228,6 +224,7 @@ function documentInput(
     cache,
     ...(reads && values && { definitionReads: { ...reads, units: [...reads.units, ...values.units] } }),
   };
+  return { input, kindValues: values?.kindValues ?? [], outOfRange: values?.outOfRange ?? [] };
 }
 
 const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
@@ -357,9 +354,13 @@ export function checkTypes(
   const reportedIn = (scriptUri: string): Range[] =>
     (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
   const kindValues = new Map<string, readonly KindValue[]>();
-  const documents = userScripts.flatMap(
-    (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, shapes, reportedIn(scriptUri), kindValues, report) ?? [],
-  );
+  const documents = userScripts.flatMap((scriptUri) => {
+    const read = documentInput(host, scriptUri, projectMode, definitions, shapes, reportedIn(scriptUri));
+    if (!read) return [];
+    kindValues.set(scriptUri, read.kindValues);
+    for (const { range, message } of read.outOfRange) report(scriptUri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
+    return [read.input];
+  });
   const request: TypeCheckRequest = {
     program: uri,
     documents: builtins && documents.some(({ mode }) => mode !== "nocheck") ? [...documents, builtinDocument(host.preludeUri, builtins)] : documents,
