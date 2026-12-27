@@ -2400,6 +2400,13 @@ function keepWrittenTables(target: ObjectValue | null, table: ObjectValue, earli
   }
 }
 
+function holdsCleared(target: ObjectValue, cleared: ObjectValue): boolean {
+  return [...cleared.value!].some(([key, inner]) => {
+    const held = inheritedEntry(target, key);
+    return inner instanceof ObjectValue ? isMergeable(held) && holdsCleared(held, inner) : held !== undefined && !(held instanceof NullValue);
+  });
+}
+
 function clearEntries(target: ObjectValue, cleared: ObjectValue, written: Written): void {
   for (const [key, inner] of cleared.value!) {
     if (!(inner instanceof ObjectValue)) {
@@ -2407,7 +2414,7 @@ function clearEntries(target: ObjectValue, cleared: ObjectValue, written: Writte
       continue;
     }
     const held = inheritedEntry(target, key);
-    if (!isMergeable(held)) continue;
+    if (!isMergeable(held) || !holdsCleared(held, inner)) continue;
     const kept = newRecord(held, held, held);
     clearEntries(kept, inner, written);
     setOwnField(target, key, kept, written);
@@ -4276,16 +4283,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const replaces = coerceString(modeArg) === "replace";
     const written = writtenIn(story);
     written(tableArg);
+    const root = kindName ? null : rootTableFor(story, name, tableArg);
+    if (root && clearedArg instanceof ObjectValue) clearEntries(root, clearedArg, written);
     const earlier = story.runAmendment(tableArg);
-    if (earlier) {
-      const target = kindName ? definedTable(story, kindName, name) : rootTableFor(story, name, tableArg);
-      keepWrittenTables(target, tableArg, earlier, replaces);
-    }
+    if (earlier) keepWrittenTables(kindName ? definedTable(story, kindName, name) : root, tableArg, earlier, replaces);
     if (!kindName) {
-      const root = rootTableFor(story, name, tableArg);
       if (root) {
         keepPropertyLists(tableArg, root);
-        if (clearedArg instanceof ObjectValue) clearEntries(root, clearedArg, written);
         if (name === "style") mergeStyleDefaults(root, tableArg, literalsArg as AbstractValue | null, written);
         else mergeIntoRootTable(story, name, tableArg, written);
       }

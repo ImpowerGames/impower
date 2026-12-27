@@ -142,6 +142,26 @@ describe("`nil` in an `override` of a kind clears the property (I-4299)", () => 
     expect(told(cleared + HERO + names, context)).toEqual(["Hero nil, Ann nil, Bob Bob, Cat Bob."]);
   });
 
+  test.for([
+    ["alone", ["label = nil"], 1],
+    ["beside a value", ["label = nil", "size = 5"], 5],
+    ["beside a deeper one", ["label = nil", "deep { note = nil }"], 1],
+  ] as const)("below a call that sets the property again, %s", ([, lines, size], context) => {
+    const touch = 'function touch(t)\n  local u = t\n  u.nickname = "again"\n  u.stats.label = "again"\n  u.stats.deep.note = "again"\n  return 1\nend\n';
+    const override = block("override hero", "nickname = nil", "stats {", ...lines, "}");
+    const scene = "scene start\n  {hero.nickname} {hero.stats.label} {hero.stats.size}, {hero.ann.nickname} {hero.ann.stats.label} {hero.ann.stats.size}, note {hero.stats.deep.note}.\nend\n";
+    const note = lines.some((line) => line.includes("note")) ? "nil" : "again";
+    expect(told(`${touch}${HERO}store done = touch(hero)\n${override}${scene}`, context)).toEqual([`nil nil ${size}, nil nil ${size}, note ${note}.`]);
+  });
+
+  test("and a table that the script already holds stays the kind's own", (context) => {
+    const grab = "function grab(t)\n  return t.stats\nend\n";
+    const scene = "scene start\n  & held.size = 9\n  {held == hero.stats}, {hero.stats.size}, {hero.stats.label}.\nend\n";
+    const told9 = (...lines: string[]) => told(`${grab}${HERO}store held = grab(hero)\n${block("override hero", "stats {", ...lines, "}")}${scene}`, context);
+    expect(told9("size = 5")).toEqual(["true, 9, x."]);
+    expect(told9("size = 5", "label = nil")).toEqual(["true, 9, nil."]);
+  });
+
   test("where a definition has the property's name", (context) => {
     const override = block("define hero.nickname", 'title = "Nick"') + block("override hero", "nickname = nil");
     const scene = "scene start\n  Title {hero.nickname.title}, Ann {hero.ann.nickname}, Bob {hero.bob.nickname}.\nend\n";
@@ -156,13 +176,13 @@ describe("`nil` in an `override` of a kind clears the property (I-4299)", () => 
   test("of a built-in kind", () => {
     const read = ({ context }: SparkProgram) => (context as Tables)["character"]!["ann"];
     const ann = 'define character.ann {\n  name = "ANN"\n}\n';
-    const kind = (value: string) => ann + block("override character", `name_color = ${value}`) + "scene start\n  Hello.\nend\n";
-    const set = compileScript(kind('"red"')).program;
-    expect([read(set).name_color, errorsOf(set)]).toEqual(["red", []]);
-    const { program } = compileScript(kind("nil"), { seedBuiltinsIntoStory: true });
-    expect(errorsOf(program)).toEqual([]);
-    expect(read(program).name_color).toBeUndefined();
-    expect(live(program)["character"]!["ann"].name_color).toBeUndefined();
+    const avatars = (override: string) => {
+      const { program } = compileScript(`${ann}${override}scene start\n  Hello.\nend\n`, { seedBuiltinsIntoStory: true });
+      expect(errorsOf(program)).toEqual([]);
+      return [read(program).avatar, live(program)["character"]!["ann"].avatar];
+    };
+    expect(avatars("")).toEqual(["", ""]);
+    expect(avatars(block("override character", "avatar = nil"))).toEqual([undefined, undefined]);
   });
 
   test("added, changed and removed in a running program, as in a new one", () => {
