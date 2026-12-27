@@ -22,6 +22,8 @@ export interface WordStartsHost {
   now(): number;
   preciseNow(now: number): number;
   outputLatency(): number;
+  paused(): boolean;
+  lag(): number;
   displayTime(time: number): number | undefined;
   clockTime(shown: number): number;
   waits(animation: globalThis.Animation): boolean;
@@ -37,11 +39,12 @@ const askOf = (op: IMessage): AskRequest | undefined => (StartWordsMessage.type.
 
 interface Asked {
   params: StartWordsParams;
+  lag: number;
   answer: (starts: Starts) => void;
 }
 
 interface Foreseen {
-  params: StartWordsParams;
+  texts: readonly WaitingText[];
   after: number;
 }
 
@@ -59,23 +62,23 @@ export class WordStarts {
 
   ask(params: StartWordsParams): Promise<Starts> {
     return new Promise((answer) => {
-      this._asked.push({ params, answer });
+      this._asked.push({ params, lag: this._host.lag(), answer });
     });
   }
 
   foresee(batch: { time?: number; sweep?: boolean }, ops: readonly IMessage[], plan: Map<IMessage, string>, lag: number): void {
     const op = this._read.has(batch) ? undefined : ops.find(askOf);
     this._read.add(batch);
-    const params = op && askOf(op)?.params;
-    const fires = batch.time === undefined ? undefined : batch.time + lag;
-    if (!params || fires === undefined || batch.sweep || !params.texts.every((text) => text.waits === "resize" && this.standsStill(text))) {
+    const { texts, line: asked } = (op && askOf(op)?.params) ?? { texts: [] };
+    const line = batch.time === undefined ? undefined : batch.time + lag;
+    if (!op || line === undefined || asked !== undefined || batch.sweep || !texts.every((text) => text.waits === "resize" && this.standsStill(text))) {
       return;
     }
-    if (this._host.keepsSize(params.texts, ops, plan)) {
-      const after = Math.max(0, this.soonest() - this._host.displayTime(fires)!);
-      this._foreseen.set(batch, { params, after });
-      plan.set(op!, "skip");
-      this._host.answer(op as RequestMessage, { line: params.line === undefined ? fires : params.line + lag, resize: fires + after });
+    if (this._host.keepsSize(texts, ops, plan)) {
+      const after = Math.max(0, this.soonest() - this._host.displayTime(line)!);
+      this._foreseen.set(batch, { texts, after });
+      plan.set(op, "skip");
+      this._host.answer(op as RequestMessage, { line, resize: line + after });
     }
   }
 
@@ -87,21 +90,27 @@ export class WordStarts {
     const foreseen = this._foreseen.get(batch);
     if (foreseen) {
       this._foreseen.delete(batch);
-      const { params, after } = foreseen;
-      const fired = this._host.displayTime(batch.time!)!;
-      const line = params.line === undefined ? fired : this._host.displayTime(params.line)!;
-      for (const text of params.texts) {
-        this.reveal(text, Math.max(fired + after, line + (text.hold ?? 0)));
+      const line = this._host.displayTime(batch.time!)!;
+      for (const text of foreseen.texts) {
+        this.reveal(text, Math.max(line + foreseen.after, line + (text.hold ?? 0)));
       }
     }
-    const asked = this._asked.splice(0);
-    if (asked.length === 0) {
+    this.answerAsked(fired);
+  }
+
+  resume(): void {
+    this.answerAsked(false);
+  }
+
+  protected answerAsked(fired: boolean): void {
+    if (this._asked.length === 0 || this._host.paused()) {
       return;
     }
     const now = this._host.now();
     const fires = fired ? now : now + FRAME_MS * Math.ceil((this._host.preciseNow(now) - now) / FRAME_MS + 1);
-    for (const { params, answer } of asked) {
-      answer(this.startAll(params, now, fires));
+    for (const { params, lag, answer } of this._asked.splice(0)) {
+      const { texts, line } = params;
+      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));
     }
   }
 

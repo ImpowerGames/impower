@@ -96,7 +96,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       mayResize: (elements) => timeline.mayResize(elements),
       resizesOnArrival: (elements) => timeline.resizesOnArrival(elements),
       turnsWords: () => false,
-      storyLag: () => 0,
+      settledStoryLag: () => 0,
       removedIds: () => new Set(),
     },
   );

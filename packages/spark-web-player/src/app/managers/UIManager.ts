@@ -109,6 +109,7 @@ import { answeredInBatch } from "../utils/answeredInBatch";
 import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { remainingMs } from "../utils/remainingMs";
+import { shiftBatch } from "../utils/shiftBatch";
 import { showingMarks } from "../utils/showingMarks";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
@@ -235,7 +236,7 @@ interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-type Waiting = BatchElementsParams & { direct?: DirectOp };
+type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number };
 
 interface StagedSwap {
   owner: UIManager;
@@ -834,6 +835,8 @@ export default class UIManager extends Manager {
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
     outputLatency: () => this.app.audioClock.reading.outputLatency * 1000,
+    paused: () => this._heldAt != null,
+    lag: () => this.lag(),
     displayTime: (time) => this.getDisplayTime(time),
     clockTime: (shown) => this.app.audioClock.toClockTime(shown) - this.app.audioClock.reading.outputLatency * 1000,
     waits: (animation) => this._hold.waits(animation),
@@ -1385,6 +1388,7 @@ export default class UIManager extends Manager {
     this.morphs?.setPaused(false);
     this._speech?.clips?.retime();
     this.resumeMovies();
+    this._wordStarts.resume();
     this.scheduleCommit();
   }
 
@@ -1780,7 +1784,7 @@ export default class UIManager extends Manager {
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;
     this._batchMarks.received(params);
-    this._waitingBatches.push(params);
+    this._waitingBatches.push(Object.assign(params, { lag: this._lag }));
     this.drainWaiting();
   }
 
@@ -2562,7 +2566,7 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected processBatch(params: BatchElementsParams, force = false) {
+  protected processBatch(params: Waiting, force = false) {
     const overlay = this.app.overlay as OverlayWithBatch | undefined;
     const ops = batchOps(params);
     this.findArrivedPictures();
@@ -2573,7 +2577,7 @@ export default class UIManager extends Manager {
       }
     }
     const now = this.documentNow();
-    const lag = this._heldAt != null ? this._lag : this.lag(now);
+    const lag = params.lag ?? this._lag;
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
@@ -2593,7 +2597,7 @@ export default class UIManager extends Manager {
       this._batchMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
-      this.shiftBatch(params, ops, this.lag(now) - lag);
+      shiftBatch(params, ops, this.lag(now) - lag);
       this.applyBatch(params, ops, plan, veil, force || params.swap === true);
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
@@ -3485,7 +3489,7 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
-    this.shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
+    shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
@@ -3511,24 +3515,6 @@ export default class UIManager extends Manager {
         overlay.setAttribute(attribute, mark);
       } else {
         overlay.removeAttribute(attribute);
-      }
-    }
-  }
-
-  protected shiftBatch(params: BatchElementsParams, ops: IMessage[], shift: number) {
-    if (shift === 0 || !Number.isFinite(shift)) {
-      return;
-    }
-    if (params.time != null) {
-      params.time += shift;
-    }
-    for (const op of ops) {
-      const stamped = (op as { params?: { time?: unknown; line?: unknown } }).params;
-      for (const key of ["time", "line"] as const) {
-        const at = stamped?.[key];
-        if (typeof at === "number") {
-          stamped![key] = at + shift;
-        }
       }
     }
   }
@@ -5340,7 +5326,7 @@ export default class UIManager extends Manager {
   ) {
     const latency = this.app.audioClock.reading.outputLatency;
     const audioNow = () => this.app.audioContext?.currentTime ?? 0;
-    const heard: { clip: LiveClip; start: number; end: number }[] = [];
+    const heard: { clip: LiveClip; start: number; end: number; paused: boolean }[] = [];
     const seen = new Set<Promise<unknown>>();
     const update = () => {
       if (this._speech !== speech || this._disposed) {
@@ -5360,7 +5346,7 @@ export default class UIManager extends Manager {
         return;
       }
       seen.add(clip.ended);
-      const span = { clip, start: morphs.now + (clip.startedAt - audioNow()) + latency, end: Infinity };
+      const span = { clip, start: morphs.now + (clip.startedAt - audioNow()) + latency, end: Infinity, paused: this._heldAt != null };
       heard.push(span);
       void clip.ended.then(() => {
         span.end = morphs.now + latency;
@@ -5371,8 +5357,9 @@ export default class UIManager extends Manager {
     speech.clips = {
       retime: () => {
         const now = morphs.now;
-        const pending = heard.filter((span) => span.start > now);
+        const pending = heard.filter((span) => span.paused && span.start > now);
         for (const span of pending) {
+          span.paused = false;
           span.start = now + Math.max(0, span.clip.startedAt - audioNow()) + latency;
         }
         if (pending.length > 0) {

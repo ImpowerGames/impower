@@ -1,3 +1,4 @@
+import AudioPlayer from "../../../../spark-dom/src/classes/AudioPlayer";
 import { boot as bootPage, click, holdLines, loadSave, player, rest, save, step, stepBack } from "./pictureOpacityPage";
 
 export interface Shown {
@@ -31,6 +32,23 @@ let game: any;
 let told: Told[] = [];
 let fault: Fault = {};
 let kept: any[] = [];
+
+const RATE = 8000;
+
+const playerOver = (seconds: number) => {
+  const context = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
+  const sound = context.createBuffer(1, RATE / 10, RATE);
+  sound.getChannelData(0).fill(1);
+  return { context, player: new AudioPlayer(sound, context as unknown as AudioContext) };
+};
+
+let speaker = playerOver(1).player;
+
+const playSounds = (params: { time?: number; updates: { control: string }[] }) => {
+  if (params.updates.some(({ control }) => control === "start")) {
+    speaker.start((params.time ?? performance.now()) / 1000);
+  }
+};
 
 const shownOf = (el: Element): number => {
   let shown = 1;
@@ -89,6 +107,8 @@ const spend = (ms: number) => {
 
 let lateStarts = 0;
 
+let beat: number | undefined;
+
 const holdStartingFrames = () => {
   requestAnimationFrame(holdStartingFrames);
   if (fault.late && player().ui?._unfired) {
@@ -109,15 +129,19 @@ async function boot(source: string, css: string, latency = 0): Promise<void> {
     booting.connect = (to: (message: any) => unknown, ...others: unknown[]) =>
       connect((message: any) => {
         const messages = message?.method === "ui/batch" ? message.params.messages : [message];
+        beat = message?.params?.beat ?? beat;
         for (const { method, params } of messages) {
           told.push({ method, params: structuredClone(params), at: performance.now() });
+          if (method === "audio/batch") {
+            playSounds(params);
+          }
         }
         if (fault.busy && messages.some(({ method }: any) => method === "ui/start-words")) {
           setTimeout(() => spend(fault.busy!), 0);
         }
         if (fault.pause && messages.some(({ method }: any) => method === "ui/start-words")) {
-          player().ui.onPause();
-          setTimeout(() => player().ui.onUnpause(), fault.pause);
+          holdGame(true);
+          setTimeout(() => holdGame(false), fault.pause);
         }
         return to(message);
       }, ...others);
@@ -180,12 +204,27 @@ const places = (selector: string): Place[] =>
 export interface Followed {
   seen: { at: number; places: Place[] }[];
   told: Told[];
+  heard: number[];
   start: number;
 }
+
+const holdGame = (paused: boolean) => {
+  const now = performance.now() / 1000;
+  if (paused) {
+    game.pause();
+    player().ui.onPause();
+    speaker.pause(now);
+  } else {
+    game.unpause();
+    player().ui.onUnpause();
+    speaker.unpause(now);
+  }
+};
 
 async function follow(selector: string, ms: number, pause?: { at: number; ms: number }): Promise<Followed> {
   await rest();
   told = [];
+  speaker = playerOver(1).player;
   click();
   const start = performance.now();
   const seen = [{ at: 0, places: places(selector) }];
@@ -194,12 +233,10 @@ async function follow(selector: string, ms: number, pause?: { at: number; ms: nu
     const at = performance.now() - start;
     if (paused === "no" && at >= pause!.at) {
       paused = "yes";
-      game.pause();
-      player().ui.onPause();
+      holdGame(true);
     } else if (paused === "yes" && at >= pause!.at + pause!.ms) {
       paused = "over";
-      game.unpause();
-      player().ui.onUnpause();
+      holdGame(false);
     }
     if (paused === "yes") {
       await new Promise(requestAnimationFrame);
@@ -208,10 +245,41 @@ async function follow(selector: string, ms: number, pause?: { at: number; ms: nu
     }
     seen.push({ at: performance.now() - start, places: places(selector) });
   }
-  return { seen, told, start };
+  return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start };
 }
 
 const compare = async (selector: string, ms: number): Promise<Place[][]> => (await follow(selector, ms)).seen.map(({ places }) => places);
+
+async function soundsFrom(when: number, pause: { at: number; ms: number }): Promise<number> {
+  const { context, player } = playerOver(3);
+  player.start(when);
+  player.pause(pause.at);
+  player.unpause(pause.at + pause.ms);
+  const samples = (await context.startRendering()).getChannelData(0);
+  return samples.findIndex((sample) => sample > 0) / RATE;
+}
+
+const askAloneWhileGrowing = async (before: string): Promise<void> => {
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  for (const old of [true, false]) {
+    while (see(0, before).old !== old) {
+      await frame();
+    }
+  }
+  const height = () => elements(".box").at(-1)!.getBoundingClientRect().height;
+  let last = height();
+  for (let grown = 0; grown < 3; ) {
+    await frame();
+    const now = height();
+    grown = now - last > 0.05 ? grown + 1 : 0;
+    last = now;
+  }
+  player().ui.onReceiveNotification({
+    jsonrpc: "2.0",
+    method: "ui/batch",
+    params: { beat, messages: [{ jsonrpc: "2.0", id: "alone", method: "ui/start-words", params: { texts: [] } }] },
+  });
+};
 
 async function watch(before: string, ms: number, clicks: readonly number[] = []): Promise<Shown[]> {
   const start = performance.now();
@@ -249,6 +317,8 @@ const text = (): string => letters(".box .dialogue, .box .action").text;
   advance,
   compare,
   follow,
+  soundsFrom,
+  askAloneWhileGrowing,
   breakWith,
   giveBack,
   lateStarts: () => lateStarts,

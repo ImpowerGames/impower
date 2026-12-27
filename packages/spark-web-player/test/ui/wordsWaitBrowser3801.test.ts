@@ -690,14 +690,15 @@ end
     ms: number;
   }
 
-  const follow = (source: string, latency: number, pause?: Pause) =>
+  const follow = (source: string, latency: number, pause?: Pause, fault: Fault = {}, places = ".bubble") =>
     onPage(async (page) => {
       await boot(page, source, latency);
-      return page.evaluate((pause) => (window as any).wordsProbe.follow(".bubble", 2500, pause), pause) as Promise<Followed>;
+      await page.evaluate((fault) => (window as any).wordsProbe.breakWith(fault), fault);
+      return page.evaluate(([places, pause]) => (window as any).wordsProbe.follow(places, 2500, pause), [places, pause] as const) as Promise<Followed>;
     });
 
-  const read = (followed: Followed, latency: number, pause?: Pause) => {
-    const { seen, start } = followed;
+  const read = (followed: Followed, latency: number) => {
+    const { seen } = followed;
     const told = seen.map(({ at, places }, i) => `${i}: ${Math.round(at)} ${places.map(({ words, left, width, shown }) => `${words}@${left.toFixed(1)}+${width.toFixed(1)}*${shown.toFixed(2)}`).join(" ")}`).join(" | ");
     const last = (i: number) => seen[i]?.places.at(-1);
     const old = wholeOf(BEFORE);
@@ -706,8 +707,7 @@ end
     const sounds = followed.told.filter(({ method, params }) => method === "audio/batch" && params.updates.some((update: any) => update.control === "start"));
     expect(sounds, told).toHaveLength(1);
     const appears = seen.findIndex(({ places }) => places.length === 1 && places[0]!.words < old && places[0]!.shown > 0);
-    const paused = pause && sounds[0]!.at - start < pause.at ? pause.ms : 0;
-    return { told, typed, moves, appears, heard: sounds[0]!.params.time + paused + latency - start, at: (i: number) => seen[i]!.at };
+    return { told, typed, moves, appears, heard: followed.heard[0]! + latency, at: (i: number) => seen[i]!.at };
   };
 
   test.each([
@@ -737,7 +737,7 @@ end
     const bubble = 'transition = "opacity 0.5s linear, width 0.2s linear"\n  (@hide) { opacity = 0 }';
     const line = `[[clear phone]] [[show backdrop mia over 0.9s wait]] SAM: ${SHORT}`;
     const pause = { at: 120, ms: 500 };
-    const { told, typed, heard, at } = read(await follow(PHONE({ bubble, line }), latency, pause), latency, pause);
+    const { told, typed, heard, at } = read(await follow(PHONE({ bubble, line }), latency, pause), latency);
     expect(typed, told).toBeGreaterThan(0);
     expect(at(typed), told).toBeGreaterThan(latency + 900 + 500 - 34);
     expect(Math.abs(at(typed) - heard), told).toBeLessThan(34);
@@ -750,11 +750,107 @@ end
     const bubble = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
     const pause = { at: from, ms: 500 };
     const source = PHONE({ thread: 'transition = "layout 0.2s linear"', bubble });
-    const { told, typed, moves, heard, at } = read(await follow(source, 250, pause), 250, pause);
+    const { told, typed, moves, heard, at } = read(await follow(source, 250, pause), 250);
     expect(moves.length, told).toBeGreaterThan(20);
     expect(typed, told).toBeGreaterThan(0);
     expect(Math.abs(at(typed) - at(moves.filter((move) => move < typed).at(-1)!)), told).toBeLessThan(51);
     expect(Math.abs(at(typed) - heard), told).toBeLessThan(34);
+  }, 120_000);
+
+  test("an entry that comes in turn keeps its letters while the game is paused, and types once it has its size", async () => {
+    const bubble = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
+    const source = PHONE({ thread: 'transition = "layout 0.2s linear"', bubble });
+    const { told, typed, moves, heard, at } = read(await follow(source, 0, undefined, { pause: 500 }), 0);
+    expect(moves.length, told).toBeGreaterThan(20);
+    expect(at(moves[0]!), told).toBeGreaterThan(500);
+    expect(at(moves.at(-1)!) - at(moves[0]!), told).toBeGreaterThan(400);
+    expect(typed - moves.at(-1)!, told).toBeGreaterThanOrEqual(0);
+    expect(typed - moves.at(-1)!, told).toBeLessThanOrEqual(2);
+    expect(Math.abs(at(typed) - heard), told).toBeLessThan(34);
+  }, 120_000);
+
+  test.each([
+    ["with no pause", undefined],
+    ["after a pause before the line shows", { at: 100, ms: 500 }],
+  ])("a picture a line shows after its words comes after them, where the page told their start ahead, %s", async (_, pause) => {
+    const source = `define image.mia {
+  src = "https://example.com/mia.png"
+}
+
+override typewriter.dialogue {
+  letter_pause = 0.05
+}
+
+define config.ui {
+  layouts_initial = { "desk" }
+}
+
+layout desk {
+  box { dialogue #clear { text } }
+  backdrop { image }
+}
+
+define style.box {
+  position = "absolute"
+  left = "0"
+  top = "0"
+  width = "300px"
+  height = "100px"
+  transition = "layout 0.2s linear"
+}
+
+define style.dialogue {
+  position = "static"
+  width = "280px"
+  height = "40px"
+}
+
+define style.backdrop {
+  position = "absolute"
+  left = "0"
+  top = "300px"
+  width = "100px"
+  height = "100px"
+}
+
+scene start
+  SAM: ${BEFORE}
+  SAM: ${SHORT} [[show backdrop mia]]
+end
+`;
+    const { seen, told: messages } = await follow(source, 250, pause, {}, ".dialogue, .backdrop .instance");
+    const told = seen.map(({ at, places }, i) => `${i}: ${Math.round(at)} ${places.map(({ words, shown }) => `${words}*${shown.toFixed(1)}`).join(" ")}`).join(" | ");
+    expect(messages.filter(({ method }) => method === "answer").map(({ params }) => params.own), told).toEqual([undefined]);
+    const words = seen.map(({ places }) => Math.max(...places.filter(({ shown }) => shown > 0).map(({ words }) => words)));
+    const typed = words.findIndex((count) => count > 0 && count < wholeOf(SHORT));
+    const whole = words.findIndex((count, i) => i > typed && count === wholeOf(SHORT));
+    const pictured = seen.findIndex(({ places }) => places.at(-1)!.shown > 0 && places.length > 1);
+    expect(typed, told).toBeGreaterThan(0);
+    expect(seen[typed]!.at, told).toBeGreaterThan(250 + (pause?.ms ?? 0));
+    expect(pictured, told).toBeGreaterThanOrEqual(whole);
+    expect(seen[pictured]!.at - seen[whole]!.at, told).toBeLessThan(200);
+  }, 120_000);
+
+  test.each([
+    ["before it starts", 1, 0.2, 0.3, 1.3],
+    ["over the time it was to start", 0.5, 0.2, 0.5, 1],
+    ["once it plays", 0.2, 0.25, 0.5, 0.2],
+  ])("a sound the game pauses %s starts with the letters", async (_, when, at, ms, starts) => {
+    const heard = await onPage((page) => page.evaluate(([when, at, ms]) => (window as any).wordsProbe.soundsFrom(when, { at, ms }), [when, at, ms] as const));
+    expect(heard).toBeCloseTo(starts, 2);
+  }, 120_000);
+
+  test("a question about words on its own leaves a box that is still growing to finish", async () => {
+    const played = await onPage(async (page) => {
+      await boot(page, SOURCE({ line: FADES + LONG }));
+      await page.evaluate(() => (window as any).wordsProbe.breakWith({}));
+      const playing = advance(page, 1000);
+      await page.evaluate((before) => (window as any).wordsProbe.askAloneWhileGrowing(before), BEFORE);
+      return playing;
+    });
+    const told = tell(played);
+    expect(played.told.some(({ method, params }) => method === "answer" && params.own && Object.keys(params.own).length === 0), told).toBe(true);
+    expect(played.seen[resizedAt(played)]!.at - played.seen[changed(played)]!.at, told).toBeGreaterThan(200);
   }, 120_000);
 
   test("a text outside a stream types once, and what the line writes there after its words comes once they have typed", async () => {

@@ -39,6 +39,6 @@ export interface ComposePort {
   mayResize(elements: readonly Element[]): boolean;
   resizesOnArrival(elements: readonly Element[]): boolean;
   turnsWords(): boolean;
-  storyLag(): number;
+  settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
 }

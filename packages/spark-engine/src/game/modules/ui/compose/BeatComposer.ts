@@ -85,7 +85,7 @@ export class BeatComposer {
       mayResize: _port.mayResize,
       resizesOnArrival: _port.resizesOnArrival,
       turnsWords: _port.turnsWords,
-      storyLag: _port.storyLag,
+      settledStoryLag: _port.settledStoryLag,
       removedIds: _port.removedIds,
       inside: _port.inside,
       expect: (request) => _port.wire.expect(request),

@@ -115,6 +115,10 @@ export class BeatMotions {
       : presented.time + (this._port.storyLag() - (presented.lag ?? 0));
   }
 
+  protected lineTime(beat: BeatWait): number {
+    return beat.time + this._port.settledStoryLag() - beat.lag;
+  }
+
   startMotions(beat: BeatWait): void {
     if (this._port.transitionsLayout()) {
       this.ownLayoutMotion(beat, "leave");
@@ -470,7 +474,7 @@ export class BeatMotions {
         this.releaseExits(beat);
         return;
       }
-      this._composer.askEntered(beat, this.replayTime(beat)!);
+      this._composer.askEntered(beat, this.lineTime(beat));
     }
     const { asks } = beat;
     let answers: (AnsweredStarts | undefined)[];
@@ -486,9 +490,9 @@ export class BeatMotions {
   }
 
   protected clockFrom(beat: BeatWait, told: readonly (AnsweredStarts | undefined)[], late: number): LineClock {
-    const lag = this._port.storyLag();
+    const lag = this._port.settledStoryLag();
     const answers = told.map((answer) => answer && laterBy(answer, lag - (answer.lag ?? lag)));
-    const line = Math.max(this.replayTime(beat)!, ...answers.flatMap((answer) => answer?.line ?? []));
+    const line = Math.max(this.lineTime(beat), ...answers.flatMap((answer) => answer?.line ?? []));
     const answered = (byEntry: boolean) => answers.filter((_, i) => Boolean(beat.asks[i]!.entry) === byEntry);
     const opens = answered(false);
     const starts = opens.length === 0 && entersLast(beat) ? {} : latestStarts(opens, late);
