@@ -303,9 +303,7 @@ describe("the checker's own names stay out of what an author reads", () => {
   });
 
   test("the properties a script's type function walks", async () => {
-    const [message, ...more] = await reports(probe("keys<typeof(hero)>", "5", KEYS));
-    expect(more).toEqual([]);
-    expect(namesIn(message)).toEqual(["ann", "greet", "init"]);
+    expect(await reports(probe("keys<typeof(hero)>", "5", KEYS))).toEqual([wrong("5", '"ann" | "greet" | "init"', "number")]);
   });
 
   test("the completions of the kind's names", async () => {
