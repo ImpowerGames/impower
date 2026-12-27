@@ -4,6 +4,7 @@ import {
   placedErrorsOf,
   placeOf,
   programSession,
+  warningsOf,
 } from "./programHarness";
 
 const scene = (...body: string[]) =>
@@ -44,6 +45,7 @@ describe.each(CALLS)("a wrong target in %s is one error on its name (#4498)", (c
     ["a statement", [`& ${call}(-> nowhere)`], "nowhere"],
     ["a dotted name", [`local a = ${call}(-> other.nowhere)`], "other.nowhere"],
     ["a builtin function's name", [`local a = ${call}(-> max)`], "max"],
+    ["a standard function's name", [`local a = ${call}(-> print)`], "print"],
     ["END", [`local a = ${call}(-> END)`], "END"],
     ["DONE", [`local a = ${call}(-> DONE)`], "DONE"],
   ])("%s", (_, body, name) => {
@@ -56,6 +58,18 @@ describe.each(CALLS)("a wrong target in %s is one error on its name (#4498)", (c
     expect(reported(text)).toEqual([
       [nameIn(text, "x"), `\`x\` is a variable, so remove the \`->\` before it: \`${call}(x)\`.`],
     ]);
+  });
+
+  test.each([
+    ["a builtin global", [`local a = ${call}(-> game)`]],
+    ["a local named as a builtin global", ["local game = -> start", `local a = ${call}(-> game)`]],
+  ])("an arrow before %s", (_, body) => {
+    const text = scene(...body);
+    const { program } = compileScript(text);
+    expect(placedErrorsOf(program)).toEqual([
+      [nameIn(text, "game"), `\`game\` is a variable, so remove the \`->\` before it: \`${call}(game)\`.`],
+    ]);
+    expect(warningsOf(program).filter(([, message]) => message.includes("this divert"))).toEqual([]);
   });
 
   test("each of two calls on one line", () => {
@@ -99,7 +113,9 @@ describe.each(CALLS)("a wrong target in %s is one error on its name (#4498)", (c
     const good = session.text;
     const steps: [string, string, number][] = [
       ["(-> other)", "(-> nowhere)", 1],
-      ["(-> nowhere)", "(-> other)", 0],
+      ["(-> nowhere)", "(-> print)", 1],
+      ["(-> print)", "(-> game)", 1],
+      ["(-> game)", "(-> other)", 0],
       ["scene other", "scene gone", 1],
       ["scene gone", "scene other", 0],
       ["scene start\n", "scene start\n  local x = -> start\n", 0],
