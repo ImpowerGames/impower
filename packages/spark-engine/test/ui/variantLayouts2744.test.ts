@@ -283,12 +283,12 @@ end
 describe("a variant element in a screen's body or a component picks its layout (I-2744)", () => {
   test("a [receive] line opens the layout whose screen holds a receive dialogue element", async () => {
     const h = await play(`${DEFS}
-screen inbox {
+layout inbox {
   dialogue #variant=receive { text }
-  slot
+  slot { phone }
 }
 
-layout phone in inbox {
+layout phone {
   decoration
 }
 
@@ -297,7 +297,7 @@ scene start
 end
 `);
     expect(shown(h)).toBe("hello");
-    expect(mounted(h)).toEqual(["phone"]);
+    expect(mounted(h)).toEqual(["inbox", "phone"]);
     const receive = created(h, "dialogue").find(
       (params) => params.attributes?.["data-variant"] === "receive",
     );

@@ -5,10 +5,10 @@ import { type SyntaxNode } from "@lezer/common";
 import { DocumentHighlight, DocumentHighlightKind, Location, type Range } from "vscode-languageserver";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { referenceBindings } from "../annotations/referenceBindings";
-import { resolveDivertPath } from "../annotations/resolveDivertPath";
-import { resolveSymbolId } from "../annotations/resolveSymbolId";
+import { referenceIds } from "../annotations/referenceIds";
+import { walkReferences } from "../annotations/walkReferences";
 import { getFileSymbol } from "./getFileSymbol";
-import { linkedTypes, walkReferences } from "./getReferences";
+import { linkedTypes } from "./getReferences";
 import { getScriptReferences, type ScriptReference } from "./getScriptReferences";
 
 export type AssetUseRole = "backdrop" | "portrait" | "sound" | "music" | "font" | "define" | "other";
@@ -217,13 +217,14 @@ export const getAssetUses = (
     return result;
   }
   const bindingAt = referenceBindings(workspace);
+  const idsOf = referenceIds(workspace, program);
   for (const scriptUri of workspace.uris()) {
     const document = workspace.document(scriptUri);
     if (!document) {
       continue;
     }
     const found = new Map<string, Set<number>>();
-    walkReferences(workspace, scriptUri, (r, scopePath) => {
+    walkReferences(workspace, scriptUri, (r, flowPath) => {
       const reference = r.value?.type;
       if (!reference) {
         return;
@@ -254,12 +255,7 @@ export const getAssetUses = (
           role: roleOf(workspace, program, scriptUri, r.from, target.type),
         });
       };
-      for (const refId of reference.symbolIds ?? []) {
-        const resolved = resolveSymbolId(refId, reference, scopePath, program, workspace.compilerConfig);
-        const id = resolved && reference.usage === "divert" ? resolveDivertPath(resolved, scopePath) : resolved;
-        if (!id) {
-          continue;
-        }
+      for (const id of idsOf(reference.symbolIds, reference, flowPath)) {
         for (const maps of reference.declaration ? [own] : [own, composed]) {
           if (reference.linkable && !reference.declaration) {
             for (const target of maps.linked.get(id)?.values() ?? []) {

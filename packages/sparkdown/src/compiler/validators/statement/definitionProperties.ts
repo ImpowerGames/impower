@@ -97,6 +97,9 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
   },
 };
 
+const tablesAround = (value: ConfigValue, tables: readonly string[], key: string): readonly string[] =>
+  value.kind === "table" && value.form === "table" ? [...tables, key] : tables;
+
 function checkLevel(
   definition: CheckedDefinition,
   fields: readonly ConfigField[],
@@ -108,7 +111,8 @@ function checkLevel(
   const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
   for (const field of fields) {
     if (field.kind === "item") {
-      checkValue(definition, field.value, [...path, "0"], tables.length > 0 ? [...tables, LIST_ITEM] : tables);
+      const key = field.number === undefined ? LIST_ITEM : `[${field.number}]`;
+      checkValue(definition, field.value, [...path, "0"], tablesAround(field.value, tables, key));
     } else if (!ignoresKeys && !field.key.startsWith("$")) {
       checkField(definition, field, known, path, tables);
     }
@@ -136,8 +140,7 @@ function checkField(
   if (field.kind === "field") {
     checkNil(definition, field, property, [...path, field.key]);
     if (!isKnown) return;
-    const inline = field.value.kind === "table" && field.value.form === "table";
-    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, luauKeyText(field.key)] : tables);
+    checkValue(definition, field.value, [...path, field.key], tablesAround(field.value, tables, luauKeyText(field.key)));
   }
 }
 

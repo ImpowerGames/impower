@@ -54,17 +54,18 @@ describe("an open inside a screen is a barrier across DIFFERENT layout names", (
     }
   }
 }
-screen box {
+layout box {
+  slot { hud | menu }
 }
-layout hud in box {
+layout hud {
   text "HUD"
 }
-layout menu in box {
+layout menu {
   text "Menu"
 }
 
 scene start
-  [[open hud using fade over 0.5s]] [[open box to menu]]
+  [[open box to hud using fade over 0.5s]] [[open box to menu]]
   Hello.
 end
 `;

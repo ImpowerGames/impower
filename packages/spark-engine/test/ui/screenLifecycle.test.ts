@@ -205,23 +205,25 @@ layout main {
     }
   }
 }
-screen overlay {
+layout overlay {
+  slot { hud }
 }
-screen menu {
+layout menu {
+  slot { pause | settings }
 }
-layout hud in overlay {
+layout hud {
   text "HP: {hp}"
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
 scene start
-  [[open hud]]
-  [[open pause]]
+  [[open overlay to hud]]
+  [[open menu to pause]]
   Hello.
   [[open menu to settings]]
   Bye.
@@ -387,7 +389,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
   test("UNCONNECTED route simulation records the open-set (real production scrub path)", async () => {
     const h1 = createHarness(NAV_SOURCE, 0, { connect: false });
     const g1: any = h1.game;
-    g1.setStartFrom({ file: MAIN_URI, line: 27 });
+    g1.setStartFrom({ file: MAIN_URI, line: 29 });
     g1.simulate();
     expect(g1.module.ui._reactive).toBe(false);
     expect(g1.module.ui._state.layout).toEqual([
@@ -406,7 +408,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     const ui2: any = h2.game.module.ui;
     expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
-    await h2.preview(27);
+    await h2.preview(29);
     await flushMicrotasks(10);
     expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/settings")).toBe(true);

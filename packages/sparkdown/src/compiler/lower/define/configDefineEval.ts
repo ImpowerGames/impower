@@ -88,7 +88,7 @@ export type ConfigField =
       lineBelow?: number;
       value: ConfigValue;
     }
-  | { kind: "item"; line: SourceSpan; value: ConfigValue; misread?: true }
+  | { kind: "item"; line: SourceSpan; value: ConfigValue; misread?: true; number?: number }
   | {
       kind: "pending";
       key: string;

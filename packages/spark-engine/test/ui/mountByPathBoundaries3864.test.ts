@@ -20,6 +20,21 @@ const OWN = `layout menu {
 }
 `;
 
+const LISTED_MENU = `layout menu {
+  panel { slot { pause | settings } }
+}
+`;
+
+const LISTED_PAUSE = `layout pause {
+  text "Pause"
+}
+`;
+
+const LISTED_SETTINGS = `layout settings {
+  text "Settings"
+}
+`;
+
 describe("a layout that has the name of a screen (I-3864)", () => {
   test("opens beside a layout in that screen", async () => {
     const h = await start(MENU + OWN + PAUSE + scene("[[open pause]] One.", "[[open menu]] Two."));
@@ -191,38 +206,42 @@ describe("a built-in display in a screen with no block of its own (I-3864)", () 
 
 describe("a layout that an edit removes while it waits on its fonts (I-3864)", () => {
   test("is not opened, and the open ends without an error", async () => {
-    const h = await connected(MENU + PAUSE + scene("Hi."));
+    const h = await connected(LISTED_MENU + LISTED_PAUSE + LISTED_SETTINGS + scene("Hi."));
     const released = vi.spyOn(h.game.module.assets!, "releaseLayout");
     const ready = waitingFor(h, "pause");
-    const opening = ui(h).applyLayoutInstructions([open("pause")], true);
+    const opening = ui(h).applyLayoutInstructions([open("menu", "pause")], true);
     await flushMicrotasks(5);
-    const { program, errors } = compileUI(MENU + scene("Hi."));
+    const { program, errors } = compileUI(LISTED_SETTINGS + scene("Hi."));
     expect(errors).toEqual([]);
     h.game.updateProgram(program as never);
     await ready("pause");
     await expect(opening).resolves.toBeUndefined();
-    expect([keys(h), frames(h)]).toEqual([[], []]);
-    expect(released.mock.calls).toEqual([["menu/pause"]]);
+    expect(keys(h)).toEqual([]);
+    expect(released.mock.calls).toEqual([["menu"], ["menu/pause"]]);
   });
 });
 
 describe("a checkpoint that names a layout the script no longer has (I-3864)", () => {
   test.each([
-    ["", ""],
-    [" and a layout has the screen's name", OWN],
-  ])("restores the rest when it was in a screen%s", async (_, more) => {
-    const saved = (await start(MENU + PAUSE + scene("[[open pause]] Hello."))).game.save();
-    const h = await connected(MENU + more + scene("Hello."), { beforeConnect: (game) => game.load(saved) });
-    expect(keys(h)).toEqual([]);
-    expect(frames(h)).toEqual([]);
-    expect([...ui(h)._mountedLayouts.keys()]).toEqual(["main", "textbox", "textbox/action"]);
+    ["", LISTED_SETTINGS, []],
+    [" and a layout has the screen's name", OWN, ["menu"]],
+  ])("restores the rest when it was in a screen%s", async (_, left, shown) => {
+    const saved = (
+      await start(LISTED_MENU + LISTED_PAUSE + LISTED_SETTINGS + scene("[[open menu to pause]] Hello."))
+    ).game.save();
+    const h = await connected(left + scene("Hello."), { beforeConnect: (game) => game.load(saved) });
+    expect(keys(h)).toEqual(shown);
+    expect([...ui(h)._mountedLayouts.keys()].sort()).toEqual(["main", ...shown, "textbox", "textbox/action"]);
   });
 });
 
 describe("a slot inside a layout that joins a screen (I-3864)", () => {
   test("starts a layout afresh when one line turns the slot away from it and back", async () => {
     const h = await start(
-      `${MENU}layout settings in menu {
+      `layout menu {
+  panel { slot { settings } }
+}
+layout settings {
   tabs { slot { sound | keys } }
 }
 layout sound {
