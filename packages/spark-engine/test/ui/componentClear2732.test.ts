@@ -17,7 +17,11 @@ component banner {
   frame { ${tag}${mark} { ${leaf} } }
 }
 
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     action #clear { text }
 ${Array.from({ length: uses }, () => "    banner()").join("\n")}
@@ -112,7 +116,11 @@ component banner {
   frame { crest() }
 }
 
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     action #clear { text }
     banner()

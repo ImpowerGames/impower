@@ -259,7 +259,7 @@ export class LayoutNavigator {
       this._port.toggle(name, false);
       return;
     }
-    this.cancel([...this._pending].filter(({ path }) => leafOf(this._tree.unitOf(path)) === name));
+    this.cancel([...this._pending].filter(({ path }) => this._tree.unitName(path) === name));
     this.finishAtOnce(this.leavingNamed(name), move);
     await Promise.all(this.unitsNamed(name).map((showing) => this.close(showing, move)));
   }
@@ -323,7 +323,7 @@ export class LayoutNavigator {
     const past = this.untilPast();
     const segments: LayoutStep[][] = [[]];
     for (const step of steps) {
-      if (opensInside(step.e)) {
+      if (opensInside(step.e) && !step.e.auto) {
         segments.push([step], []);
       } else {
         segments[segments.length - 1]!.push(step);
@@ -334,7 +334,7 @@ export class LayoutNavigator {
         return;
       }
       const [first] = segment;
-      if (first && opensInside(first.e)) {
+      if (first && opensInside(first.e) && !first.e.auto) {
         await this.take(first, instant);
       } else if (first) {
         await this.takeTogether(segment, instant, past);
@@ -407,6 +407,9 @@ export class LayoutNavigator {
     }
     const { closing, pending, leaving } = this.replacedBy(step);
     this.finishAtOnce(leaving, move);
+    if (path) {
+      this.dropPassed(path);
+    }
     if (path && !inside && closing.length === 0 && pending.length === 0) {
       return this.open(path, move);
     }
@@ -414,7 +417,7 @@ export class LayoutNavigator {
       this.cancel(pending);
       await Promise.all([
         ...closing.map((showing) => this.close(showing, move)),
-        ...(path ? [this.open(path, inside ? { ...move, routed: false } : move)] : []),
+        ...(path ? [this.open(path, move)] : []),
       ]);
     });
   }
@@ -428,7 +431,7 @@ export class LayoutNavigator {
 
   protected stepsOf(instructions: readonly LayoutInstruction[]): LayoutStep[] {
     let open = this._port.open();
-    return instructions.map((e) => {
+    return instructions.map((e): LayoutStep => {
       open = nextOpenLayouts(open, e, this._tree);
       if (e.control !== LayoutVerb.open) {
         return { e, path: undefined };
@@ -493,7 +496,7 @@ export class LayoutNavigator {
         ? this.inFrameOf(e.name)
         : {
             closing: this.unitsNamed(e.name).filter((showing) => this.shown(showing)),
-            pending: [...this._pending].filter((open) => leafOf(this._tree.unitOf(open.path)) === e.name),
+            pending: [...this._pending].filter((open) => this._tree.unitName(open.path) === e.name),
           };
       return { closing: leaving.closing, changes: changed(leaving) };
     }
@@ -697,6 +700,14 @@ export class LayoutNavigator {
 
   protected aheadTops(): MountedLayout[] {
     return this._mounted.ahead().filter(({ parent }) => !parent?.ahead);
+  }
+
+  protected dropPassed(path: LayoutPath): void {
+    const kept = new Set([...this._tree.keysOf(path), ...this.wantedKeys()]);
+    this._mounted
+      .ahead()
+      .filter(({ key, path: at, parent }) => this._tree.sameUnit(at, path) && !kept.has(key) && (!parent?.ahead || kept.has(parent.key)))
+      .forEach((showing) => this.discard(showing));
   }
 
   protected discard(showing: MountedLayout): void {

@@ -800,9 +800,6 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screentextbox {
-  z-index: -1;
-}
 spark-web-player #game .layoutdialogue {
   position: static;
 }
@@ -3855,9 +3852,6 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screentextbox {
-  z-index: -1;
-}
 spark-web-player #game .layoutdialogue {
   position: static;
 }
@@ -6875,9 +6869,6 @@ spark-web-player #game .stage {
   z-index: -2;
   display: flex;
   flex-direction: column;
-}
-spark-web-player #game .screentextbox {
-  z-index: -1;
 }
 spark-web-player #game .layoutdialogue {
   position: static;
@@ -10015,9 +10006,6 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screentextbox {
-  z-index: -1;
-}
 spark-web-player #game .layoutdialogue {
   position: static;
 }
@@ -13017,9 +13005,6 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screentextbox {
-  z-index: -1;
-}
 spark-web-player #game .layoutdialogue {
   position: static;
 }
@@ -15244,7 +15229,7 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
               ],
-              "class": "screentextbox",
+              "class": "layouttextbox",
               "tag": "div",
             },
           ],
@@ -16059,9 +16044,6 @@ spark-web-player #game .stage {
   z-index: -2;
   display: flex;
   flex-direction: column;
-}
-spark-web-player #game .screentextbox {
-  z-index: -1;
 }
 spark-web-player #game .layoutdialogue {
   position: static;
@@ -18991,9 +18973,6 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screentextbox {
-  z-index: -1;
-}
 spark-web-player #game .layoutdialogue {
   position: static;
 }
@@ -21326,7 +21305,7 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
               ],
-              "class": "screentextbox",
+              "class": "layouttextbox",
               "tag": "div",
             },
             {
@@ -22266,9 +22245,6 @@ spark-web-player #game .stage {
   z-index: -2;
   display: flex;
   flex-direction: column;
-}
-spark-web-player #game .screentextbox {
-  z-index: -1;
 }
 spark-web-player #game .layoutdialogue {
   position: static;
@@ -24602,7 +24578,7 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
               ],
-              "class": "screentextbox",
+              "class": "layouttextbox",
               "tag": "div",
             },
             {
@@ -25542,9 +25518,6 @@ spark-web-player #game .stage {
   z-index: -2;
   display: flex;
   flex-direction: column;
-}
-spark-web-player #game .screentextbox {
-  z-index: -1;
 }
 spark-web-player #game .layoutdialogue {
   position: static;
@@ -27878,7 +27851,7 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
               ],
-              "class": "screentextbox",
+              "class": "layouttextbox",
               "tag": "div",
             },
             {
@@ -28818,9 +28791,6 @@ spark-web-player #game .stage {
   z-index: -2;
   display: flex;
   flex-direction: column;
-}
-spark-web-player #game .screentextbox {
-  z-index: -1;
 }
 spark-web-player #game .layoutdialogue {
   position: static;
@@ -31154,7 +31124,7 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
               ],
-              "class": "screentextbox",
+              "class": "layouttextbox",
               "tag": "div",
             },
             {
@@ -32094,9 +32064,6 @@ spark-web-player #game .stage {
   z-index: -2;
   display: flex;
   flex-direction: column;
-}
-spark-web-player #game .screentextbox {
-  z-index: -1;
 }
 spark-web-player #game .layoutdialogue {
   position: static;
@@ -34437,7 +34404,7 @@ spark-web-player #game [data-layout-root=fill] {
                   "tag": "div",
                 },
               ],
-              "class": "screentextbox",
+              "class": "layouttextbox",
               "tag": "div",
             },
             {

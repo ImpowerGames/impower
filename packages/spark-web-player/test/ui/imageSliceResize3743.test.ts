@@ -232,14 +232,14 @@ describe("image_slice vector resize and active morph playback (#3743)", () => {
   });
 
   test("active SVG morph on an image_slice vector element keeps painting advancing morph poses during continuous resize and re-bakes cleanly after settle", async () => {
-    const source = `screen textbox {
+    const source = `replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
@@ -451,14 +451,14 @@ end
   });
 
   test("unfinished fallback PoseSet stays showing and unreleased when settle plans a new PoseSet after an intermediate still raster lands", async () => {
-    const source = `screen textbox {
+    const source = `replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
@@ -587,14 +587,14 @@ end
   });
 
   test("shownSource and poseRequest preserve slice metadata on DepartureSource for sliced stills and morph poses", async () => {
-    const source = `screen textbox {
+    const source = `replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

@@ -152,6 +152,8 @@ const sharedPicture = (folder: string) => {
   return { uri, type: "image", name: "shared3386", ext: "png", src: uri, version: 1 };
 };
 
+const PAGES = "layout pages {\n  slot { cover }\n}\nlayout cover {\n  text \"Cover\"\n}";
+
 const fixtureFiles = () => [
   ...[...buildPreviewFixture().files].map(([path, text]) => {
     const leaf = path.slice(path.lastIndexOf("/") + 1);
@@ -161,6 +163,7 @@ const fixtureFiles = () => [
       ? { uri: `${ROOT}${path}`, type: "image", name, ext, src: `/src/${path}`, data: text, version: 1 }
       : { uri: `${ROOT}${path}`, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
   }),
+  { uri: `${ROOT}scripts/pages.sd`, type: "script", name: "pages", ext: "sd", text: PAGES, version: 1, languageId: "sparkdown" },
   sharedPicture("one"),
   sharedPicture("two"),
 ];

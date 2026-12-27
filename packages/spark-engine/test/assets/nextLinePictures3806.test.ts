@@ -354,7 +354,7 @@ end
 describe("a picture a style changes is listed with its change (#3806)", () => {
   const BOX = [image("ui_box", looks("shape", "dialogue", "action")), image("iris")];
   const story = (layout: string, start = "") => `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.iris {
@@ -374,9 +374,9 @@ ${start}  Line zero.
   The door opens.
 end
 `;
-  const textbox = (boxes: string) => `screen textbox {
+  const textbox = (boxes: string) => `replace layout textbox {
   textbox {
-${boxes}    slot
+${boxes}    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }`;
   const holder = (kind: string, template: string, held: string) => `layout feed {

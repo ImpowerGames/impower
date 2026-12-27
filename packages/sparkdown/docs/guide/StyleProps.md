@@ -71,7 +71,7 @@ override style.speakerinfo {
 
 What you leave out keeps its built-in value. To give a state a look of its own, write that state: `(@hovered) { background_color = "navy" }`.
 
-A layout's or a screen's own box covers the whole stage, or fills its slot when it is in a screen. Its place can be changed the same way, with a style of the layout's name:
+A layout's own box covers the whole stage, or fills the `slot` when it shows inside another layout. Its place can be changed the same way, with a style of the layout's name:
 
 ```sparkdown
 define style.inventory {
@@ -598,10 +598,10 @@ A background is drawn still, and takes no options. To choose a layered picture's
 `image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
