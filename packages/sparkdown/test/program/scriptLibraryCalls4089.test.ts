@@ -176,6 +176,22 @@ describe("a `count` call with a divert target when the script has a `count` of i
 
   shows([
     ["calls the builtins until the assignment runs", ["scene start", "C {count.visits(-> start)} {count.visited(-> start)}.", `& count = ${COUNT}`, "C {count.visits(-> start)} {count.visited(-> start)}.", "end"], [], ["C 1 true.", "C V function D function."]],
+    [
+      "calls what the name held before an argument that replaces the library",
+      [
+        "function place()",
+        `  count = ${COUNT}`,
+        "  return -> start",
+        "end",
+        "scene start",
+        "  C {count.visits(place())} {count.visits(-> start)}.",
+        '  & count = { visits = function() return "first" end }',
+        "  C {count.visits(place())} {count.visits(-> start)}.",
+        "end",
+      ],
+      [],
+      ["C 1 V function.", "C first V function."],
+    ],
     ["calls the local a picked choice declares", chosen, [0], OWN_COUNTS],
     ["calls the builtins when another choice is picked", chosen, [1], ["B.", "A 1.", "B 1.", "C 1.", "D true false."]],
     [

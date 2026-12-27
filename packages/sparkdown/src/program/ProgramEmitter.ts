@@ -25,6 +25,7 @@ export interface ProgramEmitter {
   tag(tag: CompiledTag): number;
   directive(directive: CompiledDirective): number;
   variable(name: string): number;
+  temporary(): number;
   recordRead(value: string): void;
   recordResolution(value: string): void;
   fact(symbol: number, name: string): string;

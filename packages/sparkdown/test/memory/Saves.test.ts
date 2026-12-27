@@ -51,7 +51,42 @@ const WRAP = lines("store k = 0", "", "scene start", "  Intro.", "  W1.", "  W2.
 
 const OTHER = lines("scene start", "  -> other", "end", "", "scene other", "  L1.", "  L2.", "  L3.", "end");
 
+const CALLED = lines(
+  "store f = nil",
+  "store t = {}",
+  "store got = nil",
+  "",
+  "function replace()",
+  '  f = function(x) return "new" .. x end',
+  "  t = { f = f }",
+  '  display("Replaced.")',
+  "  return 1",
+  "end",
+  "",
+  "scene start",
+  '  & f = function(x) return "old" .. x end',
+  "  & t = { f = f }",
+  "  Before.",
+  "  & got = f(replace()) .. t.f(2)",
+  "  Got {got}.",
+  '  & t = { f = function(x) return "held" .. x end }',
+  "  & got = t.f(replace()) .. f(2)",
+  "  Got {got}.",
+  "end",
+);
+
 describe("a save written and loaded into the same program", () => {
+  test("written while a call's argument runs, keeps the function the call read before it", (context) => {
+    const story = memoryStory(CALLED, context);
+    expect([runText(story), runText(story)]).toEqual(["Before.", "Replaced."]);
+    story.perform({ op: "toSave", gameVersion: "", as: "in-variable-call" });
+    expect(story.perform({ op: "loadSave", save: "in-variable-call" })).toMatchObject({ ok: true, report: { exact: true, warnings: [] } });
+    expect([runText(story), runText(story)]).toEqual(["Got old1new2.", "Replaced."]);
+    story.perform({ op: "toSave", gameVersion: "", as: "in-field-call" });
+    expect(story.perform({ op: "loadSave", save: "in-field-call" })).toMatchObject({ ok: true, report: { exact: true, warnings: [] } });
+    expect(playOn(story).beats).toEqual(["Got held1new2."]);
+  });
+
   test("continues to the beats and state the story had when it was written", (context) => {
     const story = memoryStory(COUNTED(false), context);
     expect([runText(story), runText(story)]).toEqual(["One 0.", "Two 1 10."]);
