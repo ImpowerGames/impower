@@ -71,7 +71,7 @@ describe("editor completion and hover for image_slice (#3734)", () => {
     expect(docText(layoutItem)).toContain("`image_slice` 9-slices");
     expect(docText(layoutItem)).toContain('#image_slice="13.5 0 6.5 0"');
 
-    const inScreen = completeAt(`screen textbox {\n  box #image_s@0 { image }\n}\n`, "#");
+    const inScreen = completeAt(`screen menu {\n  box #image_s@0 { image }\n}\n`, "#");
     expect(inScreen.map((c) => String(c.label))).toContain("image_slice");
   });
 

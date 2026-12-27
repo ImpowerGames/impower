@@ -22,6 +22,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position } from "vscode-languageserver";
+import { kindLayoutText } from "./kindLayoutHelp";
 
 const HEADER = new RegExp(
   String.raw`^[ \t]*(${AMEND_KEYWORDS.join("|")})[ \t]+([\w-]*)(?:([.]|[ \t]+)([\w@-]*))?$`,
@@ -194,8 +195,9 @@ export const getAmendHover = (
   if (!name || !entry || isTreeEntry(kind || name, entry) !== (keyword !== "") || (mode === "override" ? keyword : !kind)) return null;
   const runtime = getContextEntry(program?.runtimeLines, kind || name, kind ? name : KIND_DEFAULTS);
   const target = keyword ? `${keyword} ${name}` : kind ? `${kind}.${name}` : name;
+  const opens = keyword === "layout" && part.name === "LuauDefineName" ? kindLayoutText(program, name) : undefined;
   const lines = keyword
-    ? [replacedTree(target)]
+    ? [replacedTree(target), ...(opens ? ["", opens] : [])]
     : [amendedDefinition(mode, target, !kind), ...currentValues(target, entry, runtime)];
   return {
     contents: { kind: MarkupKind.Markdown, value: lines.join("\n") },

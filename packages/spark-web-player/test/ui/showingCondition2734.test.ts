@@ -210,7 +210,7 @@ const SOURCE = `define character.HERO {
 }
 
 define config.ui {
-  layouts_initial = { "textbox", "hud" }
+  layouts_initial = { "hud" }
 }
 
 layout hud {

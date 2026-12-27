@@ -71,7 +71,7 @@ function editOnce(before: string, at: number, remove: number, insert: string) {
     });
     const after = before.slice(0, at) + insert + before.slice(at + remove);
     const incremental = c.compile().program;
-    const untouched = untouchedChunks(c.compiler, at, at + insert.length, keysBefore);
+    const untouched = untouchedChunks(c.compiler, { offset: at, end: at + remove, insert }, keysBefore);
     const reemitted = untouched.filter((chunk) => !held.has(chunk)).length;
     const own = new Set(untouched);
     const moved = programStatements(c.compiler)

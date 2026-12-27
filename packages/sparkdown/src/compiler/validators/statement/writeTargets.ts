@@ -2,6 +2,7 @@ import { readStoryTag } from "../../../display/storyTags";
 import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
+import { lineTargetKey } from "../inputTables";
 import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
 import { LINE_LAYOUT_HOLDS_ELEMENT, TEXT_FALLBACK } from "../tables/layoutTrees";
 
@@ -199,7 +200,10 @@ export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
     const text = node.text();
     const written = text.trim();
     const target = written.split("#")[0] ?? "";
-    if (target) emit(target, true);
+    if (target) {
+      emit(target, true);
+      emit(lineTargetKey(target), true);
+    }
     if (!target || read.get(ELEMENT_NAMED, target)) return [];
     const from = node.from + text.indexOf(written);
     return [

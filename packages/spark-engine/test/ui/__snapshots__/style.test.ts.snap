@@ -3229,11 +3229,6 @@ exports[`style > style + variables construction stream 1`] = `
             "inset": "0",
             "position": "absolute",
           },
-          "screentextbox": {
-            "$name": "screentextbox",
-            "$type": "style",
-            "z_index": "-1",
-          },
           "scroller": {
             "$name": "scroller",
             "$type": "style",

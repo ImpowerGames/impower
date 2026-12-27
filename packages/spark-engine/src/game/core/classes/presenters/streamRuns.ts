@@ -230,7 +230,7 @@ function runLines(game: GameStage, beats: readonly Instructions[]): (index: numb
       const own = layoutEvents(routed);
       const after = prior ? [...prior, ...own] : own;
       const { ui } = game.module;
-      const open = showsWords(game, routed) ? ui.showingsAfter(after) : [];
+      const open = showsWords(game, routed) ? ui.lineShowingsAfter(after) : [];
       lines.push({ routed, own, after, open, closed: ui.showingsClosedBy(own, prior) });
     }
     return lines[index]!;

@@ -125,7 +125,7 @@ describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
   name = "MC"
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakerinfo {
     speakername #clear { text }
     speakerparen #clear { text }

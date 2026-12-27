@@ -3656,11 +3656,6 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "inset": "0",
                   "position": "absolute",
                 },
-                "screentextbox": {
-                  "$name": "screentextbox",
-                  "$type": "style",
-                  "z_index": "-1",
-                },
                 "scroller": {
                   "$name": "scroller",
                   "$type": "style",

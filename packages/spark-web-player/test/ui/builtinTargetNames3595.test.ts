@@ -33,7 +33,7 @@ describe("builtin display target, typewriter, cutscene and layout sub-style name
     coordinator.onUpdate({ deltaMS: 0 } as Clock);
     await flushMicrotasks(30);
 
-    expect(h.overlay.querySelector(".screentextbox")).not.toBeNull();
+    expect(h.overlay.querySelector(".layouttextbox")).not.toBeNull();
     expect(h.overlay.querySelector(".textboxbackground")).not.toBeNull();
     expect(h.overlay.querySelector(".textboxcontent")).not.toBeNull();
     expect(h.overlay.querySelector(".layoutdialogue")).not.toBeNull();
