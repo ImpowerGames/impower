@@ -11,9 +11,9 @@ import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/syntax/declarati
 import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 
-const PREAMBLE_THEN =
-  "  if true then\n    * [B]\n    label mid\n    * [C]\n  end\n";
-const PREAMBLE_THEN_CONSTRUCT = "a label between choices an if gates";
+const LOOP_BREAK_IN_OPTION =
+  "  for i = 1, 2 do\n    * [B]\n      break\n  end\n";
+const LOOP_BREAK_CONSTRUCT = "a break or continue inside a choice's body";
 const indent = (text: string) =>
   text
     .split("\n")
@@ -314,11 +314,11 @@ describe("a construct the program cannot build", () => {
 
   it("is reported in a scene at the line of its statement", () => {
     const { program } = compileScript(
-      `scene MAIN\n  One.\n  choose\n${indent(PREAMBLE_THEN)}    + [A]\n      Took A.\n  end\nend\n`,
+      `scene MAIN\n  One.\n  choose\n${indent(LOOP_BREAK_IN_OPTION)}    + [A]\n      Took A.\n  end\nend\n`,
       {},
     );
     expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program)).toContainEqual([2, unsupportedConstructMessage(PREAMBLE_THEN_CONSTRUCT)]);
+    expect(errorsOf(program)).toContainEqual([2, unsupportedConstructMessage(LOOP_BREAK_CONSTRUCT)]);
   });
 
 });

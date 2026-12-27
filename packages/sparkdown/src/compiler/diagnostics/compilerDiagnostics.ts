@@ -12,6 +12,9 @@ export const START_SCENE_PARAMETERS_MESSAGE =
 export const CHOICE_OUTSIDE_CHOOSE_MESSAGE =
   "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.";
 
+export const labelBetweenOptionsMessage = (name: string): string =>
+  `Inside a block of a \`choose\`, a label can't stand between two options at their own level. To name the option above it, indent \`label ${name}\` further than that option.`;
+
 export const quotePathMessage = (operand: string): string =>
   `Quote a path: run "${operand}"`;
 

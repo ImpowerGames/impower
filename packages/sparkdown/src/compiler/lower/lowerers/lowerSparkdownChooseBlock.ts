@@ -23,9 +23,13 @@ import {
   type BodyShape,
 } from "../memo/statementShape";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { statementSource } from "../weave/debugMetadata";
+import { labelBetweenOptionsMessage } from "../../diagnostics/compilerDiagnostics";
+import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import {
   chooseOptions,
   holdsOption,
+  labelsBeforeNextBlockOption,
   optionBodyEnd,
 } from "../../syntax/alternators";
 
@@ -119,7 +123,6 @@ function lowerChooseChildStatement(
         items,
         state.spanHoldsOption,
         (obj) => obj instanceof Choice,
-        (obj) => obj instanceof Gather,
       );
     }
   } finally {
@@ -131,6 +134,43 @@ function lowerChooseChildStatement(
     if (state.currentChoice) state.currentChoice.innerContent.AddContent(item);
     else state.weaveContent.push(item);
   }
+}
+
+function lineStartBefore(node: SyntaxNode, ctx: LowerContext): string {
+  const text = ctx.read(node.from, node.to);
+  const at = node.from + text.length - text.trimStart().length;
+  return ctx.read(at - ctx.characterNumber(at), at);
+}
+
+function standsAtOptionLevel(
+  label: SyntaxNode,
+  option: SyntaxNode,
+  ctx: LowerContext,
+): boolean {
+  const indent = lineStartBefore(label, ctx);
+  // value-level: the isolated text before an option on its line, where an arm's `|` takes a column
+  const optionIndent = lineStartBefore(option, ctx).replace(/\S/g, " ");
+  return !indent.trim() && optionIndent.startsWith(indent);
+}
+
+function reportLabelsBetweenOptions(
+  options: ChooseOptions,
+  ctx: LowerContext,
+): InkDiagnostic[] {
+  return options
+    .flatMap((option) =>
+      labelsBeforeNextBlockOption(option).filter((label) =>
+        standsAtOptionLevel(label, option, ctx),
+      ),
+    )
+    .map((label) => {
+      const name = getDescendent("LabelDeclarationName", label);
+      return {
+        message: labelBetweenOptionsMessage(name ? ctx.read(name.from, name.to) : ""),
+        severity: ErrorType.Error,
+        source: statementSource(label, ctx),
+      };
+    });
 }
 
 function attachChooseGather(
@@ -182,7 +222,7 @@ export function lowerSparkdownChooseBlock(
     spanHoldsOption: ({ from, to }) =>
       holdsOption(options, { from: from + base, to: to + base }),
     weaveContent: [],
-    diagnostics: [],
+    diagnostics: inPreamble ? [] : reportLabelsBetweenOptions(options, ctx),
     thenClause: null,
     currentChoice: null,
     currentBody: undefined,

@@ -178,6 +178,7 @@ const CHOOSE_BLOCK = "LuauSparkdownChooseBlock";
 const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
 const THEN_CLAUSE = "LuauSparkdownChooseThenClause";
 const CHOICE = "Choice";
+const LABEL = "LabelAnchor";
 const FUNCTION = "LuauFunctionDefinition";
 const ARM_SEPARATOR = "LuauAlternatorSeparator";
 const BRANCHES: ReadonlySet<string> = new Set([
@@ -258,6 +259,22 @@ export const holdsOption = (
   }
   const first = options[lo];
   return first !== undefined && first.to <= node.to;
+};
+
+export const labelsBeforeNextBlockOption = (option: SyntaxNode): SyntaxNode[] => {
+  if (option.parent?.name === CHOOSE_CONTENT) {
+    return [];
+  }
+  const labels: SyntaxNode[] = [];
+  for (let next = option.nextSibling; next; next = next.nextSibling) {
+    if (endsOptionBody(next)) {
+      return next.name === CHOICE || holdsMenuOption(next) ? labels : [];
+    }
+    if (next.name === LABEL) {
+      labels.push(next);
+    }
+  }
+  return [];
 };
 
 export const optionBodyEnd = (choice: SyntaxNode): number => {
