@@ -25,6 +25,7 @@ import {
   type ArgumentCountData,
   DiagnosticSeverity,
   UNRESOLVED_NAME_CODES,
+  UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
   type Range,
   type SparkDiagnostic,
@@ -53,7 +54,7 @@ export interface TypeCheckHost {
 export interface UnresolvedRead {
   name: string;
   range: Range;
-  isDefinitionValue: boolean;
+  isPath: boolean;
 }
 
 export interface CountedCall {
@@ -177,7 +178,7 @@ function unresolvedReads(
       typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code)
         ? unresolvedNameOf(d.data)
         : undefined;
-    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isDefinitionValue: d.origin === "definition-values" });
+    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isPath: d.code === UNRESOLVED_PATH_CODE });
   }
   return unresolved;
 }
@@ -231,8 +232,8 @@ function isAboutMark({ range, isFunction }: KindValue, { code, start, end, undec
   return TABLE_FIT_CODES.has(code) && rangeContains(range, start) && rangeContains({ start, end }, range.end) && rangeContains({ start, end }, range.start);
 }
 
-function isReportOf({ name, range, isDefinitionValue }: UnresolvedRead, { unknownGlobal, code, start, end }: TypecheckDiagnostic): boolean {
-  if (isDefinitionValue && rangeContains(range, start) && rangeContains(range, end)) return true;
+function isReportOf({ name, range, isPath }: UnresolvedRead, { unknownGlobal, code, start, end }: TypecheckDiagnostic): boolean {
+  if (isPath && rangeContains(range, start) && rangeContains(range, end)) return true;
   if (unknownGlobal !== undefined) return name === unknownGlobal && rangeContains(range, start);
   return code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end);
 }
