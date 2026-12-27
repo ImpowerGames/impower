@@ -126,6 +126,27 @@ describe("where the kind gets an init elsewhere (I-4448)", () => {
     expect(await others(text)).toEqual([]);
   });
 
+  test.each([
+    ["a local that holds the kind", "function _give()\n  local kind = item\n  kind.init = function(self, _a, _b) self.sharp = 2 end\nend\n"],
+    ["a method of the kind that gives it to self", "override item {\n  function _setup(give)\n    self.init = give\n  end\n}\n"],
+    ["a function on the kind that gives it to self", "function item:_setup(give)\n  self.init = give\nend\n"],
+    ["a parameter that may be the kind", "function _give(kind)\n  kind.init = function(self, _a, _b) self.sharp = 2 end\nend\n"],
+    ["_G", "function _give()\n  _G.item.init = function(self, _a, _b) self.sharp = 2 end\nend\n"],
+  ])("%s", async (_, text) => {
+    expect(await others(text)).toEqual([]);
+  });
+
+  test.each([
+    ["a local table", "function _go(give)\n  local state = { init = false }\n  state.init = give\nend\n"],
+    ["a made item", "function _go(give)\n  local made = new item()\n  made.init = give\nend\n"],
+    ["a flag on a parameter", "function _go(state)\n  state.init = true\nend\n"],
+    ["a method of another kind", "define flag {\n  init = false\n  function reset()\n    self.init = false\n  end\n  clear = function(self, give) self.init = give end\n}\n"],
+    ["a function on another kind", "define flag {\n  init = false\n}\nfunction flag:_reset(give)\n  self.init = give\nend\n"],
+    ["a table in a store", "store states = { { init = false } }\nfunction _go(give)\n  states[1].init = give\nend\n"],
+  ])("an init written on %s does not matter", async (_, text) => {
+    expect(await others(text)).toEqual([unknown("shrap", "item", "`sharp`"), unused("5")]);
+  });
+
   test("another kind's init does not matter", async () => {
     expect(await others("define tool {\n  length = 1\n  init = function(self, _a) self.length = 2 end\n}\n")).toEqual([unknown("shrap", "item", "`sharp`"), unused("5")]);
   });

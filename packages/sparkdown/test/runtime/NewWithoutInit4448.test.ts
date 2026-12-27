@@ -154,3 +154,17 @@ ${scene("Before.", "{worn.sharpness} {worn.uses} {worn.tags[1]}")}`,
   story.state.LoadJson(saved);
   expect(story.Continue()?.trim()).toBe("7 3 new");
 });
+
+test.for<[string, string[]]>([
+  ["given", ['worn = new item { uses = 7, sharpness = 4, tags = { "new" } }']],
+  ["assigned", ["worn = new item()", "worn.uses = 7", "worn.sharpness = 4", 'worn.tags = { "new" }']],
+])("an item made in a scene saves and loads its store properties, %s (I-4448)", ([, body], context) => {
+  const source = `${ITEM}store worn = new item()
+${scene(...body.map((line) => `& ${line}`), "Before {worn.sharpness} {worn.uses} {worn.tags[1]}.", "{worn.sharpness} {worn.uses} {worn.tags[1]}")}`;
+  const { story } = makeRuntimeStoryFromSource(source, context);
+  expect(story.Continue()?.trim()).toBe("Before 4 7 new.");
+  const saved = story.state.ToJson();
+  const { story: loaded } = makeRuntimeStoryFromSource(source, context);
+  loaded.state.LoadJson(saved);
+  expect(loaded.Continue()?.trim()).toBe("1 7 old");
+});

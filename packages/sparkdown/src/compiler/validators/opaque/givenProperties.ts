@@ -1,11 +1,13 @@
 import type { Tree } from "@lezer/common";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
+import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { globalsIn } from "../../typecheck/bridge/definitionShapes";
 import { documentLine, isLuauFile, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import type { LuauAstUnit } from "../../typecheck/bridge/luauReadTypes";
 import { type AnalysisDocumentInput, unitsToCheck } from "../../typecheck/bridge/SparkdownAnalysis";
 import {
   AstExprConstantBool,
@@ -16,6 +18,7 @@ import {
   AstExprGlobal,
   AstExprGroup,
   AstExprIfElse,
+  AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
   AstExprSparkdownConditionalAlternator,
@@ -47,7 +50,7 @@ import { closeMatchOf } from "../../diagnostics/messageFormatting";
 import { isLuauName } from "../../syntax/ruleNames";
 import { isRecursiveType, ITEM, knownDefinitionProperties, knownProperty, writesProperty } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
-import type { DefinedTarget } from "./definitionReadings";
+import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import { type CheckedDocument, givenValuesUnits, globalsSetIn, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
 import { type ProgramDefinitions, undeclaredProperty } from "./undeclaredProperties";
 
@@ -57,11 +60,17 @@ const INIT = "init";
 
 type Locals = ReadonlyMap<string, AstLocal>;
 
+interface InitWrite {
+  on: AstExpr;
+  value: AstExpr | undefined;
+  owner: AstExpr | undefined;
+}
+
 interface NamesWritten {
   made: readonly AstExprSparkdownNew[];
   values: ReadonlyMap<AstLocal, AstExpr>;
   assigned: ReadonlySet<string>;
-  initsOf: readonly AstExpr[];
+  inits: readonly InitWrite[];
 }
 
 interface ReadPart {
@@ -83,25 +92,31 @@ function namesWrittenIn(root: AstNode): NamesWritten {
   const made: AstExprSparkdownNew[] = [];
   const values = new Map<AstLocal, AstExpr>();
   const assigned = new Set<string>();
-  const initsOf: AstExpr[] = [];
-  const write = (target: AstExpr): void => {
+  const inits: InitWrite[] = [];
+  const owners: { at: Location; owner: AstExpr }[] = [];
+  const write = (target: AstExpr, value?: AstExpr): void => {
     const name = nameOf(target);
     if (name !== undefined) assigned.add(name);
-    if (target instanceof AstExprIndexName && target.index === INIT) initsOf.push(target.expr);
+    if (!(target instanceof AstExprIndexName) || target.index !== INIT) return;
+    const { begin } = target.location;
+    inits.push({ on: target.expr, value, owner: owners.findLast(({ at }) => begin.ge(at.begin) && at.end.ge(begin))?.owner });
   };
   const visitor = {
     visit(node: AstNode) {
       if (node instanceof AstExprSparkdownNew) made.push(node);
       else if (node instanceof AstStatLocal) node.vars.forEach((local, at) => node.values[at] && values.set(local, node.values[at]));
-      else if (node instanceof AstStatAssign) node.vars.forEach(write);
+      else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => write(target, node.values[at]));
       else if (node instanceof AstStatCompoundAssign) write(node.variable);
-      else if (node instanceof AstStatFunction) write(node.name);
+      else if (node instanceof AstStatFunction) {
+        write(node.name, node.func);
+        if (node.name instanceof AstExprIndexName) owners.push({ at: node.func.location, owner: node.name.expr });
+      }
       else if (node instanceof AstStatExpr) for (const block of armFlowOf(node)?.blocks ?? []) visitAst(block, visitor);
       return true;
     },
   };
   visitAst(root, visitor);
-  const found = { made, values, assigned, initsOf };
+  const found = { made, values, assigned, inits };
   written.set(root, found);
   return found;
 }
@@ -123,14 +138,43 @@ interface WrittenScript {
   cache: LuauDocumentCache;
 }
 
+const NO_KIND = Symbol("no kind");
+
+type KindWritten = string | typeof NO_KIND | undefined;
+
+const isWrittenValue = (expr: AstExpr): boolean => expr instanceof AstExprTable || typeWritten(expr) !== undefined;
+
+function kindOfInit({ on, value, owner }: InitWrite, { values, assigned }: NamesWritten, kindAround: () => string | undefined): KindWritten {
+  const kindOf = (expr: AstExpr): KindWritten => {
+    if (expr instanceof AstExprGroup || expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr) return kindOf(expr.expr);
+    if (expr instanceof AstExprGlobal) return expr.name === "_G" ? undefined : expr.name;
+    if (expr instanceof AstExprSparkdownNew || expr instanceof AstExprFunction || isWrittenValue(expr)) return NO_KIND;
+    if (!(expr instanceof AstExprLocal) || assigned.has(expr.local.name)) return undefined;
+    if (expr.local.name === "self") return owner ? kindOf(owner) : kindAround();
+    const held = values.get(expr.local);
+    return held && kindOf(held);
+  };
+  const kind = kindOf(on);
+  return kind === undefined && value && isWrittenValue(withoutGroups(value)) ? NO_KIND : kind;
+}
+
 export function initsWrittenIn(scripts: readonly WrittenScript[]): (type: string) => boolean {
-  const targets = scripts.flatMap(({ uri, tree, text, cache }) => {
-    if (!text.includes(INIT)) return [];
-    const { prelude, flows, definitions, definitionFunctions } = readDocumentUnits(tree, text, isLuauFile(uri), cache);
-    return [prelude, ...flows, ...definitions, ...definitionFunctions].flatMap((unit) => namesWrittenIn((unit.withArms ?? unit).root).initsOf);
-  });
-  const kindOf = (expr: AstExpr): string | undefined => (expr instanceof AstExprIndexName ? kindOf(expr.expr) : expr instanceof AstExprGlobal ? expr.name : undefined);
-  const kinds = new Set(targets.map(kindOf));
+  const kinds = new Set<KindWritten>();
+  for (const { uri, tree, text, cache } of scripts) {
+    if (!text.includes(INIT)) continue;
+    const units = readDocumentUnits(tree, text, isLuauFile(uri), cache);
+    const { starts } = cache.lineIndex(text);
+    const kindAround = ({ lines = [] }: LuauAstUnit, { location: { begin } }: AstExpr): string | undefined => {
+      const at = starts[lines[begin.line] ?? begin.line]! + begin.column;
+      const define = getDocumentLintFacts(tree, text, starts, units, cache).defines.findLast(({ from, to }) => from <= at && at < to);
+      return define && definitionReading(define, tree, text, cache).target?.type;
+    };
+    for (const part of [units.prelude, ...units.flows, ...units.definitions, ...units.definitionFunctions]) {
+      const unit = part.withArms ?? part;
+      const names = namesWrittenIn(unit.root);
+      for (const init of names.inits) kinds.add(kindOfInit(init, names, () => kindAround(unit, init.on)));
+    }
+  }
   return (type) => kinds.has(type) || kinds.has(undefined);
 }
 
