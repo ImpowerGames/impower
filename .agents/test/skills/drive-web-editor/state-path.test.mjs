@@ -633,7 +633,8 @@ try {
       assert.ok(await saw(new RegExp(`servers pid ${child.pid} have exited; launching`), 10_000), `up did not notice the launcher exit:\n${out}`);
       assert.ok(await saw(/launching dev servers \(same-origin\) pid \d+ → http:\/\/localhost:\d+/, 10_000), `up did not launch:\n${out}`);
       const written = JSON.parse(fs.readFileSync(stateFile, "utf8"));
-      assert.notEqual(written.pid, child.pid, "the new record still names the exited launcher");
+      assert.equal(written.pid, Number(/launching dev servers \(same-origin\) pid (\d+) /.exec(out)[1]), "the new record does not name the new launcher");
+      assert.notEqual(written.url, "http://localhost:1", "the new record still names the exited launcher's servers");
       assert.ok(Number.isInteger(written.startedAt), "the new record carries no startedAt");
       assert.equal(fs.existsSync(stateFile + ".tmp"), false, "the rename left its .tmp behind");
       for (let i = 0; i < 100; i++) {
