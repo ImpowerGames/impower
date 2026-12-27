@@ -14,7 +14,7 @@ import { KEYFRAMES_KEY } from "./structSource";
 
 const POSITIONED_KINDS: ReadonlySet<string> = new Set(["animation", "texteffect"]);
 
-type FieldLevel = Pick<DefineFields, "fields"> & { openKeys?: boolean };
+type FieldLevel = Pick<DefineFields, "fields"> & { openKeys?: DefineFields["openKeys"] };
 
 type Declares = NonNullable<DefinitionShape["declares"]>;
 
@@ -74,7 +74,7 @@ function levelShape(
   }
   const listed = level.fields.some((field) => field.kind === "item");
   return {
-    ...(level.openKeys ? { open: true } : {}),
+    ...(level.openKeys ? { open: level.openKeys } : {}),
     ...(keys.size > 0 || (within && !listed) ? { keys: Object.fromEntries(keys) } : {}),
     ...(items ? { items } : {}),
   };

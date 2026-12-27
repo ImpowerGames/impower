@@ -2,13 +2,15 @@ import { getContextEntry } from "../syntax/contextEntries";
 import { isInputTable, type ProjectInputs, type ProjectReadView, type Table } from "./contracts";
 import { tableKeyId } from "./contracts";
 
-export interface FinishedProgram extends Omit<ProjectInputs, "definitions" | "declaredParentTypes"> {
+export type LiveInputs = Pick<ProjectInputs, "definitions" | "declaredParentTypes" | "definedEntries" | "writtenValues" | "builtinContext">;
+
+export interface FinishedProgram extends Omit<ProjectInputs, keyof LiveInputs> {
   context?: { [type: string]: { [name: string]: any } };
 }
 
 export const finishedProgramView = (
   program: FinishedProgram | undefined | null,
-  inputs: Pick<ProjectInputs, "definitions" | "declaredParentTypes"> = {},
+  inputs: LiveInputs = {},
 ): ProjectReadView => {
   const context = program?.context;
   const allInputs: ProjectInputs = { ...program, ...inputs };
