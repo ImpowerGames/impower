@@ -746,12 +746,12 @@ variables:
   # types, after the candidate's value as the next statement.
   # `LuauTernaryExpression` reads the `if`, and `LuauAccessPath` the name,
   # where a value is still to come: after the alternator's word, after a
-  # `::`, or after a member's `.`. An operator's operand is read inside the
+  # `::`, after a member's `.`, or after an index's `[`. An operator's operand is read inside the
   # operator's rule, which `LuauBlockComment` keeps open. A line that begins
   # inside brackets does not show whether they hold a comment; a closer whose
   # opener the line lacks counts as a comment's.
   LUAU_STATEMENT_AFTER_CANDIDATE: (?:(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_NAME_START}}{{LUAU_STATEMENT_START_AFTER_VALUE}})(?<!{{LUAU_VALUE_EXPECTED_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}}))
-  LUAU_VALUE_EXPECTED_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_WORDS_BEHIND}}|{{LUAU_TYPECAST_OPERATOR}}|{{LUAU_MEMBER_DOT_BEHIND}}|{{LUAU_EARLIER_LINE_COMMENT_END_BEHIND}})
+  LUAU_VALUE_EXPECTED_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_WORDS_BEHIND}}|{{LUAU_TYPECAST_OPERATOR}}|{{LUAU_MEMBER_DOT_BEHIND}}|\[|{{LUAU_EARLIER_LINE_COMMENT_END_BEHIND}})
   LUAU_EARLIER_LINE_COMMENT_END_BEHIND: (?:^(?:{{LUAU_TEXT_TO_LEVEL_0_CLOSE_BEHIND}}\]\]|{{LUAU_TEXT_TO_LEVEL_1_CLOSE_BEHIND}}\]=\]|{{LUAU_TEXT_TO_LONGER_CLOSE_BEHIND}}\]={2,}\]))
   LUAU_TEXT_TO_LEVEL_0_CLOSE_BEHIND: (?:{{LUAU_BALANCED_BRACKETS_BEHIND}}*{{LUAU_LONE_BRACKET_TEXT_BEHIND}}?)
   LUAU_LONE_BRACKET_TEXT_BEHIND: (?:\[(?:[^\[\]\r\n]{{LUAU_BALANCED_BRACKETS_BEHIND}}*)?)
