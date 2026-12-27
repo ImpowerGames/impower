@@ -9,7 +9,7 @@ import { DiagnosticSeverity, UNRESOLVED_PATH_CODE } from "../../types/diagnostic
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY, READ_FIELD } from "../inputTables";
 import { REFERENCE_CODES } from "../referenceValidator";
-import { isRecursiveType, knownDefinitionProperties, knownProperty } from "../tables/definitionProperties";
+import { isRecursiveType, knownProperty, readableProperties } from "../tables/definitionProperties";
 import { isDefined, isDefinitionKind } from "./amendTargets";
 import { oneOf } from "./definitionProperties";
 
@@ -19,26 +19,32 @@ const hasUnlistedNames = (read: ProjectReadView, kind: string): boolean =>
 const isCheckedElsewhere = (read: ProjectReadView, [kind, name, ...fields]: readonly string[]): boolean =>
   fields.length === 0 && (hasTypedValueCheck(kind!) || (name === "none" && read.get(BUILTIN_ENTRY, [kind!, KIND_DEFAULTS])));
 
-function closestPaths(read: ProjectReadView, path: readonly string[]): string[] | undefined {
+interface MissingPath {
+  closest: string[];
+  isCertain: boolean;
+}
+
+function missingPath(read: ProjectReadView, path: readonly string[]): MissingPath | undefined {
   const [kind, name] = path;
   if (!kind || !name) return undefined;
   const closest = (at: number, names: readonly string[]) => closeMatches(path[at]!, names).map((match) => path.with(at, match).join("."));
   if (OWN_KEYWORD_KINDS.has(kind)) {
     if (read.get(READ_FIELD, [path, 1])) return undefined;
-    if (path.length > 2) return [];
-    return isDefined(read, kind, name) ? undefined : closest(1, read.names(kind));
+    if (path.length > 2) return { closest: [], isCertain: true };
+    return isDefined(read, kind, name) ? undefined : { closest: closest(1, read.names(kind)), isCertain: true };
   }
-  if (!isDefinitionKind(read, kind) || hasUnlistedNames(read, kind) || isCheckedElsewhere(read, path)) return undefined;
+  if (!isDefinitionKind(read, kind) || isCheckedElsewhere(read, path)) return undefined;
   const owned = isDefined(read, kind, name);
   const first = owned ? 2 : 1;
+  let isCertain = !hasUnlistedNames(read, kind);
   let amended = false;
   for (let at = first; at < path.length; at += 1) {
-    const known = knownDefinitionProperties(read, kind, owned ? name : KIND_DEFAULTS, path.slice(first, at), true);
-    if (known.open || known.listed || (amended && !known.described)) return undefined;
+    const known = readableProperties(read, kind, owned ? name : KIND_DEFAULTS, path.slice(first, at));
+    if (known.open || known.listed || (amended && !known.described)) isCertain = false;
     const property = knownProperty(known, kind, path[at]!);
     if (!property) {
       if (read.get(READ_FIELD, [path, at])) return undefined;
-      return closest(at, [...(at === 1 ? read.names(kind) : []), ...known.properties.map(({ key }) => key)]);
+      return { closest: closest(at, [...(at === 1 ? read.names(kind) : []), ...known.properties.map(({ key }) => key)]), isCertain };
     }
     amended ||= property.amended === true;
   }
@@ -56,11 +62,12 @@ export const DEFINITION_VALUES: StatementValidator<NodeView> = {
         if (value.kind === "table") return value.fields.flatMap(check);
         const expr = withoutCasts(value.expr);
         const path = pathNames(expr)?.map(({ name }) => name) ?? [];
-        const closest = closestPaths(read, path);
+        const missing = missingPath(read, path);
         const { from, to } = rangeOf(expr.location, defineReadingContext(define, text));
-        if (!closest || readsLocal(define, text, from)) return [];
+        if (!missing || readsLocal(define, text, from)) return [];
         const unresolved = path.join(".");
         const problem = `Cannot find item or path named \`${unresolved}\``;
+        const { closest, isCertain } = missing;
         const [match, ...others] = closest;
         return [
           {
@@ -73,6 +80,7 @@ export const DEFINITION_VALUES: StatementValidator<NodeView> = {
             data: { unresolved, ...(match ? closeMatchDataOf(text(from, to), match, others) : {}) },
             supersedes: [UNRESOLVED_PATH_CODE],
             keepsSupersededSeverity: true,
+            ...(isCertain ? {} : { onlySuperseding: true as const }),
             suppressedBy: [REFERENCE_CODES.propertyType],
           },
         ];

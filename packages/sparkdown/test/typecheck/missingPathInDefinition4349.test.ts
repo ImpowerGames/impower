@@ -71,6 +71,18 @@ describe("a path that names nothing in a definition (I-4349)", { timeout: LIMIT 
     expect(await inAxe("cost = nope.size")).toEqual([missing(WARNING, "nope.size")]);
   });
 
+  test.each([
+    ["a kind that takes any property", ["define gem {", "  ...", "  price = 1", "}", "define gem.ruby {", "  price = 2", "}"], "gem.ruby.prcie", "gem.ruby.price"],
+    ["a block that takes any property", ["define gem {", "  box {", "    ...", "    width = 1", "  }", "}", "define gem.ruby { }"], "gem.ruby.box.widht", "gem.ruby.box.width"],
+    ["a style", ["define style.panel {", "  width = 1", "}"], "style.panel.widht", "style.panel.width"],
+    ["a style's name", ["define style.panel {", "  width = 1", "}"], "style.pnael.width", "style.panel.width"],
+    ["a picture's file", [], "image.portrait.srcc", "image.portrait.src"],
+  ])("names the close path of %s in the error, and a list gets no new message", async (_place, before, path, match) => {
+    const written = (value: string) => reports(lines(...before, "define tool.axe {", `  other = ${value}`, "}"));
+    expect(await written(path)).toEqual([missing(ERROR, path, match)]);
+    expect((await written(`{ ${path}, 2 }`)).filter(([, , message]) => message.startsWith("Cannot find"))).toEqual([]);
+  });
+
   test("a name that exists is not reported as missing", async () => {
     expect(await inAxe("cost = ware.lamp.price")).toEqual([]);
     expect(await inAxe("cost = ware.lamp")).toEqual([[WARNING, "ware.lamp", "Expected this to be 'number', but got 'ware'"]]);
