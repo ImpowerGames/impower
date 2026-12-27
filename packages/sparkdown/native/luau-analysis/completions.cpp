@@ -3,6 +3,7 @@
 #include "unit-ast.h"
 #include "Luau/AstQuery.h"
 #include "Luau/Scope.h"
+#include "Luau/StringUtils.h"
 #include <algorithm>
 #include <iterator>
 #include <utility>
@@ -168,14 +169,39 @@ bool isReadingName(const std::string& name) {
     return std::any_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < ' '; });
 }
 
+bool isMadeKey(const std::string& written) {
+    for (const char* made : {kMakeName, kValueName, kNewName}) {
+        const std::string name = escape(made);
+        if (written == name || written == '"' + name + '"') return true;
+    }
+    return false;
+}
+
+TypeId withoutMadeKeys(TypeId type, TypeArena& arena) {
+    auto keys = get<UnionType>(follow(type));
+    if (!keys) return type;
+    std::vector<TypeId> kept;
+    bool holdsMade = false;
+    for (TypeId key : keys) {
+        auto text = get<StringSingleton>(get<SingletonType>(key));
+        if (text && isMadeName(text->value)) holdsMade = true;
+        else kept.push_back(key);
+    }
+    if (!holdsMade || kept.empty()) return type;
+    return kept.size() == 1 ? kept.front() : arena.addType(UnionType{std::move(kept)});
+}
+
 bool isHidden(const std::string& name, AutocompleteEntryKind kind) {
-    if (kind == AutocompleteEntryKind::Property) return name == kMakeName || name == kValueName || name == kNewName;
+    if (kind == AutocompleteEntryKind::Property) return isMadeName(name);
+    if (kind == AutocompleteEntryKind::String) return isMadeKey(name);
     return kind == AutocompleteEntryKind::Binding && isReadingName(name);
 }
 
-void dropReadingNames(AutocompleteEntryMap& entries) {
+void dropReadingNames(AutocompleteEntryMap& entries, TypeArena& arena) {
     for (auto entry = entries.begin(); entry != entries.end();)
         entry = isHidden(entry->first, entry->second.kind) ? entries.erase(entry) : std::next(entry);
+    for (auto& [name, entry] : entries)
+        if (entry.kind == AutocompleteEntryKind::String && entry.type) entry.type = withoutMadeKeys(*entry.type, arena);
 }
 
 }
@@ -186,7 +212,7 @@ AutocompleteResult completionsAt(const Unit& unit, Frontend& frontend, TypeArena
     auto ancestry = ancestryAt(*unit.source, cursor);
     auto scope = scopeAt(*unit.module, ancestry, cursor);
     auto result = autocomplete_(unit.module, frontend.builtinTypes, &arena, ancestry, globals, scope, cursor.position, nullptr, noStrings);
-    dropReadingNames(result.entryMap);
+    dropReadingNames(result.entryMap, arena);
     return result;
 }
 

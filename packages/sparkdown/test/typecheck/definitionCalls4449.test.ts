@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
+import { compileTyped } from "./compiledTypes";
+import { askSparkdown } from "./luauCompletions";
 import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
-import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -240,10 +242,79 @@ describe("`new` holds its arguments to the nearest `init`", () => {
   });
   test("and says nothing where there is none, or none with types", async () => {
     const definitions = lines("define plain {", "  size = 1", "}", "define loose {", "  init(a)", "  end", "}");
-    expect(await reports(STRICT + definitions + inScene("& local a = new plain(1, 2)", "& local b = new loose({})", "& local c: plain = a", "{a.size}"))).toEqual([]);
+    expect(await reports(STRICT + definitions + inScene("& local a = new plain({})", "& local b = new loose({})", "& local c: plain = a", "{a.size}"))).toEqual([]);
   });
   test("and keeps the type of what it makes", async () => {
     expect(await reports(STRICT + MAKERS + inScene('& local a = new hero("a")', "& a.owner = 5"))).toEqual([wrong("5", "StoryText | string", "number")]);
+  });
+});
+
+describe("what `new` is given gets one warning", () => {
+  const INIT = ["  init(name: string)", "  end"];
+  const plain = (...body: string[]) => lines("define hero {", "  size = 1", ...body, "}", "define hero.ann {}");
+  const unused = "5: `hero` has no `init`, so this is not used. `new` takes only a table of its properties here: `new hero { … }`.";
+  const MADE = inScene("& local a = new hero(5)", "{a.size}");
+
+  test.each<[string, string, string[], string[]]>([
+    ["with an `init`", plain(...INIT), [wrong("5", "string", "number")], []],
+    ["with an `init` without types", plain("  init(name)", "  end"), [], []],
+    ["with an `init` that only an `override` gives", plain() + lines("override hero {", "  declare init = function(self, name: string) end", "}"), [wrong("5", "string", "number")], []],
+    ["without an `init`", plain(), [unused], [unused]],
+  ])("%s", async (_, definitions, strict, byDefault) => {
+    expect(await reports(STRICT + definitions + MADE)).toEqual(strict);
+    expect(await reports(definitions + MADE)).toEqual(byDefault);
+  });
+
+  test("and is not held to the only `init` where a `replace` takes it away", async () => {
+    const definitions = plain() + lines("define hero.bob {", "  declare init = function(self, name: string) end", "}", "replace hero.bob {}");
+    const made = inScene("& local a = new hero.bob(5)", "{a.size}");
+    for (const mode of [STRICT, ""]) expect((await reports(mode + definitions + made)).filter((report) => report.includes("Expected"))).toEqual([]);
+  });
+
+  test.each([
+    ["the kind", "hero.init = give"],
+    ["a local that holds the kind", "local kind = hero\n  kind.init = give"],
+    ["a parameter that may be the kind", "give.init = give"],
+  ])("and none where a script assigns the `init` of %s", async (_, assigned) => {
+    const script = `function _set(give)\n  ${assigned}\nend\n`;
+    for (const mode of [STRICT, ""]) for (const init of [INIT, []]) expect((await reports(mode + plain(...init) + script + MADE)).filter((report) => report.startsWith("5"))).toEqual([]);
+  });
+});
+
+describe("the checker's own names stay out of what an author reads", () => {
+  const TYPED = kind("greet(who: string)", "end", "init(who: string)", "end");
+  const probe = (type: string, value: string, before = "") => STRICT + TYPED + before + lines("function probe()", `  local x: ${type} = ${value}`, "  return x", "end") + inScene("Hi.");
+  const KEYS = lines("type function keys(t)", "  local all = nil", "  for key in t:properties() do", "    all = if all then types.unionof(all, key) else key", "  end", "  return all", "end");
+  const namesIn = (text = "") => [...new Set(text.match(/(?<=['"`\\])\w+(?=['"`\\])/g))].filter((name) => ["ann", "greet", "init", "make", "new", "value"].includes(name)).sort();
+
+  test("the fields that a table lacks", async () => {
+    const [message, ...more] = await reports(probe("typeof(hero)", "{}"));
+    expect(more).toEqual([]);
+    expect(namesIn(message!.slice(message!.indexOf("missing")))).toEqual(["ann", "greet", "init"]);
+  });
+
+  test("the reasons of a mismatch", async () => {
+    const text = probe("typeof(hero)", "tool", lines("define tool {", "  size = 1", "}"));
+    const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
+    const messages = (program.diagnostics?.[MAIN] ?? []).filter(({ origin }) => origin === "types").map(({ message }) => JSON.stringify(message));
+    expect(messages).toHaveLength(1);
+    expect(namesIn(messages[0])).toEqual(["ann", "greet", "init"]);
+    expect(messages[0]).not.toMatch(/u0001|x01/);
+  });
+
+  test("the properties a script's type function walks", async () => {
+    const [message, ...more] = await reports(probe("keys<typeof(hero)>", "5", KEYS));
+    expect(more).toEqual([]);
+    expect(namesIn(message)).toEqual(["ann", "greet", "init"]);
+  });
+
+  test("the completions of the kind's names", async () => {
+    for (const form of ['hero["¦"]', "hero[¦]", "hero.¦"]) {
+      const answer = await askSparkdown(STRICT + TYPED + lines("function probe()", `  return ${form}`, "end"));
+      if (answer.status !== "ok") throw new Error(JSON.stringify(answer));
+      const names = answer.entries.filter(({ kind }) => kind === "string" || kind === "property").map(({ name }) => name.replaceAll('"', ""));
+      expect(names.sort()).toEqual(["ann", "greet", "init"]);
+    }
   });
 });
 

@@ -69,6 +69,7 @@ import {
   type ConfigField,
   type ConfigValue,
   evaluateConfigDefine,
+  constantNumber,
   scalarText,
 } from "./configDefineEval";
 import {
@@ -587,6 +588,16 @@ function readBlockAssignedProperty<N extends SyntaxNodeLike>(
   const key = keyNode ? readConfigKeyText(reader.ctx, keyNode) : null;
   if (!keyNode || !block) return null;
   if (key === null) {
+    const number = readItemNumber(reader, keyNode, path);
+    if (number !== null) {
+      fields.push({
+        kind: "item",
+        number,
+        line: { from: keyNode.from, to: block.to },
+        value: readConfigBlock(reader, block, [...path, LIST_ITEM]),
+      });
+      return propNode.to;
+    }
     if (keyNode.name === "LuauTableIndexDeclaration") {
       reader.reports?.at(COMPUTED_KEY, keyNode.from, keyNode.to);
     }
@@ -708,7 +719,19 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   if (key !== null && !expr) {
     fields.push(pendingField(propNode, key, keySpan, Math.max(end, propNode.to)));
   }
-  if (key === null || !expr) return end;
+  if (!expr) return end;
+  if (key === null) {
+    const number = readItemNumber(reader, keyNode, path);
+    if (number !== null) {
+      fields.push({
+        kind: "item",
+        number,
+        line: { from: keySpan.from, to: end },
+        value: readConfigExpression(reader, propNode, expr, reading ? reading.source.errors.length > 0 : false),
+      });
+    }
+    return end;
+  }
   fields.push({
     kind: "field",
     key,
@@ -731,6 +754,16 @@ function readConfigKeyText(ctx: LowerContext, keyNode: SyntaxNodeLike): string |
     return constantBracketKey(key?.expr, ctx)?.name ?? null;
   }
   return ctx.read(keyNode.from, keyNode.to);
+}
+
+function readItemNumber<N extends SyntaxNodeLike>(
+  { ctx, storesValues }: ConfigBodyReaderState<N>,
+  keyNode: SyntaxNodeLike,
+  path: readonly string[],
+): number | null {
+  if (!storesValues || path.length === 0 || keyNode.name !== "LuauTableIndexDeclaration") return null;
+  const key = readExpressionAst(containerValueNodes(keyNode), ctx);
+  return key ? constantNumber(key.expr) : null;
 }
 
 function readConfigBlock<N extends SyntaxNodeLike>(
@@ -787,7 +820,15 @@ function readConfigExpression<N extends SyntaxNodeLike>(
     }
     const key = item.key ? readTableKey(reader.ctx, item.key) : null;
     if (key === null || !item.key) {
-      if (item.key) {
+      const number = item.key && reader.storesValues ? constantNumber(item.key) : null;
+      if (item.key && number !== null) {
+        fields.push({
+          kind: "item",
+          number,
+          line: { from: rangeOf(item.key.location, reader.ctx).from, to: line.to },
+          value: readConfigExpression(reader, valueNode, item.value, reported),
+        });
+      } else if (item.key) {
         const keySpan = rangeOf(item.key.location, reader.ctx);
         reader.reports?.at(COMPUTED_KEY, keySpan.from, keySpan.to);
       }

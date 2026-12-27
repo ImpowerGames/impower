@@ -9,7 +9,6 @@ import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators"
 export const resolveSymbolId = (
   refId: string,
   reference: Reference | undefined,
-  scopePath: string | undefined,
   program: SparkProgram | undefined,
   config: SparkdownCompilerConfig | undefined,
 ) => {
@@ -25,9 +24,6 @@ export const resolveSymbolId = (
         return foundPath;
       }
     }
-  }
-  if (refId.startsWith(".")) {
-    return scopePath + refId;
   }
   if (refId.includes("..")) {
     const [obj, foundPath] = selectProperty(program?.context, refId);

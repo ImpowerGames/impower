@@ -1,6 +1,7 @@
 #include "unit-ast.h"
 #include "Luau/Allocator.h"
 #include "Luau/Ast.h"
+#include "Luau/Error.h"
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -773,6 +774,47 @@ bool KnownValues::isKnown(AstExpr* expr, std::set<AstLocal*>& seen) const {
     if (held == stored.end()) return false;
     if (!seen.insert(name->local).second) return true;
     return std::all_of(held->second.begin(), held->second.end(), [&](AstExpr* value) { return isKnown(value, seen); });
+}
+
+bool isMadeName(const std::string& name) {
+    return name == kMakeName || name == kValueName || name == kNewName;
+}
+
+namespace {
+
+std::string withoutMadeReasons(const std::string& reason) {
+    static const std::string kBullet = "\n\t * ";
+    auto namesMade = [](const std::string& text) {
+        return text.find(kMakeName) != std::string::npos || text.find(kValueName) != std::string::npos || text.find(kNewName) != std::string::npos;
+    };
+    if (!namesMade(reason)) return reason;
+    std::vector<std::string> kept;
+    for (std::size_t bullet = reason.find(kBullet); bullet != std::string::npos;) {
+        const std::size_t begin = bullet + kBullet.size();
+        bullet = reason.find(kBullet, begin);
+        std::string one = reason.substr(begin, bullet == std::string::npos ? bullet : bullet - begin);
+        if (!namesMade(one)) kept.push_back(std::move(one));
+    }
+    if (kept.empty()) return "";
+    if (kept.size() == 1) return "\n" + kept.front();
+    std::string text = reason.substr(0, reason.find(kBullet));
+    for (const std::string& one : kept) text += kBullet + one;
+    return text;
+}
+
+}
+
+void hideMadeNames(Module& module) {
+    auto lacksOnlyMade = [](TypeError& error) {
+        if (auto mismatch = get_if<TypeMismatch>(&error.data)) mismatch->reason = withoutMadeReasons(mismatch->reason);
+        if (auto mismatch = get_if<TypePackMismatch>(&error.data)) mismatch->reason = withoutMadeReasons(mismatch->reason);
+        auto missing = get_if<MissingProperties>(&error.data);
+        if (!missing) return false;
+        auto& fields = missing->properties;
+        fields.erase(std::remove_if(fields.begin(), fields.end(), isMadeName), fields.end());
+        return fields.empty();
+    };
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), lacksOnlyMade), module.errors.end());
 }
 
 UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {

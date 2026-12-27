@@ -1,25 +1,25 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SOURCE = `screen menu {
+const SOURCE = `layout menu {
   panel {
     header { text "My Game" }
-    slot
+    slot { home | options }
   }
 }
 
-layout home in menu {
+layout home {
   home_page { text "Title" }
 }
 
-layout options in menu {
+layout options {
   options_page { text "Settings" }
 }
 
 scene start
   [[open menu to home]] One.
   [[open menu to options]] Two.
-  [[close options]] Three.
+  [[close menu]] Three.
 end
 `;
 

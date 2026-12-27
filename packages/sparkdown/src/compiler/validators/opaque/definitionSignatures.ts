@@ -108,7 +108,11 @@ function agreedType(members: readonly GivenMember[], path: readonly string[]): s
   return members.every(agrees) ? `f${first.uri}\u0002${signature}` : undefined;
 }
 
-export function writtenSignatures(documents: readonly StoringDocument[], isAssigned: (type: string, keys: readonly string[]) => boolean): WrittenSignatures {
+export function writtenSignatures(
+  documents: readonly StoringDocument[],
+  isAssigned: (type: string, keys: readonly string[]) => boolean,
+  setsInit: (type: string) => boolean,
+): WrittenSignatures {
   const defining = documents.filter(({ uri }) => !isLuauFile(uri));
   const kinds = new Map<string, KindMembers | undefined>();
   const kindOf = (type: string): KindMembers | undefined => {
@@ -127,7 +131,7 @@ export function writtenSignatures(documents: readonly StoringDocument[], isAssig
       const kind = kindOf(type);
       const nearest = kind && layersOf(kind, chain, [MAKER]).findLast((members) => members.length > 0);
       const found = nearest && agreedType(nearest, [MAKER]);
-      return found !== undefined && !isAssigned(type, [...chain, MAKER]) ? found : undefined;
+      return found !== undefined && !setsInit(type) && !isAssigned(type, [...chain, MAKER]) ? found : undefined;
     },
   };
 }

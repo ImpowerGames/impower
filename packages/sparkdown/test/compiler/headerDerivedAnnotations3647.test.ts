@@ -6,6 +6,7 @@ import { ReferenceAnnotator } from "../../src/compiler/documents/annotators/Refe
 import { ValidationAnnotator } from "../../src/compiler/documents/annotators/ValidationAnnotator";
 import type { SparkdownAnnotators } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { treeNodes } from "../program/treeNodes";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";
@@ -186,6 +187,7 @@ describe("annotations that take their meaning from a header above them (I-3647)"
     const compiled = (compiler: SparkdownCompiler) => {
       const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
       return {
+        tree: treeNodes(compiler.documents.tree(URI)!),
         diagnostics: (program.diagnostics?.[URI] ?? []).map(({ range, message }) => JSON.stringify([range, message])).sort(),
         chunks: programContent(program.chunks),
         annotations: annotationsOf(compiler.documents.annotations(URI)),

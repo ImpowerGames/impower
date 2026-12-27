@@ -9,7 +9,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import type { SparkdownCompilerDefinitions } from "../../types/configTypes";
 import { ITEM } from "../tables/definitionProperties";
-import type { DefinedTarget, PlacedReading } from "./definitionReadings";
+import type { DefinedTarget } from "./definitionReadings";
 
 export type Schemas = SparkdownCompilerDefinitions["schemas"];
 
@@ -21,8 +21,6 @@ interface Bounds {
 export interface NumberOutOfRange extends Bounds {
   field: ConfigField & { kind: "field" };
   value: number;
-  from: number;
-  to: number;
 }
 
 const isIndex = (key: string): boolean => key !== "" && !Number.isNaN(Number(key));
@@ -53,7 +51,7 @@ function numberIn(expr: AstExpr): number | undefined {
   return expr instanceof AstExprConstantNumber && Number.isFinite(expr.value) ? expr.value : undefined;
 }
 
-export function numbersOutOfRange({ fields, movedBy }: PlacedReading, { type }: DefinedTarget, schemas: Schemas): NumberOutOfRange[] {
+export function numbersOutOfRange(fields: readonly ConfigField[], { type }: DefinedTarget, schemas: Schemas): NumberOutOfRange[] {
   const schema = schemas?.[type]?.["$schema"];
   if (!schema?.$limits) return [];
   const read = (fields: readonly ConfigField[], path: readonly string[]): NumberOutOfRange[] =>
@@ -64,7 +62,7 @@ export function numbersOutOfRange({ fields, movedBy }: PlacedReading, { type }: 
       const value = field.kind === "field" && !field.value.reported ? numberIn(field.value.expr) : undefined;
       const bounds = value === undefined ? undefined : boundsAt(schema, at);
       if (field.kind !== "field" || value === undefined || !bounds || (value >= bounds.min && value <= bounds.max)) return [];
-      return [{ ...bounds, field, value, from: field.value.span.from + movedBy.offset, to: field.value.span.to + movedBy.offset }];
+      return [{ ...bounds, field, value }];
     });
   return read(fields, []);
 }

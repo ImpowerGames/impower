@@ -408,10 +408,10 @@ define style.button {
 });
 
 describe("the root of a layout or a screen", () => {
-  const ROOTS = `screen panel {
-  slot
+  const ROOTS = `layout panel {
+  slot { page }
 }
-layout page in panel {
+layout page {
   text "Page"
 }
 layout notice {
@@ -423,7 +423,7 @@ layout main {
 `;
   const STORY = `scene start
   [[open notice]]
-  [[open page]]
+  [[open panel to page]]
   Hello.
 end
 `;
@@ -481,13 +481,13 @@ end
   }, 120_000);
 
   test("keeps an author's display, or the built-in one, when it enters after another layout leaves", async () => {
-    const swap = (style: string) => `${style}screen panel {
-  slot
+    const swap = (style: string) => `${style}layout panel {
+  slot { first | second }
 }
-layout first in panel {
+layout first {
   text "First"
 }
-layout second in panel {
+layout second {
   text "Second"
 }
 scene start
@@ -613,14 +613,14 @@ describe("a picture in a layout that enters", () => {
 define image.action_box {
   src = "${PIXEL}"
 }
-screen panel {
+layout panel {
   box { image }
-  slot
+  slot { first | second }
 }
-layout first in panel {
+layout first {
   text "First"
 }
-layout second in panel {
+layout second {
   plate { image }
 }
 ${picture("box")}${picture("plate")}${style}scene start
