@@ -526,6 +526,23 @@ end
     expect(told(COMPUTED + OWN + block("override hero.bob", line) + SCENE, context)).toEqual([ofBob]);
   });
 
+  test.for([
+    ["takes an item out of numbers with a gap", "items = { [1] = 10, [3] = 30, [4] = 40 }", "[3] = nil", "10, nil, nil, 40", { "1": 10, "4": 40 }],
+    ["leaves a list where the gap was the last", "items = { [1] = 10, [3] = 30 }", "[3] = nil", "10, nil, nil, nil", { "1": 10 }],
+    ["leaves a list beside a new item", "items = { [1] = 10, [3] = 30 }", "[3] = nil, [4] = 44", "10, nil, nil, 44", { "1": 10, "4": 44 }],
+    ["leaves a list once its name is gone", "items = { 10, 20, a = 5 }", "a = nil", "10, 20, nil, nil", { "1": 10, "2": 20 }],
+    ["leaves a gap in the new numbers of a list, which is replaced whole", "items = { 10, 20, 30 }", "[1] = nil, [2] = 25", "nil, 25, nil, nil", { "2": 25 }],
+    ["ends a list, which is replaced whole", "items = { 10, 20, 30 }", "[1] = 11, [2] = nil", "11, nil, nil, nil", [11]],
+  ] as const)("and a numbered item that is `nil` %s", ([, own, items, read, held], context) => {
+    const kind = "define bag {\n  items: any = {}\n}\n";
+    const text = `${kind}${block("define bag.probe", own)}${block("override bag.probe", "items {", ...items.split(", ").map((item) => `  ${item}`), "}")}`;
+    const scene = `scene start\n  ${[1, 2, 3, 4].map((n) => `{bag.probe.items[${n}]}`).join(", ")}\nend\n`;
+    expect(told(text + scene, context)).toEqual([read]);
+    const { program } = compileScript(text + scene);
+    expect(program.context?.["bag"]?.["probe"]?.["items"]).toEqual(held);
+    expect(live(program)["bag"]!["probe"]["items"]).toEqual(Object.keys(held).every((key, i) => key === String(i + 1)) ? Object.values(held) : held);
+  });
+
   test("and a definition's own block gives way once nothing is left in it", (context) => {
     const own = HERO.replace("define hero.bob {\n", 'define hero.bob {\n  stats { label = "b" }\n');
     expect(told(COMPUTED + own + block("override hero.bob", "[block] = { label = nil }") + SCENE, context)).toEqual(["x, 1, n, 2; x, 1, n, 2; 0."]);
