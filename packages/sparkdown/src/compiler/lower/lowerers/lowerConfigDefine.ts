@@ -16,6 +16,8 @@ import {
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import { lowerStructDeclaration } from "../define/configDefineDeclaration";
 import { ConfigVariable, holdsUnpublished, withoutVariables } from "../define/defineScalars";
+import { ContextVariable } from "../../syntax/contextEntries";
+import { AstExprGlobal } from "../../typecheck/luau/Ast";
 import type { WrittenValue } from "../../types/definitionTypes";
 
 interface ReportedReading {
@@ -68,13 +70,14 @@ export function lowerConfigDefine(
     const line = ctx.read(field.line.from, field.line.to).trim();
     const value = values.get(field);
     const known = value instanceof ConfigVariable ? value.published : withoutVariables(value);
+    const read = value instanceof ConfigVariable && known === undefined && field.value.kind === "scalar" ? field.value.expr : undefined;
     return [
       {
         property: ctx.read(field.keySpan.from, field.keySpan.to).trim(),
         key: field.key,
         written: field.written ?? line,
         line,
-        value: known,
+        value: read instanceof AstExprGlobal ? new ContextVariable(read.name) : known,
         table: field.value.kind === "table" && !Array.isArray(value),
         runtime: holdsUnpublished(value),
         nil: field.written === "nil",

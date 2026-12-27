@@ -3,7 +3,7 @@ import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
+import { configKindAt, isLayoutCode } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigBodyCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
 import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
@@ -59,8 +59,12 @@ const VALUE_HOST_KINDS: ReadonlySet<string> = new Set(["style", "theme", "animat
 
 type Read = (from: number, to: number) => string;
 
+const PROP_VALUES = new Set(["LuauSparklePropAttribute", "LuauSparklePropClosure"]);
+
+const NAMED_PROPS = new Set(["LuauSparklePropAttribute", "LuauSparklePropClosureAttribute"]);
+
 const valueHost = (stack: readonly SyntaxNode[], read: Read) =>
-  stack.some((node) => node.name === "LuauSparklePropAttribute") || VALUE_HOST_KINDS.has(configKindAt(stack, read) ?? "");
+  stack.some((node) => PROP_VALUES.has(node.name)) || VALUE_HOST_KINDS.has(configKindAt(stack, read) ?? "");
 
 const inDefine = (stack: readonly SyntaxNode[]) => stack.some((node) => node.name === "LuauDefine");
 
@@ -222,7 +226,7 @@ export const customPropertyTypingAt = (
     return key && defineCursor.reading.kind === "style" ? at(key[1]!) : undefined;
   }
   const variable = VAR_BEFORE.exec(lineBeforeCursor);
-  if (variable && valueHost(leftStack, read) && !leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
+  if (variable && valueHost(leftStack, read) && !leftStack.some((node) => isLayoutCode(node.name))) {
     return at(variable[1] ?? "");
   }
   if (attribute?.sigil === "#" && attribute.typed.startsWith("_")) {
@@ -284,7 +288,7 @@ export const getCustomPropertyCompletions = (
 
 const NAME_HOSTS: Partial<Record<SparkdownNodeName, (stack: readonly SyntaxNode[]) => boolean>> = {
   StyleAttributeName: (stack) =>
-    stack.some((node) => node.name === "LuauSparklePropAttribute") && stack.some((node) => SPARKLE_BODIES.has(node.name)),
+    stack.some((node) => NAMED_PROPS.has(node.name)) && stack.some((node) => SPARKLE_BODIES.has(node.name)),
 };
 
 export const getCustomPropertyHover = (

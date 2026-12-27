@@ -19,7 +19,6 @@ const STORY_TEXT_LITERAL_HOVER =
   "A story-text literal (`` @`…` ``): styled story text, tags, directives, and `{expr}` interpolations compiled at build time.";
 
 const EXPRESSION_CONTAINER_NODES: ReadonlySet<string> = new Set([
-  "ChoiceCondition",
   "DivertArguments",
   "LuauAlternatorHead",
   "LuauAlternatorLineStartHead",

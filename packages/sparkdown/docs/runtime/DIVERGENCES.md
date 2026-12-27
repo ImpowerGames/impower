@@ -101,23 +101,29 @@ The display lines written in a `choose` block before its first choice are its ca
 
 A `choose` block holds the flow: once its choices are offered, nothing after the block runs until one is taken. Every choice that does not divert away continues at the block's `end`, runs the `then` body if there is one, and goes on to whatever follows the block, at any nesting: the rest of an `if` arm the block sits in, then what follows that `if`, and so on out. The `then` body is optional. A block that offers no choice, because every choice in it is gated off, holds nothing: the flow runs through its `then` body and on past it. A `* ->` fallback choice is taken when no other choice is available. A block holds only for the choices it offers itself: choices offered before it, or by a thread (`<- name`) started in it, do not make it hold, however the flow reached the block. A `choose` block written in another block's preamble, before its first choice or inside an `if` there, offers its choices together with that block's; its choices continue at that block's `end`, and what follows it in the preamble runs before the choices are offered.
 
-Conditional gating uses an inline `if cond` prefix on the choice line — replacing ink's `{cond}` guard form:
+A condition is an `if … end` around the choices it gates, which replaces ink's `{cond}` guard form:
 
 ```sparkdown
 choose
   * "Always available"
-  * if has_key "Unlock the door." -> inside
-  * if not has_key "Try the window."
-  * if (player.alive and not exhausted) "Run."
+  if has_key then
+    * "Unlock the door." -> inside
+  else
+    * "Try the window."
+  end
+  if player.alive and not exhausted then
+    * "Run."
+  end
 end
 ```
 
-The condition expression is a single identifier, a dotted access path,
-an optional `not` prefix, or any parenthesized expression. No `then`
-or `end` keyword — the cond ends at whitespace and the rest of the
-line is the choice text. This stays in sparkdown's Luau-keyword
-register for control flow and keeps `{}` reserved for output-stream
-interpolation. The choose block also pushes a `local` scope frame.
+It is the only way to write a condition for a choice, and it takes any
+Luau expression, read by Luau truthiness as in every other `if`, so a
+visit count is compared with a number (`if shop > 0 then`). On a
+choice's own line an `if` is text. This stays in sparkdown's
+Luau-keyword register for control flow and keeps `{}` reserved for
+output-stream interpolation. The choose block also pushes a `local`
+scope frame.
 
 Cost vs. ink's syntax: roughly 3 more lines per simple weave (the
 `choose` / `then` / `end` keywords). The gain: depth is structural
@@ -607,6 +613,21 @@ define gadget.phone {
 
 Neither mark changes the compiled value. A kind marked
 `["$recursive"] = true`, such as `style`, is not checked.
+
+### The types of a definition
+
+Luau has no definitions, so it has no types for them. Sparkdown gives each kind
+the type of a sealed table: a property has the type it is annotated with, or the
+type of its default, and every definition of the kind has the kind's properties
+and its own. The values of a `define`, an `override` and a `replace`, the
+definitions that a script names (`item.sword.sharpness`), what `new` makes and the
+expressions in displayed lines are checked against these types by Luau's checker,
+with Luau's messages, always as warnings; only a wrong value in a `synth` is an
+error, with a message of its own, since no sound can be made from it. The modes are Luau's: `nocheck` checks
+nothing, and `nonstrict`, the default, and `strict` differ in script code and
+displayed lines as they do in Luau, while the values in a definition are checked
+the same in both. A type never changes a value. See
+[the type checker](../compiler/TYPECHECK.md#the-types-of-definitions).
 
 ### `override` and `replace`
 

@@ -46,35 +46,41 @@ const PAREN_KEY_TOKENS = nodeNameSet([
   "SelectorStateName",
 ]);
 
-export interface DefineTraversalState {
+interface DefineHeaderState {
   defineType: string;
   defineName: string;
   inStructural: boolean;
   amends: boolean;
   oopKind: string;
   oopKindWritten: boolean;
+}
+
+export interface DefineTraversalState extends DefineHeaderState {
+  enclosing: DefineHeaderState[];
   defineBlockPaths: Map<number, string[] | null>;
 }
 
+const NO_DEFINE: Readonly<DefineHeaderState> = {
+  defineType: "",
+  defineName: "",
+  inStructural: false,
+  amends: false,
+  oopKind: "",
+  oopKindWritten: false,
+};
+
 export function createDefineTraversalState(): DefineTraversalState {
-  return {
-    defineType: "",
-    defineName: "",
-    inStructural: false,
-    amends: false,
-    oopKind: "",
-    oopKindWritten: false,
-    defineBlockPaths: new Map(),
-  };
+  return { ...NO_DEFINE, enclosing: [], defineBlockPaths: new Map() };
 }
 
-export function resetDefineTraversalState(state: DefineTraversalState): void {
-  state.defineType = "";
-  state.defineName = "";
-  state.inStructural = false;
-  state.amends = false;
-  state.oopKind = "";
-  state.oopKindWritten = false;
+function enterDefineBlock(state: DefineTraversalState): void {
+  const { defineType, defineName, inStructural, amends, oopKind, oopKindWritten } = state;
+  state.enclosing.push({ defineType, defineName, inStructural, amends, oopKind, oopKindWritten });
+  Object.assign(state, NO_DEFINE);
+}
+
+export function leaveDefineBlock(state: DefineTraversalState): void {
+  Object.assign(state, state.enclosing.pop() ?? NO_DEFINE);
 }
 
 const textOf = (node: SyntaxNode | null | undefined, read: ReadText): string =>
@@ -91,7 +97,7 @@ export function enterDefineBlockHeader(
   read: ReadText,
 ): boolean {
   if (nodeRef.name === "LuauDefine") {
-    resetDefineTraversalState(state);
+    enterDefineBlock(state);
     state.amends = !!amendKeywordNode(nodeRef.node);
     const configKind = configDefineKind(nodeRef.node, (from, to) => read(from, to) ?? "");
     if (configKind) {
@@ -118,7 +124,7 @@ export function enterDefineBlockHeader(
   }
   const structuralType = STRUCTURAL_TYPE_BY_NODE[nodeRef.name];
   if (structuralType) {
-    resetDefineTraversalState(state);
+    enterDefineBlock(state);
     state.inStructural = true;
     state.amends = !!amendKeywordNode(nodeRef.node);
     state.defineType = structuralType;

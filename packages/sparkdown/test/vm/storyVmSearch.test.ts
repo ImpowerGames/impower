@@ -12,8 +12,10 @@ const STORY = script(
   "    Zero.",
   "  end",
   "  choose",
-  "    * if open Enter",
-  "      Entered.",
+  "    if open then",
+  "      * Enter",
+  "        Entered.",
+  "    end",
   "    * Wait",
   "      Waited.",
   "  end",
@@ -42,7 +44,7 @@ const LINES = script(
 const ifSite = (vm: ReturnType<typeof vmOf>["vm"]): number => {
   const stop = vm.run({ decisions: "pause" }).stop;
   if (stop.kind !== "decision") throw new Error(`stopped at ${stop.kind}`);
-  expect(stop).toMatchObject({ on: "jump", value: false, raised: [] });
+  expect(stop).toMatchObject({ value: false, raised: [] });
   return stop.site;
 };
 
@@ -76,7 +78,7 @@ describe("the story VM's search operations over ProgramStory", () => {
 
     const { vm } = vmOf(LINES);
     const decision = vm.run({ stopAtBeats: false, decisions: "pause" });
-    expect(decision.stop).toMatchObject({ kind: "decision", on: "jump", value: false });
+    expect(decision.stop).toMatchObject({ kind: "decision", value: false });
     if (decision.stop.kind !== "decision") throw new Error("no decision");
     vm.extendDecisions([{ kind: "condition", site: decision.stop.site, value: false }]);
 
@@ -122,7 +124,7 @@ describe("the story VM's search operations over ProgramStory", () => {
       stop = vm.run({ decisions: "pause" }).stop;
     }
     expect(texts).toEqual(["Zero."]);
-    expect(stop).toMatchObject({ kind: "decision", on: "choice", value: true });
+    expect(stop).toMatchObject({ kind: "decision", value: true });
   });
 
   test("applies a menu verdict whenever its menu is showing, and consumes one that names no choice", () => {

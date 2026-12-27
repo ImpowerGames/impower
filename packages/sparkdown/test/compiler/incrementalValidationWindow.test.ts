@@ -305,6 +305,24 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
       ],
     ],
     [
+      "an unread token written and removed rows below a string left open in the same table",
+      [
+        ["local other = total + 2", "local other = {\n    word = 'left open;\n    1;\n    2;\n    3;\n    4;\n    5;\n    6;\n  }"],
+        ["    6;", "    @;"],
+        ["The lamps go out.", "The lamps go out slowly."],
+        ["store trust = 0", "store trust = 10"],
+        ["    @;", "    6;"],
+      ],
+    ],
+    [
+      "a function's name broken below a string left open in an interpolation that runs to it",
+      [
+        ["Quiet words here.", "Quiet {trust:b( local\n1 = pcall(function() error(\no\", 0) end)\n  local make = function(n) return function() return n * 4 en\nfunction describe(n)\nend\ndo\n  function inner()\n  end\nend\nend\nfunction count(...)\nend\nfunction last...)"],
+        ["function count(", "funxion count("],
+        ["funxion count(", "function count("],
+      ],
+    ],
+    [
       "an unread token written in a define's method, then in its header and among its members",
       [
         ["local hits = n + 1", "local hits = {\n      n;\n      1;\n      2;\n      3;\n      4;\n      5;\n      @;\n    }"],
@@ -340,14 +358,12 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     ],
   ];
 
-  it.each(sequences)("%s", (_, edits) => {
+  const compareAfterEach = (edits: [find: string, insert: string][], look: (fresh: SparkdownDocumentRegistry, text: string) => void) => {
     let text = ISLANDS;
     const registry = openRegistry(text);
     const compiler = openCompiler(text);
     diagnosticsOf(compiler);
     let version = 2;
-    let cut = 0;
-    let unread = 0;
     for (const [find, insert] of edits) {
       const edit = changeAt(text, find, insert);
       text = edit.text;
@@ -356,12 +372,131 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
       compiler.updateDocument(params);
       const label = `${JSON.stringify(find)} to ${JSON.stringify(insert)}`;
       const fresh = openRegistry(text);
-      const tree = fresh.tree(URI)!;
-      cut += cutIslands(tree, text).length;
-      unread += containsUnreadToken(tree.topNode) ? 1 : 0;
+      look(fresh, text);
       expect(validations(registry), `annotations after ${label}`).toEqual(validations(fresh));
       expect(diagnosticsOf(compiler), `diagnostics after ${label}`).toEqual(diagnosticsOf(openCompiler(text)));
     }
+  };
+
+  it.each(sequences)("%s", (_, edits) => {
+    let cut = 0;
+    let unread = 0;
+    compareAfterEach(edits, (fresh, text) => {
+      const tree = fresh.tree(URI)!;
+      cut += cutIslands(tree, text).length;
+      unread += containsUnreadToken(tree.topNode) ? 1 : 0;
+    });
     expect(cut + unread, "the edits write an island or a token under test").toBeGreaterThan(0);
+  });
+
+  it("a quote written and removed rows above a string left open in the same event handler", () => {
+    const marked: boolean[] = [];
+    compareAfterEach(
+      [
+        ["print(1)", "print({\n    1;\n    2;\n    3;\n    4;\n    5;\n    6;\n  })\n  [[ print(2)"],
+        ["    1;", "  '    1;"],
+        ["  '    1;", "    1;"],
+      ],
+      (fresh) => marked.push(validations(fresh).some((mark) => mark.includes("Malformed string"))),
+    );
+    expect(marked).toEqual([false, true, false]);
+  });
+
+  it.each([
+    [
+      "a brace typed in a call above it",
+      "}",
+      "function f0(a, b)\n  print(a<HERE>,\n  )\n  t = { a = 1, 2,\n    b = }\n  t = { a = 1, 2,\n    b = \"\n  end",
+    ],
+    [
+      "a quote typed in a call above it",
+      '"',
+      "function f1(a, b)\n  t = { a = 1, 2,\n    b = }\n  p<HERE>rint(a,\n  )\n  Hi, Bob\n  Another line\n  local then= 'open",
+    ],
+    [
+      "a plus sign typed in a loop below it",
+      " +",
+      "store trust = 0\nfunction f0(a, b)\n  local q = 'open\n  repeat\n    a()\n  until\n  repeat\n    a(\")\n  until\n  local s = `hi {a\n  }`\n <HERE> repeat\n  until",
+    ],
+  ])("a string left open in a function, with %s (I-4374)", (_, insert, source) => {
+    const registry = openRegistry(source.replace("<HERE>", ""));
+    expect(validations(registry).join("|")).toContain("Malformed string");
+    const at = position(source, source.indexOf("<HERE>"));
+    registry.update({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ range: { start: at, end: at }, text: insert }],
+    });
+    const fresh = validations(openRegistry(source.replace("<HERE>", insert)));
+    expect(validations(registry)).toEqual(fresh);
+  });
+});
+
+describe("a check that reads past the window of an edit reports what a fresh one does (I-4438)", () => {
+  const NAME_ON_LATER_LINE = "Expected identifier after '.' on the same line";
+  const cases: [label: string, source: string, insert: string, message: string, reported: { before: boolean; after: boolean }][] = [
+    [
+      "a dangling dot whose next word turns into a keyword",
+      "The village waits {count(trust)} and {queue: fi'st|second|third}.\n  - local a = {\n     [[ 0;\n  - Words here.\nend\nif trust > 1 then\nend\n\nfunction answer(n)\n<HERE>  local total = n + 1\n]]    print({\n",
+      "]]",
+      NAME_ON_LATER_LINE,
+      { before: true, after: false },
+    ],
+    [
+      "a dangling dot whose next word turns from a keyword into a name",
+      "ne sta[[rt\n  The (trust)} and ;{queue he said {trust}.\n   \"a\",\n      \"b\" }\n    print(z)\n  end\nend\n\n--[[ a note\n over lines ]]\nlo<HERE>cal\n",
+      "then",
+      NAME_ON_LATER_LINE,
+      { before: false, after: true },
+    ],
+    [
+      "a missing then whose next word leaves a comment opened far above",
+      "<HERE> - local a = --[[{\n      0;\nfunction answer(n)\n  if n > 1 thenfunction(\nend\n",
+      "'",
+      "Expected 'then' when parsing if statement, got 'end'",
+      { before: false, after: true },
+    ],
+    [
+      "a missing then under a keyword glued to an at sign, with a word typed far below",
+      "foo (h(a: number)\n  if@ a$ > 1\n    }-- a\n\n    --[[ }b\n    ]]\n  the1en\n    v = t.\n\n-- c\n\n<HERE>  end)\nend\n",
+      "then",
+      "Expected 'then' when parsing if statement, got '$'",
+      { before: true, after: true },
+    ],
+    [
+      "a number in a function whose braces above gain a character no reading knows",
+      "{<HERE>\"\nfunction({;\nx\n0w)\n",
+      "\\",
+      "Malformed number",
+      { before: true, after: false },
+    ],
+  ];
+
+  it.each(cases)("%s", (_, source, insert, message, reported) => {
+    const registry = openRegistry(source.replace("<HERE>", ""));
+    expect(validations(registry).some((mark) => mark.includes(message))).toBe(reported.before);
+    const at = position(source, source.indexOf("<HERE>"));
+    registry.update({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ range: { start: at, end: at }, text: insert }],
+    });
+    const fresh = validations(openRegistry(source.replace("<HERE>", () => insert)));
+    expect(fresh.some((mark) => mark.includes(message))).toBe(reported.after);
+    expect(validations(registry)).toEqual(fresh);
+  });
+
+  it("checks again only the statement whose next word changed", () => {
+    const [, source, insert] = cases[0]!;
+    const walkedIn = (lines: number) => {
+      const long = source.replace("end\nif", `end\n${"The hero waits\n".repeat(lines)}if`);
+      const text = long.replace("<HERE>", "");
+      const registry = openRegistry(text);
+      const { change, text: edited } = changeAt(text, "  local total", `${insert}  local total`);
+      registry.update({ textDocument: { uri: URI, version: 2 }, contentChanges: [change] });
+      const marks = validations(registry);
+      expect(marks).toEqual(validations(openRegistry(edited)));
+      expect(marks.some((mark) => mark.includes(NAME_ON_LATER_LINE))).toBe(false);
+      return registry.validationNodes(URI)!;
+    };
+    expect(walkedIn(400)).toBeLessThanOrEqual(walkedIn(20) + 10);
   });
 });

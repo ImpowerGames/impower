@@ -219,7 +219,6 @@ export type StopRecord =
   | {
       readonly kind: "decision";
       readonly site: Position;
-      readonly on: "jump" | "choice";
       readonly value: boolean | null;
       readonly raised: readonly Position[];
     };

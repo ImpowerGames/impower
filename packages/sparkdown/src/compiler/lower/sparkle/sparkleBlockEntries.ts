@@ -1,4 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
+import { isSparkleClosureAttribute } from "../../syntax/braceBlocks";
 import { findChildByName, firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 
@@ -43,6 +44,7 @@ export interface SparkleElementParts {
   args: SyntaxNode | null;
   head: SyntaxNode | null;
   block: SyntaxNode | null;
+  list: SyntaxNode | null;
   beginTo: number;
 }
 
@@ -77,6 +79,7 @@ export function sparkleElementParts(element: SyntaxNode): SparkleElementParts {
     args,
     head,
     block: content ? findChildByName(content, "LuauSparkleElementBlock") : null,
+    list: content ? findChildByName(content, "LuauSparkleSlotList") : null,
     beginTo,
   };
 }
@@ -94,15 +97,10 @@ export function sparkleBlockHasElement(block: SyntaxNode): boolean {
     return false;
   }
   for (let prev = block.prevSibling; prev; prev = prev.prevSibling) {
-    if (prev.name === "LuauSparkleElementBlock") return false;
+    if (prev.name === block.name) return false;
   }
   return true;
 }
-
-const CLOSURE_VALUES: Record<string, string> = {
-  LuauSparkleEventClosureAttribute: "LuauSparkleHandlerClosure",
-  LuauSparklePropClosureAttribute: "LuauSparklePropClosure",
-};
 
 const LATER_PART_NAMES = nodeNameSet([
   "LuauSparkleElementParts",
@@ -121,7 +119,7 @@ export function sparklePartNodes(node: SyntaxNode): SyntaxNode[] {
   for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (!LATER_PART_NAMES.has(child.name)) continue;
     out.push(child);
-    if (CLOSURE_VALUES[child.name]) {
+    if (isSparkleClosureAttribute(child.name)) {
       const inner = findChildByName(child, `${child.name}_content`);
       for (let part = inner?.firstChild; part; part = part.nextSibling) {
         if (LATER_PART_NAMES.has(part.name)) out.push(part);
@@ -129,13 +127,6 @@ export function sparklePartNodes(node: SyntaxNode): SyntaxNode[] {
     }
   }
   return out;
-}
-
-export function sparkleClosureAttributeEnd(attribute: SyntaxNode): number {
-  const inner = findChildByName(attribute, `${attribute.name}_content`);
-  const value = CLOSURE_VALUES[attribute.name];
-  const closure = inner && value ? findChildByName(inner, value) : null;
-  return closure?.to ?? attribute.to;
 }
 
 export function sparkleContinuationBlock(

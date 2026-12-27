@@ -52,11 +52,15 @@ sparkdown [0..213]
  │   │   │   └─ LuauFunctionParameters_end [21..22]
  │   │   │       └─ LuauFunctionParameters_end_c1 [21..22]
  │   │   │           └─ PunctuationParenClose [21..22]: ")"
- │   │   └─ LuauFunctionBody [22..209]
- │   │       ├─ LuauFunctionBody_begin 22
- │   │       ├─ LuauFunctionBody_content [22..209]
- │   │       │   ├─ Newline [22..23]: "\n"
- │   │       │   ├─ LuauVariableDefinition [23..32]
+ │   │   ├─ LuauFunctionHeaderLineBreak [22..23]
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_begin 22
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_content [22..23]
+ │   │   │   │   └─ Newline [22..23]: "\n"
+ │   │   │   └─ LuauFunctionHeaderLineBreak_end 23
+ │   │   └─ LuauFunctionBody [23..209]
+ │   │       ├─ LuauFunctionBody_begin 23
+ │   │       ├─ LuauFunctionBody_content [23..209]
+ │   │       │   ├─ LuauVariableDefinition [23..33]
  │   │       │   │   ├─ LuauVariableDefinition_begin [23..31]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c1 [23..25]
  │   │       │   │   │   │   └─ OptionalWhitespace [23..25]: "  "
@@ -65,16 +69,21 @@ sparkdown [0..213]
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [30..31]
  │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [30..31]
  │   │       │   │   │           └─ OptionalWhitespace [30..31]: " "
- │   │       │   │   ├─ LuauVariableDefinition_content [31..32]
- │   │       │   │   │   └─ LuauVariableAssignment [31..32]
+ │   │       │   │   ├─ LuauVariableDefinition_content [31..33]
+ │   │       │   │   │   └─ LuauVariableAssignment [31..33]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [31..32]
  │   │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [31..32]
  │   │       │   │   │       │   │   └─ LuauVariableName [31..32]: "g"
  │   │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 32
  │   │       │   │   │       │       └─ OptionalWhitespace 32
- │   │       │   │   │       └─ LuauVariableAssignment_end 32
- │   │       │   │   └─ LuauVariableDefinition_end 32
- │   │       │   ├─ Newline [32..33]: "\n"
+ │   │       │   │   │       ├─ LuauVariableAssignment_content [32..33]
+ │   │       │   │   │       │   └─ LuauTargetLineBreak [32..33]
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_begin 32
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_content [32..33]
+ │   │       │   │   │       │       │   └─ Newline [32..33]: "\n"
+ │   │       │   │   │       │       └─ LuauTargetLineBreak_end 33
+ │   │       │   │   │       └─ LuauVariableAssignment_end 33
+ │   │       │   │   └─ LuauVariableDefinition_end 33
  │   │       │   ├─ LuauTypeAnnotationOperation [33..39]
  │   │       │   │   ├─ LuauTypeAnnotationOperation_begin 33
  │   │       │   │   │   └─ LuauTypeAnnotationOperation_begin_c1 33
@@ -163,7 +172,7 @@ sparkdown [0..213]
  │   │       │   │   │           └─ LuauFunctionDefinition_end_c5 64
  │   │       │   │   └─ LuauAssignmentOperation_end 64
  │   │       │   ├─ Newline [64..65]: "\n"
- │   │       │   ├─ LuauVariableDefinition [65..74]
+ │   │       │   ├─ LuauVariableDefinition [65..75]
  │   │       │   │   ├─ LuauVariableDefinition_begin [65..73]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c1 [65..67]
  │   │       │   │   │   │   └─ OptionalWhitespace [65..67]: "  "
@@ -172,16 +181,21 @@ sparkdown [0..213]
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [72..73]
  │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [72..73]
  │   │       │   │   │           └─ OptionalWhitespace [72..73]: " "
- │   │       │   │   ├─ LuauVariableDefinition_content [73..74]
- │   │       │   │   │   └─ LuauVariableAssignment [73..74]
+ │   │       │   │   ├─ LuauVariableDefinition_content [73..75]
+ │   │       │   │   │   └─ LuauVariableAssignment [73..75]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [73..74]
  │   │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [73..74]
  │   │       │   │   │       │   │   └─ LuauVariableName [73..74]: "h"
  │   │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 74
  │   │       │   │   │       │       └─ OptionalWhitespace 74
- │   │       │   │   │       └─ LuauVariableAssignment_end 74
- │   │       │   │   └─ LuauVariableDefinition_end 74
- │   │       │   ├─ Newline [74..75]: "\n"
+ │   │       │   │   │       ├─ LuauVariableAssignment_content [74..75]
+ │   │       │   │   │       │   └─ LuauTargetLineBreak [74..75]
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_begin 74
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_content [74..75]
+ │   │       │   │   │       │       │   └─ Newline [74..75]: "\n"
+ │   │       │   │   │       │       └─ LuauTargetLineBreak_end 75
+ │   │       │   │   │       └─ LuauVariableAssignment_end 75
+ │   │       │   │   └─ LuauVariableDefinition_end 75
  │   │       │   ├─ LuauTypeAnnotationOperation [75..86]
  │   │       │   │   ├─ LuauTypeAnnotationOperation_begin [75..77]
  │   │       │   │   │   └─ LuauTypeAnnotationOperation_begin_c1 [75..77]
@@ -235,7 +249,7 @@ sparkdown [0..213]
  │   │       │   │   │           └─ LuauAccessPath_end_c1 89
  │   │       │   │   └─ LuauAssignmentOperation_end 89
  │   │       │   ├─ Newline [89..90]: "\n"
- │   │       │   ├─ LuauVariableDefinition [90..99]
+ │   │       │   ├─ LuauVariableDefinition [90..100]
  │   │       │   │   ├─ LuauVariableDefinition_begin [90..98]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c1 [90..92]
  │   │       │   │   │   │   └─ OptionalWhitespace [90..92]: "  "
@@ -244,16 +258,21 @@ sparkdown [0..213]
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [97..98]
  │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [97..98]
  │   │       │   │   │           └─ OptionalWhitespace [97..98]: " "
- │   │       │   │   ├─ LuauVariableDefinition_content [98..99]
- │   │       │   │   │   └─ LuauVariableAssignment [98..99]
+ │   │       │   │   ├─ LuauVariableDefinition_content [98..100]
+ │   │       │   │   │   └─ LuauVariableAssignment [98..100]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [98..99]
  │   │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [98..99]
  │   │       │   │   │       │   │   └─ LuauVariableName [98..99]: "i"
  │   │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 99
  │   │       │   │   │       │       └─ OptionalWhitespace 99
- │   │       │   │   │       └─ LuauVariableAssignment_end 99
- │   │       │   │   └─ LuauVariableDefinition_end 99
- │   │       │   ├─ Newline [99..100]: "\n"
+ │   │       │   │   │       ├─ LuauVariableAssignment_content [99..100]
+ │   │       │   │   │       │   └─ LuauTargetLineBreak [99..100]
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_begin 99
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_content [99..100]
+ │   │       │   │   │       │       │   └─ Newline [99..100]: "\n"
+ │   │       │   │   │       │       └─ LuauTargetLineBreak_end 100
+ │   │       │   │   │       └─ LuauVariableAssignment_end 100
+ │   │       │   │   └─ LuauVariableDefinition_end 100
  │   │       │   ├─ LuauTypeAnnotationOperation [100..118]
  │   │       │   │   ├─ LuauTypeAnnotationOperation_begin 100
  │   │       │   │   │   └─ LuauTypeAnnotationOperation_begin_c1 100
@@ -331,7 +350,7 @@ sparkdown [0..213]
  │   │       │   │   │       └─ LuauNumericDecimal_c2 121
  │   │       │   │   └─ LuauAssignmentOperation_end 121
  │   │       │   ├─ Newline [121..122]: "\n"
- │   │       │   ├─ LuauVariableDefinition [122..131]
+ │   │       │   ├─ LuauVariableDefinition [122..132]
  │   │       │   │   ├─ LuauVariableDefinition_begin [122..130]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c1 [122..124]
  │   │       │   │   │   │   └─ OptionalWhitespace [122..124]: "  "
@@ -340,16 +359,21 @@ sparkdown [0..213]
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [129..130]
  │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [129..130]
  │   │       │   │   │           └─ OptionalWhitespace [129..130]: " "
- │   │       │   │   ├─ LuauVariableDefinition_content [130..131]
- │   │       │   │   │   └─ LuauVariableAssignment [130..131]
+ │   │       │   │   ├─ LuauVariableDefinition_content [130..132]
+ │   │       │   │   │   └─ LuauVariableAssignment [130..132]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [130..131]
  │   │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [130..131]
  │   │       │   │   │       │   │   └─ LuauVariableName [130..131]: "j"
  │   │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 131
  │   │       │   │   │       │       └─ OptionalWhitespace 131
- │   │       │   │   │       └─ LuauVariableAssignment_end 131
- │   │       │   │   └─ LuauVariableDefinition_end 131
- │   │       │   ├─ Newline [131..132]: "\n"
+ │   │       │   │   │       ├─ LuauVariableAssignment_content [131..132]
+ │   │       │   │   │       │   └─ LuauTargetLineBreak [131..132]
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_begin 131
+ │   │       │   │   │       │       ├─ LuauTargetLineBreak_content [131..132]
+ │   │       │   │   │       │       │   └─ Newline [131..132]: "\n"
+ │   │       │   │   │       │       └─ LuauTargetLineBreak_end 132
+ │   │       │   │   │       └─ LuauVariableAssignment_end 132
+ │   │       │   │   └─ LuauVariableDefinition_end 132
  │   │       │   ├─ LuauTypeAnnotationOperation [132..147]
  │   │       │   │   ├─ LuauTypeAnnotationOperation_begin 132
  │   │       │   │   │   └─ LuauTypeAnnotationOperation_begin_c1 132

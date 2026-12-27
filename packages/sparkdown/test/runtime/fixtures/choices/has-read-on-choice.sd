@@ -3,8 +3,12 @@ scene start
 end
 scene main
   choose
-    * if (test == 0) visible choice
-    * if test visible choice
+    if test == 0 then
+      * visible choice
+    end
+    if test > 0 then
+      * hidden choice
+    end
   end
   done
 

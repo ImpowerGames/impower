@@ -224,16 +224,16 @@ const CARD = `component card(title) {
 
 describe("replace on layouts, screens and components", () => {
   const cases = [
-    { header: "layout main", type: "layout", name: "main" },
-    { header: "layout dialogue in textbox", type: "layout", name: "dialogue" },
-    { header: "screen textbox", type: "screen", name: "textbox" },
+    { header: "layout main", type: "layout", name: "main", holds: 'text "New"' },
+    { header: "layout dialogue in textbox", type: "layout", name: "dialogue", holds: 'text "New"' },
+    { header: "screen textbox", type: "screen", name: "textbox", holds: "slot" },
   ];
-  for (const { header, type, name } of cases) {
+  for (const { header, type, name, holds } of cases) {
     test(`${header} becomes the new tree`, () => {
       const plain = compile("");
       const program = compile(`replace ${header} {
   column {
-    slot
+    ${holds}
   }
 }
 `);

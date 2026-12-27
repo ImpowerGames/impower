@@ -386,33 +386,35 @@ sparkdown [0..840]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [327..333]
  │   │       │   │   │       │   │   │           └─ OptionalWhitespace [327..333]: "      "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [333..369]
- │   │       │   │   │       │   │   │   ├─ LuauSparkleElementParts [333..344]
- │   │       │   │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [333..344]
- │   │       │   │   │       │   │   │   │       └─ LuauSparklePropAttribute [333..344]
- │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c1 [333..334]
- │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeOperator [333..334]: "#"
- │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [334..337]
- │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeName [334..337]: "src"
- │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [337..338]
- │   │       │   │   │       │   │   │   │           │   └─ EqualOperator [337..338]: "="
- │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [338..344]
- │   │       │   │   │       │   │   │   │               └─ LuauInterpolatedStringExpression [338..344]
- │   │       │   │   │       │   │   │   │                   ├─ LuauInterpolatedStringExpression_begin [338..339]
- │   │       │   │   │       │   │   │   │                   │   └─ LuauInterpolatedStringExpression_begin_c1 [338..339]
- │   │       │   │   │       │   │   │   │                   │       └─ PunctuationBraceOpen [338..339]: "{"
- │   │       │   │   │       │   │   │   │                   ├─ LuauInterpolatedStringExpression_content [339..343]
- │   │       │   │   │       │   │   │   │                   │   └─ LuauAccessPath [339..343]
- │   │       │   │   │       │   │   │   │                   │       ├─ LuauAccessPath_begin 339
- │   │       │   │   │       │   │   │   │                   │       ├─ LuauAccessPath_content [339..343]
- │   │       │   │   │       │   │   │   │                   │       │   └─ LuauAccessPart [339..343]
- │   │       │   │   │       │   │   │   │                   │       │       └─ LuauVariable [339..343]
- │   │       │   │   │       │   │   │   │                   │       │           └─ LuauVariable_c1 [339..343]
- │   │       │   │   │       │   │   │   │                   │       │               └─ LuauVariableName [339..343]: "icon"
- │   │       │   │   │       │   │   │   │                   │       └─ LuauAccessPath_end 343
- │   │       │   │   │       │   │   │   │                   │           └─ LuauAccessPath_end_c1 343
- │   │       │   │   │       │   │   │   │                   └─ LuauInterpolatedStringExpression_end [343..344]
- │   │       │   │   │       │   │   │   │                       └─ LuauInterpolatedStringExpression_end_c1 [343..344]
- │   │       │   │   │       │   │   │   │                           └─ PunctuationBraceClose [343..344]: "}"
+ │   │       │   │   │       │   │   │   ├─ LuauSparklePropClosureAttribute [333..344]
+ │   │       │   │   │       │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin [333..338]
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c1 [333..334]
+ │   │       │   │   │       │   │   │   │   │   │   └─ StyleAttributeOperator [333..334]: "#"
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c2 [334..337]
+ │   │       │   │   │       │   │   │   │   │   │   └─ StyleAttributeName [334..337]: "src"
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c3 337
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c4 [337..338]
+ │   │       │   │   │       │   │   │   │   │   │   └─ EqualOperator [337..338]: "="
+ │   │       │   │   │       │   │   │   │   │   └─ LuauSparklePropClosureAttribute_begin_c5 338
+ │   │       │   │   │       │   │   │   │   ├─ LuauSparklePropClosureAttribute_content [338..344]
+ │   │       │   │   │       │   │   │   │   │   └─ LuauSparklePropClosure [338..344]
+ │   │       │   │   │       │   │   │   │   │       ├─ LuauSparklePropClosure_begin [338..339]
+ │   │       │   │   │       │   │   │   │   │       │   └─ LuauSparklePropClosure_begin_c1 [338..339]
+ │   │       │   │   │       │   │   │   │   │       │       └─ PunctuationBraceOpen [338..339]: "{"
+ │   │       │   │   │       │   │   │   │   │       ├─ LuauSparklePropClosure_content [339..343]
+ │   │       │   │   │       │   │   │   │   │       │   └─ LuauAccessPath [339..343]
+ │   │       │   │   │       │   │   │   │   │       │       ├─ LuauAccessPath_begin 339
+ │   │       │   │   │       │   │   │   │   │       │       ├─ LuauAccessPath_content [339..343]
+ │   │       │   │   │       │   │   │   │   │       │       │   └─ LuauAccessPart [339..343]
+ │   │       │   │   │       │   │   │   │   │       │       │       └─ LuauVariable [339..343]
+ │   │       │   │   │       │   │   │   │   │       │       │           └─ LuauVariable_c1 [339..343]
+ │   │       │   │   │       │   │   │   │   │       │       │               └─ LuauVariableName [339..343]: "icon"
+ │   │       │   │   │       │   │   │   │   │       │       └─ LuauAccessPath_end 343
+ │   │       │   │   │       │   │   │   │   │       │           └─ LuauAccessPath_end_c1 343
+ │   │       │   │   │       │   │   │   │   │       └─ LuauSparklePropClosure_end [343..344]
+ │   │       │   │   │       │   │   │   │   │           └─ LuauSparklePropClosure_end_c1 [343..344]
+ │   │       │   │   │       │   │   │   │   │               └─ PunctuationBraceClose [343..344]: "}"
+ │   │       │   │   │       │   │   │   │   └─ LuauSparklePropClosureAttribute_end 344
  │   │       │   │   │       │   │   │   ├─ LuauSparkleElementAssign [344..345]
  │   │       │   │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [344..345]
  │   │       │   │   │       │   │   │   │       └─ Whitespace [344..345]: " "

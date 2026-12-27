@@ -1,15 +1,18 @@
-import { STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
-import { rangeContains } from "../../diagnostics/compilerDiagnostics";
+import { Tree } from "@lezer/common";
+import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
+import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
+import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
+import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
-import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
 import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/bridge/SparkdownAnalysis";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { TypecheckDiagnostic } from "../../typecheck/bridge/unitDiagnostics";
 import {
   configTypecheckSettings,
@@ -17,8 +20,11 @@ import {
   unknownModeMessage,
 } from "../../typecheck/bridge/typecheckSettings";
 import {
+  ARGUMENT_COUNT_CODE,
+  type ArgumentCountData,
   DiagnosticSeverity,
   UNRESOLVED_NAME_CODES,
+  UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
   type Range,
   type SparkDiagnostic,
@@ -26,6 +32,9 @@ import {
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
+import type { LiveInputs } from "../programView";
+import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
+import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
 export interface TypeCheckHost {
@@ -34,14 +43,21 @@ export interface TypeCheckHost {
   censusEntries: readonly string[] | undefined;
   globalFunctionsOf(uri: string): readonly string[];
   preludeUri: string;
+  builtinTypes(): BuiltinTypes | undefined;
   definitions: object | undefined;
+  inputs: Omit<LiveInputs, "definitions"> | undefined;
   profilerId: string | undefined;
 }
 
 export interface UnresolvedRead {
   name: string;
   range: Range;
-  isDefinitionValue: boolean;
+  isPath: boolean;
+}
+
+export interface CountedCall {
+  called: string;
+  range: Range;
 }
 
 export interface TypeCheckRequest {
@@ -51,6 +67,9 @@ export interface TypeCheckRequest {
   definitionNames: string[];
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
+  counted: ReadonlyMap<string, readonly CountedCall[]>;
+  kindValues: ReadonlyMap<string, readonly KindValue[]>;
+  assignedGlobals: ReadonlySet<string> | "any";
 }
 
 type TypeCheckReporter = (
@@ -61,15 +80,21 @@ type TypeCheckReporter = (
   severity?: DiagnosticSeverity,
 ) => void;
 
+const UNKNOWN_MODE_CODE = "UnknownTypecheckMode";
+
+const COUNT_CODES: ReadonlySet<string> = new Set(["CountMismatch", "CheckedFunctionIncorrectArgs"]);
+
+const LIBRARY_NAMES: ReadonlySet<string> = new Set([...[...STDLIB_SIGNATURES.keys()].map((key) => key.split(".")[0]!), ...INK_BUILTIN_NAMES]);
+
 const knownMode = (name: unknown): TypecheckModeName | undefined =>
   TYPECHECK_MODE_NAMES.find((mode) => mode === name);
 
-function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): string[] {
+function namesIn(host: TypeCheckHost, scripts: readonly string[]): LuauNameFacts[] {
   return scripts.flatMap((uri) => {
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
+    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names;
   });
 }
 
@@ -91,11 +116,9 @@ export function typecheckGlobalNames(
     ...new Set(Object.keys(program.scripts).flatMap((uri) => host.globalFunctionsOf(uri))),
     ...Object.keys(program.sceneLocations ?? {}),
     ...Object.keys(program.knotLocations ?? {}),
-    ...Object.keys(program.labelLocations ?? {}).map((path) =>
-      path.slice(path.lastIndexOf(".") + 1),
-    ),
+    ...[program.branchLocations, program.labelLocations].flatMap((locations) => Object.keys(locations ?? {}).map((path) => path.slice(path.lastIndexOf(".") + 1))),
+    ...LIBRARY_NAMES,
   );
-  for (const key of STDLIB_SIGNATURES.keys()) names.push(key.split(".")[0]!);
   return { globalNames: names.filter(isLuauName), definitionNames: definitions.filter(isLuauName) };
 }
 
@@ -126,7 +149,7 @@ function resolveProjectMode(
     report(
       script.uri,
       script.doc.range(setting.from, setting.to),
-      "UnknownTypecheckMode",
+      UNKNOWN_MODE_CODE,
       message,
     );
   }
@@ -134,7 +157,7 @@ function resolveProjectMode(
     report(
       program.uri,
       { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-      "UnknownTypecheckMode",
+      UNKNOWN_MODE_CODE,
       message,
     );
   }
@@ -151,16 +174,27 @@ function unresolvedReads(
       typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code)
         ? unresolvedNameOf(d.data)
         : undefined;
-    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isDefinitionValue: d.origin === "definition-values" });
+    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isPath: d.code === UNRESOLVED_PATH_CODE });
   }
   return unresolved;
 }
+
+const countedCalls = (program: SparkProgram, scriptUri: string): CountedCall[] =>
+  (program.diagnostics?.[scriptUri] ?? []).flatMap(({ code, data, range }) =>
+    code === ARGUMENT_COUNT_CODE ? [{ called: (data as ArgumentCountData).called, range }] : [],
+  );
+
+const isCallOf = (written: string, called: string): boolean => written === called || written.startsWith(`${called}(`);
+
+const builtinDocument = (uri: string, { declares }: BuiltinTypes): AnalysisDocumentInput => ({ uri, version: 0, text: "", tree: Tree.empty, mode: "strict", declares });
 
 function documentInput(
   host: TypeCheckHost,
   scriptUri: string,
   projectMode: TypecheckModeName,
-  definitions: DefinitionShapes,
+  definitions: ProgramDefinitions,
+  reported: readonly Range[],
+  kindValues: Map<string, readonly KindValue[]>,
 ): AnalysisDocumentInput | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
@@ -172,6 +206,9 @@ function documentInput(
   const text = doc.read(0, doc.length);
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
+  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unreadDefineLines, cache);
+  const values = reads && readDefinitionValues(scriptUri, tree, text, definitions, reported, cache);
+  if (values) kindValues.set(scriptUri, values.kindValues);
   return {
     uri: scriptUri,
     version: doc.version,
@@ -179,10 +216,21 @@ function documentInput(
     tree,
     mode,
     cache,
-    ...(mode === "nocheck"
-      ? {}
-      : { definitionReads: readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unreadDefineLines, cache) }),
+    ...(reads && values && { definitionReads: { ...reads, units: [...reads.units, ...values.units] } }),
   };
+}
+
+const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
+
+function isAboutMark({ range, isFunction }: KindValue, { code, start, end, undeclared, unknownGlobal }: TypecheckDiagnostic): boolean {
+  if (isFunction) return !undeclared && unknownGlobal === undefined && rangeContains(range, start) && rangeContains(range, end);
+  return TABLE_FIT_CODES.has(code) && rangeContains(range, start) && rangeContains({ start, end }, range.end) && rangeContains({ start, end }, range.start);
+}
+
+function isReportOf({ name, range, isPath }: UnresolvedRead, { unknownGlobal, code, start, end }: TypecheckDiagnostic): boolean {
+  if (isPath && rangeContains(range, start) && rangeContains(range, end)) return true;
+  if (unknownGlobal !== undefined) return name === unknownGlobal && rangeContains(range, start);
+  return code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end);
 }
 
 function typeDiagnosticsOf(
@@ -191,18 +239,19 @@ function typeDiagnosticsOf(
   diagnostics: readonly TypecheckDiagnostic[],
 ): SparkDiagnostic[] {
   const unresolved = request.unresolved.get(uri) ?? [];
+  const counted = request.counted.get(uri) ?? [];
+  const kindValues = request.kindValues.get(uri) ?? [];
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
-      ({ unknownGlobal, undeclared, start }) =>
-        !unresolved.some(
-          ({ name, range, isDefinitionValue }) =>
-            (name === unknownGlobal || (isDefinitionValue && name === undeclared?.type)) &&
-            rangeContains(range, start),
-        ),
+      (diagnostic) =>
+        !(!diagnostic.definitionValue && kindValues.some((value) => isAboutMark(value, diagnostic))) &&
+        !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
+        !unresolved.some((read) => isReportOf(read, diagnostic)),
     )
     .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {
-      const written = lines[start.line]?.slice(start.character, end.character) ?? "";
+      const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
+      if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
       const reported = undeclared ? undeclaredProperty(request.definitions, undeclared, code, written) : { message };
       if (!reported) return [];
       return [
@@ -260,12 +309,39 @@ export function checkTypes(
   host.passWork.pass("typecheckGlobalNames", "keys").evaluated +=
     globalNames.length + definitionNames.length;
   host.passWork.pass("validateTypes", "top-level nodes");
-  const definitions = programDefinitions(program, host.definitions, assignedGlobals(host, userScripts));
+  const builtins = host.builtinTypes();
+  const names = namesIn(host, userScripts);
+  const assigned = names.flatMap(({ globals }) => globals.map(({ name }) => name));
+  const throughGlobals = namesThroughGlobals(names.flatMap(({ references }) => references));
+  const scripts = userScripts.flatMap((scriptUri) => {
+    const doc = host.documents.get(scriptUri);
+    const tree = host.documents.tree(scriptUri);
+    return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
+  });
+  const definitions = programDefinitions(
+    program,
+    {
+      definitions: host.definitions,
+      definedEntries: host.inputs?.definedEntries,
+      writtenValues: host.inputs?.writtenValues,
+      builtinContext: host.inputs?.builtinContext,
+    },
+    assigned,
+    writtenTypes([
+      ...scripts.map(({ uri, tree, text, cache }) => ({ uri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) })),
+      ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
+    ]),
+    storeValues(scripts),
+  );
+  const reportedIn = (scriptUri: string): Range[] =>
+    (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
+  const kindValues = new Map<string, readonly KindValue[]>();
+  const documents = userScripts.flatMap(
+    (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, reportedIn(scriptUri), kindValues) ?? [],
+  );
   const request: TypeCheckRequest = {
     program: uri,
-    documents: userScripts.flatMap(
-      (scriptUri) => documentInput(host, scriptUri, projectMode, definitions) ?? [],
-    ),
+    documents: builtins && documents.some(({ mode }) => mode !== "nocheck") ? [...documents, builtinDocument(host.preludeUri, builtins)] : documents,
     globalNames,
     definitionNames,
     definitions,
@@ -275,6 +351,9 @@ export function checkTypes(
         unresolvedReads(program, scriptUri),
       ]),
     ),
+    kindValues,
+    counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
+    assignedGlobals: throughGlobals === "any" ? "any" : new Set([...throughGlobals, ...assigned]),
   };
   profile("end", host.profilerId, "validateTypes", uri);
   return request;

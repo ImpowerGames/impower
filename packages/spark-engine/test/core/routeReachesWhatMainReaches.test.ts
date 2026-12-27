@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { CASES, compileSrc, preview } from "./routeReachesCases";
 
 const MAIN: Record<string, { reached: boolean; value: number }> = {
@@ -39,7 +39,7 @@ const MAIN: Record<string, { reached: boolean; value: number }> = {
   "a loop of 10 menus before a skipped branch": { reached: true, value: 0 },
   "a loop of 20 menus before a skipped branch": { reached: true, value: 0 },
   "a loop of 40 menus before a skipped branch": { reached: true, value: 0 },
-  "a choice with a condition before twelve menus": { reached: true, value: 1 },
+  "a choice with a condition before twelve menus": { reached: true, value: 2 },
 };
 
 describe("a preview reaches every line origin/main's preview reaches", () => {
@@ -48,6 +48,23 @@ describe("a preview reaches every line origin/main's preview reaches", () => {
       Object.keys(MAIN).sort(),
     );
   });
+
+  test("a slow machine does not change what a preview reaches", () => {
+    const [, lines, label, store, shows] = CASES.find(
+      ([name]) => name === "eight menus after a loop",
+    )!;
+    const program = compileSrc(lines.join("\n"));
+    let time = 0;
+    const slowClock = vi
+      .spyOn(performance, "now")
+      .mockImplementation(() => (time += 30_000));
+    try {
+      const head = preview(program, lines, label, store);
+      expect(head).toEqual({ reached: true, value: shows, fellBack: false });
+    } finally {
+      slowClock.mockRestore();
+    }
+  }, 300_000);
 
   test.each(CASES)(
     "%s",

@@ -48,6 +48,9 @@ export const kindLayoutDocumentation = (name: string): string => {
   ].join("\n\n");
 };
 
+export const kindLayoutText = (program: SparkProgram | undefined, name: string): string | undefined =>
+  namedAfterKind(program, name) ? kindLayoutDocumentation(name) : undefined;
+
 export const getKindLayoutHover = (
   document: SparkdownDocument,
   tree: Tree,
@@ -60,12 +63,12 @@ export const getKindLayoutHover = (
   if (!name || !stack.some((node) => node.name === "LuauLayoutNameAndInheritance")) {
     return null;
   }
-  const text = document.read(name.from, name.to).trim();
-  if (!namedAfterKind(program, text)) {
+  const value = kindLayoutText(program, document.read(name.from, name.to).trim());
+  if (!value) {
     return null;
   }
   return {
-    contents: { kind: MarkupKind.Markdown, value: kindLayoutDocumentation(text) },
+    contents: { kind: MarkupKind.Markdown, value },
     range: document.range(name.from, name.to),
   };
 };
