@@ -22,12 +22,12 @@ replace   layout   main{
 text "hello"
   }
 }
-replace layout  dialogue   in   textbox {
+replace layout  dialogue   in   menu {
 column {
     slot
 }
 }
-  replace screen textbox{
+  replace screen menu{
 slot
 }
 replace component   card( title ,size ) {

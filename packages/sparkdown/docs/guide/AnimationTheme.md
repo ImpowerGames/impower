@@ -524,7 +524,7 @@ replace layout main {
   }
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear {
     text
   }

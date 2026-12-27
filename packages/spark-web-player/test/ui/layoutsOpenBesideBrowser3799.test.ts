@@ -404,7 +404,7 @@ override style.layoutaction { position = "absolute" inset = "0" }`;
   }, 120_000);
 
   test("a layout written with `replace` over a built-in one leaves and arrives as the built-in one does", async () => {
-    const extra = `replace layout action in textbox {
+    const extra = `replace layout action {
   action #clear { text }
   badge { text "!" }
 }

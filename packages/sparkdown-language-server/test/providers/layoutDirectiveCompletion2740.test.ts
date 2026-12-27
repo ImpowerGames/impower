@@ -31,11 +31,13 @@ const labelsAfter = (line: string) => {
 describe("completion after a layout directive offers what the directive may name (I-2740)", { timeout: 60_000 }, () => {
   it.each(["open", "close", "clear"])("[[%s ]] offers layouts and screens, not picture layers", (verb) => {
     const { labels, detail } = labelsAfter(`[[${verb} @1]]`);
-    expect(labels).toEqual(expect.arrayContaining(["hud", "pause", "dialogue", "action", "textbox", "menu"]));
+    expect(labels).toEqual(expect.arrayContaining(["hud", "pause", "textbox", "menu"]));
+    expect(labels.includes("dialogue"), "listed in textbox").toBe(verb === "clear");
     expect(labels).not.toContain("backdrop");
     expect(labels).not.toContain("portrait");
     expect(detail("hud")).toBe("layout");
-    expect(detail("textbox")).toBe("screen");
+    expect(detail("textbox")).toBe("layout");
+    expect(detail("menu")).toBe("screen");
   });
 
   it.each(["[[open menu to @1]]", "[[open menu to pa@1]]"])("%s offers the layouts joined to `menu`, and nothing else", (line) => {

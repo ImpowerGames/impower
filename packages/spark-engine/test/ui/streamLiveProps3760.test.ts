@@ -65,8 +65,10 @@ const pacing = (h: Harness): { auto: boolean; pause?: number } => {
   return { auto: Boolean(auto), ...(pause === undefined ? {} : { pause }) };
 };
 
+const placeOf = (name: string): string => (name === "dialogue" ? "textbox/dialogue" : name);
+
 const mountOf = (h: Harness, name = "phone"): any =>
-  (h.game.module.ui.streams as any)._mounted.get(`${name}/0`)?.find((mount: any) => (h.game.module.ui as any).attached(mount.element));
+  (h.game.module.ui.streams as any)._mounted.get(`${placeOf(name)}/0`)?.find((mount: any) => (h.game.module.ui as any).attached(mount.element));
 
 const stack = (h: Harness, name = "phone"): string => {
   const mount = mountOf(h, name);
@@ -88,7 +90,7 @@ const reserved = (h: Harness, name = "phone"): boolean[] =>
 
 const drawn = (h: Harness, name = "phone") => ({
   entries: entries(h, name),
-  current: h.game.module.ui.state.streams?.[`${name}/0`]?.current,
+  current: h.game.module.ui.state.streams?.[`${placeOf(name)}/0`]?.current,
   stack: stack(h, name),
 });
 

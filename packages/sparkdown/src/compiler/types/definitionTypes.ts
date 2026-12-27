@@ -1,11 +1,20 @@
 export type OpenMark = true | "typed";
 
+export interface WrittenNames {
+  unknown?: true;
+  keys?: { [key: string]: WrittenNames };
+  items?: WrittenNames;
+  open?: WrittenNames;
+}
+
 export interface DefinitionShape {
   declares?: "own" | "within";
   open?: OpenMark;
   precedesOpenMark?: true;
   keys?: { [key: string]: DefinitionShape };
   items?: DefinitionShape;
+  written?: WrittenNames;
+  openWritten?: WrittenNames;
 }
 
 export interface DefinitionLayer {

@@ -9,7 +9,7 @@ type Harness = ReturnType<typeof createHarness>;
 const ui = (h: Harness): any => h.game.module.ui;
 
 const INTERFACE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define style.heading {

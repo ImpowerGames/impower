@@ -9,10 +9,10 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
 <g data-name="header.on"><path data-name="wedge" d="M0,0 L10,0 L5,5Z"/></g>
 </svg>`;
 
-const SCREEN = `replace screen textbox {
+const BOXED = `replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action }
   }
 }
 `;
@@ -46,7 +46,7 @@ end
 
 describe("a style's `image` property (#3062)", () => {
   test("compiles with no diagnostic as a style's own property, under conditions and states, in a nested selector and inline", () => {
-    const { diagnostics, program } = compile(`${SCREEN}
+    const { diagnostics, program } = compile(`${BOXED}
 layout menu {
   confirm #image=ui_box:header.on { image }
 }
@@ -71,7 +71,7 @@ define style.frame {
   });
 
   test("gives each value written with options a named look", () => {
-    const { program } = compile(`${SCREEN}
+    const { program } = compile(`${BOXED}
 layout menu {
   confirm #image=ui_box:header.on { image }
 }
@@ -89,7 +89,7 @@ define style.box {
   });
 
   test("lists the conditions each style's `image` blocks test", () => {
-    const { program } = compile(`${SCREEN}
+    const { program } = compile(`${BOXED}
 define style.box {
   image = "ui_box"
   (@showing(action)) { image = "ui_box:shape.action" }
@@ -114,11 +114,11 @@ define style.plain {
   });
 
   test("lists each subject's own conditions, so a sibling's condition is not its own", () => {
-    const { program } = compile(`screen textbox {
+    const { program } = compile(`replace layout textbox {
   frame {
     box { image }
     tray { image }
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -134,11 +134,11 @@ define style.frame {
   });
 
   test("gives each arm of a grouped selector only its own conditions", () => {
-    const { program } = compile(`screen textbox {
+    const { program } = compile(`replace layout textbox {
   frame {
     box { image }
     tray { image }
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -162,18 +162,18 @@ define style.frame {
   (@media (min-width: 1px)) { image = "ui_box" }
 }
 `;
-    const held = compile(`replace screen textbox {
+    const held = compile(`replace layout textbox {
   box { image }
   px
-  slot
+  slot { dialogue | action }
 }
 
 ${style}`);
     expect(held.diagnostics).toEqual([]);
     expect(held.program.styleImages).toEqual({ box: {} });
-    const empty = compile(`replace screen textbox {
+    const empty = compile(`replace layout textbox {
   box
-  slot
+  slot { dialogue | action }
 }
 
 ${style}`);
@@ -181,10 +181,10 @@ ${style}`);
   });
 
   test("reads no subject from inside a selector's arguments", () => {
-    const { program, diagnostics } = compile(`replace screen textbox {
+    const { program, diagnostics } = compile(`replace layout textbox {
   box { image }
   badge
-  slot
+  slot { dialogue | action }
 }
 
 define style.box {
@@ -196,11 +196,11 @@ define style.box {
   });
 
   test("warns for the style's own element when one arm of a grouped selector is the element itself", () => {
-    const { program, diagnostics } = compile(`replace screen textbox {
+    const { program, diagnostics } = compile(`replace layout textbox {
   box {
     badge { image }
   }
-  slot
+  slot { dialogue | action }
 }
 
 define style.box {
@@ -218,21 +218,21 @@ define style.box {
   }
 }
 `;
-    const held = compile(`replace screen textbox {
+    const held = compile(`replace layout textbox {
   frame {
     image
     badge { image }
-    slot
+    slot { dialogue | action }
   }
 }
 
 ${style}`);
     expect(held.diagnostics).toEqual([]);
     expect(held.program.styleImages).toEqual({ frame: {}, "frame > badge": {} });
-    const empty = compile(`replace screen textbox {
+    const empty = compile(`replace layout textbox {
   frame {
     badge { image }
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -241,10 +241,10 @@ ${style}`);
   });
 
   test("lists no condition the stylesheet refuses after a combinator", () => {
-    const { program, diagnostics } = compile(`screen textbox {
+    const { program, diagnostics } = compile(`replace layout textbox {
   frame {
     badge { image }
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -264,11 +264,11 @@ define style.frame {
   image
 }
 
-screen textbox {
+replace layout textbox {
   box {
     picture_part
   }
-  slot
+  slot { dialogue | action }
 }
 
 define style.box {
@@ -279,11 +279,11 @@ define style.box {
   });
 
   test("lists each class of an element name with its own conditions", () => {
-    const { program } = compile(`screen textbox {
+    const { program } = compile(`replace layout textbox {
   frame {
     box.left { image }
     box.right { image }
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -302,28 +302,28 @@ define style.frame {
   (> *) { image = "ui_box" }
 }
 `;
-    const held = compile(`replace screen textbox {
+    const held = compile(`replace layout textbox {
   frame {
     box { image }
   }
-  slot
+  slot { dialogue | action }
 }
 
 ${style}`);
     expect(held.program.styleImages).toEqual({ "frame > *": { always: true } });
     expect(held.diagnostics).toEqual([]);
-    const empty = compile(`replace screen textbox {
+    const empty = compile(`replace layout textbox {
   frame {
     box
   }
-  slot
+  slot { dialogue | action }
 }
 
 ${style}`);
     expect(empty.diagnostics).toEqual([{ message: "`frame > *` has no `image` to show a picture in.", text: "image" }]);
-    const childless = compile(`replace screen textbox {
+    const childless = compile(`replace layout textbox {
   frame
-  slot
+  slot { dialogue | action }
 }
 
 ${style}`);
@@ -331,12 +331,12 @@ ${style}`);
   });
 
   test("lists a nested block's subject with the elements it sits in, so a same-name element elsewhere is a different subject", () => {
-    const { program, diagnostics } = compile(`replace screen textbox {
+    const { program, diagnostics } = compile(`replace layout textbox {
   frame {
     box { image }
   }
   box { image }
-  slot
+  slot { dialogue | action }
 }
 
 layout hud {
@@ -358,9 +358,9 @@ define style.frame {
   });
 
   test("counts a picture set under an element state, such as `@opened`, as conditional", () => {
-    const { program } = compile(`screen textbox {
+    const { program } = compile(`replace layout textbox {
   box { image }
-  slot
+  slot { dialogue | action }
 }
 
 define style.box {
@@ -371,7 +371,7 @@ define style.box {
   });
 
   test("lists an inline `#image=none` with no picture it always sets", () => {
-    const { program } = compile(`${SCREEN}
+    const { program } = compile(`${BOXED}
 layout menu {
   confirm #image=none { image }
 }
@@ -380,11 +380,11 @@ layout menu {
   });
 
   test("reads a compound selector's element, not its class", () => {
-    const { program, diagnostics } = compile(`replace screen textbox {
+    const { program, diagnostics } = compile(`replace layout textbox {
   frame {
     box.raised
     tray.raised { image }
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -397,12 +397,12 @@ define style.frame {
   });
 
   test("finds the `image` a loop places directly in the element", () => {
-    const { diagnostics } = compile(`screen textbox {
+    const { diagnostics } = compile(`replace layout textbox {
   box {
     for item in bag do
       image
     end
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -414,12 +414,12 @@ define style.box {
   });
 
   test("lists every subject of a grouped nested selector, and warns for each that holds no `image`", () => {
-    const { program, diagnostics } = compile(`replace screen textbox {
+    const { program, diagnostics } = compile(`replace layout textbox {
   frame {
     box { image }
     tray { image }
     badge
-    slot
+    slot { dialogue | action }
   }
 }
 
@@ -436,7 +436,7 @@ define style.frame {
   });
 
   test("lists an element whose picture is set only inline, with no conditions", () => {
-    const { program } = compile(`${SCREEN}
+    const { program } = compile(`${BOXED}
 layout menu {
   confirm #image=ui_box:header.on { image }
 }
@@ -445,7 +445,7 @@ layout menu {
   });
 
   test("reports an option the picture does not draw, and a name that is no picture, as a script line does", () => {
-    const { diagnostics } = compile(`${SCREEN}
+    const { diagnostics } = compile(`${BOXED}
 define style.box {
   image = "ui_box:shape.torn"
   (@hovered) { image = "nobox" }
@@ -466,7 +466,7 @@ end
   });
 
   test("warns when the style's elements hold no `image`", () => {
-    const { diagnostics } = compile(`${SCREEN}
+    const { diagnostics } = compile(`${BOXED}
 define style.frame {
   image = "ui_box"
 }
@@ -475,7 +475,7 @@ define style.frame {
   });
 
   test("warns at a background image written with options", () => {
-    const { diagnostics } = compile(`${SCREEN}
+    const { diagnostics } = compile(`${BOXED}
 define style.frame {
   background_image = "ui_box:shape.action"
 }
@@ -489,7 +489,7 @@ define style.frame {
   });
 
   test("warns at a bound inline value", () => {
-    const { diagnostics } = compile(`${SCREEN}
+    const { diagnostics } = compile(`${BOXED}
 layout menu {
   confirm #image={look} { image }
 }

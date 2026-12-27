@@ -23,13 +23,13 @@ replace layout main {
 
 ### A layout for each kind of text
 
-The built-in `main` layout holds the stage. The text boxes are built from a screen, `textbox`, whose body holds the box's background and the continue indicator, and a layout in that screen for each kind of text: `dialogue`, `action`, `title`, `heading` and `transitional`. A menu's option buttons are in a layout of their own, `choices` (see [Menus](#menus-the-choices-layout)).
+The built-in `main` layout holds the stage. The text box is a layout of its own, `textbox`. Its body holds the box's background and the continue indicator, and its `slot` lists a layout for each kind of text: `dialogue`, `action`, `title`, `heading`, `transitional` and `exchange` ([6.3](#63-layouts-inside-a-layout) explains the list). A menu's option buttons are in a layout of their own, `choices` (see [Menus](#menus-the-choices-layout)).
 
-Three rules decide where a line shows:
+You don't have to open the box: a line opens it by itself. Three rules decide where a line shows:
 
-1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md).
-2. If no open layout holds it, the layout named after the kind opens by itself. It closes when the next line belongs in a different layout. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
-3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. It opens again with the next line.
+1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md). Where the layout named after the kind is in the list of an open layout, the `slot` turns to it, so the box shows `dialogue` for one line and `action` for the next.
+2. If no open layout takes it, the layout named after the kind opens by itself, inside the layout that lists it: a dialogue line opens `textbox` with `dialogue` in its slot. A layout in the list of several others opens inside `textbox` if that is one of them, and inside the first one declared if not; a layout in no list opens alone. What opened by itself closes when the next line belongs in a different layout, and when a layout you opened takes the line. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
+3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. The box opens again with the next line.
 
 A beat that only runs directives and moves on at once, such as a line holding only `[[open hud]]`, leaves the box where it is.
 
@@ -38,20 +38,20 @@ A layout holds a kind only where the element is sure to be on screen when the li
 A line goes to the elements its variant and speaker let in. Among those, an element named exactly after the kind, such as `dialogue`, takes the line ahead of one that only carries the kind as a class, such as `bubble.dialogue`, in every open layout. So `dialogue #variant=send` beside `bubble.dialogue #variant=receive` sends a `[receive]` line to the bubble, because the plain `dialogue` lets in only `send` lines. A layout whose element only carries the kind as a class still counts as holding the line when another open layout has an element named exactly after the kind that lets the line in; the line then shows in that other layout. Which of the two takes the line depends on what else is open, and counting the layout as holding it never leaves the line with nowhere to show.
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
   continuemark
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   speakerparen #clear { text }
   dialogue { text }
 }
 
-replace layout action in textbox {
+replace layout action {
   action { text }
 }
 
@@ -60,7 +60,7 @@ layout note {
 }
 ```
 
-With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. The layouts in a screen share that screen's elements, as [6.3](#the-text-boxs-shared-elements) describes.
+With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens the box with `dialogue` inside the shared `frame`, and an action line after that turns the `slot` to `action` in the same `frame`, which stays on screen throughout. [The text box's shared elements](#the-text-boxs-shared-elements) says more about what the layouts share.
 
 A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
 
@@ -82,11 +82,38 @@ layout phone {
 
 A [stream](./Streams.md) entry works the same way: in `stream { template.bubble { framed { dialogue { text } } } }` the template holds an element named after the kind, so dialogue lines make entries, and each line shows in that `dialogue`, inside `framed`.
 
-A layout that opened by itself is still a layout: `[[open dialogue]]` keeps it open until `[[close dialogue]]`, whatever kind the lines after it are.
+#### Keeping the box on screen
+
+A box that opened by itself is still a layout, and you can open and close it like any other:
+
+```sparkdown
+scene start
+  [[open textbox]]
+  The box stays up from here.
+  [[show backdrop dusk]]
+  It was there while the background changed.
+  [[close textbox]]
+  The box opens again for this line.
+end
+```
+
+- `[[open textbox]]` keeps the box open until `[[close textbox]]`, through beats with no text too. If the box was closed, it opens with the first layout in its list, empty until a line comes. If a line had already opened it, nothing on screen changes and the box stays.
+- `[[close textbox]]` closes the box, whoever opened it. The next line opens it again.
+- A layout of your own that lists `dialogue` takes the dialogue lines while it is open, and the box closes. While your layout is closed, the box takes them.
+
+`ui.layouts_initial` names the layouts that are open when a run or a preview starts, besides `main`. It is empty unless you fill it. With `"textbox"` in it, the box is up from the start, as if the story began with `[[open textbox]]`:
+
+```sparkdown
+override config.ui {
+  layouts_initial = { "textbox" }
+}
+```
+
+It takes the names of layouts that open on their own. The editor reports a layout that is in another layout's list, such as `dialogue`, and the game leaves it closed.
 
 #### Menus: the `choices` layout
 
-A menu is a kind like any other, and its kind is the option buttons, the elements named `choice`. When a menu comes up and no open layout holds them, the built-in `choices` layout opens by itself. It is not in the `textbox` screen, so the line that asks the question stays in its box while the options show, whether it is the line before `choose` or the menu's caption, the line written inside `choose` before its first option. It closes when an option is picked. Pick by clicking an option, by pressing its number, or with the arrow keys and Enter.
+A menu is a kind like any other, and its kind is the option buttons, the elements named `choice`. When a menu comes up and no open layout holds them, the built-in `choices` layout opens by itself. It is not in the box's list, so the line that asks the question stays in its box while the options show, whether it is the line before `choose` or the menu's caption, the line written inside `choose` before its first option. It closes when an option is picked. Pick by clicking an option, by pressing its number, or with the arrow keys and Enter.
 
 A layout of your own named `choices` takes the built-in one's place, and since the options arrive and leave with the layout, `@initial` and `@hide` give them a motion of their own:
 
@@ -116,17 +143,11 @@ override style.textbox {
 
 A project whose own open layout holds the option buttons, such as its own `main` layout, keeps its menus there and `choices` does not open. While the text page is open its menus are on the page.
 
-`ui.layouts_initial` names the layouts and screens that are open when a run or a preview starts, besides `main`. With `"textbox"` in it, as it is by default, text shows in the built-in boxes from the start:
+#### Text in a layout of your own
 
-```sparkdown
-override config.ui {
-  layouts_initial = { "textbox" }
-}
-```
+A project that keeps its text elements in a layout of its own, such as its own `main` layout, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens the built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `main` layout and its own `layout textbox` shows each line once.
 
-A project that keeps its text elements in a layout of its own, such as its own `main` layout, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens a built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `main` layout and its own `layout textbox` shows each line once.
-
-Each part of the built-in boxes is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so it shows only what the current line puts in it. A box of your own needs the same marks on every part a line can leave out, or the last speaker's name stays up through a line of action:
+Each part of the built-in box is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so it shows only what the current line puts in it. A box of your own needs the same marks on every part a line can leave out, or the last speaker's name stays up through a line of action:
 
 ```sparkdown
 replace layout main {
@@ -138,24 +159,11 @@ replace layout main {
 }
 ```
 
-To hide the boxes, close the screen by its name. After `[[close textbox]]`, lines whose layout is in the `textbox` screen are not shown and do not open it. `[[open textbox]]` lets them show again. Checkpoints and saves remember which it is:
+#### How the box is styled and stacked
 
-```sparkdown
-scene start
-  [[close textbox]]
-  Nobody sees this line.
-  [[open textbox]]
-  Everybody sees this one.
-end
-```
+A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The `textbox` layout holds an element named `textbox`, so its root is `layouttextbox`, and `override style.textbox { … }` styles the box itself.
 
-Leaving `"textbox"` out of `ui.layouts_initial` starts the run with the screen closed in the same way.
-
-Image cues and layout directives still apply while no open layout holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open layout shows this text. Open textbox or textstream." A beat whose text has no open layout waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no layout can show, such as one whose own `layout choices` is placed in a closed screen, waits for a pick that cannot arrive.
-
-A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screentextbox`, and `override style.textbox { … }` styles the box itself.
-
-The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A layout opened later stacks above them both.
+The box stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers it. The other layouts you open stack above them both.
 
 ### A box that bends between kinds of text
 
@@ -191,22 +199,22 @@ shape.box default
 
 Every state draws `rim`, `frame` and `paper`, so any change of state pairs those three labels and bends each shape into its counterpart. Only the box with its screen off draws `wedge`. A change into the display screen or the phone leaves the wedge with no counterpart, so it goes through the morph's `fallback`, a fade ([Drawings that should not pair](./PortraitMorphs.md#drawings-that-should-not-pair)); with `header` off it lies flat on the frame's edge and the fade shows nothing, and with `header` on the raised wedge fades while the rest bends.
 
-#### The screen and the style
+#### The box and its style
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | display | phone }
     continuemark { image }
   }
 }
 
-layout display in textbox {
+layout display {
   display #clear { text }
 }
 
-layout phone in textbox {
+layout phone {
   thread {
     stream #advance=auto {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -238,7 +246,7 @@ define style.box {
 }
 ```
 
-`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 510 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
+`box` fills the frame, and `slot` places the text of the layout that is showing over it. Two layouts of the sample's own, `display` and `phone`, are at the end of the list, so their lines show in the same box. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one layout in the list shows at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 510 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
 
 #### The bends
 
@@ -430,7 +438,7 @@ A clear after a menu is a good place for one, when the next part of the story re
 
 The page follows the newest entry. Scroll up to reread, and it stays where you are until you scroll back to the bottom.
 
-With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and no box opens until `[[close textstream]]`.
+With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and the box behind it stays empty until `[[close textstream]]`. A layout of your own that the story opens beside the page still takes the lines it holds or lists.
 
 The page draws every colour from five styles, so a game re-themes the whole page by redefining them:
 
@@ -653,15 +661,19 @@ A layout's root element is named after the layout, so `override style.menu { …
 
 ### The text box's shared elements
 
-The built-in `textbox` that the text layouts share is declared with the `screen` keyword: `screen textbox { … }` holds the shared elements, `slot` in it says where the open layout goes and takes no list, and each text layout joins it with `in textbox`, as `replace layout dialogue in textbox { … }` does. A text or picture part in a screen's own body follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in a screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout." A screen's root is named after the screen in the same way, with the prefix `screen` when its body holds an element of its name.
+The built-in `textbox` is a layout with a list. What its body holds around the `slot` is shared by every kind of text, and stays on screen while the layouts in the list take turns. To change what they share, write `replace layout textbox { … }` with a `slot` and its list, as below. To change one kind of text, write `replace layout dialogue { … }`: the box's list names it, so yours shows in the box.
 
-The shared elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
+- A kind of your own joins the box by being in the list. Write the whole list with your name added, and `@whisper:` lines show in the box beside dialogue and action. A layout in no list, like `note` in [6.1](#a-layout-for-each-kind-of-text), opens as a box of its own.
+- A kind you leave out of the list opens alone, without what the box holds around its `slot`.
+- A text or picture part in the box's own body follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as any layout's does.
+
+The shared elements can hold a picture that changes with the kind of line showing. This box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
