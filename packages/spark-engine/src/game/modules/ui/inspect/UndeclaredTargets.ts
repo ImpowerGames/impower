@@ -1,11 +1,10 @@
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { CONTENT_TAGS } from "./LayoutCatalog";
 
 export interface UndeclaredTargetPort {
   sparkle(): SparkProgram["sparkle"];
   warn(message: string): void;
 }
-
-const CONTENT = new Set<unknown>(["text", "image", "stroke", "mask"]);
 
 const declares = (value: unknown, name: string): boolean => {
   if (Array.isArray(value)) {
@@ -16,7 +15,7 @@ const declares = (value: unknown, name: string): boolean => {
   }
   const node = value as Record<string, unknown>;
   const named = node["tag"] === name || node["name"] === name;
-  if (node["kind"] === "element" && named && !CONTENT.has(name)) {
+  if (node["kind"] === "element" && named && !CONTENT_TAGS.has(name)) {
     return true;
   }
   return Object.values(node).some((child) => declares(child, name));
