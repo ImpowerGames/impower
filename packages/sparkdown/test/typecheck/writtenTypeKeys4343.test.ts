@@ -58,6 +58,7 @@ describe("a key that the property's written type allows (I-4343)", { timeout: LI
     ["{ Tone } | { [string]: Tone }", "{ { hue = 1 } }", "{ a = { hue = 1, sat = 2 } }"],
     ["{ inner: { a: number, b: number? } }", "{ inner = { a = 1 } }", "{ inner = { a = 1, b = 2 } }"],
     ["Tree", "{ size = 1 }", "{ size = 1, left = { size = 1, left = { size = 2, left = { size = 3 } } } }"],
+    ["{ write x: { a: number, b: number? }, read x: { a: number } }", "{ x = { a = 1 } }", "{ x = { a = 1, b = 2 } }"],
     ["any", "{ size = 1 }", "{ zzz = { a = 1 } }"],
     ["{ free: any }", "{ free = { c = 1 } }", "{ free = { d = 1 } }"],
     ["typeof({ size = 1, tone = 2 })", "{ size = 1, tone = 2 }", "{ size = 1, tone = 3 }"],
@@ -135,6 +136,29 @@ describe("where a written type can stand (I-4343)", { timeout: LIMIT }, () => {
   test("the values of a map have the keys of their type, in a definition and in script code", async () => {
     const map = TYPES + lines("define atlas {", "  map: { [string]: Point } = { z = { x = 0 } }", "}", "define atlas.town {", "  map = { z = { x = 1, w = 2 } }", "}");
     for (const mode of MODES) expect(await reports(mode + map + inScene("& print(atlas.town.map.z.w)", "& atlas.town.map.z.w = 3", "Seen {atlas.town.map.z.w}."))).toEqual([]);
+  });
+
+  test.each(["{ [string]: { [string]: number } }", "{ [string]: any }"])("a value of `%s` takes any key in script code as well", async (type) => {
+    const map = lines("define atlas {", `  map: ${type} = { z = { x = 0 } }`, "}", "define atlas.town {", "  map = { z = { x = 1, y = 2 } }", "}");
+    for (const mode of MODES) expect(await reports(mode + map + inScene("& print(atlas.town.map.z.y)", "& atlas.town.map.z.y = 3", "Seen {atlas.town.map.z.y}."))).toEqual([]);
+  });
+
+  test("a misspelt key of a map's value is compared with the keys of its type in script code", async () => {
+    const map = lines("define atlas {", "  map: { [string]: { x: number, width: number? } } = { z = { x = 0 } }", "}", "define atlas.town {}");
+    expect(await reports(map + inScene("& print(atlas.town.map.z.widht)"))).toEqual(["widht: Key `widht` not found in table `town`. Did you mean `width`?"]);
+  });
+
+  test("a path in a definition's value: a key that the type allows gets no warning in a list, and one error where a value is needed", async () => {
+    const places = TYPES + lines("define lamp {", "  look: { size: number, tone: Tone? } = { size = 1 }", "  map: { [string]: Point } = {}", "}", "define lamp.red {}", "define item {", "  list: { any } = {}", "  other: any = 1", "}");
+    const given = (value: string) => reports(places + lines("define item.sword {", `  ${value}`, "}") + SCENE);
+    const missing = (path: string) => `${path}: Cannot find item or path named \`${path}\``;
+    for (const path of ["lamp.red.look.tone", "lamp.red.map.a"]) expect(await given(`list = { ${path} }`), path).toEqual([]);
+    const unfound = (value: string) => given(value).then((found) => found.filter((report) => report.includes("Cannot find")));
+    for (const path of ["lamp.red.look.tone", "lamp.red.look.tone.hue", "lamp.red.map.a", "lamp.red.map.a.x"]) {
+      expect(await unfound(`list = { ${path} }`), path).toEqual([]);
+      expect(await unfound(`other = ${path}`), path).toEqual([`severity 1 ${missing(path)}`]);
+    }
+    expect(await unfound("list = { lamp.red.look.zzz }")).toEqual([missing("lamp.red.look.zzz")]);
   });
 
   test("types that name each other many times over are read up to a limit", () => {

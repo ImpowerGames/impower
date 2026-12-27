@@ -69,7 +69,9 @@ export class WrittenNamesReader {
 
   protected ofTable({ props, indexer }: AstTypeTable, given: TypeArguments): WrittenNames {
     if (++this._tables > MOST_TABLES) return ANY_NAMES;
-    const keys = Object.fromEntries(props.map(({ name, type }) => [name, this.read(type, given).names]));
+    const named = new Map<string, WrittenNames>();
+    for (const { name, type } of props) named.set(name, mergeNames(named.get(name) ?? NO_NAMES, this.read(type, given).names));
+    const keys = Object.fromEntries(named);
     if (!indexer) return { keys };
     const inner = this.read(indexer.resultType, given).names;
     return this.read(indexer.indexType, given).isNumber ? { keys, items: inner } : { keys, open: inner };

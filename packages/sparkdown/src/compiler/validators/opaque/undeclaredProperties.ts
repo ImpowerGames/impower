@@ -22,6 +22,7 @@ import {
   type NamedIn,
   propertyOwner,
   suggestedProperty,
+  takesNewKeys,
   type WrittenTypes,
 } from "../tables/definitionProperties";
 import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
@@ -65,10 +66,11 @@ export function programDefinitions(
 
 function suggestedKeys(
   view: ProjectReadView,
-  { type, path: [name, ...path], added, key }: UndeclaredProperty,
+  { type, path: [name, ...path], added = [], key }: UndeclaredProperty,
   inBrackets: boolean,
+  namedByType: readonly string[] = [],
 ): string[] {
-  const suggestion = suggestedProperty(view, type, name!, path, key, true, added);
+  const suggestion = suggestedProperty(view, type, name!, path, key, true, [...new Set([...added, ...namedByType])]);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];
@@ -89,13 +91,13 @@ export function undeclaredProperty(
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
-  if (knownProperty(known, type, key) || isNamedByType(known, key)) return undefined;
+  if (knownProperty(known, type, key) || isNamedByType(known, key) || takesNewKeys(known)) return undefined;
   const problem =
     code === WRITE
       ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`
       : `Key \`${key}\` not found in table \`${name === KIND_DEFAULTS ? type : name}\``;
   const inBrackets = written !== key;
-  const keys = suggestedKeys(view, undeclared, inBrackets);
+  const keys = suggestedKeys(view, undeclared, inBrackets, known.written?.keys);
   if (keys.length === 0) return { message: problem };
   const [match, ...others] = inBrackets ? keys.map(quoteLuauString) : keys;
   return {
