@@ -540,12 +540,14 @@ variables:
   # first `]=]` (LuauString, LuauComment), which its text leaves to it, as
   # SPAN_DOUBLE_BRACKET_TEXT leaves a level 0 one its `]]`.
   SCAN_LONG_TEXT_1: (?:[^\]\r\n]|\](?!=\]))
-  # lookaround: as SCAN_LONG_TEXT_1, for level 2 and every higher level, whose closers are read alike.
-  SCAN_LONG_TEXT_2: (?:[^\]\r\n]|\](?!==+\]))
-  SCAN_LONG_BRACKETS: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|\[=\[{{SCAN_LONG_TEXT_1}}*\]=\]|\[==+\[{{SCAN_LONG_TEXT_2}}*\]==+\])
+  # lookaround: as SCAN_LONG_TEXT_1, for level 2 and its `]==]`.
+  SCAN_LONG_TEXT_2: (?:[^\]\r\n]|\](?!==\]))
+  # lookaround: as SCAN_LONG_TEXT_1, for level 3 and its `]===]`.
+  SCAN_LONG_TEXT_3: (?:[^\]\r\n]|\](?!===\]))
+  SCAN_LONG_BRACKETS: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|\[=\[{{SCAN_LONG_TEXT_1}}*\]=\]|\[==\[{{SCAN_LONG_TEXT_2}}*\]==\]|\[===\[{{SCAN_LONG_TEXT_3}}*\]===\])
   BOOLEAN_WORD: (?:true|false)
   SKIP_QUOTED: (?:{{CHOICE_PLAIN_STRING}}|[`](?:[^`\\\r\n]|[\\][^\r\n])*[`])
-  # lookaround: LuauMultilineString and LuauBlockComment read from a `[[`, `[=[` or `[==[` to its closer, whose quotes and braces are text, so a closed one is one step (SCAN_LONG_BRACKETS). One with no closer on the line takes the `}` too, so no step reads its `[` and the braces are not skipped.
+  # lookaround: LuauMultilineString and LuauBlockComment read from a `[[`, a `[=[` or a higher level's opener to the closer of the same level, whose quotes and braces are text, so a closed one of level 0 to 3 is one step (SCAN_LONG_BRACKETS). One with no closer on the line takes the `}` too, and a level above 3 has no step, so nothing reads the `[` of either and the braces are not skipped.
   SKIP_BRACES_CHARACTER: (?:{{SKIP_QUOTED}}|{{SCAN_LONG_BRACKETS}}|[^{}\["'`\r\n]|\[(?!=*\[))
   SKIP_BRACES_1: (?:[{]{{SKIP_BRACES_CHARACTER}}*[}])
   SKIP_BRACES_2: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_1}})*[}])

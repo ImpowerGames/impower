@@ -50,7 +50,7 @@ describe("a line of braces, quotes or brackets is skipped in time linear in its 
 });
 
 describe("a bracketed direction skips the braces it holds (I-4058)", () => {
-  test.each(['{f(")")}', '{{{")"}}}', "{[=[ } ) ]=]}", "{[==[ } ) ]==]}", "{[==[ ) ]=] ]==]}"])("(a %s b)", async (braces) => {
+  test.each(['{f(")")}', '{{{")"}}}', "{[=[ } ) ]=]}", "{[==[ } ) ]==]}", "{[==[ ) ]=] ]==]}", "{[===[ ]==] } ) ]===]}", "{[==[ ]===] } ) ]==]}"])("(a %s b)", async (braces) => {
     const direction = `(a ${braces} b)`;
     const source = `scene start\n  ${direction}\nend\n`;
     const read: string[] = [];
