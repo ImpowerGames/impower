@@ -1794,6 +1794,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }) {
     this._fileChanges += 1;
     this._morphService?.invalidate((entry) => entry.uri === file.uri);
+    const ranScripts = Object.keys(this._entryPrograms.get(file.uri)?.scripts ?? {});
     this._entryPrograms.delete(file.uri);
     (this._deletedEntries ??= new Set()).add(file.uri);
     this._morphBakeBatches?.get(file.uri)?.abort();
@@ -1820,6 +1821,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       }
       if (owned || this._lastPublishedDiagnostics.get(uri)?.owner === file.uri) {
         this.publishFastTier(uri);
+      }
+    }
+    for (const uri of ranScripts) {
+      const last = this._lastPublishedDiagnostics.get(uri);
+      if (last?.owner === LUAU_DOCUMENT_OWNER && last.version === this._documentVersions.get(uri)) {
+        this.publishOpenLuauDocument(uri);
       }
     }
   }
