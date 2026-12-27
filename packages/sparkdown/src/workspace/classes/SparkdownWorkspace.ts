@@ -1454,10 +1454,7 @@ export abstract class SparkdownWorkspace {
 
   protected _compiledFilesRevisions = new Map<string, number | undefined>();
 
-  async currentProgram(
-    uri: string,
-    options?: { debounced?: boolean },
-  ): Promise<SparkProgram | undefined> {
+  async currentProgram(uri: string, options?: { debounced?: boolean }): Promise<SparkProgram | undefined> {
     for (;;) {
       await this._fileUpdates;
       if (!this.holdsScript(uri)) return undefined;

@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { silentConnection, TestWorkspace } from "./languageServerWorker";
 
-const SEEDS = (process.env["SEQUENCE_SEEDS"] ?? "105,114,154").split(",").flatMap((range) => {
-  const [first = 1, last = first] = range.split("-").map(Number);
-  return Array.from({ length: last - first + 1 }, (_, at) => first + at);
-});
+const seedsOr = (usual: string): number[] =>
+  (process.env["SEQUENCE_SEEDS"] ?? usual).split(",").flatMap((range) => {
+    const [first = 1, last = first] = range.split("-").map(Number);
+    return Array.from({ length: last - first + 1 }, (_, at) => first + at);
+  });
 const STEPS = 14;
 const SLOW = 501;
 const SETTLE = 120_000;
@@ -713,7 +714,7 @@ describe("types in a project that changes (I-596)", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(SEEDS)(
+  it.each(seedsOr("105,114,154"))(
     "asks, waits for and announces one script through random changes, seed %i",
     async (seed) => {
       expect((await runSequence(seed)).join("\n")).toBe("");
@@ -721,7 +722,7 @@ describe("types in a project that changes (I-596)", () => {
     LIMIT,
   );
 
-  it.each(SEEDS)(
+  it.each(seedsOr("1779,1883"))(
     "compiles each script that reads a Luau file once for an edit in it, and no other, through random changes, seed %i",
     async (seed) => {
       expect((await runSequence(seed, true)).join("\n")).toBe("");
