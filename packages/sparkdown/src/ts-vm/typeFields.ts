@@ -1,4 +1,4 @@
-import { BoolValue, NullValue, ObjectValue, StringValue, type AbstractValue } from "./Value";
+import { BoolValue, NullValue, ObjectValue, StringValue, Value, type AbstractValue } from "./Value";
 
 type Entries = Map<string, AbstractValue>;
 type Written = (table: ObjectValue) => void;
@@ -6,6 +6,7 @@ type Written = (table: ObjectValue) => void;
 export const DEFINE_MARKER = "__define";
 export const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
+const CHANGES_MARKER = "__changes";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
 const RESTATED_FIELDS = "__restatedFields";
@@ -47,13 +48,18 @@ const setFieldIn = (
   changeMeta(type, (meta) => meta.set(kind, new ObjectValue(fields)), written);
 };
 
+export const isDefinition = (value: unknown): value is ObjectValue =>
+  value instanceof ObjectValue && metaText(value, DEFINE_PARENT_MARKER) !== null;
+
+const isKind = (type: ObjectValue): boolean => metaText(type, DEFINE_PARENT_MARKER) === null;
+
 export const isMemberNamed = (
   type: ObjectValue,
   value: unknown,
   key: string,
 ): value is ObjectValue => {
   if (!(value instanceof ObjectValue)) return false;
-  if (metaText(value, DEFINE_MARKER) !== key) return false;
+  if (metaText(value, DEFINE_MARKER) !== key || !isKind(type)) return false;
   const seen = new Set<ObjectValue>();
   let level = metaEntry(value, INDEX_MARKER);
   while (level instanceof ObjectValue && !seen.has(level)) {
@@ -65,9 +71,80 @@ export const isMemberNamed = (
 };
 
 export const isDeclaredUnder = (type: ObjectValue, value: unknown, key: string): value is ObjectValue => {
-  if (!(value instanceof ObjectValue) || metaText(value, DEFINE_MARKER) !== key) return false;
+  if (!(value instanceof ObjectValue) || metaText(value, DEFINE_MARKER) !== key || !isKind(type)) return false;
   const declaredType = metaText(value, DEFINE_PARENT_MARKER);
   return declaredType !== null && declaredType === metaText(type, DEFINE_MARKER);
+};
+
+export const holdsDefinition = (holder: ObjectValue, value: unknown, key: string): value is ObjectValue =>
+  isDefinition(value) && !isMemberNamed(holder, value, key) && !isDeclaredUnder(holder, value, key);
+
+export const changedDefinitionMeta = (definition: ObjectValue, changes: ObjectValue): ObjectValue =>
+  new ObjectValue(
+    new Map([
+      [INDEX_MARKER, definition],
+      [CHANGES_MARKER, changes],
+    ]),
+  );
+
+export const changedDefinitionOf = (table: ObjectValue): { definition: ObjectValue; changes: ObjectValue } | null => {
+  const [definition, changes] = [metaEntry(table, INDEX_MARKER), metaEntry(table, CHANGES_MARKER)];
+  return definition instanceof ObjectValue && changes instanceof ObjectValue ? { definition, changes } : null;
+};
+
+export const definitionOf = (table: ObjectValue): ObjectValue | null =>
+  isDefinition(table) ? table : (changedDefinitionOf(table)?.definition ?? null);
+
+export type FieldPath = readonly string[];
+
+export const changesWithin = (change: AbstractValue | undefined): ObjectValue | null => {
+  if (!(change instanceof ObjectValue)) return null;
+  return change.metatable ? (changedDefinitionOf(change)?.changes ?? null) : change;
+};
+
+const pathsIn = (changes: ObjectValue, within: ReadonlySet<ObjectValue>): FieldPath[] => {
+  const path = new Set(within).add(changes);
+  return [...(changes.value as Entries)].flatMap(([key, change]): FieldPath[] => {
+    const nested = changesWithin(change);
+    const below = nested && !path.has(nested) ? pathsIn(nested, path) : [];
+    return below.length === 0 ? [[key]] : below.map((fields) => [key, ...fields]);
+  });
+};
+
+export const changedPaths = (record: ObjectValue): FieldPath[] => {
+  const changed = changedDefinitionOf(record);
+  return changed ? pathsIn(changed.changes, new Set()) : [];
+};
+
+export const changesAt = (paths: readonly FieldPath[]): ObjectValue => {
+  const changes = new ObjectValue(new Map());
+  for (const path of paths) {
+    let level = changes;
+    for (const key of path) {
+      const below = level.value!.get(key);
+      const next = below instanceof ObjectValue ? below : new ObjectValue(new Map());
+      level.value!.set(key, next);
+      level = next;
+    }
+  }
+  return changes;
+};
+
+const isSameValue = (value: AbstractValue, other: AbstractValue | undefined): boolean => {
+  if (value === other) return true;
+  if (!(value instanceof Value) || !(other instanceof Value) || value instanceof ObjectValue) return false;
+  const [held, original]: unknown[] = [value.value, other.value];
+  if (value.valueType !== other.valueType) return false;
+  return Object.is(held, original) || (typeof held === "object" && JSON.stringify(held) === JSON.stringify(original));
+};
+
+export const changedFields = (table: ObjectValue, source: ObjectValue, changes: ObjectValue | null): [string, AbstractValue][] =>
+  [...(table.value as Entries)].filter(([key, value]) => changes?.value!.has(key) || !isSameValue(value, source.value!.get(key)));
+
+export const definitionNameField = (table: ObjectValue, field: string): AbstractValue | undefined => {
+  if (field !== "$type" && field !== "$name") return undefined;
+  const definition = definitionOf(table);
+  return definition ? metaEntry(definition, field === "$type" ? DEFINE_PARENT_MARKER : DEFINE_MARKER) : undefined;
 };
 
 export const holdsMember = (type: ObjectValue, key: string): boolean =>
@@ -105,14 +182,18 @@ export const setRestatedField = (
 export const shadowedField = (type: ObjectValue, key: string): AbstractValue | undefined =>
   displacedField(type, key) ?? fieldIn(type, RESTATED_FIELDS, key);
 
+export const isDefinitionField = (holder: ObjectValue, value: unknown, key: string): value is ObjectValue =>
+  holdsDefinition(holder, value, key) || (isDefinition(value) && shadowedField(holder, key) === value);
+
 export const placeMember = (
   type: ObjectValue,
   key: string,
   member: ObjectValue,
   written: Written,
+  awaited = false,
 ): void => {
   const held = type.value!.get(key);
-  if (held !== undefined && type.metatable && !isMemberNamed(type, held, key)) {
+  if (held !== undefined && type.metatable && (!isMemberNamed(type, held, key) || (awaited && held === member))) {
     setDisplacedField(type, key, held, written);
   }
   written(type);

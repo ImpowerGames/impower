@@ -377,13 +377,21 @@ export class Story extends FlowBase {
     return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
   }
 
-  public ReadsFieldAlong([kind, name, ...fields]: readonly string[]): boolean {
-    const facts: DefinitionFacts = {
+  public HoldsDefinition(kind: string, name: string): boolean {
+    return this.DeclaresDefinition(kind, name) || isBuiltinDefinition(this.definitionFacts, kind, name);
+  }
+
+  private get definitionFacts(): DefinitionFacts {
+    return {
       writes: (key) => this.WritesField(key),
       declarationOf: (of, named) => this.DefinitionNamed(of, named),
       builtins: this.builtinDefinitions,
     };
-    if (this.DeclaresDefinition(kind!, name!) || isBuiltinDefinition(facts, kind!, name!)) {
+  }
+
+  public ReadsFieldAlong([kind, name, ...fields]: readonly string[]): boolean {
+    const facts = this.definitionFacts;
+    if (this.HoldsDefinition(kind!, name!)) {
       return definitionHoldsField(facts, kind!, name!, fields);
     }
     if (this.variableDeclarations.get(kind!)?.isDefineDeclaration || this.builtinGlobalNames.has(kind!)) {

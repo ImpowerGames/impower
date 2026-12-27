@@ -86,14 +86,20 @@ export class DivertTarget extends Expression {
     return path && path.length > 0 ? new Identifier(...path) : this;
   }
 
+  get isReportedByCount(): boolean {
+    return this.parent instanceof FunctionCall && this.parent.reportsTarget(this);
+  }
+
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
 
     if (this.divert.isDone || this.divert.isEnd) {
-      this.Error(
-        `Can't use '-> DONE' or '-> END' as variable divert targets`,
-        this.targetName,
-      );
+      if (!this.isReportedByCount) {
+        this.Error(
+          `Can't use '-> DONE' or '-> END' as variable divert targets`,
+          this.targetName,
+        );
+      }
 
       return;
     }
@@ -189,7 +195,7 @@ export class DivertTarget extends Expression {
     if (!this._preparedTarget) {
       throw new Error();
     }
-    if (this.divert.variableDivertName != null) {
+    if (this.divert.variableDivertName != null && !this.isReportedByCount) {
       if (!this.divert.target) {
         throw new Error();
       }

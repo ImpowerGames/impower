@@ -1014,7 +1014,7 @@ export class StoryVm implements Vm {
       }
       const variables = this._story.state.variablesState;
       const map = target.value!;
-      const written = valueOfLiteral(value, this._context);
+      const written = valueOfLiteral(value, this._context, this._story);
       variables.WriteBarrier(target);
       if (written instanceof NullValue) {
         map.delete(keyText(key));
@@ -1482,7 +1482,7 @@ export class StoryVm implements Vm {
       return;
     }
     if (target.kind === "flow") {
-      story.ChoosePathString(target.name, true, (target.args ?? []).map((arg) => valueOfLiteral(arg, this._context)));
+      story.ChoosePathString(target.name, true, (target.args ?? []).map((arg) => valueOfLiteral(arg, this._context, story)));
       return;
     }
     story.ChooseAddress(target.address);
