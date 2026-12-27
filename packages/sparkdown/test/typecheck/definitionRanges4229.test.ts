@@ -73,7 +73,7 @@ describe("a number outside the range of a built-in kind's property is warned abo
     ]);
   });
 
-  test("in a block, a table, a bracketed key, a list and a list item given by its number", async () => {
+  test("in a block, a table, a bracketed key and a list", async () => {
     expect(
       await inDefine(
         "synth.a",
