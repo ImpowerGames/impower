@@ -170,8 +170,8 @@ describe("overwriting a builtin global across sparkdown's units and scripts (Bui
     expect(lintMessagesInFunction(`
 local math = {}
 math = {}
-local function other() assert = 1 end
-function other() assert = 1 end
+local function assert(x) return x end
+function assert(x) return x end
 local function f(print) print = 1; return print end
 table.custom = 1
 function table.custom() end
