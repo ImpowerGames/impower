@@ -34,6 +34,11 @@ describe.each(Object.entries(MODES))("a misspelt field of a store's table in %s 
     ["a function above a store with a type", lines("function f()", "  return cfg.szie", "end", "store cfg: { size: number } = { size = 7 }") + SCENE, [szie("1:13-17")]],
     ["a scene", STORE + lines("scene start", "  local n = cfg.szie", "  Hello {n}.", "end"), [szie("2:16-20")]],
     ["a branch", STORE + lines("scene start", "  Hello.", "  branch side", "    local n = cfg.szie", "    Hello {n}.", "  end", "end"), [szie("4:18-22")]],
+    [
+      "an arm of an alternator",
+      STORE + lines("scene start", "  queue", "    |", "      & local n = cfg.szie", "      Got {cfg.szie}.", "    |", "      Hello.", "  end", "end"),
+      [szie("4:22-26"), szie("5:15-19")],
+    ],
     ["a story line", STORE + lines("scene start", "  Got {cfg.szie} of {cfg.size}.", "end"), [szie("2:11-15")]],
     ["an option", STORE + lines("scene start", "  choose", "    * Buy {cfg.szie}", "      Ok.", "  end", "end"), [szie("3:15-19")]],
     ["a screen's text and handler", STORE + lines("screen hud {", '  text "{cfg.szie}"', '  button "Go" @click={ cfg.size = cfg.szie }', "}") + SCENE, [szie("2:13-17"), szie("3:38-42")]],
@@ -67,6 +72,9 @@ describe.each(Object.entries(MODES))("a misspelt field of a store's table in %s 
   const READ = lines("scene start", "  Got {cfg.extra}.", "end", "function read()", "  local c = cfg", "  return c.extra", "end");
   test.each<[string, string, string?]>([
     ["another scene", STORE + READ + lines("scene two", "  cfg.extra = 1", "end")],
+    ["an arm of an alternator", STORE + READ + lines("scene two", "  queue", "    |", "      & cfg.extra = 1", "    |", "      Hello.", "  end", "end")],
+    ["an arm of an alternator in a function", STORE + READ + lines("function add()", "  queue", "    |", "      cfg.extra = 1", "    |", "      print(1)", "  end", "end")],
+    ["a computed key in an arm", STORE + READ + lines("scene two", '  & local key = "extra"', "  queue", "    |", "      & cfg[key] = 1", "    |", "      Hello.", "  end", "end")],
     ["another file", STORE + READ, lines("function add()", "  cfg.extra = 1", "end")],
     ["a definition's function", STORE + READ + lines("define ware {", "  cost = function(self)", "    cfg.extra = 1", "  end", "}")],
     ["a screen's handler", STORE + READ + lines("screen hud {", '  button "Go" @click={ cfg.extra = 1 }', "}")],

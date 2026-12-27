@@ -7,6 +7,7 @@ import { isLuauFile } from "../../syntax/parser";
 import { isLuauName, quoteLuauString } from "../../syntax/ruleNames";
 import type { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { readDocumentUnits } from "../../typecheck/bridge/LuauDocumentChecker";
+import { armsBeside, isAlternatorExpr } from "../../typecheck/bridge/readLuauAst";
 import { AstStatStoreAssign } from "../../typecheck/bridge/SparkdownReading";
 import type { FieldOwner, UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
 import {
@@ -45,6 +46,7 @@ import {
   type AstExpr,
   type AstNode,
   type AstType,
+  type AstVisitor,
 } from "../../typecheck/luau/Ast";
 import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import { oneOf } from "../statement/definitionProperties";
@@ -256,8 +258,13 @@ function readWrites(root: AstNode): FieldWrites {
     if (addsField && place && "key" in place) writes.names.add(place.key);
     if (!isKnownValue) mark(target, writes.replaced, writes.replacedStores);
   };
-  visitAst(root, {
+  const visitor: AstVisitor = {
     visit(node) {
+      if (isAlternatorExpr(node)) {
+        const { condition, arms = [] } = armsBeside(node) ?? {};
+        if (condition) visitAst(condition.expr, visitor);
+        for (const { block } of arms) visitAst(block, visitor);
+      }
       if (isStoreStatement(node)) node.vars.forEach(settle);
       else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => write(target, node.values[at], true));
       else if (node instanceof AstStatCompoundAssign) write(node.variable, undefined, false);
@@ -282,7 +289,8 @@ function readWrites(root: AstNode): FieldWrites {
       if (!settled.has(node)) mark(node, writes.handed, writes.handedStores);
       return true;
     },
-  });
+  };
+  visitAst(root, visitor);
   return writes;
 }
 
@@ -308,7 +316,8 @@ function writesInDocument({ uri, tree, text, cache }: FieldDocument): FieldWrite
   const read = readDocumentUnits(tree, text, isLuauFile(uri), cache);
   const facts = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, read, cache, unreadDefineLines);
   found = newWrites();
-  for (const { root } of facts.roots) for (const node of root instanceof AstStatBlock ? root.body : [root]) joinWrites(found, writesIn(node));
+  const withArms = [...read.flows, ...read.emptyFlows].flatMap((flow) => flow.withArms ?? []);
+  for (const { root } of [...facts.roots, ...withArms]) for (const node of root instanceof AstStatBlock ? root.body : [root]) joinWrites(found, writesIn(node));
   for (const expr of [...facts.defineValues, ...facts.displayed.map(({ expr }) => expr)]) joinWrites(found, writesIn(expr));
   documentWrites.set(tree, found);
   return found;
