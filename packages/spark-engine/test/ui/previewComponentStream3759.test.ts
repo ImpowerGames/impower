@@ -335,7 +335,7 @@ MIA [send]: three
 
   test.each([
     ["shows", ["main", "phone"]],
-    ["hides", ["main", "phone", "dialogue"]],
+    ["hides", ["main", "phone", "textbox", "dialogue"]],
   ])("a line on the beat that opens its layout reads the condition `%s` around the stream", async (condition, opened) => {
     const source = script(
       layout(`if ${condition} then
@@ -388,7 +388,7 @@ MIA [send]: three
       ["one", "two", "three"],
     ],
     [
-      "`layout dialogue`, closed by a line its changed argument does not match,",
+      "`layout dialogue`, kept open through a line its changed argument does not match,",
       script(
         `${THREAD}${layout("thread(side)", "dialogue")}`,
         `
@@ -400,7 +400,7 @@ MIA [send]: three
         "",
       ),
       "dialogue",
-      ["three"],
+      ["one", "three"],
     ],
     [
       "`layout dialogue`, with the argument changed before its first line",

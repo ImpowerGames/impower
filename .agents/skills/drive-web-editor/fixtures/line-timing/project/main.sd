@@ -15,19 +15,19 @@ replace layout main {
   }
 }
 
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-replace layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 

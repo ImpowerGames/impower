@@ -44,9 +44,9 @@ describe("a declaration of something built in warns on its target", () => {
     ["define style {\n}\n", "0:7-0:12", "`style`", "override style { … }", "change"],
     ["define morph {\n}\n", "0:7-0:12", "`morph`", "override morph { … }", "change"],
     ['layout main {\n  text "x"\n}\n', "0:0-0:11", "layout `main`", "replace layout main { … }", "replace"],
-    ['layout dialogue  in textbox {\n  text "x"\n}\n', "0:0-0:15", "layout `dialogue`", "replace layout dialogue in textbox { … }", "replace"],
+    ['layout dialogue  in menu {\n  text "x"\n}\n', "0:0-0:15", "layout `dialogue`", "replace layout dialogue in menu { … }", "replace"],
     ['layout loading {\n  text "x"\n}\n', "0:0-0:14", "layout `loading`", "replace layout loading { … }", "replace"],
-    ['screen textbox {\n  text "x"\n}\n', "0:0-0:14", "screen `textbox`", "replace screen textbox { … }", "replace"],
+    ['layout textbox {\n  text "x"\n}\n', "0:0-0:14", "layout `textbox`", "replace layout textbox { … }", "replace"],
     ['layout loading as main {\n  text "x"\n}\n', "0:0-0:14", "layout `loading`", "replace layout loading as main { … }", "replace"],
   ])("%s", (text, at, shown, suggestion, purpose) => {
     expect(redefinitions(compile(text))).toEqual([`main.sd ${at} warning ${builtin(shown, suggestion, purpose)}`]);
@@ -208,13 +208,13 @@ describe("a declaration that warns compiles as it did", () => {
     });
   });
 
-  test("a layout and a screen replace the built-in whole", () => {
-    const program = compile('layout main {\n  text "Mine"\n}\nscreen textbox {\n  text "Box"\n}\n');
+  test("a layout replaces the built-in whole", () => {
+    const program = compile('layout main {\n  text "Mine"\n}\nlayout textbox {\n  text "Box"\n}\n');
     expect(errorsOf(program)).toEqual([]);
-    const { layouts, screens } = program.sparkle!;
+    const { layouts } = program.sparkle!;
     expect(layouts!["main"]!.children).toHaveLength(1);
     expect(JSON.stringify(layouts!["main"])).toContain("Mine");
-    expect(screens!["textbox"]!.children).toHaveLength(1);
+    expect(layouts!["textbox"]!.children).toHaveLength(1);
   });
 
   test.each([

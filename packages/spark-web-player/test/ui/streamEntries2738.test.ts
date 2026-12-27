@@ -125,7 +125,7 @@ describe("the player draws a stream's entries (#2738)", () => {
     const h = createDOMHarness(
       STORY.replace("dialogue.bubble { text }", "dialogue { text }").replace(
         "[[open phone]]",
-        "[[open phone]] [[open dialogue]]",
+        "[[open phone]] [[open textbox to dialogue]]",
       ),
       0,
       {
@@ -239,7 +239,7 @@ end
   });
 
   test("a line goes to both the stream and a box the author opened, since both hold its kind", async () => {
-    const h = createDOMHarness(STORY.replace("[[open phone]]", "[[open phone]] [[open dialogue]]"), 0, {
+    const h = createDOMHarness(STORY.replace("[[open phone]]", "[[open phone]] [[open textbox to dialogue]]"), 0, {
       reactive: true,
       autoOpenAll: false,
     });
