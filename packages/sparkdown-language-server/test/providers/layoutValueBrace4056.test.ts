@@ -82,6 +82,12 @@ describe("editor help in and after a `{…}` value on one line (I-4056)", () => 
     expect((await hoverAt("stream #adv|ance={gap} #pause=2 { template { text } }"))?.marked).toBe("#advance={gap}");
   });
 
+  test.each(["add", "from", "advance", "clear"])("the hover of `#%s={…}` is not shown on the parts after it", async (prop) => {
+    const line = `stream { template #${prop}={gap} .wide { text } }`;
+    expect((await hoverAt(line.replace(`#${prop}`, `#${prop[0]}|${prop.slice(1)}`)))?.marked).toContain(`#${prop}`);
+    expect(await hoverAt(line.replace(".wide", ".wi|de"))).toBeNull();
+  });
+
   test("a `#variant` after a `{…}` value has its hover", async () => {
     expect((await hoverAt("text #gap={gap} #var|iant=cg"))?.marked).toBe("#variant=cg");
   });

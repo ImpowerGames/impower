@@ -45,12 +45,14 @@ function compile(line: string) {
   const found = (program.diagnostics?.[URI] ?? []).map((d) => ({
     line: d.range.start.line,
     lastLine: d.range.end.line,
+    marked: script(line).split("\n")[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
     message: typeof d.message === "string" ? d.message : d.message.value,
   }));
   return {
     layout: withoutPlaces(program.sparkle?.layouts?.["hud"]) as any,
     struct: withoutPlaces(program.context?.["layout"]?.["hud"]) as any,
     messages: found.map((d) => d.message),
+    marked: found.map((d) => d.marked),
     elsewhere: found.filter((d) => d.line !== LINE || d.lastLine !== LINE).map((d) => d.message),
   };
 }
@@ -121,6 +123,26 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
     const { layout, messages } = compile('row #gap={gap}+title(1) .wide "x"');
     expect(layout.children[0].children.map((element: any) => element.tag)).toEqual(["row", "text"]);
     expect(messages).toContain("Invalid syntax");
+  });
+
+  test.each(["{gap}", "{ { 1 } }"])("the checks on the parts after `#gap=%s` are the ones they get after `#gap=8`", (value) => {
+    const parts = ['"a <bogus> b"', '"{missing}"', "#clear=no", "#advance=auto", "#bogus=1", "#image_slice=x", "@click=missing", "@bogus=go", "// don't"];
+    for (const part of parts) {
+      const after = compile(`text #gap=${value} ${part}`);
+      const plain = compile(`text #gap=8 ${part}`);
+      expect([part, after.messages, after.marked]).toEqual([part, plain.messages, plain.marked]);
+      expect(after.messages).not.toEqual([]);
+    }
+  });
+
+  test("a `#clear` in a stream's template is marked alone, on either side of a `{…}` value", () => {
+    const marked = (part: string) => {
+      const { messages, marked } = compile(`stream { template.dialogue { text ${part} } }`);
+      return marked.filter((_, i) => messages[i]!.includes("`#clear` has no effect inside a stream"));
+    };
+    expect(marked("#gap={gap} #clear")).toEqual(["#clear"]);
+    expect(marked("#clear={gap} #width=5")).toEqual(["#clear={gap}"]);
+    expect(marked("#clear={gap} .wide #clear")).toEqual(["#clear={gap}", "#clear"]);
   });
 
   test("the parts after a value are read once each", () => {

@@ -53,6 +53,11 @@ const LUAU_SPARKLE_PROP_ATTRIBUTES: ReadonlySet<string> = nodeNameSet([
 ]);
 const STYLE_ATTRIBUTE: ReadonlySet<string> = new Set(["StyleAttribute"]);
 const PROP_CLOSURE: ReadonlySet<string> = nodeNameSet(["LuauSparklePropClosure"]);
+const PROP_VALUES: ReadonlySet<string> = nodeNameSet([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosure",
+  "LuauSparklePropParenAttribute",
+]);
 
 function hasOwnValueCheck(closure: NodeView): boolean {
   let attribute = closure.parent;
@@ -188,7 +193,7 @@ export const SPARKLE_PROP_SYNTAX: LocalSyntaxRule = {
     if (node.name === "StyleAttributeName") return checkStyleAttributeName(node);
     if (node.name === "SparkleRichTextTagUnknown") {
       const name = node.text().trim().replace(/^<\/?/, "").replace(/[=>].*$/s, "");
-      if (!name || hasAncestorNamed(node, LUAU_SPARKLE_PROP_ATTRIBUTES)) return [];
+      if (!name || hasAncestorNamed(node, PROP_VALUES)) return [];
       return [
         validationDiagnostic(
           `Unrecognized rich text tag \`<${name}>\` — not a known inline tag, so it renders literally instead of styling anything\n> Styling tags are \`<b>\`, \`<i>\`, \`<u>\`, \`<s>\`, \`<sub>\`, \`<sup>\`, \`<mark=…>\`, \`<color=…>\`, \`<size=…>\`; wrap text in \`<noparse>…</noparse>\` to keep angle brackets literal`,

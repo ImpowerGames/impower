@@ -5,7 +5,7 @@ import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
-import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
+import { isSparkleClosureAttribute, sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import type {
@@ -127,7 +127,7 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
       warnAt(word.from, word.to, entryIgnored(tag, word.text), ctx);
     }
     for (const prop of blockContent && tag === "stream" ? streamClearProps(blockContent, ctx) : []) {
-      warnAt(prop.from, prop.to, STREAM_CLEAR_IGNORED, ctx);
+      warnAt(prop.from, sparkleClosureAttributeEnd(prop), STREAM_CLEAR_IGNORED, ctx);
     }
     return recordDroppedEntries(
       {
@@ -234,7 +234,7 @@ function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[
     if (STREAM_CLEAR_PROP.has(n.name)) {
       const name = sparkleAttributeName(n);
       if (name && ctx.read(name.from, name.to) === "clear") found.push(n);
-      return;
+      if (!isSparkleClosureAttribute(n.name)) return;
     }
     if (n.name === "LuauSparkleElement") {
       const name = sparkleElementParts(n).name;

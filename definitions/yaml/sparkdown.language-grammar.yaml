@@ -1293,7 +1293,7 @@ variables:
   SPARKLE_LUAU_COMMENT: (?:[-][-](?:{{SPARKLE_LONG_BRACKET}}|(?![\[][=]*[\[])[^\n]*$))
   SPARKLE_CLOSED_LONG_BRACKET: (?:[\[][\[](?:[^\]\n]|[\]](?![\]]))*[\]][\]]|[\[][=]{1}[\[](?:[^\]\n]|[\]](?![=]{1}[\]]))*[\]][=]{1}[\]]|[\[][=]{2}[\[](?:[^\]\n]|[\]](?![=]{2}[\]]))*[\]][=]{2}[\]]|[\[][=]{3}[\[](?:[^\]\n]|[\]](?![=]{3}[\]]))*[\]][=]{3}[\]]|[\[][=]{4}[\[](?:[^\]\n]|[\]](?![=]{4}[\]]))*[\]][=]{4}[\]]|[\[][=]{5}[\[](?:[^\]\n]|[\]](?![=]{5}[\]]))*[\]][=]{5}[\]]|[\[][=]{6}[\[](?:[^\]\n]|[\]](?![=]{6}[\]]))*[\]][=]{6}[\]]|[\[][=]{7}[\[](?:[^\]\n]|[\]](?![=]{7}[\]]))*[\]][=]{7}[\]])
   SPARKLE_OPEN_CODE_TOKEN: (?:"(?:\\.|[^"\\\n])*"|{{SPARKLE_SQUOTED}}|`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*`|(?:[-][-])?{{SPARKLE_CLOSED_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^{}"'`\n\[-]|[-](?![-])|[\[](?![=]*[\[]))
-  SPARKLE_FLAT_TOKEN: (?:[{}]|{{SPARKLE_OPEN_CODE_TOKEN}})
+  SPARKLE_FLAT_TOKEN: (?:[}]{{WS}}*[/][/][^\n]*$|[{}]|{{SPARKLE_OPEN_CODE_TOKEN}})
   # lookaround: LuauSparklePropClosure and LuauSparkleHandlerClosure own the `}` that closes the value; this only checks the text before it. Matching the `}` here after the token loop would also make V8 far slower to compile the pattern (GRAMMAR.md §11.7).
   SPARKLE_QUOTES_CLOSE: (?:{{SPARKLE_OPEN_CODE_TOKEN}}*(?=[}])|{{SPARKLE_FLAT_TOKEN}}*$)
   SPARKLE_OPEN_QUOTE_VALUE: (?:[{][^\r\n]*)
@@ -1320,13 +1320,11 @@ variables:
   # wins whatever the patterns order. It is a capture with no end for a parent
   # to carry.
   SPARKLE_NOT_OPEN_BRACED: (?![{]{{SPARKLE_QUOTES_CLOSE}})
-  # lookaround: LuauSparkleElementParts owns a braced value with an open quote, which ends with its line; a closure attribute opens only where it declines.
-  # The closure rules come first in the element's and the continuation's
-  # patterns, so where both start at the same `@` or `#` (right after the
-  # element's name, or at a continuation line's start) the closure rule would
-  # otherwise take that value too. The begin cannot consume the brace,
-  # which LuauSparkleHandlerClosure and LuauSparklePropClosure open.
-  SPARKLE_OPEN_BRACED_AHEAD: (?=[{]{{SPARKLE_QUOTES_CLOSE}})
+  # lookaround: LuauSparkleHandlerClosure and LuauSparklePropClosure open the brace, so the begin of a closure attribute cannot consume it.
+  # Which braced values the closure attributes read is settled by order: they
+  # come after LuauSparkleElementParts, which takes the values it reads whole,
+  # and before the paren attributes, whose begin takes any value.
+  SPARKLE_BRACED_AHEAD: (?=[{])
   # lookaround: LuauSparkleElementParts reads the parts after a closure's brace; a closure attribute ends only where an element's head would, before the next closure attribute, or at SPARKLE_BLOCK_BAIL.
   # The parent element cannot read those parts: its end, `(?<=[}])`, closes
   # it after any `}`, and only this scope knows the brace was a closure's

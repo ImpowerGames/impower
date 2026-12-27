@@ -268,7 +268,7 @@ export function insideElementValue(tree: Tree, offset: number): boolean {
     node = node.parent
   ) {
     if (BRACE_BODY_NAMES.has(node.name)) return false;
-    if (ELEMENT_VALUE_NAMES.has(node.name) && offset > node.from) return true;
+    if (ELEMENT_VALUE_NAMES.has(node.name) && offset > node.from && offset <= sparkleClosureAttributeEnd(node)) return true;
   }
   return false;
 }

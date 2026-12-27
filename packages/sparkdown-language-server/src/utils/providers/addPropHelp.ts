@@ -76,7 +76,7 @@ const VALUE_AFTER_PROP = /#([A-Za-z_]+)\s*=\s*"?([A-Za-z]*)$/;
 
 export const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
-export const PROP_ATTRIBUTES: ReadonlySet<string> = new Set([
+const PROP_ATTRIBUTES: ReadonlySet<string> = new Set([
   "LuauSparklePropAttribute",
   "LuauSparklePropClosureAttribute",
   "LuauSparklePropParenAttribute",
@@ -125,6 +125,11 @@ export const getPropValueCompletions = (
     }));
 };
 
+export const propAttributeAt = (stack: readonly SyntaxNode[], offset: number): SyntaxNode | undefined => {
+  const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
+  return attribute && offset < sparkleClosureAttributeEnd(attribute) ? attribute : undefined;
+};
+
 export const streamTemplatePropHover = (
   document: SparkdownDocument,
   tree: Tree,
@@ -132,8 +137,9 @@ export const streamTemplatePropHover = (
   prop: string,
   documentation: string,
 ): Hover | null => {
-  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
+  const offset = document.offsetAt(position);
+  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
+  const attribute = propAttributeAt(stack, offset);
   const name = attribute ? sparkleAttributeName(attribute) : undefined;
   if (
     !name ||
