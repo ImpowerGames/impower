@@ -1,0 +1,14 @@
+[package]
+name = "spark-wire"
+description = "The compact binary codec of the boundary crates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+spark-vm.workspace = true
+
+[lints]
+workspace = true

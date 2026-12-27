@@ -14,6 +14,7 @@
 **/out/
 **/dist/
 **/.dev/
+target/
 
 # Legacy / experimental — NOT npm-workspace members, so safe to keep out of the
 # upload. A manual `gcloud builds submit` runs `npm ci`, which needs every

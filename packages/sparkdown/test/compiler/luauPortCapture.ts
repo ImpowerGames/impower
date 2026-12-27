@@ -197,10 +197,8 @@ function luauCaseGroups(source: ts.SourceFile): Map<ts.Statement, string[]> {
 }
 
 function upstreamCaseKey(call: ts.CallExpression): string | undefined {
-  const callee = call.expression;
-  const bug = ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === "upstreamCase";
-  if (!bug && !(ts.isIdentifier(callee) && callee.text === "upstreamCase")) return undefined;
-  const key = call.arguments[bug ? 1 : 0];
+  if (!ts.isIdentifier(call.expression) || call.expression.text !== "upstreamCase") return undefined;
+  const key = call.arguments[0];
   return key && (ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key)) ? key.text : undefined;
 }
 
@@ -266,14 +264,8 @@ async function runPort(
     get: (real, key) => {
       if (typeof key !== "string") return undefined;
       if (key === "upstreamCase") {
-        const upstreamCase = (scope: string, title: string, body: Body) =>
+        return (scope: string, title: string, body: Body) =>
           contexts.run({ scope }, () => settle(() => body(), state, `${scope}: ${title}`));
-        return Object.assign(upstreamCase, {
-          bug: (_bug: unknown, scope: string, title: string, body: Body) => upstreamCase(scope, title, body),
-        });
-      }
-      if (key === "sparkdownBug") {
-        return (_bugs: unknown, title: string, body: Body) => contexts.run({ scope: "" }, () => settle(() => body(), state, title));
       }
       if (records(key)) {
         return (...args: unknown[]) => {

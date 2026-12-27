@@ -1,4 +1,5 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
+import { BEAT_LEAD_MS } from "../../../../spark-engine/src/game/core/utils/sharedClock";
 import { bootPlayer, type BootedPlayer, flush, uiScale } from "./playerBoot";
 import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
@@ -69,6 +70,8 @@ async function tick(ms: number) {
   await frame();
 }
 
+const dueClock = () => Math.max(performance.now(), Number(document.timeline.currentTime ?? 0)) - BEAT_LEAD_MS;
+
 async function start(source: string, css: string, frame: string, replace = false) {
   const connected = (booted: any) => {
     ui = booted;
@@ -79,7 +82,7 @@ async function start(source: string, css: string, frame: string, replace = false
     css,
     frame,
     connected,
-    undefined,
+    dueClock,
     undefined,
     undefined,
     replace ? { game, ui, router } : undefined,
@@ -136,16 +139,23 @@ function framesOf(animations: Animation[], redraw = () => {}): Sample[] {
 
 let recording: { moves: Sample[][] } | undefined;
 
+let begun: Set<Animation> | undefined;
+
+const recorded = new WeakSet<Animation>();
+
 function watchMotion() {
   const motion = ui._layoutMotion;
   const play = motion.play.bind(motion);
   motion.play = (boxes: unknown, starts?: unknown) => {
     const started = play(boxes, starts);
     const moving = entriesOf().flatMap((entry) =>
-      entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished"),
+      entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished" && !recorded.has(animation)),
     );
     if (recording && moving.length > 0) {
+      moving.forEach((animation) => recorded.add(animation));
+      begun = new Set(moving);
       recording.moves.push(framesOf(moving, () => motion.update()));
+      begun = undefined;
     }
     return started;
   };
@@ -179,6 +189,7 @@ async function across(text: string) {
   for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
     await tick(20);
   }
+  await finish();
   recording = { moves: [] };
   const record = recording;
   const frames: Sample[] = [sample()];
@@ -262,7 +273,7 @@ function sample(): Sample {
         transitions: entry
           .getAnimations()
           .flatMap((animation) => (animation instanceof CSSTransition ? [animation.transitionProperty] : [])),
-        layoutMoving: entry.getAnimations().some(isLayoutMotion),
+        layoutMoving: entry.getAnimations().some((animation) => isLayoutMotion(animation) && (!begun || begun.has(animation))),
       };
     }),
   };

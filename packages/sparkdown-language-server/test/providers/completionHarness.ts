@@ -159,29 +159,6 @@ export function compileProject(
 
 type Body = () => void | Promise<void>;
 
-const knownBug = (title: string, body: Body) => {
-  const mode = process.env["SPARKDOWN_KNOWN_COMPLETION_BUGS"];
-  if (mode === "fails") test.fails(title, body);
-  else if (mode === "run") test(title, body);
-  else test.skip(title, body);
-};
-
 export function upstreamCase(key: string, title: string, body: Body) {
   test(`${key}: ${title}`, body);
-}
-
-const bugTag = (bugs: number | number[]) =>
-  `(${[bugs].flat().map((bug) => `Bug #${bug}`).join(", ")})`;
-
-upstreamCase.bug = (
-  bugs: number | number[],
-  key: string,
-  title: string,
-  body: Body,
-) => {
-  knownBug(`${key}: ${title} ${bugTag(bugs)}`, body);
-};
-
-export function sparkdownBug(bugs: number | number[], title: string, body: Body) {
-  knownBug(`${title} ${bugTag(bugs)}`, body);
 }

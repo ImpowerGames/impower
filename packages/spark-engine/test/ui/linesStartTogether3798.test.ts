@@ -152,6 +152,12 @@ layout main {
 }
 `;
 
+const RESIZES = `
+define style.main {
+  transition = "layout 0.2s"
+}
+`;
+
 const playing = (game: Game) => {
   game.context.system.previewing = undefined;
   game.context.system.composeBeats = true;
@@ -177,8 +183,8 @@ const destroyed = (h: UIHarness) =>
     .filter((m: any) => m?.method === "ui/destroy")
     .map((m: any) => m.params.element as string);
 
-const typed = (h: UIHarness, target = "caption") =>
-  wire(h.messages).filter(
+const typed = (messages: any[], target = "caption") =>
+  wire(messages).filter(
     (m: any) =>
       m?.method === "ui/write-text" &&
       m.params?.target === target &&
@@ -202,6 +208,7 @@ const open = async (source: string) => {
     autoOpenAll: false,
     assets: PICTURES as never,
     holdPresence: true,
+    holdWords: true,
     beforeConnect: playing,
   });
   await h.ready;
@@ -258,7 +265,7 @@ const ids = (h: UIHarness, name: string) => (h.game.module.ui as any).findElemen
 interface Swap {
   name: string;
   removes: boolean;
-  start: () => Promise<{ h: UIHarness; leaving: string[]; line: Record<string, unknown>; arriving: () => string[] }>;
+  start: (more?: string) => Promise<{ h: UIHarness; leaving: string[]; line: Record<string, unknown>; arriving: () => string[] }>;
 }
 
 const speech = (character: string, picture: string, text: string) => ({
@@ -271,8 +278,8 @@ const SWAPS: Swap[] = [
   {
     name: "a cast's entries",
     removes: true,
-    start: async () => {
-      const h = await open(CAST);
+    start: async (more = "") => {
+      const h = await open(CAST + more);
       await play(h, speech("mia", "mia@happy", "One."));
       await settle(h);
       const leaving = ids(h, "actor");
@@ -282,8 +289,8 @@ const SWAPS: Swap[] = [
   {
     name: "a pair of `#clear` elements",
     removes: false,
-    start: async () => {
-      const h = await open(PAIR);
+    start: async (more = "") => {
+      const h = await open(PAIR + more);
       await play(h, { text: { thought: letters("Hm."), ...words("One.") } });
       await settle(h);
       return {
@@ -297,8 +304,8 @@ const SWAPS: Swap[] = [
   {
     name: "the content of an `if`",
     removes: true,
-    start: async () => {
-      const h = await open(BRANCH);
+    start: async (more = "") => {
+      const h = await open(BRANCH + more);
       await play(h, { text: words("One.") });
       await settle(h);
       const leaving = ids(h, "plate");
@@ -309,8 +316,8 @@ const SWAPS: Swap[] = [
   {
     name: "the content of a `match`",
     removes: true,
-    start: async () => {
-      const h = await open(MATCH);
+    start: async (more = "") => {
+      const h = await open(MATCH + more);
       await play(h, { text: words("One.") });
       await settle(h);
       const leaving = ids(h, "lamp");
@@ -321,8 +328,8 @@ const SWAPS: Swap[] = [
   {
     name: "the content of a `for`",
     removes: true,
-    start: async () => {
-      const h = await open(LIST);
+    start: async (more = "") => {
+      const h = await open(LIST + more);
       await play(h, { text: words("One.") });
       await settle(h);
       const leaving = ids(h, "item");
@@ -364,17 +371,17 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
         );
         expect(emptied).toHaveLength(1);
       }
-      expect(typed(h)).toEqual([]);
     });
 
-    test(`the words wait for what arrives and not for ${swap.name} that leave`, async () => {
+    test(`the words start with the line, while ${swap.name} leave and arrive`, async () => {
       const { h, leaving, line } = await swap.start();
       h.reset();
       const coordinator = await play(h, line);
-      expect(typed(h)).toEqual([]);
+      expect(typed([lineBatches(h)[0]])).toHaveLength(1);
+      expect(h.heldPresence().length).toBeGreaterThan(0);
       await finish(h, "show");
       await tick(coordinator, 1);
-      expect(typed(h)).toHaveLength(1);
+      expect(typed(h.messages)).toHaveLength(1);
       expect(destroyed(h)).toEqual([]);
       await finish(h, "hide");
       if (swap.removes) {
@@ -385,29 +392,33 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     test(`one click during the typing finishes ${swap.name} that still leave`, async () => {
       const { h, leaving, line } = await swap.start();
       h.reset();
-      const coordinator = await play(h, { ...line, end: 1 });
+      const coordinator = await play(h, { ...line, end: 5 });
       await finish(h, "show");
       await tick(coordinator, 1);
-      expect(typed(h)).toHaveLength(1);
+      expect(typed(h.messages)).toHaveLength(1);
       expect((h.game.module.ui as any).motions._beat).toBeUndefined();
       expect(destroyed(h)).toEqual([]);
       await click(coordinator);
       if (swap.removes) {
         expect(destroyed(h).sort()).toEqual([...leaving].sort());
       }
-      expect(typed(h).at(-1)?.params.instant).toBe(true);
+      expect(typed(h.messages).at(-1)?.params.instant).toBe(true);
       expect((h.game.module.ui as any).timeline._presence[Symbol.iterator]().next().done).toBe(true);
     });
 
-    test(`one click before the typing finishes ${swap.name} that leave and arrive, and the words are whole`, async () => {
-      const { h, leaving, line } = await swap.start();
+    test(`one click while the words wait for their box finishes ${swap.name} that leave and arrive, and the words are whole`, async () => {
+      const { h, leaving, line } = await swap.start(RESIZES);
+      h.releaseWords();
+      await flushMicrotasks(40);
       h.reset();
       const coordinator = await play(h, line);
+      expect(h.heldWords()).toHaveLength(1);
+      expect(typed(h.messages)).toEqual([]);
       await click(coordinator);
       if (swap.removes) {
         expect(destroyed(h).sort()).toEqual([...leaving].sort());
       }
-      const whole = typed(h).at(-1);
+      const whole = typed(h.messages).at(-1);
       expect(whole?.params.instructions.map((i: any) => i.text).join("")).toBe("Two.");
       expect(whole?.params.instant).toBe(true);
       expect((h.game.module.ui as any).timeline._presence[Symbol.iterator]().next().done).toBe(true);
@@ -474,13 +485,13 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     const started = [[mia, "hide"], [sam, "show"], [ids(h, "portrait").at(-1), "show"], [menu, "hide"], [notes, "show"]];
     expect(looks([lineBatches(h)[0]]).sort()).toEqual([...started].sort());
     expect(looks(h.messages)).toHaveLength(started.length);
+    expect(typed([lineBatches(h)[0]])).toHaveLength(1);
     await finish(h, "hide");
     expect(destroyed(h)).toEqual(expect.arrayContaining([mia, menu]));
     expect(looks(h.messages)).toHaveLength(started.length);
-    expect(typed(h)).toEqual([]);
     await finish(h, "show");
     await tick(coordinator, 1);
-    expect(typed(h)).toHaveLength(1);
+    expect(typed(h.messages)).toHaveLength(1);
   });
 
   test("words written inside an element that the same line empties wait until it has left", async () => {

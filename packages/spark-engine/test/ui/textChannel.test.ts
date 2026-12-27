@@ -21,12 +21,13 @@ function channelOf(places: Record<string, string[]>) {
   const reach = (target: string) => (places[target] ?? []).map(at);
   const log: string[] = [];
   const requests: any[] = [];
+  const waiting = new Map<object, object>();
   const contents = new Map<Element, Set<string>>();
   const now = {
     simulating: false,
     moving: false,
     lag: 0,
-    beat: undefined as { time: number } | undefined,
+
     leaving: new Set<string>(),
     arriving: new Set<string>(),
     limited: new Set<string>(),
@@ -81,18 +82,16 @@ function channelOf(places: Record<string, string[]>) {
       present: async (els: Element[], phase: string) => {
         log.push(`present ${els.map(({ id }) => id)} ${phase}`);
       },
+      boxEnd: () => ({ id: "box" }),
     } as never,
     {
-      get beat() {
-        return now.beat;
-      },
       replayTime: (presented: { time?: number; lag?: number }) => (presented.time ?? 0) + 1000,
-      wordsTime: (time?: number) => (time == null ? undefined : time + 5),
     } as never,
     {
       flush: () => log.push("flush"),
       knownEmpty: () => now.knownEmpty,
       noteContent: (_kind: string, els: Element[], empty: boolean) => log.push(`content ${els.map(({ id }) => id)} ${empty ? "empty" : "full"}`),
+      noteWaiting: (request: any, _els: Element[], text: object) => waiting.set(request, text),
       onBeat: (request: any, plays: boolean) => {
         requests.push({ ...request.params, plays });
         return request;
@@ -122,7 +121,8 @@ function channelOf(places: Record<string, string[]>) {
       },
     },
   );
-  return { text, store, log, requests, now, at, contentsOf };
+  const waits = () => [...waiting.values()];
+  return { text, store, log, requests, waits, now, at, contentsOf };
 }
 
 describe("words written to the screen", () => {
@@ -144,7 +144,7 @@ describe("words written to the screen", () => {
       "send dialogue",
     ]);
     expect(t.requests).toEqual([
-      { target: "dialogue", instructions: [says("Hello "), says("there")], instant: false, time: 105, plays: true },
+      { target: "dialogue", instructions: [says("Hello "), says("there")], instant: false, time: 100, plays: false },
     ]);
   });
 
@@ -200,7 +200,7 @@ describe("words written to the screen", () => {
     const sequence = [says("New"), erases(2)];
     await t.text.change("text write", "sign", sequence);
     expect(t.store.state.text).toEqual({});
-    expect(t.requests.at(-1)).toMatchObject({ target: "sign", instructions: sequence, instant: false, plays: true });
+    expect(t.requests.at(-1)).toMatchObject({ target: "sign", instructions: sequence, instant: false, plays: false });
   });
 
   test("an effect that ends takes time and one that never ends does not", async () => {
@@ -215,13 +215,27 @@ describe("words written to the screen", () => {
     expect(t.requests[1].textEffects).toEqual(t.now.effects);
   });
 
-  test("a line whose time is later than its beat takes time", async () => {
+  const types = (more: Partial<TextInstruction> = {}) => [says("H", more), says("i", { ...more, after: (more.wordsAfter ?? 0) + 0.05 })];
+
+  test.each<[string, TextInstruction[], object | undefined]>([
+    ["text that types waits for its box", types(), { waits: "resize", until: ["box"] }],
+    ["text that shows all at once waits for nothing", [says("Hi")], undefined],
+    ["typed text told to start with the line waits for nothing", types({ start_after: "nothing" }), undefined],
+    ["text told to wait for motion waits for it, typed or not", [says("Hi", { start_after: "motion" })], { waits: "motion", until: ["box"] }],
+    ["a value that is none of the three changes nothing", types({ start_after: "later" }), { waits: "resize", until: ["box"] }],
+    ["the wait of a picture before the words is told apart from typing", [says("Hi", { after: 2, wordsAfter: 2 })], undefined],
+    ["typed text after a waiting picture says how long that is", types({ after: 2, wordsAfter: 2 }), { waits: "resize", until: ["box"], hold: 2000 }],
+  ])("%s", async (_, sequence, waits) => {
     const t = channelOf({ dialogue: ["a"] });
-    t.now.arriving.add("a");
-    t.now.beat = { time: 100 };
-    await t.text.change("line write", "dialogue", [says("Hi")], false, 95);
-    await t.text.change("line write", "dialogue", [says("Hi")], false, 96);
-    expect(t.requests.map(({ plays }) => plays)).toEqual([false, true]);
+    await t.text.change("line write", "dialogue", sequence, false, 100);
+    expect(t.requests.map(({ plays }) => plays)).toEqual([waits !== undefined]);
+    expect(t.waits()).toEqual(waits ? [waits] : []);
+  });
+
+  test("a write that is reached part-way is held for the line's clock, and waits for no box of its own", async () => {
+    const t = channelOf({ sign: ["a"] });
+    await t.text.change("text write", "sign", types({ reached: true, after: 1 }), false, 100);
+    expect([t.requests.map(({ plays }) => plays), t.waits()]).toEqual([[true], []]);
   });
 });
 
@@ -310,10 +324,11 @@ describe("words cleared from the screen", () => {
 describe("words drawn again", () => {
   test("a line still being typed goes on, at its new time once the beat is timed", async () => {
     const t = channelOf({ dialogue: ["a"] });
-    await t.text.change("line write", "dialogue", [says("Hello")], false, 95);
-    t.text.retime(100, 300);
+    const hello = [says("Hel"), says("lo", { after: 0.1 })];
+    await t.text.change("line write", "dialogue", hello, false, 100);
+    t.text.retime(100, { line: 300, resize: 500, words: 700 });
     await t.text.restore("dialogue");
-    expect(t.requests.at(-1)).toMatchObject({ instructions: [says("Hello")], instant: false, time: 1300 });
+    expect(t.requests.at(-1)).toMatchObject({ instructions: hello, instant: false, time: 1500 });
     t.text.settle();
     await t.text.restore("dialogue");
     expect(t.requests.at(-1)).toMatchObject({ instructions: [{ text: "Hello" }], instant: true });
@@ -323,7 +338,7 @@ describe("words drawn again", () => {
   test("an element limited to some lines is written on its own, and a cleared one is emptied", async () => {
     const t = channelOf({ dialogue: ["a", "b", "c"] });
     await t.text.change("line write", "dialogue", [says("One ")], true);
-    await t.text.change("line write", "dialogue", [says("two")], false, 95, 1);
+    await t.text.change("line write", "dialogue", [says("two")], false, 100, 1);
     t.requests.length = 0;
     t.now.limited.add("b");
     t.now.emptyClears.add("c");

@@ -46,11 +46,6 @@ const presenceRequests = (h: UIHarness, presence?: "show" | "hide") =>
         (Array.isArray(m.params?.effects) && m.params.effects.some((e: any) => e.presence === presence))),
   );
 
-const textWrites = (h: UIHarness, target: string) =>
-  wire(h.messages).filter(
-    (m: any) => m?.method === "ui/write-text" && m.params?.target === target && (m.params?.instructions?.length ?? 0) > 0,
-  );
-
 async function advanceBeat(
   h: UIHarness,
   options: {
@@ -101,6 +96,9 @@ async function advanceBeat(
         }
       }
       page.play(!bendHeld);
+      if (!bendHeld) {
+        h.releaseWords();
+      }
       coordinator.onUpdate({ deltaMS: 100 } as Clock);
     }
     await flushMicrotasks(30);
@@ -182,6 +180,7 @@ end
       autoOpenAll: false,
       holdPresence: true,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: live,
       assets: ASSETS,
     });
@@ -211,17 +210,17 @@ end
     expect(styleQuestions(h)).toEqual([]);
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
-    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
+    expect(h.startedTexts("led")).toEqual([]);
 
     await resolveLeave();
 
     expect(styleQuestions(h)).toEqual([]);
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
-    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
+    expect(h.startedTexts("led")).toEqual([]);
 
     await resolveBends();
-    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(true);
+    expect(h.startedTexts("led")).toHaveLength(1);
   });
 
   test("typed words wait for the box's morph when the box plays no layout transition", async () => {
@@ -278,6 +277,7 @@ end
       autoOpenAll: false,
       holdPresence: true,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: live,
       assets: ASSETS,
     });
@@ -309,10 +309,10 @@ end
     expect(styleQuestions(h)).toEqual([]);
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
-    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
+    expect(h.startedTexts("led")).toEqual([]);
 
     await resolveBends();
-    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(true);
+    expect(h.startedTexts("led")).toHaveLength(1);
   });
 
   test("a layout whose words show all at once arrives beside the box's morph and the old layout's departure", async () => {
@@ -381,6 +381,7 @@ end
       autoOpenAll: false,
       holdPresence: true,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: live,
       assets: ASSETS,
     });
@@ -490,6 +491,7 @@ end
       autoOpenAll: false,
       holdPresence: true,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: live,
       assets: ASSETS,
     });
@@ -521,9 +523,9 @@ end
     expect(styleQuestions(h)).toEqual([]);
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
-    expect(textWrites(h, "dialogue").some((m: any) => !m.params.held)).toBe(false);
+    expect(h.startedTexts("dialogue")).toEqual([]);
 
     await resolveBends();
-    expect(textWrites(h, "dialogue").some((m: any) => !m.params.held)).toBe(true);
+    expect(h.startedTexts("dialogue")).toHaveLength(1);
   });
 });

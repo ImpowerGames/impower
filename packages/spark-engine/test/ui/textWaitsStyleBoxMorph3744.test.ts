@@ -68,13 +68,14 @@ async function advanceBeat(
   await tick();
   const resolveBends = async () => {
     page.play();
+    h.releaseWords();
     await tick(5);
   };
   return { coordinator, resolveBends, page };
 }
 
-describe("text waits for style-image box morphs (#3744)", () => {
-  test("instant-reveal text (letter_pause = 0) is held until the style-image box morph finishes", async () => {
+describe("typed text waits for style-image box morphs (#3744)", () => {
+  test("text that shows all at once (letter_pause = 0) shows with the line while the style-image box morph plays", async () => {
     const source = `define config.ui {
   layouts_initial = { }
 }
@@ -115,6 +116,7 @@ end
     const h = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
+      holdWords: true,
       beforeConnect: live,
       assets: ASSETS,
     });
@@ -134,7 +136,7 @@ end
     await flushMicrotasks(20);
     h.reset();
 
-    const { resolveBends, page } = await advanceBeat(h, {
+    const { page } = await advanceBeat(h, {
       styleAnswer: "ui_box:rim.action:screen.on",
       holdBend: true,
     });
@@ -143,12 +145,9 @@ end
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
     const writesDuringMorph = textWrites(h, "display");
-    expect(writesDuringMorph.length).toBeGreaterThan(0);
-    expect(writesDuringMorph.every((m: any) => m.params.held === true)).toBe(true);
-
-    await resolveBends();
-    const writesAfterMorph = textWrites(h, "display");
-    expect(writesAfterMorph.some((m: any) => !m.params.held)).toBe(true);
+    expect(writesDuringMorph).toHaveLength(1);
+    expect(writesDuringMorph[0].params.held).toBeUndefined();
+    expect(h.heldWords()).toEqual([]);
   });
 
   test("switching to a premounted layout registers ownStyleBend instead of losing the condition diff in line()", async () => {
@@ -202,6 +201,7 @@ end
     const h = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
+      holdWords: true,
       beforeConnect: live,
       assets: ASSETS,
     });
@@ -229,11 +229,10 @@ end
     expect(styleQuestions(h)).toEqual([]);
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
-    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
+    expect(h.startedTexts("led")).toEqual([]);
 
     await resolveBends();
-    const writesAfterMorph = textWrites(h, "led");
-    expect(writesAfterMorph.some((m: any) => !m.params.held)).toBe(true);
+    expect(h.startedTexts("led")).toHaveLength(1);
   });
 
   test("an incoming style-image report during compose does not consume the beat's box condition diff before endCompose()", async () => {
@@ -282,6 +281,7 @@ end
     const h = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
+      holdWords: true,
       beforeConnect: live,
       assets: ASSETS,
     });
@@ -326,10 +326,9 @@ end
     expect(styleQuestions(h)).toEqual([]);
     expect(styleBendRequests(h.messages)).toHaveLength(1);
     expect(page.bent).toHaveLength(1);
-    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
+    expect(h.startedTexts("led")).toEqual([]);
 
     await resolveBends();
-    const writesAfterMorph = textWrites(h, "led");
-    expect(writesAfterMorph.some((m: any) => !m.params.held)).toBe(true);
+    expect(h.startedTexts("led")).toHaveLength(1);
   });
 });

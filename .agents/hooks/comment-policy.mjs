@@ -16,11 +16,11 @@ const FAMILIES = {
   ".ts": "js", ".tsx": "js", ".js": "js", ".mjs": "js", ".cjs": "js",
   ".css": "css", ".html": "html",
   ".yaml": "yaml", ".yml": "yaml", ".sh": "sh", ".py": "py", ".ps1": "ps1",
-  ".sd": "sd",
+  ".sd": "sd", ".rs": "rs",
 };
 
 export const rule =
-  "The repository's comment rule (AGENTS.md, Repository-wide rules) allows a code comment only as a directive a tool reads, a licence or copyright notice, or a `workaround(<name>): ...` note naming a lockfile dependency or a listed platform. " +
+  "The repository's comment rule (AGENTS.md, Repository-wide rules) allows a code comment only as a directive a tool reads, a licence or copyright notice, or a `workaround(<name>): ...` note naming a lockfile dependency or a listed platform, and in Rust also as a `///` or `//!` doc comment or a `// SAFETY: ...` note directly before an `unsafe` block or impl. " +
   "Restructure or rename the code, or fix the cause, instead of explaining it; the rationale belongs in the ticket.";
 
 const posix = (file) => String(file).replaceAll("\\", "/").replace(/^\.\//, "");
@@ -887,7 +887,62 @@ function scanSd(text) {
   return comments;
 }
 
-const SCANNERS = { js: scanJs, css: scanCss, html: scanHtml, py: scanPy, sh: scanSh, yaml: scanYaml, ps1: scanPs1, sd: scanSd };
+const RUST_WORD = /[\p{L}\p{N}_]+/uy;
+const RUST_CHARACTER = /'(?:\\(?:u\{[^}]*\}|x..|[^])|[^\\'])'/uy;
+const RUST_RAW_STRING = /(?:r|br|cr)(#*)"/y;
+
+function matchAt(pattern, text, i) {
+  pattern.lastIndex = i;
+  return pattern.exec(text);
+}
+
+function rustBlockCommentEnd(text, i) {
+  let depth = 0;
+  while (i < text.length) {
+    if (text.startsWith("/*", i)) {
+      depth++;
+      i += 2;
+    } else if (text.startsWith("*/", i)) {
+      i += 2;
+      if (--depth === 0) return i;
+    } else i++;
+  }
+  return text.length;
+}
+
+function scanRs(text, literals = null) {
+  const comments = [];
+  let i = /^#!(?!\s*\[)/.test(text) ? lineEnd(text, 0) : 0;
+  const literal = (end) => {
+    literals?.push({ start: i, end });
+    i = end;
+  };
+  while (i < text.length) {
+    const c = text[i];
+    if (c === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      const end = text[i + 1] === "/" ? lineEnd(text, i) : rustBlockCommentEnd(text, i);
+      comments.push({ start: i, end });
+      i = end;
+      continue;
+    }
+    const raw = matchAt(RUST_RAW_STRING, text, i);
+    if (raw) {
+      const close = text.indexOf(`"${raw[1]}`, i + raw[0].length);
+      literal(close < 0 ? text.length : close + 1 + raw[1].length);
+    } else if (c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      literal(Math.min(j + 1, text.length));
+    } else {
+      const character = matchAt(RUST_CHARACTER, text, i);
+      if (character) literal(i + character[0].length);
+      else i += matchAt(RUST_WORD, text, i)?.[0].length ?? 1;
+    }
+  }
+  return comments;
+}
+
+const SCANNERS = { rs: scanRs, js: scanJs, css: scanCss, html: scanHtml, py: scanPy, sh: scanSh, yaml: scanYaml, ps1: scanPs1, sd: scanSd };
 
 const defaultRoot = path.resolve(here, "../..");
 const moduleCaches = { typescript: new Map(), yaml: new Map() };
@@ -1021,8 +1076,19 @@ function dependencies(root) {
       } else found.external.add(name);
     }
   }
+  for (const [name, sourced] of cargoPackages(root)) (sourced ? found.external : found.workspace).add(name);
   dependencyCache.set(root, found);
   return found;
+}
+
+function cargoPackages(root) {
+  let lock;
+  try {
+    lock = fs.readFileSync(path.join(root, "Cargo.lock"), "utf8");
+  } catch {
+    return [];
+  }
+  return lock.split(/^\[\[package\]\]\r?$/m).slice(1).map((entry) => [/^name = "([^"]+)"/m.exec(entry)?.[1], /^source = "/m.test(entry)]);
 }
 
 function workaroundNameReason(name, root) {
@@ -1030,7 +1096,7 @@ function workaroundNameReason(name, root) {
   const { external, workspace } = dependencies(root);
   if (external.has(name)) return null;
   if (workspace.has(name)) return `\`${name}\` is a package of this repository, and a quirk of the repository's own code is a defect to fix or ticket, never a workaround to record beside the code`;
-  return `\`${name}\` is neither a dependency in a package-lock.json nor a platform listed in .agents/hooks/${configFile}`;
+  return `\`${name}\` is neither a dependency in a package-lock.json or the Cargo.lock nor a platform listed in .agents/hooks/${configFile}`;
 }
 
 function licenceNotice(lines) {
@@ -1062,15 +1128,56 @@ function powershellHelp(text) {
   return keywords > 0;
 }
 
-function powershellStructure(text) {
+function structureOf(text, scan) {
   const literals = [];
   const chars = text.split("");
   const blank = (spans, fill) => {
     for (const { start, end } of spans) for (let i = start; i < end && i < chars.length; i++) if (chars[i] !== "\n" && chars[i] !== "\r") chars[i] = fill;
   };
-  blank(scanPs1(text, 0, literals), " ");
+  blank(scan(text, literals), " ");
   blank(literals, "_");
   return chars.join("");
+}
+
+const powershellStructure = (text) => structureOf(text, (source, literals) => scanPs1(source, 0, literals));
+
+const RUST_DOC = "a doc comment rustdoc reads";
+const RUST_SAFETY = "a safety note Clippy reads";
+
+function opensUnsafe(code, end) {
+  const gap = /^[ \t]*\r?\n[ \t]*(?=\S)/.exec(code.slice(end));
+  if (!gap) return false;
+  const start = end + gap[0].length;
+  let depth = 0, generics = 0;
+  for (let i = start; i < code.length; i++) {
+    const c = code[i];
+    const structPattern = c === "{" && /\blet\b[^=]*$/.test(code.slice(start, i));
+    if (c === "{" && !structPattern) return /(?<![\w#])unsafe\s*$/.test(code.slice(start, i));
+    if (c === "i" && depth === 0 && /(?<![\w#])unsafe\s+$/.test(code.slice(start, i)) && /^impl\b/.test(code.slice(i, i + 5))) return true;
+    if (c === "(" || c === "[" || structPattern) depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "<"&& /[\w:]/.test(code[i - 1])) generics++;
+    else if (c === ">" && generics > 0 && !/[-=]/.test(code[i - 1])) generics--;
+    const ends = c === ";" || (c === "," && generics === 0 && /^[ \t]*\r?\n/.test(code.slice(i + 1)));
+    if (depth < 0 || (depth === 0 && ends)) return false;
+  }
+  return false;
+}
+
+function judgeSafetyNotes(text, comments, single) {
+  let code = null;
+  comments.forEach((note, k) => {
+    if (note.reason !== RUST_SAFETY) return;
+    const members = [note];
+    for (const next of comments.slice(k + 1)) {
+      const last = members[members.length - 1];
+      if (!single(next) || next.reason === RUST_DOC || next.line !== last.endLine + 1 || next.column !== note.column) break;
+      members.push(next);
+    }
+    if (single(note) && opensUnsafe((code ??= structureOf(text, scanRs)), members[members.length - 1].end)) {
+      for (const member of members.slice(1)) if (member.kind === "refused") Object.assign(member, { kind: "directive", reason: `continues the safety note on line ${note.line}` });
+    } else Object.assign(note, { kind: "refused", reason: "a safety note anywhere but on the lines directly before an `unsafe` block or impl" });
+  });
 }
 
 function openingBrace(code, from) {
@@ -1149,6 +1256,7 @@ export function classifyComment(text, file, options = {}) {
   if (exemptPath(rel)) return { kind: "exempt", reason: `${rel} is under a path the rule exempts` };
   const extension = path.posix.extname(rel).toLowerCase();
   if (!FAMILIES[extension]) return { kind: "exempt", reason: `${extension || rel} is not a code file type the rule covers` };
+  if (extension === ".rs" && /^\/\/(?:\/(?!\/)|!)/.test(text)) return { kind: "directive", reason: RUST_DOC };
   const lines = bodyLines(text);
   if (!lines.length) return { kind: "refused", reason: "an empty comment" };
   if (licenceNotice(lines)) return { kind: "licence", reason: "a licence or copyright notice" };
@@ -1157,6 +1265,10 @@ export function classifyComment(text, file, options = {}) {
     if (!marker) return { kind: "refused", reason: "a workaround note takes the form `workaround(<name>): <what the dependency or platform does wrong, with the version or link that retires the note>`" };
     const reason = workaroundNameReason(marker[1], root);
     return reason ? { kind: "refused", reason } : { kind: "workaround", reason: `a workaround note for \`${marker[1]}\`` };
+  }
+  if (extension === ".rs") {
+    if (/^\/\/ SAFETY:\s*\S/.test(text)) return { kind: "directive", reason: RUST_SAFETY };
+    return { kind: "refused", reason: "none of a `///` or `//!` doc comment, a `// SAFETY: ...` note and a `workaround(<name>):` note" };
   }
   if (text.startsWith("/**")) {
     const ts = jsdocTypescript(rel, options);
@@ -1198,10 +1310,11 @@ export function judgeComments(text, file, options = {}) {
     }
     previous = comment;
   }
+  judgeSafetyNotes(text, comments, single);
   const runs = [];
   for (const comment of comments) {
     const run = runs[runs.length - 1], last = run?.[run.length - 1];
-    if (!single(comment)) continue;
+    if (!single(comment) || comment.reason === RUST_DOC) continue;
     if (last && comment.line === last.endLine + 1 && comment.column === last.column) run.push(comment);
     else runs.push([comment]);
   }
@@ -1306,7 +1419,7 @@ export function stripComments(text, file, options = {}) {
       let from = c.start;
       while (from > c.lineStart && /[ \t]/.test(text[from - 1])) from--;
       cuts.push({ from, to: c.end });
-    } else if (family !== "js" && family !== "sd" && leading) {
+    } else if (!["js", "sd", "rs"].includes(family) && leading) {
       cuts.push({ from: c.start, to: c.end });
     } else {
       let from = c.start, to = c.end;
