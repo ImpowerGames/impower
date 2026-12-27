@@ -5,7 +5,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { eachNodeTouching } from "../../src/compiler/syntax/cstTraversal";
 import { cutIslands } from "../../src/compiler/syntax/storyBlocks";
 import { containsUnreadToken } from "../../src/compiler/syntax/ruleNames";
-import { compiledSurface, expectEditCompilesAsCold, expectSameSurface } from "../program/coldParity";
+import { expectCompilesAsCold, expectEditCompilesAsCold } from "../program/coldParity";
 
 const URI = "inmemory:///main.sd";
 
@@ -48,11 +48,7 @@ function openCompiler(text: string) {
   return compiler;
 }
 
-const diagnosticsOf = (compiler: SparkdownCompiler) =>
-  (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map((d) => JSON.stringify(d)).sort();
-
-const surfaceOf = (compiler: SparkdownCompiler) =>
-  compiledSurface(compiler, compiler.compile({ textDocument: { uri: URI } }).program);
+const compile = (compiler: SparkdownCompiler) => compiler.compile({ textDocument: { uri: URI } }).program;
 
 type CursorMove = "enterChild" | "next" | "sibling";
 
@@ -366,7 +362,7 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     let text = ISLANDS;
     const registry = openRegistry(text);
     const compiler = openCompiler(text);
-    diagnosticsOf(compiler);
+    compile(compiler);
     let version = 2;
     for (const [find, insert] of edits) {
       const edit = changeAt(text, find, insert);
@@ -378,8 +374,7 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
       const fresh = openRegistry(text);
       look(fresh, text);
       expect(validations(registry), `annotations after ${label}`).toEqual(validations(fresh));
-      expect(diagnosticsOf(compiler), `diagnostics after ${label}`).toEqual(diagnosticsOf(openCompiler(text)));
-      expectSameSurface(surfaceOf(compiler), surfaceOf(openCompiler(text)), `after ${label}`);
+      expectCompilesAsCold(compiler, compile(compiler), text, `after ${label}`);
     }
   };
 

@@ -3,19 +3,8 @@ import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { memosOf } from "../../src/compiler/lower/memo";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { expectCompilesAsCold } from "./coldParity";
-import { MAIN_URI, programCompiler, programSession } from "./programHarness";
+import { MAIN_URI, programSession } from "./programHarness";
 import { unknownGlobalsIn } from "../typecheck/compiledTypes";
-
-function quiet<T>(fn: () => T): T {
-  const { warn, error } = console;
-  console.warn = console.error = () => {};
-  try {
-    return fn();
-  } finally {
-    console.warn = warn;
-    console.error = error;
-  }
-}
 
 const diagnosticsOf = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
@@ -53,8 +42,6 @@ function replay(start: string, edits: [string, string][]) {
   for (const [i, [find, replace]] of edits.entries()) {
     session.edit(find, replace);
     diagnostics = diagnosticsOf(session.program);
-    const cold = quiet(() => diagnosticsOf(programCompiler({ [MAIN_URI]: session.text }).compile().program));
-    expect(diagnostics, `after edit ${i + 1}`).toEqual(cold);
     expectCompilesAsCold(session.compiler, session.program, session.text, `after edit ${i + 1}`);
   }
   return { served: servesABlockStatement(session.compiler), diagnostics, text: session.text };
