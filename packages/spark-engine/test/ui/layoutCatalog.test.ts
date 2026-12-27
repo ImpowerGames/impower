@@ -107,10 +107,10 @@ layout plain {
       `component mark() {
   badge { text "x" }
 }
-screen window {
-  frame { slot }
+layout window {
+  frame { slot { room } }
 }
-layout room in window {
+layout room {
   mark()
 }
 layout bare {
@@ -119,7 +119,8 @@ layout bare {
 `,
       context,
     );
-    expect(catalog.fontNames("room")).toEqual(["Fancy", "Plain", "Fancy@bold"]);
+    expect(catalog.fontNames("room")).toEqual(["Fancy", "Fancy@bold"]);
+    expect(catalog.fontNames("window")).toEqual(["Plain"]);
     expect(catalog.fontNames("bare")).toEqual([]);
   });
 });
