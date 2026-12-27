@@ -72,9 +72,8 @@ const sameSize = (before: CSSStyleDeclaration, after: CSSStyleDeclaration): bool
     return before[side] === after[side] || Math.abs(from - to) <= SETTLED_PX;
   });
 
-const movesSize = (style: CSSStyleDeclaration): boolean =>
-  style.animationName !== "none" ||
-  (/[1-9]/.test(style.transitionDuration) && mayResizeBox("transition_property", style.transitionProperty));
+const transitionsSize = (style: CSSStyleDeclaration): boolean =>
+  /[1-9]/.test(style.transitionDuration) && mayResizeBox("transition_property", style.transitionProperty);
 
 export class BoxForecast {
   constructor(protected readonly _host: BoxForecastHost) {}
@@ -158,11 +157,13 @@ export class BoxForecast {
     return (
       twin?.isConnected === true &&
       twin.closest(`[${LEAVING_ATTRIBUTE}]`) === null &&
-      (initial !== undefined || (this._host.standing(element) ?? "") !== readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image")))
+      (initial !== undefined ||
+        (this.liveOf(twin) !== undefined &&
+          (this._host.standing(element) ?? "") !== readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image"))))
     );
   }
 
-  protected keeps({ elements, until }: WaitingText, page: BatchPage, view: Window): boolean {
+  protected keeps({ elements, until, arrives }: WaitingText, page: BatchPage, view: Window): boolean {
     const ends = until.flatMap((id) => page.byId(id) ?? []);
     return elements.every((id) => {
       const el = page.byId(id);
@@ -174,7 +175,10 @@ export class BoxForecast {
         const live = this.liveOf(at);
         const style = view.getComputedStyle(at);
         const stood = live && view.getComputedStyle(live);
-        if (stood ? !sameSize(stood, style) || stood.animationName !== style.animationName : movesSize(style)) {
+        const resizes = stood
+          ? !sameSize(stood, style) || stood.animationName !== style.animationName
+          : style.animationName !== "none" || (arrives === true && transitionsSize(style));
+        if (resizes) {
           return false;
         }
       }

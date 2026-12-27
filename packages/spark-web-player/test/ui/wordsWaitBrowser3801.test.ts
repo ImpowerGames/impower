@@ -831,6 +831,176 @@ end
     expect(seen[pictured]!.at - seen[whole]!.at, told).toBeLessThan(200);
   }, 120_000);
 
+  const BOX = ({ box = "", shape = "", words = "", main = "" }) => `define config.ui {
+  layouts_initial = { }
+}
+
+define image.sam {
+  src = "https://example.com/sam.png"
+}
+
+define image.mia {
+  src = "https://example.com/mia.png"
+}
+
+define morph.box_shape {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.3
+  }
+}
+
+replace layout main {
+  ${main}
+}
+
+replace layout textbox {
+  box {
+    shape { image }
+    slot { dialogue | action }
+  }
+}
+
+replace layout dialogue {
+  dialogue #clear { text }
+}
+
+replace layout action {
+  action #clear { text }
+}
+
+define style.box {
+  position = "absolute"
+  left = "0"
+  top = "0"
+  width = "300px"
+  height = "80px"
+  opacity = 1
+  ${box}
+}
+
+define style.shape {
+  position = "absolute"
+  left = "0"
+  top = "0"
+  width = "100px"
+  height = "80px"
+  ${shape}
+}
+
+define style.dialogue {
+  position = "static"
+  width = "280px"
+  height = "40px"
+  opacity = 1
+  ${words}
+}
+
+scene start
+  ${BEFORE}
+  SAM: ${SHORT}
+end
+`;
+
+  const FADES_IN = 'transition = "opacity 0.5s linear"\n  (@initial) { opacity = 0 }';
+
+  const GROWS_IN = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
+
+  const OPENED = "action { text }";
+
+  const MOVES_LATER = 'transition = "layout 0.2s linear"';
+
+  const BENDS_LATER = `image = "sam"
+  (@showing(dialogue)) { image = "mia" }`;
+
+  describe.each([
+    ["with no pause", 0, undefined],
+    ["with 250 ms of sound delay", 250, undefined],
+    ["with a pause", 0, { at: 200, ms: 500 }],
+    ["with a pause and 250 ms of sound delay", 250, { at: 400, ms: 500 }],
+  ])("%s", (_, latency, pause) => {
+    test.each([
+      ["opens its own box", { main: OPENED }, ".box"],
+      ["opens its own box, which fades in,", { main: OPENED, box: FADES_IN }, ".box"],
+      ["opens its own box, which moves on later lines,", { main: OPENED, box: MOVES_LATER }, ".box"],
+      ["opens its own box, whose picture bends on later lines,", { main: OPENED, box: MOVES_LATER, shape: BENDS_LATER }, ".box"],
+      ["turns the text box's slot", {}, ".dialogue"],
+      ["turns the text box's slot to a layout that moves on later lines", { words: MOVES_LATER }, ".dialogue"],
+      ["turns the text box's slot to a layout that fades in", { words: FADES_IN }, ".dialogue"],
+    ])("a line that %s types from its first frame", async (_, look, places) => {
+      const { told, typed, appears, moves, heard, at } = read(await follow(BOX(look), latency, pause, {}, places), latency);
+      expect(moves, told).toEqual([]);
+      expect(appears, told).toBeGreaterThan(0);
+      expect(typed, told).toBeGreaterThanOrEqual(appears);
+      expect(typed - appears, told).toBeLessThanOrEqual(2);
+      expect(Math.abs(at(typed) - heard), told).toBeLessThan(34);
+    }, 120_000);
+
+    test.each([
+      ["opens its own box, which grows as it arrives,", { main: OPENED, box: GROWS_IN }, ".box"],
+      ["turns the text box's slot to a layout that grows as it arrives", { words: GROWS_IN }, ".dialogue"],
+    ])("a line that %s types once that has its size", async (_, look, places) => {
+      const { told, typed, moves, heard, at } = read(await follow(BOX(look), latency, pause, {}, places), latency);
+      expect(moves.length, told).toBeGreaterThan(20);
+      expect(typed - moves.at(-1)!, told).toBeGreaterThanOrEqual(0);
+      expect(typed - moves.at(-1)!, told).toBeLessThanOrEqual(2);
+      expect(Math.abs(at(typed) - heard), told).toBeLessThan(34);
+    }, 120_000);
+  });
+
+  test.each([0, 250])("an entry that travels from another element and keeps its size types from its first frame (%i ms of sound delay)", async (latency) => {
+    const source = `define config.ui {
+  layouts_initial = { "phone" }
+}
+
+layout phone {
+  stream.thread {
+    template.dialogue.bubble #from=draft { text }
+  }
+  draft
+}
+
+define style.thread {
+  position = "absolute"
+  left = "0"
+  top = "0"
+  width = "300px"
+  display = "flex"
+  flex_direction = "row"
+}
+
+define style.draft {
+  position = "absolute"
+  left = "400px"
+  top = "0"
+  width = "60px"
+  height = "40px"
+}
+
+define style.bubble {
+  position = "static"
+  width = "100px"
+  flex_shrink = "0"
+  height = "40px"
+  transition = "layout 0.5s linear"
+}
+
+scene start
+  SAM: ${BEFORE}
+  SAM: ${SHORT}
+end
+`;
+    const followed = await follow(source, latency, undefined, {}, ".bubble:last-child");
+    const { told, typed, appears, heard, at } = read(followed, latency);
+    const left = (i: number) => followed.seen[i]!.places[0]!.left;
+    expect(appears, told).toBeGreaterThan(0);
+    expect(left(appears) - left(followed.seen.length - 1), told).toBeGreaterThan(50);
+    expect(typed, told).toBeGreaterThan(0);
+    expect(at(typed) - at(appears), told).toBeLessThan(latency + 45);
+    expect(Math.abs(at(typed) - heard), told).toBeLessThan(34);
+  }, 120_000);
+
   test.each([
     ["before it starts", 1, 0.2, 0.3, 1.3],
     ["over the time it was to start", 0.5, 0.2, 0.5, 1],
