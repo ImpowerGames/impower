@@ -3,6 +3,7 @@
 #include "Luau/Ast.h"
 #include "Luau/Error.h"
 #include "Luau/TypePack.h"
+#include "Luau/VisitType.h"
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -63,6 +64,7 @@ struct ShapeReader {
                 read.open = true;
                 if (!key.empty()) read.openType = typeIn(key);
                 break;
+            case 'S': read.store = true; break;
             case 'E': return read;
             default: throw std::runtime_error("Unknown definition shape line");
             }
@@ -326,6 +328,10 @@ struct TableBuilder {
         for (const auto& [key, inner] : root.inner) table.props[key] = Property::rw(made(key, inner), builtins.anyType);
         finish(root, std::move(table));
     }
+    void storeFields(const ShapeLevel& root) {
+        tables.table = tableOf(root, false);
+        persist(tables.table);
+    }
     void withTypes(const ShapeLevel& root) {
         PathTypes values;
         if (root.made) {
@@ -473,6 +479,59 @@ struct OtherValues : KnownValues {
     }
 };
 
+struct TableOwners : TypeOnceVisitor {
+    std::vector<TypeId> wanted;
+    std::vector<std::string> path;
+    std::optional<std::vector<std::string>> found;
+    explicit TableOwners(TypeId wanted)
+        : TypeOnceVisitor("TableOwners", true), wanted(optionsOf(wanted)) {}
+    bool isWanted(TypeId type, const TableType& table) const {
+        return std::any_of(wanted.begin(), wanted.end(), [&](TypeId option) {
+            option = follow(option);
+            if (type == option) return true;
+            auto other = get<TableType>(option);
+            return other && table.definitionLocation != Location() && table.definitionLocation == other->definitionLocation && table.definitionModuleName == other->definitionModuleName;
+        });
+    }
+    void within(const std::string& part, TypeId type) {
+        path.push_back(part);
+        traverse(type);
+        path.pop_back();
+    }
+    bool visit(TypeId type, const TableType& table) override {
+        if (found) return false;
+        if (isWanted(type, table)) {
+            found = path;
+            return false;
+        }
+        for (const auto& [key, property] : table.props)
+            if (property.readTy) within(key, *property.readTy);
+        if (table.indexer) within(kItem, table.indexer->indexResultType);
+        return false;
+    }
+    bool visit(TypeId, const FunctionType&) override { return false; }
+};
+
+std::optional<FieldOwner> ownerWritten(AstExpr* holder) {
+    std::vector<std::string> path;
+    for (;;) {
+        if (auto group = holder->as<AstExprGroup>()) holder = group->expr;
+        else if (auto name = holder->as<AstExprIndexName>()) {
+            path.push_back(name->index.value);
+            holder = name->expr;
+        } else if (auto index = holder->as<AstExprIndexExpr>()) {
+            auto key = index->index->as<AstExprConstantString>();
+            path.push_back(key ? std::string(key->value.data, key->value.size) : kItem);
+            holder = index->expr;
+        } else {
+            auto global = holder->as<AstExprGlobal>();
+            if (!global) return std::nullopt;
+            std::reverse(path.begin(), path.end());
+            return FieldOwner{global->name.value, std::move(path)};
+        }
+    }
+}
+
 struct MissedKey {
     TypeId table;
     std::string key;
@@ -559,7 +618,8 @@ std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& n
         return local == found->second->values.end() ? std::nullopt : std::optional<TypeId>(local->second.typeId);
     };
     TableBuilder builder{*tables, builtins, storyText, {name, {}, {}}, annotation, {}, [&](TypeId type) { return levelOf(type, true) != nullptr; }};
-    if (!typed) builder.withoutTypes(kind.shape);
+    if (kind.shape.store) builder.storeFields(kind.shape);
+    else if (!typed) builder.withoutTypes(kind.shape);
     else {
         tables->typed = true;
         builder.withTypes(kind.shape);
@@ -575,8 +635,10 @@ std::optional<DefinitionScope> DefinitionTypes::scopeFor(const AnnotationTypes& 
     for (const std::string& name : mentions) {
         auto kind = kinds.find(name);
         if (kind == kinds.end()) continue;
+        const bool isStore = kind->second.shape.store;
+        if (isStore && typed) continue;
         Symbol symbol(names.getOrAdd(name.c_str()));
-        if (!program->bindings.count(symbol) || (visible != program && visible->bindings.count(symbol))) continue;
+        if (!program->bindings.count(symbol) || (!isStore && visible != program && visible->bindings.count(symbol))) continue;
         auto tables = tablesOf(name, kind->second, written, typed, builtins, storyText);
         if (!found) {
             found.emplace(DefinitionScope{std::make_shared<Scope>(visible), {}, {}});
@@ -604,6 +666,33 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         return missed && (missed->key == kMakeName || missed->key == kValueName || levelOf(missed->table, true) || isTableMethod(error, *missed));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
+}
+
+std::map<const TypeError*, MissedField> DefinitionTypes::missedFields(const Module& module, const SourceModule& source, const UnitExports* environment) const {
+    std::map<const TypeError*, MissedField> fields;
+    std::optional<IndexedKeys> indexed;
+    for (const TypeError& error : module.errors) {
+        auto missed = missedKey(error);
+        if (!missed || levelOf(missed->table, true)) continue;
+        MissedField field{missed->key, {}};
+        if (!indexed) source.root->visit(&indexed.emplace());
+        auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
+        if (site != indexed->sites.end())
+            if (auto owner = ownerWritten(site->second.holder)) field.owners.push_back(std::move(*owner));
+        auto add = [&](const std::string& name, TypeId type) {
+            TableOwners owners(missed->table);
+            owners.traverse(type);
+            if (owners.found) field.owners.push_back({name, std::move(*owners.found)});
+        };
+        if (environment) {
+            for (const auto& [name, binding] : environment->values) add(name, binding.typeId);
+        } else {
+            for (const auto& [symbol, binding] : module.getModuleScope()->bindings)
+                if (!symbol.local) add(symbol.c_str(), binding.typeId);
+        }
+        if (!field.owners.empty()) fields.emplace(&error, std::move(field));
+    }
+    return fields;
 }
 
 void DefinitionTypes::dropRepeated(Module& module, const std::vector<UndeclaredProperty>& undeclared) {
