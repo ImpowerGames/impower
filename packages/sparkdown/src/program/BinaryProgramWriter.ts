@@ -1528,6 +1528,13 @@ export const NO_FACTS = factHash("");
 const numberText = (value: number): string =>
   Object.is(value, -0) ? "-0" : String(value);
 
+const describeCallValue = (call: string, flags: number, method: string | undefined): string => {
+  if (flags & CALL_METHOD) {
+    return `${call} method ${JSON.stringify(method)}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`;
+  }
+  return flags & CALL_CALLEE_LAST ? `${call} callee-last` : call;
+};
+
 export const describeInstruction = (
   chunk: ProgramChunk,
   offset: number,
@@ -1611,9 +1618,7 @@ export const describeInstruction = (
     case Op.Done:
       return flags & DONE_HOLD ? `${name} hold` : name;
     case Op.CallValue:
-      return flags & CALL_METHOD
-        ? `${name} ${aux} method ${JSON.stringify(table.strings[arg])}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`
-        : `${name} ${aux}${flags & CALL_CALLEE_LAST ? " callee-last" : ""}`;
+      return describeCallValue(`${name} ${aux}`, flags, table.strings[arg]);
     case Op.Leave:
       return flags & LEAVE_CONTINUE ? `${name} continue` : name;
     case Op.Const:
