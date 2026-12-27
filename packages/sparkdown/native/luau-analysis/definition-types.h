@@ -85,7 +85,7 @@ public:
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
 private:
-    Luau::TypeId kindHeldBy(Luau::TypeId type) const;
+    Luau::TypeId kindLacking(Luau::TypeId type, const std::string& key) const;
     struct Kind {
         std::string text;
         ShapeLevel shape;

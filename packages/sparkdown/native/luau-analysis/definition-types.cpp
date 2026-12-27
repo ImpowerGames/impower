@@ -723,12 +723,17 @@ const DefinitionLevel* DefinitionTypes::levelOf(TypeId type, bool typed) const {
     return found == tables->levels.end() ? nullptr : &found->second;
 }
 
-TypeId DefinitionTypes::kindHeldBy(TypeId type) const {
-    type = follow(type);
-    auto parts = get<IntersectionType>(type);
-    for (TypeId part : parts ? parts->parts : std::vector<TypeId>{type})
-        if (const DefinitionLevel* level = levelOf(part); level && level->holdsDefinitions) return follow(part);
-    return nullptr;
+TypeId DefinitionTypes::kindLacking(TypeId type, const std::string& key) const {
+    TypeId kind = nullptr;
+    for (TypeId part : flattenIntersection(type)) {
+        part = follow(part);
+        const DefinitionLevel* level = levelOf(part);
+        if (!level || !level->holdsDefinitions) {
+            if (mayHaveKey(part, key)) return nullptr;
+        } else if (get<TableType>(part)->props.count(key)) return nullptr;
+        else if (!kind) kind = part;
+    }
+    return kind;
 }
 
 std::vector<UndeclaredProperty> DefinitionTypes::undeclaredIn(const Module& module, const SourceModule& source) const {
@@ -752,8 +757,8 @@ std::vector<UndeclaredProperty> DefinitionTypes::undeclaredIn(const Module& modu
     }
     for (const auto& [place, site] : indexed.sites) {
         const TypeId* held = site.name ? module.astTypes.find(site.holder) : nullptr;
-        TypeId kind = held ? kindHeldBy(*held) : nullptr;
-        if (!kind || get<TableType>(kind)->props.count(*site.name) || (site.called && kTableMethods.count(*site.name))) continue;
+        TypeId kind = held ? kindLacking(*held, *site.name) : nullptr;
+        if (!kind || (site.called && kTableMethods.count(*site.name))) continue;
         const DefinitionLevel* level = levelOf(kind);
         if (mayComeFromElsewhere(level, *site.name, site.expression, site.holder)) continue;
         found.emplace(IndexedKeys::placeOf(site.key), UndeclaredProperty{site.key, site.expression, *level, *site.name, site.written});

@@ -47,6 +47,7 @@ describe.each(Object.entries(MODES))("a misspelt definition name in %s (I-4358)"
     ["a `new`", inScene("& local made = new item.swrd()", "Got {made}."), [swrd]],
     ["a method call on it", inScene("& item.swrd:use()"), [swrd]],
     ["a local that holds the kind", inScene("& local kind = item", "Got {kind.swrd}."), [swrd]],
+    ["a kind that a type joins with other tables", lines("function f(kind: (typeof(item) & { extra: number }) & { more: number })", "  return kind.swrd", "end") + inScene("Got {f(item)}."), [swrd]],
     ["brackets", inScene('Got {item["swrd"]}.'), [missing("swrd", "item", "sword", '"swrd"')]],
     ["a built-in kind", inScene("Got {animation.fadin.timing}."), [missing("fadin", "animation", "fadein")]],
     ["a property of the kind", inScene("Got {item.sharpnes}."), [missing("sharpnes", "item", "sharpness")]],
@@ -88,6 +89,7 @@ describe.each(Object.entries(MODES))("a misspelt definition name in %s (I-4358)"
     ["stands for nothing in a built-in kind", inScene("& print(image.none, mixer.none)")],
     ["Sparkdown adds", inScene('Got {item["$name"]}.')],
     ["one of two kinds has", inScene("& local kinds = { item, weapon }", "Got {kinds[2].axe}.", "& local kind = if #kinds > 1 then item else weapon", "Got {kind.axe}.")],
+    ["a table that a type joins with the kind has", lines("function f(kind: (typeof(item) & { extra: number }) & { more: number })", "  return kind.extra + kind.more", "end") + inScene("Got {f(item)}.")],
     ["a table's own method has", inScene("& print(item:len(), item:keys())")],
   ])("is not reported for a name that %s", async (_origin, script, other) => {
     expect(await reports(head + KINDS + script, other === undefined ? {} : { [OTHER]: other })).toEqual([]);
