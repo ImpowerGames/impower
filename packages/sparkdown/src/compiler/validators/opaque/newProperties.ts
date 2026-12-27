@@ -182,7 +182,7 @@ function assignsGlobal({ uri, tree, read, cache, text }: Required<ProgramScript>
   return mayAssign && scriptLints(uri, { read }, tree, defineReader, undefined, cache).names.globals.some((global) => global.name === name);
 }
 
-const NO_TYPES = { annotationOf: () => undefined, declaredValue: () => undefined };
+const NOTHING_WRITTEN = { annotationOf: () => undefined, declaredValue: () => undefined, functionAt: () => undefined, makerOf: () => undefined };
 
 export function kindSetByNew(
   program: SparkProgram,
@@ -196,7 +196,7 @@ export function kindSetByNew(
   );
   const script = written.find((script) => script.uri === uri);
   if (!script) return undefined;
-  const { view, isType: isDefinedType } = programDefinitions(program, { definitions }, [], NO_TYPES, () => undefined);
+  const { view, isType: isDefinedType } = programDefinitions(program, { definitions }, [], NOTHING_WRITTEN, () => undefined);
   const types = new Map<string, boolean>();
   const isType = (name: string): boolean => {
     const known = types.get(name) ?? (isDefinedType(name) && !written.some((script) => assignsGlobal(script, name)));
