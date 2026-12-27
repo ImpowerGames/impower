@@ -24,7 +24,7 @@ import { presenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import {
   pictureLineEnd,
-  screenLineEnd,
+  layoutLineEnd,
   withTiming,
   type AnimationContext,
 } from "../../ui/utils/lineAnimations";
@@ -108,7 +108,7 @@ export class InterpreterContextView {
     return Boolean(this.presenting || !this.context?.system?.simulating);
   }
 
-  get composesScreenTransitions(): boolean {
+  get composesLayoutTransitions(): boolean {
     const system = this.context?.system;
     return Boolean(system?.composeBeats && system.transitions !== false);
   }
@@ -121,9 +121,7 @@ export class InterpreterContextView {
     )) {
       this._targetPrefixMap[value] = key;
     }
-    const hasSparkle = Boolean(
-      this.sparkle?.layouts || this.sparkle?.screens || this.sparkle?.components,
-    );
+    const hasSparkle = Boolean(this.sparkle?.layouts || this.sparkle?.components);
     const layoutContext = (this.context as Record<string, unknown> | undefined)?.["layout"] as
       | Record<string, unknown>
       | undefined;
@@ -252,7 +250,7 @@ export class InterpreterContextView {
     return getSynthEnvelopeDuration(synth?.envelope);
   }
 
-  screenHold(chunk: Chunk): number {
+  layoutHold(chunk: Chunk): number {
     const line = chunk.clauses as
       | { after?: number; over?: number; ease?: string; using?: string }
       | undefined;
@@ -274,7 +272,7 @@ export class InterpreterContextView {
       name: chunk.target ?? "",
       ...(chunk.to ? { to: chunk.to } : {}),
     };
-    return screenLineEnd(
+    return layoutLineEnd(
       this.context as unknown as AnimationContext,
       { ...opened, turns: this.layoutsTurned(opened).length > 0, inTurn: this.turnsInTurn(opened) },
       clauses,
@@ -287,8 +285,7 @@ export class InterpreterContextView {
 
   protected slotsTurned({ control, name, to }: Pick<LayoutInstruction, "control" | "name" | "to">): { around: string; turned: string[] }[] {
     const { tree } = this;
-    const path = control === LayoutVerb.open ? (tree.opened(name, to?.length ? to : undefined) ?? []) : [];
-    const layouts = path.slice(tree.inFrame(path) ? 1 : 0);
+    const layouts = control === LayoutVerb.open ? (tree.opened(name, to?.length ? to : undefined) ?? []) : [];
     return layouts
       .slice(0, -1)
       .map((around, index) => ({ around, turned: tree.listOf(around).filter((entry) => entry !== layouts[index + 1]) }))
@@ -312,8 +309,7 @@ export class InterpreterContextView {
       return leaving.length > 0 ? leaving : [name];
     }
     const path = tree.opened(name, opensInside(opened) ? to : undefined);
-    const shown = path ? tree.showings(tree.withDefaults(path)).filter(({ frame }) => !frame) : [];
-    return shown.length > 0 ? shown.map((layout) => layout.name) : [openedName(opened)];
+    return path ? tree.withDefaults(path) : [openedName(opened)];
   }
 
   pictureHold(chunk: Chunk, over: number | undefined): number {

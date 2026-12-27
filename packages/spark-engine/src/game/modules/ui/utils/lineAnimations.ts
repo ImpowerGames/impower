@@ -461,7 +461,7 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
   ]);
 };
 
-export const screenLineEnd = (
+export const layoutLineEnd = (
   context: AnimationContext | undefined,
   line: Pick<LayoutInstruction, "control" | "name" | "to"> & { turns?: boolean; inTurn?: boolean },
   clauses: LayoutClauses[] | undefined,

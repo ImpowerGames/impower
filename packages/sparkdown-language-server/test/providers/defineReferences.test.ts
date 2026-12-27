@@ -121,16 +121,7 @@ replace layout hud {
 });
 
 describe("provider · references to a parent that an `override` or `replace` header names (I-396)", () => {
-  const source = `layout base {
-  text "a"
-}
-layout hud {
-  text "b"
-}
-replace layout hud as base {
-  text "c"
-}
-component tile(title) {
+  const source = `component tile(title) {
   text title
 }
 component card(title) {
@@ -159,7 +150,7 @@ override ware.lamp as stand {
 }
 `;
 
-  for (const [name, lines] of [["base", [0, 6]], ["tile", [9, 15]], ["plain", [18, 21, 24]], ["stand", [27, 30, 33]]] as const) {
+  for (const [name, lines] of [["tile", [0, 6]], ["plain", [9, 12, 15]], ["stand", [18, 21, 24]]] as const) {
     test(`renaming ${name} from any of its names renames every one`, () => {
       const { documents, workspace } = makeWorkspace(source);
       for (let occurrence = 1; occurrence <= lines.length; occurrence += 1) {
@@ -312,7 +303,7 @@ describe("provider · references through access paths and bindings (I-1969)", ()
   });
 });
 
-describe("provider · screen/style layer interdependency (D2)", () => {
+describe("provider · layout/style layer interdependency (D2)", () => {
   const source = `layout s {
   backdrop {
     image = "bg"
@@ -323,7 +314,7 @@ define style.backdrop {
 }
 `;
 
-  test("find-references on a screen layer reaches the same-named style block", () => {
+  test("find-references on a layout layer reaches the same-named style block", () => {
     const { documents, workspace } = makeWorkspace(source);
     const { references } = getReferences(
       documents.get(URI),

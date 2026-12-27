@@ -170,10 +170,7 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     reactive: () => host.reactive(),
     beatPlaying: () => ui.playback.playing,
     epoch: () => game().connection.epoch,
-    mountedScopes: () => [
-      ...[...ui.layouts.values()].map(({ name }) => ({ layout: name })),
-      ...ui.layouts.frames().map(({ name }) => ({ screen: name })),
-    ],
+    mountedScopes: () => [...ui.layouts.values()].map(({ name }) => ({ layout: name })),
     namesIn: (element) => ui.showing.heldNames(element),
     keepsRoom: (element) => ui.streams.keepsRoom(element),
     keptHidden: (element) => ui.showing.isHidden(element),

@@ -756,14 +756,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.parts.cutscenes.skip();
   }
 
-  isScreen(name: string): boolean {
-    return this.catalog.tree.isScreen(name);
-  }
-
-  screensClosedAfter(instructions: LayoutInstruction[]): string[] {
-    return this.parts.openShowings.screensClosedAfter(instructions);
-  }
-
   openLayoutsAfter(instructions: readonly LayoutInstruction[]): readonly OpenLayout[] {
     return this.parts.openShowings.openLayoutsAfter(instructions);
   }

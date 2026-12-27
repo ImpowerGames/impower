@@ -331,8 +331,8 @@ describe("continuemark presence lifecycle (#3732)", () => {
   });
 
   test("hide motion detection handles multi-value zero durations, transition_property none, scoped transitions, and class styles", async () => {
-    const runHideCheck = async (styleDecl: string, screenMark = 'continuemark { text "▼" }') => {
-      const source = `${BASE_SOURCE.replace('continuemark { text "▼" }', screenMark)}
+    const runHideCheck = async (styleDecl: string, boxMark = 'continuemark { text "▼" }') => {
+      const source = `${BASE_SOURCE.replace('continuemark { text "▼" }', boxMark)}
 
 ${styleDecl}
 `;

@@ -4,8 +4,8 @@ import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
 import { type Deps } from "@impower/sparkdown/src/vm";
 
-function bindingAt(program: any, screen: string, childIndex: number): any {
-  const node = program.sparkle.layouts[screen].children[childIndex];
+function bindingAt(program: any, layout: string, childIndex: number): any {
+  const node = program.sparkle.layouts[layout].children[childIndex];
   return node.content.find((p: any) => p.kind === "binding").binding;
 }
 
@@ -84,7 +84,7 @@ layout hud {
     expect(changes.tables.some((table) => deps.tables.includes(table))).toBe(true);
   });
 
-  test("dep tracking is enabled once reactive screens mount", async () => {
+  test("dep tracking is enabled once reactive layouts mount", async () => {
     const h = createHarness(
       `store hp = 100
 layout hud {

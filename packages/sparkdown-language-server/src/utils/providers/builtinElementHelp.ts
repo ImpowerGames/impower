@@ -142,7 +142,7 @@ export const builtinElementCompletions = (): CompletionItem[] =>
     documentation: builtinElementDocumentation(label),
   }));
 
-const ELEMENT_BODIES = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const ELEMENT_BODIES = nodeNameSet(["LuauLayout", "LuauComponent"]);
 
 export const getBuiltinElementHover = (
   document: SparkdownDocument,

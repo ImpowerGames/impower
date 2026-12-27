@@ -71,8 +71,6 @@ const createGame = (
         casts: { shown: () => {}, record: () => {}, show: () => {}, showText: () => {} },
         clears: { show: (_beat: unknown, routed: unknown) => routed },
         openedLayoutsAfter: () => ["main"],
-        isScreen: () => false,
-        screensClosedAfter: () => [],
         openLayoutsAfter: () => [],
         showingsAfter: () => ["main"],
         showingsClosedBy: () => new Set(),

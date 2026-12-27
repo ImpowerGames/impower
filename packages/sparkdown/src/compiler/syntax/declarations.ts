@@ -13,7 +13,6 @@ const DECLARATIONS = nodeNameSet([
   "Run",
   "LuauDefine",
   "LuauLayout",
-  "LuauScreen",
   "LuauComponent",
   "LuauExternalDeclaration",
   "LuauDataTypeDeclaration",

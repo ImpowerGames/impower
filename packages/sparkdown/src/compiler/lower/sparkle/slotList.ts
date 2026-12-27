@@ -8,7 +8,7 @@ import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
 
 export interface SlotOwner {
-  kind: "layout" | "screen" | "component";
+  kind: "layout" | "component";
   name: string;
   slotted?: boolean;
   listed?: boolean;
@@ -27,9 +27,6 @@ const NO_LIST = `A \`slot\` in a layout lists the layouts that show in it, ${EXA
 const SECOND_SLOT = "A layout has one `slot`: list every layout that shows in it there";
 
 const COMPONENT_LIST = "A `slot` in a component takes no list: it is filled where the component is used";
-
-const screenList = (name: string) =>
-  `A \`slot\` in a screen takes no list: to list the layouts that show in it, declare \`${name}\` with \`layout\``;
 
 const MISSING_BAR = `Put a \`|\` between the layouts in a \`slot\`, ${EXAMPLE}`;
 
@@ -81,8 +78,8 @@ function readEntries(list: SyntaxNode, ctx: LowerContext): { empty: boolean; nam
 export function readSlotList({ word, name, list }: SlotParts, ctx: LowerContext): Pick<SlotNode, "entries"> {
   const owner = ctx.sparkleSlots;
   if (!owner) return {};
-  if (owner.kind !== "layout") {
-    if (list) report(list, owner.kind === "component" ? COMPONENT_LIST : screenList(owner.name), ctx);
+  if (owner.kind === "component") {
+    if (list) report(list, COMPONENT_LIST, ctx);
     return {};
   }
   if (MANAGED_LAYOUTS.has(owner.name)) {

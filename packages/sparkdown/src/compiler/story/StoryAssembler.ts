@@ -887,7 +887,7 @@ export class StoryAssembler {
     const uri = program.uri;
     profile("start", this._profilerId, "mergePreludeSparkle", uri);
     const { sparkle } = this._prelude.compiled();
-    for (const kind of ["layouts", "screens", "components"] as const) {
+    for (const kind of ["layouts", "components"] as const) {
       const trees = sparkle[kind];
       if (trees) {
         program.sparkle ??= {};

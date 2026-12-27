@@ -9,12 +9,12 @@ sparkdown [0..840]
  │   │       └─ LuauLayout_begin_c3 [6..7]
  │   │           └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..722]
- │   │   ├─ LuauLayoutNameAndInheritance [7..15]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..14]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [7..14]
+ │   │   ├─ LuauLayoutNameHeader [7..15]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [7..14]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [7..14]
  │   │   │   │       └─ LuauDefineName [7..14]: "wrapped"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [14..15]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [14..15]
+ │   │   │   └─ LuauLayoutNameHeader_end [14..15]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [14..15]
  │   │   │           └─ Whitespace [14..15]: " "
  │   │   └─ LuauSparkleBraceBody [15..722]
  │   │       ├─ LuauSparkleBraceBody_begin [15..16]
