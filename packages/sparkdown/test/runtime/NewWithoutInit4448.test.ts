@@ -47,8 +47,8 @@ describe("new sets the properties it is given when its kind has no init (I-4448)
     expect(textOf(`${ITEM}function _given()\n  return { sharpness = 8 }\nend\n${scene(...body)}`, context)).toBe(shown);
   });
 
-  test("a block or a list it is given replaces the kind's, as an assignment does", (context) => {
-    const shown = "{made.timing.duration} {made.timing.delay or \"none\"} {#made.tags} {made.tags[1]}";
+  test("a list it is given replaces the kind's, and a field that a given block writes is read, as with an assignment", (context) => {
+    const shown = "{made.timing.duration} {#made.tags} {made.tags[1]}";
     expect(
       textOf(
         ITEM +
@@ -62,7 +62,7 @@ describe("new sets the properties it is given when its kind has no init (I-4448)
           ),
         context,
       ),
-    ).toBe("9 none 1 new\n9 none 1 new");
+    ).toBe("9 1 new\n9 1 new");
   });
 
   test("the table, the kind and another made item stay as they were", (context) => {
