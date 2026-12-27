@@ -4,7 +4,7 @@ import { nodeNameSet } from "../../syntax/ruleNames";
 import { openDirective } from "../../syntax/slotLists";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
-import { WRITTEN_TARGET } from "../inputTables";
+import { LINE_TARGET } from "../inputTables";
 import { LAYOUT_VARIANT_CLAIMS } from "../project/layoutChecks";
 import { LAYOUT_LIST_CYCLE, LAYOUT_PATHS_TO, LAYOUT_SCREEN } from "../tables/slotLists";
 
@@ -55,7 +55,7 @@ export const SLOT_CYCLES: StatementValidator<NodeView, SlotEntry> = {
 const showsText = (layout: string, read: ProjectReadView): boolean =>
   layout === MENU_LAYOUT ||
   BUILT_IN_LINE_KINDS.includes(layout) ||
-  read.get(WRITTEN_TARGET, layout) ||
+  read.get(LINE_TARGET, layout) ||
   read.get(LAYOUT_VARIANT_CLAIMS, layout).length > 0;
 
 export const SLOT_KINDS: GroupValidator<SlotEntry> = {

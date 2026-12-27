@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 
 const reported = (program: any, text: string): string[] => {
   const lines = text.split("\n");
@@ -43,6 +43,16 @@ scene start
 end
 `;
 
+const WRITTEN = (written: string) => `${LISTS("status", "status")}
+layout status {
+  status { text }
+}
+
+scene later
+  Battery ${written}
+end
+`;
+
 const twice = (kind: string, text = "a line") =>
   `\`${kind}\` is listed in \`letter\` and \`phone\`, so ${text} cannot tell which to open: list it in one, or open the one you want first, as \`[[open letter to ${kind}]]\``;
 
@@ -58,6 +68,21 @@ describe("a kind of text whose layout is listed in several places, none under `t
     expect(reports(LISTS("note", "note"))).toEqual([`warning 1:note: ${twice("note")}`, `warning 5:note: ${twice("note")}`]);
   });
 
+  test("a kind that a line and a write both go to", () => {
+    const text = `${WRITTEN("(write status 80%)")}\nscene last\n  @status: Full.\nend\n`;
+    expect(reports(text)).toEqual([`warning 1:status: ${twice("status")}`, `warning 5:status: ${twice("status")}`]);
+  });
+
+  test("the reports leave with the line that wrote to it and come back with it, while a write stays", () => {
+    const session = programSession(`${WRITTEN("(write status 80%)")}\nscene last\n  @status: Full.\nend\n`);
+    const both = [`warning 1:status: ${twice("status")}`, `warning 5:status: ${twice("status")}`];
+    expect(reported(session.program, session.text)).toEqual(both);
+    session.edit("@status: Full.", "Full.");
+    expect(reported(session.program, session.text)).toEqual([]);
+    session.edit("\n  Full.", "\n  @status: Full.");
+    expect(reported(session.program, session.text)).toEqual(both);
+  });
+
   test("the menu's layout", () => {
     expect(reports(LISTS("choices", "choices"))).toEqual([
       `warning 1:choices: ${twice("choices", "a menu")}`,
@@ -69,6 +94,8 @@ describe("a kind of text whose layout is listed in several places, none under `t
     ["the text box lists it too", LAYOUTS],
     ["it is listed once", `${BOX("action")}\n${LISTS("dialogue", "page")}`],
     ["no line goes to it", LISTS("page", "page")],
+    ["only a write goes to it", WRITTEN("(write status 80%)")],
+    ["only an erase goes to it", WRITTEN("(erase status)")],
   ])("nothing is reported where %s", (_, text) => {
     expect(reports(text)).toEqual([]);
   });
@@ -89,6 +116,22 @@ ${LISTS("page", "dialogue")}`;
     ["a project's own layout among others", `"tray", "page"`, [`warning 1:"page": ${inside("page", "letter")}`]],
   ])("%s", (_, initial, expected) => {
     expect(reports(story(initial))).toEqual(expected);
+  });
+
+  test("nothing is reported for a listed layout that joins a screen, which opens there", () => {
+    const text = story(`"page"`).replace("layout page {", "layout page in frame {");
+    expect(reports(`${text}\nscreen frame {\n  slot\n}\n`)).toEqual([]);
+  });
+
+  test("a parenthetical written to it is off screen, as the layout stays closed", () => {
+    const text = (list: string) =>
+      story(`"page"`)
+        .replace('text "Page"', "speakerparen { text }")
+        .replace("slot { page }", list)
+        .replace("@note: Hello.", "Rain (softly) falls.")
+        .concat('\noverride config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n');
+    expect(reports(text("slot { tray }"))).toEqual([]);
+    expect(reports(text("slot { page }")).join()).toContain("which the `action` layout does not hold");
   });
 
   test.each([

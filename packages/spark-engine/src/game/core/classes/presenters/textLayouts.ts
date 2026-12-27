@@ -76,6 +76,11 @@ function configuredInitialLayouts(
   );
 }
 
+function showsInsideAnother(tree: LayoutTree, name: string): boolean {
+  const place = tree.pathTo(name);
+  return place !== undefined && tree.unitName(place) !== name;
+}
+
 export function initialLayouts(
   game: GameStage,
   mode: StartingDisplayMode = game.startingDisplayMode,
@@ -83,7 +88,7 @@ export function initialLayouts(
   const ui = game.module.ui;
   const opened = ["main"];
   for (const name of configuredInitialLayouts(game, mode)) {
-    if (typeof name !== "string" || !name || opened.includes(name)) {
+    if (typeof name !== "string" || !name || opened.includes(name) || showsInsideAnother(ui.catalog.tree, name)) {
       continue;
     }
     if (

@@ -51,6 +51,47 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
     expect(hover?.value).toContain("`[[open textbox]]` keeps it open until `[[close textbox]]`, and the next line opens it again after that.");
   });
 
+  it.each([
+    ["dialogue", "replace layout dialogue {\n  dialogue { text }\n}\n", "A dialogue line goes to every open layout"],
+    ["textbox/note", "layout note {\n  note { text }\n}\n\nreplace layout note {\n  note #clear { text }\n}\n", "A line written with `@note:` goes to every open layout"],
+    ["choices", "replace layout choices {\n  choice.0 { text }\n}\n", "opens by itself when a menu comes up"],
+    ["exchange", 'replace layout exchange {\n  dialogue #variant="left" { text }\n}\n', "opens by itself for a `left` line written to `dialogue`"],
+  ])("says how `%s` opens after what the `replace` does (I-3866)", async (path, text, opens) => {
+    const name = path.split("/").at(-1)!;
+    const hover = await hoverAt(text, name, text.indexOf("replace"));
+    expect(hover?.marked).toBe(name);
+    expect(hover?.value).toContain(`Puts this layout in the place of \`layout ${name}\``);
+    expect(hover?.value).toContain(opens);
+  });
+
+  it("says only what the `replace` does on its keyword and on a layout that never opens by itself (I-3866)", async () => {
+    const own = "layout hud {\n  meter { text \"HP\" }\n}\n\nreplace layout hud {\n  meter { text \"MP\" }\n}\n";
+    for (const [text, needle] of [["replace layout dialogue {\n  dialogue { text }\n}\n", "replace"], [own, "hud {\n  meter { text \"MP\""]] as const) {
+      const hover = await hoverAt(text, needle);
+      expect(hover?.value).toContain("Puts this layout in the place of");
+      expect(hover?.value).not.toContain("opens by itself");
+    }
+  });
+
+  it("says a layout limited to labelled lines opens by itself for them, on its name and in a list (I-3866)", async () => {
+    const box = "replace layout textbox {\n  slot { dialogue | exchange | phone }\n}\n\n";
+    const phone = 'layout phone {\n  dialogue #variant="receive" { text }\n  dialogue #variant="send" { text }\n}\n';
+    const text = box + phone;
+    const listed = await hoverAt(text, "exchange");
+    expect(listed?.marked).toBe("exchange");
+    expect(listed?.value).toContain(
+      "`exchange` opens by itself for a `left` or `right` line written to `dialogue`, as `BUNNY [left]:` writes a `left` line to `dialogue`.",
+    );
+    expect(listed?.value).toContain("When no open layout does, the line opens `textbox` with `exchange` in it.");
+    expect(listed?.value).toContain("`[[open textbox to exchange]]` shows `exchange` here.");
+    for (const from of [0, text.indexOf("layout phone")]) {
+      const hover = await hoverAt(text, "phone", from);
+      expect(hover?.marked).toBe("phone");
+      expect(hover?.value).toContain("`phone` opens by itself for a `receive` or `send` line written to `dialogue`");
+      expect(hover?.value).toContain("`textbox` then closes when the next line goes to a different layout");
+    }
+  });
+
   it("names the @name: line for an author's own kind", async () => {
     const text = "layout note {\n  paper {\n    note { text }\n  }\n}\n";
     const hover = await hoverAt(text, "note {");

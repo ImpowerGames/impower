@@ -2,10 +2,11 @@ import { own } from "@impower/sparkdown/src/morph/own";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { holdsElement, layoutListsOf, layoutPathsTo } from "@impower/sparkdown/src/compiler/syntax";
+import { holdsElement, layoutListsOf, layoutPathsTo, layoutVariantLimits, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
+import { listed, VARIANTS_GUIDE } from "./variantPropHelp";
 
 const LAYOUTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Layouts.md#61-the-main-layout";
@@ -41,26 +42,65 @@ const layoutAround = (program: SparkProgram | undefined, name: string): string |
   return path?.slice(0, -1).find((outer) => lists.order.includes(outer));
 };
 
+const keptOpen = (opened: string): string =>
+  `\`[[open ${opened}]]\` keeps it open until \`[[close ${opened}]]\``;
+
+const whenNoneTakesIt = (name: string, around: string | undefined): string =>
+  `When no open layout does, the line opens ${around ? `\`${around}\` with \`${name}\` in it` : `\`${name}\``}.`;
+
+const closesAfterLine = (name: string, around: string | undefined): string =>
+  `${around ? `\`${around}\` then` : "It then"} closes when the next line goes to a different layout, or at a beat that shows no text. ${keptOpen(around ?? name)}, and the next line opens it again after that.`;
+
 export const kindLayoutDocumentation = (name: string, around?: string): string => {
-  const opened = around ?? name;
-  const keeps = `\`[[open ${opened}]]\` keeps it open until \`[[close ${opened}]]\``;
   if (name === MENU_LAYOUT) {
     return [
       `\`choices\` opens by itself${around ? `, inside \`${around}\`,` : ""} when a menu comes up and no open layout holds its option buttons, the elements named \`choice\`. The line that asks the question stays in its own layout.`,
-      `${around ? `\`${around}\`` : "It"} closes when an option is picked. ${keeps}, and the next menu opens it again after that.`,
+      `${around ? `\`${around}\`` : "It"} closes when an option is picked. ${keptOpen(around ?? name)}, and the next menu opens it again after that.`,
       `[Layouts](${LAYOUTS_GUIDE})`,
     ].join("\n\n");
   }
   const line = BUILT_IN_KINDS.get(name) ?? `A line written with \`@${name}:\``;
   return [
-    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} goes to every open layout that holds an element named \`${name}\` or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. When no open layout does, the line opens ${around ? `\`${around}\` with \`${name}\` in it` : `\`${name}\``}.`,
-    `${around ? `\`${around}\` then` : "It then"} closes when the next line goes to a different layout, or at a beat that shows no text. ${keeps}, and the next line opens it again after that.`,
+    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} goes to every open layout that holds an element named \`${name}\` or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)}`,
+    closesAfterLine(name, around),
     `[Layouts](${LAYOUTS_GUIDE})`,
   ].join("\n\n");
 };
 
-export const kindLayoutText = (program: SparkProgram | undefined, name: string): string | undefined =>
-  namedAfterKind(program, name) ? kindLayoutDocumentation(name, layoutAround(program, name)) : undefined;
+interface LabelledKind {
+  kind: string;
+  variants: string[];
+}
+
+const labelledKinds = (program: SparkProgram | undefined, name: string): LabelledKind[] => {
+  const variants = [...new Set(layoutVariantLimits(program?.sparkle, name).map(({ variant }) => variant))];
+  const claims = variants.map((variant) => ({ variant, kinds: variantLayoutKinds(program?.sparkle, name, variant) }));
+  const claimed = [...new Set(claims.flatMap(({ kinds }) => kinds))];
+  const builtIn = claimed.filter((kind) => BUILT_IN_KINDS.has(kind));
+  return (builtIn.length > 0 ? builtIn : claimed).map((kind) => ({
+    kind,
+    variants: claims.filter(({ kinds }) => kinds.includes(kind)).map(({ variant }) => variant),
+  }));
+};
+
+const labelledLayoutDocumentation = (name: string, claims: readonly LabelledKind[], around?: string): string => {
+  const lines = claims.map(({ kind, variants }) => `a ${listed(variants)} line written to \`${kind}\``);
+  const spoken = claims.find(({ kind }) => kind === "dialogue")?.variants[0];
+  const example = spoken ? `, as \`BUNNY [${spoken}]:\` writes a \`${spoken}\` line to \`dialogue\`` : "";
+  return [
+    `\`${name}\` opens by itself for ${lines.join(" and for ")}${example}. The line goes to every layout you opened that holds an element for it or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)}`,
+    closesAfterLine(name, around),
+    `[Variants](${VARIANTS_GUIDE})`,
+  ].join("\n\n");
+};
+
+export const kindLayoutText = (program: SparkProgram | undefined, name: string): string | undefined => {
+  if (namedAfterKind(program, name)) {
+    return kindLayoutDocumentation(name, layoutAround(program, name));
+  }
+  const claims = labelledKinds(program, name);
+  return claims.length > 0 ? labelledLayoutDocumentation(name, claims, layoutAround(program, name)) : undefined;
+};
 
 export const getKindLayoutHover = (
   document: SparkdownDocument,

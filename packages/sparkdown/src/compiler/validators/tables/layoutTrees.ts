@@ -3,7 +3,7 @@ import { layoutStreams } from "../../syntax/layoutStreams";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 import { SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
-import { LAYOUT_LIST, LAYOUT_SCREEN, LAYOUTS_REACHED, LAYOUTS_SHOWN_WITH } from "./slotLists";
+import { LAYOUT_LIST, LAYOUT_SCREEN, LAYOUTS_LISTING, LAYOUTS_REACHED, LAYOUTS_SHOWN_WITH } from "./slotLists";
 
 type Sparkle = NonNullable<Parameters<typeof layoutStreams>[0]>;
 type Components = NonNullable<Sparkle["components"]>;
@@ -151,6 +151,7 @@ export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: strin
         typeof initial === "string" &&
         initial &&
         !screens.includes(initial) &&
+        (read.get(LAYOUTS_LISTING, initial).length === 0 || read.get(LAYOUT_SCREEN, initial)) &&
         !read.get(LAYOUTS_REACHED, initial).includes(lineTarget) &&
         shownLayoutsHold(initial, element, read)
       ) {

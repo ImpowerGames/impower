@@ -341,3 +341,69 @@ describe("in text page mode (I-3866)", () => {
     expect(h.game.module.ui.page.entries.map(({ text }) => (text ?? []).map((event) => event.text ?? "").join(""))).toEqual(lines);
   });
 });
+
+describe("the initial list leaves closed a layout that shows inside another (I-3866)", () => {
+  const story = (initial: string, page: string) => `define config.ui {
+  layouts_initial = { ${initial} }
+}
+
+${page} {
+  text "Page"
+}
+
+layout letter {
+  slot { cover | page }
+}
+
+layout cover {
+  text "Cover"
+}
+
+layout tray {
+  text "Tray"
+}
+
+scene start
+  ${NO_TEXT}
+  >
+  First.
+end
+`;
+
+  const JOINED = `screen frame {
+  slot
+}
+
+layout page in frame`;
+
+  const layoutsIn = (open: string[]) => expectedMounts(open).filter((name) => name !== "frame");
+
+  const LISTS: [string, string, string, string[]][] = [
+    ["a layout in a list of the project's own", `"page"`, "layout page", []],
+    ["a kind of text in the text box's list", `"dialogue"`, "layout page", []],
+    ["the listed layout and the one that lists it", `"page", "letter"`, "layout page", ["letter/cover"]],
+    ["a listed layout after one that opens on its own", `"tray", "page"`, "layout page", ["tray"]],
+    ["a listed layout that joins a screen", `"page"`, JOINED, ["frame/page"]],
+  ];
+
+  test.each(LISTS)("in play: %s", async (_name, initial, page, open) => {
+    const h = await start(story(initial, page));
+    expect(openLayouts(h)).toEqual(open);
+    expect(mounted(h)).toEqual(layoutsIn(open));
+    await next(h);
+    expect(openLayouts(h)).toEqual([...open, "textbox/action auto"]);
+  });
+
+  test.each(LISTS)("in the stopped preview: %s", async (_name, initial, page, open) => {
+    const source = `${DEFS}\n${story(initial, page)}`;
+    const at = source.split("\n").findIndex((text) => text.endsWith("First."));
+    const h = createHarness(source, at, { reactive: true, autoOpenAll: false, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line: at });
+    h.game.simulate();
+    await h.reconnect();
+    await h.game.preview(MAIN_URI, at);
+    await flushMicrotasks(40);
+    expect(openLayouts(h)).toEqual([...open, "textbox/action auto"]);
+    expect(mounted(h)).toEqual(layoutsIn([...open, "textbox/action"]));
+  });
+});
