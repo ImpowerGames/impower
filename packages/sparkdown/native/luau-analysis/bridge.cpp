@@ -46,7 +46,7 @@ std::string diagnostic(const Luau::TypeError& e, const std::string& missed = "")
     if (auto symbol = Luau::get<Luau::UnknownSymbol>(e); symbol && symbol->context == Luau::UnknownSymbol::Binding)
         unknownName = ",\"unknownGlobal\":" + quote(symbol->name);
     return "{\"module\":" + quote(e.moduleName) + ",\"code\":" + std::to_string(e.code()) + ",\"kind\":" + quote(SparkdownAnalysis::errorKind(e)) +
-        unknownName + missed + ",\"message\":" + quote(SparkdownAnalysis::withoutSeparateNames(Luau::toString(e))) + ",\"range\":" + location(e.location) + "}";
+        unknownName + missed + ",\"message\":" + quote(SparkdownAnalysis::messageOf(e)) + ",\"range\":" + location(e.location) + "}";
 }
 std::string undeclaredProperty(const std::string& module, const SparkdownAnalysis::UndeclaredProperty& e) {
     return "{\"module\":" + quote(module) + ",\"kind\":" + quote(e.written ? "CannotExtendTable" : "UnknownProperty") + ",\"type\":" + quote(e.level.type) +

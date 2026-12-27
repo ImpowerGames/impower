@@ -34,7 +34,7 @@ struct SettledTypes {
     std::map<std::string, Luau::TypeId> types;
 };
 
-std::string withoutSeparateNames(std::string text);
+std::string messageOf(const Luau::TypeError& error);
 GlobalReads findGlobalReads(const Luau::SourceModule& source, Luau::NotNull<Luau::InternalErrorReporter> reporter);
 std::vector<GlobalRead> findStoredReads(const Luau::SourceModule& source);
 bool holdsMismatchedCall(const Luau::Module& module, const std::vector<GlobalRead>& reads);
