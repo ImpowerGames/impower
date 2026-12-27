@@ -539,7 +539,7 @@ end
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await settle(h);
     expect(at()).toBe("Second.");
-    expect((h.game.module.ui as any)._layoutsAfterBeat).toBeUndefined();
+    expect((h.game.module.ui as any).parts.openShowings._afterBeat).toBeUndefined();
   });
 
   test("is empty again when the reader steps back from a line that filled it", async () => {

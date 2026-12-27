@@ -350,7 +350,7 @@ export function checkTypes(
     (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
   const kindValues = new Map<string, readonly KindValue[]>();
   const given = new Map<string, readonly SparkDiagnostic[]>();
-  const setsInit = initsWrittenIn(scripts);
+  const setsInit = initsWrittenIn(scripts, definitions.isType);
   const schemas = (host.definitions as SparkdownCompilerDefinitions | undefined)?.schemas;
   const valueUnits = (input: ReadDocument): LuauUnit[] => {
     const reported = reportedIn(input.uri);
