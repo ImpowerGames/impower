@@ -21,6 +21,6 @@ export type Schema<T = any> = T extends object
     }
   : T;
 
-export interface SchemaLimits {
+export type SchemaLimits = {
   $limits: "all" | readonly string[];
-}
+};
