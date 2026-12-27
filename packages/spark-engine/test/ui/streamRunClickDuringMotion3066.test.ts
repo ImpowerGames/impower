@@ -4,25 +4,25 @@ import { coordinator, press, release, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.ada {
   name = "ADA"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | phone }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout phone in textbox {
+layout phone {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #variant=receive { text }
@@ -127,6 +127,9 @@ const WHOLE = [
 describe("one click during the first line of a gathered stream run (I-3066)", () => {
   test("while the line's words wait for the thread shows the first line whole with the rest", async () => {
     const h = await firstLineOfRun();
+    for (let i = 0; i < 10 && h.heldLayout().length === 0; i += 1) {
+      await tick(h, 0, 10);
+    }
     expect(h.heldLayout().length).toBeGreaterThan(0);
     const [held] = bubbleWrites(h);
     expect(held?.params).toMatchObject({ held: true });

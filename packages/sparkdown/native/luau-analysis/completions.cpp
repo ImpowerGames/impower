@@ -1,5 +1,6 @@
 #include "completions.h"
 #include "AutocompleteCore.h"
+#include "unit-ast.h"
 #include "Luau/AstQuery.h"
 #include "Luau/Scope.h"
 #include <algorithm>
@@ -24,11 +25,13 @@ const AstStatLocalFunction* flowOf(const SourceModule& source) {
 
 class HiddenNames {
 public:
-    HiddenNames(const Unit& unit, const Scope* globals) {
+    HiddenNames(const Unit& unit, const Scope* globals)
+        : kinds(unit.kinds) {
         const ScopePtr own = unit.module->getModuleScope();
         for (program = own; program->parent && program->parent.get() != globals;) program = program->parent;
         std::swap(program->bindings, values);
         std::swap(program->privateTypeBindings, types);
+        swapKinds();
         if (auto storyText = types.find("StoryText"); storyText != types.end()) program->privateTypeBindings.insert(*storyText);
         if (auto flow = flowOf(*unit.source)) {
             hide(own.get(), flow->name);
@@ -38,6 +41,7 @@ public:
     ~HiddenNames() {
         std::swap(program->bindings, values);
         std::swap(program->privateTypeBindings, types);
+        swapKinds();
         for (const auto& [scope, local, binding] : flow) scope->bindings.emplace(local, binding);
     }
     HiddenNames(const HiddenNames&) = delete;
@@ -50,10 +54,18 @@ private:
         Binding binding;
     };
     ScopePtr program;
+    ScopePtr kinds;
     std::unordered_map<Symbol, Binding> values;
     std::unordered_map<Name, TypeFun> types;
+    std::unordered_map<Symbol, Binding> kindValues;
+    std::unordered_map<Name, TypeFun> kindTypes;
     std::vector<Hidden> flow;
 
+    void swapKinds() {
+        if (!kinds) return;
+        std::swap(kinds->bindings, kindValues);
+        std::swap(kinds->privateTypeBindings, kindTypes);
+    }
     void hide(Scope* scope, AstLocal* local) {
         auto binding = scope->bindings.find(local);
         if (binding == scope->bindings.end()) return;
@@ -156,9 +168,14 @@ bool isReadingName(const std::string& name) {
     return std::any_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < ' '; });
 }
 
+bool isHidden(const std::string& name, AutocompleteEntryKind kind) {
+    if (kind == AutocompleteEntryKind::Property) return name == kMakeName || name == kValueName;
+    return kind == AutocompleteEntryKind::Binding && isReadingName(name);
+}
+
 void dropReadingNames(AutocompleteEntryMap& entries) {
     for (auto entry = entries.begin(); entry != entries.end();)
-        entry = entry->second.kind == AutocompleteEntryKind::Binding && isReadingName(entry->first) ? entries.erase(entry) : std::next(entry);
+        entry = isHidden(entry->first, entry->second.kind) ? entries.erase(entry) : std::next(entry);
 }
 
 }

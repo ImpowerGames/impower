@@ -576,7 +576,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-5",
-            "name": "screentextbox",
+            "name": "layouttextbox",
             "parent": "e-4",
             "style": undefined,
             "type": "div",

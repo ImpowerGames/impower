@@ -4,7 +4,7 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define image.ui_arrow {
@@ -15,14 +15,14 @@ define image.hero {
   src = "https://example.com/hero.svg"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { image }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

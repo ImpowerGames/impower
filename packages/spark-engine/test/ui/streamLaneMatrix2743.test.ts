@@ -147,7 +147,7 @@ end
     ]);
   });
 
-  test("a layout that opened by itself beside one the script opened", async () => {
+  test("a layout that opened by itself leaves at the first line a layout the script opened takes", async () => {
     const h = await start(`${actor}${layout("note", auto("1s"), "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
@@ -159,10 +159,10 @@ scene start
 end
 `);
     expect(await walk(h, ["note", "phone"], "The end.")).toEqual([
-      { line: "one", waits: false, pause: 1, layouts: { note: [4, 3], phone: [0, 0] } },
-      { line: "two", waits: false, pause: 1, layouts: { note: [4, 2], phone: [2, 1] } },
-      { line: "three", waits: true, layouts: { note: [4, 1], phone: [2, 0] } },
-      { line: "four", waits: true, layouts: { note: [4, 0], phone: [3, 0] } },
+      { line: "one", waits: true, layouts: { note: [1, 0], phone: [0, 0] } },
+      { line: "two", waits: false, pause: 0.6, layouts: { note: [0, 0], phone: [2, 1] } },
+      { line: "three", waits: true, layouts: { note: [0, 0], phone: [2, 0] } },
+      { line: "four", waits: true, layouts: { note: [0, 0], phone: [3, 0] } },
       { line: "The end.", waits: true, layouts: { note: [0, 0], phone: [3, 0] } },
     ]);
   });
@@ -192,9 +192,11 @@ end
 const MIXED = `${actor}${layout("note", AUTO, "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
+  [[open note]]
   @note: one
   RAFFLES: two
-  RAFFLES: three >
+  RAFFLES: three
+  [[clear phone]]
   RAFFLES: four
   RAFFLES: five >
   The end.
@@ -202,11 +204,11 @@ end
 `;
 
 describe("two lanes in the middle of a run through save, step back and preview (I-2743)", () => {
-  test("a save at one lane's wait, in the other lane's run, loads each lane's position", async () => {
+  test("a save where one lane's run ends, in the middle of the other lane's run, loads each lane's position", async () => {
     const h = await start(MIXED);
     await walk(h, ["note", "phone"], "three");
     await finish(h);
-    expect(positions(h, ["note", "phone"])).toEqual([3, 0]);
+    expect(positions(h, ["note", "phone"])).toEqual([3, 2]);
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
     const loaded = createHarness(MIXED, 0, { autoOpenAll: false });
@@ -216,29 +218,29 @@ describe("two lanes in the middle of a run through save, step back and preview (
     loaded.game.start();
     await flushMicrotasks(10);
     expect(shown(loaded)).toBe("three");
-    expect(positions(loaded, ["note", "phone"])).toEqual([3, 0]);
+    expect(positions(loaded, ["note", "phone"])).toEqual([3, 2]);
     expect([state(loaded, "note"), state(loaded, "phone")]).toEqual([[5, 2], [2, 0]]);
     await finish(loaded);
     await press(loaded);
     expect(shown(loaded)).toBe("four");
     expect(positions(loaded, ["note", "phone"])).toEqual([4, 1]);
-    expect([state(loaded, "note"), state(loaded, "phone")]).toEqual([[5, 1], [4, 1]]);
+    expect([state(loaded, "note"), state(loaded, "phone")]).toEqual([[5, 1], [2, 1]]);
   });
 
   test("a step back from the second run returns to the wait with each lane's position", async () => {
     const h = await start(MIXED);
     await walk(h, ["note", "phone"], "five");
-    expect(positions(h, ["note", "phone"])).toEqual([5, 0]);
+    expect(positions(h, ["note", "phone"])).toEqual([0, 0]);
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await flushMicrotasks(10);
     expect(shown(h)).toBe("three");
-    expect(positions(h, ["note", "phone"])).toEqual([3, 0]);
+    expect(positions(h, ["note", "phone"])).toEqual([3, 2]);
     expect([state(h, "note"), state(h, "phone")]).toEqual([[5, 2], [2, 0]]);
   });
 
   test.each([
     ["two", [2, 1], [[5, 3], [2, 1]]],
-    ["four", [4, 1], [[5, 1], [4, 1]]],
+    ["four", [4, 1], [[5, 1], [2, 1]]],
   ] as const)("the preview of %s shows each lane's position and room", async (line, expected, room) => {
     const at = MIXED.split("\n").findIndex((text) => text.trim().startsWith(`RAFFLES: ${line}`));
     const h = createHarness(MIXED, at, { autoOpenAll: false, connect: false });

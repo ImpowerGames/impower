@@ -57,10 +57,10 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     ["define style.button", " {\n  opacity = 0.5\n}\n", "override style.button"],
     ["define  animation.pulse", " {\n  timing {\n    duration = 7\n  }\n}\n", "override animation.pulse"],
     ["layout main", BODY, "replace layout main"],
-    ["layout dialogue", ` in textbox${BODY}`, "replace layout dialogue"],
+    ["layout dialogue", BODY, "replace layout dialogue"],
     ["layout loading", ` as main${BODY}`, "replace layout loading"],
     ["layout main", ` as main${BODY}`, "replace layout main"],
-    ["screen textbox", BODY, "replace screen textbox"],
+    ["layout textbox", BODY, "replace layout textbox"],
   ])("on `%s` writes the word, and the program stays the same", (header, rest, fixed) => {
     const before = `${header}${rest}${SCENE}`;
     const after = `${fixed}${rest}${SCENE}`;

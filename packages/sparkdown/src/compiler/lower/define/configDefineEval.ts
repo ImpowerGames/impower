@@ -1,5 +1,5 @@
 import { ownEntry } from "../../../program/startingValueLiterals";
-import type { DefineKeyword } from "../../types/definitionTypes";
+import type { DefineKeyword, OpenMark } from "../../types/definitionTypes";
 import { ErrorType } from "../../types/Error";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
@@ -66,7 +66,7 @@ export type ConfigValue =
       kind: "table";
       form: "block" | "table";
       fields: ConfigField[];
-      openKeys?: true;
+      openKeys?: OpenMark;
       span: SourceSpan;
       open: number;
       close: number;

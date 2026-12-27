@@ -19,11 +19,11 @@ const source = (blocks: string) => `define config.ui {
   layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
     textboxcontent {
-      slot
+      slot { dialogue | action | title | heading | transitional | exchange | talk }
     }
   }
 }
@@ -33,7 +33,7 @@ define style.box {
 ${blocks}
 }
 
-layout talk in textbox {
+layout talk {
   dialogue #clear { text }
 }
 
@@ -233,7 +233,7 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
       );
       sent.length = 0;
       pictures.length = 0;
-      void h.game.module.ui.closeLayout("talk");
+      void h.game.module.ui.closeLayout("textbox");
       await pass(10);
       expect(pictures).toEqual(["ui_box:shape.folded"]);
       expect(boxWrites(sent)).toEqual([]);

@@ -201,20 +201,20 @@ end
   });
 
   test("a screen named after a builtin target is not hidden when its layout opens", async () => {
-    const { hiddenIds, parentOf, created } = await run(`screen heading {
+    const { hiddenIds, parentOf, created } = await run(`screen speakername {
   column {
     slot
   }
 }
 
-layout home in heading {
+layout home in speakername {
   row {
     text "My Game"
   }
 }
 
 scene start
-  [[open heading to home]]
+  [[open speakername to home]]
   You rummage.
 end
 `);

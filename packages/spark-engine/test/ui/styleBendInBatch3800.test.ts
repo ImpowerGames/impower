@@ -16,7 +16,7 @@ const ACTION = "ui_box:shape.action";
 const SMALL = "ui_box:shape.small";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define morph.box_shape {
@@ -27,18 +27,18 @@ define morph.box_shape {
   }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -63,21 +63,21 @@ end
 `;
 
 const PLAIN = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -102,7 +102,7 @@ end
 `;
 
 const LATE_GUEST = `define config.ui {
-  layouts_initial = { "textbox", "stage" }
+  layouts_initial = { "stage" }
 }
 
 define morph.unfold {
@@ -113,17 +113,17 @@ define morph.unfold {
   }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 

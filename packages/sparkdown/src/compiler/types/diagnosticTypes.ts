@@ -16,6 +16,7 @@ export const BUILTIN_TYPE_CALL_CODE = "builtin-type-call";
 
 export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
 export const UNRESOLVED_PATH_CODE = "unresolved-path";
+export const ARGUMENT_COUNT_CODE = "argument-count";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
 export const UNKNOWN_PROPERTY_CODE = "unknown-property";
 export const REDUNDANT_DECLARE_CODE = "redundant-declare";
@@ -109,6 +110,12 @@ export const unresolvedNameOf = (data: unknown): string | undefined => {
   return typeof name === "string" ? name : undefined;
 };
 
+export interface ArgumentCountData {
+  called: string;
+}
+
+export const argumentCount = (called: string): { code: string; data: ArgumentCountData } => ({ code: ARGUMENT_COUNT_CODE, data: { called } });
+
 export const FAST_TIER_ORIGIN = "fast-tier";
 
 const PROJECT_ORIGINS_BEFORE_TYPES = [
@@ -152,6 +159,8 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "clear-targets",
   "open-paths",
   "slot-cycles",
+  "slot-kinds",
+  "initial-layouts",
   "variant-layouts",
   "speaker-names",
   "entry-templates",
@@ -274,6 +283,7 @@ export type Outcome =
       message: string | MarkupContent;
       supersedes?: readonly string[];
       onlySuperseding?: true;
+      keepsSupersededSeverity?: true;
       suppressedBy?: readonly string[];
       suppressedAt?: SuppressionScope;
       relatedInformation?: DiagnosticRelatedInformation[];

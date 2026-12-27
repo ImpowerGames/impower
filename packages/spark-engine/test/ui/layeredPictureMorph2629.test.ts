@@ -220,10 +220,10 @@ describe("an image write of a picture made of image files (#2629)", () => {
     expect(ui.pictures.getBackgroundImageFromString("kit")).toBe(overlay);
     expect(ui.pictures.getBackgroundImageFromString("kit", undefined, "none")).toBe(overlay);
     const created: any[] = [];
-    const createElement = ui.createElement;
-    ui.createElement = (_parent: unknown, state: any) => (created.push(state), {});
-    ui.createImage(null, ["kit"], "background_image");
-    ui.createElement = createElement;
+    const createElement = ui.elements.createElement;
+    ui.elements.createElement = (_parent: unknown, state: any) => (created.push(state), {});
+    ui.elements.createImage(null, ["kit"], "background_image");
+    ui.elements.createElement = createElement;
     expect(created.map((state) => [state.type, state.style?.background_image, state.attributes?.src])).toEqual([
       ["span", overlay, undefined],
       ["img", undefined, "/src/overlay.png"],

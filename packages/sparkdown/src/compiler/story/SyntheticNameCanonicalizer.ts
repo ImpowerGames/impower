@@ -19,17 +19,23 @@ const SYNTH = new RegExp(
   `${NUMBERED_SYNTHETIC_NAME.source}|${RAW_SYNTH.source}`,
 );
 
+interface Place {
+  scope: string;
+  owner: string;
+}
+
 interface CollectedSyntheticSites {
+  owners: Map<object, string>;
   remap: Map<string, string>;
   groupRemap: Map<string, string>;
   nameScope: Map<string, string>;
   groupScope: Map<string, string>;
-  matchedIds: Array<{ id: Identifier; owner: ParsedObject }>;
+  matchedIds: Array<{ id: Identifier; holder: ParsedObject; key: string }>;
   seenIds: Set<Identifier>;
-  matchedStrings: Array<{ node: any; field: string; name: string }>;
+  matchedStrings: Array<{ node: any; field: string; name: string; key: string }>;
   seenStrings: Map<object, Set<string>>;
   flowsToRekey: FlowBase[];
-  matchedGroups: Array<{ group: ContinuationGroup; text: string }>;
+  matchedGroups: Array<{ group: ContinuationGroup; key: string }>;
   seenGroups: Set<ContinuationGroup>;
   matchedUuids: Array<{ node: Statement | Choice; next: string }>;
   seenUuids: Set<Statement | Choice>;
@@ -50,47 +56,52 @@ function noteScope(
   }
 }
 
+const keyIn = (owner: string, name: string): string => `${owner}:${name}`;
+
+const nameOfKey = (key: string): string => key.slice(key.indexOf(":") + 1);
+
 function considerName(
   sites: CollectedSyntheticSites,
   name: string,
-  scope: string,
-): void {
-  if (!sites.remap.has(name)) {
-    sites.remap.set(name, "");
+  { scope, owner }: Place,
+): string {
+  const key = keyIn(owner, name);
+  if (!sites.remap.has(key)) {
+    sites.remap.set(key, "");
   }
-  noteScope(sites.nameScope, name, scope);
+  noteScope(sites.nameScope, key, scope);
+  return key;
 }
 
 function considerId(
   sites: CollectedSyntheticSites,
   id: Identifier,
-  owner: ParsedObject,
-  scope: string,
+  holder: ParsedObject,
+  place: Place,
 ): void {
   const name = id.name;
   if (name && SYNTH.test(name) && !sites.seenIds.has(id)) {
     sites.seenIds.add(id);
-    considerName(sites, name, scope);
-    sites.matchedIds.push({ id, owner });
+    sites.matchedIds.push({ id, holder, key: considerName(sites, name, place) });
   }
 }
 
 function collectNodeIdentifiers(
   sites: CollectedSyntheticSites,
   node: ParsedObject,
-  scope: string,
+  place: Place,
 ): boolean {
   let found = false;
   for (const field of IDENTIFIER_FIELDS) {
     const val = (node as any)[field];
     if (val instanceof Identifier) {
       if (val.name && SYNTH.test(val.name)) found = true;
-      considerId(sites, val, node, scope);
+      considerId(sites, val, node, place);
     } else if (Array.isArray(val)) {
       for (const el of val) {
         if (el instanceof Identifier) {
           if (el.name && SYNTH.test(el.name)) found = true;
-          considerId(sites, el, node, scope);
+          considerId(sites, el, node, place);
         }
       }
     }
@@ -101,7 +112,7 @@ function collectNodeIdentifiers(
 function collectNodeStrings(
   sites: CollectedSyntheticSites,
   node: ParsedObject,
-  scope: string,
+  place: Place,
 ): boolean {
   let found = false;
   for (const field of NAME_STRING_FIELDS) {
@@ -118,8 +129,8 @@ function collectNodeStrings(
       }
       if (!fields.has(field)) {
         fields.add(field);
-        considerName(sites, v, scope);
-        sites.matchedStrings.push({ node, field, name: v });
+        const key = considerName(sites, v, place);
+        sites.matchedStrings.push({ node, field, name: v, key });
       }
     }
   }
@@ -133,10 +144,10 @@ function resolveFlowScope(
 ): string {
   if (scope === undefined) return "";
   if (scope[0] === "=") return scope.slice(1);
-  const name = scope.slice(1);
-  if (seen.has(name)) return "";
-  seen.add(name);
-  return resolveFlowScope(nameScope, nameScope.get(name), seen);
+  const key = scope.slice(1);
+  if (seen.has(key)) return "";
+  seen.add(key);
+  return resolveFlowScope(nameScope, nameScope.get(key), seen);
 }
 
 function assignRemapNames(sites: CollectedSyntheticSites): void {
@@ -147,22 +158,32 @@ function assignRemapNames(sites: CollectedSyntheticSites): void {
     ordinals.set(key, n + 1);
     return `${key}$${n}`;
   };
-  for (const name of sites.remap.keys()) {
+  for (const key of sites.remap.keys()) {
     const next = numbered(
       "__synth",
-      resolveFlowScope(sites.nameScope, sites.nameScope.get(name)),
+      resolveFlowScope(sites.nameScope, sites.nameScope.get(key)),
     );
-    sites.remap.set(name, next);
-    if (next !== name) sites.changed = true;
+    sites.remap.set(key, next);
+    if (next !== nameOfKey(key)) sites.changed = true;
   }
-  for (const text of sites.groupRemap.keys()) {
+  for (const key of sites.groupRemap.keys()) {
     const next = numbered(
       "__group",
-      resolveFlowScope(sites.nameScope, sites.groupScope.get(text)),
+      resolveFlowScope(sites.nameScope, sites.groupScope.get(key)),
     );
-    sites.groupRemap.set(text, next);
-    if (next !== text) sites.changed = true;
+    sites.groupRemap.set(key, next);
+    if (next !== nameOfKey(key)) sites.changed = true;
   }
+}
+
+function subFlowsOf(flow: FlowBase): FlowBase[] {
+  const named = new Set(flow._subFlowsByName.values());
+  const held = flow.content.filter(
+    (child): child is FlowBase =>
+      child instanceof FlowBase &&
+      (named.has(child) || SYNTH.test(child.identifier?.name ?? "")),
+  );
+  return [...new Set([...held, ...named])];
 }
 
 function rekeyFlows(
@@ -177,7 +198,7 @@ function rekeyFlows(
       flow.variableDeclarations = declarations;
     });
     const next = flow.subFlowTable();
-    for (const [, sub] of flow._subFlowsByName) {
+    for (const sub of subFlowsOf(flow)) {
       const nm = sub.identifier?.name;
       if (nm) {
         next.set(nm, sub);
@@ -198,14 +219,20 @@ export class SyntheticNameCanonicalizer {
   protected _synthFreeSubtrees = new WeakMap<object, number>();
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
-  protected _syntheticNamesLastRun: ReadonlyMap<string, string> = new Map();
+  protected _remapLastRun: ReadonlyMap<string, string> = new Map();
+
+  constructor(
+    protected readonly _blockOf: (obj: ParsedObject) => object | undefined,
+  ) {}
 
   get renamedNamesLastRun(): readonly ParsedObject[] {
     return this._renamedNames;
   }
 
   get syntheticNamesLastRun(): ReadonlyMap<string, string> {
-    return this._syntheticNamesLastRun;
+    return new Map(
+      [...this._remapLastRun].map(([key, next]) => [nameOfKey(key), next]),
+    );
   }
 
   get rolledBackNames(): ParsedObject[] {
@@ -238,6 +265,7 @@ export class SyntheticNameCanonicalizer {
     previewUndo?: (() => void)[],
   ): void {
     const sites: CollectedSyntheticSites = {
+      owners: new Map(),
       remap: new Map(),
       groupRemap: new Map(),
       nameScope: new Map(),
@@ -253,13 +281,13 @@ export class SyntheticNameCanonicalizer {
       seenUuids: new Set(),
       changed: false,
     };
-    this.collectTree(sites, root, "=", commit);
+    this.collectTree(sites, root, { scope: "=", owner: "" }, commit);
     assignRemapNames(sites);
-    const lastRun = this._syntheticNamesLastRun;
+    const lastRun = this._remapLastRun;
     previewUndo?.push(() => {
-      this._syntheticNamesLastRun = lastRun;
+      this._remapLastRun = lastRun;
     });
-    this._syntheticNamesLastRun = sites.remap;
+    this._remapLastRun = sites.remap;
     if (!sites.changed) {
       return;
     }
@@ -267,11 +295,28 @@ export class SyntheticNameCanonicalizer {
     rekeyFlows(sites.flowsToRekey, previewUndo);
   }
 
-  protected flowScopeFor(node: ParsedObject, outer: string): string {
+  protected ownerFor(
+    sites: CollectedSyntheticSites,
+    node: ParsedObject,
+    outer: string,
+  ): string {
+    const block = this._blockOf(node);
+    if (!block) {
+      return outer;
+    }
+    let owner = sites.owners.get(block);
+    if (owner === undefined) {
+      owner = `${sites.owners.size}`;
+      sites.owners.set(block, owner);
+    }
+    return owner;
+  }
+
+  protected flowScopeFor(node: ParsedObject, { scope: outer, owner }: Place): string {
     if (node instanceof FlowBase && node.parent instanceof Story) {
       const name = node.identifier?.name ?? "";
       return SYNTH.test(name)
-        ? `>${name}`
+        ? `>${keyIn(owner, name)}`
         : name.includes("$")
           ? "="
           : `=${name}`;
@@ -282,17 +327,17 @@ export class SyntheticNameCanonicalizer {
   protected collectSpecialNodes(
     sites: CollectedSyntheticSites,
     node: ParsedObject,
-    scope: string,
+    { scope, owner }: Place,
   ): boolean {
     let found = false;
     if (node instanceof ContinuationGroup) {
       found = true;
       if (!sites.seenGroups.has(node)) {
         sites.seenGroups.add(node);
-        const text = node.text;
-        if (!sites.groupRemap.has(text)) sites.groupRemap.set(text, "");
-        noteScope(sites.groupScope, text, scope);
-        sites.matchedGroups.push({ group: node, text });
+        const key = keyIn(owner, node.text);
+        if (!sites.groupRemap.has(key)) sites.groupRemap.set(key, "");
+        noteScope(sites.groupScope, key, scope);
+        sites.matchedGroups.push({ group: node, key });
       }
     }
     if (
@@ -318,7 +363,7 @@ export class SyntheticNameCanonicalizer {
   protected collectTree(
     sites: CollectedSyntheticSites,
     node: ParsedObject,
-    outer: string,
+    outer: Place,
     commit: boolean,
   ): boolean {
     const markedLength = this._synthFreeSubtrees.get(node);
@@ -328,12 +373,13 @@ export class SyntheticNameCanonicalizer {
     ) {
       return false;
     }
-    const scope = this.flowScopeFor(node, outer);
-    let found = collectNodeIdentifiers(sites, node, scope);
-    if (collectNodeStrings(sites, node, scope)) found = true;
-    if (this.collectSpecialNodes(sites, node, scope)) found = true;
+    const owner = this.ownerFor(sites, node, outer.owner);
+    const place = { scope: this.flowScopeFor(node, { scope: outer.scope, owner }), owner };
+    let found = collectNodeIdentifiers(sites, node, place);
+    if (collectNodeStrings(sites, node, place)) found = true;
+    if (this.collectSpecialNodes(sites, node, place)) found = true;
     for (const child of parsedChildren(node)) {
-      if (this.collectTree(sites, child, scope, commit)) found = true;
+      if (this.collectTree(sites, child, place, commit)) found = true;
     }
     if (!found && commit) {
       this._synthFreeSubtrees.set(node, node.content?.length ?? 0);
@@ -346,35 +392,31 @@ export class SyntheticNameCanonicalizer {
     renamedNames: ParsedObject[],
     undo: (() => void)[] | undefined,
   ): void {
-    for (const { id, owner } of sites.matchedIds) {
-      const next = id.name ? sites.remap.get(id.name) : undefined;
-      if (next) {
-        if (next !== id.name) {
-          renamedNames.push(owner);
-          const was = id.name;
-          undo?.push(() => {
-            id.name = was;
-            this._namesRolledBack.push(owner);
-          });
-        }
+    for (const { id, holder, key } of sites.matchedIds) {
+      const next = sites.remap.get(key)!;
+      if (next !== id.name) {
+        renamedNames.push(holder);
+        const was = id.name;
+        undo?.push(() => {
+          id.name = was;
+          this._namesRolledBack.push(holder);
+        });
         id.name = next;
       }
     }
-    for (const { node, field, name } of sites.matchedStrings) {
-      const next = sites.remap.get(name);
-      if (next) {
-        if (next !== name) {
-          renamedNames.push(node);
-          undo?.push(() => {
-            node[field] = name;
-            this._namesRolledBack.push(node);
-          });
-        }
+    for (const { node, field, name, key } of sites.matchedStrings) {
+      const next = sites.remap.get(key)!;
+      if (next !== name) {
+        renamedNames.push(node);
+        undo?.push(() => {
+          node[field] = name;
+          this._namesRolledBack.push(node);
+        });
         node[field] = next;
       }
     }
-    for (const { group, text } of sites.matchedGroups) {
-      const next = sites.groupRemap.get(text)!;
+    for (const { group, key } of sites.matchedGroups) {
+      const next = sites.groupRemap.get(key)!;
       if (next !== group.text) {
         const was = group.text;
         undo?.push(() => {

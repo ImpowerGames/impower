@@ -199,7 +199,7 @@ end
 
 const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
-  `layout duel in textbox {
+  `layout duel {
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {

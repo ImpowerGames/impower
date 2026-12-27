@@ -24,7 +24,7 @@ export interface FileDeclaration {
 
 type Declared = Map<string, FileDeclaration>;
 
-const typeNameNode = (node: SyntaxNode): SyntaxNode | undefined => {
+export const typeNameNode = (node: SyntaxNode): SyntaxNode | undefined => {
   if (isExplicitRuleName(node.name, "LuauDataTypeDeclaration")) return getDescendent("LuauTypeName", node);
   if (isExplicitRuleName(node.name, "LuauFunctionTypeDeclaration")) return getDescendent("LuauTypeFunctionName", node);
   return undefined;

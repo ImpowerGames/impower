@@ -619,7 +619,7 @@ end
     await composeBeat(h, (ui) => {
       const [first] = ui.findElements("dialogue");
       void ui.text.change("line write", "dialogue#0", [{ text: "A" }], true);
-      ui.moveElement(first, null);
+      ui.elements.moveElement(first, null);
     });
 
     expect(texts(h, ".dialogue > .text")).toEqual(["", "A"]);

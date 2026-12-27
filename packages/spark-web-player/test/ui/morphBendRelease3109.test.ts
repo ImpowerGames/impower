@@ -29,10 +29,10 @@ const source = (trim: Trim, beatTimeout?: number, exit?: boolean) => `define cha
 ${beatTimeout === undefined ? "" : `\ndefine config.assets {\n  beat_timeout = ${beatTimeout}\n}\n`}
 ${exit ? `\ndefine animation {\n  hide = { timing = { duration = 0.5 } }\n}\n` : ""}
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box {
       image
@@ -40,7 +40,7 @@ screen textbox {
     }
     ${trim === "beside" ? "trim { image }" : ""}
     textboxcontent {
-      slot
+      slot { dialogue | action | title | heading | transitional | exchange }
     }
   }
 }

@@ -24,18 +24,18 @@ replace layout main {
   }
 }
 
-replace screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | transitional | exchange }
   }
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-replace layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -43,7 +43,7 @@ replace layout heading {
   heading { text }
 }
 
-replace layout exchange in textbox {
+replace layout exchange {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }

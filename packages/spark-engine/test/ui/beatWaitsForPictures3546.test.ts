@@ -137,13 +137,13 @@ layout main {
   }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
@@ -452,19 +452,19 @@ const BOX_SWAP = `define character.hero {
   name = "HERO"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -576,7 +576,7 @@ define character.hero {
   name = "HERO"
 }
 
-layout dialogue {
+replace layout dialogue {
   box { image }
   speakername #clear { text }
   dialogue #clear { text }
@@ -599,19 +599,19 @@ const NO_HIDE_SWAP = `define character.hero {
   name = "HERO"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -719,19 +719,19 @@ define morph.bend {
   }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 

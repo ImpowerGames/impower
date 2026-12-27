@@ -1,4 +1,4 @@
-import { mergeShapes } from "../syntax/definitionShapes";
+import { joinBlockShapes } from "../syntax/definitionShapes";
 import type {
   DefinitionLayer,
   DefinitionLayerByName,
@@ -11,7 +11,7 @@ const layerOf = (a: DefinitionLayer | undefined, b: DefinitionLayer): Definition
   const parents = [...new Set([...(a.parents ?? []), ...(b.parents ?? [])])];
   return {
     ...(parents.length > 0 ? { parents } : {}),
-    ...(a.shape || b.shape ? { shape: mergeShapes(a.shape, b.shape) } : {}),
+    ...(a.shape || b.shape ? { shape: joinBlockShapes(a.shape, b.shape) } : {}),
   };
 };
 

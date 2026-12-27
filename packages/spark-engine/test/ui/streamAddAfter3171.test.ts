@@ -1672,7 +1672,7 @@ end
     const draft = ui(h).findElements("draft")[0];
     expect([...ui(h).timeline.contentsOf(draft)].sort()).toEqual(["image", "text"]);
     ui(h).timeline._presence.set(draft, { presence: "show" });
-    ui(h).updateElement(draft, { attributes: { "data-presence": "initial" } });
+    ui(h).elements.updateElement(draft, { attributes: { "data-presence": "initial" } });
     ui(h).composer.flush();
     h.reset();
     await pressHeld(h);

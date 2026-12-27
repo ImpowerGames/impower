@@ -712,7 +712,7 @@ define image.PLAIN {
   src = "https://example.com/plain.png"
 }
 
-layout dialogue {
+replace layout dialogue {
   crest {
     image
   }
@@ -931,6 +931,7 @@ const ops = (sent: any[]): any[] =>
 
 const after = (p: Player) => {
   const sent = p.sent();
+  const built = (p.game.module.ui as any).screenBuild._built as { writes: boolean } | undefined;
   const step = {
     frame: atRest(p.h.snapshotDOM()),
     path: p.lastPath(),
@@ -940,7 +941,7 @@ const after = (p: Player) => {
       .filter((m) => m?.result && typeof m.result === "object" && "displayed" in m.result)
       .map((m) => m.result),
     targetWrote: (p.game as any)._planner.routeTargetWrote as boolean | undefined,
-    treePure: (p.game.module.ui as any)._tree?.pure as boolean | undefined,
+    treePure: built && !built.writes,
   };
   p.watched.reset();
   return step;
