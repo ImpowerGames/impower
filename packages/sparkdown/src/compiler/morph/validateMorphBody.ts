@@ -1,5 +1,5 @@
 import type { SourceSpan } from "../lower/define/structSource";
-import { isReference } from "../syntax/mergedBlock";
+import { isReference } from "../types/mergedBlock";
 import { morphMotionProblem } from "../../morph/motion";
 import {
   MORPH_CHANGE_KEYFRAME_POSITIONS,

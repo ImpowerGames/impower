@@ -1,5 +1,5 @@
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
-import { isReference } from "../syntax/mergedBlock";
+import { isReference } from "../types/mergedBlock";
 import { readEntryColor } from "../../morph/color";
 import { MORPH_DEFAULT_FRAME_RATE } from "../../morph/types";
 import {

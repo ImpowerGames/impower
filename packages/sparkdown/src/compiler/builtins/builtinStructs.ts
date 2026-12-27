@@ -1,4 +1,4 @@
-import { mergedBlock } from "../syntax/mergedBlock";
+import { mergedBlock } from "../types/mergedBlock";
 
 const isPlainObject = (v: unknown): v is Record<string, any> =>
   typeof v === "object" && v !== null && !Array.isArray(v);

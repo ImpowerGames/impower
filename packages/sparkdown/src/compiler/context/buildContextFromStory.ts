@@ -5,7 +5,7 @@ import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
 import type { SparkProgram } from "../types/programTypes";
 import { applyBuiltinDefaults, inheritDefaults } from "../builtins/builtinStructs";
 import { normalizeKeyframes } from "../syntax/contextEntries";
-import { mergedBlock } from "../syntax/mergedBlock";
+import { mergedBlock } from "../types/mergedBlock";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
