@@ -15,6 +15,7 @@ import {
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import { TOP_LEVEL_STATEMENT_MESSAGE } from "../syntax/declarations";
 import { isConfigDefineKind } from "../syntax/defineSyntax";
+import { startsStoryComment } from "../syntax/storyBlocks";
 import { diagnosticMarkup, withMessageLines } from "./compilerDiagnostics";
 
 export interface LoweredStatements<Block extends LoweredBlockLike = LoweredBlockLike> {
@@ -86,7 +87,7 @@ export function statementDiagnostics(
   refused: boolean,
 ): SparkDiagnostic[] {
   const found: SparkDiagnostic[] = [];
-  if (refused) {
+  if (refused && !startsStoryComment(firstLineText(document, from))) {
     const range = firstLineRange(document, from);
     found.push({
       range,

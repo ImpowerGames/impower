@@ -30,7 +30,7 @@ import {
   nodeNameSet,
   STATEMENT_SEPARATOR,
 } from "../../syntax/ruleNames";
-import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
+import { enclosingUnclosedIslandEnd, startsStoryComment } from "../../syntax/storyBlocks";
 import {
   AstExprFunction,
   AstExprGroup,
@@ -727,7 +727,7 @@ export function reportStoryAlternatorHead(node: SyntaxNode, ctx: LowerContext): 
 }
 
 function reportValueBeforeArms(alternator: SyntaxNode, head: readonly SyntaxNode[], ctx: LowerContext): void {
-  const nodes = head.filter((node) => !isTrivia(node));
+  const nodes = head.filter((node) => !isTrivia(node) && !startsStoryComment(ctx.read(node.from, node.to)));
   if (nodes.length === 0) return;
   reportArmReading(
     nodes.filter((node) => isLuauNodeName(node.name)),

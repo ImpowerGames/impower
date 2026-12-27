@@ -4,6 +4,7 @@ import {
   type FastTierDiagnostics,
   type RuleDiagnostics,
 } from "../diagnostics/fastTierDiagnostics";
+import { oneReportPerKeywordLine } from "../diagnostics/keywordLineDiagnostics";
 import type { LoweredStatements } from "../diagnostics/loweringDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
@@ -250,6 +251,9 @@ export class ProgramValidationStage {
     }
 
     flushDeferredDiagnostics(program, plan.deferredDiagnostics);
+    for (const [uri, diagnostics] of Object.entries(program.diagnostics ?? {})) {
+      program.diagnostics![uri] = oneReportPerKeywordLine(diagnostics, this._host.documents.get(uri));
+    }
   }
 
   protected buildCheckSteps(program: SparkProgram): CheckStep[] {

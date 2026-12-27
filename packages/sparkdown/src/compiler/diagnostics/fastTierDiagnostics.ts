@@ -30,6 +30,7 @@ import {
   rangesStartTogether,
   withMessageLines,
 } from "./compilerDiagnostics";
+import { oneReportPerKeywordLine } from "./keywordLineDiagnostics";
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -284,7 +285,8 @@ export function fastTierDiagnostics(
   const escapeOwned = escapeOwnedByValidation(lowering, ofRules);
   const isReported = (d: SparkDiagnostic) => stands(d) && !yielded.has(d) && !superseded.has(d) && !escapeOwned.has(d);
   const once = new Set(oncePerPlace([...ofRules, ...lowering, ...syntaxErrors, ...lints].filter(isReported)));
-  return { diagnostics: [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d)), luauSyntax, relations };
+  const reported = [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d));
+  return { diagnostics: oneReportPerKeywordLine(reported, document), luauSyntax, relations };
 }
 
 function settleLuauSyntax(

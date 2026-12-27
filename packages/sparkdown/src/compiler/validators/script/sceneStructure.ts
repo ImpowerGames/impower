@@ -1,7 +1,9 @@
+import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { holdsOpenKeywordLine } from "../syntax/keywordLineReading";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 export const UNCLOSED_SCENE_CODE = "unclosed-scene";
@@ -17,6 +19,12 @@ const BRANCH_OUTSIDE_SCENE =
 
 const blockOf = (header: NodeView): SyntaxNodeLike =>
   header.inTree((syntax) => flowBlockHolding(syntax)!);
+
+const isUnclosed = (header: NodeView): boolean =>
+  header.inTree((syntax, read) => {
+    const block = flowBlockHolding(syntax)!;
+    return !endKeywordOf(block) && !holdsOpenKeywordLine(block as SyntaxNode, read);
+  });
 
 const isInScene = (block: SyntaxNodeLike): boolean =>
   flowBlockHolding(block.parent!)?.name === "SceneBlock";
@@ -40,11 +48,11 @@ export const SCENE_STRUCTURE: ScriptRule = {
     const outcomes: Outcome[] = [];
     for (const node of statements) {
       if (node.name === "Scene") {
-        if (!endKeywordOf(blockOf(node))) outcomes.push(statementError(node, UNCLOSED_SCENE_CODE, UNCLOSED_SCENE));
+        if (isUnclosed(node)) outcomes.push(statementError(node, UNCLOSED_SCENE_CODE, UNCLOSED_SCENE));
       } else if (node.name === "Branch") {
         const block = blockOf(node);
         if (!isInScene(block)) outcomes.push(statementError(node, BRANCH_OUTSIDE_SCENE_CODE, BRANCH_OUTSIDE_SCENE));
-        if (!endKeywordOf(block)) outcomes.push(statementError(node, UNCLOSED_BRANCH_CODE, UNCLOSED_BRANCH));
+        if (isUnclosed(node)) outcomes.push(statementError(node, UNCLOSED_BRANCH_CODE, UNCLOSED_BRANCH));
       }
     }
     return outcomes;
