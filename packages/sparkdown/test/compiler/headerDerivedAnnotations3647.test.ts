@@ -129,22 +129,6 @@ const SCRIPT = [
   CONTINUED,
 ].join("\n");
 
-const DEFINITION = /Luau(?:Define|Layout|Screen|Component)$/;
-
-function nestsDefinition(registry: SparkdownDocumentRegistry): boolean {
-  let open = 0;
-  let nests = false;
-  registry.tree(URI)!.iterate({
-    enter: ({ name }) => {
-      if (DEFINITION.test(name) && open++ > 0) nests = true;
-    },
-    leave: ({ name }) => {
-      if (DEFINITION.test(name)) open--;
-    },
-  });
-  return nests;
-}
-
 function nodesEntered(annotator: { prototype: { enter: (...args: never[]) => unknown } }, work: () => void): number {
   const enter = vi.spyOn(annotator.prototype, "enter");
   work();
@@ -269,7 +253,6 @@ describe("annotations that take their meaning from a header above them (I-3647)"
         const insert = deletes ? "" : inserts[pick(pick(2) ? 2 : inserts.length)]!;
         const label = `round ${round} step ${step}: ${JSON.stringify(text.slice(from, to))} at ${from} for ${JSON.stringify(insert)}`;
         text = edit(registry, text, from, to, insert);
-        if (nestsDefinition(registry)) break;
         expectSameAsCold(registry, text, label);
       }
     }
