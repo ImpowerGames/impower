@@ -487,6 +487,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return this._documents.tree(uri);
   }
 
+  luauCache(uri: string) {
+    return this._documents.luauCacheFor(uri);
+  }
+
   annotations(uri: string) {
     return this._documents.annotations(uri);
   }

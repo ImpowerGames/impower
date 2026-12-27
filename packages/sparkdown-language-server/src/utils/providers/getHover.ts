@@ -17,12 +17,11 @@ import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph";
+import { MORPH_CLAUSE_DOC } from "@impower/sparkdown/src/compiler/morph";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/syntax";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
-import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
@@ -53,6 +52,8 @@ import { getConfigSettingHover } from "./configSettingHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
 import { getAtLiteralHover } from "./atLiteralHelp";
+import { morphFieldText } from "./morphFieldText";
+import { getNewPropertyHover } from "./newPropertyHelp";
 import { getStoryTagHelp } from "./storyTagHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
@@ -329,12 +330,7 @@ const getMorphFieldHover = (
   const name = key.field.key;
   const path = cursor.path;
   const range = document.range(key.from, key.to);
-  if (path[0] === "layers" && path.length === 1) {
-    return null;
-  }
-  const doc =
-    (path[0] === "paints" || path[0] === "clips" || path[0] === "replay" ? own(MORPH_FIELD_DOCS, `${path[0]}.${name}`) : undefined) ??
-    own(MORPH_FIELD_DOCS, name);
+  const doc = morphFieldText(path, name);
   if (!doc) {
     return null;
   }
@@ -522,6 +518,10 @@ export const getHover = async (
     const alternatorHover = getAlternatorKeywordHover(document, tree, position);
     if (alternatorHover) {
       return alternatorHover;
+    }
+    const newPropertyHover = getNewPropertyHover(document, tree, position, program, config, annotations, scripts);
+    if (newPropertyHover) {
+      return newPropertyHover;
     }
     const defineMarkHover = getDefineMarkHover(document, tree, position);
     if (defineMarkHover) {
