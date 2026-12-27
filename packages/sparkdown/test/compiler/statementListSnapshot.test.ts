@@ -9,7 +9,6 @@ import {
   nodePast,
   nodesBeside,
   statementHolding,
-  statementPlace,
   topLevelNodes,
 } from "../../src/compiler/syntax/cstTraversal";
 import { parseSource } from "./grammarSnapshot";
@@ -58,14 +57,12 @@ describe("the statement list of every grammar corpus script", () => {
   }
 });
 
-describe("a statement knows its place, its neighbours and what it holds", () => {
+describe("a statement knows its neighbours and what it holds", () => {
   for (const { category, scripts } of categories) {
     test(category, () => {
       for (const { file, text } of scripts) {
         const nodes = topLevelNodes(parseSource(text));
         nodes.forEach((node, at) => {
-          const place = statementPlace(node);
-          expect(place.nodes === nodes && place.index, file).toBe(at);
           expect(nodesBeside(node) === nodes, file).toBe(true);
           const next = span(nodes[at + 1] ?? null);
           expect(span(nodeAfter(node)), file).toBe(next);
@@ -91,5 +88,4 @@ test("the root of the tree stands in no statement", () => {
   const { topNode } = parseSource("Hello.\n");
   expect(statementHolding(topNode)).toBeNull();
   expect(nodeAfter(topNode)).toBeNull();
-  expect(() => statementPlace(topNode)).toThrow("is not a statement of its script");
 });
