@@ -150,7 +150,7 @@ define style.backdrop {
     expect(styleName?.symbolIds).toContain("style.backdrop");
   });
 
-  test.each(["layout", "screen", "component"])("replace %s: a block inside it is a property of the named target", (kind) => {
+  test.each(["layout", "component"])("replace %s: a block inside it is a property of the named target", (kind) => {
     const refs = collectReferences(`replace ${kind} hud {
   backdrop {
     image = "bg"

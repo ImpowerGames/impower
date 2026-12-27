@@ -81,7 +81,6 @@ export const KINDS: Record<string, string[]> = {
   LuauGotoStatement: ["  goto here"],
   LuauLabel: ["  ::here::"],
   LuauLayout: ["  layout box {", "  }"],
-  LuauScreen: ["  screen main {", "  }"],
   LuauShebang: ["#!luau"],
   LuauSparkdownChooseBlock: ["  choose", "    * [Go.]", "      They go.", "  end"],
   LuauSparkdownConditionalAlternatorBlock: ["  match x", "    | Small.", "    | Big.", "  end"],

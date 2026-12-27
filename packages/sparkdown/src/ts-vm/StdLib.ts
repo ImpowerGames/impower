@@ -2187,7 +2187,7 @@ function rootTableFor(
     : null;
 }
 
-const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
+const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "component"]);
 
 function isPlainTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return v instanceof ObjectValue && luauTypeOf(v) === "table";

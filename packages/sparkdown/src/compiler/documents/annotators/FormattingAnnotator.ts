@@ -459,7 +459,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       nodeRef.name === "LuauFunctionTypeDeclaration" ||
       nodeRef.name === "LuauDefine" ||
       nodeRef.name === "LuauLayout" ||
-      nodeRef.name === "LuauScreen" ||
       nodeRef.name === "LuauComponent"
     ) {
       if (isTopLevelNode(nodeRef.node)) this.mark(annotations, "top_level_begin", nodeRef.from);

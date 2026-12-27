@@ -1,4 +1,4 @@
-text.source.sparkdown [0..874]
+text.source.sparkdown [0..794]
  ├─ meta.layout.luau [0..12]
  │   ├─ keyword.control.layout.luau [0..6]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
@@ -523,57 +523,4 @@ text.source.sparkdown [0..874]
  ├─ meta.component.luau [792..793]
  │   └─ meta.embedded.block.luau [792..793]
  │       └─ punctuation.definition.template-expression.end.sd [792..793]: "}"
- ├─ Newline [793..794]: "\n"
- ├─ Newline [794..795]: "\n"
- ├─ meta.screen.luau [795..808]
- │   ├─ keyword.control.screen.luau [795..801]: "screen"
- │   ├─ punctuation.whitespace.optional.sd [801..802]: " "
- │   └─ meta.embedded.block.luau [802..808]
- │       ├─ entity.name.type.define.luau [802..806]: "main"
- │       ├─ punctuation.whitespace.sd [806..807]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [807..808]: "{"
- ├─ Newline [808..809]: "\n"
- ├─ meta.screen.luau [809..826]
- │   └─ meta.embedded.block.luau [809..826]
- │       ├─ punctuation.whitespace.optional.sd [809..811]: "  "
- │       ├─ invalid.illegal.sparkle-block-assign.sd [811..816]: "image"
- │       ├─ punctuation.whitespace.sd [816..817]: " "
- │       ├─ invalid.illegal.sparkle-block-assign.sd [817..818]: "="
- │       ├─ punctuation.whitespace.sd [818..819]: " "
- │       └─ string.quoted.sd [819..826]: "\"black\""
- ├─ Newline [826..827]: "\n"
- ├─ meta.screen.luau [827..842]
- │   ├─ meta.embedded.block.luau [827..837]
- │   │   ├─ punctuation.whitespace.optional.sd [827..829]: "  "
- │   │   ├─ invalid.illegal.sparkle-block-assign.sd [829..834]: "color"
- │   │   ├─ punctuation.whitespace.sd [834..835]: " "
- │   │   ├─ invalid.illegal.sparkle-block-assign.sd [835..836]: "="
- │   │   └─ punctuation.whitespace.sd [836..837]: " "
- │   └─ meta.embedded.block.luau [837..842]: "white"
- ├─ Newline [842..843]: "\n"
- ├─ meta.screen.luau [843..854]
- │   └─ meta.embedded.block.luau [843..854]
- │       ├─ punctuation.whitespace.optional.sd [843..845]: "  "
- │       ├─ invalid.illegal.sparkle-block-assign.sd [845..850]: "stage"
- │       ├─ punctuation.whitespace.sd [850..851]: " "
- │       ├─ invalid.illegal.sparkle-block-assign.sd [851..852]: "="
- │       ├─ punctuation.whitespace.sd [852..853]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [853..854]: "{"
- ├─ Newline [854..855]: "\n"
- ├─ meta.screen.luau [855..867]
- │   ├─ meta.embedded.block.luau [855..859]
- │   │   └─ punctuation.whitespace.sd [855..859]: "    "
- │   ├─ meta.embedded.block.luau [859..863]: "text"
- │   └─ meta.embedded.block.luau [863..867]
- │       ├─ punctuation.whitespace.sd [863..864]: " "
- │       └─ string.quoted.sd [864..867]: "\"a\""
- ├─ Newline [867..868]: "\n"
- ├─ meta.screen.luau [868..871]
- │   └─ meta.embedded.block.luau [868..871]
- │       ├─ punctuation.whitespace.sd [868..870]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [870..871]: "}"
- ├─ Newline [871..872]: "\n"
- ├─ meta.screen.luau [872..873]
- │   └─ meta.embedded.block.luau [872..873]
- │       └─ punctuation.definition.template-expression.end.sd [872..873]: "}"
- └─ Newline [873..874]: "\n"
+ └─ Newline [793..794]: "\n"

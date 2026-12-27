@@ -491,7 +491,7 @@ override morph {
 });
 
 describe("a header or body that cannot be used", () => {
-  const LAMP = "define ware {\n  price = 1\n}\n\ndefine ware.lamp {\n  price = 5\n}\n\ndefine ware.rug as lamp {\n}\n\ncomponent tile {\n  text \"tile\"\n}\n\nscreen menu {\n  slot\n}\n";
+  const LAMP = "define ware {\n  price = 1\n}\n\ndefine ware.lamp {\n  price = 5\n}\n\ndefine ware.rug as lamp {\n}\n\ncomponent tile {\n  text \"tile\"\n}\n";
 
   test("`as` is reported unless it is the parent the definition has", () => {
     const [message, ...rest] = messagesOf(compile(`${LAMP}\noverride ware.lamp as rug {\n  price = 6\n}\n`));
@@ -614,7 +614,6 @@ end
       ["replace waer {\n  price = 9\n}", "`waer` is not a known kind of definition. Did you mean `ware`? `replace` takes a definition, as `replace KIND.NAME { … }`"],
       ["replace zzqx { price = 9 }", "`zzqx` is not a known kind of definition. `replace` takes a definition, as `replace KIND.NAME { … }`"],
       ["replace main {\n  stage\n}", "`main` is a layout. Write `replace layout main { … }`."],
-      ["replace menu { stage }", "`menu` is a screen. Write `replace screen menu { … }`."],
       ['replace tile { text "hi" }', "`tile` is a component. Write `replace component tile { … }`."],
       ["override main { price = 9 }", "`main` is a layout, and a layout can't be merged. Use `replace layout main { … }`."],
       ["override ware as lamp { prise = 9 }", "Write `override ware { … }`."],
@@ -630,8 +629,6 @@ end
       ["replace ware.lamp", goesInBraces("replace", "ware.lamp")],
       ["replace style.button\n{\n}", goesInBraces("replace", "style.button")],
       ["replace layout main", goesInBraces("replace", "layout main")],
-      ["replace layout main as chat", goesInBraces("replace", "layout main")],
-      ["replace screen menu", goesInBraces("replace", "screen menu")],
     ])("%j", (block, message) => {
       const program = compile(`${LAMP}\n${block}\n`);
       expect(errorsOf(program)).toEqual([]);

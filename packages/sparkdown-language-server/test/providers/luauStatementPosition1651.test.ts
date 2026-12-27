@@ -372,7 +372,6 @@ describe("names that begin with a keyword (I-1651)", () => {
 describe.each([
   ["layout", "layout hud"],
   ["component", "component card(size)"],
-  ["screen", "screen hud"],
 ])("Luau code inside a %s (I-1651)", (_kind, header) => {
   const inLayout = (body: string) => `store gold = 5\n${header} {\n${body}\n}\n`;
 

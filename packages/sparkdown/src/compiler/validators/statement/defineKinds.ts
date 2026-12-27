@@ -50,7 +50,7 @@ function keywordParentProblems(node: NodeView, keyword: string, read: ProjectRea
 
 export const DEFINE_KINDS: StatementValidator<NodeView> = {
   name: "define-kinds",
-  items: { nodes: ["LuauDefine", "LuauLayout", "LuauComponent"] },
+  items: { nodes: ["LuauDefine", "LuauComponent"] },
   check(node, read) {
     const keyword = ownKeywordNode(node) as NodeView | undefined;
     if (keyword) return keywordParentProblems(node, keyword.text().trim(), read);

@@ -44,7 +44,6 @@ export interface LayoutTreeTemplate {
 
 export interface LayoutTreeElement {
   node: ElementNode;
-  screen: boolean;
   cast: boolean;
   path: LayoutTreePath;
   template?: LayoutTreeTemplate;
@@ -62,7 +61,6 @@ interface Caller {
 }
 
 interface Where {
-  screen: boolean;
   cast: boolean;
   template: LayoutTreeTemplate | undefined;
   slots: Caller | undefined;
@@ -111,7 +109,6 @@ export function foldLayoutTree(
   const seen = (node: ElementNode, where: Where): boolean =>
     test({
       node,
-      screen: where.screen,
       cast: where.cast,
       path: where.path,
       ...(where.template ? { template: where.template } : {}),
@@ -161,7 +158,7 @@ export function foldLayoutTree(
       if (seen(node, where)) {
         return true;
       }
-      if (where.screen || where.template) {
+      if (where.template) {
         return false;
       }
       const cast = isCast(node);
@@ -182,19 +179,7 @@ export function foldLayoutTree(
       stack: [...where.stack, node.tag],
     });
   };
-  const top = (screen: boolean): Where => ({
-    screen,
-    cast: false,
-    template: undefined,
-    slots: undefined,
-    stack: [],
-    path: [],
-  });
-  if (list(layout.children, top(false))) {
-    return true;
-  }
-  const screen = layout.screen ? ownEntry(sparkle.screens, layout.screen) : undefined;
-  return list(screen?.children, top(true));
+  return list(layout.children, { cast: false, template: undefined, slots: undefined, stack: [], path: [] });
 }
 
 export function walkLayoutTree(
