@@ -36,6 +36,17 @@ const newGame = (program: unknown) =>
     }) as any,
   } as any);
 
+const withStillClock = (run: () => void): void => {
+  const readClock = performance.now;
+  const time = performance.now();
+  performance.now = () => time;
+  try {
+    run();
+  } finally {
+    performance.now = readClock;
+  }
+};
+
 export function preview(
   program: unknown,
   lines: string[],
@@ -47,7 +58,7 @@ export function preview(
     file: URI,
     line: lines.findIndex((l) => l.includes(label)),
   });
-  game.simulate();
+  withStillClock(() => game.simulate());
   return {
     reached: game.simulation === "success",
     value: globalOf(game.vm, store),
