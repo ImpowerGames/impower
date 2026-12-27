@@ -30,9 +30,11 @@ layout main {
   backdrop { image }
   textbox { dialogue #clear { text } }
 }
-screen menu {}
-layout inventory in menu { bag { text "Bag" } }
-layout other in menu { text "Other" }
+layout menu {
+  slot { inventory | other }
+}
+layout inventory { bag { text "Bag" } }
+layout other { text "Other" }
 scene start
   Hi.
 end
@@ -53,22 +55,24 @@ const held = (beat: any): number =>
 const span = (played: any[]): number =>
   Math.max(0, ...played.map((a) => seconds(a.timing.delay) + seconds(a.timing.duration)));
 
-async function screen(verb: string, effect: string, styled = false) {
+type Line = "open menu" | "close menu" | "open menu to inventory";
+
+async function screen(line: Line, effect: string, styled = false) {
   const h = createHarness(`${styled ? PRESENCE_STYLE : ""}${DECLARATIONS}`, 0, { reactive: true, autoOpenAll: false });
   await h.ready;
   h.jumpToFlow("start");
   expect(h.errors).toEqual([]);
   const ui = h.game.module.ui;
-  if (verb === "close") await ui.applyLayoutInstructions([{ control: "open", name: "inventory" }], true);
-  if (verb === "open menu to") await ui.applyLayoutInstructions([{ control: "open", name: "other" }], true);
+  if (line === "close menu") await ui.applyLayoutInstructions([{ control: "open", name: "menu" }], true);
+  if (line === "open menu to inventory") await ui.applyLayoutInstructions([{ control: "open", name: "menu", to: ["other"] }], true);
   ui.setMotion(true);
   const beat = h.game.module.interpreter.parse(
-    partsOf(`[[${verb} inventory ${effect} wait]] Hello`),
+    partsOf(`[[${line} ${effect} wait]] Hello`),
     "main",
     {} as any,
   );
   h.reset();
-  await ui.applyLayoutInstructions(beat.layout!["inventory"]!, false);
+  await ui.applyLayoutInstructions(beat.layout![line.split(" ").at(-1)!]!, false);
   await flushMicrotasks(50);
   const played = wire(h.messages)
     .filter((m) => m.method === "ui/animate")
@@ -107,34 +111,34 @@ async function picture(directive: string, prefix = "") {
 }
 
 describe("`wait` holds exactly as long as what a screen line plays (I-2882)", () => {
-  it.each([
-    ["close", "using mixed over 2s"],
-    ["open menu to", "using mixed over 2s"],
-    ["open menu to", "using only_in"],
-    ["open", "with late_out"],
-    ["close", "with late_out after 0s over 2s"],
-    ["open", "with nonexistent"],
-    ["open", "with nonexistent over 2s"],
-    ["open", ""],
-    ["close", ""],
-  ])("`[[%s inventory %s wait]]`", async (verb, effect) => {
-    const { beat, played } = await screen(verb, effect);
+  it.each<[Line, string]>([
+    ["close menu", "using mixed over 2s"],
+    ["open menu to inventory", "using mixed over 2s"],
+    ["open menu to inventory", "using only_in"],
+    ["open menu", "with late_out"],
+    ["close menu", "with late_out after 0s over 2s"],
+    ["open menu", "with nonexistent"],
+    ["open menu", "with nonexistent over 2s"],
+    ["open menu", ""],
+    ["close menu", ""],
+  ])("`[[%s %s wait]]`", async (line, effect) => {
+    const { beat, played } = await screen(line, effect);
     expect(held(beat)).toBe(span(played));
   });
 
   it.each([
-    ["open", "using mixed over 2s", 5.5],
-    ["open", "using only_out", 6],
-    ["close", "using only_in", 4],
-  ] as const)("`[[%s inventory %s wait]]` holds for both halves of the transition (I-2885)", async (verb, effect, whole) => {
-    const { beat } = await screen(verb, effect);
+    ["open menu", "using mixed over 2s", 5.5],
+    ["open menu", "using only_out", 6],
+    ["close menu", "using only_in", 4],
+  ] as const)("`[[%s %s wait]]` holds for both halves of the transition (I-2885)", async (line, effect, whole) => {
+    const { beat } = await screen(line, effect);
     expect(held(beat)).toBe(whole);
   });
 
-  it.each(["open", "close"])(
-    "`[[%s inventory wait]]` with presence styles plays no default animation and holds for none",
-    async (verb) => {
-      const { beat, played } = await screen(verb, "", true);
+  it.each(["open menu", "close menu"] as const)(
+    "`[[%s wait]]` with presence styles plays no default animation and holds for none",
+    async (line) => {
+      const { beat, played } = await screen(line, "", true);
       expect(played.map((a) => a.$name)).not.toContain("show");
       expect(played.map((a) => a.$name)).not.toContain("hide");
       expect(held(beat)).toBe(0);
@@ -143,7 +147,7 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
   );
 
   it("`[[open menu to inventory wait]]` arrives by inventory's presence styles, and the layout it leaves, which has none, by the built-in hide", async () => {
-    const { beat, played } = await screen("open menu to", "", true);
+    const { beat, played } = await screen("open menu to inventory", "", true);
     expect(played.map((a) => a.$name)).not.toContain("show");
     expect(played.map((a) => a.$name)).toContain("hide");
     expect(held(beat)).toBe(1.25);
@@ -153,7 +157,7 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
   it.each(["using mixed over 2s", "using only_in", "with late_out"])(
     "`[[open menu to inventory %s wait]]` with presence styles holds for what it plays",
     async (effect) => {
-      const { beat, played } = await screen("open menu to", effect, true);
+      const { beat, played } = await screen("open menu to inventory", effect, true);
       expect(played.length).toBeGreaterThan(0);
       expect(held(beat)).toBe(span(played));
     },

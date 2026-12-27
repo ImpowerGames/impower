@@ -294,9 +294,11 @@ export const BETWEEN_STATEMENTS: ReadonlySet<string> = nodeNameSet([
 
 const OPTIONS = nodeNameSet(["Choice"]);
 
-const isOptionAt = (tree: Tree, pos: number): boolean => {
+const BLOCK_CUES = nodeNameSet(["BlockDialogue_begin"]);
+
+const isInsideAt = (names: ReadonlySet<string>, tree: Tree, pos: number): boolean => {
   for (let n: SyntaxNode | null = tree.resolveInner(pos, 1); n; n = n.parent) {
-    if (OPTIONS.has(n.name)) return true;
+    if (names.has(n.name)) return true;
   }
   return false;
 };
@@ -335,8 +337,11 @@ export const isExecutionGapLine = (
   }
   const parsed = tree();
   const start = lineText.search(/\S/);
+  if (parsed && isInsideAt(BLOCK_CUES, parsed, lineFrom + start)) {
+    return true;
+  }
   if (DIALOGUE_CUE.test(trimmedText)) {
-    return !parsed || !isOptionAt(parsed, lineFrom + start);
+    return !parsed || !isInsideAt(OPTIONS, parsed, lineFrom + start);
   }
   if (!parsed) {
     return false;

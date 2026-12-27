@@ -19,12 +19,14 @@ import { amendHeaderProblem } from "../syntax/amendHeaderForm";
 import { amendsWholeKind, isDefined } from "./amendTargets";
 import {
   hasFixedFields,
+  isNamedByType,
   isRecursiveType,
   knownDefinitionProperties,
   type KnownDefinitionProperties,
   knownProperty,
   type PropertyOwner,
   suggestedProperty,
+  takesNewKeys,
 } from "../tables/definitionProperties";
 
 type KeyedField = Exclude<ConfigField, { kind: "item" }>;
@@ -87,6 +89,9 @@ export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
   },
 };
 
+const tablesAround = (value: ConfigValue, tables: readonly string[], key: string): readonly string[] =>
+  value.kind === "table" && value.form === "table" ? [...tables, key] : tables;
+
 function checkLevel(
   definition: CheckedDefinition,
   fields: readonly ConfigField[],
@@ -94,11 +99,12 @@ function checkLevel(
   tables: readonly string[] = [],
 ): void {
   const known = knownDefinitionProperties(definition.read, definition.type, definition.name, path, definition.amends);
-  if (!known.described) return;
+  if (!known.described && !known.written) return;
   const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
   for (const field of fields) {
     if (field.kind === "item") {
-      checkValue(definition, field.value, [...path, "0"], tables.length > 0 ? [...tables, LIST_ITEM] : tables);
+      const key = field.number === undefined ? LIST_ITEM : `[${field.number}]`;
+      checkValue(definition, field.value, [...path, "0"], tablesAround(field.value, tables, key));
     } else if (!ignoresKeys && !field.key.startsWith("$")) {
       checkField(definition, field, known, path, tables);
     }
@@ -116,15 +122,14 @@ function checkField(
   if (field.declared) {
     if (!property || (property.ownedHere && (!definition.amends || property.amended))) return;
     definition.outcomes.push(redundantDeclare(definition, field, field.declared, property.owner));
-  } else if (!property) {
-    if (!known.open && !isReportedElsewhere(definition, path, field.key)) {
-      definition.outcomes.push(unknownProperty(definition, field, path, tables));
+  } else if (!property && !isNamedByType(known, field.key)) {
+    if (!takesNewKeys(known) && !isReportedElsewhere(definition, path, field.key)) {
+      definition.outcomes.push(unknownProperty(definition, field, known, path, tables));
     }
     return;
   }
   if (field.kind === "field") {
-    const inline = field.value.kind === "table" && field.value.form === "table";
-    checkValue(definition, field.value, [...path, field.key], inline ? [...tables, luauKeyText(field.key)] : tables);
+    checkValue(definition, field.value, [...path, field.key], tablesAround(field.value, tables, luauKeyText(field.key)));
   }
 }
 
@@ -162,13 +167,14 @@ function redundantDeclare(
 function unknownProperty(
   definition: CheckedDefinition,
   { key, keySpan, keyInBrackets, modifiersFrom }: KeyedField,
+  known: KnownDefinitionProperties,
   path: readonly string[],
   tables: readonly string[],
 ): Outcome {
   const { read, type, name, text, amends } = definition;
   const written = text(keySpan.from, keySpan.to);
   const modifiers = modifiersFrom === undefined ? "" : text(modifiersFrom, keySpan.from);
-  const suggestion = suggestedProperty(read, type, name, path, key, amends);
+  const suggestion = suggestedProperty(read, type, name, path, key, amends, known.written?.keys);
   const suggested = suggestion?.path?.join(".") ?? suggestion?.key;
   const close = suggestion && !suggestion.path ? [suggestion.key, ...(suggestion.others ?? [])] : [];
   const placed = suggestion?.blocks ? [nestedBlocks(suggestion.blocks, luauKeyText(suggestion.key))] : close;

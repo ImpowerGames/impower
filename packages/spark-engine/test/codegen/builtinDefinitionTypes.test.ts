@@ -16,6 +16,7 @@ import {
   valueFits,
 } from "../harness/definition-types/definitionType";
 import { readEngineTypes } from "../harness/definition-types/engineDefinitionTypes";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "../../src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 
 const LIMIT = 60_000;
 
@@ -152,6 +153,17 @@ const ENGINE_TYPES_NO_DEFINITION_USES = {
   ],
 };
 
+const WORDS_OF_A_STRING = {
+  "a color is any CSS color, and the schema offers two": [
+    "gradient.stops[].color",
+    "graphic.shapes[].fill_color",
+    "graphic.shapes[].stroke_color",
+    "shadow.layers[].color",
+  ],
+  "a browser takes more than the listed words, such as `550`, `100 900` and `oblique 10deg`": ["font.font_style", "font.font_weight"],
+  "the text is the author's": ["typewriter.prefix", "typewriter.suffix"],
+};
+
 const engine = readEngineTypes();
 const builtins = readBuiltinTypes();
 
@@ -190,6 +202,38 @@ function misfits({ values } = builtins): string[] {
   });
 }
 
+interface ListedWords {
+  property: string;
+  words: string[];
+  type: DefinitionType | undefined;
+}
+
+const membersOf = (type: DefinitionType): DefinitionType[] => (type.kind === "union" ? type.types : [type]);
+
+function wordsIn(options: unknown, type: DefinitionType | undefined, property: string): ListedWords[] {
+  if (options === null || typeof options !== "object") return [];
+  if (!Array.isArray(options)) {
+    if ("$type" in options && !("$name" in options)) return [];
+    const properties = type?.kind === "table" ? type.properties : undefined;
+    return Object.entries(options).flatMap(([key, inner]) => (key.startsWith("$") ? [] : wordsIn(inner, properties?.get(key), `${property}.${key}`)));
+  }
+  const words = options.filter((option) => typeof option === "string");
+  if (words.length > 0) return [{ property, words, type }];
+  return options.flatMap((option) => wordsIn(option, type?.kind === "array" ? type.element : undefined, `${property}[]`));
+}
+
+const listedWords = ({ definitions } = builtins, schemas: object = DEFAULT_SCHEMA_DEFINITIONS): ListedWords[] =>
+  Object.entries(schemas).flatMap(([type, { $schema }]) => (definitions.get(type)?.properties.size ? wordsIn($schema, definitions.get(type), type) : []));
+
+const isOfWords = ({ type }: ListedWords): boolean => type !== undefined && membersOf(type).some(({ kind }) => kind === "word");
+
+const wordDrift = (listed = listedWords()): string[] =>
+  listed.filter(isOfWords).flatMap(({ property, words, type }) => {
+    const typed = membersOf(type!).flatMap((member) => (member.kind === "word" && member.value !== "" ? [member.value] : []));
+    const [listing, taking] = [words, typed].map((names) => [...names].sort().join(" | "));
+    return listing === taking ? [] : [`${property} lists ${listing} and takes ${taking}`];
+  });
+
 describe("the built-in definitions against the engine's types", { timeout: LIMIT }, () => {
   test("every type a built-in definition has is the one the engine reads, or a listed disagreement", () => {
     expect(drift().mismatches).toEqual(PARSED_TEXT_EFFECTS.disagreements);
@@ -214,6 +258,37 @@ describe("the built-in definitions against the engine's types", { timeout: LIMIT
     expect(misfits()).toEqual([]);
     expect(misfits(readingAlone("channel.ambient", '"stack"', '"stak"'))).toEqual(["channel.ambient.play_behavior"]);
     expect(misfits(readingAlone("channel.ambient", "play_behavior", "declare play_behavor"))).toEqual(["channel.ambient.play_behavor"]);
+  });
+});
+
+describe("the words of the schemas against the types of the built-in definitions (I-4229)", { timeout: LIMIT }, () => {
+  test("a property whose type is made of words lists the same words", () => {
+    expect(wordDrift()).toEqual([]);
+    expect(listedWords().filter(isOfWords).map(({ property }) => property).sort()).toEqual([
+      "ease.method",
+      "gradient.type",
+      "graphic.shapes[].stroke_cap",
+      "graphic.shapes[].stroke_join",
+      "metadata.typecheck",
+      "synth.arpeggio.direction",
+      "synth.arpeggio.steps[].shape",
+      "synth.ring.shape",
+      "synth.shape",
+      "synth.tremolo.shape",
+      "synth.vibrato.shape",
+      "synth.wahwah.shape",
+    ]);
+  });
+
+  test("every other property that lists words is named with the reason", () => {
+    const others = listedWords().filter((listed) => !isOfWords(listed));
+    expect(others.map(({ property }) => property).sort()).toEqual(Object.values(WORDS_OF_A_STRING).flat().sort());
+  });
+
+  test("a word that only one side has is reported with its property", () => {
+    const typed = readingAlone("ease", '"linear" | "steps"', '"linear" | "bounce"');
+    expect(wordDrift(listedWords(typed))).toEqual(["ease.method lists cubic-bezier | linear | steps and takes bounce | cubic-bezier | linear"]);
+    expect(wordDrift(listedWords(builtins, { gradient: { $schema: { type: ["linear"] } } }))).toEqual(["gradient.type lists linear and takes linear | radial"]);
   });
 });
 

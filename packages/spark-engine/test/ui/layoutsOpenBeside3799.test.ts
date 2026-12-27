@@ -18,7 +18,7 @@ const fades = (...names: string[]) =>
     .join("\n");
 
 const BOX = `define config.ui {
-  layouts_initial = { "speech" }
+  layouts_initial = { "talkbox" }
 }
 
 define style.frame {
@@ -27,17 +27,17 @@ define style.frame {
 
 ${fades("speech", "narration")}
 
-screen talkbox {
+layout talkbox {
   frame {
-    slot
+    slot { speech | narration }
   }
 }
 
-layout speech in talkbox {
+layout speech {
   said #clear { text }
 }
 
-layout narration in talkbox {
+layout narration {
   told #clear { text }
 }
 `;
@@ -48,9 +48,9 @@ const MENU = `define config.ui {
 
 ${fades("save")}
 
-screen menu {
+layout menu {
   panel {
-    slot
+    slot { pause | settings }
   }
 }
 
@@ -58,11 +58,11 @@ layout main {
   said #clear { text }
 }
 
-layout pause in menu {
+layout pause {
   text "Paused"
 }
 
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
@@ -197,8 +197,6 @@ const arriving = (h: UIHarness) =>
 
 const layoutRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedLayouts.named(name)[0]?.element.id as string;
 
-const screenRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedLayouts.frame(name)?.element.id as string;
-
 const retiring = (h: UIHarness) => (h.game.module.ui as any).timeline._retiring.size as number;
 
 const narrationAfterSpeech = async () => {
@@ -214,10 +212,7 @@ const narrationAfterSpeech = async () => {
     end: 1,
     text: { told: letters("Two.") },
     layout: {
-      narration: [
-        { control: "close", name: "speech" },
-        { control: "open", name: "narration" },
-      ],
+      narration: [{ control: "open", name: "talkbox", to: ["narration"] }],
     },
   };
   return { h, speech, line };
@@ -376,9 +371,9 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
 
   test("a screen that leaves with its last layout is what leaves", async () => {
     const h = await open(MENU, ["main", "pause"]);
-    const menu = screenRoot(h, "menu");
+    const menu = layoutRoot(h, "menu");
     h.reset();
-    await play(h, { layout: { pause: [{ control: "close", name: "pause", ...twoSeconds }] } });
+    await play(h, { layout: { menu: [{ control: "close", name: "menu", ...twoSeconds }] } });
     expect(animated(h.messages)).toEqual([
       { request: expect.anything(), element: menu, names: ["fadeout"], lifts: true, removed: true },
     ]);
@@ -461,47 +456,50 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
 
   test("a line that closes a screen's last layout and opens another in it starts the old frame's departure and the new frame's arrival together", async () => {
     const h = await open(MENU, ["main", "pause"]);
-    const menu = screenRoot(h, "menu");
+    const menu = layoutRoot(h, "menu");
     h.reset();
     await play(h, {
       layout: {
-        pause: [{ control: "close", name: "pause", ...twoSeconds }],
-        settings: [{ control: "open", name: "settings", ...twoSeconds }],
+        menu: [{ control: "close", name: "menu", ...twoSeconds }],
+        settings: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }],
       },
     });
-    const again = screenRoot(h, "menu");
+    const again = layoutRoot(h, "menu");
+    expect(again).toBeDefined();
     expect(again).not.toBe(menu);
+    expect(layoutRoot(h, "settings")).toBeDefined();
     expect(animated([lineBatches(h)[0]]).map(({ element, names }) => [element, ...names])).toEqual([
       [menu, "fadeout"],
-      [layoutRoot(h, "settings"), "fadein"],
+      [again, "fadein"],
     ]);
     await end(h, "fadeout");
     expect(destroyed(h)).toEqual([menu]);
-    expect(screenRoot(h, "menu")).toBe(again);
+    expect(layoutRoot(h, "menu")).toBe(again);
   });
 
   test("a screen whose last layout still leaves opens a frame of its own for the layout that opens in it", async () => {
     const h = await open(MENU, ["main", "pause"]);
-    const old = screenRoot(h, "menu");
+    const old = layoutRoot(h, "menu");
     await play(h, {
       end: 1,
       text: { said: letters("One.") },
-      layout: { pause: [{ control: "close", name: "pause", ...twoSeconds }] },
+      layout: { menu: [{ control: "close", name: "menu", ...twoSeconds }] },
     });
     h.reset();
     await play(h, {
       end: 1,
       text: { said: letters("Two.") },
-      layout: { settings: [{ control: "open", name: "settings", ...twoSeconds }] },
+      layout: { settings: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }] },
     });
-    const again = screenRoot(h, "menu");
+    const again = layoutRoot(h, "menu");
     expect(again).toBeDefined();
     expect(again).not.toBe(old);
+    expect(layoutRoot(h, "settings")).toBeDefined();
     expect(animated(h.messages).map(({ element, names }) => [element, ...names])).toEqual([
-      [layoutRoot(h, "settings"), "fadein"],
+      [again, "fadein"],
     ]);
     await end(h, "fadein");
     expect(destroyed(h)).toEqual([]);
-    expect(screenRoot(h, "menu")).toBe(again);
+    expect(layoutRoot(h, "menu")).toBe(again);
   });
 });

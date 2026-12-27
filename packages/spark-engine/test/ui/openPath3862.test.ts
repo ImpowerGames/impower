@@ -2,15 +2,15 @@ import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { seconds, wire } from "./harness/wireMessages";
 
-const story = (line: string) => `screen menu {
-  frame { slot }
+const story = (line: string) => `layout menu {
+  frame { slot { pause | settings } }
 }
 
-layout pause in menu {
+layout pause {
   text "Paused"
 }
 
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
@@ -19,7 +19,7 @@ layout hud {
 }
 
 scene start
-  [[open hud]] [[open pause]] One.
+  [[open hud]] [[open menu to pause]] One.
   ${line} Two.
   Three.
 end

@@ -2,9 +2,8 @@ import { Reference } from "@impower/sparkdown/src/compiler/documents";
 import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { referenceBindings } from "../annotations/referenceBindings";
-import { resolveDivertPath } from "../annotations/resolveDivertPath";
-import { resolveSymbolId } from "../annotations/resolveSymbolId";
-import { walkReferences } from "./getReferences";
+import { referenceIds } from "../annotations/referenceIds";
+import { walkReferences } from "../annotations/walkReferences";
 
 export interface ScriptReference {
   from: string;
@@ -31,21 +30,7 @@ export const getScriptReferences = (
   program: SparkProgram | undefined,
 ): ScriptReference[] => {
   const uris = [...workspace.uris()];
-  const resolvedIds = (reference: Reference, scopePath: string) =>
-    (reference.symbolIds ?? [])
-      .map((id) => {
-        const resolved = resolveSymbolId(
-          id,
-          reference,
-          scopePath,
-          program,
-          workspace.compilerConfig,
-        );
-        return resolved && reference.usage === "divert"
-          ? resolveDivertPath(resolved, scopePath)
-          : resolved;
-      })
-      .filter((id): id is string => !!id);
+  const idsOf = referenceIds(workspace, program);
 
   const bindingAt = referenceBindings(workspace);
   const isBound = (uri: string, from: number, reference: Reference) =>
@@ -72,7 +57,7 @@ export const getScriptReferences = (
   for (const uri of uris) {
     const own = new Set<string>();
     ownIn.set(uri, own);
-    walkReferences(workspace, uri, (r, scopePath) => {
+    walkReferences(workspace, uri, (r, flowPath) => {
       const reference = r.value!.type;
       if (
         !DECLARED_BY_SCRIPT.has(reference.declaration) ||
@@ -81,7 +66,7 @@ export const getScriptReferences = (
       ) {
         return;
       }
-      for (const id of resolvedIds(reference, scopePath)) {
+      for (const id of idsOf(reference.symbolIds, reference, flowPath)) {
         own.add(id);
         const declarers = declaredIn.get(id) ?? [];
         if (!declarers.includes(uri)) {
@@ -95,12 +80,12 @@ export const getScriptReferences = (
   const seen = new Set<string>();
   for (const uri of uris) {
     const own = ownIn.get(uri)!;
-    walkReferences(workspace, uri, (r, scopePath) => {
+    walkReferences(workspace, uri, (r, flowPath) => {
       const reference = r.value!.type;
       if (reference.declaration && !isTypeUse(uri, reference, r.from)) {
         return;
       }
-      const ids = resolvedIds(reference, scopePath);
+      const ids = idsOf(reference.symbolIds, reference, flowPath);
       if (ids.some((id) => own.has(id))) {
         return;
       }
