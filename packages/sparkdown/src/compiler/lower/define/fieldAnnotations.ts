@@ -1,9 +1,10 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { blockLevel, levelOpenAnnotations, propertyBlock } from "../../syntax/definitionAnnotations";
 import { defineMemberContent, propertyAnnotation } from "../../syntax/defineSyntax";
+import type { DefineFields } from "./configDefineReading";
 import type { ConfigField } from "./configDefineEval";
 
-const OPEN_MARK = "...";
+export type FieldLevel = Pick<DefineFields, "fields"> & { openKeys?: DefineFields["openKeys"] };
 
 export interface FieldAnnotations {
   ofFields: ReadonlyMap<ConfigField, SyntaxNode>;
@@ -25,11 +26,11 @@ function levelIn(tree: Tree, field: ConfigField): SyntaxNode | null {
   return block && blockLevel(block);
 }
 
-export function fieldAnnotations(define: SyntaxNode, fields: readonly ConfigField[], tree: Tree, written: string): FieldAnnotations {
+export function fieldAnnotations(define: SyntaxNode, level: FieldLevel, tree: Tree): FieldAnnotations {
   const ofFields = new Map<ConfigField, SyntaxNode>();
   const ofLevels = new Map<readonly ConfigField[], SyntaxNode>();
-  const isOpen = written.includes(OPEN_MARK);
-  const readLevel = (fields: readonly ConfigField[], node: SyntaxNode | null): void => {
+  const readLevel = ({ fields, openKeys }: FieldLevel, nodeOf: () => SyntaxNode | null): void => {
+    const node = openKeys ? nodeOf() : null;
     const [open] = node ? levelOpenAnnotations(node) : [];
     if (open) ofLevels.set(fields, open);
     for (const field of fields) {
@@ -37,9 +38,9 @@ export function fieldAnnotations(define: SyntaxNode, fields: readonly ConfigFiel
       const property = field.kind === "field" && field.typeTo !== undefined ? propertyAt(tree, field) : null;
       const annotation = property && propertyAnnotation(property);
       if (annotation) ofFields.set(field, annotation);
-      if (field.value.kind === "table") readLevel(field.value.fields, isOpen ? levelIn(tree, field) : null);
+      if (field.value.kind === "table") readLevel(field.value, () => levelIn(tree, field));
     }
   };
-  readLevel(fields, isOpen ? defineMemberContent(define) : null);
+  readLevel(level, () => defineMemberContent(define));
   return { ofFields, ofLevels };
 }

@@ -12,14 +12,12 @@ import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
 import type { DefinitionLayerByName, DefinitionShape, WrittenNames } from "../../types/definitionTypes";
 import type { LowerContext } from "../context";
 import type { ConfigField, ConfigValue } from "./configDefineEval";
-import { type ConfigDefineReading, type DefineFields, readDefine } from "./configDefineReading";
-import { fieldAnnotations } from "./fieldAnnotations";
+import { type ConfigDefineReading, readDefine } from "./configDefineReading";
+import { type FieldLevel, fieldAnnotations } from "./fieldAnnotations";
 import { KEYFRAMES_KEY } from "./structSource";
 import { ANY_NAMES, WrittenNamesReader } from "./writtenNames";
 
 const POSITIONED_KINDS: ReadonlySet<string> = new Set(["animation", "texteffect"]);
-
-type FieldLevel = Pick<DefineFields, "fields"> & { openKeys?: DefineFields["openKeys"] };
 
 type Declares = NonNullable<DefinitionShape["declares"]>;
 
@@ -30,10 +28,9 @@ interface TypedNames {
 
 const UNTYPED: TypedNames = { ofField: () => undefined, ofLevel: () => undefined };
 
-function typedNames(define: SyntaxNode, fields: readonly ConfigField[], ctx: LowerContext): TypedNames {
-  const written = ctx.read(define.from, define.to);
-  if (!written.includes(":") || !ctx.documentText) return UNTYPED;
-  const { ofFields, ofLevels } = fieldAnnotations(define, fields, treeOf(define), written);
+function typedNames(define: SyntaxNode, level: FieldLevel, ctx: LowerContext): TypedNames {
+  if (!ctx.documentText) return UNTYPED;
+  const { ofFields, ofLevels } = fieldAnnotations(define, level, treeOf(define));
   if (ofFields.size === 0 && ofLevels.size === 0) return UNTYPED;
   const text = ctx.documentText();
   const index = lineIndexFor(text, ctx.luauCache);
@@ -139,7 +136,7 @@ export function definitionLayerOf(
   if (!name) return undefined;
   const level = reading ?? readDefine(define, (from, to) => ctx.read(from, to));
   const methods = reading ? [] : methodNames(define, ctx);
-  const fields = levelShape(kind || name, [], level, kind || amends ? undefined : "own", typedNames(define, level.fields, ctx));
+  const fields = levelShape(kind || name, [], level, kind || amends ? undefined : "own", typedNames(define, level, ctx));
   const shape = mergeShapes(fields, {
     ...(methods.length > 0
       ? { keys: Object.fromEntries(methods.map((method) => [method, { declares: "own" as const }])) }

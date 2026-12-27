@@ -1,6 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
-import { fieldAnnotations } from "../../lower/define/fieldAnnotations";
+import { type FieldLevel, fieldAnnotations } from "../../lower/define/fieldAnnotations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
@@ -78,9 +78,9 @@ const readHeader = (define: SyntaxNode, read: Read): DefinitionHeader => ({
   readsNumbers: configDefineBodyKind(define, read) !== null,
 });
 
-function readAnnotations(define: SyntaxNode, fields: readonly ConfigField[], tree: Tree, text: string, cache: LuauDocumentCache): Pick<DefinitionReading, "annotations" | "openAnnotations"> {
+function readAnnotations(define: SyntaxNode, level: FieldLevel, tree: Tree, text: string, cache: LuauDocumentCache): Pick<DefinitionReading, "annotations" | "openAnnotations"> {
   const typeWritten = (annotation: SyntaxNode): WrittenAnnotation => ({ type: readLuauType(annotation, text, cache.lineIndex(text)), text: annotationText(annotation, text) });
-  const { ofFields, ofLevels } = fieldAnnotations(define, fields, tree, text.slice(define.from, define.to));
+  const { ofFields, ofLevels } = fieldAnnotations(define, level, tree);
   const annotations = new Map([...ofFields].map(([field, annotation]) => [field, typeWritten(annotation)]));
   const openAnnotations: OpenAnnotation[] = [];
   const readLevel = (fields: readonly ConfigField[], level: readonly string[]): void => {
@@ -90,7 +90,7 @@ function readAnnotations(define: SyntaxNode, fields: readonly ConfigField[], tre
       if (field.kind !== "pending" && field.value.kind === "table") readLevel(field.value.fields, [...level, field.kind === "field" ? field.key : ITEM]);
     }
   };
-  if (ofLevels.size > 0) readLevel(fields, []);
+  if (ofLevels.size > 0) readLevel(level.fields, []);
   return { annotations, openAnnotations };
 }
 
@@ -103,8 +103,8 @@ export function definitionReading(define: SyntaxNode, tree: Tree, text: string, 
   let reading = read.get(key) ?? before.get(key);
   if (!reading) {
     const read: Read = (from, to) => text.slice(from, to);
-    const { fields } = readDefine(define, read);
-    reading = { ...readHeader(define, read), fields, ...readAnnotations(define, fields, tree, text, cache), from: define.from, line };
+    const level = readDefine(define, read);
+    reading = { ...readHeader(define, read), fields: level.fields, ...readAnnotations(define, level, tree, text, cache), from: define.from, line };
   }
   read.set(key, reading);
   return { ...reading, movedBy: { offset: define.from - reading.from, lines: line - reading.line } };
