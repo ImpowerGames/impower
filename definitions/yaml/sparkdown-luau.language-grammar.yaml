@@ -891,11 +891,11 @@ variables:
   LUAU_LINE_START_NAME_PAST_COMMENT_AHEAD: (?:(?<={{LUAU_METHOD_COLON_LINE_BEHIND}}){{LUAU_KEYWORD_NOT_HEADER_END}})
   # lookaround: `LuauFunctionBody` and the ends of `LuauVariableAssignment` and `LuauFunctionDefinition` meet the line break at the same position; the lookahead keeps the carriers to the line's end, where they are tried first.
   LUAU_CARRIER_LINE_END: (?={{WS}}*$)
-  # lookaround: the carrier takes the target's line end, or a comment that runs past it, only right after the target's name (`\G`); after an annotation or a value the assignment ends at the line's end. Only the begin's own line shows that nothing but comments follows the name.
+  # lookaround: `LuauComment` begins at the same comment when code follows it on the line, and `LuauAssignmentOperation` or `LuauTypeAnnotationOperation` reads that code, so `LuauTargetLineBreak`, tried first, takes only comments that reach the line's end. `\G` keeps it to the target's name: after an annotation or a value, the end of `LuauVariableAssignment` takes the line's end.
   LUAU_TARGET_LINE_BREAK_START: \G(?={{LUAU_COMMENTS_TO_LINE_END}})
   # lookaround: as `LUAU_TARGET_LINE_BREAK_START` says.
   LUAU_LINE_END_PAST_TARGET_NAME: (?!\G)$
-  # lookaround: a comment after a parameter list, or after another comment, that closes on a later line belongs to the carrier, since only a scope can hold across the lines that a header came before it. The lookbehind leaves the first comment before the name or the list to the definition.
+  # lookaround: `LuauComment` begins at the same comment. `LuauFunctionHeaderLineBreak` takes one that closes on a later line, since only a scope can hold across the lines that a header came before it, and leaves one that closes on its line to `LuauComment`. The lookbehind leaves to `LuauComment` the first comment before the name (`LuauFunctionDeclarationName`) or the list (`LuauFunctionParameters`).
   LUAU_HEADER_LINE_BREAK_START: (?:{{LUAU_CARRIER_LINE_END}}|(?<=[)\]]{{WS}}*)(?={{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_UNCLOSED_BLOCK_COMMENT_START}}))
   # lookaround: past a comment that closed on this line, the carrier ends before code, which the rules around it read. `LuauCarriedBlockComment` ends before its closing brackets when code directly follows them.
   LUAU_PAST_CARRIED_COMMENT: (?=\])|(?<=\]=*\]{{WS}}*)(?!{{LUAU_COMMENTS_TO_LINE_END}})
