@@ -1,22 +1,14 @@
 import { type Synth } from "../../..";
 import { type Create } from "../../../core/types/Create";
-import { type Schema } from "../../../core/types/Schema";
+import { type Schema, type SchemaLimits } from "../../../core/types/Schema";
 import { A } from "../constants/A";
+import { OSCILLATOR_TYPES } from "../constants/OSCILLATOR_TYPES";
 
-export const schema_synth: Create<Schema<Synth>> = () => ({
+export const schema_synth: Create<Schema<Synth> & SchemaLimits> = () => ({
   $type: "synth",
   $name: "$schema",
-  shape: [
-    "sine",
-    "triangle",
-    "sawtooth",
-    "tangent",
-    "square",
-    "jitter",
-    "whitenoise",
-    "brownnoise",
-    "pinknoise",
-  ],
+  $limits: "all",
+  shape: OSCILLATOR_TYPES,
   phase: [0.01, -1, 1],
   volume: [0.01, 0, 1],
   envelope: {
@@ -58,17 +50,7 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
         tone: [1, 0, 16],
         level: [0.01, 0, 1],
         phase: [0.01, -1, 1],
-        shape: [
-          "sine",
-          "triangle",
-          "sawtooth",
-          "tangent",
-          "square",
-          "jitter",
-          "brownnoise",
-          "pinknoise",
-          "whitenoise",
-        ],
+        shape: OSCILLATOR_TYPES,
       },
     ],
   },
@@ -77,28 +59,28 @@ export const schema_synth: Create<Schema<Synth>> = () => ({
     rate_ramp: [0.01, -1, 1],
     strength: [0.01, 0, 1],
     strength_ramp: [0.01, -1, 1],
-    shape: ["sine", "triangle", "sawtooth", "tangent", "square", "whitenoise"],
+    shape: OSCILLATOR_TYPES,
   },
   tremolo: {
     rate: [1, 0, 36],
     rate_ramp: [0.01, -1, 1],
     strength: [0.01, 0, 1],
     strength_ramp: [0.01, -1, 1],
-    shape: ["sine", "triangle", "sawtooth", "tangent", "square", "whitenoise"],
+    shape: OSCILLATOR_TYPES,
   },
   ring: {
     rate: [1, 20, 6420],
     rate_ramp: [0.01, -1, 1],
     strength: [0.01, 0, 1],
     strength_ramp: [0.01, -1, 1],
-    shape: ["sine", "triangle", "sawtooth", "tangent", "square", "whitenoise"],
+    shape: OSCILLATOR_TYPES,
   },
   wahwah: {
     rate: [1, 0, 25],
     rate_ramp: [0.01, -1, 1],
     strength: [0.01, 0, 1],
     strength_ramp: [0.01, -1, 1],
-    shape: ["sine", "triangle", "sawtooth", "tangent", "square", "whitenoise"],
+    shape: OSCILLATOR_TYPES,
   },
   distortion: {
     edge: [0.01, 0, 1],

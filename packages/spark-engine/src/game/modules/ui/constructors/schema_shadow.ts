@@ -1,10 +1,11 @@
 import { Shadow } from "../../..";
 import { Create } from "../../../core/types/Create";
-import { Schema } from "../../../core/types/Schema";
+import { Schema, SchemaLimits } from "../../../core/types/Schema";
 
-export const schema_shadow: Create<Schema<Shadow>> = () => ({
+export const schema_shadow: Create<Schema<Shadow> & SchemaLimits> = () => ({
   $type: "shadow",
   $name: "$schema",
+  $limits: ["layers.opacity"],
   layers: [
     {
       x: [1, 0, 10],
