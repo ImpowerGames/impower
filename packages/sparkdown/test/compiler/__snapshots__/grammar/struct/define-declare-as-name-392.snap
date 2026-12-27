@@ -175,10 +175,14 @@ sparkdown [0..197]
  │   │       │   │   │   │   └─ LuauFunctionParameters_end [101..102]
  │   │       │   │   │   │       └─ LuauFunctionParameters_end_c1 [101..102]
  │   │       │   │   │   │           └─ PunctuationParenClose [101..102]: ")"
- │   │       │   │   │   └─ LuauFunctionBody [102..118]
- │   │       │   │   │       ├─ LuauFunctionBody_begin 102
- │   │       │   │   │       ├─ LuauFunctionBody_content [102..118]
- │   │       │   │   │       │   ├─ Newline [102..103]: "\n"
+ │   │       │   │   │   ├─ LuauFunctionHeaderLineBreak [102..103]
+ │   │       │   │   │   │   ├─ LuauFunctionHeaderLineBreak_begin 102
+ │   │       │   │   │   │   ├─ LuauFunctionHeaderLineBreak_content [102..103]
+ │   │       │   │   │   │   │   └─ Newline [102..103]: "\n"
+ │   │       │   │   │   │   └─ LuauFunctionHeaderLineBreak_end 103
+ │   │       │   │   │   └─ LuauFunctionBody [103..118]
+ │   │       │   │   │       ├─ LuauFunctionBody_begin 103
+ │   │       │   │   │       ├─ LuauFunctionBody_content [103..118]
  │   │       │   │   │       │   ├─ LuauReturnStatement [103..117]
  │   │       │   │   │       │   │   ├─ LuauReturnStatement_begin [103..114]
  │   │       │   │   │       │   │   │   ├─ LuauReturnStatement_begin_c1 [103..107]
@@ -234,10 +238,14 @@ sparkdown [0..197]
  │   │   │   └─ LuauFunctionParameters_end [145..146]
  │   │   │       └─ LuauFunctionParameters_end_c1 [145..146]
  │   │   │           └─ PunctuationParenClose [145..146]: ")"
- │   │   └─ LuauFunctionBody [146..193]
- │   │       ├─ LuauFunctionBody_begin 146
- │   │       ├─ LuauFunctionBody_content [146..193]
- │   │       │   ├─ Newline [146..147]: "\n"
+ │   │   ├─ LuauFunctionHeaderLineBreak [146..147]
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_begin 146
+ │   │   │   ├─ LuauFunctionHeaderLineBreak_content [146..147]
+ │   │   │   │   └─ Newline [146..147]: "\n"
+ │   │   │   └─ LuauFunctionHeaderLineBreak_end 147
+ │   │   └─ LuauFunctionBody [147..193]
+ │   │       ├─ LuauFunctionBody_begin 147
+ │   │       ├─ LuauFunctionBody_content [147..193]
  │   │       │   ├─ LuauVariableDefinition [147..166]
  │   │       │   │   ├─ LuauVariableDefinition_begin [147..155]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c1 [147..149]
