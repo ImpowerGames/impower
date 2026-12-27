@@ -2359,6 +2359,19 @@ function mergeIntoRootTable(
 
 const PROPERTY_LISTS = ["__storeProps", "__readProps", "__writeProps"] as const;
 
+function setGivenProperties(story: any, inst: ObjectValue, given: unknown): void {
+  if (!isPlainTable(given as AbstractValue) || isStdLibMarker(given)) return;
+  const table = given as ObjectValue;
+  const chain = defineChain(table);
+  for (const level of chain) readMetatable(story, level);
+  if (chain.some(isDefineTable)) return;
+  readTable(story, table);
+  const isPropertyList = (key: string) => PROPERTY_LISTS.some((list) => list === key);
+  for (const [key, value] of table.value!) {
+    if (!isPropertyList(key) && !(value instanceof NullValue)) inst.value!.set(key, value);
+  }
+}
+
 function keepPropertyLists(table: ObjectValue, target: ObjectValue): void {
   for (const key of PROPERTY_LISTS) {
     const names = new Set<string>();
@@ -4134,9 +4147,10 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
           inst,
           ...(args.slice(1) as AbstractValue[]),
         ]);
-        break;
+        return inst;
       }
     }
+    setGivenProperties(story, inst, args[1]);
     return inst;
   },
   "__def": (story, [tableArg, nameArg, kindArg, parentArg]) => {

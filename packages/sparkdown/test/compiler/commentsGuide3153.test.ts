@@ -83,7 +83,6 @@ const EXAMPLES: { teaches: string; holds: string; shown: string[]; declared?: Re
     declared: {
       layout: { ticket_office: { box: { text: "Tickets" } } },
       component: { coin_badge: { text: "1" } },
-      screen: { pause_menu: { text: "Paused" } },
     },
   },
 ];

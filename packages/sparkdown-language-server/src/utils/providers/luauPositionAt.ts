@@ -1,7 +1,8 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { COMMENT, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, statementsFrom, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
+import { COMMENT, endKeywordOf, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
+import { flowBlocksAround } from "../syntax/flowBlocksAround";
 import { STREAM_BODIES } from "./addPropHelp";
 import { insideString, NAME_BEFORE, stringPartNodeAt } from "./defineValueAt";
 import { LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";
@@ -292,21 +293,7 @@ const surroundingBlockIsOpen = (tree: Tree, offset: number, read: Read): boolean
     return !end || !read(end.from, end.to).trim().startsWith("end");
   };
   if (stack.some((node) => STORY_CLOSED_BY_END_NODE.test(node.name) && unclosed(node.node))) return true;
-  let open = 0;
-  let passed = false;
-  for (const node of statementsFrom(tree, 0)) {
-    if (node.name === "Scene") {
-      if (passed) break;
-      open = 1;
-    } else if (node.name === "Branch") {
-      open += 1;
-    } else if (node.name === "LuauEndKeyword") {
-      open = Math.max(0, open - 1);
-    }
-    passed ||= node.to >= offset;
-    if (passed && open === 0) return false;
-  }
-  return open > 0;
+  return flowBlocksAround(tree.resolveInner(offset, -1)).some((block) => !endKeywordOf(block));
 };
 
 const closingKeywords = (blocks: LuauBlock[], surroundingIsOpen: () => boolean): string[] => {

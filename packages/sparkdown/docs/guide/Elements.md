@@ -2,7 +2,7 @@
 
 Some built-in elements are the parts of a page: lists, tables, headings, quotations, foldouts. A journal, an inventory or a help screen is quicker to build from them than from plain containers, because each one already looks like what it is, and a screen reader announces it as what it is.
 
-In the editor, typing in a `layout`, `component` or `screen` body offers every built-in element, and hovering over one describes it.
+In the editor, typing in a `layout` or `component` body offers every built-in element, and hovering over one describes it.
 
 ---
 

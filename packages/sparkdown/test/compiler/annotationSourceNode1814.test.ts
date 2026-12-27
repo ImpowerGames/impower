@@ -9,6 +9,7 @@ import type { SparkdownAnnotators } from "../../src/compiler/documents/Sparkdown
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../../src/compiler/validators/contracts";
+import { expectEditCompilesAsCold } from "../program/coldParity";
 
 const URI = "inmemory:///main.sd";
 
@@ -463,6 +464,8 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     const incremental = open(script);
     const text = replace(incremental, script, find, insert);
     expect(snapshot(incremental)).toEqual(snapshot(open(text)));
+    const from = script.indexOf(find);
+    expectEditCompilesAsCold(script, from, from + find.length, insert);
   });
 
   it("goes with its node when the last of several changes in one update deletes the line", () => {
@@ -551,6 +554,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     } as never);
     expect(diagnosticsOf(compiler)).toEqual(diagnosticsOf(compilerFor(IMAGE_SCENE.replace(find, insert))));
     expect(diagnosticsOf(compiler)).toEqual([]);
+    expect(expectEditCompilesAsCold(IMAGE_SCENE, from, from + find.length, insert).chunks).not.toBeNull();
   });
 
   it.each([1, 2, 3, 4, 5, 6])("matches a cold annotation over edits that delete or replace lines and spans of lines (seed %i)", (seed) => {
