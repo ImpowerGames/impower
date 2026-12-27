@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
+import { CLEAR_VALUE, onlyOnStream, STREAM_PROP_VALUES } from "../../src/compiler/syntax/entryTemplates";
 
 const URI = "file:///main.sd";
 
@@ -191,6 +192,14 @@ layout hud {
     expect(compile("row #gap={}").messages).toEqual([
       "This prop's braces hold no expression; write its value between `{` and `}`.",
     ]);
+  });
+
+  test.each(["{}", "{ }", "{\n  }"])("empty braces %j are one mistake with one message", (braces) => {
+    const empty = "This prop's braces hold no expression; write its value between `{` and `}`.";
+    expect(compile(`image #image=${braces}`).messages).toEqual([empty]);
+    expect(compile(`row #clear=${braces}`).messages).toEqual([CLEAR_VALUE]);
+    expect(compile(`stream #advance=${braces}`).messages).toEqual([STREAM_PROP_VALUES.advance]);
+    expect(compile(`row #advance=${braces}`).messages).toEqual([onlyOnStream("advance")]);
   });
 });
 

@@ -6,9 +6,11 @@ import {
   STYLE_IMAGE_SLICE_HOSTS,
   STYLE_PICTURE_HOSTS,
 } from "../../documents/stylePictureProp";
+import { sparkleAttributeName } from "../../syntax/braceBlocks";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { SPARKLE_EVENTS } from "../../syntax/sparkleEvents";
+import { STREAM_CHECKED_PROPS } from "../../syntax/streamProps";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 
@@ -50,6 +52,19 @@ const LUAU_SPARKLE_PROP_ATTRIBUTES: ReadonlySet<string> = nodeNameSet([
   "LuauSparklePropParenAttribute",
 ]);
 const STYLE_ATTRIBUTE: ReadonlySet<string> = new Set(["StyleAttribute"]);
+const PROP_CLOSURE: ReadonlySet<string> = nodeNameSet(["LuauSparklePropClosure"]);
+
+function hasOwnValueCheck(closure: NodeView): boolean {
+  let attribute = closure.parent;
+  while (attribute && !LUAU_SPARKLE_PROP_ATTRIBUTES.has(attribute.name)) attribute = attribute.parent;
+  const name = attribute && sparkleAttributeName(attribute);
+  return !!name && STREAM_CHECKED_PROPS.has(name.text().trim());
+}
+
+function isEmptyClosure(node: NodeView): boolean {
+  const closure = firstDescendant(node, PROP_CLOSURE);
+  return !!closure && !propClosureHoldsExpression(closure);
+}
 
 function elementBeforeOnLine(name: NodeView): NodeView | null {
   let element: NodeView | null = name.parent;
@@ -88,7 +103,7 @@ function checkPropClosure(node: NodeView): Outcome[] {
       ),
     ];
   }
-  if (!propClosureHoldsExpression(node)) {
+  if (!propClosureHoldsExpression(node) && !hasOwnValueCheck(node)) {
     return [
       validationDiagnostic(
         "This prop's braces hold no expression; write its value between `{` and `}`.",
@@ -117,7 +132,7 @@ function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
   }
   if (STYLE_PICTURE_HOSTS.has(node.name)) {
     for (const prop of readStylePictureProps(node, documentOrStatementReader(node, place))) {
-      if (prop.property === "image" && prop.bound) {
+      if (prop.property === "image" && prop.bound && !isEmptyClosure(node)) {
         outcomes.push(
           validationDiagnostic("`image` takes a written picture, not a bound value.", prop.bound.from, prop.bound.to, DiagnosticSeverity.Warning),
         );
