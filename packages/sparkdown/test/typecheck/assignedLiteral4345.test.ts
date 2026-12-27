@@ -49,10 +49,24 @@ describe.each(MODES)("a wrong value in a function given to a property typed any 
     ["an item of a list that may be nil", "{ number }? = nil", '{ "low" }'],
     ["a field that one of two tables has", '{ kind: "a", x: number } | { kind: "b", y: number } = { kind = "a", x = 1 }', '{ kind = "a", x = "low" }'],
     ["a field of one part of a table type", "{ x: number } & { y: number } = { x = 1, y = 2 }", '{ x = "low", y = 1 }'],
+    ["a field that both parts of a table type have", "{ x: number } & { x: number, y: number } = { x = 1, y = 2 }", '{ x = "low", y = 1 }'],
     ["a field of a table in a table", "{ at: { x: number }? } = {}", '{ at = { x = "low" } }'],
   ])("%s", async (_name, declared, value) => {
     const text = `${header}store o: ${declared}\n${greet("greet: any = function()", `o = ${value}`, "return o")}${SCENE}`;
     expect(await reports(text)).toEqual([LOW]);
+  });
+
+  test.each([
+    ["a field that two tagged tables have", '{ kind: "a", x: number } | { kind: "b", x: number } = { kind = "a", x = 1 }', '{ kind = "a", x = "low" }', LOW],
+    ["a field that two tables have", "{ x: number } | { x: number, y: string } = { x = 1 }", '{ x = "low" }', LOW],
+    ["a field that two tables give the same written type", "{ x: number? } | { x: number?, y: string } = { x = 1 }", '{ x = "low" }', wrong('"low"', "number?", "string")],
+    ["an item of a list beside a table with names", "{ [string]: boolean } | { number } = {}", '{ "low" }', LOW],
+    ["a field of a table that both parts of a table type have", "{ at: { x: number } } & { at: { x: number }, y: number } = { at = { x = 1 }, y = 2 }", '{ at = { x = "low" }, y = 1 }', LOW],
+  ])("%s, beside Luau's warning on the whole table", async (_name, declared, value, expected) => {
+    const text = `${header}store o: ${declared}\n${greet("greet: any = function()", `o = ${value}`, "return o")}${SCENE}`;
+    const found = await reports(text);
+    expect(found).toContain(expected);
+    expect(found).not.toContain(unreachable('"low"'));
   });
 
   test.each([
