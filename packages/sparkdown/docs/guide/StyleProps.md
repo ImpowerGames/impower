@@ -331,14 +331,14 @@ Pausing the game holds a motion where it is. The editor preview on a line, a ste
 ```sparkdown
 store alarm = false
 
-define style.calm {
+define style.quiet {
   opacity = 1
   transition_duration = "0.3s"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
 
-define style.alert {
+define style.loud {
   opacity = 1
   transition_duration = "0.3s"
   (@initial) { opacity = 0 }
@@ -348,9 +348,9 @@ define style.alert {
 layout status {
   sign #swap=wait {
     if alarm then
-      alert { text "Alarm" }
+      loud { text "Alarm" }
     else
-      calm { text "All quiet" }
+      quiet { text "All quiet" }
     end
   }
 }

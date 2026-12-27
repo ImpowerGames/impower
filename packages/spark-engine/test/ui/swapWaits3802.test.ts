@@ -181,7 +181,7 @@ describe("what arrives in an element with `#swap=wait` waits for what leaves it 
     });
 
     test(`${place.name}: a click while the new one comes in finishes it`, async () => {
-      const { h, leaving, arriving, coordinator } = await start(place);
+      const { h, arriving, coordinator } = await start(place);
       await finish(h, "hide");
       expect(looks(h.messages)).toContainEqual([arriving, "show"]);
       h.reset();

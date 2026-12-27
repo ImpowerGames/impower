@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { asScript, guideChapters, guideExamples } from "./guideExamples";
 import { ENGINE_PROPS, isReservedAttribute } from "../../src/compiler/syntax/styleConstants";
 
 const URI = "file:///main.sd";
@@ -123,4 +124,19 @@ describe("what `#swap` takes and where it applies (I-3802)", () => {
       `#swap=wait | ${PLACE}`,
     ]);
   });
+});
+
+test("every sample in the guide that writes `#swap` compiles without a message (I-3802)", () => {
+  const samples = guideChapters()
+    .flatMap(guideExamples)
+    .filter(({ code }) => code.includes("#swap"));
+  expect(samples.map(({ chapter }) => chapter)).toEqual(["Layouts.md", "Streams.md", "StyleProps.md"]);
+  for (const { chapter, line, code } of samples) {
+    const script = asScript(code);
+    expect(reports(script.includes("scene start") ? script : `${script}
+scene start
+  Hello.
+end
+`), `${chapter}:${line}`).toEqual([]);
+  }
 });

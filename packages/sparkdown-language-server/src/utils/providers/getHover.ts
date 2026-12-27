@@ -39,7 +39,6 @@ import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
 import { getStreamPropHover } from "./streamPropHelp";
 import { getSwapPropHover } from "./swapPropHelp";
-import { getSwapPropHover } from "./swapPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
 import { getCustomPropertyHover } from "./customPropertyHelp";

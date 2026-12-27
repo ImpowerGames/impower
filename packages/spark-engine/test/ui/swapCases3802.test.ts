@@ -19,6 +19,7 @@ import {
   written,
   wire,
 } from "./harness/swapStage";
+import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const caption = { text: { caption: letters("Out.") } };
@@ -393,5 +394,90 @@ layout main {
     await finish(h, "hide");
     expect(looks(h.messages)).toContainEqual([badge, "show"]);
     expect(written(h.messages, "said")).toHaveLength(1);
+  });
+});
+
+describe("the built-in text box with `#swap=wait` around its `slot` (#3802)", () => {
+  const FADE = `opacity = 1
+  transition = "opacity 0.3s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }`;
+
+  const story = (swap: string) => `define character.MARA {
+  name = "MARA"
+}
+
+define image.sky {
+  src = "https://example.com/sky.png"
+}
+
+override style.action {
+  ${FADE}
+}
+
+override style.dialogue {
+  ${FADE}
+}
+
+replace layout textbox {
+  textbox ${swap} {
+    slot { dialogue | action }
+  }
+}
+
+scene start
+  They walk on.
+  [[show backdrop sky]] MARA: Hello there.
+  They rest.
+end
+`;
+
+  const speaks = async (swap: string) => {
+    const h = createHarness(story(swap), 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      holdWords: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.start();
+    await flushMicrotasks(80);
+    h.releaseWords();
+    await typed(h);
+    await settle(h);
+    const root = (name: string) => (h.game.module.ui as any)._mountedLayouts.named(name)[0]?.element.id as string;
+    const narration = root("action");
+    h.reset();
+    await clickToContinue(h);
+    await flushMicrotasks(80);
+    return { h, narration, speech: root("dialogue") };
+  };
+
+  const pictured = (batch: any) => wire([batch]).some((m: any) => m.method === "ui/write-image" && m.params.target === "backdrop" && m.params.instructions.length > 0);
+
+  test("narration leaves first, and speech then arrives with its words, while the rest of the line starts at once", async () => {
+    const { h, narration, speech } = await speaks("#swap=wait");
+    const [first] = lineBatches(h);
+    expect(looks([first])).toContainEqual([narration, "hide"]);
+    expect(looks(h.messages)).not.toContainEqual([speech, "show"]);
+    expect(pictured(first)).toBe(true);
+    expect(written(h.messages, "dialogue")).toEqual([]);
+    h.reset();
+    await finish(h, "hide");
+    expect(destroyed(h.messages)).toEqual([narration]);
+    expect(looks(h.messages)).toContainEqual([speech, "show"]);
+    expect(written(h.messages, "dialogue")).toHaveLength(1);
+    await settle(h);
+    expect(atRest(h)).toEqual([]);
+  });
+
+  test("without the prop both play in the line's first batch", async () => {
+    const { h, narration, speech } = await speaks("");
+    expect(looks([lineBatches(h)[0]])).toEqual(expect.arrayContaining([[narration, "hide"], [speech, "show"]]));
   });
 });
