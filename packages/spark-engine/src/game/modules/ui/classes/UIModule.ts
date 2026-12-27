@@ -108,6 +108,7 @@ import type { MessageWire } from "../compose/ComposePort";
 import type { BeatWait, CompositionKind } from "../compose/Composition";
 import type { ContentKind } from "../compose/Presence";
 import { PresenceTimeline } from "../compose/PresenceTimeline";
+import { RedrawSweep } from "../compose/RedrawSweep";
 import { ScreenStanding } from "../compose/ScreenStanding";
 import { SettledPictures } from "../compose/SettledPictures";
 import { ShowingClaims } from "../compose/ShowingClaims";
@@ -121,6 +122,7 @@ import { ImageChannel } from "../channels/ImageChannel";
 import { LoadedContent } from "../channels/LoadedContent";
 import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
 import { HeldRooms } from "../channels/HeldRooms";
+import { ReplayMounts } from "../channels/ReplayMounts";
 import { SavedContent } from "../channels/SavedContent";
 import { StreamChannel } from "../channels/StreamChannel";
 import { StreamEntryViews } from "../channels/StreamEntryViews";
@@ -135,10 +137,7 @@ import type { AnimateElementsMessageMap } from "./messages/AnimateElementsMessag
 import {
   type BatchElementsMessageMap,
 } from "./messages/BatchElementsMessage";
-import {
-  BeginReconcileMessage,
-  type BeginReconcileMessageMap,
-} from "./messages/BeginReconcileMessage";
+import type { BeginReconcileMessageMap } from "./messages/BeginReconcileMessage";
 import type { CreateElementMessageMap } from "./messages/CreateElementMessage";
 import type { DestroyElementMessageMap } from "./messages/DestroyElementMessage";
 import type { MoveElementMessageMap } from "./messages/MoveElementMessage";
@@ -168,10 +167,7 @@ import {
   type SkipCutsceneMessageMap,
 } from "./messages/SkipCutsceneMessage";
 import type { EndLeaveMessageMap } from "./messages/EndLeaveMessage";
-import {
-  SweepReconcileMessage,
-  type SweepReconcileMessageMap,
-} from "./messages/SweepReconcileMessage";
+import type { SweepReconcileMessageMap } from "./messages/SweepReconcileMessage";
 import type { UnobserveElementMessageMap } from "./messages/UnobserveElementMessage";
 import type { UpdateElementMessageMap } from "./messages/UpdateElementMessage";
 import type { PictureFraming, WriteImageMessageMap } from "./messages/WriteImageMessage";
@@ -237,10 +233,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected readonly _mountedLayouts = new MountedLayouts();
 
   protected _reactive = false;
-
-  protected _reconcileLayouts = false;
-
-  protected _sweptBeforePlay = false;
 
   readonly pictures = new PictureResolver({
     context: () => this.context,
@@ -361,33 +353,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.bindings.refs.releaseAll();
   }
 
-  protected _returnMounts?: () => void;
-
   override onReplay(): void {
     this.scopes.release();
     this.streamSettings.forgetRefused();
     this.clears.reset();
-    this._returnMounts = this.setMountsAside();
+    this.replayMounts.setAside();
   }
 
   override onReplayEnd(): void {
     this.scopes.release();
     this.clears.settle();
-    this._returnMounts?.();
-    this._returnMounts = undefined;
-  }
-
-  protected setMountsAside(): () => void {
-    const returnLayouts = this._mountedLayouts.setAside();
-    const returnStreams = this.streams.setMountsAside();
-    const returnCasts = this.casts.setMountsAside();
-    return () => {
-      for (const { element } of returnLayouts()) {
-        this.reconciler.endRegionsWithin(element);
-      }
-      returnStreams();
-      returnCasts();
-    };
+    this.replayMounts.putBack();
   }
 
   override onPreview() {
@@ -424,48 +400,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.image;
   }
 
-  protected reconcileRoutedLayouts(): void {
-    if (!this._reconcileLayouts) {
-      return;
-    }
-    this._reconcileLayouts = false;
-    const edits = this.elementTree.screenEdits;
-    const stale = this.navigator.strays();
-    const missing = this.navigator.unmounted();
-    if (missing.length > 0) {
-      const epoch = this._game.connection.epoch;
-      const presentation = this._presentation;
-      const mounted = this.navigator.restore(missing);
-      this.composeWait(
-        mounted.then(async () => {
-          if (!this.superseded(epoch) && this.isCurrentPresentation(presentation)) {
-            await Promise.all(this.restorer.restoreRouted());
-          }
-        }),
-      );
-    }
-    void this.navigator.closeShowings(stale, { instant: true, routed: true });
-    this.elementTree.screenEdits = edits;
-  }
-
   sweepBeforePlay() {
-    this.sweepReconcile();
-    this._sweptBeforePlay = true;
+    this.sweep.sweepBeforePlay();
   }
 
-  async finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
-    if ((epoch !== undefined && this.superseded(epoch)) || this.composer.kind !== "display") {
-      return;
-    }
-    this.reconcileRoutedLayouts();
-    const standing = this.screenStanding.screen();
-    this._sweptBeforePlay = true;
-    if (!holdForFirstBeat) {
-      this.composer.noteStanding(standing);
-      await this.endCompose({ sweep: true });
-      return;
-    }
-    this.composer.hold(standing);
+  finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
+    return this.sweep.finishConnect(epoch, holdForFirstBeat);
   }
 
   get holdingConnect(): boolean {
@@ -477,22 +417,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   sweepReconcile() {
-    const swept = this._sweptBeforePlay;
-    this._sweptBeforePlay = false;
-    this.reconcileRoutedLayouts();
-    const standing = this.screenStanding.screen();
-    if (this.composer.composing) {
-      this.composer.noteStanding(standing);
-      if (!swept) {
-        void this.endCompose({ sweep: true });
-      }
-      return;
-    }
-    this.composer.flush();
-    if (!swept) {
-      this.emit(SweepReconcileMessage.type.notification({}));
-    }
-    this.screenStanding.stand(standing);
+    this.sweep.sweepReconcile();
   }
 
   losesOwnContent(held?: Record<ContentKind, Set<Element>>): boolean {
@@ -525,12 +450,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (previewing != null && previewing !== false) {
       this.beginCompose("display");
     }
-    this._reconcileLayouts = true;
     const unwritten = this.unwrittenTargets.forRedisplay();
     this.unwrittenTargets.noteEmpty(unwritten);
     this.composer.flush();
-    this._sweptBeforePlay = false;
-    this.emit(BeginReconcileMessage.type.notification({ content: true }));
+    this.sweep.begin(true);
     this.heldRooms.rewriteNext();
     this.bindings.takeChanges();
     this.timeline.forgetContents();
@@ -548,14 +471,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.composer.forgetSent();
     this.timeline.forget();
     this.screenStanding.forget();
-    this._reconcileLayouts = false;
     this.styleImages.connected();
     this.stateStore.revertPassing();
     this.screenBuild.begin();
     this.beginCompose("display");
     this.composer.flush();
-    this._sweptBeforePlay = false;
-    this.emit(BeginReconcileMessage.type.notification({}));
+    this.sweep.begin(false);
     this.timeline.dropRetired();
     this.navigator.dropUnsettled("superseded");
     const epoch = this._game.connection.epoch;
@@ -602,7 +523,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         remounted = true;
       };
       for (const { path, auto } of this.openLayouts() ?? []) {
-        const restored = auto && this._reconcileLayouts ? undefined : this.navigator.mountRestored(path, mount);
+        const restored = auto && this.sweep.routed ? undefined : this.navigator.mountRestored(path, mount);
         if (restored && !(await restored)) {
           return;
         }
@@ -2261,6 +2182,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       casts: this.casts,
     },
     { simulating: () => Boolean(this.context?.system?.simulating) },
+  );
+
+  protected readonly sweep: RedrawSweep = new RedrawSweep(
+    {
+      tree: this.elementTree,
+      composer: this.composer,
+      navigator: this.navigator,
+      standing: this.screenStanding,
+      restorer: this.restorer,
+    },
+    {
+      epoch: () => this._game.connection.epoch,
+      presentation: () => this._presentation,
+      composeWait: (work) => this.composeWait(work),
+      emit: (message) => void this.emit(message),
+    },
+  );
+
+  protected readonly replayMounts: ReplayMounts = new ReplayMounts(
+    this._mountedLayouts,
+    this.reconciler,
+    this.streams,
+    this.casts,
   );
 
   override onReceiveNotification(msg: NotificationMessage): void {
