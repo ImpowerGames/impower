@@ -101,3 +101,12 @@ define style.menu.row:hover > .title, button[kind="big"]:not(.off) {
   ["choice[state=on] > text"] = { color = "red" }
   if a and (b or not c) then
   -- a comment
+  (@not(@is(tray, #variant=right), -my)) { (@nth_child(-n + 3 of .my_el --b)) { opacity = 0.5 } }
+  (@media (min-width: \+x) and ("y")) { (@supports selector(a > b) and (display: grid)) { a = 1 } }
+define style.card { (@container style(--shape:fn(@has(> icon)))) { a = 1 } (@scope(.a) to (.b)) { b = 1 } }
+define style.tray { (@click="a b" > @last:first-child) { c = 1 } (@showing(hud) + @theme(dark) ~ #x={y}) { d = 1 } }
+*b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n:: {x {y}}.
+    + *b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n:: [*b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::] *b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::
+  queue | *b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n:: | -> load -- c end
+  A .. cycle|*b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::|x .. z
+store s = @`*b _u_ ^c^ b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::`

@@ -10,6 +10,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PARTS = path.join(HERE, "compare-readings");
 const ROOT = path.resolve(HERE, "../..");
 const PROCESSES = 8;
+const PROCESS_BYTES = 1.5 * 2 ** 30;
 const BATCH = 24;
 const FORMATTER = "packages/sparkdown-language-server/test/formatter/";
 
@@ -86,7 +87,9 @@ const compareAll = (scripts, bundles) => {
       worker.on("error", reject);
       worker.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`a reading process exited with ${code}`))));
     });
-  return Promise.all(Array.from({ length: Math.min(PROCESSES, os.availableParallelism()) }, run)).then(() => totals);
+  const fitting = Math.max(1, Math.floor(os.freemem() / PROCESS_BYTES));
+  const length = Math.min(PROCESSES, os.availableParallelism(), fitting);
+  return Promise.all(Array.from({ length }, run)).then(() => totals);
 };
 
 const report = (title, entries) => {
