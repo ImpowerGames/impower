@@ -15,7 +15,7 @@ import { isWithin, type ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
 import type { Presented } from "../types/Presented";
 import type { StreamEntry, StreamState } from "../types/StreamState";
-import type { LineClock } from "../utils/lineClock";
+import { entryClock, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import type { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { StreamAt } from "../utils/streamTemplate";
@@ -778,7 +778,7 @@ export class StreamChannel {
     for (const reveal of [...this._reveals.values(), this._presented]) {
       if (reveal?.time === from) {
         reveal.time = clock.line;
-        reveal.clock = clock;
+        reveal.clock = entryClock(clock);
         reveal.lag = this._port.storyLag();
       }
     }

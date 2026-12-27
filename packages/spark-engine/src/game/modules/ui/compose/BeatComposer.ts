@@ -26,7 +26,7 @@ import type { LineLabels, UIStateStore } from "../state/UIStateStore";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import { openingOnly } from "../utils/lineClock";
-import { LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
+import { leavingIds, LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import type { SettledPictures } from "./SettledPictures";
@@ -417,6 +417,7 @@ export class BeatComposer {
     this._showingSent = undefined;
     this._lineSent = undefined;
     this._left.forget();
+    this._words.forget();
   }
 
   joinBeat(): void {
@@ -661,7 +662,7 @@ export class BeatComposer {
       this.flush(lineMarks && !defersLine, true);
       this._compose = undefined;
     }
-    c.messages.unshift(...this._left.take(c.messages));
+    c.messages.unshift(...this._left.take(c.messages, new Set([...this._port.removedIds(), ...leavingIds(c.beat?.motions ?? [])])));
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
     const ask = holder && this._words.askWith(c, holder);

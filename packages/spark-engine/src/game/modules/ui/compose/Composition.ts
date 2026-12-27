@@ -9,6 +9,7 @@ import type { LineStart } from "../utils/togetherMotions";
 export interface WordsAsked {
   writes: readonly IMessage[];
   answer: Promise<WordStarts | undefined>;
+  entry?: boolean;
 }
 
 export interface BeatWait {

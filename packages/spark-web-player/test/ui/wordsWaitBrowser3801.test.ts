@@ -303,9 +303,28 @@ define style.action {
   ])("text whose element %s starts when it has its size", async (_, extra) => {
     const played = await play({ layouts: ARRIVES, extra, line: SHORT, box: STANDS }, { ms: 1200, latency: 60 });
     const told = tell(played);
-    const waited = played.seen[typedAt(played)]!.at - played.seen[changed(played)]!.at;
-    expect(waited, told).toBeGreaterThan(380);
-    expect(waited, told).toBeLessThan(470);
+    const typed = played.seen[typedAt(played)]!.at;
+    expect(typed - played.seen[changed(played) - 1]!.at, told).toBeGreaterThan(380);
+    expect(typed - played.seen[changed(played)]!.at, told).toBeLessThan(470);
+  }, 120_000);
+
+  const ROWS = (content: string) => LAYOUTS.replace("dialogue #clear { text }", `dialogue #clear { text }
+    ${content}`);
+  const HELP = `define style.help {
+  position = "static"
+  font_size = "16px"
+  white_space = "pre-line"
+}`;
+
+  test.each([
+    ["a text that names a variable", 'help { text "{detail}" }', 'store detail = ""', '& detail = "Row 1\\nRow 2\\nRow 3\\nRow 4"'],
+    ["a part that comes with a condition", 'if helping then\n      help { text "Row 1\\nRow 2\\nRow 3\\nRow 4" }\n    end', "store helping = false", "& helping = true"],
+  ])("text beside %s that makes its box grow starts when the box has its size", async (_, content, stored, sets) => {
+    const played = await play({ layouts: ROWS(content), extra: `${stored}\n\n${HELP}`, line: `${sets}\n  SAM: ${SHORT}` }, { latency: 60 });
+    const told = tell(played);
+    expect(played.seen[resizedAt(played)]!.at - played.seen[changed(played)]!.at, told).toBeGreaterThan(200);
+    expect(typedAt(played) - resizedAt(played), told).toBeGreaterThanOrEqual(0);
+    expect(typedAt(played) - resizedAt(played), told).toBeLessThanOrEqual(2);
   }, 120_000);
 
   test("text beside a picture in its own box that makes the box grow starts when the box has its size", async () => {

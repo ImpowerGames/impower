@@ -165,8 +165,17 @@ describe("what a line's text waits for (I-3801)", () => {
 });
 
 describe("a text of one letter (I-3801)", () => {
+  test("that continues the line before it waits for its box", async () => {
+    const source = SOURCE({ typewriter: "letter_pause = 0.03", lines: "SAM: Hello.. >\n..!" });
+    const story = await started(source);
+    await nextLine(story);
+    expect((coordinator(story.h)._instructions?.text?.dialogue ?? []).map(({ text }: { text: string }) => text).join("")).toBe("Hello!");
+    expect(asked(story.h).map((text) => text.waits)).toEqual(["resize"]);
+  });
+
   test.each([
     ["that types", "letter_pause = 0.03", ["resize"]],
+    ["that types", 'letter_pause = 0.03, start_after = "later"', ["resize"]],
     ["that types", 'letter_pause = 0.03, start_after = "nothing"', []],
     ["that types", 'letter_pause = 0.03, start_after = "motion"', ["motion"]],
     ["that shows at once", "letter_pause = 0", []],
@@ -518,6 +527,54 @@ layout phone {
     expect(imageTimes(h)[0]).toBeGreaterThanOrEqual(notes()[0]!);
   });
 
+  test.each([
+    ["motion", 'letter_pause = 0.02, start_after = "motion"', false],
+    ["resize", "letter_pause = 0.02", true],
+  ])("leaves a text outside the stream at its own start, where the entry waits for %s", async (waits, typewriter, resizes) => {
+    const source = THREAD(typewriter, resizes)
+      .replace("SAM: Two.", "(write note Opening.) SAM: Two. (write note Closing.)")
+      .replace("layout phone {", `define typewriter.note {
+  letter_pause = 0.02
+}
+
+define style.panel {
+  transition = "layout 300ms"
+}
+
+layout phone {
+  panel { note { text } }`);
+    const story = await ready(source, undefined, true, true);
+    const { h, clock } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 400 && !shown(story).startsWith("Two."); i += 1) {
+      h.releaseLayout();
+      h.releasePresence();
+      h.releaseWords();
+      await step(story, 10);
+    }
+    await until(story, () => h.heldWords().length > 0);
+    const opening = clock.now + BEAT_LEAD_MS + 100;
+    h.releaseWords({ resize: 100 });
+    await flushMicrotasks(20);
+    await step(story, 500);
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    expect(asked(h).map((text) => text.waits)).toEqual([waits]);
+    const words = clock.now + BEAT_LEAD_MS + 300;
+    h.releaseWords({ [waits]: 300 });
+    await flushMicrotasks(20);
+    const note = wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-text" && m.params.target === "note" && !m.params.held && m.params.instructions.length > 0)
+      .at(-1).params;
+    expect(note.time).toBe(opening);
+    expect(note.instructions[0].after ?? 0).toBe(0);
+    const closing = note.instructions.find((event: any) => event.reached);
+    expect(note.time + closing.after * 1000).toBeGreaterThan(words);
+    expect(note.time + closing.after * 1000).toBeLessThan(words + 1_000);
+    expect(h.startedTexts().filter(({ text }) => text.startsWith("Two.")).map(({ at }) => at)).toEqual([words]);
+  });
+
   test("that shows all at once does not let the line move on before the entry has shown", async () => {
     const story = await sliding("letter_pause = 0");
     await step(story, 700);
@@ -691,6 +748,42 @@ end
     expect(line()).toBe("Picked.");
     expect(written(/^note$/).at(-1)).toBe("Remember this");
     expect(written(/said-1$/).at(-1)).toBe("Two words.");
+  });
+});
+
+describe("a choice made while the words of its line wait, whose next line clears their place (I-3801)", () => {
+  test("never shows them while that place fades out", async () => {
+    const source = SOURCE({
+      box: "layout 2s",
+      lines: "SAM: One.\nchoose\n  SAM: Never shown.\n  + Yes\n    They walk away.\nend\nSAM: After.",
+    })
+      .replace("dialogue #clear { text }\n  }", "dialogue #clear { text }\n    action #clear { text }\n  }\n  choice.0 #clear { text }")
+      .replace("override typewriter", `define style.dialogue {
+  opacity = 1
+  transition = "opacity 0.5s"
+  (@hide) { opacity = 0 }
+}
+
+override typewriter`);
+    const story = await ready(source, undefined, false, true);
+    const { h } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 40 && !coordinator(h)?._finishedExecution; i += 1) {
+      h.releaseWords();
+      h.releasePresence();
+      await step(story);
+    }
+    h.game.clickedToContinue();
+    await flushMicrotasks(20);
+    await step(story, 0);
+    expect(h.heldWords()).toHaveLength(1);
+    h.reset();
+    await h.game.onReceive(EventMessage.type.notification({ type: "keydown", key: "1" } as never));
+    await step(story, 16);
+    const hidden = wire(h.messages).filter((m: any) => m?.method === "ui/presence").flatMap((m: any) => m.params.effects).filter(({ presence }: any) => presence === "hide");
+    expect(hidden.some(({ element }: any) => h.game.module.ui.findIds("dialogue").includes(element))).toBe(true);
+    expect(instantWrites(h, "dialogue")).toEqual([]);
   });
 });
 

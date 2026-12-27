@@ -226,6 +226,9 @@ describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
     await flushMicrotasks(40);
     expect(motions(h).slice(1)).toEqual([{ element: three, presence: "show" }]);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
+    expect(typedTexts(h, "three")).toEqual([]);
+    expect(h.releaseWords()).toBe(1);
+    await flushMicrotasks(40);
     expect(typedTexts(h, "three")).toHaveLength(1);
 
     h.releasePresence();

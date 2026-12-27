@@ -121,6 +121,12 @@ export class BatchPage {
     return this.styled ? this.host.overlay.ownerDocument : this.inert();
   }
 
+  protected writeContent(el: HTMLElement, { content, breakpoints }: Pick<CreateElementParams, "content" | "breakpoints">): void {
+    if (content && (this.lettered || el.tagName === "STYLE")) {
+      this.host.writeContent?.(el, content, breakpoints);
+    }
+  }
+
   apply(op: IMessage): void {
     const note = op as NotificationMessage;
     if (BeginReconcileMessage.type.isNotification(note)) {
@@ -374,9 +380,7 @@ export class BatchPage {
         el.className = params.name || "";
         const written = params.attributes ? Object.keys(params.attributes) : [];
         if (this.styled) {
-          if (rawType === "style" && params.content) {
-            this.host.writeContent?.(el, params.content, params.breakpoints);
-          }
+          this.writeContent(el, params);
           el.style.cssText = "";
           if (params.style) {
             this.host.updateStyle?.(el, params.style);
@@ -447,9 +451,7 @@ export class BatchPage {
         return;
       }
       if (this.styled) {
-        if (msg.params.content !== undefined && el.tagName === "STYLE") {
-          this.host.writeContent?.(el, msg.params.content, msg.params.breakpoints);
-        }
+        this.writeContent(el, msg.params);
         if (msg.params.attributes !== undefined) {
           if (msg.params.attributes) {
             this.host.applyAttributes?.(el, safeStyledAttrs(msg.params.attributes));

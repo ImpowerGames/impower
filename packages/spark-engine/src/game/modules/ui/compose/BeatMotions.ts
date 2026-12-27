@@ -10,7 +10,7 @@ import { WriteImageMessage, type WriteImageParams } from "../classes/messages/Wr
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ElementTree } from "../tree/ElementTree";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
-import { placeAfterWords, placeText, type LineClock } from "../utils/lineClock";
+import { entryClock, latestStarts, placeAfterWords, placeText, startsLate, type LineClock } from "../utils/lineClock";
 import { begin, endingAlone, leavesInTurn, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
 import type { BeatMotionComposer, BeatMotionPort } from "./BeatMotionPort";
 import type { BeatWait } from "./Composition";
@@ -271,7 +271,7 @@ export class BeatMotions {
   protected startWords(beat: BeatWait, clock: LineClock): void {
     beat.started = true;
     this._lineClock = { time: beat.time, words: clock.words };
-    if (clock.line !== beat.time || Math.max(clock.resize ?? 0, clock.motion ?? 0) > clock.line) {
+    if (clock.line !== beat.time || startsLate(clock)) {
       this._port.retimeWords(beat.time, clock);
     }
     beat.resolve(clock.words);
@@ -463,15 +463,13 @@ export class BeatMotions {
       return;
     }
     await turned;
-    let late: number | undefined;
     if (beat.entersInTurn) {
       await entered;
       if (this._beat !== beat || beat.started) {
         this.releaseExits(beat);
         return;
       }
-      late = this.leadTime();
-      this._composer.askEntered(beat, this.replayTime(beat)!, late);
+      this._composer.askEntered(beat, this.replayTime(beat)!, this.leadTime());
     }
     const { asks } = beat;
     let answers: (WordStarts | undefined)[];
@@ -483,20 +481,25 @@ export class BeatMotions {
       return;
     }
     const typing = new Set(asks.flatMap(({ writes }, i) => (answers[i] ? writes : [])));
-    if (asks.length === 0 || beat.held.some((message) => this._composer.waitingText(message) && !typing.has(message))) {
-      late = this.leadTime();
-    }
-    this.releaseHeld(beat, this.clockFrom(beat, answers, late), typing);
+    this.releaseHeld(beat, this.clockFrom(beat, answers, this.leadTime()), typing);
   }
 
-  protected clockFrom(beat: BeatWait, answers: readonly (WordStarts | undefined)[], late?: number): LineClock {
+  protected clockFrom(beat: BeatWait, answers: readonly (WordStarts | undefined)[], late: number): LineClock {
     const line = Math.max(this.replayTime(beat)!, ...answers.flatMap((answer) => answer?.line ?? []));
-    const latest = (wait: "resize" | "motion") => {
-      const starts = [late, ...answers.map((answer) => answer?.[wait])].filter((start) => start !== undefined);
-      return starts.length > 0 ? { [wait]: Math.max(...starts) } : {};
+    const answered = (byEntry: boolean) => answers.filter((_, i) => Boolean(beat.asks[i]!.entry) === byEntry);
+    const opens = answered(false);
+    const starts = opens.length === 0 && beat.entersInTurn ? {} : latestStarts(opens, late);
+    const entry = beat.entersInTurn ? latestStarts(answered(true), late) : undefined;
+    return {
+      ...starts,
+      ...(entry ? { entry } : {}),
+      line,
+      words: Math.max(line + beat.hold, ...Object.values(starts), ...Object.values(entry ?? {})),
     };
-    const starts: Omit<LineClock, "line" | "words"> = { ...latest("resize"), ...latest("motion") };
-    return { ...starts, line, words: Math.max(line + beat.hold, ...Object.values(starts)) };
+  }
+
+  protected entersLater(message: IMessage, beat: BeatWait): boolean {
+    return beat.entersInTurn === true && !beat.asks.some(({ entry, writes }) => !entry && writes.includes(message));
   }
 
   protected releaseHeld(beat: BeatWait, clock: LineClock, typing: ReadonlySet<IMessage> = new Set()): void {
@@ -517,7 +520,7 @@ export class BeatMotions {
     const params: WriteTextParams = request.params;
     const { time, instructions, together } = placeText(
       params.instructions,
-      clock,
+      this.entersLater(message, beat) ? entryClock(clock) : clock,
       this._composer.waitingText(message)?.waits,
       clock.line,
       params.shown,

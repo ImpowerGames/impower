@@ -43,6 +43,10 @@ export class WordWaits {
     return this._texts.get(write)?.text;
   }
 
+  forget(): void {
+    this._animatesSize = false;
+  }
+
   noteSent(message: IMessage): void {
     const request = message as RequestMessage<string, any>;
     this._animatesSize ||=
@@ -61,7 +65,7 @@ export class WordWaits {
     const later = beat.entersInTurn ? held.filter((message) => this.enters(message, beat)) : [];
     const texts = held.filter((message) => !later.includes(message));
     if (c.beat !== beat) {
-      return texts.length > 0 ? this.request(beat, texts, beat.time) : undefined;
+      return texts.length > 0 ? this.request(beat, texts, { line: beat.time }) : undefined;
     }
     beat.turns = beat.motions.some(removesInTurn) && this._port.turnsWords();
     if (texts.some((text) => this.waitsForPage(text))) {
@@ -74,10 +78,10 @@ export class WordWaits {
   askEntered(beat: BeatWait, line: number): RequestMessage | undefined {
     const asked = new Set(beat.asks.flatMap(({ writes }) => writes));
     const texts = beat.held.filter((message) => this._texts.has(message) && !asked.has(message));
-    return texts.some((text) => this.waitsForPage(text)) ? this.request(beat, texts, line) : undefined;
+    return texts.some((text) => this.waitsForPage(text)) ? this.request(beat, texts, { line, entry: true }) : undefined;
   }
 
-  protected request(beat: BeatWait, texts: readonly IMessage[], line?: number): RequestMessage {
+  protected request(beat: BeatWait, texts: readonly IMessage[], { line, entry = false }: { line?: number; entry?: boolean } = {}): RequestMessage {
     const removed = this._port.removedIds();
     const request = StartWordsMessage.type.request({
       texts: texts.map((message) => {
@@ -93,6 +97,7 @@ export class WordWaits {
     beat.asks.push({
       writes: texts,
       answer: this._port.expect<WordStarts>(request).catch(() => undefined),
+      entry,
     });
     return request;
   }

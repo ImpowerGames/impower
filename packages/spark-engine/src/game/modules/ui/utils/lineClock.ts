@@ -3,7 +3,22 @@ import type { WordStarts, WordsWait } from "../classes/messages/StartWordsMessag
 
 export interface LineClock extends WordStarts {
   words: number;
+  entry?: Omit<WordStarts, "line">;
 }
+
+export const entryClock = (clock: LineClock): LineClock => ({ ...clock, ...clock.entry });
+
+export const startsLate = (clock: LineClock): boolean =>
+  [clock, clock.entry].some((starts) => Math.max(starts?.resize ?? 0, starts?.motion ?? 0) > clock.line);
+
+export const latestStarts = (answers: readonly (WordStarts | undefined)[], late: number): Omit<WordStarts, "line"> => {
+  const known = answers.length > 0 ? answers : [undefined];
+  const latest = (wait: WordsWait) => {
+    const starts = known.flatMap((answer) => (answer ? (answer[wait] ?? []) : late));
+    return starts.length > 0 ? { [wait]: Math.max(...starts) } : {};
+  };
+  return { ...latest("resize"), ...latest("motion") };
+};
 
 interface PlannedTimes {
   time: number;

@@ -1,4 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { isStartAfterValue } from "@impower/sparkdown/src/compiler/syntax";
 import { openedName } from "../../ui/utils/openPath";
 import type {
   AudioInstruction,
@@ -39,6 +40,7 @@ interface TimelineState {
   voiced: boolean;
   readonly opening: LineOpening;
   readonly typed: WeakSet<TextInstruction>;
+  readonly shown: WeakSet<TextInstruction>;
   hold: number;
   time: number;
 }
@@ -142,8 +144,9 @@ export class BeatTimelineCompiler {
     const letterPause = typewriter?.letter_pause ?? 0;
     const event: TextInstruction = { control: "show", text: chunk.text! };
     this.placeText(state, event);
-    if (typewriter?.start_after) event.start_after = typewriter.start_after;
-    if (letterPause > 0 && !chunk.shown && chunk.speed > 0) state.typed.add(event);
+    if (isStartAfterValue(typewriter?.start_after)) event.start_after = typewriter.start_after;
+    if (chunk.shown) state.shown.add(event);
+    else if (letterPause > 0 && chunk.speed > 0) state.typed.add(event);
     if (fadeDuration && !chunk.shown) event.over = fadeDuration;
     if (chunk.centered) {
       event.style ??= {};
@@ -163,9 +166,9 @@ export class BeatTimelineCompiler {
     return event;
   }
 
-  protected holdLoneLetters({ result, typed }: TimelineState): void {
+  protected holdLoneLetters({ result, typed, shown }: TimelineState): void {
     for (const events of [...Object.values(result.text ?? {}), ...Object.values(result.writes ?? {})]) {
-      const [first, ...others] = events.filter((event) => event.control === "show" && !event.reached);
+      const [first, ...others] = events.filter((event) => event.control === "show" && !event.reached && !shown.has(event));
       if (first && others.length === 0 && typed.has(first)) {
         first.start_after ??= "resize";
       }
@@ -304,6 +307,7 @@ export class BeatTimelineCompiler {
       voiced: false,
       opening: options?.opening ?? { over: false },
       typed: new WeakSet(),
+      shown: new WeakSet(),
       hold: 0,
       time: options?.delay || 0,
     };

@@ -80,6 +80,8 @@ interface Node {
 
 const idsWithin = ({ id, children }: Node): string[] => [id, ...children.flatMap(idsWithin)];
 
+export const leavingIds = (motions: readonly OwnedMotion[]): string[] => motions.flatMap(({ hides = [] }) => hides.flatMap(idsWithin));
+
 type Retiring = Iterable<{ element: Node; swaps?: boolean }>;
 
 export const removedIn = (retiring: Retiring): Set<string> =>
