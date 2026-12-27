@@ -30,6 +30,7 @@ struct StoryBlock {
     Luau::AstArray<Luau::AstStat*> own;
     Luau::AstArray<Luau::AstStat*> withStory;
     Luau::AstArray<Luau::AstStat*> withReads;
+    std::vector<Luau::AstExprIndexName*> unfinished;
 };
 
 struct ReturnsAny {

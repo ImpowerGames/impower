@@ -2,7 +2,7 @@ import { AstExprGlobal, AstExprSparkdownNew, AstStatExpr, AstTypeReference, visi
 import { armFlowOf } from "../luau/DataFlowGraph";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
-const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : []));
+const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : "member" in statement ? [statement.member] : []));
 
 export interface DefinitionShapes {
   isType(name: string): boolean;

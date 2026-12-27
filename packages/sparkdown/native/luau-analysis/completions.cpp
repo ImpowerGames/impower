@@ -1,6 +1,7 @@
 #include "completions.h"
 #include "AutocompleteCore.h"
 #include "unit-ast.h"
+#include "unit-queries.h"
 #include "Luau/AstQuery.h"
 #include "Luau/Scope.h"
 #include "Luau/StringUtils.h"
@@ -151,6 +152,12 @@ std::vector<AstNode*> ancestryAt(const SourceModule& source, const Cursor& curso
     return ancestry;
 }
 
+ScopePtr sharedScope(const Module& module, const Scope* wanted) {
+    for (const auto& [location, scope] : module.scopes)
+        if (scope.get() == wanted) return scope;
+    return nullptr;
+}
+
 ScopePtr scopeAt(const Module& module, const std::vector<AstNode*>& ancestry, const Cursor& cursor) {
     AstNode* block = nullptr;
     AstNode* parent = nullptr;
@@ -160,8 +167,7 @@ ScopePtr scopeAt(const Module& module, const std::vector<AstNode*>& ancestry, co
     }
     if (!cursor.tokenAfter && block && block->location.end <= cursor.position)
         if (auto open = module.astScopes.find(parent && parent->is<AstStatRepeat>() ? parent : block))
-            for (const auto& [location, scope] : module.scopes)
-                if (scope.get() == *open) return scope;
+            if (auto scope = sharedScope(module, *open)) return scope;
     return findScopeAtPosition(module, cursor.position);
 }
 
@@ -209,8 +215,9 @@ void dropReadingNames(AutocompleteEntryMap& entries, TypeArena& arena) {
 AutocompleteResult completionsAt(const Unit& unit, Frontend& frontend, TypeArena& arena, const Cursor& cursor) {
     Scope* globals = frontend.globals.globalScope.get();
     HiddenNames hidden(unit, globals);
-    auto ancestry = ancestryAt(*unit.source, cursor);
-    auto scope = scopeAt(*unit.module, ancestry, cursor);
+    auto story = storyAncestryAt(unit, cursor.position);
+    auto ancestry = story ? std::move(story->nodes) : ancestryAt(*unit.source, cursor);
+    auto scope = story ? sharedScope(*unit.module, story->scope) : scopeAt(*unit.module, ancestry, cursor);
     auto result = autocomplete_(unit.module, frontend.builtinTypes, &arena, ancestry, globals, scope, cursor.position, nullptr, noStrings);
     dropReadingNames(result.entryMap, arena);
     return result;

@@ -31,7 +31,8 @@ export function readDefinitionReads(
   const readsType = (node: AstNode) => globalsIn(node).some(({ name }) => isType(name));
   for (const [{ root }, statements] of placed) {
     const shown = statements.filter((statement) => "expr" in statement && statement.displayed);
-    const read = readsType(root) || shown.some((statement) => "expr" in statement && readsType(statement.expr)) ? statements : shown;
+    const readsAll = readsType(root) || shown.some((statement) => "expr" in statement && readsType(statement.expr));
+    const read = readsAll ? statements : statements.filter((statement) => "member" in statement || shown.includes(statement));
     if (read.length === 0) continue;
     story.set(root.body.at(-1)!, unitStory(read, text, offsets));
     for (const statement of read) if ("expr" in statement) inFlows.add(statement.expr);

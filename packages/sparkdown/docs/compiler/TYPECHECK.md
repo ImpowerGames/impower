@@ -172,14 +172,31 @@ A unit is sent to the checker when its key changes. A moved unit is not sent, si
 
 A check starts once the compile's answer is posted and the messages already waiting for the worker are handled, so a newer edit or a file removal among them overtakes it. No browser promises an order between a worker's port and any other task, and a port may hand over one message at a time, so the check waits until two tasks pass with no message (`waitingMessages.ts`). A check that a newer one overtakes before it starts sends nothing, one overtaken while its units are sent checks nothing, and one overtaken while it checks publishes nothing. A type query names the version it asks about, and any version but the last one checked is refused, as is every query after a reset or an interruption until the next check.
 
+## Types at a position
+
+`ProgramTypeChecks.typeAt` answers with the type at a position, with the four statuses that [completions](#completions) have. It answers for the smallest name or operation there:
+
+- A local, a parameter, a function's name, a field and an operator have the type of what they stand for. A field of a definition's path (`item.sword.sharpness`) has the type the checker reads for it.
+- A key in a table has its value's type.
+- A name in an annotation has the type it stands for: an alias shows what it holds, and a kind shows its own name.
+- Keywords, brackets and the text of a story line have none.
+
+A story line's braces are read as in the unit that holds them. Text outside every scene, branch, knot and function has no unit, so its braces have no type.
+
+A store without a written type is `any` where a function or a scene above its line reads it, and has its value's type below it. The checker itself reads it so, and a written type (`store gold: number = 5`) is the same in both places.
+
+The language server puts the type above the rest of its hover (`utils/providers/typeHover.ts`), cut at 600 characters. It asks on names, type names and operators, and waits as long as completions do (`COMPLETION_WAIT_MS`); without an answer in that time the hover is what it is without types.
+
 ## Completions
 
 `ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Its status is one of four:
 
 - `ok`: the entries, and what the place takes (a statement, an expression, a type, a property, ...).
-- `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or it is in a `define`, `override` or `replace`, in a type as well as in a value, or no document of the program is type checked.
+- `none`: there is nothing to answer from. The place holds no Luau, such as the text of a story line or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or it is in a `define`, `override` or `replace`, in a type as well as in a value, or no document of the program is type checked.
 - `outdated`: the version asked about is not the current one, its check did not end within the wait (`COMPLETION_WAIT_MS`), or the compile before it failed. The language server's workspace gives this answer without a wait until the first check of the program has ended, so that the list opens at once while a script loads. It does the same while the current text is not checked and the program's last compile and check together took longer than the wait; each check that ends renews that time, except the first, which includes loading the checker. It sends `$/sparkdown/didCheckTypes` when the current text of a document that got this answer is checked, and the web editor then asks once more if the answer was empty, the text and the cursor are the same and no list is open.
 - `unavailable`: the types could not be checked.
+
+The braces of a story line in a scene, a branch or a knot have entries as the code around them has. A member that is not finished there (`{sword.}`, or `{sword.` with no closing brace) is a syntax error, so the expression around it is not checked. The object before the dot is still read, for the list alone (`unfinished` in `luauLintFacts.ts`), and whatever the checker reports on that reading is dropped, so the script has the messages it had without it. An open brace takes the lines below it into its expression until it closes, up to the end of the story text. A `local` among them is not declared meanwhile, but the lines that read it are not reported for it.
 
 The entries hold what the checker knows: the unit's locals, the document's own functions, stores and type aliases with their types, and Luau's globals. A define, a scene and a name of another file are not among them, but the members of a definition are, after a path to it (`item.sword.`) or a local that holds one.
 
@@ -194,7 +211,7 @@ The entries differ from Luau's own at these places:
 
 ### What the editor's list takes from it
 
-The language server builds its list without types first, then asks for the entries and joins the two (`utils/providers/typedCompletions.ts`). It asks in functions, stores, types, marked statements, the conditions of story blocks and `.luau` files. It does not ask in story lines, or in defines, layouts, components, screens and the other forms only Sparkdown has (`SPARKDOWN_ONLY`), where the checker has no answer.
+The language server builds its list without types first, then asks for the entries and joins the two (`utils/providers/typedCompletions.ts`). It asks in functions, stores, types, marked statements, the conditions of story blocks, the braces of story lines and `.luau` files. It does not ask in the text of a story line, or in defines, layouts, components, screens and the other forms only Sparkdown has (`SPARKDOWN_ONLY`), where the checker has no answer.
 
 - Every name offered without types stays, and the checker's entry for it adds its type, its parentheses and its place in the order. There are three exceptions. Where a table's key is written, and the checker knows the keys that fit, the other names are left out. After a `:`, a field that cannot be called is left out. A type function's body leaves out every name it cannot read: those the checker does not list, and those it lists without a type.
 - The order is: what fits the expected type, functions whose result fits it, everything else, deprecated names, and members that the written operator (`.` or `:`) does not suit. It is the first character of an item's `sortText`. A new function for a callback comes just before the keyword `function`.

@@ -1,0 +1,57 @@
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import type { TypeAtResult } from "@impower/sparkdown/src/typecheck/typeQueries";
+import { type SyntaxNode, type Tree } from "@lezer/common";
+import { MarkupContent, MarkupKind, type Hover, type Position } from "vscode-languageserver";
+import { ERROR_TYPE, readableType } from "./typeText";
+
+type Hovered = "name" | "type" | "operator";
+
+const HOVER_TYPE_LENGTH = 600;
+const NODE_PART = /(?:_(?:begin|content|end|c\d+))+$/;
+const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|FunctionParameter|SelfKeyword|StdLib\w+|New(?:Kind|Class)Name)$/;
+const TYPE_NODE = /^LuauTypeName$/;
+const OPERATOR_NODE = /^Luau(?:SparkdownExplicit)?(?:Arithmetic|Compare|Concat|Logical|Unary)Operator$/;
+const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+
+const hoveredAt = (document: SparkdownDocument, tree: Tree, offset: number): Hovered | undefined => {
+  if (!/\S/.test(document.read(offset, offset + 1))) return undefined;
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, 1); node; node = node.parent) {
+    const name = node.name.replace(NODE_PART, "");
+    if (NAME_NODE.test(name)) return "name";
+    if (TYPE_NODE.test(name)) return "type";
+    if (OPERATOR_NODE.test(name)) return "operator";
+    if (name === node.name) return undefined;
+  }
+  return undefined;
+};
+
+const codeBlock = (code: string): string => {
+  const longest = Math.max(2, ...(code.match(/`+/g) ?? []).map(({ length }) => length));
+  const fence = "`".repeat(longest + 1);
+  return `${fence}sparkdown\n${code}\n${fence}`;
+};
+
+const withType = (hover: Hover | null, type: Hover): Hover => {
+  if (!hover) return type;
+  if (!MarkupContent.is(hover.contents) || !MarkupContent.is(type.contents)) return hover;
+  return { ...hover, contents: { kind: MarkupKind.Markdown, value: `${type.contents.value}\n\n---\n\n${hover.contents.value}` } };
+};
+
+export const hoverWithType = async (
+  others: Promise<Hover | null>,
+  document: SparkdownDocument | undefined,
+  tree: Tree | undefined,
+  position: Position,
+  ask: (maxLength: number) => Promise<TypeAtResult>,
+): Promise<Hover | null> => {
+  const hovered = document && tree && hoveredAt(document, tree, document.offsetAt(position));
+  if (!hovered) return others;
+  const [hover, answer] = await Promise.all([others, ask(HOVER_TYPE_LENGTH)]);
+  if (answer.status !== "ok" || answer.type === ERROR_TYPE) return hover;
+  const { range } = answer;
+  const type = readableType(answer.type, answer.truncated);
+  const name = document.getText(range);
+  const isNamed = hovered !== "operator" && NAME.test(name);
+  const code = !isNamed ? type : hovered === "name" ? `${name}: ${type}` : type === name ? `type ${name}` : `type ${name} = ${type}`;
+  return withType(hover, { contents: { kind: MarkupKind.Markdown, value: codeBlock(code) }, range });
+};

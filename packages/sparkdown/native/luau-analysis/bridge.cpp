@@ -8,6 +8,7 @@
 #include "completions.h"
 #include "error-kind.h"
 #include "unit-ast.h"
+#include "unit-queries.h"
 #include "units.h"
 #include <emscripten/emscripten.h>
 #include <emscripten/heap.h>
@@ -152,19 +153,7 @@ TypeText typeText(Luau::TypeId type, size_t maxLength) {
     }
     return {std::move(text), truncated};
 }
-std::optional<Luau::TypeId> selectedType(const Luau::Module& module, const Luau::SourceModule& source, Luau::Position position) {
-    if (auto local = Luau::findExprOrLocalAtPosition(source, position).getLocal())
-        for (const auto& [range, scope] : module.scopes)
-            if (auto binding = scope->bindings.find(Luau::Symbol(local)); binding != scope->bindings.end()) return binding->second.typeId;
-    if (auto type = Luau::findTypeAtPosition(module, source, position)) return type;
-    if (auto expression = Luau::findExprAtPosition(source, position))
-        if (auto pack = module.astTypePacks.find(expression))
-            if (auto type = Luau::first(*pack)) return type;
-    if (auto binding = Luau::findBindingAtPosition(module, source, position)) return binding->typeId;
-    return std::nullopt;
-}
-std::string selectedTypeText(const Luau::Module& module, const Luau::SourceModule& source, int line, int column, int maxLength) {
-    auto type = selectedType(module, source, Luau::Position(line, column));
+std::string selectedTypeText(std::optional<Luau::TypeId> type, int maxLength) {
     if (!type) return "{\"status\":\"ok\",\"type\":null}";
     auto [text, truncated] = typeText(*type, size_t(maxLength));
     return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true}" : "false}");
@@ -353,7 +342,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check(const char* name, double seconds
 EMSCRIPTEN_KEEPALIVE const char* analysis_query(const char* name, int line, int column, int maxLength) {
     return guard([&] {
         auto [module, source] = checkedModule(name);
-        return selectedTypeText(*module, *source, line, column, maxLength);
+        Luau::TypeArena arena;
+        return selectedTypeText(SparkdownAnalysis::typeAt(*module, *source, arena, Luau::Position(line, column)), maxLength);
     });
 }
 EMSCRIPTEN_KEEPALIVE const char* analysis_query_completions(const char* name, int line, int column, int maxLength) {
@@ -442,8 +432,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
 }
 EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit(const char* name, int line, int column, int maxLength) {
     return guard([&] {
-        const auto& unit = get().units.checked(name);
-        std::string selected = selectedTypeText(*unit.module, *unit.source, line, column, maxLength);
+        Luau::TypeArena arena;
+        std::string selected = selectedTypeText(SparkdownAnalysis::typeAt(get().units.checked(name), arena, Luau::Position(line, column)), maxLength);
         return SparkdownAnalysis::namesUnfinishedType(selected) ? std::string("{\"status\":\"ok\",\"type\":null}") : selected;
     });
 }

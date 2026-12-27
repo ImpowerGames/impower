@@ -1,11 +1,14 @@
 import { createNodeAnalysisBackend } from "@impower/sparkdown/src/analysis-backend/node-loader";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocumentRegistry, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { ProgramTypeChecks } from "@impower/sparkdown/src/typecheck/ProgramTypeChecks";
 import type { CompletionsAtResult } from "@impower/sparkdown/src/typecheck/typeQueries";
+import type { Tree } from "@lezer/common";
 import { afterAll, vi } from "vitest";
-import { InsertTextFormat, type CompletionItem, type TextEdit } from "vscode-languageserver";
+import { InsertTextFormat, type CompletionItem, type MarkupContent, type TextEdit } from "vscode-languageserver";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
+import { getHover } from "../../src/utils/providers/getHover";
+import { hoverWithType } from "../../src/utils/providers/typeHover";
 import { completionsWithTypes, typedCompletionSiteAt } from "../../src/utils/providers/typedCompletions";
 
 export const SCRIPT = "file:///proj/main.sd";
@@ -41,8 +44,17 @@ export interface TypedList {
   acceptNewFunction(): string;
 }
 
+export interface ShownHover {
+  value: string;
+  marked: string;
+}
+
 export interface TypedDocument {
   text: string;
+  document: SparkdownDocument;
+  tree: Tree;
+  offsetOf(marker: string): number;
+  hover(marker: string): Promise<ShownHover | null>;
   at(marker: string): Promise<TypedList>;
 }
 
@@ -90,9 +102,23 @@ export async function typedDocument(marked: string, uri = SCRIPT, others: Record
     }),
   );
 
-  const at = async (marker: string): Promise<TypedList> => {
+  const offsetOf = (marker: string): number => {
     const offset = markers.get(marker);
     if (offset === undefined) throw new Error(`no cursor marker @${marker} in the source`);
+    return offset;
+  };
+
+  const hover = async (marker: string): Promise<ShownHover | null> => {
+    const position = document.positionAt(offsetOf(marker));
+    const others = getHover(document, tree, documents.annotations(uri), program, undefined, position);
+    const found = await hoverWithType(others, document, tree, position, (maxLength) =>
+      checks!.typeAt({ program: main, textDocument: { uri, version: 1 }, position, maxLength }),
+    );
+    return found && { value: (found.contents as MarkupContent).value, marked: found.range ? document.getText(found.range) : "" };
+  };
+
+  const at = async (marker: string): Promise<TypedList> => {
+    const offset = offsetOf(marker);
     const position = document.positionAt(offset);
     const untyped = getCompletions(document, tree, scripts, program, undefined, position, undefined);
     const site = typedCompletionSiteAt(document, tree, offset);
@@ -144,7 +170,7 @@ export async function typedDocument(marked: string, uri = SCRIPT, others: Record
       },
     };
   };
-  return { text, at };
+  return { text, document, tree, offsetOf, hover, at };
 }
 
 const dedent = (text: string): string => {

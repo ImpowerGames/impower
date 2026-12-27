@@ -23,7 +23,14 @@ const char* const kAnnotationMark = "\x04";
 
 namespace {
 
-constexpr std::uint32_t kFormat = 3;
+constexpr std::uint32_t kFormat = 4;
+
+enum class StoryUse : std::uint32_t {
+    ForDefinitions,
+    ForTypes,
+    ForLists,
+    Count,
+};
 
 enum class Tag : std::uint32_t {
     Absent,
@@ -347,6 +354,7 @@ private:
         if (count == 0) return;
         const AstArray<AstStat*> own = block->body;
         std::vector<AstStat*> all, reads;
+        std::vector<AstExprIndexName*> unfinished;
         std::size_t next = 0;
         auto addOwn = [&](std::size_t end) {
             for (; next < end; ++next) {
@@ -359,11 +367,23 @@ private:
             if (before < next || before > own.size) fail("Invalid unit AST story statement");
             addOwn(before);
             AstExpr* expr = node<AstExpr>();
-            all.push_back(expr ? source->allocator->alloc<AstStatExpr>(expr->location, expr) : forgottenLocals());
-            if (expr && flag()) reads.push_back(all.back());
+            if (!expr) {
+                all.push_back(forgottenLocals());
+                continue;
+            }
+            const StoryUse use = choice<StoryUse>(std::uint32_t(StoryUse::Count));
+            if (use == StoryUse::ForLists) {
+                auto member = expr->as<AstExprIndexName>();
+                if (!member) fail("Invalid unit AST unfinished member");
+                unfinished.push_back(member);
+                expr = member->expr;
+            }
+            AstStat* stat = source->allocator->alloc<AstStatExpr>(expr->location, expr);
+            all.push_back(stat);
+            if (use != StoryUse::ForDefinitions) reads.push_back(stat);
         }
         addOwn(own.size);
-        reading.storyBlocks.push_back({block, own, copy(all), copy(reads)});
+        reading.storyBlocks.push_back({block, own, copy(all), copy(reads), std::move(unfinished)});
     }
 
     AstNode* read() {

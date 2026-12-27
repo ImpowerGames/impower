@@ -1,4 +1,4 @@
-import type { AstExpr } from "../luau/Ast";
+import type { AstExpr, AstExprIndexName } from "../luau/Ast";
 import { Location } from "../luau/Location";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { appendAll, LineIndex } from "./luauLexUtils";
@@ -153,10 +153,15 @@ export interface KeptArm {
   from: number;
 }
 
+export interface DisplayedReading {
+  expr?: AstExpr;
+  unfinished: readonly AstExprIndexName[];
+}
+
 export class LuauDocumentCache {
   definitions: ReadonlyMap<string, KeptDefinition> = new Map();
   arms: ReadonlyMap<string, KeptArm> = new Map();
-  displayed: ReadonlyMap<string, readonly (AstExpr | null)[]> = new Map();
+  displayed: ReadonlyMap<string, readonly DisplayedReading[]> = new Map();
   private lastIndex: LineIndex | undefined;
   private indexEdit: DocumentEdit | undefined;
   private lastAhead: Ahead | undefined;

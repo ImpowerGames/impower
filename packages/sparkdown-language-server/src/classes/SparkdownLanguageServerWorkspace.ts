@@ -240,6 +240,18 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     );
   }
 
+  async typeInTime(uri: string, position: Position, maxLength: number): Promise<TypeAtResult> {
+    const ask = this.askTypes(
+      uri,
+      (target) => this._compilerChannelConnection.sendRequest(TypeAtMessage, { ...target, position, maxLength }),
+      () => this.typesComeInTime(uri),
+    );
+    const answer = await withinLimit(ask, COMPLETION_WAIT_MS).catch((e): undefined => {
+      console.error(e);
+    });
+    return answer ?? { status: "outdated" };
+  }
+
   async completionsAt(uri: string, position: Position, { maxLength }: { maxLength?: number } = {}): Promise<CompletionsAtResult> {
     const answer = await withinLimit(
       this.askTypes(
