@@ -51,7 +51,7 @@ import { parseLoneExpressionOrError } from "./readLuauExpressions";
 
 export { armParts, contentNodes, continuesValue } from "./alternatorParts";
 export { armsBeside, isAlternatorExpr } from "./readAlternatorArms";
-export { lexedAheadAt, LuauDocumentCache } from "./luauDocumentCache";
+export { LuauDocumentCache } from "./luauDocumentCache";
 export { UNSEPARATED_ELEMENTS } from "./readLuauExpressions";
 export {
   LOCAL_BY_NAME,
