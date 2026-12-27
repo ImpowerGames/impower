@@ -159,9 +159,11 @@ end
   }
 
   test("`layout title in menu` is not hidden when opened inside its screen", async () => {
-    const { hiddenIds, parentOf, created } = await run(`screen menu {}
+    const { hiddenIds, parentOf, created } = await run(`layout menu {
+  slot { title }
+}
 
-layout title in menu {
+layout title {
   column {
     text "My Game"
   }
@@ -178,13 +180,13 @@ end
   });
 
   test("`layout title in menu` is not hidden inside the screen's slot", async () => {
-    const { hiddenIds, parentOf, created } = await run(`screen menu {
+    const { hiddenIds, parentOf, created } = await run(`layout menu {
   row {
-    slot
+    slot { title }
   }
 }
 
-layout title in menu {
+layout title {
   column {
     text "My Game"
   }
@@ -201,20 +203,20 @@ end
   });
 
   test("a screen named after a builtin target is not hidden when its layout opens", async () => {
-    const { hiddenIds, parentOf, created } = await run(`screen heading {
+    const { hiddenIds, parentOf, created } = await run(`layout speakername {
   column {
-    slot
+    slot { home }
   }
 }
 
-layout home in heading {
+layout home {
   row {
     text "My Game"
   }
 }
 
 scene start
-  [[open heading to home]]
+  [[open speakername to home]]
   You rummage.
 end
 `);

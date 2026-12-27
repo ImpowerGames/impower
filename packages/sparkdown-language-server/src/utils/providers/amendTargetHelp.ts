@@ -2,7 +2,7 @@ import {
   AMEND_KEYWORDS,
   amendKeywordNode,
   amendRejection,
-  FLOWS,
+  flowBlockHolding,
   getContextEntry,
   isTreeEntry,
   KIND_DEFAULTS,
@@ -11,7 +11,7 @@ import {
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
   quoteScriptString,
-  statementsFrom,
+  statementHolding,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { isChangeMorph, MORPH_EXCLUDED_TIMING } from "@impower/sparkdown/src/compiler/morph";
@@ -21,20 +21,17 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position } from "vscode-languageserver";
+import { kindLayoutText } from "./kindLayoutHelp";
 
 const HEADER = new RegExp(
   String.raw`^[ \t]*(${AMEND_KEYWORDS.join("|")})[ \t]+([\w-]*)(?:([.]|[ \t]+)([\w@-]*))?$`,
 );
 
 const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
-  let depth = 0;
-  for (const node of statementsFrom(tree, 0)) {
-    if (node.from >= lineFrom) break;
-    if (node.to > lineFrom && !node.name.endsWith("Whitespace")) return false;
-    if (FLOWS.has(node.name)) depth += 1;
-    else if (node.name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
-  }
-  return depth === 0;
+  const statement = statementHolding(tree.resolveInner(lineFrom, 1));
+  if (!statement) return true;
+  if (statement.from < lineFrom && !statement.name.endsWith("Whitespace")) return false;
+  return !flowBlockHolding(statement);
 };
 
 const namesOf = (program: SparkProgram | undefined, type: string, trees: boolean): string[] =>
@@ -192,8 +189,9 @@ export const getAmendHover = (
   if (!name || !entry || isTreeEntry(kind || name, entry) !== (keyword !== "") || (mode === "override" ? keyword : !kind)) return null;
   const runtime = getContextEntry(program?.runtimeLines, kind || name, kind ? name : KIND_DEFAULTS);
   const target = keyword ? `${keyword} ${name}` : kind ? `${kind}.${name}` : name;
+  const opens = keyword === "layout" && part.name === "LuauDefineName" ? kindLayoutText(program, name) : undefined;
   const lines = keyword
-    ? [replacedTree(target)]
+    ? [replacedTree(target), ...(opens ? ["", opens] : [])]
     : [amendedDefinition(mode, target, !kind), ...currentValues(target, entry, runtime)];
   return {
     contents: { kind: MarkupKind.Markdown, value: lines.join("\n") },

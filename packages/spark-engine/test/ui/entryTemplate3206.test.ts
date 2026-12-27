@@ -787,10 +787,11 @@ ${FEED}
 
 store people = { "mia" }
 
-screen device {
+layout device {
+  slot { phone }
 }
 
-layout phone in device {
+layout phone {
   for person in people do
     feed(person)
   end
@@ -819,17 +820,18 @@ end
 
 ${FEED}
 
-screen device {
+layout device {
   panel {
     text "Device"
   }
+  slot { home | phone }
 }
 
-layout home in device {
+layout home {
   text "Home"
 }
 
-layout phone in device {
+layout phone {
   feed(count_arg())
 }`;
   const uiMessages = (h: Awaited<ReturnType<typeof begin>>) =>
@@ -838,23 +840,23 @@ layout phone in device {
         ? m.params.messages.flatMap(flat)
         : [m];
     });
-  const frameVisibility = (h: Awaited<ReturnType<typeof begin>>, screen: string) => {
+  const layoutVisibility = (h: Awaited<ReturnType<typeof begin>>, layout: string) => {
     const ui = h.game.module.ui as unknown as {
-      _mountedLayouts: { frame(name: string): { element: { id: string } } | undefined };
+      _mountedLayouts: { get(key: string): { element: { id: string } } | undefined };
     };
-    const frame = ui._mountedLayouts.frame(screen)?.element.id;
+    const root = ui._mountedLayouts.get(layout)?.element.id;
+    expect(root).toBeDefined();
     return uiMessages(h)
-      .filter((m: any) => (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.element === frame)
+      .filter((m: any) => (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.element === root)
       .map((m: any) => (m.params.style && "visibility" in m.params.style ? m.params.style.visibility : undefined))
       .filter((value: unknown) => value !== undefined)
       .at(-1);
   };
 
   test.each([
-    ["nothing else", "[[open phone]]"],
-    ["an open of another layout inside its screen", "[[open device to home]] [[open phone]]"],
-    ["a close of its screen", "[[close device]] [[open phone]]"],
-    ["a close of itself", "[[close phone]] [[open phone]]"],
+    ["nothing else", "[[open device to phone]]"],
+    ["an open of another layout inside its screen", "[[open device to home]] [[open device to phone]]"],
+    ["a close of its screen", "[[close device]] [[open device to phone]]"],
   ])("a layout opened after %s on the same beat is built once and takes the line", async (_, commands) => {
     const h = await begin(`${CHARACTERS}
 ${COUNTED}
@@ -872,8 +874,8 @@ end
       dialogue: mountedLayouts(h).includes("dialogue"),
       entries: phoneEntries(h),
       roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(layout)?phone$/.test(m.params?.name)).length,
-      frame: frameVisibility(h, "device") ?? null,
-    }).toEqual({ phone: true, dialogue: false, entries: [["First line.", false]], roots: 1, frame: null });
+      device: layoutVisibility(h, "device") ?? null,
+    }).toEqual({ phone: true, dialogue: false, entries: [["First line.", false]], roots: 1, device: null });
   });
 
   test("routing a line does not run the arguments of a component in a layout that stays closed", async () => {
@@ -928,7 +930,7 @@ end
     await settle(h);
     const ui = h.game.module.ui;
     const report = vi.spyOn((h.game as any)._runner as Pick<typeof h.game, "reportDiagnostics">, "reportDiagnostics").mockImplementation(() => {});
-    expect(ui.layoutHoldsLine("phone", "dialogue", { speaker: "mia" })).toBe(true);
+    expect(ui.showingHoldsLine("phone", "dialogue", { speaker: "mia" })).toBe(true);
     expect(report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => d.message))).toEqual([]);
   });
 

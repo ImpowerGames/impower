@@ -269,6 +269,7 @@ scene start
 end
 ```
 
+- **Brackets close before the colon:** A colon inside the brackets is part of the parenthetical when no space follows it, so `BUNNY (at 10:30): Hi.` shows `(at 10:30)` beside the name. With a space after it, as in `BUNNY (note: noon): Hi.`, the line is no cue. Write `\:` to keep such a colon in the parenthetical: `BUNNY (note\: noon): Hi.`
 - **Undeclared `text_cue`:** When no layout declares the element `text_cue` names, the cue's parenthetical is typed at the start of the dialogue box, inside the dialogue typewriter's pair, using `text_cue`'s typewriter and without sounding the speaker's voice or moving a portrait's mouth.
 - **Sharing one element with body parentheticals:** When `fallbacks.text` and `fallbacks.text_cue` both name `speakerparen`, a body `(beat)` replaces the cue's `(whispering)` in `speakerparen` when the line's typing reaches it, and each shows one pair of brackets from `typewriter.speakerparen`.
 - **Carried boxes:** A box carried on with `.. > ..` under the same cue does not re-type the cue's parenthetical; a continuation under a cue with a different parenthetical replaces it.
@@ -278,7 +279,7 @@ end
 
 Both the web editor and VS Code assist while writing text directives and typewriter pairs:
 
-- **Element completion:** After `(write ` or `(erase `, the editor offers every element name declared by your project's layouts, screens and components, together with the layout that declares it. Names that belong only to a style class are omitted, and no element list is offered after `\(` or inside a backtick span.
+- **Element completion:** After `(write ` or `(erase `, the editor offers every element name declared by your project's layouts and components, together with the layout that declares it. Names that belong only to a style class are omitted, and no element list is offered after `\(` or inside a backtick span.
 - **Directive and target hover:** Hovering `write` or `erase` explains that the directive adds no click and uses the typewriter named after its target. Hovering a target element name shows the layout that declares it.
 - **Bare and cue parenthetical hover:** Hovering a bare `(text)` shows which `fallbacks.text` target it uses and whether that target is written to a declared element or typed where written. Hovering a speaker cue's `(text)` shows the same for `fallbacks.text_cue`.
 - **Fallback and typewriter field hover:** Hovering `text` or `text_cue` inside `override config.interpreter { fallbacks = { ... } }`, or `prefix` or `suffix` inside a `typewriter` definition, explains what each field sets.

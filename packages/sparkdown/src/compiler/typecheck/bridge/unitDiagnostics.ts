@@ -14,6 +14,16 @@ export interface UndeclaredProperty {
   key: string;
 }
 
+export interface FieldOwner {
+  name: string;
+  path: readonly string[];
+}
+
+export interface MissedField {
+  key: string;
+  owners: readonly FieldOwner[];
+}
+
 export interface TypecheckDiagnostic {
   start: { line: number; character: number };
   end: { line: number; character: number };
@@ -23,6 +33,7 @@ export interface TypecheckDiagnostic {
   displayed?: true;
   definitionValue?: true;
   undeclared?: UndeclaredProperty;
+  missed?: MissedField;
 }
 
 export interface UnitDiagnostic {
@@ -32,13 +43,14 @@ export interface UnitDiagnostic {
   message: string;
   unknownGlobal?: string;
   undeclared?: UndeclaredProperty;
+  missed?: MissedField;
 }
 
 export function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
 }
 
-function failureMessage({ kind, header, reportedIn }: LuauUnit, failure: string): string {
+function failureMessage({ kind, header, reportedIn, failureSubject }: LuauUnit, failure: string): string {
   const unchecked = (what: string, where = "") => `${what} could not be checked, because the type checker failed${where}: ${failure}`;
   switch (kind) {
     case "flow":
@@ -54,7 +66,7 @@ function failureMessage({ kind, header, reportedIn }: LuauUnit, failure: string)
     case "definitionRead":
       return unchecked("The properties read here");
     case "definitionValue":
-      return unchecked("The values in this definition");
+      return unchecked(failureSubject ?? "The values in this definition");
   }
 }
 
@@ -81,16 +93,42 @@ function failurePlace(unit: LuauUnit, index: LineIndex): { from: number; to: num
   return { from: index.starts[line]! + own.begin.column, to: Math.min(lineEnd, ownEnd) };
 }
 
+const writtenTokens = (unit: LuauUnit): Location[] => unit.tokenRanges.map((token) => documentSpan(unit, token));
+
+const reportedTokens = (unit: LuauUnit): Location[] => unit.tokenRanges.filter(({ begin }) => reportsAt(unit, begin)).map((token) => documentSpan(unit, token));
+
+function statementSpans({ root, lines, firstLine = 0 }: LuauUnit): Location[] {
+  const moved = ({ line, column }: Position) => new Position(lines[line - firstLine]!, column);
+  return root.body.map(({ location: { begin, end } }) => new Location(moved(begin), moved(end)));
+}
+
+const overlaps = (spans: readonly Location[], others: readonly Location[]): boolean =>
+  spans.some(({ begin, end }) => others.some((other) => begin.lt(other.end) && end.gt(other.begin)));
+
 export function withoutRepeatedFailures(failures: ReadonlyMap<LuauUnit, string>): ReadonlyMap<LuauUnit, string> {
   const failed = [...failures.keys()];
-  const flows = new Set(failed.flatMap(({ kind, header }) => (kind === "flow" && header ? [header.from] : [])));
-  const functions = failed.flatMap((unit) => (unit.kind === "definitionFunction" ? (unit.reportedIn ?? [unit.root.location]).map((span) => documentSpan(unit, span)) : []));
-  return new Map(
-    [...failures].filter(([unit]) => {
-      if (unit.kind === "definitionRead") return !isWithin(functions, unit.lines[0]!, unit.root.location.begin.column);
-      return (unit.kind !== "definition" && unit.kind !== "definitionFunction") || !unit.header || !flows.has(unit.header.from);
-    }),
-  );
+  const ofKind = (kind: LuauUnit["kind"]) => failed.filter((unit) => unit.kind === kind);
+  const flows = new Set(ofKind("flow").flatMap(({ header }) => (header ? [header.from] : [])));
+  const functions = ofKind("definitionFunction").flatMap(reportedTokens);
+  const inFunctions = new Set(functions.map(({ begin }) => messagePlace(begin)));
+  const reported = [...functions, ...ofKind("definition").flatMap(reportedTokens)];
+  const reads = ofKind("definitionRead").flatMap(statementSpans);
+  const isRepeated = (unit: LuauUnit): boolean => {
+    const isInFailedFlow = unit.header !== undefined && flows.has(unit.header.from);
+    switch (unit.kind) {
+      case "definitionFunction":
+        return isInFailedFlow;
+      case "definition":
+        return isInFailedFlow || writtenTokens(unit).some(({ begin }) => inFunctions.has(messagePlace(begin)));
+      case "definitionRead":
+        return overlaps(statementSpans(unit), reported);
+      case "definitionValue":
+        return overlaps(statementSpans(unit), [...reported, ...reads]);
+      default:
+        return false;
+    }
+  };
+  return new Map([...failures].filter(([unit]) => !isRepeated(unit)));
 }
 
 function beginsInside(bodies: readonly Location[], { line, column }: Pick<Position, "line" | "column">): boolean {
@@ -109,8 +147,7 @@ export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Map<string, TypecheckDiagnostic>();
 
-  add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
-    if (!undeclared && isWithin(unit.armRanges ?? [], begin.line, begin.column)) return;
+  add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared, missed }: UnitDiagnostic): void {
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     const diagnostic: TypecheckDiagnostic = {
@@ -120,6 +157,7 @@ export class DocumentDiagnostics {
       message: unit.messages?.get(messagePlace(begin)) ?? inDocumentLines(unit, message),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
       ...(undeclared === undefined ? {} : { undeclared }),
+      ...(missed === undefined ? {} : { missed }),
     };
     const { start, end: last } = diagnostic;
     const key = `${start.line}:${start.character}-${last.line}:${last.character} ${diagnostic.message}`;

@@ -408,10 +408,10 @@ define style.button {
 });
 
 describe("the root of a layout or a screen", () => {
-  const ROOTS = `screen panel {
-  slot
+  const ROOTS = `layout panel {
+  slot { page }
 }
-layout page in panel {
+layout page {
   text "Page"
 }
 layout notice {
@@ -423,7 +423,7 @@ layout main {
 `;
   const STORY = `scene start
   [[open notice]]
-  [[open page]]
+  [[open panel to page]]
   Hello.
 end
 `;
@@ -432,7 +432,7 @@ end
   test("covers the stage, or fills its slot, with no style of its own", async () => {
     await showing(ROOTS + STORY, DESKTOP, async (page) => {
       await page.evaluate(() => window.styleRanks.until(".page"));
-      const roots = [".main", ".notice", ".panel", ".page", ".screentextbox", ".layoutaction"];
+      const roots = [".main", ".notice", ".panel", ".page", ".layouttextbox", ".layoutaction"];
       for (const selector of roots) {
         const written = await page.evaluate((wanted) => window.styleRanks.inline(wanted), root(selector));
         expect(written, selector).toHaveLength(1);
@@ -440,7 +440,7 @@ end
         expect((await look(page, root(selector))).display, selector).toBe("flex");
       }
       const stage = await look(page, ".main");
-      for (const selector of [".notice", ".panel", ".screentextbox"]) {
+      for (const selector of [".notice", ".panel", ".layouttextbox"]) {
         const seen = await look(page, root(selector));
         expect([seen.position, seen.box], selector).toEqual(["absolute", stage.box]);
       }
@@ -449,12 +449,12 @@ end
   }, 120_000);
 
   test("takes the position and display an author writes", async () => {
-    const placed = ["main", "notice", "page", "panel", "screentextbox"]
+    const placed = ["main", "notice", "page", "panel", "layouttextbox"]
       .map((name) => `define style.${name} {\n  position = "relative"\n  display = "grid"\n}\n`)
       .join("");
     await showing(placed + ROOTS + STORY, DESKTOP, async (page) => {
       await page.evaluate(() => window.styleRanks.until(".page"));
-      for (const selector of [".main", ".notice", ".page", ".panel", ".screentextbox"]) {
+      for (const selector of [".main", ".notice", ".page", ".panel", ".layouttextbox"]) {
         const seen = await look(page, selector);
         expect([seen.position, seen.display], selector).toEqual(["relative", "grid"]);
       }
@@ -481,13 +481,13 @@ end
   }, 120_000);
 
   test("keeps an author's display, or the built-in one, when it enters after another layout leaves", async () => {
-    const swap = (style: string) => `${style}screen panel {
-  slot
+    const swap = (style: string) => `${style}layout panel {
+  slot { first | second }
 }
-layout first in panel {
+layout first {
   text "First"
 }
-layout second in panel {
+layout second {
   text "Second"
 }
 scene start
@@ -558,17 +558,17 @@ describe("a picture an author's style names", () => {
 define image.action_box {
   src = "${PIXEL}"
 }
-screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 define style.box {
@@ -613,14 +613,14 @@ describe("a picture in a layout that enters", () => {
 define image.action_box {
   src = "${PIXEL}"
 }
-screen panel {
+layout panel {
   box { image }
-  slot
+  slot { first | second }
 }
-layout first in panel {
+layout first {
   text "First"
 }
-layout second in panel {
+layout second {
   plate { image }
 }
 ${picture("box")}${picture("plate")}${style}scene start

@@ -14,8 +14,8 @@ import {
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { getSymbolContext } from "../annotations/getSymbolContext";
 import { referenceBindings } from "../annotations/referenceBindings";
-import { resolveDivertPath } from "../annotations/resolveDivertPath";
-import { resolveSymbolId } from "../annotations/resolveSymbolId";
+import { referenceIds } from "../annotations/referenceIds";
+import { walkReferences } from "../annotations/walkReferences";
 import { getSymbol } from "./getSymbol";
 import { getSymbolIds } from "./getSymbolIds";
 
@@ -41,7 +41,7 @@ export interface ReferenceTarget {
   symbolIds: string[] | undefined;
   interdependentIds?: string[] | undefined;
   symbolReference?: Reference | undefined;
-  symbolScopePath?: string | undefined;
+  symbolFlowPath?: readonly string[] | undefined;
   seedUri?: string | undefined;
   symbolFrom?: number | undefined;
 }
@@ -68,7 +68,7 @@ export const collectReferencesForTarget = (
     symbolIds,
     interdependentIds,
     symbolReference,
-    symbolScopePath,
+    symbolFlowPath = [],
     seedUri,
     symbolFrom,
   } = target;
@@ -135,22 +135,11 @@ export const collectReferencesForTarget = (
         : DocumentHighlightKind.Text;
   };
 
-  const resolveTargetIds = (ids: string[] | undefined) =>
-    (ids ?? [])
-      .map((id) =>
-        resolveSymbolId(
-          id,
-          symbolReference,
-          symbolScopePath,
-          program,
-          workspace.compilerConfig,
-        ),
-      )
-      .filter((id): id is string => !!id);
-  const targetIds = resolveTargetIds(symbolIds);
+  const idsOf = referenceIds(workspace, program);
+  const targetIds = idsOf(symbolIds, symbolReference, symbolFlowPath);
   const targetInterdependentIds =
     context.includeInterdependent && !context.excludeUses
-      ? resolveTargetIds(interdependentIds)
+      ? idsOf(interdependentIds, symbolReference, symbolFlowPath)
       : [];
   resolvedSymbolIds.push(...targetIds, ...targetInterdependentIds);
   const bindingAt = referenceBindings(workspace);
@@ -166,7 +155,7 @@ export const collectReferencesForTarget = (
   const addMatchingSymbols = (
     uri: string,
     r: RangeCursor<SparkdownAnnotation<Reference>>,
-    refScopePath: string,
+    refFlowPath: readonly string[],
   ) => {
     const reference = r.value?.type;
     if (!reference || targetPathIsLocal) {
@@ -193,34 +182,20 @@ export const collectReferencesForTarget = (
       }
       return sameBinding;
     };
-    for (const refId of reference.symbolIds ?? []) {
-      const resolvedRefId = resolveSymbolId(
-        refId,
-        reference,
-        refScopePath,
-        program,
-        workspace.compilerConfig,
-      );
-      const fullyResolvedRefId =
-        resolvedRefId && reference.usage === "divert"
-          ? resolveDivertPath(resolvedRefId, refScopePath)
-          : resolvedRefId;
-      if (!fullyResolvedRefId) {
-        continue;
-      }
+    for (const refId of idsOf(reference.symbolIds, reference, refFlowPath)) {
       for (const resolvedSymbolId of targetIds) {
         if (reference.linkable && context.includeLinks && resolvedSymbolId.includes(".")) {
           const [type, name] = resolvedSymbolId.split(".");
           if (type) {
             for (const linkedType of linkedTypes(program, type)) {
-              if (fullyResolvedRefId === linkedType + "." + name) {
+              if (refId === linkedType + "." + name) {
                 add();
               }
             }
           }
         }
         if (
-          fullyResolvedRefId === resolvedSymbolId &&
+          refId === resolvedSymbolId &&
           (context.includeDeclaration || !reference.declaration)
         ) {
           if (resolvedSymbolId === `image.${symbolName}`) {
@@ -241,7 +216,7 @@ export const collectReferencesForTarget = (
         }
       }
       for (const resolvedSymbolId of targetInterdependentIds) {
-        if (fullyResolvedRefId === resolvedSymbolId) {
+        if (refId === resolvedSymbolId) {
           add();
         }
       }
@@ -255,59 +230,12 @@ export const collectReferencesForTarget = (
       : [];
 
   for (const uri of searchUris) {
-    walkReferences(workspace, uri, (r, refScopePath) => {
-      addMatchingSymbols(uri, r, refScopePath);
+    walkReferences(workspace, uri, (r, refFlowPath) => {
+      addMatchingSymbols(uri, r, refFlowPath);
     });
   }
 
   return { references, resolvedSymbolIds };
-};
-
-export const walkReferences = (
-  workspace: Pick<SparkdownLanguageServerWorkspace, "document" | "annotations">,
-  uri: string,
-  visit: (
-    r: RangeCursor<SparkdownAnnotation<Reference>>,
-    scopePath: string,
-  ) => void,
-): void => {
-  const document = workspace.document(uri);
-  const annotations = workspace.annotations(uri);
-  if (!document || !annotations) {
-    return;
-  }
-  let scopePathParts: {
-    kind: "" | "function" | "scene" | "branch" | "knot" | "stitch";
-    name: string;
-  }[] = [];
-  let scopeKind: "" | "function" | "scene" | "branch" | "knot" | "stitch" = "";
-  const r = annotations.references.iter();
-  while (r.value) {
-    if (r.value.type.declaration === "function") {
-      scopePathParts = [];
-      scopeKind = "function";
-    }
-    if (r.value.type.declaration === "scene") {
-      scopePathParts = [];
-      scopeKind = "scene";
-    }
-    if (r.value.type.declaration === "branch") {
-      const prevKind = scopePathParts.at(-1)?.kind || "";
-      if (prevKind === "branch" || prevKind === "stitch") {
-        scopePathParts.pop();
-      }
-      scopeKind = "branch";
-    }
-    visit(r, scopePathParts.map((p) => p.name).join("."));
-    if (
-      r.value.type.declaration === "function" ||
-      r.value.type.declaration === "scene" ||
-      r.value.type.declaration === "branch"
-    ) {
-      scopePathParts.push({ kind: scopeKind, name: document.read(r.from, r.to) });
-    }
-    r.next();
-  }
 };
 
 export const getReferences = (
@@ -352,12 +280,8 @@ export const getReferences = (
     };
   }
 
-  const { scopePath: symbolScopePath, reference: symbolReference } =
-    getSymbolContext(
-      document,
-      workspace.annotations(document.uri).references,
-      symbol.from,
-    );
+  const { flowPath: symbolFlowPath, reference: symbolReference } =
+    getSymbolContext(workspace, document.uri, symbol.from);
 
   return collectReferencesForTarget(
     program,
@@ -367,7 +291,7 @@ export const getReferences = (
       symbolIds,
       interdependentIds,
       symbolReference,
-      symbolScopePath,
+      symbolFlowPath,
       seedUri: document.uri,
       symbolFrom: symbol.from,
     },

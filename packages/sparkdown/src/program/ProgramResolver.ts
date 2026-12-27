@@ -202,24 +202,13 @@ const rootOf = (obj: ParsedObject): ParsedObject => {
   return at;
 };
 
-const flowAt = (story: Story, flow: FlowBase): FlowBase | null => {
-  const names: string[] = [];
-  for (let at: ParsedObject | null = flow; at?.parent; at = at.parent) {
-    if (at instanceof FlowBase) {
-      const name = at.identifier?.name;
-      if (name == null) {
-        return null;
-      }
-      names.unshift(name);
-    }
-  }
-  let found: FlowBase | null = story;
-  for (const name of names) {
-    found = found
-      ? ((Map.prototype.get.call(found.subFlowsByName, name) as FlowBase | undefined) ?? null)
-      : null;
-  }
-  return found;
+const isOwnParameter = (assignment: VariableAssignment): boolean => {
+  const flow = ClosestFlowBase(assignment);
+  return (
+    flow instanceof FlowBase &&
+    flow.isFunction &&
+    !!flow.args?.some((arg) => arg.identifier?.name === assignment.variableName)
+  );
 };
 
 class Unit extends PlacedUnit {
@@ -435,9 +424,7 @@ export class ProgramResolver {
         if (!held || rootOf(held) === story || rootOf(divert) !== story) {
           continue;
         }
-        divert.targetContent = held instanceof FlowBase
-          ? flowAt(story, held)
-          : (divert.target?.ResolveFromContext(divert) ?? null);
+        divert.targetContent = divert.target?.ResolveFromContext(divert) ?? null;
       }
     }
   }
@@ -1291,7 +1278,11 @@ export class ProgramResolver {
             `temp:${context}${UNIT_PLACE}:${openLocals.has(name) ? "open" : "closed"}`,
           );
         } else if (!obj.isPropertyDeclaration) {
-          kinded("vars", name, `bare:${context}${UNIT_PLACE}`);
+          kinded(
+            "vars",
+            name,
+            `bare:${context}${UNIT_PLACE}:${isOwnParameter(obj) ? "parameter" : "free"}`,
+          );
         }
         declared(obj, obj.identifier);
       } else if (obj instanceof ConstantDeclaration) {

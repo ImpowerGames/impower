@@ -74,12 +74,13 @@ describe("layout lifecycle directive validation ([[open/close LAYOUT]])", () => 
   });
 });
 
-const MENU = `screen menu {
+const MENU = `layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 `;
@@ -115,6 +116,7 @@ describe("directive validation of a layout opened inside its screen ([[open SCRE
 
   test("a layout that shows no other layout, named before `to`, is reported", () => {
     expect(diagnosticsFor(MENU + inStart("[[open pause to settings]]"))).toEqual([
+      "`pause` shows inside `menu`: open it by its path, as `[[open menu to pause]]`",
       "`pause` does not list `settings` in its slot",
     ]);
   });
@@ -147,9 +149,9 @@ describe("[[clear LAYOUT]] (#1991)", () => {
   });
 });
 
-describe("[[open]] and [[close]] on a screen (I-2740)", () => {
-  test("[[close textbox]] and [[open textbox]] name the built-in screen and produce no diagnostics", () => {
-    expect(diagnosticsFor(inStart("[[close textbox]]\n  Hidden.\n  [[open textbox]]\n  Shown."))).toEqual([]);
+describe("[[open]] and [[close]] on the text box (I-2740)", () => {
+  test("[[close textbox]] and [[open textbox]] name the built-in text box and produce no diagnostics", () => {
+    expect(diagnosticsFor(inStart("[[close textbox]]\n  Shown by itself.\n  [[open textbox]]\n  Held up."))).toEqual([]);
   });
 
   test("a name that is neither a layout nor a screen still warns", () => {

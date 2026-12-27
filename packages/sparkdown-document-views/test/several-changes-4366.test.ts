@@ -8,6 +8,7 @@ import {
   sparkdownGrammarFor,
   sparkdownLanguageFor,
 } from "@impower/sparkdown/src/compiler/syntax";
+import { parityEditor } from "@impower/sparkdown/test/program/coldParity";
 import { describe, expect, it } from "vitest";
 
 const URI = "file:///main.sd";
@@ -39,6 +40,8 @@ const nodes = (state: EditorState) => {
 const edited = (source: string, changes: { from: number; to?: number; insert: string }[]) => {
   const before = create(source);
   nodes(before);
+  const { chunks } = parityEditor(source).edit(changes.map(({ from, to = from, insert }) => ({ from, to, insert })));
+  expect(chunks).not.toBeNull();
   return before.update({ changes }).state;
 };
 

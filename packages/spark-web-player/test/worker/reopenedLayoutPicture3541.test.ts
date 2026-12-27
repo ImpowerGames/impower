@@ -63,7 +63,7 @@ end
 `;
 
 const SPOKEN = `${PICTURES}
-layout dialogue {
+replace layout dialogue {
   bare {
     image
   }

@@ -5,6 +5,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { eachNodeTouching } from "../../src/compiler/syntax/cstTraversal";
 import { cutIslands } from "../../src/compiler/syntax/storyBlocks";
 import { containsUnreadToken } from "../../src/compiler/syntax/ruleNames";
+import { expectCompilesAsCold, expectEditCompilesAsCold } from "../program/coldParity";
 
 const URI = "inmemory:///main.sd";
 
@@ -47,8 +48,7 @@ function openCompiler(text: string) {
   return compiler;
 }
 
-const diagnosticsOf = (compiler: SparkdownCompiler) =>
-  (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map((d) => JSON.stringify(d)).sort();
+const compile = (compiler: SparkdownCompiler) => compiler.compile({ textDocument: { uri: URI } }).program;
 
 type CursorMove = "enterChild" | "next" | "sibling";
 
@@ -362,7 +362,7 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     let text = ISLANDS;
     const registry = openRegistry(text);
     const compiler = openCompiler(text);
-    diagnosticsOf(compiler);
+    compile(compiler);
     let version = 2;
     for (const [find, insert] of edits) {
       const edit = changeAt(text, find, insert);
@@ -374,7 +374,7 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
       const fresh = openRegistry(text);
       look(fresh, text);
       expect(validations(registry), `annotations after ${label}`).toEqual(validations(fresh));
-      expect(diagnosticsOf(compiler), `diagnostics after ${label}`).toEqual(diagnosticsOf(openCompiler(text)));
+      expectCompilesAsCold(compiler, compile(compiler), text, `after ${label}`);
     }
   };
 
@@ -428,5 +428,79 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     });
     const fresh = validations(openRegistry(source.replace("<HERE>", insert)));
     expect(validations(registry)).toEqual(fresh);
+    const offset = source.indexOf("<HERE>");
+    expectEditCompilesAsCold(source.replace("<HERE>", ""), offset, offset, insert);
+  });
+});
+
+describe("a check that reads past the window of an edit reports what a fresh one does (I-4438)", () => {
+  const NAME_ON_LATER_LINE = "Expected identifier after '.' on the same line";
+  const cases: [label: string, source: string, insert: string, message: string, reported: { before: boolean; after: boolean }][] = [
+    [
+      "a dangling dot whose next word turns into a keyword",
+      "The village waits {count(trust)} and {queue: fi'st|second|third}.\n  - local a = {\n     [[ 0;\n  - Words here.\nend\nif trust > 1 then\nend\n\nfunction answer(n)\n<HERE>  local total = n + 1\n]]    print({\n",
+      "]]",
+      NAME_ON_LATER_LINE,
+      { before: true, after: false },
+    ],
+    [
+      "a dangling dot whose next word turns from a keyword into a name",
+      "ne sta[[rt\n  The (trust)} and ;{queue he said {trust}.\n   \"a\",\n      \"b\" }\n    print(z)\n  end\nend\n\n--[[ a note\n over lines ]]\nlo<HERE>cal\n",
+      "then",
+      NAME_ON_LATER_LINE,
+      { before: false, after: true },
+    ],
+    [
+      "a missing then whose next word leaves a comment opened far above",
+      "<HERE> - local a = --[[{\n      0;\nfunction answer(n)\n  if n > 1 thenfunction(\nend\n",
+      "'",
+      "Expected 'then' when parsing if statement, got 'end'",
+      { before: false, after: true },
+    ],
+    [
+      "a missing then under a keyword glued to an at sign, with a word typed far below",
+      "foo (h(a: number)\n  if@ a$ > 1\n    }-- a\n\n    --[[ }b\n    ]]\n  the1en\n    v = t.\n\n-- c\n\n<HERE>  end)\nend\n",
+      "then",
+      "Expected 'then' when parsing if statement, got '$'",
+      { before: true, after: true },
+    ],
+    [
+      "a number in a function whose braces above gain a character no reading knows",
+      "{<HERE>\"\nfunction({;\nx\n0w)\n",
+      "\\",
+      "Malformed number",
+      { before: true, after: false },
+    ],
+  ];
+
+  it.each(cases)("%s", (_, source, insert, message, reported) => {
+    const registry = openRegistry(source.replace("<HERE>", ""));
+    expect(validations(registry).some((mark) => mark.includes(message))).toBe(reported.before);
+    const at = position(source, source.indexOf("<HERE>"));
+    registry.update({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ range: { start: at, end: at }, text: insert }],
+    });
+    const fresh = validations(openRegistry(source.replace("<HERE>", () => insert)));
+    expect(fresh.some((mark) => mark.includes(message))).toBe(reported.after);
+    expect(validations(registry)).toEqual(fresh);
+    const offset = source.indexOf("<HERE>");
+    expectEditCompilesAsCold(source.replace("<HERE>", ""), offset, offset, insert);
+  });
+
+  it("checks again only the statement whose next word changed", () => {
+    const [, source, insert] = cases[0]!;
+    const walkedIn = (lines: number) => {
+      const long = source.replace("end\nif", `end\n${"The hero waits\n".repeat(lines)}if`);
+      const text = long.replace("<HERE>", "");
+      const registry = openRegistry(text);
+      const { change, text: edited } = changeAt(text, "  local total", `${insert}  local total`);
+      registry.update({ textDocument: { uri: URI, version: 2 }, contentChanges: [change] });
+      const marks = validations(registry);
+      expect(marks).toEqual(validations(openRegistry(edited)));
+      expect(marks.some((mark) => mark.includes(NAME_ON_LATER_LINE))).toBe(false);
+      return registry.validationNodes(URI)!;
+    };
+    expect(walkedIn(400)).toBeLessThanOrEqual(walkedIn(20) + 10);
   });
 });

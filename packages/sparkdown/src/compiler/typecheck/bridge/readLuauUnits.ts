@@ -1,7 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
-import { ALTERNATOR_CANDIDATES, armSeparators } from "../../syntax/alternators";
+import { endKeywordOf, findChildByName, flowBlockHolding, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
+import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
 import { scopeOf } from "../../syntax/declarations";
 import { RUN_WRAPPER_SUFFIX } from "../../syntax/parser";
 import { isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
@@ -58,7 +58,8 @@ interface Flow {
   body: FlowPart[];
   varargs: Vararg[];
   variadic: boolean;
-  end?: SyntaxNodeLike;
+  end: SyntaxNodeLike | null;
+  to: number;
 }
 
 function ref(node: SyntaxNodeLike): TreeNodeRef {
@@ -117,12 +118,6 @@ function unitKey(
   return parts.join("\n");
 }
 
-function armsOfAlternator({ kind, node, location }: Token, index: LineIndex): Location[] {
-  if (kind !== "sparkdown" || !node || !ALTERNATOR_CANDIDATES.has(node.name)) return [];
-  const bar = armSeparators(node as SyntaxNode)[0];
-  return bar ? [new Location(index.position(bar.from), location.end)] : [];
-}
-
 function readUnit(
   kind: LuauAstUnit["kind"],
   tokenizer: LuauTokenizer,
@@ -151,7 +146,7 @@ function readUnit(
   parser.storyFunctions = kind === "flow" ? 2 : kind === "file" ? 0 : 1;
   if (options.isArm) parser.currentFunction().isArm = true;
   parser.eofOnNextLine = options.eofOnNextLine === true;
-  if (options.arms && kind !== "definition" && kind !== "definitionFunction") {
+  if (options.arms) {
     parser.armTokenizer = () => new LuauTokenizer(tokenizer.text, index);
     parser.armReading = options.arms;
   }
@@ -170,7 +165,6 @@ function readUnit(
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
     unit.markRanges = tokens.filter(({ kind, arm }) => kind === "mark" && !arm).map(({ location }) => location);
-    unit.armRanges = tokens.flatMap((token) => (token.arm ? [token.location] : armsOfAlternator(token, index)));
     unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument" && !token.arm).map(({ location }) => location);
   }
   return unit;
@@ -277,40 +271,38 @@ function readParameterReading(header: SyntaxNodeLike, documentText: string, inde
   return { node, whole: false, names: findAll(node, "LuauFunctionParameter"), vararg: dots ? { dots, annotation: undefined, type: "" } : undefined };
 }
 
-function openFlowHeader(
-  node: SyntaxNodeLike,
-  open: Flow[],
-  flows: Flow[],
+function flowHeadedBy(
+  header: SyntaxNode,
+  block: SyntaxNode,
+  scene: Flow | undefined,
   tree: Tree,
   documentText: string,
   index: LineIndex,
-): void {
-  const enclosing = open[open.length - 1];
-  const parameters = readParameterReading(node, documentText, index);
-  if (enclosing && node.name === "Branch") {
-    const own = enclosing.variadic ? enclosing.varargs[0] : undefined;
+): Flow {
+  const end = endKeywordOf(block);
+  const to = end?.to ?? block.to;
+  const parameters = readParameterReading(header, documentText, index);
+  if (scene) {
+    const own = scene.varargs[0];
     const branchVararg = parameters?.vararg;
-    const sceneLocals = enclosing.sceneHeader ? [] : bodyLocalsOf(tree, () => documentText).flowLocals(enclosing.header.from);
-    const flow: Flow = {
-      header: node,
-      sceneHeader: enclosing.sceneHeader ?? enclosing.header,
-      parameters: enclosing.parameters,
-      body: parameters || sceneLocals.length ? [{ branch: node, parameters, sceneLocals }] : [],
+    const sceneLocals = bodyLocalsOf(tree, () => documentText).flowLocals(scene.header.from);
+    return {
+      header,
+      sceneHeader: scene.header,
+      parameters: scene.parameters,
+      body: parameters || sceneLocals.length ? [{ branch: header, parameters, sceneLocals }] : [],
       varargs: branchVararg ? [branchVararg] : own ? [own] : [],
       variadic: own !== undefined && branchVararg === undefined,
       ...(own && branchVararg ? { sceneVararg: own } : {}),
+      end,
+      to,
     };
-    flows.push(flow);
-    open.push(flow);
-    return;
   }
   const own = parameters?.vararg;
-  const flow: Flow = { header: node, parameters, body: [], varargs: own ? [own] : [], variadic: own !== undefined };
-  flows.push(flow);
-  open.push(flow);
+  return { header, parameters, body: [], varargs: own ? [own] : [], variadic: own !== undefined, end, to };
 }
 
-function movedUnit(unit: LuauAstUnit, lines: number, offset: number): LuauAstUnit {
+export function movedUnit<U extends Pick<LuauAstUnit, "lines" | "statements">>(unit: U, lines: number, offset: number): U {
   if (lines === 0 && offset === 0) return unit;
   const movedNode = (node: TreeNodeRef): TreeNodeRef => ({ ...node, from: node.from + offset, to: node.to + offset });
   return {
@@ -457,8 +449,8 @@ function readDefinitionUnits(
 export function readLuauUnits(tree: Tree, documentText: string, options: ReadOptions = {}, cache?: LuauDocumentCache): LuauAstUnits {
   const index = lineIndexFor(documentText, cache);
   const preludeNodes: SyntaxNodeLike[] = [];
-  const flows: Flow[] = [];
-  const open: Flow[] = [];
+  const flows = new Map<number, Flow>();
+  const flowOf = (block: SyntaxNode | null) => (block ? flows.get(block.from) : undefined);
   const holders: SyntaxNodeLike[] = [];
   let last: { from: number; flow: Flow | undefined } | undefined;
   const add = (node: SyntaxNodeLike, flow: Flow | undefined) => {
@@ -468,19 +460,18 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   };
   const statements = topLevelNodes(tree);
   for (const [i, node] of statements.entries()) {
-    if (FLOW_HEADERS.has(node.name)) {
-      openFlowHeader(node, open, flows, tree, documentText, index);
-    } else if (node.name === "LuauEndKeyword") {
-      const closed = open.pop();
-      if (closed && !open.includes(closed)) closed.end = node;
+    const block = flowBlockHolding(node);
+    if (block && FLOW_HEADERS.has(node.name)) {
+      const scene = flowOf(flowBlockHolding(block.parent!));
+      flows.set(block.from, flowHeadedBy(node, block, scene, tree, documentText, index));
     } else if (node.name === "LuauDefine") {
       holders.push(node);
-    } else if (node.name === "LuauFunctionDefinition" && (open.length === 0 || scopeOf(node, (from, to) => documentText.slice(from, to)) !== "local")) {
+    } else if (node.name === "LuauFunctionDefinition" && (!block || scopeOf(node, (from, to) => documentText.slice(from, to)) !== "local")) {
       add(node, undefined);
     } else if (LUAU_STATEMENTS.has(node.name) || node.name === "LuauFunctionDefinition") {
-      add(node, open[open.length - 1]);
-    } else if (STORY_ALTERNATORS.has(node.name) && open.length > 0) {
-      add(node, open[open.length - 1]);
+      add(node, flowOf(block));
+    } else if (STORY_ALTERNATORS.has(node.name) && block) {
+      add(node, flowOf(block));
     } else if (node.name === STATEMENT_SEPARATOR && last && last.from === statements[i - 1]?.from) {
       add(node, last.flow);
     }
@@ -503,7 +494,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   const units: LuauAstUnit[] = [];
   const emptyFlows: LuauAstUnit[] = [];
   const inFlows: DefinitionUnits[] = [];
-  for (const flow of flows) {
+  for (const flow of flows.values()) {
     const read = readFlow(flow, tree, documentText, index, options, cache);
     if (!read) {
       emptyFlows.push(readFlowUnit(new LuauTokenizer(documentText, index), flow, tree, documentText, index, options, () => true)!);
@@ -519,7 +510,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     emptyFlows,
     definitions: definitions.flatMap(({ types }) => types),
     definitionFunctions: definitions.flatMap(({ functions }) => functions),
-    flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })),
+    flowRanges: [...flows.values()].map(({ header, to }) => ({ from: header.from, to })),
   };
 }
 
@@ -863,7 +854,8 @@ export function readLuauStoryStatements(
   cache?: LuauDocumentCache,
   options: ReadOptions = {},
 ): LuauAstUnit {
-  const tokenizer = new LuauTokenizer(documentText, lineIndexFor(documentText, cache));
+  const index = lineIndexFor(documentText, cache);
+  const tokenizer = new LuauTokenizer(documentText, options.lines ? new UnitLineIndex(index, options.lines) : index);
   nodes.forEach((node, i) => {
     tokenizer.source = i;
     tokenizer.read(node);

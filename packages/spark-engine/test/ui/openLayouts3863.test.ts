@@ -10,7 +10,6 @@ import {
 } from "../../src/game/modules/ui/navigation/layoutPaths";
 import { layoutTreeOf } from "../../src/game/modules/ui/navigation/layoutTree";
 import {
-  autoNames,
   nextOpenLayouts,
   nextScreensClosed,
   openLayoutsAfter,
@@ -24,13 +23,13 @@ const SCREENS: Record<string, string | undefined> = {
   log: undefined,
   pause: "menu",
   settings: "menu",
-  dialogue: "textbox",
+  map: "chart",
 };
 
 const treeWith = (...more: string[]) => {
   const layouts = Object.entries(SCREENS).map(([name, screen]) => [name, { name, children: [], ...(screen ? { screen } : {}) }]);
   const own = more.map((name) => [name, { name, children: [] }]);
-  const screens = ["menu", "textbox"].map((name) => [name, { name, children: [] }]);
+  const screens = ["menu", "chart"].map((name) => [name, { name, children: [] }]);
   const sparkle = { layouts: Object.fromEntries([...layouts, ...own]), screens: Object.fromEntries(screens) };
   return layoutTreeOf(() => sparkle as never);
 };
@@ -117,7 +116,7 @@ describe("the list of open layouts after several instructions (I-3863)", () => {
   const events = [
     open("hud"),
     open("pause"),
-    open("dialogue", { auto: true }),
+    open("map", { auto: true }),
     open("menu", { to: ["settings"] }),
     close("hud"),
     open("log"),
@@ -125,9 +124,8 @@ describe("the list of open layouts after several instructions (I-3863)", () => {
 
   test("is what each instruction leaves for the next, in the order the layouts opened", () => {
     const after = openLayoutsAfter(undefined, events, tree);
-    expect(after).toEqual([{ path: ["textbox", "dialogue"], auto: true }, SETTINGS, { path: ["log"] }]);
-    expect(openNames(after, tree)).toEqual(["dialogue", "settings", "log"]);
-    expect(autoNames(after, tree)).toEqual(["dialogue"]);
+    expect(after).toEqual([{ path: ["chart", "map"], auto: true }, SETTINGS, { path: ["log"] }]);
+    expect(openNames(after, tree)).toEqual(["map", "settings", "log"]);
   });
 
   test("is the list as it stood when there are none", () => {
@@ -135,15 +133,14 @@ describe("the list of open layouts after several instructions (I-3863)", () => {
     expect(openLayoutsAfter(before, [], tree)).toBe(before);
     expect(openLayoutsAfter(undefined, [], tree)).toBeUndefined();
     expect(openNames(undefined, tree)).toEqual([]);
-    expect(autoNames(undefined, tree)).toEqual([]);
   });
 });
 
 describe("the screens the story closed (I-3863)", () => {
   test.each<[string, string[] | undefined, LayoutInstruction, string[] | undefined]>([
-    ["a close of a screen adds it", undefined, close("textbox"), ["textbox"]],
-    ["a second close adds it once", ["textbox"], close("textbox"), ["textbox"]],
-    ["an open of the screen takes it out", ["menu", "textbox"], open("textbox"), ["menu"]],
+    ["a close of a screen adds it", undefined, close("chart"), ["chart"]],
+    ["a second close adds it once", ["chart"], close("chart"), ["chart"]],
+    ["an open of the screen takes it out", ["menu", "chart"], open("chart"), ["menu"]],
     ["an open with a path into the screen takes it out", ["menu"], open("menu", { to: ["settings"] }), []],
     ["an open of a layout in the screen leaves it", ["menu"], open("settings"), ["menu"]],
     ["a close of a layout in the screen adds nothing", undefined, close("settings"), undefined],
@@ -153,8 +150,8 @@ describe("the screens the story closed (I-3863)", () => {
   });
 
   test("are folded over several instructions", () => {
-    const events = [close("menu"), close("textbox"), open("menu", { to: ["pause"] }), close("hud")];
-    expect(screensClosedAfter(undefined, events, tree)).toEqual(["textbox"]);
+    const events = [close("menu"), close("chart"), open("menu", { to: ["pause"] }), close("hud")];
+    expect(screensClosedAfter(undefined, events, tree)).toEqual(["chart"]);
   });
 });
 

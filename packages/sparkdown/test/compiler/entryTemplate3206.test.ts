@@ -340,7 +340,7 @@ layout main {
   test("#variant and #speaker on an element inside a template warn, and on a plain layout element or in a style they are quiet", () => {
     expect(
       propWarnings(`${CHARACTERS}
-layout exchange {
+replace layout exchange {
   speakername #variant=left { text }
   speakername #speaker=mia { text }
   stream {

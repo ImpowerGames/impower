@@ -71,7 +71,7 @@ function editOnce(before: string, at: number, remove: number, insert: string) {
     });
     const after = before.slice(0, at) + insert + before.slice(at + remove);
     const incremental = c.compile().program;
-    const untouched = untouchedChunks(c.compiler, at, at + insert.length, keysBefore);
+    const untouched = untouchedChunks(c.compiler, { offset: at, end: at + remove, insert }, keysBefore);
     const reemitted = untouched.filter((chunk) => !held.has(chunk)).length;
     const own = new Set(untouched);
     const moved = programStatements(c.compiler)
@@ -568,11 +568,11 @@ describe("a name two definitions share (#1934)", () => {
   const after = (text: string, line: string) => text.indexOf(line) + line.length;
   const expectSameClash = ({ incremental, cold }: ReturnType<typeof editOnce>) => {
     expect(cold.diagnostics.some((d) => d.includes(CLASH))).toBe(true);
-    expect(incremental.diagnostics).toEqual(cold.diagnostics);
+    expect(incremental).toEqual(cold);
   };
   const expectSameDuplicate = ({ incremental, cold }: ReturnType<typeof editOnce>) => {
     expect(cold.diagnostics.filter((d) => !d.startsWith(`${DiagnosticSeverity.Hint} `))).toHaveLength(1);
-    expect(incremental.diagnostics).toEqual(cold.diagnostics);
+    expect(incremental).toEqual(cold);
   };
 
   it("is reported where a cold compile reports it when a branch is inserted after a label", () => {
@@ -593,5 +593,12 @@ describe("a name two definitions share (#1934)", () => {
   it("is reported where a cold compile reports it when a label is inserted after a label", () => {
     const before = "scene start\n  label extra\n  B\n  Line.\nend\n";
     expectSameDuplicate(editOnce(before, after(before, "  Line."), 0, "\n  label extra"));
+  });
+
+  it("builds the program a cold compile builds once one of them is renamed", () => {
+    const before = "scene start\n  label extra\n  B\n  branch extra\n    Extra.\n  end\n  Line.\nend\n";
+    const { incremental, cold } = editOnce(before, after(before, "  branch extra"), 0, "_two");
+    expect(cold.chunks).not.toBeNull();
+    expect(incremental).toEqual(cold);
   });
 });

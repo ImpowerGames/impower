@@ -13,6 +13,8 @@ import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
 import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/bridge/SparkdownAnalysis";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
+import type { DefinitionReads, LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import type { TypecheckDiagnostic } from "../../typecheck/bridge/unitDiagnostics";
 import {
   configTypecheckSettings,
@@ -22,7 +24,9 @@ import {
 import {
   ARGUMENT_COUNT_CODE,
   type ArgumentCountData,
+  type DiagnosticOrigin,
   DiagnosticSeverity,
+  OUT_OF_RANGE_CODE,
   UNRESOLVED_NAME_CODES,
   UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
@@ -30,11 +34,14 @@ import {
   type SparkDiagnostic,
 } from "../../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
+import type { SparkdownCompilerDefinitions } from "../../types/configTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
+import { initsWrittenIn, readGivenProperties } from "./givenProperties";
+import { readStoreFields, type StoreFields } from "./storeFields";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
 export interface TypeCheckHost {
@@ -66,9 +73,12 @@ export interface TypeCheckRequest {
   globalNames: string[];
   definitionNames: string[];
   definitions: ProgramDefinitions;
+  stores: StoreFields;
+  shapes: DefinitionShapes;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
   counted: ReadonlyMap<string, readonly CountedCall[]>;
   kindValues: ReadonlyMap<string, readonly KindValue[]>;
+  given: ReadonlyMap<string, readonly SparkDiagnostic[]>;
   assignedGlobals: ReadonlySet<string> | "any";
 }
 
@@ -77,7 +87,7 @@ type TypeCheckReporter = (
   range: Range,
   code: string,
   message: string,
-  severity?: DiagnosticSeverity,
+  origin?: DiagnosticOrigin,
 ) => void;
 
 const UNKNOWN_MODE_CODE = "UnknownTypecheckMode";
@@ -188,13 +198,14 @@ const isCallOf = (written: string, called: string): boolean => written === calle
 
 const builtinDocument = (uri: string, { declares }: BuiltinTypes): AnalysisDocumentInput => ({ uri, version: 0, text: "", tree: Tree.empty, mode: "strict", declares });
 
+type ReadDocument = AnalysisDocumentInput & { definitionReads: DefinitionReads };
+
 function documentInput(
   host: TypeCheckHost,
   scriptUri: string,
   projectMode: TypecheckModeName,
-  definitions: ProgramDefinitions,
-  reported: readonly Range[],
-  kindValues: Map<string, readonly KindValue[]>,
+  shapes: DefinitionShapes,
+  valueUnits: (input: ReadDocument) => readonly LuauUnit[],
 ): AnalysisDocumentInput | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
@@ -206,18 +217,9 @@ function documentInput(
   const text = doc.read(0, doc.length);
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
-  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unreadDefineLines, cache);
-  const values = reads && readDefinitionValues(scriptUri, tree, text, definitions, reported, cache);
-  if (values) kindValues.set(scriptUri, values.kindValues);
-  return {
-    uri: scriptUri,
-    version: doc.version,
-    text,
-    tree,
-    mode,
-    cache,
-    ...(reads && values && { definitionReads: { ...reads, units: [...reads.units, ...values.units] } }),
-  };
+  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), shapes.isType, unreadDefineLines, cache);
+  const document = { uri: scriptUri, version: doc.version, text, tree, mode, cache };
+  return reads ? { ...document, definitionReads: { ...reads, units: [...reads.units, ...valueUnits({ ...document, definitionReads: reads })] } } : document;
 }
 
 const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
@@ -249,10 +251,15 @@ function typeDiagnosticsOf(
         !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
         !unresolved.some((read) => isReportOf(read, diagnostic)),
     )
-    .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {
+    .flatMap(({ start, end, code, message, undeclared, missed }): SparkDiagnostic[] => {
+      if (missed && request.stores.mayHold(missed.owners, missed.key)) return [];
       const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
       if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
-      const reported = undeclared ? undeclaredProperty(request.definitions, undeclared, code, written) : { message };
+      const reported = !undeclared
+        ? { message }
+        : request.stores.isStore(undeclared.type)
+          ? request.stores.report(undeclared, code, written)
+          : undeclaredProperty(request.definitions, undeclared, code, written);
       if (!reported) return [];
       return [
         {
@@ -273,7 +280,7 @@ export function placeTypeDiagnostics(
 ): Record<string, SparkDiagnostic[]> {
   const placed: Record<string, SparkDiagnostic[]> = {};
   for (const { uri, diagnostics } of documents) {
-    const own = typeDiagnosticsOf(request, uri, diagnostics);
+    const own = [...typeDiagnosticsOf(request, uri, diagnostics), ...(request.given.get(uri) ?? [])];
     if (own.length > 0) placed[uri] = own;
   }
   return placed;
@@ -290,15 +297,15 @@ export function checkTypes(
     range,
     code,
     message,
-    severity = DiagnosticSeverity.Warning,
+    origin = "typecheck-mode",
   ) => {
     ((program.diagnostics ??= {})[scriptUri] ??= []).push({
       range,
       code,
-      severity,
+      severity: DiagnosticSeverity.Warning,
       message,
       source: LANGUAGE_NAME,
-      origin: "typecheck-mode",
+      origin,
     });
   };
   const userScripts = Object.keys(program.scripts).filter(
@@ -333,18 +340,36 @@ export function checkTypes(
     ]),
     storeValues(scripts),
   );
+  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
+  const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
+  const shapes: DefinitionShapes = {
+    isType: (name) => stores.isChecked(name) || definitions.isType(name),
+    shapeOf: (name) => stores.shapeOf(name) ?? definitions.shapeOf(name),
+  };
   const reportedIn = (scriptUri: string): Range[] =>
     (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
   const kindValues = new Map<string, readonly KindValue[]>();
-  const documents = userScripts.flatMap(
-    (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, reportedIn(scriptUri), kindValues) ?? [],
-  );
+  const given = new Map<string, readonly SparkDiagnostic[]>();
+  const setsInit = initsWrittenIn(scripts);
+  const schemas = (host.definitions as SparkdownCompilerDefinitions | undefined)?.schemas;
+  const valueUnits = (input: ReadDocument): LuauUnit[] => {
+    const reported = reportedIn(input.uri);
+    const values = readDefinitionValues(input.uri, input.tree, input.text, definitions, reported, input.cache, schemas);
+    const givenToNew = readGivenProperties(input, definitions, reported, setsInit, schemas);
+    kindValues.set(input.uri, values.kindValues);
+    given.set(input.uri, givenToNew.diagnostics);
+    for (const { range, message } of [...values.outOfRange, ...givenToNew.outOfRange]) report(input.uri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
+    return [...values.units, ...givenToNew.units];
+  };
+  const documents = userScripts.flatMap((scriptUri) => documentInput(host, scriptUri, projectMode, shapes, valueUnits) ?? []);
   const request: TypeCheckRequest = {
     program: uri,
     documents: builtins && documents.some(({ mode }) => mode !== "nocheck") ? [...documents, builtinDocument(host.preludeUri, builtins)] : documents,
     globalNames,
     definitionNames,
     definitions,
+    stores,
+    shapes,
     unresolved: new Map(
       userScripts.map((scriptUri) => [
         scriptUri,
@@ -352,6 +377,7 @@ export function checkTypes(
       ]),
     ),
     kindValues,
+    given,
     counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
     assignedGlobals: throughGlobals === "any" ? "any" : new Set([...throughGlobals, ...assigned]),
   };

@@ -38,7 +38,7 @@ export interface LuauUnit {
   unreadTypes?: readonly Location[];
   messages?: ReadonlyMap<string, string>;
   functionBodies?: readonly Location[];
-  armRanges?: readonly Location[];
+  failureSubject?: string;
   withArms?: LuauUnit;
   story?: UnitStory;
 }
@@ -87,7 +87,7 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.header && { header: read.header }), ...(read.reportedIn && { reportedIn: read.reportedIn }), ...(read.unreadTypes && { unreadTypes: read.unreadTypes }), ...(read.armRanges && { armRanges: read.armRanges }), ...(read.withArms && { withArms: checkedUnit(read.withArms) }) };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.header && { header: read.header }), ...(read.reportedIn && { reportedIn: read.reportedIn }), ...(read.unreadTypes && { unreadTypes: read.unreadTypes }), ...(read.withArms && { withArms: checkedUnit(read.withArms) }) };
 }
 
 export interface SparkdownUnits {

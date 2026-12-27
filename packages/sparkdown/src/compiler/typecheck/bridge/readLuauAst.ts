@@ -78,9 +78,11 @@ export {
   type LuauTrivia,
   type MalformedConstruct,
   type ReadOptions,
+  type StoryArm,
   type TreeNodeRef,
 } from "./luauReadTypes";
 export {
+  movedUnit,
   readLuauBlock,
   readLuauStoryStatements,
   readLuauFile,
@@ -182,7 +184,7 @@ function parseLoneTokens(
   documentText: string,
   index: LineIndex,
   options: Pick<ReadOptions, "arms"> = {},
-): { expr: AstExpr; errors: LuauSyntaxError[]; unreadStatements: readonly { from: number; to: number }[] } {
+): { expr: AstExpr; errors: LuauSyntaxError[]; unreadStatements: readonly { from: number; to: number }[]; readTo: number } {
   const first = tokenizer.tokens[0];
   const start = first ? first.location : new Location();
   const parser = new LuauParserState(tokenizer.tokens, { text: documentText, index }, new Location(start.begin, start.begin));
@@ -191,7 +193,8 @@ function parseLoneTokens(
     parser.armReading = options.arms;
   }
   const expr = parseLoneExpressionOrError(parser);
-  return { expr, errors: parser.errors, unreadStatements: parser.unreadStatements };
+  const readTo = parser.lookahead().kind === "eof" ? documentText.length : parser.lookahead().to;
+  return { expr, errors: parser.errors, unreadStatements: parser.unreadStatements, readTo };
 }
 
 export function readLuauExpression(
@@ -283,7 +286,7 @@ export function readLuauExpressionAfter(
   documentText: string,
   to?: number,
   cache?: LuauDocumentCache,
-): { expr: AstExpr; errors: LuauSyntaxError[] } {
+): { expr: AstExpr; errors: LuauSyntaxError[]; readTo: number } {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   const tokens = lexAheadOnce(documentText, Math.max(from, to ?? Infinity), cache);
@@ -303,7 +306,8 @@ export function readLuauExpressionAfter(
     tokenizer.synthetic("eof", "", to);
   }
   if (tokenizer.tokens.length === 0) tokenizer.synthetic("eof", "", documentText.length);
-  return parseLoneTokens(tokenizer, documentText, index);
+  const reading = parseLoneTokens(tokenizer, documentText, index);
+  return { ...reading, readTo: Math.min(reading.readTo, to ?? documentText.length) };
 }
 
 export function luauPositionOffset(

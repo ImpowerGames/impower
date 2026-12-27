@@ -165,17 +165,17 @@ describe("a labelled line opens the layout that holds its variant (I-2744)", () 
   test("a [left] line opens exchange, an unlabelled line closes it, and a [shout] line stays in dialogue with @variant(shout) set", async () => {
     const h = await play(EXCHANGE);
     expect(shown(h)).toBe("one");
-    expect(mounted(h)).toEqual(["exchange"]);
+    expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two", "three", "four"]);
     await tickUntil(h, "four");
-    expect(mounted(h)).toEqual(["exchange"]);
+    expect(mounted(h)).toEqual(["textbox", "exchange"]);
     await click(h);
     expect(shown(h)).toBe("plain");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(entries(h, "exchange")).toEqual([]);
     await click(h);
     expect(shown(h)).toBe("loud");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(lineMarks(h)).toEqual({ variant: "shout" });
   });
 
@@ -193,10 +193,10 @@ end
     await tickUntil(h, "b1");
     await click(h);
     expect(shown(h)).toBe("The door opens.");
-    expect(mounted(h)).toEqual(["action"]);
+    expect(mounted(h)).toEqual(["textbox", "action"]);
     await click(h);
     expect(shown(h)).toBe("a2");
-    expect(mounted(h)).toEqual(["exchange"]);
+    expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(entries(h, "exchange")).toEqual(["a2", "b2"]);
   });
 
@@ -224,7 +224,7 @@ end
 
   test("a project's own layout exchange replaces the built-in, so a [left] line opens it with the project's elements (I-3205)", async () => {
     const h = await play(`${DEFS}
-layout exchange {
+replace layout exchange {
   panel {
     stream.duo_lines #advance=auto {
       template.dialogue.duo_line #variant=left { text }
@@ -239,7 +239,7 @@ scene start
 end
 `);
     expect(shown(h)).toBe("one");
-    expect(mounted(h)).toEqual(["exchange"]);
+    expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two"]);
     expect(created(h, "template dialogue duo_line").length).toBeGreaterThan(0);
     expect(created(h, "template dialogue exchangeline")).toEqual([]);
@@ -255,7 +255,7 @@ end
     expect(shown(h)).toBe("Anything you can do about it?");
     await click(h);
     expect(shown(h)).toBe("Bunny looks up from the screen.");
-    expect(mounted(h)).toEqual(["action"]);
+    expect(mounted(h)).toEqual(["textbox", "action"]);
     await click(h);
     expect(shown(h)).toBe("maybe");
     expect(mounted(h)).toEqual(["phone"]);
@@ -283,12 +283,12 @@ end
 describe("a variant element in a screen's body or a component picks its layout (I-2744)", () => {
   test("a [receive] line opens the layout whose screen holds a receive dialogue element", async () => {
     const h = await play(`${DEFS}
-screen inbox {
+layout inbox {
   dialogue #variant=receive { text }
-  slot
+  slot { phone }
 }
 
-layout phone in inbox {
+layout phone {
   decoration
 }
 
@@ -297,7 +297,7 @@ scene start
 end
 `);
     expect(shown(h)).toBe("hello");
-    expect(mounted(h)).toEqual(["phone"]);
+    expect(mounted(h)).toEqual(["inbox", "phone"]);
     const receive = created(h, "dialogue").find(
       (params) => params.attributes?.["data-variant"] === "receive",
     );
@@ -321,7 +321,7 @@ scene start
 end
 `);
     expect(shown(h)).toBe("hello");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
   });
 
   test("a [receive] line opens the layout that uses a component holding a receive dialogue element", async () => {
@@ -648,7 +648,7 @@ end
     ]);
     await click(h);
     expect(shown(h)).toBe("The door opens.");
-    expect(mounted(h)).toEqual(["action"]);
+    expect(mounted(h)).toEqual(["textbox", "action"]);
     await click(h);
     expect(shown(h)).toBe("a3");
     const right3 = nameElement(h, "right");
@@ -685,7 +685,7 @@ end
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(mounted(h)).toEqual(["exchange"]);
+    expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(entries(h, "exchange")).toEqual(["First left line.", "First right line."]);
     const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
@@ -789,7 +789,7 @@ end
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(mounted(h)).toEqual(["exchange"]);
+    expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(writtenTo(h, "speakername", nameElement(h, "left"))).toContain("RAFFLES");
     expect(writtenTo(h, "speakername", nameElement(h, "right"))).toEqual(["BUNNY"]);
     expect(heldMarkOf(h, nameElement(h, "right"))).toBe("");
@@ -818,7 +818,7 @@ end
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(mounted(h)).toEqual(["exchange"]);
+    expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two", "three", "four", "five", "six"]);
     const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([

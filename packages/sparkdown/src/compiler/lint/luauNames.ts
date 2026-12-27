@@ -22,6 +22,7 @@ export interface LuauNameReference extends NameRange {
   inType?: boolean;
   holder?: NameHolder;
   ignored?: boolean;
+  reading?: NameReading;
 }
 export interface LuauNameDeclaration extends NameRange {
   name: string;
@@ -32,6 +33,8 @@ export interface LuauNameDeclaration extends NameRange {
   scope?: AstStatBlock;
   outermost?: boolean;
   scopeTo?: number;
+  flow?: number;
+  unitWide?: boolean;
 }
 export interface LuauGlobalDefinition extends NameRange {
   name: string;
@@ -67,12 +70,15 @@ export interface LuauUncertainName extends NameRange {
   name: string;
   reason: "grammar-keyword";
 }
+export interface NameReading extends NameRange { nested?: boolean }
 export interface NameRoot {
   root: AstNode;
   offsets: { range(location: Location): NameRange };
   syntheticFunction?: AstStatLocalFunction;
   functionBody?: boolean;
   ignored?: boolean;
+  reading?: NameReading;
+  flow?: number;
 }
 
 export function isAuthoredLuauName(name: string): boolean {
@@ -91,6 +97,8 @@ interface RootWalkState {
   readonly syntheticFunction: AstStatLocalFunction | undefined;
   readonly functionBody: boolean | undefined;
   readonly ignored: boolean | undefined;
+  readonly reading: NameReading | undefined;
+  readonly flow: number | undefined;
   readonly unitBlocks: Set<AstNode>;
   enclosingFunction: AstExprFunction | undefined;
   enclosingFunctions: readonly AstExprFunction[];
@@ -151,6 +159,8 @@ function recordDeclaration(
     scope: declarationScope,
     outermost: outermost && state.nested === 0 && (kind === "local" || kind === "function"),
     scopeTo: declarationScope && state.offsets.range(declarationScope.location).to,
+    flow: state.flow,
+    unitWide: !state.reading && !!declarationScope && state.unitBlocks.has(declarationScope),
   });
 }
 
@@ -170,6 +180,7 @@ function recordReference(state: RootWalkState, node: AstExprGlobal | AstExprLoca
   if (!local && access !== "write" && state.written?.has(name)) found.dominated = true;
   if (state.inType) found.inType = true;
   if (state.ignored) found.ignored = true;
+  if (state.reading) found.reading = state.reading;
   const holder = state.holders.get(node);
   if (holder) found.holder = holder;
   state.facts.references.push(found);
@@ -382,8 +393,8 @@ export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts
   const locals = new Set<AstLocal>();
   const published = new Set<AstLocal>();
   const holders = new Map<AstNode, NameHolder>();
-  for (const { root, offsets, syntheticFunction, functionBody, ignored } of roots) {
-    const unitBlocks = new Set<AstNode>([root]);
+  for (const { root, offsets, syntheticFunction, functionBody, ignored, reading, flow } of roots) {
+    const unitBlocks = new Set<AstNode>(reading?.nested ? [] : [root]);
     if (syntheticFunction) unitBlocks.add(syntheticFunction.func.body);
     walkNameRoot({
       text,
@@ -397,6 +408,8 @@ export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts
       syntheticFunction,
       functionBody,
       ignored,
+      reading,
+      flow,
       unitBlocks,
       enclosingFunction: undefined,
       enclosingFunctions: [],

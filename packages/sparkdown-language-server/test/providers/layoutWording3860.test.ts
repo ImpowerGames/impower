@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { compileProject, complete } from "./completionHarness";
 
-const STORY = `screen menu {
+const SCREEN_STORY = `screen menu {
   slot
 }
 
@@ -16,7 +16,25 @@ layout aside {
 }
 
 scene start
-  [[open settings]]
+  [[open menu to settings]]
+  @aside: Hello.
+end
+`;
+
+const STORY = `layout menu {
+  slot { settings }
+}
+
+layout settings {
+  text "Settings"
+}
+
+layout aside {
+  aside #clear { text }
+}
+
+scene start
+  [[open menu to settings]]
   @aside: Hello.
 end
 `;
@@ -53,10 +71,10 @@ const hoverAt = async (text: string, word: string) => {
 
 describe("the language server calls a piece of interface a layout (I-3860)", { timeout: 60_000 }, () => {
   it("offers layouts and screens after `[[open `, each with its own word", () => {
-    const items = completed(STORY.replace("[[open settings]]", "[[open @0]]"));
+    const items = completed(SCREEN_STORY.replace("[[open menu to settings]]", "[[open @0]]"));
     const detail = (label: string) => items.find((item) => item.label === label)?.labelDetails?.description;
     expect(detail("settings")).toBe("layout");
-    expect(detail("dialogue")).toBe("layout");
+    expect(detail("textbox")).toBe("layout");
     expect(detail("menu")).toBe("screen");
   });
 
@@ -79,7 +97,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
     ["a layout in a screen", 'layout hud in menu as s@0 {\n  text "Hi"\n}', { settings: "layout" }, ["hud", "menu", "card"]],
     ["a component", 'component chip as c@0 {\n  text "Hi"\n}', { card: "component" }, ["chip", "settings", "menu"]],
   ])("offers what %s can extend after `as`, and no type", (_label, declaration, offered, refused) => {
-    const items = completed(`${declaration}\n\ncomponent card {\n  text "Hi"\n}\n\n${STORY}`);
+    const items = completed(`${declaration}\n\ncomponent card {\n  text "Hi"\n}\n\n${SCREEN_STORY}`);
     const details = new Map(items.map((item) => [item.label, item.labelDetails?.description]));
     for (const [name, detail] of Object.entries(offered)) expect(details.get(name), name).toBe(detail);
     for (const name of [...refused, "layout", "view", "screen", "component", "style"]) expect([...details.keys()]).not.toContain(name);
@@ -92,7 +110,7 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it.each([
-    ["the verbs after `[[`", STORY.replace("[[open settings]]", "[[@0]]")],
+    ["the verbs after `[[`", STORY.replace("[[open menu to settings]]", "[[@0]]")],
     ["an element of a layout", STORY.replace("  aside #clear", "  @0\n  aside #clear")],
     ["an element of a screen", STORY.replace("  slot", "  @0\n  slot")],
     ["a prop", STORY.replace("aside #clear", "aside #@0")],
@@ -110,18 +128,18 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
     ["open", "shows `settings` inside `menu`, closing the other layouts open there."],
     ["clear", "Removes every entry from the layout's streams"],
   ])("completion describes `%s` by what it does to a layout", (verb, prose) => {
-    const items = completed(STORY.replace("[[open settings]]", "[[@0]]"));
+    const items = completed(STORY.replace("[[open menu to settings]]", "[[@0]]"));
     expect(wordsOf(items.find(({ label }) => label === verb)!)).toContain(prose);
   });
 
   it("completion of `slot` in a screen says where the open layout goes", () => {
-    const items = completed(STORY.replace("  slot", "  s@0"));
+    const items = completed(SCREEN_STORY.replace("  slot", "  s@0"));
     expect(wordsOf(items.find(({ label }) => label === "slot")!)).toContain("where the open layout goes");
   });
 
   it.each([
-    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that does"],
-    ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line belongs in a different layout"],
+    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds an element named"],
+    ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
     ["the choices layout", "layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
     [
       "`[data-variant=…]`",
@@ -211,11 +229,11 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it.each([
-    ["screen", "`layout settings in menu { … }` puts a layout in the `menu` screen"],
-    ["open", "Shows the layout on screen"],
-    ["aside", "goes to every open layout that does"],
-  ])("hover on `%s` calls it a layout", async (word, prose) => {
-    const value = await hoverAt(STORY, word);
+    ["screen", SCREEN_STORY, "`layout settings in menu { … }` puts a layout in the `menu` screen"],
+    ["open", STORY, "Shows the layout on screen"],
+    ["aside", STORY, "goes to every open layout that holds an element named"],
+  ])("hover on `%s` calls it a layout", async (word, story, prose) => {
+    const value = await hoverAt(story, word);
     expect(value).toContain(prose);
     expect(value).not.toMatch(NAMES_A_PIECE);
   });

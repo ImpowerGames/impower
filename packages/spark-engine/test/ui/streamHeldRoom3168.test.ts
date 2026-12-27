@@ -153,8 +153,8 @@ ${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #vari
 const SCREENED = EXAMPLE.replace(
   `layout phone {
   handset {`,
-  `screen handset_screen {
-  slot
+  `layout handset_screen {
+  slot { phone }
   compose {
     dialogue.draft #variant=send #clear {
       rule
@@ -163,7 +163,7 @@ const SCREENED = EXAMPLE.replace(
   }
 }
 
-layout phone in handset_screen {
+layout phone {
   handset {`,
 ).replace(
   `    compose {
@@ -174,7 +174,7 @@ layout phone in handset_screen {
     }
 `,
   "",
-);
+).replace("[[open phone]]", "[[open handset_screen]]");
 
 const EXCHANGE = `define character.raffles {
   name = "RAFFLES"
@@ -199,7 +199,7 @@ end
 
 const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
-  `layout duel in textbox {
+  `layout duel {
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {

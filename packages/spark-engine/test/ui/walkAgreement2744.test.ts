@@ -13,7 +13,7 @@ const DEFS = `define character.bunny {
 interface Case {
   name: string;
   source: string;
-  shownIn: "phone" | "dialogue";
+  shownIn: "phone" | "inbox" | "dialogue";
   entries?: "stream" | "cast";
 }
 
@@ -27,15 +27,15 @@ const CASES: Case[] = [
   },
   {
     name: "an element in the layout's screen body",
-    source: `screen inbox {
+    source: `layout inbox {
   dialogue #variant=receive { text }
-  slot
+  slot { phone }
 }
 
-layout phone in inbox {
+layout phone {
   decoration
 }`,
-    shownIn: "phone",
+    shownIn: "inbox",
   },
   {
     name: "an element in a component two layouts use",
@@ -225,9 +225,11 @@ const writtenHello = (h: Harness): boolean =>
       (m.params?.instructions ?? []).map((i: any) => i.text ?? "").join("") === "hello",
   );
 
-async function play(source: string, opened: boolean) {
+const holderOf = (shownIn: Case["shownIn"]): string => (shownIn === "inbox" ? "inbox" : "phone");
+
+async function play(source: string, opened?: string) {
   const h = createHarness(
-    `${DEFS}\n${source}\n\nscene start\n${opened ? "  [[open phone]]\n" : ""}  BUNNY [receive]: hello\nend\n`,
+    `${DEFS}\n${source}\n\nscene start\n${opened ? `  [[open ${opened}]]\n` : ""}  BUNNY [receive]: hello\nend\n`,
     0,
     { autoOpenAll: false },
   );
@@ -267,15 +269,16 @@ describe("what a layout named after a kind holds (I-2744)", () => {
 
 describe("every walk of a layout's tree agrees with holding and routing (I-2744)", () => {
   test.each(CASES)("$name", async ({ source, shownIn, entries }) => {
-    const h = await play(source, false);
+    const h = await play(source);
     const sparkle = h.game.program?.sparkle;
-    const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
-    const limits = variantLayouts(sparkle, "dialogue", "receive").includes("phone");
+    const holder = holderOf(shownIn);
+    const holds = ui(h).showingHoldsLine(holder, "dialogue", { variant: "receive" });
+    const limits = variantLayouts(sparkle, "dialogue", "receive").includes(holder);
     const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, sparkle?.components ? { components: sparkle.components } : {}) >= 0);
     const casts = layoutCasts(sparkle, "phone").length > 0;
     const opened = mounted(h);
-    const shows = shownIn === "phone";
-    expect({ holds, limits, opened: opened.includes("phone") }).toEqual({
+    const shows = shownIn === holder;
+    expect({ holds, limits, opened: opened.includes(holder) }).toEqual({
       holds: shows,
       limits: shows,
       opened: shows,
@@ -292,11 +295,12 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
   });
 
   test.each(CASES)("$name, in a layout the author opened", async ({ source, shownIn, entries }) => {
-    const h = await play(source, true);
-    const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
+    const holder = holderOf(shownIn);
+    const h = await play(source, holder);
+    const holds = ui(h).showingHoldsLine(holder, "dialogue", { variant: "receive" });
     const opened = mounted(h);
     expect(opened).toContain("phone");
-    expect(holds).toBe(shownIn === "phone");
+    expect(holds).toBe(shownIn === holder);
     expect(opened.includes("dialogue")).toBe(shownIn === "dialogue");
     if (entries === "stream") {
       expect(ui(h).streams.entries("phone")).toHaveLength(1);

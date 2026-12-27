@@ -99,6 +99,7 @@ export interface LayoutInstruction extends IInstruction {
   with?: WithInstruction[];
   using?: string;
   auto?: true;
+  written?: LayoutInstruction;
 }
 
 export type Instruction =

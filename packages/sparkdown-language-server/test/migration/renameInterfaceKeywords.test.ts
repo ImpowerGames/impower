@@ -161,10 +161,10 @@ describe("scripts/rename-interface-keywords.mjs", { timeout: 120_000 }, () => {
     for (const [file, text] of files) expect(readFileSync(file, "utf8")).toBe(text("layout"));
   });
 
-  test("the pass leaves a declaration in a scene that the next scene cuts short", () => {
+  test("the pass renames a declaration below a closed scene when the scene before it has no `end`", () => {
     const source = (keyword: string) =>
       ["scene a", "  Morning.", "scene b", "  Evening.", "end", "", `${keyword} hud {`, '  text "Hi"', "}", ""].join("\n");
-    expect(renameSparkdown(source("view"), "piece")).toEqual({ text: source("view"), renamed: 0, unread: [7] });
+    expect(renameSparkdown(source("view"), "piece")).toEqual({ text: source("layout"), renamed: 1, unread: [] });
     const closed = (keyword: string) => source(keyword).replace("scene b", "end\nscene b");
     expect(renameSparkdown(closed("view"), "piece")).toEqual({ text: closed("layout"), renamed: 1, unread: [] });
   });

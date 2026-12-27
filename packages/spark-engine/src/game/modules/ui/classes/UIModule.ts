@@ -4,11 +4,9 @@ import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMod
 import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
 import {
   UIStateStore,
-  type ContentRecords,
   type OpenLayout,
   type ImageRecords,
   type LineLabels,
-  type LineText,
   type StyleImageRecords,
   type UIState,
 } from "../state/UIStateStore";
@@ -17,7 +15,7 @@ import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage } from "./messages/MorphStillMessage";
 import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
-import { holdsWords, streamKey } from "../utils/streamTemplate";
+import { streamKey } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import type { IndicatorMode } from "../utils/WaitingIndicator";
@@ -33,10 +31,7 @@ import type { TemplateCaller } from "@impower/sparkdown/src/compiler/syntax";
 import {
   holdsLine,
   claimsVariantLine,
-  limitsLine,
-  showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
@@ -56,7 +51,6 @@ import {
   animationDefinition,
   beatOffset,
   enqueueAnimation,
-  layoutAnimation,
   pictureLineEnd,
   withEntries,
   withTiming,
@@ -64,12 +58,9 @@ import {
   type AnimationEvent,
   type LayoutClauses,
 } from "../utils/lineAnimations";
-import type { TextState } from "../types/TextState";
 import type { UIBuiltins } from "../types/UIBuiltins";
 import builtinBreakpoints from "../builtinBreakpoints.json";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
-import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
-import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
 import { LayoutMounts } from "../navigation/LayoutMounts";
@@ -78,7 +69,7 @@ import { pathKey, samePath, showingName, type LayoutPath } from "../navigation/l
 import { MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import { hostsOf, MountedLayouts } from "../navigation/MountedLayouts";
 import {
-  autoNames,
+  besidePage,
   keysClosedBy,
   openKeys,
   openLayoutsAfter,
@@ -88,17 +79,19 @@ import {
 } from "../navigation/openLayouts";
 import { LiveClears } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
-import type { ShownValues, StandingScreen } from "../types/StandingScreen";
+import type { StandingScreen } from "../types/StandingScreen";
 import { LayoutCatalog, type NamesRead } from "../inspect/LayoutCatalog";
+import { UndeclaredTargets } from "../inspect/UndeclaredTargets";
 import { DisplayTargetMarks } from "../tree/DisplayTargetMarks";
 import { ElementEvents } from "../tree/ElementEvents";
-import { ElementTree, isWithin } from "../tree/ElementTree";
+import { ElementTree } from "../tree/ElementTree";
 import { RootElements } from "../tree/RootElements";
 import { ScreenElements } from "../tree/ScreenElements";
 import { ControlFlow } from "../reactive/ControlFlow";
 import { PropResolver } from "../reactive/PropResolver";
 import type { ReactiveScope, SlotMap } from "../reactive/reactiveRegions";
 import { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
+import { ScreenBuild } from "../reactive/ScreenBuild";
 import { SparkleDomRenderer } from "../reactive/SparkleDomRenderer";
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
@@ -110,6 +103,8 @@ import type { MessageWire } from "../compose/ComposePort";
 import type { BeatWait, CompositionKind } from "../compose/Composition";
 import type { ContentKind } from "../compose/Presence";
 import { PresenceTimeline } from "../compose/PresenceTimeline";
+import { RedrawSweep } from "../compose/RedrawSweep";
+import { ScreenStanding } from "../compose/ScreenStanding";
 import { SettledPictures } from "../compose/SettledPictures";
 import { ShowingClaims } from "../compose/ShowingClaims";
 import type { StylePictureChange } from "../media/pictureChanges";
@@ -117,9 +112,16 @@ import { ThemeSettings } from "../media/ThemeSettings";
 import { BeatPlayback } from "../channels/BeatPlayback";
 import { CastChannel } from "../channels/CastChannel";
 import { CastRecorder } from "../channels/CastRecorder";
+import { ContentRestorer } from "../channels/ContentRestorer";
+import { Cutscenes } from "../channels/Cutscenes";
+import { GameScreens } from "../channels/GameScreens";
 import { ImageChannel } from "../channels/ImageChannel";
+import { LineTexts } from "../channels/LineTexts";
+import { LoadedContent } from "../channels/LoadedContent";
 import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
 import { HeldRooms } from "../channels/HeldRooms";
+import { ReplayMounts } from "../channels/ReplayMounts";
+import { SavedContent } from "../channels/SavedContent";
 import { StreamChannel } from "../channels/StreamChannel";
 import { StreamEntryViews } from "../channels/StreamEntryViews";
 import { StreamRecorder } from "../channels/StreamRecorder";
@@ -127,15 +129,13 @@ import { AttributesChannel, StyleChannel } from "../channels/TargetPatchChannels
 import { TargetVisibility } from "../channels/TargetVisibility";
 import { TemplatedMounts } from "../channels/TemplatedMounts";
 import { TextChannel } from "../channels/TextChannel";
+import { UnwrittenTargets } from "../channels/UnwrittenTargets";
 import { Element } from "./helpers/Element";
 import type { AnimateElementsMessageMap } from "./messages/AnimateElementsMessage";
 import {
   type BatchElementsMessageMap,
 } from "./messages/BatchElementsMessage";
-import {
-  BeginReconcileMessage,
-  type BeginReconcileMessageMap,
-} from "./messages/BeginReconcileMessage";
+import type { BeginReconcileMessageMap } from "./messages/BeginReconcileMessage";
 import type { CreateElementMessageMap } from "./messages/CreateElementMessage";
 import type { DestroyElementMessageMap } from "./messages/DestroyElementMessage";
 import type { MoveElementMessageMap } from "./messages/MoveElementMessage";
@@ -148,11 +148,7 @@ import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/Style
 import type { MotionBeginMessageMap } from "./messages/MotionBeginMessage";
 import type { MotionEndedMessageMap } from "./messages/MotionEndedMessage";
 import type { PresenceElementsMessageMap } from "./messages/PresenceElementsMessage";
-import {
-  PlayCutsceneMessage,
-  type PlayCutsceneMessageMap,
-  type PlayCutsceneParams,
-} from "./messages/PlayCutsceneMessage";
+import type { PlayCutsceneMessageMap } from "./messages/PlayCutsceneMessage";
 import {
   SetThemeMessage,
   type SetThemeMessageMap,
@@ -160,15 +156,9 @@ import {
 import {
   type ShowingMessageMap,
 } from "./messages/ShowingMessage";
-import {
-  SkipCutsceneMessage,
-  type SkipCutsceneMessageMap,
-} from "./messages/SkipCutsceneMessage";
+import type { SkipCutsceneMessageMap } from "./messages/SkipCutsceneMessage";
 import type { EndLeaveMessageMap } from "./messages/EndLeaveMessage";
-import {
-  SweepReconcileMessage,
-  type SweepReconcileMessageMap,
-} from "./messages/SweepReconcileMessage";
+import type { SweepReconcileMessageMap } from "./messages/SweepReconcileMessage";
 import type { UnobserveElementMessageMap } from "./messages/UnobserveElementMessage";
 import type { UpdateElementMessageMap } from "./messages/UpdateElementMessage";
 import type { PictureFraming, WriteImageMessageMap } from "./messages/WriteImageMessage";
@@ -176,21 +166,6 @@ import {
   type WriteTextMessageMap,
 } from "./messages/WriteTextMessage";
 import type { SpeechMessageMap } from "./messages/SpeechMessage";
-
-const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
-  a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
-
-interface UITree {
-  build: number;
-  program: Game["program"];
-  declarations: number;
-  calls: boolean;
-  pure: boolean;
-  pictures: Map<string, string>;
-  globals: Set<string>;
-  computed: boolean;
-  shownValues?: ShownValues;
-}
 
 export {
   pickImageRecords,
@@ -208,11 +183,6 @@ export {
 } from "../state/UIStateStore";
 
 export type { StandingScreen } from "../types/StandingScreen";
-
-const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
-  a?.variant === b?.variant && a?.speaker === b?.speaker;
-
-const CUTSCENE_MUSIC_FADE = 0.5;
 
 export {
   INVALID_REFERENCE_RESOLUTION_MESSAGE,
@@ -251,32 +221,12 @@ export type UIMessageMap = AnimateElementsMessageMap &
 export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected readonly _mountedLayouts = new MountedLayouts();
 
-  protected _keptThroughConnect: string[] = [];
-
   protected _reactive = false;
-
-  protected _tree?: UITree;
-
-  protected _treeBuilds = 0;
-
-  protected _building?: UITree & { writes: boolean };
-
-  protected _restoredEdits?: number;
-
-  protected _reconcileLayouts = false;
-
-  protected _standing?: StandingScreen;
-
-  protected _imageRecordsBeforeWrite?: ImageRecords;
-
-  protected _standingOps?: number;
-
-  protected _sweptBeforePlay = false;
 
   readonly pictures = new PictureResolver({
     context: () => this.context,
     morphs: () => this._game.program?.morphs,
-    noteSources: (name, srcs) => this._building?.pictures.set(name, JSON.stringify(srcs)),
+    noteSources: (name, srcs) => this.screenBuild.noteSources(name, srcs),
   });
 
   readonly morphs = new MorphCoordinator(this.pictures, {
@@ -293,12 +243,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected readonly bindings = new VmBindingRuntime({
     vm: () => this._game.vm,
-    tree: () => this._building ?? this._tree,
-    building: () => this._building,
+    tree: () => this.screenBuild.reads,
+    building: () => this.screenBuild.building,
     noteCall: (record) => this._game.noteCall(record),
     diagnosticsAt: (record, binding) => diagnosticsAtBinding(record, this._game.program.chunks, binding),
     report: (message) => this._game.reportDiagnostics([{ severity: "error", message, address: null }]),
     reported: () => this._game.runtimeErrorsReported,
+  });
+
+  protected readonly screenBuild: ScreenBuild = new ScreenBuild(this.bindings, this.pictures, {
+    program: () => this._game.program,
+    declarations: () => this._game.declarationsRun,
   });
 
   protected readonly props = new PropResolver(this.bindings);
@@ -322,6 +277,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly catalog = new LayoutCatalog({
     sparkle: () => this._game.program?.sparkle,
     context: () => this.context,
+  });
+
+  protected readonly undeclaredTargets = new UndeclaredTargets({
+    sparkle: () => this._game.program?.sparkle,
+    warn: (message) => this._game.warn(message),
   });
 
   constructor(game: Game) {
@@ -370,7 +330,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
     this.styleImages.bends.forget();
-    const dropped = this.stateStore.loaded();
+    const autos = this.stateStore.loaded();
     this.morphs.advance();
     this.image.forgetCleared();
     this.page.loaded();
@@ -378,8 +338,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
     this.scopes.loaded();
     this.clears.loaded();
-    if (dropped) {
-      this.recordOpen(layoutsOpenByThemselves(this._game, dropped));
+    if (autos) {
+      this.recordOpen(layoutsOpenByThemselves(this._game, autos));
     }
   }
 
@@ -387,33 +347,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.bindings.refs.releaseAll();
   }
 
-  protected _returnMounts?: () => void;
-
   override onReplay(): void {
     this.scopes.release();
     this.streamSettings.forgetRefused();
     this.clears.reset();
-    this._returnMounts = this.setMountsAside();
+    this.replayMounts.setAside();
   }
 
   override onReplayEnd(): void {
     this.scopes.release();
     this.clears.settle();
-    this._returnMounts?.();
-    this._returnMounts = undefined;
-  }
-
-  protected setMountsAside(): () => void {
-    const returnLayouts = this._mountedLayouts.setAside();
-    const returnStreams = this.streams.setMountsAside();
-    const returnCasts = this.casts.setMountsAside();
-    return () => {
-      for (const { element } of returnLayouts()) {
-        this.reconciler.endRegionsWithin(element);
-      }
-      returnStreams();
-      returnCasts();
-    };
+    this.replayMounts.putBack();
   }
 
   override onPreview() {
@@ -443,61 +387,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   noteImageRecordsBeforeWrite(): void {
-    this._imageRecordsBeforeWrite ??= this.imageRecords();
+    this.stateStore.noteImageRecordsBeforeWrite();
   }
 
   takeImageRecordsBeforeWrite(): ImageRecords | undefined {
-    const records = this._imageRecordsBeforeWrite;
-    this._imageRecordsBeforeWrite = undefined;
-    return records;
+    return this.stateStore.takeImageRecordsBeforeWrite();
   }
 
   forgetDisplayedImages() {
     delete this._state.image;
   }
 
-  protected reconcileRoutedLayouts(): void {
-    if (!this._reconcileLayouts) {
-      return;
-    }
-    this._reconcileLayouts = false;
-    const edits = this.elementTree.screenEdits;
-    const stale = this.navigator.strays();
-    const missing = this.navigator.unmounted();
-    if (missing.length > 0) {
-      const epoch = this._game.connection.epoch;
-      const presentation = this._presentation;
-      const mounted = this.navigator.restore(missing);
-      this.composeWait(
-        mounted.then(async () => {
-          if (!this.superseded(epoch) && this.isCurrentPresentation(presentation)) {
-            await Promise.all([...this.restoreTexts(), ...this.restoreProperties()]);
-          }
-        }),
-      );
-    }
-    void this.navigator.closeShowings(stale, { instant: true, routed: true });
-    this.elementTree.screenEdits = edits;
-  }
-
   sweepBeforePlay() {
-    this.sweepReconcile();
-    this._sweptBeforePlay = true;
+    this.sweep.sweepBeforePlay();
   }
 
-  async finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
-    if ((epoch !== undefined && this.superseded(epoch)) || this.composer.kind !== "display") {
-      return;
-    }
-    this.reconcileRoutedLayouts();
-    const standing = this.standingScreen();
-    this._sweptBeforePlay = true;
-    if (!holdForFirstBeat) {
-      this.composer.noteStanding(standing);
-      await this.endCompose({ sweep: true });
-      return;
-    }
-    this.composer.hold(standing);
+  finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
+    return this.sweep.finishConnect(epoch, holdForFirstBeat);
   }
 
   get holdingConnect(): boolean {
@@ -508,392 +414,53 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.composer.showHeld();
   }
 
-  protected stand(standing: StandingScreen | undefined): void {
-    this._standing = standing;
-    this._standingOps = this.composer.ops;
-  }
-
   sweepReconcile() {
-    const swept = this._sweptBeforePlay;
-    this._sweptBeforePlay = false;
-    this.reconcileRoutedLayouts();
-    const standing = this.standingScreen();
-    if (this.composer.composing) {
-      this.composer.noteStanding(standing);
-      if (!swept) {
-        void this.endCompose({ sweep: true });
-      }
-      return;
-    }
-    this.composer.flush();
-    if (!swept) {
-      this.emit(SweepReconcileMessage.type.notification({}));
-    }
-    this.stand(standing);
-  }
-
-  protected standingScreen(): StandingScreen | undefined {
-    const tree = this._tree;
-    if (!tree || this._restoredEdits === undefined) {
-      return undefined;
-    }
-    const movable = this.movableScreen(tree);
-    return {
-      ...(movable ? { movable } : {}),
-      build: tree.build,
-      program: this._game.program,
-      contentOnly:
-        this.elementTree.screenEdits === this._restoredEdits &&
-        this.timeline.retiring.size === 0 &&
-        !this.navigator.waiting &&
-        !this.composer.mounting,
-      pictures: this.restoredPictureNames(),
-    };
-  }
-
-  protected shownValues(tree: UITree): ShownValues | undefined {
-    if (tree.computed) {
-      return undefined;
-    }
-    const values = new Map<string, string | number | boolean | null>();
-    for (const name of tree.globals) {
-      const read = this.bindings.global(name);
-      if (!read.ok || (typeof read.value === "object" && read.value !== null)) {
-        return undefined;
-      }
-      values.set(name, read.value);
-    }
-    return values;
-  }
-
-  protected movableScreen(tree: UITree): StandingScreen["movable"] {
-    const values = this.shownValues(tree);
-    if (
-      !values ||
-      !tree.shownValues ||
-      !sameEntries(values, tree.shownValues) ||
-      this.styleImages.styleImageElements().length > 0 ||
-      this.elementTree.listens
-    ) {
-      return undefined;
-    }
-    return {
-      values,
-      state: structuredClone(this.stateStore.screenState()),
-      content: structuredClone(this.stateStore.contentRecords()),
-    };
-  }
-
-  protected imagedElements(shown: boolean): Set<Element> {
-    return new Set(
-      Object.entries(this._state.image ?? {}).flatMap(([target, events]) =>
-        (shown ? this.image.shownIn(events) : events?.length) ? this.pictureElements(target) : [],
-      ),
-    );
-  }
-
-  protected reachedElements(targets: Record<ContentKind, readonly string[]>): Record<ContentKind, Set<Element>> {
-    return {
-      text: new Set([...new Set(targets.text)].flatMap((target) => this.textElements(target))),
-      image: new Set([...new Set(targets.image)].flatMap((target) => this.pictureElements(target))),
-    };
-  }
-
-  protected changedContent(shown: ContentRecords): Record<ContentKind, Set<Element>> {
-    const loaded = this.stateStore.contentRecords();
-    const relabeled = sameValue(shown.line, loaded.line)
-      ? []
-      : [...Object.keys(shown.lineText ?? {}), ...Object.keys(loaded.lineText ?? {})];
-    const changed = this.reachedElements({
-      text: [
-        ...changedKeys(shown.text, loaded.text),
-        ...changedKeys(shown.lineText, loaded.lineText),
-        ...changedKeys(shown.textWritten, loaded.textWritten),
-        ...relabeled,
-      ],
-      image: changedKeys(shown.image, loaded.image),
-    });
-    const paths: Record<ContentKind, Set<string>> = {
-      text: new Set(changedKeys(shown.textCleared, loaded.textCleared)),
-      image: new Set(changedEntries(shown.pictureCleared, loaded.pictureCleared)),
-    };
-    if (paths.text.size > 0 || paths.image.size > 0) {
-      const visit = (el: Element) => {
-        for (const kind of ["text", "image"] as const) {
-          if (this.clears.emptiedIn(el, paths[kind])) {
-            changed[kind].add(el);
-          }
-        }
-        el.children.forEach(visit);
-      };
-      visit(this.roots.getOrCreateRootLayoutElement());
-    }
-    return changed;
+    this.sweep.sweepReconcile();
   }
 
   losesOwnContent(held?: Record<ContentKind, Set<Element>>): boolean {
-    return losesOwnContent(
-      this.roots.getOrCreateRootLayoutElement(),
-      { text: this.text.overwritten, image: this.image.overwritten },
-      held ?? { text: this.heldTextElements(), image: replacedPictures(this._state.image, (name) => this.pictureElements(name)) },
-      (kind: ContentKind, el) =>
-        this.catalog.ownPaths[kind].has(this.elementPath(el) ?? "") ||
-        (!this.isSlotElement(el) && !this.clears.marks(el)),
-    );
-  }
-
-  protected restoresContent(shown: ContentRecords): boolean {
-    const ownOf = (elements: Set<Element>, kind: ContentKind) =>
-      new Set([...elements].filter((el) => this.catalog.ownPaths[kind].has(this.elementPath(el) ?? "")));
-    const held = this.reachedElements({
-      text: [...Object.keys(shown.text ?? {}), ...Object.keys(shown.lineText ?? {})],
-      image: Object.keys(shown.image ?? {}),
-    });
-    const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
-    if (this.losesOwnContent(held)) {
-      return false;
-    }
-    const changed = this.changedContent(shown);
-    const ownEmptied = this.image.emptied.notRedrawn(
-      this.roots.getOrCreateRootLayoutElement(),
-      this.catalog.ownPaths.image,
-      this._state,
-      (el) => this.elementPath(el),
-      (target) => this.pictureElements(target),
-      (el) => this.pictureEmptied(el),
-    );
-    const checked = {
-      text: new Set([...changed.text, ...ownHeld.text]),
-      image: new Set([...changed.image, ...ownHeld.image, ...ownEmptied]),
-    };
-    if (checked.text.size === 0 && checked.image.size === 0) {
-      return true;
-    }
-    const saved = this.savedElements();
-    const unsaved = [...this.catalog.contentSlots].filter((target) => !this.holdsSaved(target, saved));
-    const texts = this.heldTextElements();
-    const pictured = this.imagedElements(true);
-    const imaged = this.imagedElements(false);
-    const emptied: Record<ContentKind, Set<Element>> = {
-      text: new Set(unsaved.flatMap((target) => this.clearReach(target, "unmarked"))),
-      image: new Set(
-        unsaved.filter((target) => !this.catalog.transientTargets.has(target)).flatMap((target) => this.textElements(target)),
-      ),
-    };
-    return (["text", "image"] as const).every((kind) =>
-      [...checked[kind]].every((el) => {
-        const path = this.elementPath(el) ?? "";
-        const own = this.catalog.ownPaths[kind].has(path);
-        const restores =
-          kind === "text" ? texts.has(el) : (own ? pictured : imaged).has(el) && !this.pictureEmptied(el);
-        const settled = this.clears.marks(el) || restores || emptied[kind].has(el);
-        if (own) {
-          const pictureGone = kind === "image" && ownEmptied.has(el) && !settled;
-          return !pictureGone && (!ownHeld[kind].has(el) || (!this.clears.marks(el) && restores));
-        }
-        return settled;
-      }),
-    );
-  }
-
-  protected layoutsInOpenOrder(): boolean {
-    const open = openKeys(this.openLayouts(), this.catalog.tree);
-    const keys = new Map([...this._mountedLayouts.values()].map(({ element, key }) => [element, key]));
-    const placed: string[] = [];
-    const visit = (element: Element) => {
-      const key = keys.get(element);
-      if (key !== undefined && !UIModule.MANAGED_LAYOUTS.has(key)) {
-        placed.push(key);
-      }
-      element.children.forEach(visit);
-    };
-    visit(this.roots.getOrCreateRootLayoutElement());
-    return placed.length === open.length && placed.every((key, i) => key === open[i]);
+    return this.loadedContent.losesOwnContent(held);
   }
 
   standsForLoadedState(): boolean {
-    const tree = this._tree;
-    const movable = this._standing?.movable;
-    if (!movable || !tree) {
-      return false;
-    }
-    const values = this.shownValues(tree);
-    return (
-      values !== undefined &&
-      sameEntries(values, movable.values) &&
-      sameValue(movable.state, this.stateStore.screenState()) &&
-      this.layoutsInOpenOrder() &&
-      this.restoresContent(movable.content)
-    );
+    return this.screenStanding.standsForLoadedState();
   }
 
   get standing(): StandingScreen | undefined {
-    return this._standing;
+    return this.screenStanding.standing;
   }
 
   restoredPictureNames(): string[] {
-    const names: string[] = [];
-    const imageState = this._state.image;
-    if (imageState) {
-      const cleared = new Set(this.getTransientTargets());
-      for (const [target, events] of Object.entries(imageState)) {
-        if (cleared.has(target)) {
-          continue;
-        }
-        for (const event of events ?? []) {
-          if (event.control === "show" && event.assets?.length) {
-            names.push(...event.assets);
-          }
-        }
-      }
-    }
-    for (const record of Object.values(this._state.styleImage ?? {})) {
-      for (const event of record.shows ?? []) {
-        if (event.control === "show" && event.assets?.length) {
-          names.push(...event.assets);
-        }
-      }
-    }
-    names.push(...this.casts.pictureNames());
-    return names;
+    return this.screenStanding.restoredPictureNames();
   }
 
   beatOnlyRefusal(): string | null {
-    const standing = this._standing;
-    const tree = this._tree;
-    if (!standing || !tree || standing.build !== tree.build) {
-      return "unshown";
-    }
-    if (!standing.contentOnly || this.composer.ops !== this._standingOps) {
-      return "screen";
-    }
-    if (tree.calls) {
-      return "calls";
-    }
-    if (!tree.pure) {
-      return "bindings";
-    }
-    const before = tree.program;
-    const after = this._game.program;
-    if (tree.declarations !== this._game.declarationsRun) {
-      return "declarations";
-    }
-    const base = (program: Game["program"]) => {
-      const revision = program?.contextRevision;
-      return revision ? revision.slice(0, revision.lastIndexOf(":")) : undefined;
-    };
-    if (before !== after && (base(before) === undefined || base(before) !== base(after))) {
-      return "context";
-    }
-    const sameTrees = (
-      a: Record<string, unknown> | undefined,
-      b: Record<string, unknown> | undefined,
-    ) => {
-      if (a === b) {
-        return true;
-      }
-      const keys = Object.keys(a ?? {});
-      return (
-        keys.length === Object.keys(b ?? {}).length &&
-        keys.every((k) => sameValue(a?.[k], b?.[k]))
-      );
-    };
-    if (
-      !sameTrees(before.sparkle?.layouts, after.sparkle?.layouts) ||
-      !sameTrees(before.sparkle?.screens, after.sparkle?.screens) ||
-      !sameTrees(before.sparkle?.components, after.sparkle?.components) ||
-      before.styles !== after.styles ||
-      before.layouts !== after.layouts ||
-      before.components !== after.components ||
-      before.screens !== after.screens
-    ) {
-      return "layouts";
-    }
-    for (const [name, resolved] of tree.pictures) {
-      if (JSON.stringify(this.pictures.getImageSrcsByName(name)) !== resolved) {
-        return "layouts";
-      }
-    }
-    return null;
+    return this.screenStanding.beatOnlyRefusal();
   }
 
   async onRedisplay() {
     this.composer.discard();
     this.setMotion(false);
     this._presentation += 1;
-    this._standing = undefined;
-    this._building = undefined;
-    this._restoredEdits = undefined;
+    this.screenStanding.forget();
+    this.screenBuild.drop();
     const previewing = this.context?.system?.previewing;
     if (previewing != null && previewing !== false) {
       this.beginCompose("display");
     }
-    this._reconcileLayouts = true;
-    const transient = this.getTransientTargets();
-    const saved = this.savedElements();
-    const emptySlots = [...this.catalog.contentSlots].filter((target) => !this.holdsSaved(target, saved));
-    if (this.composer.composing) {
-      const cleared = [...transient, ...emptySlots].flatMap((target) => this.textElements(target));
-      const without = (kind: ContentKind) =>
-        new Set(
-          cleared.filter((el) => {
-            const contents = this.timeline.contentsOf(el);
-            return !contents.has(kind) && (contents.size > 0 || this.showing.isHidden(el));
-          }),
-        );
-      this.composer.noteEmpty(without("text"), without("image"));
-    }
+    const unwritten = this.unwrittenTargets.forRedisplay();
+    this.unwrittenTargets.noteEmpty(unwritten);
     this.composer.flush();
-    this._sweptBeforePlay = false;
-    this.emit(BeginReconcileMessage.type.notification({ content: true }));
+    this.sweep.begin(true);
     this.heldRooms.rewriteNext();
     this.bindings.takeChanges();
     this.timeline.forgetContents();
-    await this.clearUnsaved(transient, emptySlots);
-  }
-
-  protected async clearUnsaved(transient: string[], emptySlots: string[]): Promise<void> {
-    await Promise.all([
-      this.text.change("connect reset", transient),
-      this.text.change("unwritten slot", emptySlots),
-      this.image.clearTransient(transient),
-      this.image.clearAll(
-        emptySlots.filter((target) => !this.catalog.transientTargets.has(target) && this.textElements(target).length > 0),
-      ),
-      ...this.emptiedLive(this.savedElements()).flatMap((el) => [
-        this.text.writeElements(el.name, [el], null, true),
-        this.image.restoreOn(el.name, el, null),
-      ]),
-    ]);
+    await this.unwrittenTargets.clear(unwritten);
   }
 
   markRestored() {
-    const building = this._building;
-    if (building) {
-      this._building = undefined;
-      this._tree = {
-        build: building.build,
-        program: building.program,
-        declarations: building.declarations,
-        calls: building.calls,
-        pure: !building.writes,
-        pictures: building.pictures,
-        globals: building.globals,
-        computed: building.computed,
-      };
-      this._tree.shownValues = this.shownValues(this._tree);
-    }
-    this._restoredEdits = this.elementTree.screenEdits;
-  }
-
-  protected noteBuildWrites() {
-    const { calls, writes } = this.bindings.endWatch();
-    if (this._building && calls) {
-      this._building.calls = true;
-    }
-    if (this._building && writes) {
-      this._building.writes = true;
-    }
+    this.screenBuild.finish();
+    this.screenStanding.noteRestored();
   }
 
   override async onConnected() {
@@ -901,27 +468,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.composer.discard();
     this.composer.forgetSent();
     this.timeline.forget();
-    this._standing = undefined;
-    this._restoredEdits = undefined;
-    this._reconcileLayouts = false;
+    this.screenStanding.forget();
     this.styleImages.connected();
     this.stateStore.revertPassing();
-    this._tree = undefined;
-    this._building = {
-      build: ++this._treeBuilds,
-      program: this._game.program,
-      declarations: this._game.declarationsRun,
-      calls: false,
-      pure: true,
-      pictures: new Map(),
-      globals: new Set(),
-      computed: false,
-      writes: false,
-    };
+    this.screenBuild.begin();
     this.beginCompose("display");
     this.composer.flush();
-    this._sweptBeforePlay = false;
-    this.emit(BeginReconcileMessage.type.notification({}));
+    this.sweep.begin(false);
     this.timeline.dropRetired();
     this.navigator.dropUnsettled("superseded");
     const epoch = this._game.connection.epoch;
@@ -950,16 +503,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.constructLayoutsFromAst();
     }
     this.styleImages.adoptStyleImageRecords();
-    const kept = this._keptThroughConnect;
-    this._keptThroughConnect = [];
-    const transientTargets = this.getTransientTargets().filter(
-      (target) => !kept.includes(target),
-    );
-    const saved = this.savedElements();
-    const emptySlots = [...this.catalog.contentSlots].filter(
-      (target) => !this.holdsSaved(target, saved),
-    );
-    await this.clearUnsaved(transientTargets, emptySlots);
+    await this.unwrittenTargets.clear(this.unwrittenTargets.forConnect());
   }
 
   override async onRestore() {
@@ -968,20 +512,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._state.layout && this._reactive) {
       let remounted = false;
       const mount = (path: LayoutPath) => {
-        if (this._building) {
-          this.bindings.watch();
-        }
-        const [root] = this.mounts.mount(path).filter(({ frame }) => !frame);
-        if (root) {
-          this.hideUnwrittenTargets(root.element);
-        }
-        if (this._building) {
-          this.noteBuildWrites();
-        }
+        this.screenBuild.watched(() => {
+          const [root] = this.mounts.mount(path).filter(({ frame }) => !frame);
+          if (root) {
+            this.unwrittenTargets.hideIn(root.element);
+          }
+        });
         remounted = true;
       };
       for (const { path, auto } of this.openLayouts() ?? []) {
-        const restored = auto && this._reconcileLayouts ? undefined : this.navigator.mountRestored(path, mount);
+        const restored = auto && this.sweep.routed ? undefined : this.navigator.mountRestored(path, mount);
         if (restored && !(await restored)) {
           return;
         }
@@ -991,56 +531,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.reveal();
       }
     }
-    this.text.settle();
-    this.styleImages.recordNamedStyleImages();
-    const tasks: Promise<void>[] = [
-      ...this.restoreTexts(),
-      ...Object.keys(this._state.image ?? {}).map((target) => this.image.restore(target)),
-      ...this.restoreProperties(),
-    ];
-    this.page.restore();
-    this.streams.restore();
-    this.casts.restore();
-    tasks.push(
-      ...this.styleImages.restoreStyleImages(),
-      ...this.styleImages.replayCarriedStylePictures(this.image.clearedStyleShows, (element) => this.composer.noteSettledStyle(element)),
-    );
-    this.styleImages.noteRestoredStyleImages();
-    await Promise.all(tasks);
-  }
-
-  protected restoreProperties(within?: (element: Element) => boolean): Promise<void>[] {
-    return [
-      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target, within)),
-      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target, within)),
-    ];
+    await Promise.all(this.restorer.restoreAll());
   }
 
   line(instructions: Instructions): void {
-    if (
-      !this.context?.system?.composeBeats ||
-      this._game.replaying ||
-      this.context?.system?.simulating ||
-      !this._state.styleConditions
-    ) {
-      this.styleImages.noteStyleConditions();
-    }
-    const targets = Object.keys(instructions.text ?? {});
-    if (!targets.some((target) => !instructions.choices?.includes(target))) {
-      return;
-    }
-    const line: LineLabels = {};
-    if (instructions.variant) line.variant = instructions.variant;
-    if (instructions.speaker?.character) line.speaker = instructions.speaker.character;
-    if (line.variant || line.speaker) {
-      this._state.line = line;
-    } else {
-      delete this._state.line;
-    }
-  }
-
-  protected admits(element: Element, line: LineLabels | undefined): boolean {
-    return this.elementTree.admits(element, line);
+    this.lineTexts.noteLine(instructions);
   }
 
   protected _slotCallers = new WeakMap<SlotMap, TemplateCaller>();
@@ -1067,7 +562,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     moved: (layout) => this.scopeMoved(layout),
     showingOf: (name) => this.showingOf(name),
     waiting: () => this._game.module.interpreter.queuedBeats,
-    tracking: () => Boolean(this._building) || this.bindings.tracking,
+    tracking: () => Boolean(this.screenBuild.building) || this.bindings.tracking,
     resolve: (prop, env) => this.bindings.passingNil(() => this.props.resolveProp(prop, env)),
     text: (value) => this.props.textOf(value),
     quietly: (read) => this.bindings.quietly(read),
@@ -1097,7 +592,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     trapped: (read) => this.bindings.trapped(read),
     tracked: (read) => this.bindings.tracked(read),
     elementPath: (el) => this.elementPath(el),
-    elements: (target) => this.pictureElements(target),
+    elements: (target) => this.elementTree.textElements(target, "all"),
     mounted: () => !this.context?.system?.simulating,
     layouts: () => this.layoutsReached,
   });
@@ -1111,31 +606,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   noteQueued(beats: readonly Instructions[]): void {
     this.streamSettings.noteClears(beats);
     this.clears.noteQueued(beats);
-  }
-
-  protected pictureEmptied(el: Element, emptied: readonly string[] | undefined = this._state.pictureCleared): boolean {
-    return emptied !== undefined && this.clears.emptiedIn(el, new Set(emptied));
-  }
-
-  protected withoutEmptiedLive(target: string): Element[] | undefined {
-    const elements = this.pictureElements(target);
-    const filled = elements.filter((el) => !this.clears.live(el) || !this.pictureEmptied(el));
-    return filled.length < elements.length ? filled : undefined;
-  }
-
-  protected emptiedLive(saved: ReadonlySet<Element>): Element[] {
-    const texts = this._state.textCleared ?? {};
-    return this.clears
-      .names()
-      .flatMap((name) => this.textElements(name))
-      .filter(
-        (el) =>
-          this.clears.live(el) &&
-          !saved.has(el) &&
-          ((this.limited(el) && this.isSlotElement(el)) ||
-            this.pictureEmptied(el) ||
-            this.clears.keysOf(el).some((key) => Object.hasOwn(texts, key))),
-      );
   }
 
   readonly streamSettings = new LiveStreamSettings({
@@ -1157,83 +627,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const changes = this.bindings.takeChanges();
     this.bindings.restoreChanges(changes);
     return changes.globals.length > 0 || changes.tables.length > 0;
-  }
-
-  protected limited(element: Element): boolean {
-    return this.elementTree.limited(element);
-  }
-
-  protected textFor(target: string, element: Element): TextState[] | undefined {
-    if (!this.limited(element)) {
-      return ownEntry(this._state.text, target);
-    }
-    const current = this._state.line;
-    return (ownEntry(this._state.lineText, target) ?? []).findLast(
-      (written) =>
-        this.admits(element, written) &&
-        (!this.clears.written(element) || sameLabels(written, current)) &&
-        !this.clears.emptied(element, written) &&
-        this.lineTargets(target, written).includes(element),
-    )?.text;
-  }
-
-  protected replaceLineText(target: string): void {
-    const current = this._state.line;
-    this.keepLineText(
-      target,
-      (line) => !sameLabels(line, current) && this.lineHeld(target, line, true),
-    );
-  }
-
-  protected pruneLineText(): void {
-    const layouts = Object.keys(this._game.program?.sparkle?.layouts ?? {});
-    for (const target of Object.keys(this._state.lineText ?? {})) {
-      this.keepLineText(
-        target,
-        (line) =>
-          this.lineHeld(target, line, false) || !this.lineHeld(target, line, false, layouts),
-      );
-    }
-  }
-
-  protected lineHeld(
-    target: string,
-    line: LineLabels,
-    unmarked: boolean,
-    showings: readonly string[] = this.showingsAfter([]),
-  ): boolean {
-    if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
-      return true;
-    }
-    const sparkle = this._game.program.sparkle;
-    return showings.some((showing) =>
-      foldLayoutTree(
-        sparkle,
-        showingName(showing),
-        (element) =>
-          limitsLine(element.node) &&
-          !(unmarked && this.clears.marksLine(element, showing)) &&
-          showsLine(element, target, line, { boundShows: true }),
-        "some",
-      ),
-    );
-  }
-
-  protected keepLineText(target: string, keep: (line: LineText) => boolean): void {
-    const saved = this._state.lineText;
-    const written = ownEntry(saved, target);
-    if (!saved || !written) {
-      return;
-    }
-    const kept = written.filter(keep);
-    if (kept.length > 0) {
-      setOwnEntry(saved, target, kept);
-    } else {
-      delete saved[target];
-    }
-    if (Object.keys(saved).length === 0) {
-      delete this._state.lineText;
-    }
   }
 
   protected readonly stateStore = new UIStateStore();
@@ -1262,7 +655,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     keepsLook: (element) => this.timeline.keepsLook(element),
     moves: (element, presence) => this.timeline.moves(element, presence),
     ownsPresence: (bend, element) => this.timeline.ownsPresence(bend, element),
-    pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
+    pictureEmptied: (element, emptied) => this.savedContent.pictureEmptied(element, emptied),
     showingClaims: (settled) => this.showing.showingClaims(settled),
     own: (beat, motion) => this.motions.own(beat, motion),
     noteBending: (elements) => this.composer.noteBending(elements),
@@ -1300,6 +693,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ),
   });
 
+  protected readonly savedContent = new SavedContent({
+    store: this.stateStore,
+    catalog: this.catalog,
+    tree: this.elementTree,
+    clears: this.clears,
+    styleImages: this.styleImages,
+  });
+
+  protected readonly lineTexts = new LineTexts(
+    { store: this.stateStore, clears: this.clears, styleImages: this.styleImages },
+    {
+      context: () => this.context,
+      sparkle: () => this._game.program?.sparkle,
+      replaying: () => this._game.replaying,
+      showings: () => this.showingsAfter([]),
+    },
+  );
+
   protected readonly settledPictures = new SettledPictures(this.stateStore, this.styleImages, this.morphs, {
     program: () => this._game.program,
     image: () => this.image,
@@ -1329,7 +740,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     startMotions: (beat) => this.motions.startMotions(beat),
     settleBeat: (beat) => this.motions.settleBeat(beat),
     beatSent: (beat, waits) => this.motions.beatSent(beat, waits),
-    stand: (standing) => this.stand(standing),
+    stand: (standing) => this.screenStanding.stand(standing),
     locate: (source) => this._game.getDocumentLocation(source),
   });
 
@@ -1373,7 +784,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void (kind === "text"
         ? this.text.writeElements(element.name, [element], null, true)
         : this.image.writeTo(element.name, [element], null, true)),
-    rewriteRemounted: (roots) => this.rewriteRemounted(roots),
+    rewriteRemounted: (roots) => this.restorer.rewriteRemounted(roots),
     emitSettled: (request) => this.emitSettled(request),
     settled: (method, answer) => this.settled(method, answer),
   });
@@ -1396,7 +807,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       moveElement: (element, before) => this.elements.moveElement(element, before),
       destroyElement: (element) => this.elements.destroyElement(element),
       rewriteCast: (cast, id, view) => this.casts.rewrite(cast, id, view),
-      rewriteRemounted: (roots) => this.rewriteRemounted(roots),
+      rewriteRemounted: (roots) => this.restorer.rewriteRemounted(roots),
     },
   );
 
@@ -1406,8 +817,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     createElement: (parent, state, before) => this.elements.createElement(parent, state, before),
     updateElement: (element, state) => this.elements.updateElement(element, state),
     destroyElement: (element) => this.elements.destroyElement(element),
-    hideUnwritten: (root) => this.hideUnwrittenTargets(root),
-    rewriteRemounted: (roots) => this.rewriteRemounted(roots),
+    hideUnwritten: (root) => this.unwrittenTargets.hideIn(root),
+    rewriteRemounted: (roots) => this.restorer.rewriteRemounted(roots),
     layoutMounted: (root) => {
       if (this.searchForAll(root, PAGE_COLUMN).length > 0) {
         this.page.mounted();
@@ -1433,7 +844,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       assets: () => this._game.module.assets,
       replaying: () => this._game.replaying,
       reactive: () => this._reactive,
-      loading: () => Boolean(this._loading),
+      loading: () => this.gameScreens.loading,
       epoch: () => this._game.connection.epoch,
       superseded: (epoch) => this.superseded(epoch),
       open: () => this.openLayouts(),
@@ -1442,13 +853,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       updateElement: (element, state) => this.elements.updateElement(element, state),
       updateElementUncounted: (element, state) => this.elements.updateElementUncounted(element, state),
       destroyElement: (element) => this.elements.destroyElement(element),
-      hideUnwritten: (root) => this.hideUnwrittenTargets(root),
+      hideUnwritten: (root) => this.unwrittenTargets.hideIn(root),
       reveal: () => this.reveal(),
       live: (element) => this.partTargetLive(element),
-      restoreIn: (root) => [...this.restorePicturesIn(root), ...this.restoreTextsIn(root)],
+      restoreIn: (root) => this.restorer.restoreIn(root),
       joinBeforeClose: (showing, instant) => this.streams.joinBeforeClose(showing, instant),
       scopesMounted: (showing) => this.scopes.mounted(showing),
       warn: (message) => this._game.log(message, "warning"),
+    },
+  );
+
+  protected readonly gameScreens: GameScreens = new GameScreens(
+    { bindings: this.bindings, layouts: this._mountedLayouts, navigator: this.navigator },
+    {
+      context: () => this.context,
+      loadingConfig: () => this._game.module.assets?.config,
+      refreshLayouts: () => this.refreshLayouts(),
     },
   );
 
@@ -1462,10 +882,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       timeline: this.timeline,
       styleImages: this.styleImages,
     },
-    {
-      textRestorePlan: () => this.textRestorePlan(),
-      pictureEmptied: (element) => this.pictureEmptied(element),
-    },
+    this.savedContent,
   );
 
   protected readonly displayTargets: DisplayTargetMarks = new DisplayTargetMarks(this.elementTree, this.composer, {
@@ -1487,7 +904,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     },
     {
       breakpoints: () => this.breakpoints,
-      restored: () => this._restoredEdits !== undefined,
+      restored: () => this.screenStanding.restored,
     },
   );
 
@@ -1533,18 +950,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected findElementById(id: string): Element | undefined {
     return this.elementTree.findElementById(id);
-  }
-
-  protected restorePicturesIn(root: Element): Promise<void>[] {
-    if (!this._state.image && !this._state.styleImage && !this._state.styleImageNames) {
-      return [];
-    }
-    const within = (element: Element) => isWithin(element, root);
-    this.styleImages.recordNamedStyleImages();
-    return [
-      ...Object.keys(this._state.image ?? {}).map((target) => this.image.restore(target, within)),
-      ...this.styleImages.restoreStyleImages(within),
-    ];
   }
 
   showingNames(): string[] {
@@ -1734,23 +1139,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!layouts) {
       return;
     }
-    if (this._building) {
-      this.bindings.watch();
-    }
-    const targetAllLayouts = !structNames || structNames.length === 0;
-    const validLayoutNames = !targetAllLayouts
-      ? structNames
-      : Object.keys(layouts).filter((name) => name === "main");
-    for (const layoutName of validLayoutNames) {
-      if (layoutName && !layoutName.startsWith("$")) {
-        if (ownEntry(layouts, layoutName)) {
-          this.mounts.mount(this.catalog.tree.placeOf(layoutName));
+    const names = structNames.length > 0 ? structNames : Object.keys(layouts).filter((name) => name === "main");
+    const watched = this.screenBuild.watched(() => {
+      for (const name of names) {
+        if (name && !name.startsWith("$") && ownEntry(layouts, name)) {
+          this.mounts.mount(this.catalog.tree.placeOf(name));
         }
       }
-    }
-    if (this._building) {
-      this.noteBuildWrites();
-    } else {
+    });
+    if (!watched) {
       this.bindings.takeChanges();
     }
   }
@@ -1767,41 +1164,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
     this.streams.hold();
     this.composer.flush();
-  }
-
-  protected rewriteRemounted(roots: Element[]): void {
-    if (roots.length === 0 || this.context?.system?.simulating) {
-      return;
-    }
-    const rebuilt = (el: Element) => roots.some((root) => isWithin(el, root));
-    const replaced = (el: Element) => rebuilt(el) || this.elementTree.slotsReplaced(el);
-    for (const [target, planned] of this.textRestorePlan()) {
-      const elements = planned.filter(replaced);
-      if (elements.length === 0) {
-        continue;
-      }
-      for (const el of elements) {
-        this.timeline.contentsOf(el).add("text");
-      }
-      void this.text.restoreOnto(target, elements);
-    }
-    for (const root of roots) {
-      void Promise.all(this.restorePicturesIn(root));
-    }
-    void Promise.all([
-      ...this.restoreProperties((el) => rebuilt(el) && !this.elementTree.insideStream(el)),
-      ...Object.keys(this._state.attributes ?? {}).map((target) =>
-        this.attributes.restore(
-          target,
-          (el) => rebuilt(el) && this.elementTree.insideStream(el),
-          this.streams.entryKeys("attributes", target),
-        ),
-      ),
-    ]);
-    this.streams.remounted(replaced, rebuilt, (el) => roots.some((root) => isWithin(root, el)));
-    this.streams.rewriteHeld(
-      (el) => roots.some((root) => isWithin(el, root) || isWithin(root, el)) || replaced(el),
-    );
   }
 
   loadTheme(variables: Record<string, string>): void {
@@ -1852,13 +1214,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     names: string[],
     settle: boolean,
     mode: StartingDisplayMode,
-    screensClosed: string[],
   ): void {
     this._state.layout ??= [];
     this._state.displayMode = mode;
-    if (screensClosed.length > 0) {
-      this._state.screensClosed = screensClosed;
-    }
     const closed = names.filter(
       (name) =>
         !this.isScreen(name) &&
@@ -1875,20 +1233,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
-    const sparkle = this._game.program?.sparkle;
-    return sparkle?.layouts
-      ? this.showingsOf(layoutName).some((showing) =>
-          holdsLine(
-            sparkle,
-            layoutName,
-            element,
-            line,
-            (node) => this.scopes.branchOf(showing, node, () => this.mountedBranch(showing, node)),
-            (template, key) => this.scopes.labelOf(showing, template, key, () => this.streams.envOf(showing, template)),
-          ),
-        )
-      : this.layoutHolds(layoutName, [element], true);
+  showingHoldsLine(showing: string, element: string, line: LineLabels): boolean {
+    return holdsLine(
+      this._game.program?.sparkle,
+      showingName(showing),
+      element,
+      line,
+      (node) => this.scopes.branchOf(showing, node, () => this.mountedBranch(showing, node)),
+      (template, key) => this.scopes.labelOf(showing, template, key, () => this.streams.envOf(showing, template)),
+    );
   }
 
   layoutClaimsLine(layoutName: string, element: string, line: LineLabels): boolean {
@@ -1909,14 +1262,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected mountedBranch(showing: string, node: IfNode | MatchNode | ForNode): number | undefined {
     const mounted = this._mountedLayouts.get(showing);
     return mounted && mountedBranch(hostsOf(mounted).map(({ scope }) => scope), node);
-  }
-
-  protected resolveLayoutAnimation(
-    direction: "enter" | "exit",
-    clauses: LayoutClauses,
-    instant: boolean,
-  ): Animation | undefined {
-    return layoutAnimation(this.context as AnimationContext, direction, clauses, instant);
   }
 
   withEntries(e: { with?: WithInstruction[] }): WithInstruction[] {
@@ -1951,189 +1296,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.navigator.closeShowings(keys, { instant: true });
   }
 
-  protected _loading?: {
-    openedAt: number;
-    transition?: string;
-    opening?: Promise<void>;
-  };
-
-  protected _loadingReported?: string;
-
-  protected setLoadingState(
-    fields: Partial<{
-      active: boolean;
-      name: string;
-      loaded: number;
-      total: number;
-      progress: number;
-      percent: number;
-    }>,
-  ): void {
-    this.setGameTable("loading", fields);
-  }
-
-  protected setGameTable(
-    name: "loading" | "ending",
-    fields: Record<string, boolean | string | number | undefined>,
-  ): void {
-    for (const [key, value] of Object.entries(fields)) {
-      if (value !== undefined && !this.bindings.setHostField(["game", name, key], value)) {
-        return;
-      }
-    }
-  }
-
   openEnding(): void {
-    this.setGameTable("ending", { active: true });
-    this.refreshLayouts();
-    const transition = this.context.config?.ui?.ending_transition;
-    this.openLayout(
-      "ending",
-      transition ? [{ using: transition }] : undefined,
-      Boolean(this.context.system.previewing) || !this.context.system.transitions,
-    ).catch((e) => {
-      this.bindings.reportError("Could not open the ending layout", e);
-    });
+    this.gameScreens.openEnding();
   }
 
   beginLoading(transition?: string, scene?: string): void {
-    if (this.context.system.previewing || this.context.system.simulating) {
-      return;
-    }
-    const resolved =
-      transition ?? this._game.module.assets?.config.loading_transition;
-    this._loading = {
-      openedAt: this.context.system.now(),
-      transition: resolved,
-    };
-    this._loadingReported = undefined;
-    this.setLoadingState({
-      active: true,
-      name: scene ?? "",
-      loaded: 0,
-      total: 0,
-      progress: 0,
-      percent: 0,
-    });
-    this.refreshLayouts();
-    if (!this._mountedLayouts.has("loading")) {
-      this._loading.opening = this.openLayout(
-        "loading",
-        resolved ? [{ using: resolved }] : undefined,
-        !this.context.system.transitions,
-      ).catch((e) => {
-        this.bindings.reportError("Could not open the loading layout", e);
-      });
-    }
+    this.gameScreens.beginLoading(transition, scene);
   }
 
   updateLoading(progress: { loaded: number; total: number }): void {
-    if (!this._loading && !this._mountedLayouts.has("loading")) {
-      return;
-    }
-    const reported = `${progress.loaded}/${progress.total}`;
-    if (this._loadingReported === reported) {
-      return;
-    }
-    this._loadingReported = reported;
-    const ratio =
-      progress.total > 0 ? Math.min(1, progress.loaded / progress.total) : 0;
-    this.setLoadingState({
-      loaded: progress.loaded,
-      total: progress.total,
-      progress: Math.round(ratio * 100) / 100,
-      percent: Math.round(ratio * 100),
-    });
-    this.refreshLayouts();
+    this.gameScreens.updateLoading(progress);
   }
 
-  async endLoading(): Promise<void> {
-    const loading = this._loading;
-    this._loading = undefined;
-    if (!loading) {
-      return;
-    }
-    if (loading.opening && !this._mountedLayouts.has("loading")) {
-      await Promise.race([loading.opening, this.navigator.whenMounted("loading")]);
-    }
-    this.setLoadingState(
-      this._loadingReported === undefined
-        ? { active: false, progress: 1, percent: 100 }
-        : { active: false },
-    );
-    this._loadingReported = undefined;
-    this.refreshLayouts();
-    const minSeconds = this._game.module.assets?.config.loading_min ?? 0;
-    const elapsedMs = this.context.system.now() - loading.openedAt;
-    const waitMs = Math.max(0, minSeconds * 1000 - elapsedMs);
-    if (waitMs > 0) {
-      await new Promise<void>((resolve) =>
-        this.context.system.setTimeout(resolve, waitMs),
-      );
-    }
-    await this.closeLayout(
-      "loading",
-      loading.transition ? [{ using: loading.transition }] : undefined,
-      !this.context.system.transitions,
-    );
+  endLoading(): Promise<void> {
+    return this.gameScreens.endLoading();
   }
 
   runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {
-    const id = this.nextTriggerId();
-    const src = this.pictures.getVideoSrcByName(cutscene.name);
-    if (!src) {
-      this.enableTrigger(id);
-      return id;
-    }
-    const system = this.context.system;
-    const previewing = system.previewing != null && system.previewing !== false;
-    if (!previewing && this.context.config?.movie?.stop_music !== false) {
-      this._game.module.audio.stopChannel(
-        "music",
-        undefined,
-        CUTSCENE_MUSIC_FADE,
-      );
-    }
-    if (system.simulating) {
-      this.enableTrigger(id);
-      return id;
-    }
-    const still = this.playback.showsMovieStill();
-    const params: PlayCutsceneParams = {
-      src,
-      loop: Boolean(cutscene.loop),
-      muted: Boolean(cutscene.mute),
-      ...this.pictures.getMovieMixer(),
-      ...(cutscene.playId != null ? { playId: cutscene.playId } : {}),
-    };
-    if (cutscene.using) {
-      params.with = cutscene.using;
-      if (!still) {
-        const clauses = { using: cutscene.using };
-        const enter = this.resolveLayoutAnimation("enter", clauses, false);
-        const exit = this.resolveLayoutAnimation("exit", clauses, false);
-        if (enter) {
-          params.enter = enter;
-        }
-        if (exit) {
-          params.exit = exit;
-        }
-      }
-    }
-    if (still) {
-      params.preview = true;
-    }
-    void this.emitSettled(PlayCutsceneMessage.type.request(params)).then(() =>
-      this.enableTrigger(id),
-    );
-    return id;
+    return this.cutscenes.run(cutscene);
   }
 
   skipCutscene(): void {
-    if (this.context.system.simulating) {
-      return;
-    }
-    this.emit(SkipCutsceneMessage.type.notification({}));
+    this.cutscenes.skip();
   }
 
   protected partTargetLive(element: Element): boolean {
@@ -2173,15 +1357,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ) {
       this._layoutsAfterBeat = undefined;
     }
-    this.pruneLineText();
+    this.lineTexts.prune();
   }
 
   screensClosedAfter(instructions: LayoutInstruction[]): string[] {
     return screensClosedAfter(this._state.screensClosed, instructions, this.catalog.tree) ?? [];
   }
 
-  autoLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    return autoNames(this.layoutsAfter(instructions), this.catalog.tree);
+  openLayoutsAfter(instructions: readonly LayoutInstruction[]): readonly OpenLayout[] {
+    return [{ path: ["main"] }, ...(this.layoutsAfter(instructions) ?? [])];
   }
 
   openedLayoutsAfter(instructions: LayoutInstruction[]): string[] {
@@ -2190,6 +1374,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   showingsAfter(instructions: readonly LayoutInstruction[]): string[] {
     return ["main", ...openKeys(this.layoutsAfter(instructions), this.catalog.tree)];
+  }
+
+  lineShowingsAfter(instructions: readonly LayoutInstruction[]): string[] {
+    return ["main", ...openKeys(besidePage(this.layoutsAfter(instructions)), this.catalog.tree)];
   }
 
   autoShowingsAfter(instructions: readonly LayoutInstruction[]): string[] {
@@ -2328,48 +1516,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.elementTree.searchForAll(parent, target, found);
   }
 
-  protected _warnedWriteTargets = new Set<string>();
-
-  protected warnUndeclaredWriteTarget(target: string): void {
-    const name = target.split("#")[0];
-    const sparkle = this._game.program?.sparkle;
-    if (!name || !sparkle?.layouts || this._warnedWriteTargets.has(name)) {
-      return;
-    }
-    const content = ["text", "image", "stroke", "mask"];
-    const declares = (value: unknown): boolean => {
-      if (Array.isArray(value)) {
-        return value.some(declares);
-      }
-      if (!value || typeof value !== "object") {
-        return false;
-      }
-      const node = value as Record<string, unknown>;
-      if (
-        node["kind"] === "element" &&
-        [node["tag"], node["name"]].some(
-          (n) => n === name && !content.includes(n),
-        )
-      ) {
-        return true;
-      }
-      return Object.values(node).some(
-        (v) => v !== null && typeof v === "object" && declares(v),
-      );
-    };
-    if (
-      [sparkle.layouts, sparkle.screens, sparkle.components].some((trees) =>
-        declares(Object.values(trees ?? {})),
-      )
-    ) {
-      return;
-    }
-    this._warnedWriteTargets.add(name);
-    this._game.warn(
-      `No layout element is named \`${name}\`, so the line written to it draws nothing.`,
-    );
-  }
-
   findIds(target: string): string[] {
     return this.findElements(target, true).map((c) => c.id);
   }
@@ -2419,29 +1565,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   savedTargets(): string[] {
-    return [
-      ...new Set([
-        ...Object.keys(this._state.text ?? {}),
-        ...Object.keys(this._state.image ?? {}),
-      ]),
-    ];
+    return this.stateStore.savedTargets();
   }
 
   keepThroughConnect(targets: string[], clears?: Instructions["clears"]): void {
-    this._keptThroughConnect = targets;
+    this.unwrittenTargets.keepThroughConnect(targets);
     this.clears.resume(clears);
   }
 
   textElements(target: string): Element[] {
     return this.elementTree.textElements(target);
-  }
-
-  protected pictureElements(target: string): Element[] {
-    return this.elementTree.textElements(target, "all");
-  }
-
-  protected lineTargets(target: string, line: LineLabels | undefined): Element[] {
-    return this.elementTree.lineTargets(target, line);
   }
 
   elementPath(el: Element): string | undefined {
@@ -2456,106 +1589,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.elementTree.clearReach(target, reach, this._state.line);
   }
 
-  protected textRestorePlan(): Map<string, Element[]> {
-    const texts = this._state.text ?? {};
-    const saved = [...new Set([...Object.keys(texts), ...Object.keys(this._state.lineText ?? {})])];
-    const written = this._state.textWritten ?? {};
-    const cleared = this._state.textCleared ?? {};
-    const elementsOf = new Map(saved.map((target) => [target, this.textElements(target)]));
-    const newest = new Map<Element, number>();
-    for (const target of saved) {
-      for (const el of elementsOf.get(target)!) {
-        newest.set(el, Math.max(newest.get(el) ?? -Infinity, ownEntry(written, target) ?? 0));
-      }
-    }
-    const emptiedAt = (el: Element) =>
-      Math.max(...this.clears.keysOf(el).map((key) => ownEntry(cleared, key) ?? -Infinity));
-    return new Map(
-      saved.map((target) => {
-        const line = ownEntry(written, target) ?? 0;
-        return [
-          target,
-          elementsOf
-            .get(target)!
-            .filter(
-              (el) =>
-                line === newest.get(el) &&
-                line >= emptiedAt(el) &&
-                (this.limited(el)
-                  ? this.textFor(target, el) !== undefined
-                  : Object.hasOwn(texts, target)) &&
-                !this.emptyClear(target, el),
-            ),
-        ];
-      }),
-    );
-  }
-
-  protected emptyClear(target: string, el: Element): boolean {
-    if (!this.clears.written(el)) {
-      return false;
-    }
-    const saved = this.limited(el) ? this.textFor(target, el) : ownEntry(this._state.text, target);
-    return saved !== undefined && !holdsWords(saved);
-  }
-
   heldTextElements(): Set<Element> {
-    return new Set([...this.textRestorePlan().values()].flat());
-  }
-
-  protected savedElements(): Set<Element> {
-    const plan = this.textRestorePlan();
-    return new Set([
-      ...Object.keys(this._state.text ?? {}).flatMap((target) => plan.get(target) ?? []),
-      ...Object.keys(this._state.image ?? {}).flatMap((target) => this.withoutEmptiedLive(target) ?? this.pictureElements(target)),
-      ...(this._state.styleImage ? this.styleImages.styleImageElements().filter((el) => this.styleImages.stylePinned(el)) : []),
-    ]);
-  }
-
-  protected holdsSaved(target: string, saved: ReadonlySet<Element>): boolean {
-    return this.textElements(target).some((el) => saved.has(el));
-  }
-
-  protected restoreTexts(): Promise<void>[] {
-    return [...this.textRestorePlan()].map(([target, elements]) =>
-      elements.length > 0 ? this.text.restoreOnto(target, elements) : Promise.resolve(),
-    );
-  }
-
-  protected restoreTextsIn(root: Element): Promise<void>[] {
-    const written = this._state.writtenTexts;
-    if (!written || (!this._state.text && !this._state.lineText)) {
-      return [];
-    }
-    return [...this.textRestorePlan()].flatMap(([target, elements]) => {
-      if (!ownEntry(written, target)) {
-        return [];
-      }
-      const within = elements.filter((el) => isWithin(el, root));
-      return within.length > 0 ? [this.text.restoreOnto(target, within)] : [];
-    });
-  }
-
-  protected hideUnwrittenTargets(layout: Element): void {
-    const inLayout = (el: Element) => {
-      for (let node: Element | null = el; node; node = node.parent) {
-        if (node === layout) {
-          return true;
-        }
-      }
-      return false;
-    };
-    const saved = this.savedElements();
-    const unwritten = [...this.catalog.contentSlots]
-      .filter((target) => !this.holdsSaved(target, saved))
-      .flatMap((target) => this.textElements(target).filter((el) => this.isSlotElement(el)));
-    for (const el of [...unwritten, ...this.emptiedLive(saved)]) {
-      if (inLayout(el)) {
-        this.showing.noteHidden(el, true);
-        this.elements.updateElementUncounted(el, { style: { display: "none" } });
-      }
-    }
-    this.streams.hold();
+    return this.savedContent.heldTextElements();
   }
 
   getAnimationDefinition(event: AnimationEvent, instant: boolean): Animation | undefined {
@@ -2590,6 +1625,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     emitSettled: (request) => this.emitSettled(request),
   });
 
+  protected readonly cutscenes: Cutscenes = new Cutscenes(this.pictures, this.playback, {
+    context: () => this.context,
+    nextTriggerId: () => this.nextTriggerId(),
+    enableTrigger: (id) => this.enableTrigger(id),
+    stopMusic: (over) => this._game.module.audio.stopChannel("music", undefined, over),
+    emit: (message) => void this.emit(message),
+    emitSettled: (request) => this.emitSettled(request),
+  });
+
   readonly text: TextChannel = new TextChannel(
     this.stateStore,
     this.elementTree,
@@ -2600,11 +1644,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     {
       simulating: () => Boolean(this.context?.system?.simulating),
       storyLag: () => this._game.settledStoryLag(),
-      textFor: (target, element) => this.textFor(target, element),
-      emptyClear: (target, element) => this.emptyClear(target, element),
-      lineHeld: (target, line, unmarked) => this.lineHeld(target, line, unmarked),
-      keepLineText: (target, keep) => this.keepLineText(target, keep),
-      replaceLineText: (target) => this.replaceLineText(target),
+      textFor: (target, element) => this.savedContent.textFor(target, element),
+      emptyClear: (target, element) => this.savedContent.emptyClear(target, element),
+      lineHeld: (target, line, unmarked) => this.lineTexts.held(target, line, unmarked),
+      keepLineText: (target, keep) => this.lineTexts.keep(target, keep),
+      replaceLineText: (target) => this.lineTexts.replace(target),
       holdsRoom: (element) => this.heldRooms.holds(element),
       releaseRoom: (element) => this.heldRooms.release(element),
       holdRooms: (settled) => this.streams.hold(settled),
@@ -2612,7 +1656,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       updateElementUncounted: (element, state) => this.elements.updateElementUncounted(element, state),
       textEffectsFor: (instructions) => this.textEffectsFor(instructions),
       namesWriteElements: (target, elements) => this.namesWriteElements(target, elements),
-      warnUndeclaredWriteTarget: (target) => this.warnUndeclaredWriteTarget(target),
+      warnUndeclaredWriteTarget: (target) => this.undeclaredTargets.warnOnce(target),
       emitSettled: (request) => this.emitSettled(request),
     },
   );
@@ -2647,8 +1691,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       placedElements: (target, within) =>
         this.elementTree.placedElements(target, within && ((indexed) => this.picturePlace(indexed))),
       picturePlace: (target) => this.picturePlace(target),
-      pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
-      withoutEmptiedLive: (target) => this.withoutEmptiedLive(target),
+      pictureEmptied: (element, emptied) => this.savedContent.pictureEmptied(element, emptied),
+      withoutEmptiedLive: (target) => this.savedContent.withoutEmptiedLive(target),
       holdsRoom: (element) => this.heldRooms.holds(element),
       noteHidden: (element, hidden) => this.showing.noteHidden(element, hidden),
       updateElementUncounted: (element, state) => this.elements.updateElementUncounted(element, state),
@@ -2670,7 +1714,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       mountedEnv: (key) => this.streams.mountedScope(key)?.env,
       mountedCaller: (key) => this.slotCaller(this.streams.mountedScope(key)?.slots),
       showingAt: (layout) => this.showingAt(layout),
-      showingsAfter: (events) => this.showingsAfter(events),
+      showingsAfter: (events) => this.lineShowingsAfter(events),
       showingsClosedBy: (events) => this.showingsClosedBy(events),
       endsLinesIn: (instructions, layout) => endsLinesIn(this._game, instructions, layout),
     },
@@ -2745,7 +1789,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       context: () => this.context,
       mountedEnv: (key) => this.casts.mountedEnv(key),
       showingAt: (layout) => this.showingAt(layout),
-      showingsAfter: (events) => this.showingsAfter(events),
+      showingsAfter: (events) => this.lineShowingsAfter(events),
       showingsClosedBy: (events) => this.showingsClosedBy(events),
     },
   );
@@ -2810,6 +1854,90 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     saveState: (target, attributes) => this.stateStore.saveTargetState("attributes", target, attributes),
     updateElement: (element, state) => this.elements.updateElement(element, state),
   });
+
+  protected readonly loadedContent: LoadedContent = new LoadedContent({
+    store: this.stateStore,
+    catalog: this.catalog,
+    layouts: this._mountedLayouts,
+    tree: this.elementTree,
+    roots: this.roots,
+    clears: this.clears,
+    saved: this.savedContent,
+    text: this.text,
+    image: this.image,
+  });
+
+  protected readonly screenStanding: ScreenStanding = new ScreenStanding(
+    {
+      store: this.stateStore,
+      build: this.screenBuild,
+      content: this.loadedContent,
+      tree: this.elementTree,
+      clears: this.clears,
+      styleImages: this.styleImages,
+      composer: this.composer,
+      timeline: this.timeline,
+      navigator: this.navigator,
+      casts: this.casts,
+    },
+    { program: () => this._game.program },
+  );
+
+  protected readonly unwrittenTargets: UnwrittenTargets = new UnwrittenTargets({
+    catalog: this.catalog,
+    tree: this.elementTree,
+    clears: this.clears,
+    saved: this.savedContent,
+    composer: this.composer,
+    timeline: this.timeline,
+    showing: this.showing,
+    elements: this.elements,
+    text: this.text,
+    image: this.image,
+    streams: this.streams,
+  });
+
+  protected readonly restorer: ContentRestorer = new ContentRestorer(
+    {
+      store: this.stateStore,
+      tree: this.elementTree,
+      saved: this.savedContent,
+      timeline: this.timeline,
+      composer: this.composer,
+      styleImages: this.styleImages,
+      text: this.text,
+      image: this.image,
+      style: this.style,
+      attributes: this.attributes,
+      page: this.page,
+      streams: this.streams,
+      casts: this.casts,
+    },
+    { simulating: () => Boolean(this.context?.system?.simulating) },
+  );
+
+  protected readonly sweep: RedrawSweep = new RedrawSweep(
+    {
+      tree: this.elementTree,
+      composer: this.composer,
+      navigator: this.navigator,
+      standing: this.screenStanding,
+      restorer: this.restorer,
+    },
+    {
+      epoch: () => this._game.connection.epoch,
+      presentation: () => this._presentation,
+      composeWait: (work) => this.composeWait(work),
+      emit: (message) => void this.emit(message),
+    },
+  );
+
+  protected readonly replayMounts: ReplayMounts = new ReplayMounts(
+    this._mountedLayouts,
+    this.reconciler,
+    this.streams,
+    this.casts,
+  );
 
   override onReceiveNotification(msg: NotificationMessage): void {
     if (MorphNeedMessage.type.isNotification(msg)) {

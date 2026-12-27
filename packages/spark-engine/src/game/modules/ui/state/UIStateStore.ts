@@ -12,6 +12,9 @@ export interface LineLabels {
   speaker?: string;
 }
 
+export const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
+  a?.variant === b?.variant && a?.speaker === b?.speaker;
+
 export interface LineText extends LineLabels {
   text: TextState[];
   emptied?: string[];
@@ -25,11 +28,6 @@ export interface OpenLayout {
 interface NamedLayout {
   name: string;
   auto?: true;
-}
-
-export interface NamedListDropped {
-  autos: string[];
-  screensClosed: string[];
 }
 
 const namedLayouts = (open: readonly (OpenLayout | NamedLayout)[] = []): NamedLayout[] =>
@@ -156,6 +154,8 @@ export class UIStateStore {
 
   protected readonly _passing = new Map<string, StyleImageRecord | undefined>();
 
+  protected _imageRecordsBeforeWrite?: ImageRecords;
+
   get passing(): number {
     return this._passing.size;
   }
@@ -201,16 +201,15 @@ export class UIStateStore {
     }
   }
 
-  loaded(): NamedListDropped | undefined {
+  loaded(): string[] | undefined {
     this.forgetPassing();
     const named = namedLayouts(this.state.layout);
     if (named.length === 0) {
       return undefined;
     }
-    const screensClosed = this.state.screensClosed ?? [];
     this.state.layout = [];
     delete this.state.screensClosed;
-    return { autos: named.filter(({ auto }) => auto).map(({ name }) => name), screensClosed };
+    return named.filter(({ auto }) => auto).map(({ name }) => name);
   }
 
   imageRecords(): ImageRecords {
@@ -219,6 +218,20 @@ export class UIStateStore {
 
   restoreImageRecords(records: ImageRecords): void {
     writeImageRecords(this.state, records);
+  }
+
+  noteImageRecordsBeforeWrite(): void {
+    this._imageRecordsBeforeWrite ??= this.imageRecords();
+  }
+
+  takeImageRecordsBeforeWrite(): ImageRecords | undefined {
+    const records = this._imageRecordsBeforeWrite;
+    this._imageRecordsBeforeWrite = undefined;
+    return records;
+  }
+
+  savedTargets(): string[] {
+    return [...new Set([...Object.keys(this.state.text ?? {}), ...Object.keys(this.state.image ?? {})])];
   }
 
   styleImageRecords(): StyleImageRecords {

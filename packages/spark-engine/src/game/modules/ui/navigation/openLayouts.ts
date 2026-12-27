@@ -2,16 +2,18 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
 import type { OpenLayout } from "../state/UIStateStore";
-import { opensInside } from "../utils/openPath";
-import { isInside, leafOf, pathStartsWith, samePath, type LayoutPath } from "./layoutPaths";
+import { openedTo, opensInside } from "../utils/openPath";
+import { isInside, pathStartsWith, samePath, type LayoutPath } from "./layoutPaths";
 import type { LayoutTree } from "./layoutTree";
 
 type OpenEntry = RecursiveReadonly<OpenLayout>;
 
+export const TEXTBOX_LAYOUT = "textbox";
+
+export const TEXTSTREAM_LAYOUT = "textstream";
+
 const inScreen = (path: LayoutPath, screen: string, tree: LayoutTree): boolean =>
   tree.inFrame(path) && isInside(path, [screen]);
-
-const closableName = ({ path }: OpenEntry, tree: LayoutTree): string => leafOf(tree.unitOf(path));
 
 export const openKeys = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] => [
   ...new Set((open ?? []).flatMap(({ path }) => tree.keysOf(path))),
@@ -23,11 +25,14 @@ export const openNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTr
   ),
 ];
 
-export const autoNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] =>
-  (open ?? []).filter(({ auto }) => auto).map((entry) => closableName(entry, tree));
+export const pageOpen = (open: readonly OpenEntry[] | undefined): boolean =>
+  open?.some(({ path }) => path.includes(TEXTSTREAM_LAYOUT)) ?? false;
+
+export const besidePage = <T extends OpenEntry>(open: readonly T[] | undefined): readonly T[] | undefined =>
+  pageOpen(open) ? open?.filter(({ path }) => !path.includes(TEXTBOX_LAYOUT)) : open;
 
 export const askedPath = (e: LayoutInstruction, tree: LayoutTree): string[] | undefined =>
-  tree.opened(e.name, opensInside(e) ? e.to : undefined);
+  tree.opened(e.name, openedTo(e));
 
 export const tradesScreen = (e: LayoutInstruction, tree: LayoutTree): boolean =>
   e.control === LayoutVerb.close ? tree.isScreen(e.name) : opensInside(e) && tree.tradesScreen(e.name, askedPath(e, tree));
@@ -60,7 +65,7 @@ export const nextOpenLayouts = (
     case LayoutVerb.close:
       return tree.isScreen(e.name)
         ? open?.filter(({ path }) => !inScreen(path, e.name, tree))
-        : open?.filter((entry) => closableName(entry, tree) !== e.name);
+        : open?.filter(({ path }) => tree.unitName(path) !== e.name);
     case LayoutVerb.open: {
       const asked = askedPath(e, tree);
       const kept = tradesScreen(e, tree)

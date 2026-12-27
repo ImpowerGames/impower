@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { NodeOf, SyntaxNodeLike, LinkedNode } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { ancestorMatching, findChildByName, nodeAfter, statementPlace } from "./cstTraversal";
+import { ancestorMatching, findChildByName, flowBlockAround, flowBlockHolding, nodeAfter } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
 import { ATTRIBUTES, isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
@@ -35,22 +35,9 @@ export const FLOWS = nodeNameSet(["Scene", "Branch"]);
 const STRUCTURE = nodeNameSet(["LuauEndKeyword", "Include", "FrontMatter"]);
 
 export function statementsOutsideFlows(nodes: readonly SyntaxNode[]): SyntaxNode[] {
-  const found: SyntaxNode[] = [];
-  let depth = 0;
-  for (const node of nodes) {
-    if (FLOWS.has(node.name)) {
-      depth += 1;
-    } else if (node.name === "LuauEndKeyword") {
-      depth = Math.max(0, depth - 1);
-    } else if (
-      depth === 0 &&
-      !STRUCTURE.has(node.name) &&
-      !node.name.endsWith("Comment")
-    ) {
-      found.push(node);
-    }
-  }
-  return found;
+  return nodes.filter(
+    (node) => !STRUCTURE.has(node.name) && !node.name.endsWith("Comment") && !flowBlockHolding(node),
+  );
 }
 
 export function topLevelStatements(
@@ -61,42 +48,19 @@ export function topLevelStatements(
 }
 
 export function insideFlow(topLevelNode: SyntaxNode): boolean {
-  const { nodes, index } = statementPlace(topLevelNode);
-  let depth = 0;
-  for (let i = index - 1; i >= 0; i--) {
-    const node = nodes[i]!;
-    if (node.name === "LuauEndKeyword") {
-      depth -= 1;
-    } else if (FLOWS.has(node.name)) {
-      depth += 1;
-      if (depth > 0) return true;
-    }
-  }
-  return false;
+  return flowBlockAround(topLevelNode) !== null;
 }
 
 export function sceneStatementsAfterBranches(
   nodes: readonly SyntaxNode[],
 ): number[] {
   const found: number[] = [];
-  let depth = 0;
-  let afterBranch = false;
+  let branched: number | undefined;
   for (const node of nodes) {
-    if (node.name === "Scene") {
-      if (depth === 0) {
-        afterBranch = false;
-      }
-      depth += 1;
-    } else if (node.name === "Branch") {
-      if (depth === 1) {
-        afterBranch = true;
-      }
-      depth += 1;
-    } else if (node.name === "LuauEndKeyword") {
-      depth = Math.max(0, depth - 1);
-    } else if (depth === 1 && afterBranch) {
-      found.push(node.from);
-    }
+    const around = flowBlockAround(node);
+    if (around?.name !== "SceneBlock" || node.name === "LuauEndKeyword") continue;
+    if (node.name === "Branch") branched = around.from;
+    else if (around.from === branched) found.push(node.from);
   }
   return found;
 }
@@ -107,16 +71,10 @@ export function runnableTopLevelRuns(
 ): { from: number; to: number }[] {
   const runs: { from: number; to: number }[] = [];
   let run: { from: number; to: number } | undefined;
-  let depth = 0;
   for (const node of nodes) {
-    if (FLOWS.has(node.name)) {
-      depth += 1;
-      run = undefined;
-    } else if (node.name === "LuauEndKeyword") {
-      depth = Math.max(0, depth - 1);
+    if (flowBlockHolding(node)) {
       run = undefined;
     } else if (
-      depth > 0 ||
       node.name === "Newline" ||
       node.name.endsWith("Whitespace") ||
       node.name.endsWith("Comment")

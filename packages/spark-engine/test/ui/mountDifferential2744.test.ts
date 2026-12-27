@@ -33,6 +33,7 @@ const LINES: Line[] = [
 interface Tree {
   name: string;
   source: string;
+  showings?: string[];
   states?: boolean;
   undecided?: boolean;
 }
@@ -72,12 +73,13 @@ const TREES: Tree[] = [
   },
   {
     name: "an element in the layout's screen body",
-    source: `screen inbox {
+    showings: ["inbox", "inbox/phone"],
+    source: `layout inbox {
   dialogue #variant=receive { text }
-  slot
+  slot { phone }
 }
 
-layout phone in inbox {
+layout phone {
   decoration
 }`,
   },
@@ -100,14 +102,15 @@ layout phone in inbox {
   },
   {
     name: "a stream template in the layout's screen body",
-    source: `screen inbox {
+    showings: ["inbox", "inbox/phone"],
+    source: `layout inbox {
   stream {
     template.dialogue #variant=receive { text }
   }
-  slot
+  slot { phone }
 }
 
-layout phone in inbox {
+layout phone {
   decoration
 }`,
   },
@@ -647,15 +650,16 @@ layout phone {
   },
   {
     name: "a screen slot inside a component",
+    showings: ["inbox", "inbox/phone"],
     source: `component frame {
   panel { slot }
 }
 
-screen inbox {
-  frame { slot }
+layout inbox {
+  frame { slot { phone } }
 }
 
-layout phone in inbox {
+layout phone {
   dialogue #variant=receive { text }
 }`,
   },
@@ -745,12 +749,12 @@ async function advanceTo(h: Harness, text: string) {
 
 const descendants = (el: any): any[] => (el ? [el, ...el.children.flatMap(descendants)] : []);
 
-function phoneElements(h: Harness): Set<string> {
-  const [layout] = ui(h)._mountedLayouts.named("phone");
-  const screen = h.game.program?.sparkle?.layouts?.["phone"]?.screen;
-  const frame = screen ? ui(h)._mountedLayouts.frame(screen)?.element : undefined;
+const showingsOf = (tree: Tree): string[] => tree.showings ?? ["phone"];
+
+function openedElements(h: Harness, tree: Tree): Set<string> {
   return new Set(
-    [...descendants(layout?.element), ...descendants(frame)]
+    showingsOf(tree)
+      .flatMap((showing) => descendants(ui(h)._mountedLayouts.get(showing)?.element))
       .filter((el) => !ui(h).elementTree.insideCast(el))
       .map((el) => el.id),
   );
@@ -763,8 +767,9 @@ function writtenTo(h: Harness, text: string): string[] {
   for (const m of wire(h.messages)) {
     if (m?.method !== "ui/write-text") continue;
     if ((m.params?.instructions ?? []).map((i: any) => i.text ?? "").join("") !== text) continue;
-    const targets: string[] =
-      m.params.elements ?? live.filter((el) => el.isMatch(m.params.target)).map((el) => el.id);
+    const named = live.filter((el) => el.name === m.params.target);
+    const matched = named.length > 0 ? named : live.filter((el) => el.isMatch(m.params.target));
+    const targets: string[] = m.params.elements ?? matched.map((el) => el.id);
     for (const id of targets) {
       if (ids.has(id)) found.add(id);
     }
@@ -781,7 +786,7 @@ interface Observed {
 async function observe(tree: Tree, alt: boolean): Promise<Observed> {
   const source = alt ? tree.source.replace("store alt = false", "store alt = true") : tree.source;
   const h = createHarness(
-    `${DEFS}\n${source}\n\nscene start\n  [[close textbox]]\n  [[open phone]]\n${LINES.map((line) => `  ${line.script}\n`).join("")}end\n`,
+    `${DEFS}\n${source}\n\nscene start\n  [[close textbox]]\n  [[open ${showingsOf(tree)[0]}]]\n${LINES.map((line) => `  ${line.script}\n`).join("")}end\n`,
     0,
     { autoOpenAll: false, reactive: true },
   );
@@ -793,17 +798,21 @@ async function observe(tree: Tree, alt: boolean): Promise<Observed> {
   const shown: boolean[] = [];
   for (const line of LINES) {
     await advanceTo(h, line.text);
-    const phone = phoneElements(h);
-    shown.push(writtenTo(h, line.text).some((id) => phone.has(id)));
+    const opened = openedElements(h, tree);
+    shown.push(writtenTo(h, line.text).some((id) => opened.has(id)));
   }
   const sparkle = h.game.program?.sparkle;
   return {
     shown,
     held: LINES.map((line) =>
-      ui(h).layoutHoldsLine("phone", line.kind, { variant: line.variant, speaker: line.speaker }),
+      showingsOf(tree).some((showing) =>
+        ui(h).showingHoldsLine(showing, line.kind, { variant: line.variant, speaker: line.speaker }),
+      ),
     ),
     claimed: LINES.map((line) =>
-      line.variant ? variantLayouts(sparkle, line.kind, line.variant).includes("phone") : false,
+      line.variant
+        ? variantLayouts(sparkle, line.kind, line.variant).some((name) => ["inbox", "phone"].includes(name))
+        : false,
     ),
   };
 }
@@ -866,7 +875,7 @@ end
     expect(h.errors).toEqual([]);
     const before = callInStory(h.game, "getCalls");
     routeLine(h.game, { text: { dialogue: [{ text: "hello" }] } } as any);
-    expect(ui(h).layoutHoldsLine("main", "dialogue", {})).toBe(true);
+    expect(ui(h).showingHoldsLine("main", "dialogue", {})).toBe(true);
     expect(callInStory(h.game, "getCalls")).toBe(before);
   });
 
@@ -895,7 +904,7 @@ end
     await h.ready;
     expect(h.errors).toEqual([]);
     const before = h.game.runtimeErrorsReported;
-    expect(ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" })).toBe(true);
+    expect(ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive" })).toBe(true);
     expect(h.game.runtimeErrorsReported).toBe(before);
   });
 });
@@ -932,7 +941,7 @@ end
       descendants(mounted.element).map((el: any) => el.id),
     );
     expect(writtenTo(h, "one").some((id) => open.includes(id))).toBe(true);
-    expect(ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
-    expect(ui(h).layoutHoldsLine("radio", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
+    expect(ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
+    expect(ui(h).showingHoldsLine("radio", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
   });
 });

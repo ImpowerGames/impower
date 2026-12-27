@@ -45,7 +45,11 @@ end
 type Kind = (typeof KINDS)[keyof typeof KINDS];
 
 const layout = (name: string, children: string) => `
-layout ${name} {
+define config.ui {
+  layouts_initial = { "${name}" }
+}
+
+${name === "textbox" ? "replace " : ""}layout ${name} {
   textbox {
 ${children}
     action #clear { text }
@@ -202,7 +206,11 @@ describe("an edit between a written mark and a live one (I-3762)", () => {
 
 describe("two element structures whose fingerprints agree in their first 32 bits (I-2732)", () => {
   const pair = (classes: string, children: string) => `
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox.${classes} {
 ${children}
     action #clear { text }

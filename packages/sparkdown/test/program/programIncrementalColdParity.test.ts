@@ -4,6 +4,7 @@ import type { SparkdownAnnotators } from "../../src/compiler/documents/Sparkdown
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { parityEditor } from "./coldParity";
 import { describeRoot, MAIN_URI, programCompiler } from "./programHarness";
 
 function quiet<T>(fn: () => T): T {
@@ -163,8 +164,10 @@ describe("#1201: a distant reference's semantic token after a value-list edit", 
       "",
     ].join("\n");
     const incremental = open(text);
+    const compiled = parityEditor(text);
     let version = 2;
     const insert = (at: number, inserted: string) => {
+      compiled.edit([{ from: at, to: at, insert: inserted }]);
       incremental.update({
         textDocument: { uri: URI, version: version++ },
         contentChanges: [{ range: { start: posAt(text, at), end: posAt(text, at) }, text: inserted }],

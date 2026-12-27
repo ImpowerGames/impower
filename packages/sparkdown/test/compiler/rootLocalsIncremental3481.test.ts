@@ -199,6 +199,38 @@ scene street
 end
 `;
 
+const UNCLOSED = `store trust = 0
+
+scene street(guest)
+  & local outer = 1
+  The rain keeps falling.
+  branch alley(corner)
+    & local seen = 2
+    Nobody here.
+  branch square(crowd)
+    & local seen = 3
+    Everybody here.
+  end
+  & local after = 4
+  The street empties.
+
+scene harbour(boats)
+  & local outer = 5
+  The tide is out.
+  branch quay(rope)
+    & local seen = 6
+    The rope is wet.
+  end
+  The boat leaves.
+end
+end
+
+branch attic(dust)
+  & local seen = 7
+  Nobody up here.
+end
+`;
+
 const unread = () => {
   throw new Error("the table was read from the syntax tree instead of carried over the edit");
 };
@@ -411,6 +443,18 @@ const ARM_EDITS: [label: string, find: string, insert: string][] = [
   ["an alternator that becomes a line", "      chain\n", "      Chained.\n"],
 ];
 
+const UNCLOSED_EDITS: [label: string, find: string, insert: string][] = [
+  ["an `end` that closes a scene above its branches", "  The rain keeps falling.\n", "  The rain keeps falling.\nend\n"],
+  ["the missing `end` of a scene", "  The street empties.\n", "  The street empties.\nend\n"],
+  ["the missing `end` of a branch", "    Nobody here.\n", "    Nobody here.\n  end\n"],
+  ["a removed `end` of a branch, whose scene's `end` then closes it", "    The rope is wet.\n  end\n", "    The rope is wet.\n"],
+  ["a removed `end` of a scene, whose extra `end` then closes it", "  The boat leaves.\nend\n", "  The boat leaves.\n"],
+  ["a removed scene header above a branch", "scene harbour(boats)\n", ""],
+  ["a removed first scene header", "scene street(guest)\n", ""],
+  ["a branch header that becomes a scene header", "  branch alley(corner)", "  scene alley(corner)"],
+  ["an added scene header above branches", "  The rain keeps falling.\n", "scene lane(cart)\n  The rain keeps falling.\n"],
+];
+
 describe("the locals table after an edit (I-3481)", () => {
   it("answers as a table read from the whole tree does after each edit of a sequence", () => {
     const editor = new Editor(SCRIPT);
@@ -426,6 +470,15 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
     undo();
     expect(editor.text).toBe(SCRIPT);
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it.each(UNCLOSED_EDITS)("is carried over %s and back, in a script with unclosed scenes (I-4330)", (_, find, insert) => {
+    const editor = new Editor(UNCLOSED);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(UNCLOSED);
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
@@ -612,6 +665,7 @@ scene s
     ...[10, 11].map((seed) => [seed, "choices in blocks", GATED] as const),
     ...[12, 13].map((seed) => [seed, "alternators in blocks", ARMS] as const),
     ...[14, 15].map((seed) => [seed, "choices in arms", pickedInArms("cycle", "|", "|")] as const),
+    ...[16, 17, 18, 19].map((seed) => [seed, "unclosed scenes", UNCLOSED] as const),
   ])("answers alike through random edits and undos, seed %i in %s", (seed, _, script) => {
     let state = Math.imul(seed, 0x9e3779b1);
     const random = (below: number) => {

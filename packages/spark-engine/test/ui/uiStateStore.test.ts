@@ -52,14 +52,14 @@ describe("UIStateStore", () => {
     expect(store.screenState()).toEqual({ layout: [{ path: ["menu"] }], page: { entries: [], current: 0 } });
   });
 
-  test("a list of names is emptied on load, and what the engine had opened and what was closed are given back", () => {
+  test("a list of names is emptied on load, and what the engine had opened is given back", () => {
     const store = new UIStateStore();
     store.state = {
       layout: [{ name: "hud" }, { name: "action", screen: "textbox", auto: true }] as never,
       screensClosed: ["menu"],
       text: {},
     };
-    expect(store.loaded()).toEqual({ autos: ["action"], screensClosed: ["menu"] });
+    expect(store.loaded()).toEqual(["action"]);
     expect(store.state).toEqual({ layout: [], text: {} });
     const paths = { layout: [{ path: ["textbox", "action"], auto: true as const }], screensClosed: ["menu"] };
     store.state = structuredClone(paths);
@@ -76,6 +76,24 @@ describe("UIStateStore", () => {
     store.restoreImageRecords(taken);
     expect(store.state).toEqual({ image: { portrait: [] }, pictureCleared: ["portrait"] });
     expect(store.state.image).not.toBe(taken.image);
+  });
+
+  test("the image records before a write are the first ones noted, until they are taken", () => {
+    const store = new UIStateStore();
+    expect(store.takeImageRecordsBeforeWrite()).toBeUndefined();
+    store.state = { image: { portrait: [] } };
+    store.noteImageRecordsBeforeWrite();
+    store.state.image = {};
+    store.noteImageRecordsBeforeWrite();
+    expect(store.takeImageRecordsBeforeWrite()).toEqual({ image: { portrait: [] } });
+    expect(store.takeImageRecordsBeforeWrite()).toBeUndefined();
+  });
+
+  test("the saved targets are those of text and pictures, each once", () => {
+    const store = new UIStateStore();
+    expect(store.savedTargets()).toEqual([]);
+    store.state = { text: { note: [], dialogue: [] }, image: { portrait: [], note: [] }, style: { box: {} } };
+    expect(store.savedTargets()).toEqual(["note", "dialogue", "portrait"]);
   });
 
   test("a target's saved style takes the values it is given, loses the empty ones, and is emptied by nothing", () => {

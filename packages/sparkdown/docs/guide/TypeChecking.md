@@ -77,11 +77,23 @@ The editor underlines `"very"` and `"slow"`, each with the warning "Expected thi
 - A property whose first value is `nil` takes any value, until you [write its type](#types-in-a-definition).
 - A property whose first value is another definition, such as `equipped = weapon.axe`, takes any definition, of any kind. To let it take only a `weapon`, write its type: `equipped: weapon = weapon.axe`.
 - A property of a built-in kind takes what the game reads there: in the `timing { … }` block of an animation, `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`, and `fill` can be `"both"` or `"none"`, but not `"sideways"`.
+- Some numbers of the built-in kinds have a range, and one outside it is underlined: `volume = 1.5` in a `synth` warns "`volume` is 1.5, outside its range of 0 to 1." These are the numbers of a `synth` and a `typewriter`, the `font_weight` of a `font`, and the opacities in a `graphic`, a `shadow` and a `gradient`. The numbers of the other kinds, `style` among them, have no range.
 - A property that you add with `declare` has the type of the value you add it with, in every other block that gives it a value.
 - A property that has a type of its own, as in `timing: { duration: string } = { … }`, holds its value to that type. If the type does not fit the kind's, the editor underlines the type.
 - A block or a table such as `timing { duration = 2 }` changes only what it names, so you can leave out the rest. A list takes the place of the kind's list, so where the kind writes a type for it, such as `points: { Point }`, each table in your list needs every field that `Point` requires.
 
 A script that uses the definition knows these types too. In a `strict` script, `item.sword.sharpness = "blunt"` and `local label: string = item.sword.sharpness` are both warned about, and so are the same lines about what `new item()` makes.
+
+When a kind has no `init`, `new` sets the properties you give it in braces, and everything else comes from the `define`:
+
+```sparkdown
+scene start
+  & local made = new item { sharpness = 2 }
+  Sharp {made.sharpness}.
+end
+```
+
+The line reads "Sharp 2." A list you give takes the place of the kind's. The values are checked as a definition's are, in every mode but `nocheck`: `new item { sharpness = "blunt" }` is warned about, and so are a number outside its range, as in `new synth { volume = 1.5 }`, a misspelled name, a value without a name, as in `new item { 5 }`, and anything else you give, as in `new item(5)` or `new item(item.sword)`, which is not used: a definition, or something `new` made, is not a table of properties. If the kind has an `init`, that function gets what you give, and none of this applies.
 
 ## Types in a definition
 
@@ -193,6 +205,25 @@ end
 
 The editor underlines `"none"`, with the warning "Expected this to be 'number', but got 'string'". `nil` and `{}` say nothing about what comes later, so `target` and `bag` take any value. To let a store hold more than one kind of value, write its type: `store gold: number | string = 5`.
 
+A name that a store's table does not have is warned about where your script reads it, in every mode but `nocheck`, in any file of the project:
+
+```sparkdown
+store bag = { coins = 3, box = { gems = 1 } }
+
+scene start
+  & bag.keys = 1
+  You have {bag.coins} coins and {bag.keys} keys.
+end
+```
+
+Misspell the name you read, `{bag.cions}`, and the editor says "Key `cions` not found in table `bag`. Did you mean `coins`?", with a quick fix that corrects it. These names are known:
+
+- Those in the table that the store starts with. A table that starts as `{}`, such as `store bag = {}` or `box = {}` inside another, takes any name.
+- Those that a script of the project gives to any table, such as `bag.keys = 1` or `{ keys = 1 }`. So a misspelling that is also the name of a field somewhere else is not found. `bag.keys += 1` makes no name known, since it needs a value to add to.
+- Every name, once a script gives the store a value that is not written out (`bag = load()`) or a computed key (`bag[key] = 1`), or adds a computed key through a local or a function that may hold the store.
+
+A store whose type you write has the names of that type and no others: with `store bag: { coins: number } = { coins = 3 }`, `bag.keys = 1` gets the warning "Cannot add property `keys` to store `bag`".
+
 ## Properties of your definitions
 
 A property that a `define` does not have is warned about where your script reads or writes it, in every mode but `nocheck`:
@@ -226,7 +257,7 @@ scene start
 end
 ```
 
-Write `sword.weight = 2` there, and the editor says "Cannot add property `weight` to item". What `new` makes has the properties its `define` lists, so list a property there even when only `init` gives it a value. After `sword = somethingElse`, the local is checked by what it holds now. A `store` is not checked, since any scene can put another value in it.
+Write `sword.weight = 2` there, and the editor says "Cannot add property `weight` to item". What `new` makes has the properties its `define` lists, so list a property there even when only `init` gives it a value. After `sword = somethingElse`, the local is checked by what it holds now. A `store` that holds a definition or what `new` makes is not checked, since any scene can put another value in it.
 
 ## Expressions in your text
 
@@ -251,9 +282,11 @@ The editor underlines the second `name`, with the warning "Expected this to be '
 
 ## What is not checked
 
-- A scene is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Where a definition uses a `store` of another file as a value, the store is checked by the value it starts with, if that is a number, a string, `true` or `false`, or story text.
-- The values of a `style` are not checked, and neither are the expressions in the attributes and handlers of a `layout`, `screen` or `component`, except for the names of the properties they read from your definitions.
+- When you give `new` a table by its name, as in `new item(t)`, its values and names are not checked. Write them in the braces to have them checked.
+- A scene is accepted wherever you use it, as any type, and so is a function that another file declares, and a `store` of another file except for [the names in its table](#stores). Where a definition uses a `store` of another file as a value, the store is checked by the value it starts with, if that is a number, a string, `true` or `false`, or story text.
+- The values of a `style` are not checked, and neither are the expressions in the attributes and handlers of a `layout` or `component`, except for the names they read from your definitions and from the table of a `store`.
 - A `store` whose annotation is the `typeof` a value, such as `store hp: typeof(base) = 3`, is accepted as any type if a line above that value names the store, for example in a function. Write the type itself, `store hp: number = 3`, to have it checked everywhere.
+- The names in a `store` that starts with the result of a function, such as `store bag = make()`, are checked only in `strict`, in the file that declares it. The same goes for a `store` whose type is not a table written out, an alias of one or a union of those.
 - Sparkdown's own expressions, such as `plural(n)|one=>"is"|other=>"are"` or `-> start`, are accepted as any type too.
 - A scene and its branches share one `...`. Where they give it different types, such as `branch first(...: string)` and `branch second(...: number)`, `...` is accepted as any type in that scene.
 - A parameter whose type is a function that takes `...`, such as `f: (...any) -> ()`, ends its scene's or branch's parameters for now (#876): the parameters after it are not parameters when the story runs, and a line that reads one is warned about as an unknown name. Writing the value to that name makes the warning go away but does not pass the argument, so move such a parameter to the end of the list, or give it a type without `...`.
