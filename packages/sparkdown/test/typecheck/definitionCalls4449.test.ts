@@ -80,6 +80,11 @@ describe("a call of a definition's function", () => {
 describe("a header", () => {
   const strictly = async (header: string, ...calls: string[]) => reports(STRICT + lines('type Mood = "calm" | "angry"') + kind(header, "end") + inScene(...calls.map((call) => `& ${call}`)));
 
+  test("may have no `self`, for a call with a dot", async () => {
+    const definitions = kind("shout = function(who: string): string", "  return who", "end");
+    const calls = inScene("& hero.ann.shout(5)", '& hero.ann.shout("a")', '& local n: number = hero.ann.shout("b")', "{n}");
+    expect(await reports(STRICT + definitions + calls)).toEqual([wrong("5", "string", "number"), wrong('hero.ann.shout("b")', "number", "string")]);
+  });
   test("without written types leaves its calls unchecked", async () => {
     expect(await strictly("greet(who)", "hero.ann:greet(5)", "hero.ann:greet()", "local n: number = hero.ann:greet({})")).toEqual([]);
   });
@@ -275,6 +280,7 @@ describe("what `new` is given gets one warning", () => {
     ["the kind", "hero.init = give"],
     ["a local that holds the kind", "local kind = hero\n  kind.init = give"],
     ["a parameter that may be the kind", "give.init = give"],
+    ["a variable that is given the kind", "local kind = nil\n  kind = hero\n  kind.init = give"],
   ])("and none where a script assigns the `init` of %s", async (_, assigned) => {
     const script = `function _set(give)\n  ${assigned}\nend\n`;
     for (const mode of [STRICT, ""]) for (const init of [INIT, []]) expect((await reports(mode + plain(...init) + script + MADE)).filter((report) => report.startsWith("5"))).toEqual([]);
