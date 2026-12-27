@@ -107,6 +107,24 @@ Without an annotation, the store's own assignment has to be the first one. Where
 
 A flow is a module of its own, and so are a definition with annotations and a function in a definition. Luau gives a global the type of a module's first assignment only when the module's scope does not know the name, so `StoredGlobals` in `native/luau-analysis/units.cpp` puts each global a unit assigns into that scope first: at the type the prelude gave it, or as `any` when another file declares it. The type of a table written as a literal at the top level is closed once the prelude is checked, while a function of the prelude can still add fields to it. Each of these that mentions such a store therefore gets a copy of the type that is open again (`UnitExports::bindOpenTables`), so a new field is accepted there too. The copy is the unit's own: a field one unit adds is not known in another.
 
+#### Fields of a store's table
+
+A name that a store's table does not have is reported in both modes by the second check that [the properties of definitions](#properties-of-definitions) use. `validators/opaque/storeFields.ts` gives a store a shape, as a kind has one, when its first value is a table with something in it, or when its written type is a table type, an alias of one without type parameters, or a union of those. The unit's second check binds the store's name to a sealed table of that shape, whose values are `any`, also in a file that does not declare the store. A store declared twice, or whose name a definition, a function or a scene also has, has no shape.
+
+Unlike a definition, a store can get fields while the story runs. A name is known, and not reported, when:
+
+| The store | Names that are known |
+| --- | --- |
+| starts as `nil`, `{}` or no value, or has a nested `{}` | any, at that level |
+| has a written type | those of the type, and any where the type has an indexer that is not a number's |
+| has no written type | those of its first value, and those that any script of the project writes |
+
+A script writes a name with `t.x = v`, `t["x"] = v`, `function t.x()` or `{ x = v }`, whatever `t` is, in a function, a flow, a definition or an interface's handler. A compound assignment (`t.x += 1`) writes none, since it reads the field first. A store without a written type also takes any name, at the level or in the whole store, when a script puts a value there that is not written out (`cfg = make()`, `cfg.box = other`) or writes a computed key there (`cfg[key] = v`), and when the store may be reached otherwise by code that adds a computed key: it is an argument, a local's value or part of another table, and some script writes a computed key through a local, a parameter, a call's result, an item of a list or a field that was given another table, or calls `rawset` or `setmetatable`. The items of a list take any name when the list is passed on like that, since `table.insert` may add an item with other fields. A name that is misspelt as a field some script writes is therefore missed.
+
+The written names are a filter on the reports, not an input of the checker. `readWrites` collects them once for each statement of the prelude, each flow and each expression of a definition or of text, and keeps them with its tree, so an edit reads again only the statements that changed; `readStoreFields` joins them for the program, and only when there is a report to filter. So a field added in one file makes no unit of another out of date: the reports of the last check are placed again. A changed shape does make the units that name the store out of date, as a kind's does.
+
+In `strict`, the first check reports such a name too, by the type of the first value in the store's own file. The native side gives each of those errors the stores whose table lacks the name, with the path to it (`missedFields`), and `typeCheck.ts` leaves the error out when every one of them may have the name. Where both checks report a name, only the second is kept.
+
 `checkingUnits` in `bridge/LuauDocumentChecker.ts` turns a document into units, `bridge/SparkdownAnalysis.ts` sends them to the checker and keeps what it answered, and `validators/opaque/typeCheck.ts` collects the documents to check once the program's context is built and places the warnings among the program's.
 
 ## String methods
@@ -179,7 +197,7 @@ Syntax has one owner: the converter reads the Luau, the validator and the checke
 
 ## Limits
 
-- A name another file declares is `any`, whatever its declaration says.
+- A name another file declares is `any`, whatever its declaration says, except for [the fields of a store's table](#fields-of-a-stores-table).
 - Scenes as values and diverts are not typed.
 - Of what `new` is given, a table that is not written there (`new item(t)`) is not checked, nor is a value that reads a local whose type is not plain (`new item { sharpness = n + 1 }`), an entry whose key is computed (`[key] = 1`), or a name in a block whose property has a written type. What an `init` is given is not compared with its parameters.
 - An annotation in a definition inside a function checks its own default and nothing else. One that names a type of that function, or that reads a name which is no kind's in `typeof(...)`, is not compared with the kind's type.
