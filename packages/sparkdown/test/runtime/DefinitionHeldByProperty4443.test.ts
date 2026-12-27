@@ -140,6 +140,26 @@ end
   });
 });
 
+describe("an instance made with `new`", () => {
+  const CHANGED = `${WEAPONS}${SOLDIER}${KIM}define soldier.max { equipped = weapon.axe }
+override soldier.max { equipped { power = 9 } }
+`;
+
+  test.for([
+    ["has the definition its kind holds", "soldier()", "4 40 axe true false"],
+    ["has the one a definition holds, with the fields a block changed", "soldier.max()", "9 90 axe false true"],
+    ["has a definition it is given", "soldier({ equipped = weapon.bow })", "2 20 bow false false"],
+    ["has a changed one it is given", "soldier({ equipped = soldier.max.equipped })", "9 90 axe false true"],
+    ["takes no fields from a definition given in place of a table", "soldier(soldier.max.equipped)", "4 40 axe true false"],
+  ] as const)("%s", ([, made, values], context) => {
+    const line = [
+      "{r.equipped.power} {r.equipped:hit()} {r.equipped['$name']}",
+      "{r.equipped == weapon.axe} {r.equipped == soldier.max.equipped}",
+    ].join(" ");
+    expect(shown(`${CHANGED}store r = new ${made}\n`, line, context)).toBe(values);
+  });
+});
+
 describe("a write", () => {
   const scene = (...lines: string[]) => lines.map((line) => `  ${line}\n`).join("");
 
