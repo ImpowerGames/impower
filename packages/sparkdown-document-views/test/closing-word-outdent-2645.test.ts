@@ -21,11 +21,12 @@ const language = vscodeLanguage({
   embeddedLanguages: SPARKDOWN_EMBEDDED_LANGUAGES,
 });
 
-let view: EditorView | undefined;
+const views: EditorView[] = [];
 
 afterEach(() => {
-  view?.destroy();
-  view = undefined;
+  for (const view of views.splice(0)) {
+    view.destroy();
+  }
 });
 
 const open = (source: string, extensions: Extension = []): EditorView => {
@@ -46,7 +47,8 @@ const open = (source: string, extensions: Extension = []): EditorView => {
     ],
   });
   expect(ensureSyntaxTree(state, state.doc.length, 60_000)).not.toBeNull();
-  view = new EditorView({ state, parent: document.body });
+  const view = new EditorView({ state, parent: document.body });
+  views.push(view);
   return view;
 };
 
@@ -79,6 +81,14 @@ describe("typing a closing word outdents its line once (I-2645)", () => {
     ["a brace", "define style.card {\n  color = 1\n  |\n", "} x", "define style.card {\n  color = 1\n} x|\n"],
     ["a line below a finished block", "scene s\n  if a then\n    Hello.\n  end\n    |\n", "end", "scene s\n  if a then\n    Hello.\n  end\nend|\n"],
     ["a value on its own line", "function g(a)\n  local t =\n    1\n      |\n", "end", "function g(a)\n  local t =\n    1\nend|\n"],
+    ["a parenthesis", "function h(a)\n  c = foo(\n    1,\n      |\nend\n", ") x", "function h(a)\n  c = foo(\n    1,\n  ) x|\nend\n"],
+    ["a square bracket", "function h(a)\n  c = list[\n    1\n      |\nend\n", "] x", "function h(a)\n  c = list[\n    1\n  ] x|\nend\n"],
+    ["a line indented too little", "scene s\n  if a then\n    Hello.\n|\nend\n", "end x", "scene s\n  if a then\n    Hello.\n  end x|\nend\n"],
+    ["a line below an unfinished assignment", "function g(a)\n  local t =\n      |\nend\n", "end x", "function g(a)\n  local t =\n  end x|\nend\n"],
+    ["a line below two unfinished assignments", "function g(a)\n  a =\n    b =\n      1\n        |\n", "end x", "function g(a)\n  a =\n    b =\n      1\nend x|\n"],
+    ["a line below a `#!` line", "function g(a)\n  local t =\n#! note\n      |\nend\n", "end x", "function g(a)\n  local t =\n#! note\n  end x|\nend\n"],
+    ["a line with no block above it", "    Hello.\n    There.\n      |\n", "end x", "    Hello.\n    There.\n  end x|\n"],
+    ["the first line", "  |\nHello.\n", "end x", "end x|\nHello.\n"],
     ["a function header directly above", "function f(a)\n  |\n", "end", "function f(a)\nend|\n"],
   ])("%s", (_name, before, text, after) => {
     expect(type(open(before), text)).toBe(after);
