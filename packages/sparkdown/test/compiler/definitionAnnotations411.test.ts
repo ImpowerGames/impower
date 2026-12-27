@@ -121,16 +121,16 @@ describe("an annotated property checks its default (I-411)", () => {
       expect(told(source, context)).toEqual(["nil nil"]);
     });
 
-    test("is refused in an `override` of the kind, where the story keeps the earlier value", async (context) => {
+    test("is a value in an `override` of the kind, and the story reads nil", async (context) => {
       const source = `${AL}${ANN}override hero {\n  ${property}nil\n}\n`;
-      expect(errorsIn(await compile(source))).toEqual([`6:${from}-6:${from + 3} ${REFUSED}`]);
-      expect(told(source, context)).toEqual(["Al Al"]);
+      expect(errorsIn(await compile(source))).toEqual([]);
+      expect(told(source, context)).toEqual(["nil nil"]);
     });
 
     test("is refused in a definition of the kind, which keeps the kind's value", async () => {
       const source = `${AL}define hero.ann {\n  ${property}nil\n}\n`;
       const program = await compile(source);
-      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} ${REFUSED}`]);
+      expect(errorsIn(program)).toEqual([`4:${from}-4:${from + 3} \`nil\` does not clear a property here. Leave the property out, so that it keeps the value it has.`]);
       expect(program.context!["hero"]!["ann"]).toEqual({ $type: "hero", $name: "ann", nickname: "Al" });
     });
   });

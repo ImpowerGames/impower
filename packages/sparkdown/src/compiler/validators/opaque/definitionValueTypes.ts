@@ -374,7 +374,8 @@ class DefinitionValues {
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
     const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
-    if (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time)) return;
+    const clears = this.clears(expr, expected, path);
+    if (!clears && (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time))) return;
     if (givesFunctionByLogic(expr) || this.readsLocals(expr)) return;
     const range = this.rangeOf(expr.location);
     if (this.document.errors.some((error) => rangesMeet(error, range))) return;
@@ -394,10 +395,15 @@ class DefinitionValues {
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
     const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : withSettledParts(expr, keepsWords);
-    const mayBeNil = annotation === undefined && mayGiveNil(expr);
+    const mayBeNil = !clears && annotation === undefined && mayGiveNil(expr);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
     const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
     this.add(value, type);
+  }
+
+  private clears(expr: AstExpr, { written }: ExpectedType, path: readonly string[]): boolean {
+    const isOptional = writtenType(written) !== undefined || written.split(NEXT_TYPE).includes("?");
+    return !isOptional && this.reading.amends && this.target.name === KIND_DEFAULTS && !path.includes(ITEM) && literalType(expr) === "nil";
   }
 
   private isString(expr: AstExpr, path: readonly string[], written: string): boolean {

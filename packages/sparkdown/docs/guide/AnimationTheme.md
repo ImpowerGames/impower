@@ -540,6 +540,21 @@ override typewriter {
 }
 ```
 
+`nil` clears a default there, also inside a block. Here no `hero` has a nickname or a
+`stats.title` any more, unless its own definition sets one:
+
+```sparkdown
+override hero {
+  nickname = nil
+  stats {
+    title = nil
+  }
+}
+```
+
+`nil` is an error in an `override KIND.NAME` or a `replace KIND.NAME`. Leave the
+property out there.
+
 A plain `define` without a name does less. `define framing { zoom = 2 }` changes the
 framings you define yourself, and the built-in ones such as `framing.left` keep
 their zoom, while `override framing { zoom = 2 }` changes those too. So the editor

@@ -15,6 +15,7 @@ const MERGED = "  -- keeps the rest";
 
 interface Write extends WrittenValue {
   unknown: boolean;
+  clears: boolean;
 }
 
 const isUnknown = (value: unknown, literals: VariableLiterals): boolean => {
@@ -29,7 +30,7 @@ function writesByTarget(written: readonly WrittenValues[], literals: VariableLit
   for (const { type, name, mode, values } of inOrder) {
     const key = `${type}/${name}`;
     const before = mode === "replace" ? [] : (byTarget.get(key) ?? []);
-    const writes = values.map((entry) => ({ ...entry, unknown: entry.runtime === true || isUnknown(entry.value, literals) }));
+    const writes = values.map((entry) => ({ ...entry, clears: entry.nil === true && mode === "override", unknown: entry.runtime === true || isUnknown(entry.value, literals) }));
     byTarget.set(key, [...before, ...writes]);
   }
   return byTarget;
@@ -42,6 +43,10 @@ function lastWrites(type: string, writes: readonly Write[], builtin: (key: strin
   for (const write of writes) {
     const spelling = spellingOf(type, write.key);
     const before = last.get(spelling);
+    if (write.clears) {
+      last.delete(spelling);
+      continue;
+    }
     if (write.nil) {
       if (before) before.unknown = true;
       continue;

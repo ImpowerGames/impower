@@ -2400,6 +2400,20 @@ function keepWrittenTables(target: ObjectValue | null, table: ObjectValue, earli
   }
 }
 
+function clearEntries(target: ObjectValue, cleared: ObjectValue, written: Written): void {
+  for (const [key, inner] of cleared.value!) {
+    if (!(inner instanceof ObjectValue)) {
+      setOwnField(target, key, new NullValue(), written);
+      continue;
+    }
+    const held = inheritedEntry(target, key);
+    if (!isMergeable(held)) continue;
+    const kept = newRecord(held, held, held);
+    clearEntries(kept, inner, written);
+    setOwnField(target, key, kept, written);
+  }
+}
+
 function rewriteDefinition(target: ObjectValue, table: ObjectValue, written: Written): void {
   written(target);
   target.value!.clear();
@@ -4253,7 +4267,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     linkWaitingConfigChildren(story, written);
     return table;
   },
-  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg, keepsWrittenArg]) => {
+  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg, keepsWrittenArg, clearedArg]) => {
     const done = new BoolValue(true);
     if (!(tableArg instanceof ObjectValue)) return done;
     if (keepsWrittenArg instanceof BoolValue && keepsWrittenArg.value) story.keepAmendment(tableArg);
@@ -4271,6 +4285,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const root = rootTableFor(story, name, tableArg);
       if (root) {
         keepPropertyLists(tableArg, root);
+        if (clearedArg instanceof ObjectValue) clearEntries(root, clearedArg, written);
         if (name === "style") mergeStyleDefaults(root, tableArg, literalsArg as AbstractValue | null, written);
         else mergeIntoRootTable(story, name, tableArg, written);
       }

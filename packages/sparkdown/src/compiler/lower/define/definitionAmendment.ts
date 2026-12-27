@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
@@ -24,6 +25,7 @@ import type { CompiledBlock } from "../types";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { buildDebugMetadata } from "../weave/debugMetadata";
 import { contextValueToExpression } from "./defineScalars";
+import { clearedEntries } from "./nilProperties";
 
 const isListed = ({ entries }: ObjectExpression): boolean =>
   entries.length > 0 && entries.every(({ key }) => typeof key === "number");
@@ -61,8 +63,10 @@ function amendmentDeclaration(
 ): VariableAssignment {
   const { mode, type, name, struct } = record;
   const changesKind = name === KIND_DEFAULTS;
+  const entries = table?.entries ?? [];
+  const cleared = changesKind ? clearedEntries(entries) : [];
   const amended = ObjectExpression.ofProperties(
-    (table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
+    entries.filter(({ value }) => !(value instanceof NullExpression)).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
   );
   amended.addChecks(table?.checks ?? []);
   const variableIdentifier = new Identifier(`$amend_${type}_${name}`);
@@ -76,6 +80,7 @@ function amendmentDeclaration(
       textExpression(mode),
       contextValueToExpression(type === "style" ? writtenKeys(struct) : {}),
       contextValueToExpression(type === SYNTH_TYPE),
+      ...(cleared.length > 0 ? [new ObjectExpression(cleared)] : []),
     ]),
     isGlobalDeclaration: true,
     isDefineDeclaration: true,

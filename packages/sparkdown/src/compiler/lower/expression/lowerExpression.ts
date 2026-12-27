@@ -222,7 +222,7 @@ export function lowerExpression(
   ctx: LowerContext,
 ): Expression | null {
   const lowered = lowerExpressionKind(expr, source, ctx);
-  if (lowered && ctx.placesValues && lowered.canFail && !lowered.valueRange) {
+  if (lowered && ctx.placesValues && (lowered instanceof NullExpression || (lowered.canFail && !lowered.valueRange))) {
     const range = rangeOf(expr.location, ctx);
     lowered.valueRange = buildDebugMetadata(range.from, range.to, ctx);
   }

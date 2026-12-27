@@ -19,7 +19,7 @@ import {
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { setStructField } from "../../../program/StructDefinition";
-import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { amendKeywordNode, amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { UNREAD_VALUE } from "../../syntax/contextEntries";
 import { writtenKeyNode } from "../../syntax/declarations";
 import {
@@ -35,7 +35,6 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import type { UnreadLines } from "../../syntax/unreadLines";
-import { AstExprConstantNil } from "../../typecheck/luau/Ast";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
@@ -72,6 +71,7 @@ import {
   skipSiblingThrough,
   withoutReadsOf,
 } from "../define/defineScalars";
+import { nilRefusal, withoutNilProperties } from "../define/nilProperties";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { assignedText } from "../define/writtenValues";
 import { placingValues } from "../expression/lowerExpression";
@@ -392,7 +392,6 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
 function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
   named: readonly DefineProperty[],
-  acceptsNil: boolean,
   ctx: LowerContext,
 ): void {
   const seen = new Set<string>();
@@ -401,10 +400,19 @@ function reportInitialValues(
     const { from, to } = value ? rangeOf(value.expr.location, ctx) : node;
     if (seen.has(name)) return;
     seen.add(name);
-    if (acceptsNil && value?.expr instanceof AstExprConstantNil) return;
+    if (definition.expression instanceof NullExpression) return;
     definition.GetValue((message) => {
       ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
     });
+  });
+}
+
+function withoutRefusedNil(define: SyntaxNode, properties: readonly DefineProperty[], ctx: LowerContext): DefineProperty[] {
+  const message = nilRefusal(amendModeOf(define, (from, to) => ctx.read(from, to)) ?? "define");
+  return withoutNilProperties(properties, (range, property) => {
+    const { from, to } = property?.value ? rangeOf(property.value.expr.location, ctx) : (property?.node ?? define);
+    const source: SourceMetadata = range ? { ...range, fileName: null, filePath: ctx.filePath ?? null } : makeSource(from, to, ctx);
+    ctx.diagnostics?.push({ message, severity: ErrorType.Error, source });
   });
 }
 
@@ -419,7 +427,7 @@ function propertyDefinitions(
     return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
   });
   const amends = !!amendKeywordNode(node);
-  if (!kind || amends) reportInitialValues(definitions, named, !amends, ctx);
+  if (!kind || amends) reportInitialValues(definitions, named, ctx);
   return definitions;
 }
 
@@ -454,14 +462,15 @@ export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const { properties, methodNodes, nameNode, body } = lowerDefineMembers(nodeRef.node, ctx);
+  const { properties: written, methodNodes, nameNode, body } = lowerDefineMembers(nodeRef.node, ctx);
   if (!nameNode) return {};
-  reportRepeatedKeys(properties, ctx);
-  validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);
+  reportRepeatedKeys(written, ctx);
+  validateWholeKindDefine(nodeRef.node, nameNode, [...written, ...methodNodes], ctx);
 
   const nameIdentifier = identifierAt(nameNode, ctx);
   const kindNode = defineKindNode(nodeRef.node);
   const kindIdentifier = kindNode ? identifierAt(kindNode, ctx) : null;
+  const properties = kindNode ? withoutRefusedNil(nodeRef.node, written, ctx) : written;
   const parentNode = defineParentNode(nodeRef.node);
   const parentIdentifier = parentNode ? identifierAt(parentNode, ctx) : null;
   const defineType = (kindIdentifier ?? nameIdentifier).name;

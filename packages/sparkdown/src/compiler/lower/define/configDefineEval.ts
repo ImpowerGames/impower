@@ -22,12 +22,14 @@ import {
   type AstExpr,
   AstExprBinary,
   AstExprConstantBool,
+  AstExprConstantNil,
   AstExprConstantNumber,
   AstExprConstantString,
   AstExprGlobal,
   AstExprGroup,
   AstExprIndexName,
   AstExprSparkdownInterpString,
+  AstExprTypeAssertion,
   AstExprUnary,
   BinaryOp,
   binaryOpToString,
@@ -42,6 +44,7 @@ import type { InkDiagnostic } from "../types";
 import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 import { ConfigConstant, ConfigVariable, contextValueToExpression, definitionRead } from "./defineScalars";
+import { nilRefusal } from "./nilProperties";
 import { reportRepeatedFields } from "./repeatedFields";
 import {
   mergeStyleField,
@@ -371,6 +374,9 @@ function keyframeOffset(key: string): number | null {
   return Number(key.slice(0, -1)) / 100;
 }
 
+const isNil = (expr: AstExpr): boolean =>
+  expr instanceof AstExprConstantNil || ((expr instanceof AstExprGroup || expr instanceof AstExprTypeAssertion) && isNil(expr.expr));
+
 function reportUnreadableConfigValue(
   value: { expr: AstExpr; span: SourceSpan; reported: boolean },
   evalCtx: EvaluateConfigContext,
@@ -384,7 +390,7 @@ function reportUnreadableConfigValue(
     return;
   }
   evalCtx.diagnostics?.push({
-    message: UNREADABLE_VALUE,
+    message: isNil(value.expr) ? nilRefusal(evalCtx.keyword) : UNREADABLE_VALUE,
     severity: ErrorType.Error,
     source: makeSource(value.span.from, value.span.to, evalCtx.ctx),
   });

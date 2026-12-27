@@ -5,6 +5,7 @@ import { storyTextData, storyTextOf } from "../../../display/storyParts";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import {
   ObjectExpression,
@@ -341,7 +342,7 @@ export function expressionToContextValue(expr: Expression | null): unknown {
     for (const entry of entries) {
       const key = contextKey(entry.key);
       if (key === null) return undefined;
-      const value = expressionToContextValue(entry.value);
+      const value = entry.value instanceof NullExpression ? UNREAD_VALUE : expressionToContextValue(entry.value);
       if (value === undefined) return undefined;
       setStructField(obj, key, value);
     }

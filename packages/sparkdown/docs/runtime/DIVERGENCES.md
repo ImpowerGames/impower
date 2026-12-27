@@ -640,6 +640,18 @@ a definition written below it. A `store` or `const` whose value reads a changed
 definition starts from the changed value, unless a `define` or a block needs the
 value of that `store` first or calls a function of the script.
 
+`nil` in an `override KIND { … }`, in a block of it too, removes the property from
+the kind's defaults, so a definition that has no value of its own reads `nil`. The
+table that Luau makes of the block has no entry for it, so the names to clear go to
+the story beside that table. In a definition with a name, `nil` is an error.
+
+Script code that assigns `nil` removes only the value of the table it names, as in
+Luau: after `& hero.ann.nickname = nil`, `hero.ann.nickname` reads the kind's value
+again. A `store` property differs from the others here, since every definition of the
+kind gets a copy of its value before the story starts. After `& hero.title = nil`,
+`hero.ann.title` still reads its copy, while `override hero { title = nil }` clears
+the copies as well.
+
 Neither word is reserved. Each is a declaration only at the start of a line that
 goes on as such a header does: a target and then a `{` on the same line, whatever
 the braces hold, or a dotted target or a `layout`, `screen` or `component` with a
