@@ -38,13 +38,17 @@ const CALLED_AFTER = /^[ \t]*\(|^["'{`]/;
 const CHECKED = /^@checked /;
 const FUNCTION_TYPE = /^(?:@checked )?(?:<[^(]*>)?\(/;
 const TAKES_STRING_FIRST = /^(?:@checked )?\(string[,)]/;
+const ERROR_TYPE = "*error-type*";
 const UNKNOWN_TYPE = /^(?:any|unknown|\*error-type\*)$/;
+const INTERNAL_KEY = /^\x01/;
+const INTERNAL_KEYS_IN_TYPE = /"\\001\w+" \| | \| "\\001\w+"/g;
 const CONTROL = /[\x00-\x1f]/;
 const ESCAPABLE = /[\x00-\x1f\\{"'`]/g;
 const NAMED_ESCAPES: Readonly<Record<string, string>> = { "\n": "\\n", "\r": "\\r", "\t": "\\t" };
 const GENERATED_BODY = /  end$/;
 const SNIPPET_SPECIAL = /[\\$}]/g;
 const TYPE_FUNCTION_NODE = "LuauFunctionTypeDeclaration";
+const NEW_NAME_NODE = "LuauNewClassName";
 const TYPE_WITHOUT_VALUES = /\b(?:buffer|vector|integer)\b/;
 const FEWEST_LIBRARY_MEMBERS = 10;
 const UNSUPPORTED_TYPE = "integer";
@@ -70,6 +74,7 @@ export const typedCompletionSiteAt = (document: SparkdownDocument, tree: Tree, o
   const written = OPERATOR_BEFORE.exec(upToWord);
   const operatorFrom = from - (written?.[0].length ?? 0);
   const operator = written && isMemberOperator(tree, operatorFrom) ? written : undefined;
+  if (written && tree.resolveInner(operatorFrom, -1).name === NEW_NAME_NODE) return undefined;
   const string = stringPartNodeAt(tree, offset);
   const text = string?.part === "text" ? quotedTextAt(string.node, offset, (start, end) => document.read(start, end)) : undefined;
   if (string?.part === "text" && !text) return undefined;
@@ -90,7 +95,8 @@ const rankOf = ({ typeCorrect, wrongIndexType, replaceDotWithColon, deprecated }
   return typeCorrect === "correctFunctionResult" ? Rank.ReturnsMatch : Rank.Ordinary;
 };
 
-const typeText = ({ type, truncated }: TypedCompletion): string | undefined => (type === null ? undefined : `${type.replace(CHECKED, "")}${truncated ? "…" : ""}`);
+const typeText = ({ type, truncated }: TypedCompletion): string | undefined =>
+  type === null || type === ERROR_TYPE ? undefined : `${type.replace(CHECKED, "").replace(INTERNAL_KEYS_IN_TYPE, "")}${truncated ? "…" : ""}`;
 
 const asSnippet = (text: string): string => text.replace(SNIPPET_SPECIAL, (special) => `\\${special}`);
 
@@ -128,6 +134,8 @@ const isWholeLiteral = ({ kind, name }: TypedCompletion) => kind === "string" &&
 
 const valueOf = (entry: TypedCompletion): string =>
   entry.kind === "string" ? processLuauEscapes(isWholeLiteral(entry) ? entry.name.slice(1, -1) : entry.name) : entry.name;
+
+const isInternal = (entry: TypedCompletion) => entry.kind === "string" && INTERNAL_KEY.test(valueOf(entry));
 
 const escaped = (character: string, quote: string): string => {
   if (character === "{") return quote === "'" ? character : "\\{";
@@ -222,7 +230,7 @@ export const withTypedCompletions = (
   answer: CompletionsAt,
   site: TypedCompletionSite,
 ): CompletionItem[] | null | undefined => {
-  const readable = withStringMethods(answer.entries.filter((entry) => !isOutsideTypeFunction(entry, site)));
+  const readable = withStringMethods(answer.entries.filter((entry) => !isInternal(entry) && !isOutsideTypeFunction(entry, site)));
   const entries = byLabel(readable, site);
   const listed = new Set<string>();
   const joined: CompletionItem[] = [];

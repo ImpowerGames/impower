@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { CompletionItemKind, type CompletionItem } from "vscode-languageserver";
 import { completionsWithTypes, type TypedCompletionSite } from "../../src/utils/providers/typedCompletions";
-import { inFunction, typedDocument } from "./typedCompletionHarness";
+import { inFunction, LUAU_FILE, SCRIPT, typedDocument } from "./typedCompletionHarness";
 
 const PLACE = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 const SITE: TypedCompletionSite = { range: PLACE, called: false, inTypeFunction: false };
@@ -9,6 +9,45 @@ const NAMES: CompletionItem[] = [{ label: "first" }, { label: "second" }];
 
 const listAt = async (marked: string) => (await typedDocument(marked)).at("1");
 const listInFunction = async (marked: string) => (await inFunction(marked)).at("1");
+
+const OTHER = "file:///proj/other.sd";
+const DEFINITIONS = `type Mode = "slow" | "fast"
+
+define item {
+  sharpness = 3
+  power: number = 4
+  mode: Mode = "slow"
+  owner: character = character.BOB
+  stats {
+    weight = 2
+  }
+  function describe(): string
+    return self.title
+  end
+}
+
+define item.sword {
+  sharpness = 8
+}
+
+define character.BOB {
+  name = "Bob"
+}
+`;
+
+const inFunctionBody = (code: string) => `function main()\n${code}\nend\n`;
+const inMarkedStatements = (code: string) => `scene start\n${code.replace(/^/gm, "  & ")}\nend\n`;
+const inStores = (code: string) => `${code.replace(/^local /gm, "store ")}\n`;
+
+const DEFINITION_PLACES: [string, (code: string) => ReturnType<typeof typedDocument>][] = [
+  ["a function", (code) => typedDocument(`${DEFINITIONS}\n${inFunctionBody(code)}`)],
+  ["a function of another file", (code) => typedDocument(inFunctionBody(code), SCRIPT, { [OTHER]: DEFINITIONS })],
+  ["a marked statement", (code) => typedDocument(`${DEFINITIONS}\n${inMarkedStatements(code)}`)],
+  ["a marked statement of another file", (code) => typedDocument(inMarkedStatements(code), SCRIPT, { [OTHER]: DEFINITIONS })],
+  ["a store", (code) => typedDocument(`${DEFINITIONS}\n${inStores(code)}`)],
+  ["a store of another file", (code) => typedDocument(inStores(code), SCRIPT, { [OTHER]: DEFINITIONS })],
+  ["a `.luau` file", (code) => typedDocument(`${code}\n`, LUAU_FILE, { [SCRIPT]: `run "main"\n\n${DEFINITIONS}` })],
+];
 
 describe("completion with the type checker's answer (I-596)", () => {
   test("a local's annotation offers number and nil", async () => {
@@ -297,6 +336,56 @@ end
     const list = await listAt("define Point2d {\n  x = 3\n  y = 4\n}\n\nfunction main()\n  local q = Point2d.@1\nend\n");
     expect(list.untyped).toEqual(expect.arrayContaining(["x", "y"]));
     expect([...list.labels].sort()).toEqual([...list.untyped].sort());
+  });
+
+  describe.each(DEFINITION_PLACES)("the members of a definition, in %s", (_place, open) => {
+    const details = async (code: string) => {
+      const list = await (await open(code)).at("1");
+      expect(new Set(list.labels).size).toBe(list.labels.length);
+      expect(list.labels).toEqual(expect.arrayContaining(list.untyped));
+      return Object.fromEntries(list.items.map(({ label, detail }) => [label, detail]));
+    };
+    const ITEM = { sharpness: "number", power: "number", mode: '"fast" | "slow"', owner: "character", stats: "item.stats", describe: "any" };
+
+    test.each([
+      ["a path to one", "local a = item.sword.@1"],
+      ["a local that holds one", "local mine = item.sword\nlocal a = mine.@1"],
+      ["a local that holds a new one of its kind", "local mine = new item()\nlocal a = mine.@1"],
+      ["a local that holds a new one of it", "local mine = new item.sword()\nlocal a = mine.@1"],
+      ["a new one", "local a = new item().@1"],
+    ])("have their types after %s", async (_receiver, code) => {
+      expect(await details(code)).toEqual(ITEM);
+    });
+
+    test("have their types inside a block and in a definition that a property names", async () => {
+      expect(await details("local a = item.sword.stats.@1")).toEqual({ weight: "number" });
+      expect(await details("local a = item.sword.owner.@1")).toEqual({ name: "StoryText | string", avatar: "filteredimage | image | layeredimage | string", aliases: "{string}" });
+    });
+
+    test("a kind offers its definitions with their type beside its own properties", async () => {
+      expect(await details("local a = item.@1")).toEqual({ ...Object.fromEntries(Object.keys(ITEM).map((name) => [name, undefined])), sword: "item" });
+    });
+
+    test("a key in quotes or in brackets offers a kind's definitions and no name of the checker's own", async () => {
+      const quoted = await details('local a = item["@1"]');
+      expect(Object.keys(quoted).sort()).toEqual([...Object.keys(ITEM), "sword"].sort());
+      expect(quoted["sword"]).toBe("item");
+      const list = await (await open("local a = item[@1]")).at("1");
+      expect(list.items.filter(({ label }) => label.startsWith('"')).map(({ label, detail }) => [label, detail])).toEqual([['"sword"', '"sword" | string']]);
+    });
+
+    test.each(["local a = new item.@1", "local a = new item.@1()", "local a = new item.sword.@1", "local a = new item:@1"])(
+      "are not offered in the name after `new`: %s",
+      async (code) => {
+        expect(await details(code)).toEqual({});
+      },
+    );
+  });
+
+  test("a name whose type has an error is offered without one", async () => {
+    const list = await listInFunction("local mine = nothing\nprint(@1)");
+    expect(list.labels).toContain("mine");
+    expect(list.item("mine")!.detail).toBeUndefined();
   });
 
   test("a library offers only the members sparkdown has", async () => {

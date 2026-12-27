@@ -54,7 +54,7 @@ const insertedText = ({ insertTextFormat }: CompletionItem, text: string) =>
 const bySortText = (a: CompletionItem, b: CompletionItem) =>
   a.sortText! < b.sortText! ? -1 : a.sortText! > b.sortText! ? 1 : 0;
 
-export async function typedDocument(marked: string, uri = SCRIPT): Promise<TypedDocument> {
+export async function typedDocument(marked: string, uri = SCRIPT, others: Record<string, string> = {}): Promise<TypedDocument> {
   const markers = new Map<string, number>();
   let text = "";
   let last = 0;
@@ -64,13 +64,14 @@ export async function typedDocument(marked: string, uri = SCRIPT): Promise<Typed
     last = match.index + match[0].length;
   }
   text += marked.slice(last);
-  const ext = uri.slice(uri.lastIndexOf(".") + 1);
-  const languageId = ext === "luau" ? "sparkdown-luau" : "sparkdown";
+  const files = Object.entries({ [uri]: text, ...others }).map(([file, text]) => {
+    const [, name, ext] = /([^/]+)\.(\w+)$/.exec(file)!;
+    return { uri: file, type: "script", name, ext, text, version: 1, languageId: ext === "luau" ? "sparkdown-luau" : "sparkdown" };
+  });
   const compiler = new SparkdownCompiler();
-  compiler.configure({
-    files: [{ uri, type: "script", name: "main", ext, text, version: 1, languageId }],
-  } as never);
-  const { program } = compiler.compile({ textDocument: { uri } } as never);
+  compiler.configure({ files } as never);
+  const main = SCRIPT in others ? SCRIPT : uri;
+  const { program } = compiler.compile({ textDocument: { uri: main } } as never);
   checks ??= new ProgramTypeChecks(createNodeAnalysisBackend(), {
     checkDeadlineMs: HANG,
     queryWaitMs: HANG,
@@ -79,11 +80,15 @@ export async function typedDocument(marked: string, uri = SCRIPT): Promise<Typed
   const checked = await checks.check(compiler.validation.typeCheckRequest(program)!);
   if (checked.status !== "checked") throw new Error(JSON.stringify(checked));
   const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
-  documents.set({ textDocument: { uri, text, version: 1, languageId } });
+  for (const { uri, text, languageId } of files) documents.set({ textDocument: { uri, text, version: 1, languageId } });
   const document = documents.get(uri)!;
   const tree = documents.tree(uri)!;
-  const read = (from: number, to: number) => document.read(from, to);
-  const scripts = new Map([[uri, { annotations: documents.annotations(uri), tree, read }]]);
+  const scripts = new Map(
+    files.map(({ uri }) => {
+      const read = (from: number, to: number) => documents.get(uri)!.read(from, to);
+      return [uri, { annotations: documents.annotations(uri), tree: documents.tree(uri)!, read }];
+    }),
+  );
 
   const at = async (marker: string): Promise<TypedList> => {
     const offset = markers.get(marker);
@@ -93,7 +98,7 @@ export async function typedDocument(marked: string, uri = SCRIPT): Promise<Typed
     const site = typedCompletionSiteAt(document, tree, offset);
     const answers: CompletionsAtResult[] = [];
     const result = await completionsWithTypes(untyped, site, async () => {
-      const answered = await checks!.completionsAt({ program: uri, textDocument: { uri, version: 1 }, position });
+      const answered = await checks!.completionsAt({ program: main, textDocument: { uri, version: 1 }, position });
       answers.push(answered);
       return answered;
     });
