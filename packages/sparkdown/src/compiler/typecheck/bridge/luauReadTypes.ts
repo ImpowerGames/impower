@@ -98,7 +98,6 @@ export interface LuauAstUnit {
   markRanges?: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
-  armRanges?: readonly Location[];
   withArms?: LuauAstUnit;
 }
 

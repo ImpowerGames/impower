@@ -19,7 +19,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { LineIndex } from "../typecheck/bridge/luauReadTypes";
 import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
-import { chooseOptions, optionBodyEnd, STORY_ALTERNATORS } from "../syntax/alternators";
+import { chooseOptions, optionBodyEnd } from "../syntax/alternators";
 import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
 import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
@@ -344,7 +344,7 @@ function isIn(node: SyntaxNode, names: ReadonlySet<string>): boolean {
   return false;
 }
 
-const isStoryText = (node: SyntaxNode): boolean => node.name === DISPLAYED && !isIn(node, FUNCTION_NODES) && !isIn(node, STORY_ALTERNATORS);
+const isStoryText = (node: SyntaxNode): boolean => node.name === DISPLAYED && !isIn(node, FUNCTION_NODES);
 
 function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): DisplayedExpression[] {
   const lines = cache.lineIndex(text);
