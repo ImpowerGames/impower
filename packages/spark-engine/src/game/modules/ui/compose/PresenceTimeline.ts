@@ -272,6 +272,10 @@ export class PresenceTimeline {
     return this._tree.inside(element, this._leavingRoots);
   }
 
+  live(element: Element): boolean {
+    return this._tree.attached(element) && !this.isLeavingRoot(element) && !this.insideLeavingRoot(element);
+  }
+
   hiddenOnceSettled(beat: BeatWait): (element: Element) => boolean {
     const hidden = new WeakSet(this._motions.leaveHidden(beat, true));
     return (element) => this.settledHidden(element, hidden);

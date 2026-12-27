@@ -261,6 +261,18 @@ describe("what a line removes, moves and adds", () => {
     expect(t.timeline.moving()).toBe(true);
   });
 
+  test("an element is live while it is in the tree and neither it nor a layout around it leaves", () => {
+    const t = timelineOf();
+    const layout = t.add("phone");
+    const inside = t.add("title", layout);
+    const beside = t.add("note");
+    expect([layout, inside, beside].map((element) => t.timeline.live(element))).toEqual([true, true, true]);
+    t.timeline.noteLeavingRoot(layout);
+    expect([layout, inside, beside].map((element) => t.timeline.live(element))).toEqual([false, false, true]);
+    beside.remove();
+    expect(t.timeline.live(beside)).toBe(false);
+  });
+
   test("whether a stage shown whole ends its transitions is as it was last told, and a new screen's does", () => {
     const t = timelineOf();
     t.timeline.setMotion(false, false, false);
