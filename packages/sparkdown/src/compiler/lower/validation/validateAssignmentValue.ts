@@ -662,7 +662,7 @@ function wholeDocument(
   return read(0, node.to);
 }
 
-export function nextSignificantToken(
+function nextSignificantToken(
   node: SyntaxNode,
   pos: number,
   read: (from: number, to: number) => string,
