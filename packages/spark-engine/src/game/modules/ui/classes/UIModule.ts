@@ -118,6 +118,7 @@ import { ImageChannel } from "../channels/ImageChannel";
 import { LineTexts } from "../channels/LineTexts";
 import { LoadedContent } from "../channels/LoadedContent";
 import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
+import { GameScreens } from "../channels/GameScreens";
 import { HeldRooms } from "../channels/HeldRooms";
 import { ReplayMounts } from "../channels/ReplayMounts";
 import { SavedContent } from "../channels/SavedContent";
@@ -852,7 +853,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       assets: () => this._game.module.assets,
       replaying: () => this._game.replaying,
       reactive: () => this._reactive,
-      loading: () => Boolean(this._loading),
+      loading: () => this.gameScreens.loading,
       epoch: () => this._game.connection.epoch,
       superseded: (epoch) => this.superseded(epoch),
       open: () => this.openLayouts(),
@@ -868,6 +869,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       joinBeforeClose: (showing, instant) => this.streams.joinBeforeClose(showing, instant),
       scopesMounted: (showing) => this.scopes.mounted(showing),
       warn: (message) => this._game.log(message, "warning"),
+    },
+  );
+
+  protected readonly gameScreens: GameScreens = new GameScreens(
+    { bindings: this.bindings, layouts: this._mountedLayouts, navigator: this.navigator },
+    {
+      context: () => this.context,
+      loadingConfig: () => this._game.module.assets?.config,
+      refreshLayouts: () => this.refreshLayouts(),
     },
   );
 
@@ -1312,131 +1322,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.navigator.closeShowings(keys, { instant: true });
   }
 
-  protected _loading?: {
-    openedAt: number;
-    transition?: string;
-    opening?: Promise<void>;
-  };
-
-  protected _loadingReported?: string;
-
-  protected setLoadingState(
-    fields: Partial<{
-      active: boolean;
-      name: string;
-      loaded: number;
-      total: number;
-      progress: number;
-      percent: number;
-    }>,
-  ): void {
-    this.setGameTable("loading", fields);
-  }
-
-  protected setGameTable(
-    name: "loading" | "ending",
-    fields: Record<string, boolean | string | number | undefined>,
-  ): void {
-    for (const [key, value] of Object.entries(fields)) {
-      if (value !== undefined && !this.bindings.setHostField(["game", name, key], value)) {
-        return;
-      }
-    }
-  }
-
   openEnding(): void {
-    this.setGameTable("ending", { active: true });
-    this.refreshLayouts();
-    const transition = this.context.config?.ui?.ending_transition;
-    this.openLayout(
-      "ending",
-      transition ? [{ using: transition }] : undefined,
-      Boolean(this.context.system.previewing) || !this.context.system.transitions,
-    ).catch((e) => {
-      this.bindings.reportError("Could not open the ending layout", e);
-    });
+    this.gameScreens.openEnding();
   }
 
   beginLoading(transition?: string, scene?: string): void {
-    if (this.context.system.previewing || this.context.system.simulating) {
-      return;
-    }
-    const resolved =
-      transition ?? this._game.module.assets?.config.loading_transition;
-    this._loading = {
-      openedAt: this.context.system.now(),
-      transition: resolved,
-    };
-    this._loadingReported = undefined;
-    this.setLoadingState({
-      active: true,
-      name: scene ?? "",
-      loaded: 0,
-      total: 0,
-      progress: 0,
-      percent: 0,
-    });
-    this.refreshLayouts();
-    if (!this._mountedLayouts.has("loading")) {
-      this._loading.opening = this.openLayout(
-        "loading",
-        resolved ? [{ using: resolved }] : undefined,
-        !this.context.system.transitions,
-      ).catch((e) => {
-        this.bindings.reportError("Could not open the loading layout", e);
-      });
-    }
+    this.gameScreens.beginLoading(transition, scene);
   }
 
   updateLoading(progress: { loaded: number; total: number }): void {
-    if (!this._loading && !this._mountedLayouts.has("loading")) {
-      return;
-    }
-    const reported = `${progress.loaded}/${progress.total}`;
-    if (this._loadingReported === reported) {
-      return;
-    }
-    this._loadingReported = reported;
-    const ratio =
-      progress.total > 0 ? Math.min(1, progress.loaded / progress.total) : 0;
-    this.setLoadingState({
-      loaded: progress.loaded,
-      total: progress.total,
-      progress: Math.round(ratio * 100) / 100,
-      percent: Math.round(ratio * 100),
-    });
-    this.refreshLayouts();
+    this.gameScreens.updateLoading(progress);
   }
 
-  async endLoading(): Promise<void> {
-    const loading = this._loading;
-    this._loading = undefined;
-    if (!loading) {
-      return;
-    }
-    if (loading.opening && !this._mountedLayouts.has("loading")) {
-      await Promise.race([loading.opening, this.navigator.whenMounted("loading")]);
-    }
-    this.setLoadingState(
-      this._loadingReported === undefined
-        ? { active: false, progress: 1, percent: 100 }
-        : { active: false },
-    );
-    this._loadingReported = undefined;
-    this.refreshLayouts();
-    const minSeconds = this._game.module.assets?.config.loading_min ?? 0;
-    const elapsedMs = this.context.system.now() - loading.openedAt;
-    const waitMs = Math.max(0, minSeconds * 1000 - elapsedMs);
-    if (waitMs > 0) {
-      await new Promise<void>((resolve) =>
-        this.context.system.setTimeout(resolve, waitMs),
-      );
-    }
-    await this.closeLayout(
-      "loading",
-      loading.transition ? [{ using: loading.transition }] : undefined,
-      !this.context.system.transitions,
-    );
+  endLoading(): Promise<void> {
+    return this.gameScreens.endLoading();
   }
 
   runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {

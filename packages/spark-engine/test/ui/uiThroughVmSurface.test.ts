@@ -123,6 +123,7 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/channels/StreamRecorder.ts",
     "modules/ui/channels/StreamChannel.ts",
     "modules/ui/channels/StreamEntryViews.ts",
+    "modules/ui/channels/GameScreens.ts",
     "modules/ui/channels/HeldRooms.ts",
     "modules/ui/channels/BeatPlayback.ts",
     "modules/ui/channels/TargetVisibility.ts",
