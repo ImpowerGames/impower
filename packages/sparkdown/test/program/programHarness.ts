@@ -87,6 +87,19 @@ export function errorsOf(program: SparkProgram): [number, string][] {
   return diagnosticsOf(program, 1);
 }
 
+export function placedErrorsOf(program: SparkProgram): [string, string][] {
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .filter((d) => d.severity === 1)
+    .map(({ range: { start, end }, message }) => [
+      `${start.line}:${start.character}-${end.line}:${end.character}`,
+      typeof message === "string" ? message : message.value,
+    ]);
+}
+
+export const placeOf = (line: number, character: number, text: string): string =>
+  `${line}:${character}-${line}:${character + text.length}`;
+
 export function warningsOf(program: SparkProgram): [number, string][] {
   return diagnosticsOf(program, 2);
 }

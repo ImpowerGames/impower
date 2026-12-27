@@ -835,6 +835,9 @@ export class Divert extends ParsedObject {
         this.ReportUnknownCallee(this.target.firstComponent, context);
         return;
       }
+      if (this.parent instanceof DivertTarget && this.parent.isReportedByCount) {
+        return;
+      }
       this.Error(
         `target not found: \`${this.target}\``,
         this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
