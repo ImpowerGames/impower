@@ -39,6 +39,7 @@ export async function scanTree(dir) {
   const linkPaths = [];
   const unreadable = [];
   const repos = [];
+  const stores = [];
   while (dirs.length) {
     const batch = dirs.splice(0, BATCH);
     const lists = await Promise.all(batch.map((d) => fs.promises.readdir(d, { withFileTypes: true }).catch((err) => err)));
@@ -47,6 +48,8 @@ export async function scanTree(dir) {
         unreadable.push(`${batch[i]}: ${items.code ?? items.message}`);
         return;
       }
+      const names = new Set(items.map((it) => it.name.toLowerCase()));
+      if (["head", "objects", "refs"].every((name) => names.has(name))) stores.push(batch[i]);
       for (const it of items) {
         const p = path.join(batch[i], it.name);
         if (it.name.toLowerCase() === ".git" && batch[i] !== dir) repos.push(batch[i]);
@@ -70,7 +73,7 @@ export async function scanTree(dir) {
       else links.push({ link, target: path.resolve(path.dirname(link), t.replace(/^\\\\\?\\UNC\\/, "\\\\").replace(/^\\\\\?\\/, "")) });
     });
   }
-  return { bytes, links, unreadable, repos };
+  return { bytes, links, unreadable, repos, stores };
 }
 
 export function linkReason(scan, dir) {
@@ -445,13 +448,7 @@ function gitDirNamedIn(p, deps) {
   return named ? path.resolve(p, named) : null;
 }
 
-function recordsOf(ctx, deps) {
-  let gitDir = null;
-  try {
-    gitDir = gitDirNamedIn(ctx.mainRoot, deps);
-  } catch {}
-  return path.join(gitDir ?? path.join(ctx.mainRoot, ".git"), "worktrees");
-}
+const recordsOf = (ctx) => path.join(ctx.mainRoot, ".git", "worktrees");
 
 const recordedPath = (gitDir, deps) => path.dirname(path.resolve(gitDir, deps.readFile(path.join(gitDir, "gitdir")).trim()));
 
@@ -470,17 +467,55 @@ function recordReason(gitDir, p, deps) {
   return `its .git names the record of another worktree of this repository, ${recorded}, so that one's directory is here now; move it back there by hand`;
 }
 
-function repoReason(abs, scan, ctx, deps, { any = false } = {}) {
-  const records = recordsOf(ctx, deps);
+function isCopyOf(gitDir, p, deps) {
+  try {
+    const recorded = recordedPath(gitDir, deps);
+    return !samePath(recorded, p) && deps.exists(recorded);
+  } catch {
+    return false;
+  }
+}
+
+function linkedOutside(store, abs, deps) {
+  const records = path.join(store, "worktrees");
+  const absent = (err) => ["ENOENT", "ENOTDIR"].includes(err.code);
+  const names = deps.listDirs(records, (err) => {
+    if (!absent(err)) throw err;
+  });
+  for (const name of names) {
+    let linked;
+    try {
+      linked = recordedPath(path.join(records, name), deps);
+    } catch (err) {
+      if (absent(err)) continue;
+      throw err;
+    }
+    if (!isUnder(linked, abs) && !isUnder(physicalPath(linked, deps), physicalPath(abs, deps)) && !isGone(linked, deps)) return linked;
+  }
+  return null;
+}
+
+function repoReason(abs, scan, ctx, deps, { any = false, disposable = false } = {}) {
+  const records = recordsOf(ctx);
   for (const p of scan.repos ?? []) {
     if (any) return `it holds a .git at ${p}, so whether a repository or worktree there has uncommitted changes cannot be told; check it by hand, then delete it by hand`;
     try {
       const gitDir = gitDirNamedIn(p, deps);
+      if (disposable && gitDir && isRecordOf(gitDir, records, deps) && isCopyOf(gitDir, p, deps)) continue;
       if (gitDir && isRecordOf(gitDir, records, deps)) return `it holds ${p}, a worktree of this repository that git does not list there, moved or copied there by hand; move it out by hand first`;
       if (gitDir && isInRecords(gitDir, records, deps)) return `it holds the submodule ${p}, and git removes no worktree that has one; left for a person`;
-      if (gitDir && !isUnder(gitDir, abs) && !isUnder(physicalPath(gitDir, deps), physicalPath(abs, deps)) && deps.exists(gitDir)) return `it holds ${p}, a worktree of another repository (its .git names ${gitDir}); move it out by hand first`;
+      if (gitDir && !isUnder(gitDir, abs) && !isUnder(physicalPath(gitDir, deps), physicalPath(abs, deps)) && !isGone(gitDir, deps)) return `it holds ${p}, a worktree of another repository (its .git names ${gitDir}); move it out by hand first`;
     } catch (err) {
       if (!["ENOENT", "ENOTDIR", "EISDIR"].includes(err.code)) return `whether ${p} inside it is a worktree of this repository could not be read (${err.code ?? err.message}); left for a person`;
+    }
+  }
+  for (const store of scan.stores ?? []) {
+    if (any) return `it holds a repository at ${store}, so whether that one has commits no other has cannot be told; check it by hand, then delete it by hand`;
+    try {
+      const linked = linkedOutside(store, abs, deps);
+      if (linked) return `it holds the repository ${store}, whose worktree ${linked} is outside it and would lose its commits; remove that worktree first`;
+    } catch (err) {
+      return `whether the repository ${store} inside it has a worktree outside it could not be read (${err.code ?? err.message}); left for a person`;
     }
   }
   return null;
@@ -495,7 +530,7 @@ function gitLinkOf(p, ctx, deps) {
   }
   if (!gitDir) return { ours: false, why: "its .git names no repository" };
   try {
-    if (isRecordOf(gitDir, recordsOf(ctx, deps), deps)) return { ours: true, why: recordReason(gitDir, p, deps) };
+    if (isRecordOf(gitDir, recordsOf(ctx), deps)) return { ours: true, why: recordReason(gitDir, p, deps) };
   } catch (err) {
     return { ours: false, why: `the repository its .git names could not be resolved (${err.code ?? err.message})` };
   }
@@ -556,8 +591,8 @@ export function classify(entry, facts) {
   if (facts.missing) bar(facts.movedTo ? `its directory is ${facts.movedTo} now; move it back by hand, and do not run \`git worktree prune\`, which would drop the record it points at` : facts.probeLeft ? `its directory is gone and ${path.resolve(entry.path)}${PROBE_SUFFIX} is beside it, which is what an interrupted run's probe leaves; rename it back by hand, and do not run \`git worktree prune\`, which would drop the record the renamed tree points at` : "its directory is gone; `git worktree prune` drops the record");
   else if (entry.prunable) bar(`git no longer sees it as a worktree (${entry.prunable}) but the directory is still there, so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand`);
   if (facts.elsewhere) bar(facts.elsewhere);
-  else if (entry.detached && !facts.headOnMain && !facts.unborn) keep.push("detached head, no branch, and its commit is not known to be on origin/main; left for a person");
-  if (facts.unborn) keep.push("unborn branch with no commits; left for a person");
+  else if (facts.unborn) keep.push("unborn branch with no commits; left for a person");
+  else if (entry.detached && !facts.headOnMain) keep.push("detached head, no branch, and its commit is not known to be on origin/main; left for a person");
   const remote = `origin/${entry.branch}`;
   if (!facts.elsewhere && !facts.isMain && !facts.isDefault && !entry.prunable && !facts.missing) {
     const remoteState = facts.remoteExists ? `${remote} exists` : `no ${remote}`;
@@ -1275,7 +1310,7 @@ function movedWorktrees(entries, ctx, deps) {
   const inside = listed.flatMap((p) => [...under(p, 2), ...under(path.join(p, ".claude", "worktrees"), 2)]);
   const searched = new Set([...listed, ...under(ctx.root, 3), ...inside]);
   const beside = gone.flatMap((e) => under(path.dirname(path.resolve(e.path)), 1, () => {}));
-  const records = recordsOf(ctx, deps);
+  const records = recordsOf(ctx);
   for (const at of new Set([...searched, ...beside])) {
     if (samePath(at, ctx.mainRoot)) continue;
     try {
@@ -2375,7 +2410,16 @@ const isGone = (p, deps) => {
     return ["ENOENT", "ENOTDIR"].includes(err.code);
   }
 };
-const namesCheckout = (worktree, ctx, deps) => typeof worktree === "string" && path.isAbsolute(worktree) && ([ctx.mainRoot, worktreesRootOf(ctx)].some((p) => within(worktree, p)) || (ctx.ownWorktrees ?? []).some((p) => within(worktree, p) && (isGone(p, deps) || gitLinkOf(p, ctx, deps).ours)));
+function namesCheckout(worktree, ctx, deps) {
+  if (typeof worktree !== "string" || !path.isAbsolute(worktree)) return false;
+  const own = [ctx.mainRoot, worktreesRootOf(ctx)];
+  const around = [...own, ...(ctx.ownWorktrees ?? [])].filter((p) => within(worktree, p));
+  for (let at = path.resolve(worktree); around.some((p) => within(at, p)); at = path.dirname(at)) {
+    if (!isGone(path.join(at, ".git"), deps)) return samePath(at, ctx.mainRoot) || gitLinkOf(at, ctx, deps).ours;
+    if (path.dirname(at) === at) break;
+  }
+  return around.some((p) => own.includes(p) || isGone(p, deps));
+}
 const readOwner = (dir, deps) => {
   try { return JSON.parse(deps.readFile(path.join(dir, "owner.json"))); } catch { return null; }
 };
@@ -2519,6 +2563,12 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
   let bytes = 0;
   let count = 0;
   let shownRoot = null;
+  const judge = (dir, layout, foreign, scan, inventoryOf) => {
+    const verdict = classifyWriterArtifacts(dir, deps, ctx, layout, foreign);
+    if (!verdict.remove) return verdict;
+    const holds = scan ? heldReason(nestingOf(dir, inventoryOf(), deps)) ?? repoReason(dir, scan, ctx, deps, { disposable: true }) : "it could not be read, so whether it holds a worktree cannot be told";
+    return holds ? { remove: false, reason: holds } : verdict;
+  };
   const recheck = (classify) => () => {
     ctx.pointers = runPointers(ctx, deps);
     const again = classify();
@@ -2559,10 +2609,11 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
     const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
     const foreign = foreignOf();
     for (const dir of item.dirs) {
-      const verdict = classifyWriterArtifacts(dir, deps, ctx, item.layout, foreign);
+      const scan = await deps.scan(dir).catch(() => null);
+      const size = scan?.bytes ?? null;
+      const verdict = judge(dir, item.layout, foreign, scan, () => ctx.nestingInventory ?? worktreeInventory(ctx, deps));
       const writer = path.basename(dir).startsWith("writer-") && readOwner(dir, deps) !== null;
-      const size = await deps.scan(dir).then((s) => s.bytes, () => null);
-      const { decision, why } = await settle(dir, verdict, size, () => removeJobDir(dir, recheck(() => classifyWriterArtifacts(dir, deps, ctx, item.layout, foreignOf()))));
+      const { decision, why } = await settle(dir, verdict, size, () => removeJobDir(dir, recheck(() => judge(dir, item.layout, foreignOf(), scan, () => worktreeInventory(ctx, deps)))));
       verdicts.push({ writer, remove: decision === "remove" || decision === "removed" });
       rows.push({ path: dir, decision, why, size });
       log(`${decision.padEnd(DECISION_WIDTH)}  ${path.relative(item.root, dir)}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
