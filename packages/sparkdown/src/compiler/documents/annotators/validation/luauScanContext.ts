@@ -2,7 +2,7 @@ import type { Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-grammar.json";
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
-import { LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
+import { findExplicitChild, LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
 import { checkerReadsOnTo, isReadInOption, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
 import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
@@ -48,8 +48,6 @@ const LUAU_TRAILING_BLOCK_COMMENTS: SparkdownNodeName[] = [
   "LuauUncallableValueTrailingBlockComment",
   "LuauCallableValueTrailingBlockComment",
 ];
-
-const LUAU_TRAILING_BLOCK_COMMENT = nodeNameSet(LUAU_TRAILING_BLOCK_COMMENTS);
 
 const LUAU_BLOCK_COMMENT_OPENINGS: SparkdownNodeName[] = [
   "LuauBlockComment",
@@ -209,8 +207,10 @@ export function endOfTokenBefore(host: LuauValidationHost, pos: number): number 
 
 export function endsTrailingTypeComment(host: LuauValidationHost, pos: number): boolean {
   let node = host.tree?.resolveInner(pos, -1) ?? null;
-  while (node && !LUAU_TRAILING_BLOCK_COMMENT.has(node.name)) {
+  while (node && !LUAU_BLOCK_COMMENT_OPENING.has(node.name)) {
     node = node.parent;
   }
-  return node?.to === pos;
+  if (node?.to !== pos) return false;
+  const end = findExplicitChild(node, `${node.name}_end`);
+  return end !== null && end.from === end.to;
 }
