@@ -39,10 +39,8 @@ interface Case {
   nonstrict?: string[];
 }
 
-const PLACES: Record<string, (block: string[]) => string> = {
-  scene: (block) => inScene("& local y = 1", ...block),
-  branch: (block) => inScene("Hello.", "-> inner", "branch inner", "  & local y = 1", ...indented(block), "end"),
-};
+const inBranch = (block: string[]) => inScene("Hello.", "-> inner", "branch inner", "  & local y = 1", ...indented(block), "end");
+const underLocal = (block: string[]) => inScene("& local y = 1", ...block);
 
 const STORY: Record<string, Case> = {
   "a local of the other arm, in script": { first: ["& local a = 1"], second: ["& print(a)"], strict: [unknown("a")], nonstrict: [unknown("a")] },
@@ -90,11 +88,11 @@ const expectAsInIf = async (place: (block: string[]) => string, { first, second 
 
 describe("an arm of an alternator gets the messages of an `if` body (I-4428)", { timeout: LIMIT }, () => {
   test.each(Object.entries(STORY))("in a scene: %s", async (_, given) => {
-    await expectAsInIf(PLACES.scene!, given, "Hi.", KINDS);
+    await expectAsInIf(underLocal, given, "Hi.", KINDS);
   });
 
   test.each(Object.entries(STORY))("in a branch: %s", async (_, given) => {
-    await expectAsInIf(PLACES.branch!, given, "Hi.", ["queue", "match"]);
+    await expectAsInIf(inBranch, given, "Hi.", ["queue", "match"]);
   });
 
   test.each(Object.entries(SCRIPT))("in a function: %s", async (_, given) => {
