@@ -474,7 +474,7 @@ end
 
 store left = true
 
-component sides {
+screen menu {
   if left then
     left_panel { slot }
   else
@@ -482,11 +482,7 @@ component sides {
   end
 }
 
-layout menu {
-  sides { slot { home } }
-}
-
-layout home {
+layout home in menu {
   face #clear {
     image
   }
