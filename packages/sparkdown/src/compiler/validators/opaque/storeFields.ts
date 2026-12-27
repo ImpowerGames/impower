@@ -66,6 +66,7 @@ interface Store {
 
 interface FieldWrites {
   names: Set<string>;
+  assigned: Set<string>;
   replaced: Set<string>;
   replacedStores: Set<string>;
   computed: Set<string>;
@@ -89,6 +90,7 @@ export interface StoreFields {
   isStore(name: string): boolean;
   isChecked(name: string): boolean;
   shapeOf(name: string): string | undefined;
+  isAssigned(name: string, keys: readonly string[]): boolean;
   mayHold(owners: readonly FieldOwner[], key: string): boolean;
   report(undeclared: UndeclaredProperty, code: string, written: string): Pick<SparkDiagnostic, "message" | "data"> | undefined;
 }
@@ -181,6 +183,7 @@ function storesIn(prelude: AstStatBlock): ReadonlyMap<string, readonly Store[]> 
 
 const newWrites = (): FieldWrites => ({
   names: new Set(),
+  assigned: new Set(),
   replaced: new Set(),
   replacedStores: new Set(),
   computed: new Set(),
@@ -255,7 +258,10 @@ function readWrites(root: AstNode): FieldWrites {
       return;
     }
     const place = placeOf(target);
-    if (addsField && place && "key" in place) writes.names.add(place.key);
+    if (addsField && place && "key" in place) {
+      writes.names.add(place.key);
+      writes.assigned.add(place.key);
+    }
     if (!isKnownValue) mark(target, writes.replaced, writes.replacedStores);
   };
   const visitor: AstVisitor = {
@@ -269,7 +275,10 @@ function readWrites(root: AstNode): FieldWrites {
       else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => write(target, node.values[at], true));
       else if (node instanceof AstStatCompoundAssign) write(node.variable, undefined, false);
       else if (node instanceof AstStatFunction) {
-        if (node.name instanceof AstExprIndexName) writes.names.add(node.name.index);
+        if (node.name instanceof AstExprIndexName) {
+          writes.names.add(node.name.index);
+          writes.assigned.add(node.name.index);
+        }
         settle(node.name);
       } else if (node instanceof AstExprTable) {
         for (const { key, value } of node.items) {
@@ -295,7 +304,7 @@ function readWrites(root: AstNode): FieldWrites {
 }
 
 function joinWrites(into: FieldWrites, from: FieldWrites): void {
-  for (const part of ["names", "replaced", "replacedStores", "computed", "computedStores", "handed", "handedStores", "walked", "walkedStores"] as const) for (const name of from[part]) into[part].add(name);
+  for (const part of ["names", "assigned", "replaced", "replacedStores", "computed", "computedStores", "handed", "handedStores", "walked", "walkedStores"] as const) for (const name of from[part]) into[part].add(name);
   into.placesTables ||= from.placesTables;
   into.hasComputedElsewhere ||= from.hasComputedElsewhere;
 }
@@ -370,6 +379,10 @@ export function readStoreFields(documents: readonly FieldDocument[], isOtherName
     shapeOf: (name) => {
       const level = only(name)?.level;
       return level && `${["S", ...levelLines(level)].join("\n")}\n`;
+    },
+    isAssigned: (name, keys) => {
+      const { assigned, computed, computedStores } = writes();
+      return computedStores.has(name) || keys.some((key) => assigned.has(key) || computed.has(key));
     },
     mayHold: (owners, key) => {
       const stores = owners.filter(({ name }) => declared.has(name));
