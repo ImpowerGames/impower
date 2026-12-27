@@ -48,6 +48,8 @@ async function project(runner: string, runLine = RUN_LINE) {
 
   return {
     shown,
+    deleteMain: () => quietly(() => workspace.deleteFile(MAIN)),
+    closeTools: () => quietly(async () => workspace.closeTextDocument({ textDocument: { uri: TOOLS } })),
     createMain: async (mainText: string) => {
       Object.assign(workspace, {
         getFileText: async () => mainText,
@@ -78,6 +80,15 @@ describe("the raised-error message on an open .luau file (I-4479)", () => {
     await createMain("scene opening\n  Hi.\nend\n");
     expect(shown()).toEqual([BOOM]);
     await removeRunLine();
+    expect(shown()).toEqual([]);
+  }, BUDGET);
+
+  it("does not come back when main.sd is deleted and the file is closed", async () => {
+    const { shown, createMain, removeRunLine, deleteMain, closeTools } = await project(SECOND);
+    await createMain("scene opening\n  Hi.\nend\n");
+    await removeRunLine();
+    await deleteMain();
+    await closeTools();
     expect(shown()).toEqual([]);
   }, BUDGET);
 
