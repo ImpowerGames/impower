@@ -18,6 +18,7 @@ import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
 import builtinBreakpoints from "../builtinBreakpoints.json";
 import type { EndComposeOptions } from "../compose/BeatComposer";
+import type { BeatMotions } from "../compose/BeatMotions";
 import type { CompositionKind } from "../compose/Composition";
 import type { ContentKind } from "../compose/Presence";
 import type { StylePictureChange } from "../media/pictureChanges";
@@ -66,6 +67,7 @@ import type { SetThemeMessageMap } from "./messages/SetThemeMessage";
 import type { ShowingMessageMap } from "./messages/ShowingMessage";
 import type { SkipCutsceneMessageMap } from "./messages/SkipCutsceneMessage";
 import type { SpeechMessageMap } from "./messages/SpeechMessage";
+import type { StartWordsMessageMap } from "./messages/StartWordsMessage";
 import type { StyleBendsMessageMap } from "./messages/StyleBendsMessage";
 import { StyleImageMessage, type StyleImageMessageMap } from "./messages/StyleImageMessage";
 import type { StyleImagesMessageMap } from "./messages/StyleImagesMessage";
@@ -110,6 +112,7 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  StartWordsMessageMap &
   StyleImageMessageMap &
   StyleBendsMessageMap &
   StyleImagesMessageMap &
@@ -556,16 +559,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.timeline.still;
   }
 
-  beginBeat(time: number, number?: number, wordsAfter?: number, holdsForClosing?: boolean): Promise<number | null> | undefined {
-    return this.motions.beginBeat(time, number, wordsAfter, holdsForClosing);
+  beginBeat(...beat: Parameters<BeatMotions["beginBeat"]>): Promise<number | null> | undefined {
+    return this.motions.beginBeat(...beat);
   }
 
   closeBeat(): void {
     this.motions.closeBeat();
   }
 
-  wordsTime<T extends number | undefined>(time: T, target = ""): T | number {
-    return this.motions.wordsTime(time, target);
+  wordsTime<T extends number | undefined>(time: T): T | number {
+    return this.motions.wordsTime(time);
   }
 
   joinBeat(): void {

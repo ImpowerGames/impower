@@ -90,7 +90,7 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
 }
 
 const HIDES_AFTER_WORDS = `define style.action {
-  (@initial) { opacity = 0 }
+  transition = "layout 0.2s"
 }
 
 ${SOURCE.replace(
@@ -98,7 +98,7 @@ ${SOURCE.replace(
   "Bye. [[hide portrait with fadeout over 0.5s]]",
 )}`;
 
-async function exiting(opts: { holdPresence?: boolean } = {}, source = SOURCE) {
+async function exiting(opts: { holdWords?: boolean } = {}, source = SOURCE) {
   const h = createHarness(source, 0, {
     reactive: true,
     autoOpenAll: false,
@@ -110,7 +110,7 @@ async function exiting(opts: { holdPresence?: boolean } = {}, source = SOURCE) {
   await flushMicrotasks(10);
   h.jumpToFlow("start");
   await tick(new Coordinator(h.game, h.nextBeat()!));
-  h.releasePresence();
+  h.releaseWords();
   await flushMicrotasks(20);
   const save = h.game.save();
   expect(marked(h)).toEqual(["portrait"]);
@@ -143,13 +143,13 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   });
 
   test("a settled line that held the exit's write gives it up and releases its claim", async () => {
-    const { h, coordinator } = await exiting({ holdPresence: true }, HIDES_AFTER_WORDS);
+    const { h, coordinator } = await exiting({ holdWords: true }, HIDES_AFTER_WORDS);
     const ui = h.game.module.ui as any;
     expect(ui.motions._beat?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
     expect(reportedHides(h)).toEqual([]);
     expect(claims(h)).toBe(1);
     (coordinator as any).showWhole();
-    h.releasePresence();
+    h.releaseWords();
     await flushMicrotasks(60);
     expect(reportedHides(h)).toEqual([]);
     expect(portraitHides(h).every((m: any) => m.params.instant)).toBe(true);
@@ -159,10 +159,10 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   });
 
   test("an abandoned line that held the exit's write gives it up, releases its claim and the next line hides the picture", async () => {
-    const { h } = await exiting({ holdPresence: true }, HIDES_AFTER_WORDS);
+    const { h } = await exiting({ holdWords: true }, HIDES_AFTER_WORDS);
     expect(claims(h)).toBe(1);
     await tick(new Coordinator(h.game, h.nextBeat()!));
-    h.releasePresence();
+    h.releaseWords();
     await flushMicrotasks(60);
     expect(reportedHides(h)).toEqual([]);
     expect(marked(h)).toEqual([]);
