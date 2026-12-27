@@ -658,11 +658,8 @@ export class CompilerWorkspace {
     return this._declarations.flowEndsOf(this.documents, uri);
   }
 
-  sceneSpansOf(
-    uri: string,
-    ends: readonly (readonly [number, number])[],
-  ): [headerLine: number, lastLine: number][] {
-    return this._declarations.sceneSpansOf(this.documents, uri, ends);
+  sceneSpansOf(uri: string): [headerLine: number, lastLine: number][] {
+    return this._declarations.sceneSpansOf(this.documents, uri);
   }
 
   uiSpansOf(

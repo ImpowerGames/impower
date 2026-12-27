@@ -1,8 +1,7 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { COMMENT, endKeywordOf, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
+import { COMMENT, endKeywordOf, flowBlocksAround, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { flowBlocksAround } from "../syntax/flowBlocksAround";
 import { STREAM_BODIES } from "./addPropHelp";
 import { insideString, NAME_BEFORE, stringPartNodeAt } from "./defineValueAt";
 import { LuauStatementReader, type LuauBlock, type LuauCodeKind, type LuauToken } from "./luauStatementReader";

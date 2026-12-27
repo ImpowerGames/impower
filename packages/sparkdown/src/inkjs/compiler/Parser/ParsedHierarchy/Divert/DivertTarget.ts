@@ -195,7 +195,11 @@ export class DivertTarget extends Expression {
     if (!this._preparedTarget) {
       throw new Error();
     }
-    if (this.divert.variableDivertName != null && !this.isReportedByCount) {
+    if (
+      this.divert.variableDivertName != null &&
+      !this.isReportedByCount &&
+      !this.divert.missesFlowForBuiltin(context)
+    ) {
       if (!this.divert.target) {
         throw new Error();
       }
