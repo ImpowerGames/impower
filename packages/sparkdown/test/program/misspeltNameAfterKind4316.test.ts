@@ -68,7 +68,7 @@ describe("a misspelt name after one of the script's own kinds (I-4316)", () => {
     const read = (value: string) => messagesOf([...WARES, `define tool { declare c = ${value} }`]);
     expect(read("nope.size")).toEqual([[WARES.length, missing("nope.size")]]);
     expect(read("animation.spni")).toEqual([[WARES.length, "Cannot find animation named `spni`"]]);
-    expect(read("ware.lamp.prcie")).toEqual([[WARES.length, missing("ware.lamp.prcie")]]);
+    expect(read("ware.lamp.prcie")).toEqual([[WARES.length, missing("ware.lamp.prcie", "ware.lamp.price")]]);
   });
 });
 

@@ -1,7 +1,7 @@
 import {
   FAST_TIER_ORIGIN,
+  DiagnosticSeverity,
   type DiagnosticOrigin,
-  type DiagnosticSeverity,
   type Outcome,
   type PlacedOutcome,
   type Range,
@@ -44,9 +44,17 @@ interface ReconcileEntry {
   supersedes: readonly string[] | undefined;
 }
 
-const diagnosticOf = ({ uri, range, validator, outcome }: DiagnosticOutcome): SparkDiagnostic => ({
+const isSupersededBy = ({ outcome: { supersedes }, range }: DiagnosticOutcome, d: SparkDiagnostic): boolean =>
+  typeof d.code === "string" && !!supersedes?.includes(d.code) && rangesStartTogether(d.range, range);
+
+const severityAmong = (placed: DiagnosticOutcome, earlier: readonly SparkDiagnostic[]): DiagnosticSeverity =>
+  placed.outcome.keepsSupersededSeverity
+    ? Math.min(placed.outcome.severity, ...earlier.flatMap((d) => (isSupersededBy(placed, d) ? [d.severity ?? DiagnosticSeverity.Error] : [])))
+    : placed.outcome.severity;
+
+const diagnosticOf = ({ uri, range, validator, outcome }: DiagnosticOutcome, severity: DiagnosticSeverity): SparkDiagnostic => ({
   range,
-  severity: outcome.severity,
+  severity,
   ...(outcome.code ? { code: outcome.code } : {}),
   message: typeof outcome.message === "string" ? outcome.message : { ...outcome.message },
   ...(outcome.data !== undefined ? { data: structuredClone(outcome.data) } : {}),
@@ -180,14 +188,12 @@ function reconcileUri(
   const withdrawn = (code: unknown, range: Range) =>
     typeof code === "string" && suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range));
   const earlier = (diagnostics[uri] ?? []).filter((d) => d.origin === FAST_TIER_ORIGIN || !withdrawn(d.code, d.range));
-  const applies = ({ outcome: { onlySuperseding, supersedes }, range }: DiagnosticOutcome) =>
-    !onlySuperseding ||
-    earlier.some((d) => typeof d.code === "string" && !!supersedes?.includes(d.code) && rangesStartTogether(d.range, range));
+  const applies = (q: DiagnosticOutcome) => !q.outcome.onlySuperseding || earlier.some((d) => isSupersededBy(q, d));
   const left = raised.filter((q) => !withdrawn(q.outcome.code, q.range) && applies(q));
   const entries = buildReconcileEntries(earlier, left, fast, relations);
   const reported = resolveReportedEntries(entries, relations);
   const kept = earlier.filter((_, i) => reported[i] !== false);
-  const accepted = left.filter((_, k) => reported[earlier.length + k] !== false).map(diagnosticOf);
+  const accepted = left.filter((_, k) => reported[earlier.length + k] !== false).map((p) => diagnosticOf(p, severityAmong(p, earlier)));
   for (const p of placed) {
     if (p.outcome.kind === "color") (colors[uri] ??= []).push(p.range);
   }
