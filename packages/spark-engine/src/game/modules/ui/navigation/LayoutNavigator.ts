@@ -249,7 +249,7 @@ export class LayoutNavigator {
       return;
     }
     this.cancel([...this._pending].filter(({ path }) => topOf(path) === name));
-    this.finishAtOnce([...this._leaving].filter(({ path }) => pathKey(path) === name), move);
+    this.finishAtOnce([...this._leaving].filter(({ path }) => topOf(path) === name), move);
     const showing = this._mounted.get(name);
     if (showing) {
       await this.close(showing, move);
@@ -257,8 +257,9 @@ export class LayoutNavigator {
   }
 
   async closeShowings(keys: readonly string[], move: LayoutMove = {}): Promise<void> {
-    this.cancel([...this._pending].filter(({ path }) => this._tree.keysOf(path).some((key) => keys.includes(key))));
-    this.finishAtOnce([...this._leaving].filter(({ path }) => keys.includes(pathKey(path))), move);
+    const inside = ({ path }: { path: LayoutPath }) => this._tree.keysOf(path).some((key) => keys.includes(key));
+    this.cancel([...this._pending].filter(inside));
+    this.finishAtOnce([...this._leaving].filter(inside), move);
     const closing = new Set(keys.flatMap((key) => this._mounted.get(key) ?? []));
     await Promise.all(
       [...closing].filter(({ parent }) => !parent || !closing.has(parent)).map((showing) => this.close(showing, move)),
@@ -415,13 +416,13 @@ export class LayoutNavigator {
 
   protected replacedBy(path: LayoutPath): Departures {
     const keys = new Set(this._tree.keysOf(path));
-    const turnedFrom = (at: LayoutPath) => !keys.has(pathKey(at)) && keys.has(pathKey(at.slice(0, -1)));
+    const besides = (at: LayoutPath) => sameTop(at, path) && !pathStartsWith(path, at);
     return {
-      closing: [...this._mounted.values()].filter((showing) => turnedFrom(showing.path) && this.shown(showing)),
-      pending: [...this._pending].filter(
-        (open) => sameTop(open.path, path) && !pathStartsWith(open.path, path) && !pathStartsWith(path, open.path),
+      closing: [...this._mounted.values()].filter(
+        (showing) => besides(showing.path) && keys.has(pathKey(showing.path.slice(0, -1))) && this.shown(showing),
       ),
-      leaving: [...this._leaving].filter((left) => turnedFrom(left.path)),
+      pending: [...this._pending].filter((open) => besides(open.path) && !pathStartsWith(open.path, path)),
+      leaving: [...this._leaving].filter((left) => besides(left.path)),
     };
   }
 

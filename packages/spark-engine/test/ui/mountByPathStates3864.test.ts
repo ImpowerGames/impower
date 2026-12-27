@@ -42,10 +42,13 @@ const PHONE = `layout phone {
 }
 layout chat {
   heading { text "Chat" }
-  body { slot { room } }
+  body { slot { room | keys } }
 }
 layout room {
   text "Room"
+}
+layout keys {
+  text "Keys"
 }
 layout map {
   text "Map"
@@ -159,6 +162,42 @@ ${scene("[[open phone to talk]] MIA: One.", "MIA: Two.")}`,
     await end();
     expect(released.mock.calls.flat()).toEqual(["pin:phone/chat", "pin:phone/chat/room"]);
     expect(release).not.toHaveBeenCalled();
+  });
+
+  const roomLeaves = fading(open("phone", "chat", "keys"));
+  const phoneCloses = (h: Harness) => ui(h).applyLayoutInstructions([close("phone")], true);
+
+  test.each<[string, LayoutInstruction, (h: Harness) => Promise<void>, string[]]>([
+    ["the layout around it", fading(open("phone", "map")), phoneCloses, ["phone/chat", "phone/chat/room"]],
+    ["the layout two places out", roomLeaves, phoneCloses, ["phone/chat/room"]],
+    ["the layout around it, taken away by its place,", roomLeaves, (h) => ui(h).closeShowings(["phone/chat"]), ["phone/chat/room"]],
+    ["the layout around it, turned from in its own slot,", roomLeaves, (h) => ui(h).applyLayoutInstructions([open("phone", "map")], true), ["phone/chat/room"]],
+  ])("goes, with its fonts, when %s closes at once", async (_, leaves, closes, gone) => {
+    const h = await showing(open("phone"));
+    const { assets } = h.game.module;
+    vi.spyOn(assets!, "retireLayout").mockImplementation((_name, key) => `pin:${key}`);
+    const released = vi.spyOn(assets!, "releaseRetiredLayout");
+    const element = elementOf(h, gone[0]!);
+    const end = await during(h, leaves);
+    expect([drawn(h, element), released.mock.calls]).toEqual([true, []]);
+    await closes(h);
+    expect(drawn(h, element)).toBe(false);
+    expect(released.mock.calls.flat()).toEqual(gone.map((key) => `pin:${key}`));
+    await end();
+    expect(released).toHaveBeenCalledTimes(gone.length);
+  });
+
+  test("stays, with its fonts, when another layout closes at once", async () => {
+    const h = await showing(open("phone"), open("menu", "pause"));
+    const { assets } = h.game.module;
+    vi.spyOn(assets!, "retireLayout").mockImplementation((_name, key) => `pin:${key}`);
+    const released = vi.spyOn(assets!, "releaseRetiredLayout");
+    const chat = elementOf(h, "phone/chat");
+    const end = await during(h, fading(open("phone", "map")));
+    await ui(h).applyLayoutInstructions([open("menu", "settings"), close("menu")], true);
+    expect([drawn(h, chat), released.mock.calls]).toEqual([true, []]);
+    await end();
+    expect(drawn(h, chat)).toBe(false);
   });
 
   test.each<[string, string, string[]]>([

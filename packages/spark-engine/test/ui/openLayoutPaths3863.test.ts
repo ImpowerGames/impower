@@ -220,15 +220,34 @@ end
   });
 
   test("records no closed screen after `[[close textbox]]`, and loads a save that holds one", async () => {
-    const data = await savedAt("Five.");
-    const save = JSON.parse(data);
+    const source = `${INTERFACE}
+layout note {
+  note { text }
+}
+
+scene start
+  [[open menu to pause]] [[open note]] One.
+  [[close textbox]]
+  @note: Two.
+  [[open menu to settings]] Three.
+end
+`;
+    const open = [{ path: ["menu", "pause"] }, { path: ["note"] }];
+    const played = await start(source);
+    await playTo(played.h, "One.");
+    expect(stored(played.h)).toEqual([...open, BOX]);
+    await playTo(played.h, "Two.");
+    expect(stored(played.h)).toEqual(open);
+    const save = JSON.parse(played.h.game.saveHere()!.data);
+    expect(save.modules.ui.layout).toEqual(open);
     expect(save.modules.ui).not.toHaveProperty("screensClosed");
     save.modules.ui.screensClosed = ["textbox", "menu"];
-    const { h, logged } = await start(STORY, JSON.stringify(save));
-    expect(shown(h)).toBe("Five.");
-    expect(stored(h)).toEqual([{ path: ["menu", "pause"] }, { path: ["log"] }, BOX]);
-    await playTo(h, "Six.");
-    expect(stored(h)).toEqual([{ path: ["menu", "settings"] }, { path: ["log"] }, BOX]);
+    const { h, logged } = await start(source, JSON.stringify(save));
+    expect(shown(h)).toBe("Two.");
+    expect(stored(h)).toEqual(open);
+    expect(mounted(h)).toEqual(mounted(played.h));
+    await playTo(h, "Three.");
+    expect(stored(h)).toEqual([{ path: ["menu", "settings"] }, { path: ["note"] }, BOX]);
     expect(logged).toEqual([]);
   });
 
