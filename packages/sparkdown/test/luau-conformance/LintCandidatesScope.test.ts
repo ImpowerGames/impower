@@ -78,7 +78,7 @@ describe("overwriting a builtin global across sparkdown's units and scripts (Bui
   test("another script's local shadows the builtin in main and in that script's later function", () => {
     const ds = diagnoseFilesDetailed({
       "main.sd": "function run() math = {} end\nReady.\n",
-      "helper.sd": `${HELPER_LOCAL}function helper() math = {} end\nfunction assert(x) return x end\n`,
+      "helper.sd": `${HELPER_LOCAL}function helper() math = {} end\nfunction other() assert = 1 end\n`,
     }).filter((d) => d.code === "BuiltinGlobalWrite");
     expect(ds.sort((a, b) => a.file.localeCompare(b.file)).map((d) => [d.file, d.range?.start.line, d.message])).toEqual([
       ["helper.sd", 4, "Built-in global 'assert' is overwritten here; consider using a local or changing the name"],
@@ -170,8 +170,8 @@ describe("overwriting a builtin global across sparkdown's units and scripts (Bui
     expect(lintMessagesInFunction(`
 local math = {}
 math = {}
-local function assert(x) return x end
-function assert(x) return x end
+local function other() assert = 1 end
+function other() assert = 1 end
 local function f(print) print = 1; return print end
 table.custom = 1
 function table.custom() end

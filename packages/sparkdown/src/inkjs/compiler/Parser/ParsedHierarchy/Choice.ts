@@ -92,6 +92,10 @@ export class Choice extends ParsedObject implements IWeavePoint, INamedContent {
     return "Choice";
   }
 
+  override get hidesLibraryFunction(): boolean {
+    return true;
+  }
+
   /** A named choice's symbol, as a label's: its flow's name and its own,
    *  joined by a dot, or its own alone at the story's top level. A choice
    *  with no name counts under an anonymous symbol of its statement. */
