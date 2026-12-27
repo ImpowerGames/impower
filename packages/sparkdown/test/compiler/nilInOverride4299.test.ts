@@ -502,3 +502,32 @@ describe("`nil` in a kind that reads its own values is refused (I-4299)", () => 
     expect(at(program).map(([, message]) => message)).toEqual(["Initial value must be a number, string, boolean, or reference"]);
   });
 });
+
+describe("`nil` in a block whose name the story computes clears as in a block with a written name (I-4299)", () => {
+  const COMPUTED = `store block = "stats"
+store sub = "deep"
+store calls = 0
+function block_name()
+  calls = calls + 1
+  return "stats"
+end
+`;
+  const OWN = HERO.replace("define hero.bob {\n", 'define hero.bob {\n  stats { label = "b", size = 7, deep = { note = "own", more = 8 } }\n');
+  const stats = (name: string) => `{${name}.stats.label}, {${name}.stats.size}, {${name}.stats.deep.note}, {${name}.stats.deep.more}`;
+  const SCENE = `scene start\n  ${stats("hero")}; ${stats("hero.bob")}; {calls}.\nend\n`;
+
+  test.for([
+    ["the outer block", "[block] = { label = nil, size = 5 }", "nil, 5, n, 2; b, 7, own, 8; 0.", "x, 1, n, 2; nil, 5, own, 8; 0."],
+    ["the inner block", "stats = { size = 5, [sub] = { note = nil, more = 6 } }", "x, 5, nil, 6; b, 7, own, 8; 0.", "x, 1, n, 2; b, 5, nil, 6; 0."],
+    ["both blocks", "[block] = { label = nil, [sub] = { note = nil } }", "nil, 1, nil, 2; b, 7, own, 8; 0.", "x, 1, n, 2; nil, 7, nil, 8; 0."],
+    ["a block, by a call that runs once", "[block_name()] = { label = nil, size = 5 }", "nil, 5, n, 2; b, 7, own, 8; 1.", "x, 1, n, 2; nil, 5, own, 8; 1."],
+  ] as const)("for %s", ([, line, ofKind, ofBob], context) => {
+    expect(told(COMPUTED + OWN + block("override hero", line) + SCENE, context)).toEqual([ofKind]);
+    expect(told(COMPUTED + OWN + block("override hero.bob", line) + SCENE, context)).toEqual([ofBob]);
+  });
+
+  test("and a definition's own block gives way once nothing is left in it", (context) => {
+    const own = HERO.replace("define hero.bob {\n", 'define hero.bob {\n  stats { label = "b" }\n');
+    expect(told(COMPUTED + own + block("override hero.bob", "[block] = { label = nil }") + SCENE, context)).toEqual(["x, 1, n, 2; x, 1, n, 2; 0."]);
+  });
+});

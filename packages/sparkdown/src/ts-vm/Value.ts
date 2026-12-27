@@ -523,3 +523,5 @@ export function isLuauTruthy(obj: InkObject | null | undefined): boolean {
   }
   return true;
 }
+
+export const CLEARED = new ObjectValue();

@@ -1621,4 +1621,5 @@ const CONST_NAMES: Record<number, string> = {
   [ConstValue.Void]: "void",
   [ConstValue.True]: "true",
   [ConstValue.False]: "false",
+  [ConstValue.Cleared]: "cleared",
 };

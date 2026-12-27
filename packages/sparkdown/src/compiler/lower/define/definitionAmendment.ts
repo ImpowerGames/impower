@@ -1,7 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
-import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
@@ -25,7 +24,7 @@ import type { CompiledBlock } from "../types";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { buildDebugMetadata } from "../weave/debugMetadata";
 import { contextValueToExpression } from "./defineScalars";
-import { clearedEntries, clearedKeys } from "./nilProperties";
+import { clearedKeys, markCleared } from "./nilProperties";
 
 const isListed = ({ entries }: ObjectExpression): boolean =>
   entries.length > 0 && entries.every(({ key }) => typeof key === "number");
@@ -64,10 +63,8 @@ function amendmentDeclaration(
   const { mode, type, name, struct } = record;
   const changesKind = name === KIND_DEFAULTS;
   const entries = table?.entries ?? [];
-  const cleared = clearedEntries(entries);
-  const amended = ObjectExpression.ofProperties(
-    entries.filter(({ value }) => !(value instanceof NullExpression)).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
-  );
+  const clears = markCleared(entries);
+  const amended = ObjectExpression.ofProperties(entries.map(({ key, value }) => new ObjectExpressionEntry(key, value)));
   amended.addChecks(table?.checks ?? []);
   const variableIdentifier = new Identifier(`$amend_${type}_${name}`);
   variableIdentifier.debugMetadata = buildDebugMetadata(at.from, at.to, ctx);
@@ -80,7 +77,7 @@ function amendmentDeclaration(
       textExpression(mode),
       contextValueToExpression(type === "style" ? writtenKeys(struct) : {}),
       contextValueToExpression(type === SYNTH_TYPE),
-      ...(cleared.length > 0 ? [new ObjectExpression(cleared)] : []),
+      ...(clears ? [contextValueToExpression(true)] : []),
     ]),
     isGlobalDeclaration: true,
     isDefineDeclaration: true,

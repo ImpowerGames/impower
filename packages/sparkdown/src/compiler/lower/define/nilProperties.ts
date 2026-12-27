@@ -10,7 +10,7 @@ import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { ClearedKeys, OwnValues } from "../../types/definitionTypes";
-import { contextValueToExpression, type DefineProperty, isMapTable } from "./defineScalars";
+import { type DefineProperty, isMapTable } from "./defineScalars";
 
 const isFields = (expr: Expression): expr is ObjectExpression => expr instanceof ObjectExpression && isMapTable(expr);
 
@@ -55,13 +55,13 @@ export const withoutNilProperties = (properties: readonly DefineProperty[]): Def
     return [isFields(property.expr) ? { ...property, expr: withoutNil(property.expr) } : property];
   });
 
-export function clearedEntries(entries: readonly ObjectExpressionEntry[]): ObjectExpressionEntry[] {
-  return entries.flatMap(({ key, value }) => {
-    if (value instanceof NullExpression) return [new ObjectExpressionEntry(key, contextValueToExpression(true))];
-    const inner = isFields(value) ? clearedEntries(value.entries) : [];
-    const name = inner.length > 0 ? keyText(key) : null;
-    return name === null ? [] : [new ObjectExpressionEntry(typeof key === "object" ? contextValueToExpression(name) : key, new ObjectExpression(inner))];
-  });
+export function markCleared(entries: readonly ObjectExpressionEntry[]): boolean {
+  let marks = false;
+  for (const { value } of entries) {
+    if (value instanceof NullExpression) value.isCleared = marks = true;
+    else if (isFields(value)) marks = markCleared(value.entries) || marks;
+  }
+  return marks;
 }
 
 export function clearedKeys(entries: readonly ObjectExpressionEntry[]): ClearedKeys {
