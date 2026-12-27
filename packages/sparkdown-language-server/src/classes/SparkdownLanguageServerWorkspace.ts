@@ -62,9 +62,11 @@ import { CompilerRestartedError, SparkdownWorkspace } from "@impower/sparkdown/s
 import { getCodeActions, getDiagnosticActions, type ActionableDiagnostic } from "../utils/providers/getCodeActions";
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
+import { type LineEdit, lineEditsOf } from "../utils/lineEdits";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
 import { nextTask } from "@impower/sparkdown/src/workspace/utils/timing/nextTask";
 import { type DocumentEdit, DocumentEdits, KEPT_EDITS } from "./DocumentEdits";
+import { KeptRun } from "./KeptRun";
 import { LuauRereads, type ScriptChange } from "./LuauRereads";
 import { ProgramTypeWarnings } from "./ProgramTypeWarnings";
 import {
@@ -110,7 +112,11 @@ interface ProjectBaseline {
   version: number;
   trail: DocumentEdit[] | undefined;
   compiled: SparkDiagnostic[];
-  runtime: SparkDiagnostic[];
+}
+
+interface RunReport {
+  params: RuntimeDiagnosticsParams;
+  files: number;
 }
 
 interface ClosedScript {
@@ -627,6 +633,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._documents.add(params);
     if (!kept) {
       this.replaceSource(uri);
+      this._keptRun?.forget(uri);
     }
     this.typeWarnings.opened(uri, params.textDocument.version);
     if (isLuauFile(uri)) {
@@ -648,6 +655,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }) {
     const readers = this.luauDocumentsReading(params.textDocument.uri);
     const before = readers.length > 0 ? this.parsedStory(params.textDocument.uri) : undefined;
+    const lines = lineEditsOf(params.contentChanges, () => this._documents.get(params.textDocument.uri)?.getText() ?? "");
     const applied = this._documents.update(params);
     const after = before && applied ? this.parsedStory(params.textDocument.uri) : undefined;
     this.rereadLuauDocuments(
@@ -661,8 +669,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     this.scheduleLuauDocument(params.textDocument.uri);
     if (applied) {
-      this.typeWarnings.edited(params.textDocument.uri, params.textDocument.version, params.contentChanges);
-      this.editFastTier(params.textDocument.uri, params.textDocument.version, params.contentChanges);
+      this.typeWarnings.edited(params.textDocument.uri, params.textDocument.version, lines);
+      this._keptRun?.edited(params.textDocument.uri, lines);
+      this.editFastTier(params.textDocument.uri, params.textDocument.version, lines);
     } else if (this.fastTierSkips.has(params.textDocument.uri) && !this.newerChangeWaiting(params.textDocument.uri)) {
       this.scheduleFastTierPublish(params.textDocument.uri);
     }
@@ -1508,17 +1517,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this.fastTierSkips.delete(uri);
   }
 
-  protected editFastTier(uri: string, version: number, changes: SparkdownDocumentContentChangeEvent[]) {
+  protected editFastTier(uri: string, version: number, lines: LineEdit[]) {
     if (!this.tracksFastTier(uri)) {
       return;
     }
-    this.fastTierEdits.get(uri)!.add(version, changes);
+    this.fastTierEdits.get(uri)!.add(version, lines);
     const baseline = this.projectBaselines.get(uri);
     if (baseline) {
-      baseline.compiled = moveDiagnostics(baseline.compiled, uri, changes);
-      baseline.runtime = moveDiagnostics(baseline.runtime, uri, changes);
+      baseline.compiled = moveDiagnostics(baseline.compiled, uri, lines);
       baseline.version = version;
-      baseline.trail?.push({ version, changes });
+      baseline.trail?.push({ version, lines });
       if ((baseline.trail?.length ?? 0) > KEPT_EDITS) {
         baseline.trail = undefined;
       }
@@ -1564,10 +1572,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       ...(program.diagnostics?.[uri] ?? []).filter((d) => d.origin !== FAST_TIER_ORIGIN),
       ...this.morphDiagnosticsFor(program, uri),
     ];
-    let runtime = this.runtimeDiagnosticsFor(program, uri);
     for (const edit of trail) {
-      compiled = moveDiagnostics(compiled, uri, edit.changes);
-      runtime = moveDiagnostics(runtime, uri, edit.changes);
+      compiled = moveDiagnostics(compiled, uri, edit.lines);
+    }
+    const report = this.matchingReport();
+    if (report) {
+      this._keptRun?.replace(uri, trail.reduce((moved, edit) => moveDiagnostics(moved, uri, edit.lines), this.reportedIn(report, uri)));
     }
     this.projectBaselines.set(uri, {
       program,
@@ -1576,7 +1586,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       version: this._documents.get(uri)!.version,
       trail,
       compiled,
-      runtime,
     });
   }
 
@@ -1588,7 +1597,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       if (current?.program === program && current.trail) {
         this.takeBaseline(uri, program, owner, current.compiledVersion, current.trail);
       } else if (current?.program === program) {
-        current.runtime = [];
+        if (this.matchingReport()) {
+          this._keptRun?.replace(uri, []);
+        }
       } else if (compiledVersion === undefined) {
         if (owner === undefined) {
           return;
@@ -1713,7 +1724,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         project?.program,
         messages,
       ),
-      ...(project?.runtime ?? []),
+      ...((project && this._keptRun?.in(uri)) ?? []),
     ];
     this.publishDiagnostics(
       uri,
@@ -1728,10 +1739,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     });
   }
 
-  protected _runtimeDiagnostics?: {
-    params: RuntimeDiagnosticsParams;
-    files: number;
-  };
+  protected _runtimeDiagnostics?: RunReport;
+
+  protected static readonly RUN_REPORT_WAIT = 2000;
+
+  protected _keptRun?: KeptRun;
+
+  protected _keptRunExpiry?: ReturnType<typeof setTimeout>;
 
   protected _fileChanges = 0;
 
@@ -1772,15 +1786,66 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       ...Object.keys(params.diagnostics ?? {}),
       ...this.runtimeMorphUris(last),
       ...this.runtimeMorphUris(params),
+      ...(this._keptRun?.uris() ?? []),
     ]);
     this._runtimeDiagnostics = { params, files: this._fileChanges };
+    if (!this.keepMatchingRun() && this._keptRun?.entry !== params.program.uri) {
+      this.dropKeptRun();
+    }
+    this.publishRuntimeDiagnostics(uris, [params.program.uri, last?.program.uri]);
+  }
+
+  protected keepMatchingRun(): boolean {
+    const report = this.matchingReport();
+    if (!report) {
+      return false;
+    }
+    const uris = [...Object.keys(report.params.diagnostics ?? {}), ...this.runtimeMorphDiagnostics(report.params).keys()];
+    const previous = this._keptRun;
+    this.dropKeptRun();
+    this._keptRun = new KeptRun(
+      report.params.program.uri,
+      report.files,
+      new Map(
+        [...new Set([...uris, ...(previous?.uris() ?? [])])].map((uri) => [
+          uri,
+          this.tracksFastTier(uri) ? (previous?.in(uri) ?? []) : this.reportedIn(report, uri),
+        ]),
+      ),
+    );
+    return true;
+  }
+
+  protected dropKeptRun() {
+    clearTimeout(this._keptRunExpiry);
+    this._keptRunExpiry = undefined;
+    this._keptRun = undefined;
+  }
+
+  protected holdKeptRun() {
+    if (this.keepMatchingRun() || !this._keptRun) {
+      return;
+    }
+    if (this._keptRun.files !== this._fileChanges) {
+      this.dropKeptRun();
+      return;
+    }
+    this._keptRunExpiry ??= setTimeout(() => {
+      const run = this._keptRun;
+      this.dropKeptRun();
+      if (run) {
+        this.publishRuntimeDiagnostics(run.uris(), [run.entry]);
+      }
+    }, SparkdownLanguageServerWorkspace.RUN_REPORT_WAIT);
+  }
+
+  protected publishRuntimeDiagnostics(uris: Iterable<string>, runEntries: (string | undefined)[]) {
     for (const uri of uris) {
       const published = this._lastPublishedDiagnostics.get(uri)?.owner;
       const owner = published === LUAU_DOCUMENT_OWNER ? undefined : published;
       const entries = [
         owner,
-        params.program.uri,
-        last?.program.uri,
+        ...runEntries,
         this.getMainScriptUri(uri),
         uri,
       ].filter((candidate): candidate is string => !!candidate && !!this.compiledProgram(candidate));
@@ -1802,7 +1867,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected ranProgram(
-    ran: { params: RuntimeDiagnosticsParams; files: number },
+    ran: RunReport,
     program: SparkProgram,
   ) {
     if (ran.files !== this._fileChanges) {
@@ -1917,21 +1982,26 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         uri,
         program,
       ),
-      ...this.runtimeDiagnosticsFor(program, uri),
+      ...this.runtimeDiagnosticsFor(uri),
     ];
   }
 
-  protected runtimeDiagnosticsFor(program: SparkProgram, uri: string): ReturnType<SparkdownWorkspace["getDiagnostics"]> {
-    const report = this._runtimeDiagnostics;
-    const reported = report && [
-      ...(report.params.diagnostics?.[uri] ?? []),
-      ...(this.runtimeMorphDiagnostics(report.params).get(uri) ?? []),
-    ];
-    const entry = report?.params.program.uri;
-    const ran = entry ? this.compiledProgram(entry) : program;
-    if (!report || !reported?.length || !ran || !this.ranProgram(report, ran)) {
-      return [];
+  protected runtimeDiagnosticsFor(uri: string): SparkDiagnostic[] {
+    const report = this.matchingReport();
+    if (report) {
+      return this.reportedIn(report, uri);
     }
+    return this.openLuauDocuments.has(uri) ? [] : (this._keptRun?.in(uri) ?? []);
+  }
+
+  protected matchingReport(): RunReport | undefined {
+    const report = this._runtimeDiagnostics;
+    const ran = report && this.compiledProgram(report.params.program.uri);
+    return ran && this.ranProgram(report, ran) ? report : undefined;
+  }
+
+  protected reportedIn({ params }: RunReport, uri: string): SparkDiagnostic[] {
+    const reported = [...(params.diagnostics?.[uri] ?? []), ...(this.runtimeMorphDiagnostics(params).get(uri) ?? [])];
     const seen = new Set<string>();
     const runtime = reported.filter((d) => {
       const key = JSON.stringify([d.severity, d.message, d.range]);
@@ -1941,7 +2011,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       seen.add(key);
       return true;
     });
-    return runtime as ReturnType<SparkdownWorkspace["getDiagnostics"]>;
+    return runtime as SparkDiagnostic[];
   }
 
   override onCompiledTextDocument(params: {
@@ -1963,6 +2033,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this._entryPrograms.set(owner, params.program);
     }
     this.programFileChanges.set(params.program, this._fileChanges);
+    this.holdKeptRun();
     const morphUris = [...this.programMorphEditorDiagnostics(params.program).keys()];
     const noteUris = Object.keys(params.program.scripts ?? {}).filter(
       (uri) => this.isScriptDocument(uri) && this.todoNotesFor(uri).length > 0,
@@ -2090,6 +2161,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._morphService?.invalidate((entry) => entry.uri === file.uri);
     const ranScripts = Object.keys(this._entryPrograms.get(file.uri)?.scripts ?? {});
     this._entryPrograms.delete(file.uri);
+    if (this._keptRun?.entry === file.uri) {
+      this.dropKeptRun();
+    }
     (this._deletedEntries ??= new Set()).add(file.uri);
     this._morphBakeBatches?.get(file.uri)?.abort();
     this._morphBakeBatches?.delete(file.uri);

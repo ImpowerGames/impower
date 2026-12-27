@@ -113,6 +113,18 @@ describe("type warnings that follow a compile (I-914)", () => {
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`4: ${MISMATCH}`, `6: ${MISMATCH}`]), WAIT);
   }, LIMIT);
 
+  it("keeps them for a compile whose edit arrived as the whole document (I-4556)", async () => {
+    const workspace = await open({ [MAIN]: TEXT });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    held.hold("check-units");
+    const text = scene("Hello.", "local m: number = 1", 'local n: number = "text"');
+    await quietly(() => workspace.changeTextDocument({ textDocument: { uri: MAIN, version: 2 }, contentChanges: [{ text }] }));
+    await compiled(workspace, 2);
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(2), WAIT);
+    expect(workspace.warnings()).toEqual([`6: ${MISMATCH}`]);
+    held.release();
+  }, LIMIT);
+
   it("shows a definition's wrong value in every mode but `nocheck`, and follows its edits (I-411)", async () => {
     const source = (mode: string) => ["---", `typecheck: ${mode}`, "---", "define hero {", '  hp: number = "x"', "}", "scene start", "  Hello.", "end", ""].join("\n");
     const workspace = await open({ [MAIN]: source("nonstrict") });
