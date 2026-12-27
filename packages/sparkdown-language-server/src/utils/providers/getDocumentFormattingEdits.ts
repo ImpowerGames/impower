@@ -577,6 +577,7 @@ function computeBlockIndent(
 
 const BRACE_INDENTERS = nodeNameSet([
   "LuauSparkleElementBlock",
+  "LuauSparkleSlotList",
   "LuauSparkleBraceBody",
   "LuauSparkleHandlerClosure",
   "LuauSparklePropClosure",
@@ -1429,6 +1430,11 @@ export const getFormatting = (
               bb = bb.nextSibling;
             }
             if (bodyHasContent) break;
+          } else if (cc.name === "LuauFunctionHeaderLineBreak") {
+            if (document.read(cc.from, cc.to).trim()) {
+              bodyHasContent = true;
+              break;
+            }
           } else if (!isInsignificant(cc.name) && signatureEnd != null) {
             bodyHasContent = true;
             break;

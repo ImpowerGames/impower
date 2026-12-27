@@ -18,8 +18,10 @@ describe("a gated choice's branch on the program engine", () => {
     "      * B {open}",
     "        In B {open}.",
     "    end",
-    "    * if not open [Global]",
-    "      In global {open}.",
+    "    if not open then",
+    "      * [Global]",
+    "        In global {open}.",
+    "    end",
     "  end",
     "  After {open}.",
     "end",
@@ -59,7 +61,7 @@ describe("a gated choice's branch on the program engine", () => {
 });
 
 describe("a do block of a choose block's preamble on the program engine", () => {
-  it("drops its local at its end, so a choice's condition, text and body and the line after the block read the global", () => {
+  it("drops its local at its end, so a later condition, a choice's text and body and the line after the block read the global", () => {
     const text = [
       "store x = \"global\"",
       "scene start",
@@ -67,8 +69,10 @@ describe("a do block of a choose block's preamble on the program engine", () => 
       "    do",
       "      local x = \"local\"",
       "    end",
-      "    * if (x == \"global\") [Pick {x}]",
-      "      Body {x}.",
+      "    if x == \"global\" then",
+      "      * [Pick {x}]",
+      "        Body {x}.",
+      "    end",
       "  end",
       "  After {x}.",
       "end",

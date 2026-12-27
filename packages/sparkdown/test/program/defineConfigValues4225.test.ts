@@ -263,13 +263,19 @@ describe("a field of a definition or of its kind, in a definition of any other k
       expect(read(value)).toEqual({ value: expected, errors: [] });
     });
 
-    test.each(["ware.lmap.price", "ware.lamp.prcie", "ware.low.prcie", "ware.lamp.box.depe", "ware.lamp.price.x", "nope.a.b", "animation.spin.timnig", "animation.timing.easnig"])(
-      "`%s` is an error, once",
-      (value) => {
-        const line = WARES.length + head.length;
-        expect(read(value).errors).toEqual([[line, `Cannot find item or path named \`${value}\``]]);
-      },
-    );
+    test.each([
+      ["ware.lmap.price", ". Did you mean `ware.lamp.price`?"],
+      ["ware.lamp.prcie", ". Did you mean `ware.lamp.price`?"],
+      ["ware.low.prcie", ". Did you mean `ware.low.price`?"],
+      ["ware.lamp.box.depe", ". Did you mean `ware.lamp.box.deep`?"],
+      ["ware.lamp.price.x", ""],
+      ["nope.a.b", ""],
+      ["animation.spin.timnig", ". Did you mean `animation.spin.timing`?"],
+      ["animation.timing.easnig", ". Did you mean `animation.timing.easing`?"],
+    ])("`%s` is an error, once", (value, question) => {
+      const line = WARES.length + head.length;
+      expect(read(value).errors).toEqual([[line, `Cannot find item or path named \`${value}\`${question}`]]);
+    });
   });
 
   test.each([

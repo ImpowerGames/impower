@@ -15,7 +15,6 @@ import {
 import { cloneMessage } from "../../harness/cloneMessage";
 import { gameUnderTest } from "../../harness/gameUnderTest";
 import { openEveryLayout } from "../../harness/openEveryLayout";
-import { listInSlots, type SlotLists } from "./slotLists";
 
 export const MAIN_URI = "inmemory:///main.sd";
 
@@ -146,14 +145,12 @@ export function createHarness(
     assets?: File[];
     scripts?: Record<string, string>;
     progress?: SystemConfiguration["progress"];
-    lists?: SlotLists;
   },
 ): UIHarness {
   const { program, errors } = compileUI(source, {
     assets: opts?.assets,
     scripts: opts?.scripts,
   });
-  listInSlots(program, opts?.lists ?? {});
   const messages: any[] = [];
 
   const pendingTimers: Array<{ fn: Function; args: any[]; ms: number }> = [];

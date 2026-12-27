@@ -125,6 +125,14 @@ import {
 } from "./styleImageHelp";
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { getMorphCompletions } from "./getMorphCompletions";
+import {
+  getSlotListCompletions,
+  holdsLayouts,
+  holdsSlot,
+  opensByPath,
+  pathStepCompletions,
+  slotCompletion,
+} from "./slotListHelp";
 import { standardLibraryGlobals } from "./standardLibraryCompletions";
 import { branchKeywordsBefore, insideComment, luauPositionAt } from "./luauPositionAt";
 import {
@@ -144,7 +152,7 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { insideFlow, layoutDirectiveTargetNames, layoutsShownIn } from "@impower/sparkdown/src/compiler/syntax";
+import { insideFlow, layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -195,8 +203,6 @@ const FLOW_MODULE_KEYWORDS =
   GRAMMAR_DEFINITION.variables.FLOW_MODULE_KEYWORDS || [];
 
 const CHOICE_CODE_RULES: SparkdownNodeName[] = [
-  "ChoiceCondition",
-  "ChoiceConditional",
   "LuauInterpolatedStringExpression",
   "LuauFunctionCallShorthand",
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
@@ -1545,13 +1551,10 @@ const addSparkleBodyCompletions = (
   if (owner) {
     completions.set("template", templateElementCompletion(owner));
   }
-  if (type === "screen") {
-    completions.set("slot", {
-      label: "slot",
-      kind: CompletionItemKind.Keyword,
-      labelDetails: { description: "where the open layout goes" },
-    });
-  } else {
+  if (holdsSlot(type, editedName)) {
+    completions.set("slot", slotCompletion());
+  }
+  if (type !== "screen") {
     for (const item of templatedElementCompletions()) {
       completions.set(item.label, item);
     }
@@ -2449,6 +2452,11 @@ const completionsAt = (
     return [];
   }
 
+  const slotLayouts = getSlotListCompletions(document, tree, documentCursorOffset, program);
+  if (slotLayouts) {
+    return slotLayouts;
+  }
+
   const atLiterals = getAtLiteralCompletions(document, tree, position);
   if (atLiterals) {
     for (const item of atLiterals) {
@@ -3032,11 +3040,13 @@ const completionsAt = (
     };
     const takesPathStep = () => {
       const outer = openPathBefore(typedBefore(documentCursorOffset).replace(/[^ \t]*$/, ""));
-      return outer !== undefined && layoutsShownIn(program?.sparkle?.layouts, outer).length > 0;
+      const command = leftStack.find((n) => n.type.name === "ImageCommand");
+      const stepFollows = command && /^\S*\s+to\b/.test(read(documentCursorOffset, command.to));
+      return outer !== undefined && !stepFollows && holdsLayouts(program, outer);
     };
     const addImageClauseCompletions = (control: string) => {
       if (takesPathStep()) {
-        addKeywordCompletions(completions, "clause", ["to"], writtenClauses("ImageCommand"));
+        addKeywordCompletions(completions, "clause", ["to"]);
       }
       const imageClauses = [
         ...IMAGE_CLAUSE_KEYWORDS.filter((k) => k !== "at" && (k !== "using" || takesUsing(control))),
@@ -3116,7 +3126,9 @@ const completionsAt = (
         }
         if (isLayoutVerb(control)) {
           for (const [name, type] of layoutDirectiveTargetNames(program)) {
-            addLayoutCompletion(completions, name, type);
+            if (control === LayoutVerb.clear || !opensByPath(program, name)) {
+              addLayoutCompletion(completions, name, type);
+            }
           }
           return buildCompletions();
         }
@@ -3194,10 +3206,7 @@ const completionsAt = (
     }
     const outer = openPathStepAt(typedBefore(documentCursorOffset));
     if (outer !== undefined) {
-      for (const name of layoutsShownIn(program?.sparkle?.layouts, outer)) {
-        addLayoutCompletion(completions, name, "layout");
-      }
-      return buildCompletions();
+      return pathStepCompletions(program, outer);
     }
     const imageValue = clauseValueAt(
       leftStack.find((n) => n.type.name === "ImageCommand"),

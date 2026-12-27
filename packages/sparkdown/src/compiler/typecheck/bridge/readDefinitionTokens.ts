@@ -30,9 +30,13 @@ import { appendAll, findAll, isNeutral, readsNoValueToken, trimmedRange, type Li
 import { isSparkdownExpression } from "./LuauUnitNodes";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import type { LuauSyntaxError, Token } from "./luauReadTypes";
+import { settledParts } from "./logicalValues";
 import { isWholeLuauType, readLuauExpression } from "./readLuauAst";
+import type { AstExpr } from "../luau/Ast";
 
 const LOCAL_NAME = "_";
+
+const PLAIN_TYPE = /^\s*:?\s*(?:number|string|boolean)\s*$/;
 
 function siblingValues(first: SyntaxNodeLike | null, endsAtLine: boolean): SyntaxNodeLike[] {
   const nodes: SyntaxNodeLike[] = [];
@@ -76,6 +80,7 @@ export function withOneErrorPerType(errors: LuauSyntaxError[], brokenTypes: read
 class DefinitionTokens {
   private readonly out: LuauTokenizer;
   private isSelfContained = true;
+  private keepsWords = false;
   private readonly brokenTypes: BrokenType[] = [];
   readonly checked: CheckedSpan[] = [];
 
@@ -131,6 +136,7 @@ class DefinitionTokens {
       const mark = this.out.tokens.length;
       const broken = this.brokenTypes.length;
       this.beginLocal(property, annotation);
+      this.keepsWords = !PLAIN_TYPE.test(this.text.slice(annotation.from, annotation.to));
       const read = block ? this.table(block) : this.assignedValue(property);
       if (read) {
         const { to } = this.out.tokens.at(-1)!;
@@ -225,7 +231,30 @@ class DefinitionTokens {
     const first = this.out.tokens.length;
     for (const node of nodes) if (!isPastValue(node)) this.out.read(node);
     while (this.out.tokens.length > first && this.out.tokens.at(-1)!.location.begin.ge(end)) this.out.tokens.pop();
-    return this.out.tokens.length > first ? this.out.tokens.at(-1)!.to : undefined;
+    if (this.out.tokens.length === first) return undefined;
+    if (errors.length === 0) this.settle(expr, first);
+    return this.out.tokens.at(-1)!.to;
+  }
+
+  private settle(expr: AstExpr, first: number): void {
+    const parts = [...settledParts(expr, this.keepsWords)].reverse();
+    if (parts.length === 0) return;
+    const written = this.out.tokens.splice(first);
+    const add = (at: number, ...tokens: [Token["kind"], string][]) => tokens.forEach(([kind, text]) => this.out.synthetic(kind, text, at));
+    for (const token of written) {
+      for (const [{ location }, settled] of parts) {
+        if (settled === "word" || !location.begin.equals(token.location.begin)) continue;
+        this.symbols(token.from, "(");
+        if (settled === "typed") this.symbols(token.from, "{");
+      }
+      this.out.tokens.push(token);
+      for (const [{ location }, settled] of parts) {
+        if (!location.end.equals(token.location.end)) continue;
+        if (settled === "word") add(token.to, ["symbol", "::"], [token.kind, token.text]);
+        else if (settled === "untyped") add(token.to, ["symbol", ")"], ["symbol", "::"], ["name", "any"]);
+        else add(token.to, ["symbol", "}"], ["symbol", ")"], ["symbol", "["], ["number", "1"], ["symbol", "]"]);
+      }
+    }
   }
 
   private table(block: SyntaxNodeLike): boolean {

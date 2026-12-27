@@ -180,6 +180,18 @@ export function collectSparkleStructureReferences(
     if (content) pushClassWordReferences(references, state.defineType, sparklePartWords(content), read);
     return references;
   }
+  if (nodeRef.name === "LuauSparkleSlotLayoutName") {
+    if (state.defineType !== "layout") return [];
+    const name = read(nodeRef.from, nodeRef.to);
+    return [
+      SparkdownAnnotation.mark<Reference>({
+        selectors: [{ types: ["layout"], name, displayType: "layout" }],
+        symbolIds: [`layout.${name}`],
+        kind: "read",
+        linkable: true,
+      }).range(nodeRef.from, nodeRef.to),
+    ];
+  }
   if (nodeRef.name === "LuauLayoutScreenName") {
     const name = read(nodeRef.from, nodeRef.to).trim();
     return [

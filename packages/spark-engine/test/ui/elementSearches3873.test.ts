@@ -40,14 +40,14 @@ describe("two games in one process (I-3873)", () => {
     expect(searched(one)).toBe(false);
 
     const [panel] = ui(two).findElements("panel");
-    const added = ui(two).createElement(panel, { name: "note" });
-    const other = ui(two).createElement(panel, { name: "note" });
-    ui(two).moveElement(other, added);
-    ui(two).destroyElement(added);
+    const added = ui(two).elements.createElement(panel, { name: "note" });
+    const other = ui(two).elements.createElement(panel, { name: "note" });
+    ui(two).elements.moveElement(other, added);
+    ui(two).elements.destroyElement(added);
     expect(searched(one)).toBe(false);
     expect(searched(two)).toBe(true);
 
-    ui(one).createElement(ui(one).findElements("panel")[0], { name: "note" });
+    ui(one).elements.createElement(ui(one).findElements("panel")[0], { name: "note" });
     expect(searched(one)).toBe(true);
   });
 });

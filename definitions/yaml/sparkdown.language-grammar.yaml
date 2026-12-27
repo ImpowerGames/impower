@@ -301,43 +301,6 @@ variables:
   # can tell the two apart. A `--` inside a string before the `then` also
   # stops it, and the line then reads as it did before `LuauThenNextLineArm`.
   AFTER_LUAU_GLUED_THEN: (?<={{LUAU_GLUED_THEN_BEHIND}})(?<!{{LUAU_COMMENT_START}}.*)
-  CHOICE_CONDITION_LONG_BRACKET: (?:\[{{LUAU_ANY_LEVEL_BLOCK_COMMENT_REST}})
-  CHOICE_CONDITION_BLOCK_COMMENT: (?:{{LUAU_COMMENT_START}}{{CHOICE_CONDITION_LONG_BRACKET}})
-  CHOICE_CONDITION_TABLE: (?:[{]{{LUAU_INTERPOLATION_TEXT_ON_LINE}}*[}])
-  CHOICE_CONDITION_INTERPOLATION: (?:[{](?:{{LUAU_INTERPOLATION_TEXT_ON_LINE}}|{{CHOICE_CONDITION_TABLE}})*[}])
-  CHOICE_CONDITION_BACKTICK_TEXT: (?:{{LUAU_ESCAPE_ON_LINE}}|{{CHOICE_CONDITION_INTERPOLATION}}|[^`{\\\r\n])
-  CHOICE_CONDITION_BACKTICK_STRING: (?:`{{CHOICE_CONDITION_BACKTICK_TEXT}}*`)
-  # lookaround: CHOICE_CONDITION_LONG_BRACKET and CHOICE_CONDITION_BLOCK_COMMENT
-  # read a long bracket or block comment whole. A `[` or `-` that opens one
-  # must not also be one plain character, or a condition that cannot match
-  # retries every split of them, and past Oniguruma's retry limit the whole
-  # `Choice` begin fails.
-  CHOICE_CONDITION_PLAIN_CHAR: (?:[^()"'`\[\r\n-]|\[(?!=*\[)|-(?!-\[=*\[))
-  CHOICE_CONDITION_ATOM: (?:{{LUAU_DOUBLE_QUOTED_STRING_ON_LINE}}|{{LUAU_SINGLE_QUOTED_STRING_ON_LINE}}|{{CHOICE_CONDITION_BACKTICK_STRING}}|{{CHOICE_CONDITION_BLOCK_COMMENT}}|{{CHOICE_CONDITION_LONG_BRACKET}}|{{CHOICE_CONDITION_PLAIN_CHAR}})
-  CHOICE_CONDITION_PARENS_1: (?:[(]{{CHOICE_CONDITION_ATOM}}*[)])
-  CHOICE_CONDITION_PARENS_2: (?:[(](?:{{CHOICE_CONDITION_ATOM}}|{{CHOICE_CONDITION_PARENS_1}})*[)])
-  CHOICE_CONDITION_PARENS_3: (?:[(](?:{{CHOICE_CONDITION_ATOM}}|{{CHOICE_CONDITION_PARENS_2}})*[)])
-  CHOICE_CONDITION_PARENS: (?:[(](?:{{CHOICE_CONDITION_ATOM}}|{{CHOICE_CONDITION_PARENS_3}})*[)])
-  CHOICE_CONDITION_METHOD: (?:[:]{{LUAU_IDENTIFIER}})
-  CHOICE_CONDITION_CALL: (?:{{CHOICE_CONDITION_METHOD}}?{{CHOICE_CONDITION_PARENS}})
-  CHOICE_CONDITION_PATH: (?:{{LUAU_NAME_OR_CONSTANT}}(?:[.]{{LUAU_IDENTIFIER}}|{{CHOICE_CONDITION_CALL}})*)
-  CHOICE_UNREADABLE_CONDITION_PATH: (?:{{LUAU_IDENTIFIER}}(?:[.:]{{LUAU_IDENTIFIER}})*)
-  CHOICE_CLOSURE_ATOM: (?:{{CHOICE_CONDITION_ATOM}}|['])
-  CHOICE_CLOSURE_PARENS_1: (?:[(]{{CHOICE_CLOSURE_ATOM}}*[)])
-  CHOICE_CLOSURE_PARENS_2: (?:[(](?:{{CHOICE_CLOSURE_ATOM}}|{{CHOICE_CLOSURE_PARENS_1}})*[)])
-  CHOICE_CLOSURE_PARENS_3: (?:[(](?:{{CHOICE_CLOSURE_ATOM}}|{{CHOICE_CLOSURE_PARENS_2}})*[)])
-  CHOICE_CLOSURE_PARENS: (?:[(](?:{{CHOICE_CLOSURE_ATOM}}|{{CHOICE_CLOSURE_PARENS_3}})*[)])
-  # lookaround: `ChoiceStartText` owns a choice line whose call
-  # bracket closes, such as `* if friend(s), we go` or `* if you(don't mind),
-  # jump`: the `Choice` begin declined it for the punctuation after the
-  # bracket or an apostrophe inside it, and it is prose. Only whether the
-  # bracket closes tells the two apart, which nothing before the bracket
-  # shows: reordering, splitting or an `end:` cannot see it, and the bracket
-  # variables are already as tight as a condition allows. The bracket is
-  # checked as a condition reads it, except that an apostrophe that opens no
-  # string counts as a plain character, so a valid call the bounded reader
-  # cannot read still counts as open while a contraction does not.
-  CHOICE_UNREADABLE_CONDITION_OPEN: (?:{{CHOICE_UNREADABLE_CONDITION_PATH}}(?:[\[]|(?!{{CHOICE_CLOSURE_PARENS}})[(]))
   # lookaround: `Choice` refuses the spot where a header's begin took its line
   # break and the line's input ends. The label on the next line owns the
   # choice's remaining text, `ChoiceStartText`, and both engines try the `end:`
@@ -1328,64 +1291,52 @@ variables:
   SPARKLE_BACKTICKED: (?:`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*(?:`|$))
   SPARKLE_LONG_BRACKET: (?:[\[][\[](?:[^\]\n]|[\]](?![\]]))*(?:[\]][\]]|$)|[\[][=]{1}[\[](?:[^\]\n]|[\]](?![=]{1}[\]]))*(?:[\]][=]{1}[\]]|$)|[\[][=]{2}[\[](?:[^\]\n]|[\]](?![=]{2}[\]]))*(?:[\]][=]{2}[\]]|$)|[\[][=]{3}[\[](?:[^\]\n]|[\]](?![=]{3}[\]]))*(?:[\]][=]{3}[\]]|$)|[\[][=]{4}[\[](?:[^\]\n]|[\]](?![=]{4}[\]]))*(?:[\]][=]{4}[\]]|$)|[\[][=]{5}[\[](?:[^\]\n]|[\]](?![=]{5}[\]]))*(?:[\]][=]{5}[\]]|$)|[\[][=]{6}[\[](?:[^\]\n]|[\]](?![=]{6}[\]]))*(?:[\]][=]{6}[\]]|$)|[\[][=]{7}[\[](?:[^\]\n]|[\]](?![=]{7}[\]]))*(?:[\]][=]{7}[\]]|$)|[\[][=]{8,}[\[][^\n]*$)
   SPARKLE_LUAU_COMMENT: (?:[-][-](?:{{SPARKLE_LONG_BRACKET}}|(?![\[][=]*[\[])[^\n]*$))
-  SPARKLE_CODE_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE_RUN}}|{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^{}()"'`\n\[-]|[-](?![-])|[\[](?![=]*[\[]))
-  SPARKLE_BRACED_PART: (?:{{SPARKLE_CODE_TOKEN}}|[()])
-  SPARKLE_BRACED_9: (?:[{][^\n]*$)
-  SPARKLE_BRACED_8: (?:[{](?:{{SPARKLE_BRACED_9}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_7: (?:[{](?:{{SPARKLE_BRACED_8}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_6: (?:[{](?:{{SPARKLE_BRACED_7}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_5: (?:[{](?:{{SPARKLE_BRACED_6}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_4: (?:[{](?:{{SPARKLE_BRACED_5}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_3: (?:[{](?:{{SPARKLE_BRACED_4}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_2: (?:[{](?:{{SPARKLE_BRACED_3}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED: (?:[{](?:{{SPARKLE_BRACED_2}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
   SPARKLE_CLOSED_LONG_BRACKET: (?:[\[][\[](?:[^\]\n]|[\]](?![\]]))*[\]][\]]|[\[][=]{1}[\[](?:[^\]\n]|[\]](?![=]{1}[\]]))*[\]][=]{1}[\]]|[\[][=]{2}[\[](?:[^\]\n]|[\]](?![=]{2}[\]]))*[\]][=]{2}[\]]|[\[][=]{3}[\[](?:[^\]\n]|[\]](?![=]{3}[\]]))*[\]][=]{3}[\]]|[\[][=]{4}[\[](?:[^\]\n]|[\]](?![=]{4}[\]]))*[\]][=]{4}[\]]|[\[][=]{5}[\[](?:[^\]\n]|[\]](?![=]{5}[\]]))*[\]][=]{5}[\]]|[\[][=]{6}[\[](?:[^\]\n]|[\]](?![=]{6}[\]]))*[\]][=]{6}[\]]|[\[][=]{7}[\[](?:[^\]\n]|[\]](?![=]{7}[\]]))*[\]][=]{7}[\]])
   SPARKLE_OPEN_CODE_TOKEN: (?:"(?:\\.|[^"\\\n])*"|{{SPARKLE_SQUOTED}}|`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*`|(?:[-][-])?{{SPARKLE_CLOSED_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^{}"'`\n\[-]|[-](?![-])|[\[](?![=]*[\[]))
-  SPARKLE_OPEN_BRACED_8: (?:[{](?:{{SPARKLE_BRACED_9}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_7: (?:[{](?:{{SPARKLE_OPEN_BRACED_8}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_6: (?:[{](?:{{SPARKLE_OPEN_BRACED_7}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_5: (?:[{](?:{{SPARKLE_OPEN_BRACED_6}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_4: (?:[{](?:{{SPARKLE_OPEN_BRACED_5}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_3: (?:[{](?:{{SPARKLE_OPEN_BRACED_4}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_2: (?:[{](?:{{SPARKLE_OPEN_BRACED_3}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED: (?:[{](?:{{SPARKLE_OPEN_BRACED_2}}|{{SPARKLE_OPEN_CODE_TOKEN}})*$)
+  SPARKLE_FLAT_TOKEN: (?:[}]{{WS}}*[/][/][^\n]*$|[{}]|{{SPARKLE_OPEN_CODE_TOKEN}})
+  # lookaround: LuauSparklePropClosure and LuauSparkleHandlerClosure own the `}` that closes the value; this only checks the text before it. Matching the `}` here after the token loop would also make V8 far slower to compile the pattern (GRAMMAR.md §11.7).
+  SPARKLE_QUOTES_CLOSE: (?:(?:{{SPARKLE_OPEN_CODE_TOKEN}}|{{SPARKLE_LINE_HANDLER}})*(?=[}])|{{SPARKLE_FLAT_TOKEN}}*$)
+  SPARKLE_OPEN_QUOTE_VALUE: (?:[{][^\r\n]*)
+  SPARKLE_LINE_HANDLER: (?:[{](?:{{SPARKLE_OPEN_CODE_TOKEN}}|[{]{{SPARKLE_OPEN_CODE_TOKEN}}*[}])*[}])
+  SPARKLE_LINE_CALL: (?:[{]{{SPARKLE_LINE_HANDLER}}[}])
   SPARKLE_PROP_RUN_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE_RUN}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^(){}"'`\s\[]|[\[])
   SPARKLE_PROP_NAME: (?:[#][^\s=;{}"'(),]*(?![^\s=;{}"'(),]))
   SPARKLE_EVENT_NAME: (?:[@][^\s=;{}"'(),]*(?![^\s=;{}"'(),]))
   SPARKLE_ATTR_NO_VALUE: (?:(?={{WS}}*(?:$|[;}]|[,](?:[\s;}]|$))))
-  SPARKLE_VALUE_END: (?![^\s;}",]|[,](?![\s;}]|$))
+  SPARKLE_VALUE_END: (?![^\s;{}",]|[,](?![\s;}]|$))
   SPARKLE_ENTRY_COMMA: (?:[,](?:{{WS}}|$|[;}]))
   SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}=]|{{SPARKLE_ENTRY_COMMA}}|$)
   # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign, LuauSparkleElementStrayEqual and the element's end own the whitespace before a block, a stray `=` or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
   _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
-  SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
-  SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
-  SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}})
-  SPARKLE_EVENT_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_EVENT_UNQUOTED_VALUE}})
-  SPARKLE_OPEN_ATTR: (?:(?:{{SPARKLE_PROP_NAME}}|{{SPARKLE_EVENT_NAME}}){{WS}}*[=]{{WS}}*{{SPARKLE_OPEN_BRACED}})
-  # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own a value whose braces the scan cannot close on its line; LuauSparkleElementParts must leave it to them.
+  SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
+  SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
+  SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}}|{{SPARKLE_LINE_CALL}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
+  SPARKLE_EVENT_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_EVENT_UNQUOTED_VALUE}}|{{SPARKLE_LINE_HANDLER}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
+  # lookaround: LuauSparkleElementParts owns a handler that closes on its line (SPARKLE_LINE_HANDLER) and a prop's `{{fn}}` call (SPARKLE_LINE_CALL), which it reads whole; an open attribute is any other braced value.
+  SPARKLE_OPEN_ATTR: (?:(?:{{SPARKLE_PROP_NAME}}{{WS}}*[=]{{WS}}*(?!{{SPARKLE_LINE_CALL}})|{{SPARKLE_EVENT_NAME}}{{WS}}*[=]{{WS}}*(?!{{SPARKLE_LINE_HANDLER}}))[{]{{SPARKLE_QUOTES_CLOSE}})
+  # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own every value that starts with `{` and whose quotes close, but for a handler that SPARKLE_LINE_HANDLER reads whole and a prop's `{{fn}}` call that SPARKLE_LINE_CALL does; LuauSparkleElementParts must leave it to them.
   # Reordering cannot do it: the head is one match that starts at the
   # whitespace before the attribute, ahead of the closure rule's start, so it
   # wins whatever the patterns order. It is a capture with no end for a parent
-  # to carry, and a positive closed-on-the-line variable would repeat the
-  # eight-level brace chain without its line-end and ninth-level arms.
-  SPARKLE_NOT_OPEN_BRACED: (?!{{SPARKLE_OPEN_BRACED}})
-  # lookaround: LuauSparkleElementParts owns an attribute whose braces close on its line; a closure attribute opens only where it declines.
-  # The closure rules come first in the element's and the continuation's
-  # patterns, so where both start at the same `@` or `#` (right after the
-  # element's name, or at a continuation line's start) the closure rule would
-  # otherwise take a closed value too. The begin cannot consume the brace,
-  # which LuauSparkleHandlerClosure and LuauSparklePropClosure open.
-  SPARKLE_OPEN_BRACED_AHEAD: (?={{SPARKLE_OPEN_BRACED}})
+  # to carry.
+  SPARKLE_NOT_OPEN_BRACED: (?![{]{{SPARKLE_QUOTES_CLOSE}})
+  # lookaround: LuauSparkleHandlerClosure and LuauSparklePropClosure open the brace, so the begin of a closure attribute cannot consume it.
+  # Which braced values the closure attributes read is settled by order: they
+  # come after LuauSparkleElementParts, which takes the values it reads whole,
+  # and before the paren attributes, whose begin takes any value.
+  SPARKLE_BRACED_AHEAD: (?=[{])
   # lookaround: LuauSparkleElementParts reads the parts after a closure's brace; a closure attribute ends only where an element's head would, before the next closure attribute, or at SPARKLE_BLOCK_BAIL.
   # The parent element cannot read those parts: its end, `(?<=[}])`, closes
   # it after any `}`, and only this scope knows the brace was a closure's
   # rather than a block's. So the attribute holds the parts and ends at the
-  # head's terminators or a stray `=` after a non-blank, or before the next
+  # head's terminators, or before a block or a stray `=` after a non-blank
+  # (its own value's brace comes right after a `=`), or before the next
   # open attribute, which the element then reads with its own closure rule;
-  # the element reads that `=` as its own part.
-  SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},=]|$))|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
-  SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
+  # the element reads that `=` as its own part. It also ends before the name
+  # of a second element on the line, which LuauSparkleElement owns; a name
+  # glued to any character but a brace or a quote is part of unread code.
+  SPARKLE_CLOSURE_ATTR_END: (?:(?={{WS}}*(?:[;},:]|$))|(?<![=\s])(?={{WS}}*[{=])|(?={{WS}}+{{SPARKLE_ELEMENT_NAME}})|(?<=[\s}"'])(?={{SPARKLE_ELEMENT_NAME}})|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
+  SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*(?:{{SPARKLE_LINE_CALL}}|{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}})|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*(?:{{SPARKLE_LINE_HANDLER}}|{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}})|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
   # lookaround: LuauComment reads the `--` that ends this text; a single hyphen is part of it.
   SPARKLE_STRAY_SLASH_TEXT: (?:[^\s{}-]|[-](?![-]))
   SPARKLE_STRAY_SLASH_BRACES: (?:[{](?:[^{}\n]|[{][^{}\n]*[}])*[}])
@@ -1408,13 +1359,15 @@ variables:
   # cannot be required to precede a name character.
   SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*(?:[-](?![-]){{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)+)
   SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_LUAU_COMMENT}}|{{SPARKLE_HEAD_STRAY_SLASH}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
-  SPARKLE_SLOT_KEYWORD: (?:(?:slot|fill){{SPARKLE_SLOT_KEYWORD_END}})
-  # lookaround: LuauSparkleElement reads a longer element name that begins with one of these words (`slots`, `fill_bar`, `slot-side`), and LuauComment reads the `--` right after one (`slot--note`); LuauSparkleSlotElement is tried first, so the word itself must refuse the longer name.
+  SPARKLE_SLOT_KEYWORD: (?:slot{{SPARKLE_SLOT_KEYWORD_END}})
+  SPARKLE_FILL_KEYWORD: (?:fill{{SPARKLE_SLOT_KEYWORD_END}})
+  # lookaround: LuauSparkleElement reads a longer element name that begins with one of these words (`slots`, `fill_bar`, `slot-side`), and LuauComment reads the `--` right after one (`slot--note`); LuauSparkleSlotElement and LuauSparkleFillElement are tried first, so the word itself must refuse the longer name.
   SPARKLE_SLOT_KEYWORD_END: (?![0-9_\p{L}]|{{IDENTIFIER_AT_PART_START}}|{{SPARKLE_LONE_HYPHEN}})
   # lookaround: LuauComment reads the `--` that a lone hyphen's next hyphen would start.
   SPARKLE_LONE_HYPHEN: (?:[-](?![-]))
   # lookaround: LuauSparkleBlockIf, LuauSparkleBlockFor, LuauSparkleBlockMatch and their clauses own these words where one follows a default slot on its line (`if open then slot end`); the name is a begin's capture, so no rule order can give the word back to them.
   SPARKLE_SLOT_NAME: (?:(?!{{SPARKLE_CONTROL_WORD}}{{SPARKLE_KEYWORD_END}}){{SPARKLE_SLOT_NAME_TEXT}})
+  _SPARKLE_SLOT_NAME_AFTER_KEYWORD_: (?:({{LUAU_DEFINE_KEY_GAP}})({{SPARKLE_SLOT_NAME}}))?
   SPARKLE_SLOT_NAME_TEXT: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}|{{SPARKLE_ELEMENT_NAME}})
   SPARKLE_CONTROL_WORD: (?:{{SPARKLE_CONDITION_KEYWORDS}}|{{LUAU_IF_BRANCH_END_KEYWORDS}}|{{LUAU_MATCH_CASE_END_KEYWORDS}}|for)
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
@@ -1843,7 +1796,7 @@ repository:
 
   Choice:
     name: entity.choice.sd
-    begin: ({{WS}}*)((?:[*]{{EOK}})+|(?:[+]{{EOK}})+)([(][^()\r\n]*[)]{{WS}}*)?(?:(if){{LUAU_NAME_END}}({{WS}}+)((?:not{{LUAU_NAME_END}}{{WS}}+)?(?:{{CHOICE_CONDITION_PARENS}}|{{CHOICE_CONDITION_PATH}}))(?={{WS}}|$))?(\r\n|\r|\n)?
+    begin: ({{WS}}*)((?:[*]{{EOK}})+|(?:[+]{{EOK}})+)([(][^()\r\n]*[)]{{WS}}*)?(\r\n|\r|\n)?
     beginCaptures:
       1:
         patterns:
@@ -1856,23 +1809,11 @@ repository:
           - { include: "#Label" }
       4:
         patterns:
-          - { include: "#LuauIfKeyword" }
-      5:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      6:
-        patterns:
-          - { include: "#ChoiceCondition" }
-      7:
-        patterns:
           - { include: "#Newline" }
 
     patterns:
-      - { include: "#ChoiceUnreadableCondition" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
-      - { include: "#ChoiceConditional" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
       - { include: "#ChoiceCue" }
@@ -1883,34 +1824,6 @@ repository:
     # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
-
-  # lookaround: `ChoiceStartText` owns the label line that follows
-  # a header whose begin read its condition and its newline; `\G` holds at the
-  # start of that line as well as at the end of the header, and only the
-  # character before tells them apart. Reordering cannot, since this rule must
-  # precede the text rules on the header line. Moving the shape into the
-  # begin as another alternative of its condition group lets the begin's
-  # optional newline group take the newline after a trailing `(`, making the
-  # next line, often the next choice, this choice's label. The `end:` is
-  # `(?=$)` and carries nothing here, and no variable sees the previous line.
-  ChoiceUnreadableCondition:
-    match: \G(?<={{WS}}|[)])(if){{LUAU_NAME_END}}({{WS}}+)(?:(not){{LUAU_NAME_END}}({{WS}}+))?({{CHOICE_UNREADABLE_CONDITION_OPEN}})
-    captures:
-      1:
-        patterns:
-          - { include: "#LuauIfKeyword" }
-      2:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      3:
-        patterns:
-          - { include: "#LuauInvalidStatementLogicalKeyword" }
-      4:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      5:
-        patterns:
-          - { include: "#ChoiceUnreadableConditionOpen" }
 
   ChoiceCue:
     match: \G({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
@@ -1928,35 +1841,6 @@ repository:
       4:
         patterns:
           - { include: "#RequiredWhitespace" }
-
-  ChoiceUnreadableConditionOpen:
-    tag: invalid
-    name: invalid.illegal.choice-condition.sd
-
-  # lookaround: no rival; `Choice` gives this rule its condition capture, and
-  # the rule opens before `LuauExpression` reads the first token so the whole
-  # condition is one node. `\G` does not hold at a capture's start, and an
-  # emitted Switch wraps each `LuauExpression` match in its own node, which
-  # splits `t:open(1)` into `t:open` and `(1)`.
-  ChoiceCondition:
-    begin: (?=\S)
-    patterns:
-      - { include: "#LuauExpression" }
-    end: $
-
-  ChoiceConditional:
-    name: entity.choice.sd
-    match: ^({{WS}}*)((?:[{][^{}\r\n]*[}]{{WS}}*)+)(\r\n|\r|\n)
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauInterpolatedStringExpression" }
-      3:
-        patterns:
-          - { include: "#Newline" }
 
   ChoiceMark:
     tag: keyword

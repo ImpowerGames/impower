@@ -7,8 +7,10 @@ scene start
       * B {lit}
         In B {lit}.
     end
-    * if (not lit) [Global]
-      In global {lit}.
+    if not lit then
+      * [Global]
+        In global {lit}.
+    end
   end
   After {lit}.
   done

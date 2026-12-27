@@ -1,5 +1,4 @@
 import { BinaryExpression } from "../Expression/BinaryExpression";
-import { Choice } from "../Choice";
 import { Conditional } from "../Conditional/Conditional";
 import { ConditionalSingleBranch } from "../Conditional/ConditionalSingleBranch";
 import { ParsedObject } from "../Object";
@@ -151,12 +150,6 @@ export class DivertTarget extends Expression {
         badUsage = true;
         foundUsage = true;
       } else if (usageParent instanceof MultipleConditionExpression) {
-        badUsage = true;
-        foundUsage = true;
-      } else if (
-        usageParent instanceof Choice &&
-        (usageParent as Choice).condition === usageContext
-      ) {
         badUsage = true;
         foundUsage = true;
       } else if (

@@ -74,6 +74,10 @@ describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", (
       "[[open menu settings]]",
       "error settings: `settings` is not a clause. To open a layout inside `menu`, write `to` before its name: `[[open menu to settings]]`",
     ],
+    ...["[[open menu in settings]]", "[[open settings in menu]]"].map((line) => [
+      line,
+      "error in: `in` is not a clause. To open a layout inside another, write the outer one first and then `to`, as `[[open menu to settings]]`",
+    ]),
     ["[[close menu settings]]", "error settings: `settings` is not a clause: `close` takes one layout."],
     ["[[open menu mia:happy]]", "error mia:happy: `mia:happy` is not a clause."],
     ["[[open menu 3]]", "error 3: Invalid syntax"],

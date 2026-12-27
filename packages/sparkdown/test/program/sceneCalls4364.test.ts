@@ -42,7 +42,7 @@ const CALLS: [string, string[], string, string][] = [
   ["an operator in story text", inStart("B {other() + 1}."), "other()", NO_VALUE],
   ["a string", inStart('& x = "a {other()}"'), "other()", NO_VALUE],
   ["an if header", inStart("if other() then", "  A.", "end"), "other()", NO_VALUE],
-  ["a choice's condition", inStart("choose", "  * if other() then Buy", "    A.", "end"), "other()", NO_VALUE],
+  ["the condition around a choice", inStart("choose", "  if other() then", "    * Buy", "      A.", "  end", "end"), "other()", NO_VALUE],
   ["another call's arguments", inStart("& print(1, other())"), "other()", NO_VALUE],
   ["a store's value", [...OTHER, "store m = other()", "", ...START], "other()", NO_VALUE],
   ["a function's body", [...OTHER, "function f()", "  other()", "  return 1", "end", "", ...START], "other()", NO_VALUE],
@@ -223,7 +223,7 @@ describe("a construct the program cannot build (impower-internal#4364)", () => {
   });
 
   it("reports a count with no target once in a choose block", () => {
-    const errors = errorsIn(compiled(inStart("choose", "  * if count.visits() > 0 then A", "    B.", "end")));
+    const errors = errorsIn(compiled(inStart("choose", "  if count.visits() > 0 then", "    * A", "      B.", "  end", "end")));
     expect(errors).toEqual([expect.stringContaining("`count.visits` takes the scene, branch or label to check")]);
   });
 });

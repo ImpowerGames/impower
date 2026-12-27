@@ -2065,10 +2065,7 @@ sparkdown [0..1638]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [1588..1590]
  │   │   │   │   │   │   │   └─ ChoiceMark [1588..1590]: "* "
  │   │   │   │   │   │   ├─ Choice_begin_c3 1590
- │   │   │   │   │   │   ├─ Choice_begin_c4 1590
- │   │   │   │   │   │   ├─ Choice_begin_c5 1590
- │   │   │   │   │   │   ├─ Choice_begin_c6 1590
- │   │   │   │   │   │   └─ Choice_begin_c7 1590
+ │   │   │   │   │   │   └─ Choice_begin_c4 1590
  │   │   │   │   │   ├─ Choice_content [1590..1596]
  │   │   │   │   │   │   └─ ChoiceStartText [1590..1596]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 1590
@@ -2106,10 +2103,7 @@ sparkdown [0..1638]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [1620..1622]
  │   │   │   │   │   │   │   └─ ChoiceMark [1620..1622]: "* "
  │   │   │   │   │   │   ├─ Choice_begin_c3 1622
- │   │   │   │   │   │   ├─ Choice_begin_c4 1622
- │   │   │   │   │   │   ├─ Choice_begin_c5 1622
- │   │   │   │   │   │   ├─ Choice_begin_c6 1622
- │   │   │   │   │   │   └─ Choice_begin_c7 1622
+ │   │   │   │   │   │   └─ Choice_begin_c4 1622
  │   │   │   │   │   ├─ Choice_content [1622..1627]
  │   │   │   │   │   │   └─ ChoiceStartText [1622..1627]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 1622
