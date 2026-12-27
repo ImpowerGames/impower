@@ -33,7 +33,10 @@ export function definitionIn(declaration: VariableAssignment): Definition | null
 export interface WrittenField {
   readonly path: readonly string[];
   readonly holdsUnknownFields: boolean;
+  readonly isBlock?: boolean;
 }
+
+const isList = ({ entries }: ObjectExpression): boolean => entries.length > 0 && entries.every(({ key }) => typeof key === "number");
 
 export function writtenFieldsOf(body: ObjectExpression, within: readonly string[] = []): WrittenField[] {
   return body.entries.flatMap(({ key, value }): WrittenField[] => {
@@ -41,7 +44,7 @@ export function writtenFieldsOf(body: ObjectExpression, within: readonly string[
     const name = typeof key === "string" ? key : key instanceof StringExpression && key.isSingleString ? key.toString() : null;
     if (name === null) return [{ path: within, holdsUnknownFields: true }];
     const path = [...within, name];
-    if (value instanceof ObjectExpression) return [{ path, holdsUnknownFields: false }, ...writtenFieldsOf(value, path)];
+    if (value instanceof ObjectExpression) return [{ path, holdsUnknownFields: false, isBlock: !isList(value) }, ...writtenFieldsOf(value, path)];
     const isScalar = value instanceof NumberExpression || value instanceof StringExpression;
     return [{ path, holdsUnknownFields: !isScalar }];
   });
