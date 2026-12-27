@@ -19,13 +19,13 @@ const CARD_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="10
   <path data-name="wedge header.on" d="M390 0L400 0L400 10Z" fill="#0000ff"/>
 </svg>`;
 
-const SOURCE = `screen textbox {
+const SOURCE = `replace layout textbox {
   plain { image }
   stated { image }
   filled { image }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

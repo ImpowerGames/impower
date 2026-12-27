@@ -167,7 +167,7 @@ describe("a selection on the program the last route was planned on", () => {
     });
     try {
       const box = () =>
-        Array.from(h.overlay.querySelectorAll<HTMLElement>(".screentextbox .textletter"))
+        Array.from(h.overlay.querySelectorAll<HTMLElement>(".layouttextbox .textletter"))
           .map((l) => l.textContent)
           .join("");
       await h.compile();

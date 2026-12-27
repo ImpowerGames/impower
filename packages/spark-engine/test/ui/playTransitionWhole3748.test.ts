@@ -22,18 +22,18 @@ layout main {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -64,14 +64,14 @@ const BOX_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" w
 
 const BOX_ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_ART }] as any[];
 
-const BOXED_STORY = `screen textbox {
+const BOXED_STORY = `replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -85,7 +85,7 @@ end
 `;
 
 const FONT_STORY = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define font.fancy {
@@ -100,13 +100,13 @@ define character.raffles {
   name = "RAFFLES"
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }

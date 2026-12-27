@@ -12,14 +12,15 @@ define character.raffles {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-layout textbox {
+replace layout textbox {
   frame {}
+  slot { dialogue | action | title | heading | transitional | exchange }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakerinfo {
     pip.pip_bunny {
       stroke "♥"
@@ -37,7 +38,7 @@ layout dialogue in textbox {
   }
 }
 
-layout action in textbox {
+replace layout action {
   page {
     action #clear {
       text
@@ -89,14 +90,15 @@ define character.raffles {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-layout textbox {
+replace layout textbox {
   frame {}
+  slot { dialogue | action | title | heading | transitional | exchange }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakerinfo {
     pip.pip_bunny {
       stroke "♥"
@@ -114,7 +116,7 @@ layout dialogue in textbox {
   }
 }
 
-layout action in textbox {
+replace layout action {
   page {
     action #clear {
       text

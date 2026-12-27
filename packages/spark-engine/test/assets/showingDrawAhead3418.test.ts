@@ -13,13 +13,13 @@ const ASSETS = [
 ] as File[];
 
 const STORY = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 

@@ -896,7 +896,7 @@ describe("a statement an edit moves past the statements that keep their chunks",
         text = text.slice(0, offset) + insert + text.slice(end);
         const { program } = c.compile();
         const untouched = program.chunks
-          ? untouchedChunks(c.compiler, offset, offset + insert.length, keysBefore)
+          ? untouchedChunks(c.compiler, { offset, end, insert }, keysBefore)
           : [];
         keysBefore = uniqueKeys(programStatements(c.compiler));
         if (program.chunks && previousChunked) {

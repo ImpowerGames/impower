@@ -3,7 +3,7 @@ import { VisualNovelPresenter } from "../../src/game/core/classes/presenters/Vis
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define font.fancy {
@@ -14,18 +14,18 @@ define style.action {
   font_family = "fancy"
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 

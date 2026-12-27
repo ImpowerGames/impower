@@ -111,7 +111,6 @@ describe("style name completion in a define style header", () => {
         "textspace",
         "textletter",
         "cutscenevideo",
-        "screentextbox",
         "layoutdialogue",
         "layoutaction",
         "layouttitle",

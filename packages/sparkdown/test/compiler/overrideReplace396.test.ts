@@ -225,8 +225,8 @@ const CARD = `component card(title) {
 describe("replace on layouts, screens and components", () => {
   const cases = [
     { header: "layout main", type: "layout", name: "main", holds: 'text "New"' },
-    { header: "layout dialogue in textbox", type: "layout", name: "dialogue", holds: 'text "New"' },
-    { header: "screen textbox", type: "screen", name: "textbox", holds: "slot" },
+    { header: "layout dialogue", type: "layout", name: "dialogue", holds: 'text "New"' },
+    { header: "layout textbox", type: "layout", name: "textbox", holds: "slot { dialogue | action }" },
   ];
   for (const { header, type, name, holds } of cases) {
     test(`${header} becomes the new tree`, () => {

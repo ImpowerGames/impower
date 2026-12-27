@@ -30,7 +30,11 @@ const SOURCE = `define style.box {
   flex_direction = "column"
 }
 
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   box {
     title { text }
     action #clear { text }

@@ -13,7 +13,7 @@ type SettingDescriptions<T> = { [K in keyof T]-?: SettingDescription<NonNullable
 const ui: SettingDescriptions<UIConfig> = {
   styles_element_name: { "": "Name of the element the game puts its styles in." },
   layouts_element_name: { "": "Name of the element the game puts every layout in." },
-  layouts_initial: { "": "Layouts and screens that are open when a run or a preview starts, besides `main`." },
+  layouts_initial: { "": "Layouts that are open when a run or a preview starts, besides `main`. Each one opens on its own, so a layout that shows inside another cannot be named here. `textbox` keeps the text box up from the start." },
   breakpoints: {
     "": "Widths, in the same pixels as the styles, that `@screen_size(name)` blocks compare with. A block applies up to the width with its name.",
     xs: { "": "Widest a layout can be for `@screen_size(xs)` to apply." },

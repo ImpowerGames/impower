@@ -167,6 +167,12 @@ export const flowBlockHolding = <N extends SyntaxNodeLike>(node: N): NodeOf<N> |
   return null;
 };
 
+export const flowBlockAround = (statement: SyntaxNode): SyntaxNode | null => {
+  const holding = flowBlockHolding(statement);
+  const outer = holding?.name === `${statement.name}Block` ? holding.parent : holding;
+  return outer && flowBlockHolding(outer);
+};
+
 export const flowBlockHeader = (block: SyntaxNode): SyntaxNode =>
   findChildByName(block, `${block.name}_content`)!.firstChild!;
 
@@ -254,19 +260,10 @@ export const statementHolding = (node: SyntaxNode): SyntaxNode | null => {
   return isStatement(at) ? at : null;
 };
 
-const treeOf = (node: SyntaxNode): Tree => {
+export const treeOf = (node: SyntaxNode): Tree => {
   let root = node;
   while (root.parent) root = root.parent;
   return root.tree!;
-};
-
-export const statementPlace = (statement: SyntaxNode): { nodes: readonly SyntaxNode[]; index: number } => {
-  const nodes = topLevelNodes(treeOf(statement));
-  const { name, from, to } = statement;
-  for (let index = firstEndingAtOrAfter(nodes, to); nodes[index]?.to === to; index++) {
-    if (nodes[index]!.from === from && nodes[index]!.name === name) return { nodes, index };
-  }
-  throw new Error(`${name} at ${from}:${to} is not a statement of its script`);
 };
 
 const besideInFlow = (
