@@ -1,15 +1,15 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
+import { type FieldLevel, fieldAnnotations } from "../../lower/define/fieldAnnotations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
-import { blockLevel, levelOpenAnnotations, propertyBlock } from "../../syntax/definitionAnnotations";
-import { configDefineBodyKind, defineHeader, defineKindNode, defineMemberContent, propertyAnnotation } from "../../syntax/defineSyntax";
+import { configDefineBodyKind, defineHeader, defineKindNode } from "../../syntax/defineSyntax";
 import { annotationText } from "../../typecheck/bridge/annotationTypes";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { readLuauType } from "../../typecheck/bridge/readLuauAst";
 import type { AstType } from "../../typecheck/luau/Ast";
-import { ITEM, OPEN_KEY } from "../tables/definitionProperties";
+import { ITEM } from "../tables/definitionProperties";
 
 type Read = (from: number, to: number) => string;
 
@@ -78,38 +78,19 @@ const readHeader = (define: SyntaxNode, read: Read): DefinitionHeader => ({
   readsNumbers: configDefineBodyKind(define, read) !== null,
 });
 
-function nodeAt(tree: Tree, offset: number, name: string): SyntaxNode | null {
-  let node: SyntaxNode | null = tree.resolveInner(offset, 1);
-  while (node && node.name !== name) node = node.parent;
-  return node;
-}
-
-const propertyAt = (tree: Tree, { keySpan }: ConfigField & { kind: "field" }): SyntaxNode | null => nodeAt(tree, keySpan.from, "LuauPropertyDefinition");
-
-function levelIn(tree: Tree, field: ConfigField): SyntaxNode | null {
-  if (field.kind === "pending" || field.value.kind !== "table" || field.value.form !== "block") return null;
-  const property = field.kind === "field" ? propertyAt(tree, field) : null;
-  const block = field.kind === "item" ? nodeAt(tree, field.value.span.from, "LuauDefineBlock") : property && propertyBlock(property);
-  return block && blockLevel(block);
-}
-
-function readAnnotations(define: SyntaxNode, fields: readonly ConfigField[], tree: Tree, text: string, cache: LuauDocumentCache): Pick<DefinitionReading, "annotations" | "openAnnotations"> {
-  const annotations = new Map<ConfigField, WrittenAnnotation>();
-  const openAnnotations: OpenAnnotation[] = [];
-  const isOpen = text.slice(define.from, define.to).includes(OPEN_KEY);
+function readAnnotations(define: SyntaxNode, level: FieldLevel, tree: Tree, text: string, cache: LuauDocumentCache): Pick<DefinitionReading, "annotations" | "openAnnotations"> {
   const typeWritten = (annotation: SyntaxNode): WrittenAnnotation => ({ type: readLuauType(annotation, text, cache.lineIndex(text)), text: annotationText(annotation, text) });
-  const readLevel = (fields: readonly ConfigField[], level: readonly string[], node: SyntaxNode | null): void => {
-    const [open] = node ? levelOpenAnnotations(node) : [];
+  const { ofFields, ofLevels } = fieldAnnotations(define, level, tree);
+  const annotations = new Map([...ofFields].map(([field, annotation]) => [field, typeWritten(annotation)]));
+  const openAnnotations: OpenAnnotation[] = [];
+  const readLevel = (fields: readonly ConfigField[], level: readonly string[]): void => {
+    const open = ofLevels.get(fields);
     if (open) openAnnotations.push({ level, ...typeWritten(open) });
     for (const field of fields) {
-      if (field.kind === "pending") continue;
-      const property = field.kind === "field" && field.typeTo !== undefined ? propertyAt(tree, field) : null;
-      const annotation = property && propertyAnnotation(property);
-      if (annotation) annotations.set(field, typeWritten(annotation));
-      if (field.value.kind === "table") readLevel(field.value.fields, [...level, field.kind === "field" ? field.key : ITEM], isOpen ? levelIn(tree, field) : null);
+      if (field.kind !== "pending" && field.value.kind === "table") readLevel(field.value.fields, [...level, field.kind === "field" ? field.key : ITEM]);
     }
   };
-  readLevel(fields, [], isOpen ? defineMemberContent(define) : null);
+  if (ofLevels.size > 0) readLevel(level.fields, []);
   return { annotations, openAnnotations };
 }
 
@@ -122,8 +103,8 @@ export function definitionReading(define: SyntaxNode, tree: Tree, text: string, 
   let reading = read.get(key) ?? before.get(key);
   if (!reading) {
     const read: Read = (from, to) => text.slice(from, to);
-    const { fields } = readDefine(define, read);
-    reading = { ...readHeader(define, read), fields, ...readAnnotations(define, fields, tree, text, cache), from: define.from, line };
+    const level = readDefine(define, read);
+    reading = { ...readHeader(define, read), fields: level.fields, ...readAnnotations(define, level, tree, text, cache), from: define.from, line };
   }
   read.set(key, reading);
   return { ...reading, movedBy: { offset: define.from - reading.from, lines: line - reading.line } };
