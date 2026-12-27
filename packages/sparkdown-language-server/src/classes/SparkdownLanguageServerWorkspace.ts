@@ -625,7 +625,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected entriesRaisingIn(uri: string) {
     const version = this._documentVersions.get(uri);
     return [...this._entryPrograms]
-      .filter(([entry, program]) => entry !== uri && program.scripts?.[uri] === version)
+      .filter(
+        ([entry, program]) =>
+          entry !== uri &&
+          program.scripts?.[uri] === version &&
+          this._programStates.get(entry)?.program?.uri === entry,
+      )
       .map(([entry, program]) => ({
         entry,
         diagnostics: this.withPlainMessages(

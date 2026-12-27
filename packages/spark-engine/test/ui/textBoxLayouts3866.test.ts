@@ -425,11 +425,11 @@ describe("a line turns a layout that its own directives open, without the first 
   });
 
   test.each(["[[open hud to letter]]", "[[close hud]] [[open hud to letter]]"])("when the layout joins a screen and the line writes %s", async (directive) => {
-    const h = await start(`screen hud {
-  slot
+    const h = await start(`layout hud {
+  slot { letter }
 }
 
-layout letter in hud {
+layout letter {
   slot { signature | dialogue }
 }
 
@@ -528,11 +528,11 @@ end
     expect(wordsShown(h)).toBe("dialogue: Hello.");
   });
 
-  const HUD = `screen hud {
-  slot
+  const HUD = `layout hud {
+  slot { letter }
 }
 
-layout letter in hud {
+layout letter {
   slot { signature | cover | dialogue }
 }
 
@@ -548,7 +548,7 @@ layout cover {
   test("when a line opens a layout in its screen and turns it", async () => {
     const h = await start(`${HUD}
 scene start
-  [[open hud to letter]] [[open letter to cover]] MARA: Hello.
+  [[open hud to letter]] [[open hud to letter to cover]] MARA: Hello.
 end
 `);
     expect(openLayouts(h)).toEqual(["hud/letter/dialogue"]);
@@ -558,9 +558,9 @@ end
   });
 
   test.each([
-    ["[[open letter using fade]]", 0],
+    ["[[open hud using fade]]", 0],
     ["[[open hud to letter using fade]]", 0],
-    ["[[open letter to cover using fade]]", 2],
+    ["[[open hud to letter to cover using fade]]", 2],
   ])("and %s plays its transition on the open layout only when it names a layout inside it", async (directive, plays) => {
     const h = await start(`${HUD}
 scene start
