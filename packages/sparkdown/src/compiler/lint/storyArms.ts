@@ -1,29 +1,16 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { STATEMENT_SEPARATOR } from "../syntax/ruleNames";
-import { Location } from "../typecheck/luau/Location";
-import { LUAU_STATEMENTS, OPTION_HOLDERS } from "../typecheck/bridge/LuauUnitNodes";
-import { ArmBlock, readLuauStoryStatements, type LuauDocumentCache, type LuauSyntaxError } from "../typecheck/bridge/readLuauAst";
+import { isSparkdownNode, visitAst } from "../typecheck/luau/Ast";
+import { Location, Position } from "../typecheck/luau/Location";
+import type { KeptArm } from "../typecheck/bridge/luauDocumentCache";
+import { LUAU_STATEMENTS } from "../typecheck/bridge/LuauUnitNodes";
+import { ArmBlock, movedUnit, readLuauStoryStatements, type LuauDocumentCache, type StoryArm } from "../typecheck/bridge/readLuauAst";
 import { readSparkdownStatements } from "../typecheck/bridge/SparkdownReading";
-
-export interface StoryArm {
-  block: ArmBlock;
-  errors: readonly LuauSyntaxError[];
-}
 
 interface StoryArmNodes {
   separator: SyntaxNode;
   to: number;
   statements: SyntaxNode[];
-}
-
-function armHolders(tree: Tree): SyntaxNode[] {
-  const holders: SyntaxNode[] = [];
-  tree.iterate({
-    enter: (node) => {
-      if (OPTION_HOLDERS.has(node.name)) holders.push(node.node);
-    },
-  });
-  return holders;
 }
 
 function armsIn(holder: SyntaxNode): StoryArmNodes[] {
@@ -43,15 +30,52 @@ function armsIn(holder: SyntaxNode): StoryArmNodes[] {
   return arms;
 }
 
-export function readStoryArms(tree: Tree, text: string, cache: LuauDocumentCache): StoryArm[] {
+function readArm({ separator, to, statements: nodes }: StoryArmNodes, tree: Tree, text: string, cache: LuauDocumentCache): StoryArm {
   const index = cache.lineIndex(text);
-  return armHolders(tree)
+  const first = index.lineAt(separator.from);
+  const lines = Array.from({ length: index.lineAt(to) - first + 1 }, (_, line) => first + line);
+  const at = (offset: number) => {
+    const { line, column } = index.position(offset);
+    return new Position(line - first, column);
+  };
+  const { root, errors, statements } = readLuauStoryStatements(nodes, tree, text, cache, { arms: "besideInFunctions", isArm: true, lines });
+  readSparkdownStatements(root);
+  return { block: new ArmBlock(new Location(at(separator.to), at(to)), root.body, at(text.indexOf("|", separator.from))), errors, statements, lines };
+}
+
+function isLuauAlone({ block, errors }: StoryArm): boolean {
+  let alone = errors.length === 0;
+  visitAst(block, {
+    visit(node) {
+      alone &&= !isSparkdownNode(node);
+      return alone;
+    },
+  });
+  return alone;
+}
+
+export function readStoryArms(holders: readonly SyntaxNode[], tree: Tree, text: string, cache: LuauDocumentCache): StoryArm[] {
+  const index = cache.lineIndex(text);
+  const kept = new Map<string, KeptArm>();
+  const written = new Map<string, number>();
+  const read = holders
     .flatMap(armsIn)
     .filter(({ statements }) => statements.length > 0)
-    .map(({ separator, to, statements }) => {
-      const { root, errors } = readLuauStoryStatements(statements, tree, text, cache, { arms: "besideInFunctions", isArm: true });
-      readSparkdownStatements(root);
-      const location = new Location(index.position(separator.to), index.position(to));
-      return { block: new ArmBlock(location, root.body, index.position(text.indexOf("|", separator.from))), errors };
+    .map((nodes) => {
+      const { separator, to, statements } = nodes;
+      const { from } = separator;
+      const line = index.lineAt(from);
+      const lineStart = index.starts[line]!;
+      const places = [separator, ...statements].map((node) => `${node.name}:${node.from - from}:${node.to - from}`);
+      const content = `${from - lineStart} ${to - from} ${places.join(" ")}\n${text.slice(lineStart, index.lineEnd(index.lineAt(to)))}`;
+      const nth = (written.get(content) ?? 0) + 1;
+      written.set(content, nth);
+      const key = `${nth} ${content}`;
+      const before = cache.arms.get(key);
+      const arm = before ? movedUnit(before.arm, line - before.line, from - before.from) : readArm(nodes, tree, text, cache);
+      if (before || isLuauAlone(arm)) kept.set(key, { arm, line, from });
+      return arm;
     });
+  cache.arms = kept;
+  return read;
 }
