@@ -153,6 +153,7 @@ override style.button {
 }
 ```
 
+- Write a nested rule on a line of its own when a value in brackets stands before it: `(1 + 2) * 3, (k) = 5` on one line is read as one key.
 - `(> selector) { … }` targets a direct child; `(>> selector) { … }` targets any
   descendant. Add a class to a selector with a dot: `> text.headline`.
 - `(+ selector) { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
