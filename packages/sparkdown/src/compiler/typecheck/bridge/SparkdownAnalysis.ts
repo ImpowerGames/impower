@@ -311,7 +311,7 @@ export class SparkdownAnalysis {
       const { diagnostics, undeclared } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
       const failure = failures.get(unit);
       if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
-      for (const { range, kind, message, unknownGlobal } of diagnostics) {
+      for (const { range, kind, message, unknownGlobal, missed } of diagnostics) {
         if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
         published.add(unit, {
           begin: range.start,
@@ -322,10 +322,11 @@ export class SparkdownAnalysis {
             return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;
           }),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+          ...(missed === undefined ? {} : { missed }),
         });
       }
       for (const { range, kind, type, path, added, key } of undeclared) {
-        published.add(unit, { begin: range.start, end: range.end, code: kind, message: `${path.join(".")}.${key}`, undeclared: { type, path, key, ...(added && { added }) } });
+        published.add(unit, { begin: range.start, end: range.end, code: kind, message: [type, ...path, key].join("."), undeclared: { type, path, key, ...(added && { added }) } });
       }
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);

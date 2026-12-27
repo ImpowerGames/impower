@@ -14,9 +14,11 @@ export interface AnalysisDiagnostic {
   code: number;
   kind: string;
   unknownGlobal?: string;
+  missed?: AnalysisMissedField;
   message: string;
   range: AnalysisRange;
 }
+export interface AnalysisMissedField { key: string; owners: { name: string; path: string[] }[] }
 export interface AnalysisUndeclaredProperty {
   module: string;
   kind: string;
