@@ -2015,16 +2015,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   private luauEntries(uri: string): Map<string, boolean> {
-    const entries = new Map<string, boolean>();
     const version = this._documentVersions.get(uri);
-    for (const state of this._programStates.values()) {
-      const read = state.program?.scripts?.[uri];
-      if (read !== undefined && this.holdsScript(state.program!.uri)) {
-        entries.set(state.program!.uri, read !== version);
-      }
-    }
+    const entries = new Map(
+      this.standaloneRootsFor(uri).map((root): [string, boolean] => [root, this.program(root)!.scripts[uri] !== version]),
+    );
     const mainUri = this.getMainScriptUri(uri);
-    if (mainUri && !entries.has(mainUri) && (entries.size === 0 || !this.typesProgram(mainUri))) {
+    if (mainUri && ![...entries.keys()].some((entry) => this.getMainScriptUri(entry) === mainUri) && !this.typesProgram(mainUri)) {
       return new Map([[mainUri, false], ...entries]);
     }
     return entries;

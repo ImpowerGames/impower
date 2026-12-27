@@ -26,6 +26,7 @@ const FILES = [
   "file:///project/part/tools.luau",
   "file:///project/.notes/second.sd",
 ];
+const COUNTED_FILES = [...FILES, "file:///project/part/.notes/second.sd"];
 const FIELDS = ["size", "name", "wide", "long", "deep", "seen"];
 
 interface Script {
@@ -52,13 +53,20 @@ interface Rest {
 
 type Runs = ReadonlyMap<string, string>;
 
+interface Compiled {
+  uri: string;
+  runs: Runs;
+  versions: ReadonlyMap<string, number>;
+  changes: number;
+}
+
 const isLuau = (uri: string) => uri.endsWith(".luau");
 const isNested = (uri: string) => uri.includes("/part/");
 const isMain = (uri: string) => uri.endsWith("/main.sd");
 const isHidden = (uri: string) => uri.includes("/.");
 const runsOf = (uri: string) => {
   if (isLuau(uri)) return [""];
-  if (isHidden(uri)) return ["", "../tools"];
+  if (isHidden(uri)) return ["", isNested(uri) ? "../../tools" : "../tools"];
   return isNested(uri) ? ["", "tools", "tools"] : ["", "tools", "part/tools", "part/tools"];
 };
 const languageOf = (uri: string) => (isLuau(uri) ? "sparkdown-luau" : "sparkdown");
@@ -94,7 +102,7 @@ const holds = (entry: string, script: string, runs: Runs) =>
   entry === script ||
   (!isLuau(script) &&
     script.startsWith(folderOf(entry)) &&
-    !script.slice(folderOf(entry).length).startsWith(".") &&
+    !isHidden(script.slice(folderOf(entry).length - 1)) &&
     folderOf(nearestMain(script, runs) ?? "").length <= folderOf(entry).length);
 
 const scriptsBy = (runs: Runs, isMatch: (entry: string) => boolean) =>
@@ -150,7 +158,7 @@ class SequenceWorkspace extends TestWorkspace {
   protected override _mirrorDocumentTexts = true;
 
   protected override get typeAnalysis() {
-    return { backend: SequenceWorkspace.held.backend, checkDeadlineMs: 60_000, queryWaitMs: 60_000, maxPrograms: FILES.length };
+    return { backend: SequenceWorkspace.held.backend, checkDeadlineMs: 60_000, queryWaitMs: 60_000, maxPrograms: COUNTED_FILES.length };
   }
 
   readonly slow = new Set<string>();
@@ -165,12 +173,17 @@ class SequenceWorkspace extends TestWorkspace {
   holdsPage = false;
   compileDue?: ReturnType<typeof setTimeout>;
   now: () => Runs = () => new Map();
+  versions: () => ReadonlyMap<string, number> = () => new Map();
   readonly told = new Map<string, string>();
   readonly compiled = new Map<string, { runs: Runs; held?: Runs; at: number }>();
-  readonly results = new WeakMap<object, { uri: string; runs: Runs }>();
+  readonly results = new WeakMap<object, Compiled>();
+  readonly mains = new Map<string, Compiled>();
+  changes = 0;
+  changing = 0;
   readonly touched = new Map<string, number>();
   clock = 0;
   rest?: Rest;
+  counted?: string[];
 
   override debouncedCompile = ((uri: string, force: boolean) => {
     clearTimeout(this.compileDue);
@@ -204,17 +217,19 @@ class SequenceWorkspace extends TestWorkspace {
       this.sending++;
       this.tell(params);
       let compiled: { runs: Runs; held?: Runs; at: number } | undefined;
+      const { versions, changes } = { versions: this.versions(), changes: this.changing > 0 ? NaN : this.changes };
       if (type === CompileProgramMessage.type) {
         const { uri } = params.textDocument;
         compiled = { runs: new Map(this.told), held: this.compiled.get(uri)?.held, at: ++this.clock };
         this.compiled.set(uri, compiled);
+        if (!isLuau(uri)) this.counted?.push(uri);
       }
       const question = this.question?.getStore();
       if (question && type === CompileProgramMessage.type) this.compiledBy(question, params.textDocument.uri);
       if (question && type === CompletionsAtMessage) this.askedBy(question, params.program);
       try {
         const answer = await send(type, params);
-        if (compiled) this.results.set(answer.program, { uri: params.textDocument.uri, runs: compiled.runs });
+        if (compiled) this.results.set(answer.program, { uri: params.textDocument.uri, runs: compiled.runs, versions, changes });
         return answer;
       } catch (error) {
         if (error instanceof CompilerRestartedError) throw error;
@@ -228,7 +243,9 @@ class SequenceWorkspace extends TestWorkspace {
   }
 
   protected override trackFileUpdate<T>(uri: string, update: () => Promise<T>): Promise<T> {
-    const done = super.trackFileUpdate(uri, update);
+    this.changes++;
+    this.changing++;
+    const done = super.trackFileUpdate(uri, async () => update().finally(() => this.changing--));
     void done.catch(() => {}).then(() => this.touchAll());
     return done;
   }
@@ -238,8 +255,9 @@ class SequenceWorkspace extends TestWorkspace {
   }
 
   protected override onAcceptedCompile(result: Parameters<TestWorkspace["onAcceptedCompile"]>[0]) {
-    const { uri, runs } = this.results.get(result.program)!;
-    this.accepted(uri, runs);
+    const compiled = this.results.get(result.program)!;
+    this.mains.set(compiled.uri, compiled);
+    this.accepted(compiled.uri, compiled.runs);
     super.onAcceptedCompile(result);
   }
 
@@ -306,16 +324,17 @@ class SequenceWorkspace extends TestWorkspace {
 
   touch(uri: string) {
     const now = this.now();
-    const about = [...this.seenReaders(uri), ...FILES.filter((entry) => reads(entry, uri, now))];
+    const about = [...this.seenReaders(uri), ...COUNTED_FILES.filter((entry) => reads(entry, uri, now))];
     for (const entry of about) this.touched.set(entry, ++this.clock);
   }
 
   touchAll() {
-    for (const entry of FILES) this.touched.set(entry, ++this.clock);
+    for (const entry of COUNTED_FILES) this.touched.set(entry, ++this.clock);
   }
 
   forget(uri: string) {
     this.removed.add(uri);
+    this.mains.delete(uri);
     this.checked.delete(uri);
     this.compiled.delete(uri);
   }
@@ -357,7 +376,7 @@ class SequenceWorkspace extends TestWorkspace {
     if (question.announced) this.fail(question, `was announced, but its list still had to compile ${name}`);
     if (question.isKept) this.fail(question, `nothing that answers for it changed, but its list compiled ${name}`);
     if (question.isSlow) this.fail(question, `its script is slow and out of date, but its list compiled ${name}`);
-    if (question.looked && isHidden(question.looked) && uri === nearestMain(question.looked, this.now())) return;
+    if (question.looked && isHidden(question.looked) && isMain(uri) && question.looked.startsWith(folderOf(uri))) return;
     if (question.looked !== uri) this.fail(question, `looked at ${question.looked && short(question.looked)}, but compiled ${name}`);
     if (!this.checked.has(uri)) this.fail(question, `waited for ${name}, which was never checked`);
     if (this.slow.has(uri)) this.fail(question, `waited for ${name}, which is slow`);
@@ -408,6 +427,35 @@ class SequenceWorkspace extends TestWorkspace {
     }
   }
 
+  private isCurrent(main: string): boolean {
+    const compiled = this.mains.get(main);
+    const now = this.versions();
+    return (
+      compiled?.changes === this.changes &&
+      [...compiled.versions].every(([uri, version]) => !reads(main, uri, compiled.runs) || (now.get(uri) ?? version) === version)
+    );
+  }
+
+  private compiledForEdit(luau: string): string[] {
+    const now = this.now();
+    const main = nearestMain(luau, now);
+    const starts = (entry: string) => (isHidden(entry) ? nearestMain(entry, now) : undefined);
+    const readers = [...this.seenReaders(luau, true)];
+    const withMain = main && !this.isCurrent(main) && !readers.some((entry) => entry === main || starts(entry) === main) ? [main, ...readers] : readers;
+    return withMain.flatMap((entry) => [starts(entry) ?? [], entry].flat()).sort();
+  }
+
+  async countEdit(luau: string, edit: () => Promise<unknown>) {
+    const expected = this.compiledForEdit(luau);
+    const counted: string[] = (this.counted = []);
+    await edit();
+    await this.settled();
+    this.counted = undefined;
+    if (counted.sort().join() !== expected.join()) {
+      this.wrong.push(`${short(luau)}: an edit in it compiled ${counted.map(short).join(", ") || "nothing"}, not ${expected.map(short).join(", ") || "nothing"}`);
+    }
+  }
+
   busy(): string[] {
     const { inner } = this;
     const checks = [...inner.typeWarnings.pending].flatMap(([uri, { program }]) => (inner.programCurrent(program) ? [uri] : []));
@@ -449,8 +497,9 @@ class SequenceWorkspace extends TestWorkspace {
   }
 }
 
-async function runSequence(seed: number): Promise<string[]> {
+async function runSequence(seed: number, countsCompiles = false): Promise<string[]> {
   const { chance, pick, upTo } = randomOf(seed);
+  const all = countsCompiles ? COUNTED_FILES : FILES;
   const held = new HeldAnalysis();
   const disk = new Map<string, Script>();
   Object.assign(SequenceWorkspace, { held, disk });
@@ -458,12 +507,13 @@ async function runSequence(seed: number): Promise<string[]> {
   const log: string[] = [];
   const running: Promise<unknown>[] = [];
   const written = (uri: string): Script => ({ field: pick(FIELDS), run: pick(runsOf(uri)) });
-  for (const uri of FILES) if (chance(isMain(uri) ? 0.5 : 0.8)) disk.set(uri, written(uri));
+  for (const uri of all) if (chance(isMain(uri) ? 0.5 : 0.8)) disk.set(uri, written(uri));
   if (disk.size === 0) disk.set(MAIN, written(MAIN));
 
   const workspace = new SequenceWorkspace(silentConnection);
   const inner = workspace as any;
-  workspace.now = () => new Map(FILES.flatMap((uri) => (disk.has(uri) || opened.has(uri) ? [[uri, (opened.get(uri) ?? disk.get(uri))!.run]] : [])));
+  workspace.now = () => new Map(all.flatMap((uri) => (disk.has(uri) || opened.has(uri) ? [[uri, (opened.get(uri) ?? disk.get(uri))!.run]] : [])));
+  workspace.versions = () => new Map(all.flatMap((uri) => (disk.has(uri) || opened.has(uri) ? [[uri, opened.get(uri)?.version ?? 1]] : [])));
   workspace.start();
   const files = [...disk.keys()].map((uri) => workspace.fileOf(uri));
   await workspace.loadCompiler({ files, workspace: "file:///project" } as never);
@@ -515,6 +565,7 @@ async function runSequence(seed: number): Promise<string[]> {
 
   const restart = () => {
     workspace.checked.clear();
+    workspace.mains.clear();
     workspace.touchAll();
     const last = inner._lastCompiledUri;
     return workspace.restartCompiler().catch((error: unknown) => {
@@ -522,8 +573,8 @@ async function runSequence(seed: number): Promise<string[]> {
     });
   };
 
-  const present = () => FILES.filter((uri) => disk.has(uri));
-  const absent = () => FILES.filter((uri) => !disk.has(uri));
+  const present = () => all.filter((uri) => disk.has(uri));
+  const absent = () => all.filter((uri) => !disk.has(uri));
   const openFiles = () => [...opened.keys()];
   const closedFiles = () => present().filter((uri) => !opened.has(uri));
   const other = (uri: string) => ({ field: pick(FIELDS.filter((field) => field !== (opened.get(uri) ?? disk.get(uri))?.field)) });
@@ -564,13 +615,20 @@ async function runSequence(seed: number): Promise<string[]> {
     {
       name: "make slow or fast",
       weight: 2,
-      of: () => FILES,
+      of: () => all,
       run: (uri) => {
         if (!workspace.slow.delete(uri)) workspace.slow.add(uri);
         if (inner.checkedPrograms.has(uri)) inner.checkedPrograms.set(uri, { lastCheckMs: 0 });
       },
     },
   ];
+  const countEdits = async () => {
+    for (const uri of openFiles().filter(isLuau)) {
+      const { field } = opened.get(uri)!;
+      log.push(`count the compiles of an edit in ${short(uri)}`);
+      await workspace.countEdit(uri, () => write(uri, { field: FIELDS[(FIELDS.indexOf(field) + 1) % FIELDS.length]! }));
+    }
+  };
   let holdsChecks = false;
   const release = () => {
     holdsChecks = false;
@@ -603,6 +661,7 @@ async function runSequence(seed: number): Promise<string[]> {
         await workspace.settled();
         log.push("(at rest)");
         if (editsLuau) await workspace.endOfEdit(uri);
+        if (countsCompiles) await countEdits();
       } else {
         await pause(upTo(40));
       }
@@ -621,6 +680,7 @@ async function runSequence(seed: number): Promise<string[]> {
     await Promise.all(workspace.asked);
     await workspace.settled();
     log.push("all at rest");
+    if (countsCompiles) await countEdits();
     for (const uri of openFiles()) {
       const { status } = await workspace.typeAt(uri, localOf(uri));
       if (status !== "ok") workspace.wrong.push(`${short(uri)}: at rest, a type in it is ${status}`);
@@ -657,6 +717,14 @@ describe("types in a project that changes (I-596)", () => {
     "asks, waits for and announces one script through random changes, seed %i",
     async (seed) => {
       expect((await runSequence(seed)).join("\n")).toBe("");
+    },
+    LIMIT,
+  );
+
+  it.each(SEEDS)(
+    "compiles each script that reads a Luau file once for an edit in it, and no other, through random changes, seed %i",
+    async (seed) => {
+      expect((await runSequence(seed, true)).join("\n")).toBe("");
     },
     LIMIT,
   );

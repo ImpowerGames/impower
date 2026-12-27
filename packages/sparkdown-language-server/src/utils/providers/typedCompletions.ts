@@ -48,7 +48,6 @@ const NAMED_ESCAPES: Readonly<Record<string, string>> = { "\n": "\\n", "\r": "\\
 const GENERATED_BODY = /  end$/;
 const SNIPPET_SPECIAL = /[\\$}]/g;
 const TYPE_FUNCTION_NODE = "LuauFunctionTypeDeclaration";
-const NEW_NAME_NODE = "LuauNewClassName";
 const TYPE_WITHOUT_VALUES = /\b(?:buffer|vector|integer)\b/;
 const FEWEST_LIBRARY_MEMBERS = 10;
 const UNSUPPORTED_TYPE = "integer";
@@ -63,6 +62,9 @@ const isInTypeFunction = (node: SyntaxNode): boolean => {
   return false;
 };
 
+const isKindAfterNew = (node: SyntaxNode): boolean =>
+  node.name === "LuauNewKindName" || (node.name === "LuauNewClassName" && node.prevSibling?.name !== "LuauNewKindPrefix");
+
 export const typedCompletionSiteAt = (document: SparkdownDocument, tree: Tree, offset: number): TypedCompletionSite | undefined => {
   const node = tree.resolveInner(offset, -1);
   if (!isLuauFile(document.uri) && !isCheckedLuau(node)) return undefined;
@@ -74,7 +76,7 @@ export const typedCompletionSiteAt = (document: SparkdownDocument, tree: Tree, o
   const written = OPERATOR_BEFORE.exec(upToWord);
   const operatorFrom = from - (written?.[0].length ?? 0);
   const operator = written && isMemberOperator(tree, operatorFrom) ? written : undefined;
-  if (written && tree.resolveInner(operatorFrom, -1).name === NEW_NAME_NODE) return undefined;
+  if (written?.[0] === "." && isKindAfterNew(tree.resolveInner(operatorFrom, -1))) return undefined;
   const string = stringPartNodeAt(tree, offset);
   const text = string?.part === "text" ? quotedTextAt(string.node, offset, (start, end) => document.read(start, end)) : undefined;
   if (string?.part === "text" && !text) return undefined;
@@ -96,7 +98,7 @@ const rankOf = ({ typeCorrect, wrongIndexType, replaceDotWithColon, deprecated }
 };
 
 const typeText = ({ type, truncated }: TypedCompletion): string | undefined =>
-  type === null || type === ERROR_TYPE ? undefined : `${type.replace(CHECKED, "").replace(INTERNAL_KEYS_IN_TYPE, "")}${truncated ? "…" : ""}`;
+  type === null || type === ERROR_TYPE ? undefined : `${type.replace(CHECKED, "").replace(INTERNAL_KEYS_IN_TYPE, "").replaceAll(ERROR_TYPE, "any")}${truncated ? "…" : ""}`;
 
 const asSnippet = (text: string): string => text.replace(SNIPPET_SPECIAL, (special) => `\\${special}`);
 

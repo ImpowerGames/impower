@@ -1460,6 +1460,7 @@ export abstract class SparkdownWorkspace {
   ): Promise<SparkProgram | undefined> {
     for (;;) {
       await this._fileUpdates;
+      if (!this.holdsScript(uri)) return undefined;
       const entry = this.compileEntryFor(uri);
       const program = this.program(entry);
       if (program && this.programCurrent(program)) {
@@ -1476,7 +1477,6 @@ export abstract class SparkdownWorkspace {
         );
       }
       await this._compiles.nextSettled();
-      if (!this.holdsScript(uri)) return undefined;
     }
   }
 
@@ -1487,7 +1487,9 @@ export abstract class SparkdownWorkspace {
     await this._fileUpdates;
     const entry = this.compileEntryFor(uri);
     const program = await this.programAfter(entry, order);
-    return program ?? this.compile(entry, false);
+    return program || !this.holdsScript(entry)
+      ? program
+      : this.compile(entry, false);
   }
 
   protected holdsScript(uri: string) {

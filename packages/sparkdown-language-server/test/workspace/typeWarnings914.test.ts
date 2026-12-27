@@ -437,6 +437,7 @@ describe("the checker's completions through the workspace (I-4050)", () => {
       const NESTED_LUAU = "file:///project/part/tools.luau";
       const NESTED_SECOND = "file:///project/part/second.sd";
       const HIDDEN = "file:///project/.notes/second.sd";
+      const NESTED_HIDDEN = "file:///project/part/.notes/second.sd";
       const FIRST = "file:///project/first.sd";
       const LUAU = "--!strict\nlocal place = { size = 1 }\nplace.\n";
       const LUAU_AGAIN = "--!strict\nlocal place = { seen = 1 }\nplace.\n";
@@ -1179,6 +1180,153 @@ describe("the checker's completions through the workspace (I-4050)", () => {
         }
         expect(compiles).not.toHaveBeenCalled();
       }, LIMIT);
+
+      describe("how often an edit in a Luau file compiles each script", () => {
+        const atRest = (workspace: TypedWorkspace) =>
+          vi.waitFor(() => {
+            const target = workspace as any;
+            expect([target._pendingChangeCompileUris.size, target._compiles.running, target._changeCompileRunning]).toEqual([0, 0, false]);
+          }, WAIT);
+        const compiledBy = async (workspace: TypedWorkspace, act: () => Promise<unknown>) => {
+          const compiles = vi.spyOn(workspace as any, "compileDocument");
+          await act();
+          await atRest(workspace);
+          const uris = compiles.mock.calls.map(([uri]) => uri);
+          compiles.mockRestore();
+          return uris;
+        };
+        const waitsForNoFile = (workspace: TypedWorkspace, isCompiled = true) => {
+          (workspace as any).debouncedCompile = isCompiled ? (uri: string, force: boolean) => workspace.compile(uri, force) : () => {};
+        };
+        const NESTED_RUN = 'run "part/tools"';
+
+        it.each<{ name: string; files: Record<string, string>; opened: string; luau: string; change?: (workspace: TypedWorkspace) => Promise<unknown>; compiles: string[]; next?: string[] }>([
+          { name: "`main.sd` reads it", files: { [MAIN]: reads("start"), [TOOLS]: LUAU }, opened: MAIN, luau: TOOLS, compiles: [MAIN] },
+          { name: "no script reads it", files: { [MAIN]: reads("start", ""), [TOOLS]: LUAU }, opened: MAIN, luau: TOOLS, compiles: [] },
+          {
+            name: "`main.sd` stopped reading it",
+            files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+            opened: MAIN,
+            luau: TOOLS,
+            change: async (workspace) => {
+              await writeRun(workspace, MAIN, "", RUN);
+              await readBy(workspace, MAIN, TOOLS, false);
+            },
+            compiles: [],
+          },
+          {
+            name: "two `main.sd` read it",
+            files: { [MAIN]: reads("start", NESTED_RUN), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+            opened: MAIN,
+            luau: NESTED_LUAU,
+            change: async (workspace) => {
+              await openToo(workspace, NESTED_MAIN, reads("part"));
+              await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+            },
+            compiles: [MAIN, NESTED_MAIN],
+          },
+          {
+            name: "the nearer `main.sd` stopped reading it and the outer one reads it",
+            files: { [MAIN]: reads("start", NESTED_RUN), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+            opened: MAIN,
+            luau: NESTED_LUAU,
+            change: async (workspace) => {
+              await openToo(workspace, NESTED_MAIN, reads("part"));
+              await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+              await writeRun(workspace, NESTED_MAIN, "", RUN);
+              await readBy(workspace, NESTED_MAIN, NESTED_LUAU, false);
+            },
+            compiles: [MAIN],
+          },
+          ...[RUN, ""].map((run) => ({
+            name: `a \`main.sd\` that ${run ? "reads it" : "does not read it"} is created beside the script that does, and is not compiled yet`,
+            files: { [SECOND]: reads("second"), [TOOLS]: LUAU },
+            opened: SECOND,
+            luau: TOOLS,
+            change: async (workspace: TypedWorkspace) => {
+              waitsForNoFile(workspace, false);
+              await restore(workspace, MAIN, reads("start", run));
+            },
+            compiles: [MAIN],
+          })),
+          {
+            name: "a `main.sd` is created above a script in a hidden folder that reads it, and is not compiled yet",
+            files: { [HIDDEN]: reads("second", 'run "../tools"'), [TOOLS]: LUAU },
+            opened: HIDDEN,
+            luau: TOOLS,
+            change: async (workspace) => {
+              waitsForNoFile(workspace, false);
+              await restore(workspace, MAIN, reads("start", ""));
+            },
+            compiles: [HIDDEN, MAIN],
+          },
+          {
+            name: "a `main.sd` is created above a nearer one with a script in a hidden folder that reads it, and is not compiled yet",
+            files: { [NESTED_MAIN]: reads("part", ""), [NESTED_HIDDEN]: reads("second", 'run "../../tools"'), [TOOLS]: LUAU },
+            opened: NESTED_HIDDEN,
+            luau: TOOLS,
+            change: async (workspace) => {
+              waitsForNoFile(workspace, false);
+              await restore(workspace, MAIN, reads("start", ""));
+            },
+            compiles: [MAIN, NESTED_HIDDEN, NESTED_MAIN],
+            next: [NESTED_HIDDEN, NESTED_MAIN],
+          },
+        ])("when $name", async ({ files, opened, luau, change, compiles, next = compiles }) => {
+          const workspace = await open(files, opened);
+          await vi.waitFor(() => expect(workspace.program(opened)).toBeDefined(), WAIT);
+          waitsForNoFile(workspace);
+          await openToo(workspace, luau, LUAU);
+          await atRest(workspace);
+          await change?.(workspace);
+          await atRest(workspace);
+          const perEdit = [];
+          for (const [at, field] of ["name", "wide"].entries()) {
+            perEdit.push((await compiledBy(workspace, () => type(workspace, at + 2, 1, field, luau, [16, 20]))).sort());
+            if (files[MAIN] || compiles.includes(MAIN)) expect((workspace as any).typesProgram(MAIN)?.uri).toBe(MAIN);
+          }
+          expect(perEdit).toEqual([compiles, next].map((uris) => uris.toSorted()));
+        }, LIMIT);
+
+        it("compiles nothing when a Luau file that no script reads is opened, coloured or asked for, and still compiles a `main.sd` that has no program", async () => {
+          const workspace = await open({ [MAIN]: reads("start", ""), [TOOLS]: LUAU }, MAIN);
+          expect(await compiledBy(workspace, () => quietly(() => workspace.compile(TOOLS, false)))).toEqual([MAIN]);
+          await vi.waitFor(() => expect(workspace.program(MAIN)).toBeDefined(), WAIT);
+          waitsForNoFile(workspace);
+          expect(await compiledBy(workspace, () => openToo(workspace, TOOLS, LUAU))).toEqual([]);
+          const answers: unknown[] = [];
+          const ask = async () => answers.push(await quietly(() => workspace.compile(TOOLS, false)), await quietly(() => workspace.currentProgram(TOOLS)));
+          expect(await compiledBy(workspace, ask)).toEqual([]);
+          expect(answers).toEqual([undefined, undefined]);
+        }, LIMIT);
+
+        it.each([[NESTED_MAIN], [SECOND]])("compiles nothing for a question about %s after it is deleted", async (deleted) => {
+          const workspace = await open({ [MAIN]: reads("start", ""), [deleted]: reads("part", "") }, deleted);
+          await vi.waitFor(() => expect(workspace.program(deleted)).toBeDefined(), WAIT);
+          waitsForNoFile(workspace);
+          await quietly(() => workspace.deleteFile(deleted));
+          await atRest(workspace);
+          let answer: unknown = "none yet";
+          expect(await compiledBy(workspace, async () => (answer = await quietly(() => workspace.currentProgram(deleted))))).toEqual([]);
+          expect(answer).toBeUndefined();
+        }, LIMIT);
+
+        it("compiles nothing more for a question about a script that is deleted while it is compiled", async () => {
+          const workspace = await open({ [MAIN]: reads("start", ""), [NESTED_MAIN]: reads("part", "") }, NESTED_MAIN);
+          await vi.waitFor(() => expect(workspace.program(NESTED_MAIN)).toBeDefined(), WAIT);
+          waitsForNoFile(workspace);
+          (workspace as any).scheduleChangeCompile = () => {};
+          await type(workspace, 2, 5, "2", NESTED_MAIN, [12, 13]);
+          let answer: unknown = "none yet";
+          const ask = async () => {
+            const finish = await compiling(workspace, async () => (answer = await workspace.currentProgram(NESTED_MAIN)));
+            await quietly(() => workspace.deleteFile(NESTED_MAIN));
+            await finish();
+          };
+          expect(await compiledBy(workspace, ask)).toEqual([NESTED_MAIN]);
+          expect(answer).toBeUndefined();
+        }, LIMIT);
+      });
 
       it("asks the script that is left when `main.sd` is being deleted", async () => {
         const workspace = await open({ [MAIN]: typed("size"), [SECOND]: typed("size", "second") }, SECOND);

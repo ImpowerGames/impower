@@ -1,5 +1,6 @@
+import { run } from "@impower/sparkdown/test/program/programScopes";
 import { describe, expect, test, vi } from "vitest";
-import { CompletionItemKind, type CompletionItem } from "vscode-languageserver";
+import { CompletionItemKind, CompletionItemTag, type CompletionItem } from "vscode-languageserver";
 import { completionsWithTypes, type TypedCompletionSite } from "../../src/utils/providers/typedCompletions";
 import { inFunction, LUAU_FILE, SCRIPT, typedDocument } from "./typedCompletionHarness";
 
@@ -353,6 +354,7 @@ end
       ["a local that holds a new one of its kind", "local mine = new item()\nlocal a = mine.@1"],
       ["a local that holds a new one of it", "local mine = new item.sword()\nlocal a = mine.@1"],
       ["a new one", "local a = new item().@1"],
+      ["a new one of it without arguments", "local a = new item.sword.@1"],
     ])("have their types after %s", async (_receiver, code) => {
       expect(await details(code)).toEqual(ITEM);
     });
@@ -374,7 +376,7 @@ end
       expect(list.items.filter(({ label }) => label.startsWith('"')).map(({ label, detail }) => [label, detail])).toEqual([['"sword"', '"sword" | string']]);
     });
 
-    test.each(["local a = new item.@1", "local a = new item.@1()", "local a = new item.sword.@1", "local a = new item:@1"])(
+    test.each(["local a = new item.@1", "local a = new item.s@1", "local a = new item.sw@1()"])(
       "are not offered in the name after `new`: %s",
       async (code) => {
         expect(await details(code)).toEqual({});
@@ -382,10 +384,95 @@ end
     );
   });
 
-  test("a name whose type has an error is offered without one", async () => {
-    const list = await listInFunction("local mine = nothing\nprint(@1)");
-    expect(list.labels).toContain("mine");
-    expect(list.item("mine")!.detail).toBeUndefined();
+  describe.each(DEFINITION_PLACES.filter(([place]) => place === "a function" || place === "a `.luau` file"))("after `new` and a name, in %s", (_place, open) => {
+    test.each([
+      "new item.@1",
+      "new item.s@1",
+      "new item.sword@1",
+      "new item.sw@1()",
+      "new item.sw@1.sharpness",
+    ])("the list does not ask where a definition's name follows: %j", async (form) => {
+      const list = await (await open(`local a = ${form}`)).at("1");
+      expect(list.asked).toBe(false);
+      expect([...list.labels].sort()).toEqual([...list.untyped].sort());
+    });
+
+    test.each(["new item:@1", "new item:@1()", "new item:de@1()", "new item :de@1()", "new item.sword:@1", "new item.sword:de@1()"])(
+      "the list offers the methods and no property: %j",
+      async (form) => {
+        const list = await (await open(`local a = ${form}`)).at("1");
+        expect(list.labels).toEqual(["describe"]);
+      },
+    );
+
+    test.each([
+      "new item().@1",
+      "new item().sh@1",
+      'new item()["@1"]',
+      "new item.sword().sh@1",
+      "new item .@1",
+      "new item .sh@1",
+      "new item. @1",
+      "new item. sh@1",
+      "new item\n    .@1",
+      "new item\n    .sh@1",
+      "new item.sword.@1",
+      "new item.sword.sh@1",
+      "new item.sword .@1",
+      "new item.sword\n    .sh@1",
+      'new item["@1"]',
+      'new item["sh@1"]',
+      "new item [ 'sh@1']",
+      'new item\n    ["@1"]',
+      'new item.sword["@1"]',
+    ])("the list offers the new one's properties with their types: %j", async (form) => {
+      const list = await (await open(`local a = ${form}`)).at("1");
+      expect(["sharpness", "power", "mode"].map((name) => list.item(name)?.detail)).toEqual(["number", "number", '"fast" | "slow"']);
+      expect(list.labels).not.toContain("sword");
+    });
+  });
+
+  describe("a story reads what follows `new` and a name as the list does", () => {
+    const story = (form: string) =>
+      [
+        "define item {\n  sharpness = 3\n  function describe()\n    return self.sharpness + 100\n  end\n}\n\ndefine item.sword {\n  sharpness = 8\n}\n",
+        `function made()\n  local a = ${form}\n  return a\nend\n`,
+        'function told()\n  local a = made()\n  if type(a) == "table" then\n    return "a new one"\n  end\n  return a\nend\n',
+        "scene start\n  It is {told()}.\nend\n",
+      ].join("\n");
+
+    test.each([
+      ["item", 3],
+      ["item.sword", 8],
+    ])("a property or a method of the new one after `new %s`", (name, sharpness) => {
+      const forms = {
+        "()": "a new one",
+        "": "a new one",
+        " .sharpness": sharpness,
+        ". sharpness": sharpness,
+        "\n    .sharpness": sharpness,
+        '["sharpness"]': sharpness,
+        ' ["sharpness"]': sharpness,
+        "().sharpness": sharpness,
+        ":describe()": sharpness + 100,
+        ...(name === "item.sword" ? { ".sharpness": sharpness } : {}),
+      };
+      const told = Object.fromEntries(Object.keys(forms).map((after) => [after, run(story(`new ${name}${after}`)).beats]));
+      expect(told).toEqual(Object.fromEntries(Object.entries(forms).map(([after, shown]) => [after, [`It is ${shown}.`]])));
+    });
+
+    test("only a definition's name between `new item.` and the next blank", () => {
+      expect(() => run(story("new item.sharpness"))).toThrow(/RUNTIME ERROR/);
+    });
+  });
+
+  test("a name whose type has an error is offered without one, and a longer type shows `any` for it", async () => {
+    const list = await listInFunction(
+      "local mine = nothing\nlocal many = { mine }\nlocal record = { a = mine, b = 1, c = mine }\nlocal function get() return nothing end\nprint(@1)",
+    );
+    const detailOf = (name: string) => list.item(name)!.detail;
+    expect(detailOf("mine")).toBeUndefined();
+    expect(["many", "record", "get"].map(detailOf)).toEqual(["{any}", "{ a: any, b: number, c: any }", "() -> any"]);
   });
 
   test("a library offers only the members sparkdown has", async () => {
@@ -410,6 +497,25 @@ end
     const list = await listAt(marked);
     expect(list.asked).toBe(false);
     expect([...list.labels].sort()).toEqual([...list.untyped].sort());
+  });
+
+  test.each([
+    ["a function", "function main()\n  local a = @1\nend\n"],
+    ["a store", "store a = @1\n"],
+    ["a type", "type A = @1\n"],
+    ["a marked statement", "scene start\n  & print(@1)\nend\n"],
+    ["a story block's condition", "scene start\n  if @1 then\n    Hello.\n  end\nend\n"],
+    ["a story block's second condition", "scene start\n  if false then\n    Hello.\n  elseif @1 then\n    Bye.\n  end\nend\n"],
+  ])("%s is asked about", async (_place, marked) => {
+    const list = await listAt(marked);
+    expect(list.asked).toBe(true);
+    expect(list.answer.status).toBe("ok");
+  });
+
+  test("a deprecated name is marked and comes after the other names", async () => {
+    const list = await listInFunction("@deprecated\nlocal function older() end\nlocal function newer() end\nlocal a = @1");
+    expect(list.ranks("older", "newer")).toEqual({ older: "deprecated", newer: "ordinary" });
+    expect(list.item("older")!.tags).toEqual([CompletionItemTag.Deprecated]);
   });
 
   test("a place outside the checked code answers at once, without a question", async () => {
