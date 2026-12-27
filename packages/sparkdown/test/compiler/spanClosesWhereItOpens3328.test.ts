@@ -29,6 +29,16 @@ const lineFrom = (next: () => number) => {
   return line;
 };
 
+const HIDING: ((inner: string) => string)[] = [
+  () => `"}*"`, () => "'}* '", () => "`}*`", () => "@`}*`", () => "x:match(@/}*/)", () => "x:match(@/`}*/)",
+  () => "[[}*]]", () => "[=[ }*\"]=]", () => "[==[}* ]=]]==]", () => "[====[}*]====]", () => "x --[[}*]]", () => "x /* }* */",
+  (inner) => `\`a {${inner}} b\``, (inner) => `@\`a {${inner}} b\``, (inner) => `f(${inner})`, (inner) => `f({ a = ${inner} })`,
+  (inner) => `if x then ${inner} else y`, (inner) => `${inner} .. x`,
+];
+
+const hidingCode = (next: () => number, depth: number): string =>
+  HIDING[Math.floor(next() * HIDING.length)]!(depth > 0 ? hidingCode(next, depth - 1) : "x");
+
 const PLACES: [where: string, script: (line: string) => string][] = [
   ["a display line", (line) => `scene start\n  ${line}\nend\n`],
   ["choice text", (line) => `scene start\n  choose\n    + ${line}\n      Done.\n  end\nend\n`],
@@ -78,6 +88,16 @@ describe("a span the grammar opens ends at its closing run, unless it holds an i
     const unclosed: string[] = [];
     for (let i = 0; i < 400; i++) {
       const source = script(lineFrom(next));
+      unclosed.push(...unclosedSpans(source).map((span) => `${span} in ${JSON.stringify(source)}`));
+    }
+    expect(unclosed).toEqual([]);
+  });
+
+  test.each(PLACES)("in %s, over an interpolation whose code hides a brace and a mark (I-4058)", (_where, script) => {
+    const next = random(4058);
+    const unclosed: string[] = [];
+    for (let i = 0; i < 400; i++) {
+      const source = script(`A *{${hidingCode(next, 3)}} c`);
       unclosed.push(...unclosedSpans(source).map((span) => `${span} in ${JSON.stringify(source)}`));
     }
     expect(unclosed).toEqual([]);

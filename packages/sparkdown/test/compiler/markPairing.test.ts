@@ -437,6 +437,18 @@ describe("a styling mark opens a span only where its closer follows on its line,
     }
   });
 
+  test("a brace and a mark in a string that a backtick string's code holds, or in a regex literal, are text to the scan (I-4058)", async () => {
+    for (const code of ["`a {`}*`} b`", "@`a {`}*`} b`", "`a {\"}*\"} b`", "`a { `x` .. '}*' } b`", "tostring(@/a}* /)", "s:match(@/\\/}*/)"]) {
+      expect((await readings(`A *{${code}} c`)).tree).toBe(`A *{${code}} c`);
+      expect(await readings(`A *{${code}}* c`)).toEqual(both(`A [bold: {${code}}] c`));
+      expect(await choiceReadings(`Go *{${code}}* now`)).toEqual(both(`Go [bold: {${code}}] now`));
+    }
+    for (const line of ["A *{`{`}* c", "A *{@/a}* c", "A *{`a {@/`}*/} b`} c", "A *{`a {[[`}*]]} b`} c"]) {
+      expect((await readings(line)).tree).toBe(line);
+    }
+    expect(await readings("A *{x @ y}* c")).toEqual(both("A [bold: {x @ y}] c"));
+  });
+
   test("a span closes before a span of another mark that it holds could close, which is text", async () => {
     expect(await readings("A *a /b* c/ d")).toEqual(both("A [bold: a /b] c/ d"));
     expect(await readings("A /a *b/ c* d")).toEqual(both("A [italic: a *b] c* d"));
