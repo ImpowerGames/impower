@@ -1,4 +1,5 @@
-import type { NodeType, SyntaxNode, Tree } from "@lezer/common";
+import type { NodeType, SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
+import { eachNodeTouching } from "./cstTraversal";
 import { keptBeforeEdit, treeMark } from "./treeEdits";
 
 export interface ParsedStory {
@@ -44,7 +45,7 @@ const LINE_BREAK = "\n";
 
 const ruleNames = new WeakMap<NodeType, string>();
 
-function ruleName({ type }: SyntaxNode): string {
+function ruleName({ type }: SyntaxNodeRef): string {
   let name = ruleNames.get(type);
   if (name === undefined) {
     name = type.name.replace(/(_c[0-9]+|_begin|_content|_end)+$/, "");
@@ -56,64 +57,97 @@ function ruleName({ type }: SyntaxNode): string {
 const isBlankLine = ({ prevSibling, nextSibling, name }: SyntaxNode): boolean =>
   (name === "Whitespace" || name === "ExtraWhitespace") && prevSibling?.name === "Newline" && nextSibling?.name === "Newline";
 
-function codeParts({ tree, text }: ParsedStory, from: number, to: number): string[] {
-  const parts: string[] = [];
-  let atLineBreak = false;
-  const add = (part: string) => {
-    parts.push(part);
-    atLineBreak = false;
-  };
-  const visit = (node: SyntaxNode, holder: string): void => {
+const isStoryText = (rule: string): boolean => KINDS.get(rule) === "story" || KINDS.get(rule) === "choice";
+
+interface OpenNode {
+  rule: string;
+  start: number;
+  wasAtLineBreak: boolean;
+  read: number;
+  holdsNode: boolean;
+}
+
+class CodeParts {
+  readonly parts: string[] = [];
+
+  protected _atLineBreak = false;
+
+  protected _open: OpenNode[] = [];
+
+  constructor(
+    protected readonly _text: string,
+    protected readonly _from: number,
+    protected readonly _to: number,
+  ) {}
+
+  enter(node: SyntaxNodeRef): boolean {
+    const holder = this._open.at(-1);
+    if (holder) {
+      this.addBetween(holder.read, node.from, holder.rule);
+      holder.read = node.to;
+      holder.holdsNode = true;
+    }
     const rule = ruleName(node);
     const kind = KINDS.get(rule);
+    const inString = holder?.rule.includes("String") ?? false;
     if (kind === "newline") {
-      if (!atLineBreak || holder.includes("String")) parts.push(LINE_BREAK);
-      atLineBreak = true;
-      return;
+      this.breakLine(inString);
+      return false;
     }
-    const isStory = kind === "story";
-    if (kind === "text" && (KINDS.get(holder) === "story" || KINDS.get(holder) === "choice")) return;
-    if (kind === "text" && !holder.includes("String") && isBlankLine(node)) return;
-    const start = parts.length;
-    const wasAtLineBreak = atLineBreak;
-    add(`<${node.name}`);
-    let read = node.from;
-    let hasCode = false;
-    const readTo = (end: number) => {
-      const between = text.slice(Math.max(read, from), Math.min(end, to));
-      if (between === "" || (between.trim() === "" && !rule.includes("String"))) return;
-      add(between);
-      hasCode = true;
-    };
-    const isLeaf = node.firstChild === null;
-    if (isLeaf && !isStory) add(text.slice(node.from, node.to));
-    for (let child = node.childAfter(from - 1); child && child.from <= to; child = child.nextSibling) {
-      readTo(child.from);
-      const before = parts.length;
-      visit(child, rule);
-      hasCode ||= parts.slice(before).some((part) => part !== LINE_BREAK);
-      read = child.to;
+    if (kind === "text" && ((holder && isStoryText(holder.rule)) || (!inString && isBlankLine(node.node)))) return false;
+    this._open.push({ rule, start: this.parts.length, wasAtLineBreak: this._atLineBreak, read: node.from, holdsNode: false });
+    this.add(`<${node.name}`);
+    return true;
+  }
+
+  leave(node: SyntaxNodeRef) {
+    const open = this._open.pop()!;
+    const isStory = KINDS.get(open.rule) === "story";
+    if (open.holdsNode) this.addBetween(open.read, node.to, open.rule);
+    else if (!isStory) this.add(this.textWithin(node.from, node.to));
+    if (isStory) this.leaveStory(node, open);
+    else this.add(">");
+  }
+
+  protected leaveStory(node: SyntaxNodeRef, { rule, start, wasAtLineBreak }: OpenNode) {
+    const held = this.parts.slice(start + 1);
+    if (held.every((part) => part === LINE_BREAK)) {
+      this.parts.length = start;
+      this._atLineBreak = wasAtLineBreak;
+      if (held.length > 0) this.breakLine(false);
+    } else if (rule === "DialogueCharacter") {
+      this.parts.length = start;
+      this.add(this.textWithin(node.from, node.to));
+    } else {
+      this.add(">");
     }
-    if (!isLeaf) readTo(node.to);
-    if (isStory && !hasCode) {
-      const holdsBreak = parts.slice(start).includes(LINE_BREAK);
-      parts.length = start;
-      atLineBreak = wasAtLineBreak;
-      if (holdsBreak && !atLineBreak) {
-        parts.push(LINE_BREAK);
-        atLineBreak = true;
-      }
-      return;
-    }
-    if (rule === "DialogueCharacter") {
-      parts.length = start;
-      add(text.slice(node.from, node.to));
-      return;
-    }
-    add(">");
-  };
-  visit(tree.topNode, "");
-  return parts;
+  }
+
+  protected textWithin(from: number, to: number): string {
+    return this._text.slice(Math.max(from, this._from), Math.min(to, this._to));
+  }
+
+  protected addBetween(from: number, to: number, rule: string) {
+    if (from >= to) return;
+    const between = this.textWithin(from, to);
+    if (between.trim() !== "" || (between !== "" && rule.includes("String"))) this.add(between);
+  }
+
+  protected breakLine(isKept: boolean) {
+    if (!this._atLineBreak || isKept) this.parts.push(LINE_BREAK);
+    this._atLineBreak = true;
+  }
+
+  protected add(part: string) {
+    this.parts.push(part);
+    this._atLineBreak = false;
+  }
+}
+
+function codeParts({ tree, text }: ParsedStory, from: number, to: number): string[] {
+  const code = new CodeParts(text, from, to);
+  eachNodeTouching(tree, from, to, (node) => code.enter(node), (node) => code.leave(node));
+  return code.parts;
 }
 
 const lineStart = (text: string, at: number) => (at <= 0 ? 0 : text.lastIndexOf(LINE_BREAK, at - 1) + 1);

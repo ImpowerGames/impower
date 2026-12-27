@@ -31,8 +31,6 @@ import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types";
 import type { MarkupContent, Position, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { FastTier } from "@impower/sparkdown/src/compiler/documents";
-import { scriptLints } from "@impower/sparkdown/src/compiler/lint/scriptLints";
-import { defineReader } from "@impower/sparkdown/src/compiler/lower/define/defineReader";
 import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
 import { reconcileLuauSyntax, relateFastTier } from "@impower/sparkdown/src/compiler/diagnostics";
 import { builtinTypeNames, ImageCompositeCache } from "@impower/sparkdown/src/compiler/syntax";
@@ -631,6 +629,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this.replaceSource(uri);
     }
     this.typeWarnings.opened(uri, params.textDocument.version);
+    if (isLuauFile(uri)) {
+      this.openLuauDocuments.add(uri);
+    }
     if (!kept) {
       this.rereadLuauDocuments(uri, "code", LUAU_REREAD_KEY_DELAY);
     }
@@ -689,6 +690,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     this.cancelLuauDocument(uri);
     this.luauDocumentDiagnostics.delete(uri);
+    this.openLuauDocuments.delete(uri);
     this.luauRereads.forget(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
       this._lastPublishedDiagnostics.delete(uri);
@@ -771,6 +773,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this.publishOpenLuauDocument(uri);
   }
 
+  protected _openLuauDocuments?: Set<string>;
+
+  protected get openLuauDocuments(): Set<string> {
+    return (this._openLuauDocuments ??= new Set());
+  }
+
   protected _luauRereads?: LuauRereads;
 
   protected get luauRereads(): LuauRereads {
@@ -783,8 +791,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected luauDocumentsReading(script: string, kind: "edit" | "file" = "edit"): string[] {
     const holds = (uri: string) => this._watchedFiles.has(uri) || this._documents.has(uri);
-    return [...this._openDocuments].filter((uri) => {
-      if (uri === script || !isLuauFile(uri)) {
+    return [...this.openLuauDocuments].filter((uri) => {
+      if (uri === script) {
         return false;
       }
       const scripts = this.luauDocumentDiagnostics.get(uri)?.program.scripts;
@@ -861,9 +869,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected storyTextMatters(uri: string, script: string): boolean {
     const open = this.luauDocumentDiagnostics.get(uri);
-    const story = this.parsedStory(script);
-    const document = this._documents.get(script);
-    if (!open || !story || !document) {
+    if (!open) {
       return true;
     }
     const name = this.getFileName(script);
@@ -874,10 +880,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         relatedInformation?.some(({ location }) => location.uri === script)
       );
     });
-    return (
-      namesPlace ||
-      scriptLints(script, document, story.tree, defineReader, undefined, this._documents.luauCacheFor(script)).misreadStatements.length > 0
-    );
+    return namesPlace || this._fastTier.holdsMisreadCode(script);
   }
 
   protected _luauDocumentDiagnostics?: Map<
