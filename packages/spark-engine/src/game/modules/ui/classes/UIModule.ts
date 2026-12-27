@@ -380,6 +380,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.morphs.advance();
   }
 
+  imageRecords(): ImageRecords {
+    return this.stateStore.imageRecords();
+  }
+
   restoreImageRecords(records: ImageRecords): void {
     this.stateStore.restoreImageRecords(records);
   }
