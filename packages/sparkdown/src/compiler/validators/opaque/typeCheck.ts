@@ -23,7 +23,9 @@ import {
 import {
   ARGUMENT_COUNT_CODE,
   type ArgumentCountData,
+  type DiagnosticOrigin,
   DiagnosticSeverity,
+  OUT_OF_RANGE_CODE,
   UNRESOLVED_NAME_CODES,
   UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
@@ -31,12 +33,13 @@ import {
   type SparkDiagnostic,
 } from "../../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
+import type { SparkdownCompilerDefinitions } from "../../types/configTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
 import { writtenSignatures } from "./definitionSignatures";
-import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
+import { type KindValue, type OutOfRangeValue, readDefinitionValues } from "./definitionValueTypes";
 import { readStoreFields, type StoreFields } from "./storeFields";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
@@ -82,7 +85,7 @@ type TypeCheckReporter = (
   range: Range,
   code: string,
   message: string,
-  severity?: DiagnosticSeverity,
+  origin?: DiagnosticOrigin,
 ) => void;
 
 const UNKNOWN_MODE_CODE = "UnknownTypecheckMode";
@@ -200,8 +203,7 @@ function documentInput(
   definitions: ProgramDefinitions,
   shapes: DefinitionShapes,
   reported: readonly Range[],
-  kindValues: Map<string, readonly KindValue[]>,
-): AnalysisDocumentInput | undefined {
+): { input: AnalysisDocumentInput; kindValues: readonly KindValue[]; outOfRange: readonly OutOfRangeValue[] } | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
   if (!doc || !tree) return undefined;
@@ -213,9 +215,8 @@ function documentInput(
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
   const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), shapes.isType, unreadDefineLines, cache);
-  const values = reads && readDefinitionValues(scriptUri, tree, text, definitions, reported, cache);
-  if (values) kindValues.set(scriptUri, values.kindValues);
-  return {
+  const values = reads && readDefinitionValues(scriptUri, tree, text, definitions, reported, cache, (host.definitions as SparkdownCompilerDefinitions | undefined)?.schemas);
+  const input: AnalysisDocumentInput = {
     uri: scriptUri,
     version: doc.version,
     text,
@@ -224,6 +225,7 @@ function documentInput(
     cache,
     ...(reads && values && { definitionReads: { ...reads, units: [...reads.units, ...values.units] } }),
   };
+  return { input, kindValues: values?.kindValues ?? [], outOfRange: values?.outOfRange ?? [] };
 }
 
 const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
@@ -301,15 +303,15 @@ export function checkTypes(
     range,
     code,
     message,
-    severity = DiagnosticSeverity.Warning,
+    origin = "typecheck-mode",
   ) => {
     ((program.diagnostics ??= {})[scriptUri] ??= []).push({
       range,
       code,
-      severity,
+      severity: DiagnosticSeverity.Warning,
       message,
       source: LANGUAGE_NAME,
-      origin: "typecheck-mode",
+      origin,
     });
   };
   const userScripts = Object.keys(program.scripts).filter(
@@ -356,9 +358,13 @@ export function checkTypes(
   const reportedIn = (scriptUri: string): Range[] =>
     (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
   const kindValues = new Map<string, readonly KindValue[]>();
-  const documents = userScripts.flatMap(
-    (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, shapes, reportedIn(scriptUri), kindValues) ?? [],
-  );
+  const documents = userScripts.flatMap((scriptUri) => {
+    const read = documentInput(host, scriptUri, projectMode, definitions, shapes, reportedIn(scriptUri));
+    if (!read) return [];
+    kindValues.set(scriptUri, read.kindValues);
+    for (const { range, message } of read.outOfRange) report(scriptUri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
+    return [read.input];
+  });
   const request: TypeCheckRequest = {
     program: uri,
     documents: builtins && documents.some(({ mode }) => mode !== "nocheck") ? [...documents, builtinDocument(host.preludeUri, builtins)] : documents,
