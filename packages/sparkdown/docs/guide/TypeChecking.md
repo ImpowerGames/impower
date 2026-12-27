@@ -152,6 +152,8 @@ define hero {
 The editor underlines `"two"`, with the warning "Expected this to be 'number', but got 'string'". In `nonstrict`, it warns there only about what is certainly wrong, such as a name nothing declares. This is so for `function greet()`, for `greet()` and for `greet = function()`.
 
 - `self` is the definition, and is accepted as any type in `function greet()` and `greet()`. `greet = function()` has no `self`, so the editor underlines it there as an unknown name.
+- In `strict`, a call of the function is checked against the types you write in its header: with the `hero` above, `hero:greet(5)` underlines `5`, with the warning "Expected this to be 'string', but got 'number'". `new hero(5)` is checked against the header of `init` in the same way. A function without types in its header takes anything.
+- When a definition has a `greet` of its own with another header, calls through the kind (`hero:greet(5)`) and calls of its own `greet` are not checked.
 - Another function of the same definition is not known by its name alone: write `self:cheer()` or `hero.cheer()`, not `cheer()`.
 - When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, in a `nonstrict` script too. `nocheck` turns that off as well.
 

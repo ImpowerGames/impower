@@ -1,0 +1,210 @@
+import { describe, expect, test } from "vitest";
+import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
+import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+
+const kind = (...body: string[]) => lines("define hero {", ...body.map((line) => `  ${line}`), "}", "define hero.ann {}");
+
+const FORMS: [string, string][] = [
+  ["function greet(…)", "function greet(who: string): string"],
+  ["greet(…)", "greet(who: string): string"],
+  ["greet = function(self, …)", "greet = function(self, who: string): string"],
+];
+
+const GREETER = kind("greet(who: string): string", '  return "Hi " .. who', "end");
+
+const PLACES: [string, (call: string) => string][] = [
+  ["a scene's line", (call) => inScene(`& ${call}`)],
+  ["a story line", (call) => inScene(`{${call}}`)],
+  ["a function", (call) => lines("function inside()", `  ${call}`, "end", inScene("Hi."))],
+];
+
+describe("a call of a definition's function", () => {
+  describe.each(FORMS)("written as `%s`", (_, header) => {
+    const greeter = kind(header, '  return "Hi " .. who', "end");
+    test.each(PLACES)("is held to the parameter types in %s", async (_place, at) => {
+      expect(await reports(STRICT + greeter + at("hero.ann:greet(5)"))).toEqual([wrong("5", "string", "number")]);
+      expect(await reports(STRICT + greeter + at("hero.ann.greet(hero.ann, 5)"))).toEqual([wrong("5", "string", "number")]);
+      expect(await reports(STRICT + greeter + at('hero.ann:greet("Bob")'))).toEqual([]);
+    });
+    test("has the result's type", async () => {
+      expect(await reports(STRICT + greeter + inScene('& local n: number = hero.ann:greet("Bob")', "{n}"))).toEqual([wrong('hero.ann:greet("Bob")', "number", "string")]);
+    });
+    test("is silent in the default mode", async () => {
+      expect(await reports(greeter + inScene("& hero.ann:greet(5)", '& local n: number = hero.ann:greet("Bob")', "{n}"))).toEqual([]);
+    });
+  });
+
+  test.each([
+    ["the kind", "hero:greet(5)"],
+    ["what `new` makes of the kind", "new hero():greet(5)"],
+    ["what `new` makes of a definition", "new hero.ann():greet(5)"],
+    ["a name in brackets", 'hero.ann["greet"](hero.ann, 5)'],
+  ])("is checked through %s", async (_, call) => {
+    expect(await reports(STRICT + GREETER + inScene(`& ${call}`))).toEqual([wrong("5", "string", "number")]);
+  });
+
+  test("is checked through a local and a parameter of the kind's type", async () => {
+    const taking = lines("function take(h: hero)", "  h:greet(5)", "end");
+    expect(await reports(STRICT + GREETER + taking + inScene("& local h = hero.ann", "& h:greet(6)", "& take(h)"))).toEqual([wrong("5", "string", "number"), wrong("6", "string", "number")]);
+  });
+
+  test("is checked where the function stands in a block or a table", async () => {
+    const definitions = kind("talk {", "  say = function(self, n: number) end", "}", "lit = { say = function(self, n: number) end }");
+    expect(await reports(STRICT + definitions + inScene('& hero.ann.talk:say("a")', '& hero.ann.lit:say("b")', "& hero.ann.talk:say(1)"))).toEqual([
+      wrong('"a"', "number", "string"),
+      wrong('"b"', "number", "string"),
+    ]);
+  });
+
+  test("is checked for a function that only the definition or its parent gives", async () => {
+    const definitions = lines("define hero {}", "define hero.ann {", "  wave(n: number)", "  end", "}", "define hero.eve as ann {}");
+    expect(await reports(STRICT + definitions + inScene('& hero.ann:wave("a")', '& hero.eve:wave("b")'))).toEqual([wrong('"a"', "number", "string"), wrong('"b"', "number", "string")]);
+  });
+});
+
+describe("a header", () => {
+  const strictly = async (header: string, ...calls: string[]) => reports(STRICT + lines('type Mood = "calm" | "angry"') + kind(header, "end") + inScene(...calls.map((call) => `& ${call}`)));
+
+  test("without written types leaves its calls unchecked", async () => {
+    expect(await strictly("greet(who)", "hero.ann:greet(5)", "hero.ann:greet()", "local n: number = hero.ann:greet({})")).toEqual([]);
+  });
+  test("leaves what it does not type as any", async () => {
+    expect(await strictly("greet(who: string, loud)", 'hero.ann:greet("a", 5)', 'local n: number = hero.ann:greet("a")', "hero.ann:greet(5)")).toEqual([wrong("5", "string", "number")]);
+  });
+  test("takes any `self`, whatever type is written for it", async () => {
+    expect(await strictly("greet = function(self: hero, n: number)", "hero:greet(1)", "hero.ann.greet(5, 1)", 'hero.ann:greet("a")')).toEqual([wrong('"a"', "number", "string")]);
+  });
+  test("may have optional parameters", async () => {
+    expect(await strictly("greet(a: number, b: string?)", "hero.ann:greet(1)", 'hero.ann:greet(1, "a")', "hero.ann:greet(1, 2)")).toEqual([wrong("2", "string?", "number")]);
+  });
+  test("may take any number of values", async () => {
+    expect(await strictly("greet(...: number)", "hero.ann:greet()", "hero.ann:greet(1, 2)", 'hero.ann:greet(1, "a")')).toEqual([wrong('"a"', "number", "string")]);
+  });
+  test("may be generic", async () => {
+    expect(await strictly("greet = function<T>(self, a: T): T", "local n: number = hero.ann:greet(1)", 'local m: number = hero.ann:greet("a")')).toHaveLength(1);
+  });
+  test("may name an alias of its file and a kind", async () => {
+    expect(await strictly("greet(m: Mood, h: hero)", 'hero.ann:greet("calm", hero.ann)', 'hero.ann:greet("calm", 5)', 'hero.ann:greet("sad", hero.ann)')).toEqual([
+      wrong("5", "hero", "number"),
+      wrong('"sad"', '"angry" | "calm"', '"sad"'),
+    ]);
+  });
+});
+
+describe("where the function cannot be known, nothing is said", () => {
+  const TWO = lines(
+    "define hero {",
+    "  greet(who: string): string",
+    "    return who",
+    "  end",
+    "}",
+    "define hero.ann {}",
+    "define hero.bob {",
+    "  greet(who: number): string",
+    '    return "a"',
+    "  end",
+    "}",
+    "define villain {",
+    "  greet(who: number): string",
+    '    return "a"',
+    "  end",
+    "}",
+    "define villain.zed {}",
+  );
+
+  test("a definition with a function of its own, and its kind", async () => {
+    const taking = lines("function take(h: hero)", "  h:greet(5)", '  h:greet("a")', "end");
+    expect(await reports(STRICT + TWO + taking + inScene("& hero.bob:greet(5)", '& hero.bob:greet("a")', "& hero:greet(5)", "& take(hero.bob)", "& take(hero.ann)"))).toEqual([]);
+    expect(await reports(STRICT + TWO + inScene("& hero.ann:greet(5)"))).toEqual([wrong("5", "string", "number")]);
+  });
+  test("a value of one of two kinds", async () => {
+    expect(await reports(STRICT + TWO + lines("store day = true") + inScene("& local e = if day then hero.ann else villain.zed", "& e:greet(5)"))).toEqual([]);
+  });
+  test("`self` in another function of the definition", async () => {
+    expect(await reports(STRICT + kind("greet(who: string)", "end", "wave()", "  self:greet(5)", "end") + inScene("& hero.ann:wave()"))).toEqual([]);
+  });
+  test.each([
+    ["to the property", "& hero.ann.greet = function(self, n: number) end"],
+    ["as a function statement", "& function hero.ann.greet(self, n: number) end"],
+    ["by a computed key", '& local key: any = "greet"\n  & hero.ann[key] = function(self, n: number) end'],
+  ])("a function that a script assigns %s", async (_, assigned) => {
+    expect((await reports(STRICT + GREETER + inScene(assigned, "& hero.ann:greet(5)"))).filter((report) => report.startsWith("5"))).toEqual([]);
+  });
+  test("an `override` that gives another function, and a definition that gives no function", async () => {
+    const definitions = GREETER + lines("override hero.ann {", "  greet = function(self, who: number) end", "}", "define hero.cat {", "  greet = 5", "}");
+    expect(await reports(STRICT + definitions + inScene("& hero.ann:greet(5)", "& hero.cat:greet(5)"))).toEqual([]);
+  });
+  test("a definition written in a function", async () => {
+    const late = lines("function make()", "  define hero.late {", "    greet(who: number)", "    end", "  }", "end");
+    expect(await reports(STRICT + GREETER + late + inScene("& hero.late:greet(5)", "& hero:greet(5)"))).toEqual([]);
+  });
+});
+
+describe("definitions of a kind in two files", () => {
+  const other = (type: string, header: string) => lines(`type Id = ${type}`, "define hero.zed {", `  ${header}`, "  end", "}");
+  test("agree where their headers name only Luau's own types", async () => {
+    const text = STRICT + kind("greet(who: string)", "end") + inScene("& hero.zed:greet(5)");
+    expect(await reports(text, { [OTHER]: other("number", "greet(name: string)") })).toEqual([wrong("5", "string", "number")]);
+  });
+  test("are not compared where a header names an alias", async () => {
+    const text = STRICT + lines("type Id = string") + kind("greet(who: Id)", "end") + inScene("& hero.zed:greet(5)", "& hero.ann:greet(6)");
+    expect(await reports(text, { [OTHER]: other("number", "greet(who: Id)") })).toEqual([wrong("6", "string", "number")]);
+  });
+});
+
+describe("`new` holds its arguments to the nearest `init`", () => {
+  const MAKERS = lines(
+    "define hero {",
+    '  owner = "x"',
+    "  init = function(self, owner: string)",
+    "    self.owner = owner",
+    "  end",
+    "}",
+    "define hero.ann {}",
+    "define hero.bob {",
+    "  init(size: number)",
+    "  end",
+    "}",
+    "define hero.kid as bob {}",
+  );
+  test("of the kind, the definition or its parent", async () => {
+    const wrongly = inScene("& local a = new hero(5)", "& local b = new hero.ann(6)", '& local c = new hero.bob("c")', '& local d = new hero.kid("d")');
+    expect(await reports(STRICT + MAKERS + wrongly)).toEqual([wrong("5", "string", "number"), wrong("6", "string", "number"), wrong('"c"', "number", "string"), wrong('"d"', "number", "string")]);
+    const rightly = inScene('& local a = new hero("a")', '& local b = new hero.ann("b")', "& local c = new hero.bob(1)", "& local d = new hero.kid(2)", "{a.owner}");
+    expect(await reports(STRICT + MAKERS + rightly)).toEqual([]);
+    expect(await reports(MAKERS + wrongly)).toEqual([]);
+  });
+  test("and says nothing where there is none, or none with types", async () => {
+    const definitions = lines("define plain {", "  size = 1", "}", "define loose {", "  init(a)", "  end", "}");
+    expect(await reports(STRICT + definitions + inScene("& local a = new plain(1, 2)", "& local b = new loose({})", "& local c: plain = a", "{a.size}"))).toEqual([]);
+  });
+  test("and keeps the type of what it makes", async () => {
+    expect(await reports(STRICT + MAKERS + inScene('& local a = new hero("a")', "& a.owner = 5"))).toEqual([wrong("5", "StoryText | string", "number")]);
+  });
+});
+
+describe("an edit", () => {
+  test("of a header, a definition, an alias or an assignment checks the calls again", async () => {
+    const session = livingSession({
+      [MAIN]: STRICT + inScene("& hero.ann:greet(5)", "& local h = new hero(6)"),
+      [OTHER]: lines("type Id = string") + kind("greet(who: Id)", "end", "init(who: Id)", "end") + lines("function late()", "  local none = 1", "end"),
+    });
+    const both = [wrong("5", "string", "number"), wrong("6", "string", "number")];
+    const steps: [string, string, string[]][] = [
+      ["type Id = string", "type Id = number", []],
+      ["type Id = number", "type Id = string", both],
+      ["greet(who: Id)", "greet(who)", [both[1]!]],
+      ["greet(who)", "greet(who: string)", both],
+      ["local none = 1", "hero.ann.greet = none", [both[1]!]],
+      ["hero.ann.greet = none", "local none = 1", both],
+      ["hero.ann {}", "hero.ann {\n  greet(n: number)\n  end\n}", [both[1]!]],
+      ["greet(n: number)", "greet(n: string)", both],
+      ["init(who: Id)", "init(who: number)", [both[0]!]],
+    ];
+    expect((await session.step()).found).toEqual(both);
+    for (const [from, to, expected] of steps) {
+      session.edit(OTHER, from, to);
+      expect((await session.step()).found).toEqual(expected);
+    }
+  });
+});

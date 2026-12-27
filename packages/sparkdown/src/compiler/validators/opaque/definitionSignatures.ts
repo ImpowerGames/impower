@@ -1,0 +1,125 @@
+import type { Tree } from "@lezer/common";
+import { getDocumentLintFacts } from "../../lint/luauLintFacts";
+import type { ConfigField } from "../../lower/define/configDefineReading";
+import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { isStatement } from "../../syntax/cstTraversal";
+import { isLuauFile } from "../../syntax/parser";
+import { namesOnlyBuiltinTypes, signatureOf } from "../../typecheck/bridge/functionSignatures";
+import { readDocumentUnits } from "../../typecheck/bridge/LuauDocumentChecker";
+import { AstExprFunction } from "../../typecheck/luau/Ast";
+import { ITEM, type WrittenSignatures } from "../tables/definitionProperties";
+import type { StoringDocument } from "./definitionAnnotationTypes";
+import { definitionReading, type WrittenMember } from "./definitionReadings";
+
+const MAKER = "init";
+
+interface GivenMember extends WrittenMember {
+  uri: string;
+}
+
+interface DefinitionMembers {
+  type: string;
+  name: string;
+  amends: boolean;
+  members: readonly WrittenMember[];
+}
+
+interface KindMembers {
+  names: ReadonlySet<string>;
+  given: ReadonlyMap<string, readonly GivenMember[]>;
+}
+
+const fieldMembers = new WeakMap<readonly ConfigField[], readonly WrittenMember[]>();
+
+function membersIn(fields: readonly ConfigField[]): readonly WrittenMember[] {
+  let found = fieldMembers.get(fields);
+  if (found) return found;
+  const members: WrittenMember[] = [];
+  const read = (level: readonly ConfigField[], path: readonly string[]) => {
+    for (const field of level) {
+      if (field.kind === "pending") continue;
+      const at = [...path, field.kind === "field" ? field.key : ITEM];
+      if (field.value.kind === "table") read(field.value.fields, at);
+      else members.push({ path: at, signature: field.value.expr instanceof AstExprFunction ? signatureOf(field.value.expr, false)?.text : undefined });
+    }
+  };
+  read(fields, []);
+  fieldMembers.set(fields, (found = members));
+  return found;
+}
+
+const membersRead = new WeakMap<Tree, readonly DefinitionMembers[]>();
+
+function definitionMembers({ tree, text, cache }: StoringDocument): readonly DefinitionMembers[] {
+  let found = membersRead.get(tree);
+  if (found) return found;
+  const units = readDocumentUnits(tree, text, false, cache);
+  const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
+  found = defines.flatMap((define) => {
+    const { target, amends, isRefused, readsNumbers, fields, methods } = definitionReading(define, tree, text, cache);
+    if (!target || isRefused) return [];
+    const members = [...membersIn(fields), ...methods];
+    const isResolved = isStatement(define) && !readsNumbers;
+    return [{ ...target, amends, members: isResolved ? members : members.map(({ path }) => ({ path, signature: undefined })) }];
+  });
+  membersRead.set(tree, found);
+  return found;
+}
+
+const placeOf = (name: string, amended: boolean): string => `${amended ? "override" : "define"} ${name}`;
+
+function membersOf(type: string, documents: readonly StoringDocument[]): KindMembers | undefined {
+  const names = new Set<string>();
+  const given = new Map<string, GivenMember[]>();
+  let holdsSignature = false;
+  for (const document of documents) {
+    for (const definition of definitionMembers(document)) {
+      if (definition.type !== type) continue;
+      names.add(definition.name);
+      holdsSignature ||= definition.members.some(({ signature }) => signature !== undefined);
+      const place = placeOf(definition.name, definition.amends);
+      given.set(place, [...(given.get(place) ?? []), ...definition.members.map((member) => ({ ...member, uri: document.uri }))]);
+    }
+  }
+  return holdsSignature ? { names, given } : undefined;
+}
+
+const startsWith = (path: readonly string[], start: readonly string[]): boolean => start.length <= path.length && start.every((key, at) => path[at] === key);
+
+const layersOf = ({ given }: KindMembers, chain: Iterable<string>, path: readonly string[]): GivenMember[][] =>
+  [...chain].flatMap((name) =>
+    [false, true].map((amended) => (given.get(placeOf(name, amended)) ?? []).filter((member) => startsWith(path, member.path) || startsWith(member.path, path))),
+  );
+
+function agreedType(members: readonly GivenMember[], path: readonly string[]): string | undefined {
+  const [first] = members;
+  const signature = first?.signature;
+  if (!first || signature === undefined) return undefined;
+  const isShared = namesOnlyBuiltinTypes(signature);
+  const agrees = (member: GivenMember) => member.path.length === path.length && member.signature === signature && (isShared || member.uri === first.uri);
+  return members.every(agrees) ? `f${first.uri}\u0002${signature}` : undefined;
+}
+
+export function writtenSignatures(documents: readonly StoringDocument[], isAssigned: (type: string, keys: readonly string[]) => boolean): WrittenSignatures {
+  const defining = documents.filter(({ uri }) => !isLuauFile(uri));
+  const kinds = new Map<string, KindMembers | undefined>();
+  const kindOf = (type: string): KindMembers | undefined => {
+    if (!kinds.has(type)) kinds.set(type, membersOf(type, defining));
+    return kinds.get(type);
+  };
+  return {
+    functionAt(type, name, chain, path) {
+      const kind = kindOf(type);
+      if (!kind) return undefined;
+      const names = name === KIND_DEFAULTS ? [...kind.names] : chain;
+      const found = agreedType(layersOf(kind, names, path).flat(), path);
+      return found !== undefined && !isAssigned(type, [...names, ...path]) ? found : undefined;
+    },
+    makerOf(type, chain) {
+      const kind = kindOf(type);
+      const nearest = kind && layersOf(kind, chain, [MAKER]).findLast((members) => members.length > 0);
+      const found = nearest && agreedType(nearest, [MAKER]);
+      return found !== undefined && !isAssigned(type, [...chain, MAKER]) ? found : undefined;
+    },
+  };
+}

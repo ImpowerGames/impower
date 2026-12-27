@@ -1,5 +1,6 @@
 import type { AstExpr } from "../luau/Ast";
 import { Location } from "../luau/Location";
+import type { FunctionSignature } from "./functionSignatures";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { appendAll, LineIndex } from "./luauLexUtils";
 import { type DocumentEdit, type LuauAstUnit, type Token, TYPE_KEYWORDS } from "./luauReadTypes";
@@ -150,6 +151,7 @@ export interface KeptDefinition {
 export class LuauDocumentCache {
   definitions: ReadonlyMap<string, KeptDefinition> = new Map();
   displayed: ReadonlyMap<string, readonly (AstExpr | null)[]> = new Map();
+  signatures: ReadonlyMap<string, readonly FunctionSignature[]> = new Map();
   private lastIndex: LineIndex | undefined;
   private indexEdit: DocumentEdit | undefined;
   private lastAhead: Ahead | undefined;

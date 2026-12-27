@@ -35,6 +35,7 @@ import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
+import { writtenSignatures } from "./definitionSignatures";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { readStoreFields, type StoreFields } from "./storeFields";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
@@ -328,6 +329,8 @@ export function checkTypes(
     const tree = host.documents.tree(scriptUri);
     return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
   });
+  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
+  const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
   const definitions = programDefinitions(
     program,
     {
@@ -337,14 +340,15 @@ export function checkTypes(
       builtinContext: host.inputs?.builtinContext,
     },
     assigned,
-    writtenTypes([
-      ...scripts.map(({ uri, tree, text, cache }) => ({ uri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) })),
-      ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
-    ]),
+    {
+      ...writtenTypes([
+        ...scripts.map(({ uri, tree, text, cache }) => ({ uri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) })),
+        ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
+      ]),
+      ...writtenSignatures(scripts, stores.isAssigned),
+    },
     storeValues(scripts),
   );
-  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
-  const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
   const shapes: DefinitionShapes = {
     isType: (name) => stores.isChecked(name) || definitions.isType(name),
     shapeOf: (name) => stores.shapeOf(name) ?? definitions.shapeOf(name),

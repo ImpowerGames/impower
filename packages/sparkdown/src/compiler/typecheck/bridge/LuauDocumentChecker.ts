@@ -125,7 +125,7 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
   let units = storeUnits.get(read);
   if (!units) {
     const written = checkedUnit(read.prelude);
-    const { root, texts } = declareAnnotations(declareStores(read.prelude.root), tree, documentText);
+    const { root, texts } = declareAnnotations(declareStores(read.prelude.root), tree, documentText, cache);
     units = {
       prelude: { ...written, root, key: [written.key, ...texts].join("\u0000") },
       flows: read.flows.map(checkedUnit),

@@ -169,7 +169,7 @@ bool isReadingName(const std::string& name) {
 }
 
 bool isHidden(const std::string& name, AutocompleteEntryKind kind) {
-    if (kind == AutocompleteEntryKind::Property) return name == kMakeName || name == kValueName;
+    if (kind == AutocompleteEntryKind::Property) return name == kMakeName || name == kValueName || name == kNewName;
     return kind == AutocompleteEntryKind::Binding && isReadingName(name);
 }
 

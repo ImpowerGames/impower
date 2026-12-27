@@ -349,6 +349,17 @@ export function readLuauMethod(
   return parseLoneTokens(tokenizer, documentText, index, options);
 }
 
+const HEADER_PARTS: ReadonlySet<string> = new Set(["LuauGenericsDeclaration", "LuauFunctionParameters", "LuauFunctionReturnType"]);
+
+export function readLuauHeader(node: SyntaxNodeLike, documentText: string, index: LineIndex): { expr: AstExpr; errors: LuauSyntaxError[] } {
+  const tokenizer = new LuauTokenizer(documentText, index);
+  tokenizer.synthetic("keyword", "function", node.from, true);
+  const content = findChildByName(node, "LuauFunctionDefinition_content") ?? findChildByName(node, "LuauMethodDefinition_content");
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) if (HEADER_PARTS.has(child.name)) tokenizer.read(child);
+  tokenizer.synthetic("keyword", "end", tokenizer.tokens.at(-1)!.to);
+  return parseLoneTokens(tokenizer, documentText, index);
+}
+
 export function readLuauParameters(
   node: SyntaxNodeLike,
   documentText: string,
