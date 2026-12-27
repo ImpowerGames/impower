@@ -1058,9 +1058,9 @@ variables:
   # next line is `LuauLineContinuation`'s.
   LUAU_LINE_END_AFTER_COMMENT: (?=$)(?<=\]=*\]{{WS}}*)
   LUAU_WORD_ARGUMENT_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{WS}}*(?:{{LUAU_BARE_ARGUMENT_BEHIND}}{{WS}}*)*{{LUAU_BARE_ARGUMENT_BEHIND}})
-  LUAU_NEW_NAME_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}new{{WS}}+{{LUAU_DEFINITION_NAME_BEHIND}}{{WS}}*{{LUAU_COMMENT_ON_LINE_BEHIND}}*)
+  LUAU_NEW_NAME_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}new{{WS}}+{{LUAU_DEFINITION_NAME_BEHIND}}{{WS}}*{{LUAU_LONG_BRACKET_ON_LINE_BEHIND}}*)
   LUAU_DEFINITION_NAME_BEHIND: (?:{{LUAU_NAME_BEHIND}}(?:[.]{{LUAU_NAME_BEHIND}})?)
-  LUAU_COMMENT_ON_LINE_BEHIND: (?:{{LUAU_COMMENT_START}}{{LUAU_LONG_STRING_ON_LINE_BEHIND}}{{WS}}*)
+  LUAU_LONG_BRACKET_ON_LINE_BEHIND: (?:{{LUAU_COMMENT_START}}?{{LUAU_LONG_STRING_ON_LINE_BEHIND}}{{WS}}*)
   LUAU_BARE_ARGUMENT_BEHIND: (?:{{LUAU_BRACELESS_DOUBLE_QUOTED}}|{{LUAU_BRACELESS_SINGLE_QUOTED}}|`[^`\r\n]*`|{{LUAU_TABLE_ON_LINE_BEHIND}}|{{LUAU_LONG_STRING_ON_LINE_BEHIND}})
   LUAU_TABLE_ON_LINE_BEHIND: (?:\{(?:[^{}\r\n]|{{LUAU_INNER_TABLE_BEHIND}})*\})
   LUAU_INNER_TABLE_BEHIND: (?:\{(?:[^{}\r\n]|\{[^{}\r\n]*\})*\})
@@ -4958,9 +4958,9 @@ repository:
     end: (?!{{WS}}*[:]{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_FUNCTION_CALL_START}})|$
 
   LuauSparkdownExplicitChainedPropertyAccess:
-    # lookaround: LuauConcatOperation owns consecutive dots; this chain opens only at a member dot, or after `new` and a name, or a string or a table that an alternator's word is called with, as in LuauChainedPropertyAccess, and ends before unrelated expressions.
+    # lookaround: LuauConcatOperation owns consecutive dots; this chain opens only after a value's closing bracket or quote, after `new` and a name, or after a string or a table that an alternator's word is called with, as in LuauChainedPropertyAccess, and ends before unrelated expressions.
     # See bounded-entry rationale above for the structural alternatives.
-    begin: "((?<=\\)){{WS}}*(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})|(?={{WS}}*{{LUAU_MEMBER_OR_INDEX_START}})(?<={{LUAU_WORD_ARGUMENT_BEHIND}}|{{LUAU_NEW_NAME_BEHIND}}){{WS}}*)"
+    begin: "((?<=[)}\"'`]){{WS}}*(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})|(?={{WS}}*{{LUAU_MEMBER_OR_INDEX_START}})(?<={{LUAU_WORD_ARGUMENT_BEHIND}}|{{LUAU_NEW_NAME_BEHIND}}){{WS}}*)"
     beginCaptures:
       1:
         patterns:

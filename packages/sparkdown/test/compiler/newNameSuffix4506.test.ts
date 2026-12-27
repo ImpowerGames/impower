@@ -34,6 +34,10 @@ const SUFFIXES = [
   '--[==[note]==]["sharpness"]',
   ":describe()",
   "().sharpness",
+  "{ a = 1 }.sharpness",
+  '{ a = 1 }["sharpness"]',
+  ' "a" .sharpness',
+  " [[a]].sharpness",
 ];
 const FORMS = [...NAMES.flatMap((name) => SUFFIXES.map((suffix) => `new ${name}${suffix}`)), "new item.sword.sharpness"];
 
