@@ -130,7 +130,7 @@ function repeatSeverity(
   const isError =
     kind === "style" && name !== KIND_DEFAULTS
       ? readsScript && facts.slice(0, fact).some((earlier) => !earlier.amends && earlier.readsScript)
-      : kind !== "screen" && (!OWN_KEYWORD_KINDS.has(kind) || place(fact).uri !== place(first).uri);
+      : !OWN_KEYWORD_KINDS.has(kind) || place(fact).uri !== place(first).uri;
   return isError ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
 }
 

@@ -5,7 +5,7 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   textbox {
     speakerinfo {
       speakername #clear {
@@ -37,7 +37,7 @@ describe("character name in dialogue", () => {
   name = "King Arthur"
 }
 
-${SCREEN}
+${LAYOUT}
 
 
 scene start
@@ -60,7 +60,7 @@ end
   });
 
   test("falls back to the cue text for an undefined character", async () => {
-    const story = `${SCREEN}
+    const story = `${LAYOUT}
 
 
 scene start
@@ -81,7 +81,7 @@ end
   color = red
 }
 
-${SCREEN}
+${LAYOUT}
 
 
 scene start
@@ -102,7 +102,7 @@ end
   name = "King Arthur"
 }
 
-${SCREEN}
+${LAYOUT}
 
 
 scene start
@@ -112,7 +112,7 @@ end
     const withoutName = `define character.KING {
 }
 
-${SCREEN}
+${LAYOUT}
 
 
 scene start

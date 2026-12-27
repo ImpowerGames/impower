@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   stage {
     backdrop #clear {
       image
@@ -29,16 +29,16 @@ const SCREEN = `layout main {
 }
 `;
 
-const STORY = `${SCREEN}\n-> start\n\nscene start\n  Hi.\nend\n`;
+const STORY = `${LAYOUT}\n-> start\n\nscene start\n  Hi.\nend\n`;
 
-describe("screen", () => {
-  test("screen tree construction (full ui/create stream at connect)", async () => {
+describe("layout elements", () => {
+  test("layout tree construction (full ui/create stream at connect)", async () => {
     const harness = createHarness(STORY);
     await harness.ready;
     expect(harness.snapshotWire("ui/")).toMatchSnapshot();
   });
 
-  test("hide then show screen toggles hidden attribute", async () => {
+  test("hide then show an element toggles hidden attribute", async () => {
     const harness = createHarness(STORY);
     await harness.ready;
     harness.reset();

@@ -309,7 +309,6 @@ const DECLARATION_STATEMENTS = nodeNameSet([
   "LuauDefine",
   "LuauShebang",
   "LuauLayout",
-  "LuauScreen",
   "LuauComponent",
   "LuauUntilCondition",
   "LuauStrayUntilStatement",

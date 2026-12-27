@@ -85,16 +85,14 @@ function elementKeysOutsideStreams(layout: Record<string, any>): { keys: Set<str
   return { keys, emptied };
 }
 
-function unwrittenRuleTargetsOutsideStreams(program: any, kind: string, name: string): string[] {
+function unwrittenRuleTargetsOutsideStreams(program: any, name: string): string[] {
   const emptied = new Set<string>();
-  for (const bodyKind of ["layout", "screen"]) {
-    for (const [bodyName, body] of Object.entries<any>(program.context?.[bodyKind] ?? {})) {
-      if (!bodyName.startsWith("$") && body) {
-        for (const key of elementKeysOutsideStreams(body).emptied) emptied.add(key);
-      }
+  for (const [layoutName, layout] of Object.entries<any>(program.context?.["layout"] ?? {})) {
+    if (!layoutName.startsWith("$") && layout) {
+      for (const key of elementKeysOutsideStreams(layout).emptied) emptied.add(key);
     }
   }
-  const { keys } = elementKeysOutsideStreams(program.context?.[kind]?.[name] ?? {});
+  const { keys } = elementKeysOutsideStreams(program.context?.["layout"]?.[name] ?? {});
   return [...keys].filter((key) => emptied.has(key)).sort();
 }
 
@@ -111,10 +109,8 @@ function clearMarkTargets(layout: Record<string, any>): string[] {
   return [...targets].sort();
 }
 
-function bodyNames(text: string): ["layout" | "screen", string][] {
-  const names = [...text.matchAll(/^(layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
-    (m) => [m[1], m[2]] as ["layout" | "screen", string],
-  );
+function layoutNames(text: string): string[] {
+  const names = [...text.matchAll(/^layout ([A-Za-z_][A-Za-z0-9_]*)/gm)].map((m) => m[1]!);
   expect(names.length).toBeGreaterThan(0);
   return names;
 }
@@ -157,7 +153,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test.each([
     [
-      "the fixture layouts and screens",
+      "the fixture layouts",
       readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8").replace(/^component card[\s\S]*?\n}\n/, ""),
     ],
     ["the built-in layouts", BUILTINS_CLEARED_EACH_LINE.replace(/ #clear\b/g, "")],
@@ -167,12 +163,12 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrated.migrated).toBeGreaterThan(0);
     const after = compile(migrated.text);
     let compared = 0;
-    for (const [kind, name] of bodyNames(source)) {
-      const alreadyClear = clearMarkTargets(before.context?.[kind]?.[name] ?? {});
-      const added = clearMarkTargets(after.context?.[kind]?.[name] ?? {}).filter(
+    for (const name of layoutNames(source)) {
+      const alreadyClear = clearMarkTargets(before.context?.["layout"]?.[name] ?? {});
+      const added = clearMarkTargets(after.context?.["layout"]?.[name] ?? {}).filter(
         (t) => !alreadyClear.includes(t),
       );
-      const emptied = unwrittenRuleTargetsOutsideStreams(before, kind, name).filter(
+      const emptied = unwrittenRuleTargetsOutsideStreams(before, name).filter(
         (t) => !alreadyClear.includes(t),
       );
       expect(added, name).toEqual(emptied);
@@ -181,7 +177,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(compared).toBe(migrated.migrated);
   });
 
-  test("marks an element inside a component definition only by a name a layout or screen empties", () => {
+  test("marks an element inside a component definition only by a name a layout empties", () => {
     const source = readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8");
     const component = source.slice(source.indexOf("component card"), source.indexOf("layout menu"));
     expect(component).toContain("heading {\n    text\n  }");

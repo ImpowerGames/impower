@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `define character.HERO {
+const LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
@@ -23,7 +23,7 @@ layout main {
 `;
 
 function story(body: string) {
-  return `${SCREEN}\n-> start\n\nscene start\n${body}\nend\n`;
+  return `${LAYOUT}\n-> start\n\nscene start\n${body}\nend\n`;
 }
 
 describe("dialogue", () => {

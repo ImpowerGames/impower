@@ -241,9 +241,6 @@ export class ProgramView {
     if (this._program.layouts) {
       context["layout"] = this._program.layouts;
     }
-    if (this._program.screens) {
-      context["screen"] = this._program.screens;
-    }
     if (this._program.components) {
       context["component"] = this._program.components;
     }

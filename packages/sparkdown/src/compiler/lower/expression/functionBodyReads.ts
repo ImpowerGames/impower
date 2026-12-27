@@ -80,7 +80,6 @@ const NAMED_NODES = [
 const STORY_DECLARATIONS: ReadonlySet<string> = nodeNameSet([
   "LuauDefine",
   "LuauLayout",
-  "LuauScreen",
   "LuauComponent",
 ]);
 

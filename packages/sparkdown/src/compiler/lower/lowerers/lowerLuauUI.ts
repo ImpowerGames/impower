@@ -18,7 +18,6 @@ import { propSpan } from "../../syntax/styleSyntax";
 import {
   type ComponentNode,
   type LayoutNode,
-  type ScreenNode,
 } from "../../types/sparkleTypes";
 
 const sparkleOwnerOf = (node: SyntaxNode, kind: string, name: string, ctx: LowerContext): string => {
@@ -62,23 +61,14 @@ export function lowerLuauUI(
     return { content: [] };
   }
 
-  const parentNode = getDescendent("LuauDefineParentName", nodeRef.node);
-  const parent = parentNode
-    ? ctx.read(parentNode.from, parentNode.to).trim()
-    : "";
-
-  const screenNode =
-    uiType === "layout"
-      ? getDescendent("LuauLayoutScreenName", nodeRef.node)
-      : undefined;
-  const screen = screenNode
-    ? ctx.read(screenNode.from, screenNode.to).trim()
-    : "";
-
   const header =
     uiType === "component"
       ? getDescendent("LuauComponentNameAndInheritance", nodeRef.node)
       : undefined;
+  const parentNode = header && getDescendent("LuauDefineParentName", header);
+  const parent = parentNode
+    ? ctx.read(parentNode.from, parentNode.to).trim()
+    : "";
   const params = parameterNodes(header)
     .map(({ from, to }) => ctx.read(from, to).trim())
     .filter(Boolean);
@@ -95,7 +85,6 @@ export function lowerLuauUI(
     $name: name,
     $recursive: true,
     ...(parent ? { $extends: parent } : {}),
-    ...(screen ? { $screen: screen } : {}),
     ...body,
   };
 
@@ -118,8 +107,6 @@ export function lowerLuauUI(
             [name]: {
               kind: "layout",
               name,
-              ...(parent ? { extends: parent } : {}),
-              ...(screen ? { screen } : {}),
               children,
             } satisfies LayoutNode,
           },
@@ -142,53 +129,6 @@ export function lowerLuauUI(
     content: [],
     context: { [uiType]: { [name]: struct } },
     sparkle,
-    ...(structure.length > 0 ? { diagnostics: structure } : {}),
-  };
-}
-
-export function lowerLuauScreen(
-  nodeRef: SparkdownSyntaxNodeRef,
-  ctx: LowerContext,
-): CompiledBlock {
-  ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx));
-  const nameNode = getDescendent("LuauDefineName", nodeRef.node);
-  if (!nameNode) return { content: [] };
-  const name = ctx.read(nameNode.from, nameNode.to).trim();
-  if (!name) return { content: [] };
-
-  const contentNode = findChildByName(nodeRef.node, "LuauScreen_content");
-  const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
-
-  const struct: Record<string, unknown> = {
-    $type: "screen",
-    $name: name,
-    ...body,
-  };
-
-  const savedOwner = ctx.sparkleOwner;
-  ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, "screen", name, ctx);
-  ctx.sparkleInScreen = true;
-  ctx.sparkleSlots = { kind: "screen", name };
-  const children = buildSparkleBody(contentNode, ctx);
-  ctx.sparkleSlots = undefined;
-  ctx.sparkleInScreen = undefined;
-  ctx.sparkleOwner = savedOwner;
-  reportTemplateWarnings({ name, children }, ctx);
-
-  const structure = validateSparkleBlocks(contentNode, ctx);
-
-  return {
-    content: [],
-    context: { screen: { [name]: struct } },
-    sparkle: {
-      screens: {
-        [name]: {
-          kind: "screen",
-          name,
-          ...(children.length > 0 ? { children } : {}),
-        } satisfies ScreenNode,
-      },
-    },
     ...(structure.length > 0 ? { diagnostics: structure } : {}),
   };
 }
