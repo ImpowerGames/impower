@@ -3,20 +3,13 @@ import { SHOWING_ATTRIBUTE } from "@impower/spark-dom/src/utils/getStyleContent"
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
-const LISTS = {
-  phone: ["chat", "map"],
-  chat: ["room", "people"],
-  tablet: ["notes", "card"],
-  desk: ["card"],
-};
-
 const INTERFACE = `layout phone {
-  handset { slot }
+  handset { slot { chat | map } }
 }
 
 layout chat {
   heading { text "Chat" }
-  body { slot }
+  body { slot { room | people } }
 }
 
 layout map {
@@ -32,11 +25,11 @@ layout people {
 }
 
 layout tablet {
-  sheet { slot }
+  sheet { slot { notes | card } }
 }
 
 layout desk {
-  drawer { slot }
+  drawer { slot { card } }
 }
 
 layout notes {
@@ -86,7 +79,7 @@ const at = (h: DOMHarness, selector: string): HTMLElement => {
 
 describe("one layout that shows in two places (I-3864)", () => {
   test("keeps `@showing` true until it has left both", async () => {
-    const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false, lists: LISTS });
+    const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     expect(showing(h)).toEqual([]);
     await apply(h, open("desk"));
@@ -109,7 +102,7 @@ describe("one layout that shows in two places (I-3864)", () => {
 
 describe("the page of a tree of layouts (I-3864)", () => {
   test("holds each layout in the slot it shows in, and turning a slot leaves the nodes around it", async () => {
-    const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false, lists: LISTS });
+    const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     await apply(h, open("phone"));
     const outer = [at(h, ".phone"), at(h, ".phone .handset .chat"), at(h, ".phone .chat .heading")];
@@ -125,7 +118,7 @@ describe("the page of a tree of layouts (I-3864)", () => {
 
   test("an edit to one layout's body changes that layout wherever it shows, and no other node", async () => {
     const line = STORY.split("\n").findIndex((text) => text.includes("One."));
-    const h = createDOMHarness(STORY, line, { reactive: true, autoOpenAll: false, lists: LISTS });
+    const h = createDOMHarness(STORY, line, { reactive: true, autoOpenAll: false });
     await h.ready;
     await h.edit(STORY, line);
     const roots = [...h.overlay.querySelectorAll<HTMLElement>(".card")];

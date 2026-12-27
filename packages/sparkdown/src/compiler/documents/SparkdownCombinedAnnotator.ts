@@ -3,9 +3,11 @@ import { ALTERNATOR_CANDIDATES } from "../syntax/alternators";
 import { eachNodeTouching, topLevelNodes } from "../syntax/cstTraversal";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { changedSpan } from "../syntax/treeEdits";
+import { changedHeaderEnds, type TreeAndText } from "../syntax/definitionHeaders";
+import { changedContinuationsEnd } from "./stylePictureProp";
 import { documentString } from "./documentString";
 import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
-import { ChangeDesc, ChangeSet, type ChangeSpec, Range, RangeSet, Text } from "@codemirror/state";
+import { ChangeDesc, ChangeSet, type ChangeSpec, RangeSet, Text } from "@codemirror/state";
 import { type SyntaxNode, Tree } from "@lezer/common";
 import { nextLuauToken } from "../typecheck/bridge/readLuauAst";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
@@ -22,27 +24,10 @@ import { LinkAnnotator } from "./annotators/LinkAnnotator";
 import { ReferenceAnnotator } from "./annotators/ReferenceAnnotator";
 import { SemanticAnnotator } from "./annotators/SemanticAnnotator";
 import { ValidationAnnotator } from "./annotators/ValidationAnnotator";
-import { SparkdownAnnotation } from "./SparkdownAnnotation";
+import { type EmittedAnnotations, recordSources } from "./AnnotationSource";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "./SparkdownAnnotator";
 
 type Writeable<T> = { -readonly [P in keyof T]: T[P] };
-
-let uncomparableCounter = 0;
-function annotationValueKey(value: SparkdownAnnotation<any>): string {
-  const type = value?.type;
-  if (type == null || typeof type !== "object") {
-    return `p:${String(type)}`;
-  }
-  try {
-    const key = JSON.stringify(type);
-    if (key !== undefined) {
-      return `o:${key}`;
-    }
-  } catch {
-  }
-  uncomparableCounter += 1;
-  return `!:${uncomparableCounter}`;
-}
 
 const DELIMITED_VALUE_NAMES = nodeNameSet([
   "LuauTable",
@@ -122,6 +107,8 @@ export type SparkdownAnnotationRanges = {
   >;
 };
 
+type EmittedByAnnotator = Record<keyof SparkdownAnnotators, EmittedAnnotations>;
+
 export type SparkdownAnnotations = {
   [K in keyof SparkdownAnnotators]: SparkdownAnnotators[K]["current"];
 };
@@ -143,6 +130,10 @@ export interface SparkdownAnnotators {
   lenses: LensAnnotator;
   semantics: SemanticAnnotator;
 }
+
+const READS_HEADER_PATH: readonly (keyof SparkdownAnnotators)[] = ["references"];
+
+const READS_HEADER_KIND: readonly (keyof SparkdownAnnotators)[] = ["colors", "semantics"];
 
 export interface SparkdownCombinedAnnotatorSnapshot {
   annotators: Map<string, SparkdownAnnotatorSnapshot>;
@@ -245,18 +236,19 @@ export class SparkdownCombinedAnnotator {
     to?: number,
     annotate?: Set<keyof SparkdownAnnotators>,
   ) {
-    const ranges: SparkdownAnnotationRanges = {
-      colors: [],
-      characters: [],
-      declarations: [],
-      compilations: [],
-      references: [],
-      validations: [],
-      implicits: [],
-      formatting: [],
-      links: [],
-      lenses: [],
-      semantics: [],
+    const none = (): EmittedAnnotations => ({ marks: [], sources: [] });
+    const emitted: EmittedByAnnotator = {
+      colors: none(),
+      characters: none(),
+      declarations: none(),
+      compilations: none(),
+      references: none(),
+      validations: none(),
+      implicits: none(),
+      formatting: none(),
+      links: none(),
+      lenses: none(),
+      semantics: none(),
     };
 
     const iteratingFrom = from ?? 0;
@@ -276,73 +268,25 @@ export class SparkdownCombinedAnnotator {
         if (validating) this._validationNodes++;
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
-            annotator.enter(
-              ranges[key as keyof SparkdownAnnotators]!,
-              nodeRef,
-              iteratingFrom,
-              iteratingTo,
-            );
+            const found = emitted[key as keyof SparkdownAnnotators];
+            const first = found.marks.length;
+            annotator.enter(found.marks, nodeRef, iteratingFrom, iteratingTo);
+            if (found.marks.length > first) recordSources(found, first, nodeRef, iteratingFrom);
           }
         }
       },
       (nodeRef) => {
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
-            annotator.leave(
-              ranges[key as keyof SparkdownAnnotators]!,
-              nodeRef,
-              iteratingFrom,
-              iteratingTo,
-            );
+            const found = emitted[key as keyof SparkdownAnnotators];
+            const first = found.marks.length;
+            annotator.leave(found.marks, nodeRef, iteratingFrom, iteratingTo);
+            if (found.marks.length > first) recordSources(found, first, nodeRef, iteratingFrom, true);
           }
         }
       },
     );
-    return ranges;
-  }
-
-  protected pruneRedundant<T extends SparkdownAnnotation<any>>(
-    add: Range<T>[],
-    current: RangeSet<T>,
-    windowFrom: number,
-    windowTo: number,
-    rederived: (from: number, to: number, value: T) => boolean,
-  ): Range<T>[] {
-    let redundant: Set<number> | undefined;
-    let prunedSoFar: Map<string, number> | undefined;
-    for (let i = 0; i < add.length; i++) {
-      const candidate = add[i]!;
-      if (candidate.to >= windowFrom && candidate.from <= windowTo) {
-        continue;
-      }
-      const valueKey = annotationValueKey(candidate.value);
-      let survivors = 0;
-      current.between(candidate.from, candidate.to, (from, to, value) => {
-        if (
-          from === candidate.from &&
-          to === candidate.to &&
-          annotationValueKey(value) === valueKey &&
-          !rederived(from, to, value)
-        ) {
-          survivors += 1;
-        }
-        return undefined;
-      });
-      if (survivors === 0) {
-        continue;
-      }
-      const key = `${candidate.from}:${candidate.to}:${valueKey}`;
-      prunedSoFar ??= new Map();
-      const alreadyPruned = prunedSoFar.get(key) ?? 0;
-      if (alreadyPruned < survivors) {
-        prunedSoFar.set(key, alreadyPruned + 1);
-        (redundant ??= new Set()).add(i);
-      }
-    }
-    if (!redundant) {
-      return add;
-    }
-    return add.filter((_, i) => !redundant!.has(i));
+    return emitted;
   }
 
   create(
@@ -380,9 +324,10 @@ export class SparkdownCombinedAnnotator {
     text: Text,
     editStart: number,
     windowTo: number | undefined,
+    headersTo: number | undefined,
   ): void {
     let changedFrom = editStart;
-    let changedTo = windowTo;
+    let changedTo = headersTo;
     for (const island of this.current.validations.changedCutIslands()) {
       changedFrom = Math.min(changedFrom, island.from);
       if (changedTo != null) changedTo = Math.max(changedTo, island.to);
@@ -394,10 +339,45 @@ export class SparkdownCombinedAnnotator {
         wide.from,
         wide.to,
         new Set<keyof SparkdownAnnotators>(["validations"]),
-        undefined,
-        wide.from > 0 ? text.lineAt(wide.from - 1).from : 0,
       );
     }
+  }
+
+  protected reannotateUnderHeaders(
+    before: TreeAndText | undefined,
+    after: TreeAndText,
+    from: number,
+    to: number | undefined,
+    annotate?: Set<keyof SparkdownAnnotators>,
+  ): number | undefined {
+    if (!before || to == null) return to;
+    const ends = changedHeaderEnds(before, after, from, to);
+    const referencesTo = Math.max(ends.path, changedContinuationsEnd(before, after, to));
+    this.reannotateBody(after.tree, to, referencesTo, READS_HEADER_PATH, annotate);
+    this.reannotateBody(after.tree, to, ends.kind, READS_HEADER_KIND, annotate);
+    return ends.kind;
+  }
+
+  protected reannotateBody(
+    tree: Tree,
+    from: number,
+    to: number,
+    readers: readonly (keyof SparkdownAnnotators)[],
+    annotate?: Set<keyof SparkdownAnnotators>,
+  ) {
+    const active = readers.filter((key) => !annotate || annotate.has(key));
+    if (to > from && active.length > 0) {
+      this.reannotate(tree, from, to, new Set(active));
+    }
+  }
+
+  protected annotatedText(annotate?: Set<keyof SparkdownAnnotators>): TreeAndText | undefined {
+    for (const [key, { tree, text }] of this._currentEntries) {
+      if ((!annotate || annotate.has(key as keyof SparkdownAnnotators)) && tree && text) {
+        return { tree, text };
+      }
+    }
+    return undefined;
   }
 
   update(
@@ -410,6 +390,7 @@ export class SparkdownCombinedAnnotator {
   ) {
     this._validationNodes = 0;
     const span = changedSpan(tree);
+    const before = this.annotatedText(annotate);
     for (const [key, annotator] of this._currentEntries) {
       if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
         annotator.update(tree, text, uri);
@@ -437,8 +418,9 @@ export class SparkdownCombinedAnnotator {
     }
     this.reannotate(tree, editStart, windowTo, annotate, changeDesc);
     this.current.compilations.settle();
+    const headersTo = this.reannotateUnderHeaders(before, { tree, text }, editStart, windowTo, annotate);
     if (!annotate || annotate.has("validations")) {
-      this.reannotateValidationWindow(tree, text, editStart, windowTo);
+      this.reannotateValidationWindow(tree, text, editStart, windowTo, headersTo);
     }
     if (runsCompilations) {
       this.relowerStaleCompilations(tree);
@@ -447,7 +429,7 @@ export class SparkdownCombinedAnnotator {
   }
 
   forget(key: keyof SparkdownAnnotators) {
-    this.current[key].current = RangeSet.empty;
+    this.current[key].clear();
     if (key === "compilations") {
       this.current.compilations.settle(true);
     }
@@ -467,11 +449,11 @@ export class SparkdownCombinedAnnotator {
       this._defineTypeNames.rebuild(tree, text);
       this.current.compilations.rebuilt = { from: 0, to: text.length };
     }
-    const ranges = this.annotate(tree, undefined, undefined, annotate);
+    const rebuilt = this.annotate(tree, undefined, undefined, annotate);
     if (lowers) {
       this.current.compilations.settle();
     }
-    this.replace(ranges, annotate);
+    this.replace(rebuilt, annotate);
     if (lowers) {
       this.current.compilations.markDocumentNamesChecked();
     }
@@ -480,7 +462,7 @@ export class SparkdownCombinedAnnotator {
   beginLowering(tree: Tree, text: Text, uri?: string) {
     const compilations = this.current.compilations;
     compilations.update(tree, text, uri);
-    compilations.current = RangeSet.empty;
+    compilations.clear();
     compilations.settle(true);
     this._defineTypeNames.rebuild(tree, text);
     compilations.markDocumentNamesChecked();
@@ -559,17 +541,13 @@ export class SparkdownCombinedAnnotator {
   }
 
   protected replace(
-    ranges: SparkdownAnnotationRanges,
+    emitted: EmittedByAnnotator,
     annotate?: Set<keyof SparkdownAnnotators>,
   ) {
-    for (const [key, add] of Object.entries(ranges)) {
+    for (const [key, annotator] of this._currentEntries) {
       if (!annotate || annotate.has(key as keyof SparkdownAnnotators)) {
-        const annotator = this.current[key as keyof SparkdownAnnotators];
-        if (annotator) {
-          annotator.current =
-            add.length > 0 ? RangeSet.of(add, true) : RangeSet.empty;
-          annotator.end();
-        }
+        annotator.replaceAll(emitted[key as keyof SparkdownAnnotators]);
+        annotator.end();
       }
     }
   }
@@ -689,36 +667,19 @@ export class SparkdownCombinedAnnotator {
     windowTo: number | undefined,
     annotate?: Set<keyof SparkdownAnnotators>,
     changes?: ChangeDesc,
-    walkFrom: number = windowFrom,
   ) {
-    const filterTo = windowTo ?? Infinity;
-    for (const [key, add] of Object.entries(
-      this.annotate(tree, walkFrom, windowTo, annotate),
-    )) {
-      if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
-        const annotator: SparkdownAnnotator<SparkdownAnnotation<any>> =
-          this.current[key as keyof SparkdownAnnotators];
-        if (annotator) {
-          if (changes) {
-            annotator.current = annotator.current.map(changes);
-          }
-          const rederived = (from: number, to: number, value: SparkdownAnnotation<any>) =>
-            annotator.rederived(from, to, value);
-          const kept = this.pruneRedundant(
-            add as any,
-            annotator.current,
-            windowFrom,
-            filterTo,
-            rederived,
-          );
-          annotator.current = annotator.current.update({
-            filter: (from, to, value) =>
-              (to < windowFrom || from > filterTo) && !rederived(from, to, value),
-            add: kept,
-            sort: true,
-          });
-          annotator.end();
+    const emitted = this.annotate(tree, windowFrom, windowTo, annotate);
+    for (const [key, annotator] of this._currentEntries) {
+      if (!annotate || annotate.has(key as keyof SparkdownAnnotators)) {
+        if (changes) {
+          annotator.mapThrough(changes);
         }
+        annotator.replaceEmittedWithin(
+          windowFrom,
+          windowTo ?? Infinity,
+          emitted[key as keyof SparkdownAnnotators],
+        );
+        annotator.end();
       }
     }
   }

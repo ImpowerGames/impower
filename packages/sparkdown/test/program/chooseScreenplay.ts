@@ -21,9 +21,11 @@ export function chooseScreenplay(scenes = 3): string {
     L.push(`      * Unlock door ${s}`);
     L.push("        The lock gives.");
     L.push("    end");
-    L.push(`    * if gold < 9 [Take a coin] and pocket it`);
-    L.push("      You take a coin.");
-    L.push("      & gold = gold + 1");
+    L.push("    if gold < 9 then");
+    L.push("      * [Take a coin] and pocket it");
+    L.push("        You take a coin.");
+    L.push("        & gold = gold + 1");
+    L.push("    end");
     L.push(`    + Knock # loud`);
     L.push("      Nobody answers.");
     L.push("      choose");
@@ -71,7 +73,7 @@ export const CHOOSE_INSERTS = [
   "\n    + Sticky one\n      Stuck.\n",
   "\n      Another body line.\n",
   "\n    Another clause line.\n",
-  "\n    * if gold > 1 [Pay] up\n",
+  "\n    if gold > 1 then\n      * [Pay] up\n    end\n",
   "\n    * ->\n",
   "{gold}",
   " # tag",

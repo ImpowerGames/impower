@@ -57,8 +57,8 @@ describe("the guide's `image` examples (#3062)", () => {
     );
   });
 
-  test("the box in Screens compiles", () => {
-    const screens = sparkdownBlocks(section(chapter("Layouts.md"), "A screen's own elements can hold a picture", "The screen's root element"));
+  test("the text box drawn as a picture compiles", () => {
+    const screens = sparkdownBlocks(section(chapter("Layouts.md"), "The shared elements can hold a picture", "## 6.4 Transitions"));
     expect(screens).toHaveLength(1);
     const program = compile(screens[0]!);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);

@@ -16,6 +16,7 @@ type Read = (from: number, to: number) => string;
 const BLOCK_NAMES = nodeNameSet([
   "LuauSparkleElementBlock",
   "LuauSparkleBraceBody",
+  "LuauSparkleSlotList",
   "LuauDefineBody",
   "LuauDefineBlock",
 ]);
@@ -120,6 +121,22 @@ function spacingAroundSeparator(
   }
 }
 
+function spacingAroundBar(
+  bar: SyntaxNode,
+  read: Read,
+  marks: BraceSpacingMark[],
+) {
+  const from = blankRunStart(bar.from, read);
+  if (!startsLine(bar.from, read) && read(from - 1, from) !== "{") {
+    marks.push({ type: "keyword_separator", from, to: bar.from });
+  }
+  const to = blankRunEnd(bar.to, read);
+  const after = read(to, to + 1);
+  if (!isLineBreak(after) && after !== "}") {
+    marks.push({ type: "keyword_separator", from: bar.to, to });
+  }
+}
+
 export function braceBodySpacing(
   node: SyntaxNode,
   read: Read,
@@ -135,6 +152,8 @@ export function braceBodySpacing(
     if (!isInsideBraceLine(node)) return marks;
     const close = closingBrace(node, read);
     if (close != null) innerSpacing(node.from, close, read, marks);
+  } else if (node.name === "LuauSparkleSlotListBar") {
+    spacingAroundBar(node, read, marks);
   } else if (node.name === "LuauStructBlockSeparator") {
     spacingAroundSeparator(node, read, marks);
   }

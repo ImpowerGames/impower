@@ -1,0 +1,23 @@
+layout menu {
+  panel {
+    slot { home | settings }
+  }
+}
+
+layout settings {
+  slot {
+    | audio -- the default
+    | controls
+  }
+}
+
+layout pause {
+  slot { | home | settings }
+}
+
+layout phone { slot { chat } }
+
+component card {
+  slot
+  slot footer
+}

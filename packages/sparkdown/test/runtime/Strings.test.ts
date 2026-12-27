@@ -23,7 +23,3 @@ describe("Strings (ported from inkjs)", () => {
     expect(ctx.story.ContinueMaximally()).toBe("same\ndifferent\n");
   });
 });
-
-describe.skip("Strings — closed by design (see docs/runtime/DIVERGENCES.md)", () => {
-  test("strings in choices (leading `{var}` is grammar-ambiguous with ChoiceConditional)", () => {});
-});

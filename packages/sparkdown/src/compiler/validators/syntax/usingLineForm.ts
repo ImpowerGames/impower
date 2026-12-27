@@ -1,12 +1,12 @@
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { usingLineMessage } from "../../syntax/directives";
 import { readSourceDirective } from "../../syntax/directives";
-import type { LocalSyntaxRule, Outcome } from "../contracts";
+import type { NodeRule, Outcome } from "../contracts";
 import { viewReader } from "../viewReader";
 
 export const USING_LINE_FORM_CODE = "using-line-form";
 
-export const USING_LINE_FORM: LocalSyntaxRule = {
+export const USING_LINE_FORM: NodeRule = {
   name: "usingLineForm",
   nodes: ["ImageCommand"],
   check(node) {

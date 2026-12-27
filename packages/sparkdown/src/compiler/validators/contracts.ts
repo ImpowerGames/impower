@@ -105,6 +105,10 @@ export interface LocalSyntaxRule {
   check(node: NodeView, script: ScriptFacts, place: ScriptPlace): Outcome[];
 }
 
+export interface NodeRule extends LocalSyntaxRule {
+  check(node: NodeView): Outcome[];
+}
+
 export interface LoweredFlow {
   name: string;
   from: number;

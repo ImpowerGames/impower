@@ -27,9 +27,9 @@ describe("a call of a name nothing declares, in story text", { timeout: LIMIT },
     expect(reported(text, programOf(compilerOf(text)))).toEqual(expected);
   });
 
-  test("is reported in a choice's condition, its text and its hidden text", async () => {
-    const text = scene("choose", "  * if nowhere() then Buy {nowhere()}", "    A.", "  * [Hidden {{nowhere}}] shown", "    B.", "end");
-    expect(await found(text)).toEqual([missing("2:9"), missing("2:29"), missing("4:16")]);
+  test("is reported in the condition around a choice, its text and its hidden text", async () => {
+    const text = scene("choose", "  if nowhere() then", "    * Buy {nowhere()}", "      A.", "  end", "  * [Hidden {{nowhere}}] shown", "    B.", "end");
+    expect(await found(text)).toEqual([unknown("2:7"), missing("3:13"), missing("6:16")]);
   });
 
   test("is reported in a divert's arguments and in an alternator's arms", async () => {
@@ -143,11 +143,11 @@ describe("an edit", { timeout: LIMIT }, () => {
 
 test("an edit above them moves the reports of an arm, a choice, a divert and a layout as a fresh compile places them", { timeout: LIMIT }, () => {
   const compiler = compilerOf(
-    scene("One.", "queue", "| & nowhere()", "| A {nowhere()}", "end", "choose", "  * if nowhere() then Buy {{nowhere}}", "    A.", "end", "-> other(nowhere())") +
+    scene("One.", "queue", "| & nowhere()", "| A {nowhere()}", "end", "choose", "  if nowhere() then", "    * Buy {{nowhere}}", "      A.", "  end", "end", "-> other(nowhere())") +
       lines("scene other(x)", "  {x}", "end", "layout shop {", '  text "{nowhere()}"', '  button "x" @click={ nowhere() }', "}"),
   );
   const before = reported(textOf(compiler), programOf(compiler));
-  expect(before).toEqual([missing("3:6"), missing("4:7"), missing("7:9"), missing("7:30"), missing("10:11"), missing("16:9"), missing("17:22")]);
+  expect(before).toEqual([missing("3:6"), missing("4:7"), missing("8:14"), missing("12:11"), missing("18:9"), missing("19:22")]);
   const document = compiler.documents.get(MAIN)!;
   const at = textOf(compiler).indexOf("One.");
   compiler.updateDocument({
