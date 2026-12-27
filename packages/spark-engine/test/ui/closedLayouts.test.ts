@@ -47,21 +47,30 @@ describe("ClosedLayouts", () => {
   });
 
   test("empties the elements of a layout that opens beside one that keeps the content", () => {
-    const { closed, did, catalog, showings } = closedLayoutsOf({ image: { portrait: picture("mia") } });
-    showings.record([close("phone")]);
+    const { closed, did, catalog, showings } = closedLayoutsOf({
+      text: { title: words("Mia") },
+      image: { portrait: picture("mia") },
+    });
+    showings.record([close("chat"), open("calls")]);
     closed.forget([[open("chat")]], false);
-    const [place] = catalog.contentPlaces("portrait", "all").get("layout:phone/chat")!;
-    expect(did).toEqual([["pictures", [], [place]]]);
+    const placeOf = (target: string) => catalog.contentPlaces(target, "all").get("layout:phone/chat")![0];
+    expect(did).toEqual([
+      ["layout open", [placeOf("title")]],
+      ["pictures", [], [placeOf("portrait")]],
+    ]);
   });
 
-  test("a text that a script wrote stays while its layout opens again in the same beat, and a line's text does not", () => {
-    const { closed, did } = closedLayoutsOf({
-      text: { title: words("written"), caption: words("said") },
-      writtenTexts: { title: true },
-    });
-    closed.forget([[close("phone"), open("chat")], [close("note"), open("note")]], false);
-    expect(did[0]![0]).toBe("layout close");
-    expect(did[0]![1]).toContain("caption");
+  test("a text that a script wrote ahead stays when its layout opens, and a line's text does not", () => {
+    const { closed, did, showings, store } = closedLayoutsOf({ text: { title: words("Mia") }, writtenTexts: { title: true } });
+    showings.record([close("chat")]);
+    closed.forget([[open("chat")]], false);
+    expect(did.splice(0)).toEqual([["pictures", [], []]]);
+    delete store.state.writtenTexts;
+    closed.forget([[open("chat")]], false);
+    expect(did).toEqual([
+      ["layout close", ["title"]],
+      ["pictures", [], []],
+    ]);
   });
 
   test("tells the open showings which layouts the beat reaches, also when it changes none", () => {
