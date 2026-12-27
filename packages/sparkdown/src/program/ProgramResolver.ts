@@ -1265,7 +1265,6 @@ export class ProgramResolver {
     const walk = (
       obj: ParsedObject,
       context: string,
-      reached: boolean,
       inFlow: boolean,
     ) => {
       let inner = context;
@@ -1326,35 +1325,30 @@ export class ProgramResolver {
         kinded("labels", obj.identifier.name, `label:${context}`);
         declared(obj, obj.identifier);
       }
-      if (reached) {
-        if (obj instanceof ConstantDeclaration) {
-          shape.consts.push(obj);
-        } else if (obj instanceof StructDefinition) {
-          shape.structs.push(obj);
-        } else if (obj.identifier?.name != null) {
-          if (obj instanceof Gather) {
-            shape.gathers.push(obj);
-          } else if (obj instanceof Choice) {
-            shape.choices.push(obj);
-          }
-        }
-        if (!inFlow) {
-          if (obj instanceof ReturnType) {
-            shape.ownReturn ??= obj;
-          } else if (obj instanceof MultiReturnType) {
-            shape.ownMultiReturn ??= obj;
-          }
+      if (obj instanceof ConstantDeclaration) {
+        shape.consts.push(obj);
+      } else if (obj instanceof StructDefinition) {
+        shape.structs.push(obj);
+      } else if (obj.identifier?.name != null) {
+        if (obj instanceof Gather) {
+          shape.gathers.push(obj);
+        } else if (obj instanceof Choice) {
+          shape.choices.push(obj);
         }
       }
-      const children = parsedChildren(obj);
-      const content = obj.content?.length ?? 0;
-      for (let i = 0; i < children.length; i += 1) {
-        const child = children[i]!;
-        walk(child, inner, reached && i < content, inFlow || child instanceof FlowBase);
+      if (!inFlow) {
+        if (obj instanceof ReturnType) {
+          shape.ownReturn ??= obj;
+        } else if (obj instanceof MultiReturnType) {
+          shape.ownMultiReturn ??= obj;
+        }
+      }
+      for (const child of parsedChildren(obj)) {
+        walk(child, inner, inFlow || child instanceof FlowBase);
       }
     };
     for (const member of unit.members) {
-      walk(member, unit.context, true, member instanceof FlowBase);
+      walk(member, unit.context, member instanceof FlowBase);
     }
 
     if (unit.kind === "flow") {
@@ -2187,10 +2181,15 @@ const unplacedUnder = (obj: ParsedObject, into: ParsedObject[] = []): ParsedObje
   return into;
 };
 
-const namedPointsOf = (weave: Weave): ParsedObject[] => [
-  ...weave.FindAll<Gather>(Gather)((w) => !(w.name === null || w.name === undefined)),
-  ...weave.FindAll<Choice>(Choice)((w) => !(w.name === null || w.name === undefined)),
-];
+const namedUnder = (obj: ParsedObject): ParsedObject[] =>
+  parsedChildren(obj).flatMap((child) =>
+    child.identifier?.name != null ? [child, ...namedUnder(child)] : namedUnder(child),
+  );
+
+const namedPointsOf = (weave: Weave): ParsedObject[] => {
+  const named = namedUnder(weave);
+  return [...named.filter((obj) => obj instanceof Gather), ...named.filter((obj) => obj instanceof Choice)];
+};
 
 const anchorOf = (unit: Unit): DebugMetadata | null => {
   if (unit.kind === "header") {
