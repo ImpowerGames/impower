@@ -63,7 +63,8 @@ describe("statements an edit swaps in the statement list", () => {
     const { program } = c.compile();
     expect(program.chunks).toBeDefined();
     const held = new Set(rootChunks(program.chunks!));
-    const again = untouchedChunks(c.compiler, offset, offset + insert.length, keysBefore).filter(
+    const end = lines.slice(0, 8).join("\n").length + 1;
+    const again = untouchedChunks(c.compiler, { offset, end, insert }, keysBefore).filter(
       (chunk) => held.has(chunk) && !before.has(chunk),
     );
     expect(again.length).toBe(0);
