@@ -80,6 +80,7 @@ export class FastTier {
     const isPrelude = uri === BUILTINS_PRELUDE_URI;
     const luauCache = this.documents.luauCacheFor(uri);
     return fastTierDiagnostics(uri, document, annotations.validations, {
+      tree,
       luauSyntax: isPrelude
         ? undefined
         : luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache),

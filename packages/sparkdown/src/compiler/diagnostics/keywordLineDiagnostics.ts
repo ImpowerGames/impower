@@ -1,3 +1,5 @@
+import type { Tree } from "@lezer/common";
+import { flowBlocksAt } from "../syntax/cstTraversal";
 import {
   DiagnosticSeverity,
   KEYWORD_LINE_CODE,
@@ -13,6 +15,12 @@ const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATI
 
 export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined): ReadonlySet<number> =>
   new Set((diagnostics ?? []).flatMap(({ code, range }) => (code === KEYWORD_LINE_CODE ? [range.start.line] : [])));
+
+export function isLineInFlow(offset: number, document: DiagnosticDocument, tree: Tree): boolean {
+  const line = document.lineAt(offset);
+  const character = document.getLineText(line).search(/\S/);
+  return flowBlocksAt(tree, document.offsetAt({ line, character })).length > 0;
+}
 
 function firstTokenAfter(line: number, document: DiagnosticDocument): Position | undefined {
   for (let next = line + 1; next < document.lineCount; next++) {

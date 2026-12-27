@@ -65,7 +65,7 @@ export class FastTierCopy {
         const lowering = lowered && loweringDiagnostics(uri, document, lowered);
         const lints = tree && scriptLintDiagnostics(uri, document, tree, defineReader, counter, luauCache);
         const luauSyntax = luau && tree ? luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache) : undefined;
-        fast = fastTierDiagnostics(uri, document, validations, { luauSyntax, rules, lowering, lints });
+        fast = fastTierDiagnostics(uri, document, validations, { tree, luauSyntax, rules, lowering, lints });
         if (tree) this._kept.set(tree, { validations, rules, compilations, luau, fast });
       }
       if (fast.diagnostics.length > 0) {

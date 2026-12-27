@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { findChildByName, findFrom, flowBlockHolding } from "../../syntax/cstTraversal";
+import { findChildByName, findFrom } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { startsStoryComment } from "../../syntax/storyBlocks";
 import type { SparkdownNodeName } from "../../types/documentTypes";
@@ -137,11 +137,7 @@ function beginsLine(at: number, read: ReadText): boolean {
 function isStoryCloser(keyword: SyntaxNodeLike): boolean {
   let closed = keyword.parent;
   while (closed && DELIMITER.test(closed.name)) closed = closed.parent;
-  if (!closed) return false;
-  if (STORY_CLOSERS.test(closed.name) || closed.name === "LuauStrayUntilStatement") return true;
-  if (closed.name !== "LuauFunctionDefinition") return false;
-  const holder = closed.parent?.name ?? "";
-  return holder === "SceneBlock_content" || holder === "BranchBlock_content" || /^LuauSparkdown(?!Explicit)\w*(?:Block|Loop|Clause|Lines)_content$/.test(holder);
+  return !!closed && (STORY_CLOSERS.test(closed.name) || closed.name === "LuauStrayUntilStatement");
 }
 
 const inFunction = (node: SyntaxNodeLike): boolean => {
@@ -273,7 +269,7 @@ function readsAsProse(header: Header, rest: string, text: string): boolean {
 
 function readText(node: SyntaxNodeLike, read: ReadText): KeywordLine | null {
   const word = TEXT_FIRST_WORD.exec(read(node.from, node.to));
-  if (!word || (node.from > 0 && !/[\r\n]/.test(read(node.from - 1, node.from))) || !flowBlockHolding(node)) return null;
+  if (!word || (node.from > 0 && !/[\r\n]/.test(read(node.from - 1, node.from)))) return null;
   const keyword = word[1]!;
   const from = node.from + word[0].length - keyword.length;
   const written = read(from, lineEndOf(from, read)).replace(TRAILING_COMMENT, "").trimEnd();
@@ -288,7 +284,7 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText): KeywordLi
   const holder = isCloser ? node : (findChildByName(node, `${node.name}_begin`) ?? node);
   const keyword = isCloser ? node : findFrom(holder, (inner) => HEADER_KEYWORDS.has(inner.name));
   if (!keyword || !beginsLine(keyword.from, read)) return null;
-  if (!flowBlockHolding(node) || inFunction(node) || (isCloser && !isStoryCloser(node))) return null;
+  if (inFunction(node) || (isCloser && !isStoryCloser(node))) return null;
   const name = read(keyword.from, keyword.to);
   const header = headerOf(node, keyword, name, read);
   if (!header) return null;

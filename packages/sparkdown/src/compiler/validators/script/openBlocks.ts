@@ -46,7 +46,7 @@ export const OPEN_BLOCKS: ScriptRule = {
         reportOpen();
       } else {
         const chain = openChain(node);
-        if (chain.length > 0 && !holdsMisreadLine(node)) open.push(...chain);
+        if (chain.length > 0 && (isOutsideFlows(node) || !holdsMisreadLine(node))) open.push(...chain);
       }
     }
     reportOpen();
