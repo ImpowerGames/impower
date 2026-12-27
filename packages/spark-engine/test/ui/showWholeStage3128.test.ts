@@ -39,16 +39,16 @@ define image.sky {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear {
     stroke
@@ -65,7 +65,7 @@ end
 `;
 
 const HELD = (props: string) => `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.ada {
@@ -80,19 +80,19 @@ define image.second_picture {
   src = "https://example.com/second.png"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     illustration { image }
     backdrop { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | phone }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout phone in textbox {
+layout phone {
   thread {
     stream ${props} {
       template.dialogue.bubble #variant=receive { text }
@@ -375,7 +375,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
   }
 
   test("a click sends a held show to the holder a style left alone and not to the one it hovered", async () => {
-    const h = createHarness(HOLDERS(true).replace("store extra = false", "store extra = true").replace("slot\n  }\n}", "slot\n  }\n}\n\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}"), 0, {
+    const h = createHarness(HOLDERS(true).replace("store extra = false", "store extra = true").replace("exchange }\n  }\n}", "exchange }\n  }\n}\n\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}"), 0, {
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
@@ -623,17 +623,17 @@ define image.new_picture {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     picture { image }
-${holders ? "    picture { image }\n" : ""}    slot
+${holders ? "    picture { image }\n" : ""}    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 ${holders ? "\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}\n" : ""}
@@ -664,20 +664,20 @@ define image.hovered {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     picture { image }
     if extra then
       picture { image }
     end
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
@@ -706,18 +706,18 @@ define image.new_picture {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     picture { image }
     picture { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
@@ -749,14 +749,14 @@ define image.first_picture {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
-  frame { slot }
+replace layout textbox {
+  frame { slot { dialogue | action | title | heading | transitional | exchange } }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
   cast {
     template.actor {
@@ -799,14 +799,14 @@ define image.portrait_asset {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
-  frame { slot }
+replace layout textbox {
+  frame { slot { dialogue | action | title | heading | transitional | exchange } }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
   cast { template.actor { portrait { image } } }
 }
@@ -827,17 +827,17 @@ define image.landscape {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     picture { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
   cast { template.actor { dialogue { text } } }
 }

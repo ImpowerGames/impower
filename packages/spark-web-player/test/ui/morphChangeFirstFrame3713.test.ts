@@ -149,21 +149,21 @@ describe("a change morph shows the right box style on its first frame (#3713)", 
   name = "HERO"
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box #clear {
       image
     }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 

@@ -89,12 +89,15 @@ describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
 
     const bareColon = stripAnsi(
       dumpTree(
-        "scene s\n  (Score: 42)\n  Alice (Score: 42)\n  ((sighs) note: leave)\n  ((Score: 42) total)\n  Alice (`a)` b: c)\n  (a (b (c)): d)\n  (a\\) b: c)\n  (`a: b`)\n  Alice (`a: b`)\n  She says (`a: b`).\n  Alice (`foo: bar` baz)\n  Alice (foo `a: b` bar)\n  Alice (``a: b``)\n  Alice (```a: b```)\n  Alice (`a\\: b c: d`)\n  Alice (`a\\: b` c: d)\n  Alice (``a\\: b`` c: d)\n  Alice (```a\\: b``` c: d)\n  Alice (`a\\: ` b: c)\nend\n",
+        "scene s\n  (Score: 42)\n  Alice (Score: 42)\n  ((sighs) note: leave)\n  ((Score: 42) total)\n  (a (b (c)): d)\n  (a\\) b: c)\n  (`a: b`)\n  Alice (`a: b`)\n  She says (`a: b`).\n  Alice (`foo: bar` baz)\n  Alice (foo `a: b` bar)\n  Alice (``a: b``)\n  Alice (```a: b```)\n  Alice (`a\\: b c: d`)\n  Alice (`a\\: b` c: d)\n  Alice (``a\\: b`` c: d)\n  Alice (```a\\: b``` c: d)\n  Alice (`a\\: ` b: c)\nend\n",
       ),
     );
     expect(bareColon).not.toContain("InlineDialogue");
     expect(bareColon).not.toContain("BlockDialogue");
-    expect(bareColon.match(/\bTextDirective \[/g)).toHaveLength(19);
+    expect(bareColon.match(/\bTextDirective \[/g)).toHaveLength(18);
+
+    const bracketClosedInBackticks = stripAnsi(dumpTree("scene s\n  Alice (`a)` b: c)\nend\n"));
+    expect(bracketClosedInBackticks).toContain("InlineDialogue");
 
     const escapedColonInBacktickCue = stripAnsi(
       dumpTree("scene s\n  Alice (`a\\: b`): hi\nend\n"),
@@ -125,7 +128,7 @@ describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
   name = "MC"
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakerinfo {
     speakername #clear { text }
     speakerparen #clear { text }
@@ -200,14 +203,9 @@ end
     const textDirRe = new RegExp(grammar.repository.TextDirective.match, "muy");
 
     const bareDirectiveInputs: readonly (readonly [string, string])[] = [
-      ["(outer (`)`): hi)", "(outer (`)`): hi)"],
-      ["Alice (outer (`)`): hi)", "(outer (`)`): hi)"],
-      ["(outer (``)``): hi)", "(outer (``)``): hi)"],
-      ["(outer (```)```): hi)", "(outer (```)```): hi)"],
       ["(a (`(`) b: c)", "(a (`(`) b: c)"],
       ["Alice (a: (`(`)): hi", "(a: (`(`))"],
       ["(a: (`(`)): hi", "(a: (`(`))"],
-      ["(outer (`)`): hi):", "(outer (`)`): hi)"],
       ["Alice (a: /* ( */ b): hi", "(a: /* ( */ b)"],
       ["(a: /* ( */ b): hi", "(a: /* ( */ b)"],
       ["Alice (a: (/* ( */)): hi", "(a: (/* ( */))"],
@@ -228,16 +226,27 @@ end
       expect(textDirRe.exec(input)?.[0], `TextDirective.match on ${input}`).toBe(expectedDirective);
     }
 
-    inlineRe.lastIndex = 0;
-    expect(inlineRe.exec("((outer (`)`): hi))")?.[0]).toBe("((outer (`)`): ");
-    inlineRe.lastIndex = 0;
-    expect(inlineRe.exec('((a: {x="("})): hi')?.[0]).toBe("((a: ");
+    const cueInputs: readonly (readonly [string, string])[] = [
+      ["(outer (`)`): hi)", "(outer (`)`): "],
+      ["Alice (outer (`)`): hi)", "Alice (outer (`)`): "],
+      ["(outer (``)``): hi)", "(outer (``)``): "],
+      ["(outer (```)```): hi)", "(outer (```)```): "],
+      ["(outer (`)`): hi):", "(outer (`)`): "],
+    ];
+    for (const [input, expectedCue] of cueInputs) {
+      inlineRe.lastIndex = 0;
+      expect(inlineRe.exec(input)?.[0], `InlineDialogue.begin on ${input}`).toBe(expectedCue);
+    }
+
+    for (const input of ["((outer (`)`): hi))", '((a: {x="("})): hi']) {
+      inlineRe.lastIndex = 0;
+      expect(inlineRe.exec(input), `InlineDialogue.begin on ${input}`).toBeNull();
+    }
 
     const tree = stripAnsi(
       dumpTree(
         [
           "scene s",
-          "  (outer (`)`): hi)",
           "  Alice (a: /* ( */ b): hi",
           '  Alice (a: {x="("}): hi',
           "  (a (b (c (d (e)))) : hi)",

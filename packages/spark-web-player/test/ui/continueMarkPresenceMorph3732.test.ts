@@ -15,7 +15,7 @@ end
 `;
 
 const ARROW_STORY = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define typewriter.action {
@@ -26,14 +26,14 @@ define image.ui_arrow {
   src = "https://example.com/arrow.svg"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { image }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

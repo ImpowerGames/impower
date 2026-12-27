@@ -22,14 +22,18 @@ const check = (define: string) => {
 };
 
 describe("the script's problems and the synth inspector agree on an invalid synth field", () => {
-  it.each([
-    ["envelope = { points = { { time = 0.046, lelevel = 0.91 } } }", "envelope.points[1].level expects a finite number."],
-    ['shape = "sinse"', "shape has an unsupported oscillator shape 'sinse'."],
-    ['arpeggio = { on = true, direction = "dwon", steps = { { tone = 0 }, { tone = 12 } } }', "Arpeggio direction must be"],
-  ])("%s", (field, expected) => {
+  it.each<[string, string, string[]]>([
+    [
+      "envelope = { points = { { time = 0.046, lelevel = 0.91 } } }",
+      "envelope.points[1].level expects a finite number.",
+      ["Cannot add property `lelevel` to synth `coin`. Did you mean `level`? To add it on purpose, write it in a block instead of a table: `envelope { points { { declare lelevel = … } } }`."],
+    ],
+    ['shape = "sinse"', "shape has an unsupported oscillator shape 'sinse'.", []],
+    ['arpeggio = { on = true, direction = "dwon", steps = { { tone = 0 }, { tone = 12 } } }', "Arpeggio direction must be", []],
+  ])("%s", (field, expected, unknownKeys) => {
     const { problems, inspector } = check(`define synth.coin {\n  ${field}\n}\n`);
     expect(inspector).toContain(expected);
-    expect(problems).toEqual([inspector]);
+    expect(problems).toEqual([...unknownKeys, inspector]);
   });
 
   it("a valid synth shows neither", () => {

@@ -124,7 +124,7 @@ async function advanceBeat(
 describe("a box a style draws morphs when a line trades layouts (#3746)", () => {
   test("typed words wait for the box's morph, which starts beside the old layout's departure", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define typewriter.led {
@@ -139,18 +139,18 @@ define morph.box_screen_on {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | led }
   }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
-layout led in textbox {
+layout led {
   led #clear { text }
 }
 
@@ -226,7 +226,7 @@ end
 
   test("typed words wait for the box's morph when the box plays no layout transition", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define typewriter.led {
@@ -241,18 +241,18 @@ define morph.box_screen_on {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | led }
   }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
-layout led in textbox {
+layout led {
   led #clear { text }
 }
 
@@ -317,7 +317,7 @@ end
 
   test("a layout whose words show all at once arrives beside the box's morph and the old layout's departure", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define typewriter.display {
@@ -332,18 +332,18 @@ define morph.box_screen_on {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | display }
   }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
-layout display in textbox {
+layout display {
   display #clear { text }
 }
 
@@ -426,7 +426,7 @@ end
 
   test("a style that follows the speaker and the layout asks for its picture once", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.BUNNY {
@@ -445,18 +445,18 @@ define morph.box_screen_on {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

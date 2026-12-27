@@ -8,7 +8,7 @@ const SOURCE = `define character.HERO {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 layout hud {

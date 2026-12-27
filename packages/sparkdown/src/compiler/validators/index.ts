@@ -8,6 +8,7 @@ export {
   knownDefinitionProperties,
   knownProperty,
   suggestedProperty,
+  takesNewKeys,
   type KnownDefinitionProperties,
   type KnownProperty,
   type PropertyOwner,

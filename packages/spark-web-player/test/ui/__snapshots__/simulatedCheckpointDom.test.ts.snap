@@ -800,9 +800,6 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screentextbox {
-  z-index: -1;
-}
 spark-web-player #game .layoutdialogue {
   position: static;
 }
@@ -3761,7 +3758,7 @@ The line being previewed.",
                   "tag": "div",
                 },
               ],
-              "class": "screentextbox",
+              "class": "layouttextbox",
               "tag": "div",
             },
             {

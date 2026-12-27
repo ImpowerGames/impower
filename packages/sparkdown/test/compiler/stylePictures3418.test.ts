@@ -10,16 +10,16 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
 <g data-name="header.on"><path data-name="wedge" d="M0,0 L10,0 L5,5Z"/></g>
 </svg>`;
 
-const SCREEN = `screen textbox {
+const BOXED = `replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action }
   }
 }
 `;
 
 function stylesOf(written: string): Record<string, unknown> {
-  const text = `${SCREEN}
+  const text = `${BOXED}
 ${written}
 scene start
   Hello.

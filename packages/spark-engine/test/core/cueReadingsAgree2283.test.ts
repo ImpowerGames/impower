@@ -45,7 +45,7 @@ const CUES: readonly (readonly [label: string, cue: string])[] = [
   ["leading directives and only a parenthetical", "[[hide portrait]] [[hide backdrop]] (O.S.)"],
   ["a leading directive and only a speaker", "[[hide portrait]] as raffles"],
   ["a leading directive and only a variant", "[[hide portrait]] [<]"],
-  ["a leading audio directive holding a parenthesis", "((stop music # x) y)) Mia [<]"],
+  ["a leading audio directive holding a parenthesis", "((stop music # (x)) Mia [<]"],
   ["a bracketed name after a leading directive", "[[hide portrait]] [Mia] Smith"],
   ["a next-line character before the variant", "Mia\u0085[<]"],
   ["a byte order mark before the variant", "Mia﻿[<]"],

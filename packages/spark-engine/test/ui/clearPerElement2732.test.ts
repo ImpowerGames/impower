@@ -59,7 +59,11 @@ const outsideBanner = (id: string) => !id.includes("-banner-");
 
 describe("#clear empties the element it is written on, not others of its name (I-2732)", () => {
   const BANNER = `
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     title #clear { text }
     action #clear { text }
@@ -97,7 +101,11 @@ end
   });
 
   const PICTURE = `
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox { portrait #clear { image } }
 }
 
@@ -134,7 +142,11 @@ end
 
   test("two #clear elements of one name in two layouts both empty at the next line, and a restore puts back neither", async () => {
     const { h, ui, beats } = await play(`
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     title #clear { text }
     action #clear { text }
@@ -161,7 +173,11 @@ end
   });
 
   const ONE_LAYOUT = `
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     title #clear { text }
     caption { title { text } }
@@ -213,7 +229,11 @@ end
     ["the unmarked one first", "title { text }\n    title #clear { text }", 1],
   ])("two sibling titles, %s: only the marked one empties at the next line", async (_, children, markedAt) => {
     const { h, ui, beats } = await play(`
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     action #clear { text }
     ${children}
@@ -265,7 +285,11 @@ component banner {
   frame { slot }
 }
 
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     action #clear { text }
     banner() { title #clear { text } }
@@ -286,7 +310,11 @@ component banner {
   frame { ${tag} { ${leaf} } }
 }
 
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     ${tag} #clear { ${leaf} }
     action #clear { text }
@@ -318,7 +346,11 @@ end
 
   test("a #clear on an input widget empties its text at the next line", async () => {
     const { h, ui, beats } = await play(`
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     checkbox.title #clear "Heading"
     action #clear { text }
@@ -337,7 +369,11 @@ ${SCENE}`);
     const { h, ui, beats } = await play(`
 store items = {1, 2}
 
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     action #clear { text }
     for n in items do
@@ -353,7 +389,11 @@ ${SCENE}`);
 
   test("an edited program's #clear marks replace the first program's", async () => {
     const layout = (mark: string) => `
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     action #clear { text }
     title${mark} { text }

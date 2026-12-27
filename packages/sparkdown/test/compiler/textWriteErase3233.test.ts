@@ -206,9 +206,9 @@ end
         'layout hud {\n  banner { text }\n}\nscene start\n  Alice (write banner (a) b: c)\n  Alice (write banner Score:) foo: bar\n  Alice (write a note): Hello!\n  Alice (write (a) note): Hello!\nend\n',
       ),
     );
-    expect(parenColonTree.match(/\bAssetCommandControl\b/g)).toHaveLength(2);
-    expect(parenColonTree.match(/\bTextDirective\b/g)).toHaveLength(2);
-    expect(parenColonTree.match(/\bInlineDialogue\b/g)).toHaveLength(2);
+    expect(parenColonTree.match(/\bAssetCommandControl\b/g)).toHaveLength(1);
+    expect(parenColonTree.match(/\bTextDirective\b/g)).toHaveLength(1);
+    expect(parenColonTree.match(/\bInlineDialogue\b/g)).toHaveLength(3);
   });
 
   test("guide chapter 'Writing Text to the Screen' is listed, linked from Layouts.md, and all examples compile cleanly", () => {

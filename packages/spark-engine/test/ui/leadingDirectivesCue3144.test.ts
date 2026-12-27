@@ -16,7 +16,7 @@ async function finishLine(h: Harness) {
 }
 
 const STORY = (line: string) => `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.ada {
@@ -27,15 +27,15 @@ define image.picture {
   src = "https://example.com/picture.png"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     illustration { image }
     backdrop { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
   dialogue.angry #clear { text }
