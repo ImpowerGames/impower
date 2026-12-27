@@ -498,3 +498,6 @@ export const animationsEnd = (animations: readonly Animation[]): number =>
       (animation) => (getTimeValue(animation.timing?.delay) ?? 0) + (getTimeValue(animation.timing?.duration) ?? 0),
     ),
   );
+
+export const timedPicture = (context: AnimationContext | undefined, e: ImageInstruction): boolean =>
+  Boolean(e.with?.length || e.after || e.over) || pictureLineEnd(context, e) > 0;
