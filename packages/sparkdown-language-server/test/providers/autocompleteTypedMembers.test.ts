@@ -2,6 +2,9 @@ import { describe, expect } from "vitest";
 import { upstreamCase } from "./completionHarness";
 import { inBothPlaces } from "./typedCompletionHarness";
 
+const LUAU_STRING_METHODS = ["byte", "char", "find", "format", "gmatch", "gsub", "len", "lower", "match", "pack", "packsize", "rep", "reverse", "split", "sub", "unpack", "upper"];
+const SPARKDOWN_STRING_METHODS = ["at", "contains", "endswith", "padend", "padstart", "startswith", "trim", "trimend", "trimstart"];
+
 describe("autocomplete · members read from types", () => {
   upstreamCase("table_union", "a union offers the fields every option has", async () => {
     await inBothPlaces(
@@ -45,7 +48,7 @@ describe("autocomplete · members read from types", () => {
       async (at) => {
         const list = await at("1");
         expect(list.context).toBe("property");
-        expect(list.labels).toHaveLength(17);
+        expect([...list.labels].sort()).toEqual([...LUAU_STRING_METHODS, ...SPARKDOWN_STRING_METHODS].sort());
       },
     );
   });
