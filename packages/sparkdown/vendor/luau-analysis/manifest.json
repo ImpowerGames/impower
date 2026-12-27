@@ -5,20 +5,20 @@
   "compilerVersion": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)\r\nCopyright (C) 2025 the Emscripten authors (see AUTHORS.txt)\r\nThis is free and open source software under the MIT license.\r\nThere is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "nativeSha256": {
     "bridge.cpp": "e7a42f76ef5734289d6fbe35e39c1c88cd2baa6602dc64cb9a398d1b1d1fdf1c",
-    "completions.cpp": "256bfe46ee50590c689f98f860f94cae871299f47152bf5c8936d4e8f6511f29",
-    "definition-types.cpp": "8367b4cbd847b8b38a3e0870b91e1343c9148a26d34e15f3665b97ac6eec6aef",
+    "completions.cpp": "f5b40886c6fea631b0130922d96261ceb00243b8cbfe870ddf047a6ba20d9051",
+    "definition-types.cpp": "129a426edbef266e2476c3fc981e877ca6211a32d84edb323759c06d612b21ab",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "453d2d3eaf5ea96163c47b37e90226bdf1a1bd1152a06f54c52428ce25b3f74b",
     "sparkdown-types.cpp": "400f9a60aa8217e968ff583ecc1bc6db430309ef4879dd40993ba8a6e5f2cc85",
-    "unit-ast.cpp": "8d739a4a4511a886b94634601b952dd8367470b7e2790917da7e2271cb88b9ba",
+    "unit-ast.cpp": "9d8c5321cc9cf64d8def191755b9fdbc47bc293473bf6e33c3ef1a53e7c53311",
     "unit-exports.cpp": "0b98ad10210f1a6b66242409df0eb8fe1c4f8d59fa67cee4ccf129f989b02cfb",
     "units.cpp": "f5bfc7b6e630fd5b5ced1b1483de530af033bc125e0a2f5a2cd2a7137615b773",
     "completions.h": "298f90257d7889b5ed457253a677600a4396f7de94543be9e0b29e00b7558c7c",
-    "definition-types.h": "fed9e27c75d003240158ea12886b810daa03497e030f42bd3f1cfad29952d98a",
+    "definition-types.h": "cf5533e6c61b3fbcf536464b62806f30718b45ee000845995ae47d97a1e9d0f5",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
     "global-reads.h": "da96829c8666557f2e79ff63012c12e21295f5937c10d1abdd34b09f27568fb7",
     "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
-    "unit-ast.h": "a6d4d61eab25295dd151ba2e02f94aa683417825e018c1f22af3cfb55c886ff0",
+    "unit-ast.h": "8d4f6a241f447ff2336aec94dc0e763bfcd57852575356819d585f6255ed23fd",
     "unit-exports.h": "e5779abefdabe3e6c84ee2551e7c911822214aa03558fec7f816fef2e3c4f8a7",
     "units.h": "7f2804d69d6ae80f11eab361f3ffc5ffbbe08f2051b8e5cb3a36c8ed666d4c59",
     "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb",
@@ -60,8 +60,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "7c93b843d6cd3cc52d48961d4b281b7a72a61b244878a3f2ce00ec827f24a620",
-      "bytes": 3535631
+      "sha256": "36518a4342fb037e7c2f771f66497b2435983d16c0563ade1e87719c5dbd3859",
+      "bytes": 3540414
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",
