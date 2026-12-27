@@ -24,13 +24,13 @@ override typewriter.dialogue {
   ${typewriter}
 }
 
-screen page {
+layout page {
   margin {
-    slot
+    slot { main }
   }
 }
 
-layout main in page {
+layout main {
   portrait { image }
   box {
     speakername #clear { text }
@@ -158,7 +158,7 @@ describe("what a line's text waits for (I-3801)", () => {
   });
 
   test("a name that shows all at once waits for nothing after a text the line types first", async () => {
-    const source = SOURCE({ typewriter: "letter_pause = 0.02", lines: "[[open main]] SAM: One.\n(write note Open.) SAM: Two." })
+    const source = SOURCE({ typewriter: "letter_pause = 0.02", lines: "[[open page to main]] SAM: One.\n(write note Open.) SAM: Two." })
       .replace("  box {", "  note { text }\n  box {")
       .replace("define style.box", "define typewriter.note {\n  letter_pause = 0.02\n}\n\ndefine style.box");
     const story = await started(source);
@@ -290,7 +290,7 @@ describe("a line whose words start after its box has settled (I-3801)", () => {
 
   const play = async (beat: Record<string, unknown>, wait: number) => {
     const story = await ready(SOURCE({ lines: "SAM: Hello there." }));
-    story.h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "main" }] as any, true);
+    story.h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "page", to: ["main"] }] as any, true);
     await flushMicrotasks(20);
     story.h.reset();
     const line = new Coordinator(story.h.game, structuredClone(beat) as any);
@@ -855,13 +855,13 @@ define image.HERO {
   src = "https://example.com/hero.png"
 }
 
-screen page {
+layout page {
   margin {
-    slot
+    slot { main }
   }
 }
 
-layout main in page {
+layout main {
   portrait { image }
   box {
     dialogue #clear { text }
@@ -1034,7 +1034,7 @@ end
 
 describe("two texts of one line in boxes of their own (I-3801)", () => {
   test("each keeps the start the page gave it, where one is written again part-way through", async () => {
-    const source = SOURCE({ typewriter: "letter_pause = 0.02", lines: "[[open main]] SAM: One.\n(write note Opening.) SAM: Two. (write note Closing.)" })
+    const source = SOURCE({ typewriter: "letter_pause = 0.02", lines: "[[open page to main]] SAM: One.\n(write note Opening.) SAM: Two. (write note Closing.)" })
       .replace("  box {", "  panel { note { text } }\n  box {")
       .replace("define style.box", `define typewriter.note {
   letter_pause = 0.02
@@ -1084,13 +1084,13 @@ define style.sheet {
   transition = "layout 300ms"
 }
 
-screen page {
+layout page {
   margin {
-    slot
+    slot { phone }
   }
 }
 
-layout phone in page {
+layout phone {
   handset { slot { talk } }
 }
 
@@ -1120,26 +1120,26 @@ end
   const roots = (h: UIHarness) => {
     const mounted = (h.game.module.ui as any)._mountedLayouts;
     return {
-      page: mounted.frame("page")?.element.id as string | undefined,
+      page: mounted.get("page")?.element.id as string | undefined,
       showing: (key: string) => mounted.get(key)?.element.id as string | undefined,
     };
   };
 
-  test("is its layout's when it is shown in no screen", async () => {
+  test("is its layout's when no other holds it", async () => {
     const { h } = await started(story("[[open plain]] Hello there."));
     const [text] = asked(h);
     expect(text?.until).toEqual([roots(h).showing("plain")]);
   });
 
-  test("is the screen's for a layout inside another", async () => {
-    const { h } = await started(story("[[open phone to talk]] SAM: Hello there."));
+  test("is the outermost layout's for a layout inside others", async () => {
+    const { h } = await started(story("[[open page to phone to talk]] SAM: Hello there."));
     const [text] = asked(h);
     expect(roots(h).page).toBeDefined();
     expect(text?.until).toEqual([roots(h).page]);
   });
 
   test("is that of each copy where one layout is shown in two places", async () => {
-    const { h } = await started(story("[[open phone to talk]] [[open tablet to talk]] SAM: Hello there."));
+    const { h } = await started(story("[[open page to phone to talk]] [[open tablet to talk]] SAM: Hello there."));
     const texts = asked(h);
     const { page, showing } = roots(h);
     expect(showing("tablet")).toBeDefined();

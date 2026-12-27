@@ -8,7 +8,7 @@ import { enclosingDefineHeader } from "./defineFieldPath";
 
 const fieldDocumentation = [
   `**\`${START_AFTER}\`** · typewriter field`,
-  "What a text waits for before it starts. Its box is every element that holds it, up to and including the screen its layout is shown in.",
+  "What a text waits for before it starts. Its box is every element that holds it, up to and including its outermost layout.",
   Object.entries(START_AFTER_VALUES)
     .map(([value, meaning]) => `- \`"${value}"\`: ${meaning}`)
     .join("\n"),

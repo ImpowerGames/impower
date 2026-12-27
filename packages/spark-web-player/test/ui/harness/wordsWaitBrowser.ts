@@ -23,11 +23,11 @@ export interface Look {
   layouts?: string;
 }
 
-export const LAYOUTS = `screen page {
-  margin { slot }
+export const LAYOUTS = `layout page {
+  margin { slot { main } }
 }
 
-layout main in page {
+layout main {
   portrait #clear { image }
   box {
     speakername #clear { text }

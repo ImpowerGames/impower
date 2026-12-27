@@ -23,11 +23,11 @@ import type { Fault, Followed, Place } from "./harness/wordsWaitPage";
 openWordsPage();
 
 describe("in Chromium, whose box a line's words wait for (I-3801)", () => {
-  const BESIDE = `screen page {
-  margin { slot }
+  const BESIDE = `layout page {
+  margin { slot { main } }
 }
 
-layout main in page {
+layout main {
   portrait #clear { image }
   box {
     speakername #clear { text }
