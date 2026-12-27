@@ -8,8 +8,7 @@ sparkdown [0..40]
      │   ├─ LuauFunctionDefinition_begin_c5 [0..8]
      │   │   └─ LuauFunctionKeyword [0..8]: "function"
      │   └─ LuauFunctionDefinition_begin_c6 [8..9]
-     │       └─ LuauFunctionDefinition_begin_c6 [8..9]
-     │           └─ OptionalWhitespace [8..9]: " "
+     │       └─ OptionalWhitespace [8..9]: " "
      ├─ LuauFunctionDefinition_content [9..37]
      │   ├─ LuauFunctionDeclarationName [9..14]
      │   │   ├─ LuauFunctionDeclarationName_c1 [9..14]
@@ -66,8 +65,7 @@ sparkdown [0..40]
      │       │       │   ├─ LuauConditionalAlternatorLineStart_begin_c2 [28..33]
      │       │       │   │   └─ LuauControlKeyword [28..33]: "match"
      │       │       │   └─ LuauConditionalAlternatorLineStart_begin_c3 33
-     │       │       │       └─ LuauConditionalAlternatorLineStart_begin_c3 33
-     │       │       │           └─ OptionalWhitespace 33
+     │       │       │       └─ OptionalWhitespace 33
      │       │       ├─ LuauConditionalAlternatorLineStart_content [33..37]
      │       │       │   └─ LuauAlternatorLineStartHead [33..37]
      │       │       │       ├─ LuauAlternatorLineStartHead_begin 33
@@ -101,8 +99,7 @@ sparkdown [0..40]
      │       └─ LuauFunctionBody_end 37
      └─ LuauFunctionDefinition_end [37..40]
          ├─ LuauFunctionDefinition_end_c1 37
-         │   └─ LuauFunctionDefinition_end_c1 37
-         │       └─ OptionalWhitespace 37
+         │   └─ OptionalWhitespace 37
          ├─ LuauFunctionDefinition_end_c2 [37..40]
          │   └─ LuauEndKeyword [37..40]: "end"
          ├─ LuauFunctionDefinition_end_c3 40

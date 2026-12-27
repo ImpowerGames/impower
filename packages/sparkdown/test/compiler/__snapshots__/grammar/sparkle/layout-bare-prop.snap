@@ -6,8 +6,7 @@ sparkdown [0..128]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..127]
  │   │   ├─ LuauLayoutNameAndInheritance [7..12]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..11]

@@ -6,8 +6,7 @@ sparkdown [0..147]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..146]
  │   │   ├─ LuauLayoutNameAndInheritance [7..11]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..10]
@@ -131,8 +130,7 @@ sparkdown [0..147]
  │   │       │   │   │       │   │   │               │       │   │   │               └─ LuauVariableName [72..77]: "score"
  │   │       │   │   │       │   │   │               │       │   │   └─ LuauAccessPath_end [77..78]
  │   │       │   │   │       │   │   │               │       │   │       └─ LuauAccessPath_end_c1 [77..78]
- │   │       │   │   │       │   │   │               │       │   │           └─ LuauAccessPath_end_c1 [77..78]
- │   │       │   │   │       │   │   │               │       │   │               └─ OptionalWhitespace [77..78]: " "
+ │   │       │   │   │       │   │   │               │       │   │           └─ OptionalWhitespace [77..78]: " "
  │   │       │   │   │       │   │   │               │       │   └─ LuauArithmeticOperation [78..85]
  │   │       │   │   │       │   │   │               │       │       ├─ LuauArithmeticOperation_begin 78
  │   │       │   │   │       │   │   │               │       │       │   └─ LuauArithmeticOperation_begin_c1 78
@@ -143,8 +141,7 @@ sparkdown [0..147]
  │   │       │   │   │       │   │   │               │       │       │   │   │   │   └─ OptionalWhitespace 78
  │   │       │   │   │       │   │   │               │       │       │   │   │   ├─ LuauArithmeticOperator_begin_c2 [78..79]: "+"
  │   │       │   │   │       │   │   │               │       │       │   │   │   └─ LuauArithmeticOperator_begin_c3 [79..80]
- │   │       │   │   │       │   │   │               │       │       │   │   │       └─ LuauArithmeticOperator_begin_c3 [79..80]
- │   │       │   │   │       │   │   │               │       │       │   │   │           └─ OptionalWhitespace [79..80]: " "
+ │   │       │   │   │       │   │   │               │       │       │   │   │       └─ OptionalWhitespace [79..80]: " "
  │   │       │   │   │       │   │   │               │       │       │   │   └─ LuauArithmeticOperator_end 80
  │   │       │   │   │       │   │   │               │       │       │   └─ LuauAccessPath [80..85]
  │   │       │   │   │       │   │   │               │       │       │       ├─ LuauAccessPath_begin 80

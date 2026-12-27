@@ -6,8 +6,7 @@ sparkdown [0..133]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..132]
  │   │   ├─ LuauLayoutNameAndInheritance [7..11]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..10]
@@ -141,8 +140,7 @@ sparkdown [0..133]
  │   │       │   │   │       │   │   │               │       │   │   │           │       │   │   ├─ LuauCommaSeparator_c1 78
  │   │       │   │   │       │   │   │               │       │   │   │           │       │   │   ├─ LuauCommaSeparator_c2 [78..79]: ","
  │   │       │   │   │       │   │   │               │       │   │   │           │       │   │   └─ LuauCommaSeparator_c3 [79..80]
- │   │       │   │   │       │   │   │               │       │   │   │           │       │   │       └─ LuauCommaSeparator_c3 [79..80]
- │   │       │   │   │       │   │   │               │       │   │   │           │       │   │           └─ OptionalWhitespace [79..80]: " "
+ │   │       │   │   │       │   │   │               │       │   │   │           │       │   │       └─ OptionalWhitespace [79..80]: " "
  │   │       │   │   │       │   │   │               │       │   │   │           │       │   └─ LuauAccessPath [80..86]
  │   │       │   │   │       │   │   │               │       │   │   │           │       │       ├─ LuauAccessPath_begin 80
  │   │       │   │   │       │   │   │               │       │   │   │           │       │       ├─ LuauAccessPath_content [80..86]

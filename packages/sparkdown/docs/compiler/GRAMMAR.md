@@ -432,12 +432,12 @@ Now the lowerer does `getDescendent("LuauFunctionName", node)` and trusts the gr
 
 ### 6.2 `emit: true` for invisible captures
 
-If a capture matches but its inner patterns produce no named child (e.g. it's an empty string, or it dispatches to a Switch that doesn't emit), the capture itself doesn't appear in the tree — so the lowerer can't find it positionally. Adding `emit: true` to the capture's pattern bag forces a node to appear even when the body is empty or unstructured:
+A capture with an entry in `captures`, `beginCaptures` or `endCaptures` gets one wrapper node, `_cN`, around whatever its patterns read. The wrapper is there even when the capture is invisible in the text: when it matches an empty string, and, at the top level of the regex, when it takes no part in the match (§6.5 has the exception for a group inside another group). `emit: true` in the capture's pattern bag states that the empty node is wanted; the capture has the same single wrapper without it. Only on a `Switch` rule (§5) does `emit: true` decide whether there is a node:
 
 ```yaml
 beginCaptures:
   3:
-    emit: true # forces a node even if the inner pattern produces nothing nameable
+    emit: true # the node is wanted even when there is no whitespace
     patterns:
       - { include: "#OptionalWhitespace" }
 ```
@@ -1322,7 +1322,7 @@ This is the order to follow when introducing a new construct to the language. It
 2. **Add variables** for any new keywords or operator patterns. Use arrays for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
 3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin`/`end` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
    - **For region-shaped constructs, ask "how much of the document will this capture?"** An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. If it will capture a very large region (a scene, a branch, a top-level section) whose statements should each be lowered on their own, teach its nodes to `cstTraversal.ts`, as `SceneBlock` and `BranchBlock` are. (§16.3)
-4. **Add captures** for every sub-token the lowerer or formatter might want to address. Use `emit: true` if the capture would otherwise be invisible. (§6)
+4. **Add captures** for every sub-token the lowerer or formatter might want to address. (§6)
 5. **Decide where this rule plugs in.** Add it to the relevant parent's `patterns:` list. **Order matters** — put it before any rule it might conflict with. (§10) For block-shaped constructs in two contexts, write both `LuauX` and `LuauSparkdownX` variants. (§13)
 6. **Build the JSON** — `cd definitions && npm run build`. (Or `npm run watch` while iterating.)
 7. **Write a `dumpTree` snapshot test** for at least one minimal example. Add it to `test/compiler/__snapshots__/grammar/<category>/<name>.sd` plus a matching `.snap` and `.vsc.snap`. (§15.2, §15.3)
@@ -1559,7 +1559,7 @@ A separate worry worth retiring: the indentation-block rules use `end: (?=^(?!$|
 cd packages/sparkdown && npx vitest run test/compiler/scopeEquality.test.ts
 ```
 
-The comparison maps each tree node back to the TextMate scope it contributes (`name` on the rule's whole span, `contentName` on its `<Rule>_content` sub-span — read from the live grammar nodes, not by parsing node-name suffixes), counts a capture's scope once where an `emit: true` capture appears as two nested nodes of the same type, and ignores `tag` (a CodeMirror-only highlight hint vscode-textmate never sees). Newlines are excluded from the comparison: vscode-textmate strips the trailing `\n` per line and structurally never scopes a line break, so requiring equality there would test an impossible condition without reflecting any real highlighting difference.
+The comparison maps each tree node back to the TextMate scope it contributes (`name` on the rule's whole span, `contentName` on its `<Rule>_content` sub-span — read from the live grammar nodes, not by parsing node-name suffixes), and ignores `tag` (a CodeMirror-only highlight hint vscode-textmate never sees). Newlines are excluded from the comparison: vscode-textmate strips the trailing `\n` per line and structurally never scopes a line break, so requiring equality there would test an impossible condition without reflecting any real highlighting difference.
 
 ### 17.5 Audit: every multiline `begin`/`end` rule
 

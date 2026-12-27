@@ -127,8 +127,7 @@ sparkdown [0..106]
  │   │   │   │       │   │   │   │   │           │       │   │   ├─ LuauCommaSeparator_c1 69
  │   │   │   │       │   │   │   │   │           │       │   │   ├─ LuauCommaSeparator_c2 [69..70]: ","
  │   │   │   │       │   │   │   │   │           │       │   │   └─ LuauCommaSeparator_c3 [70..71]
- │   │   │   │       │   │   │   │   │           │       │   │       └─ LuauCommaSeparator_c3 [70..71]
- │   │   │   │       │   │   │   │   │           │       │   │           └─ OptionalWhitespace [70..71]: " "
+ │   │   │   │       │   │   │   │   │           │       │   │       └─ OptionalWhitespace [70..71]: " "
  │   │   │   │       │   │   │   │   │           │       │   └─ LuauDoubleQuotedString [71..77]
  │   │   │   │       │   │   │   │   │           │       │       ├─ LuauDoubleQuotedString_begin [71..72]
  │   │   │   │       │   │   │   │   │           │       │       │   └─ LuauDoubleQuotedString_begin_c1 [71..72]

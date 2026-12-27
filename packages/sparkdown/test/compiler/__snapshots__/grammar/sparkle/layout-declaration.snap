@@ -6,8 +6,7 @@ sparkdown [0..155]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..26]
  │   │   ├─ LuauLayoutNameAndInheritance [7..11]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..10]
@@ -57,8 +56,7 @@ sparkdown [0..155]
  │   │   ├─ LuauLayout_begin_c2 [28..34]
  │   │   │   └─ LuauLayoutKeyword [28..34]: "layout"
  │   │   └─ LuauLayout_begin_c3 [34..35]
- │   │       └─ LuauLayout_begin_c3 [34..35]
- │   │           └─ OptionalWhitespace [34..35]: " "
+ │   │       └─ OptionalWhitespace [34..35]: " "
  │   ├─ LuauLayout_content [35..63]
  │   │   ├─ LuauLayoutNameAndInheritance [35..48]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [35..39]
@@ -71,13 +69,11 @@ sparkdown [0..155]
  │   │   │   │       ├─ LuauLayoutScreenOperation_c2 [40..42]
  │   │   │   │       │   └─ LuauInKeyword [40..42]: "in"
  │   │   │   │       ├─ LuauLayoutScreenOperation_c3 [42..43]
- │   │   │   │       │   └─ LuauLayoutScreenOperation_c3 [42..43]
- │   │   │   │       │       └─ OptionalWhitespace [42..43]: " "
+ │   │   │   │       │   └─ OptionalWhitespace [42..43]: " "
  │   │   │   │       ├─ LuauLayoutScreenOperation_c4 [43..47]
  │   │   │   │       │   └─ LuauLayoutScreenName [43..47]: "menu"
  │   │   │   │       └─ LuauLayoutScreenOperation_c5 [47..48]
- │   │   │   │           └─ LuauLayoutScreenOperation_c5 [47..48]
- │   │   │   │               └─ OptionalWhitespace [47..48]: " "
+ │   │   │   │           └─ OptionalWhitespace [47..48]: " "
  │   │   │   └─ LuauLayoutNameAndInheritance_end 48
  │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 48
  │   │   └─ LuauSparkleBraceBody [48..63]
@@ -121,8 +117,7 @@ sparkdown [0..155]
  │   │   ├─ LuauLayout_begin_c2 [65..71]
  │   │   │   └─ LuauLayoutKeyword [65..71]: "layout"
  │   │   └─ LuauLayout_begin_c3 [71..72]
- │   │       └─ LuauLayout_begin_c3 [71..72]
- │   │           └─ OptionalWhitespace [71..72]: " "
+ │   │       └─ OptionalWhitespace [71..72]: " "
  │   ├─ LuauLayout_content [72..101]
  │   │   ├─ LuauLayoutNameAndInheritance [72..86]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [72..77]
@@ -135,13 +130,11 @@ sparkdown [0..155]
  │   │   │   │       ├─ LuauInheritanceOperation_c2 [78..80]
  │   │   │   │       │   └─ LuauAsKeyword [78..80]: "as"
  │   │   │   │       ├─ LuauInheritanceOperation_c3 [80..81]
- │   │   │   │       │   └─ LuauInheritanceOperation_c3 [80..81]
- │   │   │   │       │       └─ OptionalWhitespace [80..81]: " "
+ │   │   │   │       │   └─ OptionalWhitespace [80..81]: " "
  │   │   │   │       ├─ LuauInheritanceOperation_c4 [81..85]
  │   │   │   │       │   └─ LuauDefineParentName [81..85]: "home"
  │   │   │   │       └─ LuauInheritanceOperation_c5 [85..86]
- │   │   │   │           └─ LuauInheritanceOperation_c5 [85..86]
- │   │   │   │               └─ OptionalWhitespace [85..86]: " "
+ │   │   │   │           └─ OptionalWhitespace [85..86]: " "
  │   │   │   └─ LuauLayoutNameAndInheritance_end 86
  │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 86
  │   │   └─ LuauSparkleBraceBody [86..101]
@@ -185,8 +178,7 @@ sparkdown [0..155]
  │   │   ├─ LuauLayout_begin_c2 [103..109]
  │   │   │   └─ LuauLayoutKeyword [103..109]: "layout"
  │   │   └─ LuauLayout_begin_c3 [109..110]
- │   │       └─ LuauLayout_begin_c3 [109..110]
- │   │           └─ OptionalWhitespace [109..110]: " "
+ │   │       └─ OptionalWhitespace [109..110]: " "
  │   ├─ LuauLayout_content [110..154]
  │   │   ├─ LuauLayoutNameAndInheritance [110..133]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [110..116]
@@ -199,26 +191,22 @@ sparkdown [0..155]
  │   │   │   │   │   ├─ LuauLayoutScreenOperation_c2 [117..119]
  │   │   │   │   │   │   └─ LuauInKeyword [117..119]: "in"
  │   │   │   │   │   ├─ LuauLayoutScreenOperation_c3 [119..120]
- │   │   │   │   │   │   └─ LuauLayoutScreenOperation_c3 [119..120]
- │   │   │   │   │   │       └─ OptionalWhitespace [119..120]: " "
+ │   │   │   │   │   │   └─ OptionalWhitespace [119..120]: " "
  │   │   │   │   │   ├─ LuauLayoutScreenOperation_c4 [120..124]
  │   │   │   │   │   │   └─ LuauLayoutScreenName [120..124]: "menu"
  │   │   │   │   │   └─ LuauLayoutScreenOperation_c5 [124..125]
- │   │   │   │   │       └─ LuauLayoutScreenOperation_c5 [124..125]
- │   │   │   │   │           └─ OptionalWhitespace [124..125]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [124..125]: " "
  │   │   │   │   └─ LuauInheritanceOperation [125..133]
  │   │   │   │       ├─ LuauInheritanceOperation_c1 125
  │   │   │   │       │   └─ OptionalWhitespace 125
  │   │   │   │       ├─ LuauInheritanceOperation_c2 [125..127]
  │   │   │   │       │   └─ LuauAsKeyword [125..127]: "as"
  │   │   │   │       ├─ LuauInheritanceOperation_c3 [127..128]
- │   │   │   │       │   └─ LuauInheritanceOperation_c3 [127..128]
- │   │   │   │       │       └─ OptionalWhitespace [127..128]: " "
+ │   │   │   │       │   └─ OptionalWhitespace [127..128]: " "
  │   │   │   │       ├─ LuauInheritanceOperation_c4 [128..132]
  │   │   │   │       │   └─ LuauDefineParentName [128..132]: "home"
  │   │   │   │       └─ LuauInheritanceOperation_c5 [132..133]
- │   │   │   │           └─ LuauInheritanceOperation_c5 [132..133]
- │   │   │   │               └─ OptionalWhitespace [132..133]: " "
+ │   │   │   │           └─ OptionalWhitespace [132..133]: " "
  │   │   │   └─ LuauLayoutNameAndInheritance_end 133
  │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 133
  │   │   └─ LuauSparkleBraceBody [133..154]

@@ -6,8 +6,7 @@ sparkdown [0..179]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..178]
  │   │   ├─ LuauLayoutNameAndInheritance [7..12]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..11]
@@ -52,8 +51,7 @@ sparkdown [0..179]
  │   │       │   │   │                   ├─ LuauBlockComment_end_c3 [31..32]
  │   │       │   │   │                   │   └─ LuauCommentMark [31..32]: "]"
  │   │       │   │   │                   └─ LuauBlockComment_end_c4 32
- │   │       │   │   │                       └─ LuauBlockComment_end_c4 32
- │   │       │   │   │                           └─ OptionalWhitespace 32
+ │   │       │   │   │                       └─ OptionalWhitespace 32
  │   │       │   │   └─ LuauSparkleElement_end 32
  │   │       │   ├─ Newline [32..33]: "\n"
  │   │       │   ├─ LuauSparkleElement [33..67]
@@ -96,8 +94,7 @@ sparkdown [0..179]
  │   │       │   │   │                   ├─ LuauBlockComment_end_c3 [66..67]
  │   │       │   │   │                   │   └─ LuauCommentMark [66..67]: "]"
  │   │       │   │   │                   └─ LuauBlockComment_end_c4 67
- │   │       │   │   │                       └─ LuauBlockComment_end_c4 67
- │   │       │   │   │                           └─ OptionalWhitespace 67
+ │   │       │   │   │                       └─ OptionalWhitespace 67
  │   │       │   │   └─ LuauSparkleElement_end 67
  │   │       │   ├─ Newline [67..68]: "\n"
  │   │       │   ├─ LuauSparkleElement [68..74]
@@ -191,8 +188,7 @@ sparkdown [0..179]
  │   │       │   ├─ LuauSparkleBlockAssign [141..159]
  │   │       │   │   ├─ LuauSparkleBlockAssign_begin [141..149]
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [141..142]
- │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [141..142]
- │   │       │   │   │   │       └─ OptionalWhitespace [141..142]: " "
+ │   │       │   │   │   │   └─ OptionalWhitespace [141..142]: " "
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [142..147]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [142..147]: "trust"
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 147

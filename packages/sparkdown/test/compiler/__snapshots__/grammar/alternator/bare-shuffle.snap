@@ -24,12 +24,10 @@ sparkdown [0..187]
  │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 [13..20]
  │   │   │   │   │   └─ LuauControlKeyword [13..20]: "shuffle"
  │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 20
- │   │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c3 20
- │   │   │   │   │       └─ OptionalWhitespace 20
+ │   │   │   │   │   └─ OptionalWhitespace 20
  │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 20
  │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 20
- │   │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 20
- │   │   │   │           └─ OptionalWhitespace 20
+ │   │   │   │       └─ OptionalWhitespace 20
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [20..177]
  │   │   │   │   ├─ Newline [20..21]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [21..27]
@@ -37,8 +35,7 @@ sparkdown [0..187]
  │   │   │   │   │   │   └─ ExtraWhitespace [21..25]: "    "
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [25..26]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [26..27]
- │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [26..27]
- │   │   │   │   │           └─ OptionalWhitespace [26..27]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [26..27]: " "
  │   │   │   │   ├─ ImplicitAction [27..58]
  │   │   │   │   │   ├─ ImplicitAction_begin 27
  │   │   │   │   │   │   └─ ImplicitAction_begin_c1 27
@@ -77,8 +74,7 @@ sparkdown [0..187]
  │   │   │   │   │   │   └─ ExtraWhitespace [59..63]: "    "
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [63..64]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [64..65]
- │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [64..65]
- │   │   │   │   │           └─ OptionalWhitespace [64..65]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [64..65]: " "
  │   │   │   │   ├─ ImplicitAction [65..104]
  │   │   │   │   │   ├─ ImplicitAction_begin 65
  │   │   │   │   │   │   └─ ImplicitAction_begin_c1 65
@@ -113,8 +109,7 @@ sparkdown [0..187]
  │   │   │   │   │   │   └─ ExtraWhitespace [105..109]: "    "
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [109..110]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [110..111]
- │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [110..111]
- │   │   │   │   │           └─ OptionalWhitespace [110..111]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [110..111]: " "
  │   │   │   │   ├─ ImplicitAction [111..142]
  │   │   │   │   │   ├─ ImplicitAction_begin 111
  │   │   │   │   │   │   └─ ImplicitAction_begin_c1 111
@@ -145,8 +140,7 @@ sparkdown [0..187]
  │   │   │   │   │   │   └─ ExtraWhitespace [143..147]: "    "
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [147..148]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [148..149]
- │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [148..149]
- │   │   │   │   │           └─ OptionalWhitespace [148..149]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [148..149]: " "
  │   │   │   │   ├─ ImplicitAction [149..176]
  │   │   │   │   │   ├─ ImplicitAction_begin 149
  │   │   │   │   │   │   └─ ImplicitAction_begin_c1 149
@@ -173,8 +167,7 @@ sparkdown [0..187]
  │   │   │   │   └─ Newline [176..177]: "\n"
  │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [177..182]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [177..179]
- │   │   │       │   └─ LuauSparkdownSequentialAlternatorBlock_end_c1 [177..179]
- │   │   │       │       └─ OptionalWhitespace [177..179]: "  "
+ │   │   │       │   └─ OptionalWhitespace [177..179]: "  "
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [179..182]
  │   │   │       │   └─ LuauEndKeyword [179..182]: "end"
  │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 182

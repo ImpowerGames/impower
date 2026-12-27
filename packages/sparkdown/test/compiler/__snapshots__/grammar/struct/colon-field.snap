@@ -6,8 +6,7 @@ sparkdown [0..126]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..44]
  │   │   ├─ LuauLayoutNameAndInheritance [7..9]
  │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..8]
@@ -40,8 +39,7 @@ sparkdown [0..126]
  │   │       │   │   │       │   ├─ LuauSparkleBlockAssign [22..38]
  │   │       │   │   │       │   │   ├─ LuauSparkleBlockAssign_begin [22..33]
  │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [22..26]
- │   │       │   │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [22..26]
- │   │       │   │   │       │   │   │   │       └─ OptionalWhitespace [22..26]: "    "
+ │   │       │   │   │       │   │   │   │   └─ OptionalWhitespace [22..26]: "    "
  │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [26..31]
  │   │       │   │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [26..31]: "image"
  │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 31
@@ -72,8 +70,7 @@ sparkdown [0..126]
  │   │   ├─ LuauDefine_begin_c2 [46..52]
  │   │   │   └─ LuauDefineKeyword [46..52]: "define"
  │   │   ├─ LuauDefine_begin_c3 [52..53]
- │   │   │   └─ LuauDefine_begin_c3 [52..53]
- │   │   │       └─ OptionalWhitespace [52..53]: " "
+ │   │   │   └─ OptionalWhitespace [52..53]: " "
  │   │   ├─ LuauDefine_begin_c7 [53..60]
  │   │   │   └─ LuauDefineNameAndInheritance [53..60]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [53..59]
