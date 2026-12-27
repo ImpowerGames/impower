@@ -39,10 +39,13 @@ std::string diagnostic(const Luau::TypeError& e) {
         unknownName + ",\"message\":" + quote(SparkdownAnalysis::withoutSeparateNames(Luau::toString(e))) + ",\"range\":" + location(e.location) + "}";
 }
 std::string undeclaredProperty(const std::string& module, const SparkdownAnalysis::UndeclaredProperty& e) {
-    std::string path;
-    for (const auto& segment : e.level.path) path += (path.empty() ? "" : ",") + quote(segment);
+    auto listed = [](const std::vector<std::string>& names) {
+        std::string text;
+        for (const auto& name : names) text += (text.empty() ? "" : ",") + quote(name);
+        return "[" + text + "]";
+    };
     return "{\"module\":" + quote(module) + ",\"kind\":" + quote(e.written ? "CannotExtendTable" : "UnknownProperty") + ",\"type\":" + quote(e.level.type) +
-        ",\"path\":[" + path + "],\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
+        ",\"path\":" + listed(e.level.path) + (e.level.added.empty() ? "" : ",\"added\":" + listed(e.level.added)) + ",\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
 }
 bool mayBeOutOfMemory(const Luau::ErrorVec& errors) {
     return std::any_of(errors.begin(), errors.end(), [](const Luau::TypeError& e) {

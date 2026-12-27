@@ -24,7 +24,8 @@ import {
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
 import { writtenKeyNode } from "../../syntax/declarations";
-import { lastOpenNode, unvaluedAnnotation } from "../../syntax/definitionAnnotations";
+import { lastOpenNode, levelOpenAnnotations, unvaluedAnnotation } from "../../syntax/definitionAnnotations";
+import type { OpenMark } from "../../types/definitionTypes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import {
   containerValueNodes,
@@ -109,7 +110,7 @@ export interface ConfigDefineReport {
 
 export interface DefineFields {
   fields: ConfigField[];
-  openKeys: boolean;
+  openKeys: OpenMark | false;
   content: SourceSpan | null;
 }
 
@@ -299,7 +300,7 @@ export function readDefineFields(
   const content = defineMemberContent(define);
   return {
     fields: readConfigMembers({ kind: null, storesValues: true, ctx, reports: null }, content, []),
-    openKeys: holdsOpenMark(content),
+    openKeys: openMarkOf(content),
     content: memberSpan(define, content),
   };
 }
@@ -315,7 +316,7 @@ function readBody<N extends SyntaxNodeLike>(
   return {
     ...evaluateConfigDefine(fields, kind, ctx),
     fields,
-    openKeys: holdsOpenMark(contentNode),
+    openKeys: openMarkOf(contentNode),
     content: memberSpan(define, contentNode),
   };
 }
@@ -549,8 +550,10 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   return fields;
 }
 
-const holdsOpenMark = (content: SyntaxNodeLike | null): boolean =>
-  !!content && findChildByName(content, OPEN_MARK) !== null;
+function openMarkOf(content: SyntaxNodeLike | null): OpenMark | false {
+  if (!content || findChildByName(content, OPEN_MARK) === null) return false;
+  return levelOpenAnnotations(content).length > 0 ? "typed" : true;
+}
 
 function wordsBeforeKey(propNode: SyntaxNodeLike): { declared?: SourceSpan; modifiersFrom?: number; typeTo?: number } {
   const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
@@ -739,11 +742,12 @@ function readConfigBlock<N extends SyntaxNodeLike>(
   const content = findChildByName(block, "LuauDefineBlock_content");
   const begin = findChildByName(block, "LuauDefineBlock_begin");
   const end = findChildByName(block, "LuauDefineBlock_end");
+  const openKeys = openMarkOf(content);
   return {
     kind: "table",
     form: "block",
     fields: readConfigMembers(reader, content, path),
-    ...(holdsOpenMark(content) ? { openKeys: true } : {}),
+    ...(openKeys ? { openKeys } : {}),
     span: { from: block.from, to: block.to },
     open: begin ? begin.to : block.from + 1,
     close: end && end.to > end.from ? end.from : block.to,
