@@ -74,4 +74,8 @@ export class AudioClock {
   toDocumentTime(time: number): number {
     return time - this._timeOrigin;
   }
+
+  toClockTime(documentTime: number): number {
+    return documentTime + this._timeOrigin;
+  }
 }

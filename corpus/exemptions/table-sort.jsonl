@@ -1,0 +1,1 @@
+{"case":"default-comparator-errors-on-mismatched-types","step":3,"field":"diagnostics[0].message","reason":"The TypeScript VM differs from Luau: at step 3, field diagnostics[0].message, Luau gives \"attempt to compare string < number\" and the TypeScript VM gives \"attempt to compare two string values\".","ticket":"I-1554"}

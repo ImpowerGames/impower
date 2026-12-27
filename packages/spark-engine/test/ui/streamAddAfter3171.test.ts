@@ -609,10 +609,11 @@ MIA [receive]: three >
     expect(liveWrites(h, "three")).toEqual([]);
 
     await releaseAll(h);
-    expect(liveWrites(h, "three")).toEqual([]);
+    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toHaveLength(1);
+    expect(h.startedTexts().filter(({ text }) => text === "three")).toHaveLength(1);
 
     await settleHeld(h);
-    expect(liveWrites(h, "three").length).toBeGreaterThan(0);
+    expect(h.startedTexts().filter(({ text }) => text === "three")).toHaveLength(1);
     expect(entries(h)).toEqual(["two", "reply", "three"]);
   });
 
@@ -642,7 +643,7 @@ MIA [receive]: three >
     await releaseAll(h);
     expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toHaveLength(1);
     await settleHeld(h);
-    expect(liveWrites(h, "three").length).toBeGreaterThan(0);
+    expect(h.startedTexts().map(({ text }) => text)).toContain("three");
   });
 
   test("a reply followed by `[[clear phone]]`: the earlier entries leave and the entry is on the fresh page", async () => {
