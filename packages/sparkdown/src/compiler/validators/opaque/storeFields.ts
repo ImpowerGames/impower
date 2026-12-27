@@ -72,6 +72,7 @@ interface FieldWrites {
   handedStores: Set<string>;
   walked: Set<string>;
   walkedStores: Set<string>;
+  placesTables: boolean;
   hasComputedElsewhere: boolean;
 }
 
@@ -184,6 +185,7 @@ const newWrites = (): FieldWrites => ({
   handedStores: new Set(),
   walked: new Set(),
   walkedStores: new Set(),
+  placesTables: false,
   hasComputedElsewhere: false,
 });
 
@@ -201,6 +203,11 @@ function placeOf(expr: AstExpr): Place {
   if (place instanceof AstExprIndexName) return { key: place.index };
   if (!(place instanceof AstExprIndexExpr)) return undefined;
   return place.index instanceof AstExprConstantString ? { key: place.index.value } : placeOf(place.expr);
+}
+
+function isItem(expr: AstExpr): boolean {
+  const place = withoutBrackets(expr);
+  return place instanceof AstExprIndexExpr && !(place.index instanceof AstExprConstantString);
 }
 
 const ADDS_ANY_NAME: ReadonlySet<string> = new Set(["rawset", "setmetatable"]);
@@ -233,7 +240,8 @@ function readWrites(root: AstNode): FieldWrites {
     const isKnownValue = value !== undefined && isWrittenOut(value);
     if (target instanceof AstExprIndexExpr && !(target.index instanceof AstExprConstantString)) {
       if (isKnownValue && target.index instanceof AstExprConstantNumber) return;
-      if (!mark(target.expr, writes.computed, writes.computedStores)) writes.hasComputedElsewhere = true;
+      if (value && placeOf(value)) writes.placesTables = true;
+      if (!mark(target.expr, writes.computed, writes.computedStores) || isItem(target.expr)) writes.hasComputedElsewhere = true;
       return;
     }
     const place = placeOf(target);
@@ -274,6 +282,7 @@ function readWrites(root: AstNode): FieldWrites {
 
 function joinWrites(into: FieldWrites, from: FieldWrites): void {
   for (const part of ["names", "replaced", "replacedStores", "computed", "computedStores", "handed", "handedStores", "walked", "walkedStores"] as const) for (const name of from[part]) into[part].add(name);
+  into.placesTables ||= from.placesTables;
   into.hasComputedElsewhere ||= from.hasComputedElsewhere;
 }
 
@@ -318,8 +327,8 @@ export function readStoreFields(documents: readonly FieldDocument[], isOtherName
     if (!written) {
       written = newWrites();
       for (const document of documents) joinWrites(written, writesInDocument(document));
-      const { replaced, replacedStores, computed, computedStores } = written;
-      written.hasComputedElsewhere ||= [...computed].some((key) => replaced.has(key)) || [...computedStores].some((name) => replacedStores.has(name));
+      const { replaced, replacedStores, computed, computedStores, placesTables } = written;
+      written.hasComputedElsewhere ||= (placesTables && computed.size > 0) || [...computed].some((key) => replaced.has(key)) || [...computedStores].some((name) => replacedStores.has(name));
     }
     return written;
   };
