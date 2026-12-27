@@ -6,7 +6,7 @@ import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { storyTextOf } from "../../../display/storyParts";
 import { isStyleProperty } from "../../syntax/styleProperties";
-import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
+import type { DefinitionLayer, DefinitionShape, WrittenNames } from "../../types/definitionTypes";
 import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { EXPECTED_SELECTOR_TYPES, SCHEMA_SCALAR_TYPES } from "./declarationExpectations";
@@ -37,6 +37,13 @@ export interface KnownDefinitionProperties {
   listed: boolean;
   styled: boolean;
   properties: readonly KnownProperty[];
+  written?: KnownWrittenNames;
+}
+
+export interface KnownWrittenNames {
+  open: boolean;
+  listed: boolean;
+  keys: readonly string[];
 }
 
 interface Layer {
@@ -167,6 +174,36 @@ const propertiesOf = (layers: readonly Layer[]): KnownProperty[] => {
   return [...properties.values()];
 };
 
+const writtenInside = (layers: readonly Layer[], { key, owner, amended }: KnownProperty): WrittenNames | undefined => {
+  for (const layer of layers) {
+    if (layer.owner !== owner || layer.amended !== amended || !layer.shape.keys || !Object.hasOwn(layer.shape.keys, key)) continue;
+    const { written } = layer.shape.keys[key]!;
+    if (written) return written;
+  }
+  return undefined;
+};
+
+const namesInside = (layers: readonly Layer[], names: WrittenNames | undefined, segment: string): WrittenNames | undefined => {
+  if (names?.unknown) return names;
+  const property = propertiesOf(layers).find(({ key }) => key === segment);
+  if (property) {
+    const written = writtenInside(layers, property);
+    if (written) return written;
+    const marks = layers.filter(({ shape }) => shape.open);
+    const mark = marks.findIndex(({ shape }) => shape.openWritten);
+    if (mark >= 0 && (property.openMarks ?? 0) > mark) return marks[mark]!.shape.openWritten;
+  }
+  const named = names?.keys && Object.hasOwn(names.keys, segment) ? names.keys[segment] : undefined;
+  return named ?? (isIndex(segment) ? names?.items : undefined) ?? (property ? names?.open : undefined);
+};
+
+const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefined => {
+  if (!names) return undefined;
+  const { unknown, keys, items, open } = names;
+  if (!unknown && !keys && !items && !open) return undefined;
+  return { open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
+};
+
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
   const base = typeLayers(read, type, name);
   const layers =
@@ -195,8 +232,14 @@ export const KNOWN_PROPERTIES: DerivedTable<DefinitionKey, KnownDefinitionProper
   name: "knownDefinitionProperties",
   compute: ([amends, type, name, ...path], read) => {
     let layers = chainOf(read, amends, type, name);
-    for (const segment of path) layers = stepInto(layers, segment);
-    return knownAt(layers, type, path);
+    let names: WrittenNames | undefined;
+    for (const segment of path) {
+      names = namesInside(layers, names, segment);
+      layers = stepInto(layers, segment);
+    }
+    const known = knownAt(layers, type, path);
+    const written = known.styled ? undefined : knownNames(names);
+    return written ? { ...known, written } : known;
   },
   equal: sameJson,
 };
@@ -514,6 +557,11 @@ export const knownProperty = (
 ): KnownProperty | undefined =>
   properties.find((property) => property.key === key) ??
   (styled && isStyleProperty(key) ? { key, owner: { type }, ownedHere: false } : undefined);
+
+export const isNamedByType = ({ written }: KnownDefinitionProperties, key: string): boolean =>
+  written !== undefined && (written.keys.includes(key) || (written.listed && isIndex(key)));
+
+export const takesNewKeys = ({ open, written }: KnownDefinitionProperties): boolean => open || written?.open === true;
 
 export interface PropertySuggestion {
   key: string;

@@ -15,6 +15,7 @@ import {
   definitionTypeShape,
   type ExpectedType,
   expectedType,
+  isNamedByType,
   isRecursiveType,
   knownDefinitionProperties,
   knownProperty,
@@ -87,7 +88,8 @@ export function undeclaredProperty(
   const { type, path, key } = undeclared;
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
-  if (knownProperty(knownDefinitionProperties(view, type, name, inner, true), type, key)) return undefined;
+  const known = knownDefinitionProperties(view, type, name, inner, true);
+  if (knownProperty(known, type, key) || isNamedByType(known, key)) return undefined;
   const problem =
     code === WRITE
       ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`
