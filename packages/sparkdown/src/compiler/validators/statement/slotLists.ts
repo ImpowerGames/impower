@@ -2,6 +2,7 @@ import { firstDescendant } from "../../syntax/cstTraversal";
 import { BUILT_IN_LINE_KINDS } from "../../syntax/entryTemplates";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { openDirective } from "../../syntax/slotLists";
+import { OWN_LAYOUTS } from "../../syntax/variantLayouts";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { LINE_TARGET } from "../inputTables";
@@ -53,10 +54,11 @@ export const SLOT_CYCLES: StatementValidator<NodeView, SlotEntry> = {
 };
 
 const showsText = (layout: string, read: ProjectReadView): boolean =>
-  layout === MENU_LAYOUT ||
-  BUILT_IN_LINE_KINDS.includes(layout) ||
-  read.get(LINE_TARGET, layout) ||
-  read.get(LAYOUT_VARIANT_CLAIMS, layout).length > 0;
+  !OWN_LAYOUTS.has(layout) &&
+  (layout === MENU_LAYOUT ||
+    BUILT_IN_LINE_KINDS.includes(layout) ||
+    read.get(LINE_TARGET, layout) ||
+    read.get(LAYOUT_VARIANT_CLAIMS, layout).length > 0);
 
 export const SLOT_KINDS: GroupValidator<SlotEntry> = {
   name: "slot-kinds",

@@ -576,6 +576,27 @@ end
     expect((wire(h.messages) as any[]).filter(({ method }) => method === "ui/animate")).toHaveLength(plays);
   });
 
+  test.each([
+    ["outer to inner", "outer to inner", "outer/inner/dialogue", 0],
+    ["letter to cover", "letter to cover", "letter/dialogue", 0],
+    ["letter to dialogue", "letter to cover", "letter/dialogue", 0],
+    ["outer to cover", "outer to inner", "outer/inner/dialogue", 2],
+  ])("and with [[open %s]] before it, [[open %s using fade]] on the line plays its transition only when it moves a layout", async (stands, opens, path, plays) => {
+    const h = await start(`${PLACES.replace("slot { inner }", "slot { inner | cover }")}
+scene start
+  [[open ${stands}]]
+  ${NO_TEXT}
+  >
+  [[open ${opens} using fade]] MARA: Hello.
+end
+`);
+    h.reset();
+    await next(h);
+    expect(openLayouts(h)).toEqual([path]);
+    expect(createdSince(h)).not.toContain("signature");
+    expect((wire(h.messages) as any[]).filter(({ method }) => method === "ui/animate")).toHaveLength(plays);
+  });
+
   test("and a layout that the line leaves where it stands keeps what was written in it, also after a load and a step back", async () => {
     const story = `replace layout dialogue {
   badge { text }

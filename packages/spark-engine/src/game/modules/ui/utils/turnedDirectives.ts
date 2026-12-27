@@ -25,11 +25,7 @@ const turned = (
 ): LayoutInstruction => {
   const asked = e.control === LayoutVerb.open && !e.auto ? askedPath(e, tree) : undefined;
   const end = asked && ends.find((place) => tree.sameUnit(place, asked));
-  if (!asked || !end || shows(nextOpenLayouts(open, e, tree), end)) {
-    return e;
-  }
-  const stands = open?.some(({ path }) => tree.sameUnit(path, asked));
-  if (stands && samePath(asked, tree.unitOf(asked))) {
+  if (!asked || !end || shows(open, asked) || shows(nextOpenLayouts(open, e, tree), end)) {
     return e;
   }
   const to = end.slice(asked.length - openedTo(e).length);
