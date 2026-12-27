@@ -2,6 +2,7 @@ import { setStructField } from "../../../../../program/StructDefinition";
 import { storyTextData } from "../../../../../display/storyParts";
 import { publishedConstant, publishedReference } from "../../../../../compiler/lower/define/publishedValues";
 import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/display/partObjects";
+import { DivertTarget } from "../Divert/DivertTarget";
 import { ClosureExpression } from "../Expression/ClosureExpression";
 import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";
@@ -109,6 +110,9 @@ export class StructPropertyDefinition extends ParsedObject {
     }
     if (this.callsNoFunction(expression)) {
       return undefined;
+    }
+    if (report && expression instanceof DivertTarget) {
+      expression.isRefusedValue = true;
     }
     return fail("Initial value must be a number, string, boolean, or reference");
   }

@@ -3,12 +3,14 @@ import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../diagnostics/compilerDiagnostic
 export const FUNCTION_DIVERT = "a divert to a function";
 export const FLOW_CALL = "a call of a scene, a branch or a label";
 export const COUNT_WITHOUT_TARGET = "a count with no target";
+export const VARIABLE_TARGET = "an arrow before a variable";
 export const LABEL_CLASH = "a label named as another";
 
 export const REPORTED_WHERE_WRITTEN: ReadonlySet<string> = new Set([
   FUNCTION_DIVERT,
   FLOW_CALL,
   COUNT_WITHOUT_TARGET,
+  VARIABLE_TARGET,
 ]);
 
 export type FlowCallPlace = "statement" | "line" | "handler" | "value";
