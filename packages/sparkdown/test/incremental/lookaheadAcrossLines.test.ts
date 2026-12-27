@@ -3,6 +3,7 @@ import { TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
 import { getParser } from "../compiler/grammarSnapshot";
+import { parityEditor } from "../program/coldParity";
 import { READ_PAST_LINE_CASES } from "./editCases";
 import { applyEdit, type Edit } from "./incremental";
 
@@ -41,5 +42,10 @@ describe("incremental reparse of a pattern that reads on past its line", () => {
       const { text, tree, cold } = editInTurn(read, source, steps);
       expect(printTree(tree, text)).toBe(printTree(cold, text));
     });
+  });
+
+  test.each(READ_PAST_LINE_CASES)("compiles as a cold compile does: $name", ({ source, steps }) => {
+    const editor = parityEditor(source);
+    for (const step of steps) editor.edit([step(editor.text)]);
   });
 });

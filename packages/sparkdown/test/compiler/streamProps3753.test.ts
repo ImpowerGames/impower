@@ -162,7 +162,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
       "a textstream": `layout phone {\n  textstream ${props} { text }\n}\n`,
       "an element in an `if`": `store open = true\nlayout phone {\n  if open then\n    thread ${props} { text }\n  end\n}\n`,
       "a component's element": `component thread() {\n  panel ${props} {\n    slot\n  }\n}\n`,
-      "a screen's element": `screen shell {\n  frame ${props} {\n    slot\n  }\n}\n`,
+      "a screen's element": `layout shell {\n  frame ${props} {\n    slot { page }\n  }\n}\nlayout page {\n  text "Page"\n}\n`,
     };
     for (const [place, source] of Object.entries(places)) {
       expect(warnings(source).sort(), place).toEqual([...placement].sort());
