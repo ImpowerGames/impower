@@ -5,7 +5,6 @@ import { DiagnosticSeverity, type ListedLayoutData } from "../../types/diagnosti
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { SPARKLE_DECLARED } from "../inputTables";
 import { directiveIsWellFormed } from "../syntax/directiveForm";
-import { LAYOUTS_SHOWN_IN } from "../tables/layoutTrees";
 import { LAYOUT_LIST, LAYOUT_PATHS_TO, LAYOUTS_LISTING } from "../tables/slotLists";
 import { viewReader } from "../viewReader";
 
@@ -24,14 +23,13 @@ const report = ({ from, to }: DirectiveWord, code: string, value: string, data?:
 });
 
 const showsIn = (outer: DirectiveWord, step: DirectiveWord, read: ProjectReadView): boolean =>
-  read.get(LAYOUTS_SHOWN_IN, outer.text).includes(step.text);
+  read.get(LAYOUT_LIST, outer.text).includes(step.text);
 
 const unlistedSteps = (target: DirectiveWord, path: readonly DirectiveWord[], read: ProjectReadView): Outcome[] => {
   const layout = (name: string) => read.get(SPARKLE_DECLARED, ["layouts", name]);
-  const declared = (name: string) => layout(name) || read.get(SPARKLE_DECLARED, ["screens", name]);
   return path.flatMap((step, index): Outcome[] => {
     const outer = path[index - 1] ?? target;
-    return !declared(outer.text) || !layout(step.text) || showsIn(outer, step, read)
+    return !layout(outer.text) || !layout(step.text) || showsIn(outer, step, read)
       ? []
       : [report(step, OPEN_PATH_CODE, `\`${outer.text}\` does not list \`${step.text}\` in its slot`)];
   });

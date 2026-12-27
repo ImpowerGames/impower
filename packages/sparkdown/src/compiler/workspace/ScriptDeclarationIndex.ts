@@ -54,7 +54,6 @@ const FUNCTION_BODY_NODES = nodeNameSet(["LuauFunctionBody"]);
 const FUNCTION_DEFINITION_NODES = nodeNameSet(["LuauFunctionDefinition"]);
 const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
   ["LuauLayout", "layout"],
-  ["LuauScreen", "screen"],
   ["LuauComponent", "component"],
 ];
 const UI_DECLARATION_NODES = nodeNameSet(

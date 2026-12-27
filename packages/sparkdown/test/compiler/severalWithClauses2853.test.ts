@@ -89,7 +89,7 @@ describe("which `with` a clause belongs to (I-2853)", () => {
     });
   });
 
-  test("screen lines read the same list", () => {
+  test("layout lines read the same list", () => {
     expect(owners("open inventory with shake over 0.3s with shake over 0.5s")).toEqual({
       line: {},
       withs: [
@@ -152,7 +152,7 @@ describe("a second `with` on a sound line is an error on that `with` (I-2853)", 
     "[[show portrait with shake with shake]]",
     "[[portrait with shake with shake]]",
     "[[open menu with shake with shake]]",
-  ])("no error on a picture or screen line: `%s`", (line) => {
+  ])("no error on a picture or layout line: `%s`", (line) => {
     expect(errorsOn(line).filter((error) => error.includes("takes one `with`"))).toEqual([]);
   });
 });

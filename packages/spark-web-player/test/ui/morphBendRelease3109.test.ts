@@ -7,6 +7,7 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { wordWaits } from "./harness/wordWaits";
 import { animations, TimedAnimation, TimedEffect } from "./timedAnimation";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -63,7 +64,7 @@ scene start
   HERO:
     Hello.
   ${trim === "none" ? "" : "[[show trim ui_box:shape.action]]\n  HERO:\n    Still here."}
-  The door opens.
+  The door opens, and for a long while nobody in the room finds a word to say about it.
 end
 `;
 
@@ -182,6 +183,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
   const exits = options.exit ? holdExits(firstBox!) : () => [];
   if (options.hidden) box.style.setProperty("opacity", "0", "important");
   sent.length = 0;
+  const wordsAfter = wordWaits(h);
   const line = new Coordinator(h.game, h.nextBeat()!);
   await tick(line, 20);
   const drawn = () =>
@@ -204,7 +206,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
   } else {
     await drawn();
   }
-  const released = () =>
+  const shownWhole = () =>
     flatten(sent).some(({ method, params }) => method === "ui/write-text" && params?.target === "action" && !!params.instructions?.length && !params.held);
   return {
     frames: (steps: number, frame = FRAME) => tick(line, steps, frame),
@@ -218,107 +220,111 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
     reveal: () => box.style.removeProperty("opacity"),
     click: () => line.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never)),
     openGate,
-    state: () => [pose(box), released()],
+    pose: () => pose(box),
     trimPose: () => pose(decoration!),
-    released,
+    wordsAfter,
+    shownWhole,
   };
 }
 
-describe("a text-box bend releases its line only after the bend plays where it can be seen (#3109)", () => {
-  test("held under a fully transparent ancestor, at 60 Hz the line waits through the bend's first frames after the reveal", async () => {
+const BEND = 80;
+
+const SOONEST = 10;
+
+describe("a line's words wait as long as its text box's bend takes, whether or not the bend can be seen yet (#3109)", () => {
+  test("held under a fully transparent ancestor, the bend plays from the reveal at 60 Hz and the words have waited for its length", async () => {
     const bend = await bending({ hidden: true });
     await bend.frames(12);
-    expect(bend.state()).toEqual([40, false]);
+    expect([bend.pose(), bend.wordsAfter()]).toEqual([40, [BEND]]);
     bend.reveal();
     await bend.frames(3);
-    expect(bend.released()).toBe(false);
+    expect(bend.pose()).toBeGreaterThan(40);
+    expect(bend.pose()).toBeLessThan(100);
     await bend.frames(9);
-    expect(bend.state()).toEqual([100, true]);
+    expect([bend.pose(), bend.wordsAfter()]).toEqual([100, [BEND]]);
   });
 
-  test("a reveal frame longer than the bend starts the bend on that frame and releases the line a bend later", async () => {
+  test("a reveal frame longer than the bend starts the bend on that frame", async () => {
     const bend = await bending({ hidden: true });
     await bend.frames(12);
-    expect(bend.state()).toEqual([40, false]);
+    expect(bend.pose()).toBe(40);
     bend.reveal();
     await bend.frames(1, 0.12);
-    expect(bend.state()).toEqual([40, false]);
+    expect(bend.pose()).toBe(40);
     await bend.frames(1, 0.12);
     await bend.frames(2);
-    expect(bend.state()).toEqual([100, true]);
+    expect([bend.pose(), bend.wordsAfter()]).toEqual([100, [BEND]]);
   });
 
-  test("a held change on another picture nested inside the bending element does not hold the line", async () => {
+  test("a held change on another picture nested inside the bending element does not hold the words", async () => {
     const bend = await bending({ trim: "inside" });
     await bend.frames(15);
-    expect([...bend.state(), bend.trimPose()]).toEqual([100, true, 40]);
+    expect([bend.pose(), bend.trimPose(), bend.wordsAfter()]).toEqual([100, 40, [BEND]]);
   });
 
-  test("a held change on a picture beside the bending element does not hold the line", async () => {
+  test("a held change on a picture beside the bending element does not hold the words", async () => {
     const bend = await bending({ trim: "beside" });
     await bend.frames(15);
-    expect([...bend.state(), bend.trimPose()]).toEqual([100, true, 40]);
+    expect([bend.pose(), bend.trimPose(), bend.wordsAfter()]).toEqual([100, 40, [BEND]]);
   });
 
-  test("artwork that is still loading when the beat's drawing timeout passes does not hold the line", async () => {
+  test("artwork that is still loading when the beat's drawing timeout passes does not hold the words", async () => {
     const bend = await bending({ slowArtwork: true, beatTimeout: 0.2 });
     try {
       await bend.frames(24);
-      expect(bend.released()).toBe(true);
+      expect(bend.wordsAfter()).toEqual([SOONEST]);
     } finally {
       bend.openGate();
     }
   });
 
-  test("a click settles the line while its bend is still held out of sight", async () => {
+  test("a click shows the whole line while its bend is still held out of sight", async () => {
     const bend = await bending({ hidden: true });
-    await bend.frames(12);
-    expect(bend.released()).toBe(false);
+    await bend.frames(1);
+    expect(bend.shownWhole()).toBe(false);
     bend.click();
-    await bend.frames(9);
-    expect(bend.released()).toBe(true);
+    await bend.frames(3);
+    expect(bend.shownWhole()).toBe(true);
   });
 });
 
-describe("a text box's line waits for both its old picture's exit and its bend, not one after the other (#3121)", () => {
-  test("a bend that played during a longer exit releases the line as the exit ends", async () => {
+describe("a text box's old picture leaves beside its bend, and its exit holds no words (#3121)", () => {
+  test("a bend that plays during a longer exit holds the words for the bend alone", async () => {
     const bend = await bending({ exit: true });
     expect(bend.exitDurations()).toEqual([500]);
     await bend.frames(15);
-    expect([...bend.state(), bend.exiting()]).toEqual([100, false, true]);
+    expect([bend.pose(), bend.wordsAfter(), bend.exiting()]).toEqual([100, [BEND], true]);
     bend.endExit();
     await bend.settle(3);
-    expect([bend.exiting(), bend.released()]).toEqual([false, true]);
+    expect([bend.exiting(), bend.wordsAfter()]).toEqual([false, [BEND]]);
   });
 
-  test("a bend held out of sight through the exit still releases the line only after it plays", async () => {
+  test("a bend held out of sight through the exit still plays once it can be seen", async () => {
     const bend = await bending({ exit: true, hidden: true });
     await bend.frames(15);
     bend.endExit();
     await bend.settle(3);
-    expect([...bend.state(), bend.exiting()]).toEqual([40, false, false]);
+    expect([bend.pose(), bend.wordsAfter(), bend.exiting()]).toEqual([40, [BEND], false]);
     bend.reveal();
-    await bend.frames(3);
-    expect(bend.released()).toBe(false);
-    await bend.frames(9);
-    expect(bend.state()).toEqual([100, true]);
+    await bend.frames(12);
+    expect(bend.pose()).toBe(100);
   });
 
-  test("a bend whose artwork arrives late in the exit still releases the line only after it plays", async () => {
+  test("a bend whose artwork arrives late in the exit plays when it arrives, and the words have not waited for it", async () => {
     const bend = await bending({ exit: true, slowArtwork: true, beatTimeout: 0.2 });
     try {
       await bend.frames(30);
-      expect([bend.exiting(), bend.released()]).toEqual([true, false]);
+      expect([bend.exiting(), bend.wordsAfter()]).toEqual([true, [SOONEST]]);
       bend.openGate();
       await bend.drawn();
       bend.endExit();
       await bend.settle(3);
-      expect([...bend.state(), bend.exiting()]).toEqual([40, false, false]);
+      expect([bend.pose(), bend.exiting()]).toEqual([40, false]);
       await bend.frames(3);
-      const [pose, released] = bend.state();
-      expect([Number(pose) > 40 && Number(pose) < 100, released]).toEqual([true, false]);
+      expect(bend.pose()).toBeGreaterThan(40);
+      expect(bend.pose()).toBeLessThan(100);
       await bend.frames(6);
-      expect(bend.state()).toEqual([100, true]);
+      expect([bend.pose(), bend.wordsAfter()]).toEqual([100, [SOONEST]]);
     } finally {
       bend.openGate();
     }

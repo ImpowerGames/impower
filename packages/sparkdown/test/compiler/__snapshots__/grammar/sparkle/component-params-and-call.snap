@@ -266,12 +266,12 @@ sparkdown [0..330]
  │   │       └─ LuauLayout_begin_c3 [177..178]
  │   │           └─ OptionalWhitespace [177..178]: " "
  │   ├─ LuauLayout_content [178..329]
- │   │   ├─ LuauLayoutNameAndInheritance [178..184]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [178..183]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [178..183]
+ │   │   ├─ LuauLayoutNameHeader [178..184]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [178..183]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [178..183]
  │   │   │   │       └─ LuauDefineName [178..183]: "sheet"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [183..184]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [183..184]
+ │   │   │   └─ LuauLayoutNameHeader_end [183..184]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [183..184]
  │   │   │           └─ Whitespace [183..184]: " "
  │   │   └─ LuauSparkleBraceBody [184..329]
  │   │       ├─ LuauSparkleBraceBody_begin [184..185]

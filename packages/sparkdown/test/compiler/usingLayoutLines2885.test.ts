@@ -69,7 +69,7 @@ describe("`using` on `open`, `close` and `open … to …` (I-2885)", () => {
     },
   );
 
-  test("an animation after `using` on a screen line is an error on its name", () => {
+  test("an animation after `using` on a layout line is an error on its name", () => {
     expect(issuesOn("[[open inventory using shake]]")).toEqual(["error shake: `shake` is an animation: write `with shake`"]);
   });
 });

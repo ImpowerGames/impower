@@ -4,7 +4,6 @@ import {
   close,
   connected,
   elementOf,
-  frames,
   hidden,
   keys,
   next,
@@ -42,7 +41,7 @@ component feed(who) {
 }
 `;
 
-const SCREEN = `layout menu {
+const LISTING = `layout menu {
   panel { slot { pause | settings } }
 }
 `;
@@ -67,7 +66,7 @@ const CHAT = `layout chat {
 }
 `;
 
-const MENU = `${FEED}${SCREEN}${PAUSE}${SETTINGS}`;
+const MENU = `${FEED}${LISTING}${PAUSE}${SETTINGS}`;
 
 const fading = (e: LayoutInstruction): LayoutInstruction => ({ ...e, using: "fade", over: 1 });
 
@@ -99,7 +98,7 @@ const pinned = (h: Harness, ...slow: string[]) => {
   return { ready, pins };
 };
 
-describe("a screen's own page goes with the last thing that needs it", () => {
+describe("a layout's own page goes with the last thing that needs it", () => {
   test("stepping back while one layout fades out for another", async () => {
     const h = await start(FADE + MENU + scene("One.", "Two."), { holdAnimations: true });
     await next(h);
@@ -191,7 +190,7 @@ describe("fonts are held only for layouts that are open or on their way", () => 
     expect(chat ? drawn(h, chat) : false).toBe(false);
   });
 
-  test("an edit moves a waiting layout out of its screen", async () => {
+  test("an edit moves a waiting layout out of the slot that lists it", async () => {
     const h = await connected(MENU + scene("Hi."), PLAYING);
     const { ready, pins } = pinned(h, "pause");
     const opening = ui(h).applyLayoutInstructions([open("menu", "pause")], true);
@@ -327,29 +326,6 @@ ${PAUSE}${scene("One.", "[[open shell to pause]] Two.", "Three.", "[[close shell
 });
 
 describe("a layout opens where the script has it when its fonts are ready", () => {
-  const HUB = `screen hub {
-  panel { slot }
-}
-`;
-
-  const loading = (place = "") => `replace layout loading${place} {
-  text "Loading"
-}
-`;
-
-  test.each([
-    ["out of a screen", loading(" in hub"), loading(), []],
-    ["into a screen", loading(), loading(" in hub"), ["hub"]],
-  ])("an edit moves the loading display %s", async (_, before, after, screens) => {
-    const h = await connected(HUB + before + scene("Hi."), PLAYING);
-    const { ready, pins } = pinned(h, "loading");
-    ui(h).beginLoading();
-    await flushMicrotasks(10);
-    edited(h, HUB + after + scene("Hi."));
-    await ready("loading");
-    expect([ui(h)._mountedLayouts.get("loading")?.parent?.name, frames(h), pins()]).toEqual([screens[0], screens, ["loading"]]);
-  });
-
   test("an edit moves a layout that a step back is bringing back", async () => {
     const story = scene("One.", "[[open menu to pause]] Two.", "Three.", "[[close menu]] Four.");
     const h = await start(MENU + story);

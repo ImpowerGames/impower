@@ -175,8 +175,8 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
       log.push(["move layout"]);
       return Promise.resolve();
     },
-    resumeTime: ({ time, cueTime, lag }: { time?: number; cueTime?: number; lag?: number }, fresh: boolean) =>
-      (time === undefined ? undefined : [time, cueTime, lag, fresh].join()) as never,
+    resumeTime: ({ time, lag }: { time?: number; lag?: number }, fresh: boolean) =>
+      (time === undefined ? undefined : [time, lag, fresh].join()) as never,
   };
   const layouts = { get: () => ({ element: layout }) } as never;
   const views = new StreamEntryViews(
@@ -213,8 +213,8 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
       text: {
         change: (reason: string, targets: string[]) => void log.push([reason, ...targets]),
         empty: (target: string, within: (el: Element) => boolean) => void log.push(["empty", target, within(draft), within(layout.children[1]!)]),
-        writeElements: (id: string, elements: Element[], events: TextInstruction[], instant: boolean, time: unknown, shown: number, _uncounted: boolean, held: boolean) =>
-          void log.push(["text", id === elements[0]!.id && id, events.map(({ text }) => text).join(""), instant ? "whole" : held ? "held" : "timed", time, shown]),
+        writeElements: (id: string, elements: Element[], events: TextInstruction[], instant: boolean, time: unknown, shown: number, _uncounted: boolean, held: boolean, clock?: { words: number }) =>
+          void log.push(["text", id === elements[0]!.id && id, events.map(({ text }) => text).join(""), instant ? "whole" : held ? "held" : "timed", time, shown, ...(clock ? [clock.words] : [])]),
       } as never,
     },
     { simulating: () => now.simulating, storyLag: () => now.lag, partTargetLive: () => now.live, updateElement },
@@ -325,7 +325,7 @@ describe("what a stream draws", () => {
     const [first] = mount.element.children;
     t.now.lag = 5;
     t.channel.show(false, 40);
-    expect(t.took("text")).toEqual([["text", expect.any(String), "two", "timed", "40,,5,true", 0]]);
+    expect(t.took("text")).toEqual([["text", expect.any(String), "two", "timed", "40,5,true", 0]]);
     expect(mount.element.children[0]).toBe(first);
     t.channel.show(false, 40);
     expect(t.wrote()).toEqual([]);
@@ -372,7 +372,7 @@ describe("what a stream draws", () => {
     expect(shown).toContainEqual(["set", two!.id, { visibility: null }]);
     expect(shown).toContainEqual(["set", two!.id, { "data-typing": "" }]);
     expect(shown.filter(([kind]) => kind === "avatar")).toEqual([]);
-    expect(shown.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "9,,,false", 0]]);
+    expect(shown.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "9,,false", 0]]);
   });
 
   test("the beat's stack marks the stream and the entries it holds for lines ahead", () => {
@@ -509,7 +509,7 @@ describe("a stream that empties and goes on", () => {
     t.clearTo([carry(entryOf(1, "two and more", { shown: { dialogue: 1 } }))], { current: 0 });
     t.channel.show(false, 3);
     expect(mount.element.children).toEqual([kept]);
-    expect(t.took("text")).toEqual([["text", expect.any(String), "two and more", "timed", "3,,0,true", 1]]);
+    expect(t.took("text")).toEqual([["text", expect.any(String), "two and more", "timed", "3,0,true", 1]]);
     t.clearTo([carry(entryOf(1, "two and more yet", { speaker: "sam" }))], { current: 0 });
     t.channel.show(false, 4);
     expect(mount.element.children).toHaveLength(1);
@@ -542,7 +542,7 @@ describe("a stream that empties and goes on", () => {
     const log = t.took();
     expect(log).toContainEqual(["adopt", true]);
     expect(log).toContainEqual(["set", kept.id, { "data-carried": "" }]);
-    expect(log.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "three", "timed", "9,,0,true", 0]]);
+    expect(log.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "three", "timed", "9,0,true", 0]]);
   });
 
   test("a cut wait enters whole and once, and a stream that is gone by then stays gone", async () => {
@@ -634,7 +634,7 @@ describe("elements that were replaced", () => {
     const within = (el: Element) => el === second || el.parent === second;
     t.channel.remounted(within, () => false, () => false);
     const log = t.took();
-    expect(log.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "5,,0,false", 0]]);
+    expect(log.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "5,0,false", 0]]);
     expect(log.filter(([kind]) => kind === "avatar")).toHaveLength(1);
     expect(log.filter(([kind]) => kind === "set").map(([, , patch]) => patch)).toEqual([
       { "data-latest": "" },
@@ -657,19 +657,19 @@ describe("elements that were replaced", () => {
     expect(t.sets("opacity")).toEqual([]);
   });
 
-  test("words whose start moved are written again from the new start", () => {
+  test("words whose start moved are written again on the new clock", () => {
     const t = streamOf({ entries: [entryOf(0, "one")], current: 0 });
     t.mount();
     t.channel.show(false, 40);
     t.now.lag = 7;
-    t.channel.retime(39, 60);
-    t.channel.retime(40, 60, 55);
+    t.channel.retime(39, { line: 60, words: 60 });
+    t.channel.retime(40, { line: 60, resize: 80, words: 80 });
     t.took();
     t.channel.remounted((el) => el.name === "dialogue", () => false, () => false);
-    expect(t.took("text")).toEqual([["text", expect.any(String), "one", "timed", "60,55,7,false", 0]]);
+    expect(t.took("text")).toEqual([["text", expect.any(String), "one", "timed", "60,7,false", 0, 80]]);
     t.streams.set("tablet/0", { entries: [entryOf(0, "one")], current: 0 });
     t.mount("tablet/0");
-    expect(t.took("text")).toEqual([["text", expect.any(String), "one", "timed", "60,,7,false", 0]]);
+    expect(t.took("text")).toEqual([["text", expect.any(String), "one", "timed", "60,7,false", 0, 80]]);
   });
 
   test("an entry a rewind took back starts with the beat that adds it again", () => {
@@ -681,7 +681,7 @@ describe("elements that were replaced", () => {
     t.took();
     t.set({ entries: [entryOf(0, "one"), entryOf(1, "two")], current: 1 });
     t.channel.show(false, 9);
-    expect(t.took("text")).toEqual([["text", expect.any(String), "two", "timed", "9,,0,true", 0]]);
+    expect(t.took("text")).toEqual([["text", expect.any(String), "two", "timed", "9,0,true", 0]]);
   });
 });
 

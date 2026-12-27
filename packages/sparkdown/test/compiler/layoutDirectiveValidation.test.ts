@@ -85,8 +85,8 @@ layout settings {
 }
 `;
 
-describe("directive validation of a layout opened inside its screen ([[open SCREEN to LAYOUT]])", () => {
-  test("a defined screen + in-screen layouts produce no diagnostics", () => {
+describe("directive validation of a layout opened inside its outer layout ([[open OUTER to LAYOUT]])", () => {
+  test("a defined layout and the layouts its slot lists produce no diagnostics", () => {
     expect(diagnosticsFor(MENU + inStart("[[open menu to settings]]"))).toEqual([]);
   });
 
@@ -103,7 +103,7 @@ describe("directive validation of a layout opened inside its screen ([[open SCRE
     );
   });
 
-  test("opening an undefined layout inside a screen warns about the layout", () => {
+  test("opening an undefined layout inside another warns about the layout", () => {
     const diags = diagnosticsFor(MENU + inStart("[[open menu to ghost]]"));
     expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
   });
@@ -119,21 +119,6 @@ describe("directive validation of a layout opened inside its screen ([[open SCRE
       "`pause` shows inside `menu`: open it by its path, as `[[open menu to pause]]`",
       "`pause` does not list `settings` in its slot",
     ]);
-  });
-});
-
-describe("layout `in SCREEN` clause validation", () => {
-  test("`in` referencing a defined screen is clean", () => {
-    expect(
-      diagnosticsFor(`screen menu {\n}\nlayout pause in menu {\n  text "x"\n}\n\nscene start\nend\n`),
-    ).toEqual([]);
-  });
-
-  test("`in` referencing an undefined screen warns (typo guard)", () => {
-    const diags = diagnosticsFor(
-      `layout pause in menyu {\n  text "x"\n}\n`,
-    );
-    expect(diags.some((m) => m.includes("Cannot find screen"))).toBe(true);
   });
 });
 
@@ -154,7 +139,7 @@ describe("[[open]] and [[close]] on the text box (I-2740)", () => {
     expect(diagnosticsFor(inStart("[[close textbox]]\n  Shown by itself.\n  [[open textbox]]\n  Held up."))).toEqual([]);
   });
 
-  test("a name that is neither a layout nor a screen still warns", () => {
+  test("a name that no layout has still warns", () => {
     expect(diagnosticsFor(inStart("[[close textbax]]"))).toEqual([
       expect.stringContaining("Cannot find layout named `textbax`"),
     ]);
