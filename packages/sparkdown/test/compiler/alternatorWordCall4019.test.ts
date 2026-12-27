@@ -301,6 +301,7 @@ describe("arms after the word still make an alternator (I-4019)", () => {
   test("a comment after a value operator leaves the operand with it", (context) => {
     const operands = ["if s == 0 then 2 else 3", "g(2)", "--[=[ d ]=] if s == 0 then 2 else 3", "--[=[ d ]=] g(2)", "--[=[ d\n ]=] --[[e]] if s == 0 then 2 else 3"];
     const text = `store s = 0\nfunction g(a) return a end\n${operands.map((operand, i) => `function f${i}()\n  local v = 3 - --[[c]] ${operand}\n  match s\n    | 0 =>\n      v += 1 * --[[c]] ${operand}\n    | other => v = 9\n  end\n  return v\nend\n`).join("")}scene start\n${operands.filter((operand) => !operand.includes("\n")).map((operand) => `  Shown {3 - --[[c]] ${operand}}.\n  & s = 5 - --[[c]] ${operand}\n  Set {s}.\n  & s = 0`).join("\n")}\n${operands.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(errorsOf(text)).toEqual([]);
     expect(play(text, context)).toEqual({ errors: [], output: "Shown 1.\nSet 3.\n".repeat(4) + "Value 3.\n".repeat(5) });
   });
 
