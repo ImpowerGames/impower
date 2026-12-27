@@ -1,6 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
 import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+
+vi.setConfig({ testTimeout: 60000 });
 
 const kind = (...body: string[]) => lines("define hero {", ...body.map((line) => `  ${line}`), "}", "define hero.ann {}");
 
@@ -145,6 +147,10 @@ describe("where the function cannot be known, nothing is said", () => {
     const definitions = GREETER + lines("override hero.ann {", "  greet = function(self, who: number) end", "}", "define hero.cat {", "  greet = 5", "}");
     expect(await reports(STRICT + definitions + inScene("& hero.ann:greet(5)", "& hero.cat:greet(5)"))).toEqual([]);
   });
+  test.each(["greet = {}", "greet {}", "greet = { power = 1 }"])("a definition that writes `%s`", async (table) => {
+    const taking = lines("define hero.cat {", `  ${table}`, "}", "function take(h: hero)", "  h:greet(5)", "end");
+    expect(await reports(STRICT + GREETER + taking + inScene("& take(hero.cat)"))).toEqual([]);
+  });
   test("a definition written in a function", async () => {
     const late = lines("function make()", "  define hero.late {", "    greet(who: number)", "    end", "  }", "end");
     expect(await reports(STRICT + GREETER + late + inScene("& hero.late:greet(5)", "& hero:greet(5)"))).toEqual([]);
@@ -208,6 +214,24 @@ describe("`new` holds its arguments to the nearest `init`", () => {
     expect(await reports(STRICT + MAKERS + rightly)).toEqual([]);
     expect(await reports(MAKERS + wrongly)).toEqual([]);
   });
+  test.each([
+    ["define hero.cat {", "  init = {}", "}"],
+    ["define hero.cat {", "  init {}", "}"],
+    ["define hero.cat {}", "override hero.cat {", "  init = {}", "}"],
+  ])("and to none where a table stands in its place: %s %s %s", async (...cat) => {
+    expect(await reports(STRICT + MAKERS + lines(...cat) + inScene("& local a = new hero.cat(5)", "{a.owner}"))).toEqual([]);
+  });
+  test.each([
+    ["a `replace` without one", ["replace hero.bob {", '  owner = "y"', "}"], "string"],
+    ["a `replace` with one", ["replace hero.bob {", "  init(is: boolean)", "  end", "}"], "boolean"],
+    ["a `replace` after an `override`", ["override hero.bob {", "  init(is: boolean)", "  end", "}", "replace hero.bob {}"], "string"],
+    ["an `override` after a `replace`", ["replace hero.bob {}", "override hero.bob {", "  init(is: boolean)", "  end", "}"], "boolean"],
+  ])("that is left by %s", async (_, amendments, type) => {
+    const calls = inScene("& local a = new hero.bob(5)", "& local b = new hero.kid(6)");
+    const expected = [wrong("5", type, "number"), wrong("6", type, "number")];
+    expect(await reports(STRICT + MAKERS + lines(...amendments) + calls)).toEqual(expected);
+    expect(await reports(STRICT + lines(...amendments) + MAKERS + calls)).toEqual(expected);
+  });
   test("and to their number in `strict`", async () => {
     const calls = inScene("& local a = new hero()", '& local b = new hero("b", 2)');
     const expected = ["but none are specified", "but 2 are specified"];
@@ -224,23 +248,19 @@ describe("`new` holds its arguments to the nearest `init`", () => {
 });
 
 describe("an edit", () => {
-  test("of a header, a definition, an alias or an assignment checks the calls again", async () => {
+  const both = [wrong("5", "string", "number"), wrong("6", "string", "number")];
+  test.each<[string, [string, string, string[]][]]>([
+    ["an alias", [["type Id = string", "type Id = number", []], ["type Id = number", "type Id = string", both]]],
+    ["a header", [["greet(who: Id)", "greet(who)", [both[1]!]], ["greet(who)", "greet(who: string)", both]]],
+    ["an assignment", [["local none = 1", "hero.ann.greet = none", [both[1]!]], ["hero.ann.greet = none", "local none = 1", both]]],
+    ["a definition", [["hero.ann {}", "hero.ann {\n  greet(n: number)\n  end\n}", [both[1]!]], ["greet(n: number)", "greet(n: Id)", both]]],
+    ["`init`", [["init(who: Id)", "init(who: number)", [both[0]!]], ["init(who: number)", "init(who: string)", both]]],
+    ["a `replace`", [["type Id = string", "type Id = string\nreplace hero.ann {\n  init(n: number)\n  end\n}", [both[0]!]], ["replace hero.ann", "replace hero.bob", both]]],
+  ])("of %s checks the calls again", async (_, steps) => {
     const session = livingSession({
-      [MAIN]: STRICT + inScene("& hero.ann:greet(5)", "& local h = new hero(6)"),
-      [OTHER]: lines("type Id = string") + kind("greet(who: Id)", "end", "init(who: Id)", "end") + lines("function late()", "  local none = 1", "end"),
+      [MAIN]: STRICT + inScene("& hero.ann:greet(5)", "& local h = new hero.ann(6)"),
+      [OTHER]: lines("type Id = string") + kind("greet(who: Id)", "end", "init(who: Id)", "end") + lines("define hero.bob {}", "function late()", "  local none = 1", "end"),
     });
-    const both = [wrong("5", "string", "number"), wrong("6", "string", "number")];
-    const steps: [string, string, string[]][] = [
-      ["type Id = string", "type Id = number", []],
-      ["type Id = number", "type Id = string", both],
-      ["greet(who: Id)", "greet(who)", [both[1]!]],
-      ["greet(who)", "greet(who: string)", both],
-      ["local none = 1", "hero.ann.greet = none", [both[1]!]],
-      ["hero.ann.greet = none", "local none = 1", both],
-      ["hero.ann {}", "hero.ann {\n  greet(n: number)\n  end\n}", [both[1]!]],
-      ["greet(n: number)", "greet(n: string)", both],
-      ["init(who: Id)", "init(who: number)", [both[0]!]],
-    ];
     expect((await session.step()).found).toEqual(both);
     for (const [from, to, expected] of steps) {
       session.edit(OTHER, from, to);

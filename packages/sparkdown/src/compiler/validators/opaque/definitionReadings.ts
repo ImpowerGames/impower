@@ -37,6 +37,7 @@ export interface DefinedTarget {
 interface DefinitionHeader {
   target: DefinedTarget | undefined;
   amends: boolean;
+  replaces: boolean;
   isRefused: boolean;
   readsNumbers: boolean;
 }
@@ -82,6 +83,7 @@ function definedTarget(define: SyntaxNode, read: Read): DefinedTarget | undefine
 const readHeader = (define: SyntaxNode, read: Read): DefinitionHeader => ({
   target: definedTarget(define, read),
   amends: amendModeOf(define, read) !== undefined,
+  replaces: amendModeOf(define, read) === "replace",
   isRefused: amendRejection(define, read) !== undefined,
   readsNumbers: configDefineBodyKind(define, read) !== null,
 });

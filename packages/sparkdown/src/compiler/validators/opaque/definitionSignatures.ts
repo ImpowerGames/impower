@@ -21,11 +21,13 @@ interface DefinitionMembers {
   type: string;
   name: string;
   amends: boolean;
+  replaces: boolean;
   members: readonly WrittenMember[];
 }
 
 interface KindMembers {
   names: ReadonlySet<string>;
+  replaced: ReadonlySet<string>;
   given: ReadonlyMap<string, readonly GivenMember[]>;
 }
 
@@ -39,8 +41,11 @@ function membersIn(fields: readonly ConfigField[]): readonly WrittenMember[] {
     for (const field of level) {
       if (field.kind === "pending") continue;
       const at = [...path, field.kind === "field" ? field.key : ITEM];
-      if (field.value.kind === "table") read(field.value.fields, at);
-      else members.push({ path: at, signature: field.value.expr instanceof AstExprFunction ? signatureOf(field.value.expr, false)?.text : undefined });
+      if (field.value.kind === "table") {
+        const before = members.length;
+        read(field.value.fields, at);
+        if (members.length === before) members.push({ path: [...at, ITEM], signature: undefined });
+      } else members.push({ path: at, signature: field.value.expr instanceof AstExprFunction ? signatureOf(field.value.expr, false)?.text : undefined });
     }
   };
   read(fields, []);
@@ -56,11 +61,11 @@ function definitionMembers({ tree, text, cache }: StoringDocument): readonly Def
   const units = readDocumentUnits(tree, text, false, cache);
   const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
   found = defines.flatMap((define) => {
-    const { target, amends, isRefused, readsNumbers, fields, methods } = definitionReading(define, tree, text, cache);
+    const { target, amends, replaces, isRefused, readsNumbers, fields, methods } = definitionReading(define, tree, text, cache);
     if (!target || isRefused) return [];
     const members = [...membersIn(fields), ...methods];
     const isResolved = isStatement(define) && !readsNumbers;
-    return [{ ...target, amends, members: isResolved ? members : members.map(({ path }) => ({ path, signature: undefined })) }];
+    return [{ ...target, amends, replaces, members: isResolved ? members : members.map(({ path }) => ({ path, signature: undefined })) }];
   });
   membersRead.set(tree, found);
   return found;
@@ -70,6 +75,7 @@ const placeOf = (name: string, amended: boolean): string => `${amended ? "overri
 
 function membersOf(type: string, documents: readonly StoringDocument[]): KindMembers | undefined {
   const names = new Set<string>();
+  const replaced = new Set<string>();
   const given = new Map<string, GivenMember[]>();
   let holdsSignature = false;
   for (const document of documents) {
@@ -78,17 +84,19 @@ function membersOf(type: string, documents: readonly StoringDocument[]): KindMem
       names.add(definition.name);
       holdsSignature ||= definition.members.some(({ signature }) => signature !== undefined);
       const place = placeOf(definition.name, definition.amends);
-      given.set(place, [...(given.get(place) ?? []), ...definition.members.map((member) => ({ ...member, uri: document.uri }))]);
+      if (definition.replaces) replaced.add(definition.name);
+      const before = definition.replaces ? [] : (given.get(place) ?? []);
+      given.set(place, [...before, ...definition.members.map((member) => ({ ...member, uri: document.uri }))]);
     }
   }
-  return holdsSignature ? { names, given } : undefined;
+  return holdsSignature ? { names, replaced, given } : undefined;
 }
 
 const startsWith = (path: readonly string[], start: readonly string[]): boolean => start.length <= path.length && start.every((key, at) => path[at] === key);
 
-const layersOf = ({ given }: KindMembers, chain: Iterable<string>, path: readonly string[]): GivenMember[][] =>
+const layersOf = ({ replaced, given }: KindMembers, chain: Iterable<string>, path: readonly string[]): GivenMember[][] =>
   [...chain].flatMap((name) =>
-    [false, true].map((amended) => (given.get(placeOf(name, amended)) ?? []).filter((member) => startsWith(path, member.path) || startsWith(member.path, path))),
+    (replaced.has(name) ? [true] : [false, true]).map((amended) => (given.get(placeOf(name, amended)) ?? []).filter((member) => startsWith(path, member.path) || startsWith(member.path, path))),
   );
 
 function agreedType(members: readonly GivenMember[], path: readonly string[]): string | undefined {
