@@ -321,6 +321,14 @@ describe("arms after the word still make an alternator (I-4019)", () => {
     expect(play(text, context)).toEqual({ errors: [], output: values.map(([, shown]) => `Value ${shown} ${shown} ${shown} ${shown}.\nSame.\n`).join("") });
   });
 
+  test.each(["1 +", "1 ..", "1 and", "1 <", "not", "-"])("a missing operand after `%s` and a comment over two lines is reported at the comment's end", (operation) => {
+    for (const statement of [`a = ${operation}`, `& local v = ${operation}`]) {
+      const open = `scene start\n  ${statement} --[[ long\nnote ]]\n`;
+      const reports = [open, `${open}end\n`].map((text) => errorsOf(text).filter((error) => !error.includes("missing its closing")));
+      expect(reports, statement).toEqual([1, 2].map(() => ["2:7-3:0 Expected identifier when parsing expression, got <eof>"]));
+    }
+  });
+
   test("a comment alone in the first arm after a touching `|` stays in the arm", (context) => {
     const arms = ["--[[c]] end", "--[[c]] --[=[ d ]=] end", "--[[c]]\n    | other => s = 9\n  end", "--[[c]] | other => s = 9 end"];
     const text = `store s = 0\n${arms.map((arm, i) => `function f${i}()\n  match match(0) | 0 => 1 | other => 2 end| 1 => ${arm}\n  return 7\nend\n`).join("")}scene start\n${arms.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;

@@ -1047,6 +1047,9 @@ variables:
   # lookaround: `LuauBlockComment` reads a comment that a later line closes;
   # code can follow it there, and the operator's end sees only this line.
   _LUAU_VALUE_OPERATOR_COMMENTS_: (?:{{_LUAU_OPERATOR_COMMENTS_BEFORE_CODE_}}|{{LUAU_BLOCK_COMMENT_ON_LINE}}*(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{WS}}*{{LUAU_COMMENT_START}}\[=*\[)
+  # lookaround: the operation ends with its line there, and the value on the
+  # next line is `LuauLineContinuation`'s.
+  LUAU_LINE_END_AFTER_COMMENT: (?<=\]=*\]{{WS}}*)(?=$)
   LUAU_TYPE_CODE_AHEAD: (?![|&?.<>=,;)\]}]|[-][>]|{{WS}}|$|{{LUAU_COMMENT_START}}|{{LUAU_COLON_BEFORE_RESERVED_WORD}})
   LUAU_STATEMENT_CODE_AHEAD: (?=(?!(?:and|or){{LUAU_NAME_END}})[A-Za-z_])
   LUAU_VALUE_COMMENT_BEFORE_STATEMENT: (?:{{AFTER_LUAU_VALUE}}{{LUAU_BLOCK_COMMENT_THEN_STATEMENT_AHEAD}}|{{AFTER_LUAU_UNCALLABLE_VALUE}}{{LUAU_BLOCK_COMMENT_THEN_PAREN_AHEAD}})
@@ -5287,7 +5290,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitCompareOperator:
     begin: ({{WS}}*)({{LUAU_COMPARE_OPERATORS}})({{WS}}*)
@@ -5307,7 +5310,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitConcatOperator:
     begin: ({{WS}}*)({{LUAU_CONCAT_OPERATOR}})({{WS}}*)
@@ -5327,7 +5330,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitLengthOperator:
     begin: ({{WS}}*)({{LUAU_LENGTH_OPERATOR}})({{WS}}*)
@@ -5347,7 +5350,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitLogicalOperator:
     begin: ({{WS}}*)({{LUAU_LOGICAL_KEYWORDS}})({{WS}}*)
@@ -5367,7 +5370,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitTypeCastOperator:
     begin: ({{WS}}*)({{LUAU_TYPECAST_OPERATOR}})({{WS}}*)
@@ -8501,7 +8504,7 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauComment" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
+    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
 
   LuauCompareOperation:
     begin: ({{WS}}*)(?={{LUAU_COMPARE_OPERATORS}})
@@ -8534,7 +8537,7 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauComment" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
+    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
 
   LuauConcatOperation:
     begin: ({{WS}}*)(?={{LUAU_CONCAT_OPERATOR}})
@@ -8567,7 +8570,7 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauComment" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
+    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
 
   LuauLengthOperation:
     begin: ({{WS}}*)(?={{LUAU_LENGTH_OPERATOR}})
@@ -8600,7 +8603,7 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauComment" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
+    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
 
   LuauLogicalOperation:
     begin: ({{WS}}*)(?={{LUAU_LOGICAL_KEYWORDS}})
@@ -8633,7 +8636,7 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauComment" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
+    end: (?={{BEAT}})|{{LUAU_ARM_LINE_AHEAD}}|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})
   LuauTypeCastOperation:
     begin: ({{WS}}*)(?={{LUAU_TYPECAST_OPERATOR}})
     beginCaptures:
