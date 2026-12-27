@@ -6,6 +6,7 @@ import {
   hasFixedFields,
   isRecursiveType,
   knownDefinitionProperties,
+  takesNewKeys,
 } from "@impower/sparkdown/src/compiler/validators";
 import { OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
@@ -67,8 +68,8 @@ export const openMarkCompletions = (
 ): CompletionItem[] => {
   const view = finishedProgramView(program, { definitions: config?.definitions });
   if (!takesMarks(type) || isRecursiveType(view, type)) return [];
-  const { open, listed } = knownDefinitionProperties(view, type, name, path, amends);
-  if (open || listed) return [];
+  const known = knownDefinitionProperties(view, type, name, path, amends);
+  if (takesNewKeys(known) || known.listed) return [];
   return [
     {
       label: "...",
@@ -121,9 +122,10 @@ export const addDeclaredPropertyCompletions = (
   const view = finishedProgramView(program, { definitions: config?.definitions });
   if (isRecursiveType(view, type)) return;
   const known = knownDefinitionProperties(view, type, name, path, amends);
-  if (!known.described) return;
-  for (const { key, ownedHere } of known.properties) {
-    if ((ownedHere && !amends) || completions.has(key)) continue;
+  if (!known.described && !known.written) return;
+  const ownKeys = new Set(known.properties.flatMap(({ key, ownedHere }) => (ownedHere && !amends ? [key] : [])));
+  for (const key of [...known.properties.map(({ key }) => key), ...(known.written?.keys ?? [])]) {
+    if (ownKeys.has(key) || completions.has(key)) continue;
     const value = definedValue(view, type, name, [...path, key]);
     completions.set(key, {
       ...structPropertyCompletion(key, isStructContainer(value), textAfterCursor, " = "),
