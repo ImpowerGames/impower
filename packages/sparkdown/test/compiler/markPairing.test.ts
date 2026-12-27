@@ -424,8 +424,16 @@ describe("a styling mark opens a span only where its closer follows on its line,
   });
 
   test("marks around a `{` that a quote or a long bracket leaves open are text", async () => {
-    for (const line of ['A *a {"} b* c', "A *a {[[} b* c", "A *a {{{{{1}} \"} b* c"]) {
+    for (const line of ['A *a {"} b* c', "A *a {[[} b* c", "A *a {{{{{1}} \"} b* c", "A *a {[==[} b* c", "A *a {[===[} ]=] b* c"]) {
       expect((await readings(line)).tree).toBe(line);
+    }
+  });
+
+  test("a brace or a mark in a long bracket of any level is text to the scan (I-4058)", async () => {
+    for (const [open, close] of [["[[", "]]"], ["[=[", "]=]"], ["[==[", "]==]"], ["[===[", "]===]"], ["--[==[", "]==]"]]) {
+      const line = `A *{x ${open} }a* ${close}} b`;
+      expect((await readings(line)).tree).toBe(line);
+      expect(await readings(`A *{x ${open} }a* ${close}}* b`)).toEqual(both(`A [bold: {x ${open} }a* ${close}}] b`));
     }
   });
 

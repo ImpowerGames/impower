@@ -540,11 +540,13 @@ variables:
   # first `]=]` (LuauString, LuauComment), which its text leaves to it, as
   # SPAN_DOUBLE_BRACKET_TEXT leaves a level 0 one its `]]`.
   SCAN_LONG_TEXT_1: (?:[^\]\r\n]|\](?!=\]))
-  SCAN_LONG_BRACKETS: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|\[=\[{{SCAN_LONG_TEXT_1}}*\]=\])
+  # lookaround: as SCAN_LONG_TEXT_1, for level 2 and every higher level, whose closers are read alike.
+  SCAN_LONG_TEXT_2: (?:[^\]\r\n]|\](?!==+\]))
+  SCAN_LONG_BRACKETS: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|\[=\[{{SCAN_LONG_TEXT_1}}*\]=\]|\[==+\[{{SCAN_LONG_TEXT_2}}*\]==+\])
   BOOLEAN_WORD: (?:true|false)
   SKIP_QUOTED: (?:{{CHOICE_PLAIN_STRING}}|[`](?:[^`\\\r\n]|[\\][^\r\n])*[`])
-  # lookaround: LuauMultilineString and LuauBlockComment read from a `[[` or `[=[` to its closer, whose quotes and braces are text, so a closed one is one step (SCAN_LONG_BRACKETS). One with no closer on the line takes the `}` too, so no step reads its `[` and the braces are not skipped.
-  SKIP_BRACES_CHARACTER: (?:{{SKIP_QUOTED}}|{{SCAN_LONG_BRACKETS}}|[^{}\["'`\r\n]|\[(?!=?\[))
+  # lookaround: LuauMultilineString and LuauBlockComment read from a `[[`, `[=[` or `[==[` to its closer, whose quotes and braces are text, so a closed one is one step (SCAN_LONG_BRACKETS). One with no closer on the line takes the `}` too, so no step reads its `[` and the braces are not skipped.
+  SKIP_BRACES_CHARACTER: (?:{{SKIP_QUOTED}}|{{SCAN_LONG_BRACKETS}}|[^{}\["'`\r\n]|\[(?!=*\[))
   SKIP_BRACES_1: (?:[{]{{SKIP_BRACES_CHARACTER}}*[}])
   SKIP_BRACES_2: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_1}})*[}])
   SKIP_BRACES_3: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_2}})*[}])
@@ -555,16 +557,12 @@ variables:
   SKIP_BRACES: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_7}})*[}])
   # lookaround: LuauInterpolatedStringExpression opens at no `{}`, which is text.
   SCAN_INTERPOLATION: (?:(?![{][}]){{SKIP_BRACES}})
-  SCAN_NESTED_INTERPOLATION: (?:{{SCAN_INTERPOLATION}})
   # lookaround: an escape (Escape, CHOICE_START_TEXT_ESCAPE and its siblings) is
   # a backslash and the character after it, except a dash that begins an arrow,
   # where a choice region's escape takes the backslash alone and the arrow ends
   # the region (CHOICE_START_TEXT_END).
-  OUTER_SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
-  # lookaround: as OUTER_SPAN_SCAN_PIECE, for a span another span holds, which
-  # reads an interpolation through SCAN_NESTED_INTERPOLATION.
-  SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
-  # lookaround: as OUTER_SPAN_SCAN_PIECE, in a choice region, whose text reads an
+  SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  # lookaround: as SPAN_SCAN_PIECE, in a choice region, whose text reads an
   # interpolation CHOICE_PLAIN_INTERPOLATION keeps whole as one unit before any
   # other reading (CHOICE_START_SPAN_CHARACTER and its siblings), and leaves
   # one it cannot keep to the Luau rules (CHOICE_READ_INTERPOLATION), which
@@ -591,7 +589,7 @@ variables:
   # reads whole is one step, so a mark inside it closes nothing: a code span
   # (Raw, as _CODE_SPAN_4_ reads it in group 4), an escape of any character but
   # whitespace (Escape and each choice region's escape), an interpolation
-  # (SCAN_NESTED_INTERPOLATION), a block comment closed on its line
+  # (SCAN_INTERPOLATION), a block comment closed on its line
   # (SparkdownBlockComment) and a command (SCAN_TEXT_COMMAND and its siblings),
   # all in SPAN_SCAN_PIECE. A word is one step, as Word
   # reads it (SCAN_WORD), so the scan looks for a closer and the region's end,
@@ -617,7 +615,7 @@ variables:
   # begin's groups are the opener (1), its mark (2), the scan's unit (3), a code
   # span's run (4) and the nested italic's (5 to 7). Each region's spans read
   # the shared variables with that region's end.
-  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: a nested italic a span's scan reads whole, from its opener (5)
   # to its closer, as _NESTED_SPAN_CLOSES_AHEAD_ finds them, stopping too at an
   # opener of the outer span's mark (SAME_SPAN_OPEN), as the outer scan does.
@@ -626,13 +624,13 @@ variables:
   # stops at a run of another mark that could close a span (OTHER_RUN_CLOSES).
   _NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in a one-line alternator's arm (ARM_SPAN_END).
   _ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
   _ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
   _GLUED_ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
@@ -668,15 +666,13 @@ variables:
   STORY_TEXT_DOUBLE_PAREN_TEXT: (?:[^)`\r\n]|[)](?![)]))
   # lookaround: as SCAN_NOT_A_COMMAND, in a story-text literal.
   STORY_TEXT_SCAN_NOT_A_COMMAND: (?:[<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}})|\[(?!\[{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])|[(](?![(]{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)]))
-  # lookaround: as OUTER_SPAN_SCAN_PIECE, in a story-text literal, which reads
+  # lookaround: as SPAN_SCAN_PIECE, in a story-text literal, which reads
   # no comment, so a block comment's marks are text its spans read unit by unit.
   STORY_TEXT_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})
-  # lookaround: as SPAN_SCAN_PIECE, in a story-text literal.
-  STORY_TEXT_NESTED_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})
   # lookaround: as _SPAN_STEP_3_, in a story-text literal.
-  _STORY_TEXT_SPAN_STEP_3_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\3)
+  _STORY_TEXT_SPAN_STEP_3_: (?:(?=({{STORY_TEXT_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\3)
   # lookaround: as _SPAN_STEP_6_, in a story-text literal.
-  _STORY_TEXT_SPAN_STEP_6_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\6)
+  _STORY_TEXT_SPAN_STEP_6_: (?:(?=({{STORY_TEXT_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\6)
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a story-text literal (STORY_TEXT_SPAN_END).
   # A literal holds no code span, since its backtick ends the literal, but
   # _CODE_SPAN_4_ keeps group 4 taken, so the nested italic's opener stays in
@@ -747,7 +743,7 @@ variables:
   TEXT_DIRECTIVE_RAW_2: (?:{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}})
   TEXT_DIRECTIVE_RAW_3: (?:{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
   TEXT_DIRECTIVE_RAW: (?:{{TEXT_DIRECTIVE_RAW_1}}|{{TEXT_DIRECTIVE_RAW_2}}|{{TEXT_DIRECTIVE_RAW_3}})
-  TEXT_DIRECTIVE_SKIP: (?:{{BLOCK_COMMENT_CLOSED}}|{{TEXT_DIRECTIVE_RAW}}|{{SKIP_BRACES}})
+  TEXT_DIRECTIVE_SKIP: (?:{{BLOCK_COMMENT_CLOSED}}|{{TEXT_DIRECTIVE_RAW}}|{{SKIP_BRACES_3}})
   # lookaround: a comment, a raw span or a `{ }` closed on its line is one step, so a `)` inside it closes no TextDirective; a character that opens one is no step of its own, so the text is split in one way.
   TEXT_DIRECTIVE_ATOM: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_SKIP}}|(?!{{TEXT_DIRECTIVE_SKIP}})[^()\\\r\n])
   TEXT_DIRECTIVE_PARENS_1: (?:[(]{{TEXT_DIRECTIVE_ATOM}}*[)])

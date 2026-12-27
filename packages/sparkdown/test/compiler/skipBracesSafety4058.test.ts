@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { parseSource } from "./grammarSnapshot";
+import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { measureGrowth } from "./timingGrowth";
 import { tokenize } from "./vscodeGrammarSnapshot";
 
@@ -13,6 +14,8 @@ const LINES: [what: string, source: (text: string) => string, open: string, unit
   ["a span open over braces nine deep", display, "*a", " {{{{{{{{{1}}}}}}}}}"],
   ["a span open over quoted braces", display, "*a", ' {"}"} {'],
   ["a span open over long brackets in one brace", display, "*a {", "[[ "],
+  ["a span open over long brackets of level 2 in one brace", display, "*a {", "[==[ "],
+  ["a span open over closers of level 2 in one brace", display, "*a {[==[", " ]=="],
   ["a bracketed direction over unclosed braces", display, "(a", " {"],
   ["a bracketed direction over quoted brackets", display, "(a", ' {")"}'],
   ["a bracketed direction over long brackets in one brace", display, "(a {", "[[ "],
@@ -43,5 +46,21 @@ describe("a line of braces, quotes or brackets is skipped in time linear in its 
 
   test.each(CASES.slice(0, 3))("%s, in vscode-textmate, finishes for 4,000 characters", async (_what, line) => {
     expect((await tokenize(line(4000))).length).toBeGreaterThan(0);
+  });
+});
+
+describe("a bracketed direction skips the braces it holds (I-4058)", () => {
+  test.each(['{f(")")}', '{{{")"}}}', "{[=[ } ) ]=]}", "{[==[ } ) ]==]}", "{[==[ ) ]=] ]==]}"])("(a %s b)", async (braces) => {
+    const direction = `(a ${braces} b)`;
+    const source = `scene start\n  ${direction}\nend\n`;
+    const read: string[] = [];
+    parseSource(source).iterate({
+      enter: (node) => {
+        if (node.name === "TextDirective") read.push(source.slice(node.from, node.to).trim());
+      },
+    });
+    expect(read).toEqual([direction]);
+    const result = await compareEnginesFull(source);
+    expect(result.divergences, formatDivergences(source, result.divergences)).toEqual([]);
   });
 });
