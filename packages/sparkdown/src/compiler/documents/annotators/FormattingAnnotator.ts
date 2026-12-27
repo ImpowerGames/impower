@@ -77,7 +77,7 @@ function isInsideAnyInlineAlternator(
 function isAfterUnaryOperator(node: SparkdownSyntaxNodeRef): boolean {
   const opNode = ancestorNamed(node.node, "LuauArithmeticOperator");
   if (!opNode) return false;
-  if (node.from <= opNode.from) return false;
+  if (node.from <= opNode.from || ancestorNamed(node.node, "LuauBlockComment")) return false;
   const operation = ancestorNamed(opNode, "LuauArithmeticOperation");
   if (!operation) return false;
 
