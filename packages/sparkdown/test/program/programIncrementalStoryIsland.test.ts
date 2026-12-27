@@ -1,6 +1,7 @@
 import type { Tree } from "@lezer/common";
 import { describe, expect, it } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { cutIslands } from "../../src/compiler/syntax/storyBlocks";
 import { quiet, surface, update } from "./incrementalOracleHarness";
 import { MAIN_URI, programCompiler } from "./programHarness";
 
@@ -15,10 +16,12 @@ end
 const CLOSED = UNCLOSED.replace("function describe(n)", "functioreturn n describe(n)");
 const MISSING_VALUE = "Expected identifier when parsing expression, got '2'";
 
+const parsed = (compiler: SparkdownCompiler): Tree =>
+  (compiler as unknown as { documents: { tree(uri: string): Tree } }).documents.tree(MAIN_URI);
+
 const treeOf = (compiler: SparkdownCompiler): string[] => {
-  const tree = (compiler as unknown as { documents: { tree(uri: string): Tree } }).documents.tree(MAIN_URI);
   const nodes: string[] = [];
-  tree.iterate({
+  parsed(compiler).iterate({
     enter: (node) => {
       nodes.push(`${node.name}:${node.from}-${node.to}`);
     },
@@ -40,7 +43,7 @@ const edited = (before: string, find: string, replace: string) =>
     const offset = before.lastIndexOf(find);
     expect(offset).toBeGreaterThanOrEqual(0);
     const after = update(c.compiler, before, 2, offset, offset + find.length, replace);
-    return { incremental: compiled(c), after, stats: c.compiler.memoStats(MAIN_URI)! };
+    return { incremental: compiled(c), after, stats: c.compiler.memoStats(MAIN_URI)!, cut: cutIslands(parsed(c.compiler), after).length };
   });
 
 const reportsMissingValue = (s: { diagnostics: string[] }) =>
@@ -64,12 +67,18 @@ describe("an edit below a statement of a function whose bracket is not closed", 
   });
 });
 
-describe("an edit below the statements of a function whose brackets are closed", () => {
-  it("serves the statements it did not touch", () => {
-    const lines = Array.from({ length: 20 }, (_, i) => `  local v${i} = ${i}`);
-    const text = `scene MAIN\nadd = function(x)\n${lines.join("\n")}\n  return x\nend\nend\n`;
-    const { incremental, after, stats } = edited(text, "return x", "return x + 1");
+describe("an edit below the statements of a function that leaves its brackets as they were", () => {
+  const lines = Array.from({ length: 20 }, (_, i) => `  local v${i} = ${i}`);
+  const functionEnding = (last: string) =>
+    `scene MAIN\nadd = function(x)\n${lines.join("\n")}\n  ${last}\n`;
+
+  it.each([
+    ["closed", "return x\nend\nend", "return x + 1\nend\nend", 0],
+    ["not closed", "local t = { x", "local t = { x + 1", 1],
+  ])("serves the statements it did not touch when the last bracket is %s", (_state, find, replace, islands) => {
+    const { incremental, after, stats, cut } = edited(functionEnding(find), find, replace);
     expect(incremental).toEqual(coldOf(after));
+    expect(cut).toBe(islands);
     expect(stats.served).toBeGreaterThanOrEqual(lines.length - 1);
   });
 });

@@ -212,7 +212,7 @@ const SCREENPLAYS = [
     name: "function",
     text: () => functionScreenplay(3),
     inserts: FUNCTION_INSERTS,
-    seeds: [12345, 99991, 1, 3, 4, 6, 10, 12],
+    seeds: [12345, 99991, 1, 3, 4, 6, 10, 11, 12],
   },
   { name: "capture", text: () => captureScreenplay(3), inserts: CAPTURE_INSERTS, seeds: [2, 7] },
   { name: "flow", text: () => flowScreenplay(3), inserts: FLOW_INSERTS, seeds: [3] },

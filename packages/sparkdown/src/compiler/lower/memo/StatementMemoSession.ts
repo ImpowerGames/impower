@@ -62,8 +62,8 @@ const enclosingCut = (node: SparkdownNode, ctx: LowerContext): number | undefine
   return text === undefined ? undefined : enclosingUnclosedIslandEnd(node, text);
 };
 
-const cutKey = (cut: number | undefined, from: number): string =>
-  cut === undefined ? "" : String(cut - from);
+const cutKey = (cut: number | undefined, from: number, to: number): string =>
+  cut === undefined ? "" : cut < to ? String(cut - from) : "after";
 
 export class StatementMemoSession {
   readonly served: ParsedObject[] = [];
@@ -101,7 +101,7 @@ export class StatementMemoSession {
       ancestorsOf(node),
       ctx.characterNumber(node.from),
       reading ? `${reading.places}:${reading.bindings}` : "",
-      cutKey(enclosingCut(node, ctx), node.from),
+      cutKey(enclosingCut(node, ctx), node.from, to),
       ctx.read(node.from, to),
     ].join("\u0000");
   }
@@ -168,7 +168,7 @@ export class StatementMemoSession {
     }
     if (
       entry.syntax !==
-      `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000\u0000${cutKey(cut, node.from)}\u0000${ctx.read(node.from, node.to)}`
+      `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000\u0000${cutKey(cut, node.from, node.to)}\u0000${ctx.read(node.from, node.to)}`
     ) {
       return undefined;
     }
