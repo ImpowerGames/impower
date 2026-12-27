@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import { fixedHost } from "../engineUnderTest";
@@ -285,4 +286,113 @@ test.each([
   );
   runToStop(vm);
   expect(buildDefinesContext(vm.defines())["soldier"]).toHaveProperty(["max", "held"], { $type: "weapon", $name: "axe", edge: { width: 7 } });
+});
+
+type Vm = ReturnType<typeof vmOf>["vm"];
+
+const heldByMax = (vm: Vm) => buildDefinesContext(vm.defines())["soldier"]!["max"] as Record<string, unknown>;
+
+const savedBy = (vm: Vm): string => {
+  const saved = vm.toSave("");
+  if (!saved.ok) throw new Error("no save");
+  return saved.save;
+};
+
+const changedListIn = (save: string): unknown => JSON.parse(save).beats[0].variablesState.$soldier_max.obj.held.changed;
+
+describe("a definition that several blocks changed", () => {
+  test.each([
+    ["store fields", "store "],
+    ["plain fields", ""],
+  ])("publishes and saves only the fields that the blocks give, with %s", (_name, store) => {
+    const { vm } = vmOf(
+      script(
+        `define weapon { ${store}power = 1 }`,
+        "define weapon.axe { power = 4, spare = weapon.bow }",
+        'define weapon.bow { power = 2, wood = "yew" }',
+        "define soldier { store held = weapon.axe }",
+        "define soldier.max { held = weapon.axe }",
+        "override soldier.max { held { spare = weapon.bow } }",
+        'override soldier.max { held { spare { wood = "yew" } } }',
+        "scene start",
+        "  One.",
+        "end",
+      ),
+    );
+    vm.run();
+    const save = savedBy(vm);
+    const other = vm.sibling(fixedHost()).vm;
+    expect(other.loadSave(save)).toMatchObject({ ok: true });
+    for (const story of [vm, other]) {
+      expect(heldByMax(story)["held"]).toEqual({ $type: "weapon", $name: "axe", spare: { wood: "yew" } });
+      expect(changedListIn(savedBy(story))).toEqual([["spare", "wood"]]);
+    }
+  });
+});
+
+test.each(["nil", "5"])("a save made while a scene has %s in place of a changed table keeps the fields that the block gives", (value) => {
+  const { vm } = vmOf(
+    script(
+      "define weapon { store power = 1 }",
+      "define weapon.axe { power = 4, edge = { width = 2, length = 9 } }",
+      "define soldier { store held = weapon.axe }",
+      "define soldier.max { held = weapon.axe }",
+      "override soldier.max { held { edge { width = 2 } } }",
+      "scene start",
+      `  & soldier.max.held.edge = ${value}`,
+      "  One.",
+      "  & soldier.max.held.edge = { width = 2, length = 9 }",
+      "  Two.",
+      "end",
+    ),
+  );
+  vm.run();
+  const other = vm.sibling(fixedHost()).vm;
+  expect(other.loadSave(savedBy(vm))).toMatchObject({ ok: true });
+  for (const story of [vm, other]) {
+    story.run();
+    expect(heldByMax(story)["held"]).toEqual({ $type: "weapon", $name: "axe", edge: { width: 2 } });
+  }
+});
+
+test("a table that a block added to a held definition is published whole after a load into a script whose definition has one too", () => {
+  const source = (axe: string) =>
+    script(
+      "define weapon { store power = 1 }",
+      `define weapon.axe { ${axe} }`,
+      "define soldier { store held = weapon.axe }",
+      "define soldier.max { held = weapon.axe }",
+      "override soldier.max { held { extra = { a = 1 } } }",
+      "scene start",
+      "  One.",
+      "end",
+    );
+  const { vm } = vmOf(source("power = 4"));
+  vm.run();
+  const other = vmOf(source("power = 4, extra = { a = 1, b = 2 }")).vm;
+  expect(other.loadSave(savedBy(vm))).toMatchObject({ ok: true });
+  for (const story of [vm, other]) expect(heldByMax(story)["held"]).toEqual({ $type: "weapon", $name: "axe", extra: { a: 1 } });
+});
+
+test("a save from before held definitions is written again with the paths of its fields, not of a definition's name", () => {
+  const { vm } = vmOf(
+    script(
+      "define weapon { store power = 1 }",
+      "define weapon.axe { power = 4 }",
+      "define weapon.bow { power = 2 }",
+      "define soldier { store held = weapon.bow }",
+      "define soldier.max { held = weapon.bow }",
+      "override soldier.max { held { spare = weapon.axe, kit = { weapon.axe, { main = weapon.bow } } } }",
+      "scene start",
+      "  One.",
+      "  Two.",
+      "end",
+    ),
+  );
+  vm.run();
+  const paths = [["spare"], ["kit", "1"], ["kit", "2", "main"]];
+  expect(changedListIn(savedBy(vm))).toEqual(paths);
+  const before = readFileSync(new URL("../program/fixtures/program-save-pre-4443-block.json", import.meta.url), "utf-8");
+  expect(vm.loadSave(before)).toMatchObject({ ok: true });
+  expect(changedListIn(savedBy(vm))).toEqual(paths);
 });

@@ -97,20 +97,23 @@ export const definitionOf = (table: ObjectValue): ObjectValue | null =>
 
 export type FieldPath = readonly string[];
 
+export const changesWithin = (change: AbstractValue | undefined): ObjectValue | null => {
+  if (!(change instanceof ObjectValue)) return null;
+  return change.metatable ? (changedDefinitionOf(change)?.changes ?? null) : change;
+};
+
+const pathsIn = (changes: ObjectValue, within: ReadonlySet<ObjectValue>): FieldPath[] => {
+  const path = new Set(within).add(changes);
+  return [...(changes.value as Entries)].flatMap(([key, change]): FieldPath[] => {
+    const nested = changesWithin(change);
+    const below = nested && !path.has(nested) ? pathsIn(nested, path) : [];
+    return below.length === 0 ? [[key]] : below.map((fields) => [key, ...fields]);
+  });
+};
+
 export const changedPaths = (record: ObjectValue): FieldPath[] => {
-  const paths: FieldPath[] = [];
-  const list = (changes: ObjectValue, held: AbstractValue | undefined, path: FieldPath, within: ReadonlySet<ObjectValue>) => {
-    const isListed = changes !== held && held instanceof ObjectValue && !changes.metatable && !within.has(changes);
-    const fields = isListed ? [...changes.value!] : [];
-    if (fields.length === 0 && path.length > 0) paths.push(path);
-    for (const [key, change] of fields) {
-      if (change instanceof ObjectValue) list(change, (held as ObjectValue).value!.get(key), [...path, key], new Set(within).add(changes));
-      else paths.push([...path, key]);
-    }
-  };
   const changed = changedDefinitionOf(record);
-  if (changed) list(changed.changes, record, [], new Set());
-  return paths;
+  return changed ? pathsIn(changed.changes, new Set()) : [];
 };
 
 export const changesAt = (paths: readonly FieldPath[]): ObjectValue => {

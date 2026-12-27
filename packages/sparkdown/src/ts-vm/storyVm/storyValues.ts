@@ -1,6 +1,6 @@
 import { tableFromPairs } from "../evaluation";
 import type { InkObject } from "../Object";
-import { changedDefinitionOf, changedFields, definitionNameField, definitionOf, isDefinition, isDefinitionField } from "../typeFields";
+import { changedDefinitionOf, changedFields, changesWithin, definitionNameField, definitionOf, isDefinition, isDefinitionField } from "../typeFields";
 import type { VmContext } from "../VmContext";
 import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
 import { PartsValue } from "../PartsValue";
@@ -83,9 +83,8 @@ const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectVa
   const fields: [string, Value][] = [];
   for (const [key, value] of changedFields(record, source, changes)) {
     const original = source.value!.get(key);
-    const change = changes?.value!.get(key);
     const field = isCopyOf(value, original) && !path.has(value as ObjectValue)
-      ? copyChanges(value as ObjectValue, original as ObjectValue, change instanceof ObjectValue ? change : null, path)
+      ? copyChanges(value as ObjectValue, original as ObjectValue, changesWithin(changes?.value!.get(key)), path)
       : copyEntry(record, key, value, path);
     if (field !== undefined) fields.push([key, field]);
   }

@@ -167,17 +167,24 @@ export class JsonSerialisation {
   }
 
   private static nameChangesIn(token: Record<string, any>, rewritten: ReadonlySet<number>): void {
-    if (!this.definitionNamedIn(token["obj"]) || !this.isAtDefinition(token)) return;
-    const { $type, $name, ...changes } = token["obj"];
+    const changes = this.changesNamedIn(token);
+    if (!changes) return;
     if (Object.keys(changes).length === 0 && !rewritten.has(parseInt(String(token["objid"])))) return;
     const [kind, name] = this.nameIn(token["obj"]);
     delete token["anchor"];
     Object.assign(token, { obj: changes, defref: `${kind}.${name}`, changed: this.fieldPathsIn(changes), old: true });
   }
 
+  private static changesNamedIn(token: Record<string, any>): Record<string, any> | null {
+    if (!this.definitionNamedIn(token["obj"]) || !this.isAtDefinition(token)) return null;
+    const { $type, $name, ...changes } = token["obj"];
+    return changes;
+  }
+
   private static fieldPathsIn(content: Record<string, any>): FieldPath[] {
     return Object.entries(content).flatMap(([key, field]): FieldPath[] => {
-      const below: FieldPath[] = field && typeof field === "object" && field["obj"] ? this.fieldPathsIn(field["obj"]) : [];
+      const isTable = field && typeof field === "object" && field["obj"];
+      const below = isTable ? this.fieldPathsIn(this.changesNamedIn(field) ?? field["obj"]) : [];
       return below.length === 0 ? [[key]] : below.map((path) => [key, ...path]);
     });
   }

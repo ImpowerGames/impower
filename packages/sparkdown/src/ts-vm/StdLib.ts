@@ -17,6 +17,7 @@ import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   changedDefinitionMeta,
   changedDefinitionOf,
+  changesWithin,
   definitionNameField,
   definitionOf,
   displacedField,
@@ -2342,7 +2343,7 @@ function changedDefinition(
       if (held !== undefined) record.value!.set(key, held);
     }
     active.add(definition);
-    mergeEntries(record, changes, written, active, definitions);
+    mergeEntries(record, copyRecords(changes) as ObjectValue, written, active, definitions);
     active.delete(definition);
     copyStoreDefaults(defineChain(definition), record);
     record.metatable = changedDefinitionMeta(definition, changes);
@@ -2375,8 +2376,7 @@ export function completeOldChanges(
     if (own === undefined) {
       if (definition !== source) record.value!.set(key, copyRecords(value));
     } else if (own !== value && isPlainRecord(own) && isMergeable(value)) {
-      const change = changes?.value!.get(key);
-      completeOldChanges(own, value, change instanceof ObjectValue ? change : null, completed);
+      completeOldChanges(own, value, changesWithin(changes?.value!.get(key)), completed);
     }
   }
   if (!definition) return;
