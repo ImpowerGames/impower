@@ -26,7 +26,7 @@ export interface UnwrittenTargetParts {
   readonly streams: Pick<StreamChannel, "hold">;
 }
 
-export interface Unwritten {
+interface Unwritten {
   transient: string[];
   slots: string[];
 }

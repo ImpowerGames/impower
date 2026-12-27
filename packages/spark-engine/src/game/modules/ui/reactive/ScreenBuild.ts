@@ -21,7 +21,7 @@ export interface ScreenBuildPort {
   declarations(): number;
 }
 
-export type BuildRefusal = "bindings" | "calls" | "context" | "declarations" | "layouts" | "unshown";
+type BuildRefusal = "bindings" | "calls" | "context" | "declarations" | "layouts" | "unshown";
 
 const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
