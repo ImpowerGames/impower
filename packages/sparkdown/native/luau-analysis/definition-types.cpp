@@ -480,15 +480,18 @@ struct OtherValues : KnownValues {
 };
 
 struct TableOwners : TypeOnceVisitor {
-    TypeId wanted;
+    std::vector<TypeId> wanted;
     std::vector<std::string> path;
     std::optional<std::vector<std::string>> found;
     explicit TableOwners(TypeId wanted)
-        : TypeOnceVisitor("TableOwners", true), wanted(follow(wanted)) {}
+        : TypeOnceVisitor("TableOwners", true), wanted(optionsOf(wanted)) {}
     bool isWanted(TypeId type, const TableType& table) const {
-        if (type == wanted) return true;
-        auto other = get<TableType>(wanted);
-        return other && table.definitionLocation != Location() && table.definitionLocation == other->definitionLocation && table.definitionModuleName == other->definitionModuleName;
+        return std::any_of(wanted.begin(), wanted.end(), [&](TypeId option) {
+            option = follow(option);
+            if (type == option) return true;
+            auto other = get<TableType>(option);
+            return other && table.definitionLocation != Location() && table.definitionLocation == other->definitionLocation && table.definitionModuleName == other->definitionModuleName;
+        });
     }
     void within(const std::string& part, TypeId type) {
         path.push_back(part);
