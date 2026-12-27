@@ -173,6 +173,12 @@ const CLOSURE_VALUES: Readonly<Record<string, string>> = {
 
 export const isSparkleClosureAttribute = (name: string): boolean => Object.hasOwn(CLOSURE_VALUES, name);
 
+export function sparkleAttributeName<N extends SyntaxNodeLike>(attribute: N): NodeOf<N> | null {
+  const named = findChildByName(attribute as unknown as LinkedNode, `${attribute.name}_begin`) ?? attribute;
+  const name = getDescendent(["StyleAttributeName", "EventAttributeName"], named as unknown as LinkedNode);
+  return (name ?? null) as NodeOf<N> | null;
+}
+
 export function sparkleClosureAttributeEnd(attribute: SyntaxNode): number {
   const inner = findChildByName(attribute, `${attribute.name}_content`);
   const value = CLOSURE_VALUES[attribute.name];

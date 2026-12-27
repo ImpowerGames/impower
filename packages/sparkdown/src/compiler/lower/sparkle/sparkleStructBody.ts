@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import { setStructField } from "../../../program/StructDefinition";
-import { sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
+import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { findChildByName, firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
@@ -289,7 +289,6 @@ function evaluateElement(
 }
 
 const CLEAR_PROP_NAMES: ReadonlySet<string> = nodeNameSet(["LuauSparklePropAttribute", CLOSURE_PROP]);
-const PROP_NAME_NAMES: ReadonlySet<string> = nodeNameSet(["StyleAttributeName"]);
 const PROP_ASSIGN_NAMES: ReadonlySet<string> = nodeNameSet(["EqualOperator"]);
 const PROP_BOOLEAN_NAMES: ReadonlySet<string> = nodeNameSet(["InlinePropBooleanValue"]);
 
@@ -297,7 +296,7 @@ function holdsClearProp(segments: ElementSegment[], ctx: LowerContext): boolean 
   const found = new Map<number, SyntaxNode>();
   const walk = (n: SyntaxNode) => {
     if (CLEAR_PROP_NAMES.has(n.name)) {
-      const name = firstDescendant(n, PROP_NAME_NAMES);
+      const name = sparkleAttributeName(n);
       if (name && ctx.read(name.from, name.to) === "clear") found.set(n.from, n);
       if (n.name !== CLOSURE_PROP) return;
     }

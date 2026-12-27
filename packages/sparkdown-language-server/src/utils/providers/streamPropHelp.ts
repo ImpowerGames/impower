@@ -1,7 +1,6 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { onlyOnStream, sparkleClosureAttributeEnd, STREAM_PROP_NAMES } from "@impower/sparkdown/src/compiler/syntax";
+import { onlyOnStream, sparkleAttributeName, sparkleClosureAttributeEnd, STREAM_PROP_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
@@ -21,7 +20,7 @@ export const getStreamPropHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
-  const nameNode = attribute ? getDescendent("StyleAttributeName", attribute) : undefined;
+  const nameNode = attribute ? sparkleAttributeName(attribute) : undefined;
   if (!attribute || !nameNode || !stack.some((node) => STREAM_BODIES.has(node.name))) {
     return null;
   }

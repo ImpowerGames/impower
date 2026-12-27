@@ -2517,7 +2517,8 @@ repository:
     end: "{{SPARKLE_CLOSURE_ATTR_END}}"
 
   LuauSparklePropClosureAttribute:
-    begin: ([#])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*){{SPARKLE_OPEN_BRACED_AHEAD}}
+    # lookaround: LuauSparkleElementParts owns a prop's `{{fn}}` call, which SPARKLE_LINE_CALL reads whole for LuauFunctionCallShorthand; this rule comes first in the element's patterns, so it must decline that value.
+    begin: ([#])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*)(?!{{SPARKLE_LINE_CALL}}){{SPARKLE_OPEN_BRACED_AHEAD}}
     beginCaptures:
       1:
         patterns:

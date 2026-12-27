@@ -8,7 +8,7 @@ import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
-import { sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
+import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { STREAM_CHECKED_PROPS } from "../../syntax/streamProps";
 import { locateProp } from "../../syntax/styleSyntax";
 import { closureReadingErrors } from "../../typecheck/bridge/closureReading";
@@ -51,7 +51,6 @@ export const BINDING_ID_PREFIX = "__binding$";
 const UNCLOSED_HANDLER_CLOSURE =
   "This handler is missing its closing `}`. Without it, the handler runs to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file.";
 
-export const PROP_NAME = nodeNameSet(["StyleAttributeName"]);
 
 const FIELD_VALUE_NAMES = nodeNameSet([
   "LuauElementContentStringInterpolated",
@@ -250,7 +249,6 @@ const EVENT_ATTR = nodeNameSet([
   "LuauSparkleEventClosureAttribute",
   "LuauSparkleEventParenAttribute",
 ]);
-const EVENT_NAME = nodeNameSet(["EventAttributeName"]);
 const EVENT_CONTENT = nodeNameSet([
   "LuauEventAttribute_content",
   "LuauSparkleEventHandler",
@@ -284,7 +282,7 @@ function handlerContent(node: SyntaxNode | null): SyntaxNode | null {
 function readEvents(lineNode: SyntaxNode, ctx: LowerContext): EventBinding[] {
   const events: EventBinding[] = [];
   for (const attr of eventAttributes(lineNode)) {
-    const nameNode = firstDescendant(attr, EVENT_NAME);
+    const nameNode = sparkleAttributeName(attr);
     const event = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!event) continue;
     const add = (handler: EventBinding["handler"]) =>
@@ -411,7 +409,7 @@ function propAttributes(node: SyntaxNode): SyntaxNode[] {
 function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, PropValue> {
   const props: Record<string, PropValue> = {};
   for (const attr of propAttributes(lineNode)) {
-    const nameNode = firstDescendant(attr, PROP_NAME);
+    const nameNode = sparkleAttributeName(attr);
     const name = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!name) continue;
     const value = readProp(attr, ctx) ?? (STREAM_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);

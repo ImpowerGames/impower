@@ -5,7 +5,7 @@ import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
-import { sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
+import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import type {
@@ -27,7 +27,6 @@ import {
 import { readSlotList } from "./slotList";
 import { joinSparkleContinuations } from "./sparkleContinuations";
 import {
-  PROP_NAME,
   bindingSpan,
   childrenByName,
   lowerBinding,
@@ -233,7 +232,7 @@ function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[
   const found: SyntaxNode[] = [];
   const walk = (n: SyntaxNode) => {
     if (STREAM_CLEAR_PROP.has(n.name)) {
-      const name = firstDescendant(n, PROP_NAME);
+      const name = sparkleAttributeName(n);
       if (name && ctx.read(name.from, name.to) === "clear") found.push(n);
       return;
     }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
 
 const URI = "file:///main.sd";
 
@@ -115,6 +116,12 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
     expect(messages).toEqual([]);
   });
 
+  test("code glued to the end of a value is an error and not an element", () => {
+    const { layout, messages } = compile('row #gap={gap}+title(1) .wide "x"');
+    expect(layout.children[0].children.map((element: any) => element.tag)).toEqual(["row", "text"]);
+    expect(messages).toContain("Invalid syntax");
+  });
+
   test("the parts after a value are read once each", () => {
     const [row] = entries('row #gap={gap} #width=5 @click=go .wide "t" { text }');
     expect(row.props).toEqual({
@@ -124,6 +131,46 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
     expect(row.events).toHaveLength(1);
     expect(row.classes).toEqual(["wide"]);
     expect(row.children).toHaveLength(1);
+  });
+
+  test("`{{fn}}` and `{{fn(args)}}` call the function, as in text", () => {
+    const text = (value: string) => `store gap = 3
+function twice(x)
+  return x * 2
+end
+function size()
+  return gap
+end
+layout hud {
+  row #width=${value} .wide "t"
+}
+`;
+    const evaluator = (value: string) => {
+      const compiler = new SparkdownCompiler();
+      compiler.configure({
+        files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: text(value), version: 1, languageId: "sparkdown" }],
+      } as never);
+      const program = compiler.compile({ textDocument: { uri: URI } }).program;
+      const [row] = (program.sparkle?.layouts?.["hud"] as any).children;
+      expect((program.diagnostics?.[URI] ?? []).filter((d) => d.severity === 1 && d.code !== "no-start-scene")).toEqual([]);
+      expect(row.classes).toEqual(["wide"]);
+      expect(textOf(row)).toBe("t");
+      const tree = new SparkdownDocumentRegistry(["characters"]);
+      tree.set({ textDocument: { uri: URI, text: text(value), version: 1, languageId: "sparkdown" } });
+      const names = new Set<string>();
+      tree.tree(URI)!.iterate({ enter: (node) => void names.add(node.name) });
+      return { table: names.has("LuauTable"), call: names.has("LuauFunctionCallShorthand"), source: row.props.width.binding.source };
+    };
+    for (const value of ["{{size}}", "{{twice(gap)}}", '{{twice(({ 1 })[1])}}']) {
+      expect(evaluator(value)).toEqual({ table: value.includes("{ 1 }"), call: true, source: value });
+    }
+    expect(evaluator("{ { size() } }")).toEqual({ table: true, call: false, source: "{ { size() } }" });
+  });
+
+  test("an attribute whose name cannot be read does not take the next one's name", () => {
+    expect(entries("row #={gap} #width=")[0].props).toEqual(entries("row #width=")[0].props);
+    expect(entries("row #child-gap={gap} #width=")[0].props).toEqual(entries("row #child-gap=1 #width=")[0].props);
+    expect(entries("row @on-tap={ gap = { { 1 } } } @click=go")[0].events).toEqual(entries("row @click=go")[0].events);
   });
 
   test("`#clear` counts whichever side of a `{…}` value it stands on, and `#clear={…}` is decided while the game runs", () => {

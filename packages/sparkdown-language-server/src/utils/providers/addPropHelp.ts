@@ -1,9 +1,8 @@
 import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements, sparkleClosureAttributeEnd } from "@impower/sparkdown/src/compiler/syntax";
+import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements, sparkleAttributeName, sparkleClosureAttributeEnd } from "@impower/sparkdown/src/compiler/syntax";
 import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
@@ -135,7 +134,7 @@ export const streamTemplatePropHover = (
 ): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
-  const name = attribute ? getDescendent("StyleAttributeName", attribute) : undefined;
+  const name = attribute ? sparkleAttributeName(attribute) : undefined;
   if (
     !name ||
     !attribute ||
