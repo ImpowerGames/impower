@@ -432,7 +432,7 @@ Now the lowerer does `getDescendent("LuauFunctionName", node)` and trusts the gr
 
 ### 6.2 `emit: true` for invisible captures
 
-A capture with an entry in `captures`, `beginCaptures` or `endCaptures` gets one wrapper node, `_cN`, around whatever its patterns read. The wrapper is there even when the capture is invisible in the text: when it matches an empty string, and, at the top level of the regex, when it takes no part in the match (§6.5 has the exception for a group inside another group). `emit: true` in the capture's pattern bag states that the empty node is wanted; the capture has the same single wrapper without it. Only on a `Switch` rule (§5) does `emit: true` decide whether there is a node:
+A capture with an entry in `captures`, `beginCaptures` or `endCaptures` gets one wrapper node, `_cN`, around whatever its patterns read. The wrapper is there even when the capture is invisible in the text: when it matches an empty string, and, at the top level of the regex, when it takes no part in the match (§6.5 has the exception for a group inside another group). `emit: true` in the capture's pattern bag states that the empty node is wanted; the capture has the same single wrapper without it. Only on a `Switch` rule (§4) does `emit: true` decide whether there is a node:
 
 ```yaml
 beginCaptures:
