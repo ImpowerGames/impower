@@ -215,6 +215,13 @@ const CASES: Record<string, [form: string, word: string | null, closesAt?: strin
     ["local function g\n  end", null, undefined, "local function g()\n  end"],
     ["function t.\n  end", null],
     ["function t. -- c\n  end", null],
+    ["function -- c\n  end", null],
+    ["function --[[c]]\n  end", null],
+    ["function --[[ a\n b ]]\n  end", null],
+    ["local function -- c\n  end", null],
+    ["local f = function -- c\n  end", null],
+    ["local f = function --[[c]]\n  end", null],
+    ["local f = function --[[ a\n b ]]\n    print(1)\n  end", null],
   ],
 };
 

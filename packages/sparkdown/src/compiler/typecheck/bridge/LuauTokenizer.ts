@@ -538,8 +538,8 @@ export class LuauTokenizer {
       while (last && NEUTRAL.test(last.name)) last = last.prevSibling;
       let name = last;
       while (name && (NEUTRAL.test(name.name) || COMMENT.test(name.name))) name = name.prevSibling;
-      const unfinished = name !== null && /[.:]\s*$/.test(this.text.slice(name.from, name.to));
-      if (last && !unfinished) {
+      const named = name !== null && !/[.:]\s*$/.test(this.text.slice(name.from, name.to));
+      if (last && named) {
         const line = this.index.lineAt(Math.max(last.from, last.to - 1));
         if (COMMENT.test(last.name)) {
           if (this.index.lineAt(last.from) === line) listAt = last.from;
