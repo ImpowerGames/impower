@@ -3,7 +3,7 @@ import { Location } from "../luau/Location";
 import type { FunctionSignature } from "./functionSignatures";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { appendAll, LineIndex } from "./luauLexUtils";
-import { type DocumentEdit, type LuauAstUnit, type Token, TYPE_KEYWORDS } from "./luauReadTypes";
+import { type DocumentEdit, type LuauAstUnit, type StoryArm, type Token, TYPE_KEYWORDS } from "./luauReadTypes";
 
 const NO_LOCATION = new Location();
 const RESUME_GAP = 64;
@@ -148,8 +148,15 @@ export interface KeptDefinition {
   from: number;
 }
 
+export interface KeptArm {
+  arm: StoryArm;
+  line: number;
+  from: number;
+}
+
 export class LuauDocumentCache {
   definitions: ReadonlyMap<string, KeptDefinition> = new Map();
+  arms: ReadonlyMap<string, KeptArm> = new Map();
   displayed: ReadonlyMap<string, readonly (AstExpr | null)[]> = new Map();
   signatures: ReadonlyMap<string, readonly FunctionSignature[]> = new Map();
   private lastIndex: LineIndex | undefined;

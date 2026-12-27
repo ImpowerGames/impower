@@ -94,6 +94,12 @@ const FORMS: Record<string, string> = {
   "a parameter": "x = p",
 };
 
+const inArm = (body: string) => {
+  const lines = body.split("\n").map((line) => `& ${line.trim()}`);
+  const last = lines.pop()!;
+  return `scene s(p)\n${lines.map((line) => `  ${line}\n`).join("")}  queue\n  |\n    ${last}\n    ${last}\n  | ${last}\n  end\n`;
+};
+
 const CONTAINERS: Record<string, (body: string) => string> = {
   "a function": (body) => `function f(p)\n${indent(body, "  ")}\nend\n`,
   "a type function": (body) => `type function F(p)\n${indent(body, "  ")}\n  return p\nend\n`,
@@ -108,7 +114,14 @@ const CONTAINERS: Record<string, (body: string) => string> = {
       .split("\n")
       .map((line) => `  & ${line.trim()}`)
       .join("\n")}\nend\n`,
+  "an arm of a scene": (body) => `${inArm(body)}end\n`,
+  "an arm of a scene that has no `end`": inArm,
+  "an arm of a scene that has no `end`, above another scene": (body) => `${inArm(body)}scene later(v)\n  & x = v\nend\n`,
+  "an arm of a branch": (body) => `scene s\n  Hi.\n  branch b(p)\n${indent(inArm(body).split("\n").slice(1).join("\n"), "  ")}  end\nend\n`,
 };
+
+const holdsForm = (container: string, form: string): boolean =>
+  !(container === "a scene's explicit lines" || container.startsWith("an arm of ")) || ONE_LINE_STATEMENTS.has(form);
 
 const ONE_LINE_STATEMENTS = new Set([
   "an initialized local",
@@ -135,7 +148,7 @@ describe("LocalBindings agrees with the compiler's name resolution (I-1969)", ()
 
   const generated = Object.entries(CONTAINERS).flatMap(([container, wrap]) =>
     Object.entries(FORMS)
-      .filter(([form]) => container !== "a scene's explicit lines" || ONE_LINE_STATEMENTS.has(form))
+      .filter(([form]) => holdsForm(container, form))
       .map(([form, body]) => [`${form} in ${container}`, wrap(body)] as const),
   );
 
@@ -166,6 +179,10 @@ describe("LocalBindings agrees with the compiler's name resolution (I-1969)", ()
       "a define method": false,
       "a scene's one-line explicit statement": true,
       "a scene's explicit lines": true,
+      "an arm of a scene": true,
+      "an arm of a scene that has no `end`": true,
+      "an arm of a scene that has no `end`, above another scene": true,
+      "an arm of a branch": true,
     });
   });
 

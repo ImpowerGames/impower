@@ -51,7 +51,7 @@ const openedWith = async (load: string) => {
   const begin = ui.beginLoading.bind(ui);
   ui.beginLoading = (transition?: string, scene?: string) => {
     begin(transition, scene);
-    opened = ui._loading?.transition;
+    opened = ui.gameScreens._loading?.transition;
   };
   h.reset();
   h.game.module.assets.runLoad(loads ?? []);

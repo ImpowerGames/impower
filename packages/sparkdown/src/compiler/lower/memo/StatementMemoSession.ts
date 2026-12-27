@@ -2,6 +2,7 @@ import { memoOf } from "../../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedS
 import type { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { LowerContext, LoweringRead } from "../context";
 import type { StatementReading } from "../luau/statementReading";
+import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
 import type { CompiledBlock } from "../types";
 import { holdsCheckedBlock } from "../validation/validateBlockEnds";
 import {
@@ -56,6 +57,14 @@ export interface StatementMemoSessionOptions {
   readonly unchanged?: (from: number, to: number) => boolean;
 }
 
+const enclosingCut = (node: SparkdownNode, ctx: LowerContext): number | undefined => {
+  const text = ctx.documentText?.();
+  return text === undefined ? undefined : enclosingUnclosedIslandEnd(node, text);
+};
+
+const cutKey = (cut: number | undefined, from: number, to: number): string =>
+  cut === undefined ? "" : cut < to ? String(cut - from) : "after";
+
 export class StatementMemoSession {
   readonly served: ParsedObject[] = [];
   protected readonly host: StatementMemoHost;
@@ -92,6 +101,7 @@ export class StatementMemoSession {
       ancestorsOf(node),
       ctx.characterNumber(node.from),
       reading ? `${reading.places}:${reading.bindings}` : "",
+      cutKey(enclosingCut(node, ctx), node.from, to),
       ctx.read(node.from, to),
     ].join("\u0000");
   }
@@ -113,12 +123,16 @@ export class StatementMemoSession {
       return 0;
     }
     let ancestors: string | undefined;
+    let cut: number | undefined;
     let at = from;
     while (at < nodes.length && eligible(at)) {
       const node = nodes[at]!;
       if (!MEMO_TRIVIA.has(node.name)) {
-        ancestors ??= ancestorsOf(first);
-        const statement = this.carryOne(node, ancestors, owned, ctx, body);
+        if (ancestors === undefined) {
+          ancestors = ancestorsOf(first);
+          cut = enclosingCut(first, ctx);
+        }
+        const statement = this.carryOne(node, ancestors, cut, owned, ctx, body);
         if (!statement) {
           break;
         }
@@ -132,6 +146,7 @@ export class StatementMemoSession {
   protected carryOne(
     node: SparkdownNode,
     ancestors: string,
+    cut: number | undefined,
     owned: LowerContext,
     ctx: LowerContext,
     body: BodyShape,
@@ -153,7 +168,7 @@ export class StatementMemoSession {
     }
     if (
       entry.syntax !==
-      `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000\u0000${ctx.read(node.from, node.to)}`
+      `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000\u0000${cutKey(cut, node.from, node.to)}\u0000${ctx.read(node.from, node.to)}`
     ) {
       return undefined;
     }
