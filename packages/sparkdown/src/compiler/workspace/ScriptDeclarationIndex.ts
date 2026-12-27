@@ -219,7 +219,6 @@ function extractDeclarations(
     labelLocations: [],
     storeTypes: [],
   };
-  let belowOuterLabel = false;
   const cur = documents.annotations(uri).declarations.iter();
   const read = (from: number, to: number) => doc.read(from, to);
   const bindings = new LocalBindings(tree, read, documents.bodyDeclarations(uri));
@@ -239,19 +238,13 @@ function extractDeclarations(
         script.globalFunctions.push(name);
       }
     } else if (type === "scene") {
-      belowOuterLabel = false;
       script.sceneLocations.push([name, range]);
     } else if (type === "branch") {
-      belowOuterLabel = false;
       script.branchLocations.push([
         flowPathOf(flowBlocksAt(tree, cur.from), read).join("."),
         range,
       ]);
-    } else if (
-      type === "var" &&
-      !belowOuterLabel &&
-      flowBlocksAt(tree, cur.from).length === 0
-    ) {
+    } else if (type === "var" && flowBlocksAt(tree, cur.from).length === 0) {
       const line = doc.getLineText(end.line) ?? "";
       const annotation = /^\s*store\b/.test(line)
         ? readStoreTypeAnnotation(line.slice(end.character), (index) =>
@@ -262,10 +255,9 @@ function extractDeclarations(
         script.storeTypes.push([name, annotation]);
       }
     } else if (type === "label") {
-      const blocks = flowBlocksAt(tree, cur.from);
-      belowOuterLabel = blocks.length === 0;
+      const path = flowPathOf(flowBlocksAt(tree, cur.from), read);
       script.labelLocations.push([
-        [...flowPathOf(blocks, read), name].join("."),
+        [...path, name].join("."),
         range,
       ]);
     }

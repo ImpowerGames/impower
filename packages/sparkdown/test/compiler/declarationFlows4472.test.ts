@@ -64,6 +64,16 @@ const CASES: [what: string, text: string, flows: ReturnType<typeof flowsOf>][] =
     lines("branch x", "  label in_x", "end", "store cups: number = 1", "scene a", "  A.", "end"),
     { spans: [[4, 6]], ends: [[0, 2], [4, 6]], paths: ["a", "x", "x.in_x"], stores: ["cups"] },
   ],
+  [
+    "typed stores below the label of a `choose` outside every scene and below the next scene",
+    lines("choose", "  * Go", "    Went.", "then (top)", "  Night.", "end", "store x: number = 1", "scene a", "  A.", "end", "store y: number = 1"),
+    { spans: [[7, 9]], ends: [[7, 9]], paths: ["a", "top"], stores: ["x", "y"] },
+  ],
+  [
+    "a typed store below a `label` line above the first scene",
+    lines("label top", "store x: number = 1", "scene a", "  A.", "end"),
+    { spans: [[2, 4]], ends: [[2, 4]], paths: ["a", "top"], stores: ["x"] },
+  ],
 ];
 
 describe("the scenes and branches of the declaration index", () => {
