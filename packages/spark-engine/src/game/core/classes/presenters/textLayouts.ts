@@ -5,6 +5,7 @@ import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../utils/ownEntry";
 import { showingName, topOf, type LayoutPath } from "../../../modules/ui/navigation/layoutPaths";
 import type { LayoutTree } from "../../../modules/ui/navigation/layoutTree";
+import { openNames } from "../../../modules/ui/navigation/openLayouts";
 import type { OpenLayout } from "../../../modules/ui/state/UIStateStore";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
@@ -150,11 +151,12 @@ export function textLayoutOpenAfter(
   const ui = game.module.ui;
   const events = layoutEvents(instructions);
   const targets = [...PRESENTED_TEXT_ELEMENTS, ...beatTargets(instructions)];
-  const opened = ui.openedLayoutsAfter(events);
-  if (opened.some((name) => ui.layoutHolds(name, targets))) {
+  const open = ui.openLayoutsAfter(events);
+  const paged = pageOpen(open);
+  if (openNames(paged ? besidePage(open) : open, ui.catalog.tree).some((name) => ui.layoutHolds(name, targets))) {
     return true;
   }
-  if (opened.includes(TEXTSTREAM_LAYOUT)) {
+  if (paged) {
     return false;
   }
   const closed = ui.screensClosedAfter(events);
@@ -289,6 +291,11 @@ function takersOf(game: GameStage, open: readonly OpenLayout[], kind: TextKind):
 
 const isAuto = ({ auto }: OpenLayout): boolean => Boolean(auto);
 
+const pageOpen = (open: readonly OpenLayout[]): boolean => open.some(({ path }) => path.includes(TEXTSTREAM_LAYOUT));
+
+const besidePage = (open: readonly OpenLayout[]): OpenLayout[] =>
+  open.filter((entry) => !isAuto(entry) && !entry.path.includes(TEXTBOX_LAYOUT));
+
 const showsMenu = ({ path }: OpenLayout): boolean => path.includes(MENU_LAYOUT);
 
 function isMenu(game: GameStage, instructions: Instructions): boolean {
@@ -365,13 +372,12 @@ function textRoute(
 ): LayoutInstruction[] {
   const { tree } = game.module.ui.catalog;
   const autos = open.filter(isAuto);
-  if (open.some(({ path }) => path.includes(TEXTSTREAM_LAYOUT))) {
-    return autos.map(closingOf(game));
-  }
-  const routes = kinds.map((kind) => ({ kind, takers: takersOf(game, open, kind) }));
+  const paged = pageOpen(open);
+  const taking = paged ? besidePage(open) : open;
+  const routes = kinds.map((kind) => ({ kind, takers: takersOf(game, taking, kind) }));
   const kept = new Set(routes.flatMap(({ takers }) => takers));
   const menuOnly = kinds.every((kind) => kind === MENU_KIND);
-  const leaving = autos.filter((entry) => !kept.has(entry) && (!menuOnly || showsMenu(entry)));
+  const leaving = autos.filter((entry) => paged || (!kept.has(entry) && (!menuOnly || showsMenu(entry))));
   const places = routes.flatMap(({ kind, takers }): LayoutPath[] => {
     if (takers.length > 0) {
       return takers.flatMap(({ path }) => {
@@ -379,7 +385,7 @@ function textRoute(
         return turned ? [turned] : [];
       });
     }
-    const place = placeOfKind(game, kind.layout);
+    const place = paged ? undefined : placeOfKind(game, kind.layout);
     return place && !shutIn(game, place, closedScreens) ? [place] : [];
   });
   return [...leaving.map(closingOf(game)), ...places.map((place) => openingAt(tree, place))];

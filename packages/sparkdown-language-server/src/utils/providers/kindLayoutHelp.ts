@@ -2,7 +2,8 @@ import { own } from "@impower/sparkdown/src/morph/own";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { holdsElement, layoutListsOf, layoutPathsTo, layoutVariantLimits, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
+import type { BodyNode, ElementNode } from "@impower/sparkdown/src/compiler/types/sparkleTypes";
+import { componentBody, controlFlowBodies, foldLayoutTree, layoutListsOf, layoutPathsTo, layoutVariantLimits, lineNames, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
@@ -24,6 +25,22 @@ const MENU_LAYOUT = "choices";
 
 const TEXT_BOX = "textbox";
 
+const TEXT_TAGS: ReadonlySet<string> = new Set(["text", "stroke"]);
+
+type Components = NonNullable<NonNullable<SparkProgram["sparkle"]>["components"]>;
+
+const holdsText = (nodes: readonly BodyNode[] | undefined, components: Components, inside: readonly string[] = []): boolean =>
+  (nodes ?? []).some((node) => {
+    if (node.kind !== "element") {
+      return (node.kind === "if" || node.kind === "match" || node.kind === "for") && controlFlowBodies(node).some((body) => holdsText(body, components, inside));
+    }
+    const component = !inside.includes(node.tag) && Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
+    return TEXT_TAGS.has(node.tag) || (component !== undefined && holdsText(componentBody(component, node), components, [...inside, node.tag]));
+  });
+
+const takesText = (node: ElementNode, components: Components): boolean =>
+  !node.children?.length || holdsText(node.children, components);
+
 const namedAfterKind = (program: SparkProgram | undefined, name: string): boolean => {
   if (BUILT_IN_KINDS.has(name)) {
     return true;
@@ -32,7 +49,8 @@ const namedAfterKind = (program: SparkProgram | undefined, name: string): boolea
   if (!program || !layout || name === "main") {
     return false;
   }
-  return holdsElement(program.sparkle, name, new Set([name]));
+  const components = program.sparkle?.components ?? {};
+  return foldLayoutTree(program.sparkle, name, ({ node }) => lineNames(node).includes(name) && takesText(node, components), "some");
 };
 
 const layoutAround = (program: SparkProgram | undefined, name: string): string | undefined => {

@@ -94,6 +94,7 @@ interface LeavingLayout {
 interface LayoutStep {
   e: LayoutInstruction;
   path: LayoutPath | undefined;
+  skipped?: LayoutPath[];
 }
 
 interface Departures {
@@ -382,8 +383,8 @@ export class LayoutNavigator {
     return done;
   }
 
-  protected takeOwn({ e, path }: LayoutStep, instant: boolean): Promise<void> {
-    const step = { e, path: path && this.standing(path) };
+  protected takeOwn({ e, path, skipped }: LayoutStep, instant: boolean): Promise<void> {
+    const step = { e, path: path && this.standing(path), ...(skipped ? { skipped } : {}) };
     const clauses: LayoutClauses[] = [
       { ...(e.using ? { using: e.using } : {}), after: e.after, ...beatOffset(e), over: e.over, ease: e.ease },
       ...withEntries(e).map((entry) => ({ with: entry.name, ...withTiming(entry) })),
@@ -407,6 +408,7 @@ export class LayoutNavigator {
     }
     const { closing, pending, leaving } = this.replacedBy(step);
     this.finishAtOnce(leaving, move);
+    step.skipped?.forEach((skipped) => this.forget(this._mounts.drawn(skipped).filter(({ key }) => !path || !this._tree.keysOf(path).includes(key))));
     if (path && !inside && closing.length === 0 && pending.length === 0) {
       return this.open(path, move);
     }
@@ -445,15 +447,23 @@ export class LayoutNavigator {
     const kept: LayoutStep[] = [];
     for (const step of steps) {
       const { e, path } = step;
-      const last = e.auto && opensInside(e) && path ? kept.findLastIndex((other) => other.e.name === e.name) : -1;
+      const moves = (other: LayoutStep) => path !== undefined && this.movesUnit(other, path);
+      const last = e.auto && opensInside(e) ? kept.findLastIndex(moves) : -1;
       const opening = kept[last];
-      if (path && opening?.path && !this.showsPath(this._tree.unitOf(path))) {
-        kept[last] = { ...opening, path };
+      const shown = path && this.showsPath(this._tree.unitOf(path)) && !kept.slice(0, last).some((other) => !other.path && moves(other));
+      if (path && opening?.path && !shown) {
+        kept[last] = { ...opening, path, skipped: [...(opening.skipped ?? []), opening.path] };
       } else {
         kept.push(step);
       }
     }
     return kept;
+  }
+
+  protected movesUnit({ e, path: to }: LayoutStep, path: LayoutPath): boolean {
+    return to
+      ? this._tree.sameUnit(to, path)
+      : e.control === LayoutVerb.close && (e.name === this._tree.unitName(path) || (this._tree.inFrame(path) && e.name === topOf(path)));
   }
 
   protected unitsNamed(name: string): MountedLayout[] {

@@ -84,13 +84,15 @@ export class InteractiveFictionPresenter implements Presenter {
       if (layoutsFirst) {
         applyLayoutDirectives(game, this._instructions, this._options.instant);
       }
+      const cleared = ui.getTransientTargets();
       if (!textOnly) {
-        clearStage(game, this._instructions, ui.getTransientTargets());
+        clearStage(game, this._instructions, cleared);
       }
       const writePlan = planBeatWrites(
         this._instructions.writes,
         Boolean(this._options.instant),
       );
+      ui.text.change("line clear", cleared.filter((target) => !writePlan.writeTargets.includes(target)));
       prepareBeatWrites(ui, writePlan);
       ui.reveal();
       writeBeatWrites(ui, this._instructions, this._options.instant, time);

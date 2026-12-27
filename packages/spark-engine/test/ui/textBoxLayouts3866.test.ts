@@ -295,6 +295,12 @@ describe.each(STORIES)("%s (I-3866)", (_name, story, steps) => {
   });
 });
 
+const createdSince = (h: Harness): string[] =>
+  (wire(h.messages) as any[]).filter(({ method }) => method === "ui/create").map(({ params }) => params.name);
+
+const pageWords = (h: Harness): string[] =>
+  h.game.module.ui.page.entries.map(({ text }) => (text ?? []).map((event) => event.text ?? "").join(""));
+
 test.each([
   ["[[open textbox]] Opened.", "layoutaction", ["textbox/action"]],
   ["[[open letter]] MARA: Opened.", "layoutdialogue", ["letter/dialogue"]],
@@ -312,7 +318,7 @@ scene start
 end
 `);
   expect(openLayouts(h)).toEqual(open);
-  const created = (wire(h.messages) as any[]).filter(({ method }) => method === "ui/create").map(({ params }) => params.name);
+  const created = createdSince(h);
   expect(created).toContain(root);
   for (const other of ["layoutaction", "layoutdialogue", "signature"].filter((name) => name !== root)) {
     expect(created).not.toContain(other);
@@ -338,7 +344,7 @@ describe("in text page mode (I-3866)", () => {
     }
     const lines = words.filter(Boolean);
     expect(lines.length).toBeGreaterThan(0);
-    expect(h.game.module.ui.page.entries.map(({ text }) => (text ?? []).map((event) => event.text ?? "").join(""))).toEqual(lines);
+    expect(pageWords(h)).toEqual(lines);
   });
 });
 
@@ -405,5 +411,152 @@ layout page in frame`;
     await flushMicrotasks(40);
     expect(openLayouts(h)).toEqual([...open, "textbox/action auto"]);
     expect(mounted(h)).toEqual(layoutsIn([...open, "textbox/action"]));
+  });
+});
+
+describe("a line turns a layout that its own directives open, without the first layout of the list showing (I-3866)", () => {
+  test("when the same line closes the box and opens it again", async () => {
+    const h = await start("scene start\n  MARA: First.\n  [[close textbox]] [[open textbox]] Second.\nend\n");
+    h.reset();
+    await next(h);
+    expect(openLayouts(h)).toEqual(["textbox/action"]);
+    expect(createdSince(h)).toContain("layoutaction");
+    expect(createdSince(h)).not.toContain("layoutdialogue");
+  });
+
+  test.each(["[[open hud to letter]]", "[[close hud]] [[open hud to letter]]"])("when the layout joins a screen and the line writes %s", async (directive) => {
+    const h = await start(`screen hud {
+  slot
+}
+
+layout letter in hud {
+  slot { signature | dialogue }
+}
+
+layout signature {
+  text "Yours"
+}
+
+scene start
+  ${directive} MARA: Hello.
+end
+`);
+    expect(openLayouts(h)).toEqual(["hud/letter/dialogue"]);
+    expect(createdSince(h)).toContain("layoutdialogue");
+    expect(createdSince(h)).not.toContain("signature");
+    expect(wordsShown(h)).toBe("dialogue: Hello.");
+  });
+
+  test("when the first layout was mounted early to read its labels, which leaves nothing of it behind", async () => {
+    const h = await start(`store flag = "left"
+
+layout letter {
+  slot { cover | dialogue }
+}
+
+layout cover {
+  stream {
+    template.dialogue #variant={flag} { text }
+  }
+}
+
+scene start
+  [[open letter]] MARA: Hello.
+  [[open letter to cover]]
+  ${NO_TEXT}
+  >
+  MARA: Again.
+end
+`);
+    expect(openLayouts(h)).toEqual(["letter/dialogue"]);
+    expect(mounted(h)).toEqual(expectedMounts(["letter/dialogue"]));
+    expect(wordsShown(h)).toBe("dialogue: Hello.");
+    await next(h);
+    expect(openLayouts(h)).toEqual(["letter/cover"]);
+    expect(mounted(h)).toEqual(expectedMounts(["letter/cover"]));
+    await next(h);
+    expect(openLayouts(h)).toEqual(["letter/dialogue"]);
+    expect(mounted(h)).toEqual(expectedMounts(["letter/dialogue"]));
+  });
+});
+
+describe("while the text page is open, the box the story holds stays empty behind it (I-3866)", () => {
+  const boxWords = (h: Harness) => ["dialogue", "action"].flatMap((target) => drawnElements(h)(target).filter(Boolean));
+
+  test("from the start, with both in the initial list", async () => {
+    const h = await start(`define config.ui {
+  layouts_initial = { "textbox", "textstream" }
+}
+
+scene start
+  MARA: First.
+  Second.
+  [[close textstream]] MARA: Third.
+end
+`);
+    for (const page of [["First."], ["First.", "Second."]]) {
+      expect(openLayouts(h)).toEqual(["textbox/dialogue", "textstream"]);
+      expect(pageWords(h)).toEqual(page);
+      expect(boxWords(h)).toEqual([]);
+      await next(h);
+    }
+    expect(openLayouts(h)).toEqual(["textbox/dialogue"]);
+    expect(boxWords(h)).toEqual(["Third."]);
+  });
+
+  const TURNED = `scene start
+  [[open textbox]]
+  MARA: Before.
+  [[open textstream]] MARA: During.
+  [[close textstream]]
+  ${NO_TEXT}
+  >
+  MARA: After.
+end
+`;
+
+  test("from the line that opens the page, and after a load, until a line comes once the page has closed", async () => {
+    const played = await start(TURNED);
+    expect(boxWords(played)).toEqual(["Before."]);
+    await next(played);
+    const h = await start(TURNED, { resume: played.game.saveHere()!.data });
+    for (const story of [played, h]) {
+      expect(openLayouts(story)).toEqual(["textbox/dialogue", "textstream"]);
+      expect(pageWords(story).at(-1)).toBe("During.");
+      expect(boxWords(story)).toEqual([]);
+      await next(story);
+      expect(openLayouts(story)).toEqual(["textbox/dialogue"]);
+      expect(boxWords(story)).toEqual([]);
+      await next(story);
+      expect(boxWords(story)).toEqual(["After."]);
+    }
+  });
+
+  test("while a layout of the project's own that lists the line's kind turns and shows it too", async () => {
+    const h = await start(`layout letter {
+  slot { signature | dialogue }
+}
+
+layout signature {
+  text "Yours"
+}
+
+scene start
+  [[open letter]]
+  [[open textstream]]
+  ${NO_TEXT}
+  >
+  MARA: Written.
+  Beside.
+end
+`);
+    expect(openLayouts(h)).toEqual(["letter/signature", "textstream"]);
+    await next(h);
+    expect(openLayouts(h)).toEqual(["letter/dialogue", "textstream"]);
+    expect(boxWords(h)).toEqual(["Written."]);
+    await next(h);
+    expect(openLayouts(h)).toEqual(["letter/dialogue", "textstream"]);
+    expect(boxWords(h)).toEqual([]);
+    expect(pageWords(h)).toEqual(["Written.", "Beside."]);
   });
 });

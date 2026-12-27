@@ -438,7 +438,7 @@ A clear after a menu is a good place for one, when the next part of the story re
 
 The page follows the newest entry. Scroll up to reread, and it stays where you are until you scroll back to the bottom.
 
-With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and the box behind it stays empty until `[[close textstream]]`.
+With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and the box behind it stays empty until `[[close textstream]]`. A layout of your own that the story opens beside the page still takes the lines it holds or lists.
 
 The page draws every colour from five styles, so a game re-themes the whole page by redefining them:
 
