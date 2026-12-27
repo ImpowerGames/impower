@@ -64,10 +64,11 @@ import {
 } from "../compiler/typecheck/luau/Ast";
 import type { ForgottenLocals, StoryRead, StoryStatements } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
+import { isHiddenLine } from "../compiler/typecheck/bridge/LuauDocumentChecker";
 import { armFlowOf } from "../compiler/typecheck/luau/DataFlowGraph";
 import { Location, type Position } from "../compiler/typecheck/luau/Location";
 
-export const UNIT_AST_FORMAT = 2;
+export const UNIT_AST_FORMAT = 3;
 
 export const UNIT_AST_TAGS = [
   "Absent",
@@ -239,7 +240,7 @@ class UnitAstEncoder {
     this.body.number(value ? 1 : 0);
   }
   private position(value: Position): void {
-    this.body.number(Math.max(0, value.line - (this.storyRead?.firstLine ?? this.firstLine)));
+    this.body.number(isHiddenLine(value.line) ? value.line : Math.max(0, value.line - (this.storyRead?.firstLine ?? this.firstLine)));
     this.body.number(value.column);
   }
   private location(value: Location): void {
@@ -265,6 +266,7 @@ class UnitAstEncoder {
     this.storyRead = statement;
     this.node(statement.expr);
     this.storyRead = undefined;
+    this.flag(statement.displayed);
   };
 
   private list<T>(values: readonly T[], write: (value: T) => void): void {

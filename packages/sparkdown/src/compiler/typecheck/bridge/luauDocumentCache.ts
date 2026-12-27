@@ -1,3 +1,4 @@
+import type { AstExpr } from "../luau/Ast";
 import { Location } from "../luau/Location";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { LineIndex } from "./luauLexUtils";
@@ -99,6 +100,7 @@ export interface KeptDefinition {
 
 export class LuauDocumentCache {
   definitions: ReadonlyMap<string, KeptDefinition> = new Map();
+  displayed: ReadonlyMap<string, readonly (AstExpr | null)[]> = new Map();
   private lastIndex: LineIndex | undefined;
   private indexEdit: DocumentEdit | undefined;
   private lastAhead: Ahead | undefined;

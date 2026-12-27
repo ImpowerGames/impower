@@ -12,10 +12,12 @@ import {
   transitionBesideUsingMessage,
   transitionWithoutUsingMessage,
 } from "../syntax/directives";
+import { OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
 import { typedImageTypes } from "../syntax/imageResolution";
 import { ASSET_TYPES } from "../syntax/styleConstants";
 import { isStdLibFunctionName } from "../../program/stdlib/StdLibSignatures";
 import { DiagnosticSeverity, UNRESOLVED_VARIABLE_CODE, type AssetCollision } from "../types/diagnosticTypes";
+import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
   AnnotationItem,
@@ -36,6 +38,7 @@ import {
   SCHEMA_SCALAR_TYPES,
   WRITTEN_VALUE_TYPE,
 } from "./tables/declarationExpectations";
+import { isRecursiveType } from "./tables/definitionProperties";
 import { LAYER_NAME } from "./tables/layerNames";
 import {
   CALLABLE,
@@ -334,7 +337,8 @@ function checkPropertyValue(
   read: ProjectReadView,
   report: ReportOutcome,
 ): void {
-  if (declaration[1] === "$default") return;
+  const [type, name] = declaration;
+  if (name === "$default" || !(isRecursiveType(read, type) || OWN_KEYWORD_KINDS.has(type) || type === SYNTH_TYPE)) return;
   const assigned = read.get(WRITTEN_VALUE_TYPE, [...declaration, written]);
   if (assigned === undefined) return;
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);

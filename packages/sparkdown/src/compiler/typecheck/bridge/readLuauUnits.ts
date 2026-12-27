@@ -501,10 +501,14 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   const prelude = readUnit("prelude", preludeTokenizer, preludeNodes.map(ref), 1, preludeStart, options);
 
   const units: LuauAstUnit[] = [];
+  const emptyFlows: LuauAstUnit[] = [];
   const inFlows: DefinitionUnits[] = [];
   for (const flow of flows) {
     const read = readFlow(flow, tree, documentText, index, options, cache);
-    if (!read) continue;
+    if (!read) {
+      emptyFlows.push(readFlowUnit(new LuauTokenizer(documentText, index), flow, tree, documentText, index, options, () => true)!);
+      continue;
+    }
     units.push(read.unit);
     inFlows.push(read.definitions);
   }
@@ -512,6 +516,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   return {
     prelude,
     flows: units,
+    emptyFlows,
     definitions: definitions.flatMap(({ types }) => types),
     definitionFunctions: definitions.flatMap(({ functions }) => functions),
     flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })),
@@ -771,15 +776,28 @@ export function readLuauRunFile(tree: Tree, documentText: string, options: ReadO
   const wrapperAt = statements.findIndex((node) => node.name === "LuauFunctionDefinition");
   const wrapper = statements[wrapperAt];
   const wrapped = wrapper && findChildByName(wrapper, "LuauFunctionDefinition_content");
-  const body = wrapped && findChildByName(wrapped, "LuauFunctionBody");
-  if (!wrapper || !body) return undefined;
+  const headerEnd =
+    wrapped && (findChildByName(wrapped, "LuauFunctionHeaderLineBreak") ?? findChildByName(wrapped, "LuauFunctionBody"));
+  if (!wrapper || !headerEnd) return undefined;
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
   const nodes: TreeNodeRef[] = [];
-  readBody(tokenizer, nodes, body);
+  let bodyEnd = headerEnd.from;
+  for (let part: SyntaxNodeLike | null = headerEnd; part; part = part.nextSibling) {
+    if (part.from > bodyEnd) tokenizer.lex(bodyEnd, part.from);
+    if (part.name === "LuauFunctionHeaderLineBreak" || part.name === "LuauFunctionBody") {
+      readBody(tokenizer, nodes, part);
+    } else {
+      tokenizer.source = nodes.length;
+      nodes.push(ref(part));
+      tokenizer.read(part);
+      tokenizer.source = -1;
+    }
+    bodyEnd = Math.max(bodyEnd, part.to);
+  }
   const fileEnd = documentText.endsWith(RUN_WRAPPER_SUFFIX) ? documentText.length - RUN_WRAPPER_SUFFIX.length : undefined;
   if (fileEnd !== undefined && wrapper.to < fileEnd) {
-    tokenizer.lex(body.to, wrapper.to);
+    tokenizer.lex(bodyEnd, wrapper.to);
     let at = wrapper.to;
     for (const node of statements.slice(wrapperAt + 1)) {
       if (node.from >= fileEnd) break;
@@ -798,7 +816,7 @@ export function readLuauRunFile(tree: Tree, documentText: string, options: ReadO
     tokenizer.tokens.length = 0;
     appendAll(tokenizer.tokens, inFile);
   }
-  return readUnit("file", tokenizer, nodes, 1, new Position(index.lineAt(body.from) + 1, 0), options, fileEnd);
+  return readUnit("file", tokenizer, nodes, 1, new Position(index.lineAt(headerEnd.from) + 1, 0), options, fileEnd);
 }
 
 export function readLuauFile(tree: Tree, documentText: string, options: ReadOptions = {}, cache?: LuauDocumentCache): LuauAstUnit {

@@ -27,6 +27,7 @@ struct UnitExports {
     std::map<std::string, std::size_t> repeatsBelow;
     Luau::ScopePtr typeFunctionScope;
     std::size_t serial = 0;
+    std::vector<std::shared_ptr<const void>> held;
 
     const Luau::ScopePtr& valuesIn(const Luau::ScopePtr& program);
     AliasInstances installTypes(const Luau::ScopePtr& scope) const;

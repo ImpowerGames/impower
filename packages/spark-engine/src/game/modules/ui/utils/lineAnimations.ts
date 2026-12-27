@@ -4,6 +4,7 @@ import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/
 import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
+import type { Element } from "../classes/helpers/Element";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
@@ -143,6 +144,22 @@ const endsAwayFromStart = (animation: Animation, iterations: number): boolean =>
       !KEYFRAME_TIMING.has(property) &&
       JSON.stringify(start[property]) !== JSON.stringify(end[property]),
   );
+};
+
+export const enqueueAnimation = (
+  element: Element,
+  animation: Animation,
+  animationMap: Map<Element, Animation[]>,
+  searchForAll: (parent: Element, target: string) => Element[],
+): void => {
+  const selector = animation.target?.$name ?? "self";
+  const animateEls = selector === "self" || element.isMatch(selector) ? [element] : searchForAll(element, selector);
+  for (const animateEl of animateEls) {
+    if (!animationMap.has(animateEl)) {
+      animationMap.set(animateEl, []);
+    }
+    animationMap.get(animateEl)!.push(animation);
+  }
 };
 
 export const heldPose = (context: AnimationContext | undefined, entries: readonly WithInstruction[]): WithInstruction[] =>
