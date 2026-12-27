@@ -305,6 +305,24 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
       ],
     ],
     [
+      "an unread token written and removed rows below a string left open in the same table",
+      [
+        ["local other = total + 2", "local other = {\n    word = 'left open;\n    1;\n    2;\n    3;\n    4;\n    5;\n    6;\n  }"],
+        ["    6;", "    @;"],
+        ["The lamps go out.", "The lamps go out slowly."],
+        ["store trust = 0", "store trust = 10"],
+        ["    @;", "    6;"],
+      ],
+    ],
+    [
+      "a function's name broken below a string left open in an interpolation that runs to it",
+      [
+        ["Quiet words here.", "Quiet {trust:b( local\n1 = pcall(function() error(\no\", 0) end)\n  local make = function(n) return function() return n * 4 en\nfunction describe(n)\nend\ndo\n  function inner()\n  end\nend\nend\nfunction count(...)\nend\nfunction last...)"],
+        ["function count(", "funxion count("],
+        ["funxion count(", "function count("],
+      ],
+    ],
+    [
       "an unread token written in a define's method, then in its header and among its members",
       [
         ["local hits = n + 1", "local hits = {\n      n;\n      1;\n      2;\n      3;\n      4;\n      5;\n      @;\n    }"],
@@ -340,14 +358,12 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     ],
   ];
 
-  it.each(sequences)("%s", (_, edits) => {
+  const compareAfterEach = (edits: [find: string, insert: string][], look: (fresh: SparkdownDocumentRegistry, text: string) => void) => {
     let text = ISLANDS;
     const registry = openRegistry(text);
     const compiler = openCompiler(text);
     diagnosticsOf(compiler);
     let version = 2;
-    let cut = 0;
-    let unread = 0;
     for (const [find, insert] of edits) {
       const edit = changeAt(text, find, insert);
       text = edit.text;
@@ -356,12 +372,33 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
       compiler.updateDocument(params);
       const label = `${JSON.stringify(find)} to ${JSON.stringify(insert)}`;
       const fresh = openRegistry(text);
-      const tree = fresh.tree(URI)!;
-      cut += cutIslands(tree, text).length;
-      unread += containsUnreadToken(tree.topNode) ? 1 : 0;
+      look(fresh, text);
       expect(validations(registry), `annotations after ${label}`).toEqual(validations(fresh));
       expect(diagnosticsOf(compiler), `diagnostics after ${label}`).toEqual(diagnosticsOf(openCompiler(text)));
     }
+  };
+
+  it.each(sequences)("%s", (_, edits) => {
+    let cut = 0;
+    let unread = 0;
+    compareAfterEach(edits, (fresh, text) => {
+      const tree = fresh.tree(URI)!;
+      cut += cutIslands(tree, text).length;
+      unread += containsUnreadToken(tree.topNode) ? 1 : 0;
+    });
     expect(cut + unread, "the edits write an island or a token under test").toBeGreaterThan(0);
+  });
+
+  it("a quote written and removed rows above a string left open in the same event handler", () => {
+    const marked: boolean[] = [];
+    compareAfterEach(
+      [
+        ["print(1)", "print({\n    1;\n    2;\n    3;\n    4;\n    5;\n    6;\n  })\n  [[ print(2)"],
+        ["    1;", "  '    1;"],
+        ["  '    1;", "    1;"],
+      ],
+      (fresh) => marked.push(validations(fresh).some((mark) => mark.includes("Malformed string"))),
+    );
+    expect(marked).toEqual([false, true, false]);
   });
 });
