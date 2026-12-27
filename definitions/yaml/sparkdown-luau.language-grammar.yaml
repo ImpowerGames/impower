@@ -5290,7 +5290,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitCompareOperator:
     begin: ({{WS}}*)({{LUAU_COMPARE_OPERATORS}})({{WS}}*)
@@ -5310,7 +5310,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitConcatOperator:
     begin: ({{WS}}*)({{LUAU_CONCAT_OPERATOR}})({{WS}}*)
@@ -5330,7 +5330,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitLengthOperator:
     begin: ({{WS}}*)({{LUAU_LENGTH_OPERATOR}})({{WS}}*)
@@ -5350,7 +5350,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitLogicalOperator:
     begin: ({{WS}}*)({{LUAU_LOGICAL_KEYWORDS}})({{WS}}*)
@@ -5370,7 +5370,7 @@ repository:
       - { include: "#LuauComment" }
     # lookaround: LuauExpression owns the following operand; this operator scope must close at its first non-whitespace token. Reordering children cannot close an already-open scope.
     # See bounded-exit rationale above for the structural alternatives.
-    end: (?={{BEAT}})|{{LUAU_LINE_END_AFTER_COMMENT}}|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
+    end: (?={{BEAT}})|(?!$|{{WS}}|{{_LUAU_VALUE_OPERATOR_COMMENTS_}})|(?=$)
 
   LuauSparkdownExplicitTypeCastOperator:
     begin: ({{WS}}*)({{LUAU_TYPECAST_OPERATOR}})({{WS}}*)
