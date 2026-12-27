@@ -2428,7 +2428,8 @@ function holdsOwnCleared(target: ObjectValue, cleared: ObjectValue): boolean {
   });
 }
 
-function clearOwnEntries(target: ObjectValue, cleared: ObjectValue, written: Written): void {
+function clearOwnEntries(target: ObjectValue, cleared: ObjectValue, written: Written): Set<string> {
+  const emptied = new Set<string>();
   for (const [key, inner] of cleared.value!) {
     const held = target.value!.get(key);
     if (held === undefined) continue;
@@ -2437,11 +2438,13 @@ function clearOwnEntries(target: ObjectValue, cleared: ObjectValue, written: Wri
       target.value!.delete(key);
     } else if (isRecordTable(held) && holdsOwnCleared(held, inner)) {
       const kept = newRecord(held, held, held);
-      clearOwnEntries(kept, inner, written);
+      const emptiedInside = clearOwnEntries(kept, inner, written);
+      if ([...kept.value!.keys()].every((name) => emptiedInside.has(name))) emptied.add(key);
       written(target);
       target.value!.set(key, kept);
     }
   }
+  return emptied;
 }
 
 function isEmptied(value: AbstractValue | undefined, cleared: AbstractValue | undefined): boolean {
@@ -2449,10 +2452,9 @@ function isEmptied(value: AbstractValue | undefined, cleared: AbstractValue | un
   return [...value.value!].every(([key, entry]) => isEmptied(entry, cleared.value!.get(key)));
 }
 
-function dropEmptied(table: ObjectValue, cleared: ObjectValue, definition: ObjectValue, written: Written): void {
+function dropEmptied(table: ObjectValue, emptied: Iterable<string>, definition: ObjectValue, written: Written): void {
   const inherited = defineChain(definition).slice(1);
-  for (const [key, inner] of cleared.value!) {
-    if (!isEmptied(table.value!.get(key), inner)) continue;
+  for (const key of emptied) {
     const source = inherited.map((level) => inheritedEntry(level, key)).find((entry) => entry !== undefined);
     if (!isMergeable(source)) continue;
     written(table);
@@ -4326,8 +4328,9 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const target = kindName ? definedTable(story, kindName, name) : root;
     if (target && clearedArg instanceof ObjectValue) {
       if (kindName) {
-        clearOwnEntries(target, clearedArg, written);
-        for (const table of [target, tableArg]) dropEmptied(table, clearedArg, target, written);
+        dropEmptied(target, clearOwnEntries(target, clearedArg, written), target, written);
+        const onlyClearing = [...clearedArg.value!].filter(([key, inner]) => isEmptied(tableArg.value!.get(key), inner));
+        dropEmptied(tableArg, onlyClearing.map(([key]) => key), target, written);
       } else {
         clearEntries(target, clearedArg, written);
       }

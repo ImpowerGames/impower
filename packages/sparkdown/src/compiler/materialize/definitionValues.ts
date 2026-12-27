@@ -1,11 +1,15 @@
 import { setStructField } from "../../program/StructDefinition";
+import { isEmptied } from "../syntax/ownValues";
 import type { DefinitionValues, OwnValues, WrittenValues } from "../types/definitionTypes";
 
 function joined(before: OwnValues, written: OwnValues, clears: boolean): OwnValues {
   if (written === false) return clears ? false : before;
   if (written === true || before === true) return true;
+  if (before && Object.keys(written).length === 0) return isEmptied(before) ? {} : before;
+  const addsNothing = before !== false && isEmptied(written);
   const values: OwnValues = { ...(before || {}) };
   for (const [key, value] of Object.entries(written)) {
+    if (addsNothing && !Object.hasOwn(values, key)) continue;
     const held = Object.hasOwn(values, key) ? values[key]! : false;
     setStructField(values, key, joined(held, value, clears));
   }

@@ -126,6 +126,17 @@ describe.each([
   test("in one definition is reported with the type where it removes a block that only the definition declares", async () => {
     const declared = lines("define hero.bob {", "  declare bag { gold = nil }", "}", "override hero.bob {", "  bag = nil", "}");
     expect(await reports(head + HERO + declared + SCENE)).toEqual([wrong("nil", "hero.bag", "nil")]);
+    const twice = declared.replace("override hero.bob {", "override hero.bob {\n  bag { gold = nil }\n}\noverride hero.bob {");
+    expect((await reports(head + HERO + twice + SCENE)).filter((report) => report.includes("has no `bag`"))).toEqual([]);
+  });
+
+  test.each(["stats { weight = nil }", "stats { weight = nil, deep = nil }"])("in one definition keeps an empty table its own value after `%s`", async (inner) => {
+    const empty = lines("define hero.bob {", "  stats = {}", "}", "override hero.bob {", `  ${inner}`, "}", "override hero.bob {", "  stats = nil", "}");
+    const found = await reports(head + HERO + empty + SCENE);
+    expect(found.filter((report) => report.includes("has no `stats` of its own"))).toEqual([]);
+    expect(found.some((report) => report.includes("has no `stats.weight` of its own"))).toBe(true);
+    const again = empty.replace("  stats = {}", "  stats { weight = 3 }").replace("override hero.bob {\n  stats = nil", "override hero.bob {\n  stats = {}\n}\ndefine hero.cat as bob {\n}\noverride hero.cat {\n  stats = nil");
+    expect((await reports(head + HERO + again + SCENE)).at(-1)).toContain("inherits from hero `bob`");
   });
 
   test("in one definition at a key that only the written type names", async () => {

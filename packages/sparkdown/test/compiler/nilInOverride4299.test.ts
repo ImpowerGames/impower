@@ -313,6 +313,18 @@ describe("`nil` in an `override` of one definition shows what it inherits (I-429
     expect(contextOf(nilled)).toEqual(contextOf(own()));
   });
 
+  test("while an empty table stays, from which `nil` removes nothing", (context) => {
+    const empty = HERO.replace("define hero.bob {\n", "define hero.bob {\n  stats = {}\n");
+    const scene = "scene start\n  {hero.bob.stats.size}, {hero.bob.stats.deep == nil}.\nend\n";
+    expect(told(empty + scene, context)).toEqual(["nil, true."]);
+    for (const inner of ["stats { size = nil }", "stats { deep { more = nil } }"]) {
+      expect(told(empty + block("override hero.bob", inner) + scene, context)).toEqual(["nil, true."]);
+    }
+    const inside = empty.replace("stats = {}", 'stats { label = "b", deep = {} }');
+    const cleared = block("override hero.bob", "stats { label = nil, deep = { more = nil } }");
+    expect(told(inside + cleared + scene, context)).toEqual(["nil, false."]);
+  });
+
   test("and a block that only the definition declares stays a table", (context) => {
     const bag = HERO.replace("define hero.bob {\n", "define hero.bob {\n  declare bag { gold = 5 }\n");
     const scene = "scene start\n  Gold {hero.bob.bag.gold}.\nend\n";
