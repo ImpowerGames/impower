@@ -209,7 +209,7 @@ describe("`nil` in one definition is refused, and its value stays (I-4299)", () 
       .map(({ range: { start, end }, message }) => [`${start.line}:${start.character}-${end.line}:${end.character}`, typeof message === "string" ? message : message.value]);
 
   test.each([
-    ["define hero.dan", KEEPS, "Al"],
+    ["define hero.dan", INHERITS, "Al"],
     ["override hero.ann", KEEPS, "Al"],
     ["override hero.bob", KEEPS, "Bob"],
     ["replace hero.bob", INHERITS, "Al"],
@@ -238,9 +238,22 @@ describe("`nil` in one definition is refused, and its value stays (I-4299)", () 
     for (const tables of [program.context as Tables, live(program)]) expect(tables["hero"]!["bob"].steps).toEqual([{ size: 1 }]);
   });
 
-  test.each(["define animation.fade", "override animation.fade", "override animation", "define theme.dark"])("and in `%s`, whose kind reads its own values", (head) => {
+  test.each([
+    ["define animation.fade", INHERITS],
+    ["override animation.fade", KEEPS],
+    ["override animation", KEEPS],
+    ["define theme.dark", INHERITS],
+    ["override morph", KEEPS],
+    ["override style", KEEPS],
+    ["override texteffect", KEEPS],
+    ["override theme", KEEPS],
+  ])("and in `%s`, whose kind reads its own values", (head, message) => {
     const { program } = compileScript(block(head, "timing {", "  duration = nil", "}") + NAMES.replace(/\{[^}]*\}/g, "x"));
-    expect(at(program)).toEqual([["2:15-2:18", KEEPS]]);
+    expect(at(program)).toEqual([["2:15-2:18", message]]);
+  });
+
+  test("and in `override framing`, beside what it says of a wrong zoom", () => {
+    expect(at(compileScript(block("override framing", "zoom = nil")).program)).toContainEqual(["1:9-1:12", KEEPS]);
   });
 
   test("while a value that is worked out keeps its own message", () => {

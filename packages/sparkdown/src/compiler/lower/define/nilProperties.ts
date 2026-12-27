@@ -11,7 +11,7 @@ import type { DefineKeyword } from "../../types/definitionTypes";
 import { contextValueToExpression, type DefineProperty, isMapTable } from "./defineScalars";
 
 export const nilRefusal = (keyword: DefineKeyword): string =>
-  `\`nil\` does not clear a property here. Leave the property out, so that it ${keyword === "replace" ? "has the value it inherits" : "keeps the value it has"}.`;
+  `\`nil\` does not clear a property here. Leave the property out, so that it ${keyword === "override" ? "keeps the value it has" : "has the value it inherits"}.`;
 
 type RefuseNil = (range: DebugMetadata | null, property?: DefineProperty) => void;
 

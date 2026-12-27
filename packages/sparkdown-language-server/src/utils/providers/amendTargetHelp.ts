@@ -4,6 +4,7 @@ import {
   amendRejection,
   FLOWS,
   getContextEntry,
+  isConfigDefineKind,
   isTreeEntry,
   KIND_DEFAULTS,
   luauKeyText,
@@ -165,7 +166,7 @@ const amendedDefinition = (mode: string, target: string, isKind: boolean): strin
     return `Starts \`${target}\` again from the defaults of its kind and the properties written here. Everything its definition set is dropped.`;
   }
   return isKind
-    ? `Changes the defaults of every \`${target}\`. The defaults not written here stay as they are.`
+    ? `Changes the defaults of every \`${target}\`. The defaults not written here stay as they are${isConfigDefineKind(target) ? "" : ", and `nil` clears one"}.`
     : `Changes the properties written here in \`${target}\`, wherever it is defined, and keeps the rest.`;
 };
 

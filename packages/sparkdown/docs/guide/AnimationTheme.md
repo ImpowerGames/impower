@@ -552,8 +552,9 @@ override hero {
 }
 ```
 
-`nil` is an error in an `override KIND.NAME` or a `replace KIND.NAME`. Leave the
-property out there.
+`nil` is an error in an `override KIND.NAME` or a `replace KIND.NAME`, and everywhere in
+an `animation`, `framing`, `morph`, `style`, `texteffect` or `theme`. Leave the property
+out there.
 
 A plain `define` without a name does less. `define framing { zoom = 2 }` changes the
 framings you define yourself, and the built-in ones such as `framing.left` keep

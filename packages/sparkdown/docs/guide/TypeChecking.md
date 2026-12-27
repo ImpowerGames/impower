@@ -112,7 +112,7 @@ An `override` or `replace` block takes types in the same way. A definition insid
 
 A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
 
-`= nil` works for a whole kind. In `define hero { … }` it gives the property no value to start with. In `override hero { … }` it [clears the property](./AnimationTheme.md#changing-an-existing-definition), and the editor underlines it if the type does not allow `nil`, as it does for `number`. In one definition, such as `define hero.ann` or `override hero.ann`, `= nil` is an error with or without a type, so leave the property out there: it keeps the value it has.
+`= nil` works for a whole kind. In `define hero { … }` it gives the property no value to start with. In `override hero { … }` it [clears the property](./AnimationTheme.md#changing-an-existing-definition), and the editor underlines it if the type does not allow `nil`, as it does for `number`. In one definition, such as `define hero.ann` or `override hero.ann`, `= nil` is an error with or without a type, so leave the property out there: it has the value it inherits, or in an `override` the value it already had. The kinds `animation`, `framing`, `morph`, `style`, `texteffect` and `theme` take no `nil` at all.
 
 A type does nothing in a `style`, and the editor says so if you write one there.
 
