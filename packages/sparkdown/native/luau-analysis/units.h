@@ -45,6 +45,7 @@ struct Unit {
     bool declaresTypeFunctions = false;
     Luau::ModulePtr module;
     std::vector<UndeclaredProperty> undeclared;
+    std::map<const Luau::TypeError*, MissedField> missed;
     std::shared_ptr<UnitExports> environment;
     std::shared_ptr<UnitExports> exports;
     Luau::ModulePtr exported;

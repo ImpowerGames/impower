@@ -68,12 +68,14 @@ const EMPTY: readonly Row[] = [
   ["store a = {}", ["a = 5"], []],
 ];
 
+const TYPED_FIELD = "a.mp = 2 | Cannot add property `mp` to store `a`";
+
 const NEW_FIELDS: readonly Row[] = [
   ["store a = { hp = 5 }", ["a.mp = 2", READ], [read("{ hp: number, mp: number }")]],
   ["store a = { hp = 5 }", ["a.mp = 2", "local x: string = a.mp"], [mismatch("local x: string = a.mp", "string", "number")]],
   ["store a = { hp = 5 }", ["a = { hp = 6 }", "a.mp = 1"], []],
   ["store a = { bag = {} }", ["a.bag.x = 1"], []],
-  ["store a: { hp: number } = { hp = 1 }", ["a.mp = 2"], ["a.mp = 2 | Cannot add property 'mp' to table '{ hp: number }'"]],
+  ["store a: { hp: number } = { hp = 1 }", ["a.mp = 2"], [TYPED_FIELD]],
 ];
 
 describe.each([
@@ -87,9 +89,9 @@ describe.each([
     expect(found).toEqual(Object.fromEntries(Object.keys(PLACES).map((place) => [place, expected])));
   });
 
-  test("nothing is reported in nonstrict", async () => {
-    for (const [store, statements] of rows)
-      for (const wrap of Object.values(PLACES)) expect([store, await typeWarnings(`${store}\n${wrap(statements)}`, "nonstrict")]).toEqual([store, []]);
+  test("nonstrict reports only a name that a written type does not have", async () => {
+    for (const [store, statements, expected] of rows)
+      for (const wrap of Object.values(PLACES)) expect([store, await typeWarnings(`${store}\n${wrap(statements)}`, "nonstrict")]).toEqual([store, expected.filter((text) => text === TYPED_FIELD)]);
   });
 });
 
