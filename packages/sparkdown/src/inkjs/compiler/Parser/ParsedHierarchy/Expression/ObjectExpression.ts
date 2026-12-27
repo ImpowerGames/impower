@@ -78,7 +78,7 @@ export class ObjectExpression extends Expression {
     for (const { key, value } of this._entries) {
       const text = writtenKeyText(key);
       if (text === null) return null;
-      if (typeof key === "number" && value instanceof NullExpression) fields.delete(text);
+      if (value instanceof NullExpression) fields.delete(text);
       else fields.set(text, value);
     }
     const items = Array.from({ length: fields.size }, (_, i) => fields.get(String(i + 1)));

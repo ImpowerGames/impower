@@ -5,6 +5,8 @@ export interface NumberedKey {
 }
 
 export interface NumberedBlock {
+  from: number;
+  to: number;
   listed: number;
   keys: NumberedKey[];
 }

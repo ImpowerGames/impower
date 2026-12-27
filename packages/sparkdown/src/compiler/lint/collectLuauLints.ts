@@ -174,7 +174,8 @@ export function collectLuauLints(
     }
     lintStatementExpressions(run, expr, documentOffsets, errors, undefined, localNames);
   }
-  if (defineReader) lintNumberedBlocks(defineReader.numberedBlocks(facts.defines, { read, lineOf }), lineOf, run.out);
+  const blocks = defineReader?.numberedBlocks(facts.defines, { read, lineOf }) ?? [];
+  lintNumberedBlocks(blocks.filter((block) => !run.unsure(block)), lineOf, run.out);
   const order = (a: NameRange, b: NameRange) => a.from - b.from || a.to - b.to;
   return {
     lints: run.out.sort(order),

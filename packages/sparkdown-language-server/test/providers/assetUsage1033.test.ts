@@ -305,14 +305,14 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
     const UI_BOX = `${ROOT}Assets/Images/ui_box.png`;
     const TREES = {
       [MAIN]: lines(
-        "screen menu {",
+        "layout menu {",
         '  image "ui_box"',
-        "  slot",
+        "  slot { title }",
         "}",
         "component card {",
         '  image "ui_box"',
         "}",
-        "layout title in menu {",
+        "layout title {",
         '  image "ui_box"',
         "  panel #background_image=image.ui_box",
         "}",

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { describeRoot, MAIN_URI, programCompiler } from "./programHarness";
+import { treeNodes } from "./treeNodes";
 
 function quiet<T>(fn: () => T): { result: T; warnings: string[] } {
   const { warn, error } = console;
@@ -35,18 +36,8 @@ function offsetAt(text: string, line: number, character: number) {
 
 const loops = (warnings: string[]) => warnings.filter((w) => /Possible infinite loop/.test(w));
 
-function treeNodes(compiler: SparkdownCompiler): string[] {
-  const nodes: string[] = [];
-  compiler.documents.tree(MAIN_URI)!.iterate({
-    enter(node) {
-      nodes.push(`${node.name} ${node.from}-${node.to}`);
-    },
-  });
-  return nodes;
-}
-
 const surface = (compiler: SparkdownCompiler, program: SparkProgram) => ({
-  tree: treeNodes(compiler),
+  tree: treeNodes(compiler.documents.tree(MAIN_URI)!),
   chunks: program.chunks ? describeRoot(program.chunks) : null,
   diagnostics: Object.values(program.diagnostics ?? {})
     .flat()

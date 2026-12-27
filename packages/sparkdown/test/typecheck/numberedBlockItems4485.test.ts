@@ -53,6 +53,11 @@ describe("the numbered items of a definition's list (I-4485)", () => {
     ["with a number before the item without one that has it", ["[1] = 10", "5"], [5]],
     ["with one number twice", ["[1] = 10", "[1] = 11"], [11]],
     ["with one of them nil", ["[1] = nil", "[2] = 20"], { "2": 20 }],
+    ["with one of them nil after it had a value", ["[2] = 20", "[2] = nil", "[1] = 10"], [10]],
+    ["with a number in quotes that is nil", ['["1"] = nil', "[2] = 20"], { "2": 20 }],
+    ["with a number in quotes that is nil after the number had a value", ["[1] = 10", '["1"] = nil', "[2] = 20"], { "2": 20 }],
+    ["with a name that is nil", ["a = nil", "[2] = 20", "[1] = 10"], [10, 20]],
+    ["with names, one of them nil", ["a = nil", "b = 2"], { b: 2 }],
     ["with a gap", ["[1] = 10", "[3] = 30"], { "1": 10, "3": 30 }],
     ["not from 1", ["[2] = 20"], { "2": 20 }],
     ["with 0, a negative number and a fraction", ["[0] = 1", "[-1] = 2", "[1.5] = 3"], { "0": 1, "-1": 2, "1.5": 3 }],
@@ -68,6 +73,8 @@ describe("the numbered items of a definition's list (I-4485)", () => {
   });
 
   it("take the place of a built-in kind's list", () => {
+    const named = ["a = nil", "[1] = { x = 1 }"];
+    expect(heldBy(compilerOf({ [MAIN]: block("shadow.probe", "layers", named) + SCENE }), "shadow", "probe", "layers")).toEqual(everywhere([{ x: 1 }]));
     const items = ["[2] = { opacity = 0.25 }", "[1] = { opacity = 0.5 }"];
     expect(heldBy(compilerOf({ [MAIN]: block("shadow.probe", "layers", items) + SCENE }), "shadow", "probe", "layers")).toEqual(everywhere([{ opacity: 0.5 }, { opacity: 0.25 }]));
   });
@@ -99,6 +106,23 @@ describe("a repeated number in a definition's block (I-4481)", () => {
   it("has no message beside an item that is still being written", async () => {
     expect((await reports(BAG + block("bag.probe", "items", ["[1] = 5", "[1] = 6", "[2] = 7 +"]) + SCENE)).filter((report) => report.includes("duplicate"))).toEqual([]);
   });
+
+  it.each<[string, string[], string[]]>([
+    ["a block with a property that has no value", ["[1] = 5", "[1] = 6", "[2] = {", "  a =", "}"], []],
+    ["a table with a property that has no value", ["[1] = 5", "[1] = 6", "[2] = { a = }"], []],
+    ["a nested block with a property that has no value", ["[1] = 5", "[1] = 6", "[2] {", "  a {", "    b =", "  }", "}"], []],
+    ["a number that is still being written", ["[1] = 5", "[1] = 6", "[2 +] = 7"], []],
+    ["a value with a mistake in it", ["[1] = 5", "[1] = 6", "[2] = f("], []],
+    ["a number that is not a constant", ["[1] = 5", "[1] = 6", "[n] = 7"], [atLine("1", 7)]],
+  ])("beside %s, has what the table has", async (_, items, found) => {
+    const duplicates = async (text: string) => (await reports(lines("store n = 1") + BAG + text + SCENE)).filter((report) => report.includes("duplicate"));
+    expect(await duplicates(block("bag.probe", "items", items))).toEqual(found);
+    if (!items.some((item) => item.endsWith("{") || item.startsWith("  "))) expect(await duplicates(table("bag.probe", "items", items))).toEqual(found);
+  });
+
+  it("has its message where the mistake is outside the block", async () => {
+    expect((await reports(BAG + block("bag.probe", "items", ["[1] = 5", "[1] = 6"]) + inScene("& local broken = 1 +"))).filter((report) => report.includes("duplicate"))).toEqual([atLine("1", 6)]);
+  });
 });
 
 describe("a gap in the numbers of a built-in kind's list (I-4483)", () => {
@@ -111,6 +135,11 @@ describe("a gap in the numbers of a built-in kind's list (I-4483)", () => {
     ["a negative number", ["{ x = 1 }", "[-1] = { x = 1 }"], ["-1"]],
     ["a fraction", ["{ x = 1 }", "[1.5] = { x = 1 }"], ["1.5"]],
     ["a nil in its place", ["[1] = nil", "[2] = { x = 1 }"], ["2"]],
+    ["a nil in its place, with its number in quotes", ['["1"] = nil', "[2] = { x = 1 }"], ["2"]],
+    ["the first of a number written twice", ["[2] = { x = 1 }", "[3] = { x = 1 }", "[2] = { x = 2 }"], ["2"]],
+    ["one number written twice", ["[2] = { x = 1 }", "[2] = { x = 2 }"], ["2"]],
+    ["the item that a number has after a nil", ["[2] = nil", "[3] = { x = 1 }", "[2] = { x = 1 }"], ["3"]],
+    ["no gap once every item past it is nil", ["[2] = { x = 1 }", "[2] = nil"], []],
     ["no gap", ["[2] = { x = 1 }", "{ x = 1 }"], []],
     ["no gap once the item past it is nil", ["{ x = 1 }", "[3] = nil"], []],
   ])("has a warning on the first item that breaks the run: %s", async (_, items, found) => {
@@ -139,6 +168,7 @@ describe("a gap in the numbers of a built-in kind's list (I-4483)", () => {
     const pictured = (item: string) => reportsInBoth("layeredimage.probe", "assets", [item, "[3] = image.portrait"]);
     expect(await pictured("back = image.portrait")).toEqual([]);
     expect(await pictured("[1] = image.portrait")).toEqual([`3: ${GAP}`]);
+    expect(gapsIn(await pictured("back = nil"))).toEqual(["3"]);
   });
 
   it("has none in a kind of the author's own, nor in a list that the author adds to a built-in kind", async () => {
@@ -148,6 +178,35 @@ describe("a gap in the numbers of a built-in kind's list (I-4483)", () => {
 
   it("has none where checking is off", async () => {
     expect(await reports(lines("---", "typecheck: nocheck", "---") + block("shadow.probe", "layers", ["[2] = { x = 1 }"]) + SCENE)).toEqual([]);
+  });
+});
+
+describe("a gap in a list that is given to new (I-4483)", () => {
+  const made = (value: string, before = "") => reports(before + inScene(`& local _made = new ${value}`));
+
+  it("has the warning of a definition, once, where the kind has no init", async () => {
+    expect(await made("shadow { layers = { [2] = { opacity = 0.5 } } }")).toEqual([`2: ${GAP}`]);
+    expect(await made("shadow { layers = { { x = 1 }, [1 + 2] = { x = 1 }, [5] = { x = 1 } } }")).toEqual([`1 + 2: ${GAP}`]);
+    expect(await made("shadow { layers = { [-1] = { x = 1 } } }")).toEqual([`-1: ${GAP}`]);
+    expect(await made("synth { arpeggio = { steps = { [2] = { tone = 1 } } } }")).toEqual([`2: ${GAP}`]);
+    expect(await made("shadow.probe { layers = { [2] = { x = 1 } } }", lines("define shadow.probe {", "  layers = { { x = 5 } }", "}"))).toEqual([`2: ${GAP}`]);
+  });
+
+  it("has none in a list that runs from 1, beside a number that is not known, or in a list of the author's own", async () => {
+    expect(await made("shadow { layers = { [2] = { x = 1 }, [1] = { x = 1 } } }")).toEqual([]);
+    expect(await made("shadow { layers = { [n] = { x = 1 }, [2] = { x = 1 } } }", lines("store n = 1"))).toEqual([]);
+    expect(await made("bag { items = { [2] = 1, [0] = 1 } }", BAG)).toEqual([]);
+  });
+
+  it("has none where the kind has an init, which reads the table itself", async () => {
+    const init = lines("override shadow {", "  function init(self, given)", "    self.layers = {}", "  end", "}");
+    expect(gapsIn(await made("shadow { layers = { [2] = { x = 1 } } }", init))).toEqual([]);
+  });
+
+  it("has a repeated number reported once", async () => {
+    const found = await made("shadow { layers = { [1] = { x = 1 }, [1] = { x = 2 } } }");
+    expect(found.filter((report) => report.includes("duplicate"))).toEqual([atLine("1", 2)]);
+    expect(gapsIn(found)).toEqual([]);
   });
 });
 

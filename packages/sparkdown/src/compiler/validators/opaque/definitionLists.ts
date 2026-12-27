@@ -6,14 +6,15 @@ import {
   AstExprVarargs,
   type AstExpr,
 } from "../../typecheck/luau/Ast";
-import { ITEM } from "../tables/definitionProperties";
+import type { ProjectReadView } from "../contracts";
+import { isBuiltinList, ITEM } from "../tables/definitionProperties";
 import type { DefinedTarget } from "./definitionReadings";
 
 type ListItem = ConfigField & { kind: "item" };
 
 export const LIST_GAP_MESSAGE = "The numbers of a list must run from 1 without a gap.";
 
-const givesNil = ({ value }: ListItem): boolean => value.kind === "scalar" && value.expr instanceof AstExprConstantNil;
+const givesNil = ({ value }: Exclude<ConfigField, { kind: "pending" }>): boolean => value.kind === "scalar" && value.expr instanceof AstExprConstantNil;
 
 const mayGiveSeveral = (expr: AstExpr): boolean =>
   expr instanceof AstExprCall || expr instanceof AstExprSparkdownCallShorthand || expr instanceof AstExprVarargs;
@@ -24,34 +25,33 @@ function mayBeNoList({ fields, dropsKeys }: ConfigValue & { kind: "table" }): bo
   const last = fields.at(-1);
   return (
     dropsKeys === true ||
-    fields.some((field) => (field.kind === "item" ? field.misread : field.kind === "pending" || !WHOLE_NUMBER.test(field.key))) ||
+    fields.some((field) => (field.kind === "item" ? field.misread : field.kind === "pending" || !(WHOLE_NUMBER.test(field.key) || givesNil(field)))) ||
     (last?.kind === "item" && last.number === undefined && last.value.kind === "scalar" && mayGiveSeveral(last.value.expr))
   );
 }
 
 function itemOutOfRun(fields: readonly ConfigField[]): ListItem | undefined {
-  const held = new Map<number, ConfigField>();
+  const held = new Set<number>();
   let next = 1;
   for (const field of fields) {
-    if (field.kind === "item") {
-      const number = field.number ?? next++;
-      if (givesNil(field)) held.delete(number);
-      else held.set(number, field);
-    } else held.set(Number(field.key), field);
+    if (field.kind === "pending") continue;
+    const number = field.kind === "field" ? Number(field.key) : (field.number ?? next++);
+    if (givesNil(field)) held.delete(number);
+    else held.add(number);
   }
   let length = 0;
   while (held.has(length + 1)) length += 1;
   const isOutOfRun = (number: number): boolean => !Number.isInteger(number) || number < 1 || number > length;
   return fields.find(
     (field): field is ListItem =>
-      field.kind === "item" && field.number !== undefined && held.get(field.number) === field && isOutOfRun(field.number),
+      field.kind === "item" && field.number !== undefined && !givesNil(field) && held.has(field.number) && isOutOfRun(field.number),
   );
 }
 
 export function listGaps(
   fields: readonly ConfigField[],
   { type, name }: DefinedTarget,
-  isBuiltinList: (type: string, name: string, path: readonly string[]) => boolean,
+  view: ProjectReadView,
 ): ListItem[] {
   const read = (fields: readonly ConfigField[], path: readonly string[]): ListItem[] =>
     fields.flatMap((field) => {
@@ -59,7 +59,7 @@ export function listGaps(
       const at = [...path, field.kind === "field" ? field.key : ITEM];
       const inside = read(field.value.fields, at);
       const found = mayBeNoList(field.value) ? undefined : itemOutOfRun(field.value.fields);
-      return found && isBuiltinList(type, name, at) ? [found, ...inside] : inside;
+      return found && isBuiltinList(view, type, name, at) ? [found, ...inside] : inside;
     });
   return read(fields, []);
 }

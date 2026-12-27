@@ -20,8 +20,8 @@ function toggle()
   expanded = not expanded
 end
 
-${frame ? "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n" : ""}
-layout phone${frame ? " in shell" : ""} {
+${frame ? "layout shell {\n  if expanded then\n    panel.first\n  else\n    panel.second { slot { phone } }\n  end\n}\n" : ""}
+layout phone {
   stream.feed {
     template.dialogue.bubble {
       ${body}
@@ -30,7 +30,7 @@ layout phone${frame ? " in shell" : ""} {
 }
 
 scene start
-  ${scene}
+  ${frame ? scene.replace("[[open phone]]", "[[open shell to phone]]") : scene}
 end
 `;
 

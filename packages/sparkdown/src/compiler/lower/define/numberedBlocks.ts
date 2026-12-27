@@ -11,12 +11,13 @@ function holdsNumberKey(define: SyntaxNode): boolean {
   return false;
 }
 
-const isUnclosed = ({ close, span }: ConfigValue & { kind: "table" }): boolean => close >= span.to;
-
-const isUnfinished = (field: ConfigField): boolean =>
-  field.kind === "pending" ||
-  (field.kind === "item" && field.misread === true) ||
-  (field.value.kind === "scalar" && field.value.reported);
+const isUnfinished = (value: ConfigValue): boolean =>
+  value.kind === "scalar"
+    ? value.reported
+    : value.close >= value.span.to ||
+      value.fields.some(
+        (field) => field.kind === "pending" || (field.kind === "item" && field.misread === true) || isUnfinished(field.value),
+      );
 
 function blocksIn(fields: readonly ConfigField[], found: NumberedBlock[]): NumberedBlock[] {
   for (const field of fields) {
@@ -26,8 +27,8 @@ function blocksIn(fields: readonly ConfigField[], found: NumberedBlock[]): Numbe
     const keys = items.flatMap(({ numberKey }) =>
       numberKey?.expr instanceof AstExprConstantNumber ? [{ value: numberKey.expr.value, ...numberKey.span }] : [],
     );
-    if (keys.length > 0 && !isUnclosed(value) && !value.fields.some(isUnfinished)) {
-      found.push({ listed: items.filter((item) => item.number === undefined).length, keys });
+    if (keys.length > 0 && !isUnfinished(value)) {
+      found.push({ from: value.span.from, to: value.span.to, listed: items.filter((item) => item.number === undefined).length, keys });
     }
     blocksIn(value.fields, found);
   }
