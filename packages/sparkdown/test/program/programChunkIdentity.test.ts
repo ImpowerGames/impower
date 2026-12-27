@@ -222,7 +222,8 @@ describe("a statement that shares its first line with another", () => {
     "scene start",
     ...filler,
     "  You see a door.",
-    "  label door_in_the_hall # t",
+    "  label door_in_the_hall",
+    "  # t",
     "  After.",
     ...filler,
     "end",
@@ -546,18 +547,18 @@ describe("a block statement", () => {
   });
 });
 
-describe("a block statement written on one line", () => {
+describe("a block statement with a condition and a body", () => {
   const scene = (statement: string) =>
     ["store n = 0", "scene MAIN", "  Before!", `  ${statement}`, "  Result {n}.", "end", ""].join("\n");
 
   for (const [part, before, after] of [
-    ["an `if` condition", "if 1 == 1 then n = 1 end", "if 1 == 2 then n = 1 end"],
-    ["an `if` condition with its `else` on the line", "if n == 0 then n = 5 else n = 7 end", "if n == 1 then n = 5 else n = 7 end"],
-    ["a `while` loop's test", "while n < 2 do n = n + 1 end", "while n < 3 do n = n + 1 end"],
-    ["a `for` loop's range", "for i = 1, 2 do n = n + i end", "for i = 1, 3 do n = n + i end"],
-    ["an `if` body", "if 1 == 1 then n = 1 end", "if 1 == 1 then n = 100 end"],
-    ["a body before an `elseif` on its line", "if false then n = 1 elseif true then n = 2 end", "if false then n = 10 elseif true then n = 2 end"],
-    ["a `while` body", "while n < 2 do n = n + 1 end", "while n < 2 do n = n + 10 end"],
+    ["an `if` condition", "if 1 == 1 then\n  n = 1\nend", "if 1 == 2 then\n  n = 1\nend"],
+    ["the condition of an `if` with an `else`", "if n == 0 then\n  n = 5\nelse\n  n = 7\nend", "if n == 1 then\n  n = 5\nelse\n  n = 7\nend"],
+    ["a `while` loop's test", "while n < 2 do\n  n = n + 1\nend", "while n < 3 do\n  n = n + 1\nend"],
+    ["a `for` loop's range", "for i = 1, 2 do\n  n = n + i\nend", "for i = 1, 3 do\n  n = n + i\nend"],
+    ["an `if` body", "if 1 == 1 then\n  n = 1\nend", "if 1 == 1 then\n  n = 100\nend"],
+    ["a body before an `elseif`", "if false then\n  n = 1\nelseif true then\n  n = 2\nend", "if false then\n  n = 10\nelseif true then\n  n = 2\nend"],
+    ["a `while` body", "while n < 2 do\n  n = n + 1\nend", "while n < 2 do\n  n = n + 10\nend"],
   ] as const) {
     it(`is emitted again when ${part} is edited, as a cold compile of the text emits it`, () => {
       const s = session({ [MAIN]: scene(before).replace("Before!", "Before.") });

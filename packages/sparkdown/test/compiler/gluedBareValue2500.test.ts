@@ -77,7 +77,7 @@ const PROSE: [string[], { errors: string[]; warnings: string[]; out: string }][]
   [["Escaped \\.. match mood|happy=>a|other=>b .. today."], { errors: [], warnings: [], out: "Escaped .. match mood|happy=\na|other=\nb .. today.\n" }],
   [["It is .. cycle|a|b .. today."], { errors: [], warnings: [], out: "It is a today.\n" }],
   [["Note // .. match mood|happy=>a|other=>b .. today."], { errors: [], warnings: [], out: "Note\n" }],
-  [["cycle | It is .. match mood|happy=>a|other=>b .. today. | B. end"], { errors: [], warnings: [], out: "It is .. match mood\n" }],
+  [["queue", "| cycle | It is .. match mood|happy=>a|other=>b .. today. | B. end", "end"], { errors: [], warnings: [], out: "It is .. match mood\n" }],
   [["Wait ... match the colours | or not ... then go."], { errors: [], warnings: [], out: "Wait ... match the colours | or not ... then go.\n" }],
   [["@ Bob: Wait ... plural forms | are hard ... to learn."], { errors: [], warnings: [], out: "Wait ... plural forms | are hard ... to learn.\n" }],
   [["@ Bob", "  Wait ... match it | or not ... fine."], { errors: [], warnings: [], out: "@ Bob\nWait ... match it | or not ... fine.\n" }],

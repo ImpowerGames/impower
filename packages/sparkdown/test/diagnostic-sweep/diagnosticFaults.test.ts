@@ -123,7 +123,7 @@ describe.each([
     HANG_GUARD_MS,
   );
 
-  const LOOPS = ["  local t = { 1 }", ...Array.from({ length: 500 }, () => "  for k, v in pairs(t) do end")];
+  const LOOPS = ["  local t = { 1 }", ...Array.from({ length: 500 }, () => "  for k, v in pairs(t) do\n  end")];
 
   test.each([
     ["in a scene", inScene(LOOPS), "5:9-5:10"],

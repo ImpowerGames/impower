@@ -127,7 +127,7 @@ describe("a same-line `&` still ends a declaration, reassignment or `until` cond
   test.for<[string, string]>([
     ["scene start\n  local a = 0 & a = 2\n  Value {a}.\nend\n", "Value 2.\n"],
     ["store b = 0\nscene start\n  b = 1 & b = b + 2\n  Value {b}.\nend\n", "Value 3.\n"],
-    ["scene start\n  local done = false\n  local n = 0\n  repeat\n    n = n + 1\n  until n > 1 & done = true\n  Value {n} {done}.\nend\n", "Value 2 true.\n"],
+    ["scene start\n  local done = false\n  local n = 0\n  repeat\n    n = n + 1\n  until n > 1\n  & done = true\n  Value {n} {done}.\nend\n", "Value 2 true.\n"],
     ["scene start\n  local a = 0\n  & a = 1 & a = a + 1\n  Value {a}.\nend\n", "Value 2.\n"],
     ["scene start\n  local v = 1 + 2 & v = v * 2\n  Value {v}.\nend\n", "Value 6.\n"],
     ['scene start\n  local v = "a" .. "b" & v = v .. "c"\n  Value {v}.\nend\n', "Value abc.\n"],
@@ -170,7 +170,7 @@ describe("a same-line `&` still ends a declaration, reassignment or `until` cond
   const FORMS = [
     (value: string) => `scene start\n  local v = ${value} & v = 2\nend\n`,
     (value: string) => `scene start\n  x = ${value} & x = 2\nend\n`,
-    (value: string) => `scene start\n  repeat\n    Hi.\n  until ${value} & x = 2\nend\n`,
+    (value: string) => `scene start\n  repeat\n    Hi.\n  until ${value}\n  & x = 2\nend\n`,
     (value: string) => `scene start\n  & x = ${value} & x = 2\nend\n`,
   ];
   const markOpensStatement = (text: string) => {

@@ -191,7 +191,9 @@ end
     [
       "below an end after a one-line if",
       `scene start
-  if ready then cups = 1 end end
+  if ready then
+    cups = 1
+  end end
 Night falls.
 `,
     ],

@@ -517,7 +517,7 @@ describe("a loop with no `do` is never without an error, whatever its body begin
   });
 
   test("inside a closure and a scene", () => {
-    const loop = ["  for k in t", "    cycle | x = k | y = k end", "  end"].join("\n");
+    const loop = ["  for k in t", "    cycle", "      | x = k", "      | y = k", "    end", "  end"].join("\n");
     expect(syntaxErrors(`local g = function()\n${loop}\nend\n`)).toContain("2:4-2:9 Expected 'do' when parsing for loop, got 'cycle'");
     expect(syntaxErrors(`scene start\n${loop}\nend\n`).join()).toContain("Expected 'do' when parsing for loop, got <eof>");
   });

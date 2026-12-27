@@ -73,9 +73,6 @@ function remedy({ keyword, is, rest }: KeywordLine): string {
 
 function messageOf(line: KeywordLine, written: string): string {
   const { keyword, is } = line;
-  if (is === "note") {
-    return `In the ${VALUE[keyword]} of \`${keyword}\`, \`//\` divides and \`/*\` opens no comment. Write a comment there with \`--\`.`;
-  }
   if (is === "prose") {
     return `\`${keyword}\` ${DOES[keyword] ?? "opens a block"} here, and ${TAKES[keyword] ?? "nothing"} can follow it on its line. To show this line as text, write ${quote(`\\${written}`)}.`;
   }

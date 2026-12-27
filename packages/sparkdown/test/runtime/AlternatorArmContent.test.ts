@@ -23,7 +23,7 @@ const inFunction = (...body: string[]) =>
 
 const PLACES: [string, (head: string, arm: string) => string, string, string][] = [
   ["on its own line in a scene", (head, arm) => inScene(head, `  | ${arm}`, "end"), "Now 1.\n", "Now 0.\n"],
-  ["in a one-line set", (head, arm) => inScene(`${head} | ${arm} end`), "n = n + 1\nNow 0.\n", "Hello = world\nNow 0.\n"],
+  ["in a one-line set in an arm", (head, arm) => inScene("queue", `  | ${head} | ${arm} end`, "end"), "n = n + 1\nNow 0.\n", "Hello = world\nNow 0.\n"],
   ["in a set glued into a line", (head, arm) => inScene(`A .. ${head}|${arm} .. b.`), "A n = n + 1 b.\nNow 0.\n", "A Hello = world b.\nNow 0.\n"],
   ["in braces", (head, arm) => inScene(`A {${head} | ${arm} end}b.`), "A b.\nNow 1.\n", "A b.\nNow 0.\n"],
   ["on its own line in a function", (head, arm) => inFunction(head, `  | ${arm}`, "end"), "Now 1.\n", "Now 0.\n"],
@@ -86,7 +86,7 @@ describe("an option written like an assignment is read as the same text is read 
 const quoted = (arm: string) => arm.replace(/ => (\w+)$/, ' => "$1"');
 const SET_FORMS: [string, (keyword: string, arms: string[]) => string[], (text: string) => string][] = [
   ["over several lines", (keyword, arms) => ["scene start", `  ${keyword} n`, ...arms.map((arm) => `  | ${arm}`), "  end", "end"], (text) => `${text}\n`],
-  ["on one line", (keyword, arms) => ["scene start", `  ${keyword} n ${arms.map((arm) => `| ${arm}`).join(" ")} end`, "end"], (text) => `${text}\n`],
+  ["on one line in an arm", (keyword, arms) => ["scene start", "  queue", `    | ${keyword} n ${arms.map((arm) => `| ${arm}`).join(" ")} end`, "  end", "end"], (text) => `${text}\n`],
   ["glued into a line", (keyword, arms) => ["scene start", `  A .. ${keyword}(n)${arms.map((arm) => `|${arm}`).join("")} .. b.`, "end"], (text) => `A ${text} b.\n`],
   [
     "in braces",
@@ -141,7 +141,7 @@ describe("an option's name matches the value equal to it (I-3906)", () => {
   test.for(["1 == 2", "n == 2"])("%s is an option's text in a set that holds text", (words, context) => {
     const { output, errors } = play(
       context,
-      lines("store n = 1", "scene start", `  plural(1) | ${words} end`, `  A .. plural(1)|${words} .. b.`, "end"),
+      lines("store n = 1", "scene start", "  queue", `    | plural(1) | ${words} end`, "  end", `  A .. plural(1)|${words} .. b.`, "end"),
     );
     expect({ output, errors }).toEqual({ output: `${words}\nA ${words} b.\n`, errors: [] });
   });

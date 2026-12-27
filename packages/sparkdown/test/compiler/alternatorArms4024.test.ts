@@ -27,38 +27,28 @@ describe("a local of an arm in braces, below the arm (I-4024)", () => {
 
 describe("a `|` after an `until` condition (I-4024)", () => {
   test.each([
-    ["that begins its line", ["repeat", "  Shown.", "until x | y"]],
-    ["on its loop's line", ["repeat x = true until x | y"]],
-    ["of a loop with an empty body", ["repeat until x | y"]],
-    ["in an `if` on its line", ["if true then repeat until x | y end"]],
-    ["after an `&`", ["& repeat x = true until x | y"]],
-  ])("%s, outside an alternator, is an error and no text", (_name, loop) => {
+    ["that begins its line", ["repeat", "  Shown.", "until x | y"], "Nothing can follow the condition of `until` on its line. Write `| y` on the next line."],
+    ["after an `&`", ["& repeat x = true until x | y"], "Expected identifier when parsing expression, got '|'"],
+  ])("%s, outside an alternator, is an error and no text", (_name, loop, message) => {
     const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...loop, "After."])]));
     const messages = errorsOf(program).map(([, message]) => message);
-    expect(messages).toContain("Expected identifier when parsing expression, got '|'");
+    expect(messages).toContain(message);
     expect(messages.join()).not.toContain("missing its closing");
     expect(programListing(program.chunks!).join("|")).not.toContain("| y");
   });
 });
 
 describe("a `|` or text after the condition of a story line's block (I-4024)", () => {
-  const NAME = "Expected identifier when parsing expression, got '|'";
   const INCOMPLETE = "Incomplete statement: expected assignment or a function call";
-  const DOT = "Expected identifier after '.' on the same line";
-  const EOF = "Expected identifier, got <eof>";
+  const AFTER_UNTIL = (text: string) => `Nothing can follow the condition of \`until\` on its line. Write \`${text}\` on the next line.`;
   const DO = "Expected 'do' when parsing while loop, got '|'";
   const THEN = ["Expected 'then' when parsing if statement, got '|'", INCOMPLETE, "Expected identifier when parsing expression, got 'then'"];
   test.each([
-    ["`until`, then text", ["repeat x = true until x Shown."], [DOT, EOF], []],
-    ["`until`, then text with a `|`", ["repeat x = true until x Shown | too."], [DOT, INCOMPLETE, NAME, EOF], []],
-    ["`until`, then a `|` and text", ["repeat x = true until x | too."], [DOT, NAME, EOF], []],
-    ["`until` on its own line, then text", ["repeat", "  Shown.", "until x Then this."], [DOT, INCOMPLETE, EOF], ["Shown"]],
-    ["`until` on its own line, then text with a `|`", ["repeat", "  Shown.", "until x Then | this."], [DOT, INCOMPLETE, NAME, EOF], ["Shown"]],
-    ["`while` on one line", ["while x | do x = false end"], [DO], []],
+    ["`until`, then text", ["repeat", "  Shown.", "until x Then this."], [AFTER_UNTIL("Then this.")], ["Shown"]],
+    ["`until`, then text with a `|`", ["repeat", "  Shown.", "until x Then | this."], [AFTER_UNTIL("Then | this.")], ["Shown"]],
     ["`while` over lines", ["while x | y do", "  Shown.", "  & x = false", "end"], [DO, INCOMPLETE], []],
-    ["`if` on one line", ["if x | y then end"], THEN, []],
     ["`if` over lines", ["if x | y then", "  Shown.", "end"], THEN, ["Shown"]],
-    ["`match` with two values", ["match x y", "  | true => Shown.", "  | false => No.", "end"], ["Expected the end of the expression, got 'y'"], ["Shown", "No."]],
+    ["`match` with two values", ["match x y", "  | true => Shown.", "  | false => No.", "end"], ["`match` opens a block here, and only a value can follow it on its line. To show this line as text, write `\\match x y`."], ["Shown", "No."]],
   ])("%s", (_name, block, messages, texts) => {
     const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...block, "After."])]));
     expect(errorsOf(program).map(([, message]) => message.split("\n")[0])).toEqual(messages);

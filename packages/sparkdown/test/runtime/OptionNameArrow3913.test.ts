@@ -16,13 +16,15 @@ const inScene = (value: string, ...body: string[]) =>
 const inFunction = (value: string, ...body: string[]) =>
   lines(`store v = ${value}`, "store n = 0", "function f()", ...body.map((line) => `  ${line}`), "end", "scene start", "  Got {f()}.", "end");
 
+const inArm = (line: string) => ["queue", `  | ${line}`, "end"];
+
 type Options = [string, string][];
 
 const arms = (options: Options, quote = "") => options.map(([name, text]) => `| ${name} => ${quote}${text}${quote}`);
 
 const FORMS: [string, (keyword: string, value: string, options: Options) => string, (text: string) => string][] = [
   ["over several lines", (keyword, value, options) => inScene(value, `${keyword} v`, ...arms(options).map((arm) => `  ${arm}`), "end"), (text) => `${text}\n`],
-  ["on one line", (keyword, value, options) => inScene(value, `${keyword} v ${arms(options).join(" ")} end`), (text) => `${text}\n`],
+  ["on one line in an arm", (keyword, value, options) => inScene(value, ...inArm(`${keyword} v ${arms(options).join(" ")} end`)), (text) => `${text}\n`],
   ["in braces", (keyword, value, options) => inScene(value, `Got {${keyword} v ${arms(options, '"').join(" ")} end}.`), (text) => `Got ${text}.\n`],
   [
     "in braces with no spaces",
@@ -43,7 +45,7 @@ const FORMS: [string, (keyword: string, value: string, options: Options) => stri
   ],
   [
     "nested in an option",
-    (keyword, value, options) => inScene(value, `match 1 | 1 => ${keyword} v ${arms(options).join(" ")} end | other => Outer. end`),
+    (keyword, value, options) => inScene(value, "match 1", `  | 1 => ${keyword} v ${arms(options).join(" ")} end`, "  | other => Outer.", "end"),
     (text) => `${text}\n`,
   ],
 ];
@@ -79,17 +81,17 @@ describe("`| name => content` chooses its option (I-3913)", () => {
 describe("what follows `=>` is read as the same text anywhere else in that place (I-3913)", () => {
   test.for([
     ["a divert, over several lines", inScene('"a"', "match v", "  | a => -> Next", "  | other => -> start", "end"), "Arrived.\n"],
-    ["a divert, on one line", inScene('"a"', "match v | a => -> Next | other => -> start end"), "Arrived.\n"],
+    ["a divert, on one line in an arm", inScene('"a"', ...inArm("match v | a => -> Next | other => -> start end")), "Arrived.\n"],
     ["a divert, in braces", inScene('"a"', 'Go {match v | a => -> Next | other => "on" end}'), "Go Arrived.\n"],
-    ["a divert with no spaces", inScene('"a"', "match v |a=>-> Next|other=>-> start end"), "Arrived.\n"],
-    ["a plural's divert", inScene("1", "plural(v) | one => -> Next | other => -> start end"), "Arrived.\n"],
+    ["a divert with no spaces", inScene('"a"', ...inArm("match v |a=>-> Next|other=>-> start end")), "Arrived.\n"],
+    ["a plural's divert", inScene("1", ...inArm("plural(v) | one => -> Next | other => -> start end")), "Arrived.\n"],
     ["several lines under one name", inScene('"a"', "match v", "  | a =>", "    One.", "    Two.", "  | other => Three.", "end"), "One.\nTwo.\n"],
     ["an empty option", inScene('"a"', "match v", "  | a =>", "  | other => Three.", "end", "After."), "After.\n"],
     ["an assignment on a line of its own", inScene('"a"', "match v", "  | a => n = n + 1", "  | other => Three.", "end", "Now {n}."), "Now 1.\n"],
-    ["an equals sign in text", inScene('"a"', "match v | a => HP = 1 | other => HP = 2 end"), "HP = 1\n"],
-    ["a plural's unnamed options with an equals sign", inScene("2", "plural(v) | HP = 1 | HP = 2 end"), "HP = 2\n"],
-    ["a plural's two unnamed options, for one", inScene("1", "plural(v) | An apple. | Some apples. end"), "An apple.\n"],
-    ["a plural's two unnamed options, for other", inScene("2", "plural(v) | An apple. | Some apples. end"), "Some apples.\n"],
+    ["an equals sign in text", inScene('"a"', ...inArm("match v | a => HP = 1 | other => HP = 2 end")), "HP = 1\n"],
+    ["a plural's unnamed options with an equals sign", inScene("2", ...inArm("plural(v) | HP = 1 | HP = 2 end")), "HP = 2\n"],
+    ["a plural's two unnamed options, for one", inScene("1", ...inArm("plural(v) | An apple. | Some apples. end")), "An apple.\n"],
+    ["a plural's two unnamed options, for other", inScene("2", ...inArm("plural(v) | An apple. | Some apples. end")), "Some apples.\n"],
   ] as const)("%s", ([, source, output], context) => {
     expect(play(context, source)).toEqual(shows(output));
   });

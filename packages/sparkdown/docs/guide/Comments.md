@@ -5,7 +5,7 @@ A comment is a note to yourself that the game never shows. A script holds two la
 | Where the line sits | To comment out the line | After something on the line | Over a span |
 | --- | --- | --- | --- |
 | Story: the top level, a scene, a story `if` body, dialogue | `//` | `//` | `/* */` |
-| A story line that opens or closes a block, such as `if x then`, `else`, `for i = 1, 3 do`, `choose` or their `end` | `//` | `//` | `/* */` |
+| A story line that starts with a keyword, such as `if x then`, `else`, `for i = 1, 3 do`, `choose`, `until x`, `match x`, `label inn`, `done` or `end` | `//` | `//` | `/* */` around whole lines |
 | A statement on a story line, such as `& x = 1` or `store x = 1` | `//` | `--` | `/* */` around whole statements, `--[[ ]]` inside one |
 | The first line of a scene, a function or a `define` | `//` | `--` | `/* */` around the whole block |
 | Inside a function body, a `define` body or a table that runs over lines | `--` | `--` | `--[[ ]]` |
@@ -73,7 +73,7 @@ This shows "You have 3 coins."
 
 ### Lines that open and close a block
 
-After `then`, `else`, `do` or `choose`, and after the `end` of such a block, the rest of the line is story text again, so the marker there is `//`:
+After `then`, `else`, `do` or `choose`, and after the `end` of a block or a scene, the marker is `//`. It is the only thing that can follow a [keyword](./Keywords.md) on its line:
 
 ```sparkdown
 store coins = 5
@@ -90,11 +90,13 @@ scene start
 end
 ```
 
-This shows "You board the train." and "The whistle blows." A `--` after `then` is a dash, and what follows it is shown to the player.
+This shows "You board the train." and "The whistle blows." A `--` or a `/* */` after a keyword is an error, and its message shows the comment written with `//`.
+
+On these lines `//` with a space after it starts a comment, so a division in the value of an `until`, a `match` or a `plural` is written without spaces or in brackets: `match gold//2` or `match (gold // 2)`.
 
 ### First lines of scenes, functions and defines
 
-After the first line of a scene, a function or a `define`, write `--`. The same goes for the `end` of a function and the `}` of a `define`. After the `end` of a scene, only `/* */` is a comment, so a longer note goes on the next line.
+After the first line of a scene, a function or a `define`, write `--`. The same goes for the `end` of a function and the `}` of a `define`.
 
 ```sparkdown
 define character.raffles { -- note: the lead
@@ -107,7 +109,7 @@ end -- note: the same every day
 
 scene start -- note: act one
   The fare is {fare()} coins.
-end /* note: the train leaves */
+end // note: the train leaves
 
 // function old_fare()
 //   return 2

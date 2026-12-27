@@ -101,7 +101,7 @@ const PRODUCERS: Record<string, [body: string, lines: number[]]> = {
   ],
   "a load arrow": [`  -> load later`, [5, 6, 10, 11]],
   "a single-line alternator": [
-    `  queue | A # t | B end\n  After the alternator.`,
+    `  queue\n    | A # t\n    | B\n  end\n  After the alternator.`,
     [5, 6, 7, 11, 12],
   ],
   "a bare {expr} line and a chain": [

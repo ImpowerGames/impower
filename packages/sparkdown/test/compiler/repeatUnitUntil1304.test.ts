@@ -26,7 +26,7 @@ const unitErrors = (units: ReturnType<typeof read>["units"]) =>
 
 describe("repeat conditions of the start scene remain in checking units (#1304)", () => {
   test.each([
-    "store n = 0\nscene start\n  repeat n = n + 1 until n > 3\n  Count {n}.\nend",
+    "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
     "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
   ])("reads the complete repeat without a missing-until error: %s", (text) => {
     const { units, repeats } = read(text);
@@ -38,7 +38,7 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
   });
 
   test.for([
-    "store n = 0\nscene start\n  repeat n = n + 1 until n > 3\n  Count {n}.\nend",
+    "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
     "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
   ])("preserves completed loop output: %s", (text, context) => {
     const { story, errorMessages } = makeRuntimeStoryFromSource(text, context);
@@ -47,8 +47,8 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
   });
 
   test.each([
-    "scene MAIN\nlocal n = 0\nrepeat n += 1 until n > 3\nCount {n}.\nend",
-    "branch MAIN\nlocal n = 0\nrepeat n += 1 until n > 3\nCount {n}.\nend",
+    "scene MAIN\nlocal n = 0\nrepeat\n  n += 1\nuntil n > 3\nCount {n}.\nend",
+    "branch MAIN\nlocal n = 0\nrepeat\n  n += 1\nuntil n > 3\nCount {n}.\nend",
     "function f()\nlocal n = 0\nrepeat n += 1 until n > 3\nreturn n\nend",
   ])("keeps complete conditions inside flows and functions: %s", (text) => {
     const { units, repeats } = read(text);
@@ -58,21 +58,21 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
   });
 
   test("resolves a repeat-body local in the until condition", () => {
-    const { units, repeats } = read("scene start\n  repeat local done = true until done\n  Finished.\nend");
+    const { units, repeats } = read("scene start\n  repeat\n    local done = true\n  until done\n  Finished.\nend");
     expect(unitErrors(units)).toEqual([]);
     expect(repeats[0]!.condition).toBeInstanceOf(AstExprLocal);
     expect((repeats[0]!.condition as AstExprLocal).local.name).toBe("done");
   });
 
   test("retains both nested conditions", () => {
-    const { units, repeats } = read("scene start\n  repeat\n    repeat local inner = true until inner\n    local outer = true\n  until outer\n  Finished.\nend");
+    const { units, repeats } = read("scene start\n  repeat\n    repeat\n      local inner = true\n    until inner\n    local outer = true\n  until outer\n  Finished.\nend");
     expect(unitErrors(units)).toEqual([]);
     expect(repeats).toHaveLength(2);
     expect(repeats.map((repeat) => (repeat.condition as AstExprLocal).local.name)).toEqual(["outer", "inner"]);
   });
 
   test("checks a type error in the written until condition at its source line", async () => {
-    const { compiler, result } = read("---\ntypecheck: strict\n---\nscene start\n  repeat local n: number = 1 until n + true > 3\n  Finished.\nend");
+    const { compiler, result } = read("---\ntypecheck: strict\n---\nscene start\n  repeat\n    local n: number = 1\n  until n + true > 3\n  Finished.\nend");
     const { program } = await withTypes(compiler, result.program);
     const diagnostics = program.diagnostics?.[URI] ?? [];
     expect(diagnostics.some((diagnostic) => diagnostic.range.start.line === 4 &&
@@ -80,9 +80,9 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
   });
 
   test.each([
-    "repeat local n = 1",
-    "repeat local n = 1 until",
-    "repeat local n = 1 until n >",
+    "repeat\n  local n = 1",
+    "repeat\n  local n = 1\nuntil",
+    "repeat\n  local n = 1\nuntil n >",
     "until true",
   ])("reports invalid written repeat syntax: %s", (text) => {
     const { units, result } = read(`scene start\n  ${text}\nend`);

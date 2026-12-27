@@ -71,7 +71,7 @@ const FUNCTION_HEADERS: Place[] = [
   ["A for in of an iterator", (c) => `  for i, v in next, { 4 }, ${c} and nil do\n    s += v\n  end`, 4],
   ["A numeric for", (c) => `  for i = 1, ${c} do\n    s += i\n  end`, 6],
   ["The step of a for", (c) => `  for i = 1, 7, ${c} do\n    s += i\n  end`, 12],
-  ["A one-line for", (c) => `  for i = 1, ${c} do s += i end`, 6],
+  ["A one-line for", (c) => `  for i = 1, ${c} do\n    s += i\n  end`, 6],
   ["A loop with a break and a continue", (c) => `  for i = 1, 3 + ${c} do\n    if i == 2 then continue end\n    if i == 5 then break end\n    s += i\n  end`, 8],
   ["A while with a break", (c) => `  while ${c} do\n    s += 1\n    if s == 2 then break end\n  end`, 2],
   ["A keyword on its own line", (c) => `  if ${c}\n  then\n    s = 1\n  end\n  while s < ${c}\n  do\n    s += 1\n  end`, 3],
@@ -96,7 +96,7 @@ const SCENE_HEADERS: Place[] = [
   ["Arm lines", (c) => `  cycle\n  |\n    if ${c} then\n      Hi.\n    end\n    for i = 1, ${c} do\n      Ho {i}.\n    end\n  | Other.\n  end`, 0, "Hi.\nHo 1.\nHo 2.\nHo 3.\n"],
   ["A keyed arm", (c) => `  match s\n  | 0 => & if ${c} then s = 4 end\n  end`, 4],
   ["A block with a code line", (c) => `  if s == 0 then\n    & for i = 1, ${c} do s += i end\n  end`, 6],
-  ["A one-line block", (c) => `  if s == 0 then & if ${c} then s = 1 end end`, 1],
+  ["A one-line block", (c) => `  if s == 0 then\n    & if ${c} then s = 1 end\n  end`, 1],
 ];
 
 const FOLLOWED: Place[] = [

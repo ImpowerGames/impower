@@ -266,7 +266,7 @@ describe("producers outside display statements", () => {
   });
 
   test("a single-line block alternator arm, with its tag", () => {
-    const [step] = displayCallSteps(`scene start\n  queue | A # t | B end\n  done\nend\n`, [
+    const [step] = displayCallSteps(`scene start\n  queue\n    | A # t\n    | B\n  end\n  done\nend\n`, [
       ["A\n", ["t"]],
     ]);
     expect(step!.tags).toEqual(["t"]);

@@ -12,6 +12,8 @@ const OPEN_MESSAGE =
 
 const looped = (line: string) => ["scene start", "  for i = 1, 4 do", `    ${line}`, "  end", "  After.", "end", ""].join("\n");
 
+const loopedCycle = (...arms: string[]) => looped(["cycle", ...arms.map((arm) => `  | ${arm}`), "end"].join("\n    "));
+
 const play = (text: string, context: RecordingContext) => {
   const ctx = makeRuntimeStoryFromSource(text, context);
   return { errors: ctx.errorMessages, warnings: ctx.warningMessages, out: ctx.story.ContinueMaximally() };
@@ -62,20 +64,15 @@ describe("a one-line alternator block inside an arm of another one-line block", 
   });
 
   test.for<[string, string, string]>([
-    ["the ticket's line", TICKET, "Before.\nIn A.\nThree.\nAfter.\n"],
-    ["a sequential block in the last arm", looped("cycle | One. | queue | In A. | In B. end end"), "One.\nIn A.\nOne.\nIn B.\nAfter.\n"],
-    ["blocks nested two deep", looped("cycle | cycle | cycle | D1. | D2. end | I2. end | O2. end"), "D1.\nO2.\nI2.\nO2.\nAfter.\n"],
-  ])("the game plays %s's nested block as alternatives", ([_, text, out], context) => {
+    ["the last arm", loopedCycle("One.", "queue | In A. | In B. end"), "One.\nIn A.\nOne.\nIn B.\nAfter.\n"],
+    ["an arm of a one-line block", loopedCycle("cycle | cycle | D1. | D2. end | I2. end", "O2."), "D1.\nO2.\nI2.\nO2.\nAfter.\n"],
+  ])("the game plays a block nested in %s as alternatives", ([_, text, out], context) => {
     expect(play(text, context)).toEqual({ errors: [], warnings: [], out });
   });
 
-  test("the game plays a nested conditional block as it plays on its own line", (context) => {
-    const alone = play(looped("match(1) | 1 => Small. | other => Big. end"), context);
-    const nested = play(looped("cycle | match(1) | 1 => Small. | other => Big. end | Two. end"), context);
-    expect(alone.errors).toEqual([]);
-    const [chosen] = alone.out.split("\n");
-    expect(["Small.", "Big."]).toContain(chosen);
-    expect(nested).toEqual({ errors: [], warnings: [], out: `${chosen}\nTwo.\n${chosen}\nTwo.\nAfter.\n` });
+  test("the game plays a nested conditional block's arm", (context) => {
+    const nested = play(loopedCycle("match(1) | 1 => Small. | other => Big. end", "Two."), context);
+    expect(nested).toEqual({ errors: [], warnings: [], out: "Small.\nTwo.\nSmall.\nTwo.\nAfter.\n" });
   });
 
   test("the editor and the tree give the nested line the same scopes, with the inner keyword a keyword", async () => {
@@ -87,15 +84,13 @@ describe("a one-line alternator block inside an arm of another one-line block", 
   });
 
   test("a backslash keeps a keyword in an arm a word", (context) => {
-    const text = looped("cycle | \\queue | shuffle end");
-    expect(nestedInArms(text)).toEqual([]);
-    expect(play(text, context)).toEqual({ errors: [], warnings: [], out: "queue\nshuffle\nqueue\nshuffle\nAfter.\n" });
+    expect(nestedInArms(looped("cycle | \\queue | shuffle end"))).toEqual([]);
+    expect(play(loopedCycle("\\queue", "Walk."), context)).toEqual({ errors: [], warnings: [], out: "queue\nWalk.\nqueue\nWalk.\nAfter.\n" });
   });
 
   test("a keyword later in an arm's words stays a word", (context) => {
-    const text = looped("cycle | Ride the cycle | Walk the chain end");
-    expect(nestedInArms(text)).toEqual([]);
-    expect(play(text, context)).toEqual({ errors: [], warnings: [], out: "Ride the cycle\nWalk the chain\nRide the cycle\nWalk the chain\nAfter.\n" });
+    expect(nestedInArms(looped("cycle | Ride the cycle | Walk the chain end"))).toEqual([]);
+    expect(play(loopedCycle("Ride the cycle", "Walk the chain"), context)).toEqual({ errors: [], warnings: [], out: "Ride the cycle\nWalk the chain\nRide the cycle\nWalk the chain\nAfter.\n" });
   });
 
   test.for([
@@ -107,21 +102,19 @@ describe("a one-line alternator block inside an arm of another one-line block", 
   });
 
   test.each([
-    ["followed by a story line", "scene start\n  cycle | queue | shuffle end\n  Next line.\n  After.\nend\n"],
-    ["followed by its enclosing block's end", looped("cycle | queue | shuffle end")],
-    ["whose nested block took the end", "scene start\n  cycle | queue | A. | B. end\n  After.\nend\n"],
-    ["running to the end of the file", "scene start\n  queue | queue | In A. | In B. end\n"],
-    ["running past blank lines to the end of the file", "scene start\n  queue | queue | In A. | In B. end\n\n\n"],
-    ["running to the next scene", "scene start\n  queue | queue | In A. | In B. end\n\nscene next\n  Hi.\nend\n"],
+    ["followed by a story line", "scene start\n  queue\n  | cycle | queue | shuffle end\n  Next line.\n  After.\nend\n"],
+    ["followed by its enclosing block's end", loopedCycle("cycle | queue | shuffle end")],
+    ["whose nested block took the end", "scene start\n  queue\n  | cycle | queue | A. | B. end\n  After.\nend\n"],
+    ["running to the end of the file", "scene start\n  queue\n  | queue | queue | In A. | In B. end\n"],
+    ["running past blank lines to the end of the file", "scene start\n  queue\n  | queue | queue | In A. | In B. end\n\n\n"],
+    ["running to the next scene", "scene start\n  queue\n  | queue | queue | In A. | In B. end\n\nscene next\n  Hi.\nend\n"],
   ])("an outer block left open by a nested block, %s, reports its missing end on its own line", (_, text) => {
     const headerLine = text.split("\n").findIndex((line) => line.includes(" | "));
     expect(errorLines(text)).toContainEqual({ line: headerLine, message: OPEN_MESSAGE });
   });
 
   test.for<[string, string]>([
-    ["an end on the next arm's line", "scene start\n  cycle | A.\n  | B. end\n  After.\nend\n"],
-    ["an end on its own line after a continued arm", "scene start\n  cycle | A.\n  | B.\n  end\n  After.\nend\n"],
-    ["a closed nested block", TICKET],
+    ["a closed nested block", loopedCycle("queue | queue | In A. | In B. end | Out. end", "Three.")],
   ])("a one-line block with %s reports nothing", ([_, text], context) => {
     expect(errorLines(text).map((d) => d.message)).not.toContain(OPEN_MESSAGE);
     expect(play(text, context).errors).toEqual([]);

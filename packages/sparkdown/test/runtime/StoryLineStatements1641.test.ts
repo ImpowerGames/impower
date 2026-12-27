@@ -42,6 +42,8 @@ const sameLineWarnings = (name: string): string[] => {
   return UNSEPARATED.has(name) ? [SAME_LINE] : [];
 };
 
+const inArm = (line: string) => ["queue", `| ${line}`, "end"];
+
 const inScene = (...lines: string[]) => `${PRELUDE}scene start\n${lines.map((line) => `  ${line}\n`).join("")}end\n`;
 
 const STATEMENTS: [string, string, string][] = [
@@ -63,8 +65,8 @@ const STATEMENTS: [string, string, string][] = [
   ["a value whose bracket closes on a later line", inScene("t.x = {", "  1 }; _bump(", "  ); m = 2", "{n} {m}"), "10 2\n"],
   ["blocks after a `;`", inScene("n = 1; if n == 1 then m = 3 end; for i = 1, 2 do m += i; _bump() end", "{n} {m}"), "21 6\n"],
   ["a repeat loop between two statements", inScene("n = 0; repeat n += 1; m += 2 until n > 2; m += 1", "{n} {m}"), "3 7\n"],
-  ["a block of story text after a `;`", inScene("n = 1; if n == 1 then", "  Hello; there.", "  m = 1; _bump()", "end; m += 1", "{n} {m}"), "Hello; there.\n11 2\n"],
-  ["the arms of a one-line `if`", inScene("if n == 1 then n = 5; m = 5 else n = 6; _bump() end", "{n} {m}"), "16 0\n"],
+  ["a block of story text after a `;`", inScene("n = 1; if n == 1 then", "  Hello; there.", "  m = 1; _bump()", "end", "m += 1", "{n} {m}"), "Hello; there.\n11 2\n"],
+  ["the arms of a one-line `if`", inScene("& if n == 1 then n = 5; m = 5 else n = 6; _bump() end", "{n} {m}"), "16 0\n"],
   ["an option on its own line", inScene("cycle", "| n = 1; m = 2; _bump()", "end", "{n} {m}"), "11 2\n"],
   [UNSEPARATED_IN_TWO_ARMS, inScene("match n", "| 0 => n = 1 _bump()", "end", "cycle", "| m = 2 _bump()", "end", "{n} {m}"), "21 2\n"],
   ["a preamble and a `then` body", inScene("choose", "  n = 1; _bump()", "then", "  m = 3; n += 1", "end", "{n} {m}"), "12 3\n"],
@@ -93,28 +95,28 @@ const STATEMENTS: [string, string, string][] = [
     inScene(`local ${name} = {}; ${name}.x = "a|b"; m = 2`, "{m}"),
     "2\n",
   ]),
-  ["a call after a string that holds the word `until`", inScene('if n == 0 then local a = "until dawn" _bump() end', "{n}"), "10\n"],
-  ["a call after a one-line `repeat` and an assignment", inScene("repeat m += 1 until m > 2; n = 1 _bump()", "{n} {m}"), "11 3\n"],
+  ["a call after a string that holds the word `until`", inScene(...inArm('if n == 0 then local a = "until dawn" _bump() end'), "{n}"), "10\n"],
+  ["a call after a one-line `repeat` and an assignment", inScene(...inArm("repeat m += 1 until m > 2; n = 1 _bump()"), "{n} {m}"), "11 3\n"],
   ...["f({ a = 1 })", "(function() local q = 1 return q end)()", "#[[a;b]] == 3", "m > 2"].flatMap((condition): [string, string, string][] => [
-    [`a call after \`until ${condition}\` and an assignment`, inScene("local f = function(v) return v end", `repeat m += 3 until ${condition} n = 1 _bump()`, "{n} {m}"), "11 3\n"],
-    [`a call after \`until ${condition}\` and a declared name`, inScene("local f = function(v) return v end", `repeat m += 3 until ${condition} local a _bump()`, "{n} {m}"), "10 3\n"],
+    [`a call after \`until ${condition}\` and an assignment`, inScene("local f = function(v) return v end", ...inArm(`repeat m += 3 until ${condition} n = 1 _bump()`), "{n} {m}"), "11 3\n"],
+    [`a call after \`until ${condition}\` and a declared name`, inScene("local f = function(v) return v end", ...inArm(`repeat m += 3 until ${condition} local a _bump()`), "{n} {m}"), "10 3\n"],
   ]),
   ...CONDITIONS.flatMap((condition) =>
     ["until", "until "].map((until): [string, string, string] => [
       `a call after \`${until}${condition}\` and an assignment`,
-      inScene(`repeat m += 3 ${until}${condition} n = 1 _bump()`, "{n} {m}"),
+      inScene(...inArm(`repeat m += 3 ${until}${condition} n = 1 _bump()`), "{n} {m}"),
       "11 3\n",
     ]),
   ),
-  ...HELD_UNTILS.map((text): [string, string, string] => [`a call after the string ${text}`, inScene(`if n == 0 then local a = ${text} _bump() end`, "{n}"), "10\n"]),
+  ...HELD_UNTILS.map((text): [string, string, string] => [`a call after the string ${text}`, inScene(...inArm(`if n == 0 then local a = ${text} _bump() end`), "{n}"), "10\n"]),
   ...["match", "cycle", "queue", "shuffle", "chain", "plural"].map((name): [string, string, string] => [
     `a statement after a function stored at \`${name} [1]\``,
     inScene(`local ${name} = {}`, `${name} [1] = function() return 1 end; m = 2`, "{m}"),
     "2\n",
   ]),
   ["a call after a one-line `repeat` on a line that begins with a declaration", inScene("local q = 1 repeat m += 1 until m > 2 _bump()", "{n} {m}"), "10 3\n"],
-  ["a call after a `repeat` with no body and an assignment", inScene("repeat until m == 0 n = 1 _bump()", "{n}"), "11\n"],
-  ["a statement after an alternator's `end` in an `if`", inScene("if n == 0 then", "  cycle", "  | One.", "  | Two.", "  end; m = 3", "end", "{m}"), "One.\n3\n"],
+  ["a call after a `repeat` with no body and an assignment", inScene(...inArm("repeat until m == 0 n = 1 _bump()"), "{n}"), "11\n"],
+  ["a statement after an alternator in an `if`", inScene("if n == 0 then", "  cycle", "  | One.", "  | Two.", "  end", "  m = 3", "end", "{m}"), "One.\n3\n"],
   ["two stores", `store a = 5; store b = 1\n${inScene("{a} {b}")}`, "5 1\n"],
   ["a constant, a type and a store", `const a = 5; type T = number; store b: T = 1;\n${inScene("{a} {b}")}`, "5 1\n"],
   ["a store after a function and after a scene", `function five() return 5 end; store a = 1\n${inScene("{five()} {a} {b}").trimEnd()}; store b = 2\n`, "5 1 2\n"],
@@ -123,8 +125,8 @@ const STATEMENTS: [string, string, string][] = [
 const AFTER_ALTERNATORS: [string, string, string][] = ["He left.", "He (quietly) left.", "; he left.", "{n} coins.", "He said x = 1; then left."].flatMap((text): [string, string, string][] => {
   const shown = `${text.replace("{n}", "0")}\n`;
   return [
-    [`\`${text}\` after a one-line \`cycle\` with an option that looks like an assignment`, inScene(`cycle | x = 1 | Shown. end ${text}`), `x = 1\n${shown}`],
-    [`\`${text}\` after a one-line \`match\``, inScene(`match n | 0 => x = 1; m = 2 | other => x = 2 end ${text}`), `x = 1; m = 2\n${shown}`],
+    [`\`${text}\` after a one-line \`cycle\` with an option that looks like an assignment`, inScene(...inArm(`cycle | x = 1 | Shown. end ${text}`)), `x = 1\n${shown}`],
+    [`\`${text}\` after a one-line \`match\``, inScene(...inArm(`match n | 0 => x = 1; m = 2 | other => x = 2 end ${text}`)), `x = 1; m = 2\n${shown}`],
   ];
 });
 
@@ -132,17 +134,15 @@ const AFTER_ENDS: [string, string, string][] = [
   ...AFTER_ALTERNATORS,
   ["text after the `end` on the last option's line", inScene("cycle", "| Shown.", "| m = 1 end He left."), "Shown.\nHe left.\n"],
   ["a call-like word after the `end` on the last option's line", inScene("cycle", "| Shown.", "| m = 1 end He (quietly) left."), "Shown.\nHe (quietly) left.\n"],
-  ["text after an alternator's `end` on its own line", inScene("cycle", "| m = 1; n = 2", "| Shown.", "end He (quietly) left {m} {n}."), "He (quietly) left 1 2.\n"],
   ["text after an option in an option", inScene("cycle", "| cycle | m = 1 | b end He (quietly) left.", "| Shown.", "end"), "m = 1\nHe (quietly) left.\n"],
   ["text after a nested alternator's `end` on its last option's line", inScene("cycle", "| m = 2", "  cycle", "  | Shown.", "  | m = 1 end He (quietly) left.", "| Other.", "end"), "Shown.\nHe (quietly) left.\n"],
   ["text after an option's block", inScene("cycle", "| m = 1; do n = 2 end He (quietly) left {m} {n}.", "| Other.", "end"), "He (quietly) left 1 2.\n"],
   ["a `;` after a one-line alternator in an option", inScene("cycle", "| cycle | m = 1 | b end ; he left.", "| Other.", "end"), "m = 1\n; he left.\n"],
-  ["an option that holds the word `end`", inScene("cycle | x = the end | Shown. end"), "x = the\n| Shown. end\n"],
+  ["an option that holds the word `end`", inScene(...inArm("cycle | x = the end | Shown. end")), "x = the\n| Shown. end\n"],
   ...["f({ a = 1 })", "f({ a = 1, b = { 2 } })", "(function() local q = 1 return q end)()", "#[[a;b]] == 3"].flatMap((condition): [string, string, string][] => {
     const line = `repeat m += 1 until ${condition} He (quietly) left.`;
     const f = "local f = function(v) return v end";
     return [
-      [`a call-like word after \`until ${condition}\``, inScene(f, line), "He (quietly) left.\n"],
       [`a call-like word after \`until ${condition}\` in an option`, inScene(f, "cycle", `| ${line}`, "| Other.", "end"), "He (quietly) left.\n"],
     ];
   }),
@@ -150,18 +150,17 @@ const AFTER_ENDS: [string, string, string][] = [
     ["until", "until "].flatMap((until): [string, string, string][] => {
       const line = `repeat m += 1 ${until}${condition} He (quietly) left.`;
       return [
-        [`a call-like word after \`${until}${condition}\``, inScene(line), "He (quietly) left.\n"],
         [`a call-like word after \`${until}${condition}\` in an option`, inScene("cycle", `| ${line}`, "| Other.", "end"), "He (quietly) left.\n"],
       ];
     }),
   ),
-  ["a call after a condition nested four deep and an assignment", inScene("local f = function(v) return v end", "repeat m += 3 until f({ a = { b = { c = 1 } } }) n = 1 _bump()", "{n} {m}"), "_bump()\n1 3\n"],
+  ["a call after a condition nested four deep and an assignment", inScene("local f = function(v) return v end", ...inArm("repeat m += 3 until f({ a = { b = { c = 1 } } }) n = 1 _bump()"), "{n} {m}"), "_bump()\n1 3\n"],
   ...["match(n)", "plural(n)", "match(f({ a = 1 }).a - 1)"].map((head): [string, string, string] => [
     `a \`;\` after a one-line \`${head}\``,
-    inScene("local f = function(v) return v end", `${head} | 0 => A. | other => A. end ; he left.`),
+    inScene("local f = function(v) return v end", ...inArm(`${head} | 0 => A. | other => A. end ; he left.`)),
     "A.\n; he left.\n",
   ]),
-  ["a call-like word after a one-line `repeat`", inScene("repeat m += 1 until m > 2 He (quietly) left."), "He (quietly) left.\n"],
+  ["a call-like word after a one-line `repeat`", inScene(...inArm("repeat m += 1 until m > 2 He (quietly) left.")), "He (quietly) left.\n"],
 ];
 
 describe("text after an alternator's `end` or a loop is shown (I-1641)", () => {
@@ -207,14 +206,8 @@ describe("a line of story that looks like code is shown whole (I-1641)", () => {
     expect(runToEnd(story)).toBe(";) A wink.\n0\n");
   });
 
-  test("text after a block's `end` keeps its `;` and its parentheses", (context) => {
-    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("if n == 0 then", "  m = 1", "end Alice (quietly) left; Bob stayed.", "{m}"), context);
-    expect(errorMessages).toEqual([]);
-    expect(runToEnd(story)).toBe("Alice (quietly) left; Bob stayed.\n1\n");
-  });
-
-  test("text after a block's opener keeps its `;`", (context) => {
-    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("if n == 0 then ;) He smiles; he waves.", "end", "cycle", "| ;) A wink.", "end", "{n}"), context);
+  test("text after a block's opener on an option's line keeps its `;`", (context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("cycle", "| if n == 0 then ;) He smiles; he waves.", "  end", "end", "cycle", "| ;) A wink.", "end", "{n}"), context);
     expect(errorMessages).toEqual([]);
     expect(runToEnd(story)).toBe(";) He smiles; he waves.\n;) A wink.\n0\n");
   });

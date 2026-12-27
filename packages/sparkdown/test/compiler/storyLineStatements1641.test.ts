@@ -224,9 +224,7 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
 
 describe("a `;` after an alternator's `end` begins the next statement", () => {
   test.each([
-    ["in a scene", "scene start\n  cycle\n  | a\n  | b\n  end; x = 3\nend\n"],
-    ["in an `if`", "scene start\n  if y then\n    cycle\n    | a\n    | b\n    end; x = 3\n  end\nend\n"],
-    ["in an option", "scene start\n  cycle\n  | cycle\n    | a\n    | b\n    end; x = 3\n  | c\n  end\nend\n"],
+    ["on an option's line", "scene start\n  cycle\n  | cycle | a | b end; x = 3\n  | c\n  end\nend\n"],
     ["on the last option's line", "scene start\n  if y then\n    x = 5\n    cycle\n    | a\n    | x = 1 end ; x = 3\n  end\nend\n"],
   ])("%s", (_name, source) => {
     expect(syntaxErrors(source)).toEqual([]);
@@ -274,7 +272,7 @@ describe("a divert that ends a line of statements", () => {
 
   test.each(["if x == 0 then", "for i = 1, 2 do"])("%s y = 1 -> other end reports the `end`, as a bare divert does", (head) => {
     const messages = (body: string) =>
-      syntaxErrors(`${SCENE}${head} ${body}-> other end\n  Shown.\nend\nscene other\n  Shown.\nend\n`).map((error) => error.replace(/^\S+ /, ""));
+      syntaxErrors(`${SCENE}queue\n  | ${head} ${body}-> other end\n  end\n  Shown.\nend\nscene other\n  Shown.\nend\n`).map((error) => error.replace(/^\S+ /, ""));
     expect(messages("y = 1 ")).toEqual(messages(""));
     expect(messages("").join()).toContain("Unexpected `end` after this divert's target");
   });
