@@ -213,4 +213,12 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
     expect(value).toContain(prose);
     expect(value).not.toMatch(NAMES_A_PIECE);
   });
+
+  it.each([
+    ["screen", 'screen menu {\n  text "Menu"\n}'],
+    ["in", 'layout home in menu {\n  text "Home"\n}'],
+    ["as", 'layout home as menu {\n  text "Home"\n}'],
+  ])("hover on `%s` says nothing where it is no part of a header", async (word, declaration) => {
+    expect(await hoverAt(`${declaration}\n\n${STORY}`, word)).toBeUndefined();
+  });
 });
