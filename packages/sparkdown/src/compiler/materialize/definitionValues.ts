@@ -22,7 +22,7 @@ const fieldOf = (values: OwnValues, key: string): OwnValues =>
 function cleared(before: OwnValues, written: OwnValues): OwnValues {
   if (written === false) return false;
   if (typeof before === "boolean" || written === true) return before;
-  let left: OwnValues = before;
+  let left = before as OwnValues;
   for (const [key, inner] of Object.entries(written)) {
     const held = fieldOf(left, key);
     const kept = cleared(held, inner);
@@ -42,7 +42,7 @@ function added(before: OwnValues, written: OwnValues): OwnValues {
 function joined(before: OwnValues, written: OwnValues, clears: boolean): OwnValues {
   if (written === false) return before;
   if (written === true || before === true) return true;
-  let values = before;
+  let values = before as OwnValues;
   for (const [property, value] of Object.entries(written)) {
     const held = fieldOf(values, property);
     const kept = clears ? cleared(held, value) : held;
