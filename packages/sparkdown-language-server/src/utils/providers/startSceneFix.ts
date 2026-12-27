@@ -110,14 +110,11 @@ const takesParameters = (scene: SyntaxNode): boolean => {
   return false;
 };
 
-export const indentOf = (
-  lines: readonly string[],
-  literal?: (line: number) => boolean,
-): string => {
+const indentOf = (lines: readonly string[]): string => {
   let spaces = 0;
-  for (const [i, line] of lines.entries()) {
+  for (const line of lines) {
     const leading = /^[ \t]*/.exec(line)![0];
-    if (!leading || !line.trim() || literal?.(i)) {
+    if (!leading || !line.trim()) {
       continue;
     }
     if (leading.startsWith("\t")) {

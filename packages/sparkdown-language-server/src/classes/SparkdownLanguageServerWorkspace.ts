@@ -39,7 +39,6 @@ import { editsOnlyStoryText, isLuauFile, type ParsedStory } from "@impower/spark
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { projectRootUri } from "@impower/sparkdown/src/compiler/syntax";
-import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import { hasLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
 import { isInProject, projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -1821,17 +1820,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     );
   }
 
-  startSceneMissingIn(
-    uri: string,
-    program: SparkProgram | undefined = this.compiledProgram(uri),
-  ) {
-    return program?.uri === uri &&
-      playRefusalOf(program) &&
-      this.getMainScriptUri(uri) === uri
-      ? this.tree(uri)
-      : undefined;
-  }
-
   projectRootOf(
     uri: string,
     program: SparkProgram | undefined = this.program(uri),
@@ -1854,7 +1842,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const actions = getCodeActions(
       this.document(uri),
       diagnostics,
-      this.startSceneMissingIn(uri),
       this.projectRootOf(uri),
       this.tree(uri),
     );
@@ -1877,7 +1864,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!document || this.clientCapabilities?.textDocument?.codeAction) {
       return diagnostics;
     }
-    const startSceneMissingIn = this.startSceneMissingIn(uri, program);
     const projectRoot = this.projectRootOf(uri, program);
     const tree = this.tree(uri);
     return diagnostics.map((diagnostic) => {
@@ -1888,7 +1874,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       const actions = getDiagnosticActions(
         document,
         written ? { ...diagnostic, message: written } : diagnostic,
-        startSceneMissingIn,
         projectRoot,
         tree,
       );

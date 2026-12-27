@@ -241,7 +241,6 @@ describe("the Add scene start quick fix", { timeout: 60000 }, () => {
       document,
       [missingStart(program)],
       undefined,
-      undefined,
       sharedSparkdownParser(MAIN).parse(main),
     );
     expect(TextDocument.applyEdits(document, action!.edit!.changes![MAIN]!)).toBe(fixed);
@@ -342,5 +341,23 @@ describe("the Add scene start quick fix", { timeout: 60000 }, () => {
       },
     });
     expect(names).toEqual(["intro", "finale"]);
+  });
+});
+
+describe("a story line outside a scene", { timeout: 60000 }, () => {
+  const topLevel = (program: SparkProgram, uri: string) => {
+    const found = (program.diagnostics?.[uri] ?? []).filter((d) => messageOf(d) === TOP_LEVEL_STATEMENT_MESSAGE);
+    expect(found).toHaveLength(1);
+    return found as Diagnostic[];
+  };
+
+  test("offers no quick fix in a main script with no start scene", () => {
+    const { program, workspace } = project(lines("store gold = 1", "Hello.", ""));
+    expect(requested(workspace, topLevel(program, MAIN))).toEqual([]);
+  });
+
+  test("offers no quick fix in another script", () => {
+    const { program, workspace } = project("", lines("store silver = 1", "Stray.", ""));
+    expect(requested(workspace, topLevel(program, DEFS), DEFS)).toEqual([]);
   });
 });
