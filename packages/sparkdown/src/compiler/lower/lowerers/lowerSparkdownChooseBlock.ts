@@ -150,6 +150,7 @@ function standsAtOptionLevel(
   const indent = lineStartBefore(label, ctx);
   // value-level: the isolated text before an option on its line, where an arm's `|` takes a column
   const optionIndent = lineStartBefore(option, ctx).replace(/\S/g, " ");
+  // value-level: compares the widths of the two isolated indents, whichever of tabs and spaces they hold
   return !indent.trim() && optionIndent.startsWith(indent);
 }
 

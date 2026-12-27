@@ -318,7 +318,7 @@ describe("a construct the program cannot build", () => {
       {},
     );
     expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program)).toContainEqual([2, unsupportedConstructMessage(LOOP_BREAK_CONSTRUCT)]);
+    expect(errorsOf(program)).toContainEqual([5, unsupportedConstructMessage(LOOP_BREAK_CONSTRUCT)]);
   });
 
 });
