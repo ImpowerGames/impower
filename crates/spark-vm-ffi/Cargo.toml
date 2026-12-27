@@ -1,0 +1,20 @@
+[package]
+name = "spark-vm-ffi"
+description = "The story VM's C ABI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+spark-program.workspace = true
+spark-stdlib.workspace = true
+spark-vm.workspace = true
+spark-wire.workspace = true
+
+[lints]
+workspace = true

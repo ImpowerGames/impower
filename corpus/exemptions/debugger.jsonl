@@ -1,0 +1,1 @@
+{"case":"keeps-a-callback-that-calls-its-own-function-again-in-one-instr-77f3b281","step":4,"field":"diagnostics[2].message","reason":"The TypeScript VM differs from Luau: at step 4, field diagnostics[2].message, Luau gives \"attempt to index nil with 'name'\" and the TypeScript VM gives \"table.sort: comparator threw: attempt to index nil with 'name'\".","ticket":"I-1418"}

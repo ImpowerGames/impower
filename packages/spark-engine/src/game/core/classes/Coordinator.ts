@@ -19,7 +19,7 @@ import {
 import type { PresentOptions, Presenter } from "./presenters/Presenter";
 import { StagePresenter } from "./presenters/StagePresenter";
 import {
-  holdsForClosing,
+  waitsForMotion,
   layoutEvents,
   openInitialLayouts,
   presentsText,
@@ -61,6 +61,9 @@ const reportedUnshownText = new WeakSet<Game>();
 
 const endsAtOnce = (instructions: Instructions): boolean =>
   Boolean(instructions.onward) && !instructions.end && !instructions.wordsAfter;
+
+const startElapsedMS = (instructions: Instructions, waitMS: number, latencyMS: number): number =>
+  endsAtOnce(instructions) && waitMS < BEAT_LEAD_MS + 1 ? 0 : -(waitMS + latencyMS);
 
 const finishesPlay = (params: Event): boolean => {
   if (params.type === "pointerdown") {
@@ -682,7 +685,6 @@ export class Coordinator<G extends Game> {
     let finished = false;
     let beatTime: number | undefined;
     const totalDurationMS = (instructions.end ?? 0) * 1000;
-    const atOnce = endsAtOnce(instructions);
     const start = (time?: number, sound = true) => {
       if (started) {
         return;
@@ -695,7 +697,7 @@ export class Coordinator<G extends Game> {
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
       game.module.audio.endTurn(audioTriggerIds);
-      elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
+      elapsedMS = startElapsedMS(instructions, at - now, game.module.audio.outputLatency * 1000);
     };
     const becomeReady = (): boolean => {
       if (pendingLoad) {
@@ -718,7 +720,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, holdsForClosing(instructions));
+      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, waitsForMotion(instructions));
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }
@@ -775,7 +777,7 @@ export class Coordinator<G extends Game> {
         }
         if (
           started &&
-          (atOnce || elapsedMS >= totalDurationMS) &&
+          elapsedMS >= totalDurationMS &&
           cutsceneTriggerId == null
         ) {
           finished = true;

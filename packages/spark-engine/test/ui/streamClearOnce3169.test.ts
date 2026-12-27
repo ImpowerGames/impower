@@ -114,13 +114,8 @@ const motions = (h: Harness) =>
 const beatOf = (h: Harness, find: (m: any) => boolean): number =>
   h.messages.findIndex((m: any) => wire([m]).some(find));
 
-const typedWrites = (h: Harness, text: string) =>
-  wire(h.messages).filter(
-    (m: any) =>
-      m?.method === "ui/write-text" &&
-      !m.params.held &&
-      m.params.instructions.map((i: any) => i.text).join("") === text,
-  );
+const typedTexts = (h: Harness, said: string) =>
+  h.startedTexts().filter(({ text }) => text === said);
 
 const createdIn = (h: Harness, id: string): number =>
   beatOf(h, (m) => m?.method === "ui/create" && m.params?.element === id);
@@ -134,6 +129,7 @@ async function settle(h: Harness) {
   for (let i = 0; i < 6; i += 1) {
     h.releasePresence();
     h.releaseLayout();
+    h.releaseWords();
     await flushMicrotasks(30);
   }
 }
@@ -144,6 +140,7 @@ async function start(source: string) {
     autoOpenAll: false,
     holdPresence: true,
     holdLayout: true,
+    holdWords: true,
     beforeConnect: (game: Game) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -200,7 +197,7 @@ describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
   test.each([
     ["`#replace=run` and `#carry=1`", RUNS(1)],
     ["`[[clear phone]]` and `#carry=1`", CLEARED],
-  ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together; the first line starts after the move", async (_, source) => {
+  ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together; the first line starts as its entry arrives after the move", async (_, source) => {
     const h = await clearFrom(source);
     const two = idOf(h, "two");
 
@@ -218,25 +215,28 @@ describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
     expect(beatOf(h, (m) => m?.params?.element === three && m.params?.attributes?.["data-latest"] === "")).toBe(removed);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
     expect(h.heldLayout().length).toBeGreaterThan(0);
-    expect(typedWrites(h, "three")).toEqual([]);
+    expect(typedTexts(h, "three")).toEqual([]);
 
     h.releasePresence();
     await flushMicrotasks(40);
     expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
-    expect(typedWrites(h, "three")).toEqual([]);
+    expect(typedTexts(h, "three")).toEqual([]);
 
     h.releaseLayout([two]);
     await flushMicrotasks(40);
     expect(motions(h).slice(1)).toEqual([{ element: three, presence: "show" }]);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
-    expect(typedWrites(h, "three")).toEqual([]);
+    expect(typedTexts(h, "three")).toEqual([]);
+    expect(h.releaseWords()).toBe(1);
+    await flushMicrotasks(40);
+    expect(typedTexts(h, "three")).toHaveLength(1);
 
     h.releasePresence();
     await flushMicrotasks(40);
     for (let i = 0; i < 3; i += 1) {
       await tick(h, 100);
     }
-    expect(typedWrites(h, "three").length).toBeGreaterThan(0);
+    expect(typedTexts(h, "three")).toHaveLength(1);
 
     await reach(h, "four");
     await waitAtEnd(h);
@@ -288,7 +288,7 @@ describe("a clear whose first line continues the carried entry, in a stream with
     }
     expect(mountOf(h).entries).toHaveLength(1);
     expect(entryRoots(h).map((root) => root.id)).toEqual([kept]);
-    expect(typedWrites(h, "kept and more")).toEqual([]);
+    expect(typedTexts(h, "and more")).toEqual([]);
     const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element !== kept);
     expect(removed).toBeGreaterThan(-1);
     expect(h.messages[removed].params.swap).toBe(true);
@@ -302,7 +302,7 @@ describe("a clear whose first line continues the carried entry, in a stream with
 
     await waitAtEnd(h);
     expect(beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === kept)).toBe(-1);
-    expect(typedWrites(h, "kept and more").length).toBeGreaterThan(0);
+    expect(typedTexts(h, "and more").length).toBeGreaterThan(0);
   });
 });
 
@@ -439,6 +439,7 @@ end
     for (let i = 0; i < 100 && !(shown(h) === at && coordinator(h)?._finishedExecution); i += 1) {
       h.releasePresence();
       h.releaseLayout();
+      h.releaseWords();
       await tick(h, 100);
     }
     expect(shown(h)).toBe(at);
@@ -512,6 +513,7 @@ end
     for (let i = 0; i < 100 && !(shown(h) === "last" && coordinator(h)?._finishedExecution); i += 1) {
       h.releasePresence();
       h.releaseLayout();
+      h.releaseWords();
       await tick(h, 100);
     }
     expect(shown(h)).toBe("last");

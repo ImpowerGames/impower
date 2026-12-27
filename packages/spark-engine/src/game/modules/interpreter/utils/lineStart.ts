@@ -1,4 +1,4 @@
-import type { ImageInstruction, IInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, IInstruction, TextInstruction, WithInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 
@@ -20,14 +20,29 @@ const mapLists = <T>(lists: Record<string, T[]> | undefined, map: (event: T) => 
   }
 };
 
+const laterText = (event: TextInstruction, seconds: number): TextInstruction => ({
+  ...event,
+  after: (event.after ?? 0) + seconds,
+  wordsAfter: (event.wordsAfter ?? 0) + seconds,
+});
+
+export const holdOpenings = ({ text }: Instructions): void => {
+  for (const events of Object.values(text ?? {})) {
+    const hold = events.at(-1)?.wordsAfter ?? 0;
+    events.forEach((event, i) => {
+      const held = event.wordsAfter ?? 0;
+      if (held < hold) {
+        events[i] = laterText(event, hold - held);
+      }
+    });
+  }
+};
+
 const delayLineStart = (instructions: Instructions, seconds: number): void => {
   mapLists(instructions.image, (event) => (event.startsWithLine ? laterWithEntries(event, seconds) : event));
   mapLists(instructions.layout, (event) => laterWithEntries(event, seconds));
-  mapLists(instructions.writes, (event) => ({
-    ...event,
-    after: (event.after ?? 0) + seconds,
-    wordsAfter: (event.wordsAfter ?? 0) + seconds,
-  }));
+  mapLists(instructions.text, (event) => laterText(event, seconds));
+  mapLists(instructions.writes, (event) => laterText(event, seconds));
 };
 
 export const joinWordHolds = (into: Instructions, first: Instructions, second: Instructions): void => {
