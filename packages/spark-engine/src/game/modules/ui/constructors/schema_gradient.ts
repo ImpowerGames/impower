@@ -1,10 +1,11 @@
 import { Gradient } from "../../..";
 import { Create } from "../../../core/types/Create";
-import { Schema } from "../../../core/types/Schema";
+import { Schema, SchemaLimits } from "../../../core/types/Schema";
 
-export const schema_gradient: Create<Schema<Gradient>> = () => ({
+export const schema_gradient: Create<Schema<Gradient> & SchemaLimits> = () => ({
   $type: "gradient",
   $name: "$schema",
+  $limits: ["stops.opacity"],
   type: ["linear", "radial"],
   angle: [1, 0, 360],
   stops: [

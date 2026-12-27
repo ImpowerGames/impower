@@ -51,6 +51,7 @@ import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
+import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { inOrder, statementsUnit } from "../../lint/statementsUnit";
 
@@ -231,6 +232,11 @@ interface CheckedValue {
 export interface KindValue {
   range: Range;
   isFunction: boolean;
+}
+
+export interface OutOfRangeValue {
+  range: Range;
+  message: string;
 }
 
 export interface CheckedDocument {
@@ -500,6 +506,21 @@ export function givenValuesUnits({ target, fields, failureSubject, ...places }: 
   return new DefinitionValues(reading, target, document, places, true, new Set(), true).unit().map((unit) => ({ ...unit, failureSubject }));
 }
 
+function outOfRangeValues(reading: PlacedReading, target: DefinedTarget, { text, errors, cache }: CheckedDocument, schemas: Schemas): OutOfRangeValue[] {
+  const { offset } = reading.movedBy;
+  const positionOf = (at: number) => {
+    const { line, column } = cache.lineIndex(text).position(at + offset);
+    return { line, character: column };
+  };
+  return numbersOutOfRange(reading.fields, target, schemas).flatMap((found) => {
+    const { field } = found;
+    const type = reading.annotations.get(field)?.type;
+    if (type && field.value.kind === "scalar" && isMistakenFor(field.value.expr, type)) return [];
+    const range = { start: positionOf(field.value.span.from), end: positionOf(field.value.span.to) };
+    return errors.some((error) => rangesMeet(error, range)) ? [] : [{ range, message: outOfRangeMessage(found) }];
+  });
+}
+
 export function readDefinitionValues(
   uri: string,
   tree: Tree,
@@ -507,18 +528,21 @@ export function readDefinitionValues(
   definitions: Definitions,
   errors: readonly Range[],
   cache: LuauDocumentCache = new LuauDocumentCache(),
-): { units: LuauUnit[]; kindValues: readonly KindValue[] } {
+  schemas?: Schemas,
+): { units: LuauUnit[]; kindValues: readonly KindValue[]; outOfRange: readonly OutOfRangeValue[] } {
   const units = readDocumentUnits(tree, text, false, cache);
   const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
   const kindValues: KindValue[] = [];
+  const outOfRange: OutOfRangeValue[] = [];
   const document = { uri, text, definitions, errors, ownGlobals: globalsSetIn(units.prelude.root), kindValues, cache };
   const found = defines.flatMap((define) => {
     const reading = definitionReading(define, tree, text, cache);
     const { target, isRefused } = reading;
     if (!target || isRefused || !definitions.isType(target.type)) return [];
+    outOfRange.push(...outOfRangeValues(reading, target, document, schemas));
     if (target.type === SYNTH_TYPE && errors.some(({ start }) => start.line === reading.line + reading.movedBy.lines)) return [];
     const localTypes = typesNamedAround(define, text);
     return new DefinitionValues(reading, target, document, placesOf(reading, document), isStatement(define), localTypes).unit();
   });
-  return { units: found, kindValues };
+  return { units: found, kindValues, outOfRange };
 }

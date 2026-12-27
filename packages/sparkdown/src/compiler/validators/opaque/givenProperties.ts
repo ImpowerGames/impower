@@ -52,7 +52,8 @@ import { isLuauName } from "../../syntax/ruleNames";
 import { isRecursiveType, ITEM, knownDefinitionProperties, knownProperty, writesProperty } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
-import { type CheckedDocument, givenValuesUnits, globalsSetIn, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
+import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
+import { type CheckedDocument, givenValuesUnits, globalsSetIn, type OutOfRangeValue, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
 import { type ProgramDefinitions, undeclaredProperty } from "./undeclaredProperties";
 
 const UNUSED_CODE = "UnusedNewArgument";
@@ -183,6 +184,7 @@ export function initsWrittenIn(scripts: readonly WrittenScript[]): (type: string
 class GivenToNew {
   readonly units: LuauUnit[] = [];
   readonly diagnostics: SparkDiagnostic[] = [];
+  readonly outOfRange: OutOfRangeValue[] = [];
   private readonly values = new Map<AstLocal, AstExpr>();
   private readonly assigned = new Set<string>();
 
@@ -190,6 +192,7 @@ class GivenToNew {
     private readonly definitions: ProgramDefinitions,
     private readonly document: CheckedDocument,
     private readonly setsInit: (type: string) => boolean,
+    private readonly schemas: Schemas,
     parts: readonly ReadPart[],
   ) {
     const seen = new Set<string>();
@@ -271,8 +274,12 @@ class GivenToNew {
     }
   }
 
+  private hasError(range: Range): boolean {
+    return this.document.errors.some((error) => rangesMeet(error, range));
+  }
+
   private report(range: Range, code: string, told: Pick<SparkDiagnostic, "message" | "data">): void {
-    if (this.document.errors.some((error) => rangesMeet(error, range))) return;
+    if (this.hasError(range)) return;
     this.diagnostics.push({ range, code, severity: DiagnosticSeverity.Warning, ...told, source: LANGUAGE_NAME, origin: "types" });
   }
 
@@ -282,6 +289,10 @@ class GivenToNew {
     const fields = this.fieldsOf(given, part, locations, keys);
     this.unnamed(target, given, part);
     this.names(target, fields, [], (field) => rangeIn(part, keys.get(field)!));
+    for (const found of numbersOutOfRange(fields, target, this.schemas)) {
+      const range = rangeIn(part, locations.get(found.field.value)!);
+      if (!this.hasError(range)) this.outOfRange.push({ range, message: outOfRangeMessage(found) });
+    }
     const units = givenValuesUnits(
       {
         target,
@@ -396,16 +407,19 @@ function readsOutside(expr: AstExpr, locals: Locals): boolean {
 
 const MAKES = /\bnew\b/;
 
+const NOTHING_GIVEN: Pick<GivenToNew, "units" | "diagnostics" | "outOfRange"> = { units: [], diagnostics: [], outOfRange: [] };
+
 export function readGivenProperties(
   input: AnalysisDocumentInput,
   definitions: ProgramDefinitions,
   errors: readonly Range[],
   setsInit: (type: string) => boolean,
-): { units: readonly LuauUnit[]; diagnostics: readonly SparkDiagnostic[] } {
+  schemas: Schemas,
+): Pick<GivenToNew, "units" | "diagnostics" | "outOfRange"> {
   const { uri, text } = input;
-  if (!MAKES.test(text)) return { units: [], diagnostics: [] };
+  if (!MAKES.test(text)) return NOTHING_GIVEN;
   const parts = partsOf(unitsToCheck(input).units);
-  if (parts.every(({ node }) => namesWrittenIn(node).made.length === 0)) return { units: [], diagnostics: [] };
+  if (parts.every(({ node }) => namesWrittenIn(node).made.length === 0)) return NOTHING_GIVEN;
   const [prelude] = parts;
   const document: CheckedDocument = {
     uri,
@@ -416,5 +430,5 @@ export function readGivenProperties(
     kindValues: [],
     cache: input.cache ?? new LuauDocumentCache(),
   };
-  return new GivenToNew(definitions, document, setsInit, parts);
+  return new GivenToNew(definitions, document, setsInit, schemas, parts);
 }

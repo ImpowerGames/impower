@@ -77,6 +77,7 @@ The editor underlines `"very"` and `"slow"`, each with the warning "Expected thi
 - A property whose first value is `nil` takes any value, until you [write its type](#types-in-a-definition).
 - A property whose first value is another definition, such as `equipped = weapon.axe`, takes any definition, of any kind. To let it take only a `weapon`, write its type: `equipped: weapon = weapon.axe`.
 - A property of a built-in kind takes what the game reads there: in the `timing { … }` block of an animation, `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`, and `fill` can be `"both"` or `"none"`, but not `"sideways"`.
+- Some numbers of the built-in kinds have a range, and one outside it is underlined: `volume = 1.5` in a `synth` warns "`volume` is 1.5, outside its range of 0 to 1." These are the numbers of a `synth` and a `typewriter`, the `font_weight` of a `font`, and the opacities in a `graphic`, a `shadow` and a `gradient`. The numbers of the other kinds, `style` among them, have no range.
 - A property that you add with `declare` has the type of the value you add it with, in every other block that gives it a value.
 - A property that has a type of its own, as in `timing: { duration: string } = { … }`, holds its value to that type. If the type does not fit the kind's, the editor underlines the type.
 - A block or a table such as `timing { duration = 2 }` changes only what it names, so you can leave out the rest. A list takes the place of the kind's list, so where the kind writes a type for it, such as `points: { Point }`, each table in your list needs every field that `Point` requires.
@@ -92,7 +93,7 @@ scene start
 end
 ```
 
-The line reads "Sharp 2." A list you give takes the place of the kind's. The values are checked as a definition's are, in every mode but `nocheck`: `new item { sharpness = "blunt" }` is warned about, and so are a misspelled name, a value without a name, as in `new item { 5 }`, and anything else you give, as in `new item(5)` or `new item(item.sword)`, which is not used: a definition, or something `new` made, is not a table of properties. If the kind has an `init`, that function gets what you give, and none of this applies.
+The line reads "Sharp 2." A list you give takes the place of the kind's. The values are checked as a definition's are, in every mode but `nocheck`: `new item { sharpness = "blunt" }` is warned about, and so are a number outside its range, as in `new synth { volume = 1.5 }`, a misspelled name, a value without a name, as in `new item { 5 }`, and anything else you give, as in `new item(5)` or `new item(item.sword)`, which is not used: a definition, or something `new` made, is not a table of properties. If the kind has an `init`, that function gets what you give, and none of this applies.
 
 ## Types in a definition
 

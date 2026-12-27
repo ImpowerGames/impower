@@ -24,7 +24,9 @@ import {
 import {
   ARGUMENT_COUNT_CODE,
   type ArgumentCountData,
+  type DiagnosticOrigin,
   DiagnosticSeverity,
+  OUT_OF_RANGE_CODE,
   UNRESOLVED_NAME_CODES,
   UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
@@ -32,6 +34,7 @@ import {
   type SparkDiagnostic,
 } from "../../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
+import type { SparkdownCompilerDefinitions } from "../../types/configTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
@@ -84,7 +87,7 @@ type TypeCheckReporter = (
   range: Range,
   code: string,
   message: string,
-  severity?: DiagnosticSeverity,
+  origin?: DiagnosticOrigin,
 ) => void;
 
 const UNKNOWN_MODE_CODE = "UnknownTypecheckMode";
@@ -294,15 +297,15 @@ export function checkTypes(
     range,
     code,
     message,
-    severity = DiagnosticSeverity.Warning,
+    origin = "typecheck-mode",
   ) => {
     ((program.diagnostics ??= {})[scriptUri] ??= []).push({
       range,
       code,
-      severity,
+      severity: DiagnosticSeverity.Warning,
       message,
       source: LANGUAGE_NAME,
-      origin: "typecheck-mode",
+      origin,
     });
   };
   const userScripts = Object.keys(program.scripts).filter(
@@ -348,12 +351,14 @@ export function checkTypes(
   const kindValues = new Map<string, readonly KindValue[]>();
   const given = new Map<string, readonly SparkDiagnostic[]>();
   const setsInit = initsWrittenIn(scripts);
+  const schemas = (host.definitions as SparkdownCompilerDefinitions | undefined)?.schemas;
   const valueUnits = (input: ReadDocument): LuauUnit[] => {
     const reported = reportedIn(input.uri);
-    const values = readDefinitionValues(input.uri, input.tree, input.text, definitions, reported, input.cache);
-    const givenToNew = readGivenProperties(input, definitions, reported, setsInit);
+    const values = readDefinitionValues(input.uri, input.tree, input.text, definitions, reported, input.cache, schemas);
+    const givenToNew = readGivenProperties(input, definitions, reported, setsInit, schemas);
     kindValues.set(input.uri, values.kindValues);
     given.set(input.uri, givenToNew.diagnostics);
+    for (const { range, message } of [...values.outOfRange, ...givenToNew.outOfRange]) report(input.uri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };
   const documents = userScripts.flatMap((scriptUri) => documentInput(host, scriptUri, projectMode, shapes, valueUnits) ?? []);
