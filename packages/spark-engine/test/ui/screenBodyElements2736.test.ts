@@ -193,7 +193,7 @@ async function bare(source: string, assets?: any[]) {
 describe("a screen's elements follow its layouts through every route", () => {
   test("a slot that moves to another branch takes the open layout with it", async () => {
     const h = await bare(`store left = true
-screen menu {
+component sides {
   if left then
     left_panel { slot }
   else
@@ -201,26 +201,34 @@ screen menu {
   end
 }
 
-layout home in menu {
+layout menu {
+  sides { slot { home | options } }
+}
+
+layout home {
   home_page { text "Home" }
 }
 
-layout options in menu {
+layout options {
   options_page { text "Options" }
 }
 `);
     await ui(h).openLayout("home", undefined, true);
-    expect(only(h, "home_page").parent?.parent?.name).toBe("left_panel");
+    expect(only(h, "home_page").parent?.parent?.name).toBe("left_panel sides");
 
     setGlobal(h.game.vm, "left", false);
     ui(h).refreshLayouts();
-    expect(findAll(h, "left_panel")).toEqual([]);
-    expect(only(h, "home").parent?.name).toBe("right_panel");
+    expect(findAll(h, "left_panel sides")).toEqual([]);
+    expect(only(h, "home").parent?.name).toBe("right_panel sides");
     expect(only(h, "home_page").parent?.name).toBe("home");
 
     await ui(h).applyLayoutInstructions([{ control: "open", name: "menu", to: ["options"] }], true);
     expect(findAll(h, "home")).toEqual([]);
-    expect(only(h, "options").parent?.name).toBe("right_panel");
+    expect(only(h, "options").parent?.name).toBe("right_panel sides");
+
+    setGlobal(h.game.vm, "left", true);
+    ui(h).refreshLayouts();
+    expect(only(h, "options").parent?.name).toBe("left_panel sides");
   });
 
   test("a slot whose branch leaves puts the open layout after the screen's elements", async () => {

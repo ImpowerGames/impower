@@ -466,7 +466,7 @@ end
     expect(claims(h)).toBe(0);
   });
 
-  test("a layout its screen moves to another slot during the exit leaves no claim on its old elements (#2777 round 3)", async () => {
+  test("a layout its outer layout moves to another slot during the exit leaves no claim on its old elements (#2777 round 3)", async () => {
     const h = createHarness(
       `define image.SPRITE {
   src = "https://example.com/hero.png"
@@ -474,7 +474,7 @@ end
 
 store left = true
 
-screen menu {
+component sides {
   if left then
     left_panel { slot }
   else
@@ -482,7 +482,11 @@ screen menu {
   end
 }
 
-layout home in menu {
+layout menu {
+  sides { slot { home } }
+}
+
+layout home {
   face #clear {
     image
   }
@@ -507,6 +511,7 @@ define style.frame {
     setGlobal(h.game.vm, "left", false);
     ui.refreshLayouts();
     await flushMicrotasks(20);
+    expect(ui.searchForAll(ui._root, "home", []).map((el: any) => el.parent?.name)).toEqual(["right_panel sides"]);
     expect(claims(h)).toBe(0);
     expect(marked(h)).toEqual([]);
     h.releaseExits();

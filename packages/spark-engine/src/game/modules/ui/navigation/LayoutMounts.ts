@@ -135,9 +135,7 @@ export class LayoutMounts {
     this._mounted.set(showing);
     const group = this._reconciler.mountChildren(element, this.bodyOf(shown), scope, null);
     if (showing.hosts) {
-      const fallback = this._reconciler.appendSlot(element, scope, group);
-      showing.hosts.regions.add(fallback);
-      showing.hosts.fallback = fallback;
+      showing.hosts.fallback = this._reconciler.appendSlot(element, scope, group);
     }
     if (frame) {
       this._port.hideUnwritten(element);
@@ -160,7 +158,7 @@ export class LayoutMounts {
   }
 
   protected slotOf({ element, scope, hosts }: MountedLayout): SlotRegion | undefined {
-    return hosts && liveSlotOf({ element, scope, hosts: hosts.regions });
+    return hosts && (liveSlotOf({ element, scope, hosts: hosts.regions }) ?? hosts.fallback);
   }
 
   protected placeIn(parent: MountedLayout | undefined, slot: SlotRegion | undefined): LayoutRootPlace {
