@@ -176,17 +176,18 @@ end
   });
 
   test("`open … to … using fade` gives the leaving layout `fadeout` and the arriving layout `fadein`", async () => {
-    const { h } = await start(`${MAIN}screen menu {
+    const { h } = await start(`${MAIN}layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
 scene start
-  [[open pause]]
+  [[open menu to pause]]
   Hello.
   [[open menu to settings using fade]]
   Bye.
@@ -338,18 +339,18 @@ end
   });
 
   test("a part whose layer is in the screen frame the line opens does not play", async () => {
-    const { h, ui } = await start(`${MAIN}screen menu {
+    const { h, ui } = await start(`${MAIN}layout menu {
   screen {
     animation
   }
-  slot
+  slot { pause }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
 
 scene start
-  [[open pause using screenfade over 2s]]
+  [[open menu to pause using screenfade over 2s]]
   Done.
 end
 `);
@@ -581,22 +582,29 @@ layout inventory {
     animation
   }
 }
-screen menu {
+layout menu {
   screen {
     animation
   }
-  slot
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 layout inventory {
   text "Bag"
 }
 `;
+
+  const joined = (source: string) =>
+    source
+      .replace("layout menu {", "screen menu {")
+      .replace("slot { pause | settings }", "slot")
+      .replace("layout pause {", "layout pause in menu {")
+      .replace("layout settings {", "layout settings in menu {");
 
   const layers = (ui: any) => {
     const ids: string[] = ui.findIds("screen");
@@ -663,7 +671,7 @@ layout inventory {
       h.reset();
       await ui.applyLayoutInstructions(
         [
-          { control: "close", name: "pause" },
+          { control: "close", name: "menu" },
           { control: "close", name: "menu", using: "screenfade", over: 2 },
         ],
         false,
@@ -737,7 +745,7 @@ end
     await ui.openLayout("inventory", undefined, true);
     const { main, menu } = layers(ui);
     h.reset();
-    void ui.closeLayout("pause", [{ using: "fade", over: 3 }]);
+    void ui.closeLayout("menu", [{ using: "fade", over: 3 }]);
     await flushMicrotasks(40);
     expect(ui.findIds("screen")).toContain(menu);
     void ui.applyLayoutInstructions([{ control: "close", name: "inventory", using: "screenfade", over: 2 }], false);
@@ -749,7 +757,7 @@ end
   });
 
   test("closing a screen kept only by a pending open pulses the layer that stays", async () => {
-    const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
+    const h = createHarness(joined(TWO_LAYERS), 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     const ui: any = h.game.module.ui;
     await ui.openLayout("pause", undefined, true);
@@ -773,9 +781,10 @@ end
 
   test("an `open … to …` with nothing to replace starts its parts with its font-delayed arrival, not before", async () => {
     const h = createHarness(
-      `${SCREEN_MAIN}screen menu {
+      `${SCREEN_MAIN}layout menu {
+  slot { settings }
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 `,
@@ -822,18 +831,18 @@ define style.panel {
   transition_duration = "1s"
   (@hide) { opacity = 0 }
 }
-screen menu {
+layout menu {
   screen {
     animation
   }
-  slot
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   panel {
     text "Paused"
   }
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 layout inventory {
@@ -850,7 +859,7 @@ layout inventory {
     test.each([false, true])(
       "closing a screen whose open is waiting for fonts through a line pulses only main (open sibling: %s)",
       async (keepPause) => {
-        const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
+        const h = createHarness(joined(STYLED_MENU), 0, { reactive: true, autoOpenAll: false });
         await h.ready;
         const ui: any = h.game.module.ui;
         await ui.openLayout("pause", undefined, true);
@@ -878,7 +887,7 @@ layout inventory {
     );
 
     test("a close later in the same batch skips a frame whose only pending open was cancelled", async () => {
-      const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false });
+      const h = createHarness(joined(STYLED_MENU), 0, { reactive: true, autoOpenAll: false });
       await h.ready;
       const ui: any = h.game.module.ui;
       await ui.openLayout("pause", undefined, true);
@@ -909,7 +918,7 @@ layout inventory {
     });
 
     test("a close skips the frame of a screen whose two unowned departures are in flight", async () => {
-      const h = createHarness(STYLED_MENU, 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
+      const h = createHarness(joined(STYLED_MENU), 0, { reactive: true, autoOpenAll: false, holdAnimations: true });
       await h.ready;
       const ui: any = h.game.module.ui;
       await ui.openLayout("pause", undefined, true);
@@ -959,12 +968,13 @@ layout inventory {
     }
   }
 ${pauseScreen ? "" : "  screen {\n    animation\n  }\n"}}
-screen menu {
+layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
 ${pauseScreen ? "  screen {\n    animation\n  }\n" : ""}  text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 `;
@@ -1033,13 +1043,14 @@ layout settings in menu {
   });
 
   test.each([
-    "[[open inventory using screenfade over 2s wait]]",
-    "[[close inventory using screenfade over 2s wait]]",
+    "[[open menu using screenfade over 2s wait]]",
+    "[[close menu using screenfade over 2s wait]]",
     "[[open menu to inventory using screenfade over 2s wait]]",
   ])("`wait` on `%s` holds for the stretched pulse, 2s", async (line) => {
-    const { h } = await start(`${MAIN}screen menu {
+    const { h } = await start(`${MAIN}layout menu {
+  slot { inventory }
 }
-layout inventory in menu {
+layout inventory {
   text "Bag"
 }
 

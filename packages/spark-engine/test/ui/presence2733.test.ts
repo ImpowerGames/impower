@@ -787,16 +787,16 @@ define style.banner {
   (@hide) { opacity = 0 }
 }
 
-screen menu {
+layout menu {
   banner { text "Banner" }
-  slot
+  slot { home | options }
 }
 
-layout home in menu {
+layout home {
   home_page { text "Home" }
 }
 
-layout options in menu {
+layout options {
   options_page { text "Options" }
 }
 `;
@@ -809,29 +809,39 @@ layout options in menu {
       h.reset();
       await ui.openLayout("home");
       await flushMicrotasks(10);
-      const frame = (ui as any)._mountedLayouts.frame("menu").element.id;
+      const frame = (ui as any)._mountedLayouts.get("menu").element.id;
       expect(presenceOf(h, frame)).toBe("initial");
       expect(motions(h)).toEqual([{ element: frame, presence: "show" }]);
       await settle(h);
       h.reset();
-      await ui.closeLayout("home");
+      await ui.closeLayout("menu");
       await flushMicrotasks(10);
       expect(motions(h)).toEqual([{ element: frame, presence: "hide", lifts: true, removed: true }]);
       expect(destroyed(h, frame)).toEqual([]);
-      expect((ui as any)._mountedLayouts.frames().length).toBe(0);
+      expect((ui as any)._mountedLayouts.has("menu")).toBe(false);
       await settle(h);
       expect(destroyed(h, frame)).toHaveLength(1);
     });
 
     test("an open inside it that swaps its layouts moves only the layouts at its slot", async () => {
-      const h = harness(SCREEN);
+      const h = harness(`${SCREEN}
+define style.home_page {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.options_page {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+`);
       await h.ready;
       const ui = h.game.module.ui;
       ui.setMotion(true);
       await ui.openLayout("home");
       await flushMicrotasks(10);
       await settle(h);
-      const frame = (ui as any)._mountedLayouts.frame("menu").element.id;
+      const frame = (ui as any)._mountedLayouts.get("menu").element.id;
       const home = (ui as any)._mountedLayouts.get("menu/home").element.id;
       h.reset();
       await ui.applyLayoutInstructions([{ control: "open", name: "menu", to: ["options"] }], false);
@@ -854,20 +864,20 @@ layout options in menu {
       const h = harness(`${NO_BOX}
 ${FADING}
 
-screen stage {
+layout stage {
   dialogue #clear { text }
   action #clear { text }
-  slot
+  slot { scene_layout }
 }
 
-layout scene_layout in stage {
+layout scene_layout {
   backdrop
 }
 `);
       await h.ready;
       const ui = h.game.module.ui;
       await play(h, {
-        layout: { scene_layout: [{ control: "open", name: "scene_layout" }] },
+        layout: { stage: [{ control: "open", name: "stage" }] },
       });
       await settle(h);
       const [dialogue] = ui.findIds("dialogue");

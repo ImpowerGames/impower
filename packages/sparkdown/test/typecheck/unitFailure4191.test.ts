@@ -32,11 +32,11 @@ const failingDefinition = (define: string) => [`${define} hero {`, "  plain = 1"
 const failingFunctions = (define: string, ...names: string[]) => [`${define} hero {`, ...names.flatMap((name) => [`  function ${name}()`, `    ${TOO_DEEP}`, "  end"]), "}"];
 const mistakenDefinition = ["& define foe {", `  size: number = "x"`, "}"];
 
-function start(source: string[]) {
+function start(source: string[], mode = "strict") {
   const held = new HeldAnalysis();
   const checks = new ProgramTypeChecks(held.backend, { checkDeadlineMs: 60_000, queryWaitMs: 60_000, completionWaitMs: 60_000 });
   live.push(checks);
-  const compiler = newCompiler({ [URI]: ["---", "typecheck: strict", "---", ...source, ""].join("\n") });
+  const compiler = newCompiler({ [URI]: ["---", `typecheck: ${mode}`, "---", ...source, ""].join("\n") });
   return { held, checks, compiler };
 }
 
@@ -312,6 +312,87 @@ describe("an internal error of the type checker (I-4191)", () => {
     const { checks, compiler } = start(source);
     expect(shown(await check(checks, compiler))).toEqual(expected);
   }, LIMIT);
+
+  describe.each(["strict", "nonstrict"])("is named once when several checks of the same text fail, in %s (I-4344)", (mode) => {
+    const read = nested(150).replace("1", "item.uses");
+    const item = ["define item {", "  uses = 1", "}"];
+    const npc = ["define npc {", "  greet: () -> string = function()", "    return 'a'", "  end", "  size: number = 1", "}"];
+    const property = (head: string, deep: string, tail = "") => [`  ${head}function()`, `    local deep = ${deep}`, "    return 'hi'", `  end${tail}`];
+    const size = `  size = tostring(${read})`;
+    const unavailable = (range: string, message: string) => `${range} TypecheckUnavailable: ${message}`;
+    const readFailed = (line: number) => unavailable(`${line}:2-${line}:${size.length}`, `The properties read here could not be checked, because ${REASON}`);
+
+    it.each<[string, string[], string[]]>([
+      [
+        "a function with a written type that reads another definition",
+        [...item, "define npc {", ...property("greet: () -> string = ", read), "}"],
+        [unavailable("6:0-6:12", DEFINITION_FAILED)],
+      ],
+      [
+        "a called function with a written type that reads another definition",
+        [...item, "define npc {", ...property("greet: any = (", read, ")()"), "}"],
+        [unavailable("6:0-6:12", DEFINITION_FAILED)],
+      ],
+      [
+        "a value with a written type that reads another definition",
+        [...item, "define npc {", size.replace("size", "size: any"), "}"],
+        [unavailable("6:0-6:12", DEFINITION_FAILED)],
+      ],
+      [
+        "two definitions, each named for its own failure",
+        [...item, ...["npc", "foe"].flatMap((name) => [`define ${name} {`, ...property("greet: () -> string = ", read), "}"])],
+        [unavailable("6:0-6:12", DEFINITION_FAILED), unavailable("12:0-12:12", DEFINITION_FAILED)],
+      ],
+      [
+        "a typed function in a definition in a scene",
+        [...item, "scene start", "& define npc {", ...property("greet: () -> string = ", read), "}", "end"],
+        [unavailable("8:2-8:34", DEFINITION_FAILED)],
+      ],
+      [
+        "a function for a property its kind declares, beside a wrong value",
+        [...item, ...npc, "define npc.bob {", ...property("greet = ", read), '  size = "x"', "}"],
+        [unavailable("13:2-13:20", FUNCTION_FAILED)],
+      ],
+      [
+        "a typed function for a property its kind declares, beside a wrong value, which is still shown",
+        [...item, ...npc, "define npc.bob {", ...property("greet: () -> string = ", read), '  size = "x"', "}"],
+        [unavailable("12:0-12:16", DEFINITION_FAILED), "17:9-17:12 TypeMismatch: Expected this to be 'number', but got 'string'"],
+      ],
+      [
+        "a function in an override",
+        [...npc, "override npc {", ...property("greet = ", nested(150)), "}"],
+        [unavailable("10:2-10:20", FUNCTION_FAILED)],
+      ],
+      [
+        "a function for a declared property in a scene that failed",
+        [...npc, "scene start", `& ${TOO_DEEP}`, "& define npc.bob {", ...property("greet = ", nested(150)), "}", "end"],
+        [unavailable("9:0-9:11", SCENE_FAILED)],
+      ],
+      [
+        "a function that holds a definition with written types",
+        ["define hero {", "  go = function()", `    ${TOO_DEEP}`, "    define inner {", "      size: number = 1", "    }", "  end", "}"],
+        [unavailable("4:2-4:17", FUNCTION_FAILED)],
+      ],
+      [
+        "a function inside a value that reads another definition",
+        [...item, "define npc {", "  size = tostring(", ...property("", read), "  )", "}"],
+        [unavailable("8:2-8:12", FUNCTION_FAILED)],
+      ],
+      [
+        "a typed function and a read outside it, which both failed",
+        [...item, "define npc {", ...property("greet: () -> string = ", nested(150)), size, "}"],
+        [unavailable("6:0-6:12", DEFINITION_FAILED), readFailed(11)],
+      ],
+      [
+        "a typed function and a read between typed properties in a scene, which both failed",
+        [...item, "scene start", "& define npc {", ...property("greet: () -> string = ", nested(150)), size, "  last: number = 1", "}", "end"],
+        [unavailable("8:2-8:34", DEFINITION_FAILED), readFailed(12)],
+      ],
+    ])("%s", async (_what, source, expected) => {
+      const { checks, compiler } = start(source, mode);
+      expect(shown(await check(checks, compiler))).toEqual(expected);
+    }, LIMIT);
+  });
 
   it("where a definition's properties are read costs only that place", async () => {
     const property = `  size = tostring(${nested(150).replace("1", "item.uses")})`;

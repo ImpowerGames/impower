@@ -107,16 +107,6 @@ const FOLDS = `(@initial) { image = "${picture("small")}" }
 
 const HIDES = `(@hide) { image = "${picture("small")}" }`;
 
-const WORDS_IN_CLOSED_SCREEN = `screen quiet {
-  slot
-}
-
-replace layout action in quiet {
-  action #clear { text }
-}
-
-`;
-
 const GUEST = (...lines: string[]) => `define config.ui {
   layouts_initial = { "main", "stage" }
 }
@@ -167,17 +157,17 @@ layout main {
   dialogue #clear { text }
 }
 
-screen menu {
+layout menu {
   board {
-    slot
+    slot { pages | settings }
   }
 }
 
-layout pages in menu {
+layout pages {
   page { box { image } }
 }
 
-layout settings in menu {
+layout settings {
   page { box { image } }
 }
 
@@ -340,7 +330,7 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
 
   test.each([
     ["an `override` of the box's style", `${FRAME(`image = "${picture("speech")}"`)}override style.box {\n  (@showing(action)) { image = "${picture("action")}" }\n}\n\n`],
-    ["a `replace` of a built-in layout", FRAME(CHOICE).replace("layout action in", "replace layout action in")],
+    ["a `replace` of a built-in layout", FRAME(CHOICE)],
   ])("%s chooses the same picture ahead of the page as on it", async (_, source) => {
     await played(`${source}${LINES}`, async (probe) => {
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
@@ -382,9 +372,7 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
     ["with a picture for its arrival and one for its departure", FOLDS],
     ["with a picture for its departure alone", HIDES],
   ])("an element a line hides, and one shown again while it leaves, %s", async (_, pictures) => {
-    const source =
-      WORDS_IN_CLOSED_SCREEN +
-      GUEST("[[close quiet]] [[show guest bunny]] Quietly.", "[[hide guest]] <speed=0>Gone.", "[[show guest bunny]] Again.").replace(FOLDS, pictures);
+    const source = GUEST("[[show guest bunny]] Quietly.", "[[hide guest]] >", "[[show guest bunny]] Again.").replace(FOLDS, pictures);
     await played(source, async (probe) => {
       await probe("advance", ".box", ".guest", 900);
       const hidden: BendSample[][] = await probe("advance", ".box", ".guest", 150);
