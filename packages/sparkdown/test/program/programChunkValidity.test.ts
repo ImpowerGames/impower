@@ -594,4 +594,11 @@ describe("a name two definitions share (#1934)", () => {
     const before = "scene start\n  label extra\n  B\n  Line.\nend\n";
     expectSameDuplicate(editOnce(before, after(before, "  Line."), 0, "\n  label extra"));
   });
+
+  it("builds the program a cold compile builds once one of them is renamed", () => {
+    const before = "scene start\n  label extra\n  B\n  branch extra\n    Extra.\n  end\n  Line.\nend\n";
+    const { incremental, cold } = editOnce(before, after(before, "  branch extra"), 0, "_two");
+    expect(cold.chunks).not.toBeNull();
+    expect(incremental).toEqual(cold);
+  });
 });
