@@ -2359,6 +2359,15 @@ function mergeIntoRootTable(
 
 const PROPERTY_LISTS = ["__storeProps", "__readProps", "__writeProps"] as const;
 
+function setGivenProperties(story: any, inst: ObjectValue, given: unknown): void {
+  if (!(given instanceof ObjectValue) || isStdLibMarker(given) || luauTypeOf(given) !== "table") return;
+  readTable(story, given);
+  const isPropertyList = (key: string) => PROPERTY_LISTS.some((list) => list === key);
+  for (const [key, value] of given.value!) {
+    if (!isPropertyList(key) && !(value instanceof NullValue)) inst.value!.set(key, value);
+  }
+}
+
 function keepPropertyLists(table: ObjectValue, target: ObjectValue): void {
   for (const key of PROPERTY_LISTS) {
     const names = new Set<string>();
@@ -4134,9 +4143,10 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
           inst,
           ...(args.slice(1) as AbstractValue[]),
         ]);
-        break;
+        return inst;
       }
     }
+    setGivenProperties(story, inst, args[1]);
     return inst;
   },
   "__def": (story, [tableArg, nameArg, kindArg, parentArg]) => {

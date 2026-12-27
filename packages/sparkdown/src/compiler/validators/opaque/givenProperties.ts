@@ -1,0 +1,360 @@
+import type { Tree } from "@lezer/common";
+import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
+import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
+import { listedKeyframes } from "../../lower/define/definitionShape";
+import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { globalsIn } from "../../typecheck/bridge/definitionShapes";
+import { documentLine, isLuauFile, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { type AnalysisDocumentInput, unitsToCheck } from "../../typecheck/bridge/SparkdownAnalysis";
+import {
+  AstExprConstantBool,
+  AstExprConstantNil,
+  AstExprConstantNumber,
+  AstExprConstantString,
+  AstExprFunction,
+  AstExprGlobal,
+  AstExprGroup,
+  AstExprIfElse,
+  AstExprIndexName,
+  AstExprLocal,
+  AstExprSparkdownConditionalAlternator,
+  AstExprSparkdownNew,
+  AstExprSparkdownSequentialAlternator,
+  AstExprTable,
+  AstExprUnary,
+  AstExprVarargs,
+  AstStatAssign,
+  AstStatCompoundAssign,
+  AstStatExpr,
+  AstStatFunction,
+  AstStatLocal,
+  AstTypeReference,
+  QuoteStyle,
+  TableItemKind,
+  UnaryOp,
+  visitAst,
+  type AstExpr,
+  type AstLocal,
+  type AstNode,
+} from "../../typecheck/luau/Ast";
+import { sparkdownValue } from "../../typecheck/luau/AstUtils";
+import { armFlowOf } from "../../typecheck/luau/DataFlowGraph";
+import type { Location } from "../../typecheck/luau/Location";
+import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../types/diagnosticTypes";
+import { LANGUAGE_NAME } from "../../types/documentTypes";
+import { closeMatchOf } from "../../diagnostics/messageFormatting";
+import { isLuauName } from "../../syntax/ruleNames";
+import { isRecursiveType, ITEM, knownDefinitionProperties, knownProperty, writesProperty } from "../tables/definitionProperties";
+import { literalType } from "./definitionAnnotationTypes";
+import type { DefinedTarget } from "./definitionReadings";
+import { type CheckedDocument, givenValuesUnits, globalsSetIn, SCALAR_NAMES, typeNamed, valueOfType } from "./definitionValueTypes";
+import { type ProgramDefinitions, undeclaredProperty } from "./undeclaredProperties";
+
+const UNUSED_CODE = "UnusedNewArgument";
+const UNKNOWN_NAME_CODE = "CannotExtendTable";
+const INIT = "init";
+
+type Locals = ReadonlyMap<string, AstLocal>;
+
+interface NamesWritten {
+  made: readonly AstExprSparkdownNew[];
+  values: ReadonlyMap<AstLocal, AstExpr>;
+  assigned: ReadonlySet<string>;
+  initsOf: readonly AstExpr[];
+}
+
+interface ReadPart {
+  node: AstNode;
+  unit: LuauUnit;
+  locals: Locals;
+  movedBy: number;
+}
+
+const NO_LOCALS: Locals = new Map();
+
+const written = new WeakMap<AstNode, NamesWritten>();
+
+const nameOf = (expr: AstExpr): string | undefined => (expr instanceof AstExprLocal ? expr.local.name : expr instanceof AstExprGlobal ? expr.name : undefined);
+
+function namesWrittenIn(root: AstNode): NamesWritten {
+  const known = written.get(root);
+  if (known) return known;
+  const made: AstExprSparkdownNew[] = [];
+  const values = new Map<AstLocal, AstExpr>();
+  const assigned = new Set<string>();
+  const initsOf: AstExpr[] = [];
+  const write = (target: AstExpr): void => {
+    const name = nameOf(target);
+    if (name !== undefined) assigned.add(name);
+    if (target instanceof AstExprIndexName && target.index === INIT) initsOf.push(target.expr);
+  };
+  const visitor = {
+    visit(node: AstNode) {
+      if (node instanceof AstExprSparkdownNew) made.push(node);
+      else if (node instanceof AstStatLocal) node.vars.forEach((local, at) => node.values[at] && values.set(local, node.values[at]));
+      else if (node instanceof AstStatAssign) node.vars.forEach(write);
+      else if (node instanceof AstStatCompoundAssign) write(node.variable);
+      else if (node instanceof AstStatFunction) write(node.name);
+      else if (node instanceof AstStatExpr) for (const block of armFlowOf(node)?.blocks ?? []) visitAst(block, visitor);
+      return true;
+    },
+  };
+  visitAst(root, visitor);
+  const found = { made, values, assigned, initsOf };
+  written.set(root, found);
+  return found;
+}
+
+function partsOf(units: readonly LuauUnit[]): ReadPart[] {
+  return units.flatMap((unit): ReadPart[] => {
+    const story = [...(unit.story?.statements.values() ?? [])].flat();
+    return [
+      { node: unit.root, unit, locals: NO_LOCALS, movedBy: unit.firstLine ?? 0 },
+      ...story.flatMap((read) => ("expr" in read ? [{ node: read.expr, unit, locals: read.locals, movedBy: read.firstLine }] : [])),
+    ];
+  });
+}
+
+interface WrittenScript {
+  tree: Tree;
+  text: string;
+  uri: string;
+  cache: LuauDocumentCache;
+}
+
+export function initsWrittenIn(scripts: readonly WrittenScript[]): (type: string) => boolean {
+  const targets = scripts.flatMap(({ uri, tree, text, cache }) => {
+    if (!text.includes(INIT)) return [];
+    const { prelude, flows, definitions, definitionFunctions } = readDocumentUnits(tree, text, isLuauFile(uri), cache);
+    return [prelude, ...flows, ...definitions, ...definitionFunctions].flatMap((unit) => namesWrittenIn((unit.withArms ?? unit).root).initsOf);
+  });
+  const kindOf = (expr: AstExpr): string | undefined => (expr instanceof AstExprIndexName ? kindOf(expr.expr) : expr instanceof AstExprGlobal ? expr.name : undefined);
+  const kinds = new Set(targets.map(kindOf));
+  return (type) => kinds.has(type) || kinds.has(undefined);
+}
+
+class GivenToNew {
+  readonly units: LuauUnit[] = [];
+  readonly diagnostics: SparkDiagnostic[] = [];
+  private readonly values = new Map<AstLocal, AstExpr>();
+  private readonly assigned = new Set<string>();
+
+  constructor(
+    private readonly definitions: ProgramDefinitions,
+    private readonly document: CheckedDocument,
+    private readonly setsInit: (type: string) => boolean,
+    parts: readonly ReadPart[],
+  ) {
+    const seen = new Set<string>();
+    for (const { node } of parts) {
+      const { values, assigned } = namesWrittenIn(node);
+      for (const [local, value] of values) this.values.set(local, value);
+      for (const name of assigned) this.assigned.add(name);
+    }
+    for (const part of parts) {
+      for (const made of namesWrittenIn(part.node).made) {
+        const { start } = rangeIn(part, made.location);
+        const place = `${start.line}:${start.character}`;
+        if (seen.has(place)) continue;
+        seen.add(place);
+        this.read(made, part);
+      }
+    }
+  }
+
+  private read({ definition, args }: AstExprSparkdownNew, part: ReadPart): void {
+    if (args.length === 0 || !definition) return;
+    const target = this.kindOf(definition, part);
+    if (!target || this.setsInit(target.type)) return;
+    const { view } = this.definitions;
+    const known = knownDefinitionProperties(view, target.type, target.name, [], true);
+    if (!known.described || isRecursiveType(view, target.type) || writesProperty(view, target.type, target.name, INIT)) return;
+    const given = withoutGroups(args[0]!);
+    if (given instanceof AstExprTable) this.table(target, given, part);
+    this.unused(target, args, part);
+  }
+
+  private valueOf(expr: AstExpr, { locals }: ReadPart): { local: AstLocal; value: AstExpr | undefined } | undefined {
+    const local = expr instanceof AstExprLocal ? expr.local : expr instanceof AstExprGlobal ? locals.get(expr.name) : undefined;
+    return local && { local, value: this.assigned.has(local.name) ? undefined : this.values.get(local) };
+  }
+
+  private kindOf(expr: AstExpr, part: ReadPart): DefinedTarget | undefined {
+    if (expr instanceof AstExprGroup) return this.kindOf(expr.expr, part);
+    const held = this.valueOf(expr, part);
+    if (held) return held.value && this.kindOf(held.value, part);
+    if (expr instanceof AstExprGlobal) return this.definitions.isType(expr.name) ? { type: expr.name, name: KIND_DEFAULTS } : undefined;
+    if (!(expr instanceof AstExprIndexName)) return undefined;
+    const kind = this.kindOf(expr.expr, part);
+    const isNamed = kind?.name === KIND_DEFAULTS && this.definitions.view.entry(kind.type, expr.index) !== undefined;
+    return isNamed ? { type: kind.type, name: expr.index } : undefined;
+  }
+
+  private typeHeldBy(local: AstLocal): string | undefined {
+    const { annotation } = local;
+    const type = annotation instanceof AstTypeReference && !annotation.prefix ? annotation.name : undefined;
+    return type === "number" || type === "string" || type === "boolean" ? type : undefined;
+  }
+
+  private isNoTable(expr: AstExpr, part: ReadPart): boolean {
+    if (expr instanceof AstExprGroup) return this.isNoTable(expr.expr, part);
+    if (expr instanceof AstExprIfElse) return this.isNoTable(expr.trueExpr, part) && this.isNoTable(expr.falseExpr, part);
+    if (expr instanceof AstExprFunction || (expr instanceof AstExprUnary && expr.op === UnaryOp.Not)) return true;
+    const held = this.valueOf(expr, part);
+    if (held) return this.typeHeldBy(held.local) !== undefined || (held.value !== undefined && this.isNoTable(held.value, part));
+    const type = typeWritten(expr);
+    return type !== undefined && type !== "nil";
+  }
+
+  private unused({ type, name }: DefinedTarget, args: readonly AstExpr[], part: ReadPart): void {
+    const unused = args.filter((arg, at) => (at === 0 ? this.isNoTable(arg, part) : !(withoutGroups(arg) instanceof AstExprConstantNil) && !(arg instanceof AstExprVarargs)));
+    if (unused.length === 0) return;
+    const { start } = rangeIn(part, unused[0]!.location);
+    const { end } = rangeIn(part, unused.at(-1)!.location);
+    const kind = name === KIND_DEFAULTS ? type : `${type}.${name}`;
+    this.report({ start, end }, UNUSED_CODE, { message: `\`${kind}\` has no \`init\`, so this is not used. \`new\` takes only a table of its properties here: \`new ${kind} { … }\`.` });
+  }
+
+  private report(range: Range, code: string, told: Pick<SparkDiagnostic, "message" | "data">): void {
+    if (this.document.errors.some((error) => rangesMeet(error, range))) return;
+    this.diagnostics.push({ range, code, severity: DiagnosticSeverity.Warning, ...told, source: LANGUAGE_NAME, origin: "types" });
+  }
+
+  private table(target: DefinedTarget, given: AstExprTable, part: ReadPart): void {
+    const locations = new Map<ConfigValue, Location>();
+    const keys = new Map<ConfigField, Location>();
+    const fields = this.fieldsOf(given, part, locations, keys);
+    this.names(target, fields, [], (field) => rangeIn(part, keys.get(field)!));
+    const units = givenValuesUnits(
+      {
+        target,
+        fields,
+        failureSubject: "The values given to `new` here",
+        documentLine: (line) => documentLine(part.unit, line - part.movedBy),
+        locationOf: (value) => locations.get(value)!,
+      },
+      this.document,
+    );
+    this.units.push(...units);
+  }
+
+  private fieldsOf(table: AstExprTable, part: ReadPart, locations: Map<ConfigValue, Location>, keys: Map<ConfigField, Location>): ConfigField[] {
+    const span = { from: 0, to: 0 };
+    const valueOf = (expr: AstExpr): ConfigValue => {
+      const inner = withoutGroups(expr);
+      const settled = inner instanceof AstExprTable ? undefined : this.settled(inner, part);
+      const value: ConfigValue =
+        inner instanceof AstExprTable
+          ? { kind: "table", form: "table", fields: this.fieldsOf(inner, part, locations, keys), span, open: 0, close: 0 }
+          : { kind: "scalar", expr: settled ?? inner, span, reported: settled === undefined };
+      locations.set(value, inner.location);
+      return value;
+    };
+    return table.items.flatMap((item): ConfigField[] => {
+      if (item.kind === TableItemKind.List) return [{ kind: "item", line: span, value: valueOf(item.value) }];
+      if (!(item.key instanceof AstExprConstantString)) return [];
+      const field: ConfigField = { kind: "field", key: item.key.value, keySpan: span, line: span, value: valueOf(item.value) };
+      keys.set(field, item.key.location);
+      return [field];
+    });
+  }
+
+  private settled(expr: AstExpr, part: ReadPart): AstExpr | undefined {
+    const { location } = expr;
+    if (expr instanceof AstExprConstantNil) return undefined;
+    const held = this.valueOf(expr, part);
+    if (held) {
+      const type = this.typeHeldBy(held.local);
+      if (type) return valueOfType(location, typeNamed(type));
+      const value = held.value && withoutGroups(held.value);
+      if (value instanceof AstExprConstantString) return new AstExprConstantString(location, value.value, QuoteStyle.QuotedSimple);
+      if (value instanceof AstExprConstantBool) return new AstExprConstantBool(location, value.value);
+      if (value instanceof AstExprConstantNumber) return new AstExprConstantNumber(location, value.value);
+      return undefined;
+    }
+    if (!readsOutside(expr, part.locals)) return expr;
+    const type = typeWritten(expr);
+    return type === undefined ? undefined : valueOfType(location, typeNamed(type));
+  }
+
+  private names(target: DefinedTarget, fields: readonly ConfigField[], path: readonly string[], rangeOf: (field: ConfigField) => Range): void {
+    const { type, name } = target;
+    const known = knownDefinitionProperties(this.definitions.view, type, name, path, true);
+    if (!known.described) return;
+    for (const field of fields) {
+      if (field.kind === "pending") continue;
+      const at = [...path, field.kind === "field" ? field.key : ITEM];
+      if (field.kind === "field" && !knownProperty(known, type, field.key)) {
+        if (!known.open) this.unknownName(target, path, field.key, rangeOf(field));
+        continue;
+      }
+      const value = listedKeyframes(type, at, field.value);
+      const isAnnotated = this.definitions.expectedType(type, name, at)?.written.startsWith("a");
+      if (value.kind === "table" && !isAnnotated) this.names(target, value.fields, at, rangeOf);
+    }
+  }
+
+  private unknownName({ type, name }: DefinedTarget, path: readonly string[], key: string, range: Range): void {
+    const { starts } = this.document.cache.lineIndex(this.document.text);
+    const text = this.document.text.slice(starts[range.start.line]! + range.start.character, starts[range.end.line]! + range.end.character);
+    const told = undeclaredProperty(this.definitions, { type, path: [name, ...path], key }, UNKNOWN_NAME_CODE, text);
+    if (!told) return;
+    const match = closeMatchOf(told.data)?.match;
+    const isKey = match !== undefined && (text !== key || isLuauName(match));
+    this.report(range, UNKNOWN_NAME_CODE, isKey ? told : { message: told.message });
+  }
+}
+
+const withoutGroups = (expr: AstExpr): AstExpr => (expr instanceof AstExprGroup ? withoutGroups(expr.expr) : expr);
+
+function rangeIn({ unit, movedBy }: ReadPart, { begin, end }: Location): Range {
+  return {
+    start: { line: documentLine(unit, begin.line - movedBy), character: begin.column },
+    end: { line: documentLine(unit, end.line - movedBy), character: end.column },
+  };
+}
+
+function typeWritten(expr: AstExpr): string | undefined {
+  const type = literalType(expr);
+  return type === undefined ? (sparkdownValue(expr)?.type === "string" ? "string" : undefined) : (SCALAR_NAMES[type] ?? type);
+}
+
+function readsOutside(expr: AstExpr, locals: Locals): boolean {
+  if (globalsIn(expr).some(({ name }) => locals.has(name))) return true;
+  const { begin, end } = expr.location;
+  let reads = false;
+  visitAst(expr, {
+    visit(node) {
+      if (node instanceof AstExprLocal) reads ||= !(node.local.location.begin.ge(begin) && node.local.location.end.le(end));
+      if (node instanceof AstExprVarargs || node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator) reads = true;
+      return !reads;
+    },
+  });
+  return reads;
+}
+
+const MAKES = /\bnew\b/;
+
+export function readGivenProperties(
+  input: AnalysisDocumentInput,
+  definitions: ProgramDefinitions,
+  errors: readonly Range[],
+  setsInit: (type: string) => boolean,
+): { units: readonly LuauUnit[]; diagnostics: readonly SparkDiagnostic[] } {
+  const { uri, text } = input;
+  if (!MAKES.test(text)) return { units: [], diagnostics: [] };
+  const parts = partsOf(unitsToCheck(input).units);
+  if (parts.every(({ node }) => namesWrittenIn(node).made.length === 0)) return { units: [], diagnostics: [] };
+  const [prelude] = parts;
+  const document: CheckedDocument = {
+    uri,
+    text,
+    definitions: { ...definitions, assignedType: () => undefined },
+    errors,
+    ownGlobals: globalsSetIn(prelude!.unit.root),
+    kindValues: [],
+    cache: input.cache ?? new LuauDocumentCache(),
+  };
+  return new GivenToNew(definitions, document, setsInit, parts);
+}

@@ -1,0 +1,156 @@
+import { describe, expect, test } from "vitest";
+import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+
+const textOf = (source: string, context: RecordingContext) => {
+  const { story, errorMessages, warningMessages } = makeRuntimeStoryFromSource(source, context);
+  const errors = [...errorMessages, ...warningMessages];
+  story.onError = (message: string) => errors.push(message);
+  const texts = continueBeats(story).map(({ text }) => text.trim());
+  expect(errors).toEqual([]);
+  return texts.join("\n");
+};
+
+const ITEM = `define item {
+  sharpness = 1
+  store uses = 3
+  timing {
+    duration = 1
+    delay = 2
+  }
+  tags = { "old", "worn" }
+}
+define item.sword {
+  sharpness = 5
+}
+`;
+
+const scene = (...body: string[]) => `scene start\n${body.map((line) => `  ${line}\n`).join("")}end\n`;
+
+const SHOWN = "Sharp {made.sharpness}, uses {made.uses}.";
+
+describe("new sets the properties it is given when its kind has no init (I-4448)", () => {
+  test.for<[string, string[], string]>([
+    ["a table in braces", ["& local made = new item { sharpness = 2 }", SHOWN], "Sharp 2, uses 3."],
+    ["a table in parentheses", ["& local made = new item({ sharpness = 2 })", SHOWN], "Sharp 2, uses 3."],
+    ["a table held by a name", ["& local t = { sharpness = 2, uses = 9 }", "& local made = new item(t)", SHOWN], "Sharp 2, uses 9."],
+    ["a table a function returns", ["& local made = new item(_given())", SHOWN], "Sharp 8, uses 3."],
+    ["a stored property", ["& local made = new item { uses = 7 }", SHOWN], "Sharp 1, uses 7."],
+    ["nothing", ["& local made = new item()", SHOWN], "Sharp 1, uses 3."],
+    ["a nil entry", ["& local made = new item { sharpness = nil, uses = nil }", SHOWN], "Sharp 1, uses 3."],
+    ["false", ["& local made = new item { sharpness = false }", SHOWN], "Sharp false, uses 3."],
+    ["a definition of the kind", ["& local made = new item.sword { uses = 1 }", SHOWN], "Sharp 5, uses 1."],
+    ["a definition's own property", ["& local made = new item.sword { sharpness = 2 }", SHOWN], "Sharp 2, uses 3."],
+    ["a kind held by a name", ["& local kind = item", "& local made = new kind { sharpness = 2 }", SHOWN], "Sharp 2, uses 3."],
+    ["a value that is not a table", ["& local made = new item(5)", SHOWN], "Sharp 1, uses 3."],
+    ["story line braces", ["Sharp {(new item { sharpness = 2 }).sharpness}."], "Sharp 2."],
+  ])("%s", ([_name, body, shown], context) => {
+    expect(textOf(`${ITEM}function _given()\n  return { sharpness = 8 }\nend\n${scene(...body)}`, context)).toBe(shown);
+  });
+
+  test("a block or a list it is given replaces the kind's, as an assignment does", (context) => {
+    const shown = "{made.timing.duration} {made.timing.delay or \"none\"} {#made.tags} {made.tags[1]}";
+    expect(
+      textOf(
+        ITEM +
+          scene(
+            '& local made = new item { timing = { duration = 9 }, tags = { "new" } }',
+            shown,
+            "& made = new item()",
+            "& made.timing = { duration = 9 }",
+            '& made.tags = { "new" }',
+            shown,
+          ),
+        context,
+      ),
+    ).toBe("9 none 1 new\n9 none 1 new");
+  });
+
+  test("the table, the kind and another made item stay as they were", (context) => {
+    expect(
+      textOf(
+        ITEM +
+          scene(
+            "& local t = { sharpness = 2 }",
+            "& local made = new item(t)",
+            "& local other = new item()",
+            "& made.sharpness = 4",
+            "& made.uses = 0",
+            "{t.sharpness} {t.uses or \"none\"} {made.sharpness} {other.sharpness} {other.uses} {item.sharpness} {item.uses}",
+          ),
+        context,
+      ),
+    ).toBe("2 none 4 1 3 1 3");
+  });
+
+  test("in a function, a stored value and a definition's function", (context) => {
+    expect(
+      textOf(
+        `${ITEM}store held = new item { sharpness = 6 }
+function make(n)
+  return new item { sharpness = n }
+end
+define hero {
+  forge = function()
+    return new item { sharpness = 8 }
+  end
+}
+${scene("{held.sharpness} {make(3).sharpness} {hero.forge().sharpness}")}`,
+        context,
+      ),
+    ).toBe("6 3 8");
+  });
+
+  test("in a definition's value, which the compiler reports but plays", (context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(
+      `${ITEM}define hero {
+  weapon = new item { sharpness = 7 }
+}
+${scene("{hero.weapon.sharpness} {hero.weapon.uses}")}`,
+      context,
+    );
+    expect(errorMessages).toEqual(["Initial value must be a number, string, boolean, or reference"]);
+    expect(continueBeats(story).map(({ text }) => text.trim())).toEqual(["7 3"]);
+  });
+
+  test("a property a parent definition sets", (context) => {
+    expect(
+      textOf(
+        `${ITEM}define item.blade as sword {
+  store uses = 4
+}
+${scene("& local made = new item.blade { sharpness = 2 }", SHOWN)}`,
+        context,
+      ),
+    ).toBe("Sharp 2, uses 4.");
+  });
+});
+
+describe("a kind with an init takes what new is given as before (I-4448)", () => {
+  const WITH_INIT = `define item {
+  sharpness = 1
+  uses = 3
+  init = function(self, given)
+    self.uses = given.sharpness
+  end
+}
+define item.blade {
+  uses = 5
+}
+`;
+
+  test.for(["item", "item.blade"])("%s", (kind, context) => {
+    expect(textOf(WITH_INIT + scene(`& local made = new ${kind} { sharpness = 2 }`, SHOWN), context)).toBe("Sharp 1, uses 2.");
+  });
+});
+
+test("a made item saves and loads the properties it was given (I-4448)", (context) => {
+  const { story } = makeRuntimeStoryFromSource(
+    `${ITEM}store worn = new item { sharpness = 7, tags = { "new" } }
+${scene("Before.", "{worn.sharpness} {worn.uses} {worn.tags[1]}")}`,
+    context,
+  );
+  expect(story.Continue()?.trim()).toBe("Before.");
+  const saved = story.state.ToJson();
+  story.state.LoadJson(saved);
+  expect(story.Continue()?.trim()).toBe("7 3 new");
+});

@@ -176,6 +176,10 @@ const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: str
   return amends ? layers : layers.filter(({ own, amended }) => !(own && amended));
 };
 
+export const writesProperty = (read: ProjectReadView, type: string, name: string, key: string): boolean =>
+  chainOf(read, true, type, name).some(({ shape }) => Object.hasOwn(shape.keys ?? {}, key)) ||
+  [KIND_DEFAULTS, ...namesInChain(read, type, name)].some((link) => read.get(WRITTEN_VALUES, [type, link]).some((written) => written.key === key));
+
 const knownAt = (layers: readonly Layer[], type: string, path: readonly string[]): KnownDefinitionProperties => {
   if (layers.length === 0) return NOTHING_KNOWN;
   const properties = propertiesOf(layers);

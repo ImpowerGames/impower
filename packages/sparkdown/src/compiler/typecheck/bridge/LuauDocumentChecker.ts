@@ -38,6 +38,7 @@ export interface LuauUnit {
   unreadTypes?: readonly Location[];
   messages?: ReadonlyMap<string, string>;
   functionBodies?: readonly Location[];
+  failureSubject?: string;
   withArms?: LuauUnit;
   story?: UnitStory;
 }

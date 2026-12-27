@@ -38,7 +38,7 @@ export function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
 }
 
-function failureMessage({ kind, header, reportedIn }: LuauUnit, failure: string): string {
+function failureMessage({ kind, header, reportedIn, failureSubject }: LuauUnit, failure: string): string {
   const unchecked = (what: string, where = "") => `${what} could not be checked, because the type checker failed${where}: ${failure}`;
   switch (kind) {
     case "flow":
@@ -54,7 +54,7 @@ function failureMessage({ kind, header, reportedIn }: LuauUnit, failure: string)
     case "definitionRead":
       return unchecked("The properties read here");
     case "definitionValue":
-      return unchecked("The values in this definition");
+      return unchecked(failureSubject ?? "The values in this definition");
   }
 }
 
