@@ -11,7 +11,6 @@ import {
   warningsOf,
   type RecordingContext,
 } from "./programHarness";
-import { silence } from "./programScopes";
 
 const indented = (lines: string[], by = "  ") => lines.map((line) => `${by}${line}`);
 
@@ -36,7 +35,7 @@ const script = (menu: string[]) =>
   ].join("\n");
 
 const messagesOf = (text: string) => {
-  const { program } = silence(() => compileScript(text));
+  const { program } = compileScript(text);
   return [...errorsOf(program), ...warningsOf(program)];
 };
 
@@ -208,7 +207,7 @@ describe("a `label` at the options' own level inside a block of a `choose`", () 
     const lines = text.split("\n");
     const line = lines.findIndex((written) => written.trim() === "label sore");
     const from = lines[line]!.indexOf("label");
-    const { program } = silence(() => compileScript(text));
+    const { program } = compileScript(text);
     expect(placedErrorsOf(program)).toEqual([
       [`${line}:${from}-${line}:${from + "label sore".length}`, labelBetweenOptionsMessage("sore")],
     ]);
@@ -232,8 +231,8 @@ describe("a `label` at the options' own level inside a block of a `choose`", () 
       ["* Ask\n", "* Ask\n        label sore\n", 0],
     ];
     for (const [before, after, errors] of steps) {
-      silence(() => session.edit(before, after));
-      const fresh = silence(() => compileScript(session.text).program);
+      session.edit(before, after);
+      const fresh = compileScript(session.text).program;
       expect(divergedFields(fieldSig(fresh), fieldSig(session.program)), session.text).toEqual([]);
       const messages = errorsOf(session.program).map(([, message]) => message);
       expect(messages.filter((message) => message === labelBetweenOptionsMessage("sore")), session.text).toHaveLength(errors);
