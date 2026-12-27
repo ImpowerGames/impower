@@ -116,6 +116,26 @@ Late {guest}
     });
   });
 
+  test("reach to the header of a branch written inside a branch, outside every scene too", () => {
+    const text = `branch tea(cup)
+  & local poured = 1
+  Kettle {cup}
+  branch toast(plate)
+    & local buttered = 2
+    Crumbs {cup}
+  end
+  & local after = 3
+  Evening {cup}
+end
+`;
+    expect(read(text)).toEqual({
+      units: { "": ["& local after = 3"], "branch tea(cup)": ["& local poured = 1"], "branch toast(plate)": ["& local buttered = 2"] },
+      reach: { "branch tea(cup)": "Kettle {cup}", "branch toast(plate)": "end" },
+      scope: { Kettle: "cup", Crumbs: "plate", Evening: "" },
+      lintScope: ["Kettle"],
+    });
+  });
+
   test("reach to the end of the file where nothing closes the scene", () => {
     const text = `scene kitchen(guest)
   Morning {guest}
