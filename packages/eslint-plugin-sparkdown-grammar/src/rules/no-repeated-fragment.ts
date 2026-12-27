@@ -1,6 +1,6 @@
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
-import { getGrammarIndex, type PatternSite } from "../utils/grammar-index.ts";
-import { regexGroups, type RegexGroup } from "../utils/regex-scan.ts";
+import { getGrammarIndex, groupsAsWritten, type PatternSite } from "../utils/grammar-index.ts";
+import { type RegexGroup } from "../utils/regex-scan.ts";
 import { rangeInScalar } from "../utils/yaml-ast.ts";
 import { siteLabel } from "./lookaround-needs-rival-comment.ts";
 
@@ -28,7 +28,7 @@ const { rule, find } = defineBaselinedRule(
     const byText = new Map<string, Occurrence[]>();
     const local = new Set(index.patternSites);
     for (const site of index.grammar.patternSites) {
-      const groups = regexGroups(site.source).filter(
+      const groups = groupsAsWritten(site).filter(
         (g) => g.kind === "non-capturing" && g.text.length >= MIN_LENGTH,
       );
       if (local.has(site)) bySite.set(site, groups);
@@ -41,7 +41,7 @@ const { rule, find } = defineBaselinedRule(
     const isRepeated = (text: string): boolean =>
       (byText.get(text) ?? []).length >= 2;
     const isWholeVariable = ({ site, group }: Occurrence): boolean =>
-      site.key === "value" && group.text === site.source;
+      site.key === "value" && group.start === 0 && group.end === site.source.length - 1;
 
     const findings: Finding[] = [];
     for (const [site, groups] of bySite) {
@@ -64,7 +64,7 @@ const { rule, find } = defineBaselinedRule(
         const named = occurrences.find(isWholeVariable);
         findings.push({
           owner: site.owner.id,
-          loc: rangeInScalar(context, site.scalar, group.start, group.text.length),
+          loc: rangeInScalar(context, site.scalar, group.start, group.end + 1 - group.start),
           messageId: "repeated",
           data: {
             fragment:

@@ -98,6 +98,19 @@ export function getStringValue(
   return undefined;
 }
 
+export function valueOf(node: YAMLNode | null): unknown {
+  if (isScalar(node)) return node.value;
+  if (isSequence(node)) return node.entries.map(valueOf);
+  if (!isMapping(node)) return null;
+  return Object.fromEntries(node.pairs.map((pair) => [scalarKey(pair) ?? String(valueOf(pair.key)), valueOf(pair.value)]));
+}
+
+export function stringsUnder(node: YAMLNode | null): string[] {
+  if (isScalar(node)) return typeof node.value === "string" ? [node.value] : [];
+  if (isSequence(node)) return node.entries.flatMap(stringsUnder);
+  return isMapping(node) ? node.pairs.flatMap((pair) => stringsUnder(pair.value)) : [];
+}
+
 export function isDocumentRoot(mapping: YAMLMapping): boolean {
   const parent = mapping.parent;
   return parent?.type === "YAMLDocument";

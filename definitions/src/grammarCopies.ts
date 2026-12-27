@@ -8,8 +8,8 @@ import {
   readVariable,
   type SourceRule,
   type VariableValue,
-} from "./grammarFields";
-import { mapChildren, optionsOf, PatternError, someNode, type PatternNode } from "./grammarPattern";
+} from "./grammarFields.ts";
+import { mapChildren, optionsOf, PatternError, someNode, type PatternNode } from "./grammarPattern.ts";
 
 export interface CopySet {
   name: string;
@@ -101,10 +101,10 @@ class CopySetReader {
 
   private readonly environments = new Map<SourceRule["variables"], SourceRule["variables"]>();
 
-  constructor(
-    { name, file, raw }: CopySet,
-    private readonly names: Names,
-  ) {
+  private readonly names: Names;
+
+  constructor({ name, file, raw }: CopySet, names: Names) {
+    this.names = names;
     this.name = name;
     this.file = file;
     this.where = `${file}: set \`${name}\``;

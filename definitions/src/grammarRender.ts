@@ -1,4 +1,4 @@
-import { fail, repeatsMoreThanOnce, type PatternNode, type ReaderName } from "./grammarPattern";
+import { fail, repeatsMoreThanOnce, type PatternNode, type ReaderName } from "./grammarPattern.ts";
 
 export type CaptureEntry = { index: number; readers: ReaderName[] };
 
@@ -12,7 +12,11 @@ class LabelScope {
 
   readonly inner: Label[] = [];
 
-  constructor(readonly parent: LabelScope | null) {}
+  readonly parent: LabelScope | null;
+
+  constructor(parent: LabelScope | null) {
+    this.parent = parent;
+  }
 
   add(label: Label) {
     this.own.push(label);
@@ -62,7 +66,11 @@ class PatternWriter {
 
   private behind = 0;
 
-  constructor(private readonly options: RenderOptions) {}
+  private readonly options: RenderOptions;
+
+  constructor(options: RenderOptions) {
+    this.options = options;
+  }
 
   write(node: PatternNode, place: Place, scope: LabelScope): string {
     switch (node.type) {

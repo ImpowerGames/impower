@@ -167,6 +167,10 @@ repository:
       - '[\^]'
 
   RecursiveSelectorFunction:
+    # lookaround: a state name with no `(` after it (`@has`) is
+    # `UnassignedSelectorAttribute`'s, which must come after this rule since it
+    # also reads the name before a `(`. `RecursiveSelectorFunctionParameters`
+    # reads the `(`, so the `begin:` leaves it.
     begin: '{{#SelectorStateOperator}}(?<#SelectorStateName>{{SELECTOR_FUNCTION_NAMES}})(?=[(])'
     patterns: [RecursiveSelectorFunctionParameters]
     applyEndPatternLast: true
@@ -175,6 +179,9 @@ repository:
       - .
 
   SimpleSelectorFunction:
+    # lookaround: as for `RecursiveSelectorFunction`, a state name with no `(`
+    # after it stays `UnassignedSelectorAttribute`'s, and
+    # `SimpleSelectorFunctionParameters` reads the `(`.
     begin: '{{#SelectorStateOperator}}(?<#LuauSparkleHyphenatedName|#SelectorStateName>{{SPARKLE_ANY_NAME}})?(?=[(])'
     patterns: [SimpleSelectorFunctionParameters]
     applyEndPatternLast: true

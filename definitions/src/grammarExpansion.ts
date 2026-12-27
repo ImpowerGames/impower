@@ -1,4 +1,4 @@
-import { isWordList, type OldGrammar, type SourceRule, type VariableValue } from "./grammarFields";
+import { isWordList, type OldGrammar, type SourceRule, type VariableValue } from "./grammarFields.ts";
 import {
   alwaysReaches,
   countNodes,
@@ -14,8 +14,8 @@ import {
   variablesInText,
   type PatternNode,
   type ReaderName,
-} from "./grammarPattern";
-import { renderPattern, type GroupCall, type RenderedPattern, type UsedLabels } from "./grammarRender";
+} from "./grammarPattern.ts";
+import { renderPattern, type GroupCall, type RenderedPattern, type UsedLabels } from "./grammarRender.ts";
 
 type Includes = (name: string) => string | null;
 
@@ -104,11 +104,17 @@ export class GrammarExpansion {
 
   private classNames: Set<string> | undefined;
 
-  constructor(
-    private readonly rules: ReadonlyMap<string, SourceRule>,
-    private readonly variables: ReadonlyMap<string, VariableValue>,
-    private readonly old: OldGrammar,
-  ) {}
+  private readonly rules: ReadonlyMap<string, SourceRule>;
+
+  private readonly variables: ReadonlyMap<string, VariableValue>;
+
+  private readonly old: OldGrammar;
+
+  constructor(rules: ReadonlyMap<string, SourceRule>, variables: ReadonlyMap<string, VariableValue>, old: OldGrammar) {
+    this.rules = rules;
+    this.variables = variables;
+    this.old = old;
+  }
 
   isVariable(name: string): boolean {
     return this.variables.has(name) || Object.hasOwn(this.old.variables, name);

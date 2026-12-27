@@ -89,10 +89,14 @@ class PatternReader {
 
   private groups = 0;
 
-  constructor(
-    private readonly source: string,
-    private readonly old: boolean,
-  ) {}
+  private readonly source: string;
+
+  private readonly old: boolean;
+
+  constructor(source: string, old: boolean) {
+    this.source = source;
+    this.old = old;
+  }
 
   read(): PatternNode {
     const node = this.options();

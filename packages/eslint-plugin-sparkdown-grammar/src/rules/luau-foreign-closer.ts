@@ -1,6 +1,6 @@
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
 import { getGrammarIndex } from "../utils/grammar-index.ts";
-import { findPair, isScalar } from "../utils/yaml-ast.ts";
+import { ruleReadings } from "../utils/rule-readings.ts";
 import { closerBounded, exemption as unreadTokenExemption } from "./luau-unread-token.ts";
 
 const KEYWORD_CLOSERS = ["end", "until"];
@@ -47,24 +47,22 @@ const { rule, find } = defineBaselinedRule(
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
-    for (const { owner, mapping } of index.ruleMappings) {
+    for (const reading of ruleReadings(index)) {
+      const { owner, name, sites, isEndLast } = reading;
       if (owner.kind !== "rule" || !owner.name.startsWith("Luau") || exemption(owner.name) !== undefined) continue;
-      const endLast = findPair(mapping, "applyEndPatternLast");
-      if (endLast && isScalar(endLast.value) && endLast.value.value === true) continue;
-      const bounded = closerBounded(index, mapping);
+      if (isEndLast) continue;
+      const bounded = closerBounded(index, reading);
       if (!bounded) continue;
       const bracket = bounded.closer !== undefined && BRACKET_OWNERS.has(bounded.closer);
       const closers = [...KEYWORD_CLOSERS, ...(bracket ? BRACKET_CLOSERS : [])].filter((token) => token !== bounded.closer);
       const missing = closers.find((token) => !yieldsAt(bounded.regex, token));
       if (missing === undefined) continue;
-      const end = findPair(mapping, "end")!;
-      const inline = owner.pair?.value !== mapping;
       findings.push({
         owner: owner.id,
-        loc: end.value!.loc,
+        loc: sites.end!.scalar.loc,
         messageId: "foreign",
         data: {
-          name: `${owner.name}${inline ? " (inline rule)" : ""}`,
+          name,
           why: bounded.why,
           closer: missing,
         },

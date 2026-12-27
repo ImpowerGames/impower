@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { Linter, type Rule } from "eslint";
 import yml from "eslint-plugin-yml";
 import {
@@ -13,9 +13,12 @@ import {
   type YAMLPair,
   type YAMLScalar,
 } from "./yaml-ast.ts";
+import { plainGroupsWrittenOut, regexGroups, type RegexGroup } from "./regex-scan.ts";
 
 export const PATTERN_KEYS = ["match", "begin", "end"] as const;
 export type PatternKey = (typeof PATTERN_KEYS)[number];
+
+const TOPIC_PATTERN_KEYS = [...PATTERN_KEYS, "stopBefore"] as const;
 
 export interface Owner {
   id: string;
@@ -26,14 +29,17 @@ export interface Owner {
 
 export interface PatternSite {
   owner: Owner;
-  key: PatternKey | "value" | "entry";
+  key: (typeof TOPIC_PATTERN_KEYS)[number] | "value" | "entry";
   scalar: YAMLScalar;
   source: string;
   mapping?: YAMLMapping;
   anchorLines: number[];
+  isTopic: boolean;
 }
 
 export interface GrammarDocument {
+  file: string;
+  isTopic: boolean;
   root: YAMLMapping | null;
   rules: Map<string, YAMLPair>;
   variables: Map<string, YAMLPair>;
@@ -54,6 +60,7 @@ export interface GrammarIndex extends GrammarDocument {
 export interface GrammarSources {
   story?: string;
   luau?: string;
+  topics?: string;
 }
 
 export const SETTINGS_KEY = "sparkdown-grammar";
@@ -62,7 +69,19 @@ export function grammarSources(context: Rule.RuleContext): GrammarSources {
   const settings = (context.settings?.[SETTINGS_KEY] ?? {}) as GrammarSources;
   const absolute = (file: string | undefined) =>
     file === undefined ? undefined : resolve(context.cwd, file);
-  return { story: absolute(settings.story), luau: absolute(settings.luau) };
+  return {
+    story: absolute(settings.story),
+    luau: absolute(settings.luau),
+    topics: absolute(settings.topics),
+  };
+}
+
+export function topicFiles(folder: string | undefined): string[] {
+  if (folder === undefined || !existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.endsWith(".yaml"))
+    .sort()
+    .map((name) => join(folder, name));
 }
 
 export function currentFile(context: Rule.RuleContext): string {
@@ -72,7 +91,7 @@ export function currentFile(context: Rule.RuleContext): string {
 const cache = new WeakMap<object, GrammarIndex>();
 const companions = new Map<string, { text: string; document: GrammarDocument }>();
 
-function companionDocument(file: string): GrammarDocument {
+function companionDocument(file: string, isTopic: boolean): GrammarDocument {
   const text = readFileSync(file, "utf8");
   const cached = companions.get(file);
   if (cached?.text === text) return cached.document;
@@ -81,7 +100,7 @@ function companionDocument(file: string): GrammarDocument {
     create(context) {
       return {
         "Program:exit"() {
-          document = buildIndex(context.sourceCode);
+          document = buildIndex(context.sourceCode, file, isTopic);
         },
       };
     },
@@ -111,13 +130,14 @@ export function getGrammarIndex(context: Rule.RuleContext): GrammarIndex {
   const sourceCode = context.sourceCode;
   const cached = cache.get(sourceCode);
   if (cached) return cached;
-  const local = buildIndex(sourceCode);
   const self = currentFile(context);
-  const sources = Object.values(grammarSources(context)).filter(
-    (file): file is string => file !== undefined,
-  );
-  const documents = sources.includes(self)
-    ? sources.map((file) => (file === self ? local : companionDocument(file)))
+  const { story, luau, topics } = grammarSources(context);
+  const isTopic = dirname(self) === topics;
+  const local = buildIndex(sourceCode, self, isTopic);
+  const files = new Set([story, luau, ...topicFiles(topics)].filter((file) => file !== undefined));
+  if (isTopic) files.add(self);
+  const documents = files.has(self)
+    ? [...files].map((file) => (file === self ? local : companionDocument(file, dirname(file) === topics)))
     : [local];
   const index: GrammarIndex = {
     ...local,
@@ -138,7 +158,7 @@ function documentRoot(ast: unknown): YAMLMapping | null {
   return isMapping(content) ? content : null;
 }
 
-function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarDocument {
+function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, isTopic: boolean): GrammarDocument {
   const root = documentRoot(sourceCode.ast);
   const lines = sourceCode.lines;
   const rules = new Map<string, YAMLPair>();
@@ -177,19 +197,23 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarDocument
     ruleMappings.push({ owner, mapping });
     const ownerLine = owner.pair?.loc.start.line;
     const inSequence = mapping.parent?.type === "YAMLSequence";
-    for (const key of PATTERN_KEYS) {
+    for (const key of isTopic ? TOPIC_PATTERN_KEYS : PATTERN_KEYS) {
       const pair = findPair(mapping, key);
-      if (pair && isScalar(pair.value) && typeof pair.value.value === "string") {
-        const anchors = [pair.loc.start.line, mapping.loc.start.line];
+      if (!pair) continue;
+      const entries = isTopic && isSequence(pair.value) ? pair.value.entries : [pair.value];
+      for (const scalar of entries) {
+        if (!isScalar(scalar) || typeof scalar.value !== "string") continue;
+        const anchors = [scalar.loc.start.line, pair.loc.start.line, mapping.loc.start.line];
         if (inSequence) anchors.push(dashLine(mapping));
         if (ownerLine !== undefined) anchors.push(ownerLine);
         patternSites.push({
           owner,
           key,
-          scalar: pair.value,
-          source: pair.value.value,
+          scalar,
+          source: scalar.value,
           mapping,
           anchorLines: [...new Set(anchors)],
+          isTopic,
         });
       }
     }
@@ -231,6 +255,7 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarDocument
             scalar: pair.value,
             source: pair.value.value,
             anchorLines: [pair.loc.start.line],
+            isTopic,
           });
         } else if (isSequence(pair.value)) {
           for (const entry of pair.value.entries) {
@@ -241,6 +266,7 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarDocument
               scalar: entry,
               source: entry.value,
               anchorLines: [...new Set([entry.loc.start.line, pair.loc.start.line])],
+              isTopic,
             });
           }
         }
@@ -268,6 +294,8 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarDocument
   }
 
   return {
+    file: basename(file),
+    isTopic,
     root,
     rules,
     variables,
@@ -275,6 +303,16 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarDocument
     patternSites,
     commentBlockAbove,
   };
+}
+
+export function groupsAsWritten(site: PatternSite): RegexGroup[] {
+  const groups = regexGroups(site.source);
+  if (!site.isTopic) return groups;
+  for (const group of groups) {
+    if (group.kind === "capture") group.kind = "non-capturing";
+    group.text = plainGroupsWrittenOut(group.text);
+  }
+  return groups;
 }
 
 export function markedComment(

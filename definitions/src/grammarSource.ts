@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
-import { type GrammarSection } from "./grammarFields";
-import { buildGrammarTopics, type GrammarTopic } from "./grammarFormat";
-import { type GrammarNames, type TmGrammar } from "./grammarVariables";
-import { expandGrammarVariants } from "./grammarVariants";
+import { type GrammarSection } from "./grammarFields.ts";
+import { buildGrammarTopics, type GrammarTopic } from "./grammarFormat.ts";
+import { type GrammarNames, type TmGrammar } from "./grammarVariables.ts";
+import { expandGrammarVariants } from "./grammarVariants.ts";
 
 const STORY_FILE = "sparkdown.language-grammar.yaml";
 

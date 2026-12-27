@@ -9,6 +9,7 @@ const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 const GRAMMAR_SOURCES = {
   story: "definitions/yaml/sparkdown.language-grammar.yaml",
   luau: "definitions/yaml/sparkdown-luau.language-grammar.yaml",
+  topics: "definitions/yaml/grammar",
 };
 
 const importFormSyntax = (source, message) =>
@@ -832,7 +833,7 @@ export default withStatementListRules(withVitestRetryRules([
   },
   ...yml.configs["flat/base"],
   {
-    files: Object.values(GRAMMAR_SOURCES),
+    files: [GRAMMAR_SOURCES.story, GRAMMAR_SOURCES.luau, `${GRAMMAR_SOURCES.topics}/*.yaml`],
     plugins: {
       "sparkdown-grammar": sparkdownGrammar,
     },

@@ -1,5 +1,5 @@
-import type { PatternReader } from "./grammarExpansion";
-import { fieldPattern, optionsOf, PatternError, type PatternNode } from "./grammarPattern";
+import type { PatternReader } from "./grammarExpansion.ts";
+import { fieldPattern, optionsOf, PatternError, type PatternNode } from "./grammarPattern.ts";
 
 export type GrammarSection = "variables" | "repository";
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { GrammarSources } from "./utils/grammar-index.ts";
+import { topicFiles, type GrammarSources } from "./utils/grammar-index.ts";
 import tagNameSymmetry from "./rules/tag-name-symmetry.ts";
 import parseTagValid from "./rules/parse-tag-valid.ts";
 import noRawWhitespaceClass from "./rules/no-raw-whitespace-class.ts";
@@ -25,7 +25,12 @@ const grammarSource = (name: string) =>
 export const GRAMMAR_SOURCES = {
   story: grammarSource("sparkdown.language-grammar.yaml"),
   luau: grammarSource("sparkdown-luau.language-grammar.yaml"),
+  topics: grammarSource("grammar"),
 } satisfies GrammarSources;
+
+export const TOPIC_FILES = topicFiles(GRAMMAR_SOURCES.topics);
+
+export const GRAMMAR_FILES = [GRAMMAR_SOURCES.story, GRAMMAR_SOURCES.luau, ...TOPIC_FILES];
 
 export const BASELINE_FILE = new URL("../baseline.json", import.meta.url);
 export const BASELINED_RULES = [

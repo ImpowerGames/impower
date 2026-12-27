@@ -2,8 +2,8 @@ import * as chokidar from "chokidar";
 import fs from "fs";
 import path from "path";
 import YAML from "yaml";
-import { GRAMMAR_FILES, readGrammarSource, type GrammarSource } from "./grammarSource";
-import { applyDefaultMatch, resolveVariables, updateGrammarVariables, type GrammarNames, type TmGrammar } from "./grammarVariables";
+import { GRAMMAR_FILES, readGrammarSource, type GrammarSource } from "./grammarSource.ts";
+import { applyDefaultMatch, resolveVariables, updateGrammarVariables, type GrammarNames, type TmGrammar } from "./grammarVariables.ts";
 
 const outPaths = process.argv.slice(2).filter((path) => !path.startsWith("--"));
 const WATCH = process.argv.includes("--watch");

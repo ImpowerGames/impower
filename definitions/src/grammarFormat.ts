@@ -1,5 +1,5 @@
-import { buildCopySets, type CopySet } from "./grammarCopies";
-import { GrammarExpansion, PLAIN_READER } from "./grammarExpansion";
+import { buildCopySets, type CopySet } from "./grammarCopies.ts";
+import { GrammarExpansion, PLAIN_READER } from "./grammarExpansion.ts";
 import {
   GrammarProblems,
   isBare,
@@ -13,9 +13,9 @@ import {
   type OldGrammar,
   type SourceRule,
   type VariableValue,
-} from "./grammarFields";
-import { optionsOf, PatternError, type PatternNode } from "./grammarPattern";
-import { unusedLabels, type RenderedPattern, type UsedLabels } from "./grammarRender";
+} from "./grammarFields.ts";
+import { optionsOf, PatternError, type PatternNode } from "./grammarPattern.ts";
+import { unusedLabels, type RenderedPattern, type UsedLabels } from "./grammarRender.ts";
 
 export interface GrammarTopic {
   file: string;
@@ -63,7 +63,7 @@ const textsIn = (value: unknown): string[] => {
   return isRecord(value) ? Object.values(value).flatMap(textsIn) : [];
 };
 
-const includedIn = (value: unknown): string[] => {
+export const includedIn = (value: unknown): string[] => {
   if (Array.isArray(value)) return value.flatMap(includedIn);
   if (!isRecord(value)) return [];
   return Object.entries(value).flatMap(([key, item]) =>
@@ -86,7 +86,10 @@ class GrammarFormat {
 
   private readonly expansion: GrammarExpansion;
 
-  constructor(private readonly old: OldGrammar) {
+  private readonly old: OldGrammar;
+
+  constructor(old: OldGrammar) {
+    this.old = old;
     this.expansion = new GrammarExpansion(this.rules, this.variables, old);
   }
 
