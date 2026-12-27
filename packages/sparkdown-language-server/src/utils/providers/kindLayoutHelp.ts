@@ -2,7 +2,7 @@ import { own } from "@impower/sparkdown/src/morph/own";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import type { BodyNode, ElementNode } from "@impower/sparkdown/src/compiler/types/sparkleTypes";
+import type { BodyNode, ElementNode } from "@impower/sparkdown/src/compiler/types";
 import { componentBody, controlFlowBodies, foldLayoutTree, layoutListsOf, layoutPathsTo, layoutVariantLimits, lineNames, OWN_LAYOUTS, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";

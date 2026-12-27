@@ -2,7 +2,7 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
 import type { OpenLayout } from "../state/UIStateStore";
-import { opensInside } from "../utils/openPath";
+import { openedTo, opensInside } from "../utils/openPath";
 import { isInside, pathStartsWith, samePath, type LayoutPath } from "./layoutPaths";
 import type { LayoutTree } from "./layoutTree";
 
@@ -32,7 +32,7 @@ export const besidePage = <T extends OpenEntry>(open: readonly T[] | undefined):
   pageOpen(open) ? open?.filter(({ path }) => !path.includes(TEXTBOX_LAYOUT)) : open;
 
 export const askedPath = (e: LayoutInstruction, tree: LayoutTree): string[] | undefined =>
-  tree.opened(e.name, opensInside(e) ? e.to : undefined);
+  tree.opened(e.name, openedTo(e));
 
 export const tradesScreen = (e: LayoutInstruction, tree: LayoutTree): boolean =>
   e.control === LayoutVerb.close ? tree.isScreen(e.name) : opensInside(e) && tree.tradesScreen(e.name, askedPath(e, tree));

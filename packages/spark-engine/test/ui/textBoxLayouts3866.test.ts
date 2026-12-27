@@ -475,6 +475,10 @@ layout cover {
   test.each([
     ["[[open outer to inner]]", ["outer/inner/dialogue"], 1],
     ["[[open letter]] [[open other]]", ["letter/dialogue", "other/dialogue"], 2],
+    ["[[open letter]] [[open letter to cover]]", ["letter/dialogue"], 1],
+    ["[[open letter to cover]] [[open letter]]", ["letter/dialogue"], 1],
+    ["[[open letter]] [[open letter to dialogue]]", ["letter/dialogue"], 1],
+    ["[[open outer to inner]] [[open outer]]", ["outer/inner/dialogue"], 1],
   ])("when the line writes %s", async (directives, open, words) => {
     const h = await start(`${PLACES}
 scene start
@@ -490,6 +494,7 @@ end
 
   test.each([
     ["[[open letter to cover]]", ["letter/dialogue"], 1],
+    ["[[open letter to cover]] [[open letter]]", ["letter/dialogue"], 1],
     ["[[close letter]] [[open other]] [[open letter]]", ["letter/dialogue", "other/dialogue"], 2],
   ])("when the layout already stands and the line writes %s", async (directives, open, words) => {
     const h = await start(`${PLACES}
@@ -510,15 +515,102 @@ end
     expect(drawnElements(h)("dialogue")).toEqual(Array(words).fill("Hello."));
   });
 
-  test("and the line shows when it opens the same layout twice", async () => {
-    const h = await start(`${PLACES}
+  test("when a save on the line loads", async () => {
+    const story = `${PLACES}
 scene start
-  [[open letter]] [[open letter to cover]] MARA: Hello.
+  [[open letter to cover]] [[open letter]] MARA: Hello.
+end
+`;
+    const played = await start(story);
+    const h = await start(story, { resume: played.game.saveHere()!.data });
+    expect(openLayouts(h)).toEqual(["letter/dialogue"]);
+    expect(createdSince(h)).not.toContain("cover");
+    expect(wordsShown(h)).toBe("dialogue: Hello.");
+  });
+
+  const HUD = `screen hud {
+  slot
+}
+
+layout letter in hud {
+  slot { signature | cover | dialogue }
+}
+
+layout signature {
+  text "Yours"
+}
+
+layout cover {
+  text "Cover"
+}
+`;
+
+  test("when a line opens a layout in its screen and turns it", async () => {
+    const h = await start(`${HUD}
+scene start
+  [[open hud to letter]] [[open letter to cover]] MARA: Hello.
 end
 `);
-    expect(openLayouts(h)).toEqual(["letter/dialogue"]);
-    expect(mounted(h)).toEqual(expectedMounts(["letter/dialogue"]));
+    expect(openLayouts(h)).toEqual(["hud/letter/dialogue"]);
+    expect(createdSince(h)).not.toContain("signature");
+    expect(createdSince(h)).not.toContain("cover");
     expect(wordsShown(h)).toBe("dialogue: Hello.");
+  });
+
+  test.each([
+    ["[[open letter using fade]]", 0],
+    ["[[open hud to letter using fade]]", 0],
+    ["[[open letter to cover using fade]]", 2],
+  ])("and %s plays its transition on the open layout only when it names a layout inside it", async (directive, plays) => {
+    const h = await start(`${HUD}
+scene start
+  [[open hud to letter]]
+  ${NO_TEXT}
+  >
+  ${directive} MARA: Hello.
+end
+`);
+    h.reset();
+    await next(h);
+    expect(openLayouts(h)).toEqual(["hud/letter/dialogue"]);
+    expect((wire(h.messages) as any[]).filter(({ method }) => method === "ui/animate")).toHaveLength(plays);
+  });
+
+  test("and a layout that the line leaves where it stands keeps what was written in it, also after a load and a step back", async () => {
+    const story = `replace layout dialogue {
+  badge { text }
+  dialogue #clear { text }
+}
+
+layout letter {
+  slot { cover | dialogue }
+}
+
+layout cover {
+  text "Cover"
+}
+
+scene start
+  [[open letter to dialogue]]
+  (write badge Gold)
+  MARA: First.
+  [[open letter to cover]] MARA: Second.
+  MARA: Third.
+end
+`;
+    const expectSecond = (h: Harness) => {
+      expect(openLayouts(h)).toEqual(["letter/dialogue"]);
+      expect(drawnElements(h)("dialogue")).toEqual(["Second."]);
+      expect(drawnElements(h)("badge")).toEqual(["Gold"]);
+    };
+    const played = await start(story);
+    await next(played);
+    expectSecond(played);
+    expectSecond(await start(story, { resume: played.game.saveHere()!.data }));
+    await next(played);
+    await played.game.rollBack("beat");
+    await flushMicrotasks(40);
+    expectSecond(played);
   });
 
   test("when the first layout was mounted early to read its labels, which leaves nothing of it behind", async () => {
@@ -650,6 +742,53 @@ end
     expect(pageWords(h)).toEqual(["Beside."]);
     expect(boxWords(h)).toEqual([]);
     expect((h.game.module.ui.state as any).attributes?.continuemark?.["data-presence"]).toBe("initial");
+  });
+
+  test.each(["variant=shout", "speaker=BUNNY"])("when the element of a layout beside the page is limited to #%s and the line is not", async (limit) => {
+    const h = await start(`define character.BUNNY {
+  name = "BUNNY"
+}
+
+layout note {
+  dialogue #${limit} #clear { text }
+}
+
+scene start
+  [[open textbox to dialogue]]
+  [[open note]]
+  [[open textstream]]
+  MARA: Hello.
+end
+`);
+    expect(openLayouts(h)).toEqual(["textbox/dialogue", "note", "textstream"]);
+    expect(pageWords(h)).toEqual(["Hello."]);
+    expect(boxWords(h)).toEqual([]);
+  });
+
+  test("and the continue mark in a list beside the page hides on a line that only the page takes", async () => {
+    const h = await start(`layout talk {
+  stream {
+    template.dialogue {
+      dialogue { text }
+      continuemark { text ">" }
+    }
+  }
+}
+
+scene start
+  [[open talk]]
+  [[open textstream]]
+  MARA: First.
+  Beside.
+end
+`);
+    const [mark] = (h.game.module.ui as any).elementTree.findElements("continuemark");
+    expect(mark).toBeDefined();
+    h.reset();
+    await next(h);
+    expect(pageWords(h)).toEqual(["First.", "Beside."]);
+    const styles = (wire(h.messages) as any[]).filter(({ method, params }) => method === "ui/update" && params.element === mark.id && params.style);
+    expect(styles.at(-1)?.params.style).toEqual({ display: "none" });
   });
 
   test("while a layout of the project's own that lists the line's kind turns and shows it too", async () => {

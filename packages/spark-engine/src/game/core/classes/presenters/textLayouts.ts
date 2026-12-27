@@ -1,19 +1,18 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
-import { ownEntry, setOwnEntry } from "../../utils/ownEntry";
+import type { LineLabels } from "@impower/sparkdown/src/compiler/syntax";
+import { OWN_LAYOUTS, variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { showingName, topOf, type LayoutPath } from "../../../modules/ui/navigation/layoutPaths";
 import type { LayoutTree } from "../../../modules/ui/navigation/layoutTree";
 import {
-  askedPath,
   besidePage,
-  openNames,
   pageOpen,
   TEXTBOX_LAYOUT,
   TEXTSTREAM_LAYOUT,
 } from "../../../modules/ui/navigation/openLayouts";
 import type { OpenLayout } from "../../../modules/ui/state/UIStateStore";
+import { stepsInOrder, turnedOnTheWay } from "../../../modules/ui/utils/turnedDirectives";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
 import { isSpeakerTarget } from "./InteractiveFictionPresenter";
@@ -158,7 +157,10 @@ export function textLayoutOpenAfter(
   const open = ui.openLayoutsAfter(events);
   const targets = beatTargets(instructions);
   if (pageOpen(open)) {
-    return openNames(takingLines(open), ui.catalog.tree).some((name) => ui.layoutHolds(name, targets));
+    const labels = lineLabels(instructions);
+    return takingLines(open)
+      .flatMap(({ path }) => ui.catalog.tree.keysOf(path))
+      .some((key) => targets.some((target) => ui.showingHoldsLine(key, target, labels)));
   }
   if (ui.openedLayoutsAfter(events).some((name) => ui.layoutHolds(name, [...PRESENTED_TEXT_ELEMENTS, ...targets]))) {
     return true;
@@ -214,15 +216,18 @@ function takesTime(instructions: Instructions): boolean {
   );
 }
 
-interface TextKind {
+interface TextKind extends LineLabels {
   element: string;
   layout: string;
-  variant?: string;
-  speaker?: string;
   byVariant?: true;
 }
 
 const MENU_KIND: TextKind = { element: MENU_ELEMENT, layout: MENU_LAYOUT };
+
+const lineLabels = ({ variant, speaker }: Instructions): LineLabels => ({
+  ...(variant ? { variant } : {}),
+  ...(speaker?.character ? { speaker: speaker.character } : {}),
+});
 
 function lineKind(game: GameStage, instructions: Instructions): TextKind | undefined {
   const cueParenTarget = game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
@@ -235,18 +240,16 @@ function lineKind(game: GameStage, instructions: Instructions): TextKind | undef
     return undefined;
   }
   const name = elementName(line);
-  const variant = instructions.variant;
-  const speaker = instructions.speaker?.character;
-  const labelled = variant
-    ? variantLayouts(game.program?.sparkle, name, variant).find((layout) =>
-        game.module.ui.layoutClaimsLine(layout, name, { variant, ...(speaker ? { speaker } : {}) }),
+  const labels = lineLabels(instructions);
+  const labelled = labels.variant
+    ? variantLayouts(game.program?.sparkle, name, labels.variant).find((layout) =>
+        game.module.ui.layoutClaimsLine(layout, name, labels),
       )
     : undefined;
   return {
     element: name,
     layout: labelled ?? name,
-    ...(variant ? { variant } : {}),
-    ...(speaker ? { speaker } : {}),
+    ...labels,
     ...(labelled ? { byVariant: true as const } : {}),
   };
 }
@@ -263,18 +266,13 @@ function beatKinds(game: GameStage, instructions: Instructions): TextKind[] {
 }
 
 function placeOfKind(game: GameStage, layout: string): LayoutPath | undefined {
-  return layout === "main" || layout === TEXTSTREAM_LAYOUT
+  return OWN_LAYOUTS.has(layout)
     ? undefined
     : game.module.ui.catalog.tree.placeUnder(TEXTBOX_LAYOUT, layout);
 }
 
 function shutIn(game: GameStage, place: LayoutPath | undefined, closedScreens: readonly string[]): boolean {
   return place !== undefined && game.module.ui.isScreen(topOf(place)) && closedScreens.includes(topOf(place));
-}
-
-function openingAt(tree: LayoutTree, place: LayoutPath): LayoutInstruction {
-  const to = place.slice(tree.unitOf(place).length);
-  return { control: LayoutVerb.open, name: tree.unitName(place), ...(to.length > 0 ? { to } : {}), auto: true };
 }
 
 function takesKind(game: GameStage, { path, auto }: OpenLayout, kind: TextKind): boolean {
@@ -361,9 +359,14 @@ export function closeMenuAtEnd(game: GameStage, instant: boolean): void {
   }
 }
 
-function silentRoute(game: GameStage, instructions: Instructions, open: readonly OpenLayout[]): LayoutInstruction[] {
+interface TextRoute {
+  leaving: readonly OpenLayout[];
+  ends: readonly LayoutPath[];
+}
+
+function silentRoute(instructions: Instructions, open: readonly OpenLayout[]): TextRoute {
   const closesBox = !instructions.extended && takesTime(instructions);
-  return open.filter((entry) => isAuto(entry) && (closesBox || showsMenu(entry))).map(closingOf(game));
+  return { leaving: open.filter((entry) => isAuto(entry) && (closesBox || showsMenu(entry))), ends: [] };
 }
 
 function textRoute(
@@ -371,7 +374,7 @@ function textRoute(
   kinds: readonly TextKind[],
   open: readonly OpenLayout[],
   closedScreens: readonly string[],
-): LayoutInstruction[] {
+): TextRoute {
   const { tree } = game.module.ui.catalog;
   const autos = open.filter(isAuto);
   const paged = pageOpen(open);
@@ -380,37 +383,15 @@ function textRoute(
   const kept = new Set(routes.flatMap(({ takers }) => takers));
   const menuOnly = kinds.every((kind) => kind === MENU_KIND);
   const leaving = autos.filter((entry) => paged || (!kept.has(entry) && (!menuOnly || showsMenu(entry))));
+  const turned = routes.flatMap(({ kind, takers }) => takers.flatMap(({ path }) => {
+    const place = tree.turnedTo(path, kind.layout);
+    return place ? [place] : [];
+  }));
   const places = routes.flatMap(({ kind, takers }): LayoutPath[] => {
-    if (takers.length > 0) {
-      return takers.flatMap(({ path }) => {
-        const turned = tree.turnedTo(path, kind.layout);
-        return turned ? [turned] : [];
-      });
-    }
-    const place = paged ? undefined : placeOfKind(game, kind.layout);
+    const place = paged || takers.length > 0 ? undefined : placeOfKind(game, kind.layout);
     return place && !shutIn(game, place, closedScreens) ? [place] : [];
   });
-  return [...leaving.map(closingOf(game)), ...places.map((place) => openingAt(tree, place))];
-}
-
-function unitMoved(tree: LayoutTree, e: LayoutInstruction): string {
-  const asked = e.control === LayoutVerb.open ? askedPath(e, tree) : undefined;
-  return asked ? tree.unitName(asked) : e.name;
-}
-
-function withRouted(
-  tree: LayoutTree,
-  own: Readonly<Record<string, LayoutInstruction[]>>,
-  routed: readonly LayoutInstruction[],
-): Record<string, LayoutInstruction[]> {
-  const lists = Object.entries(own);
-  const layout = { ...own };
-  for (const step of routed) {
-    const moved = lists.findLast(([, events]) => events.some((e) => unitMoved(tree, e) === step.name));
-    const key = moved?.[0] ?? routed.at(-1)!.name;
-    setOwnEntry(layout, key, [...(ownEntry(layout, key) ?? []), step]);
-  }
-  return layout;
+  return { leaving, ends: [...[...kept].map(({ path }) => path), ...turned, ...places] };
 }
 
 export function routeLine(
@@ -425,12 +406,12 @@ export function routeLine(
   const events = [...prior, ...layoutEvents(instructions)];
   const open = ui.openLayoutsAfter(events);
   const kinds = beatKinds(game, instructions);
-  const routed =
-    kinds.length === 0
-      ? silentRoute(game, instructions, open)
-      : textRoute(game, kinds, open, ui.screensClosedAfter(events));
-  if (routed.length === 0) {
-    return instructions;
-  }
-  return { ...instructions, layout: withRouted(ui.catalog.tree, instructions.layout ?? {}, routed) };
+  const { leaving, ends } =
+    kinds.length === 0 ? silentRoute(instructions, open) : textRoute(game, kinds, open, ui.screensClosedAfter(events));
+  const { tree } = ui.catalog;
+  const { layout, turning } = turnedOnTheWay(tree, instructions.layout, ends, ui.openLayoutsAfter(prior));
+  const routed = [...leaving.map(closingOf(game)), ...turning];
+  return routed.length > 0 || layout !== instructions.layout
+    ? { ...instructions, layout: stepsInOrder(tree, layout, routed) }
+    : instructions;
 }
