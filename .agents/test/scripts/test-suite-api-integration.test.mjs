@@ -93,6 +93,7 @@ admissionControls.push(test('a budget keeps its floor on a usual machine and fol
   assert.equal(budgetSeconds({floor:5,measuredMs:10702,factor:5}),54);
   assert.equal(budgetSeconds({floor:45,measuredMs:7864,factor:3}),45);
   assert.equal(budgetSeconds({floor:45,measuredMs:113269,factor:3}),340);
+  assert.equal(budgetSeconds({floor:45,measuredMs:603000,factor:3,ceiling:serviceHangGuardSeconds}),1800);
   for(const measuredMs of [NaN,0,-1,undefined,Infinity])assert.throws(()=>budgetSeconds({floor:5,measuredMs,factor:5}),/measured duration/);
 }));
 admissionControls.push(test('receipt failure summary captures pre-supervision attempts and token mismatches without throwing',()=>{
