@@ -97,7 +97,7 @@ test("formatting still glues a class to a name that ends in a digit", () => {
 
 test("formatting keeps a match alternator's word apart from the next word", () => {
   const expected = `function f()
-  local v = match match("x")|x=>"mage"end|mage=>"yes"end
+  local v = match match("x")|x=>"mage" end|mage=>"yes" end
   return v
 end
 `;
@@ -120,7 +120,7 @@ end
 });
 
 test("formatting keeps a cycle alternator's word apart from the next word", () => {
-  const expected = `store s = cycle match("x")|x=>"a"end|"b"end
+  const expected = `store s = cycle match("x")|x=>"a" end|"b" end
 `;
   expectFormatsTo(
     `store s = cycle match("x") | x => "a" end | "b" end
@@ -138,7 +138,7 @@ test("formatting keeps nested alternator words apart in an interpolation", () =>
   expectFormatsTo(
     `{cycle cycle match("x") | x => "a" end | "b" end}
 `,
-    `{cycle cycle match("x")|x=>"a"end|"b"end}
+    `{cycle cycle match("x")|x=>"a" end|"b" end}
 `,
   );
 });

@@ -1,6 +1,6 @@
 import { optionBodyEnd } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
-import { ALTERNATOR_CANDIDATES, armLevelsUnder, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
+import { ALTERNATOR_CANDIDATES, armLevelsUnder, opensAlternator, STORY_ALTERNATORS } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
 import { endKeywordOf, flowBlockHolding, flowBlocksAround } from "@impower/sparkdown/src/compiler/syntax";
@@ -32,6 +32,8 @@ const INDENT_REGEX: RegExp = /^[ \t]*/;
 
 const NO_SPACE_BEFORE = new Set([")", "]", "}", ",", ";", ":", "."]);
 const NO_SPACE_AFTER = new Set(["(", "[", "{", "."]);
+const VALUE_CLOSERS = new Set([")", "]", '"', "'", "`"]);
+const VALUE_OPENERS = new Set([...CALL_LIKE_OPENERS, '"', "'", "`"]);
 
 function isWordChar(c: string): boolean {
   return /[a-zA-Z0-9_]/.test(c);
@@ -43,6 +45,7 @@ const NUMBER_NODE_REGEX = /^(?:LuauNumeric[A-Za-z]*|NumberLiteral|NumberValue)(?
 
 const VERBATIM_LINES_NODE_REGEX = /String$|^SparkdownBlockComment$/;
 const LITERAL_NODE_REGEX = /(?:String|Comment)$/;
+const COMMENT_NODE_REGEX = /Comment$/;
 
 function insideNode(tree: Tree, pos: number, regex: RegExp): boolean {
   for (let n: SyntaxNode | null = tree.resolveInner(pos, 1); n; n = n.parent) {
@@ -60,16 +63,32 @@ function endsNumberAt(tree: Tree | undefined, offset: number): boolean {
   );
 }
 
+function closesStoryAlternator(endKeyword: SyntaxNode): boolean {
+  let end = endKeyword.parent;
+  while (end && /_end_c\d+$/.test(end.name)) end = end.parent;
+  return STORY_ALTERNATORS.has(end?.parent?.name ?? "");
+}
+
+function keepsSpaceAfterEnd(tree: Tree, from: number, nextChar: string): boolean {
+  const before = tree.resolveInner(from, -1);
+  if (before.name !== "LuauEndKeyword") return false;
+  return VALUE_OPENERS.has(nextChar) || closesStoryAlternator(before);
+}
+
+function commentStartsBetween(tree: Tree, from: number, to: number): boolean {
+  for (let node: SyntaxNode | null = tree.resolveInner(to, 1); node && node.from >= from; node = node.parent) {
+    if (COMMENT_NODE_REGEX.test(node.name)) return true;
+  }
+  return false;
+}
+
 function mustKeepSpaceBetween(
   prevChar: string,
   nextChar: string,
   afterNumber: boolean,
 ): boolean {
   const nextIsName = isNameChar(nextChar);
-  if (
-    nextIsName &&
-    (isNameChar(prevChar) || prevChar === ")" || prevChar === "]")
-  ) {
+  if (nextIsName && (isNameChar(prevChar) || VALUE_CLOSERS.has(prevChar))) {
     return true;
   }
   if (afterNumber && (nextIsName || nextChar === ".")) return true;
@@ -962,8 +981,10 @@ export const getFormatting = (
   };
   const opensAction = (at: number) =>
     !!tree && getStack<SparkdownNodeName>(tree, at, 1).some((node) => node && ACTION_OPENINGS.has(node.name));
+  const splitsArrow = (from: number, to: number) =>
+    from === to && charBefore(from) === "=" && charAfter(to) === ">";
   const insertsSeparatorSpace = (from: number, to: number) =>
-    shouldInsertSpaceBetween(charBefore(from), charAfter(to)) ||
+    (!splitsArrow(from, to) && shouldInsertSpaceBetween(charBefore(from), charAfter(to))) ||
     (charAfter(to) === ":" && charBefore(from).trim() !== "" && opensAction(to));
   const separatorKeepsSpace = (from: number, to: number) =>
     from !== to &&
@@ -975,6 +996,9 @@ export const getFormatting = (
     }
     const nextChar = charAfter(to);
     const prevChar = charBefore(from);
+    if (tree && (keepsSpaceAfterEnd(tree, from, nextChar) || commentStartsBetween(tree, from, to))) {
+      return true;
+    }
     return mustKeepSpaceBetween(
       prevChar,
       nextChar,
