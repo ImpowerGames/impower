@@ -124,9 +124,9 @@ const describeFrames = (frames: Sample[]) =>
 
 describe("in Chromium, a background written at the start of a line (I-3797)", () => {
   test.each([
-    ["while the text box still arrives", "[[show backdrop dusk]] The sky darkens.", "0.4s", 1200, 380],
-    ["when nothing moves and the words begin with a pause", "SAM: [[show backdrop dusk]] <wait=0.9>The sky darkens.", "0s", 1800, 800],
-  ])("changes in the frame the old line goes, %s", async (_, line, arrival, ms, wordsAfter) => {
+    ["beside a text box that fades in, with the words", "[[show backdrop dusk]] The sky darkens.", "0.4s", 1200, 0, 3],
+    ["when nothing moves and the words begin with a pause", "SAM: [[show backdrop dusk]] <wait=0.9>The sky darkens.", "0s", 1800, 800, Infinity],
+  ])("changes in the frame the old line goes, %s", async (_, line, arrival, ms, wordsAfter, framesAfter) => {
     const frames = await advance(line, arrival, ms);
     const told = describeFrames(frames);
     expect(frames[0], told).toMatchObject({ background: "dawn", old: true });
@@ -136,33 +136,32 @@ describe("in Chromium, a background written at the start of a line (I-3797)", ()
     expect(changed, told).toBe(gone);
     expect(frames[changed]!.at, told).toBeLessThan(600);
     const typed = frames.findIndex((sample) => sample.letters > 0);
-    expect(typed, told).toBeGreaterThan(changed);
-    expect(frames[typed]!.at - frames[changed]!.at, told).toBeGreaterThan(wordsAfter);
+    expect(typed, told).toBeGreaterThanOrEqual(changed);
+    expect(typed - changed, told).toBeLessThanOrEqual(framesAfter);
+    expect(frames[typed]!.at - frames[changed]!.at, told).toBeGreaterThanOrEqual(wordsAfter);
   }, 120_000);
 
   const first = (frames: Sample[], shown: (sample: Sample) => boolean) => frames.find(shown)?.at ?? Infinity;
 
-  test("text written elsewhere before a waiting picture shows when the line's motion ends, and text written after it with the words", async () => {
+  test("text written elsewhere before a waiting picture shows as the line starts, and text written after it with the words", async () => {
     const line = "(write location Beach)\n  [[open panel]] [[show backdrop dusk over 2s wait]] (write caption Noon) The sky darkens.";
     const frames = await advance(line, "0s", 2800, " (write location Home) (write caption Dawn)");
     const told = describeFrames(frames);
     expect(frames[0], told).toMatchObject({ location: "Home", caption: "Dawn" });
     const location = first(frames, (sample) => sample.location === "Beach");
     const caption = first(frames, (sample) => sample.caption === "Noon");
-    expect(location, told).toBeGreaterThan(550);
-    expect(location, told).toBeLessThan(1400);
+    expect(location, told).toBe(first(frames, (sample) => sample.background.includes("dusk")));
     expect(caption, told).toBeGreaterThan(1900);
     expect(Math.abs(caption - first(frames, (sample) => sample.letters > 0)), told).toBeLessThan(200);
   }, 120_000);
 
-  test("a speaker's name shows when the line's motion ends, and what the line writes over it after a waiting picture shows with the words", async () => {
+  test("a speaker's name shows as the line starts, and what the line writes over it after a waiting picture shows with the words", async () => {
     const line = "MIA: [[open panel]] [[show backdrop dusk over 2s wait]] (write speakername Alice) The sky darkens.";
     const frames = await advance(line, "0s", 2800);
     const told = describeFrames(frames);
     const name = first(frames, (sample) => sample.name === "MIA");
     const over = first(frames, (sample) => sample.name === "Alice");
-    expect(name, told).toBeGreaterThan(550);
-    expect(name, told).toBeLessThan(1400);
+    expect(name, told).toBe(first(frames, (sample) => sample.background.includes("dusk")));
     expect(over, told).toBeGreaterThan(1900);
     expect(Math.abs(over - first(frames, (sample) => sample.letters > 0)), told).toBeLessThan(200);
   }, 120_000);

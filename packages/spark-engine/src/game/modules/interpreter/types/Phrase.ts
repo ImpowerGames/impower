@@ -9,6 +9,7 @@ export interface Phrase {
   assets?: string[];
   args?: string[];
   writeDirective?: true;
+  writeOpens?: true;
   writeStart?: true;
   typewriterTarget?: string;
   unvoiced?: true;

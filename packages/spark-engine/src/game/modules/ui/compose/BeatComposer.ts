@@ -13,6 +13,7 @@ import { ObserveElementMessage } from "../classes/messages/ObserveElementMessage
 import { PresenceElementsMessage } from "../classes/messages/PresenceElementsMessage";
 import { ShowingMessage } from "../classes/messages/ShowingMessage";
 import { SpeechMessage } from "../classes/messages/SpeechMessage";
+import type { WaitingText } from "../classes/messages/StartWordsMessage";
 import { StyleBendsMessage, type StyleBendsParams } from "../classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../classes/messages/StyleImagesMessage";
 import { UnobserveElementMessage } from "../classes/messages/UnobserveElementMessage";
@@ -24,10 +25,13 @@ import type { StyleImageController } from "../media/StyleImageController";
 import type { LineLabels, UIStateStore } from "../state/UIStateStore";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
-import { LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
+import { openingOnly } from "../utils/lineClock";
+import { leavingIds, LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import type { SettledPictures } from "./SettledPictures";
+import { LeftWrites } from "./LeftWrites";
+import { WordWaits } from "./WordWaits";
 
 export interface EndComposeOptions {
   time?: number;
@@ -63,6 +67,10 @@ export class BeatComposer {
 
   protected _beatRemovals = false;
 
+  protected readonly _words: WordWaits;
+
+  protected readonly _left = new LeftWrites();
+
   constructor(
     protected readonly _store: UIStateStore,
     protected readonly _catalog: Pick<LayoutCatalog, "showingWatched" | "lineWatched">,
@@ -72,7 +80,17 @@ export class BeatComposer {
     >,
     protected readonly _pictures: Pick<SettledPictures, "afterBeat" | "now">,
     protected readonly _port: ComposePort,
-  ) {}
+  ) {
+    this._words = new WordWaits({
+      mayResize: _port.mayResize,
+      resizesOnArrival: _port.resizesOnArrival,
+      turnsWords: _port.turnsWords,
+      settledStoryLag: _port.settledStoryLag,
+      removedIds: _port.removedIds,
+      inside: _port.inside,
+      expect: (request) => _port.wire.expect(request),
+    });
+  }
 
   get ops(): number {
     return this._uiOps;
@@ -189,6 +207,7 @@ export class BeatComposer {
 
   take(msg: IMessage): TakenMessage | undefined {
     this._uiOps += 1;
+    this._words.noteSent(msg);
     if (this._alone) {
       this._alone.push(msg);
       return { by: "alone" };
@@ -202,6 +221,26 @@ export class BeatComposer {
       this._beatTimed.add(msg);
     }
     return msg;
+  }
+
+  noteWaiting(write: IMessage, elements: readonly Element[], text: Omit<WaitingText, "elements">): void {
+    this._words.note(write, elements, text);
+  }
+
+  waitingText(write: IMessage): WaitingText | undefined {
+    return this._words.textOf(write);
+  }
+
+  askEntered(beat: BeatWait, line: number): void {
+    const ask = this._words.askEntered(beat, line);
+    if (ask) {
+      this.flush();
+      this.afterSent(() => this.sendBatch({ messages: [ask] }, beat.number));
+    }
+  }
+
+  leave(messages: readonly IMessage[]): void {
+    this._left.add(messages);
   }
 
   exitReport(request: IMessage): Promise<unknown> | undefined {
@@ -378,6 +417,8 @@ export class BeatComposer {
   forgetSent(): void {
     this._showingSent = undefined;
     this._lineSent = undefined;
+    this._left.forget();
+    this._words.forget();
   }
 
   joinBeat(): void {
@@ -622,10 +663,13 @@ export class BeatComposer {
       this.flush(lineMarks && !defersLine, true);
       this._compose = undefined;
     }
+    c.messages.unshift(...this._left.take(c.messages, new Set([...this._port.removedIds(), ...leavingIds(c.beat?.motions ?? [])])));
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
-    const waits = holder != null && holder.motions.length > 0;
-    this.sendBatch(this.batchOf(c, beat, waits ? holder : undefined), c.number);
+    const ask = holder && this._words.askWith(c, holder);
+    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined);
+    const batch = this.batchOf(c, beat, waits ? holder : undefined);
+    this.sendBatch(ask ? { ...batch, messages: [...batch.messages, ask] } : batch, c.number);
     this.keepStanding(c);
     this.runAfterSent(c);
     if (beat) {
@@ -722,7 +766,10 @@ export class BeatComposer {
   }
 
   protected heldWrite(write: RequestMessage<string, WriteTextParams>): RequestMessage<string, WriteTextParams> {
-    return { ...write, params: { ...write.params, held: true } };
+    const { params } = write;
+    const instructions = openingOnly(params.instructions);
+    const held = !instructions || this._words.textOf(write) !== undefined;
+    return { ...write, params: { ...params, ...(instructions ? { instructions } : {}), ...(held ? { held } : {}) } };
   }
 
   protected settledBy(beat: BeatWait): IMessage[] | undefined {
@@ -830,7 +877,8 @@ export class BeatComposer {
     const captured = structuredClone(msg);
     c.messages.push(captured);
     const beat = c.beat ?? c.adopted;
-    if (beat && this._beatTimed.has(msg)) {
+    if (beat && !beat.started && this._beatTimed.has(msg)) {
+      this._words.captured(msg, captured);
       beat.held.push(captured);
     }
   }

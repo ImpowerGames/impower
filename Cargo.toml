@@ -1,0 +1,50 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/ImpowerGames/impower"
+
+[workspace.dependencies]
+spark-program = { path = "crates/spark-program", version = "0.1.0" }
+spark-stdlib = { path = "crates/spark-stdlib", version = "0.1.0" }
+spark-vm = { path = "crates/spark-vm", version = "0.1.0" }
+spark-wire = { path = "crates/spark-wire", version = "0.1.0" }
+
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unfulfilled_lint_expectations = "deny"
+
+[workspace.lints.clippy]
+alloc_instead_of_core = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+cognitive_complexity = "deny"
+dbg_macro = "deny"
+disallowed_types = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+match_wildcard_for_single_variants = "deny"
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+missing_safety_doc = "deny"
+mod_module_files = "deny"
+panic = "deny"
+std_instead_of_alloc = "deny"
+std_instead_of_core = "deny"
+string_slice = "deny"
+todo = "deny"
+too_many_arguments = "deny"
+too_many_lines = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+unwrap_used = "deny"
+wildcard_enum_match_arm = "deny"

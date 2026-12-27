@@ -1,16 +1,32 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import type { Element } from "../classes/helpers/Element";
+import type { WordStarts } from "../classes/messages/StartWordsMessage";
 import type { OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import type { LineStart } from "../utils/togetherMotions";
+
+export interface AnsweredStarts extends WordStarts {
+  lag?: number;
+}
+
+export interface WordsAsked {
+  writes: readonly IMessage[];
+  answer: Promise<AnsweredStarts | undefined>;
+  entry?: boolean;
+}
 
 export interface BeatWait {
   time: number;
   hold: number;
   lag: number;
   number: number;
-  holdsForClosing?: boolean;
+  waitsForMotion?: boolean;
+  turns?: boolean;
+  entersInTurn?: boolean;
+  entersAfterLeave?: boolean;
+  started?: boolean;
+  asks: WordsAsked[];
   composition?: Composition;
   held: IMessage[];
   motions: OwnedMotion[];

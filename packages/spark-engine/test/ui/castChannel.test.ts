@@ -145,7 +145,7 @@ function castOf(entries: CastEntry[] = []) {
       },
       reconciler,
       timeline,
-      motions: { wordsTime: (time, target) => (time === undefined ? undefined : `${target} at ${time}`) as never },
+
       clears: { emptiedCast: (_entry, _written, el) => now.marked.has(el) },
       styleImages: {
         followStyleImageElements: (elements, events) => void log.push(["follow", where(elements), events]),
@@ -260,7 +260,7 @@ describe("what a cast draws", () => {
     expect(t.took()).toEqual([
       ["hold", "portrait0,portrait1", [show("mia@happy")]],
       ["image", "portrait", "portrait0,portrait1", "mia@sad", false, 40, view, false],
-      ["text", true, "dialogue2", "Hello.", false, "dialogue at 40", 3],
+      ["text", true, "dialogue2", "Hello.", false, 40, 3],
     ]);
     t.channel.show(false, 41);
     expect(t.took()).toEqual([]);

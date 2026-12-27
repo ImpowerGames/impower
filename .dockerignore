@@ -20,6 +20,7 @@
 **/out/
 **/dist/
 **/.dev/
+target/
 
 # Legacy / experimental — NOT npm-workspace members (not needed by any build).
 admin/

@@ -18,6 +18,13 @@ import { openEveryLayout } from "../../harness/openEveryLayout";
 
 export const MAIN_URI = "inmemory:///main.sd";
 
+export interface StartedText {
+  target: string;
+  text: string;
+  at: number;
+  elements?: string[];
+}
+
 export interface UIHarness {
   game: Game;
   readonly errors: string[];
@@ -39,6 +46,9 @@ export interface UIHarness {
   flushTimers(): void;
   releaseAssets(pin?: string): number;
   heldAssetLoadCount(): number;
+  heldWords(): any[];
+  releaseWords(waits?: { line?: number; resize?: number; motion?: number }): number;
+  startedTexts(target?: string): StartedText[];
   heldPresence(): any[];
   releasePresence(): number;
   heldLayout(): any[];
@@ -138,6 +148,7 @@ export function createHarness(
     holdForFirstBeat?: boolean;
     holdAssets?: boolean;
     holdPresence?: boolean;
+    holdWords?: boolean;
     holdLayout?: boolean;
     holdAnimations?: boolean;
     holdExits?: boolean;
@@ -182,6 +193,8 @@ export function createHarness(
 
   const heldAssetLoads: any[] = [];
   const heldPresence: any[] = [];
+  const heldWords: { request: any; line: number }[] = [];
+  const started: StartedText[] = [];
   const heldLayout: any[] = [];
   const heldAnimations: any[] = [];
   const heldExits: any[] = [];
@@ -207,9 +220,48 @@ export function createHarness(
     });
   };
 
+  const textAt = (write: any, wait = 0): StartedText => {
+    const { target, instructions, time, elements, shown = 0 } = write.params;
+    return {
+      target,
+      text: instructions.slice(shown).map((event: any) => event.text ?? "").join(""),
+      at: Math.round(time + wait + (instructions[shown]?.after ?? 0) * 1000),
+      ...(elements ? { elements } : {}),
+    };
+  };
+
+  const answerWords = ({ request, line }: { request: any; line: number }, waits: { line?: number; resize?: number; motion?: number } = {}) => {
+    const { texts } = request.params;
+    const from = request.params.line ?? line + (waits.line ?? 0);
+    const fires = Math.max(from, line);
+    const starts = Object.fromEntries(texts.map((text: any) => [text.waits, fires + (waits[text.waits as "resize" | "motion"] ?? 0)]));
+    for (const text of texts) {
+      const write = messages
+        .flatMap((message) => (message?.method === "ui/batch" ? message.params.messages : []))
+        .findLast((inner: any) => inner?.method === "ui/write-text" && inner.params.held && (inner.params.elements ?? text.elements).some((id: string) => text.elements.includes(id)));
+      if (write) {
+        const hold = text.hold ?? 0;
+        const start = Math.max(starts[text.waits], from + hold);
+        started.push({ ...textAt({ params: { ...write.params, elements: undefined, time: start - hold } }), elements: text.elements });
+      }
+    }
+    queueMicrotask(() => {
+      game.connection.receive(cloneMessage({ jsonrpc: "2.0", id: request.id, method: request.method, result: { line: from, ...starts } }));
+    });
+  };
+
+  const noteTexts = (sent: any[]) => {
+    for (const inner of sent) {
+      if (inner?.method === "ui/write-text" && !inner.params.held && !inner.params.instant && inner.params.time != null && inner.params.instructions.length > 0) {
+        started.push(textAt(inner));
+      }
+    }
+  };
+
   const respond = (sent: any) => {
     const msg = cloneMessage(sent);
     messages.push(msg);
+    noteTexts(msg?.method === "ui/batch" ? (msg.params?.messages ?? []) : [msg]);
     if (msg?.method === "ui/batch" && Array.isArray(msg.params?.messages)) {
       for (const inner of msg.params.messages) {
         if (msg.params.beat === undefined && inner?.method !== "ui/presence") {
@@ -220,6 +272,14 @@ export function createHarness(
             heldPresence.push(inner);
           } else {
             reply(inner);
+          }
+        }
+        if (inner?.method === "ui/start-words") {
+          const asked = { request: inner, line: msg.params.time ?? game.context.system.now() + BEAT_LEAD_MS };
+          if (opts?.holdWords) {
+            heldWords.push(asked);
+          } else {
+            answerWords(asked);
           }
         }
         if (inner?.method === "ui/layout" && "id" in inner) {
@@ -298,6 +358,20 @@ export function createHarness(
     ready,
     reset() {
       messages.length = 0;
+      started.length = 0;
+    },
+    heldWords() {
+      return heldWords.map(({ request }) => request);
+    },
+    releaseWords(waits) {
+      const held = heldWords.splice(0, heldWords.length);
+      for (const asked of held) {
+        answerWords(asked, waits);
+      }
+      return held.length;
+    },
+    startedTexts(target) {
+      return started.filter((text) => target === undefined || text.target === target);
     },
     preview(line = startLine) {
       return game.preview(MAIN_URI, line);

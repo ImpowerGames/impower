@@ -996,7 +996,7 @@ layout settings {
     const [screen] = ui.findIds("screen");
     h.reset();
     let lineEnded = false;
-    void ui.beginBeat(0)!.then(() => {
+    void ui.beginBeat(0, undefined, 0, true)!.then(() => {
       lineEnded = true;
     });
     ui.beginCompose();
