@@ -374,11 +374,16 @@ function compare(
           );
         }
       }
+      if (!fold && prev.literal && !x.literal && x.spaced && !y.spaced) {
+        if (/["'`]$/.test(prev.text) && NAME_CHAR.test(x.text)) {
+          return changed(`tokens joined: ${context(a, i)} → ${context(b, j)}`);
+        }
+      }
       if (!fold && !x.literal && !prev.literal) {
         if (x.spaced && !y.spaced && joins(prev.text, x.text)) {
           return changed(`tokens joined: ${context(a, i)} → ${context(b, j)}`);
         }
-        if (!x.spaced && y.spaced && !x.boundary) {
+        if (!x.spaced && y.spaced && (!x.boundary || prev.text + x.text === "=>")) {
           return changed(`token split: ${context(a, i)} → ${context(b, j)}`);
         }
       }
