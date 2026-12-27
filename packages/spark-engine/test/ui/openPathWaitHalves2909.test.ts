@@ -13,12 +13,13 @@ const SOURCE = `layout main {
     }
   }
 }
-screen menu {
+layout menu {
+  slot { pause | settings }
 }
-layout pause in menu {
+layout pause {
   text "Paused"
 }
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 layout panel {
@@ -123,7 +124,7 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
     ["[[open menu to settings using fade over 2s wait]]", ["pause"], 2000],
     ["[[open menu to settings using fade over 2s wait]]", [], 2000],
     ["[[open panel using fade over 2s wait]]", ["pause"], 2000],
-    ["[[close pause using fade over 2s wait]]", ["pause"], 2000],
+    ["[[close menu using fade over 2s wait]]", ["pause"], 2000],
     ["[[open panel using fade over 2s]] [[show backdrop BG using fade over 2s wait]]", [], 2000],
     ["[[show backdrop BG using fade over 2s wait]]", [], 2000],
   ] as const)("`%s` with %j showing continues at %ims", async (line, shown, at) => {
@@ -136,7 +137,7 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
 
   test.each([
     ["an `open … to …` whose layout is already showing", "[[open menu to settings using fade over 2s wait]]", ["settings"], true],
-    ["an `open` of a layout already open", "[[open pause using fade over 2s wait]]", ["pause"], true],
+    ["an `open` of a layout already open", "[[open menu using fade over 2s wait]]", ["pause"], true],
   ] as const)("%s plays nothing and continues at once", async (_, line, shown, transitions) => {
     const { requested, continuedAt } = await play(line, [...shown], 30, transitions, true);
     expect(requested).toBe(0);
@@ -218,9 +219,8 @@ end
   });
 
   test.each([
-    ["[[close pause using fade over 2s wait]] Hello.", ["pause"]],
     ["[[close menu using fade over 2s wait]] Hello.", ["pause"]],
-    ["[[open panel using fade over 0.5s wait]] [[close pause using fade over 2s]] Hello.", ["pause"]],
+    ["[[open panel using fade over 0.5s wait]] [[close menu using fade over 2s]] Hello.", ["pause"]],
   ] as const)("the words of `%s` start when the layout that closes has left", async (line, shown) => {
     const { motionEndedAt, firstLetterAt } = await play(line, [...shown], 70);
     expect(motionEndedAt).toBeGreaterThanOrEqual(2000);
@@ -230,7 +230,7 @@ end
   });
 
   test("without `wait`, words beside a layout that closes start at once", async () => {
-    const { motionEndedAt, firstLetterAt } = await play("[[close pause using fade over 2s]] Hello.", ["pause"], 70, true, true);
+    const { motionEndedAt, firstLetterAt } = await play("[[close menu using fade over 2s]] Hello.", ["pause"], 70, true, true);
     expect(motionEndedAt).toBeGreaterThanOrEqual(2000);
     expect(firstLetterAt).not.toBeNull();
     expect(firstLetterAt!).toBeLessThanOrEqual(300);

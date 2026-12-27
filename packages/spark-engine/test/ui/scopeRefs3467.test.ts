@@ -296,17 +296,17 @@ describe("everything written between a component's braces stops while its slot i
 const MENU = `layout main {
   text "main"
 }
-screen room {
+layout room {
   card(hero)
-  slot
+  slot { menu | other }
 }
-layout menu in room {
+layout menu {
   card(hero)
   for it in items do
     text "{it.name}"
   end
 }
-layout other in room {
+layout other {
   box { card(hero) }
 }
 `;
@@ -317,11 +317,9 @@ describe("a layout releases the values it holds when it goes", () => {
     expect(refs.count()).toBe(0);
     await ui.openLayout("menu", undefined, true);
     expect(refs.count()).toBe(4);
-    await ui.openLayout("other", undefined, true);
-    expect(refs.count()).toBe(5);
-    await ui.closeLayout("menu", undefined, instant);
+    await ui.applyLayoutInstructions([{ control: "open", name: "room", to: ["other"] }], instant);
     expect(refs.count()).toBe(2);
-    await ui.closeLayout("other", undefined, instant);
+    await ui.closeLayout("room", undefined, instant);
     expect(refs.count()).toBe(0);
     await ui.openLayout("menu", undefined, true);
     expect(refs.count()).toBe(4);
@@ -329,7 +327,7 @@ describe("a layout releases the values it holds when it goes", () => {
   });
 
   test("a layout that leaves with a transition holds its values until its elements go", async () => {
-    const { h, refs, ui } = await connected(`define style.menu {
+    const { h, refs, ui } = await connected(`define style.room {
   (@hide) { opacity = 0 }
 }
 
@@ -339,7 +337,7 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
     await flushMicrotasks(10);
     expect(refs.count()).toBe(4);
     ui.timeline.moving = () => true;
-    const closing = ui.closeLayout("menu", undefined, false);
+    const closing = ui.closeLayout("room", undefined, false);
     await flushMicrotasks(10);
     expect(h.heldPresence().length).toBe(1);
     expect(refs.count()).toBe(4);
