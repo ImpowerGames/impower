@@ -105,7 +105,6 @@ export interface LuauAstUnit {
   markRanges?: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
-  armRanges?: readonly Location[];
   withArms?: LuauAstUnit;
 }
 
@@ -123,6 +122,7 @@ export interface ReadOptions {
 export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
+  emptyFlows: LuauAstUnit[];
   definitions: LuauAstUnit[];
   definitionFunctions: LuauAstUnit[];
   flowRanges: readonly { from: number; to: number }[];

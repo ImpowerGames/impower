@@ -5,6 +5,7 @@ import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
+import { isSparkleClosureAttribute, sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import type {
@@ -20,13 +21,12 @@ import { makeSource } from "../weave/debugMetadata";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
-  sparkleClosureAttributeEnd,
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkleBlockEntries";
+import { readSlotList } from "./slotList";
 import { joinSparkleContinuations } from "./sparkleContinuations";
 import {
-  PROP_NAME,
   bindingSpan,
   childrenByName,
   lowerBinding,
@@ -86,15 +86,11 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
 }
 
 function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
-  const { name, slotName, args, block } = sparkleElementParts(node);
+  const { name, slotName, args, block, list } = sparkleElementParts(node);
   const tag = name ? ctx.read(name.from, name.to).trim() : "";
   const parts = [...sparklePartNodes(node), ...continuationPartNodes(node.from, ctx)];
-  const blockContent = block
-    ? sparkleBlockContent(block)
-    : (() => {
-        const later = ctx.sparkleJoins?.blocks.get(node.from);
-        return later ? sparkleBlockContent(later) : null;
-      })();
+  const written = block ?? ctx.sparkleJoins?.blocks.get(node.from);
+  const blockContent = written ? sparkleBlockContent(written) : null;
   const buildBlockEntries = () => {
     const owner = ctx.sparkleTemplateOwner;
     ctx.sparkleTemplateOwner = TEMPLATED_TAGS.has(tag) ? tag : undefined;
@@ -104,12 +100,16 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
       ctx.sparkleTemplateOwner = owner;
     }
   };
-  if (tag === "slot" || tag === "fill") {
-    reportSlotHeadParts(SLOT_HEAD_TAKES[tag], args, parts, ctx);
-    const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
-    return tag === "slot"
-      ? { kind: "slot", ...named }
-      : { kind: "fill", ...named, children: buildBlockEntries() };
+  const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
+  if (tag === "slot") {
+    const takes = ctx.sparkleSlots?.kind === "layout" ? LAYOUT_SLOT_TAKES : SLOT_HEAD_TAKES.slot;
+    reportSlotHeadParts(takes, args, parts, ctx);
+    if (written) warnAt(written.from, written.to, `${takes}, so this block is ignored.`, ctx);
+    return { kind: "slot", ...named, ...readSlotList({ word: name!, name: slotName, list }, ctx) };
+  }
+  if (tag === "fill") {
+    reportSlotHeadParts(SLOT_HEAD_TAKES.fill, args, parts, ctx);
+    return { kind: "fill", ...named, children: buildBlockEntries() };
   }
   const read = readParts(parts, ctx);
   if (TEMPLATED_TAGS.has(tag)) {
@@ -127,7 +127,7 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
       warnAt(word.from, word.to, entryIgnored(tag, word.text), ctx);
     }
     for (const prop of blockContent && tag === "stream" ? streamClearProps(blockContent, ctx) : []) {
-      warnAt(prop.from, prop.to, STREAM_CLEAR_IGNORED, ctx);
+      warnAt(prop.from, sparkleClosureAttributeEnd(prop), STREAM_CLEAR_IGNORED, ctx);
     }
     return recordDroppedEntries(
       {
@@ -163,6 +163,8 @@ const SLOT_HEAD_TAKES = {
   slot: "A `slot` takes a name and nothing else, as in `slot footer`",
   fill: "A `fill` takes a name and its `{ … }` block and nothing else, as in `fill footer { … }`",
 };
+
+const LAYOUT_SLOT_TAKES = "A `slot` in a layout takes its list and nothing else, as in `slot { home | settings }`";
 
 const HEAD_PART_LABELS: Readonly<Record<string, string>> = {
   LuauSparkleElementClass: "class",
@@ -230,9 +232,9 @@ function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[
   const found: SyntaxNode[] = [];
   const walk = (n: SyntaxNode) => {
     if (STREAM_CLEAR_PROP.has(n.name)) {
-      const name = firstDescendant(n, PROP_NAME);
+      const name = sparkleAttributeName(n);
       if (name && ctx.read(name.from, name.to) === "clear") found.push(n);
-      return;
+      if (!isSparkleClosureAttribute(n.name)) return;
     }
     if (n.name === "LuauSparkleElement") {
       const name = sparkleElementParts(n).name;

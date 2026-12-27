@@ -182,11 +182,11 @@ describe("the other type warnings", { timeout: LIMIT }, () => {
     return (program.diagnostics?.[MAIN] ?? []).filter(({ origin }) => origin === "types").map(({ code, range }) => `${range.start.line - 3} ${String(code)}`);
   };
 
-  test("are not given inside an arm, and follow its assignments after it", async () => {
+  test("are given inside an arm, and follow its assignments after it", async () => {
     const wrong = ["& local w: number = \"a\"", '& n = "a"'];
     const inScene = (block: string[]) => types("scene start", "  & local n = 1", ...indented(block), "  & local s: string = n", "end");
-    expect(await inScene(arms("queue", wrong))).toEqual(["9 TypeMismatch"]);
-    expect(await inScene(arms("cycle", wrong, wrong))).toEqual([]);
+    expect(await inScene(arms("queue", wrong))).toEqual(["4 TypeMismatch", "9 TypeMismatch"]);
+    expect(await inScene(arms("cycle", wrong, wrong))).toEqual(["4 TypeMismatch", "7 TypeMismatch"]);
     expect(await inScene(arms("cycle", ["Hi."]))).toEqual(["8 TypeMismatch"]);
   });
 

@@ -199,8 +199,8 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     expect(shown[0]!.tables).toEqual([{ text: "Meet at 10:30" }]);
   });
 
-  test("a bracket after a condition opens the option's suppressed text, not a cue", (context) => {
-    const { menus, shown } = play(context, chooseScript(["* if true [Wait]: Hello"]));
+  test("a bracket at the start opens the option's suppressed text, not a cue", (context) => {
+    const { menus, shown } = play(context, chooseScript(["* [Wait]: Hello"]));
     expect(menus).toEqual([["Wait"]]);
     expect(Object.keys(shown[0]!.tables[0]!)).toEqual(["text"]);
   });
@@ -380,9 +380,9 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     ]);
   });
 
-  test("a label and a condition come before the cue", (context) => {
+  test("a label comes before the cue", (context) => {
     const { menus, shown } = play(context, 
-      chooseScript(["* (lock) if true BUNNY [send]: Pick the lock"]),
+      chooseScript(["* (lock) BUNNY [send]: Pick the lock"]),
     );
     expect(menus).toEqual([["Pick the lock"]]);
     expect(shown[0]!.tables).toEqual([

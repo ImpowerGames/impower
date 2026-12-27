@@ -3,6 +3,8 @@ import { ALTERNATOR_CANDIDATES } from "../syntax/alternators";
 import { eachNodeTouching, topLevelNodes } from "../syntax/cstTraversal";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { changedSpan } from "../syntax/treeEdits";
+import { changedHeaderEnds, type TreeAndText } from "../syntax/definitionHeaders";
+import { changedContinuationsEnd } from "./stylePictureProp";
 import { documentString } from "./documentString";
 import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import { ChangeDesc, ChangeSet, type ChangeSpec, RangeSet, Text } from "@codemirror/state";
@@ -128,6 +130,10 @@ export interface SparkdownAnnotators {
   lenses: LensAnnotator;
   semantics: SemanticAnnotator;
 }
+
+const READS_HEADER_PATH: readonly (keyof SparkdownAnnotators)[] = ["references"];
+
+const READS_HEADER_KIND: readonly (keyof SparkdownAnnotators)[] = ["colors", "semantics"];
 
 export interface SparkdownCombinedAnnotatorSnapshot {
   annotators: Map<string, SparkdownAnnotatorSnapshot>;
@@ -318,22 +324,61 @@ export class SparkdownCombinedAnnotator {
     text: Text,
     editStart: number,
     windowTo: number | undefined,
+    headersTo: number | undefined,
   ): void {
     let changedFrom = editStart;
-    let changedTo = windowTo;
-    for (const island of this.current.validations.changedCutIslands()) {
-      changedFrom = Math.min(changedFrom, island.from);
-      if (changedTo != null) changedTo = Math.max(changedTo, island.to);
+    let changedTo = headersTo;
+    const misread = this.current.validations.nodesReadingChangedText();
+    for (const span of this.current.validations.changedElsewhere()) {
+      changedFrom = Math.min(changedFrom, span.from);
+      if (changedTo != null) changedTo = Math.max(changedTo, span.to);
     }
     const wide = this.validationWindow(tree, text, changedFrom, changedTo);
+    const validationsOnly = new Set<keyof SparkdownAnnotators>(["validations"]);
     if (wide.from < editStart || (windowTo != null && (wide.to == null || wide.to > windowTo))) {
-      this.reannotate(
-        tree,
-        wide.from,
-        wide.to,
-        new Set<keyof SparkdownAnnotators>(["validations"]),
-      );
+      this.reannotate(tree, wide.from, wide.to, validationsOnly);
     }
+    const outside = misread.filter(({ from, to }) => to < wide.from || (wide.to != null && from > wide.to));
+    for (const { from, to } of new Map(outside.map((node) => [`${node.from}:${node.to}`, node])).values()) {
+      this.reannotate(tree, from, to, validationsOnly);
+    }
+  }
+
+  protected reannotateUnderHeaders(
+    before: TreeAndText | undefined,
+    after: TreeAndText,
+    from: number,
+    to: number | undefined,
+    annotate?: Set<keyof SparkdownAnnotators>,
+  ): number | undefined {
+    if (!before || to == null) return to;
+    const ends = changedHeaderEnds(before, after, from, to);
+    const referencesTo = Math.max(ends.path, changedContinuationsEnd(before, after, to));
+    this.reannotateBody(after.tree, to, referencesTo, READS_HEADER_PATH, annotate);
+    this.reannotateBody(after.tree, to, ends.kind, READS_HEADER_KIND, annotate);
+    return ends.kind;
+  }
+
+  protected reannotateBody(
+    tree: Tree,
+    from: number,
+    to: number,
+    readers: readonly (keyof SparkdownAnnotators)[],
+    annotate?: Set<keyof SparkdownAnnotators>,
+  ) {
+    const active = readers.filter((key) => !annotate || annotate.has(key));
+    if (to > from && active.length > 0) {
+      this.reannotate(tree, from, to, new Set(active));
+    }
+  }
+
+  protected annotatedText(annotate?: Set<keyof SparkdownAnnotators>): TreeAndText | undefined {
+    for (const [key, { tree, text }] of this._currentEntries) {
+      if ((!annotate || annotate.has(key as keyof SparkdownAnnotators)) && tree && text) {
+        return { tree, text };
+      }
+    }
+    return undefined;
   }
 
   update(
@@ -346,6 +391,7 @@ export class SparkdownCombinedAnnotator {
   ) {
     this._validationNodes = 0;
     const span = changedSpan(tree);
+    const before = this.annotatedText(annotate);
     for (const [key, annotator] of this._currentEntries) {
       if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
         annotator.update(tree, text, uri);
@@ -373,8 +419,9 @@ export class SparkdownCombinedAnnotator {
     }
     this.reannotate(tree, editStart, windowTo, annotate, changeDesc);
     this.current.compilations.settle();
+    const headersTo = this.reannotateUnderHeaders(before, { tree, text }, editStart, windowTo, annotate);
     if (!annotate || annotate.has("validations")) {
-      this.reannotateValidationWindow(tree, text, editStart, windowTo);
+      this.reannotateValidationWindow(tree, text, editStart, windowTo, headersTo);
     }
     if (runsCompilations) {
       this.relowerStaleCompilations(tree);

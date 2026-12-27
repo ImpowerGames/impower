@@ -160,8 +160,6 @@ The braces alone decide what belongs to what. Indentation is only layout: it mak
 
 Inside a block, entries are separated by a new line, a `;` or a `,`, as in a Lua table: `row { text "A", text "B" }` and `row { text "A"; text "B" }` mean the same thing. A comma at the end of an entry is accepted and ignored, so a line `text "Line one",` reads as `text "Line one"`. A comma inside a value stays part of it, as in `#font=a,b` or `rgb(1, 2, 3)`.
 
-Leave a space before a block's `{`. Glued to a prop's value, as in `#child_gap=8{`, it is read as part of the value.
-
 ### Several elements on one line
 
 A short block can sit on one line. Separate its entries with `;`:

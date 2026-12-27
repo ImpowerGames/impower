@@ -1,0 +1,118 @@
+text.source.sparkdown [0..182]
+ ├─ meta.layout.luau [0..13]
+ │   ├─ keyword.control.layout.luau [0..6]: "layout"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   └─ meta.embedded.block.luau [7..13]
+ │       ├─ entity.name.type.define.luau [7..11]: "menu"
+ │       ├─ punctuation.whitespace.sd [11..12]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [12..13]: "{"
+ ├─ Newline [13..14]: "\n"
+ ├─ meta.layout.luau [14..52]
+ │   └─ meta.embedded.block.luau [14..52]
+ │       ├─ punctuation.whitespace.sd [14..16]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [16..20]: "slot"
+ │       ├─ punctuation.whitespace.sd [20..21]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [21..22]: "{"
+ │       ├─ punctuation.whitespace.sd [22..23]: " "
+ │       ├─ entity.name.type.layout.slot.sd [23..27]: "home"
+ │       ├─ invalid.illegal.sparkle-slot-list.sd [27..28]: ","
+ │       ├─ punctuation.whitespace.sd [28..29]: " "
+ │       ├─ entity.name.type.layout.slot.sd [29..37]: "settings"
+ │       ├─ invalid.illegal.sparkle-slot-list.sd [37..38]: ";"
+ │       ├─ punctuation.whitespace.sd [38..39]: " "
+ │       ├─ entity.name.type.layout.slot.sd [39..44]: "audio"
+ │       ├─ punctuation.whitespace.sd [44..45]: " "
+ │       ├─ invalid.illegal.sparkle-slot-list.sd [45..48]: "\"x\""
+ │       ├─ punctuation.whitespace.sd [48..49]: " "
+ │       ├─ keyword.operator.slot-list.sd [49..50]: "|"
+ │       ├─ punctuation.whitespace.sd [50..51]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [51..52]: "}"
+ ├─ Newline [52..53]: "\n"
+ ├─ meta.layout.luau [53..54]
+ │   └─ meta.embedded.block.luau [53..54]
+ │       └─ punctuation.definition.template-expression.end.sd [53..54]: "}"
+ ├─ Newline [54..55]: "\n"
+ ├─ Newline [55..56]: "\n"
+ ├─ meta.layout.luau [56..73]
+ │   ├─ keyword.control.layout.luau [56..62]: "layout"
+ │   ├─ punctuation.whitespace.optional.sd [62..63]: " "
+ │   └─ meta.embedded.block.luau [63..73]
+ │       ├─ entity.name.type.define.luau [63..71]: "settings"
+ │       ├─ punctuation.whitespace.sd [71..72]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [72..73]: "{"
+ ├─ Newline [73..74]: "\n"
+ ├─ meta.layout.luau [74..107]
+ │   └─ meta.embedded.block.luau [74..107]
+ │       ├─ punctuation.whitespace.sd [74..76]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [76..80]: "slot"
+ │       ├─ punctuation.whitespace.extra.sd [80..81]: " "
+ │       ├─ variable.other.property.slot.sd [81..87]: "footer"
+ │       ├─ punctuation.whitespace.sd [87..88]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [88..89]: "{"
+ │       ├─ punctuation.whitespace.sd [89..90]: " "
+ │       ├─ entity.name.type.layout.slot.sd [90..95]: "audio"
+ │       ├─ punctuation.whitespace.sd [95..96]: " "
+ │       ├─ keyword.operator.slot-list.sd [96..97]: "|"
+ │       ├─ punctuation.whitespace.sd [97..98]: " "
+ │       ├─ invalid.illegal.hyphenated-name.sd [98..105]: "my-page"
+ │       ├─ punctuation.whitespace.sd [105..106]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [106..107]: "}"
+ ├─ Newline [107..108]: "\n"
+ ├─ meta.layout.luau [108..109]
+ │   └─ meta.embedded.block.luau [108..109]
+ │       └─ punctuation.definition.template-expression.end.sd [108..109]: "}"
+ ├─ Newline [109..110]: "\n"
+ ├─ Newline [110..111]: "\n"
+ ├─ meta.layout.luau [111..125]
+ │   ├─ keyword.control.layout.luau [111..117]: "layout"
+ │   ├─ punctuation.whitespace.optional.sd [117..118]: " "
+ │   └─ meta.embedded.block.luau [118..125]
+ │       ├─ entity.name.type.define.luau [118..123]: "pause"
+ │       ├─ punctuation.whitespace.sd [123..124]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [124..125]: "{"
+ ├─ Newline [125..126]: "\n"
+ ├─ meta.layout.luau [126..132]
+ │   └─ meta.embedded.block.luau [126..132]
+ │       ├─ punctuation.whitespace.sd [126..128]: "  "
+ │       └─ keyword.other.component.builtin.name.sd [128..132]: "slot"
+ ├─ Newline [132..133]: "\n"
+ ├─ meta.layout.luau [133..147]
+ │   └─ meta.embedded.block.luau [133..147]
+ │       ├─ punctuation.whitespace.sd [133..135]: "  "
+ │       ├─ punctuation.definition.template-expression.begin.sd [135..136]: "{"
+ │       ├─ punctuation.whitespace.sd [136..137]: " "
+ │       ├─ keyword.other.component.builtin.name.sd [137..141]: "text"
+ │       ├─ punctuation.whitespace.required.sd [141..142]: " "
+ │       ├─ string.quoted.double.sd [142..145]
+ │       │   ├─ punctuation.definition.string.begin.sd [142..143]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [143..144]: "x"
+ │       │   └─ punctuation.definition.string.end.sd [144..145]: "\""
+ │       ├─ punctuation.whitespace.sd [145..146]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [146..147]: "}"
+ ├─ Newline [147..148]: "\n"
+ ├─ meta.layout.luau [148..149]
+ │   └─ meta.embedded.block.luau [148..149]
+ │       └─ punctuation.definition.template-expression.end.sd [148..149]: "}"
+ ├─ Newline [149..150]: "\n"
+ ├─ Newline [150..151]: "\n"
+ ├─ meta.layout.luau [151..165]
+ │   ├─ keyword.control.layout.luau [151..157]: "layout"
+ │   ├─ punctuation.whitespace.optional.sd [157..158]: " "
+ │   └─ meta.embedded.block.luau [158..165]
+ │       ├─ entity.name.type.define.luau [158..163]: "phone"
+ │       ├─ punctuation.whitespace.sd [163..164]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [164..165]: "{"
+ ├─ Newline [165..166]: "\n"
+ ├─ meta.layout.luau [166..179]
+ │   └─ meta.embedded.block.luau [166..179]
+ │       ├─ punctuation.whitespace.sd [166..168]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [168..172]: "slot"
+ │       ├─ punctuation.whitespace.sd [172..173]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [173..174]: "{"
+ │       ├─ punctuation.whitespace.sd [174..175]: " "
+ │       └─ entity.name.type.layout.slot.sd [175..179]: "chat"
+ ├─ Newline [179..180]: "\n"
+ ├─ meta.layout.luau [180..181]
+ │   └─ meta.embedded.block.luau [180..181]
+ │       └─ punctuation.definition.template-expression.end.sd [180..181]: "}"
+ └─ Newline [181..182]: "\n"

@@ -435,12 +435,11 @@
         {
           "if": { "properties": { "kind": { "const": "decision" } } },
           "then": {
-            "required": ["site", "on", "value", "raised"],
+            "required": ["site", "value", "raised"],
             "additionalProperties": false,
             "properties": {
               "kind": true,
               "site": { "$ref": "#/$defs/position" },
-              "on": { "enum": ["jump", "choice"] },
               "value": { "type": ["boolean", "null"] },
               "raised": { "$ref": "#/$defs/positions" }
             }

@@ -8,28 +8,42 @@ import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics"
 import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import type { ProjectReadView } from "../contracts";
-import { finishedProgramView } from "../programView";
+import { finishedProgramView, type LiveInputs } from "../programView";
+import type { StoreValue } from "./definitionAnnotationTypes";
 import { oneOf, ownerText } from "../statement/definitionProperties";
 import {
+  definitionTypeShape,
+  type ExpectedType,
+  expectedType,
   isRecursiveType,
   knownDefinitionProperties,
   knownProperty,
+  type NamedIn,
+  propertyOwner,
   suggestedProperty,
-  TYPE_SHAPES,
+  type WrittenTypes,
 } from "../tables/definitionProperties";
+import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
 
 export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
+  expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
+  ownerOf(type: string, name: string, path: readonly string[]): NamedIn | undefined;
+  assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
+  storeValue(name: string): StoreValue | undefined;
 }
 
 const WRITE = "CannotExtendTable";
 
 export function programDefinitions(
   program: SparkProgram,
-  definitions: object | undefined,
+  inputs: LiveInputs,
   assignedGlobals: readonly string[],
+  written: WrittenTypes,
+  storeValue: (name: string) => StoreValue | undefined,
 ): ProgramDefinitions {
-  const view = finishedProgramView(program, { definitions });
+  const view = finishedProgramView(program, inputs);
+  const types = { read: view, ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>
@@ -40,16 +54,20 @@ export function programDefinitions(
   return {
     view,
     isType,
-    shapeOf: (type) => (isRecursiveType(view, type) ? undefined : view.get(TYPE_SHAPES, type)),
+    shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
+    expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
+    ownerOf: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? propertyOwner(view, type, name, path) : undefined),
+    assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
+    storeValue,
   };
 }
 
 function suggestedKeys(
   view: ProjectReadView,
-  { type, path: [name, ...path], key }: UndeclaredProperty,
+  { type, path: [name, ...path], added, key }: UndeclaredProperty,
   inBrackets: boolean,
 ): string[] {
-  const suggestion = suggestedProperty(view, type, name!, path, key, true);
+  const suggestion = suggestedProperty(view, type, name!, path, key, true, added);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];

@@ -7,6 +7,7 @@ import type { DeclarationKind, FileDeclarations } from "./luau/fileDeclarations"
 import type { FunctionBinding } from "./luau/functionBindings";
 import type { StatementMemoSession } from "./memo/StatementMemoSession";
 import type { StatementShape } from "./memo/statementShape";
+import type { SlotOwner } from "./sparkle/slotList";
 import type { SparkleJoins } from "./sparkle/sparkleContinuations";
 import type { CompilationConfig } from "./types";
 
@@ -29,6 +30,7 @@ export interface LowerContext {
   chunkFrom?: number;
   sparkleOwner?: string;
   sparkleInScreen?: boolean;
+  sparkleSlots?: SlotOwner;
   sparkleTemplateOwner?: string;
   config?: CompilationConfig;
   hoistedKnots?: ParsedObject[];

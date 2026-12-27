@@ -483,17 +483,15 @@ text.source.sparkdown [0..2596]
  │       └─ punctuation.definition.template-expression.end.sd [762..763]: "}"
  ├─ Newline [763..764]: "\n"
  ├─ meta.layout.luau [764..815]
- │   ├─ meta.embedded.block.luau [764..780]
- │   │   ├─ punctuation.whitespace.sd [764..768]: "    "
- │   │   ├─ keyword.other.component.builtin.name.sd [768..773]: "input"
- │   │   ├─ punctuation.whitespace.required.sd [773..774]: " "
- │   │   ├─ variable.other.constant.attribute.style.sd [774..775]: "#"
- │   │   └─ variable.other.constant.attribute.style.sd [775..780]: "value"
- │   ├─ meta.embedded.block.luau [780..781]: " "
- │   ├─ meta.embedded.block.luau [781..782]
- │   │   └─ keyword.operator.assignment.sd [781..782]: "="
- │   ├─ meta.embedded.block.luau [782..783]: " "
- │   └─ meta.embedded.block.luau [783..815]
+ │   └─ meta.embedded.block.luau [764..815]
+ │       ├─ punctuation.whitespace.sd [764..768]: "    "
+ │       ├─ keyword.other.component.builtin.name.sd [768..773]: "input"
+ │       ├─ punctuation.whitespace.required.sd [773..774]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [774..775]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [775..780]: "value"
+ │       ├─ punctuation.whitespace.extra.sd [780..781]: " "
+ │       ├─ keyword.operator.assignment.sd [781..782]: "="
+ │       ├─ punctuation.whitespace.extra.sd [782..783]: " "
  │       ├─ meta.template.expression.luau [783..786]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [783..784]: "{"
  │       │   ├─ meta.embedded.line.luau [784..785]
@@ -1090,7 +1088,10 @@ text.source.sparkdown [0..2596]
  │       ├─ variable.other.constant.attribute.style.sd [1742..1743]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [1743..1750]: "__label"
  │       ├─ keyword.operator.assignment.sd [1750..1751]: "="
- │       └─ string.unquoted.sd [1751..1756]: "'a{b}"
+ │       ├─ string.unquoted.sd [1751..1753]: "'a"
+ │       ├─ punctuation.definition.template-expression.begin.sd [1753..1754]: "{"
+ │       ├─ entity.name.type.class.view.sd [1754..1755]: "b"
+ │       └─ punctuation.definition.template-expression.end.sd [1755..1756]: "}"
  ├─ Newline [1756..1757]: "\n"
  ├─ meta.layout.luau [1757..1786]
  │   └─ meta.embedded.block.luau [1757..1786]
@@ -1100,7 +1101,10 @@ text.source.sparkdown [0..2596]
  │       ├─ variable.other.constant.attribute.style.sd [1764..1765]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [1765..1770]: "label"
  │       ├─ keyword.operator.assignment.sd [1770..1771]: "="
- │       ├─ string.unquoted.sd [1771..1775]: "a{b}"
+ │       ├─ string.unquoted.sd [1771..1772]: "a"
+ │       ├─ punctuation.definition.template-expression.begin.sd [1772..1773]: "{"
+ │       ├─ entity.name.type.class.view.sd [1773..1774]: "b"
+ │       ├─ punctuation.definition.template-expression.end.sd [1774..1775]: "}"
  │       ├─ punctuation.whitespace.sd [1775..1776]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [1776..1777]: "{"
  │       ├─ punctuation.whitespace.sd [1777..1778]: " "

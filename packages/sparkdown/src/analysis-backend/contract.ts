@@ -22,13 +22,14 @@ export interface AnalysisUndeclaredProperty {
   kind: string;
   type: string;
   path: string[];
+  added?: string[];
   key: string;
   range: AnalysisRange;
 }
 export interface AnalysisDocument { module: string; version: number; source: string }
 export interface AnalysisDefinition { name: string; version: number; source: string }
 export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string; onlyDefinitions?: boolean }
-export interface StoryRead { at: number; expr: AstExpr; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
+export interface StoryRead { at: number; expr: AstExpr; displayed: boolean; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
 export interface ForgottenLocals { at: number; forgotten: readonly AstLocal[] }
 export type StoryStatements = ReadonlyMap<AstStatBlock, readonly (StoryRead | ForgottenLocals)[]>;
 export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; story?: StoryStatements }

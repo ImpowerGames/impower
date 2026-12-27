@@ -140,8 +140,10 @@ describe("the route the preview reports", () => {
       "",
       "scene start",
       "  choose",
-      "    * if key [Show the key.]",
-      "      You show the key.",
+      "    if key then",
+      "      * [Show the key.]",
+      "        You show the key.",
+      "    end",
       "    * [Knock.]",
       "      You knock.",
       "  end",
@@ -149,7 +151,7 @@ describe("the route the preview reports", () => {
       "end",
       "",
     ];
-    expect(executedLinesAt(lines, 10)).toEqual([4, 7, 8, 10]);
+    expect(executedLinesAt(lines, 12)).toEqual([4, 5, 9, 10, 12]);
   }, 120_000);
 
   test("a loop the search leaves part way inside a forced branch is clipped after the passes it ran", () => {

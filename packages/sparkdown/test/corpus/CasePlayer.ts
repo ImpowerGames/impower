@@ -844,7 +844,6 @@ export class CasePlayer {
         return {
           kind: "decision",
           site: this.decision(stop.site),
-          on: stop.on,
           value: stop.value,
           raised: stop.raised.map(this.decision),
         };
