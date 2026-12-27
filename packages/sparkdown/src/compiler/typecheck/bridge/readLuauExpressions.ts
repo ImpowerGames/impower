@@ -178,10 +178,12 @@ export function parseFunctionBody(
   let vararg = false;
   let varargLocation = new Location();
   let varargAnnotation: AstTypePack | undefined;
-  if (!p.is(")")) [vararg, varargLocation, varargAnnotation] = parseBindingList(p, args, true);
   let argLocation: Location | undefined;
-  if (p.is("(", matchParen) && p.is(")")) argLocation = new Location(matchParen.location.begin, p.current().location.end);
-  p.expectMatchAndConsume(")", matchParen, true);
+  p.stoppingRecoveryAt(")", () => {
+    if (!p.is(")")) [vararg, varargLocation, varargAnnotation] = parseBindingList(p, args, true);
+    if (p.is("(", matchParen) && p.is(")")) argLocation = new Location(matchParen.location.begin, p.current().location.end);
+    p.expectMatchAndConsume(")", matchParen, true);
+  });
   const typelist = parseOptionalReturnType(p);
 
   let funLocal: AstLocal | undefined;

@@ -14,6 +14,7 @@ import {
 import {
   ChangeDesc,
   ChangeSet,
+  ChangeSpec,
   EditorState,
   Extension,
   Text,
@@ -117,7 +118,7 @@ export const getValidFor = (triggerCharacters: string[] | undefined) => {
 
 export const getServerCompletionContext = (
   triggerCharacters: string[] | undefined,
-  context: CompletionContext,
+  context: Pick<CompletionContext, "state" | "pos" | "explicit">,
 ): lsp.CompletionContext | null => {
   const line = context.state.doc.lineAt(context.pos);
   let triggerKind: lsp.CompletionTriggerKind =
@@ -186,7 +187,49 @@ export function serverCompletions(
       },
     },
     editorExtension,
+    notificationListeners: {
+      "$/sparkdown/didCheckTypes": (
+        client,
+        { uri }: lsp.TextDocumentIdentifier,
+      ): boolean => {
+        const view = client.workspace.getFile(uri)?.getView();
+        if (view) {
+          askAgain(view);
+        }
+        return true;
+      },
+    },
   };
+}
+
+interface EmptyAnswer {
+  doc: Text;
+  pos: number;
+  askedAgain: boolean;
+}
+
+const emptyAnswers = new WeakMap<EditorView, EmptyAnswer>();
+
+const isAt = ({ doc, pos }: EmptyAnswer, state: EditorState) =>
+  state.doc === doc &&
+  state.selection.main.empty &&
+  state.selection.main.head === pos;
+
+function askAgain(view: EditorView) {
+  const answer = emptyAnswers.get(view);
+  if (!answer || answer.askedAgain) {
+    return;
+  }
+  if (
+    view.hasFocus &&
+    isAt(answer, view.state) &&
+    completionStatus(view.state) === null
+  ) {
+    answer.askedAgain = true;
+    startCompletion(view);
+  } else {
+    emptyAnswers.delete(view);
+  }
 }
 
 function getCompletions(
@@ -220,23 +263,32 @@ export const serverCompletionSource: CompletionSource = (context) => {
   if (!plugin) return null;
   const triggerCharacters =
     plugin.client.serverCapabilities?.completionProvider?.triggerCharacters;
-  const serverContext = getServerCompletionContext(triggerCharacters, context);
+  const { state, pos, view } = context;
+  const earlier = view && emptyAnswers.get(view);
+  const isSecond = !!earlier?.askedAgain && isAt(earlier, state);
+  const explicit = context.explicit && !isSecond;
+  const serverContext = getServerCompletionContext(triggerCharacters, {
+    state,
+    pos,
+    explicit,
+  });
   if (!serverContext) {
     return null;
   }
   const validFor = getValidFor(triggerCharacters);
   const active = context.matchBefore(validFor);
-  const { state, pos } = context;
+  if (view) {
+    emptyAnswers.delete(view);
+  }
   const answered =
-    context.explicit && context.view
-      ? trackExplicitRequest(context.view, pos)
-      : () => {};
+    explicit && view ? trackExplicitRequest(view, pos) : () => {};
   return getCompletions(plugin, pos, serverContext, context).then(
     (result) => {
       answered();
       if (!result) return null;
       const items = Array.isArray(result) ? result : result.items;
       const itemDefaults = Array.isArray(result) ? {} : result.itemDefaults;
+      const isIncomplete = !Array.isArray(result) && result.isIncomplete;
       items.sort((a, b) => {
         if (a.sortText != null && b.sortText != null) {
           const aSortText = a.sortText;
@@ -251,6 +303,10 @@ export const serverCompletionSource: CompletionSource = (context) => {
         return 0;
       });
       if (items.length === 0) {
+        const empty = { doc: state.doc, pos, askedAgain: false };
+        if (isIncomplete && view && !context.explicit && !context.aborted && isAt(empty, view.state)) {
+          emptyAnswers.set(view, empty);
+        }
         return null;
       }
       const ranges = items.map((item) =>
@@ -262,6 +318,7 @@ export const serverCompletionSource: CompletionSource = (context) => {
         serverCompletionOption(item, index, itemDefaults, validFor, plugin, {
           result: range,
           item: ranges[index] ?? range,
+          before: additionalChanges(item, state.doc),
         }),
       );
       const floor = Math.max(
@@ -270,7 +327,9 @@ export const serverCompletionSource: CompletionSource = (context) => {
       );
       const listResult = (end: number): CompletionResult => ({
         from: range.from,
-        validFor: keepsWord(state.sliceDoc(range.from, pos), triggerCharacters),
+        ...(isIncomplete
+          ? {}
+          : { validFor: keepsWord(state.sliceDoc(range.from, pos), triggerCharacters) }),
         options,
         commitCharacters: itemDefaults?.commitCharacters,
         map: (current, changes) =>
@@ -302,7 +361,18 @@ interface OffsetRange {
 interface CompletionRequestRange {
   result: OffsetRange;
   item: OffsetRange;
+  before?: ChangeSpec[];
 }
+
+const additionalChanges = (
+  item: lsp.CompletionItem,
+  doc: Text,
+): ChangeSpec[] | undefined =>
+  item.additionalTextEdits?.map(({ range, newText }) => ({
+    from: convertFromPosition(doc, range.start),
+    to: convertFromPosition(doc, range.end),
+    insert: newText,
+  }));
 
 function keepsRanges(floor: number, end: number, changes: ChangeDesc) {
   let kept = true;
@@ -366,7 +436,8 @@ export function serverCompletionOption(
       command: string;
     };
   } = {
-    label: item.label,
+    label: item.filterText || item.label,
+    ...(item.filterText ? { displayLabel: item.label } : {}),
     detail: item.labelDetails?.description,
     type: item.kind && kindToType[item.kind],
     boost: -index,
@@ -375,7 +446,7 @@ export function serverCompletionOption(
   };
   if (plugin && item.documentation) {
     const html = plugin.docToHTML(item.documentation);
-    option.info = () => renderDocInfo(html);
+    option.info = () => renderDocInfo(html, item.detail);
     registerCompletionDocs(option, () => Promise.resolve(html));
   } else if (plugin && item.data && canResolveCompletions(plugin)) {
     let resolving: Promise<string | null> | undefined;
@@ -389,15 +460,17 @@ export function serverCompletionOption(
       }));
     registerCompletionDocs(option, docs);
     option.info = () => {
-      const elt = renderDocInfo("");
+      const elt = renderDocInfo("", item.detail);
       docs().then((html) => {
         if (html) {
-          elt.innerHTML = html;
+          elt.insertAdjacentHTML("beforeend", html);
           plugin.view.requestMeasure();
         }
       });
       return elt;
     };
+  } else if (item.detail) {
+    option.info = () => renderDocInfo("", item.detail);
   }
   const edit: CompletionEdit = (view, completion, listFrom, listTo) => {
     const from =
@@ -425,7 +498,24 @@ export function serverCompletionOption(
     from: number,
     to: number,
   ) => {
-    edit(view, completion, from, to);
+    if (request?.before) {
+      const spec = recordedEdit(view.state, (recorder) => edit(recorder, completion, from, to));
+      if (spec) {
+        view.dispatch(
+          {
+            changes: spec.changes,
+            selection: spec.selection,
+            effects: spec.effects,
+            scrollIntoView: true,
+            userEvent: "input.complete",
+            annotations: pickedCompletion.of(completion),
+          },
+          { changes: request.before },
+        );
+      }
+    } else {
+      edit(view, completion, from, to);
+    }
     if (item.command?.command === "editor.action.triggerSuggest") {
       startCompletion(view);
     }
@@ -434,12 +524,44 @@ export function serverCompletionOption(
   return option;
 }
 
+type EditedView = Pick<EditorView, "state" | "dispatch">;
+
 type CompletionEdit = (
-  view: Pick<EditorView, "state" | "dispatch">,
+  view: EditedView,
   completion: Completion,
   from: number,
   to: number,
 ) => void;
+
+const recordedEdit = (
+  state: EditorState,
+  edit: (recorder: EditedView) => void,
+): TransactionSpec | undefined => {
+  let recorded: TransactionSpec | undefined;
+  const unapplied = {};
+  const recordingState = new Proxy(state, {
+    get(target, property) {
+      if (property === "update") {
+        return (...specs: TransactionSpec[]) => {
+          recorded ??= specs[0];
+          return unapplied;
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  edit({
+    state: recordingState,
+    dispatch: (...specs: (Transaction | TransactionSpec)[]) => {
+      const spec = specs[0];
+      if (spec !== unapplied && !(spec instanceof Transaction)) {
+        recorded ??= spec;
+      }
+    },
+  } as EditedView);
+  return recorded;
+};
 
 const previewableCompletions = new WeakMap<
   Completion,
@@ -462,39 +584,16 @@ export function completionChanges(
         previewable.validFor,
       )?.from ?? head);
   const to = head;
-  let recorded: TransactionSpec | undefined;
-  const unapplied = {};
-  const recordingState = new Proxy(state, {
-    get(target, property) {
-      if (property === "update") {
-        return (...specs: TransactionSpec[]) => {
-          recorded ??= specs[0];
-          return unapplied;
-        };
-      }
-      const value = Reflect.get(target, property, target);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  previewable.edit(
-    {
-      state: recordingState,
-      dispatch: (...specs: (Transaction | TransactionSpec)[]) => {
-        const spec = specs[0];
-        if (spec !== unapplied && !(spec instanceof Transaction)) {
-          recorded ??= spec;
-        }
-      },
-    } as Pick<EditorView, "state" | "dispatch">,
-    completion,
-    from,
-    to,
-  );
-  const changes = recorded?.changes;
+  const changes = recordedEdit(state, (recorder) => previewable.edit(recorder, completion, from, to))?.changes;
   if (!changes) {
     return null;
   }
-  return changes instanceof ChangeSet ? changes : state.changes(changes);
+  const inserted = changes instanceof ChangeSet ? changes : state.changes(changes);
+  if (!request?.before) {
+    return inserted;
+  }
+  const before = state.changes(request.before);
+  return before.compose(inserted.map(before));
 }
 
 export interface CompletionPreviewEvent {
@@ -582,10 +681,16 @@ function resolveCompletionItem(
     .catch((): null => null);
 }
 
-function renderDocInfo(html: string) {
+function renderDocInfo(html: string, detail?: string) {
   const elt = document.createElement("div");
   elt.className = "cm-lsp-documentation cm-lsp-completion-documentation";
   elt.innerHTML = html;
+  if (detail) {
+    const line = document.createElement("div");
+    line.className = "cm-lsp-completion-type";
+    line.textContent = detail;
+    elt.prepend(line);
+  }
   return elt;
 }
 

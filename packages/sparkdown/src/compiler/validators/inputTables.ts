@@ -94,6 +94,13 @@ export const BUILTIN_ENTRY: InputTable<readonly [type: string, name: string], bo
   input: ([type, name], inputs) => own(own(inputs.builtinContext, type) as object | undefined, name) !== undefined,
 };
 
+export const BUILTIN_VALUE: InputTable<readonly [type: string, name: string], unknown> = {
+  name: "builtinValue",
+  input: ([type, name], inputs) =>
+    own(own((inputs.builtinContext ?? own(inputs.definitions, "builtins")) as object | undefined, type) as object | undefined, name),
+  equal: sameJson,
+};
+
 const NO_VALUES: readonly WrittenValue[] = Object.freeze([]);
 
 export const WRITTEN_VALUES: InputTable<readonly [type: string, name: string], readonly WrittenValue[]> = {
