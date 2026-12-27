@@ -1,5 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import { setStructField } from "../../../program/StructDefinition";
+import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { findChildByName, firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
@@ -8,7 +9,6 @@ import { unescapeString } from "../luau/luauAst";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
-  sparkleClosureAttributeEnd,
   sparkleControlBranches,
   sparkleElementParts,
   sparklePartNodes,
@@ -176,9 +176,11 @@ interface ElementSegment {
   value: SyntaxNode | null;
 }
 
+const CLOSURE_PROP = "LuauSparklePropClosureAttribute";
+
 const SCOPED_ATTRIBUTES = nodeNameSet([
   "LuauSparkleEventClosureAttribute",
-  "LuauSparklePropClosureAttribute",
+  CLOSURE_PROP,
   "LuauSparkleEventParenAttribute",
   "LuauSparklePropParenAttribute",
 ]);
@@ -286,8 +288,7 @@ function evaluateElement(
   );
 }
 
-const CLEAR_PROP_NAMES: ReadonlySet<string> = nodeNameSet(["LuauSparklePropAttribute"]);
-const PROP_NAME_NAMES: ReadonlySet<string> = nodeNameSet(["StyleAttributeName"]);
+const CLEAR_PROP_NAMES: ReadonlySet<string> = nodeNameSet(["LuauSparklePropAttribute", CLOSURE_PROP]);
 const PROP_ASSIGN_NAMES: ReadonlySet<string> = nodeNameSet(["EqualOperator"]);
 const PROP_BOOLEAN_NAMES: ReadonlySet<string> = nodeNameSet(["InlinePropBooleanValue"]);
 
@@ -295,16 +296,16 @@ function holdsClearProp(segments: ElementSegment[], ctx: LowerContext): boolean 
   const found = new Map<number, SyntaxNode>();
   const walk = (n: SyntaxNode) => {
     if (CLEAR_PROP_NAMES.has(n.name)) {
-      const name = firstDescendant(n, PROP_NAME_NAMES);
+      const name = sparkleAttributeName(n);
       if (name && ctx.read(name.from, name.to) === "clear") found.set(n.from, n);
-      return;
+      if (n.name !== CLOSURE_PROP) return;
     }
     if (n.name === "LuauSparkleElementBlock") return;
     for (let c = n.firstChild; c; c = c.nextSibling) walk(c);
   };
   for (const segment of segments) walk(segment.node);
   const last = [...found.values()].sort((a, b) => a.from - b.from).at(-1);
-  if (!last) return false;
+  if (!last || last.name === CLOSURE_PROP) return false;
   if (!firstDescendant(last, PROP_ASSIGN_NAMES)) return true;
   const value = firstDescendant(last, PROP_BOOLEAN_NAMES);
   return !!value && ctx.read(value.from, value.to) === "true";
