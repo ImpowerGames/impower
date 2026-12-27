@@ -14,18 +14,18 @@ const SOURCE = `scene start
 end
 `;
 
-const LEAVING = `screen textbox {
+const LEAVING = `replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -81,7 +81,7 @@ async function harness(): Promise<UIHarness> {
 
 async function playToItsEnd(h: UIHarness, line: number) {
   await h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
-  await flushMicrotasks(10);
+  await flushMicrotasks(100);
   for (let i = 0; i < 200 && h.game.playingBeat; i += 1) {
     h.game.update(tick(50));
     await flushMicrotasks(5);
@@ -93,10 +93,10 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
   test("a click on a line in the stopped preview marks every beat's batch and plain batch it sends", async () => {
     const h = await harness();
     await h.preview(lineOf("SAM: Hello there."));
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     h.reset();
     await h.preview(lineOf("The door opens."));
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     const { numberedMarks, plainMarks } = marks(h);
     expect(numberedMarks.length).toBeGreaterThan(0);
     expect([...numberedMarks, ...plainMarks].every(Boolean)).toBe(true);
@@ -108,7 +108,7 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
     composeBeats(h);
     const line = (text: string) => LEAVING.split("\n").findIndex((l) => l.includes(text));
     await h.preview(line("SAM: Hello there."));
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     h.reset();
     await playToItsEnd(h, line("The door opens."));
     const played = numbered(h).filter((m) => typeof m.params.time === "number");
@@ -120,15 +120,15 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
   test("after a played beat ends on its own, a reconnect and a click on another line mark everything they send", async () => {
     const h = await harness();
     await h.preview(lineOf("SAM: Hello there."));
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     await playToItsEnd(h, lineOf("The door opens."));
     h.reset();
     await h.reconnect();
     composeBeats(h);
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     await h.preview(lineOf("SAM: Back again."));
     h.game.module.ui.sweepReconcile();
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     const { numberedMarks, plainMarks } = marks(h);
     expect(numberedMarks.length + plainMarks.length).toBeGreaterThan(0);
     expect(numberedMarks.every(Boolean)).toBe(true);
@@ -138,14 +138,14 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
   test("after a played beat ends on its own, a reconnect and a Replay beat of another line mark the starting picture it restores", async () => {
     const h = await harness();
     await h.preview(lineOf("SAM: Hello there."));
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     await playToItsEnd(h, lineOf("The door opens."));
     h.reset();
     await h.reconnect();
     composeBeats(h);
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     await h.game.preview(MAIN_URI, lineOf("SAM: Back again."), undefined, undefined, { playId: 2 });
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     const restored = numbered(h).filter((m) => m.params.sweep === true);
     expect(restored.length).toBeGreaterThan(0);
     expect(restored.every((m) => m.params.settled === true)).toBe(true);
@@ -154,21 +154,21 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
   test("a step back while a layout is still leaving marks the batch that retires it", async () => {
     const left = await whileLeaving();
     await left.h.game.rollBack("beat");
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     expectRetiredMarked(left);
   });
 
   test("a reconnect while a layout is still leaving marks the batch that retires it", async () => {
     const left = await whileLeaving();
     await left.h.reconnect();
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     expectRetiredMarked(left);
   });
 
   test("a reset while a layout is still leaving marks the batch that retires it", async () => {
     const left = await whileLeaving();
     left.h.game.reset();
-    await flushMicrotasks(10);
+    await flushMicrotasks(100);
     expectRetiredMarked(left);
   });
 });

@@ -96,7 +96,7 @@ describe("a dialogue beat that plays a voice clip (#2113)", () => {
     ]);
     coordinator.onMessage(pointerDown);
     coordinator.onUpdate(tick());
-    await flushMicrotasks(10);
+    await flushMicrotasks(60);
     expect(sent().map((message) => message.params)).toEqual([
       expect.objectContaining({ character: "mia", spans: beat.speech!.spans, voiced: true }),
       { character: "mia", spans: [], voiced: true, revealed: true },

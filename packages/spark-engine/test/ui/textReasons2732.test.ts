@@ -26,7 +26,11 @@ const EXPECTED_RULES: Record<TextReason, Rule> = {
 };
 
 const REASON_SOURCE = `
-layout textbox {
+define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+replace layout textbox {
   textbox {
     note #clear { text }
     other { text "Label" }
@@ -173,21 +177,21 @@ const KINDS: Kind[] = [
   {
     kind: "an exact name",
     element: "action",
-    layout: (c) => `layout textbox {\n  textbox { action${c} { text } }\n}\n`,
+    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { action${c} { text } }\n}\n`,
     names: ["action"],
     slot: "action",
   },
   {
     kind: "an alias",
     element: "dialogue.action",
-    layout: (c) => `layout textbox {\n  textbox { dialogue.action${c} { text } }\n}\n`,
+    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { dialogue.action${c} { text } }\n}\n`,
     names: ["action", "dialogue"],
     slot: "dialogue action",
   },
   {
     kind: "a multi-name slot",
     element: "title.action",
-    layout: (c) => `layout textbox {\n  textbox { title.action${c} { text } }\n}\n`,
+    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { title.action${c} { text } }\n}\n`,
     names: ["title action", "action"],
     slot: "title action",
   },
@@ -195,7 +199,7 @@ const KINDS: Kind[] = [
     kind: "an element inside a stream",
     element: "dialogue",
     layout: (c) =>
-      `layout textbox {\n  textbox { dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.dialogue.bubble${c} { text } }\n}\n`,
+      `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.dialogue.bubble${c} { text } }\n}\n`,
     names: ["dialogue"],
     slot: "dialogue",
     stream: true,

@@ -220,14 +220,14 @@ describe("web player image_slice support (#3734)", () => {
   });
 
   test("morphed SVG slices pose frames and re-slices when box size or --image-slice changes", async () => {
-    const source = `screen textbox {
+    const source = `replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

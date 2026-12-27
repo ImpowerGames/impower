@@ -12,17 +12,17 @@ define image.landscape {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     picture${options.clear ? " #clear" : ""} { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
@@ -82,16 +82,16 @@ define image.other {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
@@ -116,17 +116,17 @@ const ASSETS = `define image.landscape {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 `;
 
 const MAIN_HOLDER = `${ASSETS}
-screen textbox {
-  frame { slot }
+replace layout textbox {
+  frame { slot { dialogue | action | title | heading | transitional | exchange } }
 }
 
 layout main {
@@ -140,10 +140,10 @@ define style.picture {
 `;
 
 const CLEARED_HOLDER = `${ASSETS}
-screen textbox {
+replace layout textbox {
   frame {
     picture #clear { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
@@ -167,20 +167,20 @@ define image.other {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 `;
 
 const SHARED_TRAVEL = `${TWO_IMAGES}
-screen textbox {
+replace layout textbox {
   frame {
     picture #clear { image }
     picture { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
@@ -194,8 +194,8 @@ end
 `;
 
 const PERSISTENT_TRAVEL = `${TWO_IMAGES}
-screen textbox {
-  frame { slot }
+replace layout textbox {
+  frame { slot { dialogue | action | title | heading | transitional | exchange } }
 }
 
 layout main {

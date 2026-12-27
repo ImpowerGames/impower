@@ -3,7 +3,7 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const script = (element: string) => `define config.ui {
-  layouts_initial = { "textbox", "hud" }
+  layouts_initial = { "hud" }
 }
 
 layout hud {

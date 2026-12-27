@@ -157,13 +157,13 @@ describe("the engine records each open layout by its path (I-3863)", () => {
     const restored = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, loadCheckpoint: checkpoint });
     await restored.ready;
     expect(stored(restored)).toEqual(list);
-    expect(mounted(restored)).toEqual(["main", ...list.map(({ path }: OpenLayout) => path.at(-1))].sort());
+    expect(mounted(restored)).toEqual(["main", ...list.flatMap(({ path }: OpenLayout) => (path[0] === "textbox" ? path : path.slice(-1)))].sort());
   });
 });
 
 describe("a save that lists its open layouts by name (I-3863)", () => {
   const STORY = `define config.ui {
-  layouts_initial = { "textbox", "hud" }
+  layouts_initial = { "hud" }
 }
 
 ${INTERFACE}
@@ -185,9 +185,9 @@ end
 
   const WITH_BOX = [...STORY_OPENED, { name: "action", screen: "textbox", auto: true }];
 
-  const byName = (data: string, layout: object[]): string => {
+  const byName = (data: string, layout: object[], screensClosed?: string[]): string => {
     const save = JSON.parse(data);
-    save.modules.ui.layout = layout;
+    Object.assign(save.modules.ui, { layout, ...(screensClosed ? { screensClosed } : {}) });
     return JSON.stringify(save);
   };
 
@@ -203,23 +203,20 @@ end
     const { h, logged } = await start(STORY, byName(data, WITH_BOX));
     expect(shown(h)).toBe("Three.");
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
-    expect(mounted(h)).toEqual(["action", "hud", "main"]);
+    expect(mounted(h)).toEqual(["action", "hud", "main", "textbox"]);
     await playTo(h, "Six.");
-    expect(stored(h)).toEqual([{ path: ["hud"] }, { path: ["menu", "settings"] }]);
+    expect(stored(h)).toEqual([{ path: ["hud"] }, BOX, { path: ["menu", "settings"] }]);
     expect(logged).toEqual([]);
   });
 
   test("loads with the text box open again when the story had closed it", async () => {
     const data = await savedAt("Five.");
-    expect(JSON.parse(data).modules.ui).toMatchObject({
-      screensClosed: ["textbox"],
-      layout: [{ path: ["menu", "pause"] }, { path: ["log"] }],
-    });
-    const { h, logged } = await start(STORY, byName(data, STORY_OPENED));
+    expect(JSON.parse(data).modules.ui.layout).toEqual([{ path: ["menu", "pause"] }, { path: ["log"] }, BOX]);
+    const { h, logged } = await start(STORY, byName(data, STORY_OPENED, ["textbox"]));
     expect(shown(h)).toBe("Five.");
     expect(h.game.module.ui.state.screensClosed).toBeUndefined();
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
-    expect(mounted(h)).toEqual(["action", "hud", "main"]);
+    expect(mounted(h)).toEqual(["action", "hud", "main", "textbox"]);
     expect(logged).toEqual([]);
   });
 
@@ -263,7 +260,7 @@ end
       { path: ["textbox", "dialogue"], auto: true },
       { path: ["choices"], auto: true },
     ]);
-    expect(mounted(h)).toEqual(["choices", "dialogue", "main"]);
+    expect(mounted(h)).toEqual(["choices", "dialogue", "main", "textbox"]);
     expect(drawnElements(h)("dialogue")).toEqual(["Stay or go?"]);
     expect(drawnElements(h)("dialogue")).toEqual(drawnElements(played)("dialogue"));
     expect(drawnElements(h)("choice")).toEqual(drawnElements(played)("choice"));
@@ -281,7 +278,7 @@ end
       list.map(({ path, auto }) => ({
         name: path.at(-1),
         ...(path.length > 1 ? { screen: path[0] } : {}),
-        ...(auto ? { auto } : {}),
+        ...(auto || path[0] === "textbox" ? { auto: true } : {}),
       })),
     );
   };
@@ -329,47 +326,43 @@ end
   const QUESTION_BOX = { path: ["textbox", "dialogue"], auto: true };
   const CHOICES = { path: ["choices"], auto: true };
 
-  test.each<[string, string, StartingDisplayMode | undefined, unknown[], string[] | undefined, string[]]>([
+  test.each<[string, string, StartingDisplayMode | undefined, unknown[], string[]]>([
     [
       "in a story that opens the text box itself",
       menuAfter(`"hud"`, "  [[open textbox]] MARA: Stay or go?\n"),
       undefined,
       [HUD, QUESTION_BOX, CHOICES],
-      undefined,
       ["Stayed."],
     ],
     [
       "in a story that opens the text box itself and has shown no line in it",
       menuAfter("", "  [[open hud]]\n  [[open textbox]]\n"),
       undefined,
-      [CHOICES],
-      undefined,
+      [QUESTION_BOX, CHOICES],
       ["Stayed."],
     ],
     [
-      "in a story that starts without the text box and has not opened it",
+      "in a story that has shown no line yet",
       menuAfter(`"hud"`, ""),
       undefined,
       [HUD, CHOICES],
-      ["textbox"],
-      [],
+      ["Stayed."],
     ],
     [
       "in the text stream",
       menuAfter(`"textbox", "hud"`, "  MARA: Stay or go?\n"),
       "textstream",
       [{ path: ["textstream"] }, HUD],
-      ["textbox"],
       ["Stay or go?", "Stay.", "Stayed."],
     ],
-  ])("loads at a choice %s", async (_, source, mode, list, closed, afterPick) => {
+  ])("loads at a choice %s", async (_, source, mode, list, afterPick) => {
     const { h: played } = await start(source, undefined, mode);
     await playToMenu(played);
     const data = played.game.saveHere()!.data;
     const { h: fresh } = await start(source, data, mode);
     const { h, logged } = await start(source, inOldShape(data), mode);
     expect(stored(h)).toEqual(list);
-    expect(h.game.module.ui.state.screensClosed).toEqual(closed);
+    expect(h.game.module.ui.state.screensClosed).toBeUndefined();
     expect(onScreen(h)).toEqual(onScreen(fresh));
     await pickFirst(fresh);
     await pickFirst(h);
@@ -378,7 +371,7 @@ end
     expect(logged).toEqual([]);
   });
 
-  test("loads with the story's text box open when the list names no layout the engine had opened", async () => {
+  test("loads and shows the next line when the list names no layout the engine had opened", async () => {
     const source = menuAfter("", "  [[open hud]]\n  [[open textbox]]\n");
     const { h: played } = await start(source);
     await playToMenu(played);
@@ -402,10 +395,10 @@ end
     });
     await h.ready;
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
-    expect(mounted(h)).toEqual(["action", "hud", "main"]);
+    expect(mounted(h)).toEqual(["action", "hud", "main", "textbox"]);
     await h.game.preview(MAIN_URI, line);
     await flushMicrotasks(30);
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
-    expect(mounted(h)).toEqual(["action", "hud", "main"]);
+    expect(mounted(h)).toEqual(["action", "hud", "main", "textbox"]);
   });
 });

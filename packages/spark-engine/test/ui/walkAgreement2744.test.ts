@@ -269,7 +269,7 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
   test.each(CASES)("$name", async ({ source, shownIn, entries }) => {
     const h = await play(source, false);
     const sparkle = h.game.program?.sparkle;
-    const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
+    const holds = ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive" });
     const limits = variantLayouts(sparkle, "dialogue", "receive").includes("phone");
     const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, sparkle?.components ? { components: sparkle.components } : {}) >= 0);
     const casts = layoutCasts(sparkle, "phone").length > 0;
@@ -293,7 +293,7 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
 
   test.each(CASES)("$name, in a layout the author opened", async ({ source, shownIn, entries }) => {
     const h = await play(source, true);
-    const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
+    const holds = ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive" });
     const opened = mounted(h);
     expect(opened).toContain("phone");
     expect(holds).toBe(shownIn === "phone");
