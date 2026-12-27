@@ -128,6 +128,9 @@ try {
   write("packages/sparkdown/test/sample.sd", "// test prose\n");
   write("packages/sparkdown/tests/sample.sd", "// tests prose\n");
   write("packages/sparkdown/fixtures/sample.sd", "// fixtures prose\n");
+  write("crates/a/src/prose.rs", "//! The module.\n\n// adds one to its argument\npub fn a() {}\n\n/* a block comment */\n// SAFETY: the pointer is valid.\npub fn b() {}\n");
+  write("crates/a/src/clean.rs", "//! The module.\n\n/// Reads the first byte that the pointer names.\npub fn a(p: *const u8) -> u8 {\n    // SAFETY: the caller keeps\n    // the pointer valid.\n    unsafe { *p }\n}\n");
+  write("crates/a/src/clean-copy.rs", "/// Reads the first byte that the pointer names.\npub fn b() {}\n");
   const head = commit("head");
   const caretNotation = (patch) => patch.replace(/\\u00([01][0-9a-f])/gi, (_, hex) => `\\^${String.fromCharCode(parseInt(hex, 16) + 64)}`);
 
@@ -157,6 +160,7 @@ try {
     record(base, "packages/sparkdown/test/sample.sd", "added"),
     record(base, "packages/sparkdown/tests/sample.sd", "added"),
     record(base, "packages/sparkdown/fixtures/sample.sd", "added"),
+    ...["prose", "clean", "clean-copy"].map((name) => record(base, `crates/a/src/${name}.rs`, "added")),
   ];
   const result = checkComments({ root: checkout, records, mergeBase: base });
   const at = (file) => result.findings.filter((f) => f.file === file);
@@ -191,6 +195,9 @@ try {
   for (const exemptSd of ["corpus/sample.sd", "packages/sparkdown/docs/sample.sd", "packages/sparkdown/test/sample.sd", "packages/sparkdown/tests/sample.sd", "packages/sparkdown/fixtures/sample.sd"]) {
     assert.deepEqual(at(exemptSd), [], `${exemptSd} is exempt from the comment check`);
   }
+  assert.deepEqual(at("crates/a/src/prose.rs").map((f) => f.line), [3, 6, 7], "Rust prose, block comments and a safety note before no unsafe block are findings");
+  assert.deepEqual(at("crates/a/src/clean.rs"), [], "Rust doc comments and a safety note before its unsafe block pass");
+  assert.deepEqual(at("crates/a/src/clean-copy.rs"), [], "a doc comment that another file also holds is no duplicate finding");
 
   const workflow = fs.readFileSync(path.join(root, ".github/workflows/comment-check.yml"), "utf8");
   assert.match(workflow, /compare\/\$BASE_SHA\.\.\.\$HEAD_SHA" --jq '\.merge_base_commit\.sha'/, "the workflow takes the merge base the files endpoint diffs against");
@@ -200,7 +207,7 @@ try {
   assert.doesNotMatch(workflow, /changed-paths/, "no second list of code file types routes the check");
 
   const file = (filename, status = "modified") => ({ filename, status });
-  for (const name of ["src/theme.CSS", "src/a.TS", "scripts/run.Sh", "src/page.Html", "config.YML", "packages/sparkdown/src/builtins.sd"]) assert.equal(needsCheck([file(name)]), true, `${name} is a code file whatever its extension's case`);
+  for (const name of ["src/theme.CSS", "src/a.TS", "scripts/run.Sh", "src/page.Html", "config.YML", "crates/a/src/lib.rs", "packages/sparkdown/src/builtins.sd"]) assert.equal(needsCheck([file(name)]), true, `${name} is a code file whatever its extension's case`);
   assert.equal(needsCheck([file("README.md"), file("docs/a.sd"), file("corpus/a.sd"), file("packages/sparkdown/docs/a.sd"), file("packages/sparkdown/test/a.sd"), file("packages/sparkdown/tests/a.sd"), file("packages/sparkdown/fixtures/a.sd")]), false, "a pull request that changes only non-code or exempt .sd files skips the check");
   assert.equal(needsCheck([file("packages/sparkdown/src/inkjs/Story.ts"), file("impower-app/src/a.tsx")]), false, "a pull request confined to exempt paths skips the check");
   assert.equal(needsCheck([file("src/a.ts", "removed")]), false, "a pull request that only deletes code adds no comment");

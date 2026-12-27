@@ -1678,6 +1678,11 @@ export class MorphPlayback {
     return { ...head, offset };
   }
 
+  changeLeft(occurrence: Occurrence): number {
+    const elapsed = occurrence.unpainted ? 0 : this.time - occurrence.start;
+    return occurrence.timeline.firstEnd - (occurrence.resume?.skip ?? 0) - elapsed;
+  }
+
   others(layer: MorphLayer): MorphLayer[] {
     return [...this.layers].filter((other) => other !== layer).reverse();
   }
@@ -2893,13 +2898,21 @@ export class MorphLayer {
   }
 
   changing(): boolean {
-    if (this.frozen || this.disposed) return false;
-    return this.images.some((image) =>
-      image.plays.some(({ play, started, occurrence }) => {
-        if (!started || !occurrence || occurrence.preempted || play.timing.trigger !== "change") return false;
-        if (occurrence.unpainted) return true;
+    return this.changes().length > 0;
+  }
+
+  changeLeft(): number {
+    if (!this.playback.animating) return 0;
+    return 1000 * Math.max(0, ...this.changes().map((occurrence) => this.playback.changeLeft(occurrence)));
+  }
+
+  protected changes(): Occurrence[] {
+    if (this.frozen || this.disposed) return [];
+    return this.images.flatMap((image) =>
+      image.plays.flatMap(({ play, started, occurrence }) => {
+        if (!started || !occurrence || occurrence.preempted || play.timing.trigger !== "change") return [];
         const head = this.playback.playhead(occurrence);
-        return head.phase === "waiting" || (head.phase === "playing" && head.play === 0);
+        return occurrence.unpainted || head.phase === "waiting" || (head.phase === "playing" && head.play === 0) ? [occurrence] : [];
       }),
     );
   }

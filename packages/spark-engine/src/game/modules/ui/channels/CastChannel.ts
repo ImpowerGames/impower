@@ -2,7 +2,6 @@ import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
-import type { BeatMotions } from "../compose/BeatMotions";
 import type { BeatWait } from "../compose/Composition";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
 import type { PicturePlace } from "../media/pictureChanges";
@@ -23,7 +22,6 @@ export interface CastParts {
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren" | "removeGroup">;
   readonly timeline: Pick<PresenceTimeline, "arrive" | "moving" | "styled">;
-  readonly motions: Pick<BeatMotions, "wordsTime">;
   readonly clears: Pick<LiveClears, "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
@@ -309,7 +307,7 @@ export class CastChannel {
     time?: number,
     holds?: ImageInstruction[] | null,
   ): void {
-    const { tree, clears, styleImages, image, text, motions } = this._parts;
+    const { tree, clears, styleImages, image, text } = this._parts;
     const elements = tree
       .entryTargets(collectNodes(view.group), write.target, "all")
       .filter(
@@ -343,7 +341,7 @@ export class CastChannel {
       elements,
       write.text ?? null,
       instant,
-      motions.wordsTime(time, write.target),
+      time,
       instant ? 0 : (write.shown ?? 0),
     );
   }

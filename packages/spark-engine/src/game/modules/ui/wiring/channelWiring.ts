@@ -184,7 +184,6 @@ export const wireCasts = ({ game, context, simulating }: UIHost, ui: UICollabora
       tree: ui.elementTree,
       reconciler: ui.reconciler,
       timeline: ui.timeline,
-      motions: ui.motions,
       clears: ui.clears,
       styleImages: ui.styleImages,
       image: ui.image,

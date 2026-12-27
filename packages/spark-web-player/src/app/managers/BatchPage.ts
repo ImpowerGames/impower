@@ -69,6 +69,8 @@ export const findTargets = (root: Element, target: string): HTMLElement[] => {
   return matches;
 };
 
+const isElement = (node: Node): node is Element => node.nodeType === node.ELEMENT_NODE;
+
 const reshapes = (op: IMessage): boolean => {
   const msg = op as RequestMessage;
   if (UpdateElementMessage.type.isRequest(msg)) {
@@ -110,12 +112,19 @@ export class BatchPage {
     protected host: BatchPageHost,
     protected inert: () => Document,
     protected styled = false,
+    protected lettered = false,
   ) {
     this.reconciling = host.passBegun;
   }
 
   protected doc(): Document {
     return this.styled ? this.host.overlay.ownerDocument : this.inert();
+  }
+
+  protected writeContent(el: HTMLElement, { content, breakpoints }: Pick<CreateElementParams, "content" | "breakpoints">): void {
+    if (content && (this.lettered || el.tagName === "STYLE")) {
+      this.host.writeContent?.(el, content, breakpoints);
+    }
   }
 
   apply(op: IMessage): void {
@@ -260,8 +269,12 @@ export class BatchPage {
         el.__sdAttrs = [...attrs];
       }
       originals?.set(from, el);
-      for (const child of Array.from(from.children)) {
-        if (this.styled && (child.tagName === "STYLE" || child.tagName === "SCRIPT")) {
+      for (const child of Array.from(this.lettered ? from.childNodes : from.children)) {
+        if (child.nodeType === child.TEXT_NODE) {
+          el.append(child.cloneNode());
+          continue;
+        }
+        if (!isElement(child) || (this.styled && (child.tagName === "STYLE" || child.tagName === "SCRIPT"))) {
           continue;
         }
         el.appendChild(make(child));
@@ -367,9 +380,7 @@ export class BatchPage {
         el.className = params.name || "";
         const written = params.attributes ? Object.keys(params.attributes) : [];
         if (this.styled) {
-          if (rawType === "style" && params.content) {
-            this.host.writeContent?.(el, params.content, params.breakpoints);
-          }
+          this.writeContent(el, params);
           el.style.cssText = "";
           if (params.style) {
             this.host.updateStyle?.(el, params.style);
@@ -440,9 +451,7 @@ export class BatchPage {
         return;
       }
       if (this.styled) {
-        if (msg.params.content !== undefined && el.tagName === "STYLE") {
-          this.host.writeContent?.(el, msg.params.content, msg.params.breakpoints);
-        }
+        this.writeContent(el, msg.params);
         if (msg.params.attributes !== undefined) {
           if (msg.params.attributes) {
             this.host.applyAttributes?.(el, safeStyledAttrs(msg.params.attributes));

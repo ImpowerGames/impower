@@ -160,7 +160,7 @@ describe("a box remounted with its line (#2787)", () => {
   });
 });
 
-describe("a box remounted after its line waited for an arrival (#2787)", () => {
+describe("a box remounted after its line waited for its box (#2787)", () => {
   test("is rewritten with the start time the beat wait chose", async () => {
     const h = createHarness(
       `store expanded = true
@@ -171,8 +171,7 @@ end
 
 define style.dialogue {
   opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
+  transition = "layout 280ms"
 }
 
 layout main {
@@ -188,7 +187,7 @@ layout main {
 }
 `,
       0,
-      { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing },
+      { reactive: true, autoOpenAll: false, holdWords: true, beforeConnect: playing },
     );
     await h.ready;
     let now = 0;
@@ -196,9 +195,9 @@ layout main {
     await play(h, {
       text: { dialogue: [..."slow typing"].map((text, i) => ({ text, after: i * 0.05 })) },
     });
-    expect(h.heldPresence().length).toBeGreaterThan(0);
+    expect(h.heldWords()).toHaveLength(1);
     now = 400;
-    h.releasePresence();
+    h.releaseWords({ resize: 400 });
     await flushMicrotasks(80);
     const typed = () =>
       wire(h.messages).filter(
@@ -208,13 +207,13 @@ layout main {
           !m.params.instant &&
           !m.params.held,
       );
-    const first = typed().at(-1);
-    expect(first?.params.time).toBeGreaterThanOrEqual(400);
+    const [first] = h.startedTexts("dialogue");
+    expect(first?.at).toBeGreaterThanOrEqual(400);
     h.reset();
     callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(40);
     const again = typed().at(-1);
-    expect(again?.params.time).toBe(first.params.time);
+    expect(again?.params.time).toBe(first!.at);
   });
 });

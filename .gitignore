@@ -34,3 +34,5 @@
 
 # Packed programs of the VM corpus, written by packages/sparkdown/scripts/packCorpus.mjs.
 /corpus/build/
+
+/target/
