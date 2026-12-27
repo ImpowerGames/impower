@@ -65,19 +65,23 @@ describe("the two declaration rules", () => {
 });
 
 describe("the narrative assignment rules", () => {
-  test("a narrative name assignment is the Luau one but for its operation, its end at a later line's first token and its stop before an `&`", () => {
+  test("a narrative name assignment is the Luau one but for its operation, its end at a later line's first token, its stop before an `&` and the line break a bare target carries", () => {
     const luau = repository["LuauVariableAssignment"]!;
     const narrative = repository["LuauSparkdownVariableAssignment"]!;
     expect(narrative.begin).toBe(luau.begin);
     expect(narrative.beginCaptures).toEqual(luau.beginCaptures);
+    expect(luau.patterns![0]).toEqual({ include: "#LuauTargetLineBreak" });
     expect(
-      luau.patterns!.map((p) => p.include === "#LuauAssignmentOperation" ? { include: "#LuauSparkdownAssignmentOperation" } : bounded(p)),
+      luau.patterns!.slice(1).map((p) => p.include === "#LuauAssignmentOperation" ? { include: "#LuauSparkdownAssignmentOperation" } : bounded(p)),
     ).toEqual(narrative.patterns);
     expect(narrative.end!).toContain(NARRATIVE_CLOSERS);
     const narrativeEnd = withoutDivertStop(narrative.end!).replace(NARRATIVE_CLOSERS, CLOSERS);
     const afterComment = narrativeEnd.lastIndexOf("|(?<=\\]=*\\])");
     expect(afterComment).toBeGreaterThan(0);
-    expect(luau.end!.startsWith(`${narrativeEnd.slice(0, afterComment)}|(?<=^`)).toBe(true);
+    const lineEnd = "|(?!\\G)$";
+    expect(luau.end!).toContain(lineEnd);
+    const luauEnd = luau.end!.replace(lineEnd, "").replace("(?=^|(?:", "(?=^|$|(?:");
+    expect(luauEnd.startsWith(`${narrativeEnd.slice(0, afterComment)}|(?<=^`)).toBe(true);
   });
 
   test("a narrative assignment operation is the Luau one without the line break and its ends, with an end at every line's start where the Luau one reads on at an operator, and with a stop before an `&`", () => {

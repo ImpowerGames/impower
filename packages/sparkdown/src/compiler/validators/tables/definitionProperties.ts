@@ -1,4 +1,4 @@
-import { closeMatch, closeMatches } from "../../diagnostics/messageFormatting";
+import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
@@ -535,6 +535,11 @@ export const knownDefinitionProperties = (
   path: readonly string[] = [],
   amends = false,
 ): KnownDefinitionProperties => read.get(KNOWN_PROPERTIES, [amends, type, name, ...itemPath(type, path)]);
+
+export const readableProperties = (read: ProjectReadView, type: string, name: string, path: readonly string[]): KnownDefinitionProperties =>
+  isFileAssetType(type)
+    ? knownAt(path.reduce<readonly Layer[]>(stepInto, readableLayers(read, type, name)), type, path)
+    : knownDefinitionProperties(read, type, name, path, true);
 
 export const definedValue = (
   read: ProjectReadView,

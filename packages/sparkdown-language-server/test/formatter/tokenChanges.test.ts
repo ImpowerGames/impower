@@ -31,6 +31,17 @@ test("re-indenting a comment's later lines is no token change", () => {
   expect(tokenChange(fn("  local x = 1 --[[a\nb]]"), fn("  local x = 1 --[[a\n  b]]"))).toBeUndefined();
 });
 
+test.each(["  local x --[[a\nb]]", "  local x\n  --[[a\nb]]", "  --[[a\nb]]"])(
+  "a space between %j and the code after it is no token change",
+  (comment) => {
+    const glued = fn(`${comment}s = 1`);
+    expect(tokenChange(glued, fn(`${comment} s = 1`))).toBeUndefined();
+    expect(tokenChange(glued, fn(`${comment.replace("b]]", "c]]")} s = 1`))).toMatch(/changed/);
+    expect(tokenChange(glued, fn(`${comment} t = 1`))).toMatch(/changed/);
+    expect(tokenChange(glued, fn(`${comment}] s = 1`))).toMatch(/changed/);
+  },
+);
+
 test("text joined onto a line comment is a token change", () => {
   expect(tokenChange(fn("  if s -- note\n  then\n  end"), fn("  if s -- note then\n  end"))).toMatch(
     /changed/,
