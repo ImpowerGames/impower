@@ -50,7 +50,7 @@ export const stringPartNodeAt = (tree: Tree, offset: number): StringPartAt | und
   return enclosing && { part: CODE_IN_STRING_NODES.has(enclosing.name) ? "code" : "text", node: enclosing };
 };
 
-export interface QuotedText {
+interface QuotedText {
   open: string;
   from: number;
   to: number;

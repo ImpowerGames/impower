@@ -227,7 +227,7 @@ const isUnportedLibrary = (entries: TypedCompletion[]) =>
   entries.length >= FEWEST_LIBRARY_MEMBERS &&
   entries.every(({ kind, type }) => kind === "property" && type !== null && TYPE_WITHOUT_VALUES.test(type));
 
-export const withTypedCompletions = (
+const withTypedCompletions = (
   items: CompletionItem[] | null | undefined,
   answer: CompletionsAt,
   site: TypedCompletionSite,
