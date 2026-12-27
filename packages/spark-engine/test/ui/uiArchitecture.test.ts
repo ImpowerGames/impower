@@ -151,7 +151,11 @@ describe("docs/engine/ui-architecture.md", () => {
   });
 
   test("names no file that is gone", () => {
-    const paths = new Set([...DOC.matchAll(/packages\/[A-Za-z0-9_/-]+\.ts\b/g)].map((match) => match[0]));
+    const paths = new Set(
+      [...DOC.matchAll(/\b(?:docs|packages|scripts|test)\/[\w./-]+\.(?:ts|mjs|json|md)\b/g)].map((match) => match[0]),
+    );
+    expect(paths).toContain("packages/spark-engine/test/ui/uiArchitecture.test.ts");
+    expect(paths).toContain("test/eslint.config.test.mjs");
     expect([...paths].filter((path) => !existsSync(join(REPO_ROOT, path)))).toEqual([]);
   });
 

@@ -46,6 +46,14 @@ describe("ClosedLayouts", () => {
     ]);
   });
 
+  test("forgets the style pictures a script named for a target of a closed layout, whole and by number", () => {
+    const { closed, did } = closedLayoutsOf({
+      styleImageNames: { portrait: { holds: { "*": [], "2": [] } }, title: { holds: { "*": [] } } } as never,
+    });
+    closed.forget([[close("phone"), close("note")]], false);
+    expect(did).toEqual([["pictures", ["portrait#2", "portrait", "title"], []]]);
+  });
+
   test("empties the elements of a layout that opens beside one that keeps the content", () => {
     const { closed, did, catalog, showings } = closedLayoutsOf({
       text: { title: words("Mia") },
