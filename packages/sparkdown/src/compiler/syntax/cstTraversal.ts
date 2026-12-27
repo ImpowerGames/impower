@@ -260,7 +260,7 @@ export const statementHolding = (node: SyntaxNode): SyntaxNode | null => {
   return isStatement(at) ? at : null;
 };
 
-const treeOf = (node: SyntaxNode): Tree => {
+export const treeOf = (node: SyntaxNode): Tree => {
   let root = node;
   while (root.parent) root = root.parent;
   return root.tree!;
