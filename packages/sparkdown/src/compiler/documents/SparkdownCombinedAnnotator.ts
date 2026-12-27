@@ -328,9 +328,9 @@ export class SparkdownCombinedAnnotator {
   ): void {
     let changedFrom = editStart;
     let changedTo = headersTo;
-    for (const island of this.current.validations.changedCutIslands()) {
-      changedFrom = Math.min(changedFrom, island.from);
-      if (changedTo != null) changedTo = Math.max(changedTo, island.to);
+    for (const span of this.current.validations.changedElsewhere()) {
+      changedFrom = Math.min(changedFrom, span.from);
+      if (changedTo != null) changedTo = Math.max(changedTo, span.to);
     }
     const wide = this.validationWindow(tree, text, changedFrom, changedTo);
     if (wide.from < editStart || (windowTo != null && (wide.to == null || wide.to > windowTo))) {
