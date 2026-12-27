@@ -401,4 +401,32 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     );
     expect(marked).toEqual([false, true, false]);
   });
+
+  it.each([
+    [
+      "a brace typed in a call above it",
+      "}",
+      "function f0(a, b)\n  print(a<HERE>,\n  )\n  t = { a = 1, 2,\n    b = }\n  t = { a = 1, 2,\n    b = \"\n  end",
+    ],
+    [
+      "a quote typed in a call above it",
+      '"',
+      "function f1(a, b)\n  t = { a = 1, 2,\n    b = }\n  p<HERE>rint(a,\n  )\n  Hi, Bob\n  Another line\n  local then= 'open",
+    ],
+    [
+      "a plus sign typed in a loop below it",
+      " +",
+      "store trust = 0\nfunction f0(a, b)\n  local q = 'open\n  repeat\n    a()\n  until\n  repeat\n    a(\")\n  until\n  local s = `hi {a\n  }`\n <HERE> repeat\n  until",
+    ],
+  ])("a string left open in a function, with %s (I-4374)", (_, insert, source) => {
+    const registry = openRegistry(source.replace("<HERE>", ""));
+    expect(validations(registry).join("|")).toContain("Malformed string");
+    const at = position(source, source.indexOf("<HERE>"));
+    registry.update({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ range: { start: at, end: at }, text: insert }],
+    });
+    const fresh = validations(openRegistry(source.replace("<HERE>", insert)));
+    expect(validations(registry)).toEqual(fresh);
+  });
 });
