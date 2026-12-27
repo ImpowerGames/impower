@@ -3,7 +3,7 @@ import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { ALTERNATOR_CANDIDATES, armLevelsUnder, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
-import { endKeywordOf, flowBlockHolding } from "@impower/sparkdown/src/compiler/syntax";
+import { endKeywordOf, flowBlockHolding, flowBlocksAround } from "@impower/sparkdown/src/compiler/syntax";
 import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
 import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
 import { isStatement, nodeAfter, nodeBefore, nodesBeside, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
@@ -26,7 +26,6 @@ import {
   type TextEdit,
 } from "vscode-languageserver";
 import { type Range } from "vscode-languageserver-textdocument";
-import { flowBlocksAround } from "../syntax/flowBlocksAround";
 
 const WHITESPACE_REGEX = /[\t ]*/;
 const INDENT_REGEX: RegExp = /^[ \t]*/;

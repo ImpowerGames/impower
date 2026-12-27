@@ -23,6 +23,7 @@ import {
   propertyOwner,
   suggestedProperty,
   takesNewKeys,
+  type WrittenSignatures,
   type WrittenTypes,
 } from "../tables/definitionProperties";
 import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
@@ -41,7 +42,7 @@ export function programDefinitions(
   program: SparkProgram,
   inputs: LiveInputs,
   assignedGlobals: readonly string[],
-  written: WrittenTypes,
+  written: WrittenTypes & WrittenSignatures,
   storeValue: (name: string) => StoreValue | undefined,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);

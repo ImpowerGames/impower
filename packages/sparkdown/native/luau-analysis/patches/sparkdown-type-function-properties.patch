@@ -1,9 +1,9 @@
 Sparkdown's own change to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98. It is
 not in any Luau release.
-The table of a define's kind holds two properties that only this backend reads,
-kMakeName and kValueName in unit-ast.cpp. A type function is given a copy of the
-table; this leaves the two properties out of the copy, so a script's type
-function meets only the names a script can write.
+The table of a define's kind holds three properties that only this backend
+reads, kMakeName, kValueName and kNewName in unit-ast.cpp. A type function is
+given a copy of the table; this leaves the three properties out of the copy, so
+a script's type function meets only the names a script can write.
 
 Luau is distributed under the MIT License, in LICENSE.txt beside the built
 artifact. When the pinned commit moves, carry this change over to it.
@@ -15,7 +15,7 @@ diff --git a/Analysis/src/TypeFunctionRuntimeBuilder.cpp b/Analysis/src/TypeFunc
      {
          for (const auto& [k, p] : t1->props)
          {
-+            if (k == "\x01" "make" || k == "\x01" "value")
++            if (k == "\x01" "make" || k == "\x01" "value" || k == "\x01" "new")
 +                continue;
 +
              std::optional<TypeFunctionTypeId> readTy = std::nullopt;

@@ -19,6 +19,8 @@ const char* const kStringValueName = "\x01" "string";
 const char* const kStoryTextValueName = "\x01" "StoryText";
 const char* const kMakeName = "\x01" "make";
 const char* const kValueName = "\x01" "value";
+const char* const kNewName = "\x01" "new";
+const char* const kDefaultsName = "$default";
 const char* const kAnnotationMark = "\x04";
 
 namespace {
@@ -306,6 +308,12 @@ private:
             const bool isMade = typed == made;
             made = withArguments(made);
             typed = isMade ? made : withArguments(typed);
+        }
+        auto named = definition->as<AstExprIndexName>();
+        if (kind && (definition == kind || (named && named->expr == kind))) {
+            AstExpr* makers = a.alloc<AstExprIndexName>(where, kind, source->names->getOrAdd(kNewName), where, where.begin, '.');
+            AstExpr* maker = a.alloc<AstExprIndexName>(where, makers, named ? named->index : source->names->getOrAdd(kDefaultsName), where, where.begin, '.');
+            typed = a.alloc<AstExprCall>(where, maker, args, false, AstArray<AstTypeOrPack>{}, where);
         }
         reading.newValues.push_back({value, any, made, typed, kind ? kind->name.value : nullptr});
         return value;
@@ -769,14 +777,16 @@ bool KnownValues::isKnown(AstExpr* expr, std::set<AstLocal*>& seen) const {
 }
 
 bool isMadeName(const std::string& name) {
-    return name == kMakeName || name == kValueName;
+    return name == kMakeName || name == kValueName || name == kNewName;
 }
 
 namespace {
 
 std::string withoutMadeReasons(const std::string& reason) {
     static const std::string kBullet = "\n\t * ";
-    auto namesMade = [](const std::string& text) { return text.find(kMakeName) != std::string::npos || text.find(kValueName) != std::string::npos; };
+    auto namesMade = [](const std::string& text) {
+        return text.find(kMakeName) != std::string::npos || text.find(kValueName) != std::string::npos || text.find(kNewName) != std::string::npos;
+    };
     if (!namesMade(reason)) return reason;
     std::vector<std::string> kept;
     for (std::size_t bullet = reason.find(kBullet); bullet != std::string::npos;) {
