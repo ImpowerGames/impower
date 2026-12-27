@@ -4,6 +4,7 @@ import { BUILTINS_PRELUDE_URI } from "../../builtins/preludeTypes";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import { scriptLints } from "../../lint/scriptLints";
 import { constantNumber } from "../../lower/define/configDefineEval";
+import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile, sharedSparkdownParser } from "../../syntax/parser";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
@@ -170,7 +171,7 @@ export function newPropertyKeyAt(tree: Tree, offset: number, text: string): NewP
 
 function assignsGlobal({ uri, tree, read, cache, text }: Required<ProgramScript> & { text: string }, name: string): boolean {
   const mayAssign = new RegExp(`(?:store|function)\\s+${name}|${name}\\s*(?:[-=,(:+*/%^]|\\.\\.)`, "u").test(text);
-  return mayAssign && scriptLints(uri, { read }, tree, unreadDefineLines, undefined, cache).names.globals.some((global) => global.name === name);
+  return mayAssign && scriptLints(uri, { read }, tree, defineReader, undefined, cache).names.globals.some((global) => global.name === name);
 }
 
 const NO_TYPES = { annotationOf: () => undefined, declaredValue: () => undefined };
