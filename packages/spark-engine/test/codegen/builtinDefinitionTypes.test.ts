@@ -74,7 +74,6 @@ const NO_ENGINE_TYPE = {
   config: "it holds no property of its own, and each `config` group has its own type",
   "config.typecheck": "the compiler reads it, not the engine",
   game: "the engine writes its values while a game runs",
-  screen: "it holds no property",
   video: "only its `src` is read, with the other assets",
 };
 
