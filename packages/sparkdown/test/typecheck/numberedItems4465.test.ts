@@ -50,10 +50,17 @@ describe("a list item of a definition written with its number (I-4465)", () => {
   });
 
   it("is checked for misspelt names", async () => {
-    for (const written of [table, block]) {
-      expect(await reports(QUEST + written("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual([expect.stringMatching(/^gaol: Cannot add property `gaol` to quest `probe`\. Did you mean `goal`\?/)]);
-      expect(await reports(QUEST + written("shadow", "layers", "[1] = { opacty = 1 }") + SCENE)).toEqual([expect.stringMatching(/^opacty: Cannot add property `opacty` to shadow `probe`\. Did you mean `opacity`\?/)]);
-    }
+    const misspelt = (kind: string, name: string, meant: string, remedy: string) => [`${name}: Cannot add property \`${name}\` to ${kind} \`probe\`. Did you mean \`${meant}\`? To add it on purpose, ${remedy}.`];
+    const inBlock = (written: string) => `write it in a block instead of a table: \`${written}\``;
+    expect(await reports(QUEST + table("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", inBlock("steps { [1] { declare gaol = … } }")));
+    expect(await reports(QUEST + block("quest", "steps", "[1] = { gaol = 1 }") + SCENE)).toEqual(misspelt("quest", "gaol", "goal", inBlock("[1] { declare gaol = … }")));
+    expect(await reports(QUEST + block("shadow", "layers", "[2] = { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", inBlock("[2] { declare opacty = … }")));
+    expect(await reports(QUEST + block("shadow", "layers", "[1] { opacty = 1 }") + SCENE)).toEqual(misspelt("shadow", "opacty", "opacity", "write `declare opacty`"));
+  });
+
+  it("has no report where the advice for a misspelt name is followed", async () => {
+    expect(await reports(QUEST + block("quest", "steps", "[1] { declare gaol = 1 }") + SCENE)).toEqual([]);
+    expect(await reports(QUEST + block("shadow", "layers", "{ x = 1 }", "[2] { declare opacty = 1 }") + SCENE)).toEqual([]);
   });
 
   it("has no report where it is right", async () => {
