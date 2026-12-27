@@ -10,7 +10,7 @@ import type { DefinitionLayer, DefinitionShape, WrittenNames } from "../../types
 import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { EXPECTED_SELECTOR_TYPES, SCHEMA_SCALAR_TYPES } from "./declarationExpectations";
-import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson, WRITTEN_VALUES } from "../inputTables";
+import { BUILTIN_VALUE, CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson, WRITTEN_VALUES } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -540,6 +540,18 @@ export const readableProperties = (read: ProjectReadView, type: string, name: st
   isFileAssetType(type)
     ? knownAt(path.reduce<readonly Layer[]>(stepInto, readableLayers(read, type, name)), type, path)
     : knownDefinitionProperties(read, type, name, path, true);
+
+export const isBuiltinList = (
+  read: ProjectReadView,
+  type: string,
+  name: string,
+  path: readonly string[],
+): boolean =>
+  [
+    read.get(BUILTIN_VALUE, [type, "$default"]),
+    read.get(BUILTIN_VALUE, [type, name]),
+    ...optionalValues(read, type, name),
+  ].some((value) => valuesAt(value, path).some(Array.isArray));
 
 export const definedValue = (
   read: ProjectReadView,

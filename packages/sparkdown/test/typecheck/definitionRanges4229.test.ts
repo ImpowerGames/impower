@@ -63,6 +63,11 @@ describe("a number outside the range of a built-in kind's property is warned abo
     expect(await reports(lines("override config.typecheck {", '  mode = "nocheck"', "}") + text)).toEqual([]);
   });
 
+  test("in an item of a list with or without a number of its own, in a table and in a block", async () => {
+    expect(await inDefine("shadow.a", "layers = { [2] = { opacity = 2 }, { opacity = 3 } }")).toEqual([outside("2", "opacity", 0, 1), outside("3", "opacity", 0, 1)]);
+    expect(await inDefine("shadow.a", "layers {", "  { opacity = 3 }", "  [2] = { opacity = 2 }", "}")).toEqual([outside("3", "opacity", 0, 1), outside("2", "opacity", 0, 1)]);
+  });
+
   test("the two ends of a range are inside it, and its step is not enforced", async () => {
     expect(await inDefine("typewriter.a", "letter_pause = 0", "word_pause = 2", "phrase_pause_scale = 1.2345")).toEqual([]);
     expect(await inDefine("synth.a", "phase = -1", "volume = 1", "bandpass = { q = 0.1 }")).toEqual([]);

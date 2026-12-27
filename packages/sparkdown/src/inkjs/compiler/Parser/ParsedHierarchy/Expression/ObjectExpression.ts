@@ -1,4 +1,5 @@
 import { Expression } from "./Expression";
+import { NullExpression } from "./NullExpression";
 import { ParsedObject } from "../Object";
 import { Text } from "../Text";
 import { StringExpression } from "./StringExpression";
@@ -13,6 +14,16 @@ export class ObjectExpressionEntry {
     public readonly key: ObjectExpressionKey,
     public readonly value: Expression,
   ) {}
+}
+
+export interface WrittenFields {
+  isList: boolean;
+  fields: [key: string, value: Expression][];
+}
+
+function writtenKeyText(key: ObjectExpressionKey): string | null {
+  if (!(key instanceof Expression)) return String(key);
+  return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
 }
 
 export class ObjectExpression extends Expression {
@@ -60,6 +71,20 @@ export class ObjectExpression extends Expression {
 
   get entries(): readonly ObjectExpressionEntry[] {
     return this._entries;
+  }
+
+  get writtenFields(): WrittenFields | null {
+    const fields = new Map<string, Expression>();
+    for (const { key, value } of this._entries) {
+      const text = writtenKeyText(key);
+      if (text === null) return null;
+      if (typeof key === "number" && value instanceof NullExpression) fields.delete(text);
+      else fields.set(text, value);
+    }
+    const items = Array.from({ length: fields.size }, (_, i) => fields.get(String(i + 1)));
+    return items.length > 0 && items.every((item) => item !== undefined)
+      ? { isList: true, fields: items.map((item, i) => [String(i + 1), item!]) }
+      : { isList: false, fields: [...fields] };
   }
 
   get checks(): readonly ValueCheck[] {

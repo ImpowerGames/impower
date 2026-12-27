@@ -4,7 +4,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { readDocumentUnits } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { NameRange } from "./luauNames";
-import type { UnreadLinesReader } from "./unreadLines";
+import type { DefineReader } from "./unreadLines";
 import { getDocumentLintFacts, type DocumentLintFacts } from "./luauLintFacts";
 import {
   AlternatorArms,
@@ -21,6 +21,7 @@ import {
   lintExpressionPrecedence,
   lintForRanges,
   lintIntegerParsing,
+  lintNumberedBlocks,
   lintStdlibCalls,
   lintTableLiterals,
 } from "./luauExpressionLints";
@@ -115,13 +116,15 @@ function lintStatements(run: ScriptLintRun, root: AstNode, offsets: Offsets, uni
 export function collectLuauLints(
   tree: Tree,
   read: (from: number, to: number) => string,
-  { luauFile = false, cache, unreadLines }: { luauFile?: boolean; cache?: LuauDocumentCache; unreadLines?: UnreadLinesReader } = {},
+  { luauFile = false, cache, defineReader }: { luauFile?: boolean; cache?: LuauDocumentCache; defineReader?: DefineReader } = {},
 ): LuauScriptLints {
   const docCache = cache ?? new LuauDocumentCache();
   const text = read(0, tree.length);
-  const starts = docCache.lineIndex(text).starts;
+  const lines = docCache.lineIndex(text);
+  const { starts } = lines;
+  const lineOf = (offset: number) => lines.lineAt(offset);
   const units = readDocumentUnits(tree, text, luauFile, docCache);
-  const facts = getDocumentLintFacts(tree, text, starts, units, docCache, unreadLines);
+  const facts = getDocumentLintFacts(tree, text, starts, units, docCache, defineReader?.unreadLines);
   const declaredLocals = new Set(facts.names.declarations.map((d) => d.local));
   const documentOffsets = new Offsets(starts, undefined);
   const arms = new AlternatorArms();
@@ -171,6 +174,7 @@ export function collectLuauLints(
     }
     lintStatementExpressions(run, expr, documentOffsets, errors, undefined, localNames);
   }
+  if (defineReader) lintNumberedBlocks(defineReader.numberedBlocks(facts.defines, { read, lineOf }), lineOf, run.out);
   const order = (a: NameRange, b: NameRange) => a.from - b.from || a.to - b.to;
   return {
     lints: run.out.sort(order),

@@ -8,6 +8,7 @@ import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
+import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
@@ -25,7 +26,6 @@ import {
   type ArgumentCountData,
   type DiagnosticOrigin,
   DiagnosticSeverity,
-  OUT_OF_RANGE_CODE,
   UNRESOLVED_NAME_CODES,
   UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
@@ -38,7 +38,7 @@ import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
-import { type KindValue, type OutOfRangeValue, readDefinitionValues } from "./definitionValueTypes";
+import { type KindValue, type DefinitionWarning, readDefinitionValues } from "./definitionValueTypes";
 import { readStoreFields, type StoreFields } from "./storeFields";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
@@ -101,7 +101,7 @@ function namesIn(host: TypeCheckHost, scripts: readonly string[]): LuauNameFacts
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names;
+    return scriptLints(uri, doc, tree, defineReader, undefined, host.documents.luauCacheFor(uri)).names;
   });
 }
 
@@ -202,7 +202,7 @@ function documentInput(
   definitions: ProgramDefinitions,
   shapes: DefinitionShapes,
   reported: readonly Range[],
-): { input: AnalysisDocumentInput; kindValues: readonly KindValue[]; outOfRange: readonly OutOfRangeValue[] } | undefined {
+): { input: AnalysisDocumentInput; kindValues: readonly KindValue[]; warnings: readonly DefinitionWarning[] } | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
   if (!doc || !tree) return undefined;
@@ -224,7 +224,7 @@ function documentInput(
     cache,
     ...(reads && values && { definitionReads: { ...reads, units: [...reads.units, ...values.units] } }),
   };
-  return { input, kindValues: values?.kindValues ?? [], outOfRange: values?.outOfRange ?? [] };
+  return { input, kindValues: values?.kindValues ?? [], warnings: values?.warnings ?? [] };
 }
 
 const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
@@ -358,7 +358,7 @@ export function checkTypes(
     const read = documentInput(host, scriptUri, projectMode, definitions, shapes, reportedIn(scriptUri));
     if (!read) return [];
     kindValues.set(scriptUri, read.kindValues);
-    for (const { range, message } of read.outOfRange) report(scriptUri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
+    for (const { range, code, message } of read.warnings) report(scriptUri, range, code, message, "definition-ranges");
     return [read.input];
   });
   const request: TypeCheckRequest = {

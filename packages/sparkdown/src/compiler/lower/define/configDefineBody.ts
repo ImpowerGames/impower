@@ -300,7 +300,7 @@ export function readDefineFields(
 ): DefineFields {
   const content = defineMemberContent(define);
   return {
-    fields: readConfigMembers({ kind: null, storesValues: true, ctx, reports: null }, content, []),
+    fields: readConfigMembers({ kind: null, storesValues: true, ctx, reports: null }, content, []).fields,
     openKeys: openMarkOf(content),
     content: memberSpan(define, content),
   };
@@ -313,7 +313,7 @@ function readBody<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
 ) {
   const contentNode = defineMemberContent(define);
-  const fields = readConfigMembers(reader, contentNode, []);
+  const { fields } = readConfigMembers(reader, contentNode, []);
   return {
     ...evaluateConfigDefine(fields, kind, ctx),
     fields,
@@ -495,10 +495,11 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   content: SyntaxNodeLike | null,
   path: readonly string[],
-): ConfigField[] {
+): { fields: ConfigField[]; dropsKeys?: true } {
   const top = path.length === 0;
   const { ctx, reports } = reader;
   const fields: ConfigField[] = [];
+  let dropsKeys = false;
   let openLine: number | null = null;
   const checkSeparated = (node: SyntaxNodeLike) => {
     if (openLine !== ctx.lineNumber(node.from)) return;
@@ -515,7 +516,9 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       openLine = fieldEndLine(child, ctx);
     } else if (child.name === "LuauPropertyDefinition") {
       checkSeparated(child);
+      const { length } = fields;
       const end = readConfigProperty(reader, child, fields, path);
+      dropsKeys ||= fields.length === length;
       if (end !== null) child = skipSiblingThrough(child, end);
       openLine = fieldEndLine(child, ctx);
     } else if (child.name === "LuauDefineBlock") {
@@ -548,7 +551,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
     }
     child = child.nextSibling;
   }
-  return fields;
+  return { fields, ...(dropsKeys ? { dropsKeys: true } : {}) };
 }
 
 function openMarkOf(content: SyntaxNodeLike | null): OpenMark | false {
@@ -589,10 +592,10 @@ function readBlockAssignedProperty<N extends SyntaxNodeLike>(
   if (!keyNode || !block) return null;
   if (key === null) {
     const number = readItemNumber(reader, keyNode, path);
-    if (number !== null) {
+    if (number) {
       fields.push({
         kind: "item",
-        number,
+        ...number,
         line: { from: keyNode.from, to: block.to },
         value: readConfigBlock(reader, block, [...path, LIST_ITEM]),
       });
@@ -722,10 +725,10 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   if (!expr) return end;
   if (key === null) {
     const number = readItemNumber(reader, keyNode, path);
-    if (number !== null) {
+    if (number) {
       fields.push({
         kind: "item",
-        number,
+        ...number,
         line: { from: keySpan.from, to: end },
         value: readConfigExpression(reader, propNode, expr, reading ? reading.source.errors.length > 0 : false),
       });
@@ -756,14 +759,21 @@ function readConfigKeyText(ctx: LowerContext, keyNode: SyntaxNodeLike): string |
   return ctx.read(keyNode.from, keyNode.to);
 }
 
+type ItemNumber = Required<Pick<ConfigField & { kind: "item" }, "number" | "numberKey">>;
+
 function readItemNumber<N extends SyntaxNodeLike>(
   { ctx, storesValues }: ConfigBodyReaderState<N>,
   keyNode: SyntaxNodeLike,
   path: readonly string[],
-): number | null {
+): ItemNumber | null {
   if (!storesValues || path.length === 0 || keyNode.name !== "LuauTableIndexDeclaration") return null;
   const key = readExpressionAst(containerValueNodes(keyNode), ctx);
-  return key ? constantNumber(key.expr) : null;
+  return key ? itemNumberOf(key.expr, ctx) : null;
+}
+
+function itemNumberOf(expr: AstExpr, ctx: LowerContext): ItemNumber | null {
+  const number = constantNumber(expr);
+  return number === null ? null : { number, numberKey: { expr, span: rangeOf(expr.location, ctx) } };
 }
 
 function readConfigBlock<N extends SyntaxNodeLike>(
@@ -779,7 +789,7 @@ function readConfigBlock<N extends SyntaxNodeLike>(
   return {
     kind: "table",
     form: "block",
-    fields: readConfigMembers(reader, content, path),
+    ...readConfigMembers(reader, content, path),
     ...(openKeys ? { openKeys } : {}),
     span: { from: block.from, to: block.to },
     open: begin ? begin.to : block.from + 1,
@@ -808,6 +818,7 @@ function readConfigExpression<N extends SyntaxNodeLike>(
   const span = rangeOf(inner.location, reader.ctx);
   if (!(inner instanceof AstExprTable)) return { kind: "scalar", expr: inner, span, reported };
   const fields: ConfigField[] = [];
+  let dropsKeys = false;
   for (const item of inner.items) {
     const line = rangeOf(item.value.location, reader.ctx);
     if (item.kind === TableItemKind.List) {
@@ -820,15 +831,16 @@ function readConfigExpression<N extends SyntaxNodeLike>(
     }
     const key = item.key ? readTableKey(reader.ctx, item.key) : null;
     if (key === null || !item.key) {
-      const number = item.key && reader.storesValues ? constantNumber(item.key) : null;
-      if (item.key && number !== null) {
+      const number = item.key && reader.storesValues ? itemNumberOf(item.key, reader.ctx) : null;
+      if (item.key && number) {
         fields.push({
           kind: "item",
-          number,
+          ...number,
           line: { from: rangeOf(item.key.location, reader.ctx).from, to: line.to },
           value: readConfigExpression(reader, valueNode, item.value, reported),
         });
       } else if (item.key) {
+        dropsKeys = true;
         const keySpan = rangeOf(item.key.location, reader.ctx);
         reader.reports?.at(COMPUTED_KEY, keySpan.from, keySpan.to);
       }
@@ -851,6 +863,7 @@ function readConfigExpression<N extends SyntaxNodeLike>(
     kind: "table",
     form: "table",
     fields,
+    ...(dropsKeys ? { dropsKeys: true } : {}),
     span,
     open: span.from + 1,
     close: close ?? Number.MAX_SAFE_INTEGER,
