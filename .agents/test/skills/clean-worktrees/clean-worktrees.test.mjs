@@ -2186,10 +2186,12 @@ async function withTwoClones(label, mainFn, body) {
     assert.equal(r.status, 0, `git ${args.join(" ")} in ${cwd}:\n${r.stderr}${r.stdout}`);
     return r.stdout.trim();
   };
-  const deps = { ...liveDeps, tmpdir: () => temp, driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }), execAsync: undefined, exec: (cmd, args, cwd, t) => {
-    if (cmd !== "gh") return liveDeps.exec(cmd, args, cwd, t);
-    return /\/issues\/\d+$/.test(args[1]) ? { status: 0, out: "closed", err: "" } : { status: 1, out: "", err: "no such request" };
-  } };
+  const gh = (args) => (/\/issues\/\d+$/.test(args[1]) ? { status: 0, out: "closed", err: "" } : { status: 1, out: "", err: "no such request" });
+  const deps = {
+    ...liveDeps, tmpdir: () => temp, driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }),
+    exec: (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.exec(cmd, args, ...rest)),
+    execAsync: async (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.execAsync(cmd, args, ...rest)),
+  };
   const cleanupWith = async (run, cwd, ...argv) => {
     const lines = [];
     try {
@@ -2221,9 +2223,17 @@ const buildSessions = async ({ temp, mine, second, trees, git, cleanupIn }) => {
     fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify({ issue, worktree }));
     return dir;
   };
-  for (const name of ["31-registered", "32-removed", "33-pruned", "34-taken"]) git(mine, "worktree", "add", "-q", "-b", `feat/${name}`, path.join(trees, name), "origin/main");
-  for (const name of ["32-removed", "34-taken"]) assert.equal((await cleanupIn(mine, "--apply", "--root", mine, "--remove", path.join(trees, name))).status, 0, `the fixture was not built: ${name} is still there`);
+  for (const name of ["50-done", "51-done"]) {
+    const done = name === "50-done" ? path.join(session(50, mine), "feat", name) : path.join(trees, name);
+    git(mine, "worktree", "add", "-q", "-b", `feat/${name}`, done, "origin/main");
+    git(done, "commit", "-q", "--allow-empty", "-m", name);
+    git(mine, "merge", "-q", "--no-ff", "-m", `Merge ${name}`, `feat/${name}`);
+  }
+  git(mine, "push", "-q", "origin", "main");
+  for (const name of ["31-registered", "32-removed", "33-pruned", "34-taken", "53-plain"]) git(mine, "worktree", "add", "-q", "-b", `feat/${name}`, path.join(trees, name), "origin/main");
+  for (const name of ["32-removed", "34-taken", "53-plain"]) assert.equal((await cleanupIn(mine, "--apply", "--root", mine, "--remove", path.join(trees, name))).status, 0, `the fixture was not built: ${name} is still there`);
   fs.rmSync(path.join(trees, "33-pruned"), { recursive: true });
+  fs.mkdirSync(path.join(trees, "53-plain"));
   git(second, "worktree", "add", "-q", "-b", "feat/34-taken", path.join(trees, "34-taken"), "origin/main");
   const root = `${mine}.worktrees`;
   const within31 = path.join(trees, "31-registered", ".claude", "worktrees");
@@ -2244,33 +2254,75 @@ const buildSessions = async ({ temp, mine, second, trees, git, cleanupIn }) => {
   serve(inScratch(43, "repo"), far);
   const whole = inScratch(44, "repo");
   serve(whole, path.join(path.dirname(whole), "linked"));
-  fs.cpSync(compare, path.join(path.dirname(whole), "copy"), { recursive: true });
-  ours.push(path.dirname(whole));
+  ours.push(path.dirname(whole), session(50, mine));
+  const [copy, copyOfDone] = [[52, compare], [51, path.join(trees, "51-done")]].map(([issue, of]) => {
+    const to = inScratch(issue, "copy");
+    fs.cpSync(of, to, { recursive: true });
+    return to;
+  });
   const moved = inScratch(45, "moved");
   git(mine, "worktree", "add", "-q", "-b", "feat/45-moved", path.join(trees, "45-moved"), "origin/main");
   fs.renameSync(path.join(trees, "45-moved"), moved);
-  for (const at of [compare, far, moved]) fs.writeFileSync(path.join(at, "unsaved.txt"), "work\n");
-  const holding = [[path.dirname(compare), "it holds another worktree ("], [session(43, mine), "is outside it and would lose its commits"], [path.dirname(moved), "a worktree of this repository that git does not list there"]];
-  const theirs = [session(34, path.join(trees, "34-taken")), session(35, path.join(trees, "35-unknown")), session(36, path.join(within31, "36-guest")), session(37, path.join(root, "37-theirs")), session(38, path.join(root, "38-clone", "src"))];
-  return { ours, theirs, holding, compare, far, moved };
+  git(second, "worktree", "add", "-q", "--detach", path.join(trees, "45-moved"), "origin/main");
+  const link = (from, to) => fs.symlinkSync(to, from, WIN ? "junction" : "dir");
+  const relocate = (from, name) => {
+    const to = path.join(trees, name);
+    fs.renameSync(from, to);
+    link(from, to);
+    return to;
+  };
+  const away = inScratch(46, "repo");
+  serve(away, path.join(trees, "46-away"));
+  git(away, "worktree", "lock", path.join(trees, "46-away"));
+  fs.rmSync(path.join(trees, "46-away"), { recursive: true });
+  serve(inScratch(47, "repo"), inScratch(47, path.join("out", "linked")));
+  const behind = path.join(relocate(inScratch(47, "out"), "47-out"), "linked");
+  const served = inScratch(48, "linked");
+  serve(inScratch(48, "repo"), served);
+  relocate(inScratch(48, "repo"), "48-repo");
+  git(temp, "init", "-q", path.join(trees, "49-repo"));
+  const tree = inScratch(49, "tree");
+  fs.mkdirSync(tree);
+  link(path.join(tree, ".git"), path.join(trees, "49-repo", ".git"));
+  const pad = path.dirname(session(54, mine));
+  ours.push(session(54, mine));
+  const [asListed, asCopy] = ["launch-54-base", "launch-54-copy"].map((name) => path.join(pad, name));
+  git(mine, "worktree", "add", "-q", "--detach", asListed, "origin/main");
+  fs.cpSync(asListed, asCopy, { recursive: true });
+  const suite = path.join(mine, ".git", "test-suites", "63-suite");
+  const driver = path.join(mine, "..", "driver", "64-driver");
+  const elsewhere = [path.join(mine, ".tmp", "redgreen-61", "inner"), path.join(suite, "inner"), path.join(driver, "session", "inner")];
+  const snapshot = path.join(mine, ".tmp", "redgreen-62");
+  for (const at of [...elsewhere, snapshot]) git(mine, "worktree", "add", "-q", "--detach", at, "origin/main");
+  fs.writeFileSync(path.join(suite, "run.json"), JSON.stringify({ active: false, attempts: [] }));
+  const unsaved = [compare, copy, copyOfDone, far, moved, behind, served, tree, asListed, asCopy, snapshot, ...elsewhere];
+  for (const at of unsaved) fs.writeFileSync(path.join(at, "unsaved.txt"), "work\n");
+  const [listed, needed, ofOurs, ofTheirs] = ["it holds another worktree (", "is outside it and would lose its commits", "a worktree of this repository that git does not list there, moved or copied there by hand", "a worktree of another repository (its .git names "];
+  const holding = [[42, listed], [43, needed], [45, ofOurs], [46, needed], [47, needed], [48, ofTheirs], [49, ofTheirs], [51, ofOurs], [52, ofOurs]].map(([issue, phrase]) => [session(issue, mine), phrase]);
+  const itself = "it is itself a worktree git lists";
+  holding.push([asListed, itself], [asCopy, "it is a worktree of this repository that git does not list there"], [snapshot, itself], ...[path.dirname(elsewhere[0]), suite, driver].map((dir) => [dir, listed]));
+  const daysAgo = new Date(Date.now() - 3 * 86_400_000);
+  for (const dir of [snapshot, path.dirname(elsewhere[0]), driver, path.join(driver, "session")]) fs.utimesSync(dir, daysAgo, daysAgo);
+  const theirs = [session(34, path.join(trees, "34-taken")), session(35, path.join(trees, "35-unknown")), session(36, path.join(within31, "36-guest")), session(37, path.join(root, "37-theirs")), session(38, path.join(root, "38-clone", "src")), session(53, path.join(trees, "53-plain"))];
+  return { ours, theirs, holding, unsaved, working: [compare, far, behind, served, asListed, snapshot, ...elsewhere] };
 };
 const judgeSessions = ({ out }, { ours, theirs, holding }, goes, stays) => {
-  const word = (dir) => out.split(/\r?\n/).find((l) => l.includes(path.basename(dir)))?.split(/\s+/)[0] ?? null;
+  const rowOf = (dir) => out.split(/\r?\n/).findLast((l) => l.split(/\s+/)[1]?.endsWith(path.basename(dir))) ?? "";
   for (const [dir, phrase] of holding) {
-    const row = out.split(/\r?\n/).find((l) => l.split(/\s+/)[1]?.endsWith(path.basename(dir))) ?? "";
+    const row = rowOf(dir);
     assert.ok(row.startsWith(stays) && row.includes(phrase), `${path.basename(dir)}, which holds what something else needs: expected ${stays} and '${phrase}': ${row}`);
   }
-  for (const dir of ours) assert.equal(word(dir), goes, `${path.basename(dir)}, whose worktree is or was this repository's:\n${out}`);
-  for (const dir of theirs) assert.equal(word(dir), null, `${path.basename(dir)}, whose worktree is not this repository's, was listed:\n${out}`);
+  for (const dir of ours) assert.equal(rowOf(dir).split(/\s+/)[0], goes, `${path.basename(dir)}, whose worktree is or was this repository's:\n${out}`);
+  for (const dir of theirs) assert.ok(!out.includes(path.basename(dir)), `${path.basename(dir)}, whose worktree is not this repository's, was listed:\n${out}`);
 };
 const sessionsOfOwnWorktrees = (mainFn) => withTwoClones("session ownership", mainFn, async (w) => {
   const { mine, git, cleanupIn } = w;
   const built = await buildSessions(w);
-  const { ours, theirs, compare, far, moved } = built;
+  const { ours, theirs, unsaved, working } = built;
   judgeSessions(await cleanupIn(mine), built, "remove", "keep");
   judgeSessions(await cleanupIn(mine, "--apply", "--root", mine), built, "removed", "kept");
-  for (const at of [compare, far, moved]) assert.ok(fs.existsSync(path.join(at, "unsaved.txt")), `${at} was removed`);
-  for (const at of [compare, far]) assert.match(git(at, "status", "--porcelain"), /^\?\? unsaved\.txt$/m, `${at} lost its repository`);
+  for (const at of unsaved) assert.ok(fs.existsSync(path.join(at, "unsaved.txt")), `${at} was removed`);
+  for (const at of working) assert.match(git(at, "status", "--porcelain"), /^\?\? unsaved\.txt$/m, `${at} lost its repository`);
   for (const dir of ours) assert.ok(!fs.existsSync(dir), `${path.basename(dir)} survived`);
   for (const dir of theirs) assert.ok(fs.existsSync(path.join(dir, "owner.json")), `${path.basename(dir)} was removed`);
 });
@@ -2506,15 +2558,24 @@ const control = async (label, cuts, names) => {
 };
 try {
   await sessionControl("the records a run pruned are not counted", [["r.pruned ?? (r.worktree ? [r.path] : [])", "r.worktree ? [r.path] : []"]], "writer-33-x, whose worktree is or was this repository's");
+  await sessionControl("a run keeps a finished session's folder for a worktree it just removed", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", "  if (!apply) ctx.nestingInventory = without(ctx.worktreeInventory, going);\n"]], "writer-50-x, whose worktree is or was this repository's");
   await sessionDryControls([
     ["the run does not say which worktrees are its own", [["ctx.ownWorktrees = ownWorktreesOf(entries, earlier);", ""]], "writer-31-x, whose worktree is or was this repository's"],
     ["the worktrees the log names are not counted", [["for (const p of r.pruned ?? (r.worktree ? [r.path] : []))", "for (const p of [])"]], "writer-32-x, whose worktree is or was this repository's"],
     ["a logged path counts whoever uses it now", [["return samePath(at, ctx.mainRoot) || gitLinkOf(at, ctx, deps).ours;", "return true;"]], "writer-34-x, whose worktree is not this repository's, was listed"],
-    ["a worktree git lists goes with the finished session's folder it is in", [["heldReason(nestingOf(dir, inventoryOf(), deps)) ?? repoReason(", "repoReason("]], "writer-42-x, which holds what something else needs"],
-    ["a repository goes with the finished session's folder though a worktree outside needs it", [[" ?? repoReason(dir, scan, ctx, deps, { disposable: true })", ""]], "writer-43-x, which holds what something else needs"],
-    ["a copy of a worktree keeps a finished session's folder", [["{ disposable: true }", "{}"]], "writer-44-x, whose worktree is or was this repository's"],
-    ["a worktree moved into a finished session's folder counts as a copy", [["return !samePath(recorded, p) && deps.exists(recorded);\n  } catch {\n    return false;", "return true;\n  } catch {\n    return true;"]], "writer-45-x, which holds what something else needs"],
-    ["a path no .git answers for counts though its worktree is still there", [["return around.some((p) => own.includes(p) || isGone(p, deps));", "return false;"]], "writer-32-x, whose worktree is or was this repository's"],
+    ["a worktree git lists goes with the finished session's folder it is in", [["heldReason(nesting) ?? repoReason(", "repoReason("]], "writer-42-x, which holds what something else needs"],
+    ["a repository goes with the finished session's folder though a worktree outside needs it", [[" ?? repoReason(dir, { ...scan, repos: [dir, ...scan.repos].filter((p) => !goesFirst(p)) }, ctx, deps)", ""]], "writer-43-x, which holds what something else needs"],
+    ["a locked worktree that cannot be seen counts as gone", [["if (away || isOutside(", "if (isOutside("]], "writer-46-x, which holds what something else needs"],
+    ["a path counts as inside though a link on the way leads out", [["  if (isGone(p, deps)) return false;\n  const [physical", "  if (isGone(p, deps) || isUnder(p, dir)) return false;\n  const [physical"]], "writer-47-x, which holds what something else needs"],
+    ["a .git that is a link is passed over", [["    if (err.code !== \"EISDIR\") throw err;\n    return path.join(p, \".git\");", "    return null;"]], "writer-49-x, which holds what something else needs"],
+    ["a dry run keeps a finished session's folder for a worktree the run removes first", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", ""]], "writer-50-x, whose worktree is or was this repository's"],
+    ["a dry run takes a worktree the run removes first for one moved there", [["[dir, ...scan.repos].filter((p) => !goesFirst(p))", "[dir, ...scan.repos]"]], "writer-50-x, whose worktree is or was this repository's"],
+    ["a snapshot or test-suite run goes with the worktree in it", [["unlessHolding(g.classify(dir, deps, ctx), dir, scan, ctx, deps)", "g.classify(dir, deps, ctx)"]], "redgreen-62, which holds what something else needs"],
+    ["a driver directory goes with the worktree in it", [["      if (holds) keep.push(holds);\n", ""]], "64-driver, which holds what something else needs"],
+    ["a session's folder that is itself a worktree git lists is judged by what is in it", [["  if (nesting.self) return", "  if (false) return"]], "launch-54-base, which holds what something else needs"],
+    ["a session's folder that is itself a copy of a worktree goes", [["[dir, ...scan.repos].filter(", "scan.repos.filter("]], "launch-54-copy, which holds what something else needs"],
+    ["a path no .git answers for never counts", [["return around.some((p) => own.includes(p) || isGone(p, deps));", "return false;"]], "writer-32-x, whose worktree is or was this repository's"],
+    ["a path no .git answers for counts though its directory is still there", [["own.includes(p) || isGone(p, deps));", "own.includes(p) || true);"]], "writer-53-x, whose worktree is not this repository's, was listed"],
     ["a directory inside one of its worktrees counts whoever uses it", [["for (let at = path.resolve(worktree); around", "for (let at = around.at(-1) ?? worktree; around"]], "writer-36-x, whose worktree is not this repository's, was listed"],
     ["a directory in the worktrees root counts whoever uses it", [["if (!isGone(path.join(at, \".git\"), deps)) return", "if (!isGone(path.join(at, \".git\"), deps) && !within(at, own[1])) return"]], "writer-37-x, whose worktree is not this repository's, was listed"],
   ]);
@@ -2587,14 +2648,14 @@ try {
   await control("a moved worktree inside another goes with it", [[" ?? repoReason(abs, scan, ctx, deps)) : null", ") : null"]], [embeddedStays]);
   await control("a submodule is taken for a moved worktree", [["=> samePath(path.dirname(gitDir), records) ||", "=> isUnder(gitDir, records) ||"]], [embeddedStays]);
   await control("a submodule is left for git to refuse", [["if (gitDir && isInRecords(", "if (false && isInRecords("]], [embeddedStays]);
-  await control("another repository's worktree inside goes with it", [["&& !isGone(gitDir, deps)) return `it holds", "&& false) return `it holds"]], [embeddedStays]);
-  await control("a scratch repository's worktree inside keeps the whole", [["!isUnder(gitDir, abs) && !isUnder(physicalPath(gitDir, deps), physicalPath(abs, deps)) && ", ""]], [embeddedStays]);
-  await control("a repository that is gone keeps the whole", [[" && !isGone(gitDir, deps)) return `it holds", ") return `it holds"]], [embeddedStays]);
+  await control("another repository's worktree inside goes with it", [["if (gitDir && isOutside(gitDir, abs, deps)) return", "if (false) return"]], [embeddedStays]);
+  await control("a scratch repository's worktree inside keeps the whole", [["if (gitDir && isOutside(gitDir, abs, deps)) return", "if (gitDir && !isGone(gitDir, deps)) return"]], [embeddedStays]);
+  await control("a repository that is gone keeps the whole", [["if (gitDir && isOutside(gitDir, abs, deps)) return", "if (gitDir && (isGone(gitDir, deps) || isOutside(gitDir, abs, deps))) return"]], [embeddedStays]);
   await control("the repository of a worktree outside goes with the directory it is in", [["if (linked) return `it holds", "if (false) return `it holds"]], [embeddedStays]);
   await control("a repository whose worktrees cannot be listed goes", [["    if (!absent(err)) throw err;", ""]], [embeddedStays]);
   await control("a repository whose worktree record cannot be read goes", [["      if (absent(err)) continue;", "      continue;"]], [embeddedStays]);
-  await control("a repository keeps the whole for a worktree inside it", [["if (!isUnder(linked, abs) && !isUnder(physicalPath(linked, deps), physicalPath(abs, deps)) && ", "if ("]], [embeddedStays]);
-  await control("a repository keeps the whole for a worktree that is gone", [[" && !isGone(linked, deps)) return linked;", ") return linked;"]], [embeddedStays]);
+  await control("a repository keeps the whole for a worktree inside it", [["if (away || isOutside(linked, abs, deps)) return", "if (!isGone(linked, deps)) return"]], [embeddedStays]);
+  await control("a repository keeps the whole for a worktree that is gone", [["if (away || isOutside(linked, abs, deps)) return", "if (isGone(linked, deps) || isOutside(linked, abs, deps)) return"]], [embeddedStays]);
   await control("--remove takes an unknown directory with a bare repository in it", [["if (any) return `it holds a repository at", "if (false) return `it holds a repository at"]], [embeddedStays]);
   await control("--remove takes a directory with a repository in it", [["  if (embedded) die(", "  if (false) die("]], [embeddedStays]);
   await control("--remove takes an unknown directory with a clone in it", [["{ any: !live && !known }", "{}"]], [embeddedStays]);
@@ -2603,7 +2664,7 @@ try {
   await control("--remove says a moved worktree is gone", [["  if (moved) die(", "  if (false) die("]], [movedStays]);
   await control("records are pruned while a .git cannot be read", [["  if (unread.length) return { dead: []", "  if (false) return { dead: []"]], ["dead records are left alone while a directory's .git cannot be read"]);
   await control("records are pruned while git lists one path twice", [["  if (twice) return { dead: []", "  if (false) return { dead: []"]], ["dead records are left alone while a directory's .git cannot be read"]);
-  await control("the dry run counts a record that --apply prunes first", [[".filter((r) => !leaving.some((e) => samePath(e.path, r.entry.path)))", ""]], ["the dry run says of a worktree around a dead record what --apply does"]);
+  await control("the dry run counts a record that --apply prunes first", [["ctx.nestingInventory = without(ctx.worktreeInventory, leaving);", "ctx.nestingInventory = ctx.worktreeInventory;"]], ["the dry run says of a worktree around a dead record what --apply does"]);
   await control("a leftover is not found under the test's name", [["[r.path, `${r.path}${PROBE_SUFFIX}`].find(", "[r.path].find("]], ["a leftover keeps its place in the log"]);
   await control("a leftover's row forgets the branch once --remove failed too", [["r.branch ?? strandedBranches(log).find((s) => samePath(s.path, r.path))?.branch", "r.branch"]], ["a leftover keeps its place in the log"]);
   await control("a branch is called stranded while its directory has the test's name", [[" || samePath(p, `${r.path}${PROBE_SUFFIX}`)", ""]], ["a leftover keeps its place in the log"]);
@@ -3651,7 +3712,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     pidAlive: (pid) => pid === LIVE,
     log: (...a) => lines.push(a.join(" ")),
   };
-  const ctx = { mainRoot, processes: { ok: true, list: processes } };
+  const ctx = { mainRoot, nestingInventory: { entries: [], resolved: [] }, processes: { ok: true, list: processes } };
   const decisionOf = (name) => lines.find((l) => new RegExp(`^\\S+\\s+${name}\\s`).test(l)) ?? "";
   try {
     await check("the scratch dry run lists old redgreen snapshots and finished test-suite runs with sizes, and keeps the rest with reasons", async () => {
@@ -3842,9 +3903,29 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       const raced = lateRow(await cleanWriterArtifacts(ctx, adding, true, () => {}));
       assert.deepEqual([raced.decision, lists, fs.existsSync(late)], ["kept", 2, true], "a directory went though a worktree was added in it after it was judged");
       assert.match(raced.why, /it holds another worktree \(/);
-      const unread = lateRow(await cleanWriterArtifacts(ctx, { ...deps, scan: async () => { throw new Error("unreadable"); } }, true, () => {}));
-      assert.deepEqual([unread.decision, fs.existsSync(late)], ["kept", true]);
-      assert.match(unread.why, /could not be read, so whether it holds a worktree cannot be told/);
+      const failing = lateRow(await cleanWriterArtifacts(ctx, { ...deps, scan: async () => { throw new Error("unreadable"); } }, true, () => {}));
+      assert.deepEqual([failing.decision, fs.existsSync(late)], ["kept", true]);
+      assert.match(failing.why, /could not be read, so whether it holds a worktree cannot be told/);
+      const target = path.join(scratch, "target");
+      const linkToTarget = path.join(late, "a-link");
+      const locked = path.join(late, "locked");
+      fs.mkdirSync(target);
+      fs.mkdirSync(locked);
+      fs.symlinkSync(target, linkToTarget, WIN ? "junction" : "dir");
+      const access = (...change) => (WIN ? assert.equal(spawnSync("icacls", [locked, ...change], { windowsHide: true }).status, 0) : fs.chmodSync(locked, change[0] === "/deny" ? 0 : 0o700));
+      access("/deny", "*S-1-1-0:(RD)");
+      try {
+        let readable = true;
+        try { fs.readdirSync(locked); } catch { readable = false; }
+        if (readable) console.log("SKIP: a finished writer directory with a part that cannot be read (this account reads everything)");
+        else for (const [applying, word] of [[false, "keep"], [true, "kept"]]) {
+          const row = lateRow(await cleanWriterArtifacts(ctx, deps, applying, () => {}));
+          assert.deepEqual([row.decision, fs.existsSync(linkToTarget)], [word, true], row.why);
+          assert.match(row.why, /^1 directory or link inside it could not be read \(locked: E(PERM|ACCES)\), so whether it holds a worktree cannot be told; left for a person$/);
+        }
+      } finally {
+        access("/remove:d", "*S-1-1-0");
+      }
     });
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
