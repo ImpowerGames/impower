@@ -2,6 +2,7 @@ import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTr
 import { type ChangedRange, type Input, type Tree, TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { getParser } from "../compiler/grammarSnapshot";
+import { parityEditor } from "../program/coldParity";
 import { type Edit, reparsedSpan } from "./incremental";
 
 interface Parsed {
@@ -106,6 +107,8 @@ describe("one edit that changes several places (I-4366)", () => {
   ])("a line added at %s gives the tree of a cold parse", (_name, lines) => {
     const edited = change(parseTo(SOURCE, []), lines.map((line) => insertAt(lineStart(line), LONG.repeat(3))));
     expectCold(read(edited));
+    const { chunks } = parityEditor(SOURCE).edit(lines.map((line) => insertAt(lineStart(line), LONG.repeat(3))));
+    expect(chunks).not.toBeNull();
   });
 
   test("text swapped for as much text at line 20 and in the last line gives the tree of a cold parse", () => {

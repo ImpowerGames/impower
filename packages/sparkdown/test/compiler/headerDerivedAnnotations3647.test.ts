@@ -6,6 +6,7 @@ import { ReferenceAnnotator } from "../../src/compiler/documents/annotators/Refe
 import { ValidationAnnotator } from "../../src/compiler/documents/annotators/ValidationAnnotator";
 import type { SparkdownAnnotators } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { expectEditCompilesAsCold } from "../program/coldParity";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";
@@ -199,6 +200,7 @@ describe("annotations that take their meaning from a header above them (I-3647)"
     const after = compiled(compiler);
     expect(after.diagnostics.join()).not.toContain("An alias is a quoted name");
     expect(after).toEqual(compiled(compilerFor(script.replace("character.mara", "style.mara"))));
+    expect(expectEditCompilesAsCold(script, from, to, "style.mara").chunks).not.toBeNull();
   });
 
   it("are read again only for the edits and the sets that need it", () => {

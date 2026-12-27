@@ -5,6 +5,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { eachNodeTouching } from "../../src/compiler/syntax/cstTraversal";
 import { cutIslands } from "../../src/compiler/syntax/storyBlocks";
 import { containsUnreadToken } from "../../src/compiler/syntax/ruleNames";
+import { compiledSurface, expectEditCompilesAsCold, expectSameSurface } from "../program/coldParity";
 
 const URI = "inmemory:///main.sd";
 
@@ -49,6 +50,9 @@ function openCompiler(text: string) {
 
 const diagnosticsOf = (compiler: SparkdownCompiler) =>
   (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map((d) => JSON.stringify(d)).sort();
+
+const surfaceOf = (compiler: SparkdownCompiler) =>
+  compiledSurface(compiler, compiler.compile({ textDocument: { uri: URI } }).program);
 
 type CursorMove = "enterChild" | "next" | "sibling";
 
@@ -375,6 +379,7 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
       look(fresh, text);
       expect(validations(registry), `annotations after ${label}`).toEqual(validations(fresh));
       expect(diagnosticsOf(compiler), `diagnostics after ${label}`).toEqual(diagnosticsOf(openCompiler(text)));
+      expectSameSurface(surfaceOf(compiler), surfaceOf(openCompiler(text)), `after ${label}`);
     }
   };
 
@@ -428,6 +433,8 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     });
     const fresh = validations(openRegistry(source.replace("<HERE>", insert)));
     expect(validations(registry)).toEqual(fresh);
+    const offset = source.indexOf("<HERE>");
+    expectEditCompilesAsCold(source.replace("<HERE>", ""), offset, offset, insert);
   });
 });
 
@@ -482,6 +489,8 @@ describe("a check that reads past the window of an edit reports what a fresh one
     const fresh = validations(openRegistry(source.replace("<HERE>", () => insert)));
     expect(fresh.some((mark) => mark.includes(message))).toBe(reported.after);
     expect(validations(registry)).toEqual(fresh);
+    const offset = source.indexOf("<HERE>");
+    expectEditCompilesAsCold(source.replace("<HERE>", ""), offset, offset, insert);
   });
 
   it("checks again only the statement whose next word changed", () => {

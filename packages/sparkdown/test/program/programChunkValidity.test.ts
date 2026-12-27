@@ -568,11 +568,11 @@ describe("a name two definitions share (#1934)", () => {
   const after = (text: string, line: string) => text.indexOf(line) + line.length;
   const expectSameClash = ({ incremental, cold }: ReturnType<typeof editOnce>) => {
     expect(cold.diagnostics.some((d) => d.includes(CLASH))).toBe(true);
-    expect(incremental.diagnostics).toEqual(cold.diagnostics);
+    expect(incremental).toEqual(cold);
   };
   const expectSameDuplicate = ({ incremental, cold }: ReturnType<typeof editOnce>) => {
     expect(cold.diagnostics.filter((d) => !d.startsWith(`${DiagnosticSeverity.Hint} `))).toHaveLength(1);
-    expect(incremental.diagnostics).toEqual(cold.diagnostics);
+    expect(incremental).toEqual(cold);
   };
 
   it("is reported where a cold compile reports it when a branch is inserted after a label", () => {
