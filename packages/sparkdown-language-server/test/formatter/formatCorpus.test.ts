@@ -32,13 +32,7 @@ const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {
   "corpus/cases/luau-upstream.jsonl closure/main.sd": "I-3270",
 };
 
-const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
-  "corpus/cases/story-line-statements-1641.jsonl a-after-a-one-line-alternator-in-an-option/main.sd": "I-4207",
-  "corpus/cases/story-line-statements-1641.jsonl he-left-after-a-one-line-cycle-with-an-option-that-looks-like-a-8af610a9/main.sd":
-    "I-4207",
-  "corpus/cases/story-line-statements-1641.jsonl n-coins-after-a-one-line-cycle-with-an-option-that-looks-like-a-c217b8bd/main.sd":
-    "I-4207",
-};
+const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {};
 
 const SLOW_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
   "corpus/cases/program-choices.jsonl compiles-and-runs-a-choose-of-5-000-choices/main.sd":
