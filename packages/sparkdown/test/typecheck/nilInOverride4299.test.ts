@@ -110,6 +110,16 @@ describe.each([
     expect(await reports(head + HERO + empty + lines("override hero.bob {", '  mood = "own"', "}") + cleared + SCENE)).toEqual([]);
     expect(await reports(head + HERO + empty + lines("override hero.bob {", "  declare pet: string? = nil", "}") + SCENE)).toEqual([]);
   });
+
+  test("in one definition at a key that only the written type names", async () => {
+    const atlas = lines("define atlas {", "  map: { [string]: number } = {}", "}");
+    const own = lines("define atlas.town {", "  map = { a = 1 }", "}");
+    const cleared = lines("override atlas.town {", "  map { a = nil }", "}");
+    expect(await reports(head + atlas + own + cleared + SCENE)).toEqual([]);
+    expect(await reports(head + atlas + own.replace("a = 1", "b = 1") + cleared + SCENE)).toEqual([
+      "nil: `nil` changes nothing here: atlas `town` has no `map.a` of its own. Leave this line out.",
+    ]);
+  });
 });
 
 test("the reports on one definition in an edited program are those of a new one (I-4299)", async () => {
