@@ -1,4 +1,3 @@
-import { ownEntry } from "./ownEntry";
 import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 
@@ -10,7 +9,6 @@ export interface PresenceLooks extends Record<PresenceStyleMotion, boolean> {
 
 export interface PresenceScope {
   layout?: string;
-  screen?: string;
 }
 
 type Sparkle = SparkProgram["sparkle"];
@@ -67,47 +65,24 @@ const styleLooks = (styles: Record<string, unknown>, name: string): PresenceLook
   return looks;
 };
 
-const scopeNames = (sparkle: Sparkle, scope: PresenceScope): Set<string> => {
-  const names = new Set<string>();
-  const layout = scope.layout ? ownEntry(sparkle?.layouts, scope.layout) : undefined;
-  const screen = scope.screen ?? layout?.screen;
-  if (scope.layout) {
-    names.add(scope.layout);
-  }
-  if (screen) {
-    names.add(screen);
-  }
-  const add = (element: { node: { tag: string; classes?: string[] } }) => {
-    if (element.node.tag !== "continuemark") {
-      names.add(element.node.tag);
-    }
-    for (const name of element.node.classes ?? []) {
+const layoutNames = (sparkle: Sparkle, layout: string): Set<string> => {
+  const names = new Set([layout]);
+  walkLayoutTree(sparkle, layout, ({ node }) => {
+    for (const name of [node.tag, ...node.classes]) {
       if (name !== "continuemark") {
         names.add(name);
       }
     }
-  };
-  if (scope.layout) {
-    walkLayoutTree(sparkle, scope.layout, add);
-  } else if (screen) {
-    const host = Object.entries(sparkle?.layouts ?? {}).find(([, node]) => node.screen === screen)?.[0];
-    if (host) {
-      walkLayoutTree(sparkle, host, (element) => {
-        if (element.screen) {
-          add(element);
-        }
-      });
-    }
-  }
+  });
   return names;
 };
 
 export const presenceLooks = (
   sparkle: Sparkle | undefined,
   styles: Record<string, unknown> | undefined,
-  scope: PresenceScope,
+  { layout }: PresenceScope,
 ): PresenceLooks => {
-  if (!sparkle || !styles || (!scope.layout && !scope.screen)) {
+  if (!sparkle || !styles || !layout) {
     return NO_LOOKS;
   }
   let bySparkle = scopeLooksCache.get(styles);
@@ -120,17 +95,16 @@ export const presenceLooks = (
     cache = new Map();
     bySparkle.set(sparkle, cache);
   }
-  const key = `${scope.layout ?? ""}\n${scope.screen ?? ""}`;
-  let looks = cache.get(key);
+  let looks = cache.get(layout);
   if (!looks) {
     looks = { show: false, hide: false, layout: false };
-    for (const name of scopeNames(sparkle, scope)) {
+    for (const name of layoutNames(sparkle, layout)) {
       const own = styleLooks(styles, name);
       looks.show ||= own.show;
       looks.hide ||= own.hide;
       looks.layout ||= own.layout;
     }
-    cache.set(key, looks);
+    cache.set(layout, looks);
   }
   return looks;
 };

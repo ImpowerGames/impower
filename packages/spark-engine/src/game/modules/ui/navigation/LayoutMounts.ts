@@ -33,8 +33,7 @@ export class LayoutMounts {
   ) {}
 
   drawn(path: LayoutPath): ShownLayout[] {
-    const drawn = this._catalog.tree.showings(path).filter((shown) => this._catalog.draws(shown));
-    return drawn.some(({ frame }) => !frame) ? drawn : [];
+    return this._catalog.tree.showings(path).filter(({ name }) => this._catalog.tree.isLayout(name));
   }
 
   missing(path: LayoutPath): ShownLayout[] {
@@ -63,7 +62,7 @@ export class LayoutMounts {
   }
 
   refresh(refreshScope: (scope: ReactiveScope) => void): void {
-    for (const { key } of [...this._mounted.frames(), ...this._mounted.values()]) {
+    for (const key of [...this._mounted.keys()]) {
       const showing = this._mounted.get(key);
       if (showing) {
         refreshScope(showing.scope);
@@ -103,12 +102,12 @@ export class LayoutMounts {
     const renewed = new Map<MountedLayout | undefined, MountedLayout>([[showings[0]?.parent, host]]);
     return showings.flatMap((showing) => {
       const parent = renewed.get(showing.parent);
-      if (!parent || !this._catalog.draws(showing)) {
+      if (!parent || !this._catalog.tree.isLayout(showing.name)) {
         this._mounted.delete(showing);
         return [];
       }
-      const { path, key, root, name, frame } = showing;
-      const again = this.construct({ path, key, root, name, frame }, parent);
+      const { path, key, root, name } = showing;
+      const again = this.construct({ path, key, root, name }, parent);
       if (showing.ahead) {
         again.ahead = true;
       }
@@ -118,39 +117,36 @@ export class LayoutMounts {
   }
 
   protected construct(shown: ShownLayout, parent: MountedLayout | undefined): MountedLayout {
-    const { name, root, frame } = shown;
+    const { name, root } = shown;
     const slot = parent && this.slotOf(parent);
     const element = this._port.createElement(
       slot?.parent ?? parent?.element ?? this._port.layoutsElement(),
-      layoutRoot(this.rootName(shown), this.placeIn(parent, slot)),
+      layoutRoot(this._catalog.layoutRootName(name), this.placeIn(parent, slot)),
       slot ? anchorFor(slot) : null,
     );
     slot?.content.push({ el: element });
     const scope = makeScope({}, { base: this._catalog.rootOf(root) });
     const showing: MountedLayout = { ...shown, element, scope, ...(parent ? { parent } : {}), ...(slot ? { slot } : {}) };
-    this._timeline.noteRoot(element, frame ? { screen: name } : { layout: name });
-    if (frame || this._catalog.tree.listOf(name).length > 0) {
+    this._timeline.noteRoot(element, { layout: name });
+    if (this._catalog.tree.listOf(name).length > 0) {
       this.host(showing);
     }
     this._mounted.set(showing);
-    const group = this._reconciler.mountChildren(element, this.bodyOf(shown), scope, null);
+    const body = ownEntry(this._port.sparkle()?.layouts, name)?.children ?? [];
+    const group = this._reconciler.mountChildren(element, body, scope, null);
     if (showing.hosts) {
       showing.hosts.fallback = this._reconciler.appendSlot(element, scope, group);
     }
-    if (frame) {
-      this._port.hideUnwritten(element);
-    } else {
-      this._port.layoutMounted(element);
-    }
+    this._port.layoutMounted(element);
     return showing;
   }
 
   protected host(showing: MountedLayout): void {
-    const { scope, frame } = showing;
+    const { scope } = showing;
     const regions = new WeakSet<SlotRegion>();
     showing.hosts = { regions };
     const host = (region: SlotRegion, node: SlotNode) => {
-      if (frame || node.entries?.length) {
+      if (node.entries?.length) {
         regions.add(region);
       }
     };
@@ -166,15 +162,5 @@ export class LayoutMounts {
       return "cover";
     }
     return slot === parent.hosts?.fallback ? "fill" : "slot";
-  }
-
-  protected rootName({ name, frame }: ShownLayout): string {
-    const screen = frame ? ownEntry(this._port.sparkle()?.screens, name) : undefined;
-    return screen ? this._catalog.screenRootName(screen) : this._catalog.layoutRootName(name);
-  }
-
-  protected bodyOf({ name, frame }: ShownLayout) {
-    const sparkle = this._port.sparkle();
-    return (frame ? ownEntry(sparkle?.screens, name) : ownEntry(sparkle?.layouts, name))?.children ?? [];
   }
 }

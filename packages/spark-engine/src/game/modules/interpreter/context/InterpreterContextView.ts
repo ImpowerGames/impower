@@ -119,9 +119,7 @@ export class InterpreterContextView {
     )) {
       this._targetPrefixMap[value] = key;
     }
-    const hasSparkle = Boolean(
-      this.sparkle?.layouts || this.sparkle?.screens || this.sparkle?.components,
-    );
+    const hasSparkle = Boolean(this.sparkle?.layouts || this.sparkle?.components);
     const layoutContext = (this.context as Record<string, unknown> | undefined)?.["layout"] as
       | Record<string, unknown>
       | undefined;
@@ -285,8 +283,7 @@ export class InterpreterContextView {
 
   protected layoutsTurned({ control, name, to }: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
     const { tree } = this;
-    const path = control === LayoutVerb.open ? (tree.opened(name, to?.length ? to : undefined) ?? []) : [];
-    const layouts = path.slice(tree.inFrame(path) ? 1 : 0);
+    const layouts = control === LayoutVerb.open ? (tree.opened(name, to?.length ? to : undefined) ?? []) : [];
     return layouts
       .slice(0, -1)
       .flatMap((around, index) => tree.listOf(around).filter((entry) => entry !== layouts[index + 1]))
@@ -301,8 +298,7 @@ export class InterpreterContextView {
       return leaving.length > 0 ? leaving : [name];
     }
     const path = tree.opened(name, opensInside(opened) ? to : undefined);
-    const shown = path ? tree.showings(tree.withDefaults(path)).filter(({ frame }) => !frame) : [];
-    return shown.length > 0 ? shown.map((layout) => layout.name) : [openedName(opened)];
+    return path ? tree.withDefaults(path) : [openedName(opened)];
   }
 
   pictureHold(chunk: Chunk, over: number | undefined): number {

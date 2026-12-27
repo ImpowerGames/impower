@@ -8,9 +8,9 @@ import {
   componentBody,
   writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
-import type { BodyNode, ComponentNode, ScreenNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { BodyNode, ComponentNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { pathKey } from "../navigation/layoutPaths";
-import { layoutTreeOf, MANAGED_LAYOUTS, type ShownLayout } from "../navigation/layoutTree";
+import { layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import type { OpenLayout } from "../state/UIStateStore";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
@@ -218,10 +218,6 @@ export class LayoutCatalog {
     return this._ownPaths;
   }
 
-  entriesOf(name: string): readonly string[] {
-    return this.tree.entriesOf(name);
-  }
-
   parentsOf(name: string): readonly string[] {
     return this.tree.parentsOf(name);
   }
@@ -261,12 +257,6 @@ export class LayoutCatalog {
         }
       }
     }
-    const screens = (this.context as Record<string, any> | undefined)?.["screen"] ?? {};
-    for (const [name, screen] of Object.entries(screens)) {
-      if (name && !name.startsWith("$") && screen) {
-        this.initLayout(screen as Record<string, any>);
-      }
-    }
     this._clearOnContinue = new Set();
     this._mayClear = new Set();
     this._clearPaths = new Map();
@@ -294,11 +284,6 @@ export class LayoutCatalog {
     for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
       if (layout) {
         collect(this.rootsOf(name), layout.children);
-      }
-    }
-    for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
-      if (screen) {
-        collect([`screen:${name}`], screen.children);
       }
     }
   }
@@ -469,13 +454,6 @@ export class LayoutCatalog {
       : layoutName;
   }
 
-  screenRootName(screen: ScreenNode): string {
-    return this._mayClear.has(screen.name) ||
-      this.treeHolds(screen.children, new Set([screen.name]))
-      ? `screen${screen.name}`
-      : screen.name;
-  }
-
   protected treeHolds(children: unknown, wanted: Set<string>): boolean {
     const components = this.sparkle?.components ?? {};
     const expanded = new Set<string>();
@@ -536,11 +514,6 @@ export class LayoutCatalog {
         add(this.rootsOf(name), this.layoutRootName(name), layout.children);
       }
     }
-    for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
-      if (screen) {
-        add([`screen:${name}`], this.screenRootName(screen), screen.children);
-      }
-    }
     return trees;
   }
 
@@ -588,7 +561,7 @@ export class LayoutCatalog {
     const tops = new Map<string, ShownRoot>([["layout:main", { root: "layout:main", inside: new Map() }]]);
     for (const { path } of layouts) {
       let inside = tops;
-      for (const { root } of this.tree.showings(path).filter((shown) => this.draws(shown))) {
+      for (const { root } of this.tree.showings(path).filter(({ name }) => this.tree.isLayout(name))) {
         const shown: ShownRoot = inside.get(root) ?? { root, inside: new Map() };
         inside.set(root, shown);
         inside = shown.inside;
@@ -597,37 +570,26 @@ export class LayoutCatalog {
     return [...tops.values()];
   }
 
-  draws({ name, frame }: Pick<ShownLayout, "name" | "frame">): boolean {
-    return frame
-      ? Boolean(ownEntry(this.sparkle?.screens, name)?.children?.length)
-      : Boolean(ownEntry(this.sparkle?.layouts, name));
-  }
-
   protected shownPlaces({ root, inside }: ShownRoot, trees: ReadonlyMap<string, readonly ElementPlace[]>): readonly ElementPlace[] {
     const tree = trees.get(root) ?? [];
     const hosted = [...inside.values()].flatMap((shown) => this.shownPlaces(shown, trees));
     if (hosted.length === 0) {
       return tree;
     }
-    const listed = this.listsWithin(tree);
     let placed = false;
     const fill = (places: readonly ElementPlace[]): ElementPlace[] =>
       places.flatMap((place) => {
         if (place.name !== undefined) {
           return [{ ...place, children: fill(place.children) }];
         }
-        if (placed || (listed && !place.lists)) {
+        if (placed || !place.lists) {
           return [];
         }
         placed = true;
         return hosted.map((layout) => (place.certain ? layout : { ...layout, certain: false }));
       });
     const filled = fill(tree);
-    return placed ? filled : filled.map((frame) => ({ ...frame, children: [...frame.children, ...hosted] }));
-  }
-
-  protected listsWithin(places: readonly ElementPlace[]): boolean {
-    return places.some(({ lists, children }) => lists || this.listsWithin(children));
+    return placed ? filled : filled.map((root) => ({ ...root, children: [...root.children, ...hosted] }));
   }
 
   indexedPlace(
@@ -695,16 +657,11 @@ export class LayoutCatalog {
     }
     const sparkle = this.sparkle;
     const layout = ownEntry(sparkle?.layouts, layoutName);
-    const screen = layout?.screen ? ownEntry(sparkle?.screens, layout.screen) : undefined;
     const sources = new LayoutFontSources(sparkle?.components ?? {});
     for (const name of ["layouts", "main", layoutName, this.layoutRootName(layoutName)]) {
       sources.names.add(name);
     }
     sources.visit(layout?.children);
-    if (screen?.children?.length) {
-      sources.names.add(this.screenRootName(screen));
-      sources.visit(screen.children);
-    }
     const references = new FontReferences(fonts);
     const styles = this.context?.style ?? {};
     for (const name of sources.names) {
