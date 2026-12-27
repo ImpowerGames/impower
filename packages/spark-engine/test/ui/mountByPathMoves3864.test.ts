@@ -42,15 +42,15 @@ layout room {
   text "Room"
 }
 
-screen menu {
-  panel { slot }
+layout menu {
+  panel { slot { pause | settings } }
 }
 
-layout pause in menu {
+layout pause {
   text "Paused"
 }
 
-layout settings in menu {
+layout settings {
   tabs { slot { sound | keys } }
 }
 
@@ -71,8 +71,13 @@ const open = (name: string, ...to: string[]): LayoutInstruction => ({
 
 const close = (name: string): LayoutInstruction => ({ control: "close", name });
 
-const start = async () => {
-  const h = createHarness(`${INTERFACE}
+const JOINED = INTERFACE.replace("layout menu {", "screen menu {")
+  .replace("slot { pause | settings }", "slot")
+  .replace("layout pause {", "layout pause in menu {")
+  .replace("layout settings {", "layout settings in menu {");
+
+const start = async (source = INTERFACE) => {
+  const h = createHarness(`${source}
 scene start
   Hi.
 end
@@ -173,7 +178,7 @@ describe("what a turned slot holds (I-3864)", () => {
   });
 
   test("a layout in a screen keeps its own slot, and the screen leaves with its last layout", async () => {
-    const h = await start();
+    const h = await start(JOINED);
     await apply(h, true, open("menu", "settings", "keys"));
     expect(keys(h)).toEqual(["menu/settings", "menu/settings/keys"]);
     const settings = elementOf(h, "menu/settings");

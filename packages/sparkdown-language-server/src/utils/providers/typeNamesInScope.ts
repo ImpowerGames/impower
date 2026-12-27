@@ -1,9 +1,8 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { findChildByName, nodeNameSet, parentInStatement, scopeOf, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
+import { findChildByName, flowBlockHolding, nodeNameSet, parentInStatement, scopeOf, statementHolding, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-
-const FLOW_HEADERS: ReadonlySet<string> = nodeNameSet(["Scene", "Branch"]);
+import { type CompletionItem, CompletionItemKind } from "vscode-languageserver";
 
 const TYPE_DECLARATIONS: ReadonlySet<string> = nodeNameSet([
   "LuauDataTypeDeclaration",
@@ -22,6 +21,13 @@ export interface TypeNamesInScope {
   builtin: readonly string[];
   aliases: readonly string[];
 }
+
+const BUILTIN_TYPES: readonly string[] = GRAMMAR_DEFINITION.variables.LUAU_PRIMITIVE_TYPES;
+
+export const typeNameItem = (label: string): CompletionItem =>
+  BUILTIN_TYPES.includes(label)
+    ? { label, kind: CompletionItemKind.Keyword, labelDetails: { description: "built-in type" } }
+    : { label, kind: CompletionItemKind.TypeParameter, labelDetails: { description: "type" } };
 
 const declaredTypeName = (node: SyntaxNode): SyntaxNode | undefined => {
   const declaration = TYPE_DECLARATIONS.has(node.name)
@@ -59,31 +65,28 @@ const typeNamesOfBlocksAround = (inner: SyntaxNode): SyntaxNode[] => {
 const isReadWithItsFlow = (node: SyntaxNode, read: (from: number, to: number) => string): boolean =>
   node.name === "LuauFunctionDefinition" ? scopeOf(node, read) === "local" : node.name !== "LuauDefine";
 
+const flowReadAt = (statement: SyntaxNode): SyntaxNode | null => {
+  const block = flowBlockHolding(statement);
+  return statement.name === "LuauEndKeyword" && block?.parent ? flowBlockHolding(block.parent) : block;
+};
+
 export const typeNamesInScope = (
   tree: Tree,
   offset: number,
   read: (from: number, to: number) => string,
 ): TypeNamesInScope => {
-  const levels: { names: string[]; reached: boolean }[] = [{ names: [], reached: true }];
-  const aliases = new Set<string>();
-  const closeLevel = () => {
-    const level = levels.pop()!;
-    if (level.reached) level.names.forEach((name) => aliases.add(name));
-  };
-  const statements = topLevelNodes(tree);
-  for (const [index, node] of statements.entries()) {
-    if (FLOW_HEADERS.has(node.name)) {
-      levels.push({ names: [], reached: false });
-    } else if (node.name === "LuauEndKeyword" && levels.length > 1) {
-      closeLevel();
-    } else {
-      const name = declaredTypeName(node);
-      if (name) levels.at(-1)!.names.push(read(name.from, name.to));
-    }
-    const holdsOffset = node.from < offset && (statements[index + 1]?.from ?? tree.length) >= offset;
-    if (holdsOffset && isReadWithItsFlow(node, read)) levels.at(-1)!.reached = true;
+  const holding = statementHolding(tree.resolveInner(offset, -1));
+  const flow = holding && isReadWithItsFlow(holding, read) ? flowReadAt(holding) : null;
+  const inFlow: string[] = [];
+  const outside: string[] = [];
+  for (const node of topLevelNodes(tree)) {
+    const name = declaredTypeName(node);
+    if (!name) continue;
+    const block = flowBlockHolding(node);
+    if (!block) outside.push(read(name.from, name.to));
+    else if (block.from === flow?.from) inFlow.push(read(name.from, name.to));
   }
-  while (levels.length > 0) closeLevel();
+  const aliases = new Set([...inFlow, ...outside]);
   for (const { from, to } of typeNamesOfBlocksAround(tree.resolveInner(offset, -1))) aliases.add(read(from, to));
-  return { builtin: GRAMMAR_DEFINITION.variables.LUAU_PRIMITIVE_TYPES, aliases: [...aliases] };
+  return { builtin: BUILTIN_TYPES, aliases: [...aliases] };
 };

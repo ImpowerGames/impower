@@ -17,12 +17,15 @@ export interface DefinitionName {
 export class DefinitionReference extends VariableReference {
   private readonly _table: ObjectExpression;
   private _namesDefinition = true;
+  private _isDefined = false;
 
   public warnsOfUnknownName = true;
 
   public libraryRefusal: string | null = null;
 
   public isPublishedOnly = false;
+
+  public namesFile = false;
 
   constructor(
     pathIdentifiers: Identifier[],
@@ -51,7 +54,8 @@ export class DefinitionReference extends VariableReference {
   }
 
   override get resolutionKey(): string {
-    return this._namesDefinition ? `${this.name}:definition` : super.resolutionKey;
+    if (!this._namesDefinition) return super.resolutionKey;
+    return this._isDefined ? `${this.name}:definition` : `${this.name}:name`;
   }
 
   public override PrepareIntoContainer(): void {
@@ -61,7 +65,8 @@ export class DefinitionReference extends VariableReference {
 
   public override ResolveWith(context: Story): void {
     const { $type, $name } = this.definitionName;
-    this._namesDefinition = !context.ReadsGlobalField($type, $name);
+    this._namesDefinition = this.namesFile || !context.ReadsGlobalField($type, $name);
+    this._isDefined = this._namesDefinition && context.HoldsDefinition($type, $name);
     if (this.libraryRefusal !== null && !this._namesDefinition && !context.HidesLibrary($type)) {
       if (isStdLibFunctionName(this.name)) this.Error(this.libraryRefusal, this.diagnosticSource);
       else this.ReportMissingPath(this.name, this.diagnosticSource, false);
@@ -76,8 +81,16 @@ export class DefinitionReference extends VariableReference {
       return;
     }
     emitter.recordResolution(this.resolutionKey);
-    if (this._namesDefinition) emitter.emitObject(this._table);
+    if (this._isDefined) this.emitDefinition(emitter);
+    else if (this._namesDefinition) emitter.emitObject(this._table);
     else emitter.emit(Op.Const, 0, ConstValue.Nil);
+  }
+
+  private emitDefinition(emitter: ProgramEmitter): void {
+    const { $type, $name } = this.definitionName;
+    emitter.emit(Op.Str, emitter.string($type));
+    emitter.emit(Op.Str, emitter.string($name));
+    emitter.emit(Op.CallStd, emitter.string("__definition"), 2);
   }
 
   public override isOmittedFrom(emitter: ProgramEmitter): boolean {
@@ -89,6 +102,6 @@ export class DefinitionReference extends VariableReference {
   protected override get reportsUnresolvedPath(): boolean {
     const { $type } = this.definitionName;
     const isCheckedElsewhere = hasTypedValueCheck($type) || OWN_KEYWORD_KINDS.has($type);
-    return this.warnsOfUnknownName && !this._isPlaceholder && !!this.identifier?.debugMetadata && !isCheckedElsewhere;
+    return this.warnsOfUnknownName && !this.namesFile && !this._isPlaceholder && !!this.identifier?.debugMetadata && !isCheckedElsewhere;
   }
 }

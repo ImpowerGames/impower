@@ -15,6 +15,7 @@ import {
 import { LOGIC_INSERTS, logicScreenplay } from "./logicScreenplay";
 import { describeRoot, MAIN_URI, programCompiler, rootChunks } from "./programHarness";
 import { programStatements, type TextEdit, uniqueKeys, untouchedChunks } from "./programStatements";
+import { treeNodes } from "./treeNodes";
 
 const silence = () => {
   const { warn, error } = console;
@@ -70,7 +71,8 @@ function stable(value: unknown): string {
   return JSON.stringify(walk(value));
 }
 
-const surface = (program: SparkProgram) => ({
+const surface = (compiler: SparkdownCompiler, program: SparkProgram) => ({
+  tree: treeNodes(compiler.documents.tree(MAIN_URI)!),
   chunks: program.chunks ? describeRoot(program.chunks) : null,
   diagnostics: stable(program.diagnostics ?? {}),
 });
@@ -82,7 +84,7 @@ const coldSurface = (text: string) => {
       { uri: MAIN_URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" },
     ] as never,
   });
-  return surface(c.compile({ textDocument: { uri: MAIN_URI } }).program);
+  return surface(c, c.compile({ textDocument: { uri: MAIN_URI } }).program);
 };
 
 type Surface = ReturnType<typeof surface>;
@@ -99,7 +101,7 @@ function firstDifference(incremental: Surface, cold: Surface, field: keyof Surfa
         })
         .sort();
     }
-    return s.chunks ?? ["no chunks"];
+    return field === "tree" ? s.tree : (s.chunks ?? ["no chunks"]);
   };
   const a = entries(incremental);
   const b = entries(cold);
@@ -163,7 +165,7 @@ function cumulativeSession(text: string) {
         : [];
       const statements = programStatements(c.compiler);
       keysBefore = uniqueKeys(statements);
-      const incrementalSurface = surface(incremental);
+      const incrementalSurface = surface(c.compiler, incremental);
       const cold = coldSurface(text);
       const fields = (Object.keys(cold) as (keyof typeof cold)[]).filter(
         (f) => stable(incrementalSurface[f]) !== stable(cold[f]),
@@ -201,15 +203,15 @@ function cumulativeSession(text: string) {
 
 const SCREENPLAYS = [
   { name: "display", text: displayScreenplay, inserts: INSERTS, seeds: [] },
-  { name: "logic", text: () => logicScreenplay(3), inserts: LOGIC_INSERTS, seeds: [5] },
+  { name: "logic", text: () => logicScreenplay(3), inserts: LOGIC_INSERTS, seeds: [5, 7] },
   {
     name: "function",
     text: () => functionScreenplay(3),
     inserts: FUNCTION_INSERTS,
-    seeds: [12345, 99991, 1, 3, 4, 6, 10, 11, 12],
+    seeds: [12345, 99991, 1, 2, 3, 4, 6, 10, 11, 12, 0x51ed698],
   },
-  { name: "capture", text: () => captureScreenplay(3), inserts: CAPTURE_INSERTS, seeds: [2, 7] },
-  { name: "flow", text: () => flowScreenplay(3), inserts: FLOW_INSERTS, seeds: [3] },
+  { name: "capture", text: () => captureScreenplay(3), inserts: CAPTURE_INSERTS, seeds: [2, 4, 7] },
+  { name: "flow", text: () => flowScreenplay(3), inserts: FLOW_INSERTS, seeds: [2, 3, 6, 9, 12] },
   {
     name: "choose",
     text: () => chooseScreenplay(3),

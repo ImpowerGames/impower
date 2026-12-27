@@ -114,7 +114,7 @@ describe("provider · folding struct keyword brace bodies", () => {
     text_color = "white"
   }
 }
-layout hud in menu as base {
+layout hud {
   column.panel {
     text "a"
   }
@@ -122,7 +122,7 @@ layout hud in menu as base {
 component chip(label) {
   text label
 }
-screen menu {
+layout menu {
 }
 define animation.fade {
   timing { duration = 1 }
@@ -154,7 +154,7 @@ define morph.blink {
 
   test("a body on one line does not fold", () => {
     const folds = foldsOf(`define style.blue { text_color = "white" }
-screen menu {}
+layout menu {}
 `);
     expect(folds).toEqual([]);
   });

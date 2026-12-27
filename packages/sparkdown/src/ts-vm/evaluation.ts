@@ -53,6 +53,7 @@ import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
+import { definitionNameField } from "./typeFields";
 import { StringBuilder } from "./StringBuilder";
 import { asOrNull } from "../compiler/types/TypeAssertion";
 
@@ -182,6 +183,8 @@ function indexThroughMetatable(
   const direct =
     depth > 0 ? readInheritedEntry(story, base, keyStr) : base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;
+  const named = depth > 0 ? undefined : definitionNameField(base, keyStr);
+  if (named) return named;
   const indexFn = readMetamethod(story, base, "__index");
   if (indexFn == null) return null;
   if (isMetamethodFunction(indexFn)) {

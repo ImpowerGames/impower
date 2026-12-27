@@ -717,6 +717,7 @@ export class Divert extends ParsedObject {
     if (
       capturedBy != null &&
       !this.isFunctionCall &&
+      !this.isReportedByCount &&
       context.builtinGlobalNames.has(capturedBy)
     ) {
       const entry = {
@@ -782,7 +783,7 @@ export class Divert extends ParsedObject {
       if (isBuiltIn || isExternal) {
         // A scene or branch may share a builtin's name (`scene next`), and a
         // divert that found it goes there.
-        if (!this.isFunctionCall && !targetWasFound) {
+        if (!this.isFunctionCall && !targetWasFound && !this.isReportedByCount) {
           // Placed on the target's name, like `target not found` below: the
           // divert itself may have no position but its scene's.
           super.Error(
@@ -835,11 +836,18 @@ export class Divert extends ParsedObject {
         this.ReportUnknownCallee(this.target.firstComponent, context);
         return;
       }
+      if (this.isReportedByCount) {
+        return;
+      }
       this.Error(
         `target not found: \`${this.target}\``,
         this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
       );
     }
+  }
+
+  private get isReportedByCount(): boolean {
+    return this.parent instanceof DivertTarget && this.parent.isReportedByCount;
   }
 
   private get callsNoFunction(): boolean {

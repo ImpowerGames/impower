@@ -39,6 +39,7 @@ import { decodeBytes } from "../typecheck/luau/Linter";
 import type { Location } from "../typecheck/luau/Location";
 import { integerLiteralOverflows, numberLiteralValue, stringLiteralValue } from "../syntax/literals";
 import { lintFormatStringCall } from "./formatString";
+import type { NumberedBlock } from "../syntax/numberedBlocks";
 import { isTypeNode, type LuauLint, type LuauLintCode, type Offsets } from "./luauLintSupport";
 
 function similarLeaf(a: AstExpr, b: AstExpr): boolean | undefined {
@@ -305,28 +306,45 @@ export function lintIntegerParsing(root: AstNode, text: string, offsets: Offsets
   });
 }
 
+function repeatedIndices(listed: number): (index: number, line: number) => string | undefined {
+  const lines = new Map<number, number>();
+  return (index, line) => {
+    if (!Number.isInteger(index)) return undefined;
+    if (index >= 1 && index <= listed) return `Table index ${index} is a duplicate; previously defined as a list entry`;
+    if (index < 0 || index > 2147483647) return undefined;
+    const previous = lines.get(index);
+    if (previous) return `Table index ${index} is a duplicate; previously defined at line ${previous}`;
+    lines.set(index, line);
+    return undefined;
+  };
+}
+
+export function lintNumberedBlocks(blocks: readonly NumberedBlock[], lineOf: (offset: number) => number, out: LuauLint[]): void {
+  for (const { listed, keys } of blocks) {
+    const repeatedIndexMessage = repeatedIndices(listed);
+    for (const { value, from, to } of keys) {
+      const message = repeatedIndexMessage(value, lineOf(from) + 1);
+      if (message) out.push({ code: "TableLiteral", from, to, message });
+    }
+  }
+}
+
 export function lintTableLiterals(root: AstNode, offsets: Offsets, out: LuauLint[], errors: readonly { location: Location }[]): void {
   const line = (location: Location) => offsets.line(location.begin) + 1;
   visitAst(root, {
     visit(node) {
       if ((node instanceof AstExprTable || node instanceof AstTypeTable) && errors.some((error) => node.location.overlaps(error.location))) return true;
       if (node instanceof AstExprTable) {
-        const count = node.items.filter((item) => item.kind === TableItemKind.List).length;
+        const repeatedIndexMessage = repeatedIndices(node.items.filter((item) => item.kind === TableItemKind.List).length);
         const names = new Map<string, number>();
-        const indices = new Map<number, number>();
         for (const { key } of node.items) {
           if (key instanceof AstExprConstantString) {
             const previous = names.get(key.value);
             if (previous) out.push({ code: "TableLiteral", ...offsets.range(key.location), message: `Table field '${decodeBytes(key.value)}' is a duplicate; previously defined at line ${previous}` });
             else names.set(key.value, line(key.location));
-          } else if (key instanceof AstExprConstantNumber && Number.isInteger(key.value)) {
-            if (key.value >= 1 && key.value <= count) {
-              out.push({ code: "TableLiteral", ...offsets.range(key.location), message: `Table index ${key.value} is a duplicate; previously defined as a list entry` });
-            } else if (key.value >= 0 && key.value <= 2147483647) {
-              const previous = indices.get(key.value);
-              if (previous) out.push({ code: "TableLiteral", ...offsets.range(key.location), message: `Table index ${key.value} is a duplicate; previously defined at line ${previous}` });
-              else indices.set(key.value, line(key.location));
-            }
+          } else if (key instanceof AstExprConstantNumber) {
+            const message = repeatedIndexMessage(key.value, line(key.location));
+            if (message) out.push({ code: "TableLiteral", ...offsets.range(key.location), message });
           }
         }
       } else if (node instanceof AstTypeTable) {

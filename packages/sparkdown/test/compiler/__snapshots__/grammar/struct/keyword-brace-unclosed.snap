@@ -505,22 +505,22 @@ sparkdown [0..302]
                  │       └─ LuauDefine_end_c1 275
                  ├─ Newline [275..276]: "\n"
                  ├─ Newline [276..277]: "\n"
-                 └─ LuauScreen [277..302]
-                     ├─ LuauScreen_begin [277..284]
-                     │   ├─ LuauScreen_begin_c1 277
+                 └─ LuauLayout [277..302]
+                     ├─ LuauLayout_begin [277..284]
+                     │   ├─ LuauLayout_begin_c1 277
                      │   │   └─ OptionalWhitespace 277
-                     │   ├─ LuauScreen_begin_c2 [277..283]
-                     │   │   └─ LuauScreenKeyword [277..283]: "screen"
-                     │   └─ LuauScreen_begin_c3 [283..284]
-                     │       └─ LuauScreen_begin_c3 [283..284]
+                     │   ├─ LuauLayout_begin_c2 [277..283]
+                     │   │   └─ LuauLayoutKeyword [277..283]: "layout"
+                     │   └─ LuauLayout_begin_c3 [283..284]
+                     │       └─ LuauLayout_begin_c3 [283..284]
                      │           └─ OptionalWhitespace [283..284]: " "
-                     └─ LuauScreen_content [284..302]
-                         ├─ LuauScreenNameHeader [284..289]
-                         │   ├─ LuauScreenNameHeader_begin [284..288]
-                         │   │   └─ LuauScreenNameHeader_begin_c1 [284..288]
+                     └─ LuauLayout_content [284..302]
+                         ├─ LuauLayoutNameAndInheritance [284..289]
+                         │   ├─ LuauLayoutNameAndInheritance_begin [284..288]
+                         │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [284..288]
                          │   │       └─ LuauDefineName [284..288]: "tail"
-                         │   └─ LuauScreenNameHeader_end [288..289]
-                         │       └─ LuauScreenNameHeader_end_c1 [288..289]
+                         │   └─ LuauLayoutNameAndInheritance_end [288..289]
+                         │       └─ LuauLayoutNameAndInheritance_end_c1 [288..289]
                          │           └─ Whitespace [288..289]: " "
                          └─ LuauSparkleBraceBody [289..302]
                              ├─ LuauSparkleBraceBody_begin [289..290]

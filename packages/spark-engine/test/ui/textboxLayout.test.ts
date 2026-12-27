@@ -709,19 +709,20 @@ end
   test("an open inside a screen that closes the only text layout sends the next line to the textbox", async () => {
     const h = createHarness(
       `define config.ui {
-  layouts_initial = { "letter" }
+  layouts_initial = { "menu" }
 }
 
-screen menu {
+layout menu {
+  slot { letter | panel }
 }
 
-layout letter in menu {
+layout letter {
   action #clear {
     text
   }
 }
 
-layout panel in menu {
+layout panel {
   label {
     text "Menu"
   }
@@ -747,7 +748,7 @@ end
       layout: { panel: [{ control: "open", name: "menu", to: ["panel"] }] },
     } as any);
     await flushMicrotasks(30);
-    expect(mounted(h).sort()).toEqual(["action", "main", "panel", "textbox"]);
+    expect(mounted(h).sort()).toEqual(["action", "main", "menu", "panel", "textbox"]);
     expect(shown(h, "action")).toBe("Second.");
     expect(unshownReports(h)).toEqual([]);
   });

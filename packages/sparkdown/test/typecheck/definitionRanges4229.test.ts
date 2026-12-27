@@ -63,6 +63,11 @@ describe("a number outside the range of a built-in kind's property is warned abo
     expect(await reports(lines("override config.typecheck {", '  mode = "nocheck"', "}") + text)).toEqual([]);
   });
 
+  test("in an item of a list with or without a number of its own, in a table and in a block", async () => {
+    expect(await inDefine("shadow.a", "layers = { [2] = { opacity = 2 }, { opacity = 3 } }")).toEqual([outside("2", "opacity", 0, 1), outside("3", "opacity", 0, 1)]);
+    expect(await inDefine("shadow.a", "layers {", "  { opacity = 3 }", "  [2] = { opacity = 2 }", "}")).toEqual([outside("3", "opacity", 0, 1), outside("2", "opacity", 0, 1)]);
+  });
+
   test("the two ends of a range are inside it, and its step is not enforced", async () => {
     expect(await inDefine("typewriter.a", "letter_pause = 0", "word_pause = 2", "phrase_pause_scale = 1.2345")).toEqual([]);
     expect(await inDefine("synth.a", "phase = -1", "volume = 1", "bandpass = { q = 0.1 }")).toEqual([]);
@@ -182,5 +187,81 @@ describe("the warning follows the edits of a script (I-4229)", { timeout: LIMIT 
     expect(after("typecheck: strict", "typecheck: nocheck")).toEqual([]);
     expect(after("typecheck: nocheck", "typecheck: nonstrict")).toEqual([`7:11 ${message("7")}`]);
     expect(after("  A coin.", "  Two coins.")).toEqual([`7:11 ${message("7")}`]);
+  });
+});
+
+describe("a number given to `new` is held to its range as in a define (I-4448)", { timeout: LIMIT }, () => {
+  const scene = (...body: string[]) => lines("scene start", ...body.map((line) => `  ${line}`), "  A coin.", "end");
+  const made = (...body: string[]) => reports(scene(...body));
+
+  test("one level down and nested, for a kind, a definition and a local that holds one, by default and in strict", async () => {
+    const text =
+      define("synth.beep", "volume = 0.5") +
+      scene(
+        "& local _a = new synth { volume = 1.5 }",
+        "& local _b = new synth.beep({ vibrato = { rate = 55 }, volume = (-2) })",
+        "& local kind = typewriter",
+        "& local _c = new kind { letter_pause = 3 }",
+      );
+    const expected = [outside("1.5", "volume", 0, 1), outside("55", "rate", 0, 36), outside("-2", "volume", 0, 1), outside("3", "letter_pause", 0, 1)];
+    expect(await reports(text)).toEqual(expected);
+    expect(await reports(STRICT + text)).toEqual(expected);
+    expect(await reports(lines("---", "typecheck: nocheck", "---") + text)).toEqual([]);
+  });
+
+  test("in a list, and only for the properties that have a range", async () => {
+    expect(await made("& local _a = new synth { arpeggio = { steps = { { tone = 4 }, { tone = 20 } } } }")).toEqual([outside("20", "tone", 0, 16)]);
+    expect(await made("& local _a = new graphic { width = 1200, shapes = { { fill_opacity = 2, stroke_weight = 80 } } }")).toEqual([outside("2", "fill_opacity", 0, 1)]);
+    expect(await made("& local _a = new synth { volume = 1, phase = -1 }", '& local _b = new font { font_weight = "5000" }')).toEqual([]);
+  });
+
+  test("in a list item written with its number, as in a define", async () => {
+    const expected = [outside("20", "tone", 0, 16)];
+    expect(await inDefine("synth.a", "arpeggio = { steps = { [1] = { tone = 4 }, [2] = { tone = 20 } } }")).toEqual(expected);
+    expect(await made("& local _a = new synth { arpeggio = { steps = { [1] = { tone = 4 }, [2] = { tone = 20 } } } }")).toEqual(expected);
+  });
+
+  test("in a function, a definition's function, an arm, a story line and a branch", async () => {
+    const given = "new synth { volume = 1.5, vibrato = { rate = 55 } }";
+    const expected = [outside("1.5", "volume", 0, 1), outside("55", "rate", 0, 36)];
+    expect(await reports(lines("function _make()", `  return ${given}`, "end") + SCENE)).toEqual(expected);
+    expect(await reports(define("hero", "forge = function()", `  return ${given}`, "end") + SCENE)).toEqual(expected);
+    expect(await made("cycle", `  | & local _a = ${given}`, "    One.", "  | Two.", "end")).toEqual(expected);
+    expect(await made(`Loud {(${given}).volume}.`)).toEqual(expected);
+    expect(await made("-> later", "branch later", `  & local _a = ${given}`, "  Later.", "end")).toEqual(expected);
+  });
+
+  test("a local counts as the number it is declared with, and a store does not", async () => {
+    expect(await made("& local loud = 5", "& local _a = new synth { volume = loud }")).toEqual([outside("loud", "volume", 0, 1, "5")]);
+    expect(await made("& local loud = 5", "& loud = 0.5", "& local _a = new synth { volume = loud }")).toEqual([]);
+    expect(await reports(lines("store loud = 5") + scene("& local _a = new synth { volume = loud }"))).toEqual([]);
+  });
+
+  test("not where the kind has an `init` or the table is not given to `new` itself", async () => {
+    const init = lines("override typewriter {", "  declare init = function(self, _given) self.letter_pause = 0 end", "}");
+    expect(await reports(init + scene("& local _a = new typewriter { letter_pause = 3 }"))).toEqual([]);
+    expect(await made("& local _a = new synth(nil, { volume = 1.5 })")).toEqual(["{ volume = 1.5 }: `synth` has no `init`, so this is not used. `new` takes only a table of its properties here: `new synth { … }`."]);
+  });
+
+  test("a value that has the type's warning has only that one", async () => {
+    expect(await made('& local _a = new typewriter { letter_pause = "slow" }')).toEqual([wrong('"slow"', "number", "string")]);
+  });
+
+  test("it follows the edits of a script", () => {
+    const compiler = compilerOf({ [MAIN]: scene("& local _a = new synth {", "  vibrato = { rate = 55 }", "}") });
+    const found = (compiled: SparkdownCompiler) =>
+      (compiled.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code === OUT_OF_RANGE_CODE).map(({ range, message }) => ({ range, message }));
+    const after = (from: string, to: string) => {
+      edit(compiler, MAIN, from, to);
+      const living = found(compiler);
+      expect(living).toEqual(found(compilerOf({ [MAIN]: textOf(compiler, MAIN) })));
+      return living.map(({ range, message }) => `${range.start.line}:${range.start.character} ${String(message)}`);
+    };
+    const message = "`rate` is 55, outside its range of 0 to 36.";
+    expect(found(compiler)).toHaveLength(1);
+    expect(after("scene start", 'define hero {\n  name = "Ann"\n}\nscene start')).toEqual([`5:23 ${message}`]);
+    expect(after("  & local _a", "  Two coins.\n  & local _a")).toEqual([`6:23 ${message}`]);
+    expect(after("rate = 55", "rate = 5")).toEqual([]);
+    expect(after("rate = 5 ", "rate = 55 ")).toEqual([`6:23 ${message}`]);
   });
 });

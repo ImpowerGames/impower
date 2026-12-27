@@ -5,15 +5,15 @@ import { drawnElements } from "./harness/drawnElements";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
-const INTERFACE = `screen menu {
-  frame { slot }
+const INTERFACE = `layout menu {
+  frame { slot { pause | settings } }
 }
 
-layout pause in menu {
+layout pause {
   text "Paused"
 }
 
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
@@ -25,7 +25,7 @@ layout hud {
 const SOURCE = `${INTERFACE}
 scene start
   [[open hud]] One.
-  [[open pause]] Two.
+  [[open menu to pause]] Two.
   [[open menu to settings]] Three.
   [[close hud]] Four.
   Five.
@@ -157,7 +157,7 @@ describe("the engine records each open layout by its path (I-3863)", () => {
     const restored = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, loadCheckpoint: checkpoint });
     await restored.ready;
     expect(stored(restored)).toEqual(list);
-    expect(mounted(restored)).toEqual(["main", ...list.flatMap(({ path }: OpenLayout) => (path[0] === "textbox" ? path : path.slice(-1)))].sort());
+    expect(mounted(restored)).toEqual(["main", ...list.flatMap(({ path }: OpenLayout) => path)].sort());
   });
 });
 
@@ -172,7 +172,7 @@ layout log {
 }
 
 scene start
-  [[open pause]] [[open log]] One.
+  [[open menu to pause]] [[open log]] One.
   [[close hud]] Two.
   Three.
   [[close textbox]] Four.

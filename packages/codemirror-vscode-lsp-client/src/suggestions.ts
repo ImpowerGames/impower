@@ -104,6 +104,14 @@ const suggestionsTheme = EditorView.baseTheme({
   ".cm-tooltip.cm-completionInfo:has(> .cm-lsp-completion-documentation:empty)": {
     display: "none",
   },
+  ".cm-tooltip.cm-completionInfo .cm-lsp-completion-type": {
+    font: "13px / 1.5 var(--font-script, monospace)",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  ".cm-tooltip.cm-completionInfo .cm-lsp-completion-type:not(:last-child)": {
+    marginBottom: "8px",
+  },
   ".cm-tooltip.cm-completionInfo img": {
     display: "block",
     maxWidth: "100%",

@@ -1,6 +1,6 @@
 import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { describe, expect, it } from "vitest";
-import { errorsOf, MAIN_URI, programCompiler } from "./programHarness";
+import { MAIN_URI, placedErrorsOf, placeOf, programCompiler } from "./programHarness";
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;
@@ -14,7 +14,7 @@ const quiet = <T>(run: () => T): T => {
 };
 
 const cold = (lines: readonly string[]) =>
-  quiet(() => errorsOf(programCompiler({ [MAIN_URI]: lines.join("\n") }).compile().program));
+  quiet(() => placedErrorsOf(programCompiler({ [MAIN_URI]: lines.join("\n") }).compile().program));
 
 const beforeAndAfter = (
   lines: readonly string[],
@@ -24,7 +24,7 @@ const beforeAndAfter = (
 ) =>
   quiet(() => {
     const c = programCompiler({ [MAIN_URI]: lines.join("\n") });
-    const before = errorsOf(c.compile().program);
+    const before = placedErrorsOf(c.compile().program);
     c.compiler.updateDocument({
       textDocument: { uri: MAIN_URI, version: 2 },
       contentChanges: [
@@ -37,7 +37,7 @@ const beforeAndAfter = (
         },
       ],
     });
-    return { before, after: errorsOf(c.compile().program) };
+    return { before, after: placedErrorsOf(c.compile().program) };
   });
 
 const REPORTED = [
@@ -188,6 +188,9 @@ const LABEL_AND_BRANCH = [
 const linesWith = (lines: readonly string[]) =>
   lines.flatMap((text, line) => (text.includes("extra") ? [line] : []));
 
+const nameOn = (lines: readonly string[], line: number) =>
+  placeOf(line, lines[line]!.indexOf("extra"), "extra");
+
 const afterRepeating = (lines: readonly string[], line: number) => {
   const apart = lines.map((text, l) => (l === line ? text.replace("extra", "other") : text));
   return beforeAndAfter(apart, line, 1, lines[line]!);
@@ -207,13 +210,12 @@ const SHAPES: [string, string[]][] = [
 describe("a label named as another inside a block's body (impower-internal#1140)", () => {
   it.each(SHAPES)("is one error on the later definition: %s", (_, lines) => {
     const [first, second] = linesWith(lines);
+    const kind = lines[first!]!.includes("* (extra)") ? "choice" : "label";
     const errors = cold(lines);
     expect(errors).toEqual([
       [
-        second,
-        expect.stringContaining(
-          `same label name \`extra\` already exists on line ${first! + 1} of 'main'`,
-        ),
+        nameOn(lines, second!),
+        `A ${kind} with the same label name \`extra\` already exists on line ${first! + 1} of 'main'`,
       ],
     ]);
     for (const line of [first!, second!]) {
@@ -235,7 +237,7 @@ describe("a label named as another inside a block's body (impower-internal#1140)
     const [label] = linesWith(LABEL_AND_BRANCH);
     const errors = cold(LABEL_AND_BRANCH);
     expect(errors).toEqual([
-      [label, unsupportedConstructMessage(LABEL_CLASH)],
+      [placeOf(label!, 6, "label extra"), unsupportedConstructMessage(LABEL_CLASH)],
     ]);
     expect(afterRepeating(LABEL_AND_BRANCH, label!)).toEqual({ before: [], after: errors });
   });

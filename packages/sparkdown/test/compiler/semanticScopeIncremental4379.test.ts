@@ -1,4 +1,5 @@
 import { describe, it } from "vitest";
+import { parityEditor } from "../program/coldParity";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 
 type Edit = readonly [from: number, to: number, insert: string];
@@ -7,7 +8,9 @@ const URI = "file:///main.sd";
 
 function expectSameAsColdParse(text: string, edits: readonly Edit[]) {
   const editor = new Editor(openRegistry(URI, text), URI, text);
+  const compiled = parityEditor(text);
   for (const [from, to, insert] of edits) {
+    compiled.edit([{ from, to, insert }]);
     editor.replace(from, to, insert);
     expectParity(editor.registry, URI, editor.text, `after ${JSON.stringify([from, to, insert])}`);
   }

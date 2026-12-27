@@ -15,6 +15,8 @@ export interface VSCodeConfigDefinition {
   indentationRules?: {
     increaseIndentPattern?: string;
     decreaseIndentPattern?: string;
+    indentNextLinePattern?: string;
+    unIndentedLinePattern?: string;
   };
   onEnterRules?: {
     beforeText: string;

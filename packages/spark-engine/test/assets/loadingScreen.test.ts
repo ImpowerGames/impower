@@ -14,9 +14,10 @@ const ASSETS: File[] = [
   },
 ];
 
-const STORY = `screen pages {
+const STORY = `layout pages {
+  slot { menu }
 }
-layout menu in pages {
+layout menu {
   text "Menu"
 }
 

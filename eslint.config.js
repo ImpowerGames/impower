@@ -510,8 +510,22 @@ const AUDIO_REVERSE_SYNTAX = importFormSyntax(
   "AudioModule.ts is a thin coordinator: delegate tone parsing to AudioAssetCatalog and synthesis to AudioPlaybackTransport instead of importing SynthBuffer, ToneSampleCache, parseTones or synthesizeSound directly.",
 );
 
+const UI_FILES = ["packages/spark-engine/src/game/modules/ui/**"];
+
 const UI_FOUNDATION_FILES = [
-  "packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels}/**",
+  "packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels,navigation}/**",
+];
+
+const UI_NAVIGATOR_FILES = [
+  "packages/spark-engine/src/game/modules/ui/navigation/LayoutNavigator.ts",
+];
+
+const UI_WIRING_FILES = [
+  "packages/spark-engine/src/game/modules/ui/wiring/**",
+];
+
+const UI_COORDINATOR_FILES = [
+  "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts",
 ];
 
 const UI_RECORD_FILES = [
@@ -521,10 +535,15 @@ const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts",
 ];
 
-const UI_FOUNDATION_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(UIModule|AssetModule|AudioModule|InterpreterModule|WorldModule|CoreModule|DEFAULT_MODULES|Coordinator|Game|Module)(\\.[cm]?[jt]s)?$|(^|[\\\\/])sparkdown[\\\\/]src[\\\\/](ts-vm|program)([\\\\/]|$)/",
-  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
-);
+const uiUpwardSource = (...modules) =>
+  `/(^|[\\\\/])(${modules.join("|")})(\\.[cm]?[jt]s)?$|(^|[\\\\/])sparkdown[\\\\/]src[\\\\/](ts-vm|program)([\\\\/]|$)/`;
+
+const UI_ABOVE = ["UIModule", "AudioModule", "InterpreterModule", "WorldModule", "CoreModule", "DEFAULT_MODULES", "Coordinator", "Module"];
+
+const UI_FOUNDATION_MESSAGE =
+  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels,navigation} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.";
+
+const UI_FOUNDATION_SYNTAX = importFormSyntax(uiUpwardSource(...UI_ABOVE, "AssetModule", "Game"), UI_FOUNDATION_MESSAGE);
 
 const UI_VM_RUNTIME_FILES = [
   "packages/spark-engine/src/game/modules/ui/reactive/VmBindingRuntime.ts",
@@ -546,8 +565,42 @@ const typesOnlySyntax = (source, message) =>
 
 const UI_VM_TYPES_ONLY_SYNTAX = typesOnlySyntax(
   "/(^|[\\\\/])sparkdown[\\\\/]src[\\\\/]vm([\\\\/]|$)/",
-  "Under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
+  "Under packages/spark-engine/src/game/modules/ui only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
 );
+
+const UI_NAVIGATOR_SYNTAX = [
+  ...importFormSyntax(uiUpwardSource(...UI_ABOVE, "Game"), UI_FOUNDATION_MESSAGE),
+  ...typesOnlySyntax(
+    "/(^|[\\\\/])AssetModule(\\.[cm]?[jt]s)?$/",
+    "LayoutNavigator.ts names AssetModule in its port only: take its type with `import type` there.",
+  ),
+];
+
+const UI_WIRING_SYNTAX = [
+  ...importFormSyntax(
+    uiUpwardSource(...UI_ABOVE, "AssetModule"),
+    "Files under packages/spark-engine/src/game/modules/ui/wiring build the collaborators for UIModule: import neither UIModule, sibling Modules, Coordinator nor the story VM's own modules there; take what a collaborator needs through UIHost instead.",
+  ),
+  ...typesOnlySyntax(
+    "/(^|[\\\\/])Game(\\.[cm]?[jt]s)?$/",
+    "Files under packages/spark-engine/src/game/modules/ui/wiring reach the game through UIHost: take the type of Game with `import type` there.",
+  ),
+];
+
+const UI_REVERSE_MESSAGE =
+  "UIModule.ts coordinates the collaborators under packages/spark-engine/src/game/modules/ui: leave morph baking to MorphCoordinator, style subjects to StyleImageController and the layout nodes to LayoutCatalog and the reactive folder instead of importing MorphBakeService, styleSubjects or the node types there.";
+
+const UI_REVERSE_SYNTAX = [
+  ...importFormSyntax(
+    "/(^|[\\\\/])(MorphBakeService|styleSubjects?)(\\.[cm]?[jt]s)?$/",
+    UI_REVERSE_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    "/^@impower\\/sparkdown\\/src\\/compiler\\/types$/",
+    "/^(Sparkle|Body|Layout|Screen|Component|Style|Animation|Theme|Element|Stream|If|For|Match|Slot|Fill)Node$/",
+    UI_REVERSE_MESSAGE,
+  ),
+];
 
 const UI_RECORD_SYNTAX = [
   ...importFormSyntax(
@@ -1170,6 +1223,18 @@ export default withStatementListRules(withVitestRetryRules([
     },
   },
   {
+    files: UI_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
+      ],
+    },
+  },
+  {
     files: UI_FOUNDATION_FILES,
     rules: {
       "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
@@ -1209,6 +1274,45 @@ export default withStatementListRules(withVitestRetryRules([
         ...UI_FOUNDATION_SYNTAX,
         ...UI_VM_TYPES_ONLY_SYNTAX,
         ...UI_RECORD_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: UI_NAVIGATOR_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_NAVIGATOR_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: UI_WIRING_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_WIRING_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: UI_COORDINATOR_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_REVERSE_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
       ],
     },
   },
