@@ -574,6 +574,13 @@ end
     expect(live(program)["bag"]!["probe"]["items"]).toEqual(held);
   });
 
+  test("and a name that is `nil` has no warning where an earlier `nil` left a list, which it empties", () => {
+    const own = block("define bag", "items: any = { 1, 2 }") + block("define bag.probe", "items = { [1] = 10, [3] = 30 }");
+    const { program } = compileScript(own + block("override bag.probe", "items = { [3] = nil }") + block("override bag.probe", "items = { a = nil }"));
+    expect(live(program)["bag"]!["probe"]["items"]).toEqual({});
+    expect(Object.values(program.diagnostics ?? {}).flat()).toEqual([]);
+  });
+
   test("and a definition's own block gives way once nothing is left in it", (context) => {
     const own = HERO.replace("define hero.bob {\n", 'define hero.bob {\n  stats { label = "b" }\n');
     expect(told(COMPUTED + own + block("override hero.bob", "[block] = { label = nil }") + SCENE, context)).toEqual(["x, 1, n, 2; x, 1, n, 2; 0."]);
