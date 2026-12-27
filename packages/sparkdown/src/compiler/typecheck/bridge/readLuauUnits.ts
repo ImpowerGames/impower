@@ -302,7 +302,7 @@ function flowHeadedBy(
   return { header, parameters, body: [], varargs: own ? [own] : [], variadic: own !== undefined, end, to };
 }
 
-function movedUnit(unit: LuauAstUnit, lines: number, offset: number): LuauAstUnit {
+export function movedUnit<U extends Pick<LuauAstUnit, "lines" | "statements">>(unit: U, lines: number, offset: number): U {
   if (lines === 0 && offset === 0) return unit;
   const movedNode = (node: TreeNodeRef): TreeNodeRef => ({ ...node, from: node.from + offset, to: node.to + offset });
   return {
@@ -854,7 +854,8 @@ export function readLuauStoryStatements(
   cache?: LuauDocumentCache,
   options: ReadOptions = {},
 ): LuauAstUnit {
-  const tokenizer = new LuauTokenizer(documentText, lineIndexFor(documentText, cache));
+  const index = lineIndexFor(documentText, cache);
+  const tokenizer = new LuauTokenizer(documentText, options.lines ? new UnitLineIndex(index, options.lines) : index);
   nodes.forEach((node, i) => {
     tokenizer.source = i;
     tokenizer.read(node);
