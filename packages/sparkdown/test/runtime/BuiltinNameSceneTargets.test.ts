@@ -539,13 +539,21 @@ function outer()
   end
   return inner
 end
+scene game
+  Game.
+  fin
+
+end
 scene there
   Arrived.
   fin
 
 end
 `);
-    expect(collisionsOf(program).map((c) => c.message)).toEqual([DIVERT_MESSAGE("game")]);
+    expect(collisionsOf(program).map((c) => c.message)).toEqual([
+      SCENE_MESSAGE("game"),
+      DIVERT_MESSAGE("game"),
+    ]);
   });
 
   test("a local inside a nested function does not exempt a divert in the enclosing function", () => {
@@ -562,13 +570,21 @@ function outer()
   local f = -> game
   return f
 end
+scene game
+  Game.
+  fin
+
+end
 scene there
   Arrived.
   fin
 
 end
 `);
-    expect(collisionsOf(program).map((c) => c.message)).toEqual([DIVERT_MESSAGE("game")]);
+    expect(collisionsOf(program).map((c) => c.message)).toEqual([
+      SCENE_MESSAGE("game"),
+      DIVERT_MESSAGE("game"),
+    ]);
   });
 
   test("a dotted divert target in an expression keeps its segments in source order", (context) => {

@@ -11,6 +11,7 @@ import type { MessageWire } from "../compose/ComposePort";
 import { PresenceTimeline } from "../compose/PresenceTimeline";
 import { SettledPictures } from "../compose/SettledPictures";
 import { StyleImageController } from "../media/StyleImageController";
+import { removedIn } from "../utils/togetherMotions";
 import type { UICollaborators, UIHost } from "./UICollaborators";
 
 export const wireStyleImages = (host: UIHost, ui: UICollaborators): void => {
@@ -119,6 +120,14 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     beatSent: (beat, waits) => ui.motions.beatSent(beat, waits),
     stand: (standing) => ui.screenStanding.stand(standing),
     locate: (source) => game().getDocumentLocation(source),
+    mayResize: (elements) => ui.timeline.mayResize(elements),
+    resizesOnArrival: (elements) => ui.timeline.resizesOnArrival(elements),
+    removedIds: () => removedIn(ui.timeline.retiring),
+    settledStoryLag: () => game().settledStoryLag(),
+    turnsWords: () => {
+      const { streams, page } = ui.stateStore.state;
+      return Object.values(streams ?? {}).some(({ beat, current, entries }) => beat === (page?.shown ?? 0) && entries.length > current);
+    },
   });
   ui.motions = new BeatMotions(ui.composer, ui.elementTree, {
     wire,
@@ -130,11 +139,10 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     retiring: () => ui.timeline.retiring,
     dropExits: (drops) => ui.timeline.dropExits(drops),
     emitSettled: (request) => host.emitSettled(request),
-    retimeWords: ({ time, hold }, played) => {
-      ui.text.retime(time + hold, played.words);
-      ui.text.retime(time, played.line, played);
-      ui.streams.retime(time, played.words, played.line);
-      ui.page.retime(time, played.words);
+    retimeWords: (time, clock) => {
+      ui.text.retime(time, clock);
+      ui.streams.retime(time, clock);
+      ui.page.retime(time, clock);
     },
   });
   ui.timeline = new PresenceTimeline(ui.composer, ui.motions, ui.styleImages.bends, ui.elementTree, {

@@ -1,6 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { runConformanceSource } from "./conformanceTestHarness";
+import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
+
+let vm: LuauVm;
+
+beforeAll(async () => {
+  vm = await loadOfficialLuauVm();
+});
 
 function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
@@ -466,21 +474,14 @@ end
   });
 
   test("invalid pattern errors at the gmatch call site", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-
-scene start
-  & run()
-  done
-end
-
-function run()
-for w in string.gmatch("hello", "%b") do
-host_record(w)
-end
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("%b");
+    const snippet = `for w in string.gmatch("hello", "%b") do print(w) end`;
+    expect(vm(snippet)).toMatchObject({
+      status: "runtime-error",
+      error: "main:1: malformed pattern (missing arguments to '%b')",
+    });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 });
 
@@ -724,19 +725,14 @@ end
 
 describe("string.gsub — error paths", () => {
   test("invalid capture-index escape in replacement", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-
-scene start
-  & run()
-  done
-end
-
-function run()
-local r = string.gsub("hello", "(%a)", "%2")
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("invalid capture index");
+    const snippet = `local r = string.gsub("hello", "(%a)", "%2")`;
+    expect(vm(snippet)).toMatchObject({
+      status: "runtime-error",
+      error: "main:1: invalid capture index",
+    });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 });
 

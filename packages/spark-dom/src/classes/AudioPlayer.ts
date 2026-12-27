@@ -9,6 +9,9 @@ interface AudioInstance {
   sourceNode: AudioBufferSourceNode;
   gainNode: GainNode;
   startedAt: number;
+  offset?: number;
+  duration?: number;
+  fadeIn?: { gain: number; duration: number };
   pausedAt?: number;
   stoppedAt?: number;
   disposedAt?: number;
@@ -208,34 +211,62 @@ export default class AudioPlayer {
     if (gain != null) {
       gainNode.gain.value = gain;
     }
-    const sourceNode = this._audioContext.createBufferSource();
     const instance = {
       gainNode: gainNode,
-      sourceNode: sourceNode,
       startedAt: when,
+      offset,
+      duration,
       outputHeld: this._newSourcesHeld,
     } as AudioInstance;
     instance.ended = new Promise<AudioInstance>((resolve) => {
       instance.onEnded = resolve;
     });
     if (!instance.outputHeld) gainNode.connect(this._volumeNode);
+    instance.sourceNode = this._startSource(instance);
+    this._instances.push(instance);
+    return instance;
+  }
+
+  protected _startSource(instance: AudioInstance): AudioBufferSourceNode {
+    const sourceNode = this._audioContext.createBufferSource();
     sourceNode.detune.value = this._pitchBend * 100;
     sourceNode.loop = this._loop;
     sourceNode.buffer = this._audioBuffer;
     sourceNode.addEventListener(
       "ended",
       () => {
-        this._disconnect(instance);
+        if (instance.sourceNode === sourceNode) {
+          this._disconnect(instance);
+        }
       },
       { once: true },
     );
     this._events.ended.forEach((options, listener) => {
       sourceNode.addEventListener("ended", listener, options);
     });
-    sourceNode.connect(gainNode);
-    sourceNode.start(when, offset, duration);
-    this._instances.push(instance);
-    return instance;
+    sourceNode.connect(instance.gainNode);
+    sourceNode.start(instance.startedAt, instance.offset, instance.duration);
+    return sourceNode;
+  }
+
+  protected _startLater(instance: AudioInstance, delay: number): void {
+    const { sourceNode, gainNode, startedAt, fadeIn, willDisconnect } = instance;
+    this._events.ended.forEach((options, listener) => {
+      sourceNode.removeEventListener("ended", listener, options);
+    });
+    instance.startedAt = startedAt + delay;
+    instance.sourceNode = this._startSource(instance);
+    sourceNode.stop(0);
+    sourceNode.disconnect();
+    if (fadeIn && !willDisconnect) {
+      gainNode.gain.cancelScheduledValues(startedAt);
+      gainNode.gain.setValueAtTime(0, instance.startedAt);
+      gainNode.gain.setTargetAtTime(
+        fadeIn.gain,
+        instance.startedAt,
+        this.secondsToApproximateTimeConstant(fadeIn.duration),
+      );
+    }
   }
 
   protected _fade(
@@ -321,8 +352,9 @@ export default class AudioPlayer {
       }
     }
     const instance = this._play(when, startGain, offset, duration);
-    instance.startedAt = when;
-    instance.pausedAt = 0;
+    if (fadeDuration > 0) {
+      instance.fadeIn = { gain: endGain, duration: fadeDuration };
+    }
     this._fade(instance, when, endGain, fadeDuration);
     return instance;
   }
@@ -366,6 +398,7 @@ export default class AudioPlayer {
 
   pause(when: number): AudioInstance[] {
     for (const instance of this._instances) {
+      instance.pausedAt ??= when;
       instance.sourceNode.playbackRate.cancelScheduledValues(when);
       instance.sourceNode.playbackRate.setValueAtTime(0, when);
     }
@@ -374,6 +407,12 @@ export default class AudioPlayer {
 
   unpause(when: number): AudioInstance[] {
     for (const instance of this._instances) {
+      const { pausedAt } = instance;
+      instance.pausedAt = undefined;
+      if (pausedAt !== undefined && instance.startedAt > pausedAt) {
+        this._startLater(instance, when - pausedAt);
+        continue;
+      }
       instance.sourceNode.playbackRate.cancelScheduledValues(when);
       instance.sourceNode.playbackRate.setValueAtTime(1, when);
     }

@@ -29,6 +29,10 @@ export default class AnimationHold {
     return Promise.race([animation.finished, reachedEnd]);
   }
 
+  waits(animation: Animation): boolean {
+    return this._gated?.has(animation) === true;
+  }
+
   gate(): void {
     this._gated ??= new Set();
   }

@@ -19,7 +19,6 @@ using namespace Luau;
 namespace {
 
 constexpr const char* kItem = "0";
-constexpr const char* kDefaults = "$default";
 constexpr const char* kOpen = "...";
 constexpr const char* kTableGiven = "\x01table";
 constexpr char kNextType = '\x01';
@@ -39,7 +38,7 @@ struct ShapeReader {
 
     std::string typeIn(const std::string& written) {
         for (const std::string& part : split(written, kNextType))
-            if (part[0] == 'a') documents.insert(part.substr(1, part.find(kNextPart) - 1));
+            if (part[0] == 'a' || part[0] == 'f') documents.insert(part.substr(1, part.find(kNextPart) - 1));
         return written;
     }
     std::unique_ptr<ShapeLevel> inner() { return std::make_unique<ShapeLevel>(level()); }
@@ -64,6 +63,7 @@ struct ShapeReader {
                 read.open = true;
                 if (!key.empty()) read.openType = typeIn(key);
                 break;
+            case 'C': read.maker = typeIn(key); break;
             case 'S': read.store = true; break;
             case 'E': return read;
             default: throw std::runtime_error("Unknown definition shape line");
@@ -74,7 +74,7 @@ struct ShapeReader {
 };
 
 bool sameShape(const ShapeLevel& left, const ShapeLevel& right) {
-    if (left.type != right.type || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || left.openType != right.openType || !left.items != !right.items || left.inner.size() != right.inner.size()) return false;
+    if (left.type != right.type || left.maker != right.maker || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || left.openType != right.openType || !left.items != !right.items || left.inner.size() != right.inner.size()) return false;
     if (left.items && !sameShape(*left.items, *right.items)) return false;
     return std::equal(left.inner.begin(), left.inner.end(), right.inner.begin(), [](const auto& a, const auto& b) { return a.first == b.first && sameShape(a.second, b.second); });
 }
@@ -154,6 +154,11 @@ struct TableBuilder {
         auto found = annotation(place.substr(0, end), place.substr(end + 1));
         return found.value_or(builtins.anyType);
     }
+    TypeId functionAt(const std::string& place) {
+        TypeId type = annotated(place);
+        tables.functions.insert(follow(type));
+        return type;
+    }
     TypeId listOf(const std::string& codes) {
         std::vector<TypeId> items;
         for (char code : codes) items.push_back(scalar(code, Use::Read));
@@ -170,6 +175,7 @@ struct TableBuilder {
                 if (use != Use::Read) options.push_back(builtins.nilType);
                 break;
             case 'a': options.push_back(annotated(rest)); break;
+            case 'f': options.push_back(use == Use::Read ? functionAt(rest) : builtins.anyType); break;
             case 'l': options.push_back(listOf(rest)); break;
             case 'r':
                 if (use == Use::Read) return builtins.anyType;
@@ -324,7 +330,7 @@ struct TableBuilder {
             return type;
         };
         TableType table;
-        if (root.made) tables.made = made(kDefaults, *root.made);
+        if (root.made) tables.made = made(kDefaultsName, *root.made);
         for (const auto& [key, inner] : root.inner) table.props[key] = Property::rw(made(key, inner), builtins.anyType);
         finish(root, std::move(table));
         tables.levels.emplace(tables.table, DefinitionLevel{at.type, {}, {}, true});
@@ -333,24 +339,47 @@ struct TableBuilder {
         tables.table = tableOf(root, false);
         persist(tables.table);
     }
+    TypeId makerOf(const ShapeLevel& level, TypeId made) {
+        FunctionType maker{builtins.anyTypePack, tables.arena.addTypePack({made})};
+        auto init = level.maker.empty() ? nullptr : get<FunctionType>(follow(typed(level.maker, Use::Read)));
+        if (init) {
+            auto [taken, rest] = flatten(init->argTypes);
+            if (!taken.empty()) taken.erase(taken.begin());
+            maker.generics = init->generics;
+            maker.genericPacks = init->genericPacks;
+            maker.argTypes = tables.arena.addTypePack(TypePack{std::move(taken), rest});
+        }
+        TypeId type = tables.arena.addType(std::move(maker));
+        persist(type);
+        return type;
+    }
     void withTypes(const ShapeLevel& root) {
         PathTypes values;
+        PathTypes makers;
         if (root.made) {
-            writes = within(kDefaults, [&] { return valuesOf(*root.made); });
-            values.emplace(kDefaults, lookup(writes));
-            tables.made = within(kDefaults, [&] { return tableOf(*root.made, true); });
+            writes = within(kDefaultsName, [&] { return valuesOf(*root.made); });
+            values.emplace(kDefaultsName, lookup(writes));
+            tables.made = within(kDefaultsName, [&] { return tableOf(*root.made, true); });
+            makers.emplace(kDefaultsName, makerOf(*root.made, *tables.made));
         }
         TableType table;
         for (const auto& [key, inner] : root.inner) {
             const bool addsNothing = root.made && sameShape(inner, *root.made);
             if (addsNothing) {
                 table.props[key] = Property::rw(*tables.made, builtins.anyType);
+                makers.emplace(key, makers.at(kDefaultsName));
                 continue;
             }
             writes = within(key, [&, &inner = inner] { return valuesOf(inner); });
             values.emplace(key, lookup(writes));
-            table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, true); }), builtins.anyType);
+            TypeId definition = within(key, [&, &inner = inner] { return tableOf(inner, true); });
+            table.props[key] = Property::rw(definition, builtins.anyType);
+            makers.emplace(key, makerOf(inner, definition));
         }
+        if (root.made)
+            for (const auto& [key, type] : root.made->leaves)
+                if (type[0] == 'f') table.props.emplace(key, Property::rw(typed(type, Use::Read), builtins.anyType));
+        table.props[kNewName] = Property::readonly(lookup(makers));
         table.props[kValueName] = Property::readonly(lookup(values));
         table.name = "typeof(" + at.type + ")";
         finish(root, std::move(table));
@@ -388,7 +417,7 @@ struct IndexedKeys : AstVisitor {
         if (target->is<AstExprIndexName>() || target->is<AstExprIndexExpr>()) sites[placeOf(target->location)].written = true;
     }
     bool visit(AstExprIndexName* node) override {
-        if (node->index == kMakeName) return true;
+        if (node->index == kMakeName || node->index == kNewName) return true;
         read(node, node->indexLocation, node->index.value, node->expr);
         sites[placeOf(node->location)].called = node->op == ':';
         return true;
@@ -668,8 +697,13 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         return site != indexed->sites.end() && site->second.called;
     };
     auto isReportedApart = [&](const TypeError& error) {
+        if (auto called = get<CannotCallNonFunction>(error)) {
+            const std::vector<TypeId> options = optionsOf(called->ty);
+            return options.size() > 1 && std::all_of(options.begin(), options.end(), [](TypeId option) { return get<FunctionType>(follow(option)) != nullptr; }) &&
+                   std::any_of(options.begin(), options.end(), [&](TypeId option) { return isDefinitionFunction(option); });
+        }
         auto missed = missedKey(error);
-        return missed && (missed->key == kMakeName || missed->key == kValueName || levelOf(missed->table, true) || isTableMethod(error, *missed));
+        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isTableMethod(error, *missed));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
 }
@@ -707,6 +741,13 @@ void DefinitionTypes::dropRepeated(Module& module, const std::vector<UndeclaredP
         return missed && std::any_of(undeclared.begin(), undeclared.end(), [&](const UndeclaredProperty& property) { return property.key == missed->key && property.expression == error.location; });
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReported), module.errors.end());
+}
+
+bool DefinitionTypes::isDefinitionFunction(TypeId type) const {
+    return std::any_of(arenas.begin(), arenas.end(), [&](const auto& entry) {
+        auto tables = entry.second.lock();
+        return tables && tables->functions.count(follow(type));
+    });
 }
 
 const DefinitionLevel* DefinitionTypes::levelOf(TypeId type, bool typed) const {

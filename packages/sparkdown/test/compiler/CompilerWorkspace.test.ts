@@ -66,7 +66,7 @@ describe("CompilerWorkspace", () => {
 
     const flowEnds = workspace.flowEndsOf(MAIN);
     expect(flowEnds.length).toBeGreaterThanOrEqual(3);
-    const sceneSpans = workspace.sceneSpansOf(MAIN, flowEnds);
+    const sceneSpans = workspace.sceneSpansOf(MAIN);
     expect(sceneSpans).toHaveLength(2);
     expect(workspace.uiSpansOf(MAIN).length).toBeGreaterThanOrEqual(1);
 

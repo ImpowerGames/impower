@@ -1,5 +1,5 @@
-import { scriptLintDiagnostics } from "../lint/scriptLints";
-import { unreadDefineLines } from "../lower/define/unreadDefineLines";
+import { scriptLintDiagnostics, scriptLints } from "../lint/scriptLints";
+import { defineReader } from "../lower/define/defineReader";
 import { topLevelStatements } from "../syntax/declarations";
 import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { loweringDiagnostics } from "../diagnostics/loweringDiagnostics";
@@ -70,6 +70,16 @@ export class FastTier {
     this.documents.release(uri, LOWERING);
   }
 
+  holdsMisreadCode(uri: string): boolean {
+    const document = this.documents.get(uri);
+    const tree = document ? this.documents.tree(uri) : undefined;
+    return (
+      !document ||
+      !tree ||
+      scriptLints(uri, document, tree, defineReader, undefined, this.documents.luauCacheFor(uri)).misreadStatements.length > 0
+    );
+  }
+
   diagnostics(uri: string): FastTierDiagnostics | undefined {
     const document = this.documents.get(uri);
     const tree = document ? this.documents.tree(uri) : undefined;
@@ -92,7 +102,7 @@ export class FastTier {
             compilations: annotations.compilations,
             topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
           }),
-      lints: scriptLintDiagnostics(uri, document, tree, unreadDefineLines, undefined, luauCache),
+      lints: scriptLintDiagnostics(uri, document, tree, defineReader, undefined, luauCache),
     });
   }
 }

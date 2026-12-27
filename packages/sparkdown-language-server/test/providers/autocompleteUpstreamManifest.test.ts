@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { BUG } from "./autocompleteBugs";
 import { UPSTREAM_CASES, UPSTREAM_COMMIT } from "./autocompleteUpstreamCases";
 
 const DIRECTORY = new URL("./", import.meta.url);
@@ -13,9 +12,7 @@ const sources = suiteFiles.map((file) => ({
   source: readFileSync(new URL(file, DIRECTORY), "utf8"),
 }));
 
-const CASE_CALL =
-  /upstreamCase(?:\.bug\(\s*(?:[\w.]+|\[[^\]]*\])\s*,|\()\s*"([^"]+)"/g;
-const BUG_CALL = /(?:upstreamCase\.bug|sparkdownBug)\(\s*(\[[^\]]*\]|[^,]+),/g;
+const CASE_CALL = /upstreamCase\(\s*"([^"]+)"/g;
 
 const testedCases = new Map<string, string[]>();
 for (const { file, source } of sources) {
@@ -61,26 +58,5 @@ describe("autocomplete · upstream manifest", () => {
       (name) => !UPSTREAM_CASES[name] || UPSTREAM_CASES[name]!.status === "n/a",
     );
     expect(unknown).toEqual([]);
-  });
-
-  test("names every skipped case's Bugs from the Bug map", () => {
-    const known = new Set(Object.keys(BUG));
-    const refused: string[] = [];
-    let calls = 0;
-    for (const { file, source } of sources) {
-      for (const match of source.matchAll(BUG_CALL)) {
-        calls += 1;
-        const names = match[1]!.replace(/^\[|\]$/g, "").split(",").map((part) => part.trim());
-        for (const name of names) {
-          const key = /^BUG\.(\w+)$/.exec(name)?.[1];
-          if (!key || !known.has(key)) refused.push(`${file}: ${name}`);
-        }
-      }
-    }
-    expect(calls).toBeGreaterThan(0);
-    expect(refused).toEqual([]);
-    for (const [name, number] of Object.entries(BUG)) {
-      expect(number, name).toBeGreaterThan(0);
-    }
   });
 });

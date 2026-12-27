@@ -1,11 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BUG } from "./autocompleteBugs";
-import {
-  compileProject,
-  complete,
-  labelsAt,
-  sparkdownBug,
-} from "./completionHarness";
+import { compileProject, complete, labelsAt } from "./completionHarness";
 
 const STORY = [
   "scene intro",
@@ -77,7 +71,7 @@ describe("autocomplete · sparkdown surfaces", () => {
       expect(labels).toContain("intro");
     });
 
-    sparkdownBug(BUG.labelAfterBranch, "a divert offers a label the scene declares after a branch closes", () => {
+    test("a divert offers a label the scene declares after a branch closes", () => {
       const labels = labelsAt(
         [
           "scene A",

@@ -8,6 +8,7 @@ import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
+import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
@@ -26,7 +27,6 @@ import {
   type ArgumentCountData,
   type DiagnosticOrigin,
   DiagnosticSeverity,
-  OUT_OF_RANGE_CODE,
   UNRESOLVED_NAME_CODES,
   UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
@@ -40,6 +40,7 @@ import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typech
 import type { LiveInputs } from "../programView";
 import { REFERENCE_CODES } from "../referenceValidator";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
+import { writtenSignatures } from "./definitionSignatures";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { initsWrittenIn, readGivenProperties } from "./givenProperties";
 import { readStoreFields, type StoreFields } from "./storeFields";
@@ -105,7 +106,7 @@ function namesIn(host: TypeCheckHost, scripts: readonly string[]): LuauNameFacts
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names;
+    return scriptLints(uri, doc, tree, defineReader, undefined, host.documents.luauCacheFor(uri)).names;
   });
 }
 
@@ -290,6 +291,9 @@ export function placeTypeDiagnostics(
   return placed;
 }
 
+const reportedIn = ({ diagnostics }: SparkProgram, uri: string): Range[] =>
+  (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
+
 export function checkTypes(
   host: TypeCheckHost,
   program: SparkProgram,
@@ -329,6 +333,8 @@ export function checkTypes(
     const tree = host.documents.tree(scriptUri);
     return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
   });
+  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
+  const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
   const definitions = programDefinitions(
     program,
     {
@@ -338,31 +344,30 @@ export function checkTypes(
       builtinContext: host.inputs?.builtinContext,
     },
     assigned,
-    writtenTypes([
-      ...scripts.map(({ uri, tree, text, cache }) => ({ uri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) })),
-      ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
-    ]),
+    {
+      ...writtenTypes([
+        ...scripts.map(({ uri, tree, text, cache }) => ({ uri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) })),
+        ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
+      ]),
+      ...writtenSignatures(scripts, stores.isAssigned, (type) => setsInit(type)),
+    },
     storeValues(scripts),
   );
-  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
-  const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
   const shapes: DefinitionShapes = {
     isType: (name) => stores.isChecked(name) || definitions.isType(name),
     shapeOf: (name) => stores.shapeOf(name) ?? definitions.shapeOf(name),
   };
-  const reportedIn = (scriptUri: string): Range[] =>
-    (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
   const kindValues = new Map<string, readonly KindValue[]>();
   const given = new Map<string, readonly SparkDiagnostic[]>();
   const setsInit = initsWrittenIn(scripts, definitions.isType);
   const schemas = (host.definitions as SparkdownCompilerDefinitions | undefined)?.schemas;
   const valueUnits = (input: ReadDocument): LuauUnit[] => {
-    const reported = reportedIn(input.uri);
+    const reported = reportedIn(program, input.uri);
     const values = readDefinitionValues(input.uri, input.tree, input.text, definitions, reported, input.cache, schemas);
     const givenToNew = readGivenProperties(input, definitions, reported, setsInit, schemas);
     kindValues.set(input.uri, values.kindValues);
     given.set(input.uri, givenToNew.diagnostics);
-    for (const { range, message } of [...values.outOfRange, ...givenToNew.outOfRange]) report(input.uri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
+    for (const { range, code, message } of [...values.warnings, ...givenToNew.warnings]) report(input.uri, range, code, message, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };
   const documents = userScripts.flatMap((scriptUri) => documentInput(host, scriptUri, projectMode, shapes, valueUnits) ?? []);
