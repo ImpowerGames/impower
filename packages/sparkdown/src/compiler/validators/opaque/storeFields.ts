@@ -51,6 +51,7 @@ import {
 import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import { oneOf } from "../statement/definitionProperties";
 import { ITEM } from "../tables/definitionProperties";
+import { definedTarget } from "./definitionReadings";
 
 interface StoreLevel {
   fields: ReadonlyMap<string, StoreLevel | undefined>;
@@ -90,6 +91,7 @@ export interface StoreFields {
   isChecked(name: string): boolean;
   shapeOf(name: string): string | undefined;
   mayHold(owners: readonly FieldOwner[], key: string): boolean;
+  mayGiveName(type: string, key: string): boolean;
   report(undeclared: UndeclaredProperty, code: string, written: string): Pick<SparkDiagnostic, "message" | "data"> | undefined;
 }
 
@@ -310,11 +312,27 @@ function writesIn(root: AstNode): FieldWrites {
 
 const documentWrites = new WeakMap<Tree, FieldWrites>();
 
-function writesInDocument({ uri, tree, text, cache }: FieldDocument): FieldWrites {
+function factsIn({ uri, tree, text, cache }: FieldDocument) {
+  const read = readDocumentUnits(tree, text, isLuauFile(uri), cache);
+  return { read, facts: getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, read, cache, unreadDefineLines) };
+}
+
+const definitionsWritten = new WeakMap<Tree, ReadonlySet<string>>();
+
+function definitionsIn(document: FieldDocument): ReadonlySet<string> {
+  const { tree, text } = document;
+  let found = definitionsWritten.get(tree);
+  if (found) return found;
+  const targets = factsIn(document).facts.defines.flatMap((define) => definedTarget(define, (from, to) => text.slice(from, to)) ?? []);
+  definitionsWritten.set(tree, (found = new Set(targets.map(({ type, name }) => `${type}.${name}`))));
+  return found;
+}
+
+function writesInDocument(document: FieldDocument): FieldWrites {
+  const { tree } = document;
   let found = documentWrites.get(tree);
   if (found) return found;
-  const read = readDocumentUnits(tree, text, isLuauFile(uri), cache);
-  const facts = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, read, cache, unreadDefineLines);
+  const { read, facts } = factsIn(document);
   found = newWrites();
   const withArms = [...read.flows, ...read.emptyFlows].flatMap((flow) => flow.withArms ?? []);
   for (const { root } of [...facts.roots, ...withArms]) for (const node of root instanceof AstStatBlock ? root.body : [root]) joinWrites(found, writesIn(node));
@@ -374,6 +392,11 @@ export function readStoreFields(documents: readonly FieldDocument[], isOtherName
     mayHold: (owners, key) => {
       const stores = owners.filter(({ name }) => declared.has(name));
       return stores.length > 0 && stores.every(({ name, path }) => mayTake(name, path, key));
+    },
+    mayGiveName: (type, key) => {
+      const { names, computedStores, handedStores, hasComputedElsewhere } = writes();
+      const isWritten = names.has(key) || computedStores.has(type) || (hasComputedElsewhere && handedStores.has(type));
+      return isWritten || documents.some((document) => definitionsIn(document).has(`${type}.${key}`));
     },
     report: ({ type: name, path, key }, code, text) => {
       if (!isAuthoredLuauName(key) || mayTake(name, path, key)) return undefined;

@@ -327,6 +327,7 @@ struct TableBuilder {
         if (root.made) tables.made = made(kDefaults, *root.made);
         for (const auto& [key, inner] : root.inner) table.props[key] = Property::rw(made(key, inner), builtins.anyType);
         finish(root, std::move(table));
+        tables.levels.emplace(tables.table, DefinitionLevel{at.type, {}, {}, true});
     }
     void storeFields(const ShapeLevel& root) {
         tables.table = tableOf(root, false);
@@ -366,7 +367,9 @@ struct TableBuilder {
 struct IndexedKeys : AstVisitor {
     using Place = std::tuple<unsigned, unsigned, unsigned, unsigned>;
     struct Site {
+        Location expression;
         Location key;
+        std::optional<std::string> name;
         AstExpr* holder = nullptr;
         bool written = false;
         bool called = false;
@@ -374,9 +377,11 @@ struct IndexedKeys : AstVisitor {
     std::map<Place, Site> sites;
 
     static Place placeOf(const Location& at) { return {at.begin.line, at.begin.column, at.end.line, at.end.column}; }
-    void read(AstExpr* node, const Location& key, AstExpr* holder) {
+    void read(AstExpr* node, const Location& key, std::optional<std::string> name, AstExpr* holder) {
         Site& site = sites[placeOf(node->location)];
+        site.expression = node->location;
         site.key = key;
+        site.name = std::move(name);
         site.holder = holder;
     }
     void write(AstExpr* target) {
@@ -384,12 +389,13 @@ struct IndexedKeys : AstVisitor {
     }
     bool visit(AstExprIndexName* node) override {
         if (node->index == kMakeName) return true;
-        read(node, node->indexLocation, node->expr);
+        read(node, node->indexLocation, node->index.value, node->expr);
         sites[placeOf(node->location)].called = node->op == ':';
         return true;
     }
     bool visit(AstExprIndexExpr* node) override {
-        read(node, node->index->location, node->expr);
+        auto key = node->index->as<AstExprConstantString>();
+        read(node, node->index->location, key ? std::optional<std::string>(std::in_place, key->value.data, key->value.size) : std::nullopt, node->expr);
         return true;
     }
     bool visit(AstStatAssign* node) override {
@@ -717,23 +723,40 @@ const DefinitionLevel* DefinitionTypes::levelOf(TypeId type, bool typed) const {
     return found == tables->levels.end() ? nullptr : &found->second;
 }
 
+TypeId DefinitionTypes::kindHeldBy(TypeId type) const {
+    type = follow(type);
+    auto parts = get<IntersectionType>(type);
+    for (TypeId part : parts ? parts->parts : std::vector<TypeId>{type})
+        if (const DefinitionLevel* level = levelOf(part); level && level->holdsDefinitions) return follow(part);
+    return nullptr;
+}
+
 std::vector<UndeclaredProperty> DefinitionTypes::undeclaredIn(const Module& module, const SourceModule& source) const {
     std::map<IndexedKeys::Place, UndeclaredProperty> found;
-    std::optional<IndexedKeys> indexed;
+    IndexedKeys indexed;
+    source.root->visit(&indexed);
     std::optional<OtherValues> others;
+    auto mayComeFromElsewhere = [&](const DefinitionLevel* level, const std::string& key, const Location& where, AstExpr* holder) {
+        if (!others) source.root->visit(&others.emplace(*this, module, source));
+        return others->haveKey(level, key, where) && others->mayBeIn(holder);
+    };
     for (const TypeError& error : module.errors) {
         auto missed = missedKey(error);
         const DefinitionLevel* level = missed ? levelOf(missed->table) : nullptr;
         if (!level) continue;
-        if (!indexed) {
-            source.root->visit(&indexed.emplace());
-            source.root->visit(&others.emplace(*this, module, source));
-        }
-        auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
-        if (site == indexed->sites.end() || (site->second.called && kTableMethods.count(missed->key))) continue;
-        if (others->haveKey(level, missed->key, error.location) && others->mayBeIn(site->second.holder)) continue;
+        auto site = indexed.sites.find(IndexedKeys::placeOf(error.location));
+        if (site == indexed.sites.end() || (site->second.called && kTableMethods.count(missed->key))) continue;
+        if (mayComeFromElsewhere(level, missed->key, error.location, site->second.holder)) continue;
         const Location& at = site->second.key;
         found.emplace(IndexedKeys::placeOf(at), UndeclaredProperty{at, error.location, *level, missed->key, site->second.written});
+    }
+    for (const auto& [place, site] : indexed.sites) {
+        const TypeId* held = site.name ? module.astTypes.find(site.holder) : nullptr;
+        TypeId kind = held ? kindHeldBy(*held) : nullptr;
+        if (!kind || get<TableType>(kind)->props.count(*site.name) || (site.called && kTableMethods.count(*site.name))) continue;
+        const DefinitionLevel* level = levelOf(kind);
+        if (mayComeFromElsewhere(level, *site.name, site.expression, site.holder)) continue;
+        found.emplace(IndexedKeys::placeOf(site.key), UndeclaredProperty{site.key, site.expression, *level, *site.name, site.written});
     }
     std::vector<UndeclaredProperty> undeclared;
     for (auto& [place, property] : found) undeclared.push_back(std::move(property));

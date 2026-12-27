@@ -209,7 +209,7 @@ describe("a value whose definition is not known", { timeout: LIMIT }, () => {
   test("is not reported", async () => {
     expect(
       await found(
-        "print(character.nobody.mood, character[key].mood, nowhere.hero.mood, key.hero.mood)",
+        "print(character[key].mood, nowhere.hero.mood, key.hero.mood)",
         "for name, someone in pairs(character) do print(name, someone.mood) end",
         "print(character.hero[key], character.hero.stats[key].mood)",
       ),
