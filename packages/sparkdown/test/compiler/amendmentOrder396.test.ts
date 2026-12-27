@@ -216,7 +216,7 @@ const typedReports = async (block: string) => {
 
 describe("a value a definition cannot hold", () => {
   test.each([
-    ["price = ware.lamp.prcie", "Cannot find item or path named `ware.lamp.prcie`"],
+    ["price = ware.lamp.prcie", "Cannot find item or path named `ware.lamp.prcie`. Did you mean `ware.lamp.price`?"],
     ["price = 1 + 2", REFUSED_VALUE],
     ['price = "tall"', "Expected this to be 'number', but got 'string'"],
     ["price = ware.stand", "Cannot find item or path named `ware.stand`"],

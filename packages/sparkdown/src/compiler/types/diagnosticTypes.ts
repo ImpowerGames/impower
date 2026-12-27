@@ -283,6 +283,7 @@ export type Outcome =
       message: string | MarkupContent;
       supersedes?: readonly string[];
       onlySuperseding?: true;
+      keepsSupersededSeverity?: true;
       suppressedBy?: readonly string[];
       suppressedAt?: SuppressionScope;
       relatedInformation?: DiagnosticRelatedInformation[];
