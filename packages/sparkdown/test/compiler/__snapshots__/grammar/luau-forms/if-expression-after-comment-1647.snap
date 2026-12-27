@@ -330,7 +330,7 @@ sparkdown [0..223]
  │   │       │   │   │       │       │       ├─ LuauArithmeticOperation_begin 124
  │   │       │   │   │       │       │       │   └─ LuauArithmeticOperation_begin_c1 124
  │   │       │   │   │       │       │       ├─ LuauArithmeticOperation_content [124..160]
- │   │       │   │   │       │       │       │   ├─ LuauArithmeticOperator [124..126]
+ │   │       │   │   │       │       │       │   ├─ LuauArithmeticOperator [124..136]
  │   │       │   │   │       │       │       │   │   ├─ LuauArithmeticOperator_begin [124..126]
  │   │       │   │   │       │       │       │   │   │   ├─ LuauArithmeticOperator_begin_c1 124
  │   │       │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace 124
@@ -338,28 +338,29 @@ sparkdown [0..223]
  │   │       │   │   │       │       │       │   │   │   └─ LuauArithmeticOperator_begin_c3 [125..126]
  │   │       │   │   │       │       │       │   │   │       └─ LuauArithmeticOperator_begin_c3 [125..126]
  │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace [125..126]: " "
- │   │       │   │   │       │       │       │   │   └─ LuauArithmeticOperator_end 126
- │   │       │   │   │       │       │       │   ├─ LuauBlockComment [126..136]
- │   │       │   │   │       │       │       │   │   ├─ LuauBlockComment_begin [126..130]
- │   │       │   │   │       │       │       │   │   │   ├─ LuauBlockComment_begin_c1 126
- │   │       │   │   │       │       │       │   │   │   ├─ LuauBlockComment_begin_c2 [126..129]
- │   │       │   │   │       │       │       │   │   │   │   └─ LuauCommentMark [126..129]: "--["
- │   │       │   │   │       │       │       │   │   │   ├─ LuauBlockComment_begin_c3 129
- │   │       │   │   │       │       │       │   │   │   └─ LuauBlockComment_begin_c4 [129..130]
- │   │       │   │   │       │       │       │   │   │       └─ LuauCommentMark [129..130]: "["
- │   │       │   │   │       │       │       │   │   ├─ LuauBlockComment_content [130..133]
- │   │       │   │   │       │       │       │   │   │   ├─ LuauBlockCommentContent [130..131]: " "
- │   │       │   │   │       │       │       │   │   │   ├─ LuauBlockCommentContent [131..132]: "c"
- │   │       │   │   │       │       │       │   │   │   └─ LuauBlockCommentContent [132..133]: " "
- │   │       │   │   │       │       │       │   │   └─ LuauBlockComment_end [133..136]
- │   │       │   │   │       │       │       │   │       ├─ LuauBlockComment_end_c1 [133..134]
- │   │       │   │   │       │       │       │   │       │   └─ LuauCommentMark [133..134]: "]"
- │   │       │   │   │       │       │       │   │       ├─ LuauBlockComment_end_c2 134
- │   │       │   │   │       │       │       │   │       ├─ LuauBlockComment_end_c3 [134..135]
- │   │       │   │   │       │       │       │   │       │   └─ LuauCommentMark [134..135]: "]"
- │   │       │   │   │       │       │       │   │       └─ LuauBlockComment_end_c4 [135..136]
- │   │       │   │   │       │       │       │   │           └─ LuauBlockComment_end_c4 [135..136]
- │   │       │   │   │       │       │       │   │               └─ OptionalWhitespace [135..136]: " "
+ │   │       │   │   │       │       │       │   │   ├─ LuauArithmeticOperator_content [126..136]
+ │   │       │   │   │       │       │       │   │   │   └─ LuauBlockComment [126..136]
+ │   │       │   │   │       │       │       │   │   │       ├─ LuauBlockComment_begin [126..130]
+ │   │       │   │   │       │       │       │   │   │       │   ├─ LuauBlockComment_begin_c1 126
+ │   │       │   │   │       │       │       │   │   │       │   ├─ LuauBlockComment_begin_c2 [126..129]
+ │   │       │   │   │       │       │       │   │   │       │   │   └─ LuauCommentMark [126..129]: "--["
+ │   │       │   │   │       │       │       │   │   │       │   ├─ LuauBlockComment_begin_c3 129
+ │   │       │   │   │       │       │       │   │   │       │   └─ LuauBlockComment_begin_c4 [129..130]
+ │   │       │   │   │       │       │       │   │   │       │       └─ LuauCommentMark [129..130]: "["
+ │   │       │   │   │       │       │       │   │   │       ├─ LuauBlockComment_content [130..133]
+ │   │       │   │   │       │       │       │   │   │       │   ├─ LuauBlockCommentContent [130..131]: " "
+ │   │       │   │   │       │       │       │   │   │       │   ├─ LuauBlockCommentContent [131..132]: "c"
+ │   │       │   │   │       │       │       │   │   │       │   └─ LuauBlockCommentContent [132..133]: " "
+ │   │       │   │   │       │       │       │   │   │       └─ LuauBlockComment_end [133..136]
+ │   │       │   │   │       │       │       │   │   │           ├─ LuauBlockComment_end_c1 [133..134]
+ │   │       │   │   │       │       │       │   │   │           │   └─ LuauCommentMark [133..134]: "]"
+ │   │       │   │   │       │       │       │   │   │           ├─ LuauBlockComment_end_c2 134
+ │   │       │   │   │       │       │       │   │   │           ├─ LuauBlockComment_end_c3 [134..135]
+ │   │       │   │   │       │       │       │   │   │           │   └─ LuauCommentMark [134..135]: "]"
+ │   │       │   │   │       │       │       │   │   │           └─ LuauBlockComment_end_c4 [135..136]
+ │   │       │   │   │       │       │       │   │   │               └─ LuauBlockComment_end_c4 [135..136]
+ │   │       │   │   │       │       │       │   │   │                   └─ OptionalWhitespace [135..136]: " "
+ │   │       │   │   │       │       │       │   │   └─ LuauArithmeticOperator_end 136
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression [136..160]
  │   │       │   │   │       │       │       │       ├─ LuauTernaryExpression_begin [136..139]
  │   │       │   │   │       │       │       │       │   ├─ LuauTernaryExpression_begin_c1 136

@@ -92,7 +92,7 @@ export class SparkdownCompiler {
   builtinGlobalNames(): string[] { return this._workspace.builtinGlobalNames(); }
   builtinTypeNames(): string[] { return this._workspace.builtinTypeNames(); }
   flowEndsOf(uri: string) { return this._workspace.flowEndsOf(uri); }
-  sceneSpansOf(uri: string, ends: readonly (readonly [number, number])[]) { return this._workspace.sceneSpansOf(uri, ends); }
+  sceneSpansOf(uri: string) { return this._workspace.sceneSpansOf(uri); }
   uiSpansOf(uri: string) { return this._workspace.uiSpansOf(uri); }
   structureOf(uri: string) { return this._workspace.structureOf(uri); }
   memoStats(uri: string) { return this._workspace.memoStats(uri); }
