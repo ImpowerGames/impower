@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { runRecordedSource } from "./conformanceTestHarness";
+import { luauOfScript, playedScript } from "./luauSnippets";
 import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
 
 let vm: LuauVm;
@@ -167,22 +168,12 @@ end`,
   ],
 ];
 
-const played = (script: string): string => `${script}
-
-scene start
-  & run()
-  done
-end
-`;
-
-const inLuau = (script: string): string => `${script.replace(/^store /gm, "")}\nrun()\n`;
-
 describe("a script of a closed ticket prints what Luau prints", () => {
   test.for(scripts)("%s", ([, script], context) => {
-    const luau = vm(inLuau(script));
+    const luau = vm(luauOfScript(script));
     expect(luau).toMatchObject({ status: "ok", error: null });
     expect(luau.prints).not.toEqual([]);
-    const ours = runRecordedSource(played(script), context, inLuau(script).startsWith(script) ? "luau" : "story");
+    const ours = runRecordedSource(playedScript(script), context, luauOfScript(script).startsWith(script) ? "luau" : "story");
     expect(ours.errorMessages).toEqual([]);
     expect(ours.printed).toEqual(luau.prints);
   });

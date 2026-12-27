@@ -1,6 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import type { RecordingContext } from "../corpus/recordedStory";
+import { runConformanceSource } from "./conformanceTestHarness";
+import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
+
+let vm: LuauVm;
+
+beforeAll(async () => {
+  vm = await loadOfficialLuauVm();
+});
 
 function run(expr: string, context: RecordingContext): { text: string; errors: string[] } {
   const source = [
@@ -41,7 +49,6 @@ describe("variadic pure builtin with a no-value last argument", () => {
     ["math.min()", "missing argument #1 to 'min' (number expected)"],
     ["math.atan()", "missing argument #1 to 'atan' (number expected)"],
     ["math.max(g0())", "missing argument #1 to 'max' (number expected)"],
-    ["math.max(g0(), 2)", "missing argument #1 to 'max' (number expected)"],
     ["math.abs(g0())", "missing argument #1 to 'abs' (number expected)"],
     ["bit32.extract(8, g0())", "missing argument #2 to 'extract' (number expected)"],
     ["bit32.replace(8, 0, g0())", "missing argument #3 to 'replace' (number expected)"],
@@ -49,6 +56,19 @@ describe("variadic pure builtin with a no-value last argument", () => {
     const { errors } = run(expr, context);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain(message);
+  });
+
+  test.for<[string, string]>([
+    ["math.max(g0(), 2)", "invalid argument #1 to 'max' (number expected, got nil)"],
+    ["math.max(1, g0(), 2)", "invalid argument #2 to 'max' (number expected, got nil)"],
+    ["bit32.band(g0(), 1)", "invalid argument #1 to 'band' (number expected, got nil)"],
+    ["string.char(g0(), 65)", "invalid argument #1 to 'char' (number expected, got nil)"],
+  ])("%s raises", ([expr, message], context) => {
+    const snippet = `local function g0() end\nlocal v = ${expr}`;
+    expect(vm(snippet)).toMatchObject({ status: "runtime-error", error: `main:2: ${message}` });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 
   test.for<[string, string | null]>([
