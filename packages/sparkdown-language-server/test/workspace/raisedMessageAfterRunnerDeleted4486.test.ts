@@ -7,10 +7,13 @@ const SECOND = "file:///project/second.sd";
 const THIRD = "file:///project/third.sd";
 const TOOLS = "file:///project/tools.luau";
 const RUNNER_TEXT = 'run "tools"\nscene start\n  Hello.\nend\n';
-const BOOM = { line: 0, message: "This line raised an error when it ran: boom" };
+const BOOM = {
+  range: { start: { line: 0, character: 0 }, end: { line: 0, character: 13 } },
+  message: "This line raised an error when it ran: boom",
+};
 const BUDGET = 300_000;
 
-type Shown = { range: { start: { line: number } }; message: string }[];
+type Shown = (typeof BOOM)[];
 
 beforeEach(() => {
   vi.stubGlobal("self", globalThis);
@@ -45,7 +48,7 @@ async function project(runners: string[], toolsText = "error('boom')\n") {
     sent.mock.calls
       .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as { uri: string }).uri === TOOLS)
       .map(([, params]) =>
-        (params as { diagnostics: Shown }).diagnostics.map((d) => ({ line: d.range.start.line, message: d.message })),
+        (params as { diagnostics: Shown }).diagnostics.map(({ range, message }) => ({ range, message })),
       );
 
   await quietly(() =>
@@ -98,7 +101,7 @@ describe("the raised-error message on an open .luau file after a script that ran
 
   it("leaves the file's own problems as they were", async () => {
     const { own, shown, remove } = await project([SECOND], "error('boom')\nlocal _a = 1, 2\n");
-    expect(own).toEqual([{ line: 1, message: "Assigning 2 values to 1 variables leaves some values unused" }]);
+    expect(own).toEqual([{ range: { start: { line: 1, character: 0 }, end: { line: 1, character: 15 } }, message: "Assigning 2 values to 1 variables leaves some values unused" }]);
     expect(shown()).toEqual([...own, BOOM]);
     await remove(SECOND);
     expect(shown()).toEqual(own);

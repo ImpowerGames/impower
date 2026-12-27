@@ -468,7 +468,9 @@ export class FunctionCall extends Expression {
     // is no longer in the content array.
     if (!this.content.includes(this._proxyDivert) && this.args !== null) {
       for (const arg of this.args) {
-        resolveChild(arg, context);
+        if (!this.content.includes(arg)) {
+          resolveChild(arg, context);
+        }
       }
     }
 
@@ -495,10 +497,14 @@ export class FunctionCall extends Expression {
     }
   }
 
+  public reportsTarget(target: DivertTarget): boolean {
+    return target === this._divertTargetToCount && !this._readsScriptValue;
+  }
+
   protected CheckCountTarget(): void {
     if (this._divertTargetToCount) {
       const divert = this._divertTargetToCount.divert;
-      if (!divert.isGenerated) {
+      if (!divert.isGenerated && !divert.isEnd && !divert.isDone) {
         throw new Error();
       }
       const attemptingTurnCountOfVariableTarget =
