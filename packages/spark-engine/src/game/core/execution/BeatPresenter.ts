@@ -1,7 +1,7 @@
 import type { Ending as StoryEnding, Vm } from "@impower/sparkdown/src/vm";
 import type { Coordinator } from "../classes/Coordinator";
 import type { StartingDisplayMode } from "../classes/messages/SetStartingDisplayModeMessage";
-import { TEXTSTREAM_LAYOUT } from "../classes/presenters/InteractiveFictionPresenter";
+import { TEXTSTREAM_LAYOUT } from "../../modules/ui/navigation/openLayouts";
 import { isOnLineAfter, isScreenLine } from "../classes/presenters/screenLine";
 import {
   gathersAhead,

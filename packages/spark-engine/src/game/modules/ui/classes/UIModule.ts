@@ -78,6 +78,7 @@ import { pathKey, samePath, showingName, type LayoutPath } from "../navigation/l
 import { MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import { hostsOf, MountedLayouts } from "../navigation/MountedLayouts";
 import {
+  besidePage,
   keysClosedBy,
   openKeys,
   openLayoutsAfter,
@@ -2182,6 +2183,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return ["main", ...openKeys(this.layoutsAfter(instructions), this.catalog.tree)];
   }
 
+  lineShowingsAfter(instructions: readonly LayoutInstruction[]): string[] {
+    return ["main", ...openKeys(besidePage(this.layoutsAfter(instructions)), this.catalog.tree)];
+  }
+
   autoShowingsAfter(instructions: readonly LayoutInstruction[]): string[] {
     return openKeys(this.layoutsAfter(instructions)?.filter(({ auto }) => auto), this.catalog.tree);
   }
@@ -2660,7 +2665,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       mountedEnv: (key) => this.streams.mountedScope(key)?.env,
       mountedCaller: (key) => this.slotCaller(this.streams.mountedScope(key)?.slots),
       showingAt: (layout) => this.showingAt(layout),
-      showingsAfter: (events) => this.showingsAfter(events),
+      showingsAfter: (events) => this.lineShowingsAfter(events),
       showingsClosedBy: (events) => this.showingsClosedBy(events),
       endsLinesIn: (instructions, layout) => endsLinesIn(this._game, instructions, layout),
     },
@@ -2735,7 +2740,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       context: () => this.context,
       mountedEnv: (key) => this.casts.mountedEnv(key),
       showingAt: (layout) => this.showingAt(layout),
-      showingsAfter: (events) => this.showingsAfter(events),
+      showingsAfter: (events) => this.lineShowingsAfter(events),
       showingsClosedBy: (events) => this.showingsClosedBy(events),
     },
   );

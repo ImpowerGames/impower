@@ -135,6 +135,12 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
     expect(hover?.value ?? "").not.toContain("named after a kind");
   });
 
+  it.each(["main", "textstream"])("says nothing of a kind on `%s`, which no line opens, though its element of that name takes text (I-3866)", async (name) => {
+    const hover = await hoverAt(`replace layout ${name} {\n  ${name}\n}\n`, name);
+    expect(hover?.value ?? "").not.toContain("opens by itself");
+    expect(hover?.value ?? "").not.toContain(`@${name}:`);
+  });
+
   it.each([
     ["in an `if`", "layout note {\n  note {\n    if true then\n      text\n    end\n  }\n}\n"],
     ["from a component", "component words {\n  text\n}\n\nlayout note {\n  note { words }\n}\n"],

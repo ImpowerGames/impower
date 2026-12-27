@@ -3,7 +3,7 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/document
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { BodyNode, ElementNode } from "@impower/sparkdown/src/compiler/types/sparkleTypes";
-import { componentBody, controlFlowBodies, foldLayoutTree, layoutListsOf, layoutPathsTo, layoutVariantLimits, lineNames, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
+import { componentBody, controlFlowBodies, foldLayoutTree, layoutListsOf, layoutPathsTo, layoutVariantLimits, lineNames, OWN_LAYOUTS, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
@@ -46,7 +46,7 @@ const namedAfterKind = (program: SparkProgram | undefined, name: string): boolea
     return true;
   }
   const layout = own(program?.sparkle?.layouts, name);
-  if (!program || !layout || name === "main") {
+  if (!program || !layout || OWN_LAYOUTS.has(name)) {
     return false;
   }
   const components = program.sparkle?.components ?? {};

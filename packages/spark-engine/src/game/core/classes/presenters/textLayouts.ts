@@ -2,14 +2,21 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
-import { ownEntry } from "../../utils/ownEntry";
+import { ownEntry, setOwnEntry } from "../../utils/ownEntry";
 import { showingName, topOf, type LayoutPath } from "../../../modules/ui/navigation/layoutPaths";
 import type { LayoutTree } from "../../../modules/ui/navigation/layoutTree";
-import { openNames } from "../../../modules/ui/navigation/openLayouts";
+import {
+  askedPath,
+  besidePage,
+  openNames,
+  pageOpen,
+  TEXTBOX_LAYOUT,
+  TEXTSTREAM_LAYOUT,
+} from "../../../modules/ui/navigation/openLayouts";
 import type { OpenLayout } from "../../../modules/ui/state/UIStateStore";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
-import { isSpeakerTarget, TEXTSTREAM_LAYOUT } from "./InteractiveFictionPresenter";
+import { isSpeakerTarget } from "./InteractiveFictionPresenter";
 
 export const PRESENTED_TEXT_ELEMENTS: readonly string[] = [
   "textbox",
@@ -48,8 +55,6 @@ export function holdsPresentedText(
 ): boolean {
   return ui.layoutHolds(layoutName, PRESENTED_TEXT_ELEMENTS, true);
 }
-
-export const TEXTBOX_LAYOUT = "textbox";
 
 export function startingLayouts(
   configured: readonly unknown[],
@@ -150,14 +155,13 @@ export function textLayoutOpenAfter(
 ): boolean {
   const ui = game.module.ui;
   const events = layoutEvents(instructions);
-  const targets = [...PRESENTED_TEXT_ELEMENTS, ...beatTargets(instructions)];
   const open = ui.openLayoutsAfter(events);
-  const paged = pageOpen(open);
-  if (openNames(paged ? besidePage(open) : open, ui.catalog.tree).some((name) => ui.layoutHolds(name, targets))) {
-    return true;
+  const targets = beatTargets(instructions);
+  if (pageOpen(open)) {
+    return openNames(takingLines(open), ui.catalog.tree).some((name) => ui.layoutHolds(name, targets));
   }
-  if (paged) {
-    return false;
+  if (ui.openedLayoutsAfter(events).some((name) => ui.layoutHolds(name, [...PRESENTED_TEXT_ELEMENTS, ...targets]))) {
+    return true;
   }
   const closed = ui.screensClosedAfter(events);
   const kinds = beatKinds(game, instructions);
@@ -291,10 +295,8 @@ function takersOf(game: GameStage, open: readonly OpenLayout[], kind: TextKind):
 
 const isAuto = ({ auto }: OpenLayout): boolean => Boolean(auto);
 
-const pageOpen = (open: readonly OpenLayout[]): boolean => open.some(({ path }) => path.includes(TEXTSTREAM_LAYOUT));
-
-const besidePage = (open: readonly OpenLayout[]): OpenLayout[] =>
-  open.filter((entry) => !isAuto(entry) && !entry.path.includes(TEXTBOX_LAYOUT));
+const takingLines = (open: readonly OpenLayout[]): readonly OpenLayout[] =>
+  pageOpen(open) ? besidePage(open)!.filter((entry) => !isAuto(entry)) : open;
 
 const showsMenu = ({ path }: OpenLayout): boolean => path.includes(MENU_LAYOUT);
 
@@ -373,7 +375,7 @@ function textRoute(
   const { tree } = game.module.ui.catalog;
   const autos = open.filter(isAuto);
   const paged = pageOpen(open);
-  const taking = paged ? besidePage(open) : open;
+  const taking = takingLines(open);
   const routes = kinds.map((kind) => ({ kind, takers: takersOf(game, taking, kind) }));
   const kept = new Set(routes.flatMap(({ takers }) => takers));
   const menuOnly = kinds.every((kind) => kind === MENU_KIND);
@@ -389,6 +391,26 @@ function textRoute(
     return place && !shutIn(game, place, closedScreens) ? [place] : [];
   });
   return [...leaving.map(closingOf(game)), ...places.map((place) => openingAt(tree, place))];
+}
+
+function unitMoved(tree: LayoutTree, e: LayoutInstruction): string {
+  const asked = e.control === LayoutVerb.open ? askedPath(e, tree) : undefined;
+  return asked ? tree.unitName(asked) : e.name;
+}
+
+function withRouted(
+  tree: LayoutTree,
+  own: Readonly<Record<string, LayoutInstruction[]>>,
+  routed: readonly LayoutInstruction[],
+): Record<string, LayoutInstruction[]> {
+  const lists = Object.entries(own);
+  const layout = { ...own };
+  for (const step of routed) {
+    const moved = lists.findLast(([, events]) => events.some((e) => unitMoved(tree, e) === step.name));
+    const key = moved?.[0] ?? routed.at(-1)!.name;
+    setOwnEntry(layout, key, [...(ownEntry(layout, key) ?? []), step]);
+  }
+  return layout;
 }
 
 export function routeLine(
@@ -410,13 +432,5 @@ export function routeLine(
   if (routed.length === 0) {
     return instructions;
   }
-  const key = routed.at(-1)!.name;
-  const layout = { ...instructions.layout };
-  Object.defineProperty(layout, key, {
-    value: [...(ownEntry(layout, key) ?? []), ...routed],
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  });
-  return { ...instructions, layout };
+  return { ...instructions, layout: withRouted(ui.catalog.tree, instructions.layout ?? {}, routed) };
 }

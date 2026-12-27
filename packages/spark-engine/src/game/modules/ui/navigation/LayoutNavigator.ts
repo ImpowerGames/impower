@@ -451,7 +451,7 @@ export class LayoutNavigator {
       const last = e.auto && opensInside(e) ? kept.findLastIndex(moves) : -1;
       const opening = kept[last];
       const shown = path && this.showsPath(this._tree.unitOf(path)) && !kept.slice(0, last).some((other) => !other.path && moves(other));
-      if (path && opening?.path && !shown) {
+      if (path && opening?.path && (!shown || opensInside(opening.e))) {
         kept[last] = { ...opening, path, skipped: [...(opening.skipped ?? []), opening.path] };
       } else {
         kept.push(step);

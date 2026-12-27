@@ -8,6 +8,10 @@ import type { LayoutTree } from "./layoutTree";
 
 type OpenEntry = RecursiveReadonly<OpenLayout>;
 
+export const TEXTBOX_LAYOUT = "textbox";
+
+export const TEXTSTREAM_LAYOUT = "textstream";
+
 const inScreen = (path: LayoutPath, screen: string, tree: LayoutTree): boolean =>
   tree.inFrame(path) && isInside(path, [screen]);
 
@@ -20,6 +24,12 @@ export const openNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTr
     (open ?? []).flatMap(({ path }) => tree.showings(path).flatMap(({ name, frame }) => (frame ? [] : [name]))),
   ),
 ];
+
+export const pageOpen = (open: readonly OpenEntry[] | undefined): boolean =>
+  open?.some(({ path }) => path.includes(TEXTSTREAM_LAYOUT)) ?? false;
+
+export const besidePage = <T extends OpenEntry>(open: readonly T[] | undefined): readonly T[] | undefined =>
+  pageOpen(open) ? open?.filter(({ path }) => !path.includes(TEXTBOX_LAYOUT)) : open;
 
 export const askedPath = (e: LayoutInstruction, tree: LayoutTree): string[] | undefined =>
   tree.opened(e.name, opensInside(e) ? e.to : undefined);

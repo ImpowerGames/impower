@@ -2,8 +2,8 @@ import type { Game } from "../../src/game/core/classes/Game";
 import {
   holdsPresentedText,
   MENU_LAYOUT,
-  TEXTBOX_LAYOUT,
 } from "../../src/game/core/classes/presenters/textLayouts";
+import { TEXTBOX_LAYOUT } from "../../src/game/modules/ui/navigation/openLayouts";
 
 const CHAT_LAYOUT = "chat";
 

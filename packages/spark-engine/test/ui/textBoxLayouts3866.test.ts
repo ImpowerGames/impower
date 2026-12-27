@@ -202,7 +202,7 @@ const beatWords = (h: Harness): string =>
 const expectStep = (h: Harness, { line, shows, open }: Step) => {
   expect(openLayouts(h), line).toEqual(open);
   expect(mounted(h), line).toEqual(expectedMounts(open));
-  expect(wordsShown(h), line).toContain(shows ? `${shows}: ${line}` : "");
+  expect(wordsShown(h), line).toBe(shows ? `${shows}: ${line}` : "");
 };
 
 const start = async (story: string, options: { resume?: string; mode?: StartingDisplayMode } = {}) => {
@@ -447,6 +447,80 @@ end
     expect(wordsShown(h)).toBe("dialogue: Hello.");
   });
 
+  const PLACES = `layout outer {
+  slot { inner }
+}
+
+layout inner {
+  slot { signature | dialogue }
+}
+
+layout letter {
+  slot { signature | cover | dialogue }
+}
+
+layout other {
+  slot { cover | dialogue }
+}
+
+layout signature {
+  text "Yours"
+}
+
+layout cover {
+  text "Cover"
+}
+`;
+
+  test.each([
+    ["[[open outer to inner]]", ["outer/inner/dialogue"], 1],
+    ["[[open letter]] [[open other]]", ["letter/dialogue", "other/dialogue"], 2],
+  ])("when the line writes %s", async (directives, open, words) => {
+    const h = await start(`${PLACES}
+scene start
+  ${directives} MARA: Hello.
+end
+`);
+    expect(openLayouts(h)).toEqual(open);
+    expect(mounted(h)).toEqual(expectedMounts(open));
+    expect(createdSince(h)).not.toContain("signature");
+    expect(createdSince(h)).not.toContain("cover");
+    expect(drawnElements(h)("dialogue")).toEqual(Array(words).fill("Hello."));
+  });
+
+  test.each([
+    ["[[open letter to cover]]", ["letter/dialogue"], 1],
+    ["[[close letter]] [[open other]] [[open letter]]", ["letter/dialogue", "other/dialogue"], 2],
+  ])("when the layout already stands and the line writes %s", async (directives, open, words) => {
+    const h = await start(`${PLACES}
+scene start
+  [[open letter]]
+  ${NO_TEXT}
+  >
+  ${directives} MARA: Hello.
+end
+`);
+    expect(openLayouts(h)).toEqual(["letter/signature"]);
+    h.reset();
+    await next(h);
+    expect(openLayouts(h).sort()).toEqual(open);
+    expect(mounted(h)).toEqual(expectedMounts(open));
+    expect(createdSince(h)).not.toContain("signature");
+    expect(createdSince(h)).not.toContain("cover");
+    expect(drawnElements(h)("dialogue")).toEqual(Array(words).fill("Hello."));
+  });
+
+  test("and the line shows when it opens the same layout twice", async () => {
+    const h = await start(`${PLACES}
+scene start
+  [[open letter]] [[open letter to cover]] MARA: Hello.
+end
+`);
+    expect(openLayouts(h)).toEqual(["letter/dialogue"]);
+    expect(mounted(h)).toEqual(expectedMounts(["letter/dialogue"]));
+    expect(wordsShown(h)).toBe("dialogue: Hello.");
+  });
+
   test("when the first layout was mounted early to read its labels, which leaves nothing of it behind", async () => {
     const h = await start(`store flag = "left"
 
@@ -530,6 +604,52 @@ end
       await next(story);
       expect(boxWords(story)).toEqual(["After."]);
     }
+  });
+
+  test("when the box holds a list of lines, which starts again after the page closes", async () => {
+    const h = await start(`scene start
+  [[open textbox to exchange]]
+  MARA [left]: Before.
+  [[open textstream]]
+  MARA [left]: During.
+  [[close textstream]]
+  ${NO_TEXT}
+  >
+  MARA [left]: After.
+end
+`);
+    expect(exchangeLines(h).join("")).toBe("Before.");
+    await next(h);
+    expect(openLayouts(h)).toEqual(["textbox/exchange", "textstream"]);
+    expect(pageWords(h).at(-1)).toBe("During.");
+    expect(exchangeLines(h)).toEqual([]);
+    await next(h);
+    expect(openLayouts(h)).toEqual(["textbox/exchange"]);
+    expect(exchangeLines(h)).toEqual([]);
+    await next(h);
+    expect(exchangeLines(h).join("")).toBe("After.");
+  });
+
+  test("when a layout of the project's own beside the page shows a different kind of text", async () => {
+    const h = await start(`layout letter {
+  slot { signature | dialogue }
+}
+
+layout signature {
+  text "Yours"
+}
+
+scene start
+  [[open textbox to action]]
+  [[open letter to dialogue]]
+  [[open textstream]]
+  Beside.
+end
+`);
+    expect(openLayouts(h)).toEqual(["textbox/action", "letter/dialogue", "textstream"]);
+    expect(pageWords(h)).toEqual(["Beside."]);
+    expect(boxWords(h)).toEqual([]);
+    expect((h.game.module.ui.state as any).attributes?.continuemark?.["data-presence"]).toBe("initial");
   });
 
   test("while a layout of the project's own that lists the line's kind turns and shows it too", async () => {

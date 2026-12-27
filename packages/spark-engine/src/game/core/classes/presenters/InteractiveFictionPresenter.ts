@@ -4,6 +4,7 @@ import type {
   PageEntry,
   PageRecord,
 } from "../../../modules/ui/types/PageState";
+import { TEXTSTREAM_LAYOUT } from "../../../modules/ui/navigation/openLayouts";
 import type { TextInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import { pageKey } from "../../utils/pageKey";
@@ -32,8 +33,6 @@ const LINE_KINDS: Record<string, PageEntry["kind"]> = {
   heading: "heading",
   transition: "heading",
 };
-
-export const TEXTSTREAM_LAYOUT = "textstream";
 
 export function textstreamOpenAfter(
   game: Game,
@@ -93,6 +92,7 @@ export class InteractiveFictionPresenter implements Presenter {
         Boolean(this._options.instant),
       );
       ui.text.change("line clear", cleared.filter((target) => !writePlan.writeTargets.includes(target)));
+      ui.setWaitingIndicator("continuemark", "hidden");
       prepareBeatWrites(ui, writePlan);
       ui.reveal();
       writeBeatWrites(ui, this._instructions, this._options.instant, time);
