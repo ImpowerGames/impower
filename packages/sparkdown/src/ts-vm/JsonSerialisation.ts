@@ -131,10 +131,38 @@ export class JsonSerialisation {
     this._loadSessionDefinitionResolver = resolve;
   }
 
-  private static _loadSessionRewrittenTables: ReadonlySet<number> = new Set();
+  private static _loadSessionRewrittenTables = new Set<number>();
 
-  public static SetLoadSessionRewrittenTables(ids: ReadonlySet<number>): void {
-    this._loadSessionRewrittenTables = ids;
+  private static _loadSessionTableTokens = new Map<number, Record<string, any>>();
+
+  public static SetLoadSessionBeats(beats: readonly Record<string, any>[]): void {
+    this._loadSessionRewrittenTables = new Set();
+    this._loadSessionTableTokens = new Map();
+    const pending: unknown[] = [];
+    for (const beat of beats) {
+      for (const [key, value] of Object.entries(beat)) {
+        if (key !== "tables" || !Array.isArray(value)) {
+          pending.push(value);
+          continue;
+        }
+        for (const token of value) this._loadSessionRewrittenTables.add(parseInt(String(token["objid"])));
+        pending.push(...value.map((token) => token["obj"]));
+      }
+    }
+    while (pending.length > 0) {
+      const token = pending.pop();
+      if (!token || typeof token !== "object") continue;
+      const { obj, objid } = token as Record<string, any>;
+      if (obj !== undefined && objid !== undefined) this._loadSessionTableTokens.set(parseInt(String(objid)), token);
+      pending.push(...Object.values(token));
+    }
+  }
+
+  private static anchoredReferenceForLoad(anchor: string, objref: unknown): ObjectValue | null {
+    const id = parseInt(String(objref));
+    const token = this._loadSessionObjectsById.has(id) ? undefined : this._loadSessionTableTokens.get(id);
+    const named = token && token["defref"] === undefined && token["defself"] === undefined ? this.definitionNamedBy(token) : null;
+    return named ?? this.anchoredObjectForLoad(anchor, objref, token)?.table ?? null;
   }
 
   private static definitionNamedIn(content: Record<string, any>): ObjectValue | null {
@@ -172,7 +200,7 @@ export class JsonSerialisation {
   private static anchoredObjectForLoad(
     anchor: string,
     objid: unknown,
-    token: Record<string, any> | null = null,
+    token?: Record<string, any>,
   ): { table: ObjectValue; restore: boolean } | null {
     const found = this._loadSessionAnchorResolver?.(anchor) ?? null;
     if (!found || found.table.value === null || (token && !this.loadsInto(found.table, token))) return null;
@@ -202,6 +230,7 @@ export class JsonSerialisation {
     this._loadSessionAnchorResolver = null;
     this._loadSessionDefinitionResolver = null;
     this._loadSessionRewrittenTables = new Set();
+    this._loadSessionTableTokens = new Map();
     this._loadSessionCellAnchorResolver = null;
     this._loadSessionSymbolDecoder = null;
     this._pendingDefineRefs = [];
@@ -905,11 +934,8 @@ export class JsonSerialisation {
 
       if (obj["objref"] !== undefined) {
         if (obj["anchor"] !== undefined) {
-          const anchored = JsonSerialisation.anchoredObjectForLoad(
-            String(obj["anchor"]),
-            obj["objref"],
-          );
-          if (anchored) return anchored.table;
+          const anchored = JsonSerialisation.anchoredReferenceForLoad(String(obj["anchor"]), obj["objref"]);
+          if (anchored) return anchored;
         }
         return JsonSerialisation.objectForLoadSessionId(
           parseInt(obj["objref"]),

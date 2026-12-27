@@ -1989,8 +1989,7 @@ class SaveReader {
       return this._symbolValue(symbol);
     });
     const beats = this.beats;
-    const rewritten = beats.slice(1, index + 1).flatMap(({ tables }) => (Array.isArray(tables) ? tables : []));
-    JsonSerialisation.SetLoadSessionRewrittenTables(new Set(rewritten.map(({ objid }) => Number(objid))));
+    JsonSerialisation.SetLoadSessionBeats(beats.slice(0, index + 1));
     for (let j = 0; j <= index; j += 1) {
       const beat = beats[j]!;
       const plan = plans[j] ?? this.planBeat(beat);

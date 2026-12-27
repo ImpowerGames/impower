@@ -158,6 +158,33 @@ describe("a save of a changed definition loads its values", () => {
   });
 });
 
+describe("a save loads into a script that declares a holder above the definitions", () => {
+  const WEAPONS = ["define weapon {", "  store power = 1", "}", "define weapon.axe { power = 4 }", "define weapon.club { power = 2 }"];
+  const SOLDIER = ["define soldier {", "  store held = weapon.club", "}"];
+  const SCENE = [
+    "scene start",
+    "  One.",
+    "  Two.",
+    "  X {soldier.x.held.power} {soldier.x.held['$name']} Z {soldier.z.held.power} {soldier.z.held['$name']} {soldier.z.held == soldier.x.held} club {weapon.club.power} {weapon.club['$name']} axe {weapon.axe.power}.",
+    "end",
+  ];
+  const EDITED = lines("define soldier.z { }", ...WEAPONS, ...SOLDIER, "define soldier.x { }", ...SCENE);
+
+  test.for([
+    ["a changed definition that two holders share", ["override soldier.x {", "  held { power = 9 }", "}"], "X 9 axe Z 9 axe true club 2 club axe 4."],
+    ["a definition that two holders share", [], "X 4 axe Z 4 axe true club 2 club axe 4."],
+  ] as const)("with %s", ([, block, shown], context) => {
+    const story = memoryStory(
+      lines(...WEAPONS, ...SOLDIER, "define soldier.x { held = weapon.axe }", "define soldier.z as x { }", ...block, ...SCENE),
+      context,
+    );
+    save(story);
+    expect(playOn(story).beats).toEqual([shown]);
+    expect(story.edit(mainFile(EDITED))).toMatchObject({ ok: true });
+    expect(load(story)).toEqual([shown]);
+  });
+});
+
 test("a table that a script writes with a definition's $type and $name stays that table in a save", (context) => {
   const story = memoryStory(
     lines(
