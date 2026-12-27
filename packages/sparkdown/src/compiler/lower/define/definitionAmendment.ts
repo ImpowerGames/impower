@@ -101,12 +101,12 @@ export function amendmentBlock(
   const { $extends: _ignoredParent, ...fields } = struct;
   const table = definedTable(content);
   const variables = type === "style" ? variableNames(table) : {};
-  const cleared = name === KIND_DEFAULTS ? {} : clearedKeys(table?.entries ?? []);
+  const cleared = clearedKeys(table?.entries ?? []);
   const record: DefinitionAmendment = {
     mode,
     type,
     name,
-    struct: withoutCleared(fields, cleared),
+    struct: name === KIND_DEFAULTS ? fields : withoutCleared(fields, cleared),
     ...(Object.keys(cleared).length > 0 ? { cleared } : {}),
     ...(Object.keys(variables).length > 0 ? { variables } : {}),
   };

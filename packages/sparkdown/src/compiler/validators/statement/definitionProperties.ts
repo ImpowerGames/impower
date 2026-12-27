@@ -31,7 +31,7 @@ import {
   suggestedProperty,
   takesNewKeys,
 } from "../tables/definitionProperties";
-import { hasOwnValue, inheritedFrom } from "../tables/ownValues";
+import { fallsOnWhole, hasOwnValue, inheritedFrom } from "../tables/ownValues";
 
 const NIL_CHANGES_NOTHING_CODE = "nil-changes-nothing";
 
@@ -152,7 +152,7 @@ function checkNil(
 ): void {
   if (declared || value.kind !== "scalar" || value.reported || !isNil(value.expr)) return;
   if (name === KIND_DEFAULTS || isConfigDefineKind(type) || path.includes(ITEM)) return;
-  if (overrides && hasOwnValue(read, type, name, path)) return;
+  if (overrides && (hasOwnValue(read, type, name, path) || fallsOnWhole(read, type, name, path))) return;
   const written = path.map(luauKeyText).join(".");
   const definition = ownerText({ type, name });
   const source = inheritedFrom(read, type, name, path, property && (property.owner.name ?? KIND_DEFAULTS));

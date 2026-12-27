@@ -528,9 +528,9 @@ end
 
   test.for([
     ["takes an item out of numbers with a gap", "items = { [1] = 10, [3] = 30, [4] = 40 }", "[3] = nil", "10, nil, nil, 40", { "1": 10, "4": 40 }],
-    ["leaves a list where the gap was the last", "items = { [1] = 10, [3] = 30 }", "[3] = nil", "10, nil, nil, nil", { "1": 10 }],
+    ["leaves a list where the gap was the last", "items = { [1] = 10, [3] = 30 }", "[3] = nil", "10, nil, nil, nil", [10]],
     ["leaves a list beside a new item", "items = { [1] = 10, [3] = 30 }", "[3] = nil, [4] = 44", "10, nil, nil, 44", { "1": 10, "4": 44 }],
-    ["leaves a list once its name is gone", "items = { 10, 20, a = 5 }", "a = nil", "10, 20, nil, nil", { "1": 10, "2": 20 }],
+    ["leaves a list once its name is gone", "items = { 10, 20, a = 5 }", "a = nil", "10, 20, nil, nil", [10, 20]],
     ["leaves a gap in the new numbers of a list, which is replaced whole", "items = { 10, 20, 30 }", "[1] = nil, [2] = 25", "nil, 25, nil, nil", { "2": 25 }],
     ["ends a list, which is replaced whole", "items = { 10, 20, 30 }", "[1] = 11, [2] = nil", "11, nil, nil, nil", [11]],
   ] as const)("and a numbered item that is `nil` %s", ([, own, items, read, held], context) => {
@@ -540,7 +540,38 @@ end
     expect(told(text + scene, context)).toEqual([read]);
     const { program } = compileScript(text + scene);
     expect(program.context?.["bag"]?.["probe"]?.["items"]).toEqual(held);
-    expect(live(program)["bag"]!["probe"]["items"]).toEqual(Object.keys(held).every((key, i) => key === String(i + 1)) ? Object.values(held) : held);
+    expect(live(program)["bag"]!["probe"]["items"]).toEqual(held);
+  });
+
+  test.for([
+    ["replaces the definition's own list", "{ 1, 2 }", "box { items = { 10, 20 } }", "[2] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
+    ["replaces that list by a name too", "{ 1, 2 }", "box { items = { 10, 20 } }", "a = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
+    ["replaces the list of the kind", "{ 1, 2 }", "tag = 7", "a = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
+    ["replaces an own list where the kind has names", "{ z = 1 }", "box { items = { 10, 20 } }", "[2] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items.z}", "nil, nil", { z: 1 }],
+    ["leaves a list, which stands instead of the kind's names", "{ z = 1 }", "box { items = { [1] = 10, [3] = 30 } }", "[3] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items.z}", "10, nil", [10]],
+    ["leaves nothing where the kind has a list", "{ 1, 2 }", "box { items = { [2] = 20 } }", "[2] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
+  ] as const)("and an inner block that holds only `nil` %s", ([, ofKind, own, item, line, read, held], context) => {
+    const kind = `define bag {\n  tag: any = 0\n  box {\n    items: any = ${ofKind}\n  }\n}\n`;
+    const text = `${kind}${block("define bag.probe", own)}${block("override bag.probe", "box {", "  items {", `    ${item}`, "  }", "}")}`;
+    const scene = `scene start\n  ${line}\nend\n`;
+    expect(told(text + scene, context)).toEqual([read]);
+    const { program } = compileScript(text + scene);
+    expect(program.context?.["bag"]?.["probe"]?.["box"]?.["items"]).toEqual(held);
+    expect(live(program)["bag"]!["probe"]["box"]["items"]).toEqual(held);
+    expect(Object.values(program.diagnostics ?? {}).flat()).toEqual([]);
+  });
+
+  test.for([
+    ["leaves its list where the gap was the last", "items: any = { [1] = 10, [3] = 30 }", "items = { [3] = nil }", "10, nil, nil", [10]],
+    ["leaves its list beside a new item", "items: any = { [1] = 10, [3] = 30 }", "items = { [2] = 22, [3] = nil }", "10, 22, nil", [10, 22]],
+    ["leaves its list once the name is gone", "items: any = { 10, 20, a = 5 }", "items = { a = nil }", "10, 20, nil", [10, 20]],
+  ] as const)("and a `nil` in the numbers of a kind %s", ([, own, items, read, held], context) => {
+    const text = `${block("define bag", own)}define bag.probe {\n}\n${block("override bag", items)}`;
+    const scene = `scene start\n  ${[1, 2, 3].map((n) => `{bag.probe.items[${n}]}`).join(", ")}\nend\n`;
+    expect(told(text + scene, context)).toEqual([read]);
+    const { program } = compileScript(text + scene);
+    expect(program.context?.["bag"]?.["probe"]?.["items"]).toEqual(held);
+    expect(live(program)["bag"]!["probe"]["items"]).toEqual(held);
   });
 
   test("and a definition's own block gives way once nothing is left in it", (context) => {

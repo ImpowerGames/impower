@@ -15,6 +15,17 @@ const hasValue = (read: ProjectReadView, type: string, name: string, path: reado
 export const hasOwnValue = (read: ProjectReadView, type: string, name: string, path: readonly string[]): boolean =>
   read.get(BUILTIN_ENTRY, [type, name]) || hasValue(read, type, name, path, "given");
 
+const valueAt = (values: OwnValues, path: readonly string[]): OwnValues =>
+  path.reduce((held, key) => (typeof held === "boolean" ? held : Object.hasOwn(held, key) && held[key]!), values);
+
+export function fallsOnWhole(read: ProjectReadView, type: string, name: string, path: readonly string[]): boolean {
+  const held = [KIND_DEFAULTS, ...namesInChain(read, type, name)]
+    .reverse()
+    .map((link) => valueAt(read.get(DEFINITION_VALUES, [type, link])?.kept ?? false, path.slice(0, -1)))
+    .find((value) => value !== false);
+  return held === true;
+}
+
 export function inheritedFrom(
   read: ProjectReadView,
   type: string,
