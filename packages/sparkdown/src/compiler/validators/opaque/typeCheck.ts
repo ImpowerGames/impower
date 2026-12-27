@@ -8,6 +8,7 @@ import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
+import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
@@ -26,7 +27,6 @@ import {
   type ArgumentCountData,
   type DiagnosticOrigin,
   DiagnosticSeverity,
-  OUT_OF_RANGE_CODE,
   UNRESOLVED_NAME_CODES,
   UNRESOLVED_PATH_CODE,
   unresolvedNameOf,
@@ -104,7 +104,7 @@ function namesIn(host: TypeCheckHost, scripts: readonly string[]): LuauNameFacts
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names;
+    return scriptLints(uri, doc, tree, defineReader, undefined, host.documents.luauCacheFor(uri)).names;
   });
 }
 
@@ -358,7 +358,7 @@ export function checkTypes(
     const givenToNew = readGivenProperties(input, definitions, reported, setsInit, schemas);
     kindValues.set(input.uri, values.kindValues);
     given.set(input.uri, givenToNew.diagnostics);
-    for (const { range, message } of [...values.outOfRange, ...givenToNew.outOfRange]) report(input.uri, range, OUT_OF_RANGE_CODE, message, "definition-ranges");
+    for (const { range, code, message } of [...values.warnings, ...givenToNew.warnings]) report(input.uri, range, code, message, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };
   const documents = userScripts.flatMap((scriptUri) => documentInput(host, scriptUri, projectMode, shapes, valueUnits) ?? []);

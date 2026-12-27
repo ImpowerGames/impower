@@ -79,39 +79,24 @@ export class StructPropertyDefinition extends ParsedObject {
       return parts.some((part) => part.kind === "directive") ? undefined : storyTextData(parts);
     }
     if (expression instanceof ObjectExpression) {
-      const entries = expression.entries;
-      if (
-        entries.length > 0 &&
-        entries.every((entry, i) => entry.key === i + 1)
-      ) {
-        const items: unknown[] = [];
-        for (const entry of entries) {
-          const item = this.ValueOf(entry.value, null);
-          if (item === undefined) {
-            return undefined;
-          }
-          items.push(item);
-        }
-        return items;
+      const written = expression.writtenFields;
+      if (!written) {
+        return undefined;
       }
+      const items: unknown[] = [];
       const value: Record<string, unknown> = {};
-      for (const entry of entries) {
-        const key =
-          typeof entry.key === "number"
-            ? String(entry.key)
-            : entry.key instanceof StringExpression && entry.key.isSingleString
-              ? entry.key.toString()
-              : entry.key;
-        if (typeof key !== "string") {
-          return undefined;
-        }
-        const field = this.ValueOf(entry.value, null);
+      for (const [key, expr] of written.fields) {
+        const field = this.ValueOf(expr, null);
         if (field === undefined) {
           return undefined;
         }
-        setStructField(value, key, field);
+        if (written.isList) {
+          items.push(field);
+        } else {
+          setStructField(value, key, field);
+        }
       }
-      return value;
+      return written.isList ? items : value;
     }
     if (expression instanceof VariableReference) {
       if (expression.readsVarargs) {

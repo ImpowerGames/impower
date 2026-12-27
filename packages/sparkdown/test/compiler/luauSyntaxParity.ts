@@ -18,7 +18,7 @@ import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
 import { relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { isLuauFile } from "../../src/compiler/syntax/parser";
 import { scriptLintDiagnostics } from "../../src/compiler/lint/scriptLints";
-import { unreadDefineLines } from "../../src/compiler/lower/define/unreadDefineLines";
+import { defineReader } from "../../src/compiler/lower/define/defineReader";
 import { loweringDiagnostics } from "../../src/compiler/diagnostics/loweringDiagnostics";
 import { LANGUAGE_NAME } from "../../src/compiler/types/documentTypes";
 import { rangeContains } from "../../src/compiler/diagnostics/compilerDiagnostics";
@@ -280,7 +280,7 @@ class PreSliceCompiler extends SparkdownCompiler {
         if (diagnostic.code === BUILTIN_TYPE_NAME_CODE) relations.set(diagnostic, { suppressedBy: [DUPLICATE_NAME_CODE] });
       }
       const tree = this.documents.tree(scriptUri);
-      const lints = tree ? scriptLintDiagnostics(scriptUri, doc, tree, unreadDefineLines).map((d): SparkDiagnostic => ({ ...d, origin: "lints" })) : [];
+      const lints = tree ? scriptLintDiagnostics(scriptUri, doc, tree, defineReader).map((d): SparkDiagnostic => ({ ...d, origin: "lints" })) : [];
       const fast: FastTierDiagnostics = { diagnostics: marks, relations, luauSyntax: [] };
       const { yielded, superseded } = relateFastTier(fast, [...marks, ...lowering]);
       const reported = [...lowering, ...marks].filter((d) => !yielded.has(d) && !superseded.has(d));
