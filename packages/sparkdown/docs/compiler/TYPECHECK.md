@@ -177,6 +177,7 @@ Syntax has one owner: the converter reads the Luau, the validator and the checke
 - A list of plain values is held to that only where its default holds one: a property whose default is `{}` takes any table.
 - A table that a definition takes from a `store` is not checked for the names that only an open level (`...: number`) admits; one written in the definition is.
 - A table's own methods (`t:find(1)`, `t:len()`) are Sparkdown's, and Luau's types have no names for them. `dropPropertyErrors` leaves out Luau's report of such a call on a table, and the result of the call is `any`, so `local n: string = t:len()` is not reported. On a value that may be a table or a string (`{ number } | string`), `strict` still reports the call for the table.
+- With a dot, `s.at(s, 1)`, `s.padstart(s, 5)` and `s.padend(s, 5)` are not reported, although the story has no such value there: Luau has one table for `s:at` and `s.at`. `string.at(s, 1)` is reported.
 - `s:rep(3, "-")` is reported for its third argument, the separator, which Luau's `string.rep` does not take: "the function 's.rep' will error at runtime if it is not called with 2 arguments" in `nonstrict`, "Argument count mismatch" in `strict`. The story runs it.
 - `self` is `any` in a definition's functions.
 - A string that a script gives to a block of properties (`item.sword.timing = "long"`) is not reported, unless a field of the block has the name of a string method. In a definition it is.
