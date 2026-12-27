@@ -25,6 +25,7 @@ import {
   CLOSERS,
   ERROR_LIMIT,
   FatalReadError,
+  OPENERS,
   RECURSION_LIMIT,
   SPARKDOWN_TOKENS,
   type ArmReading,
@@ -73,6 +74,7 @@ export class LuauParserState {
   followerStart: Position | undefined;
   statementErrorBegin: Position | undefined;
   readonly abandonedClosers: { text: string }[] = [];
+  private readonly recoveryStops: string[] = [];
   endMismatchSuspect: Token | undefined;
   readonly statementSpans: StatementSpan[][] = [];
   readonly errorsAtUnread = new Set<number>();
@@ -424,6 +426,33 @@ export class LuauParserState {
     this.report(this.current().location, message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
   }
 
+  stoppingRecoveryAt<T>(text: string, read: () => T): T {
+    this.recoveryStops.push(text);
+    try {
+      return read();
+    } finally {
+      this.recoveryStops.pop();
+    }
+  }
+
+  private stopsRecovery(closer: string): boolean {
+    if (this.is("end")) return true;
+    return this.recoveryStops.some((text) => this.is(text)) && !(this.is("=") && this.closesOnThisLine(closer));
+  }
+
+  private closesOnThisLine(closer: string): boolean {
+    const { line } = this.current().location.begin;
+    let open = 0;
+    for (let i = this.pos; i < this.tokens.length; i++) {
+      const token = this.tokens[i]!;
+      if (token.location.begin.line !== line || token.unclosedEnd || this.is("end", token)) return false;
+      if (token.kind !== "symbol") continue;
+      if (OPENERS.has(token.text)) open++;
+      else if (CLOSERS.has(token.text) && --open < 0) return token.text === closer;
+    }
+    return false;
+  }
+
   expectMatchAndConsume(text: string, begin: Token, searchForMissing = false, construct?: MalformedConstruct): boolean {
     if (this.is(text)) {
       this.nextExpected();
@@ -432,7 +461,7 @@ export class LuauParserState {
     this.expectMatchAndConsumeFail(text, begin, "", construct);
     if (searchForMissing) {
       const line = this.previousLocation().end.line;
-      while (this.current().kind !== "eof" && !this.current().unclosedEnd && this.current().location.begin.line === line && !this.is(text) && !this.is("end")) this.next();
+      while (this.current().kind !== "eof" && !this.current().unclosedEnd && this.current().location.begin.line === line && !this.is(text) && !this.stopsRecovery(text)) this.next();
       if (this.is(text)) {
         this.nextExpected();
         return true;

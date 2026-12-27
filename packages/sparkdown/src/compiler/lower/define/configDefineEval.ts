@@ -29,7 +29,6 @@ import {
   AstExprIndexName,
   AstExprSparkdownInterpString,
   AstExprUnary,
-  BinaryOp,
   binaryOpToString,
   QuoteStyle,
   UnaryOp,
@@ -37,6 +36,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
+import { literalNumber } from "../expression/literalNumbers";
 import { rangeOf } from "../luau/luauAst";
 import type { InkDiagnostic } from "../types";
 import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
@@ -67,10 +67,16 @@ export type ConfigValue =
       form: "block" | "table";
       fields: ConfigField[];
       openKeys?: OpenMark;
+      dropsKeys?: true;
       span: SourceSpan;
       open: number;
       close: number;
     };
+
+export interface NumberKey {
+  expr: AstExpr;
+  span: SourceSpan;
+}
 
 export type ConfigField =
   | {
@@ -86,7 +92,14 @@ export type ConfigField =
       lineBelow?: number;
       value: ConfigValue;
     }
-  | { kind: "item"; line: SourceSpan; value: ConfigValue; misread?: true; number?: number }
+  | {
+      kind: "item";
+      line: SourceSpan;
+      value: ConfigValue;
+      misread?: true;
+      number?: number;
+      numberKey?: NumberKey;
+    }
   | {
       kind: "pending";
       key: string;
@@ -203,42 +216,17 @@ export function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
   return null;
 }
 
-export function constantNumber(expr: AstExpr): number | null {
-  if (expr instanceof AstExprConstantNumber) return expr.malformed ? null : expr.value;
-  if (expr instanceof AstExprGroup) return constantNumber(expr.expr);
+function namedNumber(expr: AstExpr): number | null {
   if (expr instanceof AstExprGlobal) return GLOBAL_NUMBERS.get(expr.name) ?? null;
-  if (expr instanceof AstExprIndexName) {
-    return expr.op === "." && expr.expr instanceof AstExprGlobal && expr.expr.name === MATH
-      ? mathConstant(expr.index)
-      : null;
-  }
-  if (expr instanceof AstExprUnary) {
-    const operand = expr.op === UnaryOp.Minus ? constantNumber(expr.expr) : null;
-    return operand === null ? null : -operand;
-  }
-  if (!(expr instanceof AstExprBinary)) return null;
-  const left = constantNumber(expr.left);
-  const right = left === null ? null : constantNumber(expr.right);
-  if (left === null || right === null) return null;
-  switch (expr.op) {
-    case BinaryOp.Add:
-      return left + right;
-    case BinaryOp.Sub:
-      return left - right;
-    case BinaryOp.Mul:
-      return left * right;
-    case BinaryOp.Div:
-      return left / right;
-    case BinaryOp.FloorDiv:
-      return Math.floor(left / right);
-    case BinaryOp.Mod:
-      return left - Math.floor(left / right) * right;
-    case BinaryOp.Pow:
-      return left ** right;
-    default:
-      return null;
-  }
+  return expr instanceof AstExprIndexName &&
+    expr.op === "." &&
+    expr.expr instanceof AstExprGlobal &&
+    expr.expr.name === MATH
+    ? mathConstant(expr.index)
+    : null;
 }
+
+export const constantNumber = (expr: AstExpr): number | null => literalNumber(expr, namedNumber);
 
 function scalarOptions(kind: ConfigDefineKind): ScalarOptions {
   if (kind === "style") return { reading: "style" };
