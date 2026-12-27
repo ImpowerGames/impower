@@ -276,3 +276,9 @@ test("a definition can be amended after a closed scene that follows an unclosed 
   expect(labelsAt(`${UNCLOSED_THEN_CLOSED}replace @0`)).toContain("layout");
   expect(labelsAt(UNCLOSED_THEN_CLOSED.replace("  It is dark.", "replace @0"))).not.toContain("layout");
 });
+
+test.each(["override", "replace", "define", "store"])("the word %s completes below a closed scene that follows an unclosed one", (word) => {
+  const typed = word.slice(0, 2);
+  expect(labelsAt(`${UNCLOSED_THEN_CLOSED}${typed}@0`)).toContain(word);
+  expect(labelsAt(UNCLOSED_THEN_CLOSED.replace("  It is dark.", `${typed}@0`))).not.toContain(word);
+});
