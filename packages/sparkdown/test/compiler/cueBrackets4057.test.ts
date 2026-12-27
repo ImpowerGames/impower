@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { isExecutionGapLine } from "../../src/compiler/syntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -72,6 +73,26 @@ describe.each(ENGINES)("a cue's brackets close before its colon (I-4057), in %s"
 
   test.each(NOT_CUES)("`%s` is not a cue", async (line) => {
     expect(await read(stacksOf, line)).toMatchObject({ cue: false, name: "", parenthetical: "" });
+  });
+});
+
+describe("the line of a block's cue counts as a gap between the lines that play (I-4057)", () => {
+  test.each([
+    ["BUNNY (at 10:30):", true],
+    ["(at 10:30) BUNNY:", true],
+    ["BUNNY (whispering):", true],
+    ["BUNNY (at 10:30): Hi.", false],
+  ])("`%s`: %s", (line, gap) => {
+    const source = `scene start\n  ${line}\n    Hello.\nend\n`;
+    const tree = parseSource(source);
+    expect(isExecutionGapLine(() => tree, source.indexOf("  "), `  ${line}`)).toBe(gap);
+  });
+
+  test("an option that ends in a colon is no gap", () => {
+    const line = "    * BUNNY (at 10:30):";
+    const source = `scene start\n  choose\n${line}\n      Hello.\n  end\nend\n`;
+    const tree = parseSource(source);
+    expect(isExecutionGapLine(() => tree, source.indexOf(line), line)).toBe(false);
   });
 });
 
