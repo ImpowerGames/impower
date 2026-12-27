@@ -143,6 +143,28 @@ struct AssignedLiterals : AstVisitor {
             if (auto binding = scope->bindings.find(Symbol(local->local)); binding != scope->bindings.end()) return binding->second.typeId;
         return std::nullopt;
     }
+    static std::vector<TypeId> itemTypes(TypeId type, const AstExprTable::Item& item) {
+        std::vector<TypeId> found;
+        auto addFrom = [&](const auto& parts) {
+            for (TypeId part : parts)
+                for (TypeId each : itemTypes(part, item)) found.push_back(each);
+        };
+        type = follow(type);
+        if (auto either = get<UnionType>(type)) {
+            addFrom(either->options);
+        } else if (auto both = get<IntersectionType>(type)) {
+            addFrom(both->parts);
+        } else if (auto table = get<TableType>(type)) {
+            auto key = item.key ? item.key->as<AstExprConstantString>() : nullptr;
+            auto property = key ? table->props.find(std::string(key->value.data, key->value.size)) : table->props.end();
+            if (property != table->props.end()) {
+                if (property->second.readTy) found.push_back(*property->second.readTy);
+            } else if (table->indexer) {
+                found.push_back(table->indexer->indexResultType);
+            }
+        }
+        return found;
+    }
     void hold(AstExpr* value, TypeId type) {
         type = follow(type);
         if (value->is<AstExprConstantString>() || value->is<AstExprConstantBool>()) {
@@ -156,16 +178,9 @@ struct AssignedLiterals : AstVisitor {
             if (binary->op == AstExprBinary::Or) hold(binary->left, type);
             if (binary->op == AstExprBinary::Or || binary->op == AstExprBinary::And) hold(binary->right, type);
         } else if (auto literal = value->as<AstExprTable>()) {
-            auto table = get<TableType>(type);
             for (const AstExprTable::Item& item : literal->items) {
-                if (!table) break;
-                auto key = item.key ? item.key->as<AstExprConstantString>() : nullptr;
-                auto property = key ? table->props.find(std::string(key->value.data, key->value.size)) : table->props.end();
-                if (property != table->props.end()) {
-                    if (property->second.readTy) hold(item.value, *property->second.readTy);
-                } else if (table->indexer) {
-                    hold(item.value, table->indexer->indexResultType);
-                }
+                const std::vector<TypeId> fitting = itemTypes(type, item);
+                if (fitting.size() == 1) hold(item.value, fitting.front());
             }
         }
     }

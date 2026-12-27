@@ -44,6 +44,17 @@ describe.each(MODES)("a wrong value in a function given to a property typed any 
     expect(firstWords(await reports(`${header}${before}${greet(`greet: any = function(${parameters}): any`, ...body)}${SCENE}`))).toEqual(expected);
   });
 
+  test.each([
+    ["a field of a table that may be nil", "{ x: number }? = nil", '{ x = "low" }'],
+    ["an item of a list that may be nil", "{ number }? = nil", '{ "low" }'],
+    ["a field that one of two tables has", '{ kind: "a", x: number } | { kind: "b", y: number } = { kind = "a", x = 1 }', '{ kind = "a", x = "low" }'],
+    ["a field of one part of a table type", "{ x: number } & { y: number } = { x = 1, y = 2 }", '{ x = "low", y = 1 }'],
+    ["a field of a table in a table", "{ at: { x: number }? } = {}", '{ at = { x = "low" } }'],
+  ])("%s", async (_name, declared, value) => {
+    const text = `${header}store o: ${declared}\n${greet("greet: any = function()", `o = ${value}`, "return o")}${SCENE}`;
+    expect(await reports(text)).toEqual([LOW]);
+  });
+
   test("under a level that takes any name", async () => {
     const text = lines("store hp = 5", "define hero {", "  ...: any", "  greet = function()", '    hp = "low"', "    return hp", "  end", "}");
     expect(await reports(header + text + SCENE)).toEqual([LOW]);
@@ -67,6 +78,11 @@ describe("Luau's own message stays", () => {
     ["for a local without a written type", TAKE, "", ["local s = 1", 's = "low"', "take(s)", "return s"], '"low"'],
   ])("%s", async (_name, before, parameters, body, value) => {
     expect(await reports(STRICT + before + greet(`greet: any = function(${parameters})`, ...body) + SCENE)).toEqual([unreachable(value)]);
+  });
+
+  test("for a field that two tables give different types", async () => {
+    const text = `${STRICT}store o: { x: number } | { x: boolean } = { x = 1 }\n${greet("greet: any = function()", 'o = { x = "low" }', "return o")}${SCENE}`;
+    expect(await reports(text)).toContain(unreachable('"low"'));
   });
 
   test("for an argument whose parameter is never", async () => {
