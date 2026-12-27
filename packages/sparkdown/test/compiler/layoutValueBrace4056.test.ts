@@ -153,6 +153,15 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
     }
   });
 
+  test.each(["#y=", "@click=", "#", ".", "#y= "])("`%s` after a `{…}` value, still without a value, leaves the block's `}` alone", (part) => {
+    for (const value of ["#gap={gap}", "#gap={ { 1 } }", "@click={ local t = { { 1 } } }"]) {
+      const { layout, elsewhere } = compile(`row { text ${value} ${part}}`);
+      expect(elsewhere).toEqual([]);
+      expect(layout.children.map((e: any) => e.tag)).toEqual(["column", "text"]);
+      expect(layout.children[0].children.map((e: any) => e.tag)).toEqual(["row", "text"]);
+    }
+  });
+
   test("a `#clear` in a stream's template is marked alone, on either side of a `{…}` value", () => {
     const marked = (part: string) => {
       const { messages, marked } = compile(`stream { template.dialogue { text ${part} } }`);
