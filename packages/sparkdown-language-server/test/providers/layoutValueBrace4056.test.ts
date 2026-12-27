@@ -110,6 +110,7 @@ describe("Format Document spaces a block's `{` from the value before it (I-4056)
     ["row #child_gap=8{text}", "row #child_gap=8 { text }"],
     ["row #child_gap={gap}{ text }", "row #child_gap={gap} { text }"],
     ["button @click=go{ text }", "button @click=go { text }"],
+    ["row #child_gap=8{ slot{ hud } }", "row #child_gap=8 { slot { hud } }"],
     ["row #child_gap=8{\n    text\n  }", "row #child_gap=8 {\n    text\n  }"],
   ])("`%s` becomes `%s`", (written, expected) => {
     const formatted = formatSource(script(written));

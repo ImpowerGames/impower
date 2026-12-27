@@ -72,6 +72,20 @@ describe("a `{` right after an unquoted value opens the element's block (I-4056)
     expect(glued.messages).toEqual([]);
   });
 
+  test.each(["#gap=8", "#gap={gap}", "main #gap={ { { gap } } }", "@click={ local a = 1 }"])("a slot's list after `%s` is the same list glued and spaced", (part) => {
+    const glued = compile(`slot ${part}{ two | hud }`);
+    const spaced = compile(`slot ${part} { two | hud }`);
+    expect(glued.layout).toEqual(spaced.layout);
+    expect(glued.messages).toEqual(spaced.messages);
+    expect(glued.layout.children[0].children[0].entries).toEqual(["two", "hud"]);
+  });
+
+  test("a slot with a list keeps it inside a block that is glued to a value", () => {
+    const { layout, messages } = compile("row #child_gap=8{ slot { two } }");
+    expect(messages).toEqual([]);
+    expect(layout.children[0].children[0].children).toEqual([{ kind: "slot", entries: ["two"] }]);
+  });
+
   test("a handler's name ends at the `{` too", () => {
     const glued = compile('button @click=go{ text "in" }');
     expect(glued.layout).toEqual(compile('button @click=go { text "in" }').layout);
