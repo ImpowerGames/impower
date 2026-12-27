@@ -46,6 +46,9 @@ const isDeclared = ({ node }: DefineProperty): boolean => {
   return !!begin && !!getDescendent("LuauDeclareModifier", begin);
 };
 
+const isEmptyDeclared = (property: DefineProperty): boolean =>
+  isFields(property.expr) && onlyClears(property.expr) && isDeclared(property);
+
 export const withoutNilProperties = (properties: readonly DefineProperty[]): DefineProperty[] =>
   properties.flatMap((property) => {
     if (property.expr instanceof NullExpression || (onlyClears(property.expr) && !isDeclared(property))) return [];
@@ -90,7 +93,7 @@ function ownValue(expr: Expression): OwnValues {
 export function ownValuesOf(properties: readonly DefineProperty[], methods: readonly { name: string }[]): OwnValues {
   if (properties.some(({ key }) => key)) return true;
   const own: OwnValues = {};
-  for (const { name, expr } of properties) setStructField(own, name, ownValue(expr));
+  for (const property of properties) setStructField(own, property.name, isEmptyDeclared(property) ? {} : ownValue(property.expr));
   for (const { name } of methods) setStructField(own, name, true);
   return own;
 }

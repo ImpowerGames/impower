@@ -111,6 +111,23 @@ describe.each([
     expect(await reports(head + HERO + empty + lines("override hero.bob {", "  declare pet: string? = nil", "}") + SCENE)).toEqual([]);
   });
 
+  test("in one definition takes a block that `nil` empties for no value of its own", async () => {
+    const bob = lines("define hero.bob {", "  stats { weight = 3 }", "}", "override hero.bob {", "  stats { weight = nil }", "}");
+    const cat = lines("define hero.cat as bob {", "}", "override hero.cat {", "  stats = nil", "}");
+    const from = (owner: string) => `nil: \`nil\` changes nothing here: hero \`cat\` has no \`stats\` of its own. Leave this line out, and hero \`cat\` keeps the \`stats\` it inherits from ${owner}.`;
+    expect(await reports(head + HERO + bob + cat + SCENE)).toEqual([from("the kind `hero`")]);
+    expect(await reports(head + HERO + bob.replace("{ weight = 3 }", "{ weight = 3, deep = 4 }") + cat + SCENE)).toEqual([from("hero `bob`")]);
+    const emptied = lines("define hero.bob {", "  stats { weight = nil }", "}", "override hero.bob {", "  stats = nil", "}");
+    const found = await reports(head + HERO + emptied + SCENE);
+    expect(found).toHaveLength(2);
+    expect(found[1]).toContain("hero `bob` has no `stats` of its own");
+  });
+
+  test("in one definition is reported with the type where it removes a block that only the definition declares", async () => {
+    const declared = lines("define hero.bob {", "  declare bag { gold = nil }", "}", "override hero.bob {", "  bag = nil", "}");
+    expect(await reports(head + HERO + declared + SCENE)).toEqual([wrong("nil", "hero.bag", "nil")]);
+  });
+
   test("in one definition at a key that only the written type names", async () => {
     const atlas = lines("define atlas {", "  map: { [string]: number } = {}", "}");
     const own = lines("define atlas.town {", "  map = { a = 1 }", "}");

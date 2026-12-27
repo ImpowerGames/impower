@@ -303,6 +303,16 @@ describe("`nil` in an `override` of one definition shows what it inherits (I-429
     expect(bothContexts(cleared + NAMES, ({ stats }) => stats)).toEqual(bothContexts(leftOut + NAMES, ({ stats }) => stats));
   });
 
+  test("as leaving the line out does, where a block inside another one is emptied", (context) => {
+    const scene = "scene start\n  {hero.bob.stats.size}, {hero.bob.stats.deep == nil}, {hero.bob.stats.deep.note}.\nend\n";
+    const own = (...inner: string[]) => HERO + block("define hero.eve", "stats {", "  size = 7", "  deep {", ...inner, "  }", "}");
+    const nilled = own('    note = "own"') + block("override hero.eve", "stats { deep { note = nil } }");
+    const ofEve = scene.replaceAll("bob", "eve");
+    expect(told(nilled + ofEve, context)).toEqual(told(own() + ofEve, context));
+    const contextOf = (text: string) => (compileScript(text + NAMES).program.context as Tables)["hero"]!["eve"].stats;
+    expect(contextOf(nilled)).toEqual(contextOf(own()));
+  });
+
   test("and a block that only the definition declares stays a table", (context) => {
     const bag = HERO.replace("define hero.bob {\n", "define hero.bob {\n  declare bag { gold = 5 }\n");
     const scene = "scene start\n  Gold {hero.bob.bag.gold}.\nend\n";

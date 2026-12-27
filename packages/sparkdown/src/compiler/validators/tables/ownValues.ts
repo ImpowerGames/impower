@@ -9,8 +9,18 @@ const holds = (values: OwnValues, [key, ...rest]: readonly string[]): boolean =>
   return Object.hasOwn(values, key) && holds(values[key]!, rest);
 };
 
-const hasValue = (read: ProjectReadView, type: string, name: string, path: readonly string[], part: keyof DefinitionValues): boolean =>
-  holds(read.get(DEFINITION_VALUES, [type, name])?.[part] ?? false, path);
+const isEmptied = (values: OwnValues): boolean => {
+  if (typeof values === "boolean") return !values;
+  const inner = Object.values(values);
+  return inner.length > 0 && inner.every(isEmptied);
+};
+
+const hasValue = (read: ProjectReadView, type: string, name: string, path: readonly string[], part: keyof DefinitionValues): boolean => {
+  const values = read.get(DEFINITION_VALUES, [type, name])?.[part] ?? false;
+  const [property] = path;
+  if (typeof values !== "boolean" && property !== undefined && Object.hasOwn(values, property) && isEmptied(values[property]!)) return false;
+  return holds(values, path);
+};
 
 export const hasOwnValue = (read: ProjectReadView, type: string, name: string, path: readonly string[]): boolean =>
   read.get(BUILTIN_ENTRY, [type, name]) || hasValue(read, type, name, path, "given");
