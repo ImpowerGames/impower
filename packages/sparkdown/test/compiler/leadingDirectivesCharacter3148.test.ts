@@ -96,13 +96,21 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`[show illustration a] ADA`, "[show illustration a] ADA", {}],
     [`[[show illustration a] ADA`, "[[show illustration a] ADA", {}],
     [`[[show illustration a # note: later]] ADA`, "[[show illustration a", {}],
-    [`((stop music # note: later)) ADA`, "((stop music", {}],
-    [`((stop music # wait) here)) ADA`, "((stop music", {}],
     [`[[show illustration a # x\\]]] ADA`, "] ADA", { DialogueCharacterDirectives: "[[show illustration a # x\\]]" }],
   ])("`%s` is read as the name `%s` and warns about that name alone", (line, name, directives) => {
     const { messages, cue } = compileLine(line);
     expect(cue).toEqual({ ...directives, DialogueCharacterName: name });
     expect(warnings(messages)).toEqual([`Cannot find character named \`${name}\``]);
+  });
+
+  test.each([
+    [`((stop music # note: later)) ADA`],
+    [`((stop music # wait) here)) ADA`],
+    [`((RADIO as ada: Incoming. ((play music a)) Note`],
+  ])("`%s` is no cue, since it opens with `((` and no sound it can read", (line) => {
+    const { messages, cue } = compileLine(line);
+    expect(cue).toEqual({});
+    expect(warnings(messages)).toEqual([]);
   });
 
   test("`ADA [[show illustration a]]` carries the directive after the name as a run and resolves ada with no warning", () => {
@@ -141,7 +149,6 @@ describe("a dialogue line that starts with directives keeps its character (#3148
   test.each([
     [`[[RADIO as ada: Incoming. ${LEAD} Note`, {}, "[[RADIO"],
     [`[[RADIO as ada: Incoming. ]] Note`, {}, "[[RADIO"],
-    [`((RADIO as ada: Incoming. ((play music a)) Note`, {}, "((RADIO"],
     [`${LEAD} [[RADIO as ada: Incoming. ${LEAD} Note`, { DialogueCharacterDirectives: LEAD }, "[[RADIO"],
     [`[[show illustration a:night]] [[RADIO as ada: Incoming. ${LEAD} Note`, { DialogueCharacterDirectives: "[[show illustration a:night]]" }, "[[RADIO"],
   ])("`%s: Hello.` keeps its first cue and leaves the body's directive to the body", (line, directives, name) => {

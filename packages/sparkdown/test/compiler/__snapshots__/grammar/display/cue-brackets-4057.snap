@@ -1,0 +1,774 @@
+sparkdown [0..401]
+ ├─ SceneBlock [0..400]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..397]
+ │   │   ├─ Scene [0..11]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..11]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │   │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   │   │   └─ Scene_end 11
+ │   │   ├─ Newline [11..12]: "\n"
+ │   │   ├─ InlineDialogue [12..37]
+ │   │   │   ├─ InlineDialogue_begin [12..34]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [12..14]
+ │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [14..32]
+ │   │   │   │   │   └─ DialogueCharacter [14..32]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 14
+ │   │   │   │   │       ├─ DialogueCharacter_c2 14
+ │   │   │   │   │       ├─ DialogueCharacter_c3 14
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [14..19]
+ │   │   │   │   │       │   └─ DialogueCharacterName [14..19]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [14..19]
+ │   │   │   │   │       │           └─ Word [14..19]: "BUNNY"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 19
+ │   │   │   │   │       ├─ DialogueCharacter_c6 19
+ │   │   │   │   │       ├─ DialogueCharacter_c7 19
+ │   │   │   │   │       ├─ DialogueCharacter_c8 19
+ │   │   │   │   │       ├─ DialogueCharacter_c9 19
+ │   │   │   │   │       ├─ DialogueCharacter_c10 [19..32]
+ │   │   │   │   │       │   └─ DialogueCharacterParenthetical [19..32]
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [19..20]
+ │   │   │   │   │       │       │   └─ Whitespace [19..20]: " "
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [20..21]: "("
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 21
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [21..31]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [21..31]
+ │   │   │   │   │       │       │       └─ DialogueCharacterParentheticalContent_c1 [21..31]
+ │   │   │   │   │       │       │           └─ Word [21..31]: "whispering"
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 31
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [31..32]: ")"
+ │   │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 32
+ │   │   │   │   │       ├─ DialogueCharacter_c11 32
+ │   │   │   │   │       ├─ DialogueCharacter_c12 32
+ │   │   │   │   │       └─ DialogueCharacter_c13 32
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [32..33]
+ │   │   │   │   │   └─ ColonSeparator [32..33]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [33..34]
+ │   │   │   │   │   └─ RequiredWhitespace [33..34]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 34
+ │   │   │   ├─ InlineDialogue_content [34..37]
+ │   │   │   │   └─ LineEnd [34..37]
+ │   │   │   │       ├─ LineEnd_begin 34
+ │   │   │   │       │   └─ LineEnd_begin_c1 34
+ │   │   │   │       │       └─ OptionalWhitespace 34
+ │   │   │   │       ├─ LineEnd_content [34..37]
+ │   │   │   │       │   └─ TextChunk [34..37]
+ │   │   │   │       │       ├─ TextChunk_begin 34
+ │   │   │   │       │       ├─ TextChunk_content [34..37]
+ │   │   │   │       │       │   ├─ Word [34..36]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [36..37]: "."
+ │   │   │   │       │       └─ TextChunk_end 37
+ │   │   │   │       └─ LineEnd_end 37
+ │   │   │   └─ InlineDialogue_end 37
+ │   │   ├─ Newline [37..38]: "\n"
+ │   │   ├─ InlineDialogue [38..73]
+ │   │   │   ├─ InlineDialogue_begin [38..70]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [38..40]
+ │   │   │   │   │   └─ OptionalWhitespace [38..40]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [40..68]
+ │   │   │   │   │   └─ DialogueCharacter [40..68]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 40
+ │   │   │   │   │       ├─ DialogueCharacter_c2 40
+ │   │   │   │   │       ├─ DialogueCharacter_c3 40
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [40..58]
+ │   │   │   │   │       │   └─ DialogueCharacterName [40..58]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [40..58]
+ │   │   │   │   │       │           ├─ Word [40..45]: "BUNNY"
+ │   │   │   │   │       │           ├─ Space [45..46]: " "
+ │   │   │   │   │       │           ├─ Punctuation [46..47]: "("
+ │   │   │   │   │       │           ├─ Word [47..57]: "whispering"
+ │   │   │   │   │       │           └─ Punctuation [57..58]: ")"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 58
+ │   │   │   │   │       ├─ DialogueCharacter_c6 58
+ │   │   │   │   │       ├─ DialogueCharacter_c7 58
+ │   │   │   │   │       ├─ DialogueCharacter_c8 58
+ │   │   │   │   │       ├─ DialogueCharacter_c9 58
+ │   │   │   │   │       ├─ DialogueCharacter_c10 [58..68]
+ │   │   │   │   │       │   └─ DialogueCharacterParenthetical [58..68]
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [58..59]
+ │   │   │   │   │       │       │   └─ Whitespace [58..59]: " "
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [59..60]: "("
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 60
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [60..67]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [60..67]
+ │   │   │   │   │       │       │       └─ DialogueCharacterParentheticalContent_c1 [60..67]
+ │   │   │   │   │       │       │           ├─ Word [60..62]: "to"
+ │   │   │   │   │       │       │           ├─ Space [62..63]: " "
+ │   │   │   │   │       │       │           └─ Word [63..67]: "HERO"
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 67
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [67..68]: ")"
+ │   │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 68
+ │   │   │   │   │       ├─ DialogueCharacter_c11 68
+ │   │   │   │   │       ├─ DialogueCharacter_c12 68
+ │   │   │   │   │       └─ DialogueCharacter_c13 68
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [68..69]
+ │   │   │   │   │   └─ ColonSeparator [68..69]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [69..70]
+ │   │   │   │   │   └─ RequiredWhitespace [69..70]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 70
+ │   │   │   ├─ InlineDialogue_content [70..73]
+ │   │   │   │   └─ LineEnd [70..73]
+ │   │   │   │       ├─ LineEnd_begin 70
+ │   │   │   │       │   └─ LineEnd_begin_c1 70
+ │   │   │   │       │       └─ OptionalWhitespace 70
+ │   │   │   │       ├─ LineEnd_content [70..73]
+ │   │   │   │       │   └─ TextChunk [70..73]
+ │   │   │   │       │       ├─ TextChunk_begin 70
+ │   │   │   │       │       ├─ TextChunk_content [70..73]
+ │   │   │   │       │       │   ├─ Word [70..72]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [72..73]: "."
+ │   │   │   │       │       └─ TextChunk_end 73
+ │   │   │   │       └─ LineEnd_end 73
+ │   │   │   └─ InlineDialogue_end 73
+ │   │   ├─ Newline [73..74]: "\n"
+ │   │   ├─ InlineDialogue [74..105]
+ │   │   │   ├─ InlineDialogue_begin [74..99]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [74..76]
+ │   │   │   │   │   └─ OptionalWhitespace [74..76]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [76..97]
+ │   │   │   │   │   └─ DialogueCharacter [76..97]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 76
+ │   │   │   │   │       ├─ DialogueCharacter_c2 76
+ │   │   │   │   │       ├─ DialogueCharacter_c3 76
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [76..97]
+ │   │   │   │   │       │   └─ DialogueCharacterName [76..97]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [76..97]
+ │   │   │   │   │       │           ├─ Word [76..80]: "HERO"
+ │   │   │   │   │       │           ├─ Space [80..81]: " "
+ │   │   │   │   │       │           ├─ Punctuation [81..82]: "("
+ │   │   │   │   │       │           ├─ Word [82..87]: "sighs"
+ │   │   │   │   │       │           ├─ Space [87..88]: " "
+ │   │   │   │   │       │           ├─ Punctuation [88..89]: "("
+ │   │   │   │   │       │           ├─ Word [89..95]: "deeply"
+ │   │   │   │   │       │           ├─ Punctuation [95..96]: ")"
+ │   │   │   │   │       │           └─ Punctuation [96..97]: ")"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 97
+ │   │   │   │   │       ├─ DialogueCharacter_c6 97
+ │   │   │   │   │       ├─ DialogueCharacter_c7 97
+ │   │   │   │   │       ├─ DialogueCharacter_c8 97
+ │   │   │   │   │       ├─ DialogueCharacter_c9 97
+ │   │   │   │   │       ├─ DialogueCharacter_c10 97
+ │   │   │   │   │       ├─ DialogueCharacter_c11 97
+ │   │   │   │   │       ├─ DialogueCharacter_c12 97
+ │   │   │   │   │       └─ DialogueCharacter_c13 97
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [97..98]
+ │   │   │   │   │   └─ ColonSeparator [97..98]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [98..99]
+ │   │   │   │   │   └─ RequiredWhitespace [98..99]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 99
+ │   │   │   ├─ InlineDialogue_content [99..105]
+ │   │   │   │   └─ LineEnd [99..105]
+ │   │   │   │       ├─ LineEnd_begin 99
+ │   │   │   │       │   └─ LineEnd_begin_c1 99
+ │   │   │   │       │       └─ OptionalWhitespace 99
+ │   │   │   │       ├─ LineEnd_content [99..105]
+ │   │   │   │       │   └─ TextChunk [99..105]
+ │   │   │   │       │       ├─ TextChunk_begin 99
+ │   │   │   │       │       ├─ TextChunk_content [99..105]
+ │   │   │   │       │       │   ├─ Word [99..104]: "Hello"
+ │   │   │   │       │       │   └─ Punctuation [104..105]: "."
+ │   │   │   │       │       └─ TextChunk_end 105
+ │   │   │   │       └─ LineEnd_end 105
+ │   │   │   └─ InlineDialogue_end 105
+ │   │   ├─ Newline [105..106]: "\n"
+ │   │   ├─ InlineDialogue [106..129]
+ │   │   │   ├─ InlineDialogue_begin [106..126]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [106..108]
+ │   │   │   │   │   └─ OptionalWhitespace [106..108]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [108..124]
+ │   │   │   │   │   └─ DialogueCharacter [108..124]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 108
+ │   │   │   │   │       ├─ DialogueCharacter_c2 108
+ │   │   │   │   │       ├─ DialogueCharacter_c3 108
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [108..113]
+ │   │   │   │   │       │   └─ DialogueCharacterName [108..113]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [108..113]
+ │   │   │   │   │       │           └─ Word [108..113]: "BUNNY"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 113
+ │   │   │   │   │       ├─ DialogueCharacter_c6 113
+ │   │   │   │   │       ├─ DialogueCharacter_c7 113
+ │   │   │   │   │       ├─ DialogueCharacter_c8 113
+ │   │   │   │   │       ├─ DialogueCharacter_c9 113
+ │   │   │   │   │       ├─ DialogueCharacter_c10 [113..124]
+ │   │   │   │   │       │   └─ DialogueCharacterParenthetical [113..124]
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [113..114]
+ │   │   │   │   │       │       │   └─ Whitespace [113..114]: " "
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [114..115]: "("
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 115
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [115..123]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [115..123]
+ │   │   │   │   │       │       │       └─ DialogueCharacterParentheticalContent_c1 [115..123]
+ │   │   │   │   │       │       │           ├─ Word [115..117]: "at"
+ │   │   │   │   │       │       │           ├─ Space [117..118]: " "
+ │   │   │   │   │       │       │           ├─ Word [118..120]: "10"
+ │   │   │   │   │       │       │           ├─ Punctuation [120..121]: ":"
+ │   │   │   │   │       │       │           └─ Word [121..123]: "30"
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 123
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [123..124]: ")"
+ │   │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 124
+ │   │   │   │   │       ├─ DialogueCharacter_c11 124
+ │   │   │   │   │       ├─ DialogueCharacter_c12 124
+ │   │   │   │   │       └─ DialogueCharacter_c13 124
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [124..125]
+ │   │   │   │   │   └─ ColonSeparator [124..125]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [125..126]
+ │   │   │   │   │   └─ RequiredWhitespace [125..126]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 126
+ │   │   │   ├─ InlineDialogue_content [126..129]
+ │   │   │   │   └─ LineEnd [126..129]
+ │   │   │   │       ├─ LineEnd_begin 126
+ │   │   │   │       │   └─ LineEnd_begin_c1 126
+ │   │   │   │       │       └─ OptionalWhitespace 126
+ │   │   │   │       ├─ LineEnd_content [126..129]
+ │   │   │   │       │   └─ TextChunk [126..129]
+ │   │   │   │       │       ├─ TextChunk_begin 126
+ │   │   │   │       │       ├─ TextChunk_content [126..129]
+ │   │   │   │       │       │   ├─ Word [126..128]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [128..129]: "."
+ │   │   │   │       │       └─ TextChunk_end 129
+ │   │   │   │       └─ LineEnd_end 129
+ │   │   │   └─ InlineDialogue_end 129
+ │   │   ├─ Newline [129..130]: "\n"
+ │   │   ├─ InlineDialogue [130..149]
+ │   │   │   ├─ InlineDialogue_begin [130..146]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [130..132]
+ │   │   │   │   │   └─ OptionalWhitespace [130..132]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [132..144]
+ │   │   │   │   │   └─ DialogueCharacter [132..144]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 132
+ │   │   │   │   │       ├─ DialogueCharacter_c2 132
+ │   │   │   │   │       ├─ DialogueCharacter_c3 132
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [132..144]
+ │   │   │   │   │       │   └─ DialogueCharacterName [132..144]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [132..144]
+ │   │   │   │   │       │           ├─ Punctuation [132..133]: "("
+ │   │   │   │   │       │           ├─ Word [133..143]: "whispering"
+ │   │   │   │   │       │           └─ Punctuation [143..144]: ")"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 144
+ │   │   │   │   │       ├─ DialogueCharacter_c6 144
+ │   │   │   │   │       ├─ DialogueCharacter_c7 144
+ │   │   │   │   │       ├─ DialogueCharacter_c8 144
+ │   │   │   │   │       ├─ DialogueCharacter_c9 144
+ │   │   │   │   │       ├─ DialogueCharacter_c10 144
+ │   │   │   │   │       ├─ DialogueCharacter_c11 144
+ │   │   │   │   │       ├─ DialogueCharacter_c12 144
+ │   │   │   │   │       └─ DialogueCharacter_c13 144
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [144..145]
+ │   │   │   │   │   └─ ColonSeparator [144..145]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [145..146]
+ │   │   │   │   │   └─ RequiredWhitespace [145..146]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 146
+ │   │   │   ├─ InlineDialogue_content [146..149]
+ │   │   │   │   └─ LineEnd [146..149]
+ │   │   │   │       ├─ LineEnd_begin 146
+ │   │   │   │       │   └─ LineEnd_begin_c1 146
+ │   │   │   │       │       └─ OptionalWhitespace 146
+ │   │   │   │       ├─ LineEnd_content [146..149]
+ │   │   │   │       │   └─ TextChunk [146..149]
+ │   │   │   │       │       ├─ TextChunk_begin 146
+ │   │   │   │       │       ├─ TextChunk_content [146..149]
+ │   │   │   │       │       │   ├─ Word [146..148]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [148..149]: "."
+ │   │   │   │       │       └─ TextChunk_end 149
+ │   │   │   │       └─ LineEnd_end 149
+ │   │   │   └─ InlineDialogue_end 149
+ │   │   ├─ Newline [149..150]: "\n"
+ │   │   ├─ InlineDialogue [150..169]
+ │   │   │   ├─ InlineDialogue_begin [150..166]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [150..152]
+ │   │   │   │   │   └─ OptionalWhitespace [150..152]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [152..164]
+ │   │   │   │   │   └─ DialogueCharacter [152..164]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 152
+ │   │   │   │   │       ├─ DialogueCharacter_c2 152
+ │   │   │   │   │       ├─ DialogueCharacter_c3 152
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [152..164]
+ │   │   │   │   │       │   └─ DialogueCharacterName [152..164]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [152..164]
+ │   │   │   │   │       │           ├─ Punctuation [152..153]: "("
+ │   │   │   │   │       │           ├─ Word [153..154]: "V"
+ │   │   │   │   │       │           ├─ Punctuation [154..155]: "."
+ │   │   │   │   │       │           ├─ Word [155..156]: "O"
+ │   │   │   │   │       │           ├─ Punctuation [156..157]: "."
+ │   │   │   │   │       │           ├─ Punctuation [157..158]: ")"
+ │   │   │   │   │       │           ├─ Space [158..159]: " "
+ │   │   │   │   │       │           └─ Word [159..164]: "BUNNY"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 164
+ │   │   │   │   │       ├─ DialogueCharacter_c6 164
+ │   │   │   │   │       ├─ DialogueCharacter_c7 164
+ │   │   │   │   │       ├─ DialogueCharacter_c8 164
+ │   │   │   │   │       ├─ DialogueCharacter_c9 164
+ │   │   │   │   │       ├─ DialogueCharacter_c10 164
+ │   │   │   │   │       ├─ DialogueCharacter_c11 164
+ │   │   │   │   │       ├─ DialogueCharacter_c12 164
+ │   │   │   │   │       └─ DialogueCharacter_c13 164
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [164..165]
+ │   │   │   │   │   └─ ColonSeparator [164..165]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [165..166]
+ │   │   │   │   │   └─ RequiredWhitespace [165..166]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 166
+ │   │   │   ├─ InlineDialogue_content [166..169]
+ │   │   │   │   └─ LineEnd [166..169]
+ │   │   │   │       ├─ LineEnd_begin 166
+ │   │   │   │       │   └─ LineEnd_begin_c1 166
+ │   │   │   │       │       └─ OptionalWhitespace 166
+ │   │   │   │       ├─ LineEnd_content [166..169]
+ │   │   │   │       │   └─ TextChunk [166..169]
+ │   │   │   │       │       ├─ TextChunk_begin 166
+ │   │   │   │       │       ├─ TextChunk_content [166..169]
+ │   │   │   │       │       │   ├─ Word [166..168]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [168..169]: "."
+ │   │   │   │       │       └─ TextChunk_end 169
+ │   │   │   │       └─ LineEnd_end 169
+ │   │   │   └─ InlineDialogue_end 169
+ │   │   ├─ Newline [169..170]: "\n"
+ │   │   ├─ InlineDialogue [170..193]
+ │   │   │   ├─ InlineDialogue_begin [170..190]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [170..172]
+ │   │   │   │   │   └─ OptionalWhitespace [170..172]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [172..188]
+ │   │   │   │   │   └─ DialogueCharacter [172..188]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 172
+ │   │   │   │   │       ├─ DialogueCharacter_c2 172
+ │   │   │   │   │       ├─ DialogueCharacter_c3 172
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [172..188]
+ │   │   │   │   │       │   └─ DialogueCharacterName [172..188]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [172..188]
+ │   │   │   │   │       │           ├─ Punctuation [172..173]: "("
+ │   │   │   │   │       │           ├─ Word [173..175]: "at"
+ │   │   │   │   │       │           ├─ Space [175..176]: " "
+ │   │   │   │   │       │           ├─ Word [176..178]: "10"
+ │   │   │   │   │       │           ├─ Punctuation [178..179]: ":"
+ │   │   │   │   │       │           ├─ Word [179..181]: "30"
+ │   │   │   │   │       │           ├─ Punctuation [181..182]: ")"
+ │   │   │   │   │       │           ├─ Space [182..183]: " "
+ │   │   │   │   │       │           └─ Word [183..188]: "BUNNY"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 188
+ │   │   │   │   │       ├─ DialogueCharacter_c6 188
+ │   │   │   │   │       ├─ DialogueCharacter_c7 188
+ │   │   │   │   │       ├─ DialogueCharacter_c8 188
+ │   │   │   │   │       ├─ DialogueCharacter_c9 188
+ │   │   │   │   │       ├─ DialogueCharacter_c10 188
+ │   │   │   │   │       ├─ DialogueCharacter_c11 188
+ │   │   │   │   │       ├─ DialogueCharacter_c12 188
+ │   │   │   │   │       └─ DialogueCharacter_c13 188
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [188..189]
+ │   │   │   │   │   └─ ColonSeparator [188..189]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [189..190]
+ │   │   │   │   │   └─ RequiredWhitespace [189..190]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 190
+ │   │   │   ├─ InlineDialogue_content [190..193]
+ │   │   │   │   └─ LineEnd [190..193]
+ │   │   │   │       ├─ LineEnd_begin 190
+ │   │   │   │       │   └─ LineEnd_begin_c1 190
+ │   │   │   │       │       └─ OptionalWhitespace 190
+ │   │   │   │       ├─ LineEnd_content [190..193]
+ │   │   │   │       │   └─ TextChunk [190..193]
+ │   │   │   │       │       ├─ TextChunk_begin 190
+ │   │   │   │       │       ├─ TextChunk_content [190..193]
+ │   │   │   │       │       │   ├─ Word [190..192]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [192..193]: "."
+ │   │   │   │       │       └─ TextChunk_end 193
+ │   │   │   │       └─ LineEnd_end 193
+ │   │   │   └─ InlineDialogue_end 193
+ │   │   ├─ Newline [193..194]: "\n"
+ │   │   ├─ InlineDialogue [194..208]
+ │   │   │   ├─ InlineDialogue_begin [194..205]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [194..196]
+ │   │   │   │   │   └─ OptionalWhitespace [194..196]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [196..203]
+ │   │   │   │   │   └─ DialogueCharacter [196..203]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 196
+ │   │   │   │   │       ├─ DialogueCharacter_c2 196
+ │   │   │   │   │       ├─ DialogueCharacter_c3 196
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [196..203]
+ │   │   │   │   │       │   └─ DialogueCharacterName [196..203]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [196..203]
+ │   │   │   │   │       │           ├─ Punctuation [196..197]: "("
+ │   │   │   │   │       │           ├─ Word [197..199]: "10"
+ │   │   │   │   │       │           ├─ Punctuation [199..200]: ":"
+ │   │   │   │   │       │           ├─ Word [200..202]: "30"
+ │   │   │   │   │       │           └─ Punctuation [202..203]: ")"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 203
+ │   │   │   │   │       ├─ DialogueCharacter_c6 203
+ │   │   │   │   │       ├─ DialogueCharacter_c7 203
+ │   │   │   │   │       ├─ DialogueCharacter_c8 203
+ │   │   │   │   │       ├─ DialogueCharacter_c9 203
+ │   │   │   │   │       ├─ DialogueCharacter_c10 203
+ │   │   │   │   │       ├─ DialogueCharacter_c11 203
+ │   │   │   │   │       ├─ DialogueCharacter_c12 203
+ │   │   │   │   │       └─ DialogueCharacter_c13 203
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [203..204]
+ │   │   │   │   │   └─ ColonSeparator [203..204]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [204..205]
+ │   │   │   │   │   └─ RequiredWhitespace [204..205]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 205
+ │   │   │   ├─ InlineDialogue_content [205..208]
+ │   │   │   │   └─ LineEnd [205..208]
+ │   │   │   │       ├─ LineEnd_begin 205
+ │   │   │   │       │   └─ LineEnd_begin_c1 205
+ │   │   │   │       │       └─ OptionalWhitespace 205
+ │   │   │   │       ├─ LineEnd_content [205..208]
+ │   │   │   │       │   └─ TextChunk [205..208]
+ │   │   │   │       │       ├─ TextChunk_begin 205
+ │   │   │   │       │       ├─ TextChunk_content [205..208]
+ │   │   │   │       │       │   ├─ Word [205..207]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [207..208]: "."
+ │   │   │   │       │       └─ TextChunk_end 208
+ │   │   │   │       └─ LineEnd_end 208
+ │   │   │   └─ InlineDialogue_end 208
+ │   │   ├─ Newline [208..209]: "\n"
+ │   │   ├─ InlineDialogue [209..236]
+ │   │   │   ├─ InlineDialogue_begin [209..233]
+ │   │   │   │   ├─ InlineDialogue_begin_c1 [209..211]
+ │   │   │   │   │   └─ OptionalWhitespace [209..211]: "  "
+ │   │   │   │   ├─ InlineDialogue_begin_c2 [211..231]
+ │   │   │   │   │   └─ DialogueCharacter [211..231]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 211
+ │   │   │   │   │       ├─ DialogueCharacter_c2 [211..231]
+ │   │   │   │   │       │   └─ DialogueCharacterDirectives [211..231]
+ │   │   │   │   │       │       └─ DialogueCharacterDirectives_c1 [211..231]
+ │   │   │   │   │       │           └─ TextDirective [211..231]
+ │   │   │   │   │       │               ├─ TextDirective_c1 [211..212]
+ │   │   │   │   │       │               │   └─ TextDirectiveBeginMark [211..212]: "("
+ │   │   │   │   │       │               ├─ TextDirective_c2 212
+ │   │   │   │   │       │               ├─ TextDirective_c3 [212..217]
+ │   │   │   │   │       │               │   └─ AssetCommandControl [212..217]: "write"
+ │   │   │   │   │       │               ├─ TextDirective_c4 [217..218]
+ │   │   │   │   │       │               │   └─ RequiredWhitespace [217..218]: " "
+ │   │   │   │   │       │               ├─ TextDirective_c5 [218..224]
+ │   │   │   │   │       │               │   └─ AssetCommandTarget [218..224]: "banner"
+ │   │   │   │   │       │               ├─ TextDirective_c6 [224..225]
+ │   │   │   │   │       │               │   └─ RequiredWhitespace [224..225]: " "
+ │   │   │   │   │       │               ├─ TextDirective_c7 [225..230]
+ │   │   │   │   │       │               │   └─ TextDirectiveBody [225..230]
+ │   │   │   │   │       │               │       └─ TextDirectiveBody_c1 [225..230]
+ │   │   │   │   │       │               │           └─ Word [225..230]: "Hello"
+ │   │   │   │   │       │               ├─ TextDirective_c8 230
+ │   │   │   │   │       │               └─ TextDirective_c9 [230..231]
+ │   │   │   │   │       │                   └─ TextDirectiveEndMark [230..231]: ")"
+ │   │   │   │   │       ├─ DialogueCharacter_c3 231
+ │   │   │   │   │       ├─ DialogueCharacter_c4 231
+ │   │   │   │   │       ├─ DialogueCharacter_c5 231
+ │   │   │   │   │       ├─ DialogueCharacter_c6 231
+ │   │   │   │   │       ├─ DialogueCharacter_c7 231
+ │   │   │   │   │       ├─ DialogueCharacter_c8 231
+ │   │   │   │   │       ├─ DialogueCharacter_c9 231
+ │   │   │   │   │       ├─ DialogueCharacter_c10 231
+ │   │   │   │   │       ├─ DialogueCharacter_c11 231
+ │   │   │   │   │       ├─ DialogueCharacter_c12 231
+ │   │   │   │   │       └─ DialogueCharacter_c13 231
+ │   │   │   │   ├─ InlineDialogue_begin_c3 [231..232]
+ │   │   │   │   │   └─ ColonSeparator [231..232]: ":"
+ │   │   │   │   ├─ InlineDialogue_begin_c4 [232..233]
+ │   │   │   │   │   └─ RequiredWhitespace [232..233]: " "
+ │   │   │   │   └─ InlineDialogue_begin_c5 233
+ │   │   │   ├─ InlineDialogue_content [233..236]
+ │   │   │   │   └─ LineEnd [233..236]
+ │   │   │   │       ├─ LineEnd_begin 233
+ │   │   │   │       │   └─ LineEnd_begin_c1 233
+ │   │   │   │       │       └─ OptionalWhitespace 233
+ │   │   │   │       ├─ LineEnd_content [233..236]
+ │   │   │   │       │   └─ TextChunk [233..236]
+ │   │   │   │       │       ├─ TextChunk_begin 233
+ │   │   │   │       │       ├─ TextChunk_content [233..236]
+ │   │   │   │       │       │   ├─ Word [233..235]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [235..236]: "."
+ │   │   │   │       │       └─ TextChunk_end 236
+ │   │   │   │       └─ LineEnd_end 236
+ │   │   │   └─ InlineDialogue_end 236
+ │   │   ├─ Newline [236..237]: "\n"
+ │   │   ├─ BlockDialogue [237..258]
+ │   │   │   ├─ BlockDialogue_begin [237..246]
+ │   │   │   │   ├─ BlockDialogue_begin_c1 [237..239]
+ │   │   │   │   │   └─ OptionalWhitespace [237..239]: "  "
+ │   │   │   │   ├─ BlockDialogue_begin_c2 [239..245]
+ │   │   │   │   │   └─ DialogueCharacter [239..245]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 239
+ │   │   │   │   │       ├─ DialogueCharacter_c2 239
+ │   │   │   │   │       ├─ DialogueCharacter_c3 239
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [239..245]
+ │   │   │   │   │       │   └─ DialogueCharacterName [239..245]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [239..245]
+ │   │   │   │   │       │           ├─ Punctuation [239..240]: "("
+ │   │   │   │   │       │           ├─ Word [240..241]: "O"
+ │   │   │   │   │       │           ├─ Punctuation [241..242]: "."
+ │   │   │   │   │       │           ├─ Word [242..243]: "S"
+ │   │   │   │   │       │           ├─ Punctuation [243..244]: "."
+ │   │   │   │   │       │           └─ Punctuation [244..245]: ")"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 245
+ │   │   │   │   │       ├─ DialogueCharacter_c6 245
+ │   │   │   │   │       ├─ DialogueCharacter_c7 245
+ │   │   │   │   │       ├─ DialogueCharacter_c8 245
+ │   │   │   │   │       ├─ DialogueCharacter_c9 245
+ │   │   │   │   │       ├─ DialogueCharacter_c10 245
+ │   │   │   │   │       ├─ DialogueCharacter_c11 245
+ │   │   │   │   │       ├─ DialogueCharacter_c12 245
+ │   │   │   │   │       └─ DialogueCharacter_c13 245
+ │   │   │   │   ├─ BlockDialogue_begin_c3 [245..246]
+ │   │   │   │   │   └─ ColonSeparator [245..246]: ":"
+ │   │   │   │   └─ BlockDialogue_begin_c4 246
+ │   │   │   ├─ BlockDialogue_content [246..258]
+ │   │   │   │   ├─ Newline [246..247]: "\n"
+ │   │   │   │   ├─ BlockLineContinue [247..257]
+ │   │   │   │   │   ├─ BlockLineContinue_begin [247..251]
+ │   │   │   │   │   │   ├─ BlockLineContinue_begin_c1 [247..251]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [247..251]: "    "
+ │   │   │   │   │   │   └─ BlockLineContinue_begin_c2 251
+ │   │   │   │   │   ├─ BlockLineContinue_content [251..257]
+ │   │   │   │   │   │   └─ TextChunk [251..257]
+ │   │   │   │   │   │       ├─ TextChunk_begin 251
+ │   │   │   │   │   │       ├─ TextChunk_content [251..257]
+ │   │   │   │   │   │       │   ├─ Word [251..256]: "Hello"
+ │   │   │   │   │   │       │   └─ Punctuation [256..257]: "."
+ │   │   │   │   │   │       └─ TextChunk_end 257
+ │   │   │   │   │   └─ BlockLineContinue_end 257
+ │   │   │   │   │       └─ BlockLineContinue_end_c1 257
+ │   │   │   │   └─ Newline [257..258]: "\n"
+ │   │   │   └─ BlockDialogue_end 258
+ │   │   ├─ ImplicitAction [258..299]
+ │   │   │   ├─ ImplicitAction_begin [258..260]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [258..260]
+ │   │   │   │       └─ OptionalWhitespace [258..260]: "  "
+ │   │   │   ├─ ImplicitAction_content [260..299]
+ │   │   │   │   └─ ActionLineEnd [260..299]
+ │   │   │   │       ├─ ActionLineEnd_begin 260
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 260
+ │   │   │   │       │       └─ OptionalWhitespace 260
+ │   │   │   │       ├─ ActionLineEnd_content [260..299]
+ │   │   │   │       │   └─ TextChunk [260..299]
+ │   │   │   │       │       ├─ TextChunk_begin 260
+ │   │   │   │       │       ├─ TextChunk_content [260..299]
+ │   │   │   │       │       │   ├─ AudioCommand [260..288]
+ │   │   │   │       │       │   │   ├─ AudioCommand_begin [260..262]
+ │   │   │   │       │       │   │   │   ├─ AudioCommand_begin_c1 [260..262]
+ │   │   │   │       │       │   │   │   │   └─ AudioBeginMark [260..262]: "(("
+ │   │   │   │       │       │   │   │   └─ AudioCommand_begin_c2 262
+ │   │   │   │       │       │   │   ├─ AudioCommand_content [262..285]
+ │   │   │   │       │       │   │   │   └─ AudioCommandContent [262..285]
+ │   │   │   │       │       │   │   │       └─ AudioCommandContent_c1 [262..285]
+ │   │   │   │       │       │   │   │           └─ AudioCommandControlled [262..285]
+ │   │   │   │       │       │   │   │               ├─ AudioCommandControlled_c1 [262..266]
+ │   │   │   │       │       │   │   │               │   └─ AssetCommandControl [262..266]: "stop"
+ │   │   │   │       │       │   │   │               ├─ AudioCommandControlled_c2 [266..267]
+ │   │   │   │       │       │   │   │               │   └─ RequiredWhitespace [266..267]: " "
+ │   │   │   │       │       │   │   │               ├─ AudioCommandControlled_c3 [267..272]
+ │   │   │   │       │       │   │   │               │   └─ AssetCommandTarget [267..272]: "music"
+ │   │   │   │       │       │   │   │               ├─ AudioCommandControlled_c4 272
+ │   │   │   │       │       │   │   │               ├─ AudioCommandControlled_c5 272
+ │   │   │   │       │       │   │   │               ├─ AudioCommandControlled_c6 [272..285]
+ │   │   │   │       │       │   │   │               │   └─ Tags [272..285]
+ │   │   │   │       │       │   │   │               │       ├─ Tags_begin [272..273]
+ │   │   │   │       │       │   │   │               │       │   └─ Tags_begin_c1 [272..273]
+ │   │   │   │       │       │   │   │               │       │       └─ RequiredWhitespace [272..273]: " "
+ │   │   │   │       │       │   │   │               │       ├─ Tags_content [273..285]
+ │   │   │   │       │       │   │   │               │       │   └─ Tag [273..285]
+ │   │   │   │       │       │   │   │               │       │       ├─ Tag_c1 273
+ │   │   │   │       │       │   │   │               │       │       ├─ Tag_c2 [273..274]: "#"
+ │   │   │   │       │       │   │   │               │       │       └─ Tag_c3 [274..285]
+ │   │   │   │       │       │   │   │               │       │           └─ TagContent [274..285]
+ │   │   │   │       │       │   │   │               │       │               ├─ TagContent_begin 274
+ │   │   │   │       │       │   │   │               │       │               ├─ TagContent_content [274..285]
+ │   │   │   │       │       │   │   │               │       │               │   └─ TagText [274..285]: " wait) here"
+ │   │   │   │       │       │   │   │               │       │               └─ TagContent_end 285
+ │   │   │   │       │       │   │   │               │       └─ Tags_end 285
+ │   │   │   │       │       │   │   │               └─ AudioCommandControlled_c7 285
+ │   │   │   │       │       │   │   └─ AudioCommand_end [285..288]
+ │   │   │   │       │       │   │       ├─ AudioCommand_end_c1 285
+ │   │   │   │       │       │   │       ├─ AudioCommand_end_c2 [285..287]
+ │   │   │   │       │       │   │       │   └─ AudioEndMark [285..287]: "))"
+ │   │   │   │       │       │   │       └─ AudioCommand_end_c3 [287..288]
+ │   │   │   │       │       │   │           └─ AudioCommand_end_c3 [287..288]
+ │   │   │   │       │       │   │               └─ OptionalWhitespace [287..288]: " "
+ │   │   │   │       │       │   ├─ Word [288..291]: "ADA"
+ │   │   │   │       │       │   ├─ Punctuation [291..292]: ":"
+ │   │   │   │       │       │   ├─ Space [292..293]: " "
+ │   │   │   │       │       │   ├─ Word [293..298]: "Hello"
+ │   │   │   │       │       │   └─ Punctuation [298..299]: "."
+ │   │   │   │       │       └─ TextChunk_end 299
+ │   │   │   │       └─ ActionLineEnd_end 299
+ │   │   │   └─ ImplicitAction_end 299
+ │   │   ├─ Newline [299..300]: "\n"
+ │   │   ├─ ImplicitAction [300..316]
+ │   │   │   ├─ ImplicitAction_begin [300..302]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [300..302]
+ │   │   │   │       └─ OptionalWhitespace [300..302]: "  "
+ │   │   │   ├─ ImplicitAction_content [302..316]
+ │   │   │   │   └─ ActionLineEnd [302..316]
+ │   │   │   │       ├─ ActionLineEnd_begin 302
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 302
+ │   │   │   │       │       └─ OptionalWhitespace 302
+ │   │   │   │       ├─ ActionLineEnd_content [302..316]
+ │   │   │   │       │   └─ TextChunk [302..316]
+ │   │   │   │       │       ├─ TextChunk_begin 302
+ │   │   │   │       │       ├─ TextChunk_content [302..316]
+ │   │   │   │       │       │   ├─ AudioCommand [302..311]
+ │   │   │   │       │       │   │   ├─ AudioCommand_begin [302..304]
+ │   │   │   │       │       │   │   │   ├─ AudioCommand_begin_c1 [302..304]
+ │   │   │   │       │       │   │   │   │   └─ AudioBeginMark [302..304]: "(("
+ │   │   │   │       │       │   │   │   └─ AudioCommand_begin_c2 304
+ │   │   │   │       │       │   │   ├─ AudioCommand_content [304..309]
+ │   │   │   │       │       │   │   │   └─ AudioCommandContent [304..309]
+ │   │   │   │       │       │   │   │       └─ AudioCommandContent_c1 [304..309]
+ │   │   │   │       │       │   │   │           └─ AssetCommandNamesFirst [304..309]
+ │   │   │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c1 [304..309]
+ │   │   │   │       │       │   │   │               │   └─ AssetCommandName [304..309]
+ │   │   │   │       │       │   │   │               │       └─ AssetCommandName_c1 [304..309]
+ │   │   │   │       │       │   │   │               │           └─ AssetCommandFileName [304..309]: "sighs"
+ │   │   │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c2 309
+ │   │   │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c3 309
+ │   │   │   │       │       │   │   │               └─ AssetCommandNamesFirst_c4 309
+ │   │   │   │       │       │   │   └─ AudioCommand_end [309..311]
+ │   │   │   │       │       │   │       ├─ AudioCommand_end_c1 309
+ │   │   │   │       │       │   │       ├─ AudioCommand_end_c2 [309..311]
+ │   │   │   │       │       │   │       │   └─ AudioEndMark [309..311]: "))"
+ │   │   │   │       │       │   │       └─ AudioCommand_end_c3 311
+ │   │   │   │       │       │   │           └─ AudioCommand_end_c3 311
+ │   │   │   │       │       │   │               └─ OptionalWhitespace 311
+ │   │   │   │       │       │   ├─ Punctuation [311..312]: ":"
+ │   │   │   │       │       │   ├─ Space [312..313]: " "
+ │   │   │   │       │       │   ├─ Word [313..315]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [315..316]: "."
+ │   │   │   │       │       └─ TextChunk_end 316
+ │   │   │   │       └─ ActionLineEnd_end 316
+ │   │   │   └─ ImplicitAction_end 316
+ │   │   ├─ Newline [316..317]: "\n"
+ │   │   ├─ ImplicitAction [317..341]
+ │   │   │   ├─ ImplicitAction_begin [317..319]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [317..319]
+ │   │   │   │       └─ OptionalWhitespace [317..319]: "  "
+ │   │   │   ├─ ImplicitAction_content [319..341]
+ │   │   │   │   └─ ActionLineEnd [319..341]
+ │   │   │   │       ├─ ActionLineEnd_begin 319
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 319
+ │   │   │   │       │       └─ OptionalWhitespace 319
+ │   │   │   │       ├─ ActionLineEnd_content [319..341]
+ │   │   │   │       │   └─ TextChunk [319..341]
+ │   │   │   │       │       ├─ TextChunk_begin 319
+ │   │   │   │       │       ├─ TextChunk_content [319..341]
+ │   │   │   │       │       │   ├─ Word [319..324]: "BUNNY"
+ │   │   │   │       │       │   ├─ Space [324..325]: " "
+ │   │   │   │       │       │   ├─ TextDirective [325..336]
+ │   │   │   │       │       │   │   ├─ TextDirective_c1 [325..326]
+ │   │   │   │       │       │   │   │   └─ TextDirectiveBeginMark [325..326]: "("
+ │   │   │   │       │       │   │   ├─ TextDirective_c2 326
+ │   │   │   │       │       │   │   ├─ TextDirective_c3 326
+ │   │   │   │       │       │   │   ├─ TextDirective_c4 326
+ │   │   │   │       │       │   │   ├─ TextDirective_c5 326
+ │   │   │   │       │       │   │   ├─ TextDirective_c6 326
+ │   │   │   │       │       │   │   ├─ TextDirective_c7 326
+ │   │   │   │       │       │   │   ├─ TextDirective_c8 [326..335]
+ │   │   │   │       │       │   │   │   └─ TextDirectiveBody [326..335]
+ │   │   │   │       │       │   │   │       └─ TextDirectiveBody_c1 [326..335]
+ │   │   │   │       │       │   │   │           ├─ Word [326..327]: "a"
+ │   │   │   │       │       │   │   │           ├─ Space [327..328]: " "
+ │   │   │   │       │       │   │   │           ├─ Punctuation [328..329]: "("
+ │   │   │   │       │       │   │   │           ├─ Word [329..330]: "b"
+ │   │   │   │       │       │   │   │           ├─ Space [330..331]: " "
+ │   │   │   │       │       │   │   │           ├─ Punctuation [331..332]: "("
+ │   │   │   │       │       │   │   │           ├─ Word [332..333]: "c"
+ │   │   │   │       │       │   │   │           ├─ Punctuation [333..334]: ")"
+ │   │   │   │       │       │   │   │           └─ Punctuation [334..335]: ")"
+ │   │   │   │       │       │   │   └─ TextDirective_c9 [335..336]
+ │   │   │   │       │       │   │       └─ TextDirectiveEndMark [335..336]: ")"
+ │   │   │   │       │       │   ├─ Punctuation [336..337]: ":"
+ │   │   │   │       │       │   ├─ Space [337..338]: " "
+ │   │   │   │       │       │   ├─ Word [338..340]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [340..341]: "."
+ │   │   │   │       │       └─ TextChunk_end 341
+ │   │   │   │       └─ ActionLineEnd_end 341
+ │   │   │   └─ ImplicitAction_end 341
+ │   │   ├─ Newline [341..342]: "\n"
+ │   │   ├─ ImplicitAction [342..376]
+ │   │   │   ├─ ImplicitAction_begin [342..344]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [342..344]
+ │   │   │   │       └─ OptionalWhitespace [342..344]: "  "
+ │   │   │   ├─ ImplicitAction_content [344..376]
+ │   │   │   │   └─ ActionLineEnd [344..376]
+ │   │   │   │       ├─ ActionLineEnd_begin 344
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 344
+ │   │   │   │       │       └─ OptionalWhitespace 344
+ │   │   │   │       ├─ ActionLineEnd_content [344..376]
+ │   │   │   │       │   └─ TextChunk [344..376]
+ │   │   │   │       │       ├─ TextChunk_begin 344
+ │   │   │   │       │       ├─ TextChunk_content [344..376]
+ │   │   │   │       │       │   ├─ Word [344..349]: "BUNNY"
+ │   │   │   │       │       │   ├─ Space [349..350]: " "
+ │   │   │   │       │       │   ├─ Punctuation [350..351]: "("
+ │   │   │   │       │       │   ├─ Word [351..356]: "quiet"
+ │   │   │   │       │       │   ├─ Punctuation [356..357]: ":"
+ │   │   │   │       │       │   ├─ Space [357..358]: " "
+ │   │   │   │       │       │   ├─ Word [358..363]: "hello"
+ │   │   │   │       │       │   ├─ Space [363..364]: " "
+ │   │   │   │       │       │   ├─ TextDirective [364..370]
+ │   │   │   │       │       │   │   ├─ TextDirective_c1 [364..365]
+ │   │   │   │       │       │   │   │   └─ TextDirectiveBeginMark [364..365]: "("
+ │   │   │   │       │       │   │   ├─ TextDirective_c2 365
+ │   │   │   │       │       │   │   ├─ TextDirective_c3 365
+ │   │   │   │       │       │   │   ├─ TextDirective_c4 365
+ │   │   │   │       │       │   │   ├─ TextDirective_c5 365
+ │   │   │   │       │       │   │   ├─ TextDirective_c6 365
+ │   │   │   │       │       │   │   ├─ TextDirective_c7 365
+ │   │   │   │       │       │   │   ├─ TextDirective_c8 [365..369]
+ │   │   │   │       │       │   │   │   └─ TextDirectiveBody [365..369]
+ │   │   │   │       │       │   │   │       └─ TextDirectiveBody_c1 [365..369]
+ │   │   │   │       │       │   │   │           └─ Word [365..369]: "beat"
+ │   │   │   │       │       │   │   └─ TextDirective_c9 [369..370]
+ │   │   │   │       │       │   │       └─ TextDirectiveEndMark [369..370]: ")"
+ │   │   │   │       │       │   ├─ Space [370..371]: " "
+ │   │   │   │       │       │   └─ Word [371..376]: "there"
+ │   │   │   │       │       └─ TextChunk_end 376
+ │   │   │   │       └─ ActionLineEnd_end 376
+ │   │   │   └─ ImplicitAction_end 376
+ │   │   ├─ Newline [376..377]: "\n"
+ │   │   ├─ ImplicitAction [377..396]
+ │   │   │   ├─ ImplicitAction_begin [377..379]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [377..379]
+ │   │   │   │       └─ OptionalWhitespace [377..379]: "  "
+ │   │   │   ├─ ImplicitAction_content [379..396]
+ │   │   │   │   └─ ActionLineEnd [379..396]
+ │   │   │   │       ├─ ActionLineEnd_begin 379
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 379
+ │   │   │   │       │       └─ OptionalWhitespace 379
+ │   │   │   │       ├─ ActionLineEnd_content [379..396]
+ │   │   │   │       │   └─ TextChunk [379..396]
+ │   │   │   │       │       ├─ TextChunk_begin 379
+ │   │   │   │       │       ├─ TextChunk_content [379..396]
+ │   │   │   │       │       │   ├─ Word [379..384]: "BUNNY"
+ │   │   │   │       │       │   ├─ Space [384..385]: " "
+ │   │   │   │       │       │   └─ TextDirective [385..396]
+ │   │   │   │       │       │       ├─ TextDirective_c1 [385..386]
+ │   │   │   │       │       │       │   └─ TextDirectiveBeginMark [385..386]: "("
+ │   │   │   │       │       │       ├─ TextDirective_c2 386
+ │   │   │   │       │       │       ├─ TextDirective_c3 386
+ │   │   │   │       │       │       ├─ TextDirective_c4 386
+ │   │   │   │       │       │       ├─ TextDirective_c5 386
+ │   │   │   │       │       │       ├─ TextDirective_c6 386
+ │   │   │   │       │       │       ├─ TextDirective_c7 386
+ │   │   │   │       │       │       ├─ TextDirective_c8 [386..395]
+ │   │   │   │       │       │       │   └─ TextDirectiveBody [386..395]
+ │   │   │   │       │       │       │       └─ TextDirectiveBody_c1 [386..395]
+ │   │   │   │       │       │       │           ├─ Word [386..391]: "Score"
+ │   │   │   │       │       │       │           ├─ Punctuation [391..392]: ":"
+ │   │   │   │       │       │       │           ├─ Space [392..393]: " "
+ │   │   │   │       │       │       │           └─ Word [393..395]: "42"
+ │   │   │   │       │       │       └─ TextDirective_c9 [395..396]
+ │   │   │   │       │       │           └─ TextDirectiveEndMark [395..396]: ")"
+ │   │   │   │       │       └─ TextChunk_end 396
+ │   │   │   │       └─ ActionLineEnd_end 396
+ │   │   │   └─ ImplicitAction_end 396
+ │   │   └─ Newline [396..397]: "\n"
+ │   └─ SceneBlock_end [397..400]
+ │       └─ SceneBlock_end_c1 [397..400]
+ │           └─ LuauEndKeyword [397..400]: "end"
+ └─ Newline [400..401]: "\n"
