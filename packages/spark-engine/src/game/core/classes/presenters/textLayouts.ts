@@ -1,12 +1,21 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
-import { ownEntry } from "../../utils/ownEntry";
-import type { NamedListDropped } from "../../../modules/ui/state/UIStateStore";
+import type { LineLabels } from "@impower/sparkdown/src/compiler/syntax";
+import { OWN_LAYOUTS, variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
+import { showingName, topOf, type LayoutPath } from "../../../modules/ui/navigation/layoutPaths";
+import type { LayoutTree } from "../../../modules/ui/navigation/layoutTree";
+import {
+  besidePage,
+  pageOpen,
+  TEXTBOX_LAYOUT,
+  TEXTSTREAM_LAYOUT,
+} from "../../../modules/ui/navigation/openLayouts";
+import type { OpenLayout } from "../../../modules/ui/state/UIStateStore";
+import { stepsInOrder, turnedOnTheWay } from "../../../modules/ui/utils/turnedDirectives";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
-import { isSpeakerTarget, TEXTSTREAM_LAYOUT } from "./InteractiveFictionPresenter";
+import { isSpeakerTarget } from "./InteractiveFictionPresenter";
 
 export const PRESENTED_TEXT_ELEMENTS: readonly string[] = [
   "textbox",
@@ -46,21 +55,15 @@ export function holdsPresentedText(
   return ui.layoutHolds(layoutName, PRESENTED_TEXT_ELEMENTS, true);
 }
 
-export const TEXTBOX_SCREEN = "textbox";
-
 export function startingLayouts(
   configured: readonly unknown[],
   mode: StartingDisplayMode,
 ): unknown[] {
-  if (mode !== TEXTSTREAM_LAYOUT || !configured.includes(TEXTBOX_SCREEN)) {
+  if (mode !== TEXTSTREAM_LAYOUT) {
     return [...configured];
   }
-  const swapped = configured.map((name) =>
-    name === TEXTBOX_SCREEN ? TEXTSTREAM_LAYOUT : name,
-  );
-  return swapped.filter(
-    (name, index) => name !== TEXTSTREAM_LAYOUT || swapped.indexOf(name) === index,
-  );
+  const named = configured.map((name) => (name === TEXTBOX_LAYOUT ? TEXTSTREAM_LAYOUT : name));
+  return [...new Set(named.includes(TEXTSTREAM_LAYOUT) ? named : [TEXTSTREAM_LAYOUT, ...named])];
 }
 
 function configuredInitialLayouts(
@@ -78,6 +81,11 @@ function configuredInitialLayouts(
   );
 }
 
+function showsInsideAnother(tree: LayoutTree, name: string): boolean {
+  const place = tree.pathTo(name);
+  return place !== undefined && tree.unitName(place) !== name;
+}
+
 export function initialLayouts(
   game: GameStage,
   mode: StartingDisplayMode = game.startingDisplayMode,
@@ -85,11 +93,11 @@ export function initialLayouts(
   const ui = game.module.ui;
   const opened = ["main"];
   for (const name of configuredInitialLayouts(game, mode)) {
-    if (typeof name !== "string" || !name || opened.includes(name)) {
+    if (typeof name !== "string" || !name || opened.includes(name) || showsInsideAnother(ui.catalog.tree, name)) {
       continue;
     }
     if (
-      ui.layoutHolds(name, DIALOGUE_BOX_ELEMENTS, true) &&
+      ui.catalog.defaultPath(name).some((layout) => ui.layoutHolds(layout, DIALOGUE_BOX_ELEMENTS, true)) &&
       holdsPresentedText(game, "main", ui)
     ) {
       continue;
@@ -99,37 +107,18 @@ export function initialLayouts(
   return opened;
 }
 
-function screensClosedAtStart(game: GameStage, initial: readonly string[]): string[] {
-  return game.module.ui.isScreen(TEXTBOX_SCREEN) && !initial.includes(TEXTBOX_SCREEN)
-    ? [TEXTBOX_SCREEN]
-    : [];
-}
-
 export function openInitialLayouts(game: GameStage, settle: boolean): void {
   const ui = game.module.ui;
   if (ui.initialLayoutsOpened) {
     return;
   }
-  const names = initialLayouts(game);
-  ui.openInitialLayouts(
-    names,
-    settle,
-    game.startingDisplayMode,
-    screensClosedAtStart(game, names),
-  );
+  ui.openInitialLayouts(initialLayouts(game), settle, game.startingDisplayMode);
 }
 
-export function layoutsOpenByThemselves(
-  game: GameStage,
-  { autos, screensClosed }: NamedListDropped,
-): LayoutInstruction[] {
-  const names = initialLayouts(game, game.module.ui.displayMode);
+export function layoutsOpenByThemselves(game: GameStage, autos: readonly string[]): LayoutInstruction[] {
   return [
-    ...names.map((name) => ({ control: LayoutVerb.open, name })),
+    ...initialLayouts(game, game.module.ui.displayMode).map((name) => ({ control: LayoutVerb.open, name })),
     ...autos.map((name) => ({ control: LayoutVerb.open, name, auto: true as const })),
-    ...screensClosedAtStart(game, names)
-      .filter((name) => screensClosed.includes(name))
-      .map((name) => ({ control: LayoutVerb.close, name })),
   ];
 }
 
@@ -165,16 +154,20 @@ export function textLayoutOpenAfter(
 ): boolean {
   const ui = game.module.ui;
   const events = layoutEvents(instructions);
-  if (
-    ui.isScreen(TEXTBOX_SCREEN) &&
-    !ui.screensClosedAfter(events).includes(TEXTBOX_SCREEN)
-  ) {
+  const open = ui.openLayoutsAfter(events);
+  const targets = beatTargets(instructions);
+  if (pageOpen(open)) {
+    const labels = lineLabels(instructions);
+    return takingLines(open)
+      .flatMap(({ path }) => ui.catalog.tree.keysOf(path))
+      .some((key) => targets.some((target) => ui.showingHoldsLine(key, target, labels)));
+  }
+  if (ui.openedLayoutsAfter(events).some((name) => ui.layoutHolds(name, [...PRESENTED_TEXT_ELEMENTS, ...targets]))) {
     return true;
   }
-  const targets = [...PRESENTED_TEXT_ELEMENTS, ...beatTargets(instructions)];
-  return ui
-    .openedLayoutsAfter(events)
-    .some((name) => ui.layoutHolds(name, targets));
+  const closed = ui.screensClosedAfter(events);
+  const kinds = beatKinds(game, instructions);
+  return kinds.length === 0 || kinds.some(({ layout }) => !shutIn(game, placeOfKind(game, layout), closed));
 }
 
 export function changesTextLayout(
@@ -185,11 +178,13 @@ export function changesTextLayout(
     return false;
   }
   const ui = game.module.ui;
-  const before = ui.openedLayoutsAfter([]);
-  const after = ui.openedLayoutsAfter(layoutEvents(instructions));
-  const holds = (names: string[], target: string) =>
-    names.some((name) => ui.layoutHolds(name, [target]));
-  const closed = before.filter((name) => !after.includes(name));
+  const events = layoutEvents(instructions);
+  const before = ui.showingsAfter([]);
+  const after = ui.showingsAfter(events);
+  const holds = (showings: readonly string[], target: string) =>
+    showings.some((showing) => ui.layoutHolds(showingName(showing), [target]));
+  const closing = ui.showingsClosedBy(events);
+  const closed = before.filter((showing) => closing.has(showing) || !after.includes(showing));
   const targets = [
     ...beatTargets(instructions),
     ...Object.keys(instructions.writes ?? {}).map(elementName),
@@ -221,15 +216,18 @@ function takesTime(instructions: Instructions): boolean {
   );
 }
 
-interface TextKind {
+interface TextKind extends LineLabels {
   element: string;
   layout: string;
-  variant?: string;
-  speaker?: string;
   byVariant?: true;
 }
 
 const MENU_KIND: TextKind = { element: MENU_ELEMENT, layout: MENU_LAYOUT };
+
+const lineLabels = ({ variant, speaker }: Instructions): LineLabels => ({
+  ...(variant ? { variant } : {}),
+  ...(speaker?.character ? { speaker: speaker.character } : {}),
+});
 
 function lineKind(game: GameStage, instructions: Instructions): TextKind | undefined {
   const cueParenTarget = game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
@@ -242,18 +240,16 @@ function lineKind(game: GameStage, instructions: Instructions): TextKind | undef
     return undefined;
   }
   const name = elementName(line);
-  const variant = instructions.variant;
-  const speaker = instructions.speaker?.character;
-  const labelled = variant
-    ? variantLayouts(game.program?.sparkle, name, variant).find((layout) =>
-        game.module.ui.layoutClaimsLine(layout, name, { variant, ...(speaker ? { speaker } : {}) }),
+  const labels = lineLabels(instructions);
+  const labelled = labels.variant
+    ? variantLayouts(game.program?.sparkle, name, labels.variant).find((layout) =>
+        game.module.ui.layoutClaimsLine(layout, name, labels),
       )
     : undefined;
   return {
     element: name,
     layout: labelled ?? name,
-    ...(variant ? { variant } : {}),
-    ...(speaker ? { speaker } : {}),
+    ...labels,
     ...(labelled ? { byVariant: true as const } : {}),
   };
 }
@@ -269,19 +265,38 @@ function beatKinds(game: GameStage, instructions: Instructions): TextKind[] {
   ];
 }
 
-function opensByItself(
-  game: GameStage,
-  kind: string,
-  closedScreens: readonly string[],
-): boolean {
-  const layout = ownEntry(game.program?.sparkle?.layouts, kind);
-  return Boolean(
-    layout &&
-      kind !== "main" &&
-      kind !== TEXTSTREAM_LAYOUT &&
-      !(layout.screen && closedScreens.includes(layout.screen)),
+function placeOfKind(game: GameStage, layout: string): LayoutPath | undefined {
+  return OWN_LAYOUTS.has(layout)
+    ? undefined
+    : game.module.ui.catalog.tree.placeUnder(TEXTBOX_LAYOUT, layout);
+}
+
+function shutIn(game: GameStage, place: LayoutPath | undefined, closedScreens: readonly string[]): boolean {
+  return place !== undefined && game.module.ui.isScreen(topOf(place)) && closedScreens.includes(topOf(place));
+}
+
+function takesKind(game: GameStage, { path, auto }: OpenLayout, kind: TextKind): boolean {
+  const { catalog } = game.module.ui;
+  return (
+    path.includes(kind.layout) ||
+    catalog.tree.turnedTo(path, kind.layout) !== undefined ||
+    (!(auto && kind.byVariant) &&
+      catalog.tree.keysOf(path).some((key) => game.module.ui.showingHoldsLine(key, kind.element, kind)))
   );
 }
+
+function takersOf(game: GameStage, open: readonly OpenLayout[], kind: TextKind): readonly OpenLayout[] {
+  const takers = open.filter((entry) => takesKind(game, entry, kind));
+  const opened = takers.filter(({ auto }) => !auto);
+  return opened.length > 0 ? opened : takers;
+}
+
+const isAuto = ({ auto }: OpenLayout): boolean => Boolean(auto);
+
+const takingLines = (open: readonly OpenLayout[]): readonly OpenLayout[] =>
+  pageOpen(open) ? besidePage(open)!.filter((entry) => !isAuto(entry)) : open;
+
+const showsMenu = ({ path }: OpenLayout): boolean => path.includes(MENU_LAYOUT);
 
 function isMenu(game: GameStage, instructions: Instructions): boolean {
   const kinds = beatKinds(game, instructions);
@@ -321,17 +336,62 @@ export function endsLinesIn(game: Game, instructions: Instructions, layout: stri
   return !menus || menus.includes(layout);
 }
 
+const closingOf =
+  (game: GameStage) =>
+  ({ path }: OpenLayout): LayoutInstruction => ({
+    control: LayoutVerb.close,
+    name: game.module.ui.catalog.tree.unitName(path),
+    auto: true,
+  });
+
+export function closingAutos(game: GameStage): LayoutInstruction[] {
+  return game.module.ui.openLayoutsAfter([]).filter(isAuto).map(closingOf(game));
+}
+
 export function menuLeavesWithItsLayout(game: GameStage): boolean {
-  return game.module.ui.autoLayoutsAfter([]).includes(MENU_LAYOUT);
+  return game.module.ui.openLayoutsAfter([]).filter(isAuto).some(showsMenu);
 }
 
 export function closeMenuAtEnd(game: GameStage, instant: boolean): void {
-  if (menuLeavesWithItsLayout(game)) {
-    void game.module.ui.applyLayoutInstructions(
-      [{ control: LayoutVerb.close, name: MENU_LAYOUT, auto: true }],
-      instant,
-    );
+  const menus = game.module.ui.openLayoutsAfter([]).filter(isAuto).filter(showsMenu);
+  if (menus.length > 0) {
+    void game.module.ui.applyLayoutInstructions(menus.map(closingOf(game)), instant);
   }
+}
+
+interface TextRoute {
+  leaving: readonly OpenLayout[];
+  ends: readonly LayoutPath[];
+}
+
+function silentRoute(instructions: Instructions, open: readonly OpenLayout[]): TextRoute {
+  const closesBox = !instructions.extended && takesTime(instructions);
+  return { leaving: open.filter((entry) => isAuto(entry) && (closesBox || showsMenu(entry))), ends: [] };
+}
+
+function textRoute(
+  game: GameStage,
+  kinds: readonly TextKind[],
+  open: readonly OpenLayout[],
+  closedScreens: readonly string[],
+): TextRoute {
+  const { tree } = game.module.ui.catalog;
+  const autos = open.filter(isAuto);
+  const paged = pageOpen(open);
+  const taking = takingLines(open);
+  const routes = kinds.map((kind) => ({ kind, takers: takersOf(game, taking, kind) }));
+  const kept = new Set(routes.flatMap(({ takers }) => takers));
+  const menuOnly = kinds.every((kind) => kind === MENU_KIND);
+  const leaving = autos.filter((entry) => paged || (!kept.has(entry) && (!menuOnly || showsMenu(entry))));
+  const turned = routes.flatMap(({ kind, takers }) => takers.flatMap(({ path }) => {
+    const place = tree.turnedTo(path, kind.layout);
+    return place ? [place] : [];
+  }));
+  const places = routes.flatMap(({ kind, takers }): LayoutPath[] => {
+    const place = paged || takers.length > 0 ? undefined : placeOfKind(game, kind.layout);
+    return place && !shutIn(game, place, closedScreens) ? [place] : [];
+  });
+  return { leaving, ends: [...[...kept].map(({ path }) => path), ...turned, ...places] };
 }
 
 export function routeLine(
@@ -344,56 +404,14 @@ export function routeLine(
     return instructions;
   }
   const events = [...prior, ...layoutEvents(instructions)];
-  const autos = ui.autoLayoutsAfter(events);
+  const open = ui.openLayoutsAfter(events);
   const kinds = beatKinds(game, instructions);
-  const routed: LayoutInstruction[] = [];
-  const close = (name: string) =>
-    routed.push({ control: LayoutVerb.close, name, auto: true });
-  if (kinds.length === 0) {
-    const closesBox = !instructions.extended && takesTime(instructions);
-    for (const auto of autos) {
-      if (closesBox || auto === MENU_LAYOUT) {
-        close(auto);
-      }
-    }
-  } else {
-    const open = ui.openedLayoutsAfter(events);
-    const closedScreens = ui.screensClosedAfter(events);
-    const holdersOf = (kind: TextKind) =>
-      open.includes(TEXTSTREAM_LAYOUT)
-        ? [TEXTSTREAM_LAYOUT]
-        : open.filter(
-            (name) =>
-              ui.layoutHoldsLine(name, kind.element, kind) &&
-              (!kind.byVariant || !autos.includes(name) || name === kind.layout),
-          );
-    const holders = new Set(kinds.flatMap(holdersOf));
-    const menuOnly = isMenu(game, instructions);
-    for (const auto of autos) {
-      if (!holders.has(auto) && (!menuOnly || auto === MENU_LAYOUT)) {
-        close(auto);
-      }
-    }
-    for (const kind of kinds) {
-      if (
-        holdersOf(kind).length === 0 &&
-        !open.includes(kind.layout) &&
-        opensByItself(game, kind.layout, closedScreens)
-      ) {
-        routed.push({ control: LayoutVerb.open, name: kind.layout, auto: true });
-      }
-    }
-  }
-  if (routed.length === 0) {
-    return instructions;
-  }
-  const key = routed.at(-1)!.name;
-  const layout = { ...instructions.layout };
-  Object.defineProperty(layout, key, {
-    value: [...(ownEntry(layout, key) ?? []), ...routed],
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  });
-  return { ...instructions, layout };
+  const { leaving, ends } =
+    kinds.length === 0 ? silentRoute(instructions, open) : textRoute(game, kinds, open, ui.screensClosedAfter(events));
+  const { tree } = ui.catalog;
+  const { layout, turning } = turnedOnTheWay(tree, instructions.layout, ends, ui.openLayoutsAfter(prior));
+  const routed = [...leaving.map(closingOf(game)), ...turning];
+  return routed.length > 0 || layout !== instructions.layout
+    ? { ...instructions, layout: stepsInOrder(tree, layout, routed) }
+    : instructions;
 }

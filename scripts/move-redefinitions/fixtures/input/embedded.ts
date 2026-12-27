@@ -11,7 +11,7 @@ define style.button {
 }
 ${PLAIN}`;
 
-export const ESCAPED = "store a = 1\nscreen textbox {\n  text \"Hi\"\n}\n";
+export const ESCAPED = "store a = 1\nlayout textbox {\n  text \"Hi\"\n}\n";
 
 export const PROSE = "a layout main of its own";
 

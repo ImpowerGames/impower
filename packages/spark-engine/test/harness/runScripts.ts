@@ -478,7 +478,7 @@ function slower()
   return seen
 end
 
-layout dialogue {
+replace layout dialogue {
   stream.thread #advance={mode} #pause={gap} #replace={page} #carry={keep} #stack={side} {
     template.dialogue.bubble { text }
   }
@@ -540,7 +540,7 @@ function first()
   return seen
 end
 
-layout dialogue {
+replace layout dialogue {
   stream.thread #advance={mode} {
     template.dialogue.bubble { text }
   }

@@ -27,6 +27,7 @@ import { CLEAR_TARGETS } from "./statement/clearTargets";
 import { DEFINE_KINDS } from "./statement/defineKinds";
 import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { DEFINITION_VALUES } from "./statement/definitionValues";
+import { INITIAL_LAYOUTS } from "./statement/initialLayouts";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
@@ -34,7 +35,7 @@ import { COMPONENT_USES, ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_
 import { OPEN_PATHS } from "./statement/openPaths";
 import { DEFINITION_HEADERS, REDEFINITIONS } from "./statement/redefinitions";
 import { SHOWING_NAMES } from "./statement/showingNames";
-import { SLOT_CYCLES } from "./statement/slotLists";
+import { SLOT_CYCLES, SLOT_KINDS } from "./statement/slotLists";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
 import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
@@ -123,6 +124,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   DEFINITION_HEADERS,
   DEFINITION_PROPERTIES,
   DEFINITION_VALUES,
+  INITIAL_LAYOUTS,
   MORPH_CLAUSES,
   OPEN_PATHS,
   PICTURE_DEFINES,
@@ -140,7 +142,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
 
 export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, COMPONENT_USES, UNREFERENCED_COLLISIONS];
 
-export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS];
+export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS, SLOT_KINDS];
 
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
   validateMorphs: [KEYFRAMES_MIXED_CODE, IGNORED_LIST_FIELD_CODE],

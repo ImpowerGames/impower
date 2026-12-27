@@ -21,6 +21,7 @@ interface TreeIndex {
   joined: ReadonlyMap<string, readonly string[]>;
   parents: ReadonlyMap<string, readonly string[]>;
   paths: Map<string, readonly string[][]>;
+  places: Map<string, readonly string[] | undefined>;
 }
 
 const NONE: readonly string[] = [];
@@ -46,10 +47,17 @@ const indexOf = (sparkle: NonNullable<Sparkle>): TreeIndex => {
       listed.filter((entry) => !parents.get(entry)?.includes(name)).forEach((entry) => joins(entry, name));
     }
   }
-  return { screens, lists, joined, parents, paths: new Map() };
+  return { screens, lists, joined, parents, paths: new Map(), places: new Map() };
 };
 
-const EMPTY: TreeIndex = { screens: new Set(), lists: new Map(), joined: new Map(), parents: new Map(), paths: new Map() };
+const EMPTY: TreeIndex = {
+  screens: new Set(),
+  lists: new Map(),
+  joined: new Map(),
+  parents: new Map(),
+  paths: new Map(),
+  places: new Map(),
+};
 
 const indexes = new WeakMap<object, TreeIndex>();
 
@@ -132,6 +140,38 @@ export class LayoutTree {
     return [...found];
   }
 
+  placeIn(outer: string, name: string): readonly string[] | undefined {
+    const { places } = this.index;
+    const key = pathKey([outer, name]);
+    if (!places.has(key)) {
+      places.set(key, this.firstPlace([outer], name));
+    }
+    return places.get(key);
+  }
+
+  turnedTo(path: LayoutPath, name: string): string[] | undefined {
+    if (path.includes(name)) {
+      return undefined;
+    }
+    for (let depth = path.length; depth > 0; depth -= 1) {
+      const place = this.placeIn(path[depth - 1]!, name);
+      if (place) {
+        return [...path.slice(0, depth), ...place.slice(1)];
+      }
+    }
+    return undefined;
+  }
+
+  placeUnder(preferred: string, name: string): string[] | undefined {
+    const paths = this.pathsTo(name);
+    const [first] = paths;
+    if (paths.length < 2 || this.index.joined.get(topOf(first!))?.includes(name)) {
+      return first;
+    }
+    const inside = paths.find((path) => path.slice(0, -1).includes(preferred));
+    return inside ? [...inside.slice(0, inside.indexOf(preferred)), ...this.placeIn(preferred, name)!] : first;
+  }
+
   inFrame(path: LayoutPath): boolean {
     return path.length > 1 && this.framesLayouts(topOf(path)) && !this.listOf(topOf(path)).includes(path[1]!);
   }
@@ -143,6 +183,10 @@ export class LayoutTree {
 
   unitOf(path: LayoutPath): string[] {
     return path.slice(0, this.inFrame(path) ? 2 : 1);
+  }
+
+  unitName(path: LayoutPath): string {
+    return leafOf(this.unitOf(path));
   }
 
   sameUnit(a: LayoutPath, b: LayoutPath): boolean {
@@ -213,6 +257,17 @@ export class LayoutTree {
     }
     const full = this.withDefaults(kept);
     return samePath(full, path) ? [...path] : full;
+  }
+
+  protected firstPlace(path: LayoutPath, name: string): string[] | undefined {
+    for (const entry of this.listOf(leafOf(path))) {
+      const at = [...path, entry];
+      const place = entry === name ? at : path.includes(entry) ? undefined : this.firstPlace(at, name);
+      if (place) {
+        return place;
+      }
+    }
+    return undefined;
   }
 
   protected framesLayouts(name: string): boolean {

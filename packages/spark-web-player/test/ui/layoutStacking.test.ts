@@ -99,7 +99,7 @@ end
     const layouts = h.overlay.querySelector(".layouts")!;
     const screen = h.overlay.querySelector(".main > .screen")!;
     const stage = h.overlay.querySelector(".main > .stage")!;
-    const textboxRoot = h.overlay.querySelector(".layouts > .screentextbox")!;
+    const textboxRoot = h.overlay.querySelector(".layouts > .layouttextbox")!;
     const dialogueBox = textboxRoot.querySelector(":scope > .textbox")!;
     const choices = h.overlay.querySelector(".layouts > .layoutchoices > .choices")!;
     const hud = h.overlay.querySelector(".layouts > .hud")!;

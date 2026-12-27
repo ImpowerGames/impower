@@ -6,21 +6,21 @@ import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
 const BASE_SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -31,17 +31,17 @@ end
 `;
 
 const HIDE_MOTION_SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
@@ -65,17 +65,17 @@ end
 `;
 
 const AUTO_AND_END_SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

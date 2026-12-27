@@ -8,7 +8,7 @@ import { lineNames, writtenName } from "./outerElements";
 
 export type Sparkle = SparkProgram["sparkle"];
 
-const OWN_LAYOUTS: ReadonlySet<string> = new Set(["main", "textstream"]);
+export const OWN_LAYOUTS: ReadonlySet<string> = new Set(["main", "textstream"]);
 
 export interface LineLabels {
   variant?: string;
