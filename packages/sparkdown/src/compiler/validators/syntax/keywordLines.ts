@@ -67,7 +67,8 @@ function remedy({ keyword, is, rest }: KeywordLine): string {
   if (is === "block") return "Put each part of the block on a line of its own.";
   if (!/[\p{L}\p{N}]/u.test(rest.text)) return `Remove ${quote(rest.text)}.`;
   if (ALTERNATORS.has(keyword)) return "Write each arm on a line of its own, as `| ...`.";
-  return keyword === "done" || keyword === "fin" ? `Write ${quote(rest.text)} on a line of its own.` : `Write ${quote(rest.text)} on the next line.`;
+  const written = quote(rest.text.replace(/^[;\s]+/, ""));
+  return keyword === "done" || keyword === "fin" ? `Write ${written} on a line of its own.` : `Write ${written} on the next line.`;
 }
 
 function messageOf(line: KeywordLine, written: string): string {
