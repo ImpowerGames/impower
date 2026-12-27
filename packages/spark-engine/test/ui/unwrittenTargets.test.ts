@@ -51,7 +51,7 @@ function unwrittenOf() {
     image: { clearTransient: note("transient"), clearAll: note("clear"), restoreOn: note("picture") } as never,
     streams: { hold: () => void did.push(["hold"]) } as never,
   });
-  return { targets, now, contentsOf, root, add, did };
+  return { targets, now, contentsOf, tree, root, add, did };
 }
 
 describe("the targets no saved content fills", () => {
@@ -120,11 +120,10 @@ test("a layout that mounts hides its unwritten slots and emptied live elements, 
 });
 
 test("an element that takes a target's content without being its slot is not hidden", () => {
-  const { targets, now, root, add, did } = unwrittenOf();
+  const { targets, now, tree, root, add, did } = unwrittenOf();
   const hud = add(root, "hud");
   const slot = add(hud, "dialogue");
   now.slots = ["dialogue"];
-  const { tree } = (targets as unknown as { _parts: { tree: ReturnType<typeof elementParts>["tree"] } })._parts;
   tree.notePath(slot, { path: "/0" } as never, "hud");
   targets.hideIn(hud);
   expect(did).toEqual([["hold"]]);
