@@ -92,7 +92,7 @@ scene start
 end
 ```
 
-The line reads "Sharp 2." A block or a list you give takes the place of the kind's. The values are checked as a definition's are, in every mode but `nocheck`: `new item { sharpness = "blunt" }` is warned about, and so are a misspelled name and anything else you give, as in `new item(5)`, which is not used. If the kind has an `init`, that function gets what you give, and none of this applies.
+The line reads "Sharp 2." A block or a list you give takes the place of the kind's. The values are checked as a definition's are, in every mode but `nocheck`: `new item { sharpness = "blunt" }` is warned about, and so are a misspelled name, a value without a name, as in `new item { 5 }`, and anything else you give, as in `new item(5)`, which is not used. If the kind has an `init`, that function gets what you give, and none of this applies.
 
 ## Types in a definition
 

@@ -251,13 +251,21 @@ class GivenToNew {
     return type !== undefined && type !== "nil";
   }
 
-  private unused({ type, name }: DefinedTarget, args: readonly AstExpr[], part: ReadPart): void {
-    const unused = args.filter((arg, at) => (at === 0 ? this.isNoTable(arg, part) : !(withoutGroups(arg) instanceof AstExprConstantNil) && !(arg instanceof AstExprVarargs)));
+  private unused(target: DefinedTarget, args: readonly AstExpr[], part: ReadPart): void {
+    const unused = args.filter((arg, at) => (at === 0 ? this.isNoTable(arg, part) : holdsValue(arg)));
     if (unused.length === 0) return;
     const { start } = rangeIn(part, unused[0]!.location);
     const { end } = rangeIn(part, unused.at(-1)!.location);
-    const kind = name === KIND_DEFAULTS ? type : `${type}.${name}`;
+    const kind = writtenAs(target);
     this.report({ start, end }, UNUSED_CODE, { message: `\`${kind}\` has no \`init\`, so this is not used. \`new\` takes only a table of its properties here: \`new ${kind} { … }\`.` });
+  }
+
+  private unnamed(target: DefinedTarget, { items }: AstExprTable, part: ReadPart): void {
+    const kind = writtenAs(target);
+    for (const { kind: form, value } of items) {
+      if (form !== TableItemKind.List || !holdsValue(value)) continue;
+      this.report(rangeIn(part, value.location), UNUSED_CODE, { message: `This has no name, so it sets no property of \`${kind}\`. Write the property's name before it: \`new ${kind} { NAME = … }\`.` });
+    }
   }
 
   private report(range: Range, code: string, told: Pick<SparkDiagnostic, "message" | "data">): void {
@@ -269,6 +277,7 @@ class GivenToNew {
     const locations = new Map<ConfigValue, Location>();
     const keys = new Map<ConfigField, Location>();
     const fields = this.fieldsOf(given, part, locations, keys);
+    this.unnamed(target, given, part);
     this.names(target, fields, [], (field) => rangeIn(part, keys.get(field)!));
     const units = givenValuesUnits(
       {
@@ -351,6 +360,10 @@ class GivenToNew {
 }
 
 const withoutGroups = (expr: AstExpr): AstExpr => (expr instanceof AstExprGroup ? withoutGroups(expr.expr) : expr);
+
+const holdsValue = (expr: AstExpr): boolean => !(withoutGroups(expr) instanceof AstExprConstantNil) && !(expr instanceof AstExprVarargs);
+
+const writtenAs = ({ type, name }: DefinedTarget): string => (name === KIND_DEFAULTS ? type : `${type}.${name}`);
 
 function rangeIn({ unit, movedBy }: ReadPart, { begin, end }: Location): Range {
   return {

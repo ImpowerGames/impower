@@ -34,6 +34,8 @@ const unknown = (key: string, owner: string, suggestion = "", written = key) => 
 
 const unused = (given: string, kind = "item") => `${given}: \`${kind}\` has no \`init\`, so this is not used. \`new\` takes only a table of its properties here: \`new ${kind} { … }\`.`;
 
+const unnamed = (given: string, kind = "item") => `${given}: This has no name, so it sets no property of \`${kind}\`. Write the property's name before it: \`new ${kind} { NAME = … }\`.`;
+
 const show = "Sharp {_made.sharp}.";
 
 describe.each(MODES)("what new is given when its kind has no init, in %s (I-4448)", (_, mode) => {
@@ -57,6 +59,9 @@ describe.each(MODES)("what new is given when its kind has no init, in %s (I-4448
     ["properties of the kind", 'new item { sharp = 2, label = "a", mood = "angry", nick = "b", stats = { strength = 4 }, timing = { duration = 2 }, tags = { 3 } }', []],
     ["nothing in the table", "new item {}", []],
     ["nothing", "new item()", []],
+    ["a value without a name", "new item { 5 }", [unnamed("5")]],
+    ["values without names beside a name", 'new item.sword { sharp = 2, "extra", { 5 } }', [unnamed('"extra"', "item.sword"), unnamed("{ 5 }", "item.sword")]],
+    ["nil without a name, and a list given to a property", "new item { nil, tags = { 5 } }", []],
     ["nil", "new item(nil, nil)", []],
     ["nil entries", "new item { sharp = nil, mood = nil }", []],
     ["a value that may be nil", 'new item { mood = if sharp_now then "angry" else nil }', []],
