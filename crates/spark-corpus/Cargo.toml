@@ -1,0 +1,17 @@
+[package]
+name = "spark-corpus"
+description = "Test support for the VM corpus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+spark-program.workspace = true
+spark-stdlib.workspace = true
+spark-vm.workspace = true
+
+[lints]
+workspace = true
