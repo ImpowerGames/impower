@@ -35,6 +35,7 @@ export * from "./scanAssetDirectives";
 export * from "./serialization";
 export * from "./slotLists";
 export * from "./sparkleEvents";
+export * from "./startAfter";
 export * from "./storyBlocks";
 export * from "./streamProps";
 export * from "./styleConstants";

@@ -93,6 +93,11 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       beatSent: (beat, waits) => motions.beatSent(beat, waits),
       stand: () => {},
       locate: () => ({}) as never,
+      mayResize: (elements) => timeline.mayResize(elements),
+      resizesOnArrival: (elements) => timeline.resizesOnArrival(elements),
+      turnsWords: () => false,
+      settledStoryLag: () => 0,
+      removedIds: () => new Set(),
     },
   );
   const emitSettled = async <R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined> => {
@@ -124,6 +129,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       askSoon: () => {},
       carried: ({ id }) => ({ bend: id, choices: [] }),
       ended: () => Promise.resolve(),
+      moving: false,
       owned: (bend) => bend,
       presence: () => undefined,
       settlePresence: () => () => {},
@@ -279,7 +285,7 @@ describe("what a line removes, moves and adds", () => {
     expect(t.timeline.moving()).toBe(false);
   });
 
-  test("what arrives in two screens is played for each, and the words wait for both", async () => {
+  test("what arrives in two layouts is played for each, and the words wait for both", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
     const phone = t.tree.create(t.root, "phone", "div", "phone");
@@ -292,7 +298,7 @@ describe("what a line removes, moves and adds", () => {
     expect(line.typesAt()).toBeGreaterThanOrEqual(1000);
   });
 
-  test("only the element a layout or screen starts at is its root", () => {
+  test("only the element a layout starts at is its root", () => {
     const t = timelineOf();
     const box = t.add("box");
     const phone = t.add("phone", box);

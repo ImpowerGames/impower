@@ -564,7 +564,6 @@ describe("the story statement rules", () => {
     "LuauFunctionTypeDeclaration",
     "LuauDefine",
     "LuauLayout",
-    "LuauScreen",
     "LuauComponent",
   ]);
   const NEXT_LINE_RULES = [

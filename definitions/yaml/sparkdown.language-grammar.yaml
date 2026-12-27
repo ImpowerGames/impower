@@ -1151,9 +1151,9 @@ variables:
   STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[^\]\s"'{}])*
   STRUCT_BLOCK_BRACKET: (?:[\[]{{STRUCT_BLOCK_BRACKET_BODY}}[\]])
   STRUCT_BLOCK_LONE_BRACKET: (?:[\[](?!{{STRUCT_BLOCK_BRACKET_BODY}}[\]]))
-  # lookaround: LuauSparkleBraceBody reads the `}` of a layout, screen or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
+  # lookaround: LuauSparkleBraceBody reads the `}` of a layout or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
   STRUCT_KEYWORD_BRACE_CLOSED: (?<=[}])
-  # lookaround: a define, layout, screen or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
+  # lookaround: a define, layout or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
   HEADER_WITHOUT_BODY_LINE: ^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}}))
   STRUCT_BLOCK_TRAILING_COMMA: (?:[,]{{WS}}*(?:$|[;}]|{{LUAU_COMMENT_START}}))
   SPARKLE_SQUOTED: (?:'(?:\\.|[^'\\\n])*')

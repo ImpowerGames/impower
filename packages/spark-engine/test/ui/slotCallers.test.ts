@@ -26,7 +26,7 @@ describe("SlotCallers", () => {
     expect(callers.callerOf(slotsOf({ "": fill("body") }))).not.toBe(callers.callerOf(slots));
   });
 
-  test("has none for the slots of a screen, nor where nothing is filled", () => {
+  test("has none for the slots of a layout, nor where nothing is filled", () => {
     const slots = slotsOf({ "": fill("body") });
     slots.get("")!.host = () => {};
     expect(new SlotCallers().callerOf(slots)).toBeUndefined();

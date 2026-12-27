@@ -77,7 +77,7 @@ function resolveStyleVariables(
 
 function sparkleKeyCount(program: SparkProgram): number {
   let keys = 0;
-  for (const kind of ["layouts", "screens", "components"] as const) {
+  for (const kind of ["layouts", "components"] as const) {
     keys += Object.keys(program.sparkle?.[kind] ?? {}).length;
   }
   return keys;
@@ -166,8 +166,6 @@ export class ContextChannelCache {
     ) => this.updateEngineChannel(program, channels, type, derive, commit, work);
     const layouts = deriveChannel("layout", structuredClone);
     if (layouts) program.layouts = layouts;
-    const screens = deriveChannel("screen", structuredClone);
-    if (screens) program.screens = screens;
     const components = deriveChannel("component", structuredClone);
     if (components) program.components = components;
     const styles = deriveChannel("style", structuredClone);
@@ -293,7 +291,7 @@ export class ContextChannelCache {
     );
     const variables = JSON.stringify(resolved);
     const sparkle = program.sparkle;
-    const kinds = [sparkle?.layouts, sparkle?.screens, sparkle?.components];
+    const kinds = [sparkle?.layouts, sparkle?.components];
     const roots = kinds.flatMap((trees) => Object.entries(trees ?? {})).flat();
     const kept = this._styleImages;
     const sameRoots =

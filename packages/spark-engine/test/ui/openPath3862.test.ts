@@ -105,7 +105,7 @@ describe("`[[open menu to settings]]` shows `settings` in place of the layout `m
     expect(text.map((letter) => letter.text).join("")).toBe("Three.");
   });
 
-  test("it opens a screen that shows nothing, and changes nothing when the layout is already showing", async () => {
+  test("it opens an outer layout that shows nothing, and changes nothing when the layout is already showing", async () => {
     const h = live();
     await h.ready;
     const ui = h.game.module.ui;
@@ -139,6 +139,6 @@ describe("`[[open menu to settings]]` shows `settings` in place of the layout `m
       .map((a: any) => [a.$name, seconds(a.timing.delay), seconds(a.timing.duration)]);
     expect(played).toEqual(animations);
     const [words] = Object.values<any[]>(beat.text).flat();
-    expect((beat.wordsAfter ?? 0) + (words.after ?? 0)).toBe(held);
+    expect(words.after ?? 0).toBe(held);
   });
 });

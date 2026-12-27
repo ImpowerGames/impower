@@ -4,7 +4,7 @@ import { ScreenBuild } from "../../src/game/modules/ui/reactive/ScreenBuild";
 const program = (fields: Record<string, unknown> = {}) =>
   ({
     contextRevision: "defines:1",
-    sparkle: { layouts: { main: { kind: "layout" } }, screens: {}, components: {} },
+    sparkle: { layouts: { main: { kind: "layout" } }, components: {} },
     ...fields,
   }) as never;
 
@@ -108,14 +108,12 @@ describe("why a build cannot keep the screen for the next beat", () => {
   });
 
   test.each([
-    ["a layout changed", { sparkle: { layouts: { main: { kind: "other" } }, screens: {}, components: {} } }],
-    ["a layout was added", { sparkle: { layouts: { main: { kind: "layout" }, hud: {} }, screens: {}, components: {} } }],
-    ["a screen was added", { sparkle: { layouts: { main: { kind: "layout" } }, screens: { menu: {} }, components: {} } }],
-    ["a component was added", { sparkle: { layouts: { main: { kind: "layout" } }, screens: {}, components: { card: {} } } }],
+    ["a layout changed", { sparkle: { layouts: { main: { kind: "other" } }, components: {} } }],
+    ["a layout was added", { sparkle: { layouts: { main: { kind: "layout" }, hud: {} }, components: {} } }],
+    ["a component was added", { sparkle: { layouts: { main: { kind: "layout" } }, components: { card: {} } } }],
     ["the styles were compiled again", { styles: {} }],
     ["the older layouts were compiled again", { layouts: {} }],
     ["the older components were compiled again", { components: {} }],
-    ["the older screens were compiled again", { screens: {} }],
   ])("the interface differs: %s", (_, fields) => {
     const { build, built, now } = buildOf();
     built();

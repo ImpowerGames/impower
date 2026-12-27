@@ -50,7 +50,6 @@ describe("a `//` no interface body reads", () => {
   test.each([
     ["layout", "layouts"],
     ["component", "components"],
-    ["screen", "screens"],
   ])("is an error on a line of its own in a %s body", (keyword, kind) => {
     const source = `${keyword} hud {\n  // note here\n  text "Hi"\n}\n`;
     expect(compiled(source).reports).toEqual(stray("// note here"));

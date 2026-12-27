@@ -149,7 +149,7 @@ const CORRUPTIONS: { label: string; lineMatch: RegExp; mutate: (l: string) => st
   { label: "top-level external (bad spacing)", lineMatch: /external host_record/, mutate: (l) => l.replace("(", " ( ") },
   { label: "type function body (under-indent)", lineMatch: /return t$/, mutate: (l) => l.trim() },
   { label: "style prop (under-indent)", lineMatch: /bg_color/, mutate: (l) => l.trim() },
-  { label: "screen element (bad attr spacing)", lineMatch: /#class=title/, mutate: (l) => l.replace("=", " = ") },
+  { label: "layout element (bad attr spacing)", lineMatch: /#class=title/, mutate: (l) => l.replace("=", " = ") },
 ];
 
 const BRACE_CORRUPTIONS: typeof CORRUPTIONS = [

@@ -26,7 +26,7 @@ define transition.mixed {
 const ART: File ={ uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" };
 
 const held = (beat: any): number =>
-  (beat.wordsAfter ?? 0) + ((Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined)?.after ?? 0);
+  (Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined)?.after ?? 0;
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m) =>
@@ -134,7 +134,7 @@ end
     expect(held(beat)).toBe(1.25);
   });
 
-  it("`wait` on a screen's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
+  it("`wait` on a layout's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
     const h = createHarness(
       `${MIXED}
 layout main { textbox { dialogue #clear { text } } }

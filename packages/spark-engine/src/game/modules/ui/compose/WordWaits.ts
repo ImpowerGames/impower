@@ -1,0 +1,128 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import { resizesBox } from "../../../core/utils/boxSizeStyles";
+import type { Element } from "../classes/helpers/Element";
+import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
+import { StartWordsMessage, type WaitingText, type WordStarts } from "../classes/messages/StartWordsMessage";
+import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
+import { writesOnReached } from "../utils/lineClock";
+import { arrivesInTurn, removesInTurn } from "../utils/togetherMotions";
+import type { BeatWait, Composition } from "./Composition";
+
+export interface WordWaitsPort {
+  mayResize(elements: readonly Element[]): boolean;
+  resizesOnArrival(elements: readonly Element[]): boolean;
+  turnsWords(): boolean;
+  settledStoryLag(): number;
+  removedIds(): ReadonlySet<string>;
+  inside(element: Element, roots: WeakSet<Element>): boolean;
+  expect<R>(request: RequestMessage): Promise<R>;
+}
+
+interface HeldText {
+  text: WaitingText;
+  elements: readonly Element[];
+}
+
+const writeOf = (message: IMessage): WriteTextParams | undefined =>
+  WriteTextMessage.type.isRequest(message as RequestMessage) ? (message as RequestMessage<string, WriteTextParams>).params : undefined;
+
+export class WordWaits {
+  protected _texts = new WeakMap<IMessage, HeldText>();
+
+  protected _animatesSize = false;
+
+  constructor(protected readonly _port: WordWaitsPort) {}
+
+  note(write: IMessage, elements: readonly Element[], text: Omit<WaitingText, "elements">): void {
+    this._texts.set(write, { text: { ...text, elements: elements.map(({ id }) => id) }, elements });
+  }
+
+  captured(sent: IMessage, message: IMessage): void {
+    const held = this._texts.get(sent);
+    if (held) {
+      this._texts.set(message, held);
+    }
+  }
+
+  textOf(write: IMessage): WaitingText | undefined {
+    return this._texts.get(write)?.text;
+  }
+
+  forget(): void {
+    this._animatesSize = false;
+  }
+
+  noteSent(message: IMessage): void {
+    const request = message as RequestMessage<string, any>;
+    this._animatesSize ||=
+      AnimateElementsMessage.type.isRequest(request) &&
+      request.params.effects.some(({ animations }) =>
+        animations.some(({ keyframes }) => (keyframes ?? []).some((frame) => Object.keys(frame).some(resizesBox))),
+      );
+  }
+
+  askWith(c: Composition, beat: BeatWait): RequestMessage | undefined {
+    if (beat.waitsForMotion) {
+      return undefined;
+    }
+    beat.entersInTurn ||= beat.motions.some(arrivesInTurn);
+    const held = c.messages.filter((message) => beat.held.includes(message) && this._texts.has(message));
+    const later = beat.entersInTurn ? held.filter((message) => this.enters(message, beat)) : [];
+    const texts = held.filter((message) => !later.includes(message));
+    if (c.beat !== beat) {
+      beat.entersAfterLeave ||= c.messages.some((message) => writeOf(message)?.instant === false);
+      return texts.length > 0 ? this.request(beat, texts, { line: beat.time + this._port.settledStoryLag() - beat.lag, entry: true }) : undefined;
+    }
+    beat.turns = beat.motions.some(removesInTurn) && this._port.turnsWords();
+    if (texts.some((text) => this.waitsForPage(text))) {
+      return this.request(beat, texts);
+    }
+    texts.forEach((message) => this._texts.delete(message));
+    beat.held =
+      beat.turns || beat.entersInTurn
+        ? beat.held.filter((message) => !texts.includes(message) || writesOnReached(writeOf(message)!.instructions))
+        : [];
+    return undefined;
+  }
+
+  askEntered(beat: BeatWait, line: number): RequestMessage | undefined {
+    const asked = new Set(beat.asks.flatMap(({ writes }) => writes));
+    const texts = beat.held.filter((message) => this._texts.has(message) && !asked.has(message));
+    return texts.some((text) => this.waitsForPage(text)) ? this.request(beat, texts, { line, entry: true }) : undefined;
+  }
+
+  protected request(beat: BeatWait, texts: readonly IMessage[], { line, entry = false }: { line?: number; entry?: boolean } = {}): RequestMessage {
+    const removed = this._port.removedIds();
+    const request = StartWordsMessage.type.request({
+      texts: texts.map((message) => {
+        const { text, elements } = this._texts.get(message)!;
+        return {
+          ...text,
+          elements: text.elements.filter((id) => !removed.has(id)),
+          ...(this._port.resizesOnArrival(elements) ? { arrives: true as const } : {}),
+        };
+      }),
+      ...(line !== undefined ? { line } : {}),
+    });
+    beat.asks.push({
+      writes: texts,
+      answer: this._port.expect<WordStarts | undefined>(request).then(
+        (starts) => starts && { ...starts, lag: this._port.settledStoryLag() },
+        () => undefined,
+      ),
+      entry,
+    });
+    return request;
+  }
+
+  protected enters(write: IMessage, { staged }: BeatWait): boolean {
+    const { elements } = this._texts.get(write)!;
+    return staged !== undefined && elements.some((element) => staged.has(element) || this._port.inside(element, staged));
+  }
+
+  protected waitsForPage(write: IMessage): boolean {
+    const { text, elements } = this._texts.get(write)!;
+    return text.waits === "motion" || this._animatesSize || this._port.mayResize(elements);
+  }
+}

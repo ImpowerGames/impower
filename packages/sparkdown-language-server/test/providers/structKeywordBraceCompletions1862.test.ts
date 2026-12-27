@@ -21,17 +21,15 @@ const labelsAt = (source: string) =>
 
 describe("provider · completion on struct keyword headers", () => {
   test.each([
-    ["layout title in menu |", ["as"]],
-    ["layout title in menu as base |", []],
+    ["layout title |", []],
     ["component card(title) |", ["as"]],
     ["component card(title) as box |", []],
-    ["screen menu |", []],
   ])("`%s` offers %j", (header, offered) => {
     expect(labelsAt(`${header}\n`)).toEqual(offered);
   });
 
   test("the parent position after `as` does not offer `{`", () => {
-    const labels = labelsAt("layout title as |\n");
+    const labels = labelsAt("component card as |\n");
     expect(labels).not.toContain("{");
   });
 

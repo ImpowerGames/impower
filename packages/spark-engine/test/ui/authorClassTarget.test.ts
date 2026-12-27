@@ -158,7 +158,7 @@ end
     });
   }
 
-  test("`layout title in menu` is not hidden when opened inside its screen", async () => {
+  test("a layout that `menu` lists is not hidden when opened there", async () => {
     const { hiddenIds, parentOf, created } = await run(`layout menu {
   slot { title }
 }
@@ -179,7 +179,7 @@ end
     expect(hiddenIds).not.toContain(root);
   });
 
-  test("`layout title in menu` is not hidden inside the screen's slot", async () => {
+  test("a layout that `menu` lists is not hidden inside its slot", async () => {
     const { hiddenIds, parentOf, created } = await run(`layout menu {
   row {
     slot { title }
@@ -202,7 +202,7 @@ end
     expect(hiddenIds).not.toContain(root);
   });
 
-  test("a screen named after a builtin target is not hidden when its layout opens", async () => {
+  test("a layout named after a builtin target is not hidden when a layout it lists opens", async () => {
     const { hiddenIds, parentOf, created } = await run(`layout speakername {
   column {
     slot { home }

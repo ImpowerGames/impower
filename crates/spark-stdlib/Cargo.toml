@@ -1,0 +1,14 @@
+[package]
+name = "spark-stdlib"
+description = "The Luau libraries and the Sparkdown builtins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+spark-vm.workspace = true
+
+[lints]
+workspace = true

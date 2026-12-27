@@ -21,7 +21,7 @@ function errors(text: string) {
 
 describe("struct bodies use blocks and ignore indentation", () => {
   test.each([
-    ["layout", "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`)."],
+    ["layout", "A line in a layout or component is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`)."],
   ])("%s rejects colon headers and dash items", (keyword, colonMessage) => {
     for (const [line, token, message] of [["title:", ":", colonMessage], ["- title", "-", "Invalid syntax"]]) {
       const text = `${keyword} example {\n  ${line}\n}\nscene start\nend`;
@@ -50,7 +50,7 @@ test.each(["none", "uniform", "random"])("builtins struct bodies compile identic
   const tree = parseSource(text);
   const lines = text.split("\n");
   const bodyLines = new Set<number>();
-  const types = new Set(["LuauLayout", "LuauComponent", "LuauScreen", "LuauDefine"]);
+  const types = new Set(["LuauLayout", "LuauComponent", "LuauDefine"]);
   const cursor = tree.cursor();
   do {
     if (!types.has(cursor.name)) continue;

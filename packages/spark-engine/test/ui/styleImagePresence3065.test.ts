@@ -425,7 +425,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     p.holdBends();
     const typed = [..."Hi there."].map((letter, i) => ({ text: letter, after: i * 0.05 }));
     const coordinator = new Coordinator(p.h.game, {
-      end: 0,
+      end: 5,
       layout: { menu: [{ control: "open", name: "menu" }] },
       text: { dialogue: typed },
     } as any);
@@ -476,9 +476,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(writes.map((w) => [shown(w), w.params.instant, Boolean(w.params.bends)])).toEqual([["ui_box:shape.folded", false, true]]);
     expect(morphs(writes[0])).toEqual(["unfold"]);
     expect(destroyed(p, root)).toEqual([]);
-    const texts = () =>
-      p.sent.filter((m) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instructions.length > 0);
-    expect(texts().filter((m) => !m.params.held)).toHaveLength(1);
+    expect(p.h.startedTexts("dialogue")).toHaveLength(1);
     await p.releaseBends();
     await tick();
     expect(destroyed(p, root)).toHaveLength(1);
@@ -935,7 +933,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(writesTo(p, "box").map((w) => [shown(w), w.params.instant])).toEqual([["ui_box", true]]);
   });
 
-  test("a line that opens the element waits for its arrival's bend before its text starts", async () => {
+  test("a line that opens the element in a layout of its own types its text while the arrival bends", async () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
     p.holdBends();
@@ -953,12 +951,10 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     await tick();
     await p.releasePresence();
     await tick();
-    const texts = () =>
-      p.sent.filter((m) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instructions.length > 0);
     expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
-    expect(texts().map((m) => Boolean(m.params.held))).toEqual([true]);
+    expect(p.h.startedTexts("dialogue")).toHaveLength(1);
     await p.releaseBends();
     await tick();
-    expect(texts().some((m) => !m.params.held)).toBe(true);
+    expect(p.h.startedTexts("dialogue")).toHaveLength(1);
   });
 });

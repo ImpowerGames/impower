@@ -1,0 +1,65 @@
+name: Rust
+
+on:
+  pull_request:
+    paths: &paths
+      - crates/**
+      - corpus/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - rustfmt.toml
+      - clippy.toml
+      - deny.toml
+      - .github/workflows/rust.yml
+  push:
+    branches: [main]
+    paths: *paths
+
+concurrency:
+  group: rust-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Refuse inner allow attributes, which Clippy's allow_attributes does not read
+        run: |
+          status=0
+          found=$(grep -rlPz --include='*.rs' '(?m)^\s*#!\[(?:allow|cfg_attr\([^\]]*\ballow)\s*\(' crates) || status=$?
+          test "$status" -le 1 || exit "$status"
+          test -z "$found" || { echo "Use #![expect(..., reason = \"...\")] instead of an inner allow in:"; echo "$found"; exit 1; }
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Document
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --locked
+      - name: Build the wasm layer
+        run: cargo build -p spark-vm-wasm --target wasm32-unknown-unknown --locked
+      - name: Install cargo-deny
+        env:
+          VERSION: 0.22.3
+          SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+        run: |
+          name="cargo-deny-$VERSION-x86_64-unknown-linux-musl"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/cargo-deny.tar.gz" "https://github.com/EmbarkStudios/cargo-deny/releases/download/$VERSION/$name.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/cargo-deny.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/cargo-deny"
+          tar --extract --gzip --file "$RUNNER_TEMP/cargo-deny.tar.gz" --directory "$RUNNER_TEMP/cargo-deny" --strip-components=1
+      - name: Check dependencies and licences
+        run: $RUNNER_TEMP/cargo-deny/cargo-deny --locked check

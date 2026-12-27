@@ -62,7 +62,6 @@ const BRACE = [
   "layout sheet {",
   "define style.list {",
   "component card(title) {",
-  "screen hud {",
   "define animation.fade {",
   "define theme.label {",
   "define morph.blink {",

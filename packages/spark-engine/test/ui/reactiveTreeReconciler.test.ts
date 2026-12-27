@@ -131,7 +131,7 @@ function story(initial: Record<string, Stored>) {
   };
 }
 
-function screenOf(initial: Record<string, Stored>, components: ComponentNode[] = [card, panel]) {
+function layoutOf(initial: Record<string, Stored>, components: ComponentNode[] = [card, panel]) {
   const { vm, set, held: heldByStory } = story(initial);
   const reported: string[] = [];
   const bindings = new VmBindingRuntime({
@@ -263,9 +263,9 @@ const row = (name: string): Row => ({ name });
 
 const names = [text(reads("it.name", "it"))];
 
-describe("ReactiveTreeReconciler builds and updates the groups of a screen", () => {
+describe("ReactiveTreeReconciler builds and updates the groups of a layout", () => {
   test("a condition's branch stands where the condition is written, before the element after it", () => {
-    const { mount, change, shown, reported } = screenOf({ open: false });
+    const { mount, change, shown, reported } = layoutOf({ open: false });
     mount(text(says("top")), when("open", [text(says("a")), text(says("b"))], [text(says("closed"))]), text(says("bottom")));
     expect(shown()).toEqual(["top", "closed", "bottom"]);
     expect(change({ open: true })).toEqual(["destroy closed", "write a", "write b", "remounted a,b"]);
@@ -279,7 +279,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   test("a branch opened inside a branch, a row, a component or a slot stands before what follows the outermost of them", () => {
     const inner = when("open", [text(says("a"))]);
     for (const outer of [when("visible", [inner]), each(bindingOf("items"), "it", [inner]), panelOf(bound("hero"), inner)]) {
-      const { mount, change, shown } = screenOf({ open: false, visible: true, items: [row("sword")], hero: row("Ada") }, [
+      const { mount, change, shown } = layoutOf({ open: false, visible: true, items: [row("sword")], hero: row("Ada") }, [
         card,
         { ...panel, children: [slot] },
       ]);
@@ -291,7 +291,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("a match shows the case its value equals, and its else when none does", () => {
-    const { mount, change, shown } = screenOf({ mood: "sad", sad: "sad", glad: "glad" });
+    const { mount, change, shown } = layoutOf({ mood: "sad", sad: "sad", glad: "glad" });
     const match: MatchNode = {
       kind: "match",
       expr: bindingOf("mood"),
@@ -311,7 +311,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
 
   test("a loop keeps each row's elements through a gain, a new order and a loss", () => {
     const [sword, shield, bow] = [row("sword"), row("shield"), row("bow")];
-    const { mount, change, shown, root, held } = screenOf({ items: [sword, shield] });
+    const { mount, change, shown, root, held } = layoutOf({ items: [sword, shield] });
     mount(each(bindingOf("items"), "it", names), text(says("end")));
     const [first, second, end] = root.children;
     expect(shown()).toEqual(["sword", "shield", "end"]);
@@ -327,7 +327,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("a loop that empties shows its else before the element after it, and drops the else when it fills", () => {
-    const { mount, change, shown, held } = screenOf({ items: [], hero: row("Ada") });
+    const { mount, change, shown, held } = layoutOf({ items: [], hero: row("Ada") });
     mount(each(bindingOf("items"), "it", names, [cardOf(bound("hero"))]), text(says("end")));
     expect(shown()).toEqual(["card: Ada", "end"]);
     expect(held()).toBe(1);
@@ -340,7 +340,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("a component reads its own parameter, and the words between its braces read the caller's", () => {
-    const { mount, change, shown, held } = screenOf({ hero: row("Ada"), items: [row("sword"), row("shield")], open: true });
+    const { mount, change, shown, held } = layoutOf({ hero: row("Ada"), items: [row("sword"), row("shield")], open: true });
     mount(each(bindingOf("items"), "it", [panelOf(bound("hero"), text(reads("it.name", "it")))]));
     expect(shown()).toEqual(["panel: Ada", "sword", "panel: Ada", "shield"]);
     expect(held()).toBe(4);
@@ -355,7 +355,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("a slot appended to a group stands for content that another part mounts in it", () => {
-    const { reconciler, root, scope, shown } = screenOf({});
+    const { reconciler, root, scope, shown } = layoutOf({});
     const group = reconciler.mountChildren(root, [text(says("frame"))], scope, null);
     const region = reconciler.appendSlot(root, scope, group);
     expect(group.at(-1)).toEqual({ region });
@@ -368,7 +368,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("the entries of a stream and of a cast refresh, and a cast is written again only for an entry that changed the screen", () => {
-    const { reconciler, scope, root, change, shown, rewritten } = screenOf({ mood: "sad", open: false, late: false });
+    const { reconciler, scope, root, change, shown, rewritten } = layoutOf({ mood: "sad", open: false, late: false });
     const entry = (...children: BodyNode[]) => {
       const within = makeScope({});
       return { scope: within, group: reconciler.mountChildren(root, children, within, null) };
@@ -390,7 +390,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("a full refresh writes unchanged words once more, and only that one time", () => {
-    const { reconciler, mount, change } = screenOf({ mood: "sad" });
+    const { reconciler, mount, change } = layoutOf({ mood: "sad" });
     mount(text(reads("mood")));
     expect(change()).toEqual([]);
     reconciler.refreshAllNext();
@@ -401,7 +401,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("it says it is refreshing while it is, and stops saying so when a refresh throws", () => {
-    const { reconciler } = screenOf({});
+    const { reconciler } = layoutOf({});
     const seen: boolean[] = [];
     reconciler.refreshAllNext();
     expect(() =>
@@ -432,7 +432,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
   ];
 
   test.each(bodies)("%s goes with its branch at once when nothing animates", (_name, body, holds) => {
-    const { mount, change, held, shown } = screenOf(HERO_AND_ITEMS().globals);
+    const { mount, change, held, shown } = layoutOf(HERO_AND_ITEMS().globals);
     mount(when("visible", [body]));
     expect(held()).toBe(0);
     change({ visible: true });
@@ -443,7 +443,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
   });
 
   test.each(bodies)("%s goes with its branch once its elements have left", (_name, body, holds) => {
-    const { mount, change, held, shown, stillThere, motion, leave } = screenOf({ ...HERO_AND_ITEMS().globals, visible: true });
+    const { mount, change, held, shown, stillThere, motion, leave } = layoutOf({ ...HERO_AND_ITEMS().globals, visible: true });
     mount(when("visible", [body]));
     const before = shown();
     motion.hides = true;
@@ -459,7 +459,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
   });
 
   test("the words between a component's braces stop while they leave: a binding, a component, a branch and a loop, also inside an element", () => {
-    const { mount, change, held, shown, stillThere, motion, leave } = screenOf({ ...HERO_AND_ITEMS().globals, mood: "sad", more: false });
+    const { mount, change, held, shown, stillThere, motion, leave } = layoutOf({ ...HERO_AND_ITEMS().globals, mood: "sad", more: false });
     const parts = [text(reads("mood")), cardOf(bound("hero")), when("more", [text(says("more"))]), items];
     mount(panelOf(bound("hero"), ...parts, box(...parts)));
     expect(held()).toBe(9);
@@ -480,7 +480,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
   });
 
   test("the elements of one scope release it only when the last of them has left", () => {
-    const { mount, change, held, motion, leaving, reconciler } = screenOf({ hero: row("Ada"), visible: true });
+    const { mount, change, held, motion, leaving, reconciler } = layoutOf({ hero: row("Ada"), visible: true });
     mount(when("visible", [cardOf(bound("hero")), text(says("beside"))]));
     motion.hides = true;
     change({ visible: false });
@@ -497,7 +497,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
     ["once its elements have left", true],
   ])("a loop that loses one row of three releases that row's values %s", (_name, hides) => {
     const { sword, shield, bow, globals } = HERO_AND_ITEMS();
-    const { mount, change, held, shown, motion, leave, leaving } = screenOf(globals);
+    const { mount, change, held, shown, motion, leave, leaving } = layoutOf(globals);
     mount(each(bindingOf("items"), "it", [text(reads("it.name", "it")), box(cardOf(bound("it", "it")))]));
     expect(held()).toBe(6);
     motion.hides = hides;
@@ -517,7 +517,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
 
   test("a row that returns while its old elements leave is held twice, then once", () => {
     const { sword, shield, globals } = HERO_AND_ITEMS();
-    const { mount, change, held, shown, motion, leave } = screenOf({ ...globals, items: [sword, shield] });
+    const { mount, change, held, shown, motion, leave } = layoutOf({ ...globals, items: [sword, shield] });
     mount(items);
     motion.hides = true;
     change({ items: [sword] });
@@ -530,7 +530,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
   });
 
   test("a closed group releases everything in it, and the elements of a part that is already leaving release it when they go", () => {
-    const { reconciler, mount, change, held, motion, leave } = screenOf({ ...HERO_AND_ITEMS().globals, visible: true });
+    const { reconciler, mount, change, held, motion, leave } = layoutOf({ ...HERO_AND_ITEMS().globals, visible: true });
     const group = mount(box(cardOf(bound("hero"))), when("visible", [items]), panelOf(bound("hero"), cardOf(bound("hero"))));
     expect(held()).toBe(6);
     motion.hides = true;
@@ -543,7 +543,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
   });
 
   test("the regions inside an element that stays while its layout ends release their values", () => {
-    const { reconciler, mount, held, root, shown } = screenOf(HERO_AND_ITEMS().globals);
+    const { reconciler, mount, held, root, shown } = layoutOf(HERO_AND_ITEMS().globals);
     mount(box(cardOf(bound("hero")), box(items)));
     expect(held()).toBe(4);
     reconciler.endRegionsWithin(root.children[0]!);
@@ -554,7 +554,7 @@ describe("ReactiveTreeReconciler releases every value a removed scope holds", ()
 
 describe("ReactiveTreeReconciler hands motion to the timeline", () => {
   test("the elements a refresh adds arrive when they have a motion for it, and the ones first mounted do not", () => {
-    const { mount, change, arrived, motion } = screenOf({ open: false, items: [row("sword")], hero: row("Ada") });
+    const { mount, change, arrived, motion } = layoutOf({ open: false, items: [row("sword")], hero: row("Ada") });
     motion.shows = true;
     mount(when("open", [text(says("a")), text(says("b"))]), each(bindingOf("items"), "it", names, [text(says("none"))]));
     expect(arrived).toEqual([]);
@@ -570,7 +570,7 @@ describe("ReactiveTreeReconciler hands motion to the timeline", () => {
   });
 
   test("a group that leaves tells the timeline whether another takes its place, and returns the elements that stay", () => {
-    const { reconciler, root, motion, leaving } = screenOf({});
+    const { reconciler, root, motion, leaving } = layoutOf({});
     const group = () => reconciler.mountChildren(root, [text(says("a"))], makeScope({}), null);
     const [first, second, third] = [group(), group(), group()];
     const [one, two] = root.children;

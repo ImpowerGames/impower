@@ -9206,7 +9206,7 @@ spark-web-player #game [data-layout-root=fill] {
 }
 `;
 
-exports[`dom render > screen tree renders into overlay 1`] = `
+exports[`dom render > layout tree renders into overlay 1`] = `
 {
   "attrs": {
     "data-color-scheme": "light",

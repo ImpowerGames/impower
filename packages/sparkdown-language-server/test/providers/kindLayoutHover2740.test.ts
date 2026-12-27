@@ -107,14 +107,6 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
     expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds an element named `note`");
   });
 
-  it("finds the element of the kind's name in the body of the layout's screen", async () => {
-    const text =
-      "screen paper {\n  note { text }\n  slot\n}\n\nlayout note in paper {\n}\n\nscene start\n  @note: Buy milk\nend\n";
-    const hover = await hoverAt(text, "note in", text.indexOf("layout note"));
-    expect(hover?.marked).toBe("note");
-    expect(hover?.value).toContain("opens by itself");
-  });
-
   it("says choices opens with a menu and closes on a pick (I-2742)", async () => {
     const text = "layout choices {\n  choices {\n    choice.0 { text }\n  }\n}\n";
     const hover = await hoverAt(text, "choices {");

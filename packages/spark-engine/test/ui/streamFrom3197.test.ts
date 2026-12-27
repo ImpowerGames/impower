@@ -182,10 +182,11 @@ MIA [receive]: three >
     expect(liveWrites(h, "three")).toEqual([]);
 
     await releaseAll(h);
-    expect(liveWrites(h, "three")).toEqual([]);
+    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toHaveLength(1);
+    expect(h.startedTexts().filter(({ text }) => text === "three")).toHaveLength(1);
 
     await settleHeld(h);
-    expect(liveWrites(h, "three").length).toBeGreaterThan(0);
+    expect(h.startedTexts().filter(({ text }) => text === "three")).toHaveLength(1);
     expect(entries(h)).toEqual(["two", "reply", "three"]);
   });
 
