@@ -8,7 +8,6 @@ import type { Instructions } from "@impower/spark-engine/src/game/core/types/Ins
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { cloneMessage } from "@impower/spark-engine/test/harness/cloneMessage";
 import { openEveryLayout } from "@impower/spark-engine/test/harness/openEveryLayout";
-import { listInSlots, type SlotLists } from "@impower/spark-engine/test/ui/harness/slotLists";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { AssetCache, type ImageTarget } from "../../src/app/assets/AssetCache";
 import { AudioClock } from "../../src/app/AudioClock";
@@ -251,15 +250,10 @@ export function createDOMHarness(
     loadCheckpoint?: string;
     afterEachMessage?: (message: any) => void;
     files?: Record<string, unknown>[];
-    lists?: SlotLists;
   },
 ): DOMHarness {
   const files = opts?.files;
-  const compiled = (text: string) => {
-    const made = compile(text, files);
-    listInSlots(made, opts?.lists ?? {});
-    return made;
-  };
+  const compiled = (text: string) => compile(text, files);
   const program = compiled(source);
   const { overlay, restore } = installJSDOM();
 

@@ -1,26 +1,17 @@
 import { describe, expect, test } from "vitest";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
-import type { SlotLists } from "./harness/slotLists";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
 type Harness = ReturnType<typeof createHarness>;
 
-const LISTS: SlotLists = {
-  phone: ["chat", "map"],
-  chat: ["room", "people"],
-  room: ["thread", "photos"],
-  tablet: ["notes", "card"],
-  desk: ["card"],
-};
-
 const INTERFACE = `layout phone {
-  handset { slot }
+  handset { slot { chat | map } }
 }
 
 layout chat {
   heading { text "Chat" }
-  body { slot }
+  body { slot { room | people } }
 }
 
 layout map {
@@ -29,7 +20,7 @@ layout map {
 
 layout room {
   heading { text "Room" }
-  body { slot }
+  body { slot { thread | photos } }
 }
 
 layout people {
@@ -47,11 +38,11 @@ layout photos {
 }
 
 layout tablet {
-  sheet { slot }
+  sheet { slot { notes | card } }
 }
 
 layout desk {
-  drawer { slot }
+  drawer { slot { card } }
 }
 
 layout notes {
@@ -98,7 +89,7 @@ const lineOf = (source: string, text: string) => source.split("\n").findIndex((l
 
 const shown = (h: Harness): string => wordsOf((h.game as any)._shownBeatOnScreen);
 
-const options = { reactive: true, autoOpenAll: false, lists: LISTS };
+const options = { reactive: true, autoOpenAll: false };
 
 const start = async (source: string, resume?: string) => {
   const h = createHarness(source, 0, options);
@@ -227,7 +218,7 @@ describe("slots with lists three levels deep (I-3864)", () => {
     const from = h.messages.length;
     await playTo(h, "Two.");
     expect(inPhone(h)).toEqual(CHAIN.slice(1));
-    expect(created(h, from).filter((name) => Object.keys(LISTS).concat(["thread", "people", "photos", "map"]).includes(name))).toEqual([
+    expect(created(h, from).filter((name) => ["phone", "chat", "room", "thread", "people", "photos", "map", "tablet", "desk"].includes(name))).toEqual([
       "phone",
       "chat",
       "room",

@@ -44,6 +44,7 @@ export interface SparkleElementParts {
   args: SyntaxNode | null;
   head: SyntaxNode | null;
   block: SyntaxNode | null;
+  list: SyntaxNode | null;
   beginTo: number;
 }
 
@@ -78,6 +79,7 @@ export function sparkleElementParts(element: SyntaxNode): SparkleElementParts {
     args,
     head,
     block: content ? findChildByName(content, "LuauSparkleElementBlock") : null,
+    list: content ? findChildByName(content, "LuauSparkleSlotList") : null,
     beginTo,
   };
 }
@@ -95,7 +97,7 @@ export function sparkleBlockHasElement(block: SyntaxNode): boolean {
     return false;
   }
   for (let prev = block.prevSibling; prev; prev = prev.prevSibling) {
-    if (prev.name === "LuauSparkleElementBlock") return false;
+    if (prev.name === block.name) return false;
   }
   return true;
 }

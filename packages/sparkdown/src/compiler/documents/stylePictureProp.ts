@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
@@ -12,6 +12,7 @@ import { joinSparkleContinuations } from "../lower/sparkle/sparkleContinuations"
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts } from "../syntax/braceBlocks";
 import { appliedConfigKind } from "../syntax/amendHeaders";
+import type { TreeAndText } from "../syntax/definitionHeaders";
 import { defineHeader, defineWrittenKindNode } from "../syntax/defineSyntax";
 import { configDefineFields, readConfigDefine } from "../lower/define/configDefineReading";
 import { hashText } from "../../morph/hash";
@@ -236,6 +237,53 @@ const continuationOwnersIn = (body: SyntaxNode): Map<number, SyntaxNode> => {
     if (element) for (const line of lines) byLine.set(line.from, element);
   }
   return byLine;
+};
+
+interface ContinuedRun {
+  readonly name: string | null;
+  readonly to: number;
+}
+
+const SPARKLE_LINES = new Set(["LuauSparkleElement", "LuauSparkleElementContinuation"]);
+
+const sparkleLineAt = (tree: Tree, pos: number): SyntaxNode | null => {
+  let node: SyntaxNode | null = tree.resolveInner(pos, 1);
+  while (node && !SPARKLE_LINES.has(node.name)) node = node.parent;
+  return node;
+};
+
+const continuationAfter = (tree: Tree, body: SyntaxNode, pos: number): SyntaxNode | null => {
+  const holder = sparkleLineAt(tree, pos);
+  if (holder?.name === "LuauSparkleElementContinuation") return holder;
+  if (holder?.from === pos) return null;
+  const cursor = tree.cursorAt(pos, 1);
+  do {
+    if (cursor.from >= pos && SPARKLE_LINES.has(cursor.name)) {
+      return cursor.name === "LuauSparkleElementContinuation" ? cursor.node : null;
+    }
+  } while (cursor.next() && cursor.from < body.to);
+  return null;
+};
+
+const continuedRunAt = ({ tree, text }: TreeAndText, pos: number): ContinuedRun | null => {
+  const body = sparkleHostBody(tree.resolveInner(pos, 1));
+  const first = body && continuationAfter(tree, body, pos);
+  if (!first) return null;
+  for (const [from, lines] of joinSparkleContinuations(body).continuations) {
+    if (!lines.some((line) => line.from === first.from)) continue;
+    const element = sparkleLineAt(tree, from);
+    const name = element && sparkleElementKeyParts(element).name;
+    return { name: name ? text.sliceString(name.from, name.to).trim() : null, to: lines.at(-1)!.to };
+  }
+  return null;
+};
+
+export const changedContinuationsEnd = (before: TreeAndText, after: TreeAndText, to: number): number => {
+  const shift = after.text.length - before.text.length;
+  const now = continuedRunAt(after, to);
+  const was = continuedRunAt(before, to - shift);
+  if (now?.name === was?.name) return to;
+  return Math.min(Math.max(now?.to ?? to, was ? was.to + shift : to), after.text.length);
 };
 
 const PICTURE_BASE = /^[\p{L}_][\p{L}\p{N}_~-]*$/u;

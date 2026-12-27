@@ -30,6 +30,11 @@ export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   equal: sameStrings,
 };
 
+export const SPARKLE_DECLARED: InputTable<readonly [SparkleKind, string], boolean> = {
+  name: "sparkleDeclared",
+  input: ([kind, name], inputs) => own(own(inputs.sparkle, kind) as object | undefined, name) !== undefined,
+};
+
 export const SPARKLE_ORDER: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleOrder",
   input: (kind, inputs) => Object.freeze(Object.keys((own(inputs.sparkle, kind) as object | undefined) ?? {})),

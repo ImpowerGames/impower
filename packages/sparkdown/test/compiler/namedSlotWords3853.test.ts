@@ -191,8 +191,12 @@ describe("anything but a name on a `slot` or `fill` line is reported (I-3853)", 
     ]);
   });
 
-  test("a block on a `slot` is not reported", () => {
-    expect(reports("  slot { text }\n  slot footer { text }")).toEqual([]);
+  test("a list on a component's `slot` is reported", () => {
+    const noList = "A `slot` in a component takes no list: it is filled where the component is used";
+    expect(reports("  slot { text }\n  slot footer { text }")).toEqual([
+      ["{ text }", noList],
+      ["{ text }", noList],
+    ]);
   });
 
   test("a hyphen in the name is reported as in any name", () => {
