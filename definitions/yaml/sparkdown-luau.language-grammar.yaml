@@ -7427,8 +7427,12 @@ repository:
   # rule reads its members, and ends before a `.` whose name is past the line,
   # which `LuauAccessPath` reads. Only the text behind tells
   # that value from a comment's `]]` or a value of no call.
-  # `LuauNewExpression` ends with the name after `new`, so this rule reads
-  # the members after that name too.
+  # `LuauNewExpression` is one match that ends with the name after `new`, and
+  # a match cannot hold an index, which holds expressions and can span lines,
+  # so this rule reads the members after that name too. Without the text
+  # behind, it would open at any `[` or `.` the expression reaches, before
+  # the rules that report one with no value before it. Ordering cannot tell
+  # the two apart, since the `new` was read before the `[` or the `.` is.
   LuauChainedPropertyAccess:
     begin: "((?<=[)}\"'`]){{WS}}*(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})|(?={{WS}}*{{LUAU_MEMBER_OR_INDEX_START}})(?<={{LUAU_WORD_ARGUMENT_BEHIND}}|{{LUAU_NEW_NAME_BEHIND}}){{WS}}*)"
     beginCaptures:

@@ -17,6 +17,8 @@ const PLACES: [string, (form: string) => string][] = [
   ["a marked assignment", (form) => `${HEAD}scene start\n  & x = ${form}\n  Hello.\nend\n`],
   ["an interpolation", (form) => `${HEAD}scene start\n  It is {${form}} now.\nend\n`],
   ["a story if", (form) => `${HEAD}scene start\n  if ${form} then\n    Hello.\n  end\nend\n`],
+  ["a match's subject", (form) => `${HEAD}scene start\n  It is {match ${form} | 3 => "three" | other => "other" end}.\nend\n`],
+  ["a top-level store", (form) => `${HEAD}store a = ${form}\n\nscene start\n  It is {a}.\nend\n`],
   ["a define's field", (form) => `${HEAD}define other {\n  a = ${form}\n  b = 1\n}\n`],
 ];
 
@@ -85,6 +87,10 @@ describe("what follows `new` and a definition's name (I-4506)", () => {
     });
   });
 
+  test.each(["new item[\"sharpness\"]", "new item.sword .sharpness", "new item.sword.sharpness"])("a top-level store takes `%s`", (form) => {
+    expect(diagnosticsOf(`${HEAD}store a = ${form}\n\nscene start\n  It is {a}.\nend\n`)).toEqual([]);
+  });
+
   test("the compiler reports nothing for a form", () => {
     const place = (form: string) => `${PLACES[0]![1](form)}\nscene start\n  It is {f()}.\nend\n`;
     expect(Object.fromEntries(FORMS.map((form) => [form, diagnosticsOf(place(form))]))).toEqual(
@@ -93,9 +99,9 @@ describe("what follows `new` and a definition's name (I-4506)", () => {
   });
 
   test("a line of story text shows the value and no text of the form", (context) => {
-    const text = `${HEAD}scene start\n  & local a = new item ["sharpness"]\n  It is {new item["sharpness"]}, {new item .sharpness}, {new item.sword.sharpness} and {a}.\nend\n`;
+    const text = `${HEAD}scene start\n  & local a = new item ["sharpness"]\n  It is {new item["sharpness"]}, {new item .sharpness}, {new item.sword.sharpness} and {a}.\n  A {match new item["sharpness"] | 3 => "three" | other => "other" end}.\nend\n`;
     const { story, errorMessages } = makeRuntimeStoryFromSource(text, context);
-    expect({ errors: errorMessages, output: story.ContinueMaximally() }).toEqual({ errors: [], output: "It is 3, 3, 8 and 3.\n" });
+    expect({ errors: errorMessages, output: story.ContinueMaximally() }).toEqual({ errors: [], output: "It is 3, 3, 8 and 3.\nA three.\n" });
   });
 
   test.each(PLACES)("in %s, typing the index reads as a new parse does", (_, place) => {
