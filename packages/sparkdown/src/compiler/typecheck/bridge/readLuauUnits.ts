@@ -1,7 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
-import { ALTERNATOR_CANDIDATES, armSeparators } from "../../syntax/alternators";
+import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
 import { scopeOf } from "../../syntax/declarations";
 import { RUN_WRAPPER_SUFFIX } from "../../syntax/parser";
 import { isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
@@ -117,12 +117,6 @@ function unitKey(
   return parts.join("\n");
 }
 
-function armsOfAlternator({ kind, node, location }: Token, index: LineIndex): Location[] {
-  if (kind !== "sparkdown" || !node || !ALTERNATOR_CANDIDATES.has(node.name)) return [];
-  const bar = armSeparators(node as SyntaxNode)[0];
-  return bar ? [new Location(index.position(bar.from), location.end)] : [];
-}
-
 function readUnit(
   kind: LuauAstUnit["kind"],
   tokenizer: LuauTokenizer,
@@ -151,7 +145,7 @@ function readUnit(
   parser.storyFunctions = kind === "flow" ? 2 : kind === "file" ? 0 : 1;
   if (options.isArm) parser.currentFunction().isArm = true;
   parser.eofOnNextLine = options.eofOnNextLine === true;
-  if (options.arms && kind !== "definition" && kind !== "definitionFunction") {
+  if (options.arms) {
     parser.armTokenizer = () => new LuauTokenizer(tokenizer.text, index);
     parser.armReading = options.arms;
   }
@@ -170,7 +164,6 @@ function readUnit(
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
     unit.markRanges = tokens.filter(({ kind, arm }) => kind === "mark" && !arm).map(({ location }) => location);
-    unit.armRanges = tokens.flatMap((token) => (token.arm ? [token.location] : armsOfAlternator(token, index)));
     unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument" && !token.arm).map(({ location }) => location);
   }
   return unit;
