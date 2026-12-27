@@ -167,6 +167,12 @@ export const flowBlockHolding = <N extends SyntaxNodeLike>(node: N): NodeOf<N> |
   return null;
 };
 
+export const flowBlocksAround = (node: SyntaxNode): SyntaxNode[] => {
+  const blocks: SyntaxNode[] = [];
+  for (let block = flowBlockHolding(node); block; block = block.parent && flowBlockHolding(block.parent)) blocks.push(block);
+  return blocks;
+};
+
 export const flowBlockAround = (statement: SyntaxNode): SyntaxNode | null => {
   const holding = flowBlockHolding(statement);
   const outer = holding?.name === `${statement.name}Block` ? holding.parent : holding;
@@ -175,6 +181,12 @@ export const flowBlockAround = (statement: SyntaxNode): SyntaxNode | null => {
 
 export const flowBlockHeader = (block: SyntaxNode): SyntaxNode =>
   findChildByName(block, `${block.name}_content`)!.firstChild!;
+
+export const flowPathOf = (blocks: readonly SyntaxNode[], read: (from: number, to: number) => string): string[] =>
+  blocks.toReversed().flatMap((block) => {
+    const name = getDescendent(["SceneDeclarationName", "BranchDeclarationName"], flowBlockHeader(block));
+    return name ? [read(name.from, name.to)] : [];
+  });
 
 export const flowBlockStatements = (block: SyntaxNode): readonly SyntaxNode[] => {
   const statements: SyntaxNode[] = [];
@@ -217,6 +229,12 @@ export const firstEndingAtOrAfter = (nodes: readonly Pick<SyntaxNode, "to">[], a
     else hi = mid;
   }
   return lo;
+};
+
+export const flowBlocksAt = (tree: Tree, offset: number): SyntaxNode[] => {
+  const statements = topLevelNodes(tree);
+  const statement = statements[firstEndingAtOrAfter(statements, offset + 1)];
+  return statement && statement.from <= offset ? flowBlocksAround(statement) : [];
 };
 
 const childLists = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();

@@ -341,3 +341,41 @@ describe("provider · scope after a type that ends its line", () => {
     expect(names).not.toContain("g");
   });
 });
+
+describe("the scope map files each name under the scene and branch that hold it (I-4472)", () => {
+  test.each([
+    [
+      "a branch header without a name",
+      ["scene kitchen(guest)", "  Evening.", "  branch ", "    The kettle sings.", "  end", "  You sit down.", "  label seated", "  Night.", "end"],
+      { "": { scene: ["kitchen"] }, kitchen: { param: ["guest"], label: ["seated"] } },
+    ],
+    [
+      "a scene header without a name between two named scenes",
+      ["scene a", "  A.", "scene ", "  label mid", "  branch tea", "    label cup", "  end", "end", "scene c", "  label low", "end"],
+      { "": { scene: ["a", "c"], label: ["mid"], branch: ["tea"] }, tea: { label: ["cup"] }, c: { label: ["low"] } },
+    ],
+    [
+      "a scene closed by the next `scene` header",
+      ["scene a", "  A.", "scene b", "  label low", "end"],
+      { "": { scene: ["a", "b"] }, b: { label: ["low"] } },
+    ],
+    [
+      "a branch closed by the next `branch` header",
+      ["scene a", "  branch x(cup)", "    X.", "  branch y", "    label deep", "  end", "  label shallow", "end"],
+      { "": { scene: ["a"] }, a: { branch: ["x", "y"], label: ["shallow"] }, "a.x": { param: ["cup"] }, "a.y": { label: ["deep"] } },
+    ],
+    [
+      "a stray `end` after a closed scene",
+      ["scene a", "  A.", "end", "end", "scene b", "  label low", "end"],
+      { "": { scene: ["a", "b"] }, b: { label: ["low"] } },
+    ],
+    [
+      "a branch outside every scene",
+      ["branch x", "  label in_x", "end", "scene a", "  label in_a", "end"],
+      { "": { branch: ["x"], scene: ["a"] }, x: { label: ["in_x"] }, a: { label: ["in_a"] } },
+    ],
+  ])("%s", (_what, written, scopes) => {
+    const source = written.join("\n");
+    expect({ ...getDeclarationScopes(setup(source).scriptAnnotations, { uri: URI, offset: source.length }) }).toEqual(scopes);
+  });
+});

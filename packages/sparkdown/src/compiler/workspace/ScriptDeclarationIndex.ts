@@ -8,7 +8,14 @@ import {
   topLevelNodeCount,
   TreeIndex,
 } from "../diagnostics/passWork";
-import { ancestorMatching, topLevelNodes } from "../syntax/cstTraversal";
+import {
+  ancestorMatching,
+  endKeywordOf,
+  flowBlockHolding,
+  flowBlocksAt,
+  flowPathOf,
+  topLevelNodes,
+} from "../syntax/cstTraversal";
 import {
   sceneStatementsAfterBranches,
   scopeOf,
@@ -212,11 +219,10 @@ function extractDeclarations(
     labelLocations: [],
     storeTypes: [],
   };
-  let path: { kind: "scene" | "branch" | "label"; name: string }[] = [];
+  let belowOuterLabel = false;
   const cur = documents.annotations(uri).declarations.iter();
   const read = (from: number, to: number) => doc.read(from, to);
   const bindings = new LocalBindings(tree, read, documents.bodyDeclarations(uri));
-  const pathName = () => path.map((part) => part.name).join(".");
   while (cur.value) {
     const type = cur.value.type;
     const name = doc.read(cur.from, cur.to);
@@ -232,21 +238,20 @@ function extractDeclarations(
       if (declaresGlobalFunction(tree, name, cur.from, uri, read, bindings)) {
         script.globalFunctions.push(name);
       }
-    } else if (type === "end") {
-      const closed = path.findLastIndex(
-        (part) => part.kind === "scene" || part.kind === "branch",
-      );
-      if (closed >= 0) {
-        path.length = closed;
-      }
     } else if (type === "scene") {
-      path = [{ kind: "scene", name }];
+      belowOuterLabel = false;
       script.sceneLocations.push([name, range]);
     } else if (type === "branch") {
-      path.length = path.findLastIndex((part) => part.kind === "scene") + 1;
-      path.push({ kind: "branch", name });
-      script.branchLocations.push([pathName(), range]);
-    } else if (type === "var" && path.length === 0) {
+      belowOuterLabel = false;
+      script.branchLocations.push([
+        flowPathOf(flowBlocksAt(tree, cur.from), read).join("."),
+        range,
+      ]);
+    } else if (
+      type === "var" &&
+      !belowOuterLabel &&
+      flowBlocksAt(tree, cur.from).length === 0
+    ) {
       const line = doc.getLineText(end.line) ?? "";
       const annotation = /^\s*store\b/.test(line)
         ? readStoreTypeAnnotation(line.slice(end.character), (index) =>
@@ -257,11 +262,12 @@ function extractDeclarations(
         script.storeTypes.push([name, annotation]);
       }
     } else if (type === "label") {
-      if (path.at(-1)?.kind === "label") {
-        path.pop();
-      }
-      path.push({ kind: "label", name });
-      script.labelLocations.push([pathName(), range]);
+      const blocks = flowBlocksAt(tree, cur.from);
+      belowOuterLabel = blocks.length === 0;
+      script.labelLocations.push([
+        [...flowPathOf(blocks, read), name].join("."),
+        range,
+      ]);
     }
     cur.next();
   }
@@ -313,22 +319,12 @@ export class ScriptDeclarationIndex {
       return known;
     }
     const ends: [number, number][] = [];
-    const cur = documents.annotations(uri).declarations.iter();
-    let open: { kind: "scene" | "branch"; line: number }[] = [];
-    while (cur.value) {
-      const type = cur.value.type;
-      if (type === "scene") {
-        open = [{ kind: "scene", line: doc.lineAt(cur.from) }];
-      } else if (type === "branch") {
-        open.length = open.findLastIndex((p) => p.kind === "scene") + 1;
-        open.push({ kind: "branch", line: doc.lineAt(cur.from) });
-      } else if (type === "end") {
-        const closed = open.pop();
-        if (closed) {
-          ends.push([closed.line, doc.lineAt(cur.from)]);
-        }
+    for (const node of topLevelNodes(tree)) {
+      const closed =
+        node.name === "LuauEndKeyword" ? flowBlockHolding(node) : null;
+      if (closed) {
+        ends.push([doc.lineAt(closed.from), doc.lineAt(node.from)]);
       }
-      cur.next();
     }
     this._flowEnds.set(tree, ends);
     return ends;
@@ -337,29 +333,23 @@ export class ScriptDeclarationIndex {
   sceneSpansOf(
     documents: SparkdownDocumentRegistry,
     uri: string,
-    ends: readonly (readonly [number, number])[],
   ): [headerLine: number, lastLine: number][] {
     const doc = documents.get(uri);
-    const cur = doc ? documents.annotations(uri).declarations.iter() : undefined;
-    if (!doc || !cur) {
+    const tree = doc ? documents.tree(uri) : undefined;
+    if (!doc || !tree) {
       return [];
     }
-    const headers: number[] = [];
-    while (cur.value) {
-      if (cur.value.type === "scene") {
-        headers.push(doc.lineAt(cur.from));
+    const lastLineOf = (scene: SyntaxNode) => {
+      const end = endKeywordOf(scene);
+      if (end) {
+        return doc.lineAt(end.from);
       }
-      cur.next();
-    }
-    const closes = new Map(ends);
-    const lastLine = doc.lineAt(doc.getText().length);
-    return headers.map((header, index) => {
-      const next = headers[index + 1];
-      return [
-        header,
-        closes.get(header) ?? (next !== undefined ? next - 1 : lastLine),
-      ];
-    });
+      return doc.lineAt(scene.to) - (scene.to < doc.length ? 1 : 0);
+    };
+    return topLevelNodes(tree)
+      .filter((node) => node.name === "Scene")
+      .map((header) => flowBlockHolding(header)!)
+      .map((scene) => [doc.lineAt(scene.from), lastLineOf(scene)]);
   }
 
   uiSpansOf(
@@ -447,7 +437,7 @@ export class ScriptDeclarationIndex {
     }
     return this._scriptDeclarations.get(passWork, scriptUri, tree, () => {
       const flowEnds = this.flowEndsOf(documents, scriptUri);
-      const sceneSpans = this.sceneSpansOf(documents, scriptUri, flowEnds);
+      const sceneSpans = this.sceneSpansOf(documents, scriptUri);
       return extractDeclarations(doc, tree, documents, scriptUri, flowEnds, sceneSpans);
     });
   }
