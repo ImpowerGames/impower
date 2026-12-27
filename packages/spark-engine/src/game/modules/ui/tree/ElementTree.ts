@@ -424,6 +424,16 @@ export class ElementTree {
     return candidates.filter((el) => this.isNamed(el, target) || (!settled && !holdsContent(el)));
   }
 
+  placedElements(target: string, placeOf?: (target: string) => string | null | undefined): Element[] {
+    if (!placeOf || !target.includes("#")) {
+      return this.textElements(target, "all");
+    }
+    const place = placeOf(target);
+    return place === undefined
+      ? []
+      : this.textElements(target.split("#")[0]!, "all").filter((el) => this.elementPath(el) === place);
+  }
+
   lineTargets(target: string, line: LineLabels | undefined): Element[] {
     return target.includes("#")
       ? this.textElements(target).filter((el) => this.admits(el, line))

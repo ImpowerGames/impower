@@ -78,6 +78,20 @@ describe("UIStateStore", () => {
     expect(store.state.image).not.toBe(taken.image);
   });
 
+  test("a target's saved style takes the values it is given, loses the empty ones, and is emptied by nothing", () => {
+    const store = new UIStateStore();
+    store.saveTargetState("style", "box", { display: "none", color: "red" });
+    store.saveTargetState("style", "box", { display: null, opacity: "1" });
+    store.saveTargetState("attributes", "constructor", { title: "a", "data-presence": "" });
+    expect(store.state).toEqual({
+      style: { box: { color: "red", opacity: "1" } },
+      attributes: { ["constructor"]: { title: "a" } },
+    });
+    store.saveTargetState("style", "box", null);
+    store.saveTargetState("style", "lamp", null);
+    expect(store.state.style).toEqual({ box: {}, lamp: {} });
+  });
+
   test("UIModule still exports the record helpers", () => {
     for (const name of [
       "pickImageRecords",

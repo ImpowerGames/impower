@@ -1,4 +1,5 @@
 import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { CastState } from "../types/CastState";
 import type { ImageState } from "../types/ImageState";
 import type { PageState } from "../types/PageState";
@@ -162,6 +163,26 @@ export class UIStateStore {
     const styleImage = { ...records };
     this.putBack(styleImage);
     return { ...this.state, styleImage };
+  }
+
+  saveTargetState(
+    bucket: "style" | "attributes",
+    target: string,
+    patch: Record<string, string | null> | null,
+  ): void {
+    const map = (this.state[bucket] ??= {});
+    const state = ownEntry(map, target) ?? setOwnEntry(map, target, {});
+    if (patch) {
+      for (const [k, v] of Object.entries(patch)) {
+        if (v) {
+          setOwnEntry(state, k, v);
+        } else {
+          delete state[k];
+        }
+      }
+    } else {
+      setOwnEntry(map, target, {});
+    }
   }
 
   recordOpen(layout: OpenLayout[] | undefined, screensClosed: string[]): void {
