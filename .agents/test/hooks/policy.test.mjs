@@ -8,7 +8,7 @@ import os from "node:os";
 import { decide } from "../../hooks/policy.mjs";
 import { normalize } from "../../hooks/pre-tool-use.mjs";
 import { createRequire } from "node:module";
-import { classifyComment, loadTypescript, loadYaml, refusedComments, scanComments, stripComments } from "../../hooks/comment-policy.mjs";
+import { classifyComment, judgeComments, loadTypescript, loadYaml, refusedComments, scanComments, stripComments } from "../../hooks/comment-policy.mjs";
 import { testShell } from "../../skills/drive-web-editor/redgreen.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY } from "../../hooks/typed-issue-hook.mjs";
 
@@ -90,7 +90,7 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
     assert.equal(added("/* Copyright (c) 2024 Example Holder. Released under the MIT License. */"), null);
     assert.match(added("// keeps the copyright header because the generator depends on it") ?? "", /neither a directive/, "prose that mentions copyright is refused on the edit route");
     for (const name of ["sparkle", "spark-engine", "@impower/sparkle"]) assert.match(added(`// workaround(${name}): the reset forces column`) ?? "", /is a package of this repository/, name);
-    assert.match(added("// workaround(left-pad): not installed") ?? "", /neither a dependency in a package-lock\.json nor a platform/);
+    assert.match(added("// workaround(left-pad): not installed") ?? "", /neither a dependency in a package-lock\.json or the Cargo\.lock nor a platform/);
     assert.match(added("// workaround: no name") ?? "", /takes the form/);
     assert.equal(judge("Edit", { file_path: at("src/a.ts"), old_string: "export const a = 1;", new_string: "export const a = 2;" }), null, "an edit near a legacy comment introduces none");
     assert.equal(judge("Edit", { file_path: at("src/a.ts"), old_string: "// legacy rationale the file already holds\nexport const a = 1;", new_string: "// legacy rationale the file already holds\nexport const a = 2;" }), null, "unchanged context lines are not introduced");
@@ -466,6 +466,82 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
       /builtins\.sd:2: `-- prose`/,
       "non-exempt .sd source files are refused when rationale comments are introduced",
     );
+    fs.writeFileSync(at("Cargo.lock"), [
+      "version = 4", "",
+      "[[package]]", 'name = "spark-vm"', 'version = "0.1.0"', "",
+      "[[package]]", 'name = "wasm-bindgen"', 'version = "0.2.100"', 'source = "registry+https://github.com/rust-lang/crates.io-index"', "",
+    ].join("\n"));
+    const rustRoot = fs.mkdtempSync(path.join(os.tmpdir(), "comment-policy-rust-"));
+    fs.copyFileSync(at("Cargo.lock"), path.join(rustRoot, "Cargo.lock"));
+    const rust = (...lines) => judgeComments(lines.join("\n") + "\n", "crates/spark-vm/src/a.rs", { root: rustRoot }).map((c) => c.kind);
+    try {
+      assert.deepEqual(rust("//! The module.", "//!", "//! More.", "", "/// An item.", "///", "/// # Errors", "pub fn a() {}"), Array(6).fill("directive"), "rustdoc reads /// and //! lines, blank ones included");
+      assert.deepEqual(rust("// SAFETY: the pointer is valid.", "unsafe { read(p) }"), ["directive"]);
+      assert.deepEqual(rust("// SAFETY: the pointer is valid", "// for the whole call.", "let x = unsafe { read(p) };"), ["directive", "directive"], "a safety note runs over several lines and precedes the statement holding the block");
+      assert.deepEqual(rust("// SAFETY: the pointer is valid.", "let [a, b]: Pair<A, B> =", "    unsafe { read(p) };"), ["directive"], "a formatter may put the block on the statement's next line");
+      assert.deepEqual(rust("// SAFETY: the handle is owned.", "unsafe impl<T: Host> Send for Vm<T> {}"), ["directive"], "Clippy asks an unsafe impl for the note too");
+      assert.deepEqual(rust("// SPDX-License-Identifier: MIT", "// Copyright (c) 2024 Example Holder", "fn a() {}"), ["licence", "licence"]);
+      assert.deepEqual(rust("// workaround(wasm-bindgen): drops the name in 0.2.100", "// on every export.", "fn a() {}"), ["workaround", "workaround"], "a crate in the Cargo.lock is a dependency");
+      assert.deepEqual(rust("// workaround(windows): the path is too long", "fn a() {}"), ["workaround"]);
+
+      for (const [why, ...lines] of [
+        ["prose", "// adds one", "fn a() {}"],
+        ["a trailing comment", "let a = 1; // one"],
+        ["a block comment", "/* adds one */", "fn a() {}"],
+        ["an outer block doc comment", "/** Adds one. */", "fn a() {}"],
+        ["an inner block doc comment", "/*! The module. */"],
+        ["four slashes, which rustdoc does not read", "//// adds one", "fn a() {}"],
+        ["an empty comment", "//", "fn a() {}"],
+        ["commented-out code", "// let a = 1;", "fn a() {}"],
+        ["another language's directive", "// @ts-ignore", "fn a() {}"],
+        ["another linter's directive", "// eslint-disable-next-line", "fn a() {}"],
+        ["a safety note without text", "// SAFETY:", "unsafe { a() }"],
+        ["a safety note in a block comment", "/* SAFETY: valid. */", "unsafe { a() }"],
+        ["a safety note before safe code", "// SAFETY: valid.", "let a = 1;", "unsafe { b() }"],
+        ["a safety note apart from its block", "// SAFETY: valid.", "", "unsafe { a() }"],
+        ["a safety note after code", "let a = 1; // SAFETY: valid.", "unsafe { b() }"],
+        ["a safety note before an unsafe function", "// SAFETY: valid.", "unsafe fn a() {}"],
+        ["a safety note before an extern block", "// SAFETY: valid.", 'unsafe extern "C" {}'],
+        ["a safety note on a function whose body opens the block", "// SAFETY: valid.", "fn a() {", "    unsafe { b() }", "}"],
+        ["a safety note on an earlier field", "S {", "    // SAFETY: valid.", "    a: 1,", "    b: unsafe { c() },", "}"],
+        ["a safety note before a block named only in a string", "// SAFETY: valid.", 'a("unsafe {");'],
+        ["a safety note at the end of the file", "// SAFETY: valid."],
+        ["a note on this workspace's own crate", "// workaround(spark-vm): resets twice", "fn a() {}"],
+        ["a note on a crate that is not locked", "// workaround(libm): rounds twice", "fn a() {}"],
+      ]) assert.deepEqual(rust(...lines), ["refused"], `${why} is refused`);
+      assert.deepEqual(rust("/// See LICENSE.md for the terms.", "// adds one", "fn a() {}"), ["directive", "refused"], "a doc comment that names the licence does not carry the prose under it");
+      assert.deepEqual(rust("// adds one", "// SAFETY: valid.", "unsafe { a() }"), ["refused", "directive"]);
+      assert.deepEqual(rust("// SAFETY: valid.", "// in every call.", "fn a() {}"), ["refused", "refused"], "a misplaced safety note carries no lines after it");
+    } finally {
+      fs.rmSync(rustRoot, { recursive: true, force: true });
+    }
+
+    const rustSource = [
+      "#![no_std] // 1",
+      String.raw`let a = "// no \" // no"; // 2`,
+      'let b = "// no',
+      '// no"; // 3',
+      String.raw`let c = r"\"; // 4`,
+      'let d = r#"// no " // no"#; // 5',
+      'let e = (br##"/* no "# "##, cr"// no", b"// no"); // 6',
+      String.raw`let f = ('"', '\'', '\\', '\u{22}', b'"', '/'); // 7`,
+      "fn g<'a>(h: &'a str) -> &'a str { 'l: loop { break 'l h } } // 8",
+      "let r#in = bar; /* 9 /* nested */ // still 9 */ let i = 1 / 2; // 10",
+    ].join("\n");
+    assert.deepEqual(
+      scanComments(rustSource, "a.rs").map((c) => c.text),
+      ["// 1", "// 2", "// 3", "// 4", "// 5", "// 6", "// 7", "// 8", "/* 9 /* nested */ // still 9 */", "// 10"],
+      "the Rust scanner reads strings, raw strings, characters, lifetimes and nested block comments",
+    );
+    assert.deepEqual(scanComments("#!/usr/bin/env run // no\nfn a() {} // yes\n", "a.rs").map((c) => c.text), ["// yes"]);
+    assert.equal(
+      stripComments("//! Keep.\n// drop\nlet a/* drop */b = 1; // drop\n// SAFETY: keep.\nunsafe { a() }\n", "src/a.rs", { root: checkout }),
+      "//! Keep.\nlet a b = 1;\n// SAFETY: keep.\nunsafe { a() }\n",
+    );
+    write("crates/a.rs", "//! The module.\n");
+    assert.equal(judge("Write", { file_path: at("crates/a.rs"), content: "//! The module.\n\n/// Adds one.\npub fn a() {}\n" }), null, "a doc comment is written");
+    assert.match(judge("Write", { file_path: at("crates/a.rs"), content: "//! The module.\n\n// adds one\npub fn a() {}\n" }) ?? "", /crates\/a\.rs:3: `\/\/ adds one`/, "a prose comment in Rust is refused");
+
     assert.equal(
       stripComments("--!strict\n// drop\n-- dialogue\ndefine a {\n  -- drop\n  -- workaround(chromium): keep\n  -- continues workaround\n  x = --[[ drop ]] 1\n}\n", "src/a.sd", { root: checkout }),
       "--!strict\n-- dialogue\ndefine a {\n  -- workaround(chromium): keep\n  -- continues workaround\n  x = 1\n}\n",
