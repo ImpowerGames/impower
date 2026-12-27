@@ -86,6 +86,16 @@ export function redefinitionEdit(
   return from >= 0 && text.startsWith(before, from) ? { from, to: at, insert: `${write} ` } : undefined;
 }
 
+export interface ListedLayoutData {
+  listedLayout: { paths: string[][]; before: string; after: string };
+  expect: string;
+}
+
+export const listedLayoutOf = (data: unknown): ListedLayoutData["listedLayout"] | undefined => {
+  const found = (data as Partial<ListedLayoutData> | null | undefined)?.listedLayout;
+  return Array.isArray(found?.paths) && typeof found.before === "string" && typeof found.after === "string" ? found : undefined;
+};
+
 export interface UnresolvedNameData {
   unresolved: string;
 }
@@ -148,6 +158,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "at-rule-lists",
   "clear-targets",
   "open-paths",
+  "slot-cycles",
   "variant-layouts",
   "speaker-names",
   "entry-templates",

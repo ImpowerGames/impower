@@ -41,13 +41,12 @@ describe("a layout that has the name of a screen (I-3864)", () => {
   test("hosts the layouts its slot lists while the screen hosts the layouts joined to it", async () => {
     const h = await connected(
       `${MENU}${PAUSE}layout menu {
-  own { slot }
+  own { slot { card } }
 }
 layout card {
   text "Card"
 }
 ${scene("Hi.")}`,
-      { lists: { menu: ["card"] } },
     );
     await ui(h).applyLayoutInstructions([open("pause")], true);
     expect(frames(h)).toEqual(["menu"]);
@@ -85,17 +84,15 @@ define animation.fade {
   to { opacity = 0 }
 }
 ${MENU}${PAUSE}layout menu {
-  own { slot }
+  own { slot { card } }
 }
 layout card {
   text "Card"
 }
 ${scene("Hi.")}`;
 
-  const LISTS = { lists: { menu: ["card"] } };
-
   test("opens without stopping a layout that is on its way into the screen", async () => {
-    const h = await connected(SOURCE, LISTS);
+    const h = await connected(SOURCE);
     const ready = waitingFor(h, "pause");
     const opening = ui(h).applyLayoutInstructions([open("pause")], true);
     await flushMicrotasks(5);
@@ -107,7 +104,6 @@ ${scene("Hi.")}`;
 
   test("opens without cutting short a layout that leaves the screen", async () => {
     const h = await connected(SOURCE, {
-      ...LISTS,
       holdAnimations: true,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
@@ -227,7 +223,7 @@ describe("a slot inside a layout that joins a screen (I-3864)", () => {
   test("starts a layout afresh when one line turns the slot away from it and back", async () => {
     const h = await start(
       `${MENU}layout settings in menu {
-  tabs { slot }
+  tabs { slot { sound | keys } }
 }
 layout sound {
   stream {
@@ -245,7 +241,6 @@ ${scene(
   "MIA: Two.",
   "[[open menu to settings to keys]] [[open menu to settings to sound]] MIA: Three.",
 )}`,
-      { lists: { settings: ["sound", "keys"] } },
     );
     await next(h);
     expect(lines(h, "menu/settings/sound/0")).toEqual(["One.", "Two."]);
@@ -292,7 +287,7 @@ component feed(who) {
 `;
 
 const PHONE = `${FEED}layout phone {
-  handset { slot }
+  handset { slot { chat | map } }
 }
 layout chat {
   feed("mia")
@@ -302,8 +297,6 @@ layout map {
 }
 ${scene("One.")}`;
 
-const LISTS = { lists: { phone: ["chat", "map"] } };
-
 describe("a line that waits for the layouts it moves, with no transitions (I-3864)", () => {
   const waits = async (line: string, style: string) => {
     const h = await connected(
@@ -311,10 +304,10 @@ describe("a line that waits for the layouts it moves, with no transitions (I-386
   (@initial) { opacity = 0 }
 }
 ${style}layout phone {
-  handset { slot }
+  handset { slot { chat | map } }
 }
 layout chat {
-  body { slot }
+  body { slot { people | room } }
 }
 layout people {
   text "People"
@@ -326,7 +319,6 @@ layout map {
   text "Map"
 }
 ${scene(line)}`,
-      { lists: { phone: ["chat", "map"], chat: ["people", "room"] } },
     );
     h.jumpToFlow("start");
     return h.nextBeat()!.end;
@@ -366,7 +358,7 @@ describe("a layout made ready before its line opens it (I-3864)", () => {
   };
 
   test("arrives whole when the slot in it turns while the first layout still waits on its fonts", async () => {
-    const h = await start(PHONE, LISTS);
+    const h = await start(PHONE);
     await waitingFor(h, "chat");
     let arrived = false;
     void ui(h).navigator.whenMounted("phone").then(() => {
@@ -388,7 +380,7 @@ describe("a layout made ready before its line opens it (I-3864)", () => {
   });
 
   test("leaves nothing behind when the open is taken back while it waits", async () => {
-    const h = await start(PHONE, LISTS);
+    const h = await start(PHONE);
     await waitingFor(h, "chat");
     const work = opening(h, open("phone", "chat"));
     await flushMicrotasks(5);

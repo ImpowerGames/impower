@@ -34,6 +34,7 @@ import { COMPONENT_USES, ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_
 import { OPEN_PATHS } from "./statement/openPaths";
 import { DEFINITION_HEADERS, REDEFINITIONS } from "./statement/redefinitions";
 import { SHOWING_NAMES } from "./statement/showingNames";
+import { SLOT_CYCLES } from "./statement/slotLists";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
 import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
@@ -63,6 +64,16 @@ import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/defi
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
 import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LAYOUTS_SHOWN_IN, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
+import {
+  LAYOUT_LIST,
+  LAYOUT_LIST_CYCLE,
+  LAYOUT_PATHS,
+  LAYOUT_PATHS_TO,
+  LAYOUT_SCREEN,
+  LAYOUTS_LISTING,
+  LAYOUTS_REACHED,
+  LAYOUTS_SHOWN_WITH,
+} from "./tables/slotLists";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   ALIAS_FORM,
@@ -117,6 +128,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   PICTURE_DEFINES,
   PICTURE_REFERENCES,
   SHOWING_NAMES,
+  SLOT_CYCLES,
   START_SCENE,
   STORY_TAGS,
   STYLE_IMAGE_HOLDERS,
@@ -153,10 +165,18 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   KIND_REACHED,
   KNOWN_PROPERTIES,
   LAYER_NAME,
+  LAYOUT_LIST,
+  LAYOUT_LIST_CYCLE,
+  LAYOUT_PATHS,
+  LAYOUT_PATHS_TO,
+  LAYOUT_SCREEN,
   LAYOUT_VARIANT_CLAIMS,
   LAYOUT_VARIANT_LIMITS,
   LAYOUT_NAMED,
+  LAYOUTS_LISTING,
+  LAYOUTS_REACHED,
   LAYOUTS_SHOWN_IN,
+  LAYOUTS_SHOWN_WITH,
   LINE_LAYOUT_HOLDS_ELEMENT,
   PICTURED_CHARACTER,
   PICTURE_LOOK,
