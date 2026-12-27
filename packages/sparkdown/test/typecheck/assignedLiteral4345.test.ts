@@ -55,6 +55,22 @@ describe.each(MODES)("a wrong value in a function given to a property typed any 
     expect(await reports(text)).toEqual([LOW]);
   });
 
+  test.each([
+    ["an optional of itself", "type T = T?", "T"],
+    ["a union with itself", "type T = { x: number } | T", "T"],
+    ["two unions of each other", "type T = { x: number } | B\ntype B = T | nil", "T"],
+    ["an intersection with itself", "type T = T & { x: number }", "T"],
+    ["a union and an intersection of each other", "type T = { x: number } | B\ntype B = T & { y: number }", "B"],
+  ])("beside a type that is %s", async (_name, types, cyclic) => {
+    const text = `${header}${types}\nstore hp = 5\nstore o: T = { x = 1 }\n${greet("greet: any = function()", 'hp = "low"', 'o = { x = "low" }', "return hp, o")}${SCENE}`;
+    expect(await reports(text)).toEqual([`${cyclic}: Type contains a self-recursive construct that cannot be resolved`, LOW]);
+  });
+
+  test("a type that holds itself in a field", async () => {
+    const text = `${header}type T = { x: number, next: T? }\nstore o: T = { x = 1 }\n${greet("greet: any = function()", 'o = { x = "low", next = { x = "low" } }', "return o")}${SCENE}`;
+    expect(await reports(text)).toEqual([LOW, LOW]);
+  });
+
   test("under a level that takes any name", async () => {
     const text = lines("store hp = 5", "define hero {", "  ...: any", "  greet = function()", '    hp = "low"', "    return hp", "  end", "}");
     expect(await reports(header + text + SCENE)).toEqual([LOW]);

@@ -143,13 +143,12 @@ struct AssignedLiterals : AstVisitor {
             if (auto binding = scope->bindings.find(Symbol(local->local)); binding != scope->bindings.end()) return binding->second.typeId;
         return std::nullopt;
     }
-    static std::vector<TypeId> itemTypes(TypeId type, const AstExprTable::Item& item) {
-        std::vector<TypeId> found;
-        auto addFrom = [&](const auto& parts) {
-            for (TypeId part : parts)
-                for (TypeId each : itemTypes(part, item)) found.push_back(each);
-        };
+    static void addItemTypes(TypeId type, const AstExprTable::Item& item, std::set<TypeId>& seen, std::vector<TypeId>& types) {
         type = follow(type);
+        if (!seen.insert(type).second) return;
+        auto addFrom = [&](const auto& parts) {
+            for (TypeId part : parts) addItemTypes(part, item, seen, types);
+        };
         if (auto either = get<UnionType>(type)) {
             addFrom(either->options);
         } else if (auto both = get<IntersectionType>(type)) {
@@ -158,12 +157,11 @@ struct AssignedLiterals : AstVisitor {
             auto key = item.key ? item.key->as<AstExprConstantString>() : nullptr;
             auto property = key ? table->props.find(std::string(key->value.data, key->value.size)) : table->props.end();
             if (property != table->props.end()) {
-                if (property->second.readTy) found.push_back(*property->second.readTy);
+                if (property->second.readTy) types.push_back(*property->second.readTy);
             } else if (table->indexer) {
-                found.push_back(table->indexer->indexResultType);
+                types.push_back(table->indexer->indexResultType);
             }
         }
-        return found;
     }
     void hold(AstExpr* value, TypeId type) {
         type = follow(type);
@@ -179,7 +177,9 @@ struct AssignedLiterals : AstVisitor {
             if (binary->op == AstExprBinary::Or || binary->op == AstExprBinary::And) hold(binary->right, type);
         } else if (auto literal = value->as<AstExprTable>()) {
             for (const AstExprTable::Item& item : literal->items) {
-                const std::vector<TypeId> fitting = itemTypes(type, item);
+                std::set<TypeId> seen;
+                std::vector<TypeId> fitting;
+                addItemTypes(type, item, seen, fitting);
                 if (fitting.size() == 1) hold(item.value, fitting.front());
             }
         }
