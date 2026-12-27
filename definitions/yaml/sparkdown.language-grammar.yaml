@@ -1333,7 +1333,9 @@ variables:
   # rather than a block's. So the attribute holds the parts and ends at the
   # head's terminators or a stray `=` after a non-blank, or before the next
   # open attribute, which the element then reads with its own closure rule;
-  # the element reads that `=` as its own part.
+  # the element reads that `=` as its own part. It also ends before the name
+  # of a second element on the line, which LuauSparkleElement owns; a name
+  # glued to any character but a brace or a quote is part of unread code.
   SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},:=]|$))|(?={{WS}}+{{SPARKLE_ELEMENT_NAME}})|(?<=[\s}"'])(?={{SPARKLE_ELEMENT_NAME}})|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
   SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*(?:{{SPARKLE_LINE_CALL}}|{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}})|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*(?:{{SPARKLE_LINE_HANDLER}}|{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}})|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
   # lookaround: LuauComment reads the `--` that ends this text; a single hyphen is part of it.
