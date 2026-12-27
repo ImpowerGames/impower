@@ -7,6 +7,7 @@ import {
 } from "@impower/sparkdown/src/program/rootStartingValues";
 import {
   SEED_KEY,
+  definedNameOf,
   fieldAccessor,
   fieldPath,
   formatLiteral,
@@ -150,7 +151,7 @@ export const instanceStores = (
   values: SaveValues["values"],
   defines: readonly Define[],
 ): string[] => {
-  const listed = new Set(values.map(({ key }) => key));
+  const listed = new Set(values.filter(({ value }) => !definedNameOf(value)).map(({ key }) => key));
   const defined = definedStores(defines);
   return declaredNames(root, source).filter(
     (name) => !name.startsWith("$") && !listed.has(storeKey(name)) && !defined.has(name),
@@ -217,7 +218,13 @@ export const storeItemsOf = (
       ...(type ? { type } : {}),
       ...(typed ? { declared: true, ...(typed.nullable ? { nullable: true } : {}) } : {}),
     };
-    if (isLiteralTable(first) && !storyTextOfLiteral(first) && literalTableFields(first).size > 0) {
+    const stored = declared.instanceFields.get(name);
+    if (stored) {
+      item.fields = stored.map((field) => {
+        const path = fieldPath(name, field);
+        return { ...fieldItem(path, values.get(storeKey(path))), name: fieldAccessor(field) };
+      });
+    } else if (isLiteralTable(first) && !storyTextOfLiteral(first) && literalTableFields(first).size > 0) {
       item.fields = [];
       for (const { key: field, value } of storeFieldsOf(first)) {
         item.fields.push({
