@@ -20,7 +20,7 @@ import { FLOW_HEADERS, NEUTRAL, OPTION_HOLDERS, RESERVED, isFunctionValue, isSpa
 import { LineIndex } from "../typecheck/bridge/luauReadTypes";
 import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits, type StoryArm } from "../typecheck/bridge/readLuauAst";
 import { chooseOptions, optionBodyEnd } from "../syntax/alternators";
-import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
+import { endKeywordOf, flowBlockHolding, nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
 import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
@@ -419,48 +419,37 @@ interface FlowRange extends NameRange {
   names: Set<string>;
 }
 
-interface Flows {
-  withParameters: FlowRange[];
-  startAt: (offset: number) => number | undefined;
-}
-
-function readFlows(tree: Tree, text: string, starts: Set<number>): Flows {
+function flowParameters(tree: Tree, text: string, starts: Set<number>): FlowRange[] {
   const flows: FlowRange[] = [];
-  const open: FlowRange[] = [];
-  const turns: { at: number; flow: number | undefined }[] = [];
   for (const node of topLevelNodes(tree)) {
-    if (node.name === "LuauEndKeyword") {
-      const closed = open.pop();
-      if (closed) closed.to = node.to;
-      turns.push({ at: node.to, flow: open[open.length - 1]?.from });
-      continue;
-    }
     if (!FLOW_HEADERS.has(node.name)) continue;
-    const flow = { from: node.from, to: tree.length, names: new Set<string>() };
+    const block = flowBlockHolding(node)!;
+    const flow = { from: node.from, to: endKeywordOf(block)?.to ?? block.to, names: new Set<string>() };
     node.cursor().iterate((inner) => {
       if (!isExplicitRuleName(inner.name, "LuauFunctionParameter")) return true;
       flow.names.add(text.slice(inner.from, inner.to));
       starts.add(inner.from);
       return false;
     });
-    open.push(flow);
-    turns.push({ at: flow.from, flow: flow.from });
     if (flow.names.size) flows.push(flow);
   }
-  const startAt = (offset: number) => {
-    let lo = 0;
-    let hi = turns.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (turns[mid]!.at <= offset) lo = mid + 1;
-      else hi = mid;
-    }
-    return turns[lo - 1]?.flow;
-  };
-  return { withParameters: flows, startAt };
+  return flows;
 }
 
-function resolveOuterLocals(names: LuauNameFacts, flows: Flows): Set<number> {
+function flowStartAt(ranges: readonly NameRange[], offset: number): number | undefined {
+  let lo = 0;
+  let hi = ranges.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (ranges[mid]!.from <= offset) lo = mid + 1;
+    else hi = mid;
+  }
+  let around = lo - 1;
+  while (around >= 0 && ranges[around]!.to <= offset) around--;
+  return ranges[around]?.from;
+}
+
+function resolveOuterLocals(names: LuauNameFacts, flows: readonly FlowRange[], ranges: readonly NameRange[]): Set<number> {
   const found = new Set<number>();
   const declarations = new Map<string, LuauNameFacts["declarations"]>();
   for (const declaration of names.declarations) {
@@ -472,10 +461,10 @@ function resolveOuterLocals(names: LuauNameFacts, flows: Flows): Set<number> {
     const { name, from, reading, local } = reference;
     if (local || !reading) continue;
     const declared = declarations.get(name)?.filter((d) => d.from <= from && !(reading.from <= d.from && d.from <= reading.to)) ?? [];
-    const flow = declared.length > 0 ? flows.startAt(reading.from) : undefined;
+    const flow = declared.length > 0 ? flowStartAt(ranges, reading.from) : undefined;
     const inScope = declared.filter((d) => from <= (d.scopeTo ?? Infinity) || (d.unitWide && d.flow === flow));
     if (!reading.nested) {
-      if (inScope.length > 0 || flows.withParameters.some((range) => range.from <= from && from < range.to && range.names.has(name))) found.add(from);
+      if (inScope.length > 0 || flows.some((range) => range.from <= from && from < range.to && range.names.has(name))) found.add(from);
       continue;
     }
     const reached = inScope.filter((d) => d.flow === flow);
@@ -589,7 +578,7 @@ export function getDocumentLintFacts(
   const arms = readStoryArms(nodes.filter(({ name }) => OPTION_HOLDERS.has(name)), tree, text, cache);
   const outside = placeUnreadLines(expressionsOutsideUnits(nodes, text, [...allUnits, ...arms], cache, lineOf), unread, documentOffsets);
   const parameterStarts = new Set<number>();
-  const flows = readFlows(tree, text, parameterStarts);
+  const flows = flowParameters(tree, text, parameterStarts);
   const roots: NameRoot[] = allUnits.map((unit) => ({
     root: unit.root,
     offsets: new Offsets(starts, unit.lines),
@@ -600,7 +589,7 @@ export function getDocumentLintFacts(
     ...arms.map(({ block, lines }) => {
       const offsets = new Offsets(starts, lines);
       const range = offsets.range(block.location);
-      return { root: block, offsets, reading: { ...range, nested: true }, flow: flows.startAt(range.from) };
+      return { root: block, offsets, reading: { ...range, nested: true }, flow: flowStartAt(units.flowRanges, range.from) };
     }),
     ...outside.map(({ expr, statements, shorthandCall, ignored }) => ({
       root: statements && expr instanceof AstExprFunction ? expr.body : shorthandCall ? new AstExprSparkdownCallShorthand(expr.location, expr) : expr,
@@ -614,7 +603,7 @@ export function getDocumentLintFacts(
   names.uncertainNames = uncertainNames(nodes, text, names);
   const { errorLines, misreadStatements } = collectErrorLinesAndMisreads([...allUnits, ...arms], units.definitions, outside, starts, text);
   errorLines.push(...unvaluedPropertyLines(nodes, text));
-  const ofOuterLocals = resolveOuterLocals(names, flows);
+  const ofOuterLocals = resolveOuterLocals(names, flows, units.flowRanges);
   names.globals = names.globals.filter(({ from }) => !ofOuterLocals.has(from));
   names.functions = names.functions.filter(({ from }) => !ofOuterLocals.has(from));
   const outermostLocals = new Set(names.declarations.filter((d) => d.outermost && !parameterStarts.has(d.from)).map((d) => d.name));

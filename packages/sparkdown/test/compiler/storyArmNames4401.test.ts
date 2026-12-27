@@ -29,7 +29,7 @@ const SCENES: [name: string, script: (block: string) => string, declaredAt: numb
   ["in the second of two scenes that have no `end`", (block) => `scene a\n& local v = 1\nscene b\n${block}`, "global"],
   ["below a scene", (block) => `scene a\n& local v = 1\nend\nscene b\n${block}end\n`, "global"],
   ["in a scene that stands in another", (block) => `scene a\n& local v = 1\nscene b\n${block}end\nend\n`, "global"],
-  ["below a scene that stands in another", (block) => `scene a\n& local v = 1\nscene b\n& local v = 2\nend\n${block}`, 2],
+  ["below a scene that stands in another", (block) => `scene a\n& local v = 1\nscene b\n& local v = 2\nend\n${block}`, "global"],
   ["in a branch, below a local of the scene", (block) => `scene a\n& local v = 1\nbranch b\n${block}end\nend\n`, 3],
   ["in a branch, below a parameter of the scene", (block) => `scene a(v)\nbranch b\n${block}end\nend\n`, 1],
   ["below a branch with its own local", (block) => `scene a\n& local v = 1\nbranch b\n& local v = 2\nend\n${block}end\n`, 2],

@@ -34,27 +34,35 @@ const initializers = (objects: readonly ParsedObject[]): ParsedObject[] => {
   return out;
 };
 
-export function uniqueKeys(statements: readonly ProgramStatement[]): Set<string> {
+export interface TextEdit {
+  offset: number;
+  end: number;
+  insert: string;
+}
+
+export function uniqueKeys(statements: readonly ProgramStatement[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const { key } of statements) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return new Set([...counts].filter(([, n]) => n === 1).map(([key]) => key));
+  return new Map(
+    statements.filter(({ key }) => counts.get(key) === 1).map(({ key, from }) => [key, from]),
+  );
 }
 
 export function untouchedChunks(
   c: SparkdownCompiler,
-  from: number,
-  to: number,
-  keysBefore: ReadonlySet<string>,
+  { offset, end, insert }: TextEdit,
+  keysBefore: ReadonlyMap<string, number>,
 ): Int32Array[] {
+  const insertEnd = offset + insert.length;
   const statements = programStatements(c);
   const unique = uniqueKeys(statements);
   return statements
     .filter(
       (s) =>
-        (s.to < from - 1 || s.from > to + 1) &&
-        keysBefore.has(s.key) &&
+        (s.to < offset - 1 || s.from > insertEnd + 1) &&
+        keysBefore.get(s.key) === (s.from > insertEnd ? s.from - insertEnd + end : s.from) &&
         unique.has(s.key) &&
         s.untouchable,
     )

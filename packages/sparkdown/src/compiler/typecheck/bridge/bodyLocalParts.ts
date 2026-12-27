@@ -1,6 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { keepsItsOptions } from "../../syntax/alternators";
-import { statementsFrom, statementStartingAt } from "../../syntax/cstTraversal";
+import { flowBlockHolding, nodeAfter, statementsFrom, statementStartingAt } from "../../syntax/cstTraversal";
 import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
@@ -21,8 +21,8 @@ interface PartSpan extends PartWithOptions {
 
 export type Part = PartSpan &
   (
-    | { kind: "flow"; parameters: readonly ParameterName[] }
-    | { kind: "end" }
+    | { kind: "flow"; depth: number; parameters: readonly ParameterName[] }
+    | { kind: "end"; depth: number }
     | { kind: "condition" }
     | { kind: "label" }
     | {
@@ -45,6 +45,14 @@ export interface ReparsedWindow {
 }
 
 type PartsAt = ReadonlyMap<number, Part>;
+
+function flowBlocksHolding(statement: SyntaxNode): string[] {
+  const names: string[] = [];
+  for (let block = flowBlockHolding(statement); block; block = flowBlockHolding(block.parent!)) names.push(block.name);
+  return names;
+}
+
+const inSameFlowBlocks = (a: SyntaxNode, b: SyntaxNode): boolean => flowBlocksHolding(a).join() === flowBlocksHolding(b).join();
 
 export function readParts(nodes: readonly SyntaxNode[], text: string, index: LineIndex): PlacedPart[] {
   const reader = new PartReader(text, index);
@@ -74,14 +82,24 @@ export function rereadParts(
       parts.push(placed);
     }
   }
+  let old: SyntaxNode | null = null;
+  let keepsRest = false;
   for (const child of statementsFrom(tree, window.from)) {
     if (child.from > window.to) {
       const was = child.from - window.shift;
-      if (statementStartingAt(before.tree, was, child.name)?.to === child.to - window.shift) {
+      old = old ? nodeAfter(old) : statementStartingAt(before.tree, was, child.name);
+      if (old && (old.from !== was || old.name !== child.name || old.to !== child.to - window.shift)) old = null;
+      if (old && inSameFlowBlocks(old, child)) {
         for (const { at, part } of before.parts) {
           if (at >= was) parts.push({ at: at + window.shift, part });
         }
         break;
+      }
+      if (old && !keepsRest) {
+        for (const { at, part } of before.parts) {
+          if (at >= was) opening.set(at, part);
+        }
+        keepsRest = true;
       }
     }
     const part = reader.topPart(child, opening);
@@ -99,8 +117,11 @@ class PartReader {
 
   topPart(node: SyntaxNode, before?: PartsAt): Part | null {
     const span: PartSpan = { node: node.name, length: node.to - node.from };
-    if (FLOWS.has(node.name)) return { ...span, kind: "flow", parameters: this.parameters(node) };
-    if (node.name === "LuauEndKeyword") return { ...span, kind: "end" };
+    if (FLOWS.has(node.name)) return { ...span, kind: "flow", depth: flowBlocksHolding(node).length - 1, parameters: this.parameters(node) };
+    if (node.name === "LuauEndKeyword") {
+      const depth = flowBlocksHolding(node).length - 1;
+      return depth < 0 ? null : { ...span, kind: "end", depth };
+    }
     if (node.name === "LabelAnchor") return { ...span, kind: "label" };
     if (!LUAU_STATEMENTS.has(node.name) && !isAlternator(node)) return null;
     const part = this.part(node, before);
