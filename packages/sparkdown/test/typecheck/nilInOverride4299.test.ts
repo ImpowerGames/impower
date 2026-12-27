@@ -50,6 +50,18 @@ describe.each([
     expect(await reports(head + HERO + override("size = nil :: any") + lines("define hero.bob {", '  size = "big"', "}") + SCENE)).toEqual([wrong('"big"', "number", "string")]);
   });
 
+  test("has one report at a name that the kind does not have", async () => {
+    for (const [name, body] of [
+      ["nicknme", "nicknme = nil"],
+      ["nte", "stats { nte = nil }"],
+      ["nte", "stats = { nte = (nil) }"],
+      ["stat", "stat { note = nil }"],
+    ] as const) {
+      expect(await reports(head + HERO + override(body) + SCENE)).toEqual([expect.stringContaining(`${name}: Cannot add property \`${name}\` to hero.`)]);
+    }
+    expect(await reports(head + HERO + lines("override heroo {", "  nickname = nil", "}") + SCENE)).toEqual([expect.stringMatching(/^heroo: /)]);
+  });
+
   test("is reported once in one definition", async () => {
     for (const start of ["define hero.bob {", "override hero.ann {"]) {
       const found = await reports(head + HERO + lines(start, "  hp = nil", "  stats { weight = nil }", "}") + SCENE);
