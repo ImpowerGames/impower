@@ -374,10 +374,14 @@ sparkdown [0..460]
  │   │       │   │   └─ LuauFunctionParameters_end [243..244]
  │   │       │   │       └─ LuauFunctionParameters_end_c1 [243..244]
  │   │       │   │           └─ PunctuationParenClose [243..244]: ")"
- │   │       │   └─ LuauFunctionBody [244..349]
- │   │       │       ├─ LuauFunctionBody_begin 244
- │   │       │       ├─ LuauFunctionBody_content [244..349]
- │   │       │       │   ├─ Newline [244..245]: "\n"
+ │   │       │   ├─ LuauFunctionHeaderLineBreak [244..245]
+ │   │       │   │   ├─ LuauFunctionHeaderLineBreak_begin 244
+ │   │       │   │   ├─ LuauFunctionHeaderLineBreak_content [244..245]
+ │   │       │   │   │   └─ Newline [244..245]: "\n"
+ │   │       │   │   └─ LuauFunctionHeaderLineBreak_end 245
+ │   │       │   └─ LuauFunctionBody [245..349]
+ │   │       │       ├─ LuauFunctionBody_begin 245
+ │   │       │       ├─ LuauFunctionBody_content [245..349]
  │   │       │       │   ├─ LuauVariableDefinition [245..267]
  │   │       │       │   │   ├─ LuauVariableDefinition_begin [245..253]
  │   │       │       │   │   │   ├─ LuauVariableDefinition_begin_c1 [245..247]
