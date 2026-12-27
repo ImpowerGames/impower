@@ -202,19 +202,21 @@ variables:
   MID_LINE_BLOCK_NOT_AFTER_LABEL: (?<!{{LUAU_NAME_START_BEHIND}}label{{WS}}{1,40}{{MID_LINE_BLOCK_KEYWORD}}{{WS}}{0,40})
   # lookaround: a block's mark or cue after other text on its line follows text that other rules read: `LuauAlternatorSeparator` (an arm's `|`, with its name and `=>`), the control keywords, `SparkdownBlockComment`. `^` cannot match there and a begin that took the text would take it from those rules, so the begin asks for the end of it before the position. At a line's start the `Block…` rule of the same mark reads it.
   _MID_LINE_BLOCK_START_: "{{MID_LINE_BLOCK_NEAR_OPENER}}{{MID_LINE_BLOCK_AFTER_OPENER}}{{MID_LINE_BLOCK_NOT_AFTER_LABEL}}({{WS}}*)"
-  # lookaround: a block display line holds only its mark and tags, which `Annotation` reads.
-  _BLOCK_TITLE_HEAD_: (\^)([:])({{WS}}*)(?={{EOL}})
+  # lookaround: a block display line holds only its mark, comments and tags, which `BlockLineComment` and `Annotation` read in the block's body. Text after the last comment leaves the line to the `Inline…` rule of the same mark. A comment that runs on to a later line has no text after it on this one.
+  BLOCK_HEAD_END: (?=(?:{{SPARKDOWN_BLOCK_COMMENT_START}}{{BLOCK_COMMENT_CHARACTER}}*(?:[*][/]{{WS}}*|$))*(?:$|{{LINE_COMMENT_MARK}}|{{TAG_START}}))
+  # lookaround: as for `BLOCK_HEAD_END`.
+  _BLOCK_TITLE_HEAD_: (\^)([:])({{WS}}*){{BLOCK_HEAD_END}}
   # lookaround: as for `_BLOCK_TITLE_HEAD_`.
-  _BLOCK_HEADING_HEAD_: ([$])([:])({{WS}}*)(?={{EOL}})
+  _BLOCK_HEADING_HEAD_: ([$])([:])({{WS}}*){{BLOCK_HEAD_END}}
   # lookaround: as for `_BLOCK_TITLE_HEAD_`.
-  _BLOCK_TRANSITIONAL_HEAD_: ([%])([:])({{WS}}*)(?={{EOL}})
+  _BLOCK_TRANSITIONAL_HEAD_: ([%])([:])({{WS}}*){{BLOCK_HEAD_END}}
   WRITE_TARGET_CHARACTER: (?:\\.|[^:\r\n])
   # lookaround: as for `_BLOCK_TITLE_HEAD_`; a colon after a backslash belongs to `WriteTarget`.
-  _BLOCK_WRITE_HEAD_: ([@])({{WS}}*)({{WRITE_TARGET_CHARACTER}}*)((?<!\\)[:])({{WS}}*)(?={{EOL}})
+  _BLOCK_WRITE_HEAD_: ([@])({{WS}}*)({{WRITE_TARGET_CHARACTER}}*)((?<!\\)[:])({{WS}}*){{BLOCK_HEAD_END}}
   # lookaround: as for `_BLOCK_TITLE_HEAD_`.
-  _BLOCK_DIALOGUE_HEAD_: ((?=\S){{DIALOGUE_CHARACTER_HEAD}})((?<!\\)[:])({{WS}}*)(?={{EOL}})
+  _BLOCK_DIALOGUE_HEAD_: ((?=\S){{DIALOGUE_CHARACTER_HEAD}})((?<!\\)[:])({{WS}}*){{BLOCK_HEAD_END}}
   # lookaround: as for `_BLOCK_TITLE_HEAD_`.
-  _BLOCK_ACTION_HEAD_: ([:])({{WS}}*)(?={{EOL}})
+  _BLOCK_ACTION_HEAD_: ([:])({{WS}}*){{BLOCK_HEAD_END}}
   # lookaround: a block keeps a line that is blank, a comment (a `//` that whitespace or the line's end follows, as SparkdownInlineComment reads one, so `//italic//` is text), or indented past `\1`, the indent of the line it opened on; BLOCK_DISPLAY_END reads it.
   BLOCK_DISPLAY_LINE_OUTSIDE: (?!$|{{LINE_COMMENT_MARK}}|{{SPARKDOWN_BLOCK_COMMENT_START}}|\1{{WS}})
   # lookaround: a block ends at a line BLOCK_DISPLAY_LINE_OUTSIDE does not keep, leaving the line to its parent.
@@ -237,6 +239,8 @@ variables:
   MID_LINE_BLOCK_JUDGED_LINE: (?!{{MID_LINE_BLOCK_NO_MORE_TEXT}}|{{MID_LINE_BLOCK_COMMENT_LINE}})
   # lookaround: the body leaves the line that ends it to the rule that holds the block, and a line that opens the next arm to `LuauAlternatorSeparator`.
   MID_LINE_BLOCK_BODY_END: (?=^{{MID_LINE_BLOCK_JUDGED_LINE}}(?:{{MID_LINE_BLOCK_LINES_ENDED}}|{{MID_LINE_BLOCK_NOT_PAST_OPENING_LINE}}|{{WS}}*[|]))
+  # lookaround: as for `MID_LINE_BLOCK_BODY_END`.
+  MID_LINE_BLOCK_COMMENTED_BODY_END: (?=^{{MID_LINE_BLOCK_JUDGED_LINE}}(?:{{MID_LINE_BLOCK_NOT_PAST_OPENING_LINE}}|{{WS}}*[|]))
   # lookaround: no text follows the line's last block comment, so the block still has no line and `MidLineBlockCommentLines` leaves its indent to `MidLineBlockLines`. A block comment that follows is read first, so that a run of them is read once.
   MID_LINE_BLOCK_COMMENT_ALONE: (?<=[*][/])(?={{MID_LINE_BLOCK_LINE_REST_BLANK}})
   # lookaround: text follows the comment on its line. The rival is SparkdownBlockComment, which reads a comment that follows. It can't come first in MidLineBlockCommentLines instead: a later comment that runs on has to open MidLineBlockCommentText, or MID_LINE_BLOCK_COMMENT_ALONE would end the block after it.
@@ -1306,6 +1310,7 @@ repository:
     patterns:
       - { include: "#SparkdownBlockComment" }
       - { include: "#SparkdownLineComment" }
+      - { include: "#SparkdownInlineComment" }
       - { include: "#Title" }
       - { include: "#Heading" }
       - { include: "#Transitional" }
@@ -3678,6 +3683,9 @@ repository:
     variantOf: BlockTitle
     begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_TITLE_HEAD_}}"
     patterns:
+      - { include: "#MidLineBlockCommentedBody" }
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownInlineComment" }
       - { include: "#Annotation" }
       - { include: "#MidLineBlockBody" }
     end: (?=^)
@@ -3750,6 +3758,9 @@ repository:
     variantOf: BlockHeading
     begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_HEADING_HEAD_}}"
     patterns:
+      - { include: "#MidLineBlockCommentedBody" }
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownInlineComment" }
       - { include: "#Annotation" }
       - { include: "#MidLineBlockBody" }
     end: (?=^)
@@ -3822,6 +3833,9 @@ repository:
     variantOf: BlockTransitional
     begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_TRANSITIONAL_HEAD_}}"
     patterns:
+      - { include: "#MidLineBlockCommentedBody" }
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownInlineComment" }
       - { include: "#Annotation" }
       - { include: "#MidLineBlockBody" }
     end: (?=^)
@@ -3901,6 +3915,9 @@ repository:
     variantOf: BlockWrite
     begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_WRITE_HEAD_}}"
     patterns:
+      - { include: "#MidLineBlockCommentedBody" }
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownInlineComment" }
       - { include: "#Annotation" }
       - { include: "#MidLineBlockBody" }
     end: (?=^)
@@ -3984,6 +4001,9 @@ repository:
     variantOf: BlockDialogue
     begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_DIALOGUE_HEAD_}}"
     patterns:
+      - { include: "#MidLineDialogueCommentedBody" }
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownInlineComment" }
       - { include: "#Annotation" }
       - { include: "#MidLineDialogueBody" }
     end: (?=^)
@@ -4180,6 +4200,9 @@ repository:
     variantOf: BlockAction
     begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_ACTION_HEAD_}}"
     patterns:
+      - { include: "#MidLineActionCommentedBody" }
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownInlineComment" }
       - { include: "#Annotation" }
       - { include: "#MidLineActionBody" }
     end: (?=^)
@@ -4345,6 +4368,25 @@ repository:
       MidLineBlockLines: MidLineDialogueLines
       MidLineBlockCommentLines: MidLineDialogueCommentLines
     end: "{{MID_LINE_BLOCK_BODY_END}}|{{BLOCK_DIALOGUE_STATEMENT_END}}"
+
+  # lookaround: as for `MidLineBlockBody`, for a block whose head ends in a comment that runs on to a later line. The begin captures the indent of the opening line before the comment, since no later line holds it, and leaves the comment to `BlockLineComment`.
+  MidLineBlockCommentedBody:
+    begin: (?={{BLOCK_COMMENT_RUNS_ON}})(?<=^({{WS}}*)\S[^\r\n]*)
+    patterns:
+      - { include: "#BlockLineComment" }
+      - { include: "#Newline" }
+      - { include: "#BlockLineBlank" }
+      - { include: "#Annotation" }
+      - { include: "#AssetLine" }
+      - { include: "#BlockLineContinue" }
+    end: "{{MID_LINE_BLOCK_COMMENTED_BODY_END}}"
+  MidLineActionCommentedBody:
+    variantOf: MidLineBlockCommentedBody
+    replace:
+      BlockLineContinue: BlockActionLineContinue
+  MidLineDialogueCommentedBody:
+    variantOf: MidLineBlockCommentedBody
+    end: "{{MID_LINE_BLOCK_COMMENTED_BODY_END}}|{{BLOCK_DIALOGUE_STATEMENT_END}}"
 
   # lookaround: the begin only captures the indent of the block's first line and leaves the line to `BlockLineContinue` and the other patterns.
   MidLineBlockLines:

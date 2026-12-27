@@ -30,9 +30,9 @@ sparkdown [0..133]
      │   │   │   ├─ LuauSparkdownConditionalAlternatorHead [20..35]
      │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 20
      │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_content [20..34]
-     │   │   │   │   │   └─ LuauConditionalAlternatorCondition [20..34]
-     │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_begin 20
-     │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_content [20..34]
+     │   │   │   │   │   └─ LuauSparkdownExplicitConditionalAlternatorCondition [20..34]
+     │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_begin 20
+     │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_content [20..34]
      │   │   │   │   │       │   └─ LuauParenthetical [20..34]
      │   │   │   │   │       │       ├─ LuauParenthetical_begin [20..21]
      │   │   │   │   │       │       │   └─ LuauParenthetical_begin_c1 [20..21]
@@ -51,7 +51,7 @@ sparkdown [0..133]
      │   │   │   │   │       │           ├─ LuauParenthetical_end_c1 [33..34]
      │   │   │   │   │       │           │   └─ PunctuationParenClose [33..34]: ")"
      │   │   │   │   │       │           └─ LuauParenthetical_end_c2 34
-     │   │   │   │   │       └─ LuauConditionalAlternatorCondition_end 34
+     │   │   │   │   │       └─ LuauSparkdownExplicitConditionalAlternatorCondition_end 34
      │   │   │   │   └─ LuauSparkdownConditionalAlternatorHead_end [34..35]
      │   │   │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 [34..35]
      │   │   │   │           └─ Newline [34..35]: "\n"
