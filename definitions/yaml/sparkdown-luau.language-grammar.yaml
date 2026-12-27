@@ -2490,6 +2490,7 @@ repository:
           - { include: "#LuauSparkleElementPart" }
 
   LuauSparkleEventClosureAttribute:
+    # lookaround: LuauSparkleElementParts owns a handler that closes on its line, which SPARKLE_LINE_HANDLER reads whole; this rule comes first in the element's patterns, so it must decline that value.
     begin: ([@])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*)(?!{{SPARKLE_LINE_HANDLER}}){{SPARKLE_OPEN_BRACED_AHEAD}}
     beginCaptures:
       1:

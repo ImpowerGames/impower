@@ -1294,6 +1294,7 @@ variables:
   SPARKLE_CLOSED_LONG_BRACKET: (?:[\[][\[](?:[^\]\n]|[\]](?![\]]))*[\]][\]]|[\[][=]{1}[\[](?:[^\]\n]|[\]](?![=]{1}[\]]))*[\]][=]{1}[\]]|[\[][=]{2}[\[](?:[^\]\n]|[\]](?![=]{2}[\]]))*[\]][=]{2}[\]]|[\[][=]{3}[\[](?:[^\]\n]|[\]](?![=]{3}[\]]))*[\]][=]{3}[\]]|[\[][=]{4}[\[](?:[^\]\n]|[\]](?![=]{4}[\]]))*[\]][=]{4}[\]]|[\[][=]{5}[\[](?:[^\]\n]|[\]](?![=]{5}[\]]))*[\]][=]{5}[\]]|[\[][=]{6}[\[](?:[^\]\n]|[\]](?![=]{6}[\]]))*[\]][=]{6}[\]]|[\[][=]{7}[\[](?:[^\]\n]|[\]](?![=]{7}[\]]))*[\]][=]{7}[\]])
   SPARKLE_OPEN_CODE_TOKEN: (?:"(?:\\.|[^"\\\n])*"|{{SPARKLE_SQUOTED}}|`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*`|(?:[-][-])?{{SPARKLE_CLOSED_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^{}"'`\n\[-]|[-](?![-])|[\[](?![=]*[\[]))
   SPARKLE_FLAT_TOKEN: (?:[{}]|{{SPARKLE_OPEN_CODE_TOKEN}})
+  # lookaround: LuauSparklePropClosure and LuauSparkleHandlerClosure own the `}` that closes the value; this only checks the text before it. Matching the `}` here after the token loop would also make V8 far slower to compile the pattern (GRAMMAR.md §11.7).
   SPARKLE_QUOTES_CLOSE: (?:{{SPARKLE_OPEN_CODE_TOKEN}}*(?=[}])|{{SPARKLE_FLAT_TOKEN}}*$)
   SPARKLE_OPEN_QUOTE_VALUE: (?:[{][^\r\n]*)
   SPARKLE_LINE_HANDLER: (?:[{](?:{{SPARKLE_OPEN_CODE_TOKEN}}|[{]{{SPARKLE_OPEN_CODE_TOKEN}}*[}])*[}])
@@ -1310,6 +1311,7 @@ variables:
   SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
   SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
   SPARKLE_EVENT_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_EVENT_UNQUOTED_VALUE}}|{{SPARKLE_LINE_HANDLER}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
+  # lookaround: LuauSparkleElementParts owns a handler that closes on its line, which SPARKLE_LINE_HANDLER reads whole; an open attribute is any other braced value.
   SPARKLE_OPEN_ATTR: (?:(?:{{SPARKLE_PROP_NAME}}{{WS}}*[=]{{WS}}*|{{SPARKLE_EVENT_NAME}}{{WS}}*[=]{{WS}}*(?!{{SPARKLE_LINE_HANDLER}}))[{]{{SPARKLE_QUOTES_CLOSE}})
   # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own every value that starts with `{` and whose quotes close, but for a handler that SPARKLE_LINE_HANDLER reads whole; LuauSparkleElementParts must leave it to them.
   # Reordering cannot do it: the head is one match that starts at the
