@@ -51,7 +51,6 @@ import {
   animationDefinition,
   beatOffset,
   enqueueAnimation,
-  layoutAnimation,
   pictureLineEnd,
   withEntries,
   withTiming,
@@ -118,6 +117,7 @@ import { ImageChannel } from "../channels/ImageChannel";
 import { LineTexts } from "../channels/LineTexts";
 import { LoadedContent } from "../channels/LoadedContent";
 import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
+import { Cutscenes } from "../channels/Cutscenes";
 import { GameScreens } from "../channels/GameScreens";
 import { HeldRooms } from "../channels/HeldRooms";
 import { ReplayMounts } from "../channels/ReplayMounts";
@@ -148,11 +148,7 @@ import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/Style
 import type { MotionBeginMessageMap } from "./messages/MotionBeginMessage";
 import type { MotionEndedMessageMap } from "./messages/MotionEndedMessage";
 import type { PresenceElementsMessageMap } from "./messages/PresenceElementsMessage";
-import {
-  PlayCutsceneMessage,
-  type PlayCutsceneMessageMap,
-  type PlayCutsceneParams,
-} from "./messages/PlayCutsceneMessage";
+import type { PlayCutsceneMessageMap } from "./messages/PlayCutsceneMessage";
 import {
   SetThemeMessage,
   type SetThemeMessageMap,
@@ -160,10 +156,7 @@ import {
 import {
   type ShowingMessageMap,
 } from "./messages/ShowingMessage";
-import {
-  SkipCutsceneMessage,
-  type SkipCutsceneMessageMap,
-} from "./messages/SkipCutsceneMessage";
+import type { SkipCutsceneMessageMap } from "./messages/SkipCutsceneMessage";
 import type { EndLeaveMessageMap } from "./messages/EndLeaveMessage";
 import type { SweepReconcileMessageMap } from "./messages/SweepReconcileMessage";
 import type { UnobserveElementMessageMap } from "./messages/UnobserveElementMessage";
@@ -190,8 +183,6 @@ export {
 } from "../state/UIStateStore";
 
 export type { StandingScreen } from "../types/StandingScreen";
-
-const CUTSCENE_MUSIC_FADE = 0.5;
 
 export {
   INVALID_REFERENCE_RESOLUTION_MESSAGE,
@@ -1282,14 +1273,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return mounted && mountedBranch(hostsOf(mounted).map(({ scope }) => scope), node);
   }
 
-  protected resolveLayoutAnimation(
-    direction: "enter" | "exit",
-    clauses: LayoutClauses,
-    instant: boolean,
-  ): Animation | undefined {
-    return layoutAnimation(this.context as AnimationContext, direction, clauses, instant);
-  }
-
   withEntries(e: { with?: WithInstruction[] }): WithInstruction[] {
     return withEntries(e);
   }
@@ -1339,61 +1322,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {
-    const id = this.nextTriggerId();
-    const src = this.pictures.getVideoSrcByName(cutscene.name);
-    if (!src) {
-      this.enableTrigger(id);
-      return id;
-    }
-    const system = this.context.system;
-    const previewing = system.previewing != null && system.previewing !== false;
-    if (!previewing && this.context.config?.movie?.stop_music !== false) {
-      this._game.module.audio.stopChannel(
-        "music",
-        undefined,
-        CUTSCENE_MUSIC_FADE,
-      );
-    }
-    if (system.simulating) {
-      this.enableTrigger(id);
-      return id;
-    }
-    const still = this.playback.showsMovieStill();
-    const params: PlayCutsceneParams = {
-      src,
-      loop: Boolean(cutscene.loop),
-      muted: Boolean(cutscene.mute),
-      ...this.pictures.getMovieMixer(),
-      ...(cutscene.playId != null ? { playId: cutscene.playId } : {}),
-    };
-    if (cutscene.using) {
-      params.with = cutscene.using;
-      if (!still) {
-        const clauses = { using: cutscene.using };
-        const enter = this.resolveLayoutAnimation("enter", clauses, false);
-        const exit = this.resolveLayoutAnimation("exit", clauses, false);
-        if (enter) {
-          params.enter = enter;
-        }
-        if (exit) {
-          params.exit = exit;
-        }
-      }
-    }
-    if (still) {
-      params.preview = true;
-    }
-    void this.emitSettled(PlayCutsceneMessage.type.request(params)).then(() =>
-      this.enableTrigger(id),
-    );
-    return id;
+    return this.cutscenes.run(cutscene);
   }
 
   skipCutscene(): void {
-    if (this.context.system.simulating) {
-      return;
-    }
-    this.emit(SkipCutsceneMessage.type.notification({}));
+    this.cutscenes.skip();
   }
 
   protected partTargetLive(element: Element): boolean {
@@ -1694,6 +1627,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected readonly playback: BeatPlayback = new BeatPlayback(this.composer, this.motions, {
     context: () => this.context,
     emit: (message) => this.emit(message),
+    emitSettled: (request) => this.emitSettled(request),
+  });
+
+  protected readonly cutscenes: Cutscenes = new Cutscenes(this.pictures, this.playback, {
+    context: () => this.context,
+    nextTriggerId: () => this.nextTriggerId(),
+    enableTrigger: (id) => this.enableTrigger(id),
+    stopMusic: (over) => this._game.module.audio.stopChannel("music", undefined, over),
+    emit: (message) => void this.emit(message),
     emitSettled: (request) => this.emitSettled(request),
   });
 
