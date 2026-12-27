@@ -1,5 +1,5 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { assetCollisionDiagnostic } from "@impower/sparkdown/src/compiler/diagnostics/compilerDiagnostics";
+import { assetCollisionDiagnostic } from "@impower/sparkdown/src/compiler/diagnostics";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
