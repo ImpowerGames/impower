@@ -51,6 +51,7 @@ import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
+import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { inOrder, statementsUnit } from "../../lint/statementsUnit";
 
@@ -121,6 +122,12 @@ function takesNoTable(expected: ExpectedType): boolean {
 const isListOfScalars = ({ written, inner }: ExpectedType): boolean => inner.length === 0 && /^l[nsbt?]+$/.test(written);
 
 const hasOnlyNames = (fields: readonly ConfigField[]): boolean => fields.length > 0 && fields.every((field) => field.kind === "field" && Number.isNaN(Number(field.key)));
+
+function makesList(fields: readonly ConfigField[]): boolean {
+  let next = 1;
+  const numbers = new Set(fields.flatMap((field) => (field.kind === "item" ? [field.number ?? next++] : [])));
+  return [...numbers].every((number) => Number.isInteger(number) && number >= 1 && number <= numbers.size);
+}
 
 const takesText = (expected: ExpectedType): boolean => writtenType(expected.written) === undefined && typesOf(expected).includes("s");
 
@@ -220,6 +227,11 @@ export interface KindValue {
   isFunction: boolean;
 }
 
+export interface OutOfRangeValue {
+  range: Range;
+  message: string;
+}
+
 interface CheckedDocument {
   uri: string;
   text: string;
@@ -263,8 +275,9 @@ class DefinitionValues {
     return this.target.type === SYNTH_TYPE && this.document.errors.some(({ start }) => start.line === header);
   }
 
-  private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind"): void {
+  private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind", isInList = false): void {
     const open = this.openAt(path);
+    const isList = makesList(fields);
     for (const field of fields) {
       if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
       const key = field.kind === "field" ? field.key : ITEM;
@@ -274,7 +287,7 @@ class DefinitionValues {
       else {
         const isUnderMark = field.kind === "field" && open !== undefined;
         const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && around !== "kind" && { type: around.type, place: within(around.place, key) };
-        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark);
+        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && isList));
       }
     }
   }
@@ -295,12 +308,12 @@ class DefinitionValues {
     return !this.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
   }
 
-  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean): void {
+  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean, isInList: boolean): void {
     const expected = this.expected(path);
     const isOfKind = held === "kind" || (isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path));
     if (isOfKind) this.keepFromMark(value);
     if (value.kind === "table") {
-      if (!this.table(value, expected, path.includes(ITEM))) this.fields(value.fields, path, isOpen, isOfKind ? "kind" : held);
+      if (!this.table(value, expected, isInList)) this.fields(value.fields, path, isOpen, isOfKind ? "kind" : held, isInList);
     } else if (!value.reported && expected) this.value(value.expr, expected, path);
     else if (held && !isOfKind) this.typedValue(value, path, held.type, held.place);
   }
@@ -482,6 +495,20 @@ class DefinitionValues {
   }
 }
 
+function outOfRangeValues(reading: PlacedReading, target: DefinedTarget, { text, errors, cache }: CheckedDocument, schemas: Schemas): OutOfRangeValue[] {
+  const positionOf = (offset: number) => {
+    const { line, column } = cache.lineIndex(text).position(offset);
+    return { line, character: column };
+  };
+  return numbersOutOfRange(reading, target, schemas).flatMap((found) => {
+    const { field, from, to } = found;
+    const type = reading.annotations.get(field)?.type;
+    if (type && field.value.kind === "scalar" && isMistakenFor(field.value.expr, type)) return [];
+    const range = { start: positionOf(from), end: positionOf(to) };
+    return errors.some((error) => rangesMeet(error, range)) ? [] : [{ range, message: outOfRangeMessage(found) }];
+  });
+}
+
 export function readDefinitionValues(
   uri: string,
   tree: Tree,
@@ -489,17 +516,20 @@ export function readDefinitionValues(
   definitions: Definitions,
   errors: readonly Range[],
   cache: LuauDocumentCache = new LuauDocumentCache(),
-): { units: LuauUnit[]; kindValues: readonly KindValue[] } {
+  schemas?: Schemas,
+): { units: LuauUnit[]; kindValues: readonly KindValue[]; outOfRange: readonly OutOfRangeValue[] } {
   const units = readDocumentUnits(tree, text, false, cache);
   const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
   const kindValues: KindValue[] = [];
+  const outOfRange: OutOfRangeValue[] = [];
   const document = { uri, text, definitions, errors, ownGlobals: globalsSetIn(units.prelude.root), kindValues, cache };
   const found = defines.flatMap((define) => {
     const reading = definitionReading(define, tree, text, cache);
     const { target, isRefused } = reading;
     if (!target || isRefused || !definitions.isType(target.type)) return [];
+    outOfRange.push(...outOfRangeValues(reading, target, document, schemas));
     const localTypes = typesNamedAround(define, text);
     return new DefinitionValues(reading, target, document, isStatement(define), localTypes).unit();
   });
-  return { units: found, kindValues };
+  return { units: found, kindValues, outOfRange };
 }

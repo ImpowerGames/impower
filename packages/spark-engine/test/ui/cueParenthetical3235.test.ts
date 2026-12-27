@@ -68,6 +68,23 @@ end
     expect(elementText(hSquare, "dialogue")).toBe("Hello?");
   });
 
+  test.each([
+    ["(at 10:30)", "(at 10:30)"],
+    ["(note\\: noon)", "(note: noon)"],
+  ])("writes the cue parenthetical `%s`, which holds a colon, beside the speaker's name (I-4057)", async (written, shown) => {
+    const h = await play(`define character.bunny {
+  name = "BUNNY"
+}
+
+scene start
+  BUNNY ${written}: Hi.
+end
+`);
+    expect(elementText(h, "speakername")).toBe("BUNNY");
+    expect(elementText(h, "speakerparen")).toBe(shown);
+    expect(elementText(h, "dialogue")).toBe("Hi.");
+  });
+
   test("routes cue parenthetical to declared text_cue element and leaves speakerparen empty", async () => {
     const source = `define character.bunny {
   name = "BUNNY"

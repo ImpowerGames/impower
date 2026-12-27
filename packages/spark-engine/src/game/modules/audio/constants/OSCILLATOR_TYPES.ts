@@ -1,4 +1,4 @@
-import { OscillatorType } from "../types/OscillatorType";
+import { type OscillatorType } from "../types/OscillatorType";
 
 export const OSCILLATOR_TYPES: OscillatorType[] = [
   "sine",
