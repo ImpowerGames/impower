@@ -120,7 +120,7 @@ end
     expect([state(h, "phone"), state(h, "log")]).toEqual([[3, 1], [2, 1]]);
   });
 
-  test("an auto-opened lane keeps its room across a manual primary's wait", async () => {
+  test("an auto-opened lane holds no room for lines a manual layout takes, and leaves at the first of them", async () => {
     const source = `${actor}${layout("note", "", "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
@@ -132,19 +132,22 @@ scene start
 end
 `;
     const h = await play(source);
-    expect(state(h, "note")).toEqual([4, 3]);
+    expect(state(h, "note")).toEqual([1, 0]);
     await finish(h);
     await press(h);
     expect(shown(h)).toBe("two");
-    expect(state(h, "note")).toEqual([4, 2]);
+    for (let i = 0; i < 5; i += 1) await tick(h, 0);
+    expect(h.game.module.ui.state.layout).toEqual([{ path: ["phone"] }]);
+    expect(state(h, "phone")).toEqual([2, 1]);
   });
 
-  test("a secondary auto-opened layout does not reset its count at a manual layout's wait", async () => {
+  test("a second lane does not reset its count where the first one's run ends", async () => {
     const source = `${actor}${layout("note", AUTO, "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
+  [[open note]]
   @note: l1
-${Array.from({ length: 98 }, (_, i) => `  RAFFLES: l${i + 2}${i === 97 ? " >" : ""}`).join("\n")}
+${Array.from({ length: 98 }, (_, i) => `  RAFFLES: l${i + 2}`).join("\n")}
   [[close phone]]
   @note: l100
   @note: l101

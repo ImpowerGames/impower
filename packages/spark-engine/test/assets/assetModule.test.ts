@@ -461,7 +461,7 @@ define style.layouthud {
   font_family = "Fancy"
 }
 
-layout title {
+replace layout title {
   title {
     text "My Game"
   }

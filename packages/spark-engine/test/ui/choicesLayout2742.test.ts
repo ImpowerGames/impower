@@ -113,11 +113,11 @@ describe("a menu shows in its own choices layout (I-2742)", () => {
 
 ${QUESTION}`);
     expect(beat(h).kind).toBe("dialogue");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
 
     await clickToContinue(h);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     expect(shownText(h, "dialogue")).toBe("Stay or go?");
     expect(shownText(h, "speakername")).toBe("MARA");
     expect(findAll(h, "textbox")).toHaveLength(1);
@@ -127,7 +127,7 @@ ${QUESTION}`);
 
     await pickFirst(h);
     expect(beat(h).kind).toBe("dialogue");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(shownText(h, "dialogue")).toBe("Stayed.");
     expect(findAll(h, "choice")).toEqual([]);
     expect(ui(h).showingNames()).not.toContain("choices");
@@ -136,13 +136,13 @@ ${QUESTION}`);
   test("a menu whose question is its caption opens the caption's box and choices together, and a pick closes choices", async () => {
     const h = await play(CAPTIONED);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
-    expect(mounted(h)).toEqual(["action", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "action", "choices"]);
     expect(shownText(h, "action")).toBe("Which way?");
     expect(findAll(h, "choice")).toHaveLength(6);
     expect(shownText(h, "choice 1")).toBe("Right");
 
     await pickFirst(h);
-    expect(mounted(h)).toEqual(["action"]);
+    expect(mounted(h)).toEqual(["textbox", "action"]);
     expect(shownText(h, "action")).toBe("You went left.");
   });
 
@@ -162,7 +162,7 @@ define style.choices {
 }
 
 ${CAPTIONED}`);
-    expect(mounted(h)).toEqual(["action", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "action", "choices"]);
     expect(shownText(h, "action")).toBe("Which way?");
     expect(findAll(h, "choice")).toHaveLength(3);
     expect(shownText(h, "choice 0")).toBe("Left");
@@ -202,7 +202,7 @@ ${QUESTION}`,
     await settleReleasing();
     h.game.clickedToContinue();
     await settleReleasing();
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     const options: string[] = ui(h).findIds("choice");
     expect(options).toHaveLength(2);
 
@@ -239,7 +239,7 @@ ${QUESTION}`,
 end
 `);
     await clickToContinue(h);
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     await pickFirst(h);
     expect(mounted(h)).not.toContain("choices");
   });
@@ -266,14 +266,14 @@ end
     expect(written(h)).toEqual(["Stay.", "Go.", "Wait."]);
     await pickFirst(h);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     expect(shownText(h, "dialogue")).toBe("Stay or go?");
     expect(written(h)).toEqual(["Sit.", "Stand."]);
     expect(pressable(h)).toHaveLength(2);
 
     h.emitEvent("click", ui(h).findIds("choice 1")[0], { button: 0 });
     await settle(h);
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(shownText(h, "dialogue")).toBe("Stood.");
     expect(findAll(h, "choice")).toEqual([]);
   });
@@ -341,7 +341,7 @@ end
     await settle(h);
     expect(back.moved).toBe(true);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     expect(written(h)).toEqual(["Stay.", "Go."]);
     expect(pressable(h)).toHaveLength(2);
 
@@ -367,7 +367,7 @@ end
 
     await h.preview(lineOf("Stay or go?"));
     await settle(h);
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(findAll(h, "choice")).toEqual([]);
 
     await h.preview(lineOf("  choose"));
@@ -376,7 +376,7 @@ end
 
     await h.preview(lineOf("Stayed."));
     await settle(h);
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(shownText(h, "dialogue")).toBe("Stayed.");
     expect(findAll(h, "choice")).toEqual([]);
   });
@@ -461,9 +461,9 @@ ${QUESTION.replace("    + [Go.]", "    + [Wait.]\n      MARA: Waited.\n    + [Go
 end
 `);
     await clickToContinue(h);
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     await pickFirst(h);
-    expect(mounted(h)).toEqual(["action"]);
+    expect(mounted(h)).toEqual(["textbox", "action"]);
     expect(shownText(h, "action")).toBe("She stays.");
   });
 
@@ -478,7 +478,7 @@ scene start
 ${MENU}`);
     await clickToContinue(h);
     expect(beat(h).choices).toHaveLength(2);
-    expect(mounted(h)).toEqual(["picker", "dialogue"]);
+    expect(mounted(h)).toEqual(["picker", "textbox", "dialogue"]);
     expect(findAll(h, "choice")).toHaveLength(2);
     expect(shownText(h, "choice 1")).toBe("Go.");
   });
@@ -501,7 +501,7 @@ ${QUESTION}`);
   test("a checkpoint taken at a menu restores the open choices layout", async () => {
     const original = await play(QUESTION);
     await clickToContinue(original);
-    expect(mounted(original)).toEqual(["dialogue", "choices"]);
+    expect(mounted(original)).toEqual(["textbox", "dialogue", "choices"]);
     const checkpoint = original.game.save();
 
     const h = createHarness(`${DEFS}\n${QUESTION}`, 0, {
@@ -510,7 +510,7 @@ ${QUESTION}`);
     });
     await h.ready;
     await flushMicrotasks(10);
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     expect(findAll(h, "choice")).toHaveLength(6);
   });
 
@@ -528,13 +528,13 @@ ${QUESTION}`);
     h.game.start();
     await settle(h);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
-    expect(mounted(h)).toEqual(["dialogue", "choices"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "choices"]);
     expect(shownText(h, "dialogue")).toBe("Stay or go?");
     expect(written(h)).toEqual(["Stay.", "Go."]);
     expect(pressable(h)).toHaveLength(2);
 
     await pickFirst(h);
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(shownText(h, "dialogue")).toBe("Stayed.");
   });
 });

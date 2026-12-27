@@ -10,12 +10,12 @@ import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
 import { enclosingElementNames } from "./addPropHelp";
 
-const VARIANTS_GUIDE =
+export const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md#a-layout-that-opens-for-a-variant";
 
 const VALUE = /^#variant=(["']?)([\p{L}\p{N}_]+)\1$/u;
 
-const listed = (words: readonly string[]) => {
+export const listed = (words: readonly string[]) => {
   const named = words.map((word) => `\`${word}\``);
   return named.length > 1 ? `${named.slice(0, -1).join(", ")} or ${named.at(-1)}` : (named[0] ?? "");
 };

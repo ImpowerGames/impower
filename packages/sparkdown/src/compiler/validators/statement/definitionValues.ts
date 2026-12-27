@@ -9,7 +9,7 @@ import { DiagnosticSeverity, UNRESOLVED_PATH_CODE } from "../../types/diagnostic
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY, READ_FIELD } from "../inputTables";
 import { REFERENCE_CODES } from "../referenceValidator";
-import { isRecursiveType, knownProperty, readableProperties } from "../tables/definitionProperties";
+import { isNamedByType, isRecursiveType, knownProperty, readableProperties, takesNewKeys } from "../tables/definitionProperties";
 import { isDefined, isDefinitionKind } from "./amendTargets";
 import { oneOf } from "./definitionProperties";
 
@@ -40,10 +40,11 @@ function missingPath(read: ProjectReadView, path: readonly string[]): MissingPat
   let amended = false;
   for (let at = first; at < path.length; at += 1) {
     const known = readableProperties(read, kind, owned ? name : KIND_DEFAULTS, path.slice(first, at));
-    if (known.open || known.listed || (amended && !known.described)) isCertain = false;
+    if (takesNewKeys(known) || known.listed || (amended && !known.described)) isCertain = false;
     const property = knownProperty(known, kind, path[at]!);
     if (!property) {
       if (read.get(READ_FIELD, [path, at])) return undefined;
+      if (isNamedByType(known, path[at]!)) return { closest: [], isCertain: false };
       return { closest: closest(at, [...(at === 1 ? read.names(kind) : []), ...known.properties.map(({ key }) => key)]), isCertain };
     }
     amended ||= property.amended === true;

@@ -1,5 +1,5 @@
 override config.ui {
-  layouts_initial = { "textbox", "hud" }
+  layouts_initial = { "hud" }
 }
 
 define character.ada {
@@ -14,30 +14,30 @@ define typewriter.display {
   letter_pause = 0.04
 }
 
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | display | phone }
     continuemark { image }
   }
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   page {
     dialogue #clear { text }
   }
 }
 
-replace layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
-layout display in textbox {
+layout display {
   display #clear { text }
 }
 
-layout phone in textbox {
+layout phone {
   thread {
     stream #advance=auto {
       template.dialogue.bubble.incoming #variant=receive { text }

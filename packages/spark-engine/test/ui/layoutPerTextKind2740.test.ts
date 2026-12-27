@@ -64,14 +64,14 @@ async function play(source: string, opts?: Parameters<typeof createHarness>[2]) 
 }
 
 describe("a layout opens for each kind of text as lines arrive (I-2740)", () => {
-  test("a dialogue line opens dialogue, and an action line closes it, opens action and keeps the screen's elements", async () => {
+  test("a dialogue line opens dialogue in the text box, and an action line turns the box to action and keeps its other elements", async () => {
     const h = await play(`scene start
   MARA: Hello.
   A plain action line.
 end
 `);
     expect(beat(h).kind).toBe("dialogue");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(shownText(h, "dialogue")).toBe("Hello.");
     const frame = {
       textbox: ids(h, "textbox"),
@@ -85,7 +85,7 @@ end
 
     await clickToContinue(h);
     expect(beat(h).kind).toBe("action");
-    expect(mounted(h)).toEqual(["action"]);
+    expect(mounted(h)).toEqual(["textbox", "action"]);
     expect(shownText(h, "action")).toBe("A plain action line.");
     expect(findAll(h, "speakername")).toEqual([]);
     expect({
@@ -136,7 +136,7 @@ end
 
     await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(findAll(h, "note")).toEqual([]);
     expect(findAll(h, "paper")).toEqual([]);
   });
@@ -149,7 +149,7 @@ end
   MARA: Again.
 end
 `);
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     const frame = ids(h, "textbox");
 
     await clickToContinue(h);
@@ -160,7 +160,7 @@ end
 
     await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
     expect(findAll(h, "textbox")).toHaveLength(1);
     expect(ids(h, "textbox")).not.toEqual(frame);
     expect(shownText(h, "dialogue")).toBe("Again.");
@@ -180,7 +180,7 @@ end
     const frame = ids(h, "textbox");
     await clickToContinue(h);
     expect(shownText(h, "dialogue")).toBe("Again.");
-    expect(mounted(h)).toEqual(["dialogue", "hud"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue", "hud"]);
     expect(ids(h, "textbox")).toEqual(frame);
   });
 
@@ -200,7 +200,7 @@ end
     expect(findAll(built, "textbox")).toEqual([]);
     expect(built.game.module.ui.findIds("choice")).toHaveLength(6);
 
-    const own = await play(`layout main {
+    const own = await play(`replace layout main {
   choice.0 #clear { text }
   choice.1 #clear { text }
 }
@@ -213,13 +213,13 @@ ${MENU}`);
   });
 
   test("a project whose own main holds dialogue keeps its own textbox layout closed at the start, so a line shows once", async () => {
-    const h = await play(`layout main {
+    const h = await play(`replace layout main {
   textbox {
     dialogue #clear { text }
   }
 }
 
-layout textbox {
+replace layout textbox {
   textbox {
     dialogue #clear { text }
   }
@@ -254,38 +254,49 @@ end
 const CLOSED = `scene start
   MARA: Before.
   [[close textbox]]
-  Nobody sees this.
-  MARA: Nor this.
+  The box opens again for this.
   [[open textbox]]
-  Everybody sees this.
+  MARA: The story holds it up now.
+  [[show backdrop sky]]
+  >
+  Still the same box.
 end
 `;
 
-describe("[[close textbox]] and [[open textbox]] act on the textbox screen (I-2740)", () => {
-  test("after close, lines are not shown and nothing opens; after open, they show again", async () => {
+const boxes = (h: Harness) => (ui(h)._state.layout ?? []).map(({ path, auto }: any) => `${path.join("/")}${auto ? " auto" : ""}`);
+
+describe("[[close textbox]] and [[open textbox]] act on the text box (I-2740)", () => {
+  test("a close lasts until the next line opens the box again, and an open keeps it up over a beat with no text", async () => {
     const h = await play(CLOSED);
-    expect(mounted(h)).toEqual(["dialogue"]);
+    expect(boxes(h)).toEqual(["textbox/dialogue auto"]);
+    const first = ids(h, "textbox");
 
     await clickToContinue(h);
     expect(beat(h).kind).toBe("action");
-    expect(mounted(h)).toEqual([]);
-    expect(findAll(h, "textbox")).toEqual([]);
-    expect(findAll(h, "action")).toEqual([]);
-    await clickToContinue(h);
-    expect(beat(h).kind).toBe("dialogue");
-    expect(mounted(h)).toEqual([]);
-    expect(findAll(h, "dialogue")).toEqual([]);
+    expect(boxes(h)).toEqual(["textbox/action auto"]);
+    expect(shownText(h, "action")).toBe("The box opens again for this.");
+    const second = ids(h, "textbox");
+    expect(second).toHaveLength(1);
+    expect(second).not.toEqual(first);
 
     await clickToContinue(h);
-    expect(beat(h).kind).toBe("action");
-    expect(mounted(h)).toEqual(["action"]);
-    expect(shownText(h, "action")).toBe("Everybody sees this.");
+    expect(boxes(h)).toEqual(["textbox/dialogue"]);
+    expect(ids(h, "textbox")).toEqual(second);
+
+    await clickToContinue(h);
+    expect(Object.values(beat(h).text ?? {}).flat()).toEqual([]);
+    expect(boxes(h)).toEqual(["textbox/dialogue"]);
+    expect(ids(h, "textbox")).toEqual(second);
+
+    await clickToContinue(h);
+    expect(boxes(h)).toEqual(["textbox/action"]);
+    expect(ids(h, "textbox")).toEqual(second);
+    expect(shownText(h, "action")).toBe("Still the same box.");
   });
 
-  test("a save keeps the closed textbox, and a line after it still opens nothing until [[open textbox]]", async () => {
+  test("a save keeps who opened the box, and the story goes on as it would have", async () => {
     const original = await play(CLOSED);
     await clickToContinue(original);
-    expect(mounted(original)).toEqual([]);
     const saved = original.game.saveHere()!.data;
 
     const h = createHarness(`${DEFS}\n${CLOSED}`, 0, {
@@ -296,38 +307,28 @@ describe("[[close textbox]] and [[open textbox]] act on the textbox screen (I-27
     h.game.context.system.previewing = undefined;
     h.game.start();
     await settle(h);
-    expect(mounted(h)).toEqual([]);
+    expect(boxes(h)).toEqual(["textbox/action auto"]);
     await clickToContinue(h);
-    expect(beat(h).kind).toBe("dialogue");
-    expect(mounted(h)).toEqual([]);
+    expect(boxes(h)).toEqual(["textbox/dialogue"]);
     await clickToContinue(h);
-    expect(mounted(h)).toEqual(["action"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
   });
 
-  test("a checkpoint keeps the closed textbox, and one taken after [[open textbox]] keeps it open", async () => {
+  test("a checkpoint keeps the box the story holds up", async () => {
     const original = await play(CLOSED);
     await clickToContinue(original);
-    const closed = original.game.save();
     await clickToContinue(original);
     await clickToContinue(original);
-    const reopened = original.game.save();
+    const held = original.game.save();
 
-    const shut = createHarness(`${DEFS}\n${CLOSED}`, 0, {
+    const h = createHarness(`${DEFS}\n${CLOSED}`, 0, {
       autoOpenAll: false,
-      loadCheckpoint: closed,
+      loadCheckpoint: held,
     });
-    await shut.ready;
+    await h.ready;
     await flushMicrotasks(10);
-    expect(mounted(shut)).toEqual([]);
-    expect(findAll(shut, "textbox")).toEqual([]);
-
-    const open = createHarness(`${DEFS}\n${CLOSED}`, 0, {
-      autoOpenAll: false,
-      loadCheckpoint: reopened,
-    });
-    await open.ready;
-    await flushMicrotasks(10);
-    expect(mounted(open)).toEqual(["action"]);
-    expect(findAll(open, "textbox")).toHaveLength(1);
+    expect(boxes(h)).toEqual(["textbox/dialogue"]);
+    expect(mounted(h)).toEqual(["textbox", "dialogue"]);
+    expect(findAll(h, "textbox")).toHaveLength(1);
   });
 });

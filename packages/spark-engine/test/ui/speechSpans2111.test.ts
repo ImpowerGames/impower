@@ -199,7 +199,7 @@ describe("the speech the page receives with a beat (#2111)", () => {
     ]);
     coordinator.onMessage(pointerDown);
     coordinator.onUpdate(tick());
-    await flushMicrotasks(10);
+    await flushMicrotasks(60);
     expect(sent().map((message) => message.params.spans)).toEqual([beat.speech!.spans, []]);
   });
 

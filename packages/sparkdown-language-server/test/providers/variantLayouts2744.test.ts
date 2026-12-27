@@ -15,7 +15,7 @@ scene start
 end
 `;
 
-const DUEL = `layout duel in textbox {
+const DUEL = `layout duel {
   stream {
     template.dialogue #variant=left { text }
     template.dialogue #variant=right { text }

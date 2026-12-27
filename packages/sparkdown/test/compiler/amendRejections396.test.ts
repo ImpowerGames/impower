@@ -90,9 +90,11 @@ const BODIES: Record<string, { name: string; reads: string; fails?: string }> = 
   morph: { name: "lamp", reads: 'blend = "fade"', fails: 'method = "nope"\n  speed = 2' },
   texteffect: { name: "lamp", reads: "timing { duration = 2 }", fails: "speed = 2" },
   layout: { name: "main", reads: "stage" },
-  screen: { name: "textbox", reads: "stage" },
+  screen: { name: "menu", reads: "stage" },
   component: { name: "tile", reads: "stage" },
 };
+
+const MENU = "screen menu {\n  slot\n}\n\n";
 
 const TREES: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
 
@@ -131,11 +133,11 @@ const headersOf = (kind: string, name: string): string[] =>
       ];
 
 describe("a header that cannot be used", () => {
-  const without = effectOf(compile(""));
+  const without = effectOf(compile(MENU));
 
   describe.each(Object.entries(BODIES))("on a %s", (kind, { name, reads, fails }) => {
     test.each(headersOf(kind, name))("%j is one report and changes nothing", (header) => {
-      const program = compile(`${header}\n  ${[reads, ...(fails ? [fails] : [])].join("\n  ")}\n}`);
+      const program = compile(`${MENU}${header}\n  ${[reads, ...(fails ? [fails] : [])].join("\n  ")}\n}`);
       expect(errorsOf(program)).toEqual([]);
       expect(warningsOf(program).slice(1)).toEqual([]);
       expect(warningsOf(program)).toHaveLength(1);
@@ -153,7 +155,7 @@ describe("a header that cannot be used", () => {
     ["override script.main {", "`script` is not a known kind of definition."],
     ["replace script.main {", "`script` is not a known kind of definition."],
   ])("%j names no kind and changes nothing", (header, report) => {
-    const program = compile(`${header}\n  price = 9\n}`);
+    const program = compile(`${MENU}${header}\n  price = 9\n}`);
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program).map(([, message]) => message)).toEqual([
       expect.stringContaining(report),
@@ -178,7 +180,7 @@ describe("a header that cannot be used", () => {
   test("changes something when it can be used", () => {
     for (const [kind, { name, reads }] of Object.entries(BODIES)) {
       const target = TREES.has(kind) ? `replace ${kind} ${name}` : name.startsWith("$") ? `override ${kind}` : `override ${kind}.${name}`;
-      const program = compile(`${target} {\n  ${reads}\n}`);
+      const program = compile(`${MENU}${target} {\n  ${reads}\n}`);
       expect(reportsOf(program), kind).toEqual([]);
       expect(partsChangedBy(program, without), kind).not.toEqual([]);
     }
