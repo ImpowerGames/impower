@@ -1,0 +1,151 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+export const MAX_CALL_LEVELS = 20;
+
+const LEVEL_STEPS = [0, 2, 4, 8, 16, MAX_CALL_LEVELS];
+
+const CALL = /\\(?:g<([A-Za-z_][A-Za-z0-9_]*)>|[^])/g;
+
+const DEFINITION = /\(\?<([A-Za-z_][A-Za-z0-9_]*)>/y;
+
+const NEVER = "(?:(?!))";
+
+export const callsItself = (pattern: string): boolean => pattern.includes("\\g<");
+
+const endOfClass = (source: string, from: number): number => {
+  for (let i = from + 1; i < source.length; i++) {
+    if (source[i] === "\\") i++;
+    else if (source[i] === "]") return i + 1;
+  }
+  return source.length;
+};
+
+const endOfGroup = (source: string, from: number): number => {
+  let depth = 0;
+  for (let i = from; i < source.length; i++) {
+    const c = source[i];
+    if (c === "\\") i++;
+    else if (c === "[") i = endOfClass(source, i) - 1;
+    else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i + 1;
+  }
+  return source.length;
+};
+
+const splitDefinitions = (pattern: string) => {
+  const bodies = new Map<string, string>();
+  let rest = "";
+  let from = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "\\") i++;
+    else if (c === "[") i = endOfClass(pattern, i) - 1;
+    if (c !== "(") continue;
+    DEFINITION.lastIndex = i;
+    const name = DEFINITION.exec(pattern)?.[1];
+    if (name === undefined) continue;
+    const end = endOfGroup(pattern, i);
+    if (!pattern.startsWith("{0}", end)) continue;
+    bodies.set(name, pattern.slice(DEFINITION.lastIndex, end - 1));
+    rest += pattern.slice(from, i);
+    from = end + 3;
+    i = from - 1;
+  }
+  return { bodies, rest: rest + pattern.slice(from) };
+};
+
+export const writeOutCalls = (pattern: string, levels = MAX_CALL_LEVELS): string => {
+  if (!callsItself(pattern)) return pattern;
+  const { bodies, rest } = splitDefinitions(pattern);
+  const written = new Map<string, string>();
+  const write = (text: string, left: number): string =>
+    text.replace(CALL, (whole, name: string | undefined) => {
+      const body = name === undefined ? undefined : bodies.get(name);
+      if (body === undefined) return whole;
+      if (left === 0) return NEVER;
+      const key = `${name}/${left}`;
+      let group = written.get(key);
+      if (group === undefined) {
+        group = `(?:${write(body, left - 1)})`;
+        written.set(key, group);
+      }
+      return group;
+    });
+  return write(rest, levels);
+};
+
+const firstAtoms = (source: string): string[] | undefined => {
+  const atoms: string[] = [];
+  let i = 0;
+  let isOpen = true;
+  while (i < source.length) {
+    const c = source[i]!;
+    if (c === "|") {
+      if (isOpen) return undefined;
+      isOpen = true;
+      i++;
+      continue;
+    }
+    if (c === "(") {
+      const end = endOfGroup(source, i);
+      const isLook = /^\(\?(?:[=!]|<[=!])/.test(source.slice(i, i + 4));
+      if (isOpen && !isLook) {
+        const inner = source.startsWith("(?:", i) ? firstAtoms(source.slice(i + 3, end - 1)) : undefined;
+        if (!inner || /[?*{]/.test(source[end] ?? "")) return undefined;
+        atoms.push(...inner);
+        isOpen = false;
+      }
+      i = end;
+      continue;
+    }
+    const end = c === "[" ? endOfClass(source, i) : c === "\\" ? i + 2 : i + 1;
+    if (isOpen) {
+      if (/[\^$.]/.test(c) || (c === "\\" && /[A-Za-z0-9]/.test(source[i + 1] ?? "")) || /[?*{]/.test(source[end] ?? "")) {
+        return undefined;
+      }
+      atoms.push(source.slice(i, end));
+      isOpen = false;
+    }
+    i = end;
+  }
+  return isOpen ? undefined : atoms;
+};
+
+interface Openers {
+  regexp: RegExp;
+  text: string;
+  count: number;
+}
+
+const openersBySource = new Map<string, Openers>();
+
+export const readOpeners = (pattern: string): Openers | undefined => {
+  const atoms: string[] = [];
+  for (const body of splitDefinitions(pattern).bodies.values()) {
+    const first = firstAtoms(body);
+    if (!first) return undefined;
+    atoms.push(...first);
+  }
+  const source = [...new Set(atoms)].sort().join("|");
+  let openers = openersBySource.get(source);
+  if (!openers) {
+    openers = { regexp: new RegExp(source, "gu"), text: "", count: 0 };
+    openersBySource.set(source, openers);
+  }
+  return openers;
+};
+
+export const levelsFor = (openers: Openers | undefined, text: string): number => {
+  if (!openers) return MAX_CALL_LEVELS;
+  if (openers.text !== text) {
+    const { regexp } = openers;
+    let count = 0;
+    regexp.lastIndex = 0;
+    while (count < MAX_CALL_LEVELS && regexp.test(text)) count++;
+    openers.text = text;
+    openers.count = count;
+  }
+  return LEVEL_STEPS.find((step) => step >= openers.count)!;
+};

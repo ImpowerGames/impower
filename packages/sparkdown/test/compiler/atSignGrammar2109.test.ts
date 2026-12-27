@@ -3,14 +3,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { GRAMMAR_SOURCE_PATHS } from "./grammarSource";
 import { formatTokens, tokenize } from "./vscodeGrammarSnapshot";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
 const NAMES_DIR = join(HERE, "__snapshots__", "grammar", "names");
-const YAML_SOURCES = ["sparkdown.language-grammar.yaml", "sparkdown-luau.language-grammar.yaml"].map((file) =>
-  join(ROOT, "definitions", "yaml", file),
-);
 const GENERATED = ["packages/sparkdown/language", "vscode-sparkdown/language"].flatMap((dir) =>
   ["sparkdown.language-grammar.json", "sparkdown-luau.language-grammar.json"].map((file) => join(ROOT, dir, file)),
 );
@@ -36,14 +34,14 @@ const shape = (dump: string) => dump.replace(/: ".*$/gm, "");
 
 describe("an @ joins a name in both grammar engines (#2109)", () => {
   it("leaves no word boundary in a grammar source but the name-end of LUAU_NAME_BEHIND", () => {
-    const found = YAML_SOURCES.map((path) => {
+    const found = GRAMMAR_SOURCE_PATHS.map((path) => {
       const code = readFileSync(path, "utf8")
         .split("\n")
         .filter((line) => !line.trimStart().startsWith("#"))
         .join("\n");
       return boundaries(code, NAME_BEHIND_SOURCE);
     });
-    expect(found).toEqual([0, 0]);
+    expect(found).toEqual(GRAMMAR_SOURCE_PATHS.map(() => 0));
   });
 
   it("generates no word boundary in a rule but the name-end of LUAU_NAME_BEHIND", () => {

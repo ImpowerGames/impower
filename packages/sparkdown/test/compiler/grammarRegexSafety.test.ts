@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import onig from "vscode-oniguruma";
 import { describe, expect, test, vi } from "vitest";
+import { RegExpMatcher } from "@impower/textmate-grammar-tree/src/grammar/classes/RegExpMatcher";
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { parseSource } from "./grammarSnapshot";
 import { measureGrowth } from "./timingGrowth";
@@ -150,20 +151,12 @@ describe("grammar regex safety (#280)", () => {
     ];
     const slow: string[] = [];
     for (const { where, source } of collectPatterns()) {
-      let re: RegExp;
-      try {
-        re = new RegExp(source, "muy");
-      } catch {
-        continue;
-      }
-      for (let warm = 0; warm < 2; warm++) {
-        re.lastIndex = 0;
-        re.exec("warm");
-      }
+      const matcher = new RegExpMatcher(source);
+      if (where.endsWith(".end")) matcher.backReferences = new Array(10).fill(" ");
+      for (let warm = 0; warm < 2; warm++) matcher.test("warm", 0);
       for (const line of adversarials) {
-        re.lastIndex = 0;
         const t0 = performance.now();
-        re.exec(line);
+        matcher.test(line, 0);
         if (performance.now() - t0 > 100) {
           slow.push(`${where} on ${JSON.stringify(line.slice(0, 20))}...`);
           break;

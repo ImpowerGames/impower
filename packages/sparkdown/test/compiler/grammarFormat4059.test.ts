@@ -1,0 +1,646 @@
+import { describe, expect, test } from "vitest";
+import YAML from "yaml";
+import { buildGrammarTopics } from "../../../../definitions/src/grammarFormat";
+import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
+import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
+
+interface OldFile {
+  variables?: Record<string, string | string[]>;
+  repository?: Record<string, Record<string, any>>;
+}
+
+const NAME_EDGES = {
+  STORY_NAME_START: "(?<![a-z])",
+  STORY_NAME_END: "(?![a-z])",
+  LUAU_NAME_START: "(?<![a-z_])",
+  LUAU_NAME_END: "(?![a-z_])",
+};
+
+const OLD_FILE = "old.yaml";
+
+const buildFiles = (files: Record<string, string>, old: OldFile = {}, luauLists: string[] = []) => {
+  const variables: Record<string, string | string[]> = { ...NAME_EDGES, ...old.variables };
+  const repository = structuredClone(old.repository ?? {});
+  const topics = Object.entries(files).map(([file, text]) => ({ file, source: YAML.parse(text) }));
+  const built = buildGrammarTopics(topics, {
+    variables,
+    repository,
+    luauLists: new Set(luauLists),
+    fileOf: () => OLD_FILE,
+  });
+  const grammar: any = {
+    scopeName: "text.t",
+    patterns: [{ include: "#Root" }],
+    variables: { ...variables, ...built.variables },
+    repository: { ...repository, ...built.repository },
+  };
+  return updateGrammarVariables(grammar, {
+    luauLists: new Set([...luauLists, ...built.luauLists]),
+    calledGroups: built.calledGroups,
+  }) as any;
+};
+
+const build = (text: string, old: OldFile = {}, luauLists: string[] = []) => buildFiles({ "a.yaml": text }, old, luauLists);
+
+const rulesOf = (text: string, old?: OldFile) => build(text, old).repository;
+
+const includes = (...names: string[]) => ({ patterns: names.map((name) => ({ include: `#${name}` })) });
+
+const readBoth = async (grammar: any, text: string) => {
+  const ours = treeScopes(grammar, text);
+  expect(ours).toEqual(await vscodeScopes(grammar, text));
+  return ours.map((scopes) => scopes.replace(/^text\.t ?/, ""));
+};
+
+describe("the build turns each spelling of the short format into a plain rule (I-4059)", () => {
+  test("`{{#Rule}}` captures the rule's own `match` and lets the rule read it", async () => {
+    const grammar = build(String.raw`
+repository:
+  Root:
+    match: '{{#Word}}={{#Number}}?'
+  Word: { name: w, match: '[a-z]+' }
+  Number: { name: n, match: '\d+' }
+`);
+    expect(grammar.repository.Root).toEqual({
+      match: String.raw`([a-z]+)=(\d+)?`,
+      captures: { 1: includes("Word"), 2: includes("Number") },
+    });
+    expect(await readBoth(grammar, "ab=12")).toEqual(["w", "w", "", "n", "n"]);
+  });
+
+  test("the groups of an inserted pattern capture only where that pattern refers back to them", async () => {
+    const grammar = build(String.raw`
+repository:
+  Root:
+    match: '{{#Quoted}}{{#Pair}}(?<#Tail>;)'
+  Quoted:
+    name: q
+    match: (?<quote>["'])[a-z]*\k<quote>
+  Pair: { name: p, match: '(?<#Tail>[(])(?<#Tail>[)])' }
+  Tail: { name: t, match: . }
+`);
+    expect(grammar.repository.Root).toEqual({
+      match: String.raw`((["'])[a-z]*\2)((?:[(])(?:[)]))(;)`,
+      captures: { 1: includes("Quoted"), 3: includes("Pair"), 4: includes("Tail") },
+    });
+    expect(await readBoth(grammar, `"ab"();`)).toEqual(["q", "q", "q", "q", "p t", "p t", "t"]);
+  });
+
+  test("`(?<#Rule>…)` and `(?<#RuleA|#RuleB>…)` capture and include the rules in order", async () => {
+    const grammar = build(String.raw`
+repository:
+  Root:
+    match: (?<#Number>\d)(?<#Number|#Word>.+)
+  Word: { name: w, match: '[a-z]+' }
+  Number: { name: n, match: '\d+' }
+`);
+    expect(grammar.repository.Root).toEqual({
+      match: String.raw`(\d)(.+)`,
+      captures: { 1: includes("Number"), 2: includes("Number", "Word") },
+    });
+    expect(await readBoth(grammar, "1a2")).toEqual(["n", "w", "n"]);
+  });
+
+  test("`!` after a rule's name keeps its node when the text is empty", () => {
+    const { Root } = rulesOf(`
+repository:
+  Root:
+    match: '{{#Space!}}(?<#Word|#Space!>[a-z]*);'
+  Word: { name: w, match: '[a-z]+' }
+  Space: { name: s, match: '[ ]*' }
+`);
+    expect(Root.captures).toEqual({
+      1: { emit: true, ...includes("Space") },
+      2: { emit: true, ...includes("Word", "Space") },
+    });
+  });
+
+  test("a rule with only `tag` and `name` goes into the capture itself", async () => {
+    const grammar = build(`
+repository:
+  Root:
+    match: (?<#Mark!>-)(?<#Word|#Rest>.+)
+  Mark: { tag: keyword, name: m }
+  Rest: { name: r }
+  Word: { name: w, match: '[a-z]+' }
+`);
+    expect(grammar.repository.Root.captures).toEqual({
+      1: { tag: "keyword", name: "m", emit: true },
+      2: includes("Word", "Rest"),
+    });
+    expect(grammar.repository.Mark).toBeUndefined();
+    expect(await readBoth(grammar, "-ab1")).toEqual(["m", "w", "w", "r"]);
+  });
+
+  test("a label becomes the number of its group, in the pattern and in `end`", async () => {
+    const grammar = build(String.raw`
+repository:
+  Root:
+    name: b
+    begin: (?<#Mark>\[)(?<level#Mark>=*)\[
+    end: \]\k<level>\]
+  Mark: { name: m, match: . }
+`);
+    expect(grammar.repository.Root).toMatchObject({ begin: String.raw`(\[)(=*)\[`, end: String.raw`\]\2\]` });
+    expect(await readBoth(grammar, "[=[a]]b]=]c")).toEqual(["b m", "b m", "b", "b", "b", "b", "b", "b", "b", "b", ""]);
+  });
+
+  test("a label inside `end` refers to a group of `end`, which TextMate fills from no other pattern", async () => {
+    const grammar = build(String.raw`
+variables:
+  COMMENT: --\[(?<level>=*)\[[^\]]*\]\k<level>\]
+repository:
+  Root:
+    name: b
+    begin: <{{COMMENT}}
+    end: '>{{COMMENT}}'
+`);
+    expect(grammar.repository.Root).toMatchObject({
+      begin: String.raw`<--\[(=*)\[[^\]]*\]\1\]`,
+      end: String.raw`>--\[(?<level>=*)\[[^\]]*\]\k<level>\]`,
+    });
+    expect((await readBoth(grammar, "<--[[a]]x>--[=[b]=]c")).at(-1)).toBe("");
+  });
+
+  test("`(…)` groups without capturing, and a variable counts as one unit", () => {
+    const { Root } = rulesOf(`
+variables:
+  PAIR: ab
+  ONE: '[ab]'
+repository:
+  Root:
+    match: ({{PAIR}}c)?{{PAIR}}*{{ONE}}*d
+`);
+    expect(Root.match).toBe("(?:abc)?(?:ab)*[ab]*d");
+  });
+
+  test("a list is a group of alternatives in a field and in a variable", () => {
+    const { Root } = rulesOf(`
+variables:
+  PART:
+    - a
+    - (b)
+repository:
+  Root:
+    begin: x{{PART}}+
+    end:
+      - y
+      - '{{PART}}'
+`);
+    expect(Root).toMatchObject({ begin: "x(?:a|(?:b))+", end: "(?:y|(?:a|(?:b)))" });
+  });
+
+  test("`end` is the closer and each `stopBefore` a place to stop in front of", async () => {
+    const grammar = build(String.raw`
+repository:
+  Root:
+    name: r
+    begin: '[(]'
+    end: '(?<#Mark>[)])'
+    stopBefore:
+      - ;
+      - $
+  Mark: { name: m, match: . }
+`);
+    expect(grammar.repository.Root).toEqual({
+      name: "r",
+      begin: "[(]",
+      end: "(?:([)])|(?=;)|(?=$))",
+      endCaptures: { 1: includes("Mark") },
+    });
+    expect(await readBoth(grammar, "(a)b(c;d(e")).toEqual(["r", "r", "r m", "", "r", "r", "", "", "r", "r"]);
+    expect(rulesOf("repository: { Root: { begin: a, stopBefore: b } }").Root.end).toBe("(?=b)");
+  });
+
+  test("a rule with only `patterns` lists bare names", () => {
+    expect(
+      rulesOf("repository: { Root: { patterns: [A, B] }, A: { match: a }, B: { match: b } }").Root,
+    ).toEqual(includes("A", "B"));
+  });
+
+  test("a `words:` list takes the edges of its name and stays a list in the JSON", () => {
+    const grammar = build(`
+variables:
+  VERBS: { words: [show, hide] }
+  LUAU_VERBS: { words: [do] }
+repository:
+  Root: { match: '{{VERBS}}{{LUAU_VERBS}}' }
+`);
+    expect(grammar.repository.Root.match).toBe(
+      "(?<![a-z])(?:show|hide)(?![a-z])(?<![a-z_])(?:do)(?![a-z_])",
+    );
+    expect(grammar.variables).toMatchObject({ VERBS: ["show", "hide"], LUAU_VERBS: ["do"] });
+  });
+
+  test("in a look-behind a `words:` list is bare words", () => {
+    const { Root, OldRoot } = rulesOf(
+      `
+variables:
+  VERBS: { words: [show, hide] }
+  AFTER_VERB: (?<={{VERBS}} )
+repository:
+  Root: { match: '{{AFTER_VERB}}x' }
+`,
+      { repository: { OldRoot: { match: "{{AFTER_VERB}}y" } } },
+    );
+    expect(Root.match).toBe("(?<=(?:show|hide) )x");
+    expect(OldRoot.match).toBe("(?<=(?:show|hide) )y");
+  });
+
+  test("a variable in a character class is its characters", () => {
+    const { Root } = rulesOf(String.raw`
+variables:
+  LETTER: \p{L}_
+  LETTERS: '{{LETTER}}-'
+repository:
+  Root: { match: '[^{{LETTERS}}][{{LETTER}}]' }
+`);
+    expect(Root.match).toBe(String.raw`[^\p{L}_-][\p{L}_]`);
+  });
+});
+
+describe("a variable that includes itself becomes one group that calls itself (I-4059)", () => {
+  const NESTED = `
+variables:
+  PARENS: '[(]{{PIECE}}*[)]'
+  PIECE:
+    - '[^()]'
+    - '{{PARENS}}'
+repository:
+  Root: { name: r, match: 'x{{PARENS}}(?=y{{PARENS}})' }
+  Other: { match: '{{PIECE}}z' }
+`;
+
+  test("the group stands once, at the pattern's end, and each use calls it", async () => {
+    const grammar = build(NESTED);
+    expect(grammar.repository.Root.match).toBe(
+      String.raw`x\g<PARENS>(?=y\g<PARENS>)(?<PARENS>[(](?:[^()]|\g<PARENS>)*[)]){0}`,
+    );
+    expect(grammar.repository.Other.match).toBe(
+      String.raw`(?:[^()]|\g<PARENS>)z(?<PARENS>[(](?:[^()]|\g<PARENS>)*[)]){0}`,
+    );
+    expect(await readBoth(grammar, "x(a(b))y(())")).toEqual([..."rrrrrrr", "", "", "", "", ""]);
+  });
+
+  test("two variables that include each other reach 20 levels in both engines, and neither reads 21", async () => {
+    const grammar = build(NESTED);
+    const nested = (levels: number) => `${"(".repeat(levels)}a${")".repeat(levels)}`;
+    for (const [levels, reads] of [[19, true], [20, true], [21, false], [22, false]] as const) {
+      const text = `x${nested(levels)}y()`;
+      expect((await readBoth(grammar, text))[0], `${levels} levels`).toBe(reads ? "r" : "");
+    }
+  });
+
+  test("an old rule and an old variable that use it get the group too", async () => {
+    const grammar = build(NESTED, {
+      variables: { OLD: "(?:o{{PARENS}})" },
+      repository: { Old: { match: "{{OLD}}+({{PIECE}})" } },
+    });
+    expect(grammar.repository.Old.match).toBe(
+      String.raw`(?:o\g<PARENS>)+((?:[^()]|\g<PARENS>))(?<PARENS>[(](?:[^()]|\g<PARENS>)*[)]){0}`,
+    );
+  });
+});
+
+describe("the old files and the topic files use each other's rules and variables (I-4059)", () => {
+  test("an old rule uses a new variable, and a new rule an old variable and an old rule", async () => {
+    const grammar = build(
+      `
+variables:
+  NEW:
+    - a
+    - b
+repository:
+  Root: { patterns: [NewRule, OldRule] }
+  NewRule: { name: n, match: '{{OLD}}+{{#OldMark}}{{OLD_WORDS}}' }
+`,
+      {
+        variables: { OLD: "(?:c|d)", OLD_WORDS: ["go"] },
+        repository: {
+          OldRule: { name: "o", match: "{{NEW}}+", captures: {} },
+          OldMark: { name: "m", match: "([!])" },
+        },
+      },
+    );
+    expect(grammar.repository.OldRule.match).toBe("(?:a|b)+");
+    expect(grammar.repository.NewRule).toEqual({
+      name: "n",
+      match: "(?:c|d)+((?:[!]))(?<![a-z])(?:go)(?![a-z])",
+      captures: { 1: includes("OldMark") },
+    });
+    expect(await readBoth(grammar, "abcd!go")).toEqual(["o", "o", "n", "n", "n m", "n", "n"]);
+  });
+
+  test("an old rule using a variable that moved builds to the text it had", () => {
+    const old = {
+      variables: { USES: "(?:x{{MOVED}}*{{MOVED_LIST}})" },
+      repository: { Old: { begin: "({{MOVED}})[{{MOVED_CHARACTERS}}]", end: "{{USES}}|(?={{MOVED_LIST}})" } },
+    };
+    const before = updateGrammarVariables({
+      variables: { ...NAME_EDGES, ...old.variables, MOVED: "(?:ab)", MOVED_LIST: "(?:a|b)", MOVED_CHARACTERS: "ab-" },
+      repository: structuredClone(old.repository),
+    } as any).repository;
+    const after = rulesOf(
+      `
+variables:
+  MOVED: ab
+  MOVED_LIST: [a, b]
+  MOVED_CHARACTERS: ab-
+repository:
+  Root: { patterns: [Old] }
+`,
+      old,
+    );
+    expect(after.Old).toEqual(before["Old"]);
+  });
+});
+
+const SPANS = `
+variables:
+  END: ';'
+  SPACE_AND_END: ' {{END}}'
+repository:
+  Root: { patterns: [Marks] }
+  Marks: { patterns: [Bold, Quote] }
+  Bold:
+    name: b
+    begin: '[*]'
+    patterns: [Quote, Text]
+    end: '[*]'
+    stopBefore: '{{END}}'
+  Quote: { name: q, match: '(?<#Text>"[^"]*")' }
+  Text: { name: t, match: '[a-z]+' }
+  OtherText: { name: o, match: '[a-z]+' }
+`;
+
+describe("a set under `variants:` copies rules that include each other (I-4059)", () => {
+  test("the copies of an umbrella include each other, read `with` variables and take `replace`", () => {
+    const rules = rulesOf(`${SPANS}
+variants:
+  Story:
+    of: ...Marks
+    node: $original
+    with:
+      END: '{{SPACE_AND_END}}'
+    replace:
+      Text: OtherText
+`);
+    expect(rules.StoryMarks).toMatchObject(includes("StoryBold", "StoryQuote"));
+    expect(rules.StoryBold).toEqual({ ...rules.Bold, ...includes("StoryQuote", "OtherText"), end: "(?:[*]|(?= ;))", node: "Bold" });
+    expect(rules.StoryQuote).toEqual({ ...rules.Quote, captures: { 1: includes("OtherText") }, node: "Quote" });
+  });
+
+  test("`from` gives the copies' names, and `Prefix*` copies the copies of another set", () => {
+    const rules = rulesOf(`${SPANS}
+variants:
+  Choice:
+    from: Story
+    of: Story*
+    replace:
+      OtherText: ~
+      StoryBold:
+        name: ~
+        begin: '\\G{{$original}}'
+        patterns: [StoryQuote, Bold]
+  Story:
+    of: [Bold, Quote]
+    replace: { Text: OtherText }
+`);
+    expect(rules.ChoiceBold).toEqual({ begin: "\\G[*]", ...includes("ChoiceQuote", "Bold"), end: "(?:[*]|(?=;))" });
+    expect(rules.ChoiceQuote).toEqual({ name: "q", match: '(?:"[^"]*")' });
+  });
+
+  test("a rule field of the set applies to every copy it fits, `{{$original}}` being the original's", () => {
+    const rules = rulesOf(`${SPANS}
+  Plain: { begin: p, end: q }
+variants:
+  Line:
+    of: [Marks, Bold, Plain, Quote]
+    stopBefore:
+      - '{{$original}}'
+      - $
+    replace:
+      Bold: { replace: { Text: OtherText } }
+      Plain: { stopBefore: '{{$original}}' }
+`);
+    expect(rules.LineBold).toMatchObject({ end: "(?:[*]|(?=;)|(?=$))", ...includes("LineQuote", "OtherText") });
+    expect(rules.LinePlain).toEqual({ begin: "p", end: "q" });
+    expect(rules.LineQuote).toEqual(rules.Quote);
+    expect(rules.LineMarks).toEqual(includes("LineBold", "LineQuote"));
+  });
+
+  test.each([
+    ["a rule nothing declares", "{ of: [Missing] }", "copies `Missing`, which no grammar file declares as a rule"],
+    ["an old rule", "{ of: [Old] }", "copies `Old`, which is still in the old format; move that rule to a topic file first"],
+    ["no `of`", "{ from: B }", "needs `of`, the names of the rules to copy"],
+    ["a name outside `from`", "{ from: Bo, of: [Quote] }", "copies `Quote`, which does not start with `Bo`"],
+    ["a rule that is no umbrella", "{ of: [...Bold] }", "spreads `...Bold`, but `Bold` is no group; write `Bold`"],
+    ["a variable nothing declares", "{ of: [Bold], with: { NONE: a } }", "(`with`) `NONE` is no variable of any grammar file"],
+    ["a replacement nothing includes", "{ of: [Bold], replace: { Marks: ~ } }", "names `Marks`, which none of its copies includes; remove it"],
+    ["a replacement nothing declares", "{ of: [Bold], replace: { Text: Missing } }", "puts `Missing` in place of a rule, which no grammar file declares"],
+    ["a field that fits no copy", "{ of: [Quote], stopBefore: a }", "has `stopBefore`, which fits none of its copies"],
+    ["a copy whose name is taken", "{ from: Bold, of: [Bold], replace: { Text: ~ } }", "makes the copy `Copy`, a name a.yaml declares too; rename one of the two"],
+  ])("the build refuses a set with %s", (_, set, message) => {
+    const text = `${SPANS}  Copy: { match: a }\nvariants:\n  ${message.includes("the copy") ? "Copy" : "Set"}: ${set}\n`;
+    expect(() => build(text, { repository: { Old: { match: "a" } } })).toThrow(message);
+  });
+});
+
+const refusals: [what: string, yaml: string, message: string][] = [
+  [
+    "`captures`",
+    "repository: { Root: { match: a, captures: {} } }",
+    "a.yaml: rule `Root` has `captures`, which the new format does not use; write `{{#Rule}}` or `(?<#Rule>…)` in the pattern",
+  ],
+  [
+    "`beginCaptures`",
+    "repository: { Root: { begin: a, end: b, beginCaptures: {} } }",
+    "a.yaml: rule `Root` has `beginCaptures`, which the new format does not use; write `{{#Rule}}` or `(?<#Rule>…)` in `begin`",
+  ],
+  [
+    "`endCaptures`",
+    "repository: { Root: { begin: a, end: b, endCaptures: {} } }",
+    "a.yaml: rule `Root` has `endCaptures`, which the new format does not use; write `{{#Rule}}` or `(?<#Rule>…)` in `end`",
+  ],
+  [
+    "an `include`",
+    'repository: { Root: { patterns: [{ include: "#Rule" }] } }',
+    'a.yaml: rule `Root` (`patterns`) has `include: "#Rule"`; write the bare name, `Rule`',
+  ],
+  [
+    "a `#` in a list of rules",
+    'repository: { Root: { patterns: ["#Rule"] } }',
+    "a.yaml: rule `Root` (`patterns`) lists `#Rule`; a name in a list has no `#`, so write `Rule`",
+  ],
+  [
+    "`variantOf`",
+    "repository: { Root: { variantOf: Rule } }",
+    "a.yaml: rule `Root` has `variantOf`, which the new format does not use; make the copy with a set under `variants:`",
+  ],
+  [
+    "`(?:a|b)`",
+    "repository: { Root: { match: (?:a|b) } }",
+    "a.yaml: rule `Root` (`match`) writes alternatives with `|`; write them as a list with `-`, one per line, in the field or in a variable",
+  ],
+  [
+    "`(?:…)`",
+    "variables: { PART: (?:ab)+ }",
+    "a.yaml: variable `PART` writes a group as `(?:…)`; write `(…)`, which does not capture",
+  ],
+  [
+    "`end: closer|(?=next)`",
+    "repository: { Root: { begin: a, end: b|(?=c) } }",
+    "a.yaml: rule `Root` (`end`) holds a place where the rule stops without its closer; keep the closer in `end` and write that place in `stopBefore`, without the look-ahead",
+  ],
+  [
+    "a look-ahead for an `end`",
+    "repository: { Root: { begin: a, end: [b, (?=c)] } }",
+    "a.yaml: rule `Root` (`end`) holds a place where the rule stops without its closer",
+  ],
+  [
+    "`\\1`",
+    String.raw`repository: { Root: { match: '(a)\1' } }`,
+    "a.yaml: rule `Root` (`match`) refers back with `\\1`; label the group, `(?<label>…)`, and write `\\k<label>`",
+  ],
+  [
+    "a rule nothing declares",
+    "repository: { Root: { patterns: [Missing], begin: a, end: b } }",
+    "a.yaml: rule `Root` (`patterns`) names the rule `Missing`, which no grammar file declares",
+  ],
+  [
+    "a rule nothing declares in a pattern",
+    "repository: { Root: { match: (?<#Missing>a) } }",
+    "a.yaml: rule `Root` (`match`) names the rule `Missing`, which no grammar file declares",
+  ],
+  [
+    "a variable nothing declares",
+    "repository: { Root: { match: '{{MISSING}}' } }",
+    "a.yaml: rule `Root` (`match`) uses `{{MISSING}}`, which no grammar file declares as a variable",
+  ],
+  [
+    "a rule's name without `#`",
+    "repository: { Root: { match: '{{Word}}' }, Word: { match: a } }",
+    "a.yaml: rule `Root` (`match`) uses `{{Word}}`, but `Word` is a rule; write `{{#Word}}`",
+  ],
+  [
+    "a missing label",
+    String.raw`repository: { Root: { match: '(a)\k<mark>' } }`,
+    "a.yaml: rule `Root` (`match`) refers back to `mark`, which no group before it is labelled; write `(?<mark>…)` around the text to match again",
+  ],
+  [
+    "a missing label in `end`",
+    String.raw`repository: { Root: { begin: a, end: '\k<mark>' } }`,
+    "a.yaml: rule `Root` (`end`) refers back to `mark`, which no group of `begin` and none before it here is labelled",
+  ],
+  [
+    "a label nothing uses",
+    "repository: { Root: { begin: (?<mark>a), end: b } }",
+    "a.yaml: rule `Root` has a label nothing refers back to (`mark`); remove the label, or write `\\k<mark>` where the same text comes again",
+  ],
+  [
+    "`stopBefore` without `begin`",
+    "repository: { Root: { match: a, stopBefore: b } }",
+    "a.yaml: rule `Root` has `stopBefore` without `begin`; only a rule that begins can stop, so add the `begin` or remove it",
+  ],
+  [
+    "`begin` with no ending",
+    "repository: { Root: { begin: a } }",
+    "a.yaml: rule `Root` has `begin` but no `end` and no `stopBefore`, so it would never close",
+  ],
+  [
+    "a rule that reads a group inside a repeat",
+    "repository: { Root: { match: '({{#Word}},)*' }, Word: { match: a } }",
+    "a.yaml: rule `Root` (`match`) lets `Word` read a group inside a repeat, which keeps only its last round; give the repeated part a rule of its own and let `(?<#Rule>…)` read the whole repeat",
+  ],
+  [
+    "an inserted pattern that ends in a lazy repeat",
+    "repository: { Root: { match: '{{#Word}};' }, Word: { match: a+? } }",
+    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a lazy repeat, so it would match differently here; write the text it reads on the spot, `(?<#Word>…)`",
+  ],
+  [
+    "an inserted pattern that ends in a look-ahead",
+    "repository: { Root: { match: '{{#Word}};' }, Word: { match: a(?=;) } }",
+    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a look-ahead, so it would match differently here; write the text it reads on the spot, `(?<#Word>…)`",
+  ],
+  [
+    "a rule with only `tag` and `name` in a list of rules",
+    "repository: { Root: { patterns: [Mark] }, Mark: { tag: keyword, name: m } }",
+    "a.yaml: rule `Root` (`patterns`) names `Mark` in a list of rules, but `Mark` has no pattern of its own; give it a `match`",
+  ],
+  [
+    "a rule with no `match` to insert",
+    "repository: { Root: { match: '{{#Mark}}' }, Mark: { tag: keyword, name: m } }",
+    "a.yaml: rule `Root` (`match`) inserts `{{#Mark}}`, but `Mark` has no `match` of its own to insert; write the text it reads on the spot, `(?<#Mark>…)`",
+  ],
+  [
+    "a word list holding a pattern",
+    "variables: { VERBS: { words: [show, 'hi.*'] } }",
+    "a.yaml: variable `VERBS` lists `hi.*` under `words:`, which holds whole words only; write `VERBS` as a list of alternatives",
+  ],
+  [
+    "a variable that includes itself first",
+    "variables: { LOOP: ['a', '{{LOOP}}b'] }",
+    "a.yaml: variable `LOOP` uses `{{LOOP}}`, a variable that includes itself before it has matched any text, so it would never end; put the opening character first",
+  ],
+  [
+    "a variable that includes itself every time",
+    "variables: { LOOP: 'a{{LOOP}}b' }",
+    "a.yaml: variable `LOOP` uses `{{LOOP}}`, a variable that includes itself in every way it can match, so it would never end",
+  ],
+  [
+    "a variable that includes itself twice",
+    "variables: { LOOP: 'a{{LOOP}}?{{LOOP}}?b' }",
+    "a.yaml: variable `LOOP` uses `{{LOOP}}`, a variable that includes itself more than once",
+  ],
+  [
+    "an unknown field",
+    "repository: { Root: { match: a, matches: b } }",
+    "a.yaml: rule `Root` has an unknown field `matches`",
+  ],
+  ["an unknown section", "rules: {}", "a.yaml has a section `rules`; a topic file holds only `variables`, `repository`, `variants`"],
+];
+
+describe("the build refuses what the short format does not allow and says what to write (I-4059)", () => {
+  test.each(refusals)("%s", (_, yaml, message) => {
+    expect(() => build(yaml)).toThrow(message);
+  });
+
+  test("a name that two files declare", () => {
+    expect(() =>
+      buildFiles({ "a.yaml": "variables: { PART: a }", "b.yaml": "variables: { PART: a }" }),
+    ).toThrow("b.yaml: variable `PART` is declared in a.yaml too; a name is declared once, so keep one of the two");
+    expect(() => build("repository: { Old: { match: a } }", { repository: { Old: { match: "a" } } })).toThrow(
+      "a.yaml: rule `Old` is declared in old.yaml too; a name is declared once, so keep one of the two",
+    );
+  });
+
+  test("an old variable that holds a capturing group, reached through another old variable or not", () => {
+    const variables = { _HELD_: "([a-z])", REACHES: "(?:{{_HELD_}}x)" };
+    for (const name of ["_HELD_", "REACHES"]) {
+      expect(() => build(`repository: { Root: { match: 'a{{${name}}}' } }`, { variables })).toThrow(
+        `a.yaml: rule \`Root\` (\`match\`) uses \`{{${name}}}\`, a variable of the old format that holds a numbered group or refers back to one; declare your own variable under another name, with a label or a rule's name in place of the number`,
+      );
+    }
+  });
+
+  test("an old rule that uses a variable holding a label or a rule's name", () => {
+    expect(() =>
+      build("variables: { PART: (?<#Word>a) }\nrepository: { Word: { match: a } }", {
+        repository: { Old: { match: "{{PART}}" } },
+      }),
+    ).toThrow(
+      "old.yaml: rule `Old` uses `{{PART}}`, a variable of the new format that holds a label or lets a rule read text, which an old rule cannot use; keep the old variable under its old name until this has moved",
+    );
+  });
+
+  test("every problem is reported at once", () => {
+    expect(() => build("repository: { A: { match: a|b }, B: { match: '(?:a)' } }")).toThrow(
+      /2 problem\(s\) in the topic files:\n {2}- a\.yaml: rule `A` .*\n {2}- a\.yaml: rule `B` /,
+    );
+  });
+
+  test("an inserted pattern whose look-ahead holds at the end of the text is inserted", () => {
+    const { Root } = rulesOf("repository: { Root: { match: '{{#Mark}}' }, Mark: { match: ['#(?=$)'] } }");
+    expect(Root.match).toBe("((?:#(?=$)))");
+  });
+});
