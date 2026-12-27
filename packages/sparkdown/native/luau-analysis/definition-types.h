@@ -27,6 +27,16 @@ struct UndeclaredProperty {
     bool written;
 };
 
+struct FieldOwner {
+    std::string name;
+    std::vector<std::string> path;
+};
+
+struct MissedField {
+    std::string key;
+    std::vector<FieldOwner> owners;
+};
+
 struct ShapeLevel {
     std::string type;
     std::map<std::string, std::string> leaves;
@@ -35,6 +45,7 @@ struct ShapeLevel {
     std::unique_ptr<ShapeLevel> made;
     bool keyed = false;
     bool open = false;
+    bool store = false;
     std::string openType;
 };
 
@@ -68,6 +79,7 @@ public:
         Luau::AstNameTable& names, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
     std::vector<UndeclaredProperty> undeclaredIn(const Luau::Module& module, const Luau::SourceModule& source) const;
     void dropPropertyErrors(Luau::Module& module, const Luau::SourceModule& source) const;
+    std::map<const Luau::TypeError*, MissedField> missedFields(const Luau::Module& module, const Luau::SourceModule& source, const UnitExports* environment) const;
     static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared);
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
