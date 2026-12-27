@@ -140,6 +140,20 @@ describe("where the function cannot be known, nothing is said", () => {
   });
 });
 
+describe("a table given where a value of the kind is wanted", () => {
+  const given = (table: string) => GREETER + inScene(`& local h: hero = ${table}`, "{h.greet}");
+  const FITTING = "{ greet = function(self, who: string): string return who end }";
+  test("needs the function that a header types", async () => {
+    expect(await reports(STRICT + given("{}"))).toEqual([expect.stringContaining("missing field 'greet'")]);
+    expect(await reports(STRICT + given("{ greet = 5 }"))).toEqual([wrong("5", "(any, string) -> string", "number")]);
+    expect(await reports(STRICT + given(FITTING))).toEqual([]);
+    expect(await reports(given("{}"))).toEqual([]);
+  });
+  test("does not need one without types in its header", async () => {
+    expect(await reports(STRICT + kind("greet(who)", "end") + inScene("& local h: hero = {}", "{h.greet}"))).toEqual([]);
+  });
+});
+
 describe("definitions of a kind in two files", () => {
   const other = (type: string, header: string) => lines(`type Id = ${type}`, "define hero.zed {", `  ${header}`, "  end", "}");
   test("agree where their headers name only Luau's own types", async () => {
