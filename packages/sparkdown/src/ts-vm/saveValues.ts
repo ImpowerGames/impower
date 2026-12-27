@@ -185,7 +185,7 @@ export const applySaveValueChanges = (
     const maps = local ? liveMaps(story) : [];
     const scopes = local ? maps[local.frame] : undefined;
     const slot = local && scopes ? localSlotOf(maps, scopes, local.name) : undefined;
-    slot?.scope.set(slot.name, valueOfLiteral(literal, story.context));
+    slot?.scope.set(slot.name, valueOfLiteral(literal, story.context, story));
   }
 };
 
@@ -221,7 +221,7 @@ export const savedFrameValues = (
     const scopes = local ? maps[local.frame] : undefined;
     const slot = local && scopes ? localSlotOf(maps, scopes, local.name) : undefined;
     if (slot) {
-      slot.scope.set(slot.name, valueOfLiteral(value, story.context));
+      slot.scope.set(slot.name, valueOfLiteral(value, story.context, story));
     }
   }
   return frames.map(({ flow }, i): SavedFrame => {

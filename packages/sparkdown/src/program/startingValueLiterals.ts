@@ -254,6 +254,25 @@ export const literalTableFields = (table: LiteralTable): Map<string, LiteralTabl
   return fields;
 };
 
+export interface NamedDefine {
+  readonly type: string;
+  readonly name: string;
+  readonly changes: readonly LiteralEntry[];
+}
+
+export const definedNameOf = (literal: Literal): NamedDefine | null => {
+  if (!isLiteralTable(literal)) {
+    return null;
+  }
+  const textOf = (field: string) => literal.entries.find((entry) => "key" in entry && entry.key === field)?.value;
+  const [type, name] = [textOf("$type"), textOf("$name")];
+  if (typeof type !== "string" || typeof name !== "string") {
+    return null;
+  }
+  const changes = literal.entries.filter((entry) => !("key" in entry && (entry.key === "$type" || entry.key === "$name")));
+  return { type, name, changes };
+};
+
 export const storeFieldsOf = (
   table: LiteralTable,
 ): { key: FieldKey; value: Exclude<Literal, null> }[] =>

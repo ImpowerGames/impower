@@ -300,7 +300,8 @@ try {
     started.push({ stop, pid: resumed.pid });
     assert.equal(resumed.started, true);
     const after = run.readRecord(w.f.file).tickets[371].owner;
-    assert.notEqual(after.handle.pid, owner.handle.pid, "the resumed process is the writer's handle");
+    assert.equal(after.handle.pid, resumed.pid, "the resumed process is the writer's handle");
+    assert.notEqual(after.handle.launchDir, owner.handle.launchDir, "the resume replaces the ended process's handle");
     assert.equal(after.launchId, owner.launchId, "the assignment stays the same");
     assert.equal(after.sessionId, WRITER_SESSION, "the record holds the CLI session after resume");
     const shown = entryOf(planOf(w.f, w.snap, { preflights: w.pre }), 371).owner;
