@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { closeMatchesOf } from "../../src/compiler/diagnostics/messageFormatting";
+import { UNRESOLVED_PATH_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { DEADLINE, disposeAnalyses, newAnalysis } from "../analysis-backend/analysisSession";
 import { asScript, guideChapters, guideExamples } from "../compiler/guideExamples";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
@@ -33,6 +34,11 @@ const DEFINITIONS = lines(
 );
 
 afterAll(disposeAnalyses);
+
+const missingPaths = async (text: string) => {
+  const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
+  return (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code === UNRESOLVED_PATH_CODE).map(({ message }) => (typeof message === "string" ? message : message.value));
+};
 
 const found = (...body: string[]) => check(DEFINITIONS + inFunction(...body));
 
@@ -99,7 +105,7 @@ describe("a property no definition declares", { timeout: LIMIT }, () => {
     );
   });
 
-  test("is reported in a definition's values and methods", async () => {
+  test("is reported in a definition's methods, and in its values as a path that names nothing", async () => {
     const definitions = lines(
       "define animation.other {",
       "  target = layer.self.zzqx",
@@ -111,15 +117,17 @@ describe("a property no definition declares", { timeout: LIMIT }, () => {
       "  end",
       "}",
     );
-    expect(await check(DEFINITIONS + definitions)).toEqual([
-      missing("zzqx", "self"),
-      missing("durration", "glide", "`duration`"),
-      missing("mood", "hero"),
+    expect(await check(DEFINITIONS + definitions)).toEqual([missing("mood", "hero")]);
+    expect(await missingPaths(DEFINITIONS + definitions)).toEqual([
+      "Cannot find item or path named `layer.self.zzqx`",
+      "Cannot find item or path named `animation.glide.timing.durration`. Did you mean `animation.glide.timing.duration`?",
     ]);
   });
 
-  test("is reported in a definition a function holds", async () => {
-    expect(await found("define character.guest {", "  name = character.hero.mood", "}")).toEqual([missing("mood", "hero")]);
+  test("is reported in a definition a function holds, as a path that names nothing", async () => {
+    const body = ["define character.guest {", "  name = character.hero.mood", "}"];
+    expect(await found(...body)).toEqual([]);
+    expect(await missingPaths(DEFINITIONS + inFunction(...body))).toEqual(["Cannot find item or path named `character.hero.mood`"]);
   });
 
   test("carries its close names, as they are to be written there", async () => {

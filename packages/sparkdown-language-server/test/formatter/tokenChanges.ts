@@ -49,6 +49,8 @@ const LITERALS = new Set([
   "SparkdownBlockComment",
 ]);
 
+const COMMENT_CLOSE = "LuauTypeTrailingBlockCommentClose";
+
 const HOLES = new Set([
   "LuauBacktickStringInterpolation",
   "LuauDoubleQuotedStringInterpolation",
@@ -105,9 +107,13 @@ type Frame =
 function literalRanges(tree: Tree): Map<number, LiteralRange> {
   const ranges = new Map<number, LiteralRange>();
   const stack: Frame[] = [];
+  let last: LiteralRange | undefined;
   tree.iterate({
     enter(node) {
       const top = stack.at(-1);
+      if (node.name === COMMENT_CLOSE && last?.node === "LuauBlockComment" && last.to === node.from) {
+        last.to = node.to;
+      }
       if (top?.kind !== "literal" && LITERALS.has(node.name)) {
         stack.push({
           kind: "literal",
@@ -132,12 +138,13 @@ function literalRanges(tree: Tree): Map<number, LiteralRange> {
       const top = stack.at(-1);
       if (top?.kind === "literal" && LITERALS.has(node.name)) {
         if (node.to > top.start) {
-          ranges.set(top.start, {
+          last = {
             to: node.to,
             atStart: top.atStart,
             atEnd: true,
             node: top.node,
-          });
+          };
+          ranges.set(top.start, last);
         }
         stack.pop();
       } else if (top?.kind === "hole" && HOLES.has(node.name)) {
