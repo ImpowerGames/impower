@@ -7,7 +7,7 @@ const { sparkle } = compileUI(`screen frame {
 }
 
 component card {
-  title { text }
+  summary { text }
 }
 
 layout hud {
@@ -47,7 +47,14 @@ describe("a write to a target that no layout element is named after", () => {
 
   test("is silent for an element of a layout, a branch, a screen or a component", () => {
     const { write } = targetsOf();
-    expect(write("score", "score#1", "row", "banner", "title", "dialogue")).toEqual([]);
+    expect(write("score", "score#1", "row", "banner", "summary", "dialogue")).toEqual([]);
+  });
+
+  test("is silent for a name that its element carries beside its tag", () => {
+    const { write, now } = targetsOf();
+    const named = { kind: "element", tag: "box", name: "gauge", classes: [], props: {}, events: [], children: [] };
+    now.sparkle = { layouts: { hud: { body: [named] } } } as never;
+    expect(write("gauge", "box", "dial")).toEqual([warning("dial")]);
   });
 
   test.each(["text", "image", "stroke", "mask"])("warns for %s, which holds content and names no element", (name) => {
@@ -61,6 +68,7 @@ describe("a write to a target that no layout element is named after", () => {
     now.sparkle = {} as never;
     expect(write("nowhere")).toEqual([]);
     now.sparkle = sparkle;
+    expect(write("", "#1")).toEqual([]);
     expect(write("nowhere")).toEqual([warning("nowhere")]);
   });
 });

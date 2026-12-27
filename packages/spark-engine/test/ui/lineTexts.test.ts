@@ -4,10 +4,13 @@ import { LineTexts } from "../../src/game/modules/ui/channels/LineTexts";
 import { UIStateStore, type LineLabels, type LineText, type UIState } from "../../src/game/modules/ui/state/UIStateStore";
 import { compileUI } from "./harness/uiTestHarness";
 
-const { sparkle } = compileUI(`layout phone {
+const { sparkle } = compileUI(`store who = "sam"
+
+layout phone {
   incoming #variant=receive { text }
   outgoing #speaker=sam { text }
   note { text }
+  bound #speaker={who} { text }
 }
 
 layout wall {
@@ -108,6 +111,7 @@ describe("the texts saved for a line", () => {
     expect(held("outgoing", { speaker: "sam" })).toBe(true);
     expect(held("outgoing", { speaker: "mia" })).toBe(false);
     expect(held("note", { speaker: "sam" })).toBe(false);
+    expect(held("bound", { speaker: "mia" })).toBe(true);
     now.showings = ["main"];
     expect(held("incoming", { variant: "receive" })).toBe(false);
     expect(lines.held("incoming", { variant: "left" }, false, ["wall"])).toBe(true);

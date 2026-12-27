@@ -90,6 +90,8 @@ describe("the loading screen", () => {
     const { screens, now, taken } = screensOf();
     screens.beginLoading();
     expect(taken().at(-1)).toEqual(["open", "loading", { clauses: [{ using: "fade" }], instant: false }]);
+    screens.beginLoading("");
+    expect(taken().at(-1)).toEqual(["open", "loading", { clauses: undefined, instant: false }]);
     now.config = undefined;
     now.system.transitions = false;
     screens.beginLoading();
