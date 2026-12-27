@@ -869,7 +869,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** `setHostField` writes a field outside snapshots, write tracking and the frozen check, and nothing else writes a field by path.
 
-**Reason:** the one such write today is the engine's own state under `game.loading` and `game.ending` (`UIModule.ts:6527-6553`), which the builtins promise is kept out of checkpoints (`builtins.sd:122-137`). A restore must not bring back a loading bar, and a script that froze the table must not stop the engine reporting an ending. The story's writes have their own operations: `setGlobal`, `setEntry`, `applySaveValues`.
+**Reason:** the one such write today is the engine's own state under `game.loading` and `game.ending` (`GameScreens.ts`), which the builtins promise is kept out of checkpoints (`builtins.sd:122-137`). A restore must not bring back a loading bar, and a script that froze the table must not stop the engine reporting an ending. The story's writes have their own operations: `setGlobal`, `setEntry`, `applySaveValues`.
 
 **Alternative:** one tracked field write for both, which puts the engine's state into every snapshot taken while a load runs.
 

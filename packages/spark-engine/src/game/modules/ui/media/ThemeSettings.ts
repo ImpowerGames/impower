@@ -4,6 +4,7 @@ import {
 } from "../../../core/classes/messages/SetSimulatedColorSchemeMessage";
 import {
   SCREEN_MATCH_MODES,
+  SetThemeMessage,
   type ScreenMatchMode,
   type UIReferenceResolution,
 } from "../classes/messages/SetThemeMessage";
@@ -35,6 +36,14 @@ export class ThemeSettings {
   protected readonly _warned = new Set<string>();
 
   constructor(protected readonly _port: ThemeSettingsPort) {}
+
+  message(variables: Record<string, string>) {
+    const breakpoints = this._port.settings()?.["breakpoints"] as Record<string, number> | undefined;
+    const settings = this.read();
+    return breakpoints
+      ? SetThemeMessage.type.request({ breakpoints, ...settings, variables: Object.keys(variables) })
+      : undefined;
+  }
 
   read() {
     const settings = this._port.settings() ?? {};
