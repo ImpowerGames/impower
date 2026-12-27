@@ -117,6 +117,8 @@ describe.each([
     const from = (owner: string) => `nil: \`nil\` changes nothing here: hero \`cat\` has no \`stats\` of its own. Leave this line out, and hero \`cat\` keeps the \`stats\` it inherits from ${owner}.`;
     expect(await reports(head + HERO + bob + cat + SCENE)).toEqual([from("the kind `hero`")]);
     expect(await reports(head + HERO + bob.replace("{ weight = 3 }", "{ weight = 3, deep = 4 }") + cat + SCENE)).toEqual([from("hero `bob`")]);
+    const several = lines("define hero.bob {", "  stats { weight = 3, deep = 4 }", "}", ...["deep", "weight"].flatMap((key) => ["override hero.bob {", `  stats { ${key} = nil }`, "}"]));
+    expect(await reports(head + HERO + several + cat + SCENE)).toEqual([from("the kind `hero`")]);
     const emptied = lines("define hero.bob {", "  stats { weight = nil }", "}", "override hero.bob {", "  stats = nil", "}");
     const found = await reports(head + HERO + emptied + SCENE);
     expect(found).toHaveLength(2);

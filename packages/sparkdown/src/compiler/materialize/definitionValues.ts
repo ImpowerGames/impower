@@ -1,17 +1,53 @@
 import { setStructField } from "../../program/StructDefinition";
-import { isEmptied } from "../syntax/ownValues";
 import type { DefinitionValues, OwnValues, WrittenValues } from "../types/definitionTypes";
 
-function joined(before: OwnValues, written: OwnValues, clears: boolean): OwnValues {
-  if (written === false) return clears ? false : before;
+const onlyClears = (written: OwnValues): boolean => {
+  if (typeof written === "boolean") return !written;
+  const inner = Object.values(written);
+  return inner.length > 0 && inner.every(onlyClears);
+};
+
+const holdsNothing = (values: OwnValues): boolean => values !== true && Object.values(values || {}).every(holdsNothing);
+
+function withField(values: OwnValues, key: string, value: OwnValues): OwnValues {
+  const fields: OwnValues = { ...(values as object) };
+  if (value === false) delete fields[key];
+  else setStructField(fields, key, value);
+  return fields;
+}
+
+const fieldOf = (values: OwnValues, key: string): OwnValues =>
+  typeof values === "object" && Object.hasOwn(values, key) ? values[key]! : false;
+
+function cleared(before: OwnValues, written: OwnValues): OwnValues {
+  if (written === false) return false;
+  if (typeof before === "boolean" || written === true) return before;
+  let left: OwnValues = before;
+  for (const [key, inner] of Object.entries(written)) {
+    const held = fieldOf(left, key);
+    const kept = cleared(held, inner);
+    if (kept !== held) left = withField(left, key, kept);
+  }
+  return left;
+}
+
+function added(before: OwnValues, written: OwnValues): OwnValues {
+  if (written === false) return before;
   if (written === true || before === true) return true;
-  if (before && Object.keys(written).length === 0) return isEmptied(before) ? {} : before;
-  const addsNothing = before !== false && isEmptied(written);
-  const values: OwnValues = { ...(before || {}) };
-  for (const [key, value] of Object.entries(written)) {
-    if (addsNothing && !Object.hasOwn(values, key)) continue;
-    const held = Object.hasOwn(values, key) ? values[key]! : false;
-    setStructField(values, key, joined(held, value, clears));
+  let values = (before || {}) as OwnValues;
+  for (const [key, inner] of Object.entries(written)) values = withField(values, key, added(fieldOf(values, key), inner));
+  return values;
+}
+
+function joined(before: OwnValues, written: OwnValues, clears: boolean): OwnValues {
+  if (written === false) return before;
+  if (written === true || before === true) return true;
+  let values = before;
+  for (const [property, value] of Object.entries(written)) {
+    const held = fieldOf(values, property);
+    const kept = clears ? cleared(held, value) : held;
+    const left = kept !== held && holdsNothing(kept) ? false : kept;
+    values = withField(values, property, onlyClears(value) ? left : added(left, value));
   }
   return values;
 }

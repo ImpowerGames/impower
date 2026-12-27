@@ -322,7 +322,19 @@ describe("`nil` in an `override` of one definition shows what it inherits (I-429
     }
     const inside = empty.replace("stats = {}", 'stats { label = "b", deep = {} }');
     const cleared = block("override hero.bob", "stats { label = nil, deep = { more = nil } }");
-    expect(told(inside + cleared + scene, context)).toEqual(["nil, false."]);
+    expect(told(inside + cleared + scene, context)).toEqual(["1, false."]);
+  });
+
+  test("where several blocks empty it, in any order", (context) => {
+    const scene = "scene start\n  {hero.bob.stats.label}, {hero.bob.stats.deep.note}, {hero.cat.stats.size}, {hero.cat.stats.deep.more}.\nend\n";
+    const own = (inner: string) => HERO.replace("define hero.bob {\n", `define hero.bob {\n  stats { ${inner} }\n`);
+    const label = block("override hero.bob", "stats { label = nil }");
+    const deep = block("override hero.bob", "stats { deep = { note = nil } }");
+    const both = own('label = "b", deep = { note = "own" }');
+    const written = block("override hero.bob", 'stats { label = "b", deep = { note = nil } }');
+    for (const text of [both + label + deep, both + deep + label, own('label = "b", deep = { note = nil }') + label, HERO + written + label]) {
+      expect(told(text + scene, context)).toEqual(["x, n, 1, 2."]);
+    }
   });
 
   test("and a block that only the definition declares stays a table", (context) => {

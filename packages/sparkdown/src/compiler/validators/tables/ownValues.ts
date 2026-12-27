@@ -1,5 +1,4 @@
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
-import { isEmptied } from "../../syntax/ownValues";
 import type { DefinitionValues, OwnValues } from "../../types/definitionTypes";
 import type { ProjectReadView } from "../contracts";
 import { BUILTIN_ENTRY, DEFINITION_VALUES } from "../inputTables";
@@ -10,12 +9,8 @@ const holds = (values: OwnValues, [key, ...rest]: readonly string[]): boolean =>
   return Object.hasOwn(values, key) && holds(values[key]!, rest);
 };
 
-const hasValue = (read: ProjectReadView, type: string, name: string, path: readonly string[], part: keyof DefinitionValues): boolean => {
-  const values = read.get(DEFINITION_VALUES, [type, name])?.[part] ?? false;
-  const [property] = path;
-  if (typeof values !== "boolean" && property !== undefined && Object.hasOwn(values, property) && isEmptied(values[property]!)) return false;
-  return holds(values, path);
-};
+const hasValue = (read: ProjectReadView, type: string, name: string, path: readonly string[], part: keyof DefinitionValues): boolean =>
+  holds(read.get(DEFINITION_VALUES, [type, name])?.[part] ?? false, path);
 
 export const hasOwnValue = (read: ProjectReadView, type: string, name: string, path: readonly string[]): boolean =>
   read.get(BUILTIN_ENTRY, [type, name]) || hasValue(read, type, name, path, "given");
