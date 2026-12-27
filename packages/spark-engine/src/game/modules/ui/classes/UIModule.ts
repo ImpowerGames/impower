@@ -3,12 +3,10 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
 import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
 import {
-  sameLabels,
   UIStateStore,
   type OpenLayout,
   type ImageRecords,
   type LineLabels,
-  type LineText,
   type StyleImageRecords,
   type UIState,
 } from "../state/UIStateStore";
@@ -33,10 +31,7 @@ import type { TemplateCaller } from "@impower/sparkdown/src/compiler/syntax";
 import {
   holdsLine,
   claimsVariantLine,
-  limitsLine,
-  showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
@@ -119,6 +114,7 @@ import { CastChannel } from "../channels/CastChannel";
 import { CastRecorder } from "../channels/CastRecorder";
 import { ContentRestorer } from "../channels/ContentRestorer";
 import { ImageChannel } from "../channels/ImageChannel";
+import { LineTexts } from "../channels/LineTexts";
 import { LoadedContent } from "../channels/LoadedContent";
 import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
 import { HeldRooms } from "../channels/HeldRooms";
@@ -541,26 +537,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   line(instructions: Instructions): void {
-    if (
-      !this.context?.system?.composeBeats ||
-      this._game.replaying ||
-      this.context?.system?.simulating ||
-      !this._state.styleConditions
-    ) {
-      this.styleImages.noteStyleConditions();
-    }
-    const targets = Object.keys(instructions.text ?? {});
-    if (!targets.some((target) => !instructions.choices?.includes(target))) {
-      return;
-    }
-    const line: LineLabels = {};
-    if (instructions.variant) line.variant = instructions.variant;
-    if (instructions.speaker?.character) line.speaker = instructions.speaker.character;
-    if (line.variant || line.speaker) {
-      this._state.line = line;
-    } else {
-      delete this._state.line;
-    }
+    this.lineTexts.noteLine(instructions);
   }
 
   protected _slotCallers = new WeakMap<SlotMap, TemplateCaller>();
@@ -654,65 +631,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return changes.globals.length > 0 || changes.tables.length > 0;
   }
 
-  protected replaceLineText(target: string): void {
-    const current = this._state.line;
-    this.keepLineText(
-      target,
-      (line) => !sameLabels(line, current) && this.lineHeld(target, line, true),
-    );
-  }
-
-  protected pruneLineText(): void {
-    const layouts = Object.keys(this._game.program?.sparkle?.layouts ?? {});
-    for (const target of Object.keys(this._state.lineText ?? {})) {
-      this.keepLineText(
-        target,
-        (line) =>
-          this.lineHeld(target, line, false) || !this.lineHeld(target, line, false, layouts),
-      );
-    }
-  }
-
-  protected lineHeld(
-    target: string,
-    line: LineLabels,
-    unmarked: boolean,
-    showings: readonly string[] = this.showingsAfter([]),
-  ): boolean {
-    if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
-      return true;
-    }
-    const sparkle = this._game.program.sparkle;
-    return showings.some((showing) =>
-      foldLayoutTree(
-        sparkle,
-        showingName(showing),
-        (element) =>
-          limitsLine(element.node) &&
-          !(unmarked && this.clears.marksLine(element, showing)) &&
-          showsLine(element, target, line, { boundShows: true }),
-        "some",
-      ),
-    );
-  }
-
-  protected keepLineText(target: string, keep: (line: LineText) => boolean): void {
-    const saved = this._state.lineText;
-    const written = ownEntry(saved, target);
-    if (!saved || !written) {
-      return;
-    }
-    const kept = written.filter(keep);
-    if (kept.length > 0) {
-      setOwnEntry(saved, target, kept);
-    } else {
-      delete saved[target];
-    }
-    if (Object.keys(saved).length === 0) {
-      delete this._state.lineText;
-    }
-  }
-
   protected readonly stateStore = new UIStateStore();
 
   protected override get _state(): UIState {
@@ -784,6 +702,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     clears: this.clears,
     styleImages: this.styleImages,
   });
+
+  protected readonly lineTexts = new LineTexts(
+    { store: this.stateStore, clears: this.clears, styleImages: this.styleImages },
+    {
+      context: () => this.context,
+      sparkle: () => this._game.program?.sparkle,
+      replaying: () => this._game.replaying,
+      showings: () => this.showingsAfter([]),
+    },
+  );
 
   protected readonly settledPictures = new SettledPictures(this.stateStore, this.styleImages, this.morphs, {
     program: () => this._game.program,
@@ -1600,7 +1528,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ) {
       this._layoutsAfterBeat = undefined;
     }
-    this.pruneLineText();
+    this.lineTexts.prune();
   }
 
   screensClosedAfter(instructions: LayoutInstruction[]): string[] {
@@ -1918,9 +1846,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       storyLag: () => this._game.settledStoryLag(),
       textFor: (target, element) => this.savedContent.textFor(target, element),
       emptyClear: (target, element) => this.savedContent.emptyClear(target, element),
-      lineHeld: (target, line, unmarked) => this.lineHeld(target, line, unmarked),
-      keepLineText: (target, keep) => this.keepLineText(target, keep),
-      replaceLineText: (target) => this.replaceLineText(target),
+      lineHeld: (target, line, unmarked) => this.lineTexts.held(target, line, unmarked),
+      keepLineText: (target, keep) => this.lineTexts.keep(target, keep),
+      replaceLineText: (target) => this.lineTexts.replace(target),
       holdsRoom: (element) => this.heldRooms.holds(element),
       releaseRoom: (element) => this.heldRooms.release(element),
       holdRooms: (settled) => this.streams.hold(settled),

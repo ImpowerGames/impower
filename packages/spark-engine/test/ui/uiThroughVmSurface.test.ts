@@ -127,6 +127,7 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/channels/TargetVisibility.ts",
     "modules/ui/channels/TemplatedMounts.ts",
     "modules/ui/channels/SavedContent.ts",
+    "modules/ui/channels/LineTexts.ts",
     "modules/ui/channels/LoadedContent.ts",
     "modules/ui/channels/ContentRestorer.ts",
     "modules/ui/channels/UnwrittenTargets.ts",
