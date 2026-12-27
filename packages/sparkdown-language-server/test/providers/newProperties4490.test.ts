@@ -94,6 +94,13 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["after a semicolon", "local a = new item { sharp = 2; ¦ }", UNWRITTEN],
     ["before another entry", "local a = new item { ¦, sharp = 2 }", UNWRITTEN],
     ["on a line of its own", "local a = new item {\n    sharp = 2,\n    ¦\n  }", UNWRITTEN],
+    ["before another entry, without a comma", "local a = new item { ¦ sharp = 2 }", UNWRITTEN],
+    ["before an entry with a key in brackets, without a comma", 'local a = new item { ¦ ["sharp"] = 2 }', UNWRITTEN],
+    ["above another entry, further in", "local a = new item {\n      ¦\n    sharp = 2,\n  }", UNWRITTEN],
+    ["above another entry, with a comment between", "local a = new item {\n    ¦ -- the axe\n    sharp = 2,\n  }", UNWRITTEN],
+    ["the middle of a name, before other entries", 'local a = new item { sh¦arp = 2, title = "Axe", tags = {} }', ["sharp", "timing", "layers"]],
+    ["the middle of a name, above another entry", 'local a = new item {\n    sh¦arp = 2,\n    title = "Axe",\n  }', ["sharp", "timing", "layers", "tags"]],
+    ["the middle of a name in a nested block", "local a = new item { timing = { du¦ration = 1, delay = 2 } }", ["duration"]],
     ["after a comment", "local a = new item { -- the axe\n    ¦\n  }", NAMES],
     ["parentheses", "local a = new item({ ¦ })", NAMES],
     ["parentheses, after a comma", "local a = new item({ sharp = 2, ti¦ })", UNWRITTEN],
@@ -115,6 +122,7 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["braces that are not closed", "local a = new item { ¦", NAMES],
     ["braces that are not closed, with a word", "local a = new item { sharp = 2, ti¦", UNWRITTEN],
     ["braces that are not closed, with code below", "local a = new item {\n    ¦\n\n  print(1)", NAMES],
+    ["braces that are not closed, with a kind in a local", "local kind = item\n  local a = new kind { ¦", NAMES],
     ["parentheses that are not closed", "local a = new item({ ¦", NAMES],
     ["a nested block that is not closed", "local a = new item { timing = { ¦", TIMING],
     ["a string that interpolates", "local a = `{(new item { ¦ }).sharp}`", NAMES],
@@ -133,12 +141,18 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["a value of a definition", "define tool {\n  held = new item { ¦ }\n}\n"],
     ["a value of a definition, with a word", "define tool {\n  held = new item { sh¦ }\n}\n"],
     ["a value of a definition, below its name", "define tool {\n  held = new item\n  { ¦ }\n}\n"],
+    ["a value of a definition, beside a function with a local of the kind's name", "function other()\n  local item = 1\nend\ndefine tool {\n  held = new item { ¦ }\n}\n"],
   ])("in %s", (_name, code) => {
     expect(offered(ITEM + code).sort()).toEqual([...NAMES].sort());
   });
 
   test("in a `.luau` file", () => {
     expect(offered("local a = new item { ¦ }\n", { [MAIN]: `run "main"\n\n${ITEM}` }, LUAU).sort()).toEqual([...NAMES].sort());
+  });
+
+  test("in a value of a definition of a `.luau` file, for a kind in a local of the file", () => {
+    const code = "local kind = item\ndefine tool {\n  held = new kind { ¦ }\n}\n";
+    expect(offered(code, { [MAIN]: `run "main"\n\n${ITEM}` }, LUAU).sort()).toEqual([...NAMES].sort());
   });
 
   test("a kind of another file", () => {
@@ -170,10 +184,17 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["a local that is assigned again", "local kind = item\n  kind = main\n  local a = new kind { ¦ }"],
     ["a parameter", "local function made(kind)\n    return new kind { ¦ }\n  end"],
     ["a local that has the kind's name", "local item = main\n  local a = new item { ¦ }"],
+    ["a parameter that has the kind's name", "local function made(item)\n    return new item { ¦"],
     ["a kind that nothing defines", "local a = new sheath { ¦ }"],
     ["a definition that nothing defines", "local a = new item.club { ¦ }"],
   ])("not in %s", (_name, code) => {
     expect(none(offered(ITEM + inFunction(code)))).toEqual([]);
+  });
+
+  test("not in a value of a definition for a kind in a local of a function", async () => {
+    const other = (kind: string) => `function other()\n  local held = ${kind}\nend\n`;
+    expect(none(offered(`${ITEM}${other("item")}define tool {\n  held = new held { ¦ }\n}\n`))).toEqual([]);
+    expect(await openAt(`${other("synth")}define tool {\n  held = new held { vol¦ume = 1 }\n}\n`).hover()).toBeUndefined();
   });
 
   test.each<[string, string]>([
@@ -335,6 +356,11 @@ describe("hover text on a property name inside new KIND { … } (I-4490)", () =>
   test("a kind of the script has no text in a definition, and none here", async () => {
     expect(await openAt(defined("item", "sha¦rp = 2")).hover()).toBeUndefined();
     expect(await openAt(made("item", "sha¦rp = 2")).hover()).toBeUndefined();
+  });
+
+  test("a value of a definition, beside a function with a local of the kind's name", async () => {
+    const other = "function other()\n  local synth = 1\nend\n";
+    expect((await openAt(`${other}define tool {\n  held = new synth { vol¦ume = 1 }\n}\n`).hover())?.text).toBe("volume");
   });
 
   test("nothing for a kind with an init", async () => {

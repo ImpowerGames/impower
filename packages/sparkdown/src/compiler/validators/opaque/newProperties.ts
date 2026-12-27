@@ -8,7 +8,7 @@ import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile, sharedSparkdownParser } from "../../syntax/parser";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
-import { luauOffsetPosition, luauPositionOffset, readLuauExpression, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
+import { luauOffsetPosition, luauPositionOffset, nextLuauToken, readLuauExpression, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
 import { stringText } from "../../typecheck/bridge/readLuauWrites";
 import { AstExprConstantString, AstExprGroup, AstExprSparkdownNew, AstExprTable, TableItemKind, type AstExpr, type AstExprTableItem } from "../../typecheck/luau/Ast";
 import type { Location } from "../../typecheck/luau/Location";
@@ -52,6 +52,8 @@ interface TableEntry {
 }
 
 const PLACED = "placed_property_at_cursor";
+
+const ENDS_PROPERTY = new Set([",", ";", "}"]);
 
 const TYPED_NAME = /[\p{L}\p{N}_@]*$/u;
 
@@ -137,6 +139,12 @@ function isSeparated({ item, table }: TableEntry, from: number, text: string): b
   return tokens.some(({ text }) => text === "," || text === ";");
 }
 
+function placedProperty(to: number, text: string): string {
+  const next = nextLuauToken(to, text)?.text;
+  if (next === "=") return `${PLACED} `;
+  return `${PLACED} = 1${next === undefined || ENDS_PROPERTY.has(next) ? "" : ","} `;
+}
+
 export function newPropertyPlaceAt(tree: Tree, offset: number, text: string, uri?: string): NewPropertyPlace | null {
   let node: SyntaxNode | null = tree.resolveInner(offset, -1);
   while (node && !newGivenThis(node)) node = node.parent;
@@ -145,7 +153,7 @@ export function newPropertyPlaceAt(tree: Tree, offset: number, text: string, uri
   if (STARTS_WITH_DIGIT.test(typed)) return null;
   const from = offset - typed.length;
   const to = offset + REST_OF_NAME.exec(text.slice(offset, offset + NAME_LENGTH_READ))![0].length;
-  const property = `${PLACED} = 1 `;
+  const property = placedProperty(to, text);
   const placedText = `${text.slice(0, from)}${property}${text.slice(to)}`;
   const change = { fromA: from, toA: to, fromB: from, toB: from + property.length };
   return parseSpeculatively(sharedSparkdownParser(uri), tree, change, placedText, (placed) => {

@@ -6,10 +6,14 @@ import { constantNumber } from "../../lower/define/configDefineEval";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { innermostNodeAt } from "../../syntax/cstTraversal";
+import { LocalBindings } from "../../syntax/localBinding";
 import { globalsIn } from "../../typecheck/bridge/definitionShapes";
 import { documentLine, isLuauFile, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { bodyDeclarationsOf } from "../../typecheck/bridge/bodyLocals";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { LuauAstUnit } from "../../typecheck/bridge/luauReadTypes";
+import { luauOffsetPosition, luauPositionOffset } from "../../typecheck/bridge/readLuauAst";
 import { type AnalysisDocumentInput, unitsToCheck } from "../../typecheck/bridge/SparkdownAnalysis";
 import {
   AstExprConstantBool,
@@ -176,6 +180,11 @@ function ownerOf(expr: AstExpr): string | AstLocal | undefined {
   return isWithin ? ownerOf(expr.expr) : undefined;
 }
 
+function nameNodeOf(expr: AstExpr): AstExprGlobal | undefined {
+  if (expr instanceof AstExprGlobal) return expr;
+  return expr instanceof AstExprGroup || expr instanceof AstExprIndexName ? nameNodeOf(expr.expr) : undefined;
+}
+
 type GlobalWrites = ReadonlyMap<string, readonly (PlaceWrite & { names: NamesWritten })[]>;
 
 function globalWritesIn(scripts: readonly WrittenScript[]): GlobalWrites {
@@ -290,14 +299,6 @@ class KindsNamed {
   valueOf(expr: AstExpr, locals: Locals): { local: AstLocal; value: AstExpr | undefined } | undefined {
     const local = expr instanceof AstExprLocal ? expr.local : expr instanceof AstExprGlobal ? locals.get(expr.name) : undefined;
     return local && { local, value: this.assigned.has(local.name) ? undefined : this.values.get(local) };
-  }
-
-  kindOutside(expr: AstExpr): DefinedTarget | undefined {
-    const name = ownerOf(expr);
-    const named = [...this.values.keys()].filter((local) => local.name === name);
-    if (named.length === 0) return this.kindOf(expr, NO_LOCALS);
-    const isOneMeaning = named.length === 1 && !this.definitions.isType(named[0]!.name);
-    return isOneMeaning ? this.kindOf(expr, new Map([[named[0]!.name, named[0]!]])) : undefined;
   }
 
   kindOf(expr: AstExpr, locals: Locals): DefinedTarget | undefined {
@@ -562,16 +563,28 @@ export function kindGivenProperties(
 ): DefinedTarget | undefined {
   const parts = partsOf(unitsToCheck(input).units);
   const kinds = new KindsNamed(definitions, parts);
-  const kind = kindMade(kinds, parts, made);
+  const kind = kindMade(kinds, parts, input, made);
   return kind && !givesToInit(kind, definitions.view, setsInit) ? kind : undefined;
 }
 
-function kindMade(kinds: KindsNamed, parts: readonly ReadPart[], made: { at: Range["start"]; definition: AstExpr }): DefinedTarget | undefined {
+function startsAt(part: ReadPart, { location }: AstNode | AstLocal, { line, character }: Range["start"]): boolean {
+  const { start } = rangeIn(part, location);
+  return start.line === line && start.character === character;
+}
+
+function kindMade(kinds: KindsNamed, parts: readonly ReadPart[], input: AnalysisDocumentInput, made: { at: Range["start"]; definition: AstExpr }): DefinedTarget | undefined {
   for (const part of parts) {
-    for (const { definition, location } of namesWrittenIn(part.node).made) {
-      const { start } = rangeIn(part, location);
-      if (start.line === made.at.line && start.character === made.at.character) return definition && kinds.kindOf(definition, part.locals);
-    }
+    const found = namesWrittenIn(part.node).made.find((expr) => startsAt(part, expr, made.at));
+    if (found) return found.definition && kinds.kindOf(found.definition, part.locals);
   }
-  return kinds.kindOutside(made.definition);
+  const owner = nameNodeOf(made.definition);
+  if (!owner) return undefined;
+  const { tree, text, cache } = input;
+  const at = luauPositionOffset(owner.location.begin, text);
+  const bindings = new LocalBindings(tree, (from, to) => text.slice(from, to), bodyDeclarationsOf(tree, () => text, cache));
+  const bound = bindings.bindingAround(innermostNodeAt(tree, at), owner.name, at);
+  if (bound === null) return kinds.kindOf(made.definition, NO_LOCALS);
+  const { line, column } = luauOffsetPosition(bound, text, cache);
+  const locals = parts.flatMap((part) => [...namesWrittenIn(part.node).values.keys()].filter((local) => startsAt(part, local, { line, character: column })));
+  return locals[0] && kinds.kindOf(made.definition, new Map([[owner.name, locals[0]]]));
 }
