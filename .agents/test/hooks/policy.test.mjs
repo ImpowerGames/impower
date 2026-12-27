@@ -483,6 +483,9 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
       assert.deepEqual(rust("// SAFETY: the handle is owned.", "unsafe impl<T> Send for Vm<T>", "where", "    T: Host,", "    T: Send,", "{", "}"), ["directive"], "an impl's where clause may take several lines");
       assert.deepEqual(rust("// SAFETY: the handle is owned.", "#[cfg(windows)]", "unsafe impl<", "    T: Host,", "    U: Fn(T) -> bool,", "> Send for Vm<T, U> {}"), ["directive"], "an impl's generic parameters may take several lines");
       assert.deepEqual(rust("// SAFETY: the pointer is valid.", "let x: Pair<", "    fn(A) -> B,", "    C,", "> = unsafe { read(p) };"), ["directive"], "a statement's type may take several lines");
+      for (const statement of ["let S { a, b } = unsafe { read(p) };", "let Some(S {\n    a: T { b },\n    ..\n}) = (unsafe { read(p) }) else {", "if let S { a, .. } = unsafe { read(p) } {"]) {
+        assert.deepEqual(rust("// SAFETY: the pointer is valid.", statement), ["directive"], `a struct pattern opens no block: ${statement}`);
+      }
       assert.deepEqual(rust("// SPDX-License-Identifier: MIT", "// Copyright (c) 2024 Example Holder", "fn a() {}"), ["licence", "licence"]);
       assert.deepEqual(rust("// workaround(wasm-bindgen): drops the name in 0.2.100", "// on every export.", "fn a() {}"), ["workaround", "workaround"], "a crate in the Cargo.lock is a dependency");
       assert.deepEqual(rust("// workaround(windows): the path is too long", "fn a() {}"), ["workaround"]);
@@ -507,6 +510,8 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
         ["a safety note before an extern block", "// SAFETY: valid.", 'unsafe extern "C" {}'],
         ["a safety note on a function whose body opens the block", "// SAFETY: valid.", "fn a() {", "    unsafe { b() }", "}"],
         ["a safety note on an earlier field", "S {", "    // SAFETY: valid.", "    a: 1,", "    b: unsafe { c() },", "}"],
+        ["a safety note on a struct literal that holds the block", "// SAFETY: valid.", "let S { a } = S { a: unsafe { b() } };"],
+        ["a safety note at the end of a block", "{", "    // SAFETY: valid.", "}", "let a = unsafe { b() };"],
         ["a safety note before a block named only in a string", "// SAFETY: valid.", 'a("unsafe {");'],
         ["a safety note at the end of the file", "// SAFETY: valid."],
         ["a note on this workspace's own crate", "// workaround(spark-vm): resets twice", "fn a() {}"],

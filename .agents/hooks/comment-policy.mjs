@@ -1151,14 +1151,15 @@ function opensUnsafe(code, end) {
   let depth = 0, generics = 0;
   for (let i = start; i < code.length; i++) {
     const c = code[i];
-    if (c === "{") return /(?<![\w#])unsafe\s*$/.test(code.slice(start, i));
+    const structPattern = c === "{" && /\blet\b[^=]*$/.test(code.slice(start, i));
+    if (c === "{" && !structPattern) return /(?<![\w#])unsafe\s*$/.test(code.slice(start, i));
     if (c === "i" && depth === 0 && /(?<![\w#])unsafe\s+$/.test(code.slice(start, i)) && /^impl\b/.test(code.slice(i, i + 5))) return true;
-    if (c === "(" || c === "[") depth++;
-    else if (c === ")" || c === "]") depth--;
-    else if (c === "<" && /[\w:]/.test(code[i - 1])) generics++;
+    if (c === "(" || c === "[" || structPattern) depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "<"&& /[\w:]/.test(code[i - 1])) generics++;
     else if (c === ">" && generics > 0 && !/[-=]/.test(code[i - 1])) generics--;
     const ends = c === ";" || (c === "," && generics === 0 && /^[ \t]*\r?\n/.test(code.slice(i + 1)));
-    if (c === "}" || depth < 0 || (depth === 0 && ends)) return false;
+    if (depth < 0 || (depth === 0 && ends)) return false;
   }
   return false;
 }
