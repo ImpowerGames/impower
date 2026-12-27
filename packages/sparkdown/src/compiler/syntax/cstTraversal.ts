@@ -160,9 +160,9 @@ const eachStatementUnder = (cursor: TreeCursor, each: (statement: TreeCursor) =>
   }
 };
 
-export const flowBlockHolding = (node: SyntaxNode): SyntaxNode | null => {
-  for (let at: SyntaxNode | null = node; at; at = at.parent) {
-    if (FLOW_BLOCKS.has(at.name)) return at;
+export const flowBlockHolding = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null => {
+  for (let at: SyntaxNodeLike | null = node; at; at = at.parent) {
+    if (FLOW_BLOCKS.has(at.name)) return at as NodeOf<N>;
   }
   return null;
 };

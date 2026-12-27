@@ -7,7 +7,7 @@ import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { DiagnosticSeverity, type RuleDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
-import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { type LexedAhead, lexedAheadAt, LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace } from "../../validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { documentString } from "../documentString";
@@ -19,6 +19,7 @@ import { validateLineEndOperator, validateLuauInterpolation, validateLuauLiteral
 import type { LoweredReadingError, LuauValidationHost } from "./validation/luauScanContext";
 import { validateLuauTypeAndAccess } from "./validation/luauTypeValidation";
 import { type Consultation, type LoweredReading, ReadingConsultations } from "./validation/ReadingConsultations";
+import { type ReadAhead, ReadsAhead } from "./validation/ReadsAhead";
 import { type HeldSpan, type Span, SpansAcrossEdits } from "./validation/SpansAcrossEdits";
 import {
   bodiesWalkedHoldUnreadToken,
@@ -94,6 +95,7 @@ interface ValidationAnnotatorSnapshot extends SparkdownAnnotatorSnapshot {
   cutIslands: readonly HeldSpan[];
   unreadStatements: readonly HeldSpan[];
   consultations: readonly Consultation[];
+  readsAhead: readonly ReadAhead[];
 }
 
 export class ValidationAnnotator extends SparkdownAnnotator<
@@ -106,6 +108,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private readonly cutIslands = new SpansAcrossEdits();
   private readonly unreadStatements = new SpansAcrossEdits();
   private readonly consultations = new ReadingConsultations();
+  private readonly readsAhead = new ReadsAhead();
   private entered: Span = { from: 0, to: 0 };
   private walkedUnreadTokens?: boolean;
   private readonly unreadReadings: UnreadReadings = new Map();
@@ -142,6 +145,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         annotator.activeAnnotations.push(SparkdownAnnotation.mark<Diagnostic>({ message, severity: "error" }).range(from, to));
       },
       loweredReadingErrors: (node) => annotator.loweredReadingErrors(node),
+      noteRead: (from, to) => annotator.noteReadAhead(from, to),
+      noteLexed: (from, to) => annotator.noteReadAhead(from, to, annotator.lexedAt(from)),
     };
   })();
 
@@ -157,6 +162,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     this.plainKeyTo = -1;
     this.activeAnnotations = [];
     this.consultations.begin();
+    this.readsAhead.begin();
     this.walked = { from: iterateFrom, to: iterateTo };
     this.walkedCutIslands = undefined;
     this.walkedUnreadTokens = undefined;
@@ -177,6 +183,17 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     this.cutIslands.settle(islands.map((island) => ({ ...island, holder: island })), touched);
     this.unreadStatements.settle(this.walkedUnreadStatements(), touched);
     this.consultations.settle(touched, (offset) => this.loweredReading(this.tree?.resolveInner(offset, 1) ?? null));
+    this.readsAhead.settle(touched, (offset) => this.lexedAt(offset));
+  }
+
+  private lexedAt(offset: number): LexedAhead | null {
+    return lexedAheadAt(offset, this.statementDocumentText(), this.luauCache);
+  }
+
+  private noteReadAhead(from: number, to: number, lexed?: LexedAhead | null): void {
+    if (lexed === undefined && this.text && to <= this.text.lineAt(from).to) return;
+    const { from: nodeFrom, to: nodeTo } = this.entered;
+    this.readsAhead.add({ node: { from: nodeFrom, to: nodeTo }, from, to: Math.max(to, lexed?.to ?? to), lexed });
   }
 
   private walkedUnreadStatements(): readonly HeldSpan[] {
@@ -189,6 +206,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     this.cutIslands.map(changes);
     this.unreadStatements.map(changes);
     this.consultations.map(changes);
+    this.readsAhead.map(changes);
   }
 
   override snapshot(): SparkdownAnnotatorSnapshot {
@@ -197,20 +215,26 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       cutIslands: this.cutIslands.known,
       unreadStatements: this.unreadStatements.known,
       consultations: this.consultations.known,
+      readsAhead: this.readsAhead.known,
     };
     return snapshot;
   }
 
   override restore(snapshot: SparkdownAnnotatorSnapshot): void {
     super.restore(snapshot);
-    const { cutIslands, unreadStatements, consultations } = snapshot as ValidationAnnotatorSnapshot;
+    const { cutIslands, unreadStatements, consultations, readsAhead } = snapshot as ValidationAnnotatorSnapshot;
     this.cutIslands.known = cutIslands;
     this.unreadStatements.known = unreadStatements;
     this.consultations.known = consultations;
+    this.readsAhead.known = readsAhead;
   }
 
   changedElsewhere(): readonly Span[] {
     return [...this.cutIslands.changed, ...this.unreadStatements.changed, ...this.consultations.changed];
+  }
+
+  nodesReadingChangedText(): readonly Span[] {
+    return this.readsAhead.changed;
   }
 
   protected placedMark(rule: string, outcome: Extract<Outcome, { kind: "diagnostic" }>, statementFrom: number): Diagnostic {

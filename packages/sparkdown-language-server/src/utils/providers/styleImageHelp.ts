@@ -3,7 +3,7 @@ import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
+import { configKindAt, isLayoutCode } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { configCursorAt, configDefineKeyAt, valueSpacing } from "./configCursor";
@@ -141,7 +141,7 @@ export const stylePictureTypingAt = (
   const inside = inline
     ? leftStack.some((node) => node.name === "LuauLayout" || node.name === "LuauScreen" || node.name === "LuauComponent")
     : configKindAt(leftStack, read) === "style";
-  if (!inside || leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
+  if (!inside || leftStack.some((node) => isLayoutCode(node.name))) {
     return undefined;
   }
   const typed = match[3]!;
