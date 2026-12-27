@@ -40,8 +40,6 @@ const FUNCTION_TYPE = /^(?:@checked )?(?:<[^(]*>)?\(/;
 const TAKES_STRING_FIRST = /^(?:@checked )?\(string[,)]/;
 const ERROR_TYPE = "*error-type*";
 const UNKNOWN_TYPE = /^(?:any|unknown|\*error-type\*)$/;
-const INTERNAL_KEY = /^\x01/;
-const INTERNAL_KEYS_IN_TYPE = /"\\001\w+" \| | \| "\\001\w+"/g;
 const CONTROL = /[\x00-\x1f]/;
 const ESCAPABLE = /[\x00-\x1f\\{"'`]/g;
 const NAMED_ESCAPES: Readonly<Record<string, string>> = { "\n": "\\n", "\r": "\\r", "\t": "\\t" };
@@ -98,7 +96,7 @@ const rankOf = ({ typeCorrect, wrongIndexType, replaceDotWithColon, deprecated }
 };
 
 const typeText = ({ type, truncated }: TypedCompletion): string | undefined =>
-  type === null || type === ERROR_TYPE ? undefined : `${type.replace(CHECKED, "").replace(INTERNAL_KEYS_IN_TYPE, "").replaceAll(ERROR_TYPE, "any")}${truncated ? "…" : ""}`;
+  type === null || type === ERROR_TYPE ? undefined : `${type.replace(CHECKED, "").replaceAll(ERROR_TYPE, "any")}${truncated ? "…" : ""}`;
 
 const asSnippet = (text: string): string => text.replace(SNIPPET_SPECIAL, (special) => `\\${special}`);
 
@@ -136,8 +134,6 @@ const isWholeLiteral = ({ kind, name }: TypedCompletion) => kind === "string" &&
 
 const valueOf = (entry: TypedCompletion): string =>
   entry.kind === "string" ? processLuauEscapes(isWholeLiteral(entry) ? entry.name.slice(1, -1) : entry.name) : entry.name;
-
-const isInternal = (entry: TypedCompletion) => entry.kind === "string" && INTERNAL_KEY.test(valueOf(entry));
 
 const escaped = (character: string, quote: string): string => {
   if (character === "{") return quote === "'" ? character : "\\{";
@@ -232,7 +228,7 @@ const withTypedCompletions = (
   answer: CompletionsAt,
   site: TypedCompletionSite,
 ): CompletionItem[] | null | undefined => {
-  const readable = withStringMethods(answer.entries.filter((entry) => !isInternal(entry) && !isOutsideTypeFunction(entry, site)));
+  const readable = withStringMethods(answer.entries.filter((entry) => !isOutsideTypeFunction(entry, site)));
   const entries = byLabel(readable, site);
   const listed = new Set<string>();
   const joined: CompletionItem[] = [];
