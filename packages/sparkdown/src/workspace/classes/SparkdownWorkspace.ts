@@ -1301,6 +1301,10 @@ export abstract class SparkdownWorkspace {
     return stripped;
   }
 
+  protected plainMessage(message: MarkupContent): string {
+    return message.kind === "plaintext" ? message.value : this.stripMarkdown(message.value);
+  }
+
   protected _strippedMessages?: Map<string, Map<string, MarkupContent>>;
 
   strippedMessageKey(range: Range, message: string): string {
@@ -1334,7 +1338,7 @@ export abstract class SparkdownWorkspace {
     }
     for (const d of diagnostics) {
       if (typeof d.message !== "string") {
-        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message.value)), d.message);
+        written.set(this.strippedMessageKey(d.range, this.plainMessage(d.message)), d.message);
       }
     }
     return written;
@@ -1366,7 +1370,7 @@ export abstract class SparkdownWorkspace {
       return diagnostics;
     }
     return diagnostics.map((d) =>
-      typeof d.message === "string" ? d : { ...d, message: this.stripMarkdown(d.message.value) },
+      typeof d.message === "string" ? d : { ...d, message: this.plainMessage(d.message) },
     );
   }
 
