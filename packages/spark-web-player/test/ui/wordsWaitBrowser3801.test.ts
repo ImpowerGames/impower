@@ -320,10 +320,20 @@ describe("in Chromium, a line whose start the page tells late, badly or not at a
     expect(played.seen[typed - 1]!.at, told).toBeLessThan(heard + 28);
   }, 120_000);
 
-  test("a line that comes while the page is hidden and paints no frame gets its answer at once", async () => {
+  test("a line shows, types and sounds together where the page is busy in every frame", async () => {
+    const { played, told } = await settles(SHORT, { fault: { crowd: 70 } });
+    expect(played.seen[changed(played)]!.at, told).toBeLessThan(lineAt(played, 40) + 400);
+    expect(Math.abs(played.seen[typedAt(played)]!.at - heardAt(played, 40)), told).toBeLessThan(160);
+  }, 120_000);
+
+  test.each([
+    ["comes while the page is hidden, last painted 200 ms before,", 200, "before"],
+    ["comes while the page is hidden, last painted 1200 ms before,", 1200, "before"],
+    ["waits for a frame as the page is hidden", 200, "after"],
+  ])("a line that %s is applied at once and gets its answer", async (_, ms, hides) => {
     await onPage(async (page) => {
       await boot(page, SOURCE({ line: FADES + LONG }));
-      expect(await page.evaluate(() => (window as any).wordsProbe.answersWhileHidden(1200))).toBe(1);
+      expect(await page.evaluate(([ms, hides]) => (window as any).wordsProbe.answersWhileHidden(ms, hides), [ms, hides] as const)).toBe(true);
     });
   }, 120_000);
 

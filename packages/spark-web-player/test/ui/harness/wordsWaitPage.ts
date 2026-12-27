@@ -27,6 +27,8 @@ export interface Fault {
   pause?: number;
   late?: number;
   stall?: number;
+  overdue?: number;
+  crowd?: number;
   keep?: boolean;
 }
 
@@ -34,6 +36,7 @@ let game: any;
 let told: Told[] = [];
 let fault: Fault = {};
 let kept: any[] = [];
+let overdue: { due: number; give: () => void } | undefined;
 
 const RATE = 8000;
 
@@ -115,6 +118,7 @@ let beat: number | undefined;
 
 const holdStartingFrames = () => {
   requestAnimationFrame(holdStartingFrames);
+  spend(fault.crowd ?? 0);
   if (fault.late && player().ui?._unfired) {
     lateStarts += 1;
     spend(fault.late);
@@ -145,6 +149,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   told = [];
   fault = {};
   kept = [];
+  overdue = undefined;
   lateStarts = 0;
   assetFiles.length = 0;
   addDrawings(drawings);
@@ -167,6 +172,10 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
         if (fault.pause && messages.some(({ method }: any) => method === "ui/start-words")) {
           holdGame(true);
           setTimeout(() => holdGame(false), fault.pause);
+        }
+        if (fault.overdue && !overdue && message?.method === "ui/batch" && message.params.time != null) {
+          overdue = { due: message.params.time + latency, give: () => to(message) };
+          return undefined;
         }
         return to(message);
       }, ...others);
@@ -271,6 +280,10 @@ const settle = async () => {
 };
 
 const press = async () => {
+  if (fault.overdue) {
+    await pressLate(fault.overdue);
+    return;
+  }
   if (!fault.stall) {
     click();
     return;
@@ -278,6 +291,16 @@ const press = async () => {
   spend(fault.stall);
   click();
   game._coordinator.onUpdate({ deltaMS: 16 });
+  await flush(30);
+};
+
+const pressLate = async (ms: number) => {
+  click();
+  while (!overdue || performance.now() < overdue.due + 34) {
+    await step(16);
+  }
+  spend(ms);
+  overdue.give();
   await flush(30);
 };
 
@@ -380,29 +403,41 @@ async function advance(before: string, ms: number, clicks: readonly number[] = [
   return { seen, told: told.map((each) => ({ ...each, at: each.at - start })), start };
 }
 
-const answersWhileHidden = async (ms: number): Promise<number> => {
+const answersWhileHidden = async (ms: number, hides: "before" | "after"): Promise<boolean> => {
   await settle();
   told = [];
   const timeline = document.timeline;
   const painted = timeline.currentTime;
   const request = window.requestAnimationFrame.bind(window);
   const frames: FrameRequestCallback[] = [];
-  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  const hide = () => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
   Object.defineProperty(timeline, "currentTime", { configurable: true, get: () => painted });
   window.requestAnimationFrame = (callback) => frames.push(callback);
-  spend(ms);
-  click();
-  for (const until = performance.now() + 600; performance.now() < until; ) {
-    game._coordinator.onUpdate({ deltaMS: 16 });
-    await flush();
-    await new Promise((resolve) => setTimeout(resolve, 16));
+  try {
+    if (hides === "before") {
+      hide();
+    }
+    spend(ms);
+    click();
+    const answered = () => told.some(({ method }) => method === "answer");
+    for (const until = performance.now() + 600; performance.now() < until && !answered(); ) {
+      game._coordinator.onUpdate({ deltaMS: 16 });
+      await flush();
+      await new Promise((resolve) => setTimeout(resolve, 16));
+      if (!document.hidden && player().ui.batchWaiting) {
+        hide();
+      }
+    }
+    return answered();
+  } finally {
+    Reflect.deleteProperty(document, "hidden");
+    Reflect.deleteProperty(timeline, "currentTime");
+    window.requestAnimationFrame = request;
+    frames.forEach((callback) => request(callback));
   }
-  const answers = told.filter(({ method }) => method === "answer").length;
-  Reflect.deleteProperty(document, "hidden");
-  Reflect.deleteProperty(timeline, "currentTime");
-  window.requestAnimationFrame = request;
-  frames.forEach((callback) => request(callback));
-  return answers;
 };
 
 const leave = (): void => game.clickedToContinue();
