@@ -627,8 +627,8 @@ function continuationAfterComments(
   return { end: document.lineCount, continues: false };
 }
 
-const sceneAt = (tree: Tree, pos: number): SyntaxNode | undefined =>
-  flowBlocksAround(tree.resolveInner(pos, 1)).find(({ name }) => name === "SceneBlock");
+const outermostFlowAt = (tree: Tree | undefined, pos: number): SyntaxNode | undefined =>
+  tree && flowBlocksAround(tree.resolveInner(pos, 1)).at(-1);
 
 const flowDepth = (leaf: SyntaxNode | undefined, lineStart: number, bodyEndedAt: number): number => {
   if (!leaf) return 0;
@@ -676,8 +676,8 @@ export const getFormatting = (
 
   let flowBodyEndedAt = 0;
   const endsFlowBody = (pos: number) => {
-    const scene = tree && sceneAt(tree, pos);
-    return !scene || !endKeywordOf(scene);
+    const flow = outermostFlowAt(tree, pos);
+    return !flow || !endKeywordOf(flow);
   };
 
   let sparkleContentFrom: number | undefined = undefined;
@@ -898,7 +898,7 @@ export const getFormatting = (
       if (
         b.value.type === "scene_begin" ||
         (b.value.type === "top_level_begin" &&
-          !(tree && sceneAt(tree, b.from)) &&
+          !outermostFlowAt(tree, b.from) &&
           document.positionAt(b.from).character === 0 &&
           !/\s/.test(document.read(b.from, b.from + 1)))
       ) {

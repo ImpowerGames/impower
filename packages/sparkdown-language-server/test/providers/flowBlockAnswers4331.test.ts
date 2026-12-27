@@ -169,13 +169,63 @@ describe.each(CASES)("$title", ({ formatted, paths, outline }) => {
   });
 });
 
-test("an end after another statement on its line closes the scene for the lines below", () => {
-  const formatted = `scene kitchen
-  x = 1; end
+describe("formatting leaves the text outside a block at its own column", () => {
+  test.each([
+    [
+      "below a scene whose end follows code on its line",
+      `scene start
+  cups = 1; end
+
+store cups = 0
+`,
+    ],
+    [
+      "below a branch whose end follows code on its line",
+      `scene start
+  branch stairs
+    steps = 1; end
+  The floor creaks.
+end
+`,
+    ],
+    [
+      "below an end after a one-line if",
+      `scene start
+  if ready then cups = 1 end end
+Night falls.
+`,
+    ],
+  ])("%s", (_, formatted) => {
+    expect(formatSource(formatted)).toBe(formatted);
+    expect(formatSource(unindented(formatted))).toBe(formatted);
+  });
+});
+
+test("a function inside a closed branch outside any scene is indented with the branch", () => {
+  const formatted = `branch tea
+  The kettle sings.
+  function pour(cup)
+    return cup
+  end
+  You sit down.
+end
 Night falls.
 `;
-  expect(formatSource(unindented(formatted))).toBe(formatted);
   expect(formatSource(formatted)).toBe(formatted);
+  expect(formatSource(unindented(formatted))).toBe(formatted);
+});
+
+test("a function ends the body of a scene or branch that has no end", () => {
+  const formatted = `scene kitchen
+  Morning light.
+
+function pour(cup)
+  return cup
+end
+You sit down.
+`;
+  expect(formatSource(formatted)).toBe(formatted);
+  expect(formatSource(formatted.replace("scene", "branch"))).toBe(formatted.replace("scene", "branch"));
 });
 
 describe("end is offered where the scene or branch around the cursor has none", () => {
