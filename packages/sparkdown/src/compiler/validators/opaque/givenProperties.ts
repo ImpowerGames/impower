@@ -2,6 +2,7 @@ import type { Tree } from "@lezer/common";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
+import { constantNumber } from "../../lower/define/configDefineEval";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { globalsIn } from "../../typecheck/bridge/definitionShapes";
@@ -320,7 +321,10 @@ class GivenToNew {
     };
     return table.items.flatMap((item): ConfigField[] => {
       if (item.kind === TableItemKind.List) return [{ kind: "item", line: span, value: valueOf(item.value) }];
-      if (!(item.key instanceof AstExprConstantString)) return [];
+      if (!(item.key instanceof AstExprConstantString)) {
+        const number = item.key ? constantNumber(item.key) : null;
+        return number === null ? [] : [{ kind: "item", number, line: span, value: valueOf(item.value) }];
+      }
       const field: ConfigField = { kind: "field", key: item.key.value, keySpan: span, line: span, value: valueOf(item.value) };
       keys.set(field, item.key.location);
       return [field];

@@ -210,6 +210,12 @@ describe("a number given to `new` is held to its range as in a define (I-4448)",
     expect(await made("& local _a = new synth { volume = 1, phase = -1 }", '& local _b = new font { font_weight = "5000" }')).toEqual([]);
   });
 
+  test("in a list item written with its number, as in a define", async () => {
+    const expected = [outside("20", "tone", 0, 16)];
+    expect(await inDefine("synth.a", "arpeggio = { steps = { [1] = { tone = 4 }, [2] = { tone = 20 } } }")).toEqual(expected);
+    expect(await made("& local _a = new synth { arpeggio = { steps = { [1] = { tone = 4 }, [2] = { tone = 20 } } } }")).toEqual(expected);
+  });
+
   test("in a function, a definition's function, an arm, a story line and a branch", async () => {
     const given = "new synth { volume = 1.5, vibrato = { rate = 55 } }";
     const expected = [outside("1.5", "volume", 0, 1), outside("55", "rate", 0, 36)];

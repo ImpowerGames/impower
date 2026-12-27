@@ -123,6 +123,12 @@ const isListOfScalars = ({ written, inner }: ExpectedType): boolean => inner.len
 
 const hasOnlyNames = (fields: readonly ConfigField[]): boolean => fields.length > 0 && fields.every((field) => field.kind === "field" && Number.isNaN(Number(field.key)));
 
+function makesList(fields: readonly ConfigField[]): boolean {
+  let next = 1;
+  const numbers = new Set(fields.flatMap((field) => (field.kind === "item" ? [field.number ?? next++] : [])));
+  return [...numbers].every((number) => Number.isInteger(number) && number >= 1 && number <= numbers.size);
+}
+
 const takesText = (expected: ExpectedType): boolean => writtenType(expected.written) === undefined && typesOf(expected).includes("s");
 
 const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !written.startsWith(`a${uri}${NEXT_PART}`);
@@ -279,8 +285,9 @@ class DefinitionValues {
     return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }) }];
   }
 
-  private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind"): void {
+  private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind", isInList = false): void {
     const open = this.openAt(path);
+    const isList = makesList(fields);
     for (const field of fields) {
       if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
       const key = field.kind === "field" ? field.key : ITEM;
@@ -290,7 +297,7 @@ class DefinitionValues {
       else {
         const isUnderMark = field.kind === "field" && open !== undefined;
         const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && around !== "kind" && { type: around.type, place: within(around.place, key) };
-        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark);
+        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && isList));
       }
     }
   }
@@ -311,12 +318,12 @@ class DefinitionValues {
     return !this.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
   }
 
-  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean): void {
+  private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean, isInList: boolean): void {
     const expected = this.expected(path);
     const isOfKind = held === "kind" || (isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path));
     if (isOfKind) this.keepFromMark(value);
     if (value.kind === "table") {
-      if (!this.table(value, expected, path.includes(ITEM))) this.fields(value.fields, path, isOpen, isOfKind ? "kind" : held);
+      if (!this.table(value, expected, isInList)) this.fields(value.fields, path, isOpen, isOfKind ? "kind" : held, isInList);
     } else if (!value.reported && expected) this.value(value.expr, expected, path);
     else if (held && !isOfKind) this.typedValue(value, path, held.type, held.place);
   }
