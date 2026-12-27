@@ -37,14 +37,22 @@ export function readDefinitionReads(
     for (const statement of read) if ("expr" in statement) inFlows.add(statement.expr);
   }
   const shownInFlows = facts.displayed.filter(({ expr }) => inFlows.has(expr));
-  const units = facts.outside.flatMap(({ expr, ignored }): LuauUnit[] => {
-    if (ignored || inFlows.has(expr)) return [];
-    const types = globalsIn(expr).filter(({ name }) => isType(name));
-    if (types.length === 0) return [];
-    if (types.some(({ location }) => facts.uncertainGlobalUses.has(offsets.of(location.begin)))) return [];
+  const readsCertainType = (node: AstNode, within: Offsets) => {
+    const types = globalsIn(node).filter(({ name }) => isType(name));
+    return types.length > 0 && !types.some(({ location }) => facts.uncertainGlobalUses.has(within.of(location.begin)));
+  };
+  const isInFlow = (at: number) => read.flowRanges.some(({ from, to }) => from <= at && at < to);
+  const inArms = facts.arms.flatMap(({ block, lines }): LuauUnit[] => {
+    const within = new Offsets(starts, lines);
+    const { from, to } = within.range(block.location);
+    if (isInFlow(from) || !readsCertainType(block, within)) return [];
+    return [statementsUnit("definitionRead", block.body, [`${block.location.begin.column}`, text.slice(from, to)], lines[0])];
+  });
+  const alone = facts.outside.flatMap(({ expr, ignored }): LuauUnit[] => {
+    if (ignored || inFlows.has(expr) || !readsCertainType(expr, offsets)) return [];
     const { from, to } = offsets.range(expr.location);
     if (isWithin(shownInFlows, { from, to })) return [];
     return [statementsUnit("definitionRead", [new AstStatExpr(expr.location, expr)], [`${expr.location.begin.column}`, text.slice(from, to)])];
   });
-  return { units, story };
+  return { units: [...inArms, ...alone], story };
 }
