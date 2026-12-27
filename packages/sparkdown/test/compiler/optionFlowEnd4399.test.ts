@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { compileScript, programSession } from "../program/programHarness";
+import { compileScript, MAIN_URI, programSession } from "../program/programHarness";
+import { treeNodes } from "../program/treeNodes";
 import { divergedFields, fieldSig } from "./programSignature";
 
 const script = (option: string, gap: string, line: string) =>
@@ -13,6 +14,15 @@ ${gap}      ${line}
   After.
 end
 `;
+
+const expectSameAsFresh = (session: ReturnType<typeof programSession>, text: string) => {
+  expect(session.text).toBe(text);
+  const fresh = compileScript(text);
+  expect(divergedFields(fieldSig(session.program), fieldSig(fresh.program))).toEqual([]);
+  expect(treeNodes(session.compiler.documents.tree(MAIN_URI)!)).toEqual(
+    treeNodes(fresh.compiler.documents.tree(MAIN_URI)!),
+  );
+};
 
 const OPTIONS = ["+ Go", "* Go", "+ [Go] I went", "+ [Go]", "+ Go # tag"];
 
@@ -52,13 +62,7 @@ describe("an edit of the line under an option compiles as a fresh compile does",
     describe.each(GAPS)("%s", (_, gap) => {
       test.each(EDITS)("%s becomes %s, and back", (from, to) => {
         const session = programSession(script(option, gap, from));
-        const compare = (line: string) => {
-          const text = script(option, gap, line);
-          expect(session.text).toBe(text);
-          expect(
-            divergedFields(fieldSig(session.program), fieldSig(compileScript(text).program)),
-          ).toEqual([]);
-        };
+        const compare = (line: string) => expectSameAsFresh(session, script(option, gap, line));
         session.edit(`      ${from}\n`, `      ${to}\n`);
         compare(to);
         session.edit(`      ${to}\n`, `      ${from}\n`);
@@ -70,15 +74,13 @@ describe("an edit of the line under an option compiles as a fresh compile does",
   test("a line put between an option and its done", () => {
     const session = programSession(script("+ Go", "", "done"));
     session.edit("      done\n", "      Went.\n      done\n");
-    const fresh = compileScript(script("+ Go", "      Went.\n", "done")).program;
-    expect(divergedFields(fieldSig(session.program), fieldSig(fresh))).toEqual([]);
+    expectSameAsFresh(session, script("+ Go", "      Went.\n", "done"));
   });
 
   test("the line between an option and its done taken out", () => {
     const session = programSession(script("+ Go", "      Went.\n", "done"));
     session.edit("      Went.\n", "");
-    const fresh = compileScript(script("+ Go", "", "done")).program;
-    expect(divergedFields(fieldSig(session.program), fieldSig(fresh))).toEqual([]);
+    expectSameAsFresh(session, script("+ Go", "", "done"));
   });
 
   describe.each(GAPS)("a gated option, its line %s", (_, gap) => {
@@ -103,9 +105,7 @@ end
       const session = programSession(gated(from));
       for (const [was, now] of [[from, to], [to, from]] as const) {
         session.edit(`        ${was}\n`, `        ${now}\n`);
-        expect(session.text).toBe(gated(now));
-        const fresh = compileScript(gated(now)).program;
-        expect(divergedFields(fieldSig(session.program), fieldSig(fresh))).toEqual([]);
+        expectSameAsFresh(session, gated(now));
       }
     });
   });
@@ -130,7 +130,6 @@ end
 `;
     const session = programSession(nested("done"));
     session.edit("done\n", "donex\n");
-    const fresh = compileScript(nested("donex")).program;
-    expect(divergedFields(fieldSig(session.program), fieldSig(fresh))).toEqual([]);
+    expectSameAsFresh(session, nested("donex"));
   });
 });

@@ -14,6 +14,10 @@ const BACKPORTS = [
   { patch: "patches/luau-750-shared-empty-pack.patch", target: "Analysis/src/ConstraintSolver.cpp", release: "0.750", commit: "d87dca357ec377579c12e68651356f7d08fbedfb" },
   { patch: "patches/luau-750-infinite-type-finder.patch", target: "Analysis/src/ConstraintSolver.cpp", release: "0.750", commit: "d87dca357ec377579c12e68651356f7d08fbedfb" },
 ];
+const OWN_PATCHES = [
+  { patch: "patches/sparkdown-type-function-properties.patch", target: "Analysis/src/TypeFunctionRuntimeBuilder.cpp" },
+];
+const PATCHES = [...BACKPORTS, ...OWN_PATCHES];
 const BYTES_PER_COMPILER = 1024 ** 3;
 const { values: options, positionals: [sourceArg, sdkArg, outputArg] } = parseArgs({ allowPositionals: true, options: { jobs: { type: "string" } } });
 if (!sourceArg || !sdkArg) throw Error("Usage: node build.mjs <clean Luau source> <Emscripten 4.0.10 SDK> [output] [--jobs <n>]");
@@ -45,7 +49,7 @@ for (const target of targets) {
 mkdirSync(output, { recursive: true });
 const workspace = mkdtempSync(join(tmpdir(), "luau-analysis-build-"));
 process.on("exit", () => rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
-for (const { patch, target, release, commit } of BACKPORTS) {
+for (const { patch, target, release, commit } of PATCHES) {
   const patched = join(workspace, target);
   const compiled = sources.findIndex((file) => file === patched || file === join(source, target));
   if (compiled < 0) throw Error(`${patch} changes ${target}, which the build does not compile`);
@@ -54,7 +58,10 @@ for (const { patch, target, release, commit } of BACKPORTS) {
   try {
     run("git", ["-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", join(root, patch)], { cwd: workspace, env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(workspace) } });
   } catch (error) {
-    throw Error(`${patch} does not apply to ${target} at ${PIN}. It is a backport from Luau ${release} (${commit}): if the pin is at that release or later, follow the README on removing backports.\n${error.message}`);
+    const remedy = release
+      ? `It is a backport from Luau ${release} (${commit}): if the pin is at that release or later, follow the README on removing backports.`
+      : "It is Sparkdown's own change, which no Luau release has: carry it over to the pinned commit, as the README says.";
+    throw Error(`${patch} does not apply to ${target} at ${PIN}. ${remedy}\n${error.message}`);
   }
   sources[compiled] = patched;
 }
@@ -111,7 +118,7 @@ for (const file of ["backend.js", "LICENSE.txt"])
   writeFileSync(join(output, file), readFileSync(join(output, file), "utf8").replaceAll("\r\n", "\n"));
 const hash = p => createHash("sha256").update(readFileSync(p)).digest("hex");
 const manifest = { abi: 2, source: PIN, compiler: "Emscripten 4.0.10", compilerVersion: version,
-  nativeSha256: Object.fromEntries([...NATIVE_SOURCES, ...NATIVE_HEADERS, ...BACKPORTS.map(({ patch }) => patch)].map(file => [file, hash(join(root, file))])), sourceManifestSha256: hash(join(source, "Sources.cmake")),
+  nativeSha256: Object.fromEntries([...NATIVE_SOURCES, ...NATIVE_HEADERS, ...PATCHES.map(({ patch }) => patch)].map(file => [file, hash(join(root, file))])), sourceManifestSha256: hash(join(source, "Sources.cmake")),
   compilerScriptSha256: hash(compiler), flags: [...compileFlags, ...linkFlags],
   includeTargets: targets, memoryMaximumBytes: 268435456, textNormalization: "LF",
   artifacts: Object.fromEntries(["backend.js", "backend.wasm", "LICENSE.txt"].map(p => [p, { sha256: hash(join(output, p)), bytes: readFileSync(join(output, p)).length }])) };

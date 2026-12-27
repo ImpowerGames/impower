@@ -34,15 +34,16 @@ describe("a line read ahead keeps what the story gave it (#3806)", () => {
   });
 
   it("with the layouts the compiled beat of the same line names", async () => {
-    const h = createHarness(`screen menu {
-  frame { slot }
+    const h = createHarness(`layout menu {
+  frame { slot { settings } }
 }
 
-layout settings in menu {
+layout settings {
   text "Settings"
+  slot { credits }
 }
 
-layout credits in menu {
+layout credits {
   text "Credits"
 }
 

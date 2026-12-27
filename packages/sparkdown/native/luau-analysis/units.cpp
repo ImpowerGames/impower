@@ -1,5 +1,8 @@
 #include "units.h"
+#include "Luau/Normalize.h"
 #include "Luau/TimeTrace.h"
+#include "Luau/TypeFunctionRuntime.h"
+#include "Luau/UnifierSharedState.h"
 #include <algorithm>
 #include <cstring>
 #include <iterator>
@@ -125,6 +128,109 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
     bool replaces = shown != finished;
     errors.erase(shown, errors.end());
     if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
+}
+
+struct AssignedLiterals : AstVisitor {
+    const Module& module;
+    std::vector<std::pair<Location, std::vector<TypeId>>> found;
+    explicit AssignedLiterals(const Module& module)
+        : module(module) {}
+    std::optional<TypeId> typeOf(AstExpr* target) const {
+        if (auto global = target->as<AstExprGlobal>()) return module.getModuleScope()->lookup(Symbol(global->name));
+        auto local = target->as<AstExprLocal>();
+        if (!local || !local->local->annotation) return std::nullopt;
+        for (const auto& [range, scope] : module.scopes)
+            if (auto binding = scope->bindings.find(Symbol(local->local)); binding != scope->bindings.end()) return binding->second.typeId;
+        return std::nullopt;
+    }
+    static std::optional<PrimitiveType::Type> keyKind(const AstExprTable::Item& item) {
+        if (!item.key || item.key->is<AstExprConstantNumber>()) return PrimitiveType::Number;
+        if (item.key->is<AstExprConstantString>()) return PrimitiveType::String;
+        return std::nullopt;
+    }
+    static bool takesKey(const TableIndexer& indexer, const AstExprTable::Item& item) {
+        auto taken = get<PrimitiveType>(follow(indexer.indexType));
+        auto kind = keyKind(item);
+        return !taken || !kind || taken->type == *kind;
+    }
+    static void addItemTypes(TypeId type, const AstExprTable::Item& item, std::set<TypeId>& seen, std::vector<TypeId>& types) {
+        type = follow(type);
+        if (!seen.insert(type).second) return;
+        auto addFrom = [&](const auto& parts) {
+            for (TypeId part : parts) addItemTypes(part, item, seen, types);
+        };
+        if (auto either = get<UnionType>(type)) {
+            addFrom(either->options);
+        } else if (auto both = get<IntersectionType>(type)) {
+            addFrom(both->parts);
+        } else if (auto table = get<TableType>(type)) {
+            auto key = item.key ? item.key->as<AstExprConstantString>() : nullptr;
+            auto property = key ? table->props.find(std::string(key->value.data, key->value.size)) : table->props.end();
+            if (property != table->props.end()) {
+                if (property->second.readTy) types.push_back(*property->second.readTy);
+            } else if (table->indexer && takesKey(*table->indexer, item)) {
+                types.push_back(table->indexer->indexResultType);
+            }
+        }
+    }
+    void hold(AstExpr* value, const std::vector<TypeId>& types) {
+        if (types.empty()) return;
+        if (value->is<AstExprConstantString>() || value->is<AstExprConstantBool>()) {
+            found.emplace_back(value->location, types);
+        } else if (auto group = value->as<AstExprGroup>()) {
+            hold(group->expr, types);
+        } else if (auto choice = value->as<AstExprIfElse>()) {
+            hold(choice->trueExpr, types);
+            hold(choice->falseExpr, types);
+        } else if (auto binary = value->as<AstExprBinary>()) {
+            if (binary->op == AstExprBinary::Or) hold(binary->left, types);
+            if (binary->op == AstExprBinary::Or || binary->op == AstExprBinary::And) hold(binary->right, types);
+        } else if (auto literal = value->as<AstExprTable>()) {
+            for (const AstExprTable::Item& item : literal->items) {
+                std::set<TypeId> seen;
+                std::vector<TypeId> fitting;
+                for (TypeId type : types) addItemTypes(type, item, seen, fitting);
+                hold(item.value, fitting);
+            }
+        }
+    }
+    bool visit(AstStatAssign* node) override {
+        for (std::size_t i = 0; i < std::min(node->vars.size, node->values.size); ++i)
+            if (auto type = typeOf(node->vars.data[i])) hold(node->values.data[i], {*type});
+        return true;
+    }
+};
+
+void nameAssignedTypes(Module& module, const SourceModule& source, NotNull<BuiltinTypes> builtins, NotNull<InternalErrorReporter> reporter, TypeCheckLimits& limits) {
+    auto wantsNever = [](const TypeError& error) {
+        auto mismatch = get<TypeMismatch>(error);
+        return mismatch && get<NeverType>(follow(mismatch->wantedType));
+    };
+    if (std::none_of(module.errors.begin(), module.errors.end(), wantsNever)) return;
+    AssignedLiterals literals(module);
+    source.root->visit(&literals);
+    TypeArena arena;
+    UnifierSharedState shared{reporter};
+    Normalizer normalizer{&arena, builtins, NotNull{&shared}, SolverMode::New};
+    TypeFunctionRuntime runtime{reporter, NotNull{&limits}};
+    NotNull<Scope> scope{module.getModuleScope().get()};
+    auto fits = [&](TypeId value, TypeId type) {
+        return isSubtype(value, type, NotNull{&arena}, builtins, scope, NotNull{&normalizer}, NotNull{&runtime}, reporter);
+    };
+    for (TypeError& error : module.errors) {
+        if (!wantsNever(error)) continue;
+        auto held = std::find_if(literals.found.begin(), literals.found.end(), [&](const auto& literal) { return literal.first == error.location; });
+        if (held == literals.found.end()) continue;
+        const std::vector<TypeId>& types = held->second;
+        TypeId wanted = follow(types.front());
+        if (get<NeverType>(wanted)) continue;
+        TypeId value = follow(get<TypeMismatch>(error)->givenType);
+        auto given = get<SingletonType>(value);
+        if (!given || std::any_of(types.begin(), types.end(), [&](TypeId type) { return fits(value, type); })) continue;
+        if (!std::all_of(types.begin() + 1, types.end(), [&](TypeId type) { return fits(type, wanted) && fits(wanted, type); })) continue;
+        TypeError named{error.location, error.moduleName, TypeMismatch{wanted, get<StringSingleton>(given) ? builtins->stringType : builtins->booleanType}};
+        if (!showsUnfinishedType(named)) error = std::move(named);
+    }
 }
 
 class StoredGlobals {
@@ -333,6 +439,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
             frontend.options, limits, false, frontend.stats, {});
         if (module->timeout) throw TimeLimitError(name);
         if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
+        nameAssignedTypes(*module, *unit.source, frontend.builtinTypes, NotNull{&frontend.iceHandler}, limits);
         separate.unbind(*module);
         stored.unbind(*module);
         return module;
@@ -361,6 +468,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     }
     if (ownFunctions) ownFunctions->dropUnknown(*module);
     definitions.dropPropertyErrors(*module, *unit.source);
+    hideMadeNames(*module);
     ownFunctions.reset();
     forTypes.reset();
     if (mode == Mode::NoCheck) module->errors.clear();

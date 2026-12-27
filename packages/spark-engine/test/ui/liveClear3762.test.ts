@@ -493,16 +493,16 @@ layout stage_ui {
   });
 
   test("in a screen's own body it follows the variable, in play and in the preview", async () => {
-    const layouts = `screen desk {
+    const layouts = `layout desk {
   photo #clear={flag} { image }
   action #clear={flag} { text }
-  slot
+  slot { stage_ui }
 }
-layout stage_ui in desk {
+layout stage_ui {
   dialogue #clear { text }
 }
 `;
-    const source = story(layouts, `[[show photo sky]]\n${LINES}`);
+    const source = story(layouts, `[[show photo sky]]\n${LINES}`).replace("[[open stage_ui]]", "[[open desk]]");
     const read = drawn("action", "photo");
     expect(await everyWay(source, "One.", "The wind rises.", read)).toEqual({
       play: { action: [""], photo: [""] },
