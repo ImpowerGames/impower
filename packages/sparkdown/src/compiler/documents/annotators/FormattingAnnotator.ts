@@ -210,7 +210,6 @@ export type FormatType =
   | "frontmatter_begin"
   | "frontmatter_end"
   | "scene_begin"
-  | "branch_begin"
   | "choice_mark"
   | "sol_comment"
   | "eol_divert"
@@ -464,10 +463,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     ) {
       if (isTopLevelNode(nodeRef.node)) this.mark(annotations, "top_level_begin", nodeRef.from);
       return false;
-    }
-    if (nodeRef.name === "BranchKeyword") {
-      this.mark(annotations, "branch_begin", nodeRef.from, nodeRef.to);
-      return true;
     }
     return false;
   }
