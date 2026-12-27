@@ -55,6 +55,12 @@ scene typed
 end
 `;
 
+const RESIZES = `${SOURCE}
+define style.main {
+  transition = "layout 280ms"
+}
+`;
+
 const playing = (game: Game) => {
   game.context.system.previewing = undefined;
   game.context.system.composeBeats = true;
@@ -121,11 +127,12 @@ interface Scene {
   action: string;
 }
 
-async function scene(withPortrait = false): Promise<Scene> {
-  const h = createHarness(SOURCE, 0, {
+async function scene(withPortrait = false, source = RESIZES): Promise<Scene> {
+  const h = createHarness(source, 0, {
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
+    holdWords: true,
     beforeConnect: playing,
   });
   await h.ready;
@@ -171,6 +178,7 @@ async function play(h: UIHarness, beat: Record<string, unknown>) {
 async function release(s: Scene, at: number) {
   s.clock.now = at;
   s.h.releasePresence();
+  s.h.releaseWords({ resize: at });
   await flushMicrotasks(40);
 }
 
@@ -182,8 +190,8 @@ const dialogueLine = {
   image: { portrait: [{ control: "animate", with: [{ name: "shake" }] }] },
 };
 
-describe("a line that makes an element arrive (#2739)", () => {
-  test("schedules its text, its sound and its animate after the arrival ends", async () => {
+describe("a line whose box may resize (#2739, #3801)", () => {
+  test("schedules its text, its sound and its animate from the moment its box has settled", async () => {
     const s = await scene(true);
     const coordinator = await play(s.h, dialogueLine);
     expect(motions(s.h)).toEqual([{ element: s.dialogue, presence: "show" }]);
@@ -196,11 +204,9 @@ describe("a line that makes an element arrive (#2739)", () => {
     await release(s, 500);
     await tick(coordinator, 1);
 
-    const [write] = typedWrites(s.h, "dialogue");
-    expect(write?.params.time).toBeGreaterThanOrEqual(500);
-    expect(write?.params.instructions.map((i: any) => i.text).join("")).toBe("Hi there.");
+    expect(s.h.startedTexts("dialogue")).toEqual([{ target: "dialogue", text: "Hi there.", at: 500 + LEAD, elements: [s.dialogue] }]);
     const [animate] = imageWrites(s.h, "portrait");
-    expect(animate?.params.time).toBeGreaterThanOrEqual(500);
+    expect(animate?.params.time).toBe(500 + LEAD);
     expect(s.sounds).toEqual([500 + LEAD]);
   });
 
@@ -215,7 +221,18 @@ describe("a line that makes an element arrive (#2739)", () => {
     expect(write?.params.instructions.map((i: any) => i.text).join("")).toBe("All at once.");
   });
 
-  test("holds a typed line of the same script until its element has arrived", async () => {
+  test("types a line with the line's start while its element fades in, when nothing can resize its box", async () => {
+    const s = await scene(false, SOURCE);
+    s.h.jumpToFlow("typed");
+    await play(s.h, s.h.nextBeat()! as any);
+    expect(motions(s.h)).toEqual([{ element: s.action, presence: "show" }]);
+    expect(s.h.heldPresence()).toHaveLength(1);
+    expect(s.h.heldWords()).toEqual([]);
+    expect(heldWrites(s.h, "action")).toEqual([]);
+    expect(s.h.startedTexts("action")).toEqual([{ target: "action", text: "Typed out.", at: LEAD, elements: [s.action] }]);
+  });
+
+  test("holds a typed line of the same script until its box has settled", async () => {
     const s = await scene();
     s.h.jumpToFlow("typed");
     await play(s.h, s.h.nextBeat()! as any);
@@ -266,7 +283,7 @@ describe("a line that makes an element arrive (#2739)", () => {
   });
 
   test("starts at once when the line causes no motion", async () => {
-    const s = await scene();
+    const s = await scene(false, SOURCE);
     const first = await play(s.h, { text: { dialogue: typed("Hi.") } });
     await release(s, 300);
     await tick(first, 1);
@@ -282,9 +299,10 @@ describe("a line that makes an element arrive (#2739)", () => {
   });
 });
 
-const BESIDE = (stream: boolean) => `define config.ui {
+const BESIDE = (stream: boolean, resizes: boolean) => `define config.ui {
   layouts_initial = { ${stream ? '"textstream"' : ""} }
 }
+${resizes ? '\ndefine style.main {\n  transition = "layout 200ms"\n}\n' : ""}
 
 define image.SPRITE {
   src = "https://example.com/hero.png"
@@ -364,11 +382,12 @@ scene notesAfterMenu
 end
 `;
 
-async function beside(stream = false) {
-  const h = createHarness(BESIDE(stream), 0, {
+async function beside(stream = false, resizes = true) {
+  const h = createHarness(BESIDE(stream, resizes), 0, {
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
+    holdWords: true,
     holdAnimations: true,
     beforeConnect: playing,
   });
@@ -386,7 +405,13 @@ const typedOut = (h: UIHarness) =>
       m.params.instructions.some((i: any) => (i.after ?? 0) > 0),
   );
 
-describe("everything a line changes waits for its motion (#2739)", () => {
+const settleLine = async (h: UIHarness) => {
+  h.releasePresence();
+  h.releaseWords();
+  await flushMicrotasks(40);
+};
+
+describe("what a line does while things move (#2739)", () => {
   test("a picture-only line does not continue until its arrival ends", async () => {
     const h = await beside();
     h.jumpToFlow("picture");
@@ -419,7 +444,7 @@ describe("everything a line changes waits for its motion (#2739)", () => {
 
   test.each([
     ["before the line's first word changes as the line starts", "swap", 1],
-    ["after its words waits for the line's arrival", "swapAfterWords", 0],
+    ["after its words waits for the line's box", "swapAfterWords", 0],
   ])("a picture changed on an element already shown %s", async (_, scene, atLineStart) => {
     const h = await beside();
     const ui = h.game.module.ui;
@@ -433,14 +458,14 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     await tick(new Coordinator(h.game, h.nextBeat()!));
     expect(h.heldPresence().length).toBeGreaterThan(0);
     expect(imageWrites(h, "portrait").filter((m: any) => m.params.instructions.length > 0)).toHaveLength(atLineStart);
-    expect(typedOut(h).filter((m: any) => !m.params.held)).toEqual([]);
-    h.releasePresence();
-    await flushMicrotasks(40);
+    expect(h.startedTexts("action")).toEqual([]);
+    await settleLine(h);
+    expect(h.startedTexts("action")).toHaveLength(1);
     expect(imageWrites(h, "portrait").filter((m: any) => m.params.instructions.length > 0)).toHaveLength(1);
   });
 
-  test("a layout opened using a transition on the line holds the typing until its animation ends", async () => {
-    const h = await beside();
+  test("a layout opened using a transition on the line does not hold the typing", async () => {
+    const h = await beside(false, false);
     h.jumpToFlow("words");
     await tick(new Coordinator(h.game, h.nextBeat()!));
     h.releasePresence();
@@ -451,10 +476,10 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     expect(h.heldPresence()).toEqual([]);
     const [animate] = wire(h.messages).filter((m: any) => m?.method === "ui/animate");
     expect(animate).toBeDefined();
-    expect(typedOut(h).filter((m: any) => !m.params.held)).toEqual([]);
+    expect(h.startedTexts("action")).toHaveLength(1);
     h.game.connection.receive({ jsonrpc: "2.0", id: animate.id, result: [0] } as any);
     await flushMicrotasks(40);
-    expect(typedOut(h).filter((m: any) => !m.params.held)).toHaveLength(1);
+    expect(typedOut(h)).toHaveLength(1);
   });
 
   test("a layout opened using a transition enters while the outgoing text leaves", async () => {
@@ -499,10 +524,10 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     expect(h.heldPresence().length).toBeGreaterThan(0);
     const writes = typedOut(h);
     expect(new Set(writes.map((m: any) => m.params.target)).size).toBeGreaterThan(1);
-    expect(writes.filter((m: any) => !m.params.held)).toEqual([]);
-    h.releasePresence();
-    await flushMicrotasks(40);
-    expect(typedOut(h).filter((m: any) => !m.params.held).length).toBe(writes.length);
+    expect(h.startedTexts()).toEqual([]);
+    await settleLine(h);
+    expect(new Set(h.startedTexts().map(({ target }) => target))).toEqual(new Set(writes.map((m: any) => m.params.target)));
+    expect(new Set(h.startedTexts().map(({ at }) => at)).size).toBe(1);
   });
 });
 
@@ -559,8 +584,7 @@ describe("every kind of line waits behind one gate (#2739)", () => {
       if (c.prior) {
         h.jumpToFlow("words");
         await tick(new Coordinator(h.game, h.nextBeat()!));
-        h.releasePresence();
-        await flushMicrotasks(40);
+        await settleLine(h);
         await h.game.module.ui.openLayout("menu", undefined, true);
         await flushMicrotasks(30);
         h.reset();
@@ -569,7 +593,7 @@ describe("every kind of line waits behind one gate (#2739)", () => {
       const closing = c.prior ? { layout: { menu: [{ control: "close", name: "menu" }] } } : {};
       const coordinator = new Coordinator(h.game, { end: 0, ...c.beat(), ...closing } as any);
       await tick(coordinator);
-      expect(h.heldPresence().length).toBeGreaterThan(0);
+      expect(h.heldPresence().length + h.heldWords().length).toBeGreaterThan(0);
       for (let i = 0; i < 5; i += 1) {
         (coordinator as any)._elapsedMS += 1_000;
         expect(coordinator.shouldContinue()).toBe(0);
@@ -610,6 +634,10 @@ layout phone {
   }
 }
 
+define style.thread {
+  transition = "layout 400ms"
+}
+
 define style.bubble {
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "400ms" }
@@ -625,11 +653,13 @@ define style.bubble {
     ...extra,
   });
 
-  test("holds the line's typing until the entry has arrived", async () => {
+  test("types from the moment the entry arrives, once the thread has made room for it", async () => {
     const h = createHarness(PHONE, 0, {
       reactive: true,
       autoOpenAll: false,
       holdPresence: true,
+      holdLayout: true,
+      holdWords: true,
       beforeConnect: playing,
     });
     await h.ready;
@@ -642,18 +672,22 @@ define style.bubble {
         },
       }),
     );
-    h.releasePresence();
-    await flushMicrotasks(40);
+    for (let i = 0; i < 4; i += 1) {
+      h.releaseLayout();
+      await settleLine(h);
+    }
     await tick(first, 1);
     h.reset();
 
+    const bubbles = () => motions(h).filter((m: any) => m.presence === "show" && m.element.includes("bubble"));
+    const typing = () => h.startedTexts().filter(({ target }) => target.includes("bubble"));
     await play(h, said("doors locked"));
-    expect(motions(h).filter((m: any) => m.presence === "show")).toHaveLength(1);
-    const typedDialogue = () =>
-      typedOut(h).filter((m: any) => m.params.target === "dialogue" && !m.params.held);
-    expect(typedDialogue()).toEqual([]);
-    h.releasePresence();
+    expect(bubbles()).toEqual([]);
+    expect(typing()).toEqual([]);
+    h.releaseLayout();
     await flushMicrotasks(40);
-    expect(typedDialogue()).toHaveLength(1);
+    expect(bubbles()).toHaveLength(1);
+    h.releaseWords();
+    expect(typing().map(({ text }) => text)).toEqual(["doors locked"]);
   });
 });

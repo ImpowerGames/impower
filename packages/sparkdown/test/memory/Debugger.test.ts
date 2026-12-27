@@ -50,7 +50,7 @@ const CALLED_BACK = lines(
   "      local missing = nil",
   "      return missing.name",
   "    end",
-  "    return a < b",
+  "    return a > b",
   "  end)",
   "  n = n + 1",
   "  return n",

@@ -8,9 +8,13 @@ import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
 import { PAGE_ENTRY_KINDS, PAGE_SCROLLER, type PageEntry, type PageRecord, type PageState } from "../types/PageState";
+import type { Presented } from "../types/Presented";
+import type { LineClock } from "../utils/lineClock";
 import type { TextChannel } from "./TextChannel";
 
 export const PAGE_COLUMN = "textstreamcolumn";
+
+type PresentedPage = Omit<Presented, "complete"> & { instant: boolean };
 
 export interface PagePort {
   simulating(): boolean;
@@ -37,7 +41,7 @@ export class PageChannel {
 
   protected _resumed = false;
 
-  protected _presented?: { instant: boolean; time?: number; lag?: number };
+  protected _presented?: PresentedPage;
 
   constructor(
     protected readonly _store: UIStateStore,
@@ -145,7 +149,7 @@ export class PageChannel {
     page.entries[at] = {
       ...page.entries[at],
       kind: "chosen",
-      text: option.map(({ after, over, ...event }) => event),
+      text: option.map(({ after, over, wordsAfter, start_after, ...event }) => event),
     };
     delete page.entries[at]!.options;
     this.show(true);
@@ -193,9 +197,10 @@ export class PageChannel {
     this.sync(this._presented);
   }
 
-  retime(from: number, to: number): void {
+  retime(from: number, clock: LineClock): void {
     if (this._presented?.time === from) {
-      this._presented.time = to;
+      this._presented.time = clock.line;
+      this._presented.clock = clock;
       this._presented.lag = this._port.storyLag();
     }
   }
@@ -215,7 +220,7 @@ export class PageChannel {
   }
 
   protected sync(
-    presented?: { instant: boolean; time?: number; lag?: number },
+    presented?: PresentedPage,
     rewriteFrom?: number,
     fresh = false,
   ): void {
@@ -266,7 +271,7 @@ export class PageChannel {
     for (let i = kept; i < entries.length; i += 1) {
       const entry = entries[i]!;
       const typed = !instant && i >= current;
-      this._elements.push(this.build(column, entry, i >= current, typed, time));
+      this._elements.push(this.build(column, entry, i >= current, typed, time, presented?.clock));
       this._rendered.push(signatures[i]!);
     }
   }
@@ -277,6 +282,7 @@ export class PageChannel {
     current: boolean,
     typed: boolean,
     time?: number,
+    clock?: LineClock,
   ): Element {
     if (entry.kind === "rule") {
       return this._port.createElement(column, { type: "hr", name: "textstreamrule" });
@@ -304,7 +310,7 @@ export class PageChannel {
           attributes: { type: "button", ...(current ? {} : { disabled: "" }) },
         });
         this._port.createElement(button, { name: "text accent" });
-        void this._text.writeElements(button.id, [button], option, !typed, time);
+        void this._text.writeElements(button.id, [button], option, !typed, time, 0, false, false, clock);
         if (current) {
           this._port.markHandler(button);
           this._composer.enqueue(
@@ -343,7 +349,7 @@ export class PageChannel {
       });
     }
     this._port.createElement(el, { name: "text" });
-    this.writeEntry(el, entry, !typed, time);
+    this.writeEntry(el, entry, !typed, time, clock);
     return el;
   }
 
@@ -352,6 +358,7 @@ export class PageChannel {
     entry: PageEntry,
     instant: boolean,
     time?: number,
+    clock?: LineClock,
   ): void {
     if (entry.kind === "options") {
       const buttons = el.children.filter((child) =>
@@ -360,7 +367,7 @@ export class PageChannel {
       buttons.forEach((button, index) => {
         const option = entry.options?.[index];
         if (option) {
-          void this._text.writeElements(button.id, [button], option, instant, time);
+          void this._text.writeElements(button.id, [button], option, instant, time, 0, false, false, clock);
         }
       });
       return;
@@ -375,6 +382,9 @@ export class PageChannel {
       instant,
       time,
       instant ? 0 : (entry.shown ?? 0),
+      false,
+      false,
+      clock,
     );
   }
 }

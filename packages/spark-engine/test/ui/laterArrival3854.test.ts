@@ -106,12 +106,13 @@ describe("a picture shown later in its line arrives when its show starts (I-3854
     expect(words(h)).toHaveLength(1);
   });
 
-  test("a show at the start of its line arrives with the line, and the words wait for it", async () => {
+  test("a show at the start of its line arrives with the line, and so do the words", async () => {
     const { h, portrait } = await shown("[[show portrait SPRITE]] Quietly.");
     expect(marks(h, portrait)).toEqual(["initial"]);
     expect(effects(h, portrait)).toEqual([{ element: portrait, presence: "show" }]);
     expect(arrivals(h)).toEqual([]);
-    expect(words(h)).toEqual([]);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    expect(words(h)).toHaveLength(1);
     h.releasePresence();
     await flushMicrotasks(40);
     expect(words(h)).toHaveLength(1);

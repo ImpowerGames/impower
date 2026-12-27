@@ -46,6 +46,10 @@ export class StyleBends<B extends LineBeat> {
     this._choices = new StyleChoices(_images, _port);
   }
 
+  get moving(): boolean {
+    return this._open.size > 0;
+  }
+
   forget(): void {
     for (const bend of this._open.values()) {
       bend.settled = true;

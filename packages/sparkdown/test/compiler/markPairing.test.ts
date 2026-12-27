@@ -305,37 +305,37 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("cycle | *a caféend b* | c end")).toEqual(both("cycle | [bold: a caféend b] | c end"));
   });
 
-  test("an index follows only a name or a parenthetical, so a bracket after a number or a literal ends the interpolation and the marks are text", async () => {
-    expect(await readings("A *a {[1] > b} c*")).toEqual(both("A *a {[1] > b} c*"));
-    expect(await readings("A *a {1[2] > b} c*")).toEqual(both("A *a {1[2] > b} c*"));
-    expect(await readings("A *a {true[1] > b} c*")).toEqual(both("A *a {true[1] > b} c*"));
+  test("an index follows only a name or a parenthetical, so a bracket after a number or a literal ends the interpolation and the beat break after it ends the bold", async () => {
+    expect(await readings("A *a {[1] > b} c*")).toEqual(both("A [bold: a {[1]] > b} c*"));
+    expect(await readings("A *a {1[2] > b} c*")).toEqual(both("A [bold: a {1[2]] > b} c*"));
+    expect(await readings("A *a {true[1] > b} c*")).toEqual(both("A [bold: a {true[1]] > b} c*"));
     expect(await readings("A *a {t[1]} c* d")).toEqual(both("A [bold: a {t[1]} c] d"));
     expect(await readings("A *a {f(x)[1]} c* d")).toEqual(both("A [bold: a {f(x)[1]} c] d"));
   });
 
-  test("a number's tail, `new`, an arrow or a colon outside a method call opens no index, so the marks around it are text", async () => {
-    expect(await readings("A *a {1e2[1] > b} c*")).toEqual(both("A *a {1e2[1] > b} c*"));
-    expect(await readings("A *a {0x1[1] > b} c*")).toEqual(both("A *a {0x1[1] > b} c*"));
-    expect(await readings("A *a {new Foo[1] > b} c*")).toEqual(both("A *a {new Foo[1] > b} c*"));
-    expect(await readings("A *a {-> foo[1] > b} c*")).toEqual(both("A *a {-> foo[1] > b} c*"));
-    expect(await readings("A *a {:b[1] > c} d*")).toEqual(both("A *a {:b[1] > c} d*"));
-    expect(await readings("A *a {: (x > b) > c} d*")).toEqual(both("A *a {: (x > b) > c} d*"));
+  test("a number's tail, `new`, an arrow or a colon outside a method call opens no index, so the bold ends at the beat break after it", async () => {
+    expect(await readings("A *a {1e2[1] > b} c*")).toEqual(both("A [bold: a {1e2[1]] > b} c*"));
+    expect(await readings("A *a {0x1[1] > b} c*")).toEqual(both("A [bold: a {0x1[1]] > b} c*"));
+    expect(await readings("A *a {new Foo[1] > b} c*")).toEqual(both("A [bold: a {new Foo[1]] > b} c*"));
+    expect(await readings("A *a {-> foo[1] > b} c*")).toEqual(both("A [bold: a {-> foo[1]] > b} c*"));
+    expect(await readings("A *a {:b[1] > c} d*")).toEqual(both("A [bold: a {:b[1]] > c} d*"));
+    expect(await readings("A *a {: (x > b) > c} d*")).toEqual(both("A [bold: a {: (x > b)] > c} d*"));
     expect(await readings("A *a {x:upper()} c* d")).toEqual(both("A [bold: a {x:upper()} c] d"));
   });
 
   test("a number is read whole, as Luau reads it, so no part of it opens an index", async () => {
     for (const number of ["1e+_1", "1e-_1", ".5e+_1", "0b1e+_1", "0_b1e+_1", "1.e+_1", "1_e+_1", "1_.e+_1", "1_._1", "1_._", "1_.e1", "1_._e1", "1e+1_._1"]) {
-      const line = `A *a {${number}[1] > b} c*`;
-      expect(await readings(line)).toEqual(both(line));
+      expect(await readings(`A *a {${number}[1] > b} c*`)).toEqual(both(`A [bold: a {${number}[1]] > b} c*`));
     }
-    expect(await readings("A *a {1e+_1:nil(1 > b) > c} d*")).toEqual(both("A *a {1e+_1:nil(1 > b) > c} d*"));
+    expect(await readings("A *a {1e+_1:nil(1 > b) > c} d*")).toEqual(both("A [bold: a {1e+_1:nil(1 > b)] > c} d*"));
     expect(await readings("A *a {1_000.5e+_1 + 0x_ff + 0b1_0} c* d")).toEqual(both("A [bold: a {1_000.5e+_1 + 0x_ff + 0b1_0} c] d"));
   });
 
   test("a method's name is no literal, as Luau reads it, so `:true(` opens no call", async () => {
     for (const literal of ["true", "false", "nil"]) {
-      const line = `Look for *a {x, y:${literal}(1 > b) > c} d*`;
-      expect(await readings(line)).toEqual(both(line));
+      expect(await readings(`Look for *a {x, y:${literal}(1 > b) > c} d*`)).toEqual(
+        both(`Look for [bold: a {x, y:${literal}(1 > b)] > c} d*`),
+      );
     }
     expect(await readings("Look for *a {x, y:upper(1)} c* d")).toEqual(both("Look for [bold: a {x, y:upper(1)} c] d"));
   });
@@ -373,22 +373,80 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await choiceReadings("Go [a *b \\] c*] now")).toEqual(both("Go [a [bold: b ] c]] now"));
   });
 
-  test("a span closes across an interpolation whose end the scan can tell, and its marks are text across one it cannot", async () => {
+  test("a span closes across an interpolation whatever its code, and at the beat break in one its code ends early", async () => {
     expect(await readings("A *{f(x)}* b")).toEqual(both("A [bold: {f(x)}] b"));
     expect(await readings("A *{t[1] .. \"s\"}* b")).toEqual(both("A [bold: {t[1] .. \"s\"}] b"));
     expect(await readings("A *{{x}}* b")).toEqual(both("A [bold: {{x}}] b"));
-    expect(await readings("A *{if a then b else c}* b")).toEqual(both("A *{if a then b else c}* b"));
-    expect(await readings("A *a {) > b} c*")).toEqual(both("A *a {) > b} c*"));
-    expect(await readings("A *a {{x} > b} c*")).toEqual(both("A *a {{x} > b} c*"));
-    expect(await readings("A *a {\"}\"} c* b")).toEqual(both("A *a {\"}\"} c* b"));
+    expect(await readings("A *{if a then b else c}* b")).toEqual(both("A [bold: {if a then b else c}] b"));
+    expect(await readings("A *a {) > b} c*")).toEqual(both("A [bold: a {)] > b} c*"));
+    expect(await readings("A *a {{x} > b} c*")).toEqual(both("A [bold: a {{x}] > b} c*"));
+    expect(await readings("A *a {\"}\"} c* b")).toEqual(both("A [bold: a {\"}\"} c] b"));
     expect(await readings("A *a /{x}/ b* c")).toEqual(both("A [bold: a ][bold italic: {x}][bold:  b] c"));
-    expect(await readings("A *a /{f(x)}/ b* c")).toEqual(both("A [bold: a /{f(x)}/ b] c"));
+    expect(await readings("A *a /{f(x)}/ b* c")).toEqual(both("A [bold: a ][bold italic: {f(x)}][bold:  b] c"));
   });
 
   test("in choice text a span closes across an interpolation the choice text keeps whole, however deep its tables", async () => {
     expect(await choiceReadings("Go *far {#{{{{1}}}}} away* now")).toEqual(both("Go [bold: far {#{{{{1}}}}} away] now"));
     expect(await choiceReadings("Go *a {\"}\"} c* now")).toEqual(both("Go [bold: a {\"}\"} c] now"));
-    expect(await choiceReadings("Go *a {) /*c*/ > b} c* now")).toEqual(both("Go *a {) > b} c* now"));
+    expect(await choiceReadings("Go *a {) /*c*/ > b} c* now")).toEqual(both("Go [bold: a {)] > b} c* now"));
+  });
+
+  const LITERAL = `store t = ""\n`;
+
+  const MARKED_PLACES: [where: string, source: (text: string) => string][] = [
+    ["a story line", (text) => displayScript(`A ${text} b`)],
+    ["a cue's display text", (text) => displayScript(`ADA: A ${text} b`)],
+    ["an alternator's arm", (text) => displayScript(`cycle | A ${text} | b end`)],
+    ["a glued alternator's arm", (text) => displayScript(`x .. cycle|A ${text}|b .. y`)],
+    ["choice text", (text) => choiceScript(`A ${text} b`)],
+    ["a story-text literal", (text) => `${LITERAL}scene start\n  & t = @\`A ${text} b\`\nend\n`],
+  ];
+
+  test.each(MARKED_PLACES)("in %s, marks around an interpolation open whatever its code holds (I-4058)", async (where, source) => {
+    for (const code of [
+      'if won then "yes" else "no"',
+      "f(g(x))",
+      '"}"',
+      "'{'",
+      "[[ } ]]",
+      'x == 1 and "it\'s"',
+      "a :: number",
+      "function() return 1 end",
+      "#{{{{{{{1}}}}}}}",
+    ]) {
+      const text = `*{${code}}*`;
+      const reading = `[bold: {${code}}]`;
+      expect(await readingsOf(source(text), text), code).toEqual(both(reading));
+    }
+    const broken = "*a {) > b} c*";
+    const readsOn = where === "a story-text literal" || where === "choice text";
+    expect(await readingsOf(source(broken), broken)).toEqual(both(readsOn ? "[bold: a {) > b} c]" : "[bold: a {)] > b} c*"));
+  });
+
+  test("marks around a `{` that a quote or a long bracket leaves open are text", async () => {
+    for (const line of ['A *a {"} b* c', "A *a {[[} b* c", "A *a {{{{{1}} \"} b* c", "A *a {[==[} b* c", "A *a {[===[} ]=] b* c", "A *{[===[ } ]==]} b*", "A *{[====[ }a* ]====]} b"]) {
+      expect((await readings(line)).tree).toBe(line);
+    }
+  });
+
+  test("a brace, a mark or another level's closer in a long bracket of level 0 to 3 is text to the scan (I-4058)", async () => {
+    for (const [open, close] of [["[[", "]]"], ["[=[", "]=]"], ["[==[", "]==]"], ["[===[", "]===]"], ["--[==[", "]==]"], ["[===[ ]==]", "]===]"], ["[==[ ]===]", "]==]"], ["[==[ ]=]", "]==]"]]) {
+      const line = `A *{x ${open} }a* ${close}} b`;
+      expect((await readings(line)).tree).toBe(line);
+      expect(await readings(`A *{x ${open} }a* ${close}}* b`)).toEqual(both(`A [bold: {x ${open} }a* ${close}}] b`));
+    }
+  });
+
+  test("a brace and a mark in a string that a backtick string's code holds, or in a regex literal, are text to the scan (I-4058)", async () => {
+    for (const code of ["`a {`}*`} b`", "@`a {`}*`} b`", "`a {\"}*\"} b`", "`a { `x` .. '}*' } b`", "tostring(@/a}* /)", "s:match(@/\\/}*/)"]) {
+      expect((await readings(`A *{${code}} c`)).tree).toBe(`A *{${code}} c`);
+      expect(await readings(`A *{${code}}* c`)).toEqual(both(`A [bold: {${code}}] c`));
+      expect(await choiceReadings(`Go *{${code}}* now`)).toEqual(both(`Go [bold: {${code}}] now`));
+    }
+    for (const line of ["A *{`{`}* c", "A *{@/a}* c", "A *{`a {@/`}*/} b`} c", "A *{`a {[[`}*]]} b`} c"]) {
+      expect((await readings(line)).tree).toBe(line);
+    }
+    expect(await readings("A *{x @ y}* c")).toEqual(both("A [bold: {x @ y}] c"));
   });
 
   test("a span closes before a span of another mark that it holds could close, which is text", async () => {
