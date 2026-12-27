@@ -243,18 +243,19 @@ class GivenToNew {
     return type === "number" || type === "string" || type === "boolean" ? type : undefined;
   }
 
-  private isNoTable(expr: AstExpr, locals: Locals): boolean {
-    if (expr instanceof AstExprGroup) return this.isNoTable(expr.expr, locals);
-    if (expr instanceof AstExprIfElse) return this.isNoTable(expr.trueExpr, locals) && this.isNoTable(expr.falseExpr, locals);
-    if (expr instanceof AstExprFunction || (expr instanceof AstExprUnary && expr.op === UnaryOp.Not)) return true;
+  private isNoPlainTable(expr: AstExpr, locals: Locals): boolean {
+    if (expr instanceof AstExprGroup) return this.isNoPlainTable(expr.expr, locals);
+    if (expr instanceof AstExprIfElse) return this.isNoPlainTable(expr.trueExpr, locals) && this.isNoPlainTable(expr.falseExpr, locals);
+    if (expr instanceof AstExprFunction || expr instanceof AstExprSparkdownNew || (expr instanceof AstExprUnary && expr.op === UnaryOp.Not)) return true;
+    if (this.kindOf(expr, locals)) return true;
     const held = this.valueOf(expr, locals);
-    if (held) return this.typeHeldBy(held.local) !== undefined || (held.value !== undefined && this.isNoTable(held.value, NO_LOCALS));
+    if (held) return this.typeHeldBy(held.local) !== undefined || (held.value !== undefined && this.isNoPlainTable(held.value, NO_LOCALS));
     const type = typeWritten(expr);
     return type !== undefined && type !== "nil";
   }
 
   private unused(target: DefinedTarget, args: readonly AstExpr[], part: ReadPart): void {
-    const unused = args.filter((arg, at) => (at === 0 ? this.isNoTable(arg, part.locals) : holdsValue(arg)));
+    const unused = args.filter((arg, at) => (at === 0 ? this.isNoPlainTable(arg, part.locals) : holdsValue(arg)));
     if (unused.length === 0) return;
     const { start } = rangeIn(part, unused[0]!.location);
     const { end } = rangeIn(part, unused.at(-1)!.location);

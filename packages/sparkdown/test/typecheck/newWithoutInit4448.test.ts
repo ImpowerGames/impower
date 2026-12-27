@@ -53,6 +53,10 @@ describe.each(MODES)("what new is given when its kind has no init, in %s (I-4448
     ["a misspelled name in a block", "new item { stats = { strenght = 2 } }", [unknown("strenght", "item", "`strength`")]],
     ["a misspelled name for a definition", "new item.sword { shrap = 2 }", [unknown("shrap", "item `sword`", "`sharp`")]],
     ["a value that is not a table", "new item(5)", [unused("5")]],
+    ["a definition", "new item(item.sword)", [unused("item.sword")]],
+    ["a kind", "new item.sword(item)", [unused("item", "item.sword")]],
+    ["a made item", "new item(new item.sword { sharp = 2 })", [unused("new item.sword { sharp = 2 }")]],
+    ["a block of a definition", "new item(item.sword.grip)", []],
     ["two values that are not tables", 'new item(5, "x")', [unused('5, "x"')]],
     ["a second value", "new item({ sharp = 2 }, 5)", [unused("5")]],
     ["text", 'new item.sword "x"', [unused('"x"', "item.sword")]],
@@ -83,11 +87,20 @@ describe.each(MODES)("what new is given when its kind has no init, in %s (I-4448
   });
 
   test("a story line reads a local's value as it was where the local was declared", async () => {
-    const shown = (...body: string[]) => inText("define other {\n  sharp = 2\n}\n" + inScene(...body));
+    const shown = (...body: string[]) => inText("define other {\n  sharp = 2\n}\nstore held = { sharp = 2 }\n" + inScene(...body));
     expect(await shown("& local item = item", "Sharp {(new item { shrap = 2 }).sharp}.")).toEqual([unknown("shrap", "item", "`sharp`")]);
-    expect(await shown("& local other = other", "Sharp {(new item(other)).sharp}.")).toEqual([]);
-    expect(await shown("& local a = other", "& local other = 5", "Sharp {(new item(a)).sharp}{other}.")).toEqual([]);
+    expect(await shown("& local other = other", "Sharp {(new item(other)).sharp}.")).toEqual([unused("other")]);
+    expect(await shown("& local a = held", "& local held = 5", "Sharp {(new item(a)).sharp}{held}.")).toEqual([]);
+    expect(await shown("& local a = held", "Sharp {(new item(a)).sharp}.")).toEqual([]);
     expect(await shown("& local kind = item", "& local item = other", "Sharp {(new kind { shrap = 2 }).sharp}{item.sharp}.")).toEqual([unknown("shrap", "item", "`sharp`")]);
+  });
+
+  test("a local that holds a definition or a made item", async () => {
+    const made = (...body: string[]) => inText(inScene(...body, show));
+    expect(await made("& local kind = item.sword", "& local _made = new item(kind)")).toEqual([unused("kind")]);
+    expect(await made("& local other = new item()", "& local _made = new item(other)")).toEqual([unused("other")]);
+    expect(await made("& local other = new item()", "& other = { sharp = 2 }", "& local _made = new item(other)")).toEqual([]);
+    expect(await inText("function _forge(given)\n  return new item(given)\nend\n")).toEqual([]);
   });
 
   test("a local that a branch of its scene gives another value is not certain", async () => {

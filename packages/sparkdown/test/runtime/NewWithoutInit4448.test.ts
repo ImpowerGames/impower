@@ -65,6 +65,31 @@ describe("new sets the properties it is given when its kind has no init (I-4448)
     ).toBe("9 1 new\n9 1 new");
   });
 
+  test("a definition or a made object is not a table of properties", (context) => {
+    const kinds = `define item.axe {
+  sharpness = 4
+  store uses = 9
+  timing {
+    duration = 5
+  }
+}
+define hat {
+  sharpness = 8
+  brim = 2
+}
+`;
+    const shown = 'Sharp {made.sharpness}, uses {made.uses}, lasts {made.timing.duration}, brim {made.brim or "none"}.';
+    const givens = ["& local axe = new item.axe()", "& local made = new item(axe)", shown, "& made = new item(item.axe)", shown, "& made.timing.duration = 0", "Axe {item.axe.timing.duration}.", "& made = new item(hat)", shown, "& made = new item(new hat())", shown];
+    const own = "Sharp 1, uses 3, lasts 1, brim none.";
+    const after = "Sharp 1, uses 3, lasts 0, brim none.";
+    expect(textOf(ITEM + kinds + scene(...givens), context)).toBe([own, own, "Axe 5.", after, after].join("\n"));
+  });
+
+  test("a made object keeps its own stored values when another is given to it", (context) => {
+    const source = "define character.left {\n  declare store warmth = 4\n  declare store trust = 3\n}\ndefine character.right {\n  declare store trust = 5\n  declare store warmth = 6\n}\nstore a = new character.right(new character.left())\n";
+    expect(textOf(source + scene("Values {a.trust} {a.warmth}."), context)).toBe("Values 5 6.");
+  });
+
   test("the table, the kind and another made item stay as they were", (context) => {
     expect(
       textOf(
@@ -137,6 +162,11 @@ define item.blade {
   uses = 5
 }
 `;
+
+  test("an init gets a made object it is given", (context) => {
+    const text = WITH_INIT + scene("& local other = new item { sharpness = 6 }", "& local made = new item(item.blade)", SHOWN, "& made = new item(other)", SHOWN);
+    expect(textOf(text, context)).toBe("Sharp 1, uses 1.\nSharp 1, uses 1.");
+  });
 
   test.for(["item", "item.blade"])("%s", (kind, context) => {
     expect(textOf(WITH_INIT + scene(`& local made = new ${kind} { sharpness = 2 }`, SHOWN), context)).toBe("Sharp 1, uses 2.");

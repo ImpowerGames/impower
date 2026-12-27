@@ -2360,10 +2360,14 @@ function mergeIntoRootTable(
 const PROPERTY_LISTS = ["__storeProps", "__readProps", "__writeProps"] as const;
 
 function setGivenProperties(story: any, inst: ObjectValue, given: unknown): void {
-  if (!(given instanceof ObjectValue) || isStdLibMarker(given) || luauTypeOf(given) !== "table") return;
-  readTable(story, given);
+  if (!isPlainTable(given as AbstractValue) || isStdLibMarker(given)) return;
+  const table = given as ObjectValue;
+  const chain = defineChain(table);
+  for (const level of chain) readMetatable(story, level);
+  if (chain.some(isDefineTable)) return;
+  readTable(story, table);
   const isPropertyList = (key: string) => PROPERTY_LISTS.some((list) => list === key);
-  for (const [key, value] of given.value!) {
+  for (const [key, value] of table.value!) {
     if (!isPropertyList(key) && !(value instanceof NullValue)) inst.value!.set(key, value);
   }
 }
