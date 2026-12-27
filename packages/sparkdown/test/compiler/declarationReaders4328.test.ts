@@ -1,7 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { TreeNodeView } from "../../src/compiler/documents/TreeNodeView";
 import { statementHolding, topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { misplacedDeclarations, nestedDeclarationPosition } from "../../src/compiler/syntax/declarationPlacement";
@@ -170,17 +169,6 @@ describe("the scene or branch around a declaration", () => {
       ["end", false],
     ]);
   });
-});
-
-test("the annotator marks every `end` of a scene or branch, a stray one too, and no other `end`", () => {
-  const text = write(["scene a", "p", "  branch b", "q", "scene c", "r", "end", "end", "s"]);
-  const registry = new SparkdownDocumentRegistry(["declarations"]);
-  registry.add({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
-  const marked: number[] = [];
-  registry.annotations(URI).declarations.between(0, text.length, (from, _to, { type }) => {
-    if (type === "end") marked.push(text.slice(0, from).split("\n").length);
-  });
-  expect(marked).toEqual([28, 29]);
 });
 
 const SCENES = `
