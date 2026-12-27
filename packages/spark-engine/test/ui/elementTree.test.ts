@@ -175,4 +175,22 @@ describe("the searches", () => {
     live.add(plain);
     expect(ids(tree.clearReach("dialogue", "marked", undefined))).toEqual([plain.id, mia.id]);
   });
+
+  test("a picture's elements are those at its place when the target is numbered and has one", () => {
+    const { tree, root, add, ids } = treeOf();
+    const [one, two] = [add(root, "portrait"), add(root, "portrait")];
+    tree.notePath(one, { path: "/0" } as never, "main");
+    tree.notePath(two, { path: "/1" } as never, "main");
+    const asked: string[] = [];
+    const placeAt = (place: string | undefined) => (target: string) => {
+      asked.push(target);
+      return place;
+    };
+    expect(ids(tree.placedElements("portrait", placeAt("main/1")))).toEqual([one.id, two.id]);
+    expect(ids(tree.placedElements("portrait#1"))).toEqual([two.id]);
+    expect(asked).toEqual([]);
+    expect(ids(tree.placedElements("portrait#0", placeAt("main/1")))).toEqual([two.id]);
+    expect(ids(tree.placedElements("portrait#0", placeAt(undefined)))).toEqual([]);
+    expect(asked).toEqual(["portrait#0", "portrait#0"]);
+  });
 });
