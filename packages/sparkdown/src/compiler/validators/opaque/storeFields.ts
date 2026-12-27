@@ -123,10 +123,12 @@ function valueLevel(value: AstExpr): StoreLevel | undefined {
   return { fields, isList: items.length > 0, item: mergedLevels(items), takesAnyName };
 }
 
+const isPlainType = (type: AstType | undefined, name: string): boolean => type instanceof AstTypeReference && !type.prefix && type.name === name;
+
 function typeLevel(type: AstType, aliases: ReadonlyMap<string, AstStatTypeAlias>, within: readonly string[] = []): StoreLevel | undefined {
   if (type instanceof AstTypeGroup) return typeLevel(type.type, aliases, within);
   if (type instanceof AstTypeUnion) {
-    const isNil = (part: AstType) => part instanceof AstTypeOptional || (part instanceof AstTypeReference && !part.prefix && part.name === "nil");
+    const isNil = (part: AstType) => part instanceof AstTypeOptional || isPlainType(part, "nil");
     return mergedLevels(type.types.filter((part) => !isNil(part)).map((part) => typeLevel(part, aliases, within)));
   }
   if (type instanceof AstTypeReference) {
@@ -135,7 +137,7 @@ function typeLevel(type: AstType, aliases: ReadonlyMap<string, AstStatTypeAlias>
   }
   if (!(type instanceof AstTypeTable) || type.props.some(({ name }) => UNWRITABLE.test(name))) return undefined;
   const { props, indexer } = type;
-  const isList = indexer?.indexType instanceof AstTypeReference && indexer.indexType.name === "number";
+  const isList = indexer !== undefined && isPlainType(indexer.indexType, "number");
   return {
     fields: new Map(props.map((prop) => [prop.name, typeLevel(prop.type, aliases, within)])),
     isList,
@@ -215,6 +217,12 @@ const READS_ITEMS: ReadonlySet<string> = new Set(["pairs", "ipairs", "next"]);
 
 const isCallTo = (func: AstExpr, names: ReadonlySet<string>): boolean => func instanceof AstExprGlobal && names.has(func.name);
 
+function onlyRead(node: AstNode): AstExpr[] {
+  if (node instanceof AstExprUnary) return [node.expr];
+  if (node instanceof AstExprBinary && node.op !== BinaryOp.And && node.op !== BinaryOp.Or) return [node.left, node.right];
+  return node instanceof AstStatIf || node instanceof AstStatWhile || node instanceof AstStatRepeat ? [node.condition] : [];
+}
+
 function readWrites(root: AstNode): FieldWrites {
   const writes = newWrites();
   const settled = new Set<AstNode>();
@@ -267,9 +275,7 @@ function readWrites(root: AstNode): FieldWrites {
         if (isCallTo(node.func, READS_ITEMS)) walk(node.args);
         settle(node.func);
       } else if (node instanceof AstStatForIn) walk(node.values);
-      else if (node instanceof AstExprUnary) settle(node.expr);
-      else if (node instanceof AstExprBinary && node.op !== BinaryOp.And && node.op !== BinaryOp.Or) [node.left, node.right].forEach(settle);
-      else if (node instanceof AstStatIf || node instanceof AstStatWhile || node instanceof AstStatRepeat) settle(node.condition);
+      else onlyRead(node).forEach(settle);
       if (node instanceof AstExprIndexName || node instanceof AstExprIndexExpr) {
         if (!(node instanceof AstExprIndexName && node.op === ":")) settle(node.expr);
       } else if (!(node instanceof AstExprGlobal)) return true;
