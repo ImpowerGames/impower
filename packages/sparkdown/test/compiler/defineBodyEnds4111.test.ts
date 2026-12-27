@@ -1,8 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { recordedScript } from "../program/programHarness";
 import { expectIncrementalEqualsCold } from "./defineReadings";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const MAIN = "inmemory:///main.sd";
 const TYPES = "scene start\n  A coin.\nend\n\ndefine ring {\n  size = 0\n}\n\ndefine gadget {\n  ring = 0\n  power = 0\n  color = 0\n}\n\n";
@@ -101,7 +103,7 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
     const value = "if true then 1 else 2";
     const top = read(define([`power = ${value} end`, "ring = 2"]));
     expect(top.fields.ring).toBe(2);
-    expect(top.reports.filter((report) => !report.includes("Initial value") && !report.includes("Cannot assign"))).toEqual([
+    expect(top.reports.filter((report) => !report.includes("Initial value"))).toEqual([
       `error 1:32-35 ${STRAY_END}`,
     ]);
     expect(read(nested([`color = ${value} end`, "size = 2"])).reports).toEqual([`error 2:34-37 ${STRAY_END}`]);

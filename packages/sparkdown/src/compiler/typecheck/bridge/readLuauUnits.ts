@@ -501,10 +501,14 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   const prelude = readUnit("prelude", preludeTokenizer, preludeNodes.map(ref), 1, preludeStart, options);
 
   const units: LuauAstUnit[] = [];
+  const emptyFlows: LuauAstUnit[] = [];
   const inFlows: DefinitionUnits[] = [];
   for (const flow of flows) {
     const read = readFlow(flow, tree, documentText, index, options, cache);
-    if (!read) continue;
+    if (!read) {
+      emptyFlows.push(readFlowUnit(new LuauTokenizer(documentText, index), flow, tree, documentText, index, options, () => true)!);
+      continue;
+    }
     units.push(read.unit);
     inFlows.push(read.definitions);
   }
@@ -512,6 +516,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   return {
     prelude,
     flows: units,
+    emptyFlows,
     definitions: definitions.flatMap(({ types }) => types),
     definitionFunctions: definitions.flatMap(({ functions }) => functions),
     flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })),
