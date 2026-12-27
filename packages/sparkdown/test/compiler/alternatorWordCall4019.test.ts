@@ -168,6 +168,7 @@ const VALUE_ENDS: Place[] = [
   "or ... --[[c]]",
   "or @/a/",
   "+ 1. - 1",
+  "+ 1_.",
   "+ 0x0",
   "- #''",
   "and 3 or `{s}`",
@@ -290,9 +291,11 @@ describe("arms after the word still make an alternator (I-4019)", () => {
       ["--[[c]] --[==[\n [=[ ]==] g(1)", 5],
       ["t . --[[c]] g(1)", 5],
       ["t . --[[ > ]] --[[ :: ]] g(1)", 5],
+      ["t_1. --[[c]] g(1)", 5],
+      ["_. --[[c]] g(1)", 5],
       ["s + 1 :: --[[c]] --[[d]] typeof(s)", 5],
     ];
-    const text = `store s = 0\ntype Box<T> = T\nfunction g(a) return a end\n${heads.map(([head], i) => `function f${i}()\n  local t = { g = g }\n  match ${head}\n    | 1 => return 5\n    | other => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    const text = `store s = 0\ntype Box<T> = T\nfunction g(a) return a end\n${heads.map(([head], i) => `function f${i}()\n  local t = { g = g }\n  local t_1, _ = t, t\n  match ${head}\n    | 1 => return 5\n    | other => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
     expect(errorsOf(text)).toEqual([]);
     expect(tree(text).match(ARMS)).toHaveLength(heads.length);
     expect(play(text, context)).toEqual({ errors: [], output: heads.map(([, value]) => `Value ${value}.\n`).join("") });
@@ -303,6 +306,19 @@ describe("arms after the word still make an alternator (I-4019)", () => {
     const text = `store s = 0\nfunction g(a) return a end\n${operands.map((operand, i) => `function f${i}()\n  local v = 3 - --[[c]] ${operand}\n  match s\n    | 0 =>\n      v += 1 * --[[c]] ${operand}\n    | other => v = 9\n  end\n  return v\nend\n`).join("")}scene start\n${operands.filter((operand) => !operand.includes("\n")).map((operand) => `  Shown {3 - --[[c]] ${operand}}.\n  & s = 5 - --[[c]] ${operand}\n  Set {s}.\n  & s = 0`).join("\n")}\n${operands.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
     expect(errorsOf(text)).toEqual([]);
     expect(play(text, context)).toEqual({ errors: [], output: "Shown 1.\nSet 3.\n".repeat(4) + "Value 3.\n".repeat(5) });
+  });
+
+  test("a comment after a unary operator leaves an `if` expression its values", (context) => {
+    const values: [string, string][] = [
+      ["if a then - --[[c]] 1 else 2", "-1"],
+      ["if not --[[c]] a then 1 else 2", "2"],
+      ["if b then 1 else #--[[c]] t", "2"],
+      ["if b then 1 elseif not --[[c]] --[=[ d ]=] b then 3 else 4", "3"],
+      ["if a then - --[[\n  c ]] 1 else 2", "-1"],
+    ];
+    const text = `store a = true\nstore b = false\nstore t = { 1, 2 }\nstore s = 0\n${values.map(([value], i) => `store x${i} = ${value}\nfunction f${i}()\n  match s\n    | 0 =>\n      local v = ${value}\n      return v\n    | other => return 9\n  end\nend\n`).join("")}scene start\n${values.map(([value, shown], i) => `  & local v = ${value}\n  Value {x${i}} {f${i}()} {v} {${value}}.\n  if (${value}) == ${shown} then\n    Same.\n  end`).join("\n")}\nend\n`;
+    expect(errorsOf(text)).toEqual([]);
+    expect(play(text, context)).toEqual({ errors: [], output: values.map(([, shown]) => `Value ${shown} ${shown} ${shown} ${shown}.\nSame.\n`).join("") });
   });
 
   test("a comment alone in the first arm after a touching `|` stays in the arm", (context) => {
