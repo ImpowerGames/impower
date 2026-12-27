@@ -261,6 +261,8 @@ row #background_color={team_color} {
 
 > Inline props take a leading `#` (`#child_gap=16`). Properties inside a style use `key = value` instead (`child_gap = 16`) — see [Styling](./StyleProps.md).
 
+Some props belong to the game itself and set no look: `#clear`, described next, and `#swap`, which says whether what arrives in an element starts while the old content leaves or once it is gone (see [One after the other](./StyleProps.md#one-after-the-other-with-swapwait)).
+
 ### `#clear`: content that lasts one line
 
 A prop written with no value, such as `#clear`, is switched on. `#clear` decides how long the content the story writes into an element lasts:

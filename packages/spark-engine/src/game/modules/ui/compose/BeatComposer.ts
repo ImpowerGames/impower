@@ -1,6 +1,7 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { SUPERSEDED } from "../../../core/classes/Connection";
+import { SWAP_STATE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { setOwnEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
@@ -157,7 +158,16 @@ export class BeatComposer {
     if (this._uiBatch.length === 0) {
       return;
     }
-    this.emit(this.directBatch(this.takeBatch()));
+    if (this._compose) {
+      this.emit(this.directBatch(this.takeBatch()));
+      return;
+    }
+    const swaps = this._port.swaps();
+    const messages = swaps.keep(this.takeBatch());
+    swaps.sent();
+    if (messages.length > 0) {
+      this.emit(this.directBatch(messages));
+    }
   }
 
   sendAlone(work: () => void): void {
@@ -178,7 +188,35 @@ export class BeatComposer {
     }
   }
 
+  enterGroup(work: () => IMessage[], number = this.startBeat()): void {
+    this.flush();
+    const sent: IMessage[] = (this._alone = []);
+    try {
+      const messages = work();
+      this.flush();
+      sent.push(...messages);
+    } finally {
+      this._alone = undefined;
+    }
+    this.noteShowing();
+    sent.push(...this.takeBatch());
+    if (sent.length > 0) {
+      this._uiOps += 1;
+      this.sendBatch({ messages: sent, time: this._port.context()!.system.now() }, number);
+    }
+  }
+
+  settleGroup(work: () => IMessage[]): void {
+    this.flush();
+    this._uiBatch.push(...work());
+    this.sendRetired(true);
+  }
+
   sendRetired(names: boolean): void {
+    if (this._alone) {
+      this._alone.push(...this.takeBatch());
+      return;
+    }
     if (names) {
       this.noteShowing(true);
     }
@@ -202,7 +240,10 @@ export class BeatComposer {
   }
 
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void {
-    this._port.wire.send(BatchElementsMessage.type.notification({ ...params, beat }));
+    const messages = this._port.swaps().keep(params.messages);
+    if (messages.length > 0 || params.messages.length === 0) {
+      this._port.wire.send(BatchElementsMessage.type.notification({ ...params, messages, beat }));
+    }
   }
 
   take(msg: IMessage): TakenMessage | undefined {
@@ -213,7 +254,7 @@ export class BeatComposer {
       return { by: "alone" };
     }
     const c = this._compose;
-    return c ? this.capture(c, msg) : undefined;
+    return c ? this.capture(c, msg) : this.keepDirect(msg);
   }
 
   onBeat<T extends IMessage>(msg: T, timed: boolean): T {
@@ -229,6 +270,36 @@ export class BeatComposer {
 
   waitingText(write: IMessage): WaitingText | undefined {
     return this._words.textOf(write);
+  }
+
+  noteEntry(write: IMessage, elements: readonly Element[]): void {
+    if (!this._words.textOf(write)) {
+      this._words.note(write, elements, { waits: "resize", until: [] });
+    }
+  }
+
+  splitWrite(write: IMessage, ids: readonly string[], beat?: BeatWait): IMessage {
+    const written = write as RequestMessage<string, WriteTextParams & WriteImageParams>;
+    const { reportsExit: _reportsExit, ...params } = written.params;
+    const inside = { ...params, elements: [...ids] };
+    const part = WriteTextMessage.type.isRequest(written) ? WriteTextMessage.type.request(inside) : WriteImageMessage.type.request(inside);
+    written.params = { ...written.params, elements: written.params.elements!.filter((id) => !ids.includes(id)) };
+    this._words.split(write, part, ids);
+    if (beat?.held.includes(write)) {
+      beat.held.push(part);
+    }
+    return part;
+  }
+
+  holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[] {
+    const ask = beat.waitsForMotion ? undefined : this._words.awaitEntry(beat, writes);
+    return (enters) => {
+      const current = enters && this._port.beat() === beat && !beat.started;
+      const entered = current ? writes.filter((write) => beat.held.includes(write)) : [];
+      const question = ask?.(entered, beat.time + this._port.settledStoryLag() - beat.lag);
+      const held = entered.map((write) => this.heldWrite(write as RequestMessage<string, WriteTextParams>));
+      return question ? [...held, question] : held;
+    };
   }
 
   askEntered(beat: BeatWait, line: number): void {
@@ -541,6 +612,7 @@ export class BeatComposer {
 
   protected noteMarks(lineMarks = true, composing = false): void {
     this._port.markDisplayTargets();
+    this._port.swaps().hold();
     this.noteShowing();
     if (lineMarks && (composing || (!this._compose && !this.deferringLineMarks()))) {
       this.noteLine();
@@ -666,8 +738,13 @@ export class BeatComposer {
     c.messages.unshift(...this._left.take(c.messages, new Set([...this._port.removedIds(), ...leavingIds(c.beat?.motions ?? [])])));
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
+    const swaps = this._port.swaps();
+    const written = c.messages;
+    c.messages = swaps.keep(written, holder);
+    c.kept = written.filter((message) => !c.messages.includes(message));
+    swaps.sent(c.number);
     const ask = holder && this._words.askWith(c, holder);
-    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined);
+    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0);
     const batch = this.batchOf(c, beat, waits ? holder : undefined);
     this.sendBatch(ask ? { ...batch, messages: [...batch.messages, ask] } : batch, c.number);
     this.keepStanding(c);
@@ -684,9 +761,9 @@ export class BeatComposer {
   ): Omit<BatchElementsParams, "beat"> {
     const waiting = holder && beat;
     const swaps = waiting != null && swapsAfterLeave(waiting.motions);
-    const waitsForPictures = holder
-      ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
-      : [];
+    const waitsForPictures = [...(holder ? c.messages.filter((m) => holder.held.includes(m)) : []), ...(c.kept ?? [])].filter((m) =>
+      WriteImageMessage.type.isRequest(m as RequestMessage),
+    );
     const settling = waiting && !swaps && !waiting.settledBySent ? waiting : undefined;
     const settled = c.settled ?? this._port.endsTransitions();
     const styled = !settling && settled ? this.settledStyleElements(c) : [];
@@ -777,7 +854,8 @@ export class BeatComposer {
     const claims = this._port.showingClaims(true);
     const sent = this._showingSent ?? new Map<string, number>();
     const same = claims.size === sent.size && [...claims].every(([name, count]) => sent.get(name) === count);
-    if (gone.length === 0 && hidden.length === 0 && same) {
+    const { waiting } = this._port.swaps();
+    if (gone.length === 0 && hidden.length === 0 && waiting.length === 0 && same) {
       return undefined;
     }
     const breakpoints = this._port.breakpoints();
@@ -785,6 +863,9 @@ export class BeatComposer {
       ...gone.map((element) => DestroyElementMessage.type.request({ element: element.id, retired: true })),
       ...hidden.map((element) =>
         UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints }),
+      ),
+      ...waiting.map((element) =>
+        UpdateElementMessage.type.request({ element: element.id, attributes: { [SWAP_STATE_ATTRIBUTE]: null }, breakpoints }),
       ),
       ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
     ];
@@ -837,6 +918,16 @@ export class BeatComposer {
     const change = this._realizationChange;
     this._realizationChange = undefined;
     change?.resolve();
+  }
+
+  protected keepDirect(msg: IMessage): TakenMessage | undefined {
+    const swaps = this._port.swaps();
+    swaps.hold();
+    if (!swaps.keeps(msg)) {
+      return undefined;
+    }
+    const request = msg as RequestMessage<string, any>;
+    return { by: "composition", result: request.params.target ?? this._port.wire.expect(request) };
   }
 
   protected capture(c: Composition, msg: IMessage): TakenMessage | undefined {

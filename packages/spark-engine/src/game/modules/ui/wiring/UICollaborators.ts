@@ -31,6 +31,7 @@ import type { PresenceTimeline } from "../compose/PresenceTimeline";
 import type { RedrawSweep } from "../compose/RedrawSweep";
 import type { ScreenStanding } from "../compose/ScreenStanding";
 import type { SettledPictures } from "../compose/SettledPictures";
+import type { SwapGroups } from "../compose/SwapGroups";
 import type { ShowingClaims } from "../compose/ShowingClaims";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { UndeclaredTargets } from "../inspect/UndeclaredTargets";
@@ -106,6 +107,7 @@ export interface UICollaborators {
   settledPictures: SettledPictures;
   composer: BeatComposer;
   motions: BeatMotions;
+  swaps: SwapGroups;
   timeline: PresenceTimeline;
   reconciler: ReactiveTreeReconciler;
   mounts: LayoutMounts;

@@ -219,6 +219,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override onProgramUpdate(): void {
     this.scopes.release();
     this.streamSettings.forgetRefused();
+    this.parts.swaps.forgetRefused();
     this.clears.reset();
     this.catalog.rebuild();
   }
@@ -242,6 +243,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override onReset() {
     this.bindings.refs.releaseAll();
     this.streamSettings.forgetRefused();
+    this.parts.swaps.forgetRefused();
     this.clears.reset();
     this.styleImages.forgetCarriedStyleImages();
     this.stateStore.forgetPassing();
@@ -277,6 +279,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override onReplay(): void {
     this.scopes.release();
     this.streamSettings.forgetRefused();
+    this.parts.swaps.forgetRefused();
     this.clears.reset();
     this.parts.replayMounts.setAside();
   }

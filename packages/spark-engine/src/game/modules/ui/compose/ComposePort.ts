@@ -7,6 +7,7 @@ import type { Element } from "../classes/helpers/Element";
 import type { StandingScreen } from "../types/StandingScreen";
 import type { UIContext } from "../media/PictureResolver";
 import type { BeatWait } from "./Composition";
+import type { SwapGroups } from "./SwapGroups";
 
 export interface MessageWire {
   send(message: IMessage): void;
@@ -18,6 +19,8 @@ export interface SettlingElements {
   gone: Element[];
   hidden: Element[];
 }
+
+export type SwapGate = Pick<SwapGroups, "hold" | "keep" | "keeps" | "sent" | "waiting">;
 
 export interface ComposePort {
   readonly wire: MessageWire;
@@ -41,4 +44,5 @@ export interface ComposePort {
   turnsWords(): boolean;
   settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
+  swaps(): SwapGate;
 }

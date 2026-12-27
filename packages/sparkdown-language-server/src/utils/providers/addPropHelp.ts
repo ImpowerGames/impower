@@ -2,7 +2,7 @@ import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements, sparkleAttributeName, sparkleClosureAttributeEnd } from "@impower/sparkdown/src/compiler/syntax";
-import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
+import { ADD_AFTER, SWAP_VALUES, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
@@ -88,6 +88,8 @@ const VALUE_AFTER_CURSOR = /^[A-Za-z]*/;
 
 type ValueDocs = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
+const ANY_PLACE_VALUES: ValueDocs = { swap: SWAP_VALUES };
+
 const PLACE_VALUES: Readonly<Partial<Record<AddPropPlace, ValueDocs>>> = {
   stream: STREAM_PROP_VALUE_DOCS,
   "stream-template": { add: { [ADD_AFTER]: ADD_VALUE_DOCUMENTATION } },
@@ -103,7 +105,7 @@ export const getPropValueCompletions = (
   const match = VALUE_AFTER_PROP.exec(lineBeforeCursor);
   const prop = match?.[1];
   const typed = match?.[2];
-  const values = PLACE_VALUES[place] ?? {};
+  const values = { ...ANY_PLACE_VALUES, ...PLACE_VALUES[place] };
   if (
     !match ||
     prop == null ||

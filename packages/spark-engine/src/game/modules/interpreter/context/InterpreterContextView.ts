@@ -7,6 +7,7 @@ import {
   cueCharacter,
   cueNameSpellings,
   nameText,
+  writesSlotWait,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import type { EffectNameLookup } from "@impower/sparkdown/src/display/storyTags";
@@ -18,6 +19,7 @@ import {
 } from "@impower/sparkdown/src/display/storyParts";
 import type { GameContext } from "../../../core/types/GameContext";
 import type { ImageInstruction, LayoutInstruction } from "../../../core/types/Instruction";
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { presenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import {
@@ -274,7 +276,7 @@ export class InterpreterContextView {
     };
     return screenLineEnd(
       this.context as unknown as AnimationContext,
-      { ...opened, turns: this.layoutsTurned(opened).length > 0 },
+      { ...opened, turns: this.layoutsTurned(opened).length > 0, inTurn: this.turnsInTurn(opened) },
       clauses,
       (direction) => {
         const looks = this.layoutsMoving(direction, opened).map((layout) => presenceLooks(sparkle, styles, { layout }));
@@ -283,14 +285,23 @@ export class InterpreterContextView {
     );
   }
 
-  protected layoutsTurned({ control, name, to }: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
+  protected slotsTurned({ control, name, to }: Pick<LayoutInstruction, "control" | "name" | "to">): { around: string; turned: string[] }[] {
     const { tree } = this;
     const path = control === LayoutVerb.open ? (tree.opened(name, to?.length ? to : undefined) ?? []) : [];
     const layouts = path.slice(tree.inFrame(path) ? 1 : 0);
     return layouts
       .slice(0, -1)
-      .flatMap((around, index) => tree.listOf(around).filter((entry) => entry !== layouts[index + 1]))
-      .flatMap((entry) => tree.within(entry));
+      .map((around, index) => ({ around, turned: tree.listOf(around).filter((entry) => entry !== layouts[index + 1]) }))
+      .filter(({ turned }) => turned.length > 0);
+  }
+
+  protected layoutsTurned(opened: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
+    return this.slotsTurned(opened).flatMap(({ turned }) => turned.flatMap((entry) => this.tree.within(entry)));
+  }
+
+  protected turnsInTurn(opened: Pick<LayoutInstruction, "control" | "name" | "to">): boolean {
+    const layouts = this.sparkle?.layouts;
+    return this.slotsTurned(opened).some(({ around }) => writesSlotWait(ownEntry(layouts, around)?.children));
   }
 
   protected layoutsMoving(direction: "enter" | "exit", opened: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {

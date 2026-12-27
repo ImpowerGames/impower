@@ -9,6 +9,7 @@ import type { MessageWire } from "../../src/game/modules/ui/compose/ComposePort"
 import { PresenceTimeline } from "../../src/game/modules/ui/compose/PresenceTimeline";
 import { UIStateStore } from "../../src/game/modules/ui/state/UIStateStore";
 import { ElementTree } from "../../src/game/modules/ui/tree/ElementTree";
+import { NO_SWAPS } from "./harness/noSwaps";
 
 const FADES = { "(@initial)": { opacity: 0 }, "(@hide)": { opacity: 0 } };
 
@@ -98,6 +99,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       turnsWords: () => false,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
+      swaps: () => NO_SWAPS,
     },
   );
   const emitSettled = async <R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined> => {
@@ -116,6 +118,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     settledStoryLag: () => 0,
     moving: () => timeline.moving(),
     transitionsLayout: () => timeline.transitionsLayout(),
+    groupsEntered: () => undefined,
     retiring: () => timeline.retiring,
     dropExits: (drops) => timeline.dropExits(drops),
     emitSettled,
@@ -135,6 +138,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       settlePresence: () => () => {},
     },
     tree,
+    NO_SWAPS,
     {
       program: () => program,
       context: () => context,

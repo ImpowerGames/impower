@@ -9,8 +9,10 @@ import { BeatComposer } from "../compose/BeatComposer";
 import { BeatMotions } from "../compose/BeatMotions";
 import type { MessageWire } from "../compose/ComposePort";
 import { PresenceTimeline } from "../compose/PresenceTimeline";
+import { SwapGroups } from "../compose/SwapGroups";
 import { SettledPictures } from "../compose/SettledPictures";
 import { StyleImageController } from "../media/StyleImageController";
+import { RefusedProps } from "../utils/refusedProps";
 import { removedIn } from "../utils/togetherMotions";
 import type { UICollaborators, UIHost } from "./UICollaborators";
 
@@ -123,6 +125,7 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     mayResize: (elements) => ui.timeline.mayResize(elements),
     resizesOnArrival: (elements) => ui.timeline.resizesOnArrival(elements),
     removedIds: () => removedIn(ui.timeline.retiring),
+    swaps: () => ui.swaps,
     settledStoryLag: () => game().settledStoryLag(),
     turnsWords: () => {
       const { streams, page } = ui.stateStore.state;
@@ -136,6 +139,7 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     settledStoryLag: () => game().settledStoryLag(),
     moving: () => ui.timeline.moving(),
     transitionsLayout: () => ui.timeline.transitionsLayout(),
+    groupsEntered: () => ui.swaps.idle(),
     retiring: () => ui.timeline.retiring,
     dropExits: (drops) => ui.timeline.dropExits(drops),
     emitSettled: (request) => host.emitSettled(request),
@@ -145,7 +149,21 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
       ui.page.retime(time, clock);
     },
   });
-  ui.timeline = new PresenceTimeline(ui.composer, ui.motions, ui.styleImages.bends, ui.elementTree, {
+  ui.swaps = new SwapGroups(ui.composer, new RefusedProps(game), {
+    wire,
+    read: (prop, env) => ui.bindings.trapped(() => ui.bindings.passingNil(() => ui.props.resolveProp(prop, env))),
+    text: (value) => ui.props.textOf(value),
+    styles: () => context()?.style as Record<string, unknown> | undefined,
+    settledStoryLag: () => game().settledStoryLag(),
+    now: () => context()!.system.now(),
+    attached: (element) => ui.elementTree.attached(element),
+    find: (id) => ui.elementTree.findElementById(id),
+    losesContent: (element) => ui.timeline.losesContent(element),
+    transitionsLayout: () => ui.timeline.transitionsLayout(),
+    update: (element, state) => ui.elements.updateElementUncounted(element, state),
+    settled: (request, answer) => void host.settled(request.method, answer),
+  });
+  ui.timeline = new PresenceTimeline(ui.composer, ui.motions, ui.styleImages.bends, ui.elementTree, ui.swaps, {
     program: () => game().program,
     context,
     replaying: () => game().replaying,

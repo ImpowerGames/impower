@@ -9,6 +9,7 @@ import { WriteImageMessage } from "../../../../spark-engine/src/game/modules/ui/
 import { BeatComposer } from "../../../../spark-engine/src/game/modules/ui/compose/BeatComposer";
 import { BeatMotions } from "../../../../spark-engine/src/game/modules/ui/compose/BeatMotions";
 import type { BeatWait } from "../../../../spark-engine/src/game/modules/ui/compose/Composition";
+import { NO_SWAPS } from "../../../../spark-engine/test/ui/harness/noSwaps";
 import { PresenceTimeline } from "../../../../spark-engine/src/game/modules/ui/compose/PresenceTimeline";
 import type { UIContext } from "../../../../spark-engine/src/game/modules/ui/media/PictureResolver";
 import { StyleImageController } from "../../../../spark-engine/src/game/modules/ui/media/StyleImageController";
@@ -145,6 +146,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
       resizesOnArrival: () => false,
+      swaps: () => NO_SWAPS,
     },
   );
   const emitSettled = async <R>(request: unknown): Promise<R | undefined> => {
@@ -167,6 +169,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     dropExits: (drops) => timeline.dropExits(drops),
     emitSettled,
     retimeWords: () => {},
+    groupsEntered: () => undefined,
   });
 
   const visible = (element: Drawn) => timeline.contentsOf(element).size > 0;
@@ -253,7 +256,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       scriptWaits,
     },
   );
-  const timeline: PresenceTimeline = new PresenceTimeline(composer, motions, styles.bends, tree, {
+  const timeline: PresenceTimeline = new PresenceTimeline(composer, motions, styles.bends, tree, NO_SWAPS, {
     program: () => program,
     context: () => context as never,
     replaying: () => false,

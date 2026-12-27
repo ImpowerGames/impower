@@ -67,6 +67,7 @@ export const wireDeclarations = ({ game, context }: UIHost, ui: UICollaborators)
       ui.elementTree.limit(element, labels);
       ui.elements.clearEntryUpdates(element, style, attributes);
       ui.clears.mount(element, node, scope.place, scope.base ?? "");
+      ui.swaps.note(element, node, scope.env);
     },
     mounted: (element, node, scope) => ui.elementTree.notePath(element, node, scope.base),
   });

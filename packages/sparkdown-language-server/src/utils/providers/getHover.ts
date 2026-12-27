@@ -38,6 +38,8 @@ import { getAmendHover } from "./amendTargetHelp";
 import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
 import { getStreamPropHover } from "./streamPropHelp";
+import { getSwapPropHover } from "./swapPropHelp";
+import { getSwapPropHover } from "./swapPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
 import { getCustomPropertyHover } from "./customPropertyHelp";
@@ -547,6 +549,10 @@ export const getHover = async (
     const streamPropHover = getStreamPropHover(document, tree, position, program);
     if (streamPropHover) {
       return streamPropHover;
+    }
+    const swapPropHover = getSwapPropHover(document, tree, position);
+    if (swapPropHover) {
+      return swapPropHover;
     }
     const addPropHover = getAddPropHover(document, tree, position);
     if (addPropHover) {

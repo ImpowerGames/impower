@@ -1,0 +1,21 @@
+import type { SwapGroups } from "../../../src/game/modules/ui/compose/SwapGroups";
+
+export const NO_SWAPS = {
+  known: false,
+  entered: 0,
+  waiting: [],
+  arrive: () => {},
+  forget: () => {},
+  hold: () => {},
+  holdsBack: () => false,
+  idle: () => undefined,
+  keep: (messages) => [...messages],
+  keeps: () => false,
+  leave: () => undefined,
+  leavers: () => [],
+  release: () => false,
+  sent: () => {},
+  settle: () => {},
+  still: () => false,
+  waits: () => false,
+} satisfies Partial<SwapGroups>;
