@@ -58,7 +58,7 @@ describe.each(MODES)("a wrong value in a function given to a property typed any 
   test.each([
     ["an optional of itself", "type T = T?", "T"],
     ["a union with itself", "type T = { x: number } | T", "T"],
-    ["two unions of each other", "type T = { x: number } | B\ntype B = T | nil", "T"],
+    ["two unions of each other", "type T = { x: number } | B\ntype B = T | nil", "B"],
     ["an intersection with itself", "type T = T & { x: number }", "T"],
     ["a union and an intersection of each other", "type T = { x: number } | B\ntype B = T & { y: number }", "B"],
   ])("beside a type that is %s", async (_name, types, cyclic) => {
