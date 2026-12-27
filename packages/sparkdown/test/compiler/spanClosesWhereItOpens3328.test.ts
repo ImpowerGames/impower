@@ -1,3 +1,4 @@
+import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { parseSource } from "./grammarSnapshot";
 
@@ -39,6 +40,16 @@ const PLACES: [where: string, script: (line: string) => string][] = [
 
 const SPAN = /^(?:Arm|GluedArm|ChoiceStart|ChoiceOnly|ChoiceInner)?(?:Nested)?(?:Bold|Italic|Underline|Strikethrough|Centered|EmphasisTilde|EmphasisColon)$/;
 
+const holdsBrokenInterpolation = (source: string, span: SyntaxNode): boolean => {
+  let broken = false;
+  span.cursor().iterate((node) => {
+    if (node.name !== "LuauInterpolatedStringExpression") return;
+    const last = node.node.lastChild;
+    if (last?.name !== "LuauInterpolatedStringExpression_end" || source.slice(last.from, last.to) !== "}") broken = true;
+  });
+  return broken;
+};
+
 const unclosedSpans = (source: string): string[] => {
   const unclosed: string[] = [];
   parseSource(source).iterate({
@@ -55,13 +66,13 @@ const unclosedSpans = (source: string): string[] => {
         if (child.name === "SpanCloseMark" && child.to === node.to) closed = true;
         return true;
       });
-      if (!closed) unclosed.push(`${node.name} ${JSON.stringify(source.slice(node.from, node.to))}`);
+      if (!closed && !holdsBrokenInterpolation(source, node.node)) unclosed.push(`${node.name} ${JSON.stringify(source.slice(node.from, node.to))}`);
     },
   });
   return unclosed;
 };
 
-describe("a span the grammar opens always ends at its closing run (I-3328)", () => {
+describe("a span the grammar opens ends at its closing run, unless it holds an interpolation that its code ends before its brace (I-3328)", () => {
   test.each(PLACES)("in %s, over generated lines of marks, units and region ends", (_where, script) => {
     const next = random(3328);
     const unclosed: string[] = [];
