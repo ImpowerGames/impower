@@ -67,6 +67,25 @@ describe.each([false, true])("what the program publishes of a block written in p
   });
 });
 
+test.each([
+  ["a filtered image", "define filteredimage.scene { image = image.room, attributes = { \"day\" } }"],
+  ["a layered image", "define layeredimage.scene { assets = { image.room, image.sky } }"],
+])("the look of %s names its picture and no kind", (_name, definition) => {
+  const { program } = compileScript(`${definition}\nscene start\n  [[show backdrop scene:night]]\n  A.\nend\n`);
+  expect(program.context!["filteredimage"]!["scene:night"]).toMatchObject({ $type: "filteredimage", $name: "scene:night", attributes: ["night"] });
+  expect(program.context!["filteredimage"]!["scene:night"].image).toEqual({ $name: "scene" });
+});
+
+test("a definition whose parent is of another kind has the fields of its own kind's block that its parents leave out", () => {
+  const { program } = compileScript(
+    script("define animation.character { }", "define character.hero { timing { duration = 7 } }", "define animation.card as hero { timing { delay = 3 } }"),
+    { seedBuiltinsIntoStory: true },
+  );
+  const { $default, card } = startingContext(program.chunks!)["animation"]!;
+  expect(card.timing).toEqual({ ...$default.timing, duration: 7, delay: 3 });
+  expect(card.target).toEqual($default.target);
+});
+
 test("a built-in kind's other fields are read in the story", () => {
   const text = "define synth.zap { delay { on = true } }\ndefine other { length = synth.zap.delay.length, on = synth.zap.delay.on }\nscene start\n  A.\nend\n";
   const { program } = compileScript(text, { seedBuiltinsIntoStory: true });

@@ -1520,6 +1520,9 @@ export const NO_FACTS = factHash("");
 const numberText = (value: number): string =>
   Object.is(value, -0) ? "-0" : String(value);
 
+const tableFlagsText = (flags: number): string =>
+  `${flags & TABLE_SPREAD ? " spread" : ""}${flags & TABLE_WRITTEN ? " written" : ""}`;
+
 export const describeInstruction = (
   chunk: ProgramChunk,
   offset: number,
@@ -1591,7 +1594,7 @@ export const describeInstruction = (
     case Op.Num:
       return `${name} ${numberText(table.numbers[arg]!)}${flags ? " float" : ""}`;
     case Op.MakeTable:
-      return `${name} ${arg}${flags & TABLE_SPREAD ? " spread" : ""}${flags & TABLE_WRITTEN ? " written" : ""}`;
+      return `${name} ${arg}${tableFlagsText(flags)}`;
     case Op.MakeClosure:
       return `${name} ${arg}/${aux}`;
     case Op.Int:

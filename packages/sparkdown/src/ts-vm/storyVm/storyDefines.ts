@@ -40,11 +40,13 @@ interface PublishedLevel {
   readonly replaced: readonly FieldPath[];
 }
 
-const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, PublishedLevel>): ValueMap[] => {
+const levelsOf = (define: ObjectValue, kind: ObjectValue | null, copies: Map<ObjectValue, PublishedLevel>): ValueMap[] => {
   const levels: ValueMap[] = [];
   const replaced: FieldPath[] = [];
+  let own = kind;
   let level: ObjectValue | null = define;
   while (level?.value && levels.length < MAX_LEVELS) {
+    if (level === own) own = null;
     let copy = copies.get(level);
     if (!copy) {
       const holder = level;
@@ -58,7 +60,7 @@ const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, PublishedLevel>)
     }
     levels.push(replaced.reduce(withoutField, copy.fields));
     replaced.push(...copy.replaced);
-    level = inheritedFrom(level);
+    level = inheritedFrom(level) ?? own;
   }
   return levels;
 };
@@ -113,10 +115,14 @@ export const definesOf = (story: ProgramStory): Define[] => {
     }
   }
   const copies = new Map<ObjectValue, PublishedLevel>();
-  return order.map((define) => ({
-    type: metaText(define, DEFINE_PARENT_MARKER),
-    name: metaText(define, DEFINE_MARKER)!,
-    within: [...within.get(define)!],
-    levels: levelsOf(define, copies),
-  }));
+  const kinds = new Map(order.filter((define) => metaText(define, DEFINE_PARENT_MARKER) === null).map((kind) => [metaText(kind, DEFINE_MARKER), kind]));
+  return order.map((define) => {
+    const type = metaText(define, DEFINE_PARENT_MARKER);
+    return {
+      type,
+      name: metaText(define, DEFINE_MARKER)!,
+      within: [...within.get(define)!],
+      levels: levelsOf(define, (type !== null && kinds.get(type)) || null, copies),
+    };
+  });
 };

@@ -1,4 +1,5 @@
 import type { SourceSpan } from "../lower/define/structSource";
+import { isReference } from "../syntax/mergedBlock";
 import { morphMotionProblem } from "../../morph/motion";
 import {
   MORPH_CHANGE_KEYFRAME_POSITIONS,
@@ -171,7 +172,7 @@ function validateKeyframeEntries(
   let attempted = 0;
   for (const [key, container] of Object.entries(keyframe)) {
     if (key === "offset") continue;
-    if (!isRecord(container) || "$type" in container || "$name" in container) {
+    if (!isRecord(container) || isReference(container)) {
       if (ctx.unreadIn(container)) {
         poses += 1;
         continue;
@@ -356,7 +357,7 @@ export function validateOwnConditions(ctx: MorphValidationContext): void {
 
 function reportUndrivenRest(ctx: MorphValidationContext, rest: Record<string, unknown>): void {
   for (const [group, container] of Object.entries(rest)) {
-    const state = isRecord(container) && !("$type" in container) && !("$name" in container) ? container["state"] : undefined;
+    const state = isRecord(container) && !isReference(container) ? container["state"] : undefined;
     if (typeof state !== "string" || state.trim() === "") continue;
     if (!ctx.driven.has(group)) ctx.push(ctx.keySpan(rest, group), restUndrivenProblem(group, ctx.driven));
   }
