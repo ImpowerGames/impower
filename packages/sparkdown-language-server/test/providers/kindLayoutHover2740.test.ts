@@ -34,8 +34,8 @@ const hoverAt = async (text: string, needle: string, from = 0) => {
 
 describe("hover on a layout named after a kind of text (I-2740)", () => {
   it("says a built-in kind's layout opens by itself and what closes it", async () => {
-    const text = "screen box {\n  slot\n}\n\nlayout dialogue in box {\n  dialogue { text }\n}\n";
-    const hover = await hoverAt(text, "dialogue in");
+    const text = "replace layout textbox {\n  slot { action }\n}\n\nlayout dialogue {\n  dialogue { text }\n}\n";
+    const hover = await hoverAt(text, "dialogue {");
     expect(hover?.marked).toBe("dialogue");
     expect(hover?.value).toContain("opens by itself");
     expect(hover?.value).toContain("A dialogue line goes to every open layout that holds an element named `dialogue` or lists `dialogue` in its `slot`, and the `slot` turns to `dialogue`. When no open layout does, the line opens `dialogue`.");

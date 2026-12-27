@@ -134,11 +134,11 @@ describe("the player makes room for a gathered run before its first line shows (
   });
 });
 
-const SHELL = `screen shell {
+const SHELL = `layout shell {
   if expanded then
-    panel.first { slot }
+    panel.first
   else
-    panel.second { slot }
+    panel.second { slot { phone } }
   end
 }
 `;
@@ -154,7 +154,7 @@ function toggle()
 end
 
 ${frame ? SHELL : ""}
-layout phone${frame ? " in shell" : ""} {
+layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
       template.dialogue.bubble {
@@ -169,7 +169,7 @@ layout phone${frame ? " in shell" : ""} {
 }
 
 scene start
-  [[open phone]]
+  [[open ${frame ? "shell to phone" : "phone"}]]
   RAFFLES: first message
   RAFFLES: second message
   RAFFLES: third message >

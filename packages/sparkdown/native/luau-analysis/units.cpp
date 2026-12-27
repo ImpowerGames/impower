@@ -468,6 +468,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     }
     if (ownFunctions) ownFunctions->dropUnknown(*module);
     definitions.dropPropertyErrors(*module, *unit.source);
+    hideMadeNames(*module);
     ownFunctions.reset();
     forTypes.reset();
     if (mode == Mode::NoCheck) module->errors.clear();

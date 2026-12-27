@@ -90,7 +90,7 @@ describe("a compiled program names a piece of interface a layout (I-3861)", () =
     ["[[open menu to hud]]", { control: "open", target: "menu", to: ["hud"] }],
   ])("%s compiles to a directive of the kind layout", (written, parts) => {
     const program = compile({
-      [MAIN_URI]: lines("screen menu {", "  slot", "}", "", ...HUD, "scene start", `  ${written}`, "  Hello.", "end"),
+      [MAIN_URI]: lines("layout menu {", "  slot { hud }", "}", "", ...HUD, "scene start", `  ${written}`, "  Hello.", "end"),
     });
     expect(program.chunks.table.directives).toMatchObject([{ kind: "layout", ...parts }]);
   });
@@ -144,7 +144,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", "Cannot find layout named `attic`"],
     [
       "that `[[open … to …]]` cannot find",
-      "screen menu {\n  slot\n}\n\nscene start\n  [[open menu to attic]]\n  Hi.\nend\n",
+      "layout menu {\n  slot { cellar }\n}\n\nlayout cellar {\n}\n\nscene start\n  [[open menu to attic]]\n  Hi.\nend\n",
       "Cannot find layout named `attic`",
     ],
     ["left out of `[[clear]]`", "scene start\n  [[clear]]\n  Hi.\nend\n", "Incomplete `clear`: name the layout to clear"],

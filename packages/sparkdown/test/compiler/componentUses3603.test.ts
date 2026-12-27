@@ -138,12 +138,12 @@ component around {
   box { pair #lang=a }
 }
 
-screen shell {
-  slot
+layout shell {
+  slot { phone }
   pair #lang=b
 }
 
-layout phone in shell {
+layout phone {
   if true then
     pair #lang=c
   else

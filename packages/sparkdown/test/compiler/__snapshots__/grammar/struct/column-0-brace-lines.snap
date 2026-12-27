@@ -305,22 +305,22 @@ sparkdown [0..181]
  │   └─ LuauDefine_end 161
  │       └─ LuauDefine_end_c1 161
  ├─ Newline [161..162]: "\n"
- ├─ LuauScreen [162..180]
- │   ├─ LuauScreen_begin [162..169]
- │   │   ├─ LuauScreen_begin_c1 162
+ ├─ LuauLayout [162..180]
+ │   ├─ LuauLayout_begin [162..169]
+ │   │   ├─ LuauLayout_begin_c1 162
  │   │   │   └─ OptionalWhitespace 162
- │   │   ├─ LuauScreen_begin_c2 [162..168]
- │   │   │   └─ LuauScreenKeyword [162..168]: "screen"
- │   │   └─ LuauScreen_begin_c3 [168..169]
- │   │       └─ LuauScreen_begin_c3 [168..169]
+ │   │   ├─ LuauLayout_begin_c2 [162..168]
+ │   │   │   └─ LuauLayoutKeyword [162..168]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [168..169]
+ │   │       └─ LuauLayout_begin_c3 [168..169]
  │   │           └─ OptionalWhitespace [168..169]: " "
- │   ├─ LuauScreen_content [169..180]
- │   │   ├─ LuauScreenNameHeader [169..173]
- │   │   │   ├─ LuauScreenNameHeader_begin [169..172]
- │   │   │   │   └─ LuauScreenNameHeader_begin_c1 [169..172]
+ │   ├─ LuauLayout_content [169..180]
+ │   │   ├─ LuauLayoutNameAndInheritance [169..173]
+ │   │   │   ├─ LuauLayoutNameAndInheritance_begin [169..172]
+ │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [169..172]
  │   │   │   │       └─ LuauDefineName [169..172]: "hud"
- │   │   │   └─ LuauScreenNameHeader_end [172..173]
- │   │   │       └─ LuauScreenNameHeader_end_c1 [172..173]
+ │   │   │   └─ LuauLayoutNameAndInheritance_end [172..173]
+ │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [172..173]
  │   │   │           └─ Whitespace [172..173]: " "
  │   │   └─ LuauSparkleBraceBody [173..180]
  │   │       ├─ LuauSparkleBraceBody_begin [173..174]
@@ -341,6 +341,6 @@ sparkdown [0..181]
  │   │       └─ LuauSparkleBraceBody_end [179..180]
  │   │           └─ LuauSparkleBraceBody_end_c1 [179..180]
  │   │               └─ LuauStructBlockClose [179..180]: "}"
- │   └─ LuauScreen_end 180
- │       └─ LuauScreen_end_c1 180
+ │   └─ LuauLayout_end 180
+ │       └─ LuauLayout_end_c1 180
  └─ Newline [180..181]: "\n"

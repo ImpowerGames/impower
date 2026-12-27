@@ -3,15 +3,15 @@ import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { canonicalDirective } from "../../src/display/storyParts";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 
-const story = (line: string) => `screen menu {
-  slot
+const story = (line: string) => `layout menu {
+  slot { pause | settings }
 }
 
-layout pause in menu {
+layout pause {
   text "Paused"
 }
 
-layout settings in menu {
+layout settings {
   text "Settings"
 }
 
@@ -77,6 +77,7 @@ describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", (
     ...["[[open menu in settings]]", "[[open settings in menu]]"].map((line) => [
       line,
       "error in: `in` is not a clause. To open a layout inside another, write the outer one first and then `to`, as `[[open menu to settings]]`",
+      ...(line.includes("open settings") ? ["warning settings: `settings` shows inside `menu`: open it by its path, as `[[open menu to settings]]`"] : []),
     ]),
     ["[[close menu settings]]", "error settings: `settings` is not a clause: `close` takes one layout."],
     ["[[open menu mia:happy]]", "error mia:happy: `mia:happy` is not a clause."],
@@ -86,8 +87,8 @@ describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", (
       "[[open menu using fade to settings]]",
       "error to settings: `to` comes right after the layout it opens inside, before the line's other words\n> e.g. `[[open menu to settings]]`",
     ],
-  ])("%s is reported", (line, report) => {
-    expect(reported(line)).toEqual([report]);
+  ])("%s is reported", (line, ...reports) => {
+    expect(reported(line!)).toEqual(reports);
   });
 
   test.each([
