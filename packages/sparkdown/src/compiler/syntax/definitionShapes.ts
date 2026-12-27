@@ -1,11 +1,27 @@
-import type { DefinitionShape } from "../types/definitionTypes";
+import type { DefinitionShape, WrittenNames } from "../types/definitionTypes";
 
 const isTyped = ({ open }: DefinitionShape): boolean => open === "typed";
+
+const joined = <T>(a: T | undefined, b: T | undefined, join: (a: T, b: T) => T): T | undefined => (a && b ? join(a, b) : (a ?? b));
+
+export function mergeNames(a: WrittenNames, b: WrittenNames): WrittenNames {
+  if (a.unknown || b.unknown) return { unknown: true };
+  const keys = joined(a.keys, b.keys, (a, b) => {
+    const merged = new Map(Object.entries(a));
+    for (const [key, names] of Object.entries(b)) merged.set(key, joined(merged.get(key), names, mergeNames)!);
+    return Object.fromEntries(merged);
+  });
+  const items = joined(a.items, b.items, mergeNames);
+  const open = joined(a.open, b.open, mergeNames);
+  return { ...(keys ? { keys } : {}), ...(items ? { items } : {}), ...(open ? { open } : {}) };
+}
 
 export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape | undefined): DefinitionShape {
   if (!a || !b) return a ?? b ?? {};
   const keys = a.keys || b.keys ? mergedKeys(a.keys ?? {}, b.keys ?? {}) : undefined;
   const items = a.items || b.items ? mergeShapes(a.items, b.items) : undefined;
+  const written = joined(a.written, b.written, mergeNames);
+  const openWritten = joined(a.openWritten, b.openWritten, mergeNames);
   const declares = a.declares === "own" || b.declares === "own" ? "own" : (a.declares ?? b.declares);
   return {
     ...(declares ? { declares } : {}),
@@ -13,6 +29,8 @@ export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape |
     ...(a.precedesOpenMark || b.precedesOpenMark ? { precedesOpenMark: true } : {}),
     ...(keys ? { keys } : {}),
     ...(items ? { items } : {}),
+    ...(written ? { written } : {}),
+    ...(openWritten ? { openWritten } : {}),
   };
 }
 
