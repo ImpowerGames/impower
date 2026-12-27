@@ -174,6 +174,17 @@ export function isInsideOneLineAlternator(
   return false;
 }
 
+const VALUE_SETS = nodeNameSet(["LuauSequentialAlternatorBlock", "LuauConditionalAlternatorBlock"]);
+
+export function isInOneLineValueSet(node: SyntaxNode, read: (from: number, to: number) => string): boolean {
+  for (let set: SyntaxNode | null = node; set; set = set.parent) {
+    if (ALTERNATOR_CANDIDATES.has(set.name) || STORY_ALTERNATORS.has(set.name)) {
+      return VALUE_SETS.has(set.name) && !read(set.from, set.to).includes("\n");
+    }
+  }
+  return false;
+}
+
 const CHOOSE_BLOCK = "LuauSparkdownChooseBlock";
 const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
 const THEN_CLAUSE = "LuauSparkdownChooseThenClause";

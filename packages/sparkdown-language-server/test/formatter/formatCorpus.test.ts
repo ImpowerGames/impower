@@ -38,14 +38,6 @@ const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
     "I-4207",
   "corpus/cases/story-line-statements-1641.jsonl n-coins-after-a-one-line-cycle-with-an-option-that-looks-like-a-c217b8bd/main.sd":
     "I-4207",
-  "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced/main.sd":
-    "I-3329",
-  "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced-2/main.sd":
-    "I-3329",
-  "corpus/cases/leading-dot-continuation.jsonl a-minus-negative-first-condition-line-runs/main.sd":
-    "I-3376",
-  "corpus/cases/luau-unread-token.jsonl takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket/main.sd":
-    "I-3330",
 };
 
 const SLOW_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
