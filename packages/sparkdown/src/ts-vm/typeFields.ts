@@ -138,7 +138,6 @@ export const isSameValue = (value: AbstractValue, other: AbstractValue | undefin
   return Object.is(held, original) || (typeof held === "object" && JSON.stringify(held) === JSON.stringify(original));
 };
 
-
 export const definitionNameField = (table: ObjectValue, field: string): AbstractValue | undefined => {
   if (field !== "$type" && field !== "$name") return undefined;
   const definition = definitionOf(table);
