@@ -114,7 +114,7 @@ describe("provider · folding struct keyword brace bodies", () => {
     text_color = "white"
   }
 }
-layout hud in menu as base {
+layout hud {
   column.panel {
     text "a"
   }
@@ -122,7 +122,7 @@ layout hud in menu as base {
 component chip(label) {
   text label
 }
-screen menu {
+layout menu {
 }
 define animation.fade {
   timing { duration = 1 }

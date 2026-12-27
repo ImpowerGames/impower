@@ -28,6 +28,14 @@ scene start
 end
 `;
 
+const inShell = (story: string) =>
+  story
+    .replace(
+      "layout main {",
+      "layout shell {\n  if expanded then\n    panel.first\n  else\n    panel.second { slot { page } }\n  end\n}\n\nlayout page {",
+    )
+    .replace("[[open main]]", "[[open shell to page]]");
+
 const BOX = `dialogue {
     if expanded then
       text.first
@@ -48,7 +56,7 @@ async function next(h: DOMHarness) {
 }
 
 const texts = (h: DOMHarness) =>
-  [...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text")].map(
+  [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .text")].map(
     (el) => `${el.classList.contains("second") ? "second" : "first"}=${el.textContent ?? ""}`,
   );
 
@@ -84,7 +92,7 @@ const release = (h: DOMHarness) => {
 const at = advanceTo;
 
 const letters = (h: DOMHarness) => [
-  ...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text .textletter"),
+  ...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .text .textletter"),
 ];
 
 const visible = (h: DOMHarness) =>
@@ -159,12 +167,9 @@ describe("a box's text across a remount of its content (#2787)", () => {
 
   test("a box whose layout a screen branch rehosts keeps its line", async () => {
     const h = createDOMHarness(
-      source(`dialogue {
+      inShell(source(`dialogue {
     text
-  }`).replace(
-        "layout main {",
-        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {",
-      ),
+  }`)),
       0,
       { reactive: true, autoOpenAll: false },
     );
@@ -173,7 +178,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
     await next(h);
     expect(texts(h)).toEqual(["first=slight problem"]);
     await toggle(h);
-    expect(h.overlay.querySelector(".shell .panel.second .main .dialogue")).not.toBeNull();
+    expect(h.overlay.querySelector(".shell .panel.second .page .dialogue")).not.toBeNull();
     expect(texts(h)).toEqual(["first=slight problem"]);
   });
 
@@ -283,7 +288,7 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
     Object.fromEntries(
       ["back", "gone"].map((name) => [
         name,
-        [...h.overlay.querySelectorAll<HTMLElement>(`.main .dialogue.${name} > .text`)].map(
+        [...h.overlay.querySelectorAll<HTMLElement>(`:is(.main, .page) .dialogue.${name} > .text`)].map(
           (el) => el.textContent ?? "",
         ),
       ]),
@@ -328,17 +333,14 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
 
   test("a layout its screen rehosts", async () => {
     const h = createDOMHarness(
-      source(PAIR).replace(
-        "layout main {",
-        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {",
-      ),
+      inShell(source(PAIR)),
       0,
       { reactive: true, autoOpenAll: false },
     );
     await cleared(h);
     expect(boxes(h)).toEqual({ back: ["slight problem"], gone: [""] });
     await toggle(h);
-    expect(h.overlay.querySelector(".shell .panel.second .main")).not.toBeNull();
+    expect(h.overlay.querySelector(".shell .panel.second .page")).not.toBeNull();
     expect(boxes(h)).toEqual({ back: ["slight problem"], gone: [""] });
   });
 
@@ -365,7 +367,7 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
 
 describe("a line still typing keeps its reveal when the whole box is replaced (#2787)", () => {
   const shown = (h: DOMHarness) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .textletter")]
+    [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .textletter")]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal
@@ -391,12 +393,9 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
     ],
     [
       "a screen slot",
-      source(`dialogue {
+      inShell(source(`dialogue {
     text
-  }`).replace(
-        "layout main {",
-        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {",
-      ),
+  }`)),
     ],
   ])("after a pause and resume, when %s replaces it", async (_name, story) => {
     const h = createDOMHarness(story, 0, { reactive: true, autoOpenAll: false });
@@ -569,9 +568,6 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
       text.second
     end`;
 
-  const SCREEN =
-    "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {";
-
   const story = (mode: string, limit: string) => {
     if (mode === "box") {
       return source(`if expanded then
@@ -585,9 +581,9 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
   end`);
     }
     if (mode === "screen") {
-      return source(`dialogue${limit} {
+      return inShell(source(`dialogue${limit} {
     text
-  }`).replace("layout main {", SCREEN);
+  }`));
     }
     if (mode === "loop") {
       return source(`dialogue${limit} {
@@ -604,7 +600,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
   };
 
   const shown = (h: DOMHarness) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .textletter")]
+    [...h.overlay.querySelectorAll<HTMLElement>(":is(.main, .page) .dialogue .textletter")]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal

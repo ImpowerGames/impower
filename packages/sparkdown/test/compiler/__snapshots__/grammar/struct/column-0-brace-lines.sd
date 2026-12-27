@@ -5,6 +5,6 @@ define style.button {
 define animation.fade {
 keyframes { (from) { opacity = 0 } }
 }
-screen hud {
+layout hud {
 { }
 }

@@ -57,7 +57,7 @@ replace layout main {
 
 ### What you set wins
 
-The built-in elements, layouts and screens have styles of their own. What you set in a style of the same name wins over the built-in one in every state: at rest, hovered, pressed, focused and checked, at every screen size, in both colour schemes, and as a variant such as `button.secondary` or a child of `group`.
+The built-in elements and layouts have styles of their own. What you set in a style of the same name wins over the built-in one in every state: at rest, hovered, pressed, focused and checked, at every screen size, in both colour schemes, and as a variant such as `button.secondary` or a child of `group`.
 
 ```sparkdown
 override style.button {

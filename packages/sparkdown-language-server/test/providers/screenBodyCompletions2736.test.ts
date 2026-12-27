@@ -72,12 +72,12 @@ describe("hover on screen", () => {
 
 describe("write targets in a screen's body", () => {
   test("an element a screen's body holds is offered as a write target", () => {
-    const project = `screen menu {
+    const project = `layout menu {
   caption { text }
-  slot
+  slot { home }
 }
 
-layout home in menu {
+layout home {
   home_page
 }
 
