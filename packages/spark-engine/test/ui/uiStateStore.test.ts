@@ -78,6 +78,24 @@ describe("UIStateStore", () => {
     expect(store.state.image).not.toBe(taken.image);
   });
 
+  test("the image records before a write are the first ones noted, until they are taken", () => {
+    const store = new UIStateStore();
+    expect(store.takeImageRecordsBeforeWrite()).toBeUndefined();
+    store.state = { image: { portrait: [] } };
+    store.noteImageRecordsBeforeWrite();
+    store.state.image = {};
+    store.noteImageRecordsBeforeWrite();
+    expect(store.takeImageRecordsBeforeWrite()).toEqual({ image: { portrait: [] } });
+    expect(store.takeImageRecordsBeforeWrite()).toBeUndefined();
+  });
+
+  test("the saved targets are those of text and pictures, each once", () => {
+    const store = new UIStateStore();
+    expect(store.savedTargets()).toEqual([]);
+    store.state = { text: { note: [], dialogue: [] }, image: { portrait: [], note: [] }, style: { box: {} } };
+    expect(store.savedTargets()).toEqual(["note", "dialogue", "portrait"]);
+  });
+
   test("a target's saved style takes the values it is given, loses the empty ones, and is emptied by nothing", () => {
     const store = new UIStateStore();
     store.saveTargetState("style", "box", { display: "none", color: "red" });
