@@ -35,7 +35,7 @@ import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/ty
 import { reconcileLuauSyntax, relateFastTier } from "@impower/sparkdown/src/compiler/diagnostics";
 import { builtinTypeNames, ImageCompositeCache } from "@impower/sparkdown/src/compiler/syntax";
 import { profile } from "@impower/sparkdown/src/compiler/diagnostics";
-import { isLuauFile } from "@impower/sparkdown/src/compiler/syntax";
+import { editsOnlyStoryText, isLuauFile, type ParsedStory } from "@impower/sparkdown/src/compiler/syntax";
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { projectRootUri } from "@impower/sparkdown/src/compiler/syntax";
@@ -65,6 +65,7 @@ import { getTodoNotes } from "../utils/providers/getTodoNotes";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
 import { nextTask } from "@impower/sparkdown/src/workspace/utils/timing/nextTask";
 import { type DocumentEdit, DocumentEdits, KEPT_EDITS } from "./DocumentEdits";
+import { LuauRereads, type ScriptChange } from "./LuauRereads";
 import { ProgramTypeWarnings } from "./ProgramTypeWarnings";
 import {
   type CodeAction,
@@ -120,6 +121,10 @@ interface ClosedScript {
 }
 
 const LUAU_DOCUMENT_DELAY = 300;
+
+const LUAU_REREAD_KEY_DELAY = 1000;
+
+const LUAU_REREAD_BUSY_DELAY = 50;
 
 const DID_CHECK_TYPES = "$/sparkdown/didCheckTypes";
 
@@ -197,6 +202,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this.typeWarnings.clear();
     this.checkedPrograms.clear();
     this.luauDocumentDiagnostics.clear();
+    this.luauRereads.clear();
     this._compiledFilesRevisions.clear();
     this._openDocuments.forEach((uri) => this.scheduleLuauDocument(uri));
     this.listenToCompiler(compiler);
@@ -623,6 +629,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this.replaceSource(uri);
     }
     this.typeWarnings.opened(uri, params.textDocument.version);
+    if (isLuauFile(uri)) {
+      this.openLuauDocuments.add(uri);
+    }
+    if (!kept) {
+      this.rereadLuauDocuments(uri, "code", LUAU_REREAD_KEY_DELAY);
+    }
     this.scheduleLuauDocument(uri);
     this.openFastTier(uri, params.textDocument.version, kept, reopened);
   }
@@ -634,7 +646,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     };
     contentChanges: SparkdownDocumentContentChangeEvent[];
   }) {
+    const readers = this.luauDocumentsReading(params.textDocument.uri);
+    const before = readers.length > 0 ? this.parsedStory(params.textDocument.uri) : undefined;
     const applied = this._documents.update(params);
+    const after = before && applied ? this.parsedStory(params.textDocument.uri) : undefined;
+    this.rereadLuauDocuments(
+      params.textDocument.uri,
+      before && after && editsOnlyStoryText(before, after) ? "text" : "code",
+      LUAU_REREAD_KEY_DELAY,
+      readers,
+    );
     if ((this.receivedVersions.get(params.textDocument.uri) ?? -Infinity) <= params.textDocument.version) {
       this.receivedVersions.delete(params.textDocument.uri);
     }
@@ -669,6 +690,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     this.cancelLuauDocument(uri);
     this.luauDocumentDiagnostics.delete(uri);
+    this.openLuauDocuments.delete(uri);
+    this.luauRereads.forget(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
       this._lastPublishedDiagnostics.delete(uri);
       this.forgetWrittenMessages(uri, "push");
@@ -721,8 +744,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   async publishLuauDocument(uri: string) {
     const since = performance.now();
     await this.compilerReady();
-    await this._documentUpdatesPosted;
+    let posted: Promise<void> | undefined;
+    while (posted !== this._documentUpdatesPosted) {
+      posted = this._documentUpdatesPosted;
+      await posted;
+    }
     const generation = this.sourceGeneration(uri);
+    const read = this.luauRereads.readPoint(this._fileUpdatesByUri.size === 0);
     const result = await this._compilerChannelConnection.sendRequest(
       CompileProgramMessage.type,
       { textDocument: { uri } },
@@ -730,14 +758,129 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!result.program?.summary) {
       this._programTransport.decode(result.program);
     }
-    if (!this.textDocumentIsOpen(uri) || this.sourceGeneration(uri) !== generation) {
+    if (
+      !this.textDocumentIsOpen(uri) ||
+      this.sourceGeneration(uri) !== generation ||
+      result.program?.scripts?.[uri] !== this._documentVersions.get(uri)
+    ) {
       return;
     }
+    this.luauRereads.read(uri, read);
     this.typeWarnings.expect(result.program, result.typeCheck, since);
     this.typeWarnings.carry(result.program, this.luauDocumentDiagnostics.get(uri)?.program);
     const own = this.getDiagnostics(result.program, uri);
     this.luauDocumentDiagnostics.set(uri, { program: result.program, own });
     this.publishOpenLuauDocument(uri);
+  }
+
+  protected _openLuauDocuments?: Set<string>;
+
+  protected get openLuauDocuments(): Set<string> {
+    return (this._openLuauDocuments ??= new Set());
+  }
+
+  protected _luauRereads?: LuauRereads;
+
+  protected get luauRereads(): LuauRereads {
+    return (this._luauRereads ??= new LuauRereads());
+  }
+
+  protected _luauRereadTimer?: ReturnType<typeof setTimeout>;
+
+  protected _luauRereadAt = 0;
+
+  protected luauDocumentsReading(script: string, kind: "edit" | "file" = "edit"): string[] {
+    const holds = (uri: string) => this._watchedFiles.has(uri) || this._documents.has(uri);
+    return [...this.openLuauDocuments].filter((uri) => {
+      if (uri === script) {
+        return false;
+      }
+      const scripts = this.luauDocumentDiagnostics.get(uri)?.program.scripts;
+      if (scripts && Object.hasOwn(scripts, script)) {
+        return true;
+      }
+      if (kind === "edit" && scripts && isLuauFile(script)) {
+        return false;
+      }
+      return isInProject(
+        projectRootUri(uri)!,
+        script,
+        this.mainScriptFilename,
+        (main) => (kind === "edit" || main !== script) && holds(main),
+      );
+    });
+  }
+
+  protected parsedStory(uri: string): ParsedStory | undefined {
+    const tree = isLuauFile(uri) ? undefined : this._documents.tree(uri);
+    const text = this._documents.get(uri)?.getText();
+    return tree && text !== undefined ? { tree, text } : undefined;
+  }
+
+  protected rereadLuauDocuments(
+    script: string,
+    change: ScriptChange,
+    delay: number,
+    readers = this.luauDocumentsReading(script, change === "file" ? "file" : "edit"),
+  ) {
+    for (const uri of readers) {
+      this.luauRereads.mark(uri, script, change);
+    }
+    if (this.luauRereads.size > 0) {
+      this.armLuauRereads(delay);
+    }
+  }
+
+  protected armLuauRereads(delay: number) {
+    const now = performance.now();
+    this._luauRereadAt = Math.max(this._luauRereadAt, now + delay);
+    clearTimeout(this._luauRereadTimer);
+    this._luauRereadTimer = setTimeout(() => {
+      this._luauRereadTimer = undefined;
+      this.runLuauRereads().catch((e) => console.error(e));
+    }, this._luauRereadAt - now);
+  }
+
+  protected isCompilingOrWaiting(): boolean {
+    return (
+      this._compiles.running > 0 ||
+      this._changeCompileRunning ||
+      this._pendingChangeCompileUris.size > 0 ||
+      this._fileUpdatesByUri.size > 0 ||
+      this._luauDocumentCompiles.size > 0 ||
+      (this._luauDocumentRuns?.size ?? 0) > 0
+    );
+  }
+
+  protected async runLuauRereads() {
+    for (const uri of this.luauRereads.files()) {
+      if (this._luauRereadTimer !== undefined) {
+        return;
+      }
+      if (this.isCompilingOrWaiting()) {
+        this.armLuauRereads(LUAU_REREAD_BUSY_DELAY);
+        return;
+      }
+      if (this.luauRereads.isDue(uri, (script) => this.storyTextMatters(uri, script))) {
+        await this.compileLuauDocument(uri).catch((e) => console.error(e));
+      }
+    }
+  }
+
+  protected storyTextMatters(uri: string, script: string): boolean {
+    const open = this.luauDocumentDiagnostics.get(uri);
+    if (!open) {
+      return true;
+    }
+    const name = this.getFileName(script);
+    const namesPlace = open.own.some(({ message, relatedInformation }: SparkDiagnostic) => {
+      const written = typeof message === "string" ? message : message.value;
+      return (
+        (/line [0-9]/.test(written) && written.includes(name)) ||
+        relatedInformation?.some(({ location }) => location.uri === script)
+      );
+    });
+    return namesPlace || this._fastTier.holdsMisreadCode(script);
   }
 
   protected _luauDocumentDiagnostics?: Map<
@@ -1874,6 +2017,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     languageId?: string | null;
   }) {
     this._fileChanges += 1;
+    this.rereadLuauDocuments(file.uri, "file", LUAU_DOCUMENT_DELAY);
     this._deletedEntries?.delete(file.uri);
     if (
       file &&
@@ -1907,6 +2051,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     languageId?: string | null;
   }) {
     this._fileChanges += 1;
+    this.rereadLuauDocuments(file.uri, "file", LUAU_DOCUMENT_DELAY);
     this._morphService?.invalidate((entry) => entry.uri === file?.uri);
     if (
       file &&
@@ -1940,6 +2085,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     languageId?: string | null;
   }) {
     this._fileChanges += 1;
+    this.rereadLuauDocuments(file.uri, "file", LUAU_DOCUMENT_DELAY);
+    this.luauRereads.forget(file.uri);
     this._morphService?.invalidate((entry) => entry.uri === file.uri);
     const ranScripts = Object.keys(this._entryPrograms.get(file.uri)?.scripts ?? {});
     this._entryPrograms.delete(file.uri);
