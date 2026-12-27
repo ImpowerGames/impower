@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "vitest";
 import { closeMatchesOf } from "../../src/compiler/diagnostics/messageFormatting";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
 import { compileTyped } from "./compiledTypes";
-import { inScene, livingSession, reports, STRICT } from "./typeReports";
+import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
 import { compilerOf, lines, MAIN, OTHER, undeclaredIn } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
@@ -102,6 +102,59 @@ describe.each(Object.entries(MODES))("a misspelt definition name in %s (I-4358)"
   test("is reported while a computed key goes to another table", async () => {
     const counts = lines("store counts = { a = 1 }", "function put(t, key)", "  t[key] = 1", "end");
     expect(await found(counts + inScene('& put({}, "b")', '& counts["c"] = 2', "& for name, it in pairs(item) do print(name, it.sharpness) end", "Got {item.swrd}."))).toEqual([swrd]);
+  });
+});
+
+describe.each(Object.entries(MODES))("a call behind a definition name in %s (I-4358)", { timeout: LIMIT }, (mode, head) => {
+  const HERO = lines("define hero {", "  size = 1", "  init(who: string)", "  end", "  greet(who: string): string", "    return who", "  end", "}", "define hero.ann {}");
+  const found = async (...parts: string[]) => (await reports(head + KINDS + HERO + parts.join(""))).sort();
+  const anm = missing("anm", "hero", "ann");
+  const wrongly = mode === "strict" ? [wrong("5", "string", "number")] : [];
+
+  test.each<[string, (name: string) => string]>([
+    ["a method call", (name) => inScene(`& hero.${name}:greet(5)`)],
+    ["a method call in a story line", (name) => inScene(`Got {hero.${name}:greet(5)}.`)],
+    ["a method call in a choice", (name) => inScene("choose", `  * Take {hero.${name}:greet(5)}`, "    One.", "end")],
+    ["a method call in a function", (name) => lines("function f()", `  return hero.${name}:greet(5)`, "end") + inScene("Got {f()}.")],
+    ["a call with a dot", (name) => inScene(`& hero.${name}.greet(hero, 5)`)],
+    ["a method call through a local", (name) => inScene("& local kind = hero", `& kind.${name}:greet(5)`)],
+    ["a `new`", (name) => inScene(`& local made = new hero.${name}(5)`, "Got {made}.")],
+    ["a `new` in a function", (name) => lines("function f()", `  return new hero.${name}(5)`, "end") + inScene("Got {f()}.")],
+    ["a method call on a `new`", (name) => inScene(`& new hero.${name}("a"):greet(5)`)],
+  ])("has one warning in %s, about the name or about the argument", async (_form, script) => {
+    expect(await found(script("anm"))).toEqual([anm]);
+    expect(await found(script("ann"))).toEqual(wrongly);
+    expect(await found(script("ann").replace("(5)", '("a")').replace(", 5)", ', "a")'))).toEqual([]);
+  });
+
+  test("has the name's warning where the name stands in brackets", async () => {
+    expect(await found(inScene('& hero["anm"]:greet(5)'))).toEqual([missing("anm", "hero", "ann", '"anm"')]);
+    expect(await found(inScene('& hero["ann"]:greet(5)'))).toEqual(wrongly);
+  });
+
+  test("has the name's warning where the kind's own function is misspelt", async () => {
+    expect(await found(inScene("& hero:gret(5)"))).toEqual([missing("gret", "hero", "greet")]);
+    expect(await found(inScene("& hero:greet(5)"))).toEqual(wrongly);
+  });
+
+  test("has the name's warning alone where the kind has no `init`", async () => {
+    expect(await found(inScene("& local made = new item.swrd(5)", "Got {made}."))).toEqual([swrd]);
+  });
+
+  test("has a warning for each of two mistakes", async () => {
+    expect(await found(inScene("& hero.anm:greet(5)", "& local made = new hero.ann(5)", "Got {made}."))).toEqual([...wrongly, anm]);
+  });
+
+  test("follows the edits of the name", async () => {
+    const session = livingSession({ [MAIN]: head + KINDS + inScene("& hero.ann:greet(5)", "& local made = new hero.ann(5)", "Got {made}."), [OTHER]: HERO });
+    const both = [...wrongly, ...wrongly];
+    expect((await session.step()).found).toEqual(both);
+
+    session.edit(OTHER, "define hero.ann", "define hero.anne");
+    expect((await session.step()).found).toEqual([missing("ann", "hero", "anne"), missing("ann", "hero", "anne")]);
+
+    session.edit(OTHER, "define hero.anne", "define hero.ann");
+    expect((await session.step()).found).toEqual(both);
   });
 });
 
