@@ -391,6 +391,9 @@ function parseLiteralSimpleType(p: LuauParserState, token: Token, start: Locatio
   return undefined;
 }
 
+export const FUNCTION_AS_TYPE =
+  "Using 'function' as a type annotation is not supported, consider replacing with a function type annotation e.g. '(...any) -> ...any'";
+
 function parseSimpleType(p: LuauParserState, allowPack: boolean): AstTypeOrPack {
   p.incrementRecursionCounter("type annotation");
   const start = p.current().location;
@@ -407,7 +410,7 @@ function parseSimpleType(p: LuauParserState, allowPack: boolean): AstTypeOrPack 
       type: p.reportTypeError(
         start,
         [],
-        "Using 'function' as a type annotation is not supported, consider replacing with a function type annotation e.g. '(...any) -> ...any'",
+        FUNCTION_AS_TYPE,
       ),
     };
   }

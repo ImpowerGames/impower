@@ -15,7 +15,7 @@ import {
   collectDefinePropertyReferences,
   createDefineTraversalState,
   enterDefineBlockHeader,
-  resetDefineTraversalState,
+  leaveDefineBlock,
   STRUCTURAL_TYPE_BY_NODE,
 } from "./references/defineReferences";
 import { collectDirectiveReferences } from "./references/directiveReferences";
@@ -152,7 +152,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<SparkdownAnnotation<R
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Reference>>[] {
     if (nodeRef.name === "LuauDefine" || STRUCTURAL_TYPE_BY_NODE[nodeRef.name]) {
-      resetDefineTraversalState(this.defineState);
+      leaveDefineBlock(this.defineState);
       return annotations;
     }
     if (isExplicitRuleName(nodeRef.name, "DivertPath")) {

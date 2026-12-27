@@ -1,6 +1,7 @@
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { compileTyped } from "@impower/sparkdown/test/typecheck/compiledTypes";
 import { describe, expect, test, vi } from "vitest";
 import { compileProject, complete } from "./completionHarness";
 
@@ -9,7 +10,7 @@ const STORY = "\nscene start\n  Hi.\nend\n";
 
 vi.setConfig({ testTimeout: 1_200_000 });
 
-const compile = (source: string) => {
+const compile = async (source: string) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: true,
@@ -18,7 +19,7 @@ const compile = (source: string) => {
       { uri: URI, type: "script", name: "main", ext: "sd", text: source + STORY, version: 1, languageId: "sparkdown" },
     ],
   } as never);
-  const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
+  const { program } = await compileTyped(compiler, URI);
   return {
     messages: Object.values(program.diagnostics ?? {})
       .flat()
@@ -30,20 +31,20 @@ const compile = (source: string) => {
 const font = (line: string) => compile(`define font.title {\n  ${line}\n}\n`);
 
 describe("a font's weight is a number or a string (#4245)", () => {
-  test.each([1, 100, 400, 450, 700, 900, 1000])("the number %d is accepted and kept", (weight) => {
-    expect(font(`font_weight = ${weight}`)).toEqual({ messages: [], weight });
+  test.each([1, 100, 400, 450, 700, 900, 1000])("the number %d is accepted and kept", async (weight) => {
+    expect(await font(`font_weight = ${weight}`)).toEqual({ messages: [], weight });
   });
 
-  test.each(["normal", "bold", "700", "100 900"])('the string "%s" is accepted and kept', (weight) => {
-    expect(font(`font_weight = "${weight}"`)).toEqual({ messages: [], weight });
+  test.each(["normal", "bold", "700", "100 900"])('the string "%s" is accepted and kept', async (weight) => {
+    expect(await font(`font_weight = "${weight}"`)).toEqual({ messages: [], weight });
   });
 
-  test("a value of another type is still reported", () => {
-    expect(font("font_weight = true").messages).toEqual(["Cannot assign 'boolean' to 'string' property"]);
+  test("a value of another type is still reported", async () => {
+    expect((await font("font_weight = true")).messages).toEqual(["Expected this to be 'number | string', but got 'boolean'"]);
   });
 
-  test("a number is still reported where only words are listed", () => {
-    expect(font("font_style = 50").messages).toEqual(["Cannot assign 'number' to 'string' property"]);
+  test("a number is still reported where only words are listed", async () => {
+    expect((await font("font_style = 50")).messages).toEqual(["Expected this to be 'string', but got 'number'"]);
   });
 
   test("completion offers the same words and no number of the range", () => {

@@ -54,9 +54,9 @@ describe("a misspelt name after one of the script's own kinds (I-4316)", () => {
     expect(messagesOf(lines)).toEqual([[WARES.length, missing(value, ...matches)]]);
   });
 
-  test("keeps the one error of a property that holds a number", () => {
+  test("is the one message of a property that holds a number", () => {
     const lines = [...WARES, "define tool { c = 1 }", "define tool.saw { c = ware.prcie }"];
-    expect(messagesOf(lines)).toEqual([[4, "Cannot assign 'object' to 'number' property"]]);
+    expect(messagesOf(lines)).toEqual([[4, missing("ware.prcie", "ware.price")]]);
   });
 
   test("offers every name that is as close", () => {

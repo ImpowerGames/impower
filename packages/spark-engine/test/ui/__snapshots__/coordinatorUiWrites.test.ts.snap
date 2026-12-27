@@ -233,10 +233,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.afterCompose",
-    "[function]",
-  ],
-  [
     "beat",
     1,
   ],
@@ -620,10 +616,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.afterCompose",
-    "[function]",
-  ],
-  [
     "ui.setWaitingIndicator",
     "continuemark",
     "show",
@@ -799,10 +791,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.setWaitingIndicator",
     "continuemark",
     "show",
-  ],
-  [
-    "ui.afterCompose",
-    "[function]",
   ],
   [
     "ui.afterCompose",
@@ -1080,10 +1068,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.setWaitingIndicator",
     "continuemark",
     "show",
-  ],
-  [
-    "ui.afterCompose",
-    "[function]",
   ],
   [
     "ui.afterCompose",
@@ -1463,10 +1447,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.afterCompose",
-    "[function]",
-  ],
-  [
     "ui.setWaitingIndicator",
     "continuemark",
     "show",
@@ -1636,10 +1616,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.setWaitingIndicator",
     "continuemark",
     "show",
-  ],
-  [
-    "ui.afterCompose",
-    "[function]",
   ],
   [
     "ui.afterCompose",
