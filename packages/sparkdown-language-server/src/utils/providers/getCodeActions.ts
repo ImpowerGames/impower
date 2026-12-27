@@ -27,7 +27,7 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import { listedLayoutOf, redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import { NO_START_SCENE_CODE, listedLayoutOf, redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   CodeAction,
@@ -43,6 +43,7 @@ import {
   SLASH_COMMENT_FIX_TITLE,
   slashCommentFixOf,
 } from "./slashCommentFix";
+import { START_SCENE_FIX_DONE, START_SCENE_FIX_TITLE, indentOf, startSceneFixOf } from "./startSceneFix";
 
 export type ActionableDiagnostic = Omit<Diagnostic, "message"> & {
   message: string | MarkupContent;
@@ -143,7 +144,7 @@ export const getCodeActions = (
     ) {
       return [];
     }
-    const fixes = reportedFixes(document, diagnostic, startSceneMissingIn, projectRoot);
+    const fixes = reportedFixes(document, diagnostic, startSceneMissingIn, projectRoot, tree);
     const marker = tree && slashCommentFixOf(document, tree, diagnostic.range);
     return marker
       ? [
@@ -167,7 +168,14 @@ const reportedFixes = (
   diagnostic: ActionableDiagnostic,
   startSceneMissingIn?: Tree,
   projectRoot?: string,
+  tree?: Tree | null,
 ): CodeAction[] => {
+  if (diagnostic.code === NO_START_SCENE_CODE) {
+    const scene = tree && startSceneFixOf(document, tree);
+    return scene
+      ? [quickFix(START_SCENE_FIX_TITLE, START_SCENE_FIX_DONE, document, diagnostic, [scene])]
+      : [];
+  }
   const property = propertyFixes(document, diagnostic);
   if (property) {
     return property;
@@ -545,26 +553,6 @@ const startsInsideString = (tree: Tree, at: number): boolean => {
     }
   }
   return false;
-};
-
-const indentOf = (
-  lines: readonly string[],
-  literal: (line: number) => boolean,
-): string => {
-  let spaces = 0;
-  for (const [i, line] of lines.entries()) {
-    const leading = /^[ \t]*/.exec(line)![0];
-    if (!leading || !line.trim() || literal(i)) {
-      continue;
-    }
-    if (leading.startsWith("\t")) {
-      return "\t";
-    }
-    if (spaces === 0 || leading.length < spaces) {
-      spaces = leading.length;
-    }
-  }
-  return " ".repeat(spaces || 2);
 };
 
 const deleteLine = (document: TextDocument, line: number): TextEdit => {
