@@ -3,7 +3,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
-import { changedDefinitionOf, definitionNameField, inheritedEntry, isDefinition, isMemberNamed, setOwnField } from "./typeFields";
+import { definitionNameField, definitionOf, inheritedEntry, isMemberNamed, setOwnField } from "./typeFields";
 import { PartsValue } from "./PartsValue";
 import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
@@ -23,7 +23,6 @@ import { flowScopeOwners } from "./ProgramStoryState";
 import { SymbolKind } from "../program/ProgramSymbols";
 import { countedPlaces, globalsDeclaredBy, parametersOf } from "../program/rootStartingValues";
 import { definitionWithChanges } from "./StdLib";
-import { storedFieldNames } from "./storedFields";
 import { SurfaceStory } from "./storyVm/SurfaceStory";
 import { readableStoredFieldsOf } from "./storyVm/storyDefines";
 import {
@@ -70,16 +69,15 @@ export const literalOfValue = (
   if (value instanceof PartsValue) {
     return storyTextLiteral(value.parts);
   }
-  const changed = value instanceof ObjectValue ? changedDefinitionOf(value) : null;
-  if (value instanceof ObjectValue && (changed || isDefinition(value)) && depth < 8) {
+  const definition = value instanceof ObjectValue ? definitionOf(value) : null;
+  if (value instanceof ObjectValue && definition && depth < 8) {
     const table: LiteralTable = {
       entries: ["$type", "$name"].map((key) => ({ key, value: literalOfValue(definitionNameField(value, key)) ?? null })),
     };
-    for (const key of changed ? new Set([...changed.changes.value!.keys(), ...storedFieldNames(value, 64)]) : []) {
-      const field = value.value!.get(key);
+    for (const [key, field] of definition === value ? [] : value.value!) {
       const item = literalOfValue(field, depth + 1);
-      if (item !== undefined) table.entries.push({ key: literalKeyOfText(key), value: item });
-      else if (field !== undefined) table.partial = true;
+      if (item === undefined) table.partial = true;
+      else table.entries.push({ key: literalKeyOfText(key), value: item });
     }
     return table;
   }
@@ -241,7 +239,7 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
           continue;
         }
         if (value instanceof ObjectValue && value.metatable) {
-          if (!name.startsWith("$") && (isDefinition(value) || changedDefinitionOf(value))) {
+          if (!name.startsWith("$") && definitionOf(value)) {
             targets.set(storeKey(name), [name]);
           }
           for (const field of readableStoredFieldsOf(value)) {

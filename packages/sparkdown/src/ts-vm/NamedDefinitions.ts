@@ -13,15 +13,31 @@ export const namingTable = (kind: string, name: string): ObjectValue => new Obje
 
 export class NamedDefinitions {
   protected _awaited: Map<string, ObjectValue> | null = null;
-  protected _completions: (() => void)[] = [];
+  protected _followers = new Map<ObjectValue, (() => void)[]>();
+  protected _written = new Set<ObjectValue>();
 
   begin(): void {
     this._awaited = new Map();
-    this._completions = [];
+    this._followers.clear();
+    this._written.clear();
   }
 
-  atEnd(complete: () => void): void {
-    if (this._awaited) this._completions.push(complete);
+  follow(definition: ObjectValue, update: () => void): void {
+    if (!this._awaited) return;
+    const updates = this._followers.get(definition);
+    if (updates) updates.push(update);
+    else this._followers.set(definition, [update]);
+  }
+
+  wrote(table: ObjectValue): void {
+    if (this._followers.has(table)) this._written.add(table);
+  }
+
+  settle(): void {
+    for (const definition of this._written) {
+      this._written.delete(definition);
+      for (const update of [...(this._followers.get(definition) ?? [])]) update();
+    }
   }
 
   named(kind: string, name: string): ObjectValue {
@@ -49,8 +65,12 @@ export class NamedDefinitions {
   }
 
   end(): void {
-    for (const table of this._awaited?.values() ?? []) table.metatable = null;
+    for (const table of this._awaited?.values() ?? []) {
+      table.metatable = null;
+      this.wrote(table);
+    }
     this._awaited = null;
-    for (const complete of this._completions.splice(0)) complete();
+    this.settle();
+    this._followers.clear();
   }
 }

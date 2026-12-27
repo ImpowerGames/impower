@@ -1,4 +1,4 @@
-import { BoolValue, NullValue, ObjectValue, StringValue, type AbstractValue } from "./Value";
+import { BoolValue, NullValue, ObjectValue, StringValue, Value, type AbstractValue } from "./Value";
 
 type Entries = Map<string, AbstractValue>;
 type Written = (table: ObjectValue) => void;
@@ -6,7 +6,7 @@ type Written = (table: ObjectValue) => void;
 export const DEFINE_MARKER = "__define";
 export const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
-export const CHANGES_MARKER = "__changes";
+const CHANGES_MARKER = "__changes";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
 const RESTATED_FIELDS = "__restatedFields";
@@ -92,10 +92,24 @@ export const changedDefinitionOf = (table: ObjectValue): { definition: ObjectVal
   return definition instanceof ObjectValue && changes instanceof ObjectValue ? { definition, changes } : null;
 };
 
+export const definitionOf = (table: ObjectValue): ObjectValue | null =>
+  isDefinition(table) ? table : (changedDefinitionOf(table)?.definition ?? null);
+
+const isSameValue = (value: AbstractValue, other: AbstractValue | undefined): boolean => {
+  if (value === other) return true;
+  if (!(value instanceof Value) || !(other instanceof Value) || value instanceof ObjectValue) return false;
+  const [held, original]: unknown[] = [value.value, other.value];
+  if (value.valueType !== other.valueType) return false;
+  return Object.is(held, original) || (typeof held === "object" && JSON.stringify(held) === JSON.stringify(original));
+};
+
+export const changedFields = (table: ObjectValue, source: ObjectValue, changes: ObjectValue | null): [string, AbstractValue][] =>
+  [...(table.value as Entries)].filter(([key, value]) => changes?.value!.has(key) || !isSameValue(value, source.value!.get(key)));
+
 export const definitionNameField = (table: ObjectValue, field: string): AbstractValue | undefined => {
   if (field !== "$type" && field !== "$name") return undefined;
-  const definition = isDefinition(table) ? table : changedDefinitionOf(table)?.definition;
-  return definition && metaEntry(definition, field === "$type" ? DEFINE_PARENT_MARKER : DEFINE_MARKER);
+  const definition = definitionOf(table);
+  return definition ? metaEntry(definition, field === "$type" ? DEFINE_PARENT_MARKER : DEFINE_MARKER) : undefined;
 };
 
 export const holdsMember = (type: ObjectValue, key: string): boolean =>
@@ -133,14 +147,18 @@ export const setRestatedField = (
 export const shadowedField = (type: ObjectValue, key: string): AbstractValue | undefined =>
   displacedField(type, key) ?? fieldIn(type, RESTATED_FIELDS, key);
 
+export const isDefinitionField = (holder: ObjectValue, value: unknown, key: string): value is ObjectValue =>
+  holdsDefinition(holder, value, key) || (isDefinition(value) && shadowedField(holder, key) === value);
+
 export const placeMember = (
   type: ObjectValue,
   key: string,
   member: ObjectValue,
   written: Written,
+  awaited = false,
 ): void => {
   const held = type.value!.get(key);
-  if (held !== undefined && type.metatable && !isMemberNamed(type, held, key)) {
+  if (held !== undefined && type.metatable && (!isMemberNamed(type, held, key) || (awaited && held === member))) {
     setDisplacedField(type, key, held, written);
   }
   written(type);

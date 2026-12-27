@@ -3454,6 +3454,7 @@ export class ProgramStory {
         resumeAt(guard.end);
         this.stepLimit = this.stepCount + DECLARATION_STEPS;
       }
+      this.namedDefinitions.settle();
       this.declarationsRun += 1;
     }
     this.namedDefinitions.end();

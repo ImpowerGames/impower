@@ -85,6 +85,35 @@ describe("a save written when the property held a table that named the definitio
   });
 });
 
+test("a save written after a scene wrote to that table loads into a script with a block for the property, and saves to the same again", (context) => {
+  const story = memoryStory(
+    lines(
+      "define weapon { store power = 1 }",
+      'define weapon.axe { power = 4, wood = "yew" }',
+      "define weapon.bow { power = 2 }",
+      "define soldier {",
+      "  store held = weapon.axe",
+      "  store gear = { weapon.axe, weapon.bow }",
+      "  store kit = { main = weapon.axe }",
+      "}",
+      "define soldier.kim { }",
+      "define soldier.max { held = weapon.bow }",
+      'override soldier { held { wood = "elm" } }',
+      "scene start",
+      "  One.",
+      "  Two.",
+      "  K {soldier.kim.held.power} {soldier.kim.held.wood} {soldier.kim.held['$name']} A {weapon.axe.power}.",
+      "end",
+    ),
+    context,
+  );
+  const before = story.store("before", fixture("program-save-pre-4443.json"));
+  expect(load(story, before)).toEqual(["K 9 yew axe A 4."]);
+  expect(story.perform({ op: "loadSave", save: before })).toMatchObject({ ok: true });
+  expect(story.perform({ op: "toSave", gameVersion: "", as: "again" })).toEqual({ op: "toSave", ok: true });
+  expect(load(story, "again")).toEqual(["K 9 yew axe A 4."]);
+});
+
 describe("a save of a definition that a block changed for one property", () => {
   test("loads to the changed values, and leaves the definition alone", (context) => {
     const story = memoryStory(
@@ -140,12 +169,88 @@ describe("a save of a changed definition loads its values", () => {
     ["with another definition in the property and no block", ["define soldier.max { held = weapon.axe }"], "M 7 elm red 9 bow false A 4 B 2."],
     ["with another definition in the property and a block", ["define soldier.max { held = weapon.axe }", "override soldier.max { held { power = 5 } }"], "M 7 elm red 9 bow false A 4 B 2."],
     ["with a plain table in the property", ["define soldier.max { held = { power = 1 } }"], "M 7 elm red 9 bow false A 4 B 2."],
-    ["with a block that changes another field", ["define soldier.max { held = weapon.bow }", 'override soldier.max { held { wood = "ash" } }'], "M 7 ash red 3 bow false A 4 B 2."],
+    ["with a block that changes another field", ["define soldier.max { held = weapon.bow }", 'override soldier.max { held { wood = "ash" } }'], "M 7 elm red 9 bow false A 4 B 2."],
   ] as const)("into the script %s", ([, property, shown], context) => {
     for (const options of [{}, { rewindBeats: 16 }]) {
       const story = memoryStory(SAVED, context, options);
       save(story);
       expect(story.edit(mainFile(armed(property)))).toMatchObject({ ok: true });
+      expect(load(story)).toEqual([shown]);
+    }
+  });
+
+  test("into the script without its definition, by the name it had", (context) => {
+    const text = (weapons: readonly string[], property: readonly string[]) =>
+      lines(
+        "define weapon { store power = 1 }",
+        ...weapons,
+        'define weapon.axe { power = 4, wood = "oak" }',
+        "define soldier { store held = weapon.axe }",
+        ...property,
+        "scene start",
+        "  One.",
+        "  & soldier.max.held.power = 7",
+        "  Two.",
+        "  M {soldier.max.held.power} {soldier.max.held.wood} {soldier.max.held['$name']} {soldier.max.held == weapon.axe} A {weapon.axe.power}.",
+        "end",
+      );
+    const story = memoryStory(
+      text(['define weapon.bow { power = 2, wood = "yew" }'], ["define soldier.max { held = weapon.bow }", 'override soldier.max { held { wood = "elm" } }']),
+      context,
+    );
+    save(story);
+    const edited = text([], ["define soldier.max { held = weapon.axe }", 'override soldier.max { held { wood = "ash" } }']);
+    expect(story.edit(mainFile(edited))).toMatchObject({ ok: true });
+    expect(load(story)).toEqual(["M 7 elm bow false A 4."]);
+  });
+
+  test("into the script where the properties hold the definition itself", (context) => {
+    const text = (...blocks: string[]) =>
+      lines(
+        "define weapon { store power = 1 }",
+        'define weapon.bow { power = 2, grip = { color = "red", size = 3 } }',
+        "define soldier { store held = weapon.bow }",
+        "define soldier.kim { held = weapon.bow }",
+        "define soldier.max { held = weapon.bow }",
+        ...blocks,
+        "scene start",
+        "  One.",
+        "  Two.",
+        "  K {soldier.kim.held.power} {soldier.kim.held.grip.size} M {soldier.max.held.power} {soldier.max.held.grip.size} B {weapon.bow.grip.size}.",
+        "end",
+      );
+    const story = memoryStory(text("override soldier.kim { held { power = 8 } }", "override soldier.max { held { grip { size = 9 } } }"), context);
+    save(story);
+    expect(playOn(story).beats).toEqual(["K 8 3 M 2 9 B 3."]);
+    expect(story.edit(mainFile(text()))).toMatchObject({ ok: true });
+    expect(load(story)).toEqual(["K 8 3 M 2 9 B 3."]);
+  });
+
+  test.for([
+    ["a field that the block does not list", 'soldier.max.held.wood = "ash"', "M 2 ash red 9."],
+    ["a field of a table that the block changes", "soldier.max.held.grip.size = 12", "M 2 yew red 12."],
+    ["no value over the one that the block gives", "soldier.max.held.grip = nil", "M 2 yew red 3."],
+  ] as const)("when a scene wrote %s", ([, write, shown], context) => {
+    for (const options of [{}, { rewindBeats: 16 }]) {
+      const story = memoryStory(
+        lines(
+          "define weapon { store power = 1 }",
+          'define weapon.bow { power = 2, wood = "yew", grip = { color = "red", size = 3 } }',
+          "define soldier { store held = weapon.bow }",
+          "define soldier.max { held = weapon.bow }",
+          "override soldier.max { held { grip { size = 9 } } }",
+          "scene start",
+          "  One.",
+          `  & ${write}`,
+          "  Two.",
+          "  M {soldier.max.held.power} {soldier.max.held.wood} {soldier.max.held.grip.color} {soldier.max.held.grip.size}.",
+          "end",
+        ),
+        context,
+        options,
+      );
+      save(story);
+      expect(playOn(story).beats).toEqual([shown]);
       expect(load(story)).toEqual([shown]);
     }
   });
@@ -265,6 +370,30 @@ describe("the save values", () => {
     story.perform({ op: "applySaveValues", changes: [{ key: KEY, value: value(8) }] });
     expect(held()).toEqual(value(8));
     expect(playOn(story).beats).toEqual(["Two.", "M 8 elm 3 bow false B 2."]);
+  });
+
+  test("leave out a field that a scene took from a changed definition", (context) => {
+    const story = memoryStory(
+      lines(
+        "define weapon { store power = 1 }",
+        'define weapon.bow { power = 2, wood = "yew" }',
+        "define soldier { store held = weapon.bow }",
+        "define soldier.max { held = weapon.bow }",
+        'override soldier.max { held { wood = "elm" } }',
+        "scene start",
+        "  One.",
+        "  & soldier.max.held.power = nil",
+        "  & soldier.max.held.wood = nil",
+        "  Two.",
+        "  M {soldier.max.held.power} {soldier.max.held.wood}.",
+        "end",
+      ),
+      context,
+    );
+    expect([runText(story), runText(story)]).toEqual(["One.", "Two."]);
+    const { values } = story.perform({ op: "saveValues" });
+    expect(values.find(({ key }) => key === KEY)).toEqual({ key: KEY, value: named("bow") });
+    expect(playOn(story).beats).toEqual(["M 2 yew."]);
   });
 
   test("give a store that starts with a held definition", (context) => {

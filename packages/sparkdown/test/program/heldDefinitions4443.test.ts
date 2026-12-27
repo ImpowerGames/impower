@@ -63,6 +63,28 @@ describe.each([false, true])("what the program publishes of a held definition, w
     });
   });
 
+  test("is the name of a built-in style with the fields that a block changed", () => {
+    const program = compiled(
+      "define card { store look = style.row }",
+      "define card.a { look = style.row }",
+      "override card.a { look { opacity = 0.5 } }",
+    );
+    expect(startingContext(program.chunks!)["card"]!["a"].look).toEqual({ ...named("style", "row"), opacity: 0.5 });
+  });
+
+  test.each<[string, (kind: string, axe: string) => string[]]>([
+    ["below its kind", (kind, axe) => [kind, axe]],
+    ["above its kind", (kind, axe) => [axe, kind]],
+  ])("is its name when the property is called like the definition, %s", (_name, order) => {
+    const program = compiled(
+      ...order("define weapon { axe = weapon.axe, power = 1 }", "define weapon.axe { power = 4 }"),
+      "define weapon.bow { power = 2 }",
+    );
+    for (const name of ["$default", "bow"]) {
+      expect(startingContext(program.chunks!)["weapon"]![name].axe).toEqual(named("weapon", "axe"));
+    }
+  });
+
   test("is its name when it is a built-in definition, an image of the script or an image file", () => {
     const text = script(
       "define image.sky {",

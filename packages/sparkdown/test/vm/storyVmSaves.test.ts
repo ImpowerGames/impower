@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import { fixedHost } from "../engineUnderTest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
@@ -202,4 +203,38 @@ describe("a save's function value that names nothing in the loaded program", () 
       values: [{ kind: "function", function: expect.any(Number) }],
     });
   });
+});
+
+test.each([["plain", ""], ["store", "store "]])("a load publishes the held definitions that the story published before the save, with %s fields", (_name, store) => {
+  const { vm } = vmOf(
+    script(
+      `define weapon { ${store}power = 1, ${store}edge = { width = 1, length = 8 } }`,
+      "define weapon.c { power = 25, edge { width = 24, length = 31 } }",
+      "define soldier { store held = weapon.c }",
+      "define soldier.x { held = weapon.c }",
+      "define soldier.y { held = weapon.c }",
+      "override soldier.x { held { power = 25 } }",
+      "override soldier.y { held { edge { width = 161 } } }",
+      "scene start",
+      "  One.",
+      "  & soldier.y.held.power = 9",
+      "  Two.",
+      "end",
+    ),
+  );
+  vm.run();
+  vm.run();
+  const saved = vm.toSave("");
+  if (!saved.ok) throw new Error("no save");
+  const other = vm.sibling(fixedHost()).vm;
+  expect(other.loadSave(saved.save)).toMatchObject({ ok: true });
+  for (const story of [vm, other]) {
+    const soldiers = buildDefinesContext(story.defines())["soldier"];
+    expect(soldiers).toMatchObject({
+      x: { held: { $type: "weapon", $name: "c", power: 25 } },
+      y: { held: { $type: "weapon", $name: "c", edge: { width: 161 }, power: 9 } },
+    });
+    expect(JSON.stringify(soldiers)).not.toMatch(/length/);
+    expect(JSON.stringify(soldiers!["x"])).not.toMatch(/edge/);
+  }
 });

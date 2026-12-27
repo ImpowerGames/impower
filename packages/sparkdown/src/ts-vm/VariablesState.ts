@@ -8,7 +8,7 @@ import {
   ObjectValue,
 } from "./Value";
 import type { GlobalSource } from "./BuiltinValues";
-import { CHANGES_MARKER, holdsDefinition, isMemberNamed, setOwnField } from "./typeFields";
+import { changedDefinitionOf, holdsDefinition, isMemberNamed, setOwnField } from "./typeFields";
 import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
 import { StoryException } from "./StoryException";
@@ -698,7 +698,6 @@ export class VariablesState extends VariablesStateAccessor<
       };
       for (const [key, entry] of map as Map<string, InkObject>) {
         if (entry instanceof ObjectValue) {
-          if (path.at(-1) === "@mt" && key === CHANGES_MARKER) continue;
           follow("." + key, entry, holdsDefinition(table, entry, key));
         } else if (entry instanceof VariablePointerValue && entry.isClosed) {
           let cells = this._initCellEdges.get(map);
@@ -751,6 +750,7 @@ export class VariablesState extends VariablesStateAccessor<
     const path = VariablesState.ParseAnchor(anchor);
     const table = path ? this.InitTableAtPath(path) : null;
     if (!table) return null;
+    if (this.passesHeldDefinition(path!) && this._initTablePaths.get(table.value!) !== anchor) return null;
     return {
       table,
       restore: !this._constantInitTables.has(table.value!),
@@ -795,6 +795,15 @@ export class VariablesState extends VariablesStateAccessor<
     return path.every((segment) => typeof segment === "string")
       ? (path as string[])
       : null;
+  }
+
+  private passesHeldDefinition(path: string[]): boolean {
+    let table = this._initRoots.get(path[0]!)!;
+    return path.slice(1, -1).some((segment) => {
+      const holder = table;
+      table = this._initEdges.get(holder.value!)!.get(segment)!;
+      return holdsDefinition(holder, table, segment.slice(1)) || changedDefinitionOf(table) !== null;
+    });
   }
 
   private InitTableAtPath(path: string[]): ObjectValue | null {

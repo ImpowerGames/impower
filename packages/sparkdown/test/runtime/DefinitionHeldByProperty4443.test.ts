@@ -194,9 +194,7 @@ end
 
   test("keeps what the block does not list, in a block of the definition too", (context) => {
     const change = "override knight.ada { blade { edge { width = 7 } } }\n";
-    expect(shown(SWORDS + change, `${BLADE} {sword.long.edge.width} {fields(knight.ada.blade)}`, context)).toBe(
-      "7,9 oak 2 edge spare",
-    );
+    expect(shown(SWORDS + change, `${BLADE} {sword.long.edge.width} {fields(knight.ada.blade)}`, context)).toBe("7,9 oak 2 edge");
   });
 
   test("adds up over several blocks, with a block on the definition below them", (context) => {
@@ -208,6 +206,26 @@ override sword.long { edge { length = 12 } }
     expect(shown(SWORDS + changes, line, context)).toBe("7,12 ash oak long");
   });
 
+  test("is in place for a `store` whose starting value reads the changed definition above it", (context) => {
+    const above = `store length = blade("ada").edge.length
+store width = blade("ada").edge.width
+define knight.ada { blade = sword.long }
+override knight.ada { blade { edge { width = 7 } } }
+function blade(name) return knight[name].blade end
+`;
+    const swords = SWORDS.replace("define knight.ada { blade = sword.long }\n", "");
+    expect(shown(above + swords, "{length} {width}", context)).toBe("9 7");
+  });
+
+  test("is one definition that another property can hold", (context) => {
+    const change = `override knight.ada { blade { grip = "ash" } }
+define knight.eve { blade = sword.short }
+override knight.eve { blade = knight.ada.blade }
+`;
+    const line = "{knight.eve.blade.grip} {knight.eve.blade.edge.length} {knight.eve.blade == knight.ada.blade} {knight.eve.blade['$name']}";
+    expect(shown(SWORDS + change, line, context)).toBe("ash 9 true long");
+  });
+
   test("reaches the definition that the held one holds", (context) => {
     const change = "override knight.ada { blade { spare { grip = 5 } } }\n";
     const line =
@@ -216,7 +234,62 @@ override sword.long { edge { length = 12 } }
   });
 });
 
+describe("a block that changes a held definition gives what `define … as` gives with the same fields", () => {
+  const FIELDS = ["power", "edge.width", "edge.length", "wood"];
+  const reads = (value: string) => FIELDS.map((field) => `{${value}.${field}}`).join(" ");
+  const story = (store: string, changed: string) => `define weapon {
+  ${store}power = 1
+  ${store}edge { width = 1, length = 8 }
+  wood = "oak"
+}
+define weapon.c {
+  power = 25
+  edge { width = 24, length = 31 }
+}
+define weapon.k as c { ${changed} }
+define soldier { held = weapon.c }
+define soldier.x { held = weapon.c }
+override soldier.x { held { ${changed} } }
+function fields(value)
+  local names = {}
+  for name in pairs(value) do
+    table.insert(names, name)
+  end
+  table.sort(names)
+  return table.concat(names, " ")
+end
+`;
+
+  test.for([
+    ["a table of the definition written into", "power = 151", "weapon.c.edge.width = 5", "151 5 31 oak", "151 5 31 oak"],
+    ["a table of the definition replaced", "power = 151", "weapon.c.edge = { width = 6, length = 7 }", "151 6 7 oak", "151 24 31 oak"],
+    ["a field of the definition written", "edge { width = 161, length = 32 }", "weapon.c.power = 5", "5 161 32 oak", "25 161 32 oak"],
+    ["its own table written into", "edge { width = 161, length = 32 }", "HELD.edge.length = 44", "25 161 44 oak", "25 161 44 oak"],
+    ["a field of the kind written", "power = 151", 'weapon.wood = "elm"', "151 24 31 elm", "151 24 31 elm"],
+  ] as const)("with %s", ([, changed, write, plain, stored], context) => {
+    for (const [store, values] of [["", plain], ["store ", stored]] as const) {
+      const writes = ["soldier.x.held", "weapon.k"].map((value) => `  & ${write.replace("HELD", value)}\n`);
+      expect(
+        played(
+          { [MAIN_FILE]: story(store, changed) },
+          `${writes.join("")}  ${reads("soldier.x.held")}, ${reads("weapon.k")}, {fields(soldier.x.held) == fields(weapon.k)}\n`,
+          context,
+        ),
+      ).toEqual([`${values}, ${values}, true`]);
+    }
+  });
+});
+
 describe("the name of the definition a property holds", () => {
+  test("reads the same with `rawget` and in the table of a `gsub`", (context) => {
+    const change = "override soldier.kim { equipped { power = 9 } }\n";
+    const line = [
+      "{rawget(soldier.kim.equipped, '$name')} {rawget(weapon.axe, '$type')}",
+      "{string.gsub('$name', '.+', soldier.kim.equipped)} {string.gsub('$name', '.+', soldier.equipped)}",
+    ].join(" ");
+    expect(shown(WEAPONS + SOLDIER + "define soldier.kim { equipped = weapon.axe }\n" + change, line, context)).toBe("axe weapon axe axe");
+  });
+
   test("reads as it did, and reads the same on the definition", (context) => {
     expect(
       shown(

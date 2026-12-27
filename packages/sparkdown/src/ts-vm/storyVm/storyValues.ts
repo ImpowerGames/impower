@@ -1,6 +1,6 @@
 import { tableFromPairs } from "../evaluation";
 import type { InkObject } from "../Object";
-import { changedDefinitionOf, definitionNameField, holdsDefinition } from "../typeFields";
+import { changedDefinitionOf, changedFields, definitionNameField, definitionOf, isDefinition, isDefinitionField } from "../typeFields";
 import type { VmContext } from "../VmContext";
 import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
 import { PartsValue } from "../PartsValue";
@@ -75,14 +75,17 @@ const copyName = (definition: ObjectValue): ValueMap =>
 const isRecord = (value: InkObject | undefined): value is ObjectValue =>
   isStoryTable(value) && (!value.metatable || changedDefinitionOf(value) !== null) && !isList(value.value!);
 
-const copyChanges = (record: ObjectValue, changes: ObjectValue, path: Set<ObjectValue>): ValueMap => {
+const isCopyOf = (value: InkObject, source: InkObject | undefined): boolean =>
+  isRecord(value) && (isRecord(source) || isDefinition(source)) && definitionOf(value) === definitionOf(source);
+
+const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectValue | null, path: Set<ObjectValue>): ValueMap => {
   const fields: [string, Value][] = [];
-  for (const [key, change] of changes.value!) {
-    const value = record.value!.get(key);
-    const field =
-      isRecord(value) && isRecord(change)
-        ? copyChanges(value, change, path)
-        : copyEntry(record, key, value, path);
+  for (const [key, value] of changedFields(record, source, changes)) {
+    const original = source.value!.get(key);
+    const change = changes?.value!.get(key);
+    const field = isCopyOf(value, original)
+      ? copyChanges(value as ObjectValue, original as ObjectValue, change instanceof ObjectValue ? change : null, path)
+      : copyEntry(record, key, value, path);
     if (field !== undefined) fields.push([key, field]);
   }
   return Object.fromEntries(fields);
@@ -95,10 +98,10 @@ const copyEntry = (
   path: Set<ObjectValue>,
 ): Value | undefined => {
   const one = single(value);
-  if (holdsDefinition(holder, one, key)) return copyName(one);
+  if (isDefinitionField(holder, one, key)) return copyName(one);
   const isMet = one instanceof ObjectValue && path.has(one);
   const changed = one instanceof ObjectValue && !isMet ? changedDefinitionOf(one) : null;
-  if (changed) return { ...copyName(changed.definition), ...copyChanges(one as ObjectValue, changed.changes, new Set(path).add(one as ObjectValue)) };
+  if (changed) return { ...copyName(changed.definition), ...copyChanges(one as ObjectValue, changed.definition, changed.changes, new Set(path).add(one as ObjectValue)) };
   return isMet ? undefined : copyOutOrUndefined(one, path);
 };
 

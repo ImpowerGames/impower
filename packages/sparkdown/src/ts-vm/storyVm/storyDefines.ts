@@ -1,5 +1,5 @@
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
-import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, metaText } from "../typeFields";
+import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, isDefinitionField, metaText } from "../typeFields";
 import { ObjectValue, VariablePointerValue } from "../Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
@@ -18,7 +18,7 @@ const levelsOf = (define: ObjectValue, copies: Map<ObjectValue, ValueMap>): Valu
     let copy = copies.get(level);
     if (!copy) {
       const holder = level;
-      copy = copyFields(holder, (field, key) => !isDefine(field) || holdsDefinition(holder, field, key), inheritedEntries(holder));
+      copy = copyFields(holder, (field, key) => !isDefine(field) || isDefinitionField(holder, field, key), inheritedEntries(holder));
       copies.set(level, copy);
     }
     levels.push(copy);
