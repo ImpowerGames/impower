@@ -864,7 +864,6 @@ export function tolerateClosedOutput(stream = process.stdout) {
 }
 
 if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLToPath(import.meta.url))) {
-  if (process.argv.some(value => /vitest(219|326)-/.test(value))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000);
   tolerateClosedOutput();
   tolerateClosedOutput(process.stderr);
   useWorktreeTemp();

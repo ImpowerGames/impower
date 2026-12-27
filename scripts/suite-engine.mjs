@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { validateAggregateInputs } from "./test-suite-aggregate.mjs";
 import { atomic } from "./test-suite-process.mjs";
-if (process.argv.some(value => /vitest(219|326)-/.test(value))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 9000);
 
 const [mode, packageRoot, output, file, requestHash] = process.argv.slice(2);
 const require = createRequire(path.join(packageRoot, "package.json"));
