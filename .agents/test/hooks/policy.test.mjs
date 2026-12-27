@@ -480,6 +480,9 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
       assert.deepEqual(rust("// SAFETY: the pointer is valid", "// for the whole call.", "let x = unsafe { read(p) };"), ["directive", "directive"], "a safety note runs over several lines and precedes the statement holding the block");
       assert.deepEqual(rust("// SAFETY: the pointer is valid.", "let [a, b]: Pair<A, B> =", "    unsafe { read(p) };"), ["directive"], "a formatter may put the block on the statement's next line");
       assert.deepEqual(rust("// SAFETY: the handle is owned.", "unsafe impl<T: Host> Send for Vm<T> {}"), ["directive"], "Clippy asks an unsafe impl for the note too");
+      assert.deepEqual(rust("// SAFETY: the handle is owned.", "unsafe impl<T> Send for Vm<T>", "where", "    T: Host,", "    T: Send,", "{", "}"), ["directive"], "an impl's where clause may take several lines");
+      assert.deepEqual(rust("// SAFETY: the handle is owned.", "#[cfg(windows)]", "unsafe impl<", "    T: Host,", "    U: Fn(T) -> bool,", "> Send for Vm<T, U> {}"), ["directive"], "an impl's generic parameters may take several lines");
+      assert.deepEqual(rust("// SAFETY: the pointer is valid.", "let x: Pair<", "    fn(A) -> B,", "    C,", "> = unsafe { read(p) };"), ["directive"], "a statement's type may take several lines");
       assert.deepEqual(rust("// SPDX-License-Identifier: MIT", "// Copyright (c) 2024 Example Holder", "fn a() {}"), ["licence", "licence"]);
       assert.deepEqual(rust("// workaround(wasm-bindgen): drops the name in 0.2.100", "// on every export.", "fn a() {}"), ["workaround", "workaround"], "a crate in the Cargo.lock is a dependency");
       assert.deepEqual(rust("// workaround(windows): the path is too long", "fn a() {}"), ["workaround"]);
