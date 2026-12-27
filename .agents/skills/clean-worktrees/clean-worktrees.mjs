@@ -49,7 +49,7 @@ export async function scanTree(dir) {
       }
       for (const it of items) {
         const p = path.join(batch[i], it.name);
-        if (it.name === ".git" && batch[i] !== dir) repos.push(batch[i]);
+        if (it.name.toLowerCase() === ".git" && batch[i] !== dir) repos.push(batch[i]);
         if (it.isSymbolicLink()) linkPaths.push(p);
         else if (it.isDirectory()) dirs.push(p);
         else if (it.isFile()) files.push(p);
@@ -232,13 +232,14 @@ export const liveDeps = {
   unlinkLinks: (p) => unlinkLinksIn(p),
   isLink: (p) => fs.lstatSync(p).isSymbolicLink(),
   readFile: (p) => fs.readFileSync(p, "utf8"),
-  listDirs: (p) => {
+  listDirs: (p, failed = () => {}) => {
     try {
       return fs
         .readdirSync(p, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .map((d) => d.name);
-    } catch {
+    } catch (err) {
+      failed(err);
       return [];
     }
   },
@@ -387,11 +388,11 @@ export function outsideReason(entry, ctx, deps = liveDeps) {
   const abs = path.resolve(entry.path);
   const reserved = reservedReason(abs, ctx, deps);
   if (reserved) return reserved;
-  if (isUnder(abs, ctx.root) || ticketFolder(entry)) return null;
-  return `outside ${ctx.root} and ${entry.branch ? "its path does not end with a ticket branch (<type>/<issue>-<slug>)" : "detached"}, so whose it is cannot be told`;
+  if (isWithin(abs, ctx.root, deps) || ticketFolder(entry)) return null;
+  return `${isUnder(abs, ctx.root) ? "reached through a link out of" : "outside"} ${ctx.root} and ${entry.branch ? "its path does not end with a ticket branch (<type>/<issue>-<slug>)" : "detached"}, so whose it is cannot be told`;
 }
 
-const BY_NAME = "; `--apply --root <main> --remove <path>` removes it by name";
+const BY_NAME = "; `--apply --root <main> --remove <path>` removes it by name, unless a link or a repository inside it stops that";
 
 const typeFolder = (entry, ctx) => (isUnder(entry.path, ctx.root) ? ctx.root : ticketFolder(entry));
 
@@ -454,7 +455,9 @@ function recordsOf(ctx, deps) {
 
 const recordedPath = (gitDir, deps) => path.dirname(path.resolve(gitDir, deps.readFile(path.join(gitDir, "gitdir")).trim()));
 
-const isRecordOf = (gitDir, records, deps) => isUnder(gitDir, records) || isUnder(physicalPath(gitDir, deps), physicalPath(records, deps));
+const isRecordOf = (gitDir, records, deps) => samePath(path.dirname(gitDir), records) || samePath(path.dirname(physicalPath(gitDir, deps)), physicalPath(records, deps));
+
+const isInRecords = (gitDir, records, deps) => isUnder(gitDir, records) || isUnder(physicalPath(gitDir, deps), physicalPath(records, deps));
 
 function recordReason(gitDir, p, deps) {
   let recorded;
@@ -467,13 +470,15 @@ function recordReason(gitDir, p, deps) {
   return `its .git names the record of another worktree of this repository, ${recorded}, so that one's directory is here now; move it back there by hand`;
 }
 
-function repoReason(scan, ctx, deps, { any = false } = {}) {
+function repoReason(abs, scan, ctx, deps, { any = false } = {}) {
   const records = recordsOf(ctx, deps);
   for (const p of scan.repos ?? []) {
     if (any) return `it holds a .git at ${p}, so whether a repository or worktree there has uncommitted changes cannot be told; check it by hand, then delete it by hand`;
     try {
       const gitDir = gitDirNamedIn(p, deps);
       if (gitDir && isRecordOf(gitDir, records, deps)) return `it holds ${p}, a worktree of this repository that git does not list there, moved or copied there by hand; move it out by hand first`;
+      if (gitDir && isInRecords(gitDir, records, deps)) return `it holds the submodule ${p}, and git removes no worktree that has one; left for a person`;
+      if (gitDir && !isUnder(gitDir, abs) && !isUnder(physicalPath(gitDir, deps), physicalPath(abs, deps)) && deps.exists(gitDir)) return `it holds ${p}, a worktree of another repository (its .git names ${gitDir}); move it out by hand first`;
     } catch (err) {
       if (!["ENOENT", "ENOTDIR", "EISDIR"].includes(err.code)) return `whether ${p} inside it is a worktree of this repository could not be read (${err.code ?? err.message}); left for a person`;
     }
@@ -551,16 +556,17 @@ export function classify(entry, facts) {
   if (facts.missing) bar(facts.movedTo ? `its directory is ${facts.movedTo} now; move it back by hand, and do not run \`git worktree prune\`, which would drop the record it points at` : facts.probeLeft ? `its directory is gone and ${path.resolve(entry.path)}${PROBE_SUFFIX} is beside it, which is what an interrupted run's probe leaves; rename it back by hand, and do not run \`git worktree prune\`, which would drop the record the renamed tree points at` : "its directory is gone; `git worktree prune` drops the record");
   else if (entry.prunable) bar(`git no longer sees it as a worktree (${entry.prunable}) but the directory is still there, so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand`);
   if (facts.elsewhere) bar(facts.elsewhere);
-  else if (entry.detached && !facts.headOnMain) keep.push("detached head, no branch, and its commit is not known to be on origin/main; left for a person");
+  else if (entry.detached && !facts.headOnMain && !facts.unborn) keep.push("detached head, no branch, and its commit is not known to be on origin/main; left for a person");
   if (facts.unborn) keep.push("unborn branch with no commits; left for a person");
   const remote = `origin/${entry.branch}`;
-  if ((entry.branch || facts.headOnMain) && !facts.elsewhere && !facts.isMain && !facts.isDefault && !entry.prunable && !facts.missing && !facts.unborn) {
+  if (!facts.elsewhere && !facts.isMain && !facts.isDefault && !entry.prunable && !facts.missing) {
     const remoteState = facts.remoteExists ? `${remote} exists` : `no ${remote}`;
+    const unjudged = facts.unborn || (!entry.branch && !facts.headOnMain);
     if (facts.holding) bar(facts.holding);
     if (facts.dirty > 0) bar(`uncommitted changes (${n(facts.dirty, "file")})`);
     const freshIdle = !facts.committed && (facts.onFirstParent || facts.created) && facts.dirty === 0 && !facts.remoteExists && facts.headIdleMs != null && facts.headIdleMs >= DETACHED_IDLE_MS;
-    if (!entry.branch) keep.push(...detachedKeeps(facts));
-    else if (!facts.mergedPr && !freshIdle) {
+    if (!entry.branch && !unjudged) keep.push(...detachedKeeps(facts));
+    else if (!unjudged && !facts.mergedPr && !freshIdle) {
       if (facts.unpushed > 0) keep.push(facts.remoteExists ? `${n(facts.unpushed, "commit")} on neither origin/main nor ${remote}` : `${n(facts.unpushed, "commit")} not on origin/main, and no ${remote} holds them`);
       else if (facts.ownCommits > 0) keep.push(`${n(facts.ownCommits, "commit")} not on origin/main (all on ${remote}; a pull request may be open)`);
       else if (facts.remoteAhead > 0) keep.push(`${remote} has ${n(facts.remoteAhead, "commit")} not on origin/main and this branch is behind it; a pull request may be open`);
@@ -938,13 +944,12 @@ export function gatherFacts(entry, ctx, deps) {
   facts.isDefault = !facts.isMain && Boolean(entry.branch) && ctx.defaultBranches.has(entry.branch);
   facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);
   Object.assign(facts, facts.missing ? ctx.moved?.get(norm(abs)) : null);
-  if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;
+  if (facts.isMain || facts.isDefault || entry.prunable || facts.missing) return facts;
   facts.elsewhere = elsewhereReason(abs, ctx, deps);
   if (facts.elsewhere) return facts;
-  if (entry.detached) {
-    facts.headOnMain = deps.exec("git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot).status === 0;
-    if (!facts.headOnMain) return facts;
-    Object.assign(facts, detachedHistory(abs, ctx, deps));
+  if (entry.detached || facts.unborn) {
+    facts.headOnMain = !facts.unborn && deps.exec("git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot).status === 0;
+    if (facts.headOnMain) Object.assign(facts, detachedHistory(abs, ctx, deps));
     Object.assign(facts, statusOf(abs, deps));
     facts.servers = probeServers(abs, deps);
     facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
@@ -999,13 +1004,12 @@ async function gatherFactsAsync(entry, ctx, deps) {
   facts.isDefault = !facts.isMain && Boolean(entry.branch) && ctx.defaultBranches.has(entry.branch);
   facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);
   Object.assign(facts, facts.missing ? ctx.moved?.get(norm(abs)) : null);
-  if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;
+  if (facts.isMain || facts.isDefault || entry.prunable || facts.missing) return facts;
   facts.elsewhere = elsewhereReason(abs, ctx, deps);
   if (facts.elsewhere) return facts;
-  if (entry.detached) {
-    facts.headOnMain = (await runExec(deps, "git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot)).status === 0;
-    if (!facts.headOnMain) return facts;
-    const [history, status, servers] = await Promise.all([detachedHistoryAsync(abs, ctx, deps), statusOfAsync(abs, deps), probeServersAsync(abs, deps)]);
+  if (entry.detached || facts.unborn) {
+    facts.headOnMain = !facts.unborn && (await runExec(deps, "git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot)).status === 0;
+    const [history, status, servers] = await Promise.all([facts.headOnMain ? detachedHistoryAsync(abs, ctx, deps) : null, statusOfAsync(abs, deps), probeServersAsync(abs, deps)]);
     Object.assign(facts, history, status);
     facts.servers = servers;
     facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
@@ -1263,19 +1267,25 @@ function movedWorktrees(entries, ctx, deps) {
   const gone = entries.filter((e) => !deps.exists(path.resolve(e.path)));
   if (!gone.length) return { moved, unread };
   const listed = entries.filter((e) => !gone.includes(e)).map((e) => path.resolve(e.path));
-  const under = (dir, depth) => deps.listDirs(dir).map((name) => path.join(dir, name)).filter((p) => !listed.some((l) => samePath(l, p))).flatMap((p) => [p, ...(depth > 1 ? under(p, depth - 1) : [])]);
-  const beside = new Set(gone.flatMap((e) => under(path.dirname(path.resolve(e.path)), 1)));
+  const known = new Set(listed.map(norm));
+  const unreadable = (at, err) => {
+    if (!["ENOENT", "ENOTDIR", "EISDIR"].includes(err.code)) unread.push(`${at}: ${err.code ?? err.message}`);
+  };
+  const under = (dir, depth, failed = unreadable) => deps.listDirs(dir, (err) => failed(dir, err)).filter((name) => ![".git", "node_modules"].includes(name.toLowerCase())).map((name) => path.join(dir, name)).filter((p) => !known.has(norm(p))).flatMap((p) => [p, ...(depth > 1 ? under(p, depth - 1, failed) : [])]);
+  const inside = listed.flatMap((p) => [...under(p, 2), ...under(path.join(p, ".claude", "worktrees"), 2)]);
+  const searched = new Set([...listed, ...under(ctx.root, 3), ...inside]);
+  const beside = gone.flatMap((e) => under(path.dirname(path.resolve(e.path)), 1, () => {}));
   const records = recordsOf(ctx, deps);
-  for (const at of new Set([...listed, ...under(ctx.root, 3), ...beside])) {
+  for (const at of new Set([...searched, ...beside])) {
     if (samePath(at, ctx.mainRoot)) continue;
     try {
       const gitDir = gitDirNamedIn(at, deps);
       if (!gitDir || !isRecordOf(gitDir, records, deps)) continue;
       const from = recordedPath(gitDir, deps);
-      if (samePath(from, at) || at.endsWith(PROBE_SUFFIX) || !gone.some((e) => samePath(e.path, from))) continue;
+      if (samePath(from, at) || samePath(at, `${from}${PROBE_SUFFIX}`) || !gone.some((e) => samePath(e.path, from))) continue;
       moved.set(norm(from), { from, movedTo: at });
     } catch (err) {
-      if (!beside.has(at) && !["ENOENT", "ENOTDIR", "EISDIR"].includes(err.code)) unread.push(`${at}: ${err.code ?? err.message}`);
+      if (searched.has(at)) unreadable(at, err);
     }
   }
   return { moved, unread };
@@ -1372,7 +1382,7 @@ async function removeOne(target, ctx, deps, entries, record) {
   const scan = await deps.scan(abs);
   const blocked = linkReason(scan, abs);
   if (blocked) die(`${rel}: ${blocked}; nothing was touched`);
-  const embedded = repoReason(scan, ctx, deps, { any: !live && !known });
+  const embedded = repoReason(abs, scan, ctx, deps, { any: !live && !known });
   if (embedded) die(`${rel}: ${embedded}; nothing was touched`);
   const finish = (decision, note, size) => {
     const line = `${decision.padEnd(DECISION_WIDTH)}  ${rel}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${note}`.trimEnd();
@@ -2708,7 +2718,7 @@ export async function main(argv, deps = liveDeps) {
       const abs = path.resolve(row.entry.path);
       const scan = await deps.scan(abs).catch(sizeError(row));
       row.size = scan?.bytes ?? null;
-      const reason = scan && row.verdict.remove ? (linkReason(scan, abs) ?? repoReason(scan, ctx, deps)) : null;
+      const reason = scan && row.verdict.remove ? (linkReason(scan, abs) ?? repoReason(abs, scan, ctx, deps)) : null;
       if (reason) Object.assign(row, { verdict: { remove: false, reasons: [reason] }, decision: "keep", why: reason });
     }
     if (!apply) return row.sizeNote ? { outcome: row.decision, note: row.sizeNote, remaining: null } : null;
