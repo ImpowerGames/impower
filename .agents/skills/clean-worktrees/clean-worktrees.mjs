@@ -280,7 +280,7 @@ export const liveDeps = {
   dirIdentity: (p) => {
     try {
       const s = fs.lstatSync(p, { bigint: true });
-      return s.isDirectory() && s.birthtimeNs > 0n ? `${s.dev}:${s.ino}:${s.birthtimeNs}` : null;
+      return s.isDirectory() ? `${s.dev}:${s.ino}:${s.birthtimeNs}` : null;
     } catch {
       return null;
     }
@@ -425,6 +425,17 @@ function recordsOf(ctx, deps) {
   return path.join(gitDir ?? path.join(ctx.mainRoot, ".git"), "worktrees");
 }
 
+function recordReason(gitDir, p, deps) {
+  let recorded;
+  try {
+    recorded = path.dirname(path.resolve(gitDir, deps.readFile(path.join(gitDir, "gitdir")).trim()));
+  } catch (err) {
+    return `its .git names ${gitDir}, a record that could not be read (${err.code ?? err.message})`;
+  }
+  if (samePath(recorded, p) || samePath(physicalPath(recorded, deps), physicalPath(p, deps))) return null;
+  return `its .git names the record of another worktree of this repository, ${recorded}, so that one's directory is here now; move it back there by hand`;
+}
+
 function gitLinkOf(p, ctx, deps) {
   let gitDir;
   try {
@@ -435,7 +446,7 @@ function gitLinkOf(p, ctx, deps) {
   if (!gitDir) return { ours: false, why: "its .git names no repository" };
   try {
     const records = recordsOf(ctx, deps);
-    if (isUnder(gitDir, records) || isUnder(physicalPath(gitDir, deps), physicalPath(records, deps))) return { ours: true, why: null };
+    if (isUnder(gitDir, records) || isUnder(physicalPath(gitDir, deps), physicalPath(records, deps))) return { ours: true, why: recordReason(gitDir, p, deps) };
   } catch (err) {
     return { ours: false, why: `the repository its .git names could not be resolved (${err.code ?? err.message})` };
   }
@@ -443,11 +454,32 @@ function gitLinkOf(p, ctx, deps) {
   return { ours: false, why: `its .git names ${gitDir}, so another repository uses this directory now and the record here is stale; \`--apply\` drops the record once that directory is gone, and \`git worktree repair\` here would take the directory from the other repository` };
 }
 
-function changedReason(abs, ctx, deps) {
+function elsewhereReason(abs, ctx, deps) {
+  try {
+    if (deps.isLink(abs)) return `its path is itself a link, so removing it would leave the directory the link leads to; \`git worktree repair <that directory>\` in the main checkout records where it is`;
+  } catch (err) {
+    return `its path could not be read (${err.code ?? err.message})`;
+  }
   const link = gitLinkOf(abs, ctx, deps);
-  if (!link.ours) return link.why ?? "its .git is gone";
-  return heldReason(nestingOf(abs, worktreeInventory(ctx, deps), deps));
+  return link.why ?? (link.ours ? null : "its .git is gone");
 }
+
+function changedReason(abs, entry, ctx, deps) {
+  const reserved = reservedReason(abs, ctx, deps);
+  if (reserved) return reserved;
+  const elsewhere = entry ? elsewhereReason(abs, ctx, deps) : null;
+  if (elsewhere) return elsewhere;
+  const inventory = worktreeInventory(ctx, deps);
+  const held = heldReason(nestingOf(abs, inventory, deps));
+  if (held || !entry) return held;
+  const listed = inventory.entries.filter((e) => samePath(e.path, abs));
+  return listed.length === 1 && ["head", "branch", "locked", "prunable"].every((key) => (listed[0][key] ?? null) === (entry[key] ?? null)) ? null : "git no longer lists it as it did when this run read it";
+}
+
+const lastingIdentity = (abs, deps) => {
+  const id = deps.dirIdentity(abs) ?? deps.dirIdentity(`${abs}${PROBE_SUFFIX}`);
+  return id && !id.endsWith(":0") ? id : undefined;
+};
 
 function detachedKeeps(facts) {
   const keep = [];
@@ -852,7 +884,7 @@ export function gatherFacts(entry, ctx, deps) {
   facts.isDefault = !facts.isMain && Boolean(entry.branch) && ctx.defaultBranches.has(entry.branch);
   facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);
   if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;
-  facts.elsewhere = gitLinkOf(abs, ctx, deps).why;
+  facts.elsewhere = elsewhereReason(abs, ctx, deps);
   if (facts.elsewhere) return facts;
   if (entry.detached) {
     facts.headOnMain = deps.exec("git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot).status === 0;
@@ -911,7 +943,7 @@ async function gatherFactsAsync(entry, ctx, deps) {
   facts.isDefault = !facts.isMain && Boolean(entry.branch) && ctx.defaultBranches.has(entry.branch);
   facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);
   if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;
-  facts.elsewhere = gitLinkOf(abs, ctx, deps).why;
+  facts.elsewhere = elsewhereReason(abs, ctx, deps);
   if (facts.elsewhere) return facts;
   if (entry.detached) {
     facts.headOnMain = (await runExec(deps, "git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot)).status === 0;
@@ -1116,13 +1148,15 @@ function removeEmptyParent(abs, folder, deps, notes) {
   }
 }
 
-export async function removeWorktree(entry, ctx, deps, { mergedPr = null } = {}) {
+export async function removeWorktree(entry, ctx, deps, { mergedPr = null, starting = () => {} } = {}) {
   const abs = path.resolve(entry.path);
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
   const outside = outsideReason(entry, ctx, deps);
   if (outside) return kept(`refusing to touch it: ${outside}`);
   if (entry.branch && ctx.defaultBranches.has(entry.branch)) return kept(`refusing to touch the default branch ${entry.branch}`);
+  const elsewhere = elsewhereReason(abs, ctx, deps);
+  if (elsewhere) return kept(`changed since it was classified: ${elsewhere}; the tree is untouched`);
   const st = deps.exec("git", ["status", "--porcelain"], abs);
   if (st.status !== 0) return kept(`git status failed since it was classified (${st.err || st.out}); the tree is untouched`);
   const dirty = st.out.split(/\r?\n/).filter(Boolean).length;
@@ -1147,8 +1181,9 @@ export async function removeWorktree(entry, ctx, deps, { mergedPr = null } = {})
       if (still?.number !== mergedPr.number) return kept(`changed since it was classified: ${n(Number(own.out), "commit")} not on origin/main and the tip is no longer the head pull request #${mergedPr.number} merged; the tree is untouched`);
     }
   }
-  const changed = changedReason(abs, ctx, deps);
+  const changed = changedReason(abs, entry, ctx, deps);
   if (changed) return kept(`changed since it was classified: ${changed}; the tree is untouched`);
+  starting();
   const held = await probeHeld(abs, deps);
   if (held) return held;
   const notes = [];
@@ -1205,19 +1240,23 @@ async function removeOne(target, ctx, deps, entries, record) {
   if (entry?.branch && ctx.defaultBranches.has(entry.branch)) die(`${rel} holds the default branch ${entry.branch}, which is never removed; nothing was touched`);
   if (entry?.locked) die(`${rel} is locked (${entry.locked}); nothing was touched`);
   if (!deps.exists(abs)) die(entry ? `${abs} is already gone and git still holds its record; run this without --remove and it prunes the record` : `${abs} does not exist; nothing was touched`);
-  if (deps.isLink(abs)) die(`${rel} is itself a link, and unlinking the links inside it would act on what it points at, wherever that is; remove the link by hand; nothing was touched`);
+  if (!entry && deps.isLink(abs)) die(`${rel} is itself a link, and unlinking the links inside it would act on what it points at, wherever that is; remove the link by hand; nothing was touched`);
   if (entry?.prunable) die(`${rel} is a worktree git can no longer read (${entry.prunable}), so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand; nothing was touched`);
   if (!entry && deps.exists(path.join(abs, ".git"))) die(`${rel} holds a .git but is not a registered worktree, so whether it has uncommitted changes cannot be told; check it by hand, then delete it by hand; nothing was touched`);
   const live = Boolean(entry);
-  const logged = (decision, why) => record({ decision, path: abs, ...(live || known ? { worktree: true, dir: decision === "removed" ? undefined : (deps.dirIdentity(abs) ?? undefined) } : {}), why });
-  if (live) {
-    const elsewhere = gitLinkOf(abs, ctx, deps).why;
-    if (elsewhere) die(`${rel}: ${elsewhere}; nothing was touched`);
+  const refuseDirty = () => {
     const st = deps.exec("git", ["status", "--porcelain"], abs);
     if (st.status !== 0) die(`git status failed in ${rel} (${st.err || st.out}), so whether it has changes cannot be told; nothing was touched`);
     const dirty = st.out.split(/\r?\n/).filter(Boolean).length;
     if (dirty > 0) die(`${rel} has uncommitted changes (${n(dirty, "file")}); commit, push or discard them first; nothing was touched`);
+  };
+  const logged = (decision, why) => record({ decision, path: abs, ...(live || known ? { worktree: true, dir: decision === "removed" ? undefined : lastingIdentity(abs, deps) } : {}), why });
+  if (live) {
+    const elsewhere = elsewhereReason(abs, ctx, deps);
+    if (elsewhere) die(`${rel}: ${elsewhere}; nothing was touched`);
+    refuseDirty();
   }
+  if (!dir) die(`${rel} could not be read as a directory; nothing was touched`);
   const holds = [];
   if (!ctx.processes.ok) holds.push("the processes on this machine could not be listed, so whether one is using it is unknown");
   else {
@@ -1236,9 +1275,10 @@ async function removeOne(target, ctx, deps, entries, record) {
     logged(decision, note);
     return decision === "failed" ? 1 : 0;
   };
-  if (!live && (deps.dirIdentity(abs) !== dir || deps.exists(path.join(abs, ".git")))) die(`${rel} changed while it was checked: another directory or a new checkout is there now; nothing was touched`);
-  const changed = live ? changedReason(abs, ctx, deps) : heldReason(nestingOf(abs, worktreeInventory(ctx, deps), deps));
+  const changed = changedReason(abs, entry, ctx, deps);
   if (changed) die(`${rel}: ${changed}; nothing was touched`);
+  if (deps.dirIdentity(abs) !== dir || (!live && deps.exists(path.join(abs, ".git")))) die(`${rel} changed while it was checked: another directory or a new checkout is there now; nothing was touched`);
+  if (live) refuseDirty();
   const held = await probeHeld(abs, deps);
   if (held?.outcome === "kept") die(`${rel}: ${held.note}; nothing was touched`);
   if (held) {
@@ -2566,8 +2606,8 @@ export async function main(argv, deps = liveDeps) {
     if (!apply) return row.sizeNote ? { outcome: row.decision, note: row.sizeNote, remaining: null } : null;
     if (!row.verdict.remove) return { outcome: "kept", note: row.sizeNote ?? "", remaining: null };
     if (row.sizeNote) return { outcome: "kept", note: `${row.sizeNote}; the tree is untouched`, remaining: null };
-    record({ decision: "removing", path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dir: deps.dirIdentity(path.resolve(row.entry.path)) ?? undefined, why: row.why });
-    return removeWorktree(row.entry, ctx, deps, { mergedPr: row.facts?.mergedPr ?? null });
+    const starting = () => record({ decision: "removing", path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dir: lastingIdentity(path.resolve(row.entry.path), deps), why: row.why });
+    return removeWorktree(row.entry, ctx, deps, { mergedPr: row.facts?.mergedPr ?? null, starting });
   };
   for (const row of rows) {
     const r = await settle(row).catch(rowError(row));
@@ -2578,7 +2618,7 @@ export async function main(argv, deps = liveDeps) {
       if (r.note) row.why = r.outcome === "removed" ? `${row.why}; ${r.note}` : `${r.note}; ${row.why}`;
     }
     print(row);
-    if (!row.stray) record({ decision: row.decision, path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dir: row.decision === "failed" ? (deps.dirIdentity(path.resolve(row.entry.path)) ?? undefined) : undefined, why: row.why });
+    if (!row.stray) record({ decision: row.decision, path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dir: row.decision === "failed" ? lastingIdentity(path.resolve(row.entry.path), deps) : undefined, why: row.why });
   }
 
   const worktrees = rows.filter((r) => !r.stray && r.entry !== mainEntry);
