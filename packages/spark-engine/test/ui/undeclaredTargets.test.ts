@@ -2,11 +2,7 @@ import { describe, expect, test } from "vitest";
 import { UndeclaredTargets } from "../../src/game/modules/ui/inspect/UndeclaredTargets";
 import { compileUI } from "./harness/uiTestHarness";
 
-const { sparkle } = compileUI(`screen frame {
-  banner { text }
-}
-
-component card {
+const { sparkle } = compileUI(`component card {
   summary { text }
 }
 
@@ -45,9 +41,9 @@ describe("a write to a target that no layout element is named after", () => {
     expect(write("nowhere#1")).toEqual([]);
   });
 
-  test("is silent for an element of a layout, a branch, a screen or a component", () => {
+  test("is silent for an element of a layout, a branch or a component", () => {
     const { write } = targetsOf();
-    expect(write("score", "score#1", "row", "banner", "summary", "dialogue")).toEqual([]);
+    expect(write("score", "score#1", "row", "summary", "dialogue")).toEqual([]);
   });
 
   test("is silent for a name that its element carries beside its tag", () => {

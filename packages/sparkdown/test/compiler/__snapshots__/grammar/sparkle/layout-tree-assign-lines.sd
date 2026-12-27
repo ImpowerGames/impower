@@ -47,11 +47,3 @@ component card {
   color = white
   stage = { text "a" }
 }
-
-screen main {
-  image = "black"
-  color = white
-  stage = {
-    text "a"
-  }
-}

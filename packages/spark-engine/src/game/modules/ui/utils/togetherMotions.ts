@@ -46,6 +46,9 @@ export const leavesInTurn = (motion: OwnedMotion): boolean => motion.phase === "
 
 export const removesInTurn = (motion: OwnedMotion): boolean => Boolean(motion.removes) && !motion.late;
 
+export const arrivesInTurn = (motion: OwnedMotion): boolean =>
+  motion.phase === "arrive" && Boolean(motion.ahead) && !motion.started;
+
 export const swapsAfterLeave = (motions: readonly OwnedMotion[]): boolean =>
   motions.some((m) => m.drops) && motions.every((m) => m.phase !== "leave" || m.late || m.ahead);
 
@@ -77,8 +80,15 @@ interface Node {
 
 const idsWithin = ({ id, children }: Node): string[] => [id, ...children.flatMap(idsWithin)];
 
-export const sparing = (messages: readonly IMessage[], retiring: Iterable<{ element: Node; swaps?: boolean }>): IMessage[] => {
-  const removed = new Set([...retiring].filter((r) => departsTogether({ retiring: r })).flatMap(({ element }) => idsWithin(element)));
+export const leavingIds = (motions: readonly OwnedMotion[]): string[] => motions.flatMap(({ hides = [] }) => hides.flatMap(idsWithin));
+
+type Retiring = Iterable<{ element: Node; swaps?: boolean }>;
+
+export const removedIn = (retiring: Retiring): Set<string> =>
+  new Set([...retiring].filter((r) => departsTogether({ retiring: r })).flatMap(({ element }) => idsWithin(element)));
+
+export const sparing = (messages: readonly IMessage[], retiring: Retiring): IMessage[] => {
+  const removed = removedIn(retiring);
   return messages.map((message) => {
     const { params } = message as { params?: { elements?: readonly string[] } };
     return params?.elements?.some((id) => removed.has(id))

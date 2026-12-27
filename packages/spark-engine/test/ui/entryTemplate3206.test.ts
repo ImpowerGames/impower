@@ -781,7 +781,7 @@ end
     });
   });
 
-  test("a line on the beat that opens its stream's layout inside a screen shows only in the stream", async () => {
+  test("a line on the beat that opens its stream's layout inside an outer layout shows only in the stream", async () => {
     const h = await begin(`${CHARACTERS}
 ${FEED}
 
@@ -855,8 +855,8 @@ layout phone {
 
   test.each([
     ["nothing else", "[[open device to phone]]"],
-    ["an open of another layout inside its screen", "[[open device to home]] [[open device to phone]]"],
-    ["a close of its screen", "[[close device]] [[open device to phone]]"],
+    ["an open of another layout in its slot", "[[open device to home]] [[open device to phone]]"],
+    ["a close of its outer layout", "[[close device]] [[open device to phone]]"],
   ])("a layout opened after %s on the same beat is built once and takes the line", async (_, commands) => {
     const h = await begin(`${CHARACTERS}
 ${COUNTED}

@@ -72,7 +72,7 @@ const TREES: Tree[] = [
 }`,
   },
   {
-    name: "an element in the layout's screen body",
+    name: "an element in the outer layout's body",
     showings: ["inbox", "inbox/phone"],
     source: `layout inbox {
   dialogue #variant=receive { text }
@@ -101,7 +101,7 @@ layout phone {
 }`,
   },
   {
-    name: "a stream template in the layout's screen body",
+    name: "a stream template in the outer layout's body",
     showings: ["inbox", "inbox/phone"],
     source: `layout inbox {
   stream {
@@ -649,7 +649,7 @@ layout phone {
     states: true,
   },
   {
-    name: "a screen slot inside a component",
+    name: "an outer layout's slot inside a component",
     showings: ["inbox", "inbox/phone"],
     source: `component frame {
   panel { slot }

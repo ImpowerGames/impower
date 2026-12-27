@@ -194,7 +194,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   });
 });
 
-const SCREENED = EXAMPLE.replace(
+const NESTED = EXAMPLE.replace(
   `layout phone {
   handset {`,
   `layout handset_screen {
@@ -220,7 +220,7 @@ layout phone {
   "",
 ).replace("[[open phone]]", "[[open handset_screen to phone]]");
 
-const openPage = async (source: string, browserClock = false) => {
+const openPage = async (source: string) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
@@ -232,14 +232,13 @@ const openPage = async (source: string, browserClock = false) => {
     source,
     css,
     "position: relative; width: 640px; height: 480px;",
-    browserClock,
   );
   return { page, first };
 };
 
 describe("in Chromium, on the browser's clock, a reserved message of a gathered run (I-3210)", () => {
   test("is laid out with no letter revealed while reserved, and types out letter by letter once its line starts", async () => {
-    const { page, first } = await openPage(EXAMPLE, true);
+    const { page, first } = await openPage(EXAMPLE);
     try {
       const doors = (sample: Sample) => sample.entries.find((e) => e.text === "doors locked")!;
       const reserved = doors(first);
@@ -262,7 +261,7 @@ describe("in Chromium, on the browser's clock, a reserved message of a gathered 
   }, 120_000);
 });
 
-describe("in Chromium, a held reply strip across saves and screens (I-3168)", () => {
+describe("in Chromium, a held reply strip across saves and layouts (I-3168)", () => {
   test("restoring a save where the room is held, twice, and then one where the reply was typed shows the reply", async () => {
     const { page, first } = await openPage(EXAMPLE);
     try {
@@ -287,8 +286,8 @@ describe("in Chromium, a held reply strip across saves and screens (I-3168)", ()
     }
   }, 120_000);
 
-  test("a draft in the stream layout's host screen holds the reply's room from the first line", async () => {
-    const { page, first } = await openPage(SCREENED);
+  test("a draft in the stream layout's outer layout holds the reply's room from the first line", async () => {
+    const { page, first } = await openPage(NESTED);
     try {
       expect(first.shown).toBe("slight problem");
       expect(first.draft.marker).toBe("");

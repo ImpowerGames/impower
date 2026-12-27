@@ -30,9 +30,9 @@ const LAYOUT = `layout main {
 `;
 
 describe.each(["system", "dark"])("reactive mount (Phase 3 I1), ui.color_scheme %s (#2062)", (colorScheme) => {
-  const SCREEN = `define config.ui {\n  color_scheme = "${colorScheme}"\n}\n\n${LAYOUT}`;
-  test("the builtin `loading` screen is mounted from the prelude AST", async () => {
-    const reactiveH = createHarness(SCREEN, 0, { reactive: true });
+  const THEMED = `define config.ui {\n  color_scheme = "${colorScheme}"\n}\n\n${LAYOUT}`;
+  test("the builtin `loading` layout is mounted from the prelude AST", async () => {
+    const reactiveH = createHarness(THEMED, 0, { reactive: true });
     await reactiveH.ready;
     const created = reactiveH
       .snapshotFiltered("ui/create")

@@ -43,10 +43,10 @@ const EDITOR_ONLY: ReadonlySet<string> = new Set(["$range", "$link"]);
 
 const published = (text: string) => {
   const { context, sparkle } = compile(text);
-  const { layouts, screens, components } = sparkle ?? {};
+  const { layouts, components } = sparkle ?? {};
   const played = (value: unknown) =>
     JSON.parse(JSON.stringify(value ?? null, (key, held) => (EDITOR_ONLY.has(key) ? undefined : held)));
-  return played({ context, layouts, screens, components });
+  return played({ context, layouts, components });
 };
 
 const BODY = ' {\n  text "Mine"\n}\n';
@@ -58,8 +58,7 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     ["define  animation.pulse", " {\n  timing {\n    duration = 7\n  }\n}\n", "override animation.pulse"],
     ["layout main", BODY, "replace layout main"],
     ["layout dialogue", BODY, "replace layout dialogue"],
-    ["layout loading", ` as main${BODY}`, "replace layout loading"],
-    ["layout main", ` as main${BODY}`, "replace layout main"],
+    ["layout loading", BODY, "replace layout loading"],
     ["layout textbox", BODY, "replace layout textbox"],
   ])("on `%s` writes the word, and the program stays the same", (header, rest, fixed) => {
     const before = `${header}${rest}${SCENE}`;
@@ -77,7 +76,6 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     ["define character.mia", " {\n}\n", "override character.mia", 1],
     ["define style.gadget", " {\n  opacity = 1\n}\n", "override style.gadget", 2],
     ["layout menu", BODY, "replace layout menu", 2],
-    ["screen menu", BODY, "replace screen menu", 2],
     ["component gadget", `(title)${BODY}`, "replace component gadget", 2],
   ] as const)("on the second `%s` of a project clears the report", (header, rest, fixed, severity) => {
     const first = `${header}${rest.replace("Mine", "First").replace("opacity = 1", "width = 2")}`;
@@ -114,7 +112,7 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
 
   test("is not offered on any built-in kind without a name", () => {
     const kinds = Object.keys(compile(SCENE).context!).filter(
-      (kind) => !["script", "layout", "screen", "component"].includes(kind),
+      (kind) => !["script", "layout", "component"].includes(kind),
     );
     expect(kinds).toEqual(expect.arrayContaining(["animation", "channel", "character", "config", "framing", "style", "theme"]));
     const found = kinds.map((kind) => {
@@ -163,12 +161,10 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     expect(published(bothMoved.text)).not.toEqual(published(late.text));
   });
 
-  test.each([
-    ["layout menu", `layout base${BODY}`],
-    ["component gadget", `component base${BODY}`],
-  ])("on a second `%s as base` of a project keeps the parent and the program", (header, base) => {
-    const before = `${base}${header}${BODY}${header} as base${BODY}${SCENE}`;
-    const after = `${base}${header}${BODY}replace ${header} as base${BODY}${SCENE}`;
+  test("on a second `component gadget as base` of a project keeps the parent and the program", () => {
+    const first = `component base${BODY}component gadget${BODY}`;
+    const before = `${first}component gadget as base${BODY}${SCENE}`;
+    const after = `${first}replace component gadget as base${BODY}${SCENE}`;
     expect(fixes(before, only(before)).map(({ text }) => text)).toEqual([after]);
     expect(problems(after)).toEqual([]);
     expect(published(after)).toEqual(published(before));

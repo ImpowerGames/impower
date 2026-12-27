@@ -9,7 +9,7 @@ interface AmendmentBlock {
 }
 
 const treeNames = (sparkle: SparkleTrees | undefined): string[] =>
-  (["layouts", "screens", "components"] as const).flatMap((kind) =>
+  (["layouts", "components"] as const).flatMap((kind) =>
     Object.keys(sparkle?.[kind] ?? {}).map((name) => `${kind}/${name}`),
   );
 

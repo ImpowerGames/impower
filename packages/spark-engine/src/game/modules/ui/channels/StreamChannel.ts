@@ -15,6 +15,7 @@ import { isWithin, type ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
 import type { Presented } from "../types/Presented";
 import type { StreamEntry, StreamState } from "../types/StreamState";
+import { entryClock, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import type { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { StreamAt } from "../utils/streamTemplate";
@@ -49,6 +50,7 @@ export interface StreamPort {
 interface Showing {
   instant: boolean;
   time?: number;
+  clock?: LineClock;
   lag?: number;
 }
 
@@ -460,8 +462,7 @@ export class StreamChannel {
   }
 
   protected revealAdded({ mount, presented, fresh, current }: StreamPass, index: number, entry: StreamEntry): boolean {
-    const time = presented?.time;
-    const lag = presented?.lag;
+    const { time, clock, lag } = presented ?? {};
     const reveal = this._reveals.get(this.revealKey(mount, index));
     const shownBefore = reveal ? reveal.complete : !presented || index < current;
     const atOnce = Boolean(presented?.instant) || shownBefore;
@@ -469,7 +470,7 @@ export class StreamChannel {
       mount,
       index,
       entry,
-      atOnce ? { complete: true } : (reveal ?? { complete: false, time, lag }),
+      atOnce ? { complete: true } : (reveal ?? { complete: false, time, clock, lag }),
       undefined,
       fresh && (!reveal || (reveal.time === time && reveal.lag === lag)),
     );
@@ -598,7 +599,7 @@ export class StreamChannel {
       entry,
       presented?.instant ?? true
         ? { complete: true }
-        : { complete: false, time: presented?.time, lag: presented?.lag },
+        : { complete: false, time: presented?.time, clock: presented?.clock, lag: presented?.lag },
       undefined,
       fresh,
     );
@@ -773,11 +774,11 @@ export class StreamChannel {
     this._parts.timeline.finishLeaves("text", within);
   }
 
-  retime(from: number, to: number, cueTime = to): void {
+  retime(from: number, clock: LineClock): void {
     for (const reveal of [...this._reveals.values(), this._presented]) {
       if (reveal?.time === from) {
-        reveal.time = to;
-        reveal.cueTime = cueTime;
+        reveal.time = clock.line;
+        reveal.clock = entryClock(clock);
         reveal.lag = this._port.storyLag();
       }
     }
@@ -816,10 +817,11 @@ export class StreamChannel {
         elements,
         events,
         instant,
-        motions.resumeTime(reveal, fresh, target),
+        motions.resumeTime(reveal, fresh),
         instant ? 0 : (ownEntry(entry.shown, target) ?? 0),
         false,
         reveal.held === true,
+        reveal.clock,
       );
     }
     views.writeAvatar(view, roots, entry, replaced);

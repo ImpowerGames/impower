@@ -121,7 +121,6 @@ const DEFINE_CONTAINER_NODES: ReadonlySet<string> = new Set([
   "LuauComponent",
   "LuauDefine",
   "LuauLayout",
-  "LuauScreen",
 ]);
 
 const DEFINE_VALUE_NODES: ReadonlySet<string> = new Set([

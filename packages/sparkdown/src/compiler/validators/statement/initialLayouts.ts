@@ -4,7 +4,7 @@ import { defineHeader, defineWrittenKindNode } from "../../syntax/defineSyntax";
 import { AstExprConstantString } from "../../typecheck/luau/Ast";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
-import { LAYOUT_SCREEN, LAYOUTS_LISTING } from "../tables/slotLists";
+import { LAYOUTS_LISTING } from "../tables/slotLists";
 
 export const INITIAL_LAYOUT_CODE = "initial-layout";
 
@@ -44,7 +44,7 @@ export const INITIAL_LAYOUTS: StatementValidator<NodeView> = {
         .flatMap(({ field: { value } }) => (value.kind === "table" ? namesIn(value.fields) : []))
         .flatMap(({ name, from, to }): Outcome[] => {
           const [outer] = read.get(LAYOUTS_LISTING, name);
-          return outer && !read.get(LAYOUT_SCREEN, name)
+          return outer
             ? [
                 {
                   kind: "diagnostic",

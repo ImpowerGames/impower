@@ -3,15 +3,12 @@ import { layoutRecords } from "./harness/layoutRecords";
 import { close, open } from "./harness/showings";
 
 describe("OpenShowings", () => {
-  test("records what instructions leave open, and which screens they close", () => {
+  test("records what instructions leave open", () => {
     const { showings, store } = layoutRecords();
     showings.record([open("chat"), open("note")]);
     expect(store.state.layout).toEqual([{ path: ["phone", "chat"] }, { path: ["note"] }]);
-    expect(store.state.screensClosed).toBeUndefined();
     showings.record([close("phone")]);
     expect(store.state.layout).toEqual([{ path: ["note"] }]);
-    expect(store.state.screensClosed).toEqual(["phone"]);
-    expect(showings.screensClosedAfter([open("phone")])).toEqual([]);
   });
 
   test("answers for instructions that have not run, and leaves the state as it was", () => {
@@ -23,10 +20,10 @@ describe("OpenShowings", () => {
       { path: ["phone", "chat"] },
       { path: ["note"], auto: true },
     ]);
-    expect(showings.openedLayoutsAfter(then)).toEqual(["main", "chat", "note"]);
-    expect(showings.showingsAfter(then)).toEqual(["main", "phone/chat", "note"]);
+    expect(showings.openedLayoutsAfter(then)).toEqual(["main", "phone", "chat", "note"]);
+    expect(showings.showingsAfter(then)).toEqual(["main", "phone", "phone/chat", "note"]);
     expect(showings.autoShowingsAfter(then)).toEqual(["note"]);
-    expect(showings.showingsAfter([])).toEqual(["main", "phone/chat"]);
+    expect(showings.showingsAfter([])).toEqual(["main", "phone", "phone/chat"]);
     expect(store.state.layout).toEqual([{ path: ["phone", "chat"] }]);
   });
 
@@ -43,9 +40,11 @@ describe("OpenShowings", () => {
     showings.record([open("chat")]);
     expect([...showings.showingsClosedBy([])]).toEqual([]);
     expect([...showings.showingsClosedBy([open("note")])]).toEqual([]);
-    expect([...showings.showingsClosedBy([close("chat")])]).toEqual(["phone/chat"]);
+    expect([...showings.showingsClosedBy([close("chat")])]).toEqual([]);
+    expect([...showings.showingsClosedBy([close("phone")])]).toEqual(["phone", "phone/chat"]);
+    expect([...showings.showingsClosedBy([open("phone", "calls")])]).toEqual(["phone/chat"]);
     expect([...showings.showingsClosedBy([close("note")])]).toEqual(["note"]);
-    expect([...showings.showingsClosedBy([close("calls")], [open("phone", "calls")])]).toEqual(["phone/calls"]);
+    expect([...showings.showingsClosedBy([close("phone")], [open("phone", "calls")])]).toEqual(["phone", "phone/calls"]);
   });
 
   test("finds the showing of a layout: where it is open, else where it is mounted, else where it would open", () => {

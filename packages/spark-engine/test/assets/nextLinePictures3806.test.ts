@@ -416,7 +416,7 @@ ${boxes}    slot { dialogue | action | title | heading | transitional | exchange
   }
 
   const places: Record<string, string> = {
-    "in a screen": story(textbox("    box { image }\n")),
+    "in a layout with a box of its own": story(textbox("    box { image }\n")),
     "inside a stream": story(holder("stream", "template.dialogue", "text"), "  [[open feed]]\n  IRIS:\n    A word.\n"),
     "inside a cast": story(holder("cast", "template.actor", "face { image }"), "  [[open feed]]\n  [[show face iris]]\n"),
   };

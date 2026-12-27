@@ -780,8 +780,8 @@ layout menu {
     expect(destroyed(h, root)).toHaveLength(1);
   });
 
-  describe("in a screen with elements of its own", () => {
-    const SCREEN = `${NO_BOX}
+  describe("in an outer layout with elements of its own", () => {
+    const OUTER = `${NO_BOX}
 define style.banner {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -801,8 +801,8 @@ layout options {
 }
 `;
 
-    test("the screen's elements arrive with its first layout and leave with its last", async () => {
-      const h = harness(SCREEN);
+    test("the outer layout's elements arrive when it opens and leave when it closes", async () => {
+      const h = harness(OUTER);
       await h.ready;
       const ui = h.game.module.ui;
       ui.setMotion(true);
@@ -824,7 +824,7 @@ layout options {
     });
 
     test("an open inside it that swaps its layouts moves only the layouts at its slot", async () => {
-      const h = harness(`${SCREEN}
+      const h = harness(`${OUTER}
 define style.home_page {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
