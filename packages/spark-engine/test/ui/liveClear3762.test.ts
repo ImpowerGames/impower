@@ -492,7 +492,7 @@ layout stage_ui {
     });
   });
 
-  test("in a screen's own body it follows the variable, in play and in the preview", async () => {
+  test("in an outer layout's own body it follows the variable, in play and in the preview", async () => {
     const layouts = `layout desk {
   photo #clear={flag} { image }
   action #clear={flag} { text }

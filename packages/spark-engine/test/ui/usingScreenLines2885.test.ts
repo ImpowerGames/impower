@@ -338,7 +338,7 @@ end
     expect(effects(h).map((a) => a.name)).toEqual(["waitin"]);
   });
 
-  test("a part whose layer is in the screen frame the line opens does not play", async () => {
+  test("a part whose layer is in the outer layout the line opens does not play", async () => {
     const { h, ui } = await start(`${MAIN}layout menu {
   screen {
     animation

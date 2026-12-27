@@ -649,7 +649,7 @@ layout phone {
     states: true,
   },
   {
-    name: "a screen slot inside a component",
+    name: "an outer layout's slot inside a component",
     showings: ["inbox", "inbox/phone"],
     source: `component frame {
   panel { slot }

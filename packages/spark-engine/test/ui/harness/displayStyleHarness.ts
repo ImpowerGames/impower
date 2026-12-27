@@ -1,7 +1,7 @@
 import type { Instructions } from "../../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   action #clear {
     text
   }
@@ -27,7 +27,7 @@ export interface Cell {
 }
 
 export const script = (body: string, values = VALUES) =>
-  `${SCREEN}\n${values}\nscene start\n  ${body}\nend\n`;
+  `${LAYOUT}\n${values}\nscene start\n  ${body}\nend\n`;
 
 export async function renderedBeat(source: string) {
   const [first] = await renderedBeats(source, 1);

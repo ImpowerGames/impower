@@ -105,7 +105,7 @@ const preview = async (source: string, text: string) => {
 };
 
 describe("the engine records each open layout by its path (I-3863)", () => {
-  test("in play, after an open, an open inside a screen and a close", async () => {
+  test("in play, after an open, an open inside another layout and a close", async () => {
     const { h, logged } = await start(SOURCE);
     for (const [text, list] of LISTS) {
       await playTo(h, text);

@@ -196,7 +196,7 @@ The entries differ from Luau's own at these places:
 
 ### What the editor's list takes from it
 
-The language server builds its list without types first, then asks for the entries and joins the two (`utils/providers/typedCompletions.ts`). It asks in functions, stores, types, marked statements, the conditions of story blocks and `.luau` files. It does not ask in story lines, or in defines, layouts, components, screens and the other forms only Sparkdown has (`SPARKDOWN_ONLY`), where the checker has no answer.
+The language server builds its list without types first, then asks for the entries and joins the two (`utils/providers/typedCompletions.ts`). It asks in functions, stores, types, marked statements, the conditions of story blocks and `.luau` files. It does not ask in story lines, or in defines, layouts, components and the other forms only Sparkdown has (`SPARKDOWN_ONLY`), where the checker has no answer.
 
 - Every name offered without types stays, and the checker's entry for it adds its type, its parentheses and its place in the order. There are three exceptions. Where a table's key is written, and the checker knows the keys that fit, the other names are left out. After a `:`, a field that cannot be called is left out. A type function's body leaves out every name it cannot read: those the checker does not list, and those it lists without a type.
 - The order is: what fits the expected type, functions whose result fits it, everything else, deprecated names, and members that the written operator (`.` or `:`) does not suit. It is the first character of an item's `sortText`. A new function for a callback comes just before the keyword `function`.

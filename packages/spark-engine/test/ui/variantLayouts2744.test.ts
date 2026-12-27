@@ -280,8 +280,8 @@ end
   });
 });
 
-describe("a variant element in a screen's body or a component picks its layout (I-2744)", () => {
-  test("a [receive] line opens the layout whose screen holds a receive dialogue element", async () => {
+describe("a variant element in an outer layout's body or a component picks its layout (I-2744)", () => {
+  test("a [receive] line opens the layout whose outer layout holds a receive dialogue element", async () => {
     const h = await play(`${DEFS}
 layout inbox {
   dialogue #variant=receive { text }

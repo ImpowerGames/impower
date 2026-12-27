@@ -279,7 +279,7 @@ describe("what a line removes, moves and adds", () => {
     expect(t.timeline.moving()).toBe(false);
   });
 
-  test("what arrives in two screens is played for each, and the words wait for both", async () => {
+  test("what arrives in two layouts is played for each, and the words wait for both", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
     const phone = t.tree.create(t.root, "phone", "div", "phone");
@@ -292,7 +292,7 @@ describe("what a line removes, moves and adds", () => {
     expect(line.typesAt()).toBeGreaterThanOrEqual(1000);
   });
 
-  test("only the element a layout or screen starts at is its root", () => {
+  test("only the element a layout starts at is its root", () => {
     const t = timelineOf();
     const box = t.add("box");
     const phone = t.add("phone", box);
