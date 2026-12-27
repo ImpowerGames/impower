@@ -2450,10 +2450,10 @@ repository:
           - { include: "#LuauSparkleElementName" }
     patterns:
       - { include: "#LuauSparkleCallArguments" }
-      - { include: "#LuauSparkleEventClosureAttribute" }
-      - { include: "#LuauSparklePropClosureAttribute" }
       - { include: "#LuauSparkleElementParts" }
       - { include: "#LuauSparkleElementStrayEqual" }
+      - { include: "#LuauSparkleEventClosureAttribute" }
+      - { include: "#LuauSparklePropClosureAttribute" }
       - { include: "#LuauSparkleEventParenAttribute" }
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
@@ -2502,10 +2502,10 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
-      - { include: "#LuauSparkleEventClosureAttribute" }
-      - { include: "#LuauSparklePropClosureAttribute" }
       - { include: "#LuauSparkleElementParts" }
       - { include: "#LuauSparkleElementStrayEqual" }
+      - { include: "#LuauSparkleEventClosureAttribute" }
+      - { include: "#LuauSparklePropClosureAttribute" }
       - { include: "#LuauSparkleEventParenAttribute" }
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
@@ -2520,7 +2520,7 @@ repository:
           - { include: "#LuauSparkleElementPart" }
 
   LuauSparkleEventClosureAttribute:
-    begin: ([@])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*){{SPARKLE_OPEN_BRACED_AHEAD}}
+    begin: ([@])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*){{SPARKLE_BRACED_AHEAD}}
     beginCaptures:
       1:
         patterns:
@@ -2546,7 +2546,7 @@ repository:
     end: "{{SPARKLE_CLOSURE_ATTR_END}}"
 
   LuauSparklePropClosureAttribute:
-    begin: ([#])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*){{SPARKLE_OPEN_BRACED_AHEAD}}
+    begin: ([#])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*){{SPARKLE_BRACED_AHEAD}}
     beginCaptures:
       1:
         patterns:
