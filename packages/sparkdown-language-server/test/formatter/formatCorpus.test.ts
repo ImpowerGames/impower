@@ -28,9 +28,7 @@ for (const script of corpusScripts(join(REPO, "corpus"))) {
 
 const tracked = [...scripts.keys()];
 
-const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {
-  "corpus/cases/luau-upstream.jsonl closure/main.sd": "I-3270",
-};
+const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {};
 
 const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {};
 

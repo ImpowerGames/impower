@@ -74,6 +74,7 @@
         "editor.suggest.snippetsPreventQuickSuggestions": false,
         "editor.wordBasedSuggestions": "off",
         "editor.suggestSelection": "first",
+        "editor.acceptSuggestionOnEnter": "smart",
         "editor.insertSpaces": true,
         "editor.tabSize": 2,
         "editor.detectIndentation": false,
@@ -89,7 +90,8 @@
         "files.trimTrailingWhitespace": false
       },
       "[sparkdown-luau]": {
-        "editor.wordBasedSuggestions": "off"
+        "editor.wordBasedSuggestions": "off",
+        "editor.acceptSuggestionOnEnter": "smart"
       },
       "editor.semanticHighlighting.enabled": true,
       "editor.semanticTokenColorCustomizations": {
@@ -679,7 +681,7 @@
       {
         "command": "sparkdown.extension.onEnterKey",
         "key": "enter",
-        "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^sparkdown$/ && (!suggestWidgetVisible || config.editor.acceptSuggestionOnEnter == 'off') && !editorHasMultipleSelections && vim.mode != 'Normal' && vim.mode != 'Visual' && vim.mode != 'VisualBlock' && vim.mode != 'VisualLine' && vim.mode != 'SearchInProgressMode' && vim.mode != 'CommandlineInProgress' && vim.mode != 'Replace' && vim.mode != 'EasyMotionMode' && vim.mode != 'EasyMotionInputMode' && vim.mode != 'SurroundInputMode'"
+        "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^sparkdown$/ && (!suggestWidgetVisible || !suggestionMakesTextEdit || config.editor.acceptSuggestionOnEnter == 'off') && !editorHasMultipleSelections && vim.mode != 'Normal' && vim.mode != 'Visual' && vim.mode != 'VisualBlock' && vim.mode != 'VisualLine' && vim.mode != 'SearchInProgressMode' && vim.mode != 'CommandlineInProgress' && vim.mode != 'Replace' && vim.mode != 'EasyMotionMode' && vim.mode != 'EasyMotionInputMode' && vim.mode != 'SurroundInputMode'"
       },
       {
         "command": "sparkdown.extension.onBackspaceKey",

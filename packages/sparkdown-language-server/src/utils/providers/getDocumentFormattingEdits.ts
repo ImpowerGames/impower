@@ -8,7 +8,7 @@ import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
 import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
 import { isStatement, nodeAfter, nodeBefore, nodesBeside, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
-import { oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
+import { closingBrace, oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
 import { reassignmentParts } from "@impower/sparkdown/src/compiler/syntax";
 import { isStatementNodeName } from "@impower/sparkdown/src/compiler/lower";
 import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
@@ -657,6 +657,58 @@ const flowDepth = (leaf: SyntaxNode | undefined, lineStart: number, bodyEndedAt:
   ).length;
 };
 
+interface Span {
+  from: number;
+  to: number;
+}
+
+function endBeforeComments(tree: Tree, document: SparkdownDocument, from: number, to: number): number {
+  let end = to;
+  for (;;) {
+    end = from + document.read(from, end).trimEnd().length;
+    let comment: SyntaxNode | undefined;
+    for (let node: SyntaxNode | null = tree.resolveInner(end, -1); node && node.from >= from; node = node.parent) {
+      if (COMMENT_NODE_REGEX.test(node.name)) comment = node;
+    }
+    if (!comment) return end;
+    end = comment.from;
+  }
+}
+
+function deletionsOfEnds(document: SparkdownDocument, ends: Span[]): Span[] {
+  const runs: Span[] = [];
+  for (const { from, to } of [...ends].sort((a, b) => a.from - b.from)) {
+    const run = runs.at(-1);
+    if (run && !document.read(run.to, from).trim()) run.to = to;
+    else runs.push({ from, to });
+  }
+  return runs.map(({ from, to }) => {
+    const line = document.positionAt(from).line;
+    let nextLine = document.positionAt(to).line + 1;
+    const lineStart = document.offsetAt({ line, character: 0 });
+    const before = document.read(lineStart, from).trimEnd();
+    const after = document.read(to, document.offsetAt({ line: nextLine, character: 0 }));
+    if (before) return { from: lineStart + before.length, to };
+    if (after.trim()) return { from, to: to + after.length - after.trimStart().length };
+    if (line > 0 && !document.getLineText(line - 1).trim()) nextLine = lineWithText(document, nextLine);
+    return { from: lineStart, to: document.offsetAt({ line: nextLine, character: 0 }) };
+  });
+}
+
+function lineWithText(document: SparkdownDocument, from: number): number {
+  let line = from;
+  while (line < document.lineCount && !document.getLineText(line).trim()) line += 1;
+  return line;
+}
+
+function reachOfDeletedEnd(document: SparkdownDocument, end: Span): number {
+  const { line } = document.positionAt(end.to);
+  const nextLineStart = document.offsetAt({ line: line + 1, character: 0 });
+  const after = document.read(end.to, nextLineStart);
+  if (after.trim()) return end.to + after.length - after.trimStart().length;
+  return document.offsetAt({ line: lineWithText(document, line + 1), character: 0 });
+}
+
 const isInRange = (
   document: SparkdownDocument,
   innerRange: Range,
@@ -1223,7 +1275,21 @@ export const getFormatting = (
     }
   }
 
+  const pushSpan = ({ from, to }: Span, newText: string, type: string) => {
+    const range = document.range(from, to);
+    pushIfInRange({
+      lineNumber: range.start.line + 1,
+      range,
+      oldText: document.getText(range),
+      newText,
+      type,
+    });
+  };
+  const inFormattingRange = ({ from, to }: Span) =>
+    !!formattingOnType || !formattingRange || isInRange(document, document.range(from, to), formattingRange);
+
   if (tree) {
+    const droppedEnds: Span[] = [];
     tree.iterate({
       from: treeIterFrom,
       to: treeIterTo,
@@ -1263,7 +1329,6 @@ export const getFormatting = (
           c = c.nextSibling;
         }
         if (!innerIfNode) return;
-        type Span = { from: number; to: number };
         let elseKeyword: Span | undefined;
         let innerIfKeyword: Span | undefined;
         let innerEndKeyword: Span | undefined;
@@ -1300,50 +1365,15 @@ export const getFormatting = (
           return true;
         });
         if (!elseKeyword || !innerIfKeyword || !innerEndKeyword) return;
-        const elseLine = document.positionAt(elseKeyword.from).line;
-        const elseLineStart = document.offsetAt({
-          line: elseLine,
-          character: 0,
-        });
-        const elsePrelude = document.read(elseLineStart, elseKeyword.from);
-        const elsePreludeIsAllWs = /^[ \t]*$/.test(elsePrelude);
-        const elseStack = getStack<SparkdownNodeName>(
-          tree,
-          elseKeyword.from,
-          1,
-        );
-        const indentLevel = computeBlockIndent(document, elseStack);
-        const indentChars = options.insertSpaces
-          ? " ".repeat(indentLevel * options.tabSize)
-          : "\t".repeat(indentLevel);
-        const joinFrom = elsePreludeIsAllWs
-          ? elseLineStart
-          : elseKeyword.from;
-        const joinPrefix = elsePreludeIsAllWs ? indentChars : "";
-        const joinRange: Range = {
-          start: document.positionAt(joinFrom),
-          end: document.positionAt(innerIfKeyword.to),
-        };
-        pushIfInRange({
-          lineNumber: joinRange.start.line + 1,
-          range: joinRange,
-          oldText: document.getText(joinRange),
-          newText: joinPrefix + "elseif",
-          type: "elseif_join",
-        });
-        const endLine = document.positionAt(innerEndKeyword.from).line;
-        const lineStart: Position = { line: endLine, character: 0 };
-        const nextLineStart: Position = { line: endLine + 1, character: 0 };
-        const lineRange: Range = { start: lineStart, end: nextLineStart };
-        pushIfInRange({
-          lineNumber: endLine + 1,
-          range: lineRange,
-          oldText: document.getText(lineRange),
-          newText: "",
-          type: "elseif_drop_end",
-        });
+        const join: Span = { from: elseKeyword.to, to: innerIfKeyword.from };
+        if (!inFormattingRange({ from: join.from, to: reachOfDeletedEnd(document, innerEndKeyword) })) return;
+        pushSpan(join, "", "elseif_join");
+        droppedEnds.push(innerEndKeyword);
       },
     });
+    for (const span of deletionsOfEnds(document, droppedEnds)) {
+      pushSpan(span, "", "elseif_drop_end");
+    }
     const EMPTY_COMPACTABLE_BLOCKS = nodeNameSet([
       "LuauFunctionDefinition",
       "LuauDefine",
@@ -1665,47 +1695,22 @@ export const getFormatting = (
         if (!isExplicitRuleName(nodeRef.name, "LuauTable")) return;
         const tableNode = nodeRef.node;
         if (document.read(tableNode.from, tableNode.from + 1) !== "{") return;
-        if (document.read(tableNode.to - 1, tableNode.to) !== "}") return;
         const contentFrom = tableNode.from + 1;
-        const contentTo = tableNode.to - 1;
+        const contentTo = closingBrace(tableNode, (from, to) => document.read(from, to));
+        if (contentTo == null) return;
         const contentText = document.read(contentFrom, contentTo);
         if (!contentText.trim()) return;
         const isMultiline = contentText.includes("\n");
-        let lastNonWs = contentText.length - 1;
-        while (
-          lastNonWs >= 0 &&
-          (contentText[lastNonWs] === " " ||
-            contentText[lastNonWs] === "\t" ||
-            contentText[lastNonWs] === "\n" ||
-            contentText[lastNonWs] === "\r")
-        ) {
-          lastNonWs -= 1;
-        }
-        if (lastNonWs < 0) return;
+        const lastNonWs = contentText.trimEnd().length - 1;
         const hasTrailingComma = contentText[lastNonWs] === ",";
-        const lastNonWsOffset = contentFrom + lastNonWs;
-        if (isMultiline && !hasTrailingComma) {
-          const insertFrom = lastNonWsOffset + 1;
-          let insertTo = insertFrom;
-          while (
-            insertTo < contentText.length + contentFrom &&
-            (contentText[insertTo - contentFrom] === " " ||
-              contentText[insertTo - contentFrom] === "\t")
-          ) {
-            insertTo += 1;
-          }
-          const range: Range = {
-            start: document.positionAt(insertFrom),
-            end: document.positionAt(insertTo),
-          };
-          pushIfInRange({
-            lineNumber: range.start.line + 1,
-            range,
-            oldText: document.getText(range),
-            newText: ",",
-            type: "trailing_comma_insert",
-          });
-        } else if (!isMultiline && hasTrailingComma) {
+        if (isMultiline) {
+          const from = endBeforeComments(tree, document, contentFrom, contentTo);
+          if (from === contentFrom) return;
+          if (/[,;]/.test(document.read(from - 1, from))) return;
+          const to = from + document.read(from, contentTo).search(/[^ \t]|$/);
+          const commentFollows = to < contentTo && /\S/.test(document.read(to, to + 1));
+          pushSpan({ from, to }, commentFollows ? ", " : ",", "trailing_comma_insert");
+        } else if (hasTrailingComma) {
           const commaIdx = lastNonWs;
           let leftBound = commaIdx;
           while (
@@ -1778,6 +1783,8 @@ const PRECEDENCE: Record<string, number> = {
   trailing: 40,
 };
 
+const FOLD_EDITS = new Set(["elseif_join", "elseif_drop_end"]);
+
 const precedence = (type: string) => PRECEDENCE[type] ?? 0;
 
 const MERGEABLE: Set<string> = new Set([
@@ -1849,6 +1856,16 @@ export const resolveFormattingConflicts = (
     return foldQuoteRewrites(rest, quotes, start, end);
   }
 
+  const folds = edits.filter((e) => FOLD_EDITS.has(e.type));
+  if (folds.length > 0) {
+    let next = 0;
+    edits = edits.filter((e) => {
+      while (next < folds.length && start(folds[next]!) <= start(e)) next += 1;
+      const fold = folds[next - 1];
+      return !fold || FOLD_EDITS.has(e.type) || start(e) >= end(fold) || end(e) > end(fold);
+    });
+  }
+
   const unionInto = (
     keep: TextEdit & { type: string },
     other: TextEdit & { type: string },
@@ -1860,7 +1877,9 @@ export const resolveFormattingConflicts = (
   for (let i = 0; i < edits.length; i++) {
     const curr = structuredClone(edits[i])!;
     const prev = result.at(-1);
-    if (!prev || end(prev) < start(curr)) {
+    const touchesFold =
+      !!prev && end(prev) === start(curr) && (FOLD_EDITS.has(prev.type) || FOLD_EDITS.has(curr.type));
+    if (!prev || end(prev) < start(curr) || touchesFold) {
       result.push(curr);
       continue;
     }

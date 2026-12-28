@@ -7,11 +7,36 @@ export function emitMemberRead(
   emitter: ProgramEmitter,
   [library, ...members]: readonly string[],
 ): void {
-  emitter.emit(Op.GetVar, emitter.variable(library!));
+  emitMembers(emitter, emitter.variable(library!), members);
+}
+
+export function emitMembers(
+  emitter: ProgramEmitter,
+  variable: number,
+  members: readonly string[],
+): void {
+  emitter.emit(Op.GetVar, variable);
   for (const member of members) {
     emitter.emit(Op.Str, emitter.string(member));
     emitter.emit(Op.Index);
   }
+}
+
+export function emitUnlessReplaced(
+  emitter: ProgramEmitter,
+  library: number,
+  emitBuiltin: () => void,
+  emitReplacement: () => void,
+): void {
+  emitter.emit(Op.GetVar, library);
+  emitter.emit(Op.Const, 0, ConstValue.Nil);
+  emitter.emit(Op.Native, emitter.string("=="), 2);
+  const replaced = emitter.jump(Op.JumpIfFalse, JUMP_LUAU);
+  emitBuiltin();
+  const end = emitter.jump(Op.Jump);
+  emitter.bind(replaced);
+  emitReplacement();
+  emitter.bind(end);
 }
 
 export function emitLibraryMember(
@@ -20,16 +45,10 @@ export function emitLibraryMember(
   emitBuiltin: () => void,
   emitOperators: () => void = () => {},
 ): void {
-  emitter.emit(Op.GetVar, emitter.variable(path[0]!));
-  emitter.emit(Op.Const, 0, ConstValue.Nil);
-  emitter.emit(Op.Native, emitter.string("=="), 2);
-  const replaced = emitter.jump(Op.JumpIfFalse, JUMP_LUAU);
-  emitBuiltin();
-  const end = emitter.jump(Op.Jump);
-  emitter.bind(replaced);
-  emitMemberRead(emitter, path);
-  emitOperators();
-  emitter.bind(end);
+  emitUnlessReplaced(emitter, emitter.variable(path[0]!), emitBuiltin, () => {
+    emitMemberRead(emitter, path);
+    emitOperators();
+  });
 }
 
 export class LibraryConstant {

@@ -613,6 +613,18 @@ export class ProgramStoryState {
     return this.evaluationStack.splice(this.evaluationStack.length - count, count);
   }
 
+  TakeFromEvaluationStack(above: number): InkObject {
+    const stack = this.evaluationStack;
+    const at = stack.length - 1 - above;
+    if (at < 0) {
+      throw new Error("trying to take an object below the evaluation stack");
+    }
+    const taken = stack[at]!;
+    stack.copyWithin(at, at + 1);
+    stack.pop();
+    return taken;
+  }
+
   PeekEvaluationStack(): InkObject | null {
     return this.evaluationStack[this.evaluationStack.length - 1] ?? null;
   }
