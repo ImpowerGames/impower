@@ -111,6 +111,14 @@ export abstract class ParsedObject {
     return this.typeName.toLowerCase();
   }
 
+  get hidesLibraryFunction(): boolean {
+    return false;
+  }
+
+  get hidesBuiltinGlobal(): boolean {
+    return false;
+  }
+
   get story(): Story {
     let ancestor: ParsedObject = this;
     while (ancestor.parent) {

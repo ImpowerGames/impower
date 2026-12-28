@@ -5,7 +5,7 @@ import { officialSyntaxErrors } from "./officialSyntax";
 
 const URI = "inmemory:///main.sd";
 
-const NO_START = "no scene named start; the story starts in a scene named start";
+const NO_START = "no scene named start; add one for the story to begin in";
 
 const crlf = (text: string) => text.replaceAll("\n", "\r\n");
 

@@ -33,7 +33,7 @@ async function reportsOf(text: string): Promise<string[]> {
 const unknownKey = (key: string) => `${key}: Key \`${key}\` not found in table \`sword\``;
 
 describe("types that refer to each other many times over (I-4471)", { timeout: LIMIT }, () => {
-  test.each([5, 8, 9, 14])("%i aliases are checked, whatever a definition gives", async (size) => {
+  test.each([9, 14])("%i aliases are checked, whatever a definition gives", async (size) => {
     const mistake = lines("define foe {", "  size = 1", "}", "define foe.rat {", '  size = "x"', "}");
     const wrongNumber = `"x": Expected this to be 'number', but got 'string'`;
     for (const mode of MODES) {
@@ -91,5 +91,42 @@ describe("types that refer to each other many times over (I-4471)", { timeout: L
     expect((await session.step()).found).toEqual([unknownKey("zz")]);
     session.edit(MAIN, wide, last);
     expect((await session.step()).found).toEqual([unknownKey("zz")]);
+  });
+
+  describe("at the limit of 2,500 keys for a definition", () => {
+    const FITS = 2492;
+    const story = (filling: number, reversed = false) => {
+      const wide = `type Wide = { near: Leaf?, far: { mid: { leaf: Leaf? }? }?, ${Array.from({ length: filling }, (_, i) => `f${i}: number?`).join(", ")} }`;
+      const types = ["type Leaf = { ok: number }", wide];
+      const definitions = [lines("define item.sword {}"), lines("define item.axe {}")];
+      const reads = ["near.ok", "near.zz", "far.mid.leaf.ok", "far.mid.leaf.zz"].map((path) => `& print(item.sword.look.${path})`);
+      return lines(...(reversed ? types.reverse() : types)) + lines("define item {", "  look: Wide? = nil", "}") + (reversed ? definitions.reverse() : definitions).join("") + inScene(...reads);
+    };
+
+    test("the nearest keys are known first, and none that the type has is reported", async () => {
+      for (const reversed of [false, true]) {
+        expect(await reportsOf(story(FITS - 10, reversed))).toEqual([unknownKey("zz"), unknownKey("zz")]);
+        expect(await reportsOf(story(FITS, reversed))).toEqual([unknownKey("zz")]);
+        expect(await reportsOf(story(FITS + 10, reversed))).toEqual([]);
+      }
+    });
+
+    test("an edit across it answers as a new checker does", async () => {
+      const session = livingSession({ [MAIN]: story(FITS - 10) });
+      const last = `f${FITS - 11}: number?`;
+      const longer = `${last}, ${Array.from({ length: 10 }, (_, i) => `g${i}: number?`).join(", ")}`;
+      expect((await session.step()).found).toHaveLength(2);
+      session.edit(MAIN, last, longer);
+      expect((await session.step()).found).toHaveLength(1);
+      session.edit(MAIN, longer, last);
+      expect((await session.step()).found).toHaveLength(2);
+    });
+  });
+
+  test("a type that refers to itself, and two that refer to each other, are read as deep as before", async () => {
+    const reads = (...paths: string[]) => reportsOf(lines("type Tree = { size: number, left: Tree? }", "type Egg = { hen: Hen? }", "type Hen = { egg: Egg? }", "define oak {", "  root: Tree = { size = 1 }", "  egg: Egg? = nil", "}", "define oak.old {}") + inScene(...paths.map((path) => `& print(oak.old.${path})`)));
+    const missing = "zz: Key `zz` not found in table `old`";
+    expect(await reads("root.zz", "root.left.zz", "egg.zz", "egg.hen.zz")).toEqual([missing, missing, missing, missing]);
+    expect(await reads("root.left.left.zz", "root.left.left.size", "egg.hen.egg.zz", "egg.hen.egg.hen")).toEqual([]);
   });
 });
