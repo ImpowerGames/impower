@@ -414,6 +414,12 @@ export class AssetPinCoordinator {
     }
   }
 
+  releaseLayoutsExcept(kept: ReadonlySet<string>): void {
+    const going = [...this._layoutPins].filter((showing) => !kept.has(showing));
+    going.forEach((showing) => this._layoutPins.delete(showing));
+    this.release(going.map((showing) => `layout:${showing}`), false);
+  }
+
   retireLayout(name: string, showing = name): string | undefined {
     if (!this._layoutPins.delete(showing)) {
       return undefined;
