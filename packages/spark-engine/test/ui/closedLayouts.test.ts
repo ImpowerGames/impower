@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { ClosedLayouts } from "../../src/game/modules/ui/navigation/ClosedLayouts";
 import type { UIState } from "../../src/game/modules/ui/state/UIStateStore";
-import { layoutRecords } from "./harness/layoutRecords";
+import { layoutRecords, PHONE } from "./harness/layoutRecords";
 import { close, open } from "./harness/showings";
 
 const words = (text: string) => [{ control: "show", text }] as never;
 
 const picture = (name: string) => [{ control: "show", assets: [name] }] as never;
 
-function closedLayoutsOf(state: UIState = {}) {
-  const records = layoutRecords();
+function closedLayoutsOf(state: UIState = {}, source?: string) {
+  const records = layoutRecords(source);
   records.showings.record([open("chat"), open("note")]);
   Object.assign(records.store.state, state);
   const now = { simulating: false, declared: true };
@@ -55,13 +55,16 @@ describe("ClosedLayouts", () => {
   });
 
   test("empties the elements of a layout that opens beside one that keeps the content", () => {
-    const { closed, did, catalog, showings } = closedLayoutsOf({
-      text: { title: words("Mia") },
-      image: { portrait: picture("mia") },
-    });
-    showings.record([close("chat"), open("calls")]);
-    closed.forget([[open("chat")]], false);
-    const placeOf = (target: string) => catalog.contentPlaces(target, "all").get("layout:phone/chat")![0];
+    const { closed, did, catalog } = closedLayoutsOf(
+      { text: { title: words("Mia") }, image: { portrait: picture("mia") } },
+      `${PHONE}layout card {
+  title { text }
+  portrait { image }
+}
+`,
+    );
+    closed.forget([[open("card")]], false);
+    const placeOf = (target: string) => catalog.contentPlaces(target, "all").get("layout:card")![0];
     expect(did).toEqual([
       ["layout open", [placeOf("title")]],
       ["pictures", [], [placeOf("portrait")]],
@@ -70,7 +73,7 @@ describe("ClosedLayouts", () => {
 
   test("a text that a script wrote ahead stays when its layout opens, and a line's text does not", () => {
     const { closed, did, showings, store } = closedLayoutsOf({ text: { title: words("Mia") }, writtenTexts: { title: true } });
-    showings.record([close("chat")]);
+    showings.record([close("phone")]);
     closed.forget([[open("chat")]], false);
     expect(did.splice(0)).toEqual([["pictures", [], []]]);
     delete store.state.writtenTexts;

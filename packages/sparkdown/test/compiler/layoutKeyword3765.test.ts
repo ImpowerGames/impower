@@ -17,12 +17,6 @@ const messages = (source: string) => reported({ [MAIN_URI]: source }).map((line)
 const written = (template: string, keyword: string) => template.replaceAll("PIECE", keyword);
 
 const STORY = `
-screen menu {
-  panel {
-    slot
-  }
-}
-
 layout base {
   column { text "Base" }
 }
@@ -35,20 +29,17 @@ end
 `;
 
 const FORMS = [
-  ["a plain declaration", 'PIECE hud {\n  text "Hi"\n}', {}],
-  ["a declaration with `in`", 'PIECE hud in menu {\n  text "Hi"\n}', { screen: "menu" }],
-  ["a declaration with `as`", 'PIECE hud as base {\n  text "Hi"\n}', { extends: "base" }],
-  ["a declaration with `in` and `as`", 'PIECE hud in menu as base {\n  text "Hi"\n}', { screen: "menu", extends: "base" }],
-  ["a declaration on one line", 'PIECE hud { text "Hi" }', {}],
+  ["a declaration", 'PIECE hud {\n  text "Hi"\n}'],
+  ["a declaration on one line", 'PIECE hud { text "Hi" }'],
 ] as const;
 
 describe("a piece of interface is declared with `layout` alone (I-3855, I-3860)", () => {
-  test.each(FORMS)("%s written with `layout` declares it, and written with `view` declares nothing", (_label, declaration, parts) => {
+  test.each(FORMS)("%s written with `layout` declares it, and written with `view` declares nothing", (_label, declaration) => {
     const template = STORY.replace("DECLARATION", () => declaration);
     const layout = compile({ [MAIN_URI]: written(template, "layout") });
-    expect(layout.sparkle.layouts.hud).toMatchObject({ name: "hud", ...parts });
+    expect(layout.sparkle.layouts.hud).toMatchObject({ name: "hud" });
     expect(layout.context.layout.hud).toBeDefined();
-    expect(Object.values<any[]>(layout.uiSpans).flat().length).toBeGreaterThan(2);
+    expect(Object.values<any[]>(layout.uiSpans).flat().length).toBeGreaterThan(1);
     expect(reported({ [MAIN_URI]: written(template, "layout") })).toEqual([]);
 
     const view = compile({ [MAIN_URI]: written(template, "view") });
@@ -102,14 +93,14 @@ describe("a compiled program names a piece of interface a layout (I-3861)", () =
     expect(reported({ [MAIN_URI]: lines(...source) })).toEqual([]);
   });
 
-  test("a type annotation may name `layout`, as it may name `screen` and `component`, and `view` is no type", async () => {
+  test("a type annotation may name `layout`, as it may name `component`, and `view` is no type", async () => {
     const types = async (type: string) => {
       const source = lines(...HUD, `function f(target: ${type})`, "  return target", "end", "", "scene start", "  {f(1)}", "end");
       const { compiler, compile } = programCompiler({ [MAIN_URI]: source });
       const { program } = await withTypes(compiler, compile().program);
       return Object.values(program.diagnostics ?? {}).flat().map(({ message }) => message);
     };
-    for (const type of ["layout", "screen", "component"]) expect(await types(type), type).toEqual([]);
+    for (const type of ["layout", "component"]) expect(await types(type), type).toEqual([]);
     expect(await types("view")).toEqual(["Unknown type 'view'"]);
   });
 });
@@ -132,12 +123,12 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     [
       "with a header that cannot be read",
       'layout hud: {\n  text "Hi"\n}\n',
-      "This layout header cannot be read past `layout hud`. A layout header is `layout NAME [in SCREEN] [as PARENT] {`",
+      "This layout header cannot be read past `layout hud`. A layout header is `layout NAME {`",
     ],
     [
       "with its `{` on the next line",
       'layout hud\n{\n  text "Hi"\n}\n',
-      "A layout's `{` goes at the end of its header line: `layout NAME [in SCREEN] [as PARENT] {`.",
+      "A layout's `{` goes at the end of its header line: `layout NAME {`.",
     ],
     ["with no `}`", 'layout hud {\n  text "Hi"\n', "This layout is missing its closing `}`"],
     ["as a define's kind", "define layout.box {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
@@ -188,7 +179,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     expect(messages(source).join("\n")).not.toMatch(/\bviews?\b/i);
   });
 
-  test.each(["layout", "screen", "component"])("a define of the kind `%s` gets that message alone", (word) => {
+  test.each(["layout", "component"])("a define of the kind `%s` gets that message alone", (word) => {
     const message = expect.stringMatching(`^A ${word} is declared with its own keyword`);
     const scene = "\n\nscene start\n  Hi.\nend\n";
     expect(messages(`define ${word}.box {\n  color = 1\n}${scene}`)).toEqual([message]);

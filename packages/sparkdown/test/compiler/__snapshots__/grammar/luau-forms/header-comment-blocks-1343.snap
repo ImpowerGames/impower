@@ -6,8 +6,7 @@ sparkdown [0..191]
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
  │   │   ├─ LuauDefine_begin_c3 [6..7]
- │   │   │   └─ LuauDefine_begin_c3 [6..7]
- │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
  │   │   ├─ LuauDefine_begin_c5 [7..20]
  │   │   │   └─ LuauBlockComment [7..20]
  │   │   │       ├─ LuauBlockComment_begin [7..11]
@@ -31,8 +30,7 @@ sparkdown [0..191]
  │   │   │           ├─ LuauBlockComment_end_c3 [18..19]
  │   │   │           │   └─ LuauCommentMark [18..19]: "]"
  │   │   │           └─ LuauBlockComment_end_c4 [19..20]
- │   │   │               └─ LuauBlockComment_end_c4 [19..20]
- │   │   │                   └─ OptionalWhitespace [19..20]: " "
+ │   │   │               └─ OptionalWhitespace [19..20]: " "
  │   │   ├─ LuauDefine_begin_c7 [20..33]
  │   │   │   └─ LuauDefineNameAndInheritance [20..33]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [20..32]
@@ -76,8 +74,7 @@ sparkdown [0..191]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [43..45]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [43..44]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [44..45]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [44..45]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [44..45]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [44..45]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 45
  │   │       │   │   │       │       │   └─ LuauDoubleQuotedString [45..50]
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [45..46]
@@ -107,8 +104,7 @@ sparkdown [0..191]
  │   │   ├─ LuauLayout_begin_c2 [54..60]
  │   │   │   └─ LuauLayoutKeyword [54..60]: "layout"
  │   │   ├─ LuauLayout_begin_c3 [60..61]
- │   │   │   └─ LuauLayout_begin_c3 [60..61]
- │   │   │       └─ OptionalWhitespace [60..61]: " "
+ │   │   │   └─ OptionalWhitespace [60..61]: " "
  │   │   └─ LuauLayout_begin_c5 [61..74]
  │   │       └─ LuauBlockComment [61..74]
  │   │           ├─ LuauBlockComment_begin [61..65]
@@ -132,15 +128,14 @@ sparkdown [0..191]
  │   │               ├─ LuauBlockComment_end_c3 [72..73]
  │   │               │   └─ LuauCommentMark [72..73]: "]"
  │   │               └─ LuauBlockComment_end_c4 [73..74]
- │   │                   └─ LuauBlockComment_end_c4 [73..74]
- │   │                       └─ OptionalWhitespace [73..74]: " "
+ │   │                   └─ OptionalWhitespace [73..74]: " "
  │   ├─ LuauLayout_content [74..93]
- │   │   ├─ LuauLayoutNameAndInheritance [74..78]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [74..77]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [74..77]
+ │   │   ├─ LuauLayoutNameHeader [74..78]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [74..77]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [74..77]
  │   │   │   │       └─ LuauDefineName [74..77]: "hud"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [77..78]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [77..78]
+ │   │   │   └─ LuauLayoutNameHeader_end [77..78]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [77..78]
  │   │   │           └─ Whitespace [77..78]: " "
  │   │   └─ LuauSparkleBraceBody [78..93]
  │   │       ├─ LuauSparkleBraceBody_begin [78..79]
@@ -183,8 +178,7 @@ sparkdown [0..191]
  │   │   ├─ LuauComponent_begin_c2 [95..104]
  │   │   │   └─ LuauComponentKeyword [95..104]: "component"
  │   │   ├─ LuauComponent_begin_c3 [104..105]
- │   │   │   └─ LuauComponent_begin_c3 [104..105]
- │   │   │       └─ OptionalWhitespace [104..105]: " "
+ │   │   │   └─ OptionalWhitespace [104..105]: " "
  │   │   └─ LuauComponent_begin_c5 [105..118]
  │   │       └─ LuauBlockComment [105..118]
  │   │           ├─ LuauBlockComment_begin [105..109]
@@ -208,8 +202,7 @@ sparkdown [0..191]
  │   │               ├─ LuauBlockComment_end_c3 [116..117]
  │   │               │   └─ LuauCommentMark [116..117]: "]"
  │   │               └─ LuauBlockComment_end_c4 [117..118]
- │   │                   └─ LuauBlockComment_end_c4 [117..118]
- │   │                       └─ OptionalWhitespace [117..118]: " "
+ │   │                   └─ OptionalWhitespace [117..118]: " "
  │   ├─ LuauComponent_content [118..140]
  │   │   ├─ LuauComponentNameAndInheritance [118..123]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [118..122]

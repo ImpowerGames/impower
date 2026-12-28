@@ -369,7 +369,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(destroyed(h)).toEqual([bag]);
   });
 
-  test("a screen that leaves with its last layout is what leaves", async () => {
+  test("a closed outer layout leaves whole, with the layout in its slot", async () => {
     const h = await open(MENU, ["main", "pause"]);
     const menu = layoutRoot(h, "menu");
     h.reset();
@@ -454,7 +454,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(layoutRoot(h, "save")).toBe(again);
   });
 
-  test("a line that closes a screen's last layout and opens another in it starts the old frame's departure and the new frame's arrival together", async () => {
+  test("a line that closes an outer layout and opens it to another inner layout starts the old root's departure and the new root's arrival together", async () => {
     const h = await open(MENU, ["main", "pause"]);
     const menu = layoutRoot(h, "menu");
     h.reset();
@@ -477,7 +477,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(layoutRoot(h, "menu")).toBe(again);
   });
 
-  test("a screen whose last layout still leaves opens a frame of its own for the layout that opens in it", async () => {
+  test("an outer layout opened while its closed root still leaves mounts a root of its own", async () => {
     const h = await open(MENU, ["main", "pause"]);
     const old = layoutRoot(h, "menu");
     await play(h, {

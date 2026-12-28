@@ -3,7 +3,7 @@ import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordin
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
-const SCREEN = `define image.a {
+const LAYOUT = `define image.a {
   src = "https://example.com/a.png"
 }
 
@@ -12,7 +12,7 @@ define image.b {
 }
 `;
 
-const source = (picture: string, words: string) => `${SCREEN}
+const source = (picture: string, words: string) => `${LAYOUT}
 
 
 scene start

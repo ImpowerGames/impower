@@ -8,7 +8,6 @@ import {
   type DirectiveWord,
   type SourceDirective,
 } from "../../../syntax/directives";
-import { LAYOUT_DIRECTIVE_TARGET_TYPES } from "../../../syntax/styleSyntax";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
 
@@ -73,7 +72,7 @@ function targetDirectiveReferences(directive: SourceDirective): RefRange[] {
   const { kind, target } = directive;
   const control = directive.control?.text;
   if (kind === "layout") {
-    if (target) references.push(shownReference(target, [...LAYOUT_DIRECTIVE_TARGET_TYPES], "layout"));
+    if (target) references.push(shownReference(target, ["layout"], "layout"));
     for (const step of directive.path ?? []) references.push(shownReference(step, ["layout"], "layout"));
   } else if (kind === "load") {
     if (target) references.push(loadTargetReference(target.text, target));

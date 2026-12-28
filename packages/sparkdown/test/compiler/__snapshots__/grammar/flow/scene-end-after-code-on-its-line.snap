@@ -24,8 +24,7 @@ sparkdown [0..120]
  │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [16..18]
  │   │   │   │   │   └─ LuauIfKeyword [16..18]: "if"
  │   │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [18..19]
- │   │   │   │       └─ LuauSparkdownIfBlock_begin_c3 [18..19]
- │   │   │   │           └─ OptionalWhitespace [18..19]: " "
+ │   │   │   │       └─ OptionalWhitespace [18..19]: " "
  │   │   │   ├─ LuauSparkdownIfBlock_content [19..38]
  │   │   │   │   ├─ LuauSparkdownExplicitIfCondition [19..29]
  │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 19
@@ -41,8 +40,7 @@ sparkdown [0..120]
  │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 24
  │   │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [24..29]
  │   │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [24..25]
- │   │   │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [24..25]
- │   │   │   │   │       │       └─ OptionalWhitespace [24..25]: " "
+ │   │   │   │   │       │   └─ OptionalWhitespace [24..25]: " "
  │   │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [25..29]
  │   │   │   │   │           └─ LuauThenKeyword [25..29]: "then"
  │   │   │   │   └─ LuauSparkdownReassignment [29..38]
@@ -69,8 +67,7 @@ sparkdown [0..120]
  │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [35..37]
  │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [35..36]: "="
  │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [36..37]
- │   │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [36..37]
- │   │   │   │       │       │   │   │           └─ OptionalWhitespace [36..37]: " "
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace [36..37]: " "
  │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 37
  │   │   │   │       │       │   └─ LuauNumericDecimal [37..38]
  │   │   │   │       │       │       ├─ LuauNumericDecimal_c1 [37..38]: "1"
@@ -79,8 +76,7 @@ sparkdown [0..120]
  │   │   │   │       └─ LuauSparkdownReassignment_end 38
  │   │   │   └─ LuauSparkdownIfBlock_end [38..42]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [38..39]
- │   │   │       │   └─ LuauSparkdownIfBlock_end_c1 [38..39]
- │   │   │       │       └─ OptionalWhitespace [38..39]: " "
+ │   │   │       │   └─ OptionalWhitespace [38..39]: " "
  │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [39..42]
  │   │   │       │   └─ LuauEndKeyword [39..42]: "end"
  │   │   │       └─ LuauSparkdownIfBlock_end_c3 42
@@ -149,8 +145,7 @@ sparkdown [0..120]
  │   │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [87..89]
  │   │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [87..88]: "="
  │   │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [88..89]
- │   │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [88..89]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [88..89]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [88..89]: " "
  │   │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 89
  │   │   │   │   │   │       │   └─ LuauNumericDecimal [89..90]
  │   │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [89..90]: "1"
@@ -163,8 +158,7 @@ sparkdown [0..120]
  │   │   │   │   │           ├─ LuauSemicolonSeparator_c1 90
  │   │   │   │   │           ├─ LuauSemicolonSeparator_c2 [90..91]: ";"
  │   │   │   │   │           └─ LuauSemicolonSeparator_c3 91
- │   │   │   │   │               └─ LuauSemicolonSeparator_c3 91
- │   │   │   │   │                   └─ OptionalWhitespace 91
+ │   │   │   │   │               └─ OptionalWhitespace 91
  │   │   │   │   └─ Whitespace [91..92]: " "
  │   │   │   └─ BranchBlock_end [92..95]
  │   │   │       └─ BranchBlock_end_c1 [92..95]

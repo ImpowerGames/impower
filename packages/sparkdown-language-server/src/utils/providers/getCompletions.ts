@@ -231,7 +231,6 @@ const DECLARATION_WORD_DESCRIPTIONS: Record<string, string> = {
   define: "style, theme, morph…",
   store: "a saved variable",
   layout: "a piece of interface",
-  screen: "a group of layouts",
   component: "a reusable piece",
   override: "change a definition",
   replace: "rewrite a definition",
@@ -291,7 +290,6 @@ const unclosedOpenerBefore = (
 
 const STRUCTURAL_DEFINE_TYPE: Partial<Record<SparkdownNodeName, string>> = {
   LuauLayout: "layout",
-  LuauScreen: "screen",
   LuauComponent: "component",
 };
 
@@ -299,15 +297,14 @@ const STRUCTURAL_DEFINE_TYPES: ReadonlySet<string> = new Set(Object.values(STRUC
 
 const PARENT_HEADER_NAMES: SparkdownNodeName[] = [
   "LuauDefineNameAndInheritance",
-  "LuauLayoutNameAndInheritance",
   "LuauComponentNameAndInheritance",
 ];
 
-const DECLARATION_HEADER_NAMES: SparkdownNodeName[] = [...PARENT_HEADER_NAMES, "LuauScreenNameHeader"];
+const DECLARATION_HEADER_NAMES: SparkdownNodeName[] = [...PARENT_HEADER_NAMES, "LuauLayoutNameHeader"];
 
-const DECLARATION_NAMES = nodeNameSet(["LuauDefine", "LuauLayout", "LuauComponent", "LuauScreen"]);
+const DECLARATION_NAMES = nodeNameSet(["LuauDefine", "LuauLayout", "LuauComponent"]);
 
-const DECLARATION_HEADER_END_NAMES = nodeNameSet(["LuauDefineName", "LuauDefineParentName", "LuauLayoutScreenName"]);
+const DECLARATION_HEADER_END_NAMES = nodeNameSet(["LuauDefineName", "LuauDefineParentName"]);
 
 const HEADER_WORD_NAMES = nodeNameSet(["LuauUnreadName", "LuauAsKeyword", "ERROR_UNRECOGNIZED"]);
 
@@ -909,12 +906,11 @@ const addKeywordCompletions = (
 const addLayoutCompletion = (
   completions: Map<string, CompletionItem>,
   name: string,
-  description: string,
 ) => {
   if (!completions.has(name)) {
     completions.set(name, {
       label: name,
-      labelDetails: { description },
+      labelDetails: { description: "layout" },
       kind: CompletionItemKind.Constructor,
     });
   }
@@ -1269,7 +1265,7 @@ const addSelectorAttributeCompletions = (
   }
 };
 
-const addScreenElementReferenceCompletions = (
+const addElementReferenceCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   contentTypes: ("image" | "text" | "animation")[],
@@ -1277,33 +1273,28 @@ const addScreenElementReferenceCompletions = (
   insertTextSuffix = "",
 ) => {
   for (const contentType of contentTypes) {
-    for (const structs of [
-      program?.context?.["layout"],
-      program?.context?.["screen"],
-    ]) {
-      for (const v of Object.values(structs ?? {})) {
-        traverse(v, (fieldPath) => {
-          if (fieldPath.endsWith(`.${contentType}`)) {
-            const layer = fieldPath.split(".").at(-2);
-            if (layer) {
-              const classNames = layer.split(" ");
-              const firstClassName = classNames[0];
-              if (firstClassName) {
-                const completion: CompletionItem = {
-                  label: firstClassName,
-                  insertText:
-                    insertTextPrefix + firstClassName + insertTextSuffix,
-                  labelDetails: { description: "layer" },
-                  kind: CompletionItemKind.Constructor,
-                };
-                if (completion.label && !completions.has(completion.label)) {
-                  completions.set(completion.label, completion);
-                }
+    for (const v of Object.values(program?.context?.["layout"] ?? {})) {
+      traverse(v, (fieldPath) => {
+        if (fieldPath.endsWith(`.${contentType}`)) {
+          const layer = fieldPath.split(".").at(-2);
+          if (layer) {
+            const classNames = layer.split(" ");
+            const firstClassName = classNames[0];
+            if (firstClassName) {
+              const completion: CompletionItem = {
+                label: firstClassName,
+                insertText:
+                  insertTextPrefix + firstClassName + insertTextSuffix,
+                labelDetails: { description: "layer" },
+                kind: CompletionItemKind.Constructor,
+              };
+              if (completion.label && !completions.has(completion.label)) {
+                completions.set(completion.label, completion);
               }
             }
           }
-        });
-      }
+        }
+      });
     }
   }
 };
@@ -1391,7 +1382,7 @@ const getTypeKind = (v: unknown): CompletionItemKind | undefined => {
   return undefined;
 };
 
-const SPARKLE_BODY_TYPES = new Set(["screen", "layout", "component"]);
+const SPARKLE_BODY_TYPES = new Set(["layout", "component"]);
 
 const elementNamesBesideCursor = (
   declaration: SyntaxNode,
@@ -1424,10 +1415,8 @@ const addSparkleBodyCompletions = (
   if (holdsSlot(type, editedName)) {
     completions.set("slot", slotCompletion());
   }
-  if (type !== "screen") {
-    for (const item of templatedElementCompletions()) {
-      completions.set(item.label, item);
-    }
+  for (const item of templatedElementCompletions()) {
+    completions.set(item.label, item);
   }
   const components = program?.sparkle?.components ?? {};
   for (const name of Object.keys(components)) {
@@ -1467,7 +1456,6 @@ const addSparkleBodyCompletions = (
     }
   };
   visitUnedited("layout", program?.sparkle?.layouts);
-  visitUnedited("screen", program?.sparkle?.screens);
   visitUnedited("component", program?.sparkle?.components);
   tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
@@ -2786,7 +2774,7 @@ const completionsAt = (
 
   if (leftStack[0]?.name === "WriteMark") {
     if (isCursorAfterNodeText(leftStack[0])) {
-      addScreenElementReferenceCompletions(completions, program, ["text"], " ");
+      addElementReferenceCompletions(completions, program, ["text"], " ");
     }
     return buildCompletions();
   }
@@ -2802,7 +2790,7 @@ const completionsAt = (
       leftStack,
     );
     if (isCursorAfterNodeText(writeTargetNode)) {
-      addScreenElementReferenceCompletions(completions, program, ["text"]);
+      addElementReferenceCompletions(completions, program, ["text"]);
     }
     return buildCompletions();
   }
@@ -2962,14 +2950,14 @@ const completionsAt = (
           return buildCompletions();
         }
         if (isLayoutVerb(control)) {
-          for (const [name, type] of layoutDirectiveTargetNames(program)) {
+          for (const name of layoutDirectiveTargetNames(program)) {
             if (control === LayoutVerb.clear || !opensByPath(program, name)) {
-              addLayoutCompletion(completions, name, type);
+              addLayoutCompletion(completions, name);
             }
           }
           return buildCompletions();
         }
-        addScreenElementReferenceCompletions(
+        addElementReferenceCompletions(
           completions,
           program,
           control === "animate" ? ["animation", "image"] : ["image"],
@@ -3884,7 +3872,7 @@ const completionsAt = (
       const cueStart = cueStartBeingWritten(contentNode);
       if (cueStart.speakerEndsCue || isCursorAfterNodeText(contentNode)) {
         if (text === "@") {
-          addScreenElementReferenceCompletions(
+          addElementReferenceCompletions(
             completions,
             program,
             ["text"],

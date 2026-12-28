@@ -3,7 +3,6 @@ import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { LayoutTree } from "../navigation/layoutTree";
 import { nextOpenLayouts } from "../navigation/openLayouts";
 import type { OpenLayout } from "../state/UIStateStore";
-import { opensInside } from "./openPath";
 
 export interface LayoutTurn {
   before: OpenLayout[];
@@ -15,8 +14,8 @@ export interface LayoutTurn {
   changed: ReadonlySet<string>;
 }
 
-const rootsOf = (layouts: readonly OpenLayout[], tree: LayoutTree, frames: boolean) =>
-  new Set(layouts.flatMap(({ path }) => tree.showings(path).flatMap(({ root, frame }) => (frame === frames ? [root] : []))));
+const rootsOf = (layouts: readonly OpenLayout[], tree: LayoutTree) =>
+  new Set(layouts.flatMap(({ path }) => tree.showings(path).map(({ root }) => root)));
 
 export function layoutTurn(
   before: OpenLayout[],
@@ -24,18 +23,9 @@ export function layoutTurn(
   restored: boolean,
   tree: LayoutTree,
 ): LayoutTurn {
-  const framesKept = rootsOf(before, tree, true);
   const opened = new Set<string>();
   let after = before;
   let reached = before;
-  const keepFrames = () => {
-    const held = rootsOf(after, tree, true);
-    for (const frame of framesKept) {
-      if (!held.has(frame)) {
-        framesKept.delete(frame);
-      }
-    }
-  };
   for (const run of runs) {
     for (const event of run) {
       if (!isLayoutVerb(event.control)) {
@@ -45,35 +35,22 @@ export function layoutTurn(
       if (restored && event.auto) {
         continue;
       }
-      const inside = opensInside(event);
-      if (inside) {
-        keepFrames();
-      }
       const next = nextOpenLayouts(after, event, tree) ?? [];
-      const shown = rootsOf(after, tree, false);
-      for (const root of rootsOf(next, tree, false)) {
+      const shown = rootsOf(after, tree);
+      for (const root of rootsOf(next, tree)) {
         if (!shown.has(root)) {
           opened.add(root);
         }
       }
       after = next;
-      if (inside) {
-        keepFrames();
-      }
     }
-    keepFrames();
   }
   const standing = new Set(["layout:main"]);
   const fresh = new Set<string>();
-  for (const root of rootsOf(after, tree, false)) {
+  for (const root of rootsOf(after, tree)) {
     (opened.has(root) ? fresh : standing).add(root);
   }
-  for (const frame of rootsOf(after, tree, true)) {
-    (framesKept.has(frame) ? standing : fresh).add(frame);
-  }
-  const closed = new Set(
-    [...rootsOf(before, tree, false), ...rootsOf(before, tree, true)].filter((root) => !standing.has(root)),
-  );
+  const closed = new Set([...rootsOf(before, tree)].filter((root) => !standing.has(root)));
   const changed = new Set([...closed, ...opened, ...fresh].filter((root) => !standing.has(root)));
   return { before, after, reached, standing, fresh, closed, changed };
 }

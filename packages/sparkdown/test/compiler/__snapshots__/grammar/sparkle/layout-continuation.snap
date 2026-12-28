@@ -6,15 +6,14 @@ sparkdown [0..840]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..722]
- │   │   ├─ LuauLayoutNameAndInheritance [7..15]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..14]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [7..14]
+ │   │   ├─ LuauLayoutNameHeader [7..15]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [7..14]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [7..14]
  │   │   │   │       └─ LuauDefineName [7..14]: "wrapped"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [14..15]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [14..15]
+ │   │   │   └─ LuauLayoutNameHeader_end [14..15]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [14..15]
  │   │   │           └─ Whitespace [14..15]: " "
  │   │   └─ LuauSparkleBraceBody [15..722]
  │   │       ├─ LuauSparkleBraceBody_begin [15..16]
@@ -32,8 +31,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [26..36]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [26..30]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [26..30]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [26..30]
- │   │       │   │   │           └─ OptionalWhitespace [26..30]: "    "
+ │   │       │   │   │       └─ OptionalWhitespace [26..30]: "    "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [30..36]
  │   │       │   │   │   └─ LuauSparkleElementParts [30..36]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [30..36]
@@ -47,8 +45,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [37..47]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [37..41]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [37..41]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [37..41]
- │   │       │   │   │           └─ OptionalWhitespace [37..41]: "    "
+ │   │       │   │   │       └─ OptionalWhitespace [37..41]: "    "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [41..47]
  │   │       │   │   │   └─ LuauSparkleElementParts [41..47]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [41..47]
@@ -62,8 +59,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [48..67]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [48..52]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [48..52]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [48..52]
- │   │       │   │   │           └─ OptionalWhitespace [48..52]: "    "
+ │   │       │   │   │       └─ OptionalWhitespace [48..52]: "    "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [52..67]
  │   │       │   │   │   └─ LuauSparkleElementParts [52..67]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [52..67]
@@ -85,8 +81,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [68..78]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [68..72]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [68..72]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [68..72]
- │   │       │   │   │           └─ OptionalWhitespace [68..72]: "    "
+ │   │       │   │   │       └─ OptionalWhitespace [68..72]: "    "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [72..78]
  │   │       │   │   │   └─ LuauSparkleElementParts [72..78]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [72..78]
@@ -107,8 +102,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [79..97]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [79..83]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [79..83]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [79..83]
- │   │       │   │   │           └─ OptionalWhitespace [79..83]: "    "
+ │   │       │   │   │       └─ OptionalWhitespace [79..83]: "    "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [83..97]
  │   │       │   │   │   └─ LuauSparkleElementParts [83..97]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [83..97]
@@ -128,8 +122,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [98..110]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [98..102]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [98..102]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [98..102]
- │   │       │   │   │           └─ OptionalWhitespace [98..102]: "    "
+ │   │       │   │   │       └─ OptionalWhitespace [98..102]: "    "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [102..110]
  │   │       │   │   │   └─ LuauSparkleElementParts [102..110]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [102..110]
@@ -219,8 +212,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [164..176]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [164..170]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [164..170]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [164..170]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [164..170]: "      "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [164..170]: "      "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [170..176]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [170..176]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [170..176]
@@ -254,8 +246,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [231..248]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [231..237]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [231..237]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [231..237]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [231..237]: "      "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [231..237]: "      "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [237..248]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [237..248]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [237..248]
@@ -282,8 +273,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [250..264]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [250..256]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [250..256]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [250..256]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [250..256]: "      "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [250..256]: "      "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [256..264]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [256..264]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [256..264]
@@ -383,8 +373,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [327..369]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [327..333]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [327..333]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [327..333]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [327..333]: "      "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [327..333]: "      "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [333..369]
  │   │       │   │   │       │   │   │   ├─ LuauSparklePropClosureAttribute [333..344]
  │   │       │   │   │       │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin [333..338]
@@ -469,8 +458,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [392..411]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [392..396]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [392..396]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [392..396]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [392..396]: "    "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [392..396]: "    "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [396..411]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [396..411]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [396..411]
@@ -487,8 +475,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockIf_begin_c1 [416..418]
  │   │       │   │   │       │   │   │   │   └─ LuauIfKeyword [416..418]: "if"
  │   │       │   │   │       │   │   │   └─ LuauSparkleBlockIf_begin_c2 [418..419]
- │   │       │   │   │       │   │   │       └─ LuauSparkleBlockIf_begin_c2 [418..419]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [418..419]: " "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [418..419]: " "
  │   │       │   │   │       │   │   ├─ LuauSparkleBlockIf_content [419..491]
  │   │       │   │   │       │   │   │   ├─ LuauIfBlockCondition [419..428]
  │   │       │   │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 419
@@ -504,8 +491,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   │   │   │   │           └─ LuauAccessPath_end_c1 423
  │   │       │   │   │       │   │   │   │   └─ LuauIfBlockCondition_end [423..428]
  │   │       │   │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 [423..424]
- │   │       │   │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 [423..424]
- │   │       │   │   │       │   │   │   │       │       └─ OptionalWhitespace [423..424]: " "
+ │   │       │   │   │       │   │   │   │       │   └─ OptionalWhitespace [423..424]: " "
  │   │       │   │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [424..428]
  │   │       │   │   │       │   │   │   │           └─ LuauThenKeyword [424..428]: "then"
  │   │       │   │   │       │   │   │   ├─ Newline [428..429]: "\n"
@@ -519,8 +505,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   │   │   ├─ LuauSparkleElementContinuation [440..454]
  │   │       │   │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_begin [440..448]
  │   │       │   │   │       │   │   │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [440..448]
- │   │       │   │   │       │   │   │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [440..448]
- │   │       │   │   │       │   │   │   │   │           └─ OptionalWhitespace [440..448]: "        "
+ │   │       │   │   │       │   │   │   │   │       └─ OptionalWhitespace [440..448]: "        "
  │   │       │   │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_content [448..454]
  │   │       │   │   │       │   │   │   │   │   └─ LuauSparkleElementParts [448..454]
  │   │       │   │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [448..454]
@@ -544,8 +529,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   │   │       │   ├─ LuauSparkleBlockElse_begin_c1 [459..463]
  │   │       │   │   │       │   │   │       │   │   └─ LuauElseKeyword [459..463]: "else"
  │   │       │   │   │       │   │   │       │   └─ LuauSparkleBlockElse_begin_c2 463
- │   │       │   │   │       │   │   │       │       └─ LuauSparkleBlockElse_begin_c2 463
- │   │       │   │   │       │   │   │       │           └─ OptionalWhitespace 463
+ │   │       │   │   │       │   │   │       │       └─ OptionalWhitespace 463
  │   │       │   │   │       │   │   │       ├─ LuauSparkleBlockElse_content [463..491]
  │   │       │   │   │       │   │   │       │   ├─ Newline [463..464]: "\n"
  │   │       │   │   │       │   │   │       │   ├─ Whitespace [464..470]: "      "
@@ -558,8 +542,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [478..486]
  │   │       │   │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [478..484]
  │   │       │   │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [478..484]
- │   │       │   │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [478..484]
- │   │       │   │   │       │   │   │       │   │   │           └─ OptionalWhitespace [478..484]: "      "
+ │   │       │   │   │       │   │   │       │   │   │       └─ OptionalWhitespace [478..484]: "      "
  │   │       │   │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [484..486]
  │   │       │   │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [484..486]
  │   │       │   │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [484..486]
@@ -579,8 +562,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [495..509]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [495..499]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [495..499]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [495..499]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [495..499]: "    "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [495..499]: "    "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [499..509]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [499..509]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [499..509]
@@ -621,8 +603,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [528..539]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [528..534]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [528..534]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [528..534]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [528..534]: "      "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [528..534]: "      "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [534..539]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [534..539]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [534..539]
@@ -691,8 +672,7 @@ sparkdown [0..840]
  │   │       │   │   │       │   ├─ LuauSparkleElementContinuation [583..591]
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_begin [583..589]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [583..589]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [583..589]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [583..589]: "      "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [583..589]: "      "
  │   │       │   │   │       │   │   ├─ LuauSparkleElementContinuation_content [589..591]
  │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [589..591]
  │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [589..591]
@@ -754,8 +734,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [633..664]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [633..637]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [633..637]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [633..637]
- │   │       │   │   │           └─ OptionalWhitespace [633..637]: "    "
+ │   │       │   │   │       └─ OptionalWhitespace [633..637]: "    "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [637..664]
  │   │       │   │   │   ├─ LuauSparkleElementParts [637..643]
  │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [637..643]
@@ -798,8 +777,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [678..697]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [678..680]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [678..680]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [678..680]
- │   │       │   │   │           └─ OptionalWhitespace [678..680]: "  "
+ │   │       │   │   │       └─ OptionalWhitespace [678..680]: "  "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [680..697]
  │   │       │   │   │   └─ LuauSparkleElementParts [680..697]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [680..697]
@@ -868,8 +846,7 @@ sparkdown [0..840]
  │   │   ├─ LuauComponent_begin_c2 [724..733]
  │   │   │   └─ LuauComponentKeyword [724..733]: "component"
  │   │   └─ LuauComponent_begin_c3 [733..734]
- │   │       └─ LuauComponent_begin_c3 [733..734]
- │   │           └─ OptionalWhitespace [733..734]: " "
+ │   │       └─ OptionalWhitespace [733..734]: " "
  │   ├─ LuauComponent_content [734..839]
  │   │   ├─ LuauComponentNameAndInheritance [734..746]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [734..738]
@@ -900,8 +877,7 @@ sparkdown [0..840]
  │   │       │   │   │   ├─ LuauSparkleBlockFor_begin_c1 [750..753]
  │   │       │   │   │   │   └─ LuauForKeyword [750..753]: "for"
  │   │       │   │   │   └─ LuauSparkleBlockFor_begin_c2 [753..754]
- │   │       │   │   │       └─ LuauSparkleBlockFor_begin_c2 [753..754]
- │   │       │   │   │           └─ OptionalWhitespace [753..754]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [753..754]: " "
  │   │       │   │   ├─ LuauSparkleBlockFor_content [754..809]
  │   │       │   │   │   ├─ LuauForCondition [754..767]
  │   │       │   │   │   │   ├─ LuauForCondition_begin 754
@@ -934,8 +910,7 @@ sparkdown [0..840]
  │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [768..770]
  │   │       │   │   │   │   │   └─ LuauDoKeyword [768..770]: "do"
  │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 770
- │   │       │   │   │   │       └─ LuauSparkleDoMark_c3 770
- │   │       │   │   │   │           └─ OptionalWhitespace 770
+ │   │       │   │   │   │       └─ OptionalWhitespace 770
  │   │       │   │   │   ├─ Newline [770..771]: "\n"
  │   │       │   │   │   ├─ Whitespace [771..775]: "    "
  │   │       │   │   │   ├─ LuauSparkleElement [775..779]
@@ -947,8 +922,7 @@ sparkdown [0..840]
  │   │       │   │   │   ├─ LuauSparkleElementContinuation [780..791]
  │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_begin [780..786]
  │   │       │   │   │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [780..786]
- │   │       │   │   │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [780..786]
- │   │       │   │   │   │   │           └─ OptionalWhitespace [780..786]: "      "
+ │   │       │   │   │   │   │       └─ OptionalWhitespace [780..786]: "      "
  │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_content [786..791]
  │   │       │   │   │   │   │   └─ LuauSparkleElementParts [786..791]
  │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [786..791]
@@ -962,8 +936,7 @@ sparkdown [0..840]
  │   │       │   │   │   ├─ LuauSparkleElementContinuation [792..806]
  │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_begin [792..798]
  │   │       │   │   │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [792..798]
- │   │       │   │   │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [792..798]
- │   │       │   │   │   │   │           └─ OptionalWhitespace [792..798]: "      "
+ │   │       │   │   │   │   │       └─ OptionalWhitespace [792..798]: "      "
  │   │       │   │   │   │   ├─ LuauSparkleElementContinuation_content [798..806]
  │   │       │   │   │   │   │   └─ LuauSparkleElementParts [798..806]
  │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [798..806]
@@ -1038,8 +1011,7 @@ sparkdown [0..840]
  │   │       │   ├─ LuauSparkleElementContinuation [830..837]
  │   │       │   │   ├─ LuauSparkleElementContinuation_begin [830..832]
  │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [830..832]
- │   │       │   │   │       └─ LuauSparkleElementContinuation_begin_c1 [830..832]
- │   │       │   │   │           └─ OptionalWhitespace [830..832]: "  "
+ │   │       │   │   │       └─ OptionalWhitespace [830..832]: "  "
  │   │       │   │   ├─ LuauSparkleElementContinuation_content [832..837]
  │   │       │   │   │   └─ LuauSparkleElementParts [832..837]
  │   │       │   │   │       └─ LuauSparkleElementParts_c1 [832..837]

@@ -404,21 +404,5 @@ export const propSpan = (prop: unknown): SparkRange | undefined =>
     ? (prop as { [PROP_SPAN]?: SparkRange })[PROP_SPAN]
     : undefined;
 
-export type LayoutDirectiveTargetType = "layout" | "screen";
-
-export const LAYOUT_DIRECTIVE_TARGET_TYPES: readonly LayoutDirectiveTargetType[] = ["layout", "screen"];
-
-export const layoutDirectiveTargetNames = (
-  program: SparkProgram | undefined,
-): Map<string, LayoutDirectiveTargetType> => {
-  const names = new Map<string, LayoutDirectiveTargetType>();
-  for (const type of LAYOUT_DIRECTIVE_TARGET_TYPES) {
-    const declared = type === "layout" ? program?.sparkle?.layouts : program?.sparkle?.screens;
-    for (const name of Object.keys(declared ?? {})) {
-      if (!name.startsWith("$") && !names.has(name)) {
-        names.set(name, type);
-      }
-    }
-  }
-  return names;
-};
+export const layoutDirectiveTargetNames = (program: SparkProgram | undefined): string[] =>
+  Object.keys(program?.sparkle?.layouts ?? {}).filter((name) => !name.startsWith("$"));

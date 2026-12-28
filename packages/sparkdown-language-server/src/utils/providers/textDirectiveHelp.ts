@@ -98,11 +98,11 @@ const BUILTIN_OWNER_KEYS: ReadonlySet<string> = new Set([
   "layout:chat",
   "layout:choices",
   "layout:textstream",
-  "screen:textbox",
+  "layout:textbox",
 ]);
 
 interface ElementOwner {
-  kind: "layout" | "screen" | "component";
+  kind: "layout" | "component";
   name: string;
 }
 
@@ -130,9 +130,8 @@ const declaredElementLayouts = (
   const map = new Map<string, ElementOwner[]>();
   const sparkle = program?.sparkle;
   if (sparkle) {
-    const groups: readonly (readonly ["layouts" | "screens" | "components", ElementOwner["kind"]])[] = [
+    const groups: readonly (readonly ["layouts" | "components", ElementOwner["kind"]])[] = [
       ["layouts", "layout"],
-      ["screens", "screen"],
       ["components", "component"],
     ];
     for (const [group, kind] of groups) {

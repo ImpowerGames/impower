@@ -32,7 +32,7 @@ function loadedOf(state: UIState = {}) {
     catalog: {
       ownPaths: now.own,
       transientTargets: new Set(["passing"]),
-      tree: layoutTreeOf(() => ({ layouts: LAYOUTS, screens: {} }) as never),
+      tree: layoutTreeOf(() => ({ layouts: LAYOUTS }) as never),
     } as never,
     layouts: { values: () => now.mounted.values() } as never,
     tree,
@@ -62,7 +62,7 @@ function loadedOf(state: UIState = {}) {
   return { content, store, now, overwritten, emptied, tree, root, add, at };
 }
 
-describe("whether a screen loses content its layout wrote", () => {
+describe("whether the screen loses content its layout wrote", () => {
   test("an overwritten element needs a rebuild unless the state writes over it again", () => {
     const { content, store, now, overwritten, root, add, at } = loadedOf();
     const title = at(add(root, "title"), "/0", "text");
