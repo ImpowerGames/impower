@@ -1,6 +1,6 @@
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { GAME_WIDE_STATES, type GameWideStateName, type SelectorPlace } from "../../syntax/styleConstants";
-import { selectorRefusalAt } from "../../syntax/styleSyntax";
+import { selectorKeyRefusals } from "../../syntax/styleSyntax";
 import type { LocalSyntaxRule } from "../contracts";
 import { statementReader } from "../viewReader";
 import diagnostics from "./showingPosition.diagnostics.ts";
@@ -21,11 +21,12 @@ function placeReport(state: GameWideStateName, place: SelectorPlace): Reported {
 
 export const SHOWING_POSITION: LocalSyntaxRule = {
   name: "showingPosition",
-  nodes: ["SelectorStateName"],
+  nodes: ["LuauDefineParenKeyText"],
   check(node) {
-    const state = node.text();
-    const refusal = isGameWide(state) ? selectorRefusalAt(node, statementReader(node)) : undefined;
-    if (!isGameWide(state) || refusal?.kind !== "game-wide") return [];
-    return [validationDiagnostic(placeReport(state, refusal.place), refusal.from, refusal.to)];
+    return selectorKeyRefusals(node, statementReader(node)).flatMap((refusal) =>
+      refusal.kind === "game-wide" && isGameWide(refusal.state)
+        ? [validationDiagnostic(placeReport(refusal.state, refusal.place), refusal.from, refusal.to)]
+        : [],
+    );
   },
 };

@@ -34,7 +34,6 @@ const EXPRESSION_CONTAINER_NODES: ReadonlySet<string> = new Set([
   "LuauDoubleQuotedStringInterpolation",
   "LuauElseExpression",
   "LuauElseifBlockCondition",
-  "LuauEventAttribute",
   "LuauForCondition",
   "LuauFunctionCallParameters",
   "LuauFunctionCallShorthand",
@@ -113,6 +112,7 @@ const NON_EXPRESSION_STOP_NODES: ReadonlySet<string> = new Set([
   "LuauString",
   "Run",
   "SelectorStateName",
+  "SelectorValueFunction",
   "SimpleSelectorFunction",
   "WriteTarget",
 ]);

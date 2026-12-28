@@ -28,7 +28,6 @@ type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
 
 const EVENT_ATTR_CONTENT = nodeNameSet([
-  "LuauEventAttribute_content",
   "LuauSparkleEventHandler",
   "LuauSparkleEventParenAttribute_content",
 ]);
@@ -99,7 +98,6 @@ export function pushStylePictureReferences(
 
 export function collectEventHandlerReference(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange | null | undefined {
   if (
-    nodeRef.name !== "LuauEventAttribute" &&
     nodeRef.name !== "LuauSparkleEventAttribute" &&
     nodeRef.name !== "LuauSparkleEventParenAttribute"
   ) {
