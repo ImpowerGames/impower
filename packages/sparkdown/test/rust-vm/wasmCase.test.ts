@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import { rustVmOver, type CreateRustVm, type RustVmModule } from "../../src/rust-vm/RustVm";
-import type { CreateVm, Host, RunResult, Vm } from "../../src/vm";
+import type { CreateVm, Host, RunResult, Standing, Vm } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
 import { CORPUS_HOST } from "../corpus/CasePlayer";
@@ -21,6 +21,10 @@ const CALLS_UNJOINED: CaseRef = {
   name: "in-a-block-body-where-the-line-break-stays-834a73d8",
 };
 
+const PLAYS_TO_A_PROGRESS_CALL = 128;
+
+const NOT_REENTRANT = "A host function called the story VM that is calling it, and a VM is not re-entrant.";
+
 interface WasmGlue extends RustVmModule {
   default(input: { module_or_path: WebAssembly.Module }): Promise<unknown>;
 }
@@ -28,7 +32,10 @@ interface WasmGlue extends RustVmModule {
 interface Played {
   run(): RunResult;
   start(): unknown;
+  standing(): Standing;
 }
+
+type PlayOn = (host: Host) => Played;
 
 const buildFolder = (ref: CaseRef): string => join(CORPUS_ROOT, "build", ref.area, ref.name);
 
@@ -56,12 +63,52 @@ const surfaceOf =
     return { ...created, vm: vm as Vm };
   };
 
+const onTypescript: PlayOn = (host) => {
+  const created = createVmUnderTest(packedProgram(PLAIN_LINE), host);
+  if (!created.ok) {
+    throw new Error(created.failure.message);
+  }
+  const { vm } = created;
+  return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing() };
+};
+
+const playUpToTheProgressCall = (played: Played): void => {
+  for (let plays = 1; plays < PLAYS_TO_A_PROGRESS_CALL; plays += 1) {
+    played.run();
+    played.run();
+    played.start();
+  }
+  played.run();
+};
+
+const thrownBy = (work: () => unknown): unknown => {
+  try {
+    work();
+  } catch (thrown) {
+    return thrown;
+  }
+  throw new Error("Nothing was thrown.");
+};
+
+const lineAfterAStart = (played: Played): RunResult["stop"] => {
+  played.start();
+  return played.run().stop;
+};
+
 describe.skipIf(!WASM_DIR)(
   WASM_DIR
     ? "the Rust VM through its development wasm build"
     : "the Rust VM through wasm SKIPPED: SPARK_VM_WASM_DIR names no wasm-bindgen output of spark-vm-wasm, which the Rust workflow builds",
   () => {
     let createRustVm: CreateRustVm;
+
+    const onRust: PlayOn = (host) => {
+      const created = createRustVm(packedProgram(PLAIN_LINE), host);
+      if (!created.ok) {
+        throw new Error(created.failure.message);
+      }
+      return created.vm;
+    };
 
     beforeAll(async () => {
       const folder = WASM_DIR!;
@@ -80,16 +127,9 @@ describe.skipIf(!WASM_DIR)(
     });
 
     test("returns from each run what the TypeScript VM returns, the fields no case records among them", () => {
-      const program = packedProgram(PLAIN_LINE);
-      const rust = createRustVm(program, CORPUS_HOST);
-      const typescript = createVmUnderTest(program, CORPUS_HOST);
-      if (!rust.ok || !typescript.ok) {
-        throw new Error("A VM made no story of the case's program.");
-      }
+      const runs = (played: Played): RunResult[] => [played.run(), played.run(), played.run()];
 
-      const runs = (vm: { run(): RunResult }): RunResult[] => [vm.run(), vm.run(), vm.run()];
-
-      expect(runs(rust.vm)).toEqual(runs(typescript.vm));
+      expect(runs(onRust(CORPUS_HOST))).toEqual(runs(onTypescript(CORPUS_HOST)));
     });
 
     test("answers bytes that are no packed program with a failure, and throws nothing", () => {
@@ -118,35 +158,55 @@ describe.skipIf(!WASM_DIR)(
     });
 
     test("tells its host of its progress once in every 1,024 instructions, where the TypeScript VM does", () => {
-      const heardOver = (playOn: (host: Host) => Played): (ProgramAddress | null)[] => {
+      const heardOn = (playOn: PlayOn): (ProgramAddress | null)[] => {
         const heard: (ProgramAddress | null)[] = [];
         const played = playOn({ ...CORPUS_HOST, progress: (at) => heard.push(at) });
-        for (let plays = 0; plays < 128; plays += 1) {
-          played.run();
-          expect(played.run().stop.kind).toBe("ended");
-          played.start();
-        }
+        playUpToTheProgressCall(played);
+        expect(played.run().stop.kind).toBe("ended");
         return heard;
       };
-      const program = packedProgram(PLAIN_LINE);
 
-      const overRust = heardOver((host) => {
-        const created = createRustVm(program, host);
-        if (!created.ok) {
-          throw new Error(created.failure.message);
-        }
-        return created.vm;
-      });
-      const overTypescript = heardOver((host) => {
-        const created = createVmUnderTest(program, host);
-        if (!created.ok) {
-          throw new Error(created.failure.message);
-        }
-        return { run: () => created.vm.run(), start: () => created.vm.start({ kind: "beginning" }) };
-      });
+      const onTheRustVm = heardOn(onRust);
 
-      expect(overRust).toEqual([2 * 2 ** 21]);
-      expect(overRust).toEqual(overTypescript);
+      expect(onTheRustVm).toEqual([2 * 2 ** 21]);
+      expect(onTheRustVm).toEqual(heardOn(onTypescript));
+    });
+
+    test("throws at a host function that calls the VM that is calling it, as the TypeScript VM does, and plays on", () => {
+      const calledBackOn = (playOn: PlayOn) => {
+        const calls: Played[] = [];
+        const played = playOn({ ...CORPUS_HOST, progress: () => calls[0]?.standing() });
+        calls.push(played);
+        playUpToTheProgressCall(played);
+        const thrown = thrownBy(() => played.run());
+        const answersAfterwards = typeof played.standing().status === "string";
+        return { thrown: thrown instanceof Error ? thrown.message : thrown, answersAfterwards, line: lineAfterAStart(played) };
+      };
+
+      const expected = { thrown: NOT_REENTRANT, answersAfterwards: true, line: onRust(CORPUS_HOST).run().stop };
+
+      expect(calledBackOn(onRust)).toEqual(expected);
+      expect(calledBackOn(onTypescript)).toEqual(expected);
+    });
+
+    test("throws what a host function threw, from the call it was thrown in, and plays on", () => {
+      const interruptedOn = (playOn: PlayOn) => {
+        const stop = new Error("The host stops the story here.");
+        const played = playOn({
+          ...CORPUS_HOST,
+          progress: () => {
+            throw stop;
+          },
+        });
+        playUpToTheProgressCall(played);
+        const thrown = thrownBy(() => played.run());
+        return { threwTheHostsOwn: thrown === stop, line: lineAfterAStart(played) };
+      };
+
+      const expected = { threwTheHostsOwn: true, line: onRust(CORPUS_HOST).run().stop };
+
+      expect(interruptedOn(onRust)).toEqual(expected);
+      expect(interruptedOn(onTypescript)).toEqual(expected);
     });
   },
 );

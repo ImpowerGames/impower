@@ -42,7 +42,7 @@ enum Unmade {
 ///
 /// # Safety
 ///
-/// `program` points to `program_len` bytes that may be read, or is null with `program_len` 0. `host` is null or points to a host that may be read. `out_vm` and `out_declared` are each null or point to a place for their value that may be written, which need not hold a value yet. `error` is null or points to a buffer whose `data` and `capacity` are set, whose `len` may be written, and whose `data` is null or has room for `capacity` bytes. Each function of `*host` may be called with its `user_data` until the VM is freed.
+/// `program` points to `program_len` bytes that may be read, or is null with `program_len` 0. `host` is null or points to a host that may be read. `out_vm` and `out_declared` are each null or point to a place for their value that may be written, which need not hold a value yet. `error` is null or points to a buffer whose `data` and `capacity` are set, whose `len` may be written, and whose `data` is null or has room for `capacity` bytes. Each function of `*host` may be called with its `user_data` until the VM is freed, and returns without unwinding.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn spark_vm_new(
     program: *const u8,

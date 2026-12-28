@@ -121,6 +121,11 @@ impl<H: Host> Vm<H> {
         story.place_at_beginning();
         Ok((Self { host, story }, Declared::default()))
     }
+
+    /// The host the VM reaches its environment through, for a caller that keeps something of its own in it.
+    pub const fn host_mut(&mut self) -> &mut H {
+        &mut self.host
+    }
 }
 
 impl Story {

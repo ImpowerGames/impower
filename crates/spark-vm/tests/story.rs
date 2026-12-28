@@ -5,7 +5,6 @@ extern crate alloc;
 #[cfg(test)]
 mod story {
     use alloc::sync::Arc;
-    use std::sync::mpsc::{Sender, channel};
 
     use spark_corpus::CorpusHost;
     use spark_program::{Address, ChunkId, Program};
@@ -14,8 +13,11 @@ mod story {
     /// The two words of the instruction that makes the display table of the story's line, of two pairs.
     const MAKE_TABLE: [u8; 8] = [10, 0, 0, 0, 2, 0, 0, 0];
 
-    /// A host that sends on every address it is told the VM is at.
-    struct Listening(Sender<Option<Address>>);
+    /// A host that keeps every address it is told the VM is at.
+    #[derive(Default)]
+    struct Listening {
+        heard: Vec<Option<Address>>,
+    }
 
     impl Host for Listening {
         fn log(&mut self, _level: LogLevel, _text: &str) {}
@@ -33,7 +35,7 @@ mod story {
         }
 
         fn progress(&mut self, at: Option<Address>) {
-            self.0.send(at).unwrap();
+            self.heard.push(at);
         }
     }
 
@@ -140,9 +142,8 @@ mod story {
     }
 
     #[test]
-    fn the_host_hears_progress_once_in_every_1024_instructions() {
-        let (heard, hears) = channel();
-        let mut vm = vm_of(&plain_line(), Listening(heard));
+    fn the_host_hears_progress_once_in_every_1024_instructions_and_its_caller_reaches_it() {
+        let mut vm = vm_of(&plain_line(), Listening::default());
 
         for _ in 0..256 {
             vm.run();
@@ -150,7 +151,7 @@ mod story {
             vm.start();
         }
 
-        assert_eq!(hears.try_iter().collect::<Vec<_>>(), [at(2, 0), at(2, 0)]);
+        assert_eq!(vm.host_mut().heard, [at(2, 0), at(2, 0)]);
     }
 
     #[test]

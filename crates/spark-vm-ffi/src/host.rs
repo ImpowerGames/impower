@@ -12,7 +12,7 @@ pub const SPARK_LOG_INFO: u32 = 0;
 
 /// The functions a VM asks of, and tells, its environment, and the pointer it passes each of them.
 ///
-/// Every function is called with `user_data` as its first argument, on the thread that called the VM, and only while a call of that VM is running. A function returns its answer and calls nothing on the VM that is calling it: such a call answers `SPARK_STATUS_BUSY`.
+/// Every function is called with `user_data` as its first argument, on the thread that called the VM, and only while a call of that VM is running. A function returns its answer and calls nothing on the VM that is calling it: such a call answers `SPARK_STATUS_BUSY`. A function returns by returning, and never by unwinding or jumping out of the VM's call, as a C++ exception or `longjmp` would.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct SparkHost {
@@ -48,7 +48,7 @@ impl Callbacks {
     ///
     /// # Safety
     ///
-    /// Each function of `host` may be called with `host.user_data` for as long as the callbacks are kept.
+    /// Each function of `host` may be called with `host.user_data` for as long as the callbacks are kept, and returns without unwinding.
     pub(crate) unsafe fn of(host: &SparkHost) -> Option<Self> {
         Some(Self {
             user_data: host.user_data,
