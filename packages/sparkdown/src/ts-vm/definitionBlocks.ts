@@ -7,7 +7,10 @@ import {
   definitionNameField,
   definitionOf,
   INDEX_MARKER,
+  inheritedEntries,
   inheritedEntry,
+  isDeclaredUnder,
+  isMemberNamed,
   isSameValue,
   metaEntry,
   metaText,
@@ -142,8 +145,10 @@ export const fieldOf = (table: ObjectValue, field: string, read = unread, depth 
   return undefined;
 };
 
+export const isWrittenBlock = (table: ObjectValue): boolean => blockPlace(table) !== null || changedDefinitionOf(table) !== null;
+
 export const heldIn = (table: ObjectValue, field: string): AbstractValue | undefined =>
-  blockPlace(table) === null ? table.value!.get(field) : fieldOf(table, field);
+  isWrittenBlock(table) ? fieldOf(table, field) : table.value!.get(field);
 
 export const definitionNamedBy = (table: ObjectValue, read = unread): ObjectValue | null => {
   let level: ObjectValue | null = table;
@@ -202,6 +207,34 @@ const isWrittenIn = (level: ObjectValue, key: string, changes: ObjectValue | nul
   const listed = changedDefinitionOf(level)?.changes ?? changes;
   if (listed) return listed.value!.has(key);
   return blockPlace(level) !== null && !storeCopies.get(level)?.includes(key);
+};
+
+const inheritedLevels = (block: ObjectValue): ObjectValue[] => {
+  const levels: ObjectValue[] = [];
+  let level = inheritedFrom(block);
+  for (let depth = 0; level && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    levels.unshift(level);
+    level = inheritedFrom(level);
+  }
+  return levels;
+};
+
+export interface ShownField {
+  readonly field: AbstractValue;
+  readonly isOwn: boolean;
+}
+
+export const shownFields = (table: ObjectValue): ReadonlyMap<string, ShownField> => {
+  const isBlockTable = isWrittenBlock(table);
+  const fields = new Map<string, ShownField>();
+  for (const level of isBlockTable ? inheritedLevels(table) : []) {
+    for (const [key, field] of inheritedEntries(level)) {
+      const isMember = isMemberNamed(level, field, key) || isDeclaredUnder(level, field, key);
+      if (!isMember && !key.startsWith("__")) fields.set(key, { field, isOwn: false });
+    }
+  }
+  for (const [key, field] of table.value!) fields.set(key, { field, isOwn: !isBlockTable || isWrittenIn(table, key, null) });
+  return fields;
 };
 
 const reaches = (table: ObjectValue, source: ObjectValue): boolean => {

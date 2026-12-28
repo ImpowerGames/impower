@@ -12,8 +12,9 @@ import { PartsValue } from "./PartsValue";
 import { joinedStoryTextList } from "./storyTextValues";
 import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
-import { NamedDefinitions, type HeldChange } from "./NamedDefinitions";
+import { NamedDefinitions, type FieldPlace, type HeldChange } from "./NamedDefinitions";
 import {
+  type BlockPlace,
   blockFields,
   blockIn,
   blockPlace,
@@ -105,6 +106,11 @@ export function readFields(story: any, table: ObjectValue): ReadonlyMap<string, 
   readTable(story, table);
   return blockFields(table, (level) => readMetatable(story, level));
 }
+
+const readInheritedFields = (story: any, table: ObjectValue): ReadonlyMap<string, AbstractValue> =>
+  blockFields(table, (level) => {
+    if (level !== table) readMetatable(story, level);
+  });
 
 export function readMetatable(story: any, v: unknown): void {
   if (
@@ -2115,11 +2121,40 @@ function emptied(table: ObjectValue, from: Inheritance): ObjectValue {
   return table;
 }
 
-function earlierTableAt(holder: ObjectValue, key: string, { definitions, earlier }: Inheritance): ObjectValue | null {
-  if (!definitions.declaring) return null;
-  const table = earlier.get(holder)?.get(key) ?? holder.value!.get(key);
-  return isPlacedAt(table, holder, key) || definitions.changeAt(holder, key, table) ? (table as ObjectValue) : null;
+function isMadeAt(table: ObjectValue, holder: ObjectValue, key: string, definitions: NamedDefinitions): boolean {
+  const made = definitions.placeMade(table);
+  if (!made || made.path.at(-1) !== key) return false;
+  let level: ObjectValue | undefined = holder;
+  for (const field of made.path.slice(0, -1).reverse()) {
+    const place: BlockPlace | null | undefined = level && blockPlace(level);
+    level = place?.field === field ? place.holder : undefined;
+  }
+  return level === made.root;
 }
+
+const earlierField = (holder: ObjectValue, key: string, { earlier }: Inheritance): AbstractValue | undefined =>
+  (earlier.get(holder) ?? holder.value!).get(key);
+
+function earlierTableAt(holder: ObjectValue, key: string, from: Inheritance): ObjectValue | null {
+  const { definitions } = from;
+  if (!definitions.declaring) return null;
+  const table = earlierField(holder, key, from);
+  if (!(table instanceof ObjectValue)) return null;
+  const isOfPlace = isPlacedAt(table, holder, key) || definitions.changeAt(holder, key, table) || isMadeAt(table, holder, key, definitions);
+  return isOfPlace ? table : null;
+}
+
+function earlierTableIn({ root, path }: FieldPlace, from: Inheritance): ObjectValue | null {
+  let holder = root;
+  for (const key of path.slice(0, -1)) {
+    const table = earlierField(holder, key, from);
+    if (!(table instanceof ObjectValue)) return null;
+    holder = table;
+  }
+  return earlierTableAt(holder, path.at(-1)!, from);
+}
+
+const tableFor = (earlier: ObjectValue | null, from: Inheritance): ObjectValue => (earlier ? emptied(earlier, from) : new ObjectValue(new Map()));
 
 function madeOver(stated: ObjectValue, held: ObjectValue, record: ObjectValue, { made }: Inheritance): ObjectValue {
   const records = made.get(stated) ?? new Map<ObjectValue, ObjectValue>();
@@ -2210,8 +2245,9 @@ function heldChanges(
   return inPlace(fields);
 }
 
-function inheritChanges(changes: ObjectValue, own: ObjectValue, from: Inheritance): ObjectValue {
+function inheritChanges(changes: ObjectValue, own: ObjectValue, from: Inheritance, { root, path }: FieldPlace): ObjectValue {
   for (const [key, value] of own.value!) {
+    const place = { root, path: [...path, key] };
     const held = changes.value!.get(key);
     const definition = held instanceof ObjectValue ? definitionNamedBy(held) : null;
     const isFilled = isRecordTable(value) && isWrittenInPlace(value) && isMergeable(held) && (definition || !held.metatable);
@@ -2219,9 +2255,12 @@ function inheritChanges(changes: ObjectValue, own: ObjectValue, from: Inheritanc
       changes.value!.set(key, value);
     } else if (definition) {
       const inherited = held === definition ? inPlace(new Map()) : changesHeldIn(held, definition, from.definitions);
-      changes.value!.set(key, changedDefinition(definition, inheritChanges(inherited, value, from), from));
+      const record = tableFor(earlierTableIn(place, from), from);
+      from.definitions.noteMade(record, place);
+      const stated = inheritChanges(inherited, value, from, { root: record, path: [] });
+      changes.value!.set(key, changedDefinition(definition, stated, from, { stated, held: definition, record }));
     } else {
-      inheritChanges(held, value, from);
+      inheritChanges(held, value, from, place);
     }
   }
   return changes;
@@ -2243,13 +2282,14 @@ function inheritedBlock(
   if (definition && isStored) {
     const own = isPlacedAt(stated, holder, key) ? (statedIn(holder, key, stated, definitions) as ObjectValue) : copyInPlace(stated);
     const inherited = () => heldChanges(held, definition, changedDefinitionOf(held)?.changes ?? null);
-    const changes = held === definition ? own : () => inheritChanges(inherited(), own, from);
-    const record = changedDefinition(definition, changes, from, { stated, held, earlier });
+    const record = tableFor(earlier, from);
+    const changes = held === definition ? own : (within: Inheritance) => inheritChanges(inherited(), own, within, { root: record, path: [] });
+    changedDefinition(definition, changes, from, { stated, held, record });
     definitions.noteChange(record, { stated: own, held, holder, field: key });
     return record;
   }
   const isPlaced: boolean = isPlacedAt(stated, holder, key);
-  const block = isPlaced ? stated : blockIn(holder, key, stated.value!, earlier ? emptied(earlier, from) : undefined);
+  const block = isPlaced ? stated : blockIn(holder, key, stated.value!, tableFor(earlier, from));
   if (held) madeOver(stated, held, block, from);
   if (definition) {
     inheritHeld(block, from);
@@ -2280,7 +2320,7 @@ function inheritBlocks(
     if (!isRecordTable(stated)) continue;
     const field = above && fieldOf(above, key);
     const held = isMergeable(field) && field !== stated ? field : null;
-    if (change && change.held === held && isDefinition(held)) continue;
+    if (change && change.held === held && isDefinition(held) && isStored(key)) continue;
     const isOwn = isWrittenInPlace(stated) || isPlacedAt(stated, holder, key);
     const isMerged = mergesGiven && held !== null && writtenFields(above!).has(key);
     const own = isOwn ? stated : isMerged ? unlinked(stated) : null;
@@ -2565,16 +2605,16 @@ const isChangedDefinition = (value: AbstractValue | undefined): boolean =>
 
 function changedDefinition(
   definition: ObjectValue,
-  source: ObjectValue | (() => ObjectValue),
+  source: ObjectValue | ((within: Inheritance) => ObjectValue),
   from: Inheritance,
-  over?: Pick<HeldChange, "stated" | "held"> & { readonly earlier: ObjectValue | null },
+  over?: Pick<HeldChange, "stated" | "held"> & { readonly record: ObjectValue },
 ): ObjectValue {
   const { definitions, mergesGiven } = from;
-  const { stated, held, earlier } = over ?? { stated: source as ObjectValue, held: definition, earlier: null };
-  const record = madeOver(stated, held, earlier ? emptied(earlier, from) : new ObjectValue(new Map()), from);
+  const { stated, held, record } = over ?? { stated: source as ObjectValue, held: definition, record: new ObjectValue(new Map()) };
+  madeOver(stated, held, record, from);
   const change = (within: Inheritance): void => {
     for (const level of [held, ...defineChain(definition)]) definitions.follow(level, record, update);
-    const fields = typeof source === "function" ? source() : source;
+    const fields = typeof source === "function" ? source(within) : source;
     const isNamed = isDefinition(definition);
     const { value, metatable } = isNamed
       ? { value: fields.value, metatable: changedDefinitionMeta(definition, copyRecords(fields) as ObjectValue) }
@@ -4192,7 +4232,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       return undefined;
     }
     const map = t.value!;
-    const held = blockFields(t);
+    const held = readInheritedFields(story, t);
     const len = tableLength(story, t);
     let pos: number;
     let value: any;
@@ -4289,7 +4329,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       return undefined;
     }
     const map = t.value!;
-    const held = blockFields(t);
+    const held = readInheritedFields(story, t);
     const len = findTableBorder(held);
     if (len < 2) return undefined;
     const arr: AbstractValue[] = [];

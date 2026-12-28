@@ -241,6 +241,71 @@ describe("display", () => {
   });
 });
 
+test.for<[string, string]>([
+  ["a held definition", ""],
+  ["a stored held definition", "store "],
+])("a block over %s gives a host the fields that it does not write", ([, store]) => {
+  const { vm } = vmOf(
+    script(
+      "define stone.ruby { cut = 1 }",
+      "define weapon { gem = stone.ruby, bag { size = 3 } }",
+      "define weapon.axe { power = 4 }",
+      `define soldier { ${store}held = weapon.axe }`,
+      "define soldier.kim { held { power = 9 } }",
+      "scene start",
+      "  One.",
+      "  {soldier.kim.held.bag.size}",
+      "end",
+    ),
+  );
+  vm.run();
+  expect(vm.defineOf(["soldier", "kim", "held", "gem"])).toEqual({ ok: true, type: "stone", name: "ruby" });
+  expect(vm.setHostField(["soldier", "kim", "held", "bag", "size"], 8)).toEqual({ ok: true });
+  expect(runToStop(vm).texts).toEqual(["8"]);
+});
+
+test.for<[string, string]>([
+  ["table.insert", "table.insert(list, 9)"],
+  ["table.insert at a position", "table.insert(list, 1, 9)"],
+  ["table.sort", "table.sort(list)"],
+])("%s reports a read of the blocks that a block inherits from, and not of the table that it writes", ([, call]) => {
+  const { vm } = vmOf(
+    script(
+      "define item { stats = { 8, 7, strength = 3 } }",
+      "define item.big { stats = { luck = 5 } }",
+      "define item.axe as big { stats = { strength = 4 } }",
+      "store plain = { 8, 7 }",
+      "function tables()",
+      "  return item.stats, item.big.stats, item.axe.stats, plain",
+      "end",
+      "function changeBlock()",
+      "  local list = item.axe.stats",
+      `  ${call}`,
+      "end",
+      "function changePlain()",
+      "  local list = plain",
+      `  ${call}`,
+      "end",
+      "scene start",
+      "  One.",
+      "end",
+    ),
+  );
+  vm.trackChanges("on");
+  vm.run();
+  const listed = vm.callTracked("tables", []);
+  if (!listed.ok) throw new Error("The function gave no tables.");
+  const ids = listed.values.map((value) => (value.kind === "table" ? value.table : -1));
+  const readBy = (name: string) => {
+    const result = vm.callTracked(name, []);
+    if (!result.ok) throw new Error("The call failed.");
+    return ids.map((id) => result.reads.tables.includes(id));
+  };
+  expect(ids).not.toContain(-1);
+  expect(readBy("changeBlock")).toEqual([true, true, false, false]);
+  expect(readBy("changePlain")).toEqual([false, false, false, false]);
+});
+
 test("a held definition's block that two definitions share loads as one table, and into a script that no longer writes it", () => {
   const source = (max: string) =>
     script(
@@ -267,5 +332,5 @@ test("a held definition's block that two definitions share loads as one table, a
   for (const story of [vm, other]) expect(runToStop(story).texts).toEqual(["true axe 7 9 5"]);
   const { vm: edited } = vmOf(source("rank = 2"));
   expect(edited.loadSave(saved)).toMatchObject({ ok: true });
-  expect(runToStop(edited).texts).toHaveLength(1);
+  expect(runToStop(edited).texts).toEqual(["true axe 7 9 5"]);
 });

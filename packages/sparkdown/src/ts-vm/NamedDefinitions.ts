@@ -18,12 +18,18 @@ export interface HeldChange {
   readonly field: string;
 }
 
+export interface FieldPlace {
+  readonly root: ObjectValue;
+  readonly path: readonly string[];
+}
+
 export class NamedDefinitions {
   protected _awaited: Map<string, ObjectValue> | null = null;
   protected _followers = new Map<ObjectValue, Set<ObjectValue>>();
   protected _updates = new Map<ObjectValue, () => void>();
   protected _written = new Set<ObjectValue>();
   protected _changes = new Map<unknown, HeldChange>();
+  protected _made = new Map<ObjectValue, FieldPlace>();
 
   get declaring(): boolean {
     return this._awaited !== null;
@@ -38,9 +44,18 @@ export class NamedDefinitions {
     if (this.declaring) this._changes.set(record, change);
   }
 
+  noteMade(record: ObjectValue, place: FieldPlace): void {
+    if (this.declaring) this._made.set(record, place);
+  }
+
+  placeMade(record: ObjectValue): FieldPlace | undefined {
+    return this._made.get(record);
+  }
+
   release(record: ObjectValue): void {
     this._updates.delete(record);
     this._changes.delete(record);
+    this._made.delete(record);
   }
 
   begin(): void {
@@ -49,6 +64,7 @@ export class NamedDefinitions {
     this._updates.clear();
     this._written.clear();
     this._changes.clear();
+    this._made.clear();
   }
 
   follow(definition: ObjectValue, follower: ObjectValue, update: () => void): void {
@@ -103,5 +119,6 @@ export class NamedDefinitions {
     this._followers.clear();
     this._updates.clear();
     this._changes.clear();
+    this._made.clear();
   }
 }

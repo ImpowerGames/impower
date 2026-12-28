@@ -332,9 +332,80 @@ describe("a block for a held definition that another definition is given", () =>
     expect(play(order.map((at) => definitions[at]!), body, context)).toEqual(["true 7 3 true 9 6", "50 3 60 6"]);
   });
 
+  const STONES = "define stone { }\ndefine stone.ruby { cut = 1, hue = 3 }\ndefine stone.sapphire { cut = 2, hue = 4 }";
+  const GEMS = "define weapon { power = 1, store gem = stone.ruby }\ndefine weapon.axe { power = 4 }";
+  const HOLDS = "define soldier { store held = weapon.axe }";
+  const CAPTAIN = "define soldier.captain { held { gem = stone.sapphire } }";
+  const MAX = "define soldier.max as captain { held { gem { cut = 7 } } }";
+  const KIM = "define knight { }\ndefine knight.kim { gem = soldier.max.held.gem, held = soldier.max.held }";
+
+  test.for<[string, string[]]>([
+    ["the parent gives before", [STONES, GEMS, HOLDS, CAPTAIN, MAX, KIM]],
+    ["the parent gives after", [STONES, GEMS, HOLDS, MAX, KIM, CAPTAIN]],
+    ["the parent gives, with the kinds last", [HOLDS, CAPTAIN, MAX, KIM, GEMS, STONES]],
+    ["an override gives the kind, with the kinds last", [HOLDS, "override soldier { held { gem = stone.sapphire } }", "define soldier.captain { }", MAX, KIM, GEMS, STONES]],
+    ["a parent gives that a replace leaves without a store", [HOLDS.replace("store ", ""), "define soldier.captain { store held { gem = stone.ruby } }", MAX, KIM, GEMS, STONES, "replace soldier.captain { held { gem = stone.sapphire } }"]],
+  ])("is one table with a block for the other definition that %s", ([, definitions], context) => {
+    const body = [
+      "{knight.kim.gem == soldier.max.held.gem} {knight.kim.held == soldier.max.held} {knight.kim.gem['$name']} {knight.kim.gem.cut} {knight.kim.gem.hue}",
+      "& knight.kim.gem.hue = 50",
+      "& soldier.max.held.gem.cut = 60",
+      "{soldier.max.held.gem.hue} {knight.kim.gem.cut} {stone.sapphire.hue}",
+    ];
+    expect(play(definitions, body, context)).toEqual(["true true sapphire 7 4", "50 60 4"]);
+  });
+
   test("keeps its name and is not filled in a property whose kind writes a block", (context) => {
     const definitions = [WEAPONS, "define soldier { store held = weapon.axe }", "define soldier.max { held { power = 7 } }", ITEM, axe("stats = soldier.max.held")];
     expect(play(definitions, ["{item.axe.stats == soldier.max.held} {item.axe.stats['$name']} {item.axe.stats.power} {item.axe.stats.luck}"], context)).toEqual(["true axe 7 nil"]);
+  });
+});
+
+describe("a block for a held definition whose parent is replaced", () => {
+  test.for<[string, string, string, string]>([
+    ["follows the parent when the replace takes store away", "store held = weapon.axe", "held = weapon.axe", "bow 7 7"],
+    ["keeps its definition when the replace adds store", "held = weapon.axe", "store held = weapon.axe", "axe 7 5"],
+  ])("%s", ([, before, after, shown], context) => {
+    const definitions = [WEAPONS, "define soldier { }", `define soldier.parent { ${before} }`, "define soldier.max as parent { held { power = 7 } }", `replace soldier.parent { ${after} }`];
+    expect(play(definitions, ["& soldier.parent.held = weapon.bow", "{soldier.max.held['$name']} {soldier.max.held.power} {soldier.max.held.speed}"], context)).toEqual([shown]);
+  });
+});
+
+describe("a list of blocks", () => {
+  test.for<[string, string[]]>([
+    ["a held definition", ["define soldier { held = weapon.axe }", "define soldier.kim { held { power = 7 } }", "define soldier.max { held { power = 3 } }"]],
+    ["a stored held definition", ["define soldier { store held = weapon.axe }", "define soldier.kim { held { power = 7 } }", "define soldier.max { held { power = 3 } }"]],
+    ["a held definition that overrides write", ["define soldier { held = weapon.bow }", "define soldier.kim { held = weapon.axe }", "define soldier.max { held = weapon.bow }", "override soldier.kim { held { power = 7 } }", "override soldier.max { held { power = 3 } }"]],
+  ])("over %s is sorted by a field that they do not write", ([, definitions], context) => {
+    const body = ["& weapon.axe.speed = 6", "& local sorted = ({ soldier.kim.held, soldier.max.held }):sortby('speed')", "{sorted[1].speed <= sorted[2].speed} {sorted[1].power + sorted[2].power}"];
+    expect(play([WEAPONS, ...definitions], body, context)).toEqual(["true 10"]);
+  });
+
+  test("is joined with every field of each block, as plain tables are", (context) => {
+    const definitions = [
+      "define item { stats { strength = 3, luck = 5, deep { a = 1, b = 2 } } }",
+      "define item.big { stats { deep { a = 10 } } }",
+      "define item.axe as big { stats { strength = 4 } }",
+      "store plain = { strength = 4, luck = 5, deep = { a = 10, b = 2 } }",
+      WEAPONS,
+      "define soldier { store held = weapon.axe }",
+      "define soldier.kim { held { power = 9 } }",
+    ];
+    const body = ["{({ item.axe.stats }):concat(',') == ({ plain }):concat(',')} {({ item.axe.stats, 7 }):concat(' and ')}", "{({ soldier.kim.held }):concat(',')}", "{({ weapon.bow }):concat(',')}"];
+    expect(play(definitions, body, context)).toEqual(["true {strength = 4, luck = 5, deep = {a = 10, b = 2}} and 7", "{power = 9, speed = 5, edge = {width = 2, length = 8}}", "{power = 29, speed = 7}"]);
+  });
+
+  test.for<[string, string[], string]>([
+    ["a held definition that names its holder", ["define weapon { power = 1 }", "define weapon.axe { owner = soldier.kim }", "define soldier { held = weapon.axe }", "define soldier.kim { held { power = 9 } }"], "{power = 9, owner = {held = {...}}}"],
+    ["a stored held definition that names its holder", ["define weapon { power = 1 }", "define weapon.axe { owner = soldier.kim }", "define soldier { store held = weapon.axe }", "define soldier.kim { held { power = 9 } }"], "{power = 9, owner = {held = {...}}}"],
+  ])("over %s is joined without an end", ([, definitions, shown], context) => {
+    expect(play(definitions, ["{({ soldier.kim.held }):concat(',')}"], context)).toEqual([shown]);
+  });
+
+  test("that reach themselves through the kind is joined", (context) => {
+    const definitions = ["define item { stats { luck = 5, me = 0 } }", "define item.axe { stats { strength = 4 } }"];
+    const body = ["& item.stats.me = item.stats", "{({ item.axe.stats }):concat(',')}", "& item.stats.me = item.axe.stats", "{({ item.axe.stats }):concat(',')}"];
+    expect(play(definitions, body, context)).toEqual(["{luck = 5, me = {luck = 5, me = {...}}, strength = 4}", "{luck = 5, me = {...}, strength = 4}"]);
   });
 });
 

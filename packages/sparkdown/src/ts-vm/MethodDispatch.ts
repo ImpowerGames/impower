@@ -13,6 +13,7 @@ import { Void } from "./Void";
 import { StoryException } from "./StoryException";
 import { oneValue, spreadCallArgs } from "./CallArgs";
 import { blockFields, heldIn } from "./definitionBlocks";
+import { shownText } from "./shownText";
 import { coerceNumber, luauNumberToString, luauTypeOf } from "./StdLib";
 import { PartsValue } from "./PartsValue";
 import { joinedStoryTextList } from "./storyTextValues";
@@ -442,7 +443,7 @@ function methodConcat(params: InkObject[]): InkObject {
     return joined;
   }
   return new StringValue(
-    slice.map((v) => (v == null ? "" : v.toString())).join(sep),
+    slice.map((v) => (v == null ? "" : shownText(v))).join(sep),
   );
 }
 
