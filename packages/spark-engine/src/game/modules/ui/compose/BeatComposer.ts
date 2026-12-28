@@ -188,7 +188,7 @@ export class BeatComposer {
     }
   }
 
-  enterGroup(work: () => IMessage[], number = this.startBeat()): void {
+  enterGroup(work: () => IMessage[], time: number, number = this.startBeat()): void {
     this.flush();
     const sent: IMessage[] = (this._alone = []);
     try {
@@ -202,7 +202,7 @@ export class BeatComposer {
     sent.push(...this.takeBatch());
     if (sent.length > 0) {
       this._uiOps += 1;
-      this.sendBatch({ messages: sent, time: this._port.context()!.system.now() }, number);
+      this.sendBatch({ messages: sent, time }, number);
     }
   }
 

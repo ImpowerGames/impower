@@ -59,7 +59,7 @@ interface SwapGroup {
 
 export interface SwapComposer {
   readonly composing: boolean;
-  enterGroup(work: () => IMessage[], number?: number): void;
+  enterGroup(work: () => IMessage[], time: number, number?: number): void;
   settleGroup(work: () => IMessage[]): void;
   holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[];
   noteEntry(write: IMessage, elements: readonly Element[]): void;
@@ -72,7 +72,7 @@ export interface SwapGroupsPort {
   text(value: unknown): string;
   styles(): Record<string, unknown> | undefined;
   settledStoryLag(): number;
-  now(): number;
+  shownNow(): number;
   attached(element: Element): boolean;
   find(id: string): Element | undefined;
   losesContent(element: Element): boolean;
@@ -389,7 +389,7 @@ export class SwapGroups {
         turn.gone = true;
         this.mark(turn.element, "gone");
         return [];
-      }, group.number);
+      }, this._port.shownNow(), group.number);
     } else {
       this.enter(group);
     }
@@ -424,7 +424,7 @@ export class SwapGroups {
       }
       const messages = group.kept.map((kept) => this.enteredMessage(kept));
       return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true))];
-    }, group.number);
+    }, this._port.shownNow(), group.number);
     unsent.filter((element) => this._port.attached(element)).forEach((element) => this.mark(element, null));
     this._entered += 1;
     this.noteIdle();
@@ -496,7 +496,7 @@ export class SwapGroups {
     if (!isWrite(message) || message.params.time === undefined) {
       return message;
     }
-    const time = Math.max(message.params.time + this._port.settledStoryLag() - lag, this._port.now());
+    const time = Math.max(message.params.time + this._port.settledStoryLag() - lag, this._port.shownNow());
     return { ...message, params: { ...message.params, time } } as IMessage;
   }
 

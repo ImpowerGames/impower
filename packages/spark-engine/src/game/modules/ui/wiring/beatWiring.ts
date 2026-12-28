@@ -155,7 +155,7 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     text: (value) => ui.props.textOf(value),
     styles: () => context()?.style as Record<string, unknown> | undefined,
     settledStoryLag: () => game().settledStoryLag(),
-    now: () => context()!.system.now(),
+    shownNow: () => context()!.system.now() - game().module.audio.outputLatency * 1000,
     attached: (element) => ui.elementTree.attached(element),
     find: (id) => ui.elementTree.findElementById(id),
     losesContent: (element) => ui.timeline.losesContent(element),

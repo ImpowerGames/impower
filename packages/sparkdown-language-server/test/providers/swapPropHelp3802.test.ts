@@ -53,7 +53,7 @@ describe("`#swap` in the editor (#3802)", () => {
 
   test("a value typed in part is replaced whole", () => {
     const source = inLayout("page #swap=wa|x { slot }");
-    const [item] = completeAt(source);
+    const [item] = completeAt(source, undefined);
     expect(accept(source, item!).text).toBe(inLayout("page #swap=wait { slot }"));
   });
 
