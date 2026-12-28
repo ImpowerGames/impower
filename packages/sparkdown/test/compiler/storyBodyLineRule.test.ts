@@ -307,7 +307,7 @@ describe("a story `if` header ends at its line", () => {
 describe("a story loop header ends at its line", () => {
   test.for<[string, string, string]>([
     ["a `for` with its body on later lines", "store x = 0\nscene start\n  for i = 1, 3 do\n    x = i\n  end\n  Value {x}.\nend\n", "Value 3.\n"],
-    ["a one-line `for`", "store x = 0\nscene start\n  for i = 1, 3 do\n    x = i\n  end\n  Value {x}.\nend\n", "Value 3.\n"],
+    ["a one-line `for` after `&`", "store x = 0\nscene start\n  & for i = 1, 3 do x = i end\n  Value {x}.\nend\n", "Value 3.\n"],
     ["a `while`", "store x = 3\nscene start\n  while x > 0 do\n    x = x - 1\n  end\n  Value {x}.\nend\n", "Value 0.\n"],
     ["a `repeat` with its `until` condition on its line", "store x = 0\nscene start\n  repeat\n    x = x + 1\n  until x > 2\n  Value {x}.\nend\n", "Value 3.\n"],
     [

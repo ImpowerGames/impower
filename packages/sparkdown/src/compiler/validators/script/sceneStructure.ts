@@ -1,12 +1,10 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, UNCLOSED_BRANCH_CODE, UNCLOSED_SCENE_CODE } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { holdsOpenKeywordLine } from "../../typecheck/bridge/keywordLineReading";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
-export const UNCLOSED_SCENE_CODE = "unclosed-scene";
-export const UNCLOSED_BRANCH_CODE = "unclosed-branch";
 export const BRANCH_OUTSIDE_SCENE_CODE = "branch-outside-scene";
 
 const UNCLOSED_SCENE =

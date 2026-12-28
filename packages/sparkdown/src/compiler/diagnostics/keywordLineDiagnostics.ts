@@ -1,12 +1,15 @@
 import type { Tree } from "@lezer/common";
 import { flowBlocksAt } from "../syntax/cstTraversal";
-import { FIRST_KEYWORD } from "../syntax/storyBlocks";
+import { CLOSER_WORD, FIRST_KEYWORD } from "../syntax/storyBlocks";
 import {
   DiagnosticSeverity,
   KEYWORD_LINE_CODE,
   LOWERING_CODE,
   PLACEMENT_CODES,
   SYNTAX_ERROR_CODE,
+  UNCLOSED_BLOCK_CODE,
+  UNCLOSED_BRANCH_CODE,
+  UNCLOSED_SCENE_CODE,
   UNEXPECTED_END_CODE,
   VALIDATION_CODE,
   type Position,
@@ -14,10 +17,19 @@ import {
 } from "../types/diagnosticTypes";
 import type { DiagnosticDocument } from "../types/documentTypes";
 
-const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATION_CODE, LOWERING_CODE]);
+const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATION_CODE]);
 
-export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined): ReadonlySet<number> =>
-  new Set((diagnostics ?? []).flatMap(({ code, range }) => (code === KEYWORD_LINE_CODE ? [range.start.line] : [])));
+export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined, document?: DiagnosticDocument): ReadonlySet<number> =>
+  new Set((diagnostics ?? []).flatMap(({ code, range }) => (code === KEYWORD_LINE_CODE ? linesOfHeader(range.start.line, document) : [])));
+
+const startsKeywordLine = (text: string): boolean => FIRST_KEYWORD.test(text.slice(LEADING_COMMENTS.exec(text)![0].length));
+
+function linesOfHeader(line: number, document: DiagnosticDocument | undefined): number[] {
+  const lines = [line];
+  if (!document) return lines;
+  for (let above = line; above > 0 && !startsKeywordLine(document.getLineText(above)); ) lines.push(--above);
+  return startsKeywordLine(document.getLineText(lines.at(-1)!)) ? lines : [line];
+}
 
 export function isLineInFlow(offset: number, document: DiagnosticDocument, tree: Tree): boolean {
   const line = document.lineAt(offset);
@@ -33,38 +45,69 @@ function firstTokenAfter(line: number, document: DiagnosticDocument): Position |
   return undefined;
 }
 
-interface Lines {
-  from: number;
+interface Misread {
+  scene: number;
+  line: number;
   to: number;
 }
 
-const CLOSER_SENTENCE = /^\s*(?:end|until)(?![\p{L}\p{N}_])/u;
+const LEADING_COMMENTS = /^(?:\s*\/\*.*?\*\/)*(?:.*\*\/)?\s*/;
 const SCENE_HEADER = /^\s*scene\s+[\p{L}_]/u;
+const BLOCK_PART = /^\s*[*+|]/;
+const LUAU_READING = /^Expected /;
 
-function linesClosedEarly({ code, range }: SparkDiagnostic, document: DiagnosticDocument): Lines[] {
+const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([UNCLOSED_BLOCK_CODE, UNCLOSED_SCENE_CODE, UNCLOSED_BRANCH_CODE]);
+const OUTSIDE_CODES: ReadonlySet<unknown> = new Set([...PLACEMENT_CODES, UNEXPECTED_END_CODE]);
+
+const textOf = ({ message }: SparkDiagnostic): string => (typeof message === "string" ? message : message.value);
+
+const isReadByLuau = (diagnostic: SparkDiagnostic): boolean =>
+  READING_CODES.has(diagnostic.code) || (diagnostic.code === LOWERING_CODE && LUAU_READING.test(textOf(diagnostic)));
+
+const KEEPS_BLOCKS =
+  /^(?:done|fin|label)(?!.*(?<![\p{L}\p{N}_])(?:choose|if|elseif|else|for|while|do|repeat|queue|cycle|chain|shuffle|match|plural|end|until)(?![\p{L}\p{N}_]))/u;
+const CLOSER_LINE = /^(?:end|until)(?![\p{L}\p{N}_])/u;
+
+function misreadScene({ code, range }: SparkDiagnostic, diagnostics: readonly SparkDiagnostic[], document: DiagnosticDocument): Misread[] {
+  if (code !== KEYWORD_LINE_CODE) return [];
   const { line, character } = range.start;
   const text = document.getLineText(line);
-  if (code !== KEYWORD_LINE_CODE || text.search(/\S/) !== character || !CLOSER_SENTENCE.test(text)) return [];
+  const marked = text.slice(character, range.end.character);
+  const start = LEADING_COMMENTS.exec(text)![0].length;
+  const isMisread = (start === character && !KEEPS_BLOCKS.test(marked)) || (marked.startsWith("|") && !CLOSER_WORD.test(marked));
+  if (!isMisread && !CLOSER_LINE.test(text.slice(start))) return [];
+  let scene = line;
+  while (scene > 0 && !SCENE_HEADER.test(document.getLineText(scene))) scene--;
   let to = line + 1;
   while (to < document.lineCount && !SCENE_HEADER.test(document.getLineText(to))) to++;
-  return [{ from: line + 1, to }];
+  const leavesCloser = () => diagnostics.some((d) => d.code === UNEXPECTED_END_CODE && d.range.start.line > line && d.range.start.line < to);
+  return isMisread || leavesCloser() ? [{ scene, line, to }] : [];
+}
+
+function followsMisread(diagnostic: SparkDiagnostic, { scene, line, to }: Misread, document: DiagnosticDocument): boolean {
+  const at = diagnostic.range.start.line;
+  if (at < scene || at >= to) return false;
+  if (UNCLOSED_CODES.has(diagnostic.code) || diagnostic.origin === "unsupported-construct") return true;
+  if (at <= line) return false;
+  if (OUTSIDE_CODES.has(diagnostic.code)) return true;
+  const text = document.getLineText(at);
+  return BLOCK_PART.test(text) ? diagnostic.code === LOWERING_CODE : FIRST_KEYWORD.test(text) && isReadByLuau(diagnostic);
 }
 
 export function oneReportPerKeywordLine(
   diagnostics: SparkDiagnostic[],
   document: DiagnosticDocument | undefined,
 ): SparkDiagnostic[] {
-  const lines = keywordLinesIn(diagnostics);
+  const lines = keywordLinesIn(diagnostics, document);
   if (lines.size === 0) return diagnostics;
   const tokensAfter = document ? [...lines].flatMap((line) => firstTokenAfter(line, document) ?? []) : [];
-  const misreadsNextToken = ({ code, severity, range }: SparkDiagnostic) =>
-    severity === DiagnosticSeverity.Error &&
-    READING_CODES.has(code) &&
-    tokensAfter.some(({ line, character }) => range.start.line === line && range.start.character === character);
-  const closedEarly = document ? diagnostics.flatMap((d) => linesClosedEarly(d, document)) : [];
-  const followsEarlyClose = ({ code, severity, range: { start } }: SparkDiagnostic) =>
-    severity === DiagnosticSeverity.Error &&
-    closedEarly.some(({ from, to }) => start.line >= from && start.line < to) &&
-    (PLACEMENT_CODES.has(String(code)) || code === UNEXPECTED_END_CODE || (READING_CODES.has(code) && FIRST_KEYWORD.test(document!.getLineText(start.line))));
-  return diagnostics.filter((d) => d.code === KEYWORD_LINE_CODE || !(lines.has(d.range.start.line) || misreadsNextToken(d) || followsEarlyClose(d)));
+  const misread = document ? diagnostics.flatMap((d) => misreadScene(d, diagnostics, document)) : [];
+  const followsKeywordLine = (diagnostic: SparkDiagnostic) => {
+    const { start } = diagnostic.range;
+    if (lines.has(start.line)) return true;
+    if (diagnostic.severity !== DiagnosticSeverity.Error) return false;
+    if (isReadByLuau(diagnostic) && tokensAfter.some(({ line, character }) => start.line === line && start.character === character)) return true;
+    return misread.some((region) => followsMisread(diagnostic, region, document!));
+  };
+  return diagnostics.filter((d) => d.code === KEYWORD_LINE_CODE || !followsKeywordLine(d));
 }
