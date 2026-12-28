@@ -808,6 +808,8 @@ assert.equal(notRunExit(new Error("other"), line => printed.push(line)), 1, "oth
 console.log("PASS: a held guard is retried within --wait and an unstarted run is reported as not run");
 
 const deadOwner = { pid: 2147483000, start: "1" };
+const self = processIdentity(process.pid);
+const identityOf = pid => pid === self.pid ? self : processIdentity(pid);
 const abandoned = JSON.stringify({ owner: deadOwner });
 function acquireAfterDelayedRecovery(run, options) {
   const now = Date.now;
@@ -828,7 +830,7 @@ function acquireAfterDelayedRecovery(run, options) {
 fs.writeFileSync(guardFile, abandoned);
 const recoveredGuards = () => fs.readdirSync(lockRoot).filter(name => /^recovered-guard-.*\.json$/.test(name));
 const recoveredBefore = recoveredGuards().length;
-const afterAbandoned = acquireAfterDelayedRecovery("abandoned guard", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: pid => pid === deadOwner.pid ? null : processIdentity(pid) });
+const afterAbandoned = acquireAfterDelayedRecovery("abandoned guard", { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify: pid => pid === deadOwner.pid ? null : identityOf(pid) });
 assert.equal(fs.existsSync(guardFile), false, "the abandoned guard is not left in place");
 assert.equal(recoveredGuards().length, recoveredBefore + 1, "the abandoned guard is renamed to recovered-guard-<time>.json");
 assert.equal(fs.readFileSync(path.join(lockRoot, recoveredGuards().at(-1)), "utf8"), abandoned, "the recovered guard keeps the recorded owner");
@@ -849,11 +851,11 @@ assert.equal(recoveredGuards().length, recoveredBefore + 1, "no held guard was r
 fs.writeFileSync(guardFile, abandoned);
 let nestedFailure = null, nestedBegan = false, guardDuringNested = null, claimDuringRecovery = null;
 const outer = acquire("first recoverer", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 2000, identify: pid => {
-  if (pid !== deadOwner.pid) return processIdentity(pid);
+  if (pid !== deadOwner.pid) return identityOf(pid);
   if (!nestedBegan) {
     nestedBegan = true;
     claimDuringRecovery = JSON.parse(fs.readFileSync(path.join(lockRoot, "guard-recovery.json"), "utf8"));
-    try { acquire("second recoverer", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 100, identify: owner => owner === deadOwner.pid ? null : processIdentity(owner) }); }
+    try { acquire("second recoverer", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 100, identify: owner => owner === deadOwner.pid ? null : identityOf(owner) }); }
     catch (error) { nestedFailure = error; }
     guardDuringNested = fs.readFileSync(guardFile, "utf8");
   }
@@ -882,8 +884,8 @@ fs.unlinkSync(claimFile);
   const age = file => { const old = (Date.now() - 10 * 60_000) / 1000; fs.utimesSync(file, old, old); };
   const recoveredClaims = () => fs.readdirSync(lockRoot).filter(name => /^recovered-claim-.*\.json$/.test(name));
   const strays = () => fs.readdirSync(lockRoot).filter(name => /^guard-recovery/.test(name));
-  const live = processIdentity(process.pid);
-  const identify = pid => pid === deadOwner.pid ? null : processIdentity(pid);
+  const live = self;
+  const identify = pid => pid === deadOwner.pid ? null : identityOf(pid);
   const held = (label) => assert.throws(() => acquire(label, { root: lockRoot, slots: 1, memory: plenty, census: () => [], identify, guardWaitMs: 100 }), error => error.guardHeld === true, `${label} keeps the guard held`);
 
   let count = recoveredGuards().length;
