@@ -53,14 +53,14 @@ import { oneOf } from "../statement/definitionProperties";
 import { ITEM } from "../tables/definitionProperties";
 import { definedTarget } from "./definitionReadings";
 
-interface StoreLevel {
+export interface StoreLevel {
   fields: ReadonlyMap<string, StoreLevel | undefined>;
   isList: boolean;
   item: StoreLevel | undefined;
   takesAnyName: boolean;
 }
 
-interface Store {
+export interface Store {
   level: StoreLevel | undefined;
   isAnnotated: boolean;
 }
@@ -91,6 +91,7 @@ export interface StoreFields {
   isStore(name: string): boolean;
   isChecked(name: string): boolean;
   shapeOf(name: string): string | undefined;
+  levelOf(value: AstExpr): Store | undefined;
   isAssigned(name: string, keys: readonly string[]): boolean;
   mayHold(owners: readonly FieldOwner[], key: string): boolean;
   mayGiveName(type: string, key: string): boolean;
@@ -391,7 +392,15 @@ export function readStoreFields(documents: readonly FieldDocument[], isOtherName
     if (isHanded && path.includes(ITEM)) return true;
     return hasComputedElsewhere && (isHanded || walkedStores.has(name) || keys.some((part) => walked.has(part)));
   };
+  const levelOf = (value: AstExpr): Store | undefined => {
+    const place = withoutBrackets(value);
+    if (place instanceof AstExprGlobal) return only(place.name);
+    if (place instanceof AstExprTable) return { level: valueLevel(place), isAnnotated: false };
+    const holder = place instanceof AstExprIndexName ? levelOf(place.expr) : undefined;
+    return holder && place instanceof AstExprIndexName ? { ...holder, level: holder.level?.fields.get(place.index) } : undefined;
+  };
   return {
+    levelOf,
     isStore: (name) => declared.has(name),
     isChecked: (name) => only(name)?.level !== undefined,
     shapeOf: (name) => {

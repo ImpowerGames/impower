@@ -474,6 +474,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
+    definitions.nameWholes(*module, *frontend.builtinTypes);
     for (auto& error : module->errors)
         if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {

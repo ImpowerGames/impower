@@ -44,6 +44,7 @@ import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writte
 import { writtenSignatures } from "./definitionSignatures";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { initsWrittenIn, readGivenProperties } from "./givenProperties";
+import { readHeldFields } from "./heldFields";
 import { readStoreFields, type StoreFields } from "./storeFields";
 import { programDefinitions, undeclaredName, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
@@ -359,6 +360,7 @@ export function checkTypes(
       ...writtenSignatures(scripts, stores.isAssigned, (type) => setsInit(type)),
     },
     storeValues(scripts),
+    (view) => readHeldFields(scripts, stores, view),
   );
   const shapes: DefinitionShapes = {
     isType: (name) => stores.isChecked(name) || definitions.isType(name),

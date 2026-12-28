@@ -127,6 +127,10 @@ export function writtenSignatures(
       const found = agreedType(layersOf(kind, names, path).flat(), path);
       return found !== undefined && !isAssigned(type, [...names, ...path]) ? found : undefined;
     },
+    isFunctionAt(type, name, path, amended) {
+      const members = kindOf(type)?.given.get(placeOf(name, amended)) ?? [];
+      return members.some((member) => member.signature !== undefined && member.path.length === path.length && startsWith(path, member.path));
+    },
     makerOf(type, chain) {
       const kind = kindOf(type);
       const nearest = kind && layersOf(kind, chain, [MAKER]).findLast((members) => members.length > 0);
