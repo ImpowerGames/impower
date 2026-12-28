@@ -61,7 +61,6 @@ const VALUE_TYPES = "\u0001value";
 const NEXT_PART = "\u0002";
 const NEXT_TYPE = "\u0001";
 const TABLE_GIVEN = "\u0001table";
-const LIST_GIVEN = "\u0001list";
 const WHOLE = "\u0001whole";
 const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
@@ -479,9 +478,9 @@ class DefinitionValues {
     }
     const isWrong = takesNoTable(expected) || (isListOfScalars(expected) && hasOnlyNames(fields));
     const isAnnotated = writtenType(expected.written) !== undefined;
-    if (!isWrong && isAnnotated && !isInList && expected.inner.length === 0) {
+    if (!isWrong && isAnnotated && !isInList) {
       if (isListGiven(fields)) this.listGiven(this.places.locationOf(value), fields, expected, path);
-      else this.tableGiven(this.places.locationOf(value), fields, expected);
+      else if (expected.inner.length === 0) this.tableGiven(this.places.locationOf(value), fields, expected);
     }
     const isRead = fields.every((field) => field.kind === "field" || (field.kind === "item" && !field.misread));
     if (!isWrong && !(isInList && isRead && isAnnotated)) return false;
@@ -496,7 +495,9 @@ class DefinitionValues {
   }
 
   private listGiven(location: Location, fields: readonly ConfigField[], expected: ExpectedType, path: readonly string[]): void {
-    if (!this.isReplaced(path)) this.check(valueOfType(location, listType(fields)), { ...expected, path: [...expected.path, LIST_GIVEN] });
+    if (this.isReplaced(path)) return;
+    const place = this.document.definitions.held.listPlaceOf(this.target, expected);
+    this.check(valueOfType(location, listType(fields)), { ...expected, declaredIn: this.target.name, path: place, inner: [] });
   }
 
   private isReplaced(path: readonly string[]): boolean {

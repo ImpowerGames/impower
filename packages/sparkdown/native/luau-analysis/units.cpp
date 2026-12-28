@@ -130,6 +130,16 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
     if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
 }
 
+void dropListItemErrors(Module& module) {
+    std::vector<Location> lacking;
+    for (const TypeError& error : module.errors)
+        if (get<MissingProperties>(error)) lacking.push_back(error.location);
+    auto isRepeated = [&](const TypeError& error) {
+        return get<UnexpectedArrayLikeTableItem>(error) && std::any_of(lacking.begin(), lacking.end(), [&](const Location& table) { return table.encloses(error.location); });
+    };
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isRepeated), module.errors.end());
+}
+
 struct AssignedLiterals : AstVisitor {
     const Module& module;
     std::vector<std::pair<Location, std::vector<TypeId>>> found;
@@ -474,7 +484,8 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
-    definitions.nameWholes(*module, *frontend.builtinTypes);
+    dropListItemErrors(*module);
+    definitions.nameBlocks(*module);
     for (auto& error : module->errors)
         if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {

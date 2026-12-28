@@ -12,6 +12,7 @@ import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import type { FieldDocument, StoreFields, StoreLevel } from "./storeFields";
 
 const HELD = "\u0001held";
+const LIST_GIVEN = "\u0001list";
 const NEXT_PART = "\u0002";
 const NEXT_HELD = "\u0003";
 const HELD_AT = "\u0004";
@@ -26,11 +27,12 @@ export interface StatementPlace {
 
 export interface HeldFields {
   placeOf(statement: StatementPlace | undefined, target: DefinedTarget, path: Path, value: AstExpr, expected: ExpectedType): Path | undefined;
+  listPlaceOf(target: DefinedTarget, expected: ExpectedType): Path;
   isReplaced(statement: StatementPlace | undefined, target: DefinedTarget, path: Path): boolean;
   linesOf(type: string, name: string): readonly string[];
 }
 
-export const NOTHING_HELD: HeldFields = { placeOf: () => undefined, isReplaced: () => false, linesOf: () => [] };
+export const NOTHING_HELD: HeldFields = { placeOf: () => undefined, listPlaceOf: (_, { path }) => path, isReplaced: () => false, linesOf: () => [] };
 
 interface Statement extends StatementPlace {
   isDefine: boolean;
@@ -61,6 +63,8 @@ function writtenAt(fields: readonly ConfigField[], path: Path): Written | undefi
   return written;
 }
 
+const isList = (level: StoreLevel | undefined): boolean => level !== undefined && level.isList && level.fields.size === 0;
+
 const placesIn = (level: StoreLevel | undefined): Path[] =>
   level && !level.isList && !level.takesAnyName && level.fields.size > 0 ? [...level.fields].flatMap(([key, inner]) => placesIn(inner).map((path) => [key, ...path])) : [[]];
 
@@ -79,10 +83,19 @@ class ProgramHeldFields implements HeldFields {
     if (!held || held.length === 0) return undefined;
     const written = [...new Set(held.map((at) => [...inner, ...at].join(NEXT_PART)))].sort();
     const text = written.includes("") ? "" : written.join(NEXT_HELD);
-    const key = `${target.type}.${target.name}`;
-    const lines = this.lines.get(key) ?? new Set();
-    this.lines.set(key, lines.add(`H${place.join(NEXT_PART)}${HELD_AT}${text}`));
+    this.addLine(target, `H${place.join(NEXT_PART)}${HELD_AT}${text}`);
     return [...place, `${HELD}${text}`];
+  }
+
+  listPlaceOf(target: DefinedTarget, { path, inner }: ExpectedType): Path {
+    const inside = inner.join(NEXT_PART);
+    this.addLine(target, `L${path.join(NEXT_PART)}${HELD_AT}${inside}`);
+    return [...path, `${LIST_GIVEN}${inside}`];
+  }
+
+  private addLine({ type, name }: DefinedTarget, line: string): void {
+    const key = `${type}.${name}`;
+    this.lines.set(key, (this.lines.get(key) ?? new Set<string>()).add(line));
   }
 
   isReplaced(statement: StatementPlace | undefined, target: DefinedTarget, path: Path): boolean {
@@ -105,9 +118,10 @@ class ProgramHeldFields implements HeldFields {
   private heldBeside(statement: StatementPlace, target: DefinedTarget, path: Path, value: AstExpr): Path[] {
     const { type, name } = target;
     const [before, later] = this.statementsBeside(statement, target);
+    const given = this.stores.levelOf(value);
+    if (isList(given?.level)) return this.isReplaced(statement, target, path) ? [[]] : [];
     if (!statement.replaces && this.holdsBefore(before, type, name, path)) return [[]];
     const after = this.placesAfter(later, path);
-    const given = this.stores.levelOf(value);
     const own = new Set(given && !given.isAnnotated ? placesIn(given.level).map((place) => place.join(NEXT_PART)) : []);
     return [...ownPlaces(this.view, type, name, path), ...after].filter((place) => place.length === 0 || !own.has(place.join(NEXT_PART)));
   }
@@ -117,7 +131,7 @@ class ProgramHeldFields implements HeldFields {
     let holds = isBuiltin;
     for (const { replaces, fields } of statements) {
       const written = writtenAt(fields, path);
-      if (written) holds = written.kind !== "other";
+      if (written) holds = written.kind === "block" || (written.kind === "given" && !isList(this.levelAt(written.value, written.inside)));
       else if (replaces) holds = false;
     }
     return holds;
