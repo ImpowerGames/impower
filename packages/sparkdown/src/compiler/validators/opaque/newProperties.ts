@@ -191,7 +191,7 @@ function assignsGlobal({ uri, tree, read, cache, text }: Required<ProgramScript>
   return mayAssign && scriptLints(uri, { read }, tree, defineReader, undefined, cache).names.globals.some((global) => global.name === name);
 }
 
-const NOTHING_WRITTEN = { annotationOf: () => undefined, declaredValue: () => undefined, functionAt: () => undefined, makerOf: () => undefined };
+const NOTHING_WRITTEN = { annotationOf: () => undefined, declaredValue: () => undefined, functionAt: () => undefined, makerOf: () => undefined, countsAt: () => undefined, makerCounts: () => undefined, functionsWithSelf: () => new Set<string>(), givesFunctions: () => false };
 
 export function kindSetByNew(
   program: SparkProgram,

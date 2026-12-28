@@ -105,7 +105,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares
   return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
-function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
+export function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
   if (unit.kind === "definition" || unit.kind === "definitionValue") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:

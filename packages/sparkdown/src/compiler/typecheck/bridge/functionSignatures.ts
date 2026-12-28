@@ -15,7 +15,7 @@ import type { LineIndex } from "./luauReadTypes";
 import { printAst } from "./printAst";
 import { readLuauHeader } from "./readLuauAst";
 
-const SELF = "self";
+export const SELF = "self";
 
 const BUILTIN_TYPES: ReadonlySet<string> = new Set(["any", "boolean", "buffer", "never", "nil", "number", "string", "thread", "unknown"]);
 
@@ -56,9 +56,14 @@ export function signatureOf(written: AstExprFunction, takesSelf: boolean): Funct
   return { type, text: `function ${shapeText(printAst(type))}` };
 }
 
-export function readSignature(node: SyntaxNodeLike, takesSelf: boolean, text: string, index: LineIndex): FunctionSignature | undefined {
+export function readFunctionHeader(node: SyntaxNodeLike, text: string, index: LineIndex): AstExprFunction | undefined {
   const { expr, errors } = readLuauHeader(node, text, index);
-  return errors.length === 0 && expr instanceof AstExprFunction ? signatureOf(expr, takesSelf) : undefined;
+  return errors.length === 0 && expr instanceof AstExprFunction ? expr : undefined;
+}
+
+export function readSignature(node: SyntaxNodeLike, takesSelf: boolean, text: string, index: LineIndex): FunctionSignature | undefined {
+  const header = readFunctionHeader(node, text, index);
+  return header && signatureOf(header, takesSelf);
 }
 
 export const namesOnlyBuiltinTypes = (signature: string): boolean => [...signature.matchAll(TYPE_NAMES)].every(([, name]) => BUILTIN_TYPES.has(name!));

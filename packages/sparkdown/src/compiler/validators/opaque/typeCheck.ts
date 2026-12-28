@@ -3,7 +3,7 @@ import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/St
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
-import { publishedReport, wordedCode } from "../../diagnostics/wordedDiagnostics";
+import { publishedReport, wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
@@ -41,6 +41,7 @@ import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typech
 import type { LiveInputs } from "../programView";
 import { REFERENCE_CODES } from "../referenceValidator";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
+import { type DefinitionCall, readDefinitionCalls, reworded } from "./definitionCalls";
 import { writtenSignatures } from "./definitionSignatures";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { initsWrittenIn, readGivenProperties } from "./givenProperties";
@@ -80,6 +81,7 @@ export interface TypeCheckRequest {
   shapes: DefinitionShapes;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
   counted: ReadonlyMap<string, readonly CountedCall[]>;
+  definitionCalls: ReadonlyMap<string, readonly DefinitionCall[]>;
   kindValues: ReadonlyMap<string, readonly KindValue[]>;
   given: ReadonlyMap<string, readonly SparkDiagnostic[]>;
   assignedGlobals: ReadonlySet<string> | "any";
@@ -195,8 +197,10 @@ function unresolvedReads(
 
 const countedCalls = (program: SparkProgram, scriptUri: string): CountedCall[] =>
   (program.diagnostics?.[scriptUri] ?? []).flatMap(({ code, data, range }) =>
-    code === ARGUMENT_COUNT_CODE ? [{ called: (data as ArgumentCountData).called, range }] : [],
+    code === ARGUMENT_COUNT_CODE && data ? [{ called: (data as ArgumentCountData).called, range }] : [],
   );
+
+const sameRange = (one: Range, other: Range): boolean => rangeContains(one, other.start) && rangeContains(one, other.end) && rangeContains(other, one.start) && rangeContains(other, one.end);
 
 const isCallOf = (written: string, called: string): boolean => written === called || written.startsWith(`${called}(`);
 
@@ -248,6 +252,7 @@ function typeDiagnosticsOf(
 ): SparkDiagnostic[] {
   const unresolved = request.unresolved.get(uri) ?? [];
   const counted = request.counted.get(uri) ?? [];
+  const definitionCalls = request.definitionCalls.get(uri) ?? [];
   const kindValues = request.kindValues.get(uri) ?? [];
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
@@ -263,7 +268,11 @@ function typeDiagnosticsOf(
       if (missed && request.stores.mayHold(missed.owners, missed.key)) return [];
       const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
       if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
-      const reported = !undeclared
+      const call = COUNT_CODES.has(code) ? definitionCalls.find(({ judged }) => sameRange(judged, { start, end })) : undefined;
+      if (call?.isReported) return [];
+      const reported = call
+        ? { message: reworded(call, wordedText(diagnostic)) }
+        : !undeclared
         ? diagnostic.report
           ? publishedReport(diagnostic.report, { uri, range: { start, end } })
           : { message: diagnostic.message }
@@ -301,6 +310,13 @@ export function placeTypeDiagnostics(
 const reportedIn = ({ diagnostics }: SparkProgram, uri: string): Range[] =>
   (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
 
+const scriptsIn = ({ documents }: TypeCheckHost, uris: readonly string[]) =>
+  uris.flatMap((uri) => {
+    const doc = documents.get(uri);
+    const tree = documents.tree(uri);
+    return doc && tree ? [{ uri, tree, text: doc.read(0, doc.length), cache: documents.luauCacheFor(uri) ?? new LuauDocumentCache() }] : [];
+  });
+
 export function checkTypes(
   host: TypeCheckHost,
   program: SparkProgram,
@@ -335,11 +351,7 @@ export function checkTypes(
   const names = namesIn(host, userScripts);
   const assigned = names.flatMap(({ globals }) => globals.map(({ name }) => name));
   const throughGlobals = namesThroughGlobals(names.flatMap(({ references }) => references));
-  const scripts = userScripts.flatMap((scriptUri) => {
-    const doc = host.documents.get(scriptUri);
-    const tree = host.documents.tree(scriptUri);
-    return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
-  });
+  const scripts = scriptsIn(host, userScripts);
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
   const definitions = programDefinitions(
@@ -366,6 +378,7 @@ export function checkTypes(
   };
   const kindValues = new Map<string, readonly KindValue[]>();
   const given = new Map<string, readonly SparkDiagnostic[]>();
+  const definitionCalls = new Map<string, readonly DefinitionCall[]>();
   const setsInit = initsWrittenIn(scripts, definitions.isType);
   const schemas = (host.definitions as SparkdownCompilerDefinitions | undefined)?.schemas;
   const valueUnits = (input: ReadDocument): LuauUnit[] => {
@@ -374,6 +387,9 @@ export function checkTypes(
     const givenToNew = readGivenProperties(input, definitions, reported, setsInit, schemas);
     kindValues.set(input.uri, values.kindValues);
     given.set(input.uri, givenToNew.diagnostics);
+    const calls = readDefinitionCalls(input, definitions, reported, stores.mayGiveName);
+    definitionCalls.set(input.uri, calls.calls);
+    for (const { range, message } of calls.warnings) report(input.uri, range, ARGUMENT_COUNT_CODE, message, "definition-calls");
     for (const { range, code, message } of [...values.warnings, ...givenToNew.warnings]) report(input.uri, range, code, message, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };
@@ -394,6 +410,7 @@ export function checkTypes(
     ),
     kindValues,
     given,
+    definitionCalls,
     counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
     assignedGlobals: throughGlobals === "any" ? "any" : new Set([...throughGlobals, ...assigned]),
   };

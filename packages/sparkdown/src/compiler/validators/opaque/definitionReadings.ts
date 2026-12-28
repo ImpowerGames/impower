@@ -6,11 +6,11 @@ import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { configDefineBodyKind, defineHeader, defineKindNode } from "../../syntax/defineSyntax";
 import { annotationText } from "../../typecheck/bridge/annotationTypes";
-import { readSignature } from "../../typecheck/bridge/functionSignatures";
+import { readFunctionHeader, signatureOf } from "../../typecheck/bridge/functionSignatures";
 import { functionsIn } from "../../typecheck/bridge/readDefinitionTokens";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { readLuauType } from "../../typecheck/bridge/readLuauAst";
-import type { AstType } from "../../typecheck/luau/Ast";
+import type { AstExprFunction, AstType } from "../../typecheck/luau/Ast";
 import { ITEM } from "../tables/definitionProperties";
 
 type Read = (from: number, to: number) => string;
@@ -24,9 +24,16 @@ export interface OpenAnnotation extends WrittenAnnotation {
   level: readonly string[];
 }
 
+export interface WrittenFunction {
+  header: AstExprFunction;
+  isGivenSelf: boolean;
+  readsSelf: boolean;
+}
+
 export interface WrittenMember {
   path: readonly string[];
   signature: string | undefined;
+  written?: WrittenFunction;
 }
 
 export interface DefinedTarget {
@@ -104,9 +111,17 @@ function readAnnotations(define: SyntaxNode, level: FieldLevel, tree: Tree, text
   return { annotations, openAnnotations };
 }
 
+const NAMES_SELF = /\bself\b/;
+
 function readMethods(define: SyntaxNode, text: string, cache: LuauDocumentCache): WrittenMember[] {
   const index = cache.lineIndex(text);
-  return functionsIn(define, text, index).flatMap(({ node, name }) => (name ? [{ path: [text.slice(name.from, name.to)], signature: readSignature(node, true, text, index)?.text }] : []));
+  return functionsIn(define, text, index).flatMap(({ node, name }): WrittenMember[] => {
+    if (!name) return [];
+    const path = [text.slice(name.from, name.to)];
+    const header = readFunctionHeader(node, text, index);
+    if (!header) return [{ path, signature: undefined }];
+    return [{ path, signature: signatureOf(header, true)?.text, written: { header, isGivenSelf: true, readsSelf: NAMES_SELF.test(text.slice(node.from, node.to)) } }];
+  });
 }
 
 export function definitionReading(define: SyntaxNode, tree: Tree, text: string, cache: LuauDocumentCache): PlacedReading {

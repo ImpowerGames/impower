@@ -174,6 +174,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
 const PROJECT_ORIGINS_FROM_TYPES = [
   "typecheck-mode",
   "definition-ranges",
+  "definition-calls",
   "types",
   "synth-fields",
   "unsupported-construct",

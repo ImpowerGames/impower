@@ -16,6 +16,7 @@ import type { LuauAstUnit } from "../../typecheck/bridge/luauReadTypes";
 import { luauOffsetPosition, luauPositionOffset } from "../../typecheck/bridge/readLuauAst";
 import { type AnalysisDocumentInput, unitsToCheck } from "../../typecheck/bridge/SparkdownAnalysis";
 import {
+  AstExprCall,
   AstExprConstantBool,
   AstExprConstantNil,
   AstExprConstantNumber,
@@ -68,7 +69,7 @@ const UNKNOWN_NAME_CODE = "CannotExtendTable";
 const INIT = "init";
 const SELF = "self";
 
-type Locals = ReadonlyMap<string, AstLocal>;
+export type Locals = ReadonlyMap<string, AstLocal>;
 
 interface InitWrite {
   on: AstExpr;
@@ -82,6 +83,7 @@ interface PlaceWrite {
 
 interface NamesWritten {
   made: readonly AstExprSparkdownNew[];
+  calls: readonly AstExprCall[];
   values: ReadonlyMap<AstLocal, AstExpr>;
   assigned: ReadonlySet<string>;
   owners: ReadonlyMap<AstLocal, AstExpr>;
@@ -89,23 +91,24 @@ interface NamesWritten {
   writes: readonly PlaceWrite[];
 }
 
-interface ReadPart {
+export interface ReadPart {
   node: AstNode;
   unit: LuauUnit;
   locals: Locals;
   movedBy: number;
 }
 
-const NO_LOCALS: Locals = new Map();
+export const NO_LOCALS: Locals = new Map();
 
 const written = new WeakMap<AstNode, NamesWritten>();
 
 const nameOf = (expr: AstExpr): string | undefined => (expr instanceof AstExprLocal ? expr.local.name : expr instanceof AstExprGlobal ? expr.name : undefined);
 
-function namesWrittenIn(root: AstNode): NamesWritten {
+export function namesWrittenIn(root: AstNode): NamesWritten {
   const known = written.get(root);
   if (known) return known;
   const made: AstExprSparkdownNew[] = [];
+  const calls: AstExprCall[] = [];
   const values = new Map<AstLocal, AstExpr>();
   const assigned = new Set<string>();
   const inits: InitWrite[] = [];
@@ -120,6 +123,7 @@ function namesWrittenIn(root: AstNode): NamesWritten {
   const visitor = {
     visit(node: AstNode) {
       if (node instanceof AstExprSparkdownNew) made.push(node);
+      else if (node instanceof AstExprCall) calls.push(node);
       else if (node instanceof AstStatLocal) node.vars.forEach((local, at) => node.values[at] && values.set(local, node.values[at]));
       else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => write(target, node.values[at]));
       else if (node instanceof AstStatCompoundAssign) write(node.variable);
@@ -132,12 +136,12 @@ function namesWrittenIn(root: AstNode): NamesWritten {
     },
   };
   visitAst(root, visitor);
-  const found = { made, values, assigned, owners, inits, writes };
+  const found = { made, calls, values, assigned, owners, inits, writes };
   written.set(root, found);
   return found;
 }
 
-function partsOf(units: readonly LuauUnit[]): ReadPart[] {
+export function partsOf(units: readonly LuauUnit[]): ReadPart[] {
   return units.flatMap((unit): ReadPart[] => {
     const story = [...(unit.story?.statements.values() ?? [])].flat();
     return [
@@ -281,7 +285,7 @@ export function initsWrittenIn(scripts: readonly WrittenScript[], isKind: (name:
 const givesToInit = ({ type, name }: DefinedTarget, view: ProgramDefinitions["view"], setsInit: (type: string) => boolean): boolean =>
   writesProperty(view, type, name, INIT) || setsInit(type);
 
-class KindsNamed {
+export class KindsNamed {
   private readonly values = new Map<AstLocal, AstExpr>();
   private readonly assigned = new Set<string>();
 
@@ -495,13 +499,13 @@ class GivenToNew {
   }
 }
 
-const withoutGroups = (expr: AstExpr): AstExpr => (expr instanceof AstExprGroup ? withoutGroups(expr.expr) : expr);
+export const withoutGroups = (expr: AstExpr): AstExpr => (expr instanceof AstExprGroup ? withoutGroups(expr.expr) : expr);
 
 const holdsValue = (expr: AstExpr): boolean => !(withoutGroups(expr) instanceof AstExprConstantNil) && !(expr instanceof AstExprVarargs);
 
-const writtenAs = ({ type, name }: DefinedTarget): string => (name === KIND_DEFAULTS ? type : `${type}.${name}`);
+export const writtenAs = ({ type, name }: DefinedTarget): string => (name === KIND_DEFAULTS ? type : `${type}.${name}`);
 
-function rangeIn({ unit, movedBy }: ReadPart, { begin, end }: Location): Range {
+export function rangeIn({ unit, movedBy }: ReadPart, { begin, end }: Location): Range {
   return {
     start: { line: documentLine(unit, begin.line - movedBy), character: begin.column },
     end: { line: documentLine(unit, end.line - movedBy), character: end.column },
