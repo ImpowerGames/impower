@@ -21,7 +21,7 @@ export interface CastParts {
   readonly recorder: CastRecorder;
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren" | "removeGroup">;
-  readonly timeline: Pick<PresenceTimeline, "arrive" | "moving" | "styled">;
+  readonly timeline: Pick<PresenceTimeline, "arrive" | "arrivesInGroup" | "moving" | "styled">;
   readonly clears: Pick<LiveClears, "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
@@ -207,6 +207,9 @@ export class CastChannel {
       if (!view) {
         view = this.build(mount, entry);
         mount.views.set(entry.id, view);
+        if (!instant) {
+          timeline.arrivesInGroup(collectNodes(view.group));
+        }
       }
       this.mark(view, entry, cast);
       this.sync(

@@ -10,6 +10,7 @@ import { isTemplated, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isSparkleClosureAttribute, sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
+import { SWAP, SWAP_PLACE } from "../../syntax/swapProp";
 import type {
   Binding,
   BodyNode,
@@ -105,12 +106,12 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
   if (tag === "slot") {
     const takes = ctx.sparkleSlots?.kind === "layout" ? LAYOUT_SLOT_TAKES : SLOT_HEAD_TAKES.slot;
-    reportSlotHeadParts(takes, args, parts, ctx);
+    reportSlotHeadParts("slot", takes, args, parts, ctx);
     if (written) warnAt(written.from, written.to, `${takes}, so this block is ignored.`, ctx);
     return { kind: "slot", ...named, ...readSlotList({ word: name!, name: slotName, list }, ctx) };
   }
   if (tag === "fill") {
-    reportSlotHeadParts(SLOT_HEAD_TAKES.fill, args, parts, ctx);
+    reportSlotHeadParts("fill", SLOT_HEAD_TAKES.fill, args, parts, ctx);
     return { kind: "fill", ...named, children: buildBlockEntries() };
   }
   const read = readParts(parts, ctx);
@@ -176,6 +177,7 @@ const HEAD_PART_LABELS: Readonly<Record<string, string>> = {
 };
 
 function reportSlotHeadParts(
+  tag: "slot" | "fill",
   takes: string,
   args: SyntaxNode | null,
   parts: SyntaxNode[],
@@ -185,7 +187,9 @@ function reportSlotHeadParts(
     const to = sparkleClosureAttributeEnd(part);
     const written = ctx.read(part.from, to);
     const from = part.from + written.length - written.trimStart().length;
-    warnAt(from, from + written.trim().length, `${takes}, so this ${label} is ignored.`, ctx);
+    const name = label === "prop" ? sparkleAttributeName(part) : null;
+    const swaps = tag === "slot" && !!name && ctx.read(name.from, name.to).trim() === SWAP;
+    warnAt(from, from + written.trim().length, swaps ? SWAP_PLACE : `${takes}, so this ${label} is ignored.`, ctx);
   };
   const walk = (part: SyntaxNode) => {
     const label = HEAD_PART_LABELS[part.name];

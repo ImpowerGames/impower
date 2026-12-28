@@ -15,7 +15,7 @@ export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
 export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker", "kind"]);
 
 export const ENGINE_PROPS: ReadonlySet<string> = new Set([
-  "clear", "add", "from", "advance", "pause", "replace", "carry", "stack",
+  "clear", "add", "from", "advance", "pause", "replace", "carry", "stack", "swap",
 ]);
 
 export const ARIA_ATTRIBUTE_ALIASES: ReadonlyMap<string, string> = new Map([
@@ -70,6 +70,8 @@ export const STREAM_ORIGIN_ATTRIBUTE = "data-stream-origin";
 
 export const HELD_ROOM_ATTRIBUTE = "data-held-room";
 
+export const SWAP_STATE_ATTRIBUTE = "data-swap-state";
+
 export const DISPLAY_TARGETS: readonly string[] = [
   "backdrop",
   "portrait",
@@ -94,6 +96,7 @@ const RESERVED_ATTRIBUTES = new Set([
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
   HELD_ROOM_ATTRIBUTE,
+  SWAP_STATE_ATTRIBUTE,
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>

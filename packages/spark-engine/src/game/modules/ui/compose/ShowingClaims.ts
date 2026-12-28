@@ -17,7 +17,7 @@ export interface ShowingParts {
   readonly layouts: Pick<MountedLayouts, "values">;
   readonly navigator: Pick<LayoutNavigator, "hiddenRoots" | "shown">;
   readonly tree: Pick<ElementTree, "contentKind" | "root" | "textElements">;
-  readonly timeline: Pick<PresenceTimeline, "exitingElements" | "isLeavingRoot" | "retiringNames">;
+  readonly timeline: Pick<PresenceTimeline, "exitingElements" | "heldBack" | "isLeavingRoot" | "leavingGroup" | "retiringNames">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "styleImageElements" | "stylePinned">;
 }
 
@@ -80,7 +80,7 @@ export class ShowingClaims {
         }
       }
     };
-    const shown = [...mounted.values()].filter((showing) => navigator.shown(showing));
+    const shown = [...mounted.values()].filter((showing) => navigator.shown(showing) && (settled || !timeline.heldBack(showing.element)));
     const layouts = new Set(shown.map(({ name }) => name));
     shown.forEach(({ name }) => claim([name]));
     if (tree.root) {
@@ -112,6 +112,8 @@ export class ShowingClaims {
     };
     const exiting = timeline.exitingElements();
     write(settled ? [] : exiting, ["image", "mask"]);
+    const leaving = new Set(settled ? [] : timeline.leavingGroup());
+    leaving.forEach((el) => written.add(el));
     for (const [target, elements] of this._port.textRestorePlan()) {
       if (ownEntry(state.text, target)?.length) {
         write(elements, ["text", "stroke"]);
@@ -140,7 +142,7 @@ export class ShowingClaims {
       if (premounted.has(el)) {
         return false;
       }
-      if (this._hidden.has(el)) {
+      if ((this._hidden.has(el) && !leaving.has(el)) || (!settled && timeline.heldBack(el))) {
         return false;
       }
       if (settled && timeline.isLeavingRoot(el)) {

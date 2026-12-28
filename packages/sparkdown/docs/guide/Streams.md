@@ -644,6 +644,22 @@ An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-
 
 When the speaker changes, the new entry arrives while the old one plays its `@hide`, and the line's words wait for neither. The old entry gives up its room at once, so in a cast whose entries stand side by side the new one is at its final place from its first frame, and the old one leaves from where it stood, drawn under the new one. The entries of a stream take turns: at a replace or a clear, the old ones are gone before the next line starts (see [Replacing at each run](#replacing-at-each-run)).
 
+With `#swap=wait` on the cast, the new entry arrives once the old one is gone, and the old one keeps its room until then:
+
+```sparkdown
+replace layout main {
+  stage {
+    cast #swap=wait {
+      template.actor {
+        portrait #clear { image }
+      }
+    }
+  }
+}
+```
+
+Words outside the cast still start with the line. [One after the other](./StyleProps.md#one-after-the-other-with-swapwait) has the whole rule.
+
 An emptied entry stays, unseen, until another character's entry arrives or the script hides it. The character's framing and pose outlast both the emptied entry and its removal by another character's arrival, so when Mia returns after Sam's lines with a picture that writes no `at` and no `with`, her new entry is at the side and in the pose she last held. Only hiding her or the layer ends it. With the two-level template above, a speaker who returns after a line of narration appears in place, and a different speaker slides in, because the new entry's `@initial` plays. When the portrait's own style has an `@initial`, such as the [fade on a portrait](./StyleProps.md#appearing-and-leaving), both speakers play it: the one who returns fades back in where they were, and the new one fades in while the entry slides. A property named in an `@initial` block moves only when the element's transition names it, as `translate` is named here. A one-level template, `cast { template.portrait #clear { image } }`, suits a game where every appearance should slide.
 
 Saves and checkpoints keep the entries, with each character's framing and pose. The preview on a line and a step back show the cast the game would have at that line, with each kept pose already reached.

@@ -2,7 +2,7 @@ import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements, sparkleAttributeName, sparkleClosureAttributeEnd } from "@impower/sparkdown/src/compiler/syntax";
-import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
+import { ADD_AFTER, SWAP_VALUES, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
@@ -26,7 +26,7 @@ export const ADD_PROP_DOCUMENTATION = [
 
 export const ADD_VALUE_DOCUMENTATION = "The entry is added when its line ends.";
 
-export type AddPropPlace = "stream" | "stream-template" | "cast-template" | "elsewhere";
+export type AddPropPlace = "stream" | "stream-template" | "cast-template" | "slot" | "outside" | "elsewhere";
 
 const headedElement = (node: { name: string }): SyntaxNode | null =>
   node.name === "LuauSparkleElementContinuation"
@@ -67,7 +67,7 @@ export const addPropPlace = (
     return "stream";
   }
   if (own !== TEMPLATE_TAG) {
-    return "elsewhere";
+    return own === undefined ? "outside" : own === "slot" ? "slot" : "elsewhere";
   }
   return owner === "stream" ? "stream-template" : owner === "cast" ? "cast-template" : "elsewhere";
 };
@@ -88,9 +88,13 @@ const VALUE_AFTER_CURSOR = /^[A-Za-z]*/;
 
 type ValueDocs = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
-const PLACE_VALUES: Readonly<Partial<Record<AddPropPlace, ValueDocs>>> = {
-  stream: STREAM_PROP_VALUE_DOCS,
-  "stream-template": { add: { [ADD_AFTER]: ADD_VALUE_DOCUMENTATION } },
+const PLACE_VALUES: Readonly<Record<AddPropPlace, ValueDocs>> = {
+  stream: { ...STREAM_PROP_VALUE_DOCS, swap: SWAP_VALUES },
+  "stream-template": { add: { [ADD_AFTER]: ADD_VALUE_DOCUMENTATION }, swap: SWAP_VALUES },
+  "cast-template": { swap: SWAP_VALUES },
+  elsewhere: { swap: SWAP_VALUES },
+  slot: {},
+  outside: {},
 };
 
 export const getPropValueCompletions = (
@@ -103,7 +107,7 @@ export const getPropValueCompletions = (
   const match = VALUE_AFTER_PROP.exec(lineBeforeCursor);
   const prop = match?.[1];
   const typed = match?.[2];
-  const values = PLACE_VALUES[place] ?? {};
+  const values = PLACE_VALUES[place];
   if (
     !match ||
     prop == null ||

@@ -110,14 +110,14 @@ export class BoxForecast {
     if (!PresenceElementsMessage.type.isRequest(request)) {
       return;
     }
-    for (const { element, presence, lifts, arrival } of request.params.effects) {
+    for (const { element, presence, lifts, stays, arrival } of request.params.effects) {
       const twin = page.byId(element);
       if (!twin || arrival != null) {
         continue;
       }
       if (presence === "show") {
         twin.removeAttribute(PRESENCE_ATTRIBUTE);
-      } else if (lifts) {
+      } else if (lifts && !stays) {
         twin.style.setProperty("display", "none", "important");
       } else {
         twin.setAttribute(PRESENCE_ATTRIBUTE, presence);

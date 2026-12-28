@@ -802,6 +802,31 @@ end
 
 The page open in `menu` fades out over the same 2 seconds in which the `settings` page fades in, so the line waits 2 seconds. The new page stands at its place from its first frame, drawn over the old one. The same line while `menu` is closed plays only its arriving half and also waits 2 seconds. `[[close menu]]` takes the menu's own elements with it, and `[[open menu to settings]]` changes only the page inside it. A line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
 
+To play the two halves one after the other, write `#swap=wait` on the element around the `slot`:
+
+```sparkdown
+layout menu {
+  page #swap=wait {
+    slot { home | settings }
+  }
+}
+
+layout home {
+  text "Home"
+}
+
+layout settings {
+  text "Settings"
+}
+
+scene start
+  [[open menu]]
+  [[open menu to settings using fade over 2s wait]]
+end
+```
+
+The `home` page fades out over 2 seconds, and the `settings` page then fades in over 2 seconds, so the line waits 4 seconds. In a game that plays no transitions the line waits 4 seconds too, as long as `wait` is written out: a value in `{ }` counts as `together` there. See [One after the other](./StyleProps.md#one-after-the-other-with-swapwait).
+
 ---
 
 ## 6.5 The ending screen
