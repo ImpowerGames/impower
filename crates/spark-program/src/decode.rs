@@ -2,7 +2,7 @@
 //!
 //! The first word holds the opcode in its low byte, flags that belong to the opcode in the next byte, and a 16-bit operand, `aux`, in its high half; the second is a signed operand, `arg`. [`instruction`] reads a pair once, when the program is loaded, against the [`Site`] it stands at. A pair whose opcode or flags the format does not define is [`Undecoded::Unknown`], and one whose operand breaks a rule, or that holds an operand its opcode does not take, is [`Undecoded::Operand`]: no instruction is half read.
 //!
-//! Three things a pair says are checked and not kept, because nothing that runs reads them: the mark of a `Num` for a number that is not whole, since Luau has one kind of number; the `open` flag of a `CallStd`, which its display table restates; and the lines a held `Done` gives for the end of its `choose` block, which only a lookup by line reads.
+//! Four things a pair says are not kept, because nothing that runs reads them: how many operands a script wrote for an operator, which the code has brought to the number the operator takes; the mark of a `Num` for a number that is not whole, since Luau has one kind of number; the `open` flag of a `CallStd`, which its display table restates; and the lines a held `Done` gives for the end of its `choose` block, which only a lookup by line reads.
 
 use core::num::NonZeroU16;
 
@@ -463,7 +463,7 @@ impl Pair<'_> {
         }
     }
 
-    /// A `Native`, which is an operator where its name is one's and it takes its operands as an operator does.
+    /// A `Native`, which is an operator where its name is one's. The code pads or cuts what an operator is given to the operands it takes, so how many a script wrote says nothing of what is on the stack.
     fn native(self) -> Result<Instruction, Undecoded> {
         let form = match self.flags {
             0 => NativeForm::Fixed,
@@ -474,9 +474,7 @@ impl Pair<'_> {
         let name = self.string()?;
         let operator = self.site.tables.strings.get(name);
         match operator.and_then(IntrinsicOp::named) {
-            Some(operator) if form == NativeForm::Fixed && self.aux == operator.operands() => {
-                Ok(Instruction::Intrinsic(operator))
-            }
+            Some(operator) if form == NativeForm::Fixed => Ok(Instruction::Intrinsic(operator)),
             Some(_) => Err(Undecoded::Operand),
             None => Ok(Instruction::Native {
                 name,
@@ -692,6 +690,8 @@ mod tests {
         each_decodes(&[
             ((18, 0, 2, 0), Instruction::Intrinsic(IntrinsicOp::Add)),
             ((18, 0, 2, 3), Instruction::Intrinsic(IntrinsicOp::Min)),
+            ((18, 0, 1, 3), Instruction::Intrinsic(IntrinsicOp::Min)),
+            ((18, 0, 3, 3), Instruction::Intrinsic(IntrinsicOp::Min)),
             (
                 (18, 1, 1, 1),
                 Instruction::Native {
@@ -701,11 +701,6 @@ mod tests {
                 },
             ),
         ]);
-        assert_eq!(
-            decode(18, 0, 3, 0),
-            Err(Undecoded::Operand),
-            "`+` of three values"
-        );
         assert_eq!(
             decode(18, 1, 2, 0),
             Err(Undecoded::Operand),
@@ -779,7 +774,7 @@ mod tests {
         let named: Vec<_> = strings.into_iter().chain(symbols).chain(others).collect();
 
         for (opcode, aux, past) in named {
-            let last = decode(opcode, 0, if opcode == 18 { 2 } else { aux }, past - 1);
+            let last = decode(opcode, 0, aux, past - 1);
             assert!(last.is_ok(), "{opcode} {aux}");
             for arg in [past, -1, i32::MAX, i32::MIN] {
                 assert_eq!(

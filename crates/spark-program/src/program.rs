@@ -21,7 +21,7 @@
 //! | A symbol, a block, a chunk or a sequence that a section names is one the program holds | [`ProgramError::UnknownSymbol`], [`ProgramError::UnknownBlock`], [`ProgramError::UnknownChunk`], [`ProgramError::UnknownSequence`] |
 //! | A symbol's label is not its name | [`ProgramError::LabelIsName`] |
 //! | A chunk's words agree with its header, and its code has an address for each word | [`ProgramError::ChunkHeader`], [`ProgramError::ChunkTooLong`] |
-//! | Each instruction and each flag on it is one the format defines, and each operand is in range: an index into a table or the chunk's blocks, a count, a jump of whole instructions that stays in the chunk's code, an operator's own number of operands, and nothing where the instruction takes none | [`ProgramError::UnknownInstruction`], [`ProgramError::Operand`] |
+//! | Each instruction and each flag on it is one the format defines, and each operand is in range: an index into a table or the chunk's blocks, a count, a jump of whole instructions that stays in the chunk's code, and nothing where the instruction takes none | [`ProgramError::UnknownInstruction`], [`ProgramError::Operand`] |
 //! | Each offset a chunk's tables give is an instruction's or the code's end, and its line rows are in the order of theirs | [`ProgramError::Boundary`], [`ProgramError::LineRowOrder`] |
 //! | Each chunk is listed once, by one sequence | [`ProgramError::ChunkListedTwice`], [`ProgramError::ChunkUnlisted`] |
 //! | A flow's own sequence is a scene's, a branch's or a function's, a script's declarations have no kind, and a symbol that is no flow is a function, a label, an alternator or a choice | [`ProgramError::Kind`], [`ProgramError::FlowGivenKind`] |
