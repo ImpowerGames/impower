@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
+import { watchFingerprint } from "../../../skills/orchestrate-issues/watch.mjs";
+
+const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "released-artifacts-")));
+console.log(`scratch: ${tmp}`);
+const GB = 2 ** 30;
+const defaults = run.readWriterDefaults();
+const parent = path.join(tmp, "artifacts");
+const outside = path.join(tmp, "outside");
+const early = "2026-01-01T00:00:00.000Z", later = "2026-01-02T00:00:00.000Z", last = "2026-01-03T00:00:00.000Z";
+const quiet = () => ({ ok: true, list: [] });
+
+function artifactDir(name, bytes, issue) {
+  const dir = path.join(parent, name);
+  fs.mkdirSync(path.join(dir, "nested"), { recursive: true });
+  const owner = issue === undefined ? "" : JSON.stringify({ issue });
+  if (owner) fs.writeFileSync(path.join(dir, "owner.json"), owner);
+  fs.writeFileSync(path.join(dir, "nested", "evidence.bin"), Buffer.alloc(bytes - owner.length));
+  return dir;
+}
+const owner = (over = {}) => ({ launchId: "L1", artifactParent: parent, since: early, handle: { kind: "process", pid: 999999, start: "1", host: os.hostname() }, route: "claude-cli", ...over });
+const slot = (over = {}) => ({ owner: null, pending: null, history: [], results: [], ...over });
+const released = (over) => ({ owner: owner(over), released: "exited", time: later });
+const recordOf = (tickets) => ({
+  runId: "run", repository: "acme/widgets", issue: 100, revision: 1, checkout: tmp,
+  coordinator: { session: "local_a", host: os.hostname(), permissionMode: "bypassPermissions", harness: "claude" },
+  writer: { model: "claude-opus-5-6" }, concurrency: { limit: 4, basis: "test" }, log: [], diskRecoveries: [], tickets,
+});
+const clean = (record, options = {}) => run.cleanArtifacts(record, { ticket: 101, processes: quiet, ...options });
+
+try {
+  fs.mkdirSync(parent);
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, "keep.bin"), Buffer.alloc(5000));
+
+  {
+    const dir = artifactDir("writer-101-a", 300, 101);
+    for (const [what, own] of [
+      ["no report at all", slot({ history: [released()] })],
+      ["a report older than the last resume", slot({ history: [released({ resumes: [{ id: "r", time: later }] })], results: [{ time: early, report: {} }] })],
+      ["a start that ran and ended without an owner", slot({ history: [{ pending: { launchId: "L2", artifactParent: parent, time: later }, ended: "the process census found none" }] })],
+    ]) {
+      const record = recordOf({ 101: own });
+      assert.throws(() => clean(record), /has no report recorded since it started/, `${what} keeps the artifacts`);
+      assert.throws(() => clean(record, { evidence: " " }), /has no report recorded/, "blank evidence is none");
+      assert.ok(fs.existsSync(dir), `${what}: the directory was removed`);
+    }
+    const reported = recordOf({ 101: slot({ history: [released({ resumes: [{ id: "r", time: later }] })], results: [{ time: last, report: {} }] }) });
+    assert.deepEqual(clean(reported), { removed: [dir], kept: [] });
+    assert.equal(reported.log.at(-1).unreported, undefined);
+  }
+
+  {
+    const dir = artifactDir("writer-101-b", 300, 101);
+    fs.symlinkSync(outside, path.join(dir, "link"), "junction");
+    const record = recordOf({ 101: slot({ history: [released()] }) });
+    assert.deepEqual(clean(record, { evidence: "the outcome is on PR 7" }).removed, [dir]);
+    assert.ok(fs.existsSync(path.join(outside, "keep.bin")), "the link's target was deleted");
+    assert.deepEqual([record.log.at(-1).unreported, record.log.at(-1).evidence], ["L1", "the outcome is on PR 7"]);
+  }
+
+  {
+    const dir = artifactDir("launch-101-L3", 40);
+    const record = recordOf({ 101: slot({ history: [{ pending: { launchId: "L3", artifactParent: parent, time: early }, withdrawn: "no process names it" }] }) });
+    assert.deepEqual(clean(record).removed, [dir], "a withdrawn start's launch directory goes, though no writer was ever owned");
+  }
+
+  {
+    const stuck = artifactDir("writer-101-c", 300, 101);
+    const record = recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) });
+    const { kept } = clean(record, { remove: () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); } });
+    assert.deepEqual(kept.map((k) => [k.dir, k.bytes]), [[stuck, 300]], "a remnant is named with its size");
+    assert.match(kept[0].reason, /EBUSY/);
+    fs.rmSync(stuck, { recursive: true });
+  }
+
+  {
+    const finished = artifactDir("writer-101-d", 3000, 101);
+    fs.symlinkSync(outside, path.join(finished, "link"), "junction");
+    artifactDir("launch-101-L1", 500);
+    artifactDir("writer-102-a", 700, 102);
+    artifactDir("loose", 50);
+    const record = recordOf({
+      101: slot({ history: [released()], results: [{ time: later, report: {} }] }),
+      102: slot({ owner: owner({ launchId: "L9", handle: { kind: "session", id: "local_w" } }) }),
+      103: slot({ history: [released({ artifactParent: path.join(tmp, "gone") })] }),
+    });
+    const ticket = (number) => ({ number, title: `T${number}`, state: "open", effort: "Medium", blockers: [], prs: [], worktrees: [], children: [], labels: [] });
+    const plan = (freeBytes) => run.planDispatch({
+      record, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, tickets: [ticket(102), ticket(104)] },
+      preflights: [{ route: "claude-cli", model: "claude-opus-5-6", verdicts: [{ ticket: 104, effort: "medium", verdict: "available" }] }],
+      observations: { sessions: { local_w: { state: "running" } } }, freeBytes, defaults,
+    });
+    const full = plan(7 * GB);
+    const waiting = full.tickets.find((t) => t.number === 104);
+    assert.equal(waiting.action, "wait-capacity", JSON.stringify(waiting));
+    assert.deepEqual(full.disk, { free: 7 * GB, artifacts: [{ parent, bytes: 4250, tickets: [{ ticket: 101, bytes: 3500, held: false }, { ticket: 102, bytes: 700, held: true }] }] });
+    artifactDir("writer-101-e", 900, 101);
+    const grown = plan(7 * GB);
+    assert.equal(grown.disk.artifacts[0].bytes, 5150);
+    assert.equal(watchFingerprint(grown), watchFingerprint(full), "a size change alone wakes no watch");
+    const roomy = plan(100 * GB);
+    assert.equal(roomy.tickets.find((t) => t.number === 104).action, "dispatch");
+    assert.equal(roomy.disk, undefined, "nothing is measured while disk admits a writer");
+  }
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+console.log("PASS: a released writer's artifacts go only once its outcome is kept, and a disk-blocked plan sizes them");

@@ -1736,8 +1736,9 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     else entry.continueWith = startWith(choice);
   }
   const capacityNow = Math.max(0, Math.min(room - active, shared?.room ?? Infinity));
+  const diskFull = Math.floor(free / WRITER_DISK) <= active;
   const full = capacityNow > 0 ? null
-    : Math.floor(free / WRITER_DISK) <= active ? "free disk does not admit another writer; the coordinator may run the bounded disk recovery"
+    : diskFull ? "free disk does not admit another writer; the plan's disk entry sizes the run's artifact parents, and the coordinator may run the bounded disk recovery"
     : room <= active ? `${active} distinct writer places are held against a limit of ${record.concurrency.limit}`
     : shared.reason;
   for (const t of eligible) {
@@ -1805,7 +1806,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   return {
     ...(main && { main }),
     repository: record.repository, issue: record.issue, parent: { type: snapshot.issue.type ?? null, title: snapshot.issue.title ?? null }, runId: record.runId, revision: record.revision, coordinator: record.coordinator.session,
-    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
+    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) }, ...(diskFull && { disk: { free, artifacts: artifactUsage(record) } }),
     routes, tickets, ...(flakes.length ? { flakes } : {}), filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
   };
 }
@@ -2319,11 +2320,60 @@ export function filedActions(record) {
   return out.sort((a, b) => a.number - b.number);
 }
 
-export function cleanArtifacts(record, { ticket: number, processes = liveDeps.processes, remove = removeJobDir }) {
+const ARTIFACT_DIR = /^(writer|launch|resume)-(\d+)-/;
+const artifactParentsOf = (own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)].map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p));
+
+function treeSize(root) {
+  let bytes = 0, unread = 0;
+  const queue = [root];
+  while (queue.length) {
+    const at = queue.pop();
+    try {
+      const stat = fs.lstatSync(at);
+      if (stat.isDirectory()) for (const name of fs.readdirSync(at)) queue.push(path.join(at, name));
+      else if (stat.isFile()) bytes += stat.size;
+    } catch (error) { if (error.code !== "ENOENT") unread++; }
+  }
+  return { bytes, unread };
+}
+
+export function artifactUsage(record) {
+  const parents = [];
+  for (const own of Object.values(record.tickets ?? {})) for (const parent of artifactParentsOf(own)) if (!parents.some((p) => samePath(p, parent))) parents.push(parent);
+  const usage = [];
+  for (const parent of parents) {
+    let names;
+    try { names = fs.readdirSync(parent); }
+    catch (error) { if (error.code !== "ENOENT") usage.push({ parent, unlisted: error.code ?? error.message }); continue; }
+    let bytes = 0, unread = 0;
+    const perTicket = new Map();
+    for (const name of names) {
+      const size = treeSize(path.join(parent, name));
+      bytes += size.bytes;
+      unread += size.unread;
+      const number = Number(ARTIFACT_DIR.exec(name)?.[2]);
+      if (record.tickets[number]) perTicket.set(number, (perTicket.get(number) ?? 0) + size.bytes);
+    }
+    const tickets = [...perTicket].map(([number, size]) => ({ ticket: number, bytes: size, held: Boolean(record.tickets[number].owner || record.tickets[number].pending) })).sort((a, b) => b.bytes - a.bytes);
+    usage.push({ parent, bytes, ...(unread && { unread }), tickets });
+  }
+  return usage;
+}
+
+function unreportedWriter(ticket) {
+  const last = (ticket.history ?? []).findLast((h) => h.owner || h.ended);
+  if (!last) return null;
+  const started = last.owner ? latestWriterStart(last.owner) : Date.parse(last.pending?.time);
+  return (ticket.results ?? []).some((r) => Date.parse(r.time) >= started) ? null : last.owner?.launchId ?? last.pending?.launchId ?? "adopted";
+}
+
+export function cleanArtifacts(record, { ticket: number, evidence, processes = liveDeps.processes, remove = removeJobDir }) {
   const ticket = ticketOf(record, number);
   if (ticket.owner) throw new Error(`#${number} still has a writer; release it before its artifacts go`);
   if (ticket.pending) throw new Error(`#${number} has a pending start; settle it before its artifacts go`);
-  const parents = new Set((ticket.history ?? []).map((h) => h.owner?.artifactParent ?? h.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p)));
+  const unreported = unreportedWriter(ticket);
+  if (unreported && !evidence?.trim()) throw new Error(`#${number}'s last writer (${unreported}) has no report recorded since it started, and its artifacts may hold the only copy; record the report with result, or pass --evidence saying where its outcome is kept`);
+  const parents = new Set(artifactParentsOf(ticket));
   const listing = processes();
   const removed = [], kept = [];
   for (const parent of parents) {
@@ -2332,7 +2382,7 @@ export function cleanArtifacts(record, { ticket: number, processes = liveDeps.pr
     catch (error) { if (error.code === "ENOENT") continue; kept.push({ dir: parent, reason: `could not be listed (${error.code ?? error.message})` }); continue; }
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
-      const kind = /^(writer|launch|resume)-(\d+)-/.exec(entry.name);
+      const kind = ARTIFACT_DIR.exec(entry.name);
       if (!kind || Number(kind[2]) !== number) continue;
       const dir = path.join(parent, entry.name);
       if (kind[1] === "writer") {
@@ -2348,7 +2398,8 @@ export function cleanArtifacts(record, { ticket: number, processes = liveDeps.pr
       catch (error) { kept.push({ dir, reason: `removal failed (${error.code ?? error.message}); the directory is ${fs.existsSync(dir) ? "still there" : "gone"}` }); }
     }
   }
-  log(record, "artifacts-cleaned", { ticket: number, removed, kept });
+  for (const k of kept) if (fs.existsSync(k.dir)) { const { bytes, unread } = treeSize(k.dir); Object.assign(k, { bytes, ...(unread && { unread }) }); }
+  log(record, "artifacts-cleaned", { ticket: number, removed, kept, ...(unreported && { unreported, evidence }) });
   return { removed, kept };
 }
 
@@ -2985,7 +3036,7 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "release": return mutate((r) => release(r, { ticket: number(), observations: readOptional(o.observations) ?? {}, evidence: o.evidence, clientFor }));
     case "result": return mutate((r) => result(r, { ticket: number(), report: absolute(o.report, "report") }));
     case "disk-recovery": return mutate((r) => diskRecovery(r, { removed: o.removed, branch: o.branch, classifier: o.classifier }));
-    case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number() }));
+    case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number(), evidence: o.evidence }));
     case "flake": return mutate((r) => registerFlake(r, { ticket: number(), source: o.source ?? "ci", runId: o.run === undefined ? null : integer(o.run, "run"), pr: o.pr === undefined ? null : integer(o.pr, "pr") }));
     case "filed": return mutate((r) => filed(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), pr: o.pr === undefined ? undefined : integer(o.pr, "pr"), source: o.source, reading: o.reading }));
     case "external-delivery": {
