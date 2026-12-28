@@ -2749,8 +2749,7 @@ export function parseArgs(argv) {
 }
 
 export async function main(argv, deps = liveDeps) {
-  const opts = parseArgs(argv);
-  const { apply, root: namedRoot } = opts;
+  const { apply, root: namedRoot, remove } = parseArgs(argv);
   const log = deps.log;
 
   const cwd = deps.cwd();
@@ -2777,12 +2776,12 @@ export async function main(argv, deps = liveDeps) {
   if (!apply) {
     ctx.running = deps.runningApply(mainRoot);
     if (ctx.running) log(`the --apply run of pid ${ctx.running.pid}, started ${ctx.running.at}, is removing things now, so rows may be out of date; run this again once it ends`);
-    return cleanAll(argv, opts, ctx, deps, entries, cwd);
+    return cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
   }
   const lock = await deps.lockApply(mainRoot, argv.join(" "), log);
   if (lock.refused) die(lock.refused);
   try {
-    return await cleanAll(argv, opts, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
+    return await cleanAll(argv, { apply, remove }, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
   } finally {
     lock.release();
   }
