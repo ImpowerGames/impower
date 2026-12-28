@@ -200,7 +200,7 @@ describe("one report for the line (I-4534)", () => {
     const menu = (line: string) => inScene("choose", "  * One", "    Hello.", `    ${line}`, "    More.", "end");
     expect(errorsIn(menu("then he left."))).toEqual([{ line: FIRST + 3, text: "then he left.", message: expect.stringContaining("To show this line as text, write `\\then he left.`.") }]);
     expect(errorsIn(menu("\\then he left."))).toEqual([]);
-    expect(storyRun(recordedScript(menu("\\then he left."), context), { choices: [0] }).beats.map((beat) => beat.text.trimEnd())).toContain("then he left.");
+    expect(storyRun(recordedScript(menu("\\then he left."), context), [0]).beats.map((beat) => beat.text.trimEnd())).toContain("then he left.");
   });
 
   test("a sentence that closes the scene leaves the reports of the next scene", () => {
