@@ -1,19 +1,5 @@
-import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
 import type { Range, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
-
-interface LineEdit {
-  first: number;
-  last: number;
-  shift: number;
-}
-
-function lineEditOf(change: SparkdownDocumentContentChangeEvent): LineEdit | undefined {
-  if (!("range" in change) || !change.range) return undefined;
-  const first = change.range.start.line;
-  const last = change.range.end.line;
-  const inserted = change.text.match(/\r\n|\r|\n/g)?.length ?? 0;
-  return { first, last, shift: inserted - (last - first) };
-}
+import type { LineEdit } from "./lineEdits";
 
 const touches = (range: Range, edit: LineEdit) => range.start.line <= edit.last && range.end.line >= edit.first;
 
@@ -28,12 +14,10 @@ function shifted(range: Range, edit: LineEdit): Range {
 export function moveDiagnostics<T extends SparkDiagnostic>(
   diagnostics: readonly T[],
   uri: string,
-  changes: readonly SparkdownDocumentContentChangeEvent[],
+  edits: readonly LineEdit[],
 ): T[] {
   let moved: T[] = [...diagnostics];
-  for (const change of changes) {
-    const edit = lineEditOf(change);
-    if (!edit) return [];
+  for (const edit of edits) {
     moved = moved
       .filter((d) => !touches(d.range, edit))
       .map((d) => {
