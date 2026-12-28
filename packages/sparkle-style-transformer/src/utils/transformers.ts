@@ -377,7 +377,7 @@ export const getCssChildOverflow = (value: string): string => {
   return value;
 };
 
-export const getCssChildLayout = (value: string): string => {
+export const getCssChildArrangement = (value: string): string => {
   if (value === "") {
     return "row";
   }
