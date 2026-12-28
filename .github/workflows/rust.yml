@@ -115,7 +115,7 @@ jobs:
       - name: Play the case from C
         run: |
           cargo build -p spark-vm-ffi --locked
-          libraries=$(cargo rustc --quiet -p spark-vm-ffi --lib --crate-type staticlib --locked -- --print native-static-libs 2>&1 | sed -n 's/^note: native-static-libs: //p')
+          libraries=$(CARGO_TERM_COLOR=never cargo rustc --quiet -p spark-vm-ffi --lib --crate-type staticlib --locked -- --print native-static-libs 2>&1 | sed -n 's/^note: native-static-libs: //p')
           test -n "$libraries" || { echo "rustc named no system libraries for the static library"; exit 1; }
           cc -std=c11 -Wall -Wextra -Werror -pedantic -I crates/spark-vm-ffi/include crates/spark-vm-ffi/c/play_case.c target/debug/libspark_vm_ffi.a $libraries -o "$RUNNER_TEMP/play_case"
           "$RUNNER_TEMP/play_case" "corpus/build/$CASE_AREA/$CASE_NAME/program.bin" > "$RUNNER_TEMP/played.txt"
