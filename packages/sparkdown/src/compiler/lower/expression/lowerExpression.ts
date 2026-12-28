@@ -11,6 +11,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { IndexExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/IndexExpression";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
+import { ObjectExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { SingleValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/SingleValueExpression";
 import {
   StashAndRereadExpression,
@@ -764,9 +765,11 @@ function lowerNew(
     expr.kindName && expr.kindNameLocation
       ? [{ name: expr.kindName, location: expr.kindNameLocation }, className]
       : [className];
+  const args = callArguments(expr.args, source, ctx);
+  const [given] = args;
   return new FunctionCall(new Identifier("__new"), [
     new VariableReference(names.map((name) => astIdentifier(name, ctx))),
-    ...callArguments(expr.args, source, ctx),
+    ...(given instanceof ObjectExpression ? [given.withTablesInPlace(), ...args.slice(1)] : args),
   ]);
 }
 

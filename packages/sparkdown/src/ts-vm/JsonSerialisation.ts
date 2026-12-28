@@ -25,6 +25,7 @@ import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { namingTable } from "./NamedDefinitions";
 import { completeOldChanges } from "./StdLib";
+import { blockFields, blockMetaAt, blockOrigin, blockPlace, definitionNamedBy, isBlock, isBlockAt, isEndedBlock, noteEndedBlock } from "./definitionBlocks";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
 import {
@@ -34,6 +35,7 @@ import {
   changesAt,
   definitionOf,
   holdsMember,
+  metaText,
   setOwnField,
   shadowedField,
   type FieldPath,
@@ -222,7 +224,7 @@ export class JsonSerialisation {
     if (token["anchor"] === undefined || token["mt"] !== undefined) return false;
     if (token["defref"] !== undefined || token["defself"] !== undefined) return false;
     const place = this._loadSessionAnchorResolver?.(String(token["anchor"]))?.table;
-    return !!place && definitionOf(place) !== null;
+    return !!place && definitionNamedBy(place) !== null;
   }
 
   private static kindOfGoneDefinition({ anchor, defself }: Record<string, any>): string | null {
@@ -289,6 +291,8 @@ export class JsonSerialisation {
     const memo = JsonSerialisation.writerObjectMemo(writer);
     const defInfo = JsonSerialisation.defineSerializationInfo(objVal);
     const isChanged = changedDefinitionOf(objVal) !== null;
+    const origin = isBlock(objVal) ? this.originNamed(objVal) : isEndedBlock(objVal) ? [] : null;
+    const entries = map !== null && isBlock(objVal) && origin === null ? blockFields(objVal) : map;
 
     writer.WriteObjectStart();
     if (map !== null) {
@@ -298,8 +302,8 @@ export class JsonSerialisation {
     }
     writer.WritePropertyStart("obj");
     writer.WriteObjectStart();
-    if (map !== null) {
-      for (const [k, held] of map) {
+    if (entries !== null) {
+      for (const [k, held] of entries) {
         if (k === "__iter_key_snapshot") continue;
         if (defInfo && !isChanged && !defInfo.storeNames.has(k)) continue;
         const v = defInfo && holdsMember(objVal, k) ? shadowedField(objVal, k) : held;
@@ -331,7 +335,13 @@ export class JsonSerialisation {
         writer.WriteArrayEnd();
         writer.WritePropertyEnd();
       }
-    } else if (objVal.metatable) {
+    } else if (origin) {
+      writer.WritePropertyStart("within");
+      writer.WriteArrayStart();
+      for (const segment of origin) writer.Write(segment);
+      writer.WriteArrayEnd();
+      writer.WritePropertyEnd();
+    } else if (objVal.metatable && blockPlace(objVal) === null) {
       writer.WritePropertyStart("mt");
       this.WriteRuntimeObject(writer, objVal.metatable);
       writer.WritePropertyEnd();
@@ -344,6 +354,14 @@ export class JsonSerialisation {
     if (cap > 0) writer.WriteIntProperty("cap", cap);
     if (bnd > 0) writer.WriteIntProperty("bnd", bnd);
     writer.WriteObjectEnd();
+  }
+
+  private static originNamed(block: ObjectValue): string[] | null {
+    const origin = blockOrigin(block);
+    const name = origin && metaText(origin.from, this.DEFINE_MARKER);
+    if (!name) return null;
+    const kind = metaText(origin.from, this.DEFINE_KIND_MARKER);
+    return [kind ? `${kind}.${name}` : name, ...origin.path];
   }
 
   public static WrittenTables(
@@ -454,6 +472,12 @@ export class JsonSerialisation {
     resolve: (className: string) => ObjectValue | null,
   ): void {
     for (const { obj, token } of this._pendingDefineRefs) {
+      if (token["within"] !== undefined) {
+        const [name, ...path] = (token["within"] as unknown[]).map(String);
+        const from = name === undefined ? null : resolve(name);
+        if (from && !isBlockAt(obj, { from, path })) obj.metatable = blockMetaAt({ from, path });
+        continue;
+      }
       const className = String(token["defref"]);
       const cls = resolve(className);
       if (token["changed"] !== undefined) {
@@ -1026,7 +1050,10 @@ export class JsonSerialisation {
             if (obj["changed"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
             table.RestoreFrozen(!!obj["frz"]);
             if (!isDefine) {
-              table.metatable = asOrNull(mtParsed, ObjectValue);
+              const isEnded = obj["mt"] !== undefined || obj["within"]?.length === 0;
+              if (isEnded && isBlock(table)) noteEndedBlock(table);
+              if (isEnded || !isBlock(table)) table.metatable = asOrNull(mtParsed, ObjectValue);
+              if (obj["within"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
               if (obj["cap"] !== undefined) {
                 (target as any).__luauCapacity = parseInt(obj["cap"]);
               } else {
@@ -1053,6 +1080,8 @@ export class JsonSerialisation {
           if (childVal) entries.set(key, childVal);
         }
         if (obj["defref"] !== undefined) {
+          JsonSerialisation._pendingDefineRefs.push({ obj: result, token: obj });
+        } else if (obj["within"] !== undefined) {
           JsonSerialisation._pendingDefineRefs.push({ obj: result, token: obj });
         } else if (obj["defself"] !== undefined) {
           (result as any).__loadDefSelf = String(obj["defself"]);

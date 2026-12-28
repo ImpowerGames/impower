@@ -12,6 +12,7 @@ const HEAD = `store base = 3
 store v = base + 4
 store seven = 7
 store tint = "red"
+store mine = { a = 1, b = 2 }
 const a = 3
 const c = a + 4
 
@@ -171,6 +172,11 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     ["a literal written over the parent's value", `define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n  price = 5\n}`, ["price = 5", "size = 2"]],
     ["a value an `override` gives the kind", "override ware {\n  price = v\n}\n\ndefine ware.other {\n}", ["price = v", "size = 2"]],
     ["that a run-time table joins a known one", `${define("size = { a = 1, b = 2 }")}\n\n${override("size = { b = v }")}`, ["price = 1", `size = { b = v }${OVER}`]],
+    ["that a block joins the table of a variable", `${define("size = mine")}\n\n${override("size { a = 3 }")}`, ["price = 1", `size { a = 3 }${OVER}`]],
+    ["that a block joins the table of the parent's variable", "define ware.dad {\n  size = mine\n}\n\ndefine ware.other as dad {\n  size { a = 3 }\n}", ["price = 1", `size { a = 3 }${OVER}`]],
+    ["that a variable's table joins the definition's own block", `${define("size { a = 3 }")}\n\n${override("size = mine")}`, ["price = 1", `size = mine${OVER}`]],
+    ["that a variable's table replaces the parent's block", "define ware.dad {\n  size { a = 3 }\n}\n\ndefine ware.other as dad {\n  size = mine\n}", ["price = 1", "size = mine"]],
+    ["that a variable's table replaces the parent's block in an `override` too", `define ware.dad {\n  size { a = 3 }\n}\n\ndefine ware.other as dad {\n}\n\n${override("size = mine")}`, ["price = 1", "size = mine"]],
     ["that a known table joins a run-time one", `${define("size = { a = v, b = 2 }")}\n\n${override("size = { b = 3 }")}`, ["price = 1", `size = { b = 3 }${OVER}`]],
   ])("shows %s", async (_name, body, lines) => {
     expect((await shown(body)).sort()).toEqual(lines);
