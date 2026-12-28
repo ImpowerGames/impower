@@ -2829,7 +2829,7 @@ const worktreePaths = () => git(mainRoot, "worktree", "list", "--porcelain").spl
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const holders = [];
 const hold = (cwd, ...args) => {
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)", ...args], { cwd, windowsHide: true, stdio: "ignore" });
+  const child = spawn(process.execPath, ["-e", "process.stdin.resume()", ...args], { cwd, windowsHide: true, stdio: ["pipe", "ignore", "ignore"] });
   holders.push(child);
   return child;
 };

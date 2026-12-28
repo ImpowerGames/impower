@@ -611,6 +611,7 @@ function changedReason(abs, entry, ctx, deps) {
   if (elsewhere) return elsewhere;
   const held = heldReason(nestingOf(abs, inventory, deps));
   if (held || !entry) return held;
+  if (entry.locked && staleLockAge(entry, deps) == null) return `locked (${entry.locked})`;
   const listed = inventory.entries.filter((e) => samePath(e.path, abs));
   return listed.length === 1 && ["head", "branch", "locked", "prunable"].every((key) => (listed[0][key] ?? null) === (entry[key] ?? null)) ? null : "git no longer lists it as it did when this run read it";
 }
@@ -662,7 +663,7 @@ export function classify(entry, facts) {
     if (facts.holding) bar(facts.holding);
     if (facts.dirty > 0) bar(`uncommitted changes (${n(facts.dirty, "file")})${facts.closedPr ? leftBehind(facts) : ""}`);
     const fresh = !facts.committed && (facts.onFirstParent || facts.created);
-    const noCommit = !facts.committed && !(fresh && facts.closedPr);
+    const noCommit = !facts.committed && !(fresh && facts.dirty > 0 && facts.closedPr);
     const freshIdle = fresh && facts.dirty === 0 && !facts.remoteExists && facts.headIdleMs != null && facts.headIdleMs >= DETACHED_IDLE_MS;
     if (!entry.branch && !unjudged) keep.push(...detachedKeeps(facts));
     else if (!unjudged && !facts.mergedPr && !freshIdle) {
@@ -766,11 +767,9 @@ async function mergedPullRequestAsync(branch, tip, ctx, deps) {
   return promise;
 }
 
-async function closedPullRequestAsync(branch, ctx, deps) {
-  const repo = githubRepo(ctx, deps);
-  if (!repo) return null;
-  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
-  const r = await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", ["api", query, "--jq", '.[] | [.number, .merged_at // "-", .closed_at] | @tsv'], ctx.mainRoot, 60_000));
+const closedPullsArgs = (repo, branch) => ["api", `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`, "--jq", '.[] | [.number, .merged_at // "-", .closed_at] | @tsv'];
+
+function latestClosedPull(r) {
   if (r.status !== 0) return null;
   const closed = r.out
     .split(/\r?\n/)
@@ -781,6 +780,16 @@ async function closedPullRequestAsync(branch, ctx, deps) {
     })
     .filter((pr) => Number.isInteger(pr.number) && Number.isFinite(pr.at));
   return closed.sort((a, b) => Number(b.merged) - Number(a.merged) || b.at - a.at)[0] ?? null;
+}
+
+function closedPullRequest(branch, ctx, deps) {
+  const repo = githubRepo(ctx, deps);
+  return repo ? latestClosedPull(tryExec(deps, "gh", closedPullsArgs(repo, branch), ctx.mainRoot, 60_000)) : null;
+}
+
+async function closedPullRequestAsync(branch, ctx, deps) {
+  const repo = githubRepo(ctx, deps);
+  return repo ? latestClosedPull(await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", closedPullsArgs(repo, branch), ctx.mainRoot, 60_000))) : null;
 }
 
 export function headIdle(abs, deps) {
@@ -960,15 +969,16 @@ function parseChanges(out) {
   for (let i = 0; i < records.length; i++) {
     const code = records[i].slice(0, 2);
     const file = records[i].slice(3);
-    changes.push({ file, dump: isCrashDump(`${code} ${file}`) });
+    changes.push({ file, dump: code === "??" && file.endsWith(".stackdump") });
     if (/[RC]/.test(code)) i++;
   }
   return changes;
 }
 
-async function lastWritten(worktree, deps) {
-  const changes = parseChanges(await gitOrDieAsync(deps, CHANGES, worktree));
-  const times = changes.filter((c) => !c.dump).map((c) => deps.mtimeMs(path.join(worktree, c.file)));
+function lastWritten(worktree, out, deps) {
+  const changes = parseChanges(out);
+  const work = changes.filter((c) => !c.dump);
+  const times = (work.length ? work : changes).map((c) => deps.mtimeMs(path.join(worktree, c.file)));
   return times.reduce((latest, at) => (at == null || at < latest ? latest : at), null);
 }
 const DETACHED_IDLE_MS = 24 * 60 * 60 * 1000;
@@ -986,6 +996,7 @@ function staleLockAge(entry, deps) {
 
 function clearLeftovers(entry, dumps, ctx, deps) {
   const abs = path.resolve(entry.path);
+  if (entry.locked && staleLockAge(entry, deps) == null) return `locked (${entry.locked})`;
   if (dumps.length) {
     const st = deps.exec("git", CHANGES, abs);
     if (st.status !== 0) return `git status failed (${st.err || st.out})`;
@@ -998,7 +1009,6 @@ function clearLeftovers(entry, dumps, ctx, deps) {
     }
   }
   if (!entry.locked) return null;
-  if (staleLockAge(entry, deps) == null) return `its lock (${entry.locked}) is not a stale one`;
   const unlock = deps.exec("git", ["worktree", "unlock", abs], ctx.mainRoot);
   return unlock.status === 0 ? null : `git worktree unlock failed (${unlock.err || unlock.out})`;
 }
@@ -1144,6 +1154,8 @@ export function gatherFacts(entry, ctx, deps) {
   const reflog = deps.exec("git", ["reflog", "show", "--format=%H%x09%gs", ref], ctx.mainRoot);
   Object.assign(facts, readReflog(reflog.status === 0 ? reflog.out : ""));
   if (!facts.committed && facts.dirty === 0) facts.headIdleMs = headIdle(abs, deps);
+  if (facts.dirty > 0) facts.closedPr = closedPullRequest(entry.branch, ctx, deps);
+  if (facts.closedPr) facts.changedAt = lastWritten(abs, gitOrDie(deps, CHANGES, abs), deps);
   facts.servers = probeServers(abs, deps);
   facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
   return facts;
@@ -1221,7 +1233,7 @@ async function gatherFactsAsync(entry, ctx, deps) {
   facts.mergedPr = mergedPr;
   facts.headIdleMs = idleMs;
   facts.closedPr = closedPr;
-  facts.changedAt = closedPr ? await lastWritten(abs, deps) : null;
+  facts.changedAt = closedPr ? lastWritten(abs, await gitOrDieAsync(deps, CHANGES, abs), deps) : null;
   facts.servers = servers;
   facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
   return facts;
