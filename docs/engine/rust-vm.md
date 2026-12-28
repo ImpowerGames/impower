@@ -50,7 +50,7 @@ Dependencies point one way: `spark-program`, then `spark-vm`, then `spark-stdlib
 
 Modules hold one concept each:
 
-- `spark-program`: `address`, `instruction`, `chunk`, `sequence`, `table`, `program`, `reader`, `validate`, `update`, `error`
+- `spark-program`: `address`, `instruction`, `intrinsic`, `decode`, `chunk`, `chunk_part`, `sequence`, `symbol`, `table`, `keyed`, `data`, `json`, `story_part`, `struct_definition`, `file`, `contents`, `program`, `location`, `reader`, `validate`, `update`, `error`
 - `spark-vm`: `value`, `literal`, `num`, `heap` (strings, COW tables, arenas, mark-and-sweep), `refs` (`ValueRef`, `hold_ref`, transient return roots), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `step`, `call`, `flow`, `output` and `choice`
 - `spark-stdlib`: one file per library: `base`, `math`, `string`, `table`, `utf8`, `os`, `bit32`, `story`, and `library`, which gathers their functions under the names a program calls them by
 - `spark-wire`: `writer`, `result`, `failure`
@@ -136,6 +136,7 @@ A slice that needs an outside crate adds the crate, each crate it brings and the
 | --- | --- | --- | --- |
 | `wasm-bindgen` | `spark-vm-wasm` | It writes the JavaScript that calls the wasm layer's functions and the imports through which the layer calls its host. `Cargo.toml` pins it to one version, because the `wasm-bindgen` tool that writes the JavaScript has to be that same version | `wasm-bindgen-macro`, `wasm-bindgen-macro-support`, `wasm-bindgen-shared`, `bumpalo`, `cfg-if`, `rustversion`, `proc-macro2`, `quote`, `syn`, `unicode-ident` |
 | `serde_json` | `spark-corpus` | It reads the JSON of the corpus's cases and positions files and holds the records a test compares. It is in no crate that ships | `serde_core`, `itoa`, `memchr`, `zmij` |
+| `proptest` | `spark-corpus`, for its tests | It makes up the sections and chunks that the reader's hostile-input tests read, and shrinks one that fails to its least form. It is in no crate that ships | `autocfg`, `bitflags`, `chacha20`, `core_detect`, `cpufeatures`, `getrandom`, `libc`, `num-traits`, `r-efi`, `rand`, `rand_core`, `rand_xorshift`, `regex-syntax`, `unarray` |
 
 Every crate is under the MIT licence, alone or as one of the licences it offers, and `unicode-ident` is under Unicode-3.0 as well, for the Unicode data it holds.
 
@@ -290,7 +291,11 @@ The crate also gives a player in another language what to be held to, and its tw
 
 `crates/spark-corpus/ratchet/<area>.txt` lists the cases of an area that the VM passes, one name on each line, in order. The test fails when a listed case fails, and when a case passes that no list names. So a change that makes a case pass adds the case's name in the same pull request. An area with no passing case has no list: the test also fails for a list that names no case, and for a file among the lists that is the list of no area.
 
-The program reader checks the layout of the whole file and the shape of every section it reads, and the module documentation of `crates/spark-program/src/program.rs` lists each rule it holds the bytes to beside the error it raises, and what it does not read yet. It accepts only the instructions the VM executes. It names any other as `ProgramError::UnknownInstruction`, and a program that runs declarations as `ProgramError::Declarations`, since no declaration is made of the instructions it accepts. A case whose program holds what the VM does not run therefore fails at its first step, and no case passes because an instruction was skipped. Another test of the crate reads every program of the corpus and fails when the reader refuses one for any other reason, which holds the reader to every header, string table, symbol list and sequence the compiler writes.
+The program reader reads every section of a packed program and of an update, and holds the whole program to the rules that the module documentation of `crates/spark-program/src/program.rs` lists, each beside the error it raises. It decodes every instruction of the format. An update decodes the chunks it holds and shares the others with the program it applies to, and the checks that relate one section to another then run over the whole of the result, so an updated program has passed what a program read whole has.
+
+The VM does not run every instruction the reader decodes. `Vm::new` refuses a program that holds one it does not run, as `LinkError::Instruction`, and a program that runs declarations, as `LinkError::Declarations`. A case whose program holds what the VM does not run therefore fails at its first step, and no case passes because an instruction was skipped.
+
+The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads every program of the corpus and applies every update, compares what each update makes with the whole program that the pack step writes beside it, checks that the two versions share every chunk that did not change, and finds every address where its positions file places it. `tests/hostile.rs` cuts each program and each update short and changes bits of them, and gives the reader sections and chunks that `proptest` makes up. Each result is an error or a program whose every operand is then checked again.
 
 ## Behaviour
 
@@ -315,7 +320,7 @@ Each is settled in the slice named and recorded in this document.
 - A table key in a save has to tell the number `1` from the string `"1"`, and a save from the TypeScript VM (including legacy `"__closure_*"` tables and `"3.0f"` floats) has to load. Settled in I-3036 and I-3046, confined strictly to `spark_vm::save`.
 - A Luau byte string that is not valid UTF-8 has to survive a JSON save and have a defined representation when copied out to a JavaScript `string` on the surface (`Value` / `Literal`). Settled in I-3036 and I-3046.
 - Whether a build on Windows and a build in CI produce the same wasm bytes. Settled in I-3055; if they differ, CI is the only producer.
-- The outside crates still to come. Candidates are `libm` (`no_std` math) for the core and the standard library, a JSON crate in `spark-vm` (or a minimal `no_std` JSON reader and writer in `spark_vm::save`) for save files, and `proptest` as a `dev-dependency` in `spark-corpus`. Each is checked and recorded when a slice first needs it.
+- The outside crates still to come. Candidates are `libm` (`no_std` math) for the core and the standard library, and a JSON crate in `spark-vm` (or a minimal `no_std` JSON reader and writer in `spark_vm::save`) for save files. Each is checked and recorded when a slice first needs it.
 - Story text is a value of its own kind, `Text`, which copies out as the list of its parts. How it stands beside tables, which `type` says it is, is settled in I-3036 and I-3038.
 - A copy of a value reads 64 tables deep and leaves a table nested deeper out, so that no program can nest a copy past what a call stack holds. Where that limit falls for a `Value` and for a `Literal` is settled in I-3036.
 - When a host function throws, the wasm layer lets the VM's own call run to its end on a zero or no answer before it throws what the function threw, where the TypeScript VM's call is abandoned at the instruction. Both leave a VM that plays on. Whether the Rust VM should stop at the instruction is settled in I-3053, which completes the wasm layer.

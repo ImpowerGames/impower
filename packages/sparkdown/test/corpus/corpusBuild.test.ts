@@ -13,6 +13,8 @@ import { CORPUS_ROOT, REPO_ROOT } from "./corpusRoot";
 import { replayCase, replayExemptedCase } from "./replayCase";
 import { exemptionsFor } from "./replayShards";
 import { VM_UNDER_TEST } from "../vmUnderTest";
+import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
+import { packProgram } from "../../src/program/packProgram";
 
 const scratch = mkdtempSync(join(tmpdir(), "corpus-pack-"));
 
@@ -61,6 +63,7 @@ describe("an edit that changes code a declaration runs", () => {
     packCorpus(corpusRoot, buildRoot);
     const folder = join(buildRoot, "packing", "rerun");
     expect(readdirSync(folder).sort()).toEqual([
+      "program-3.bin",
       "program.bin",
       "program.positions.json",
       "update-3.bin",
@@ -145,6 +148,13 @@ describe("the packed-program command", () => {
     for (const file of ["program.bin", "program.positions.json", "update-4.bin", "update-4.positions.json"]) {
       expect(existsSync(join(buildRoot, "packing", "edits", file))).toBe(true);
     }
+  });
+
+  test("writes beside each update the packed program it makes", () => {
+    const folder = join(buildRoot, "packing", "edits");
+    const read = (file: string) => readFileSync(join(folder, file));
+    const updated = loadProgramUpdate(loadProgram(read("program.bin")), read("update-4.bin"));
+    expect(Buffer.from(packProgram(updated)).equals(read("program-4.bin"))).toBe(true);
   });
 
   test("lets a runner with no compiler replay a case, its edit included, from the build folder alone", () => {
