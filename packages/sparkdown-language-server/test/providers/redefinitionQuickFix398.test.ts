@@ -1,10 +1,12 @@
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { REDEFINITION_CODE, type SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
+import { REDEFINITION_CODES } from "@impower/sparkdown/src/compiler/validators";
 import { describe, expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 const MAIN = "file://proj/main.sd";
 const SCENE = "\nscene start\n  A coin.\n  fin\nend\n";
@@ -24,7 +26,7 @@ const problems = (text: string): SparkDiagnostic[] =>
 
 const only = (text: string): SparkDiagnostic => {
   const found = problems(text);
-  expect(found.map(({ code }) => code)).toEqual([REDEFINITION_CODE]);
+  expect(found.map(({ code }) => REDEFINITION_CODES.has(String(code)))).toEqual([true]);
   return found[0]!;
 };
 
@@ -102,7 +104,7 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     expect(kinds.length).toBeGreaterThan(5);
     for (const rest of kinds) {
       const before = `define ${rest}`;
-      const [warning] = problems(before).filter(({ code }) => code === REDEFINITION_CODE);
+      const [warning] = problems(before).filter(({ code }) => REDEFINITION_CODES.has(String(code)));
       expect(warning, rest).toBeDefined();
       const [fix] = fixes(before, warning!);
       expect(fix!.text).toBe(`override ${rest}`);
@@ -118,14 +120,14 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     const found = kinds.map((kind) => {
       const text = `define ${kind} {\n}\n${SCENE}`;
       const warning = only(text);
-      const message = typeof warning.message === "string" ? warning.message : warning.message.value;
+      const message = reportText(warning);
       return { kind, severity: warning.severity, message, fixes: fixes(text, warning) };
     });
     expect(found).toEqual(
       kinds.map((kind) => ({
         kind,
         severity: 2,
-        message: `Redefinition of \`${kind}\`, previously defined in the built-in definitions. Use \`override ${kind} { … }\` to change it.`,
+        message: coded("redefined-builtin", { definition: `\`${kind}\``, form: `override ${kind} { … }` }),
         fixes: [],
       })),
     );
@@ -143,7 +145,7 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
   ])("on `%s` is offered on the last plain one that no `%s` comes before", (plain, amended, body) => {
     const reported = (...headers: string[]) => {
       const text = `${headers.map((header, i) => `${header}${body(i + 1)}`).join("")}${SCENE}`;
-      const reports = problems(text).filter(({ code }) => code === REDEFINITION_CODE);
+      const reports = problems(text).filter(({ code }) => REDEFINITION_CODES.has(String(code)));
       return { text, offered: reports.map((report) => fixes(text, report).map((fix) => fix.text)) };
     };
 

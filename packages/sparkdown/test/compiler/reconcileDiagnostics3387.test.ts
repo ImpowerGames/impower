@@ -2,11 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { PlacedOutcome } from "../../src/compiler/validators/ProjectValidationRunner";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
-import {
-  NO_START_SCENE_CODE,
-  START_SCENE_PARAMETERS_CODE,
-  UNRESOLVED_VARIABLE_CODE,
-} from "../../src/compiler/types/diagnosticTypes";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { FastTierDiagnostics } from "../../src/compiler/diagnostics/fastTierDiagnostics";
@@ -47,13 +42,13 @@ describe("the reconciliation step (#3387)", () => {
     const { diagnostics } = reconcileDiagnostics(
       {
         [URI]: [
-          existing(UNRESOLVED_VARIABLE_CODE, range(4, 9)),
-          existing(UNRESOLVED_VARIABLE_CODE, range(20, 25)),
+          existing("unresolved-variable", range(4, 9)),
+          existing("unresolved-variable", range(20, 25)),
           existing("lowering", range(4, 9), "parse"),
-          existing(UNRESOLVED_VARIABLE_CODE, range(4, 9), FAST_TIER_ORIGIN),
+          existing("unresolved-variable", range(4, 9), FAST_TIER_ORIGIN),
         ],
       },
-      [placed(range(4, 9), { kind: "suppress", code: UNRESOLVED_VARIABLE_CODE })],
+      [placed(range(4, 9), { kind: "suppress", code: "unresolved-variable" })],
     );
     expect(codes(diagnostics[URI])).toEqual([
       "unresolved-variable@20 resolve",
@@ -138,7 +133,7 @@ describe("the reconciliation step (#3387)", () => {
   });
 
   test("tells start-scene and placement errors from the rest by their code, not their words", () => {
-    for (const code of [...PLACEMENT_CODES, NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]) {
+    for (const code of [...PLACEMENT_CODES, "no-start-scene", "start-scene-parameters"]) {
       expect(afterLuau(existing(code, range(0, 20, 3), "parse", DiagnosticSeverity.Error))).toEqual(["SyntaxError", code]);
     }
     const placementWords: SparkDiagnostic = {
@@ -182,10 +177,10 @@ describe("structured codes on the compile's diagnostics (#3387)", () => {
     );
     const list = program.diagnostics?.[URI] ?? [];
     const byLine = (line: number) => list.filter((d) => d.range.start.line === line).map((d) => d.code);
-    expect(byLine(1)).toContain(UNRESOLVED_VARIABLE_CODE);
-    expect(list.find((d) => d.code === UNRESOLVED_VARIABLE_CODE && d.range.start.line === 1)?.data).toEqual({ unresolved: "nowhere" });
+    expect(byLine(1)).toContain("unresolved-variable");
+    expect(list.find((d) => d.code === "unresolved-variable" && d.range.start.line === 1)?.data).toEqual({ unresolved: "nowhere", values: { name: "nowhere" } });
     expect(byLine(2)).toContain("store-inside-flow");
-    expect(byLine(9)).toEqual([UNRESOLVED_VARIABLE_CODE]);
+    expect(byLine(9)).toEqual(["unresolved-variable"]);
   });
 });
 
@@ -230,10 +225,10 @@ describe("the order of the reconciliation rules (#3387)", () => {
 describe("suppress before suppressedBy (#3387)", () => {
   test("a diagnostic a suppress outcome withdraws does not suppress an outcome through suppressedBy", () => {
     const { diagnostics } = reconcileDiagnostics(
-      { [URI]: [existing(UNRESOLVED_VARIABLE_CODE, range(4, 9))] },
+      { [URI]: [existing("unresolved-variable", range(4, 9))] },
       [
-        placed(range(4, 9), { kind: "suppress", code: UNRESOLVED_VARIABLE_CODE }),
-        placed(range(4, 9), raised("real-error", { suppressedBy: [UNRESOLVED_VARIABLE_CODE] })),
+        placed(range(4, 9), { kind: "suppress", code: "unresolved-variable" }),
+        placed(range(4, 9), raised("real-error", { suppressedBy: ["unresolved-variable"] })),
       ],
     );
     expect(codes(diagnostics[URI])).toEqual(["real-error@4 references"]);

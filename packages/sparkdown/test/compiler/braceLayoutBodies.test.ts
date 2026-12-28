@@ -695,7 +695,7 @@ describe("indentation inside a brace block", () => {
 
   test("the reference reports only that `bag` is not declared", () => {
     expect(referenceDiagnostics.map((d) => d.message)).toEqual([
-      "Cannot find variable named `bag`",
+      coded("unresolved-variable", { name: "bag" }),
     ]);
     expect(reference.tree.children[0].children).toHaveLength(3);
   });

@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { withTypes } from "../typecheck/compiledTypes";
 import { FastTierCompiler } from "./luauSyntaxParity";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const SCENE = "scene start\n  Hi.\nend\n";
@@ -18,16 +19,16 @@ const configured = <C extends SparkdownCompiler>(compiler: C, text: string, seed
 const compilerOf = (text: string, seedBuiltinsIntoStory = false) => configured(new SparkdownCompiler(), text, seedBuiltinsIntoStory);
 
 const listed = (diagnostics: NonNullable<SparkProgram["diagnostics"]>[string] = []): string[] =>
-  diagnostics.map(({ message, severity, range: { start, end } }) => {
-    const text = typeof message === "string" ? message : message.value;
-    return `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
+  diagnostics.map((diagnostic) => {
+    const { severity, range: { start, end } } = diagnostic;
+    return `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText(diagnostic)}`;
   });
 const compiled = (compiler: SparkdownCompiler): SparkProgram => compiler.compile({ textDocument: { uri: MAIN } }).program;
 const problems = (compiler: SparkdownCompiler): string[] => listed(compiled(compiler).diagnostics?.[MAIN]);
 
 const define = (head: string, ...lines: string[]): string => `define ${head} {\n${lines.map((line) => `  ${line}\n`).join("")}}\n${SCENE}`;
 const ignored = (at: string, severity = 2): string => `${severity} ${at} Expected a field here: \`key = value\`, \`key { … }\` or \`(key) { … }\`.`;
-const refused = (name: string, at: string): string => `1 ${at} \`${name}\` is a builtin type, so it cannot be called`;
+const refused = (name: string, at: string): string => `1 ${at} ${coded("builtin-type-call", { name })}`;
 const unexpected = (at: string, got: string): string => `1 ${at} Expected identifier when parsing expression, got ${got}`;
 const incomplete = (at: string): string => `1 ${at} Incomplete statement: expected assignment or a function call`;
 
@@ -76,11 +77,11 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
     ["a value that goes on below", define("hero", "x = 1 +", '  color "red"'), [refused("color", "2:4-2:9")]],
     ["a list entry in a block", define("hero", "x {", '  color "red"', "}"), [refused("color", "2:4-2:9")]],
   ])("and a call keeps its error in %s", (_, text, expected) => {
-    expect(problems(compilerOf(text)).filter((problem) => problem.includes("cannot be called"))).toEqual(expected);
+    expect(problems(compilerOf(text)).filter((problem) => problem.includes("builtin-type-call"))).toEqual(expected);
   });
 
   describe.each(["hero", "character.hero", "style.mine"])("nor are the arms of an alternator on it, in `%s`", (head) => {
-    const calls = (...lines: string[]) => problems(compilerOf(define(head, ...lines))).filter((problem) => problem.includes("cannot be called"));
+    const calls = (...lines: string[]) => problems(compilerOf(define(head, ...lines))).filter((problem) => problem.includes("builtin-type-call"));
 
     test.each([
       ['return queue | color("red") | 2 end'],
@@ -122,7 +123,7 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
       return listed((await withTypes(compiler, compiled(compiler))).program.diagnostics?.[MAIN]);
     };
     expect(await typed("return character.ann.nope .. 1")).toEqual([ignored("2:2-2:32")]);
-    expect(await typed("x = character.ann.nope .. 1")).toContain("2 2:20-2:24 Key `nope` not found in table `ann`");
+    expect(await typed("x = character.ann.nope .. 1")).toContain(`2 2:20-2:24 ${coded("undeclared-key", { property: "nope", table: "ann" })}`);
   });
 
   test("and the type checker does not check the property of a scene's local that it reads", async () => {
@@ -130,7 +131,7 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
     const text = `define character.ann { name = "Ann" }\nscene start\n${lines.map((line) => `  ${line}\n`).join("")}end\n`;
     const compiler = compilerOf(text);
     const found = listed((await withTypes(compiler, compiled(compiler))).program.diagnostics?.[MAIN]);
-    expect(found.filter((problem) => problem.includes("nope"))).toEqual(["2 6:11-6:15 Key `nope` not found in table `ann`"]);
+    expect(found.filter((problem) => problem.includes("nope"))).toEqual([`2 6:11-6:15 ${coded("undeclared-key", { property: "nope", table: "ann" })}`]);
   });
 
   test("and the fast tier reports what the full compile does", () => {

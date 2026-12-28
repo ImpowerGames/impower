@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { coded, isCoded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 function diagnosticsFor(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -64,7 +65,7 @@ describe("layout lifecycle directive validation ([[open/close LAYOUT]])", () => 
 
   test("opening an undefined layout warns about the layout", () => {
     const diags = diagnosticsFor(LAYOUT + inStart("[[open ghost]]"));
-    expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
+    expect(diags.some((m) => isUnresolved(m, "layout"))).toBe(true);
     expect(diags.some((m) => isCoded(m, "unknown-command"))).toBe(false);
   });
 
@@ -105,19 +106,19 @@ describe("directive validation of a layout opened inside its outer layout ([[ope
 
   test("opening an undefined layout inside another warns about the layout", () => {
     const diags = diagnosticsFor(MENU + inStart("[[open menu to ghost]]"));
-    expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
+    expect(diags.some((m) => isUnresolved(m, "layout"))).toBe(true);
   });
 
   test("an undefined name before `to` warns about that name", () => {
     expect(diagnosticsFor(MENU + inStart("[[open nogroup to settings]]"))).toEqual([
-      expect.stringContaining("Cannot find layout named `nogroup`"),
+      expect.stringContaining(coded("unresolved-name", { type: "layout", name: "nogroup" })),
     ]);
   });
 
   test("a layout that shows no other layout, named before `to`, is reported", () => {
     expect(diagnosticsFor(MENU + inStart("[[open pause to settings]]"))).toEqual([
-      "`pause` shows inside `menu`: open it by its path, as `[[open menu to pause]]`",
-      "`pause` does not list `settings` in its slot",
+      coded("listed-layout", { layout: "pause", layout_outer: "menu", directive: "[[open menu to pause]]" }),
+      coded("open-path", { layout_outer: "pause", layout: "settings" }),
     ]);
   });
 });
@@ -129,7 +130,7 @@ describe("[[clear LAYOUT]] (#1991)", () => {
 
   test("[[clear textbox]] warns that textbox has no stream to clear", () => {
     expect(diagnosticsFor(inStart("[[clear textbox]]"))).toEqual([
-      "`textbox` has no stream to clear.",
+      coded("clear-target", { layout: "textbox" }),
     ]);
   });
 });
@@ -141,7 +142,7 @@ describe("[[open]] and [[close]] on the text box (I-2740)", () => {
 
   test("a name that no layout has still warns", () => {
     expect(diagnosticsFor(inStart("[[close textbax]]"))).toEqual([
-      expect.stringContaining("Cannot find layout named `textbax`"),
+      expect.stringContaining(coded("unresolved-name", { type: "layout", name: "textbax" })),
     ]);
   });
 });

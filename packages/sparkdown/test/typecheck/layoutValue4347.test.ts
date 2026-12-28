@@ -3,6 +3,7 @@ import { createNodeAnalysisBackend } from "../../src/analysis-backend/node-loade
 import { compileWithTypes } from "../../src/typecheck/compileWithTypes";
 import { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
 import { errorsOf, MAIN_URI, programCompiler, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const checks = new ProgramTypeChecks(createNodeAnalysisBackend(), { checkDeadlineMs: 60_000 });
 
@@ -19,7 +20,7 @@ test.each(["nonstrict", "strict"])(
   "a layout or component value has at most one message where the script is checked as %s (I-4347)",
   async (mode) => {
     for (const kind of ["layout", "component"]) {
-      const misspelt = [4, `Cannot find item or path named \`${kind}.shpo\`. Did you mean \`${kind}.shop\`?`];
+      const misspelt = [4, coded("unresolved-path-with-match", { path: `${kind}.shpo`, match: `${kind}.shop` })];
       expect(await typedMessages(mode, kind, "shop")).toEqual([]);
       expect(await typedMessages(mode, kind, "shpo")).toEqual([misspelt, misspelt]);
     }

@@ -2,6 +2,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { compileProject } from "./completionHarness";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 const URI = "file:///proj/main.sd";
 
@@ -42,7 +43,7 @@ const warningsIn = (script: string) => {
       const line = script.split("\n")[start.line]!;
       return {
         marked: line.slice(start.character, end.character),
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       };
     });
 };
@@ -71,7 +72,7 @@ const hoverAt = async (text: string, needle: string) => {
 describe("two layouts that limit one kind to one variant (I-2744)", { timeout: 60000 }, () => {
   it("warns on each of the author's props, naming both layouts", () => {
     const message =
-      "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant.";
+      coded("variant-layouts", { variant: "left", kind: "dialogue", layouts: ["exchange", "duel"] });
     expect(warningsIn(`${DUEL}${SCENE}`)).toEqual([
       { marked: "#variant=left", message },
       {
@@ -99,7 +100,7 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
       },
     ]);
   });
@@ -145,12 +146,12 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
       },
       {
         marked: "#variant=receive",
         message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
       },
     ]);
   });

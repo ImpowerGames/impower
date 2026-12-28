@@ -6,6 +6,7 @@ import {
   programSession,
   warningsOf,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const scene = (...body: string[]) =>
   [
@@ -37,7 +38,7 @@ const headerIn = (text: string, header: string): [string, string] => {
   const line = text.split("\n").findIndex((l) => l.startsWith(header));
   return [
     placeOf(line, header.length - name.length, name),
-    `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`,
+    coded("builtin-global-name", { name }),
   ];
 };
 

@@ -4,6 +4,7 @@ import type { File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
+import { isCoded, reportText } from "../../../sparkdown/test/reportText";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -42,7 +43,7 @@ function setup() {
 }
 
 const collisions = (diagnostics: any[]) =>
-  diagnostics.filter((d) => String(d.message?.value ?? d.message).includes("Asset name collision"));
+  diagnostics.filter((d) => isCoded(reportText(d), "asset-collision", "asset-collision-in-file"));
 
 describe("asset collisions across projects in one workspace", () => {
   it.each([[mainA, mainB], [mainB, mainA]])("publishes no collision for a name two projects share (first: %s)", (first, second) => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { characterNames, cueCharacter } from "../../src/compiler/syntax/dialogue";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -13,7 +14,7 @@ function compile(text: string, extraFiles: object[] = []) {
 }
 
 function messagesOf(program: ReturnType<typeof compile>) {
-  return (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+  return (program.diagnostics?.[URI] ?? []).map((d) => (reportText(d)));
 }
 
 const DEFS = `define character.companion {
@@ -83,7 +84,7 @@ end
 describe("an edit that changes whether a define descends from character (#3397)", () => {
   test("reparenting its parent onto character clears the cue warning on the next compile", () => {
     expect(messagesAfterEdit(ANCESTRY("widget"), "widget.companion {\n  declare trust = 1\n}\n\ndefine widget.hero", "character.companion {\n  declare trust = 1\n}\n\ndefine character.hero")).toEqual({
-      before: ["Cannot find character named `HERO`"],
+      before: [coded("unresolved-name", { type: "character", name: "HERO" })],
       after: [],
     });
   });
@@ -91,7 +92,7 @@ describe("an edit that changes whether a define descends from character (#3397)"
   test("reparenting its parent away from character brings the cue warning back on the next compile", () => {
     expect(messagesAfterEdit(ANCESTRY("character"), "character.companion {\n  declare trust = 1\n}\n\ndefine character.hero", "widget.companion {\n  declare trust = 1\n}\n\ndefine widget.hero")).toEqual({
       before: [],
-      after: ["Cannot find character named `HERO`"],
+      after: [coded("unresolved-name", { type: "character", name: "HERO" })],
     });
   });
 
@@ -108,7 +109,7 @@ describe("an edit that changes whether a define descends from character (#3397)"
   test("renaming the subtype define's shown name is followed by the cue lookup", () => {
     expect(messagesAfterEdit(ANCESTRY("character"), `name = "HERO"`, `name = "HERA"`)).toEqual({
       before: [],
-      after: ["Cannot find character named `HERO`"],
+      after: [coded("unresolved-name", { type: "character", name: "HERO" })],
     });
   });
 });
@@ -162,7 +163,7 @@ scene start
     Fine.
 end
 `);
-    expect(messagesOf(program)).toEqual(["Cannot find character named `cycle_a`"]);
+    expect(messagesOf(program)).toEqual([coded("unresolved-name", { type: "character", name: "cycle_a" })]);
     const context = program.context as any;
     expect(Object.hasOwn(context.character, "cycle_a")).toBe(false);
     expect(Object.hasOwn(context.character, "cycle_b")).toBe(false);
@@ -222,7 +223,7 @@ end
       })),
     );
     expect(messagesOf(program)).toEqual([
-      "`skyline` is not a kind of `typewriter`. A define's `as` parent is of the kind before its name: `define typewriter.NAME as PARENT { … }`.",
+      coded("define-parent-of-other-kind", { parent: "skyline", kind: "typewriter" }),
     ]);
     const context = program.context as any;
     expect(context.character.hero).toMatchObject({ name: "HERO", trust: 1 });
@@ -274,7 +275,7 @@ scene start
 end
 `);
     expect(messagesOf(program)).toContain(
-      "Redefinition of character `hero`, previously defined at line 5. Use `override character.hero { … }` to change it. `override` keeps the parent it was defined with, so `as companion` is left out.",
+      coded("redefinition-with-parent", { definition: "character `hero`", line: 5, form: "override character.hero { … }", parent: "companion" }),
     );
   });
 
@@ -292,6 +293,6 @@ scene start
     Click.
 end
 `);
-    expect(messagesOf(program)).toEqual(["Cannot find character named `DIAL`"]);
+    expect(messagesOf(program)).toEqual([coded("unresolved-name", { type: "character", name: "DIAL" })]);
   });
 });

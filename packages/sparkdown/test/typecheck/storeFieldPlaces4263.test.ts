@@ -138,9 +138,9 @@ async function unknownPlaces(head: string, places: readonly Place[], fieldOf: (n
   const all = Object.values(program.diagnostics ?? {}).flat();
   expect(all.filter(({ severity }) => severity === 1)).toEqual([]);
   const from = head.split("\n").length - 1 + 1 + stores.length + 1;
-  const missed = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "UnknownProperty").map(({ range }) => range.start.line - from);
+  const missed = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => String(code).startsWith("undeclared-key")).map(({ range }) => range.start.line - from);
   expect(missed).toContain(unknown);
-  expect(all.filter(({ code }) => code === "CannotExtendTable")).toEqual([]);
+  expect(all.filter(({ code }) => String(code).startsWith("undeclared-property"))).toEqual([]);
   return missed.filter((n) => n !== unknown).map((n) => places[n]!.name);
 }
 

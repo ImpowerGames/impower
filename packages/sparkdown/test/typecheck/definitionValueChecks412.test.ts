@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileTyped } from "./compiledTypes";
 import { inScene, ITEM, livingSession, reports, SCENE, shown, STRICT, withoutUnused, wrong } from "./typeReports";
 import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -29,7 +30,7 @@ describe("a warning about a definition's value is at that value (I-412)", { time
 
   test("a message of its own stays on its value below another warning", async () => {
     const text = lines("define animation.fade {", "  timing {", "    iterations = false", '    duration = "fast"', "  }", "}") + SCENE;
-    expect((await reports(text)).filter((report) => report.startsWith('"fast"'))).toEqual(['"fast": `duration` takes a time in seconds or `ms`/`s` (e.g. `duration = 0.5`).']);
+    expect((await reports(text)).filter((report) => report.startsWith('"fast"'))).toEqual([`"fast": ${coded("text-as-time", { property: "duration", time: "0.5" })}`]);
   });
 });
 
@@ -275,7 +276,7 @@ describe("edits in a scene and of its `end` (I-412)", { timeout: LIMIT }, () => 
     };
     const called = (value: string) => `${value}: the function 'math.abs' expects to get a number as its 1st argument, but is being given a string`;
     const first = await step();
-    expect(first).toEqual([called('"a"'), called('"b"'), "nmae: Key `nmae` not found in table `axe`. Did you mean `name`?", wrong('"dull"', "number", "string")]);
+    expect(first).toEqual([called('"a"'), called('"b"'), `nmae: ${coded("undeclared-key-with-match", { property: "nmae", table: "axe", match: "name" })}`, wrong('"dull"', "number", "string")]);
     expect(await step("Last line.", "Last lines.")).toEqual(first);
     expect(await step("{n}", '{math.abs("c")}')).toContain(called('"c"'));
     expect(await step('{math.abs("c")}', "{n}")).toEqual(first);

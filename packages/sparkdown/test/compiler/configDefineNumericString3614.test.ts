@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
+import { isCoded, reportText } from "../reportText";
 
 function compile(text: string) {
   const { program } = compileScript(text);
   const messages = Object.values(program.diagnostics ?? {})
     .flat()
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
-    .filter((m) => !m.startsWith("Scene is missing its closing"));
+    .map((d) => (reportText(d)))
+    .filter((m) => !isCoded(m, "unclosed-scene"));
   return { program, messages };
 }
 

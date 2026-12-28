@@ -3,6 +3,7 @@ import { withTypeDiagnostics } from "../../src/typecheck/typeDiagnostics";
 import { newTypeChecks } from "./compiledTypes";
 import { inScene, livingSession, SCENE, shown, STRICT, withoutUnused } from "./typeReports";
 import { compilerOf, lines, MAIN } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 const MODES = ["", STRICT];
@@ -30,7 +31,7 @@ async function reportsOf(text: string): Promise<string[]> {
   }
 }
 
-const unknownKey = (key: string) => `${key}: Key \`${key}\` not found in table \`sword\``;
+const unknownKey = (key: string) => `${key}: ${coded("undeclared-key", { property: key, table: "sword" })}`;
 
 describe("types that refer to each other many times over (I-4471)", { timeout: LIMIT }, () => {
   test.each([9, 14])("%i aliases are checked, whatever a definition gives", async (size) => {
@@ -41,7 +42,7 @@ describe("types that refer to each other many times over (I-4471)", { timeout: L
       expect(await given("{ k1 = { k2 = { k3 = {} } } }")).toEqual([wrongNumber]);
       expect(await given("{}")).toEqual([wrongNumber]);
       expect(await given("1")).toEqual([`1: Expected this to be 'W0?', but got 'number'`, wrongNumber]);
-      expect(await given("{ zz = 1 }")).toEqual([expect.stringMatching(/^zz: Cannot add property `zz` to item `sword`\./), wrongNumber]);
+      expect(await given("{ zz = 1 }")).toEqual([expect.stringMatching(/^zz: unknown-property.*"owner":"item `sword`","property":"zz"/), wrongNumber]);
     }
   });
 
@@ -79,7 +80,7 @@ describe("types that refer to each other many times over (I-4471)", { timeout: L
     );
     const given = (key: string) => types + lines("define place {", "  view: { back: Shape?, front: Shape? }? = nil", "}", "define place.town {}") + inScene(`& print(place.town.view.front.stroke.color.${key})`, `& print(place.town.view.back.frame.tint.${key})`);
     expect(await reportsOf(given("red"))).toEqual([]);
-    expect(await reportsOf(given("zz"))).toEqual(Array(2).fill("zz: Key `zz` not found in table `town`"));
+    expect(await reportsOf(given("zz"))).toEqual(Array(2).fill(`zz: ${coded("undeclared-key", { property: "zz", table: "town" })}`));
   });
 
   test("an edit that brings the aliases past the limit, and back, answers as a new checker does", async () => {
@@ -137,7 +138,7 @@ describe("types that refer to each other many times over (I-4471)", { timeout: L
 
   test("a type that refers to itself, and two that refer to each other, are read as deep as before", async () => {
     const reads = (...paths: string[]) => reportsOf(lines("type Tree = { size: number, left: Tree? }", "type Egg = { hen: Hen? }", "type Hen = { egg: Egg? }", "define oak {", "  root: Tree = { size = 1 }", "  egg: Egg? = nil", "}", "define oak.old {}") + inScene(...paths.map((path) => `& print(oak.old.${path})`)));
-    const missing = "zz: Key `zz` not found in table `old`";
+    const missing = `zz: ${coded("undeclared-key", { property: "zz", table: "old" })}`;
     expect(await reads("root.zz", "root.left.zz", "egg.zz", "egg.hen.zz")).toEqual([missing, missing, missing, missing]);
     expect(await reads("root.left.left.zz", "root.left.left.size", "egg.hen.egg.zz", "egg.hen.egg.hen")).toEqual([]);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { declarationKind } from "../../src/compiler/inspector/synthInspection";
 import { testCompiler } from "../engineUnderTest";
+import { coded, reportText } from "../reportText";
 
 type Diagnostic = { message: string; severity: number; line: number };
 
@@ -23,7 +24,7 @@ function compile(source: string) {
   const diagnostics: Diagnostic[] = [];
   for (const ds of Object.values(result.program.diagnostics ?? {})) {
     for (const d of ds as any[]) {
-      const message = typeof d.message === "string" ? d.message : String(d.message?.value);
+      const message = reportText(d);
       diagnostics.push({ message, severity: d.severity, line: d.range?.start?.line ?? -1 });
     }
   }
@@ -56,7 +57,7 @@ describe("a define is filed only under the kind its header names (#3622)", () =>
   test("a define whose kind is an instance is refused", () => {
     const { diagnostics } = compile(`define character.companion { }\n\ndefine companion.O { }\n${run("")}`);
     expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
-      [2, 1, "`companion` is not a builtin kind or a type declared with `define companion { … }`."],
+      [2, 1, coded("define-kind", { kind: "companion" })],
     ]);
   });
 
@@ -76,7 +77,7 @@ describe("a define is filed only under the kind its header names (#3622)", () =>
       [
         4,
         1,
-        "`companion` is not a kind of `animal`. A define's `as` parent is of the kind before its name: `define animal.NAME as PARENT { … }`.",
+        coded("define-parent-of-other-kind", { parent: "companion", kind: "animal" }),
       ],
     ]);
   });
@@ -88,7 +89,7 @@ host_record(companion.O.name)
 host_record(character.companion.O)
 `)}`);
     expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
-      [18, 2, "Cannot find item or path named `companion.O.name`"],
+      [18, 2, coded("unresolved-path", { path: "companion.O.name" })],
     ]);
   });
 
@@ -98,7 +99,7 @@ host_record(character.companion.O)
       [
         0,
         1,
-        "No character is named `character`. The `as` parent of `define character.NAME as PARENT { … }` is declared as `define character.PARENT { … }`.",
+        coded("unknown-define-parent", { kind: "character", parent: "character" }),
       ],
     ]);
   });
@@ -114,14 +115,14 @@ host_record(character.companion.O)
 host_record(new companion())
 `)}`);
     expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
-      [17, 2, "Cannot find variable named `companion`"],
+      [17, 2, coded("unresolved-variable", { name: "companion" })],
     ]);
   });
 
   test("a second define of one KIND.NAME is a duplicate named as KIND.NAME", () => {
     const { diagnostics } = compile(`define character.hero { }\n\ndefine character.hero { }\n${run("")}`);
     expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
-      [2, 1, "Redefinition of character `hero`, previously defined at line 1. Use `override character.hero { … }` to change it."],
+      [2, 1, coded("redefinition", { definition: "character `hero`", line: 1, form: "override character.hero { … }" })],
     ]);
   });
 

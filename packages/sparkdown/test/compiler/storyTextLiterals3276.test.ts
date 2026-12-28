@@ -254,7 +254,7 @@ describe("a define field written as a literal is story text in the program's con
 
   test("an alias that is the shown text of the character's own name is refused, as one equal to a string name is", () => {
     const program = compile([...MIA.slice(0, 2), '  aliases = { "Mia" }', "}", "scene start", "  Hi.", "end", ""].join("\n"));
-    expect(errorsOf(program)).toEqual(["`Mia` already names this character, so it cannot be one of its aliases"]);
+    expect(errorsOf(program)).toEqual([coded("alias-of-own-name", { alias: "Mia" })]);
   });
 
   test("a cue written as the shown text of a story-text name finds its character", () => {

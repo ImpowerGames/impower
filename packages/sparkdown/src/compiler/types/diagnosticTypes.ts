@@ -18,16 +18,6 @@ export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
 export const IGNORED_STATEMENT_CODE = "ignored-statement";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
 
-export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
-export const UNRESOLVED_PATH_CODE = "unresolved-path";
-export const UNKNOWN_PROPERTY_CODE = "unknown-property";
-export const OUT_OF_RANGE_CODE = "out-of-range";
-export const REDUNDANT_DECLARE_CODE = "redundant-declare";
-export const REDEFINITION_CODE = "redefinition";
-export const NO_START_SCENE_CODE = "no-start-scene";
-export const START_SCENE_PARAMETERS_CODE = "start-scene-parameters";
-export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
-
 export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
   KEYFRAMES_MIXED_CODE,
   IGNORED_LIST_FIELD_CODE,

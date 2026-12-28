@@ -9,6 +9,7 @@ import {
   warningsOf,
 } from "../program/programHarness";
 import { REFUSED_VALUE } from "./valueRefusals";
+import { coded } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -134,7 +135,7 @@ end
     );
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program)).toEqual([
-      [0, "Redefinition of `color`, previously defined in the built-in definitions. Use `override color { … }` to change it."],
+      [0, coded("redefined-builtin", { definition: "`color`", form: "override color { … }" })],
     ]);
     expect(play(program)).toEqual({ output: "2 rgb(220,38,38)\n", errors: [] });
   });

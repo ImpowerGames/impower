@@ -5,7 +5,6 @@ import {
 } from "../../src/compiler/lint/collectLuauLints";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { testCompiler } from "../engineUnderTest";
 import { reportText } from "../reportText";
 import { namesRun, onlyRunIsWrapper } from "./wrapperRun";
@@ -73,7 +72,7 @@ function diagnoseScripts(
     for (const d of ds) {
       if (d.code !== "SyntaxError" && TYPE_ERROR_KINDS.has(String(d.code))) continue;
       if (isWrapperWarning(d) || isWrappers(d)) continue;
-      if (diagnosticMessage(d) === NO_START_SCENE_MESSAGE) continue;
+      if (d.code === "no-start-scene") continue;
       out.push({
         file: uri.replace("inmemory:///", ""),
         message: diagnosticMessage(d),

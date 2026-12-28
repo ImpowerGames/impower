@@ -76,15 +76,15 @@ describe("an unrecognized rich text tag", () => {
 describe("a misspelled asset command control", () => {
   test("[[shoe x]]", () => {
     expect(diagnoseWithLints("scene start\n  [[shoe x]]\nend\n")).toEqual([
-      "Cannot find image named `shoe`",
-      "Cannot find image named `x`",
+      coded("unresolved-name", { type: "image", name: "shoe" }),
+      coded("unresolved-name", { type: "image", name: "x" }),
     ]);
   });
 
   test("((pley x))", () => {
     expect(diagnoseWithLints("scene start\n  ((pley x))\nend\n")).toEqual([
-      "Cannot find audio named `pley`",
-      "Cannot find audio named `x`",
+      coded("unresolved-name", { type: "audio", name: "pley" }),
+      coded("unresolved-name", { type: "audio", name: "x" }),
     ]);
   });
 });

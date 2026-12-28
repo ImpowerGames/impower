@@ -77,7 +77,7 @@ function issuesOn(line: string): string[] {
       const from = doc.offsetAt(d.range.start);
       return `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     })
-    .filter((issue: string) => !/: Cannot find (?:image|audio) named/.test(issue));
+    .filter((issue: string) => !/: unresolved-name .*"type":"(?:image|audio)"/.test(issue));
 }
 
 describe("`using` is checked on the word or name it concerns (I-2883)", () => {
@@ -103,7 +103,7 @@ describe("`using` is checked on the word or name it concerns (I-2883)", () => {
 
   test("a name after `using` that is neither kind is not found, as a `with` name is", () => {
     expect(issuesOn("[[show portrait hero using nothing_here]]")).toEqual([
-      "warning nothing_here: Cannot find transition named `nothing_here`",
+      `warning nothing_here: ${coded("unresolved-name", { type: "transition", name: "nothing_here" })}`,
     ]);
   });
 

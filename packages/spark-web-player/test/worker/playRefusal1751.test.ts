@@ -1,5 +1,5 @@
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
+import { startSceneDiagnostics } from "@impower/sparkdown/src/compiler/validators";
 import { describe, expect, it, vi } from "vitest";
 import { createPlayerHarness, holdFirstInit, MAIN_URI, runButton, settle } from "./playerHarness";
 
@@ -43,8 +43,8 @@ describe("PLAY in the player while the story has no start scene", { timeout: 120
       await h.compile();
       await h.edit([{ text: "scene other\n  Other.\nend\n" }]);
       const result = await h.compile();
-      expect(result.program.playRefusal).toBe(NO_START_SCENE_MESSAGE);
-      expect(button(h)).toEqual({ mode: "run", refusal: NO_START_SCENE_MESSAGE });
+      expect(result.program.playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text);
+      expect(button(h)).toEqual({ mode: "run", refusal: startSceneDiagnostics["no-start-scene"].text });
       expect(await h.controller.startGameAndApp()).toBe(false);
     } finally {
       h.dispose();
@@ -58,8 +58,8 @@ describe("PLAY in the player while the story has no start scene", { timeout: 120
       await h.edit([{ text: "external message(x)\nscene other\n  Other.\nend\n" }]);
       const result = await h.compile();
       expect(result.program.runnable).toBe(false);
-      expect(result.program.playRefusal).toBe(NO_START_SCENE_MESSAGE);
-      expect(button(h)).toEqual({ mode: "run", refusal: NO_START_SCENE_MESSAGE });
+      expect(result.program.playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text);
+      expect(button(h)).toEqual({ mode: "run", refusal: startSceneDiagnostics["no-start-scene"].text });
       expect(await h.controller.startGameAndApp()).toBe(false);
     } finally {
       h.dispose();
@@ -71,11 +71,11 @@ describe("PLAY in the player while the story has no start scene", { timeout: 120
     try {
       const result = await h.compile();
       expect(result.program.runnable).toBe(false);
-      expect(result.program.playRefusal).toBe(NO_START_SCENE_MESSAGE);
+      expect(result.program.playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text);
       expect(await within(h.controller.startGameAndApp())).toBe(false);
       expect(
         await within(h.controller.handleStartGame({ id: 1, params: {} })),
-      ).toMatchObject({ error: { message: NO_START_SCENE_MESSAGE } });
+      ).toMatchObject({ error: { message: startSceneDiagnostics["no-start-scene"].text } });
     } finally {
       h.dispose();
     }
@@ -126,7 +126,7 @@ describe("the player's start and restart gate while the story has no start scene
     try {
       await h.edit([{ text: NO_START }]);
       const result = await h.compile();
-      expect(result.program.playRefusal).toBe(NO_START_SCENE_MESSAGE);
+      expect(result.program.playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text);
       await new Promise((resolve) => setTimeout(resolve, 2500));
       expect(exits(h)).toEqual([]);
       expect(h.controller.playing).toBe(true);
@@ -142,7 +142,7 @@ describe("the player's start and restart gate while the story has no start scene
       await h.compile();
       expect(
         await within(h.controller.handleRestartGame({ id: 7, params: {} })),
-      ).toMatchObject({ error: { message: NO_START_SCENE_MESSAGE } });
+      ).toMatchObject({ error: { message: startSceneDiagnostics["no-start-scene"].text } });
       expect(exits(h)).toHaveLength(1);
       expect(h.controller.playing).toBe(false);
     } finally {
@@ -161,9 +161,9 @@ describe("the player's start and restart gate while the story has no start scene
       await h.edit([{ text: NO_STORY }]);
       const result = await h.compile();
       expect(result.program.runnable).toBe(false);
-      expect(result.program.playRefusal).toBe(NO_START_SCENE_MESSAGE);
+      expect(result.program.playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text);
       release();
-      expect(await starting).toMatchObject({ error: { message: NO_START_SCENE_MESSAGE } });
+      expect(await starting).toMatchObject({ error: { message: startSceneDiagnostics["no-start-scene"].text } });
       await settle(40);
       expect(h.controller.playing).toBe(false);
     } finally {
@@ -194,7 +194,7 @@ describe("a start the refusal cancels", { timeout: 120000 }, () => {
       await h.edit([{ text: NO_START }]);
       await h.compile();
       release();
-      expect(await starting).toMatchObject({ error: { message: NO_START_SCENE_MESSAGE } });
+      expect(await starting).toMatchObject({ error: { message: startSceneDiagnostics["no-start-scene"].text } });
       await settle(60);
       await vi.waitFor(() => expect(h.overlay.textContent).toContain("Other."), { timeout: 15000 });
       expect(h.controller.playing).toBe(false);
@@ -210,7 +210,7 @@ describe("a start the refusal cancels", { timeout: 120000 }, () => {
       await h.compile();
       expect(
         await within(h.controller.handleStartGame({ id: 10, params: {} })),
-      ).toMatchObject({ error: { message: NO_START_SCENE_MESSAGE } });
+      ).toMatchObject({ error: { message: startSceneDiagnostics["no-start-scene"].text } });
       release();
       await starting;
       await settle(60);
@@ -319,7 +319,7 @@ describe("the Run button after a refused start", { timeout: 120000 }, () => {
       const newer = within(h.controller.handleStartGame({ id: 21, params: {} }));
       expect(await newer).toMatchObject({ result: { success: true } });
       recover();
-      expect(await refused).toMatchObject({ error: { message: NO_START_SCENE_MESSAGE } });
+      expect(await refused).toMatchObject({ error: { message: startSceneDiagnostics["no-start-scene"].text } });
       await settle(60);
       expect(h.controller.playing).toBe(true);
       expect(button(h).mode).toBe("stop");

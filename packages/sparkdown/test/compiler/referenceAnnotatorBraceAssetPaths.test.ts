@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const NEWLINE = String.fromCharCode(10);
 const lines = (...rows: string[]) => [...rows, ""].join(NEWLINE);
@@ -129,11 +131,11 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
         files: [{ uri, name: "main", type: "script", ext: "sd", text, version: 1, languageId: "sparkdown" }],
       } as never);
       return (compiler.compile({ textDocument: { uri } }).program.diagnostics?.[uri] ?? [])
-        .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
-        .filter((message) => message.startsWith("Cannot find"));
+        .map((d) => (reportText(d)))
+        .filter((message) => isUnresolved(message));
     };
     expect(warnings(lines("define style.panel {", "  background_image = image.nowhere", "}"))).toEqual([
-      "Cannot find image named `nowhere`",
+      coded("unresolved-name", { type: "image", name: "nowhere" }),
     ]);
   });
 });

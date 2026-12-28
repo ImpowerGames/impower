@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AnalysisSession, disposeAnalyses, newCompiler, URI } from "../analysis-backend/analysisSession";
 import { compileTyped } from "./compiledTypes";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 60000 });
 afterEach(disposeAnalyses);
@@ -23,7 +24,7 @@ async function typeWarnings(body: string, mode = "strict", others: Record<string
   const { program } = await compileTyped(newCompiler({ [URI]: text, ...others }), URI);
   return (program.diagnostics?.[URI] ?? [])
     .filter(({ origin }) => origin === "types")
-    .map(({ range: { start }, message }) => `${lines[start.line]!.trim()} | ${typeof message === "string" ? message : message.value}`);
+    .map(({ code, data, range: { start }, message }) => `${lines[start.line]!.trim()} | ${reportText({ code, message, data })}`);
 }
 
 const mismatch = (statement: string, expected: string, got: string) => `${statement} | Expected this to be '${expected}', but got '${got}'`;
@@ -68,7 +69,7 @@ const EMPTY: readonly Row[] = [
   ["store a = {}", ["a = 5"], []],
 ];
 
-const TYPED_FIELD = "a.mp = 2 | Cannot add property `mp` to store `a`";
+const TYPED_FIELD = `a.mp = 2 | ${coded("undeclared-property", { property: "mp", owner: "store `a`" })}`;
 
 const NEW_FIELDS: readonly Row[] = [
   ["store a = { hp = 5 }", ["a.mp = 2", READ], [read("{ hp: number, mp: number }")]],

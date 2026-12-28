@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -35,7 +36,7 @@ function diagnose(
   for (const list of Object.values(result.program.diagnostics ?? {})) {
     for (const d of list as any[]) {
       const message =
-        typeof d.message === "string" ? d.message : d.message?.value ?? "";
+        reportText(d);
       out.push({
         message,
         line: d.range?.start?.line ?? -1,
@@ -159,26 +160,26 @@ describe("Sparkle #prop name validation", () => {
 describe("Sparkle @event handler resolution", () => {
   test("a bare-ref handler to an undefined function warns", () => {
     const ds = diagnose(`layout main {\n  button "x" @click=go_back\n}\n`);
-    expect(has(ds, "Cannot find function `go_back`")).toBe(true);
+    expect(has(ds, coded("missing-handler", { name: "go_back" }))).toBe(true);
   });
 
   test("a call handler to an undefined function warns", () => {
     const ds = diagnose(`layout main {\n  button "x" @click=use_item(1)\n}\n`);
-    expect(has(ds, "Cannot find function `use_item`")).toBe(true);
+    expect(has(ds, coded("missing-handler", { name: "use_item" }))).toBe(true);
   });
 
   test("a handler to a defined function does not warn", () => {
     const ds = diagnose(
       `function increment()\nend\nlayout main {\n  button "x" @click=increment\n}\n`,
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("a handler to a defined scene does not warn", () => {
     const ds = diagnose(
       `scene menu\n  -> DONE\nend\nlayout main {\n  button "x" @click=menu\n}\n`,
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("a cross-file handler (function in another script of the project) does not warn", () => {
@@ -186,19 +187,19 @@ describe("Sparkle @event handler resolution", () => {
       `layout main {\n  button "x" @click=shared\n}\n`,
       { logic: `function shared()\nend\n` },
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("an inline closure handler is not treated as a function ref", () => {
     const ds = diagnose(
       `store count = 0\nlayout main {\n  button "x" @click={ count = count + 1 }\n}\n`,
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("a dotted/member target is not flagged as an undefined function", () => {
     const ds = diagnose(`layout main {\n  button "x" @click=hero.jump\n}\n`);
-    expect(has(ds, "Cannot find function `hero")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 });
 

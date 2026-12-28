@@ -606,7 +606,7 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
       reading(line).valueErrors.push(`${word}:${at === word ? "missing" : "invalid"}`);
     } else if (code === "value-after-flag") reading(line).flagArguments.push(at.split(/[ \t]+/).join(" "));
     else if (["late-layout-path", "to-on-close", "to-on-clear"].includes(code)) reading(line).valueErrors.push(`to:${at === "to" ? "missing" : "invalid"}`);
-    else if (message.endsWith("has no stream to clear.") || code === "unnamed-clear") reading(line).clearWarning = true;
+    else if (code === "clear-target" || code === "unnamed-clear") reading(line).clearWarning = true;
     else if (code === "not-one-video") reading(line).playArity = true;
     else if (code === "unknown-command" || code === "unknown-audio-control") reading(line).unrecognizedControl = at;
     else if (code === "second-with") reading(line).extraWiths.push(at);

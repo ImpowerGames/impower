@@ -4,6 +4,7 @@ import { byRasterOrder, rasterLayerOfPath } from "@impower/sparkdown/src/attribu
 import { describe, expect, it } from "vitest";
 import { imageStacks, isStacked } from "../../src/modules/spark-editor/utils/imageStacks";
 import { fileRows } from "../../src/modules/spark-editor/utils/imageVariants";
+import { reportText } from "../../../packages/sparkdown/test/reportText";
 
 const P = "Assets/Images/Portraits";
 
@@ -132,7 +133,7 @@ describe("two files the compiler names alike, with no @ or ~ files", () => {
     });
     const program = compiler.compile({ textDocument: { uri: main } }).program!;
     const warnings = (program.diagnostics?.[main] ?? []).filter((d) =>
-      (typeof d.message === "string" ? d.message : d.message.value).startsWith("Asset name collision: `ava` (image)"),
+      d.code === "asset-collision" && d.data?.values?.name === "ava",
     );
     expect(warnings.map((d) => d.relatedInformation?.map((info) => info.location.uri))).toEqual([PATHS.map(uriOf)]);
   });

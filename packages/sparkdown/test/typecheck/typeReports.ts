@@ -4,6 +4,7 @@ import type { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
 import { expect } from "vitest";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { compilerOf, edit, lines, MAIN, textOf } from "./undeclaredPropertyReports";
+import { coded, reportText } from "../reportText";
 
 export const STRICT = lines("---", "typecheck: strict", "---");
 export const SCENE = lines("scene start", "  A coin.", "end");
@@ -16,8 +17,8 @@ export const written = (text: string, { range: { start, end } }: SparkDiagnostic
 };
 
 export const shown = (text: string, diagnostic: SparkDiagnostic): string => {
-  const { message, severity } = diagnostic;
-  const said = (typeof message === "string" ? message : message.value).split("\n")[0]!;
+  const { severity } = diagnostic;
+  const said = reportText(diagnostic).split("\n")[0]!;
   return `${severity === DiagnosticSeverity.Warning ? "" : `severity ${severity} `}${written(text, diagnostic)}: ${said}`;
 };
 
@@ -60,6 +61,6 @@ export const livingSession = (files: Readonly<Record<string, string>>) => {
 
 export const wrong = (value: string, expected: string, found: string) => `${value}: Expected this to be '${expected}', but got '${found}'`;
 
-export const notATime = (value: string, key: string) => `${value}: \`${key}\` takes a time in seconds or \`ms\`/\`s\` (e.g. \`${key} = 0.5\`).`;
+export const notATime = (value: string, key: string) => `${value}: ${coded("text-as-time", { property: key, time: "0.5" })}`;
 
 export const inScene = (...body: string[]) => lines("scene start", ...body.map((line) => `  ${line}`), "end");

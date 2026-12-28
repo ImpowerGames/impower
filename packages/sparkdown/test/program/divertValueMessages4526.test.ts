@@ -5,6 +5,7 @@ import {
   placeOf,
   programSession,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 type Problem = ["error" | "warning", string, string];
 
@@ -57,7 +58,7 @@ const REFUSED = "Initial value must be a number, string, boolean, or reference";
 const SCENE_CLASH: Problem = [
   "error",
   "",
-  "`game` is a builtin global, so it cannot also be the name of a scene or function",
+  coded("builtin-global-name", { name: "game" }),
 ];
 
 interface Target {

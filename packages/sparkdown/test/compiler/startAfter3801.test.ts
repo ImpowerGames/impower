@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { programCompiler } from "../program/programHarness";
+import { reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -12,7 +13,7 @@ const compile = (text: string) => {
   const { program } = programCompiler({ [MAIN]: `${text}\nscene start\n  Hello.\nend\n` }, { definitions: { optionals: OPTIONALS } }).compile(MAIN);
   const found = Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ message, severity, range }) => ({ message: typeof message === "string" ? message : message.value, severity, line: range.start.line }));
+    .map(({ code, data, message, severity, range }) => ({ message: reportText({ code, message, data }), severity, line: range.start.line }));
   return { program, found };
 };
 
@@ -42,7 +43,7 @@ describe("start_after in a typewriter (I-3801)", () => {
 
   test("reports a value without its quotes once, as the unknown variable it reads as", () => {
     const { found } = compile("define typewriter.left {\n  start_after = motion\n}\n");
-    expect(found).toEqual([expect.objectContaining({ message: expect.stringContaining("Cannot find variable named"), line: 1 })]);
+    expect(found).toEqual([expect.objectContaining({ message: expect.stringMatching(/^unresolved-variable /), line: 1 })]);
   });
 
   test("the same field of another kind is left alone", () => {

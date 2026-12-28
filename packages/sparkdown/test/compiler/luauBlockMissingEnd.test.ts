@@ -84,7 +84,7 @@ const lineStarts = (diags: Diag[]) =>
 const proseWarnings = (diags: Diag[]) =>
   diags.filter(
     (d) =>
-      d.severity === 2 && d.message.startsWith("The text after this `end`"),
+      d.severity === 2 && d.message.startsWith("end-in-story-text"),
   );
 
 const missingEndErrors = (diags: Diag[]) =>
@@ -518,7 +518,7 @@ describe("Luau block without `end`", () => {
       [3, "Incomplete"],
       [4, "Expected"],
     ]);
-    expect(errs.find((d) => d.startLine === 0)!.message).toContain("Scene is missing its closing `end`");
+    expect(errs.find((d) => d.startLine === 0)!.message).toBe(coded("unclosed-scene"));
   });
 
   test("a `repeat` with no `until` around one that has its own is Luau's error", (context) => {

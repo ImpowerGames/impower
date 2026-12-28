@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
-const UNKNOWN = /Cannot find (variable|item or path) named|Unknown global/;
+const UNKNOWN = /(?:unresolved|refused)-(?:variable|path)|Unknown global/;
 
 function compiler(text: string) {
   const c = testCompiler();
@@ -16,7 +17,7 @@ function compiler(text: string) {
 
 function unknownNames(program: any): string[] {
   return ((program.diagnostics?.[URI] ?? []) as any[])
-    .map((d) => `${d.range.start.line + 1}: ${typeof d.message === "string" ? d.message : d.message?.value}`)
+    .map((d) => `${d.range.start.line + 1}: ${reportText(d)}`)
     .filter((message) => UNKNOWN.test(message));
 }
 
@@ -96,7 +97,7 @@ describe("a function written in a flow reads the flow's locals declared above it
     [
       "a top-level function reading a scene's local",
       "scene main\n  local foo = 5\nend\nfunction h()\n  return foo\nend\n",
-      ["5: Cannot find variable named `foo`"],
+      [`5: ${coded("unresolved-variable", { name: "foo" })}`],
     ],
     [
       "a function in one scene reading another scene's local",
@@ -126,7 +127,7 @@ describe("a function written in a flow reads the flow's locals declared above it
     [
       "a define's method reading a scene local named like a library",
       "scene main\n  local table = { nogetn = function() return 1 end }\n  define thing {\n    function get() return table.nogetn() end\n  }\nend\n",
-      ["4: Cannot find variable named `table`"],
+      [`4: ${coded("unresolved-variable", { name: "table" })}`],
     ],
   ])("still reports %s", async (_, source, expected) => {
     expect(await compile(source)).toEqual(expected);

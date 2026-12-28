@@ -25,6 +25,7 @@ import {
   type LuauDiagnostic,
   type LuauMode,
 } from "./typecheckTestHarness";
+import { coded } from "../reportText";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -192,7 +193,7 @@ describe("checkLuau", () => {
     const warn = vi.spyOn(console, "warn");
     try {
       const result = checkLuau("local s = foo.bar");
-      expect(result.compilerMessages).toContain("Cannot find item or path named `foo.bar`");
+      expect(result.compilerMessages).toContain(coded("unresolved-path", { path: "foo.bar" }));
       expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();

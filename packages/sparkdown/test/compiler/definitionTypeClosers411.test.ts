@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { expectIncrementalEqualsCold } from "./defineReadings";
+import { reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -26,8 +26,8 @@ async function read(before: string, header: string, lines: string[]) {
   const fields = header.includes("gadget") ? context?.["gadget"]?.["mine"] : context?.["mine"]?.["$default"];
   const first = above.split("\n").length - 1;
   const reports = (program.diagnostics?.[MAIN] ?? [])
-    .filter(({ code }) => code !== UNKNOWN_PROPERTY_CODE)
-    .map(({ range: { start, end }, message }) => `${start.line - first}:${start.character}-${end.character} ${typeof message === "string" ? message : message.value}`);
+    .filter(({ code }) => !String(code).startsWith("unknown-property"))
+    .map(({ code, data, range: { start, end }, message }) => `${start.line - first}:${start.character}-${end.character} ${reportText({ code, message, data })}`);
   return { text, fields, reports };
 }
 

@@ -178,7 +178,7 @@ ${style}`);
 }
 
 ${style}`);
-    expect(empty.diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
+    expect(empty.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "box" }), text: "image" }]);
   });
 
   test("reads no subject from inside a selector's arguments", () => {
@@ -209,7 +209,7 @@ define style.box {
 }
 `);
     expect(program.styleImages).toEqual({ box: {}, "box > badge": { always: true } });
-    expect(diagnostics).toEqual([{ message: "`box` has no `image` to show a picture in.", text: "image" }]);
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "box" }), text: "image" }]);
   });
 
   test("gives a nested block the enclosing selector's self arm as well as its other arms", () => {
@@ -238,7 +238,7 @@ ${style}`);
 }
 
 ${style}`);
-    expect(empty.diagnostics).toEqual([{ message: "`frame` has no `image` to show a picture in.", text: "image" }]);
+    expect(empty.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame" }), text: "image" }]);
   });
 
   test("lists no condition the stylesheet refuses after a combinator", () => {
@@ -276,7 +276,7 @@ define style.box {
   image = "ui_box"
 }
 `);
-    expect(diagnostics.filter((d) => d.message.includes("has no `image`"))).toEqual([]);
+    expect(diagnostics.filter((d) => isCoded(d.message, "style-image-holder"))).toEqual([]);
   });
 
   test("lists each class of an element name with its own conditions", () => {
@@ -321,14 +321,14 @@ ${style}`);
 }
 
 ${style}`);
-    expect(empty.diagnostics).toEqual([{ message: "`frame > *` has no `image` to show a picture in.", text: "image" }]);
+    expect(empty.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame > *" }), text: "image" }]);
     const childless = compile(`replace layout textbox {
   frame
   slot { dialogue | action }
 }
 
 ${style}`);
-    expect(childless.diagnostics).toEqual([{ message: "`frame > *` has no `image` to show a picture in.", text: "image" }]);
+    expect(childless.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame > *" }), text: "image" }]);
   });
 
   test("lists a nested block's subject with the elements it sits in, so a same-name element elsewhere is a different subject", () => {
@@ -394,7 +394,7 @@ define style.frame {
 }
 `);
     expect(program.styleImages).toEqual({ "frame > box.raised": { always: true } });
-    expect(diagnostics).toEqual([{ message: "`frame > box.raised` has no `image` to show a picture in.", text: "image" }]);
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame > box.raised" }), text: "image" }]);
   });
 
   test("finds the `image` a loop places directly in the element", () => {
@@ -411,7 +411,7 @@ define style.box {
   image = "ui_box"
 }
 `);
-    expect(diagnostics.filter((d) => d.message.includes("has no `image`"))).toEqual([]);
+    expect(diagnostics.filter((d) => isCoded(d.message, "style-image-holder"))).toEqual([]);
   });
 
   test("lists every subject of a grouped nested selector, and warns for each that holds no `image`", () => {
@@ -433,7 +433,7 @@ define style.frame {
       "frame box": { always: true },
       "frame tray": { always: true },
     });
-    expect(diagnostics).toEqual([{ message: "`frame badge` has no `image` to show a picture in.", text: "image" }]);
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame badge" }), text: "image" }]);
   });
 
   test("lists an element whose picture is set only inline, with no conditions", () => {
@@ -460,10 +460,10 @@ end
 `);
     const of = (text: string) => diagnostics.filter((d) => d.text === text).map((d) => d.message);
     expect(of("ui_box:shape.torn")).toEqual([
-      'This image has no attribute "shape.torn". The attribute is ignored.',
-      'This image has no attribute "shape.torn". The attribute is ignored.',
+      coded("unknown-attribute", { attribute: "shape.torn" }),
+      coded("unknown-attribute", { attribute: "shape.torn" }),
     ]);
-    expect(of("nobox")).toEqual(["Cannot find image named `nobox`", "Cannot find image named `nobox`"]);
+    expect(of("nobox")).toEqual([coded("unresolved-name", { type: "image", name: "nobox" }), coded("unresolved-name", { type: "image", name: "nobox" })]);
   });
 
   test("warns when the style's elements hold no `image`", () => {
@@ -472,7 +472,7 @@ define style.frame {
   image = "ui_box"
 }
 `);
-    expect(diagnostics).toEqual([{ message: "`frame` has no `image` to show a picture in.", text: "image" }]);
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame" }), text: "image" }]);
   });
 
   test("warns at a background image written with options", () => {

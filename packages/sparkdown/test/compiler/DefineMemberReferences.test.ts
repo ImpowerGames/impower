@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const uri = "file:///project/main.sd";
 const otherUri = "file:///project/other.sd";
@@ -27,7 +29,7 @@ const compilerFor = (sources: Sources) => {
 const missingIn = (compiler: SparkdownCompiler) =>
   (compiler.compile({ textDocument: { uri } }).program.diagnostics?.[uri] ?? [])
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       code: d.code,
       severity: d.severity,
       line: d.range.start.line,
@@ -35,7 +37,7 @@ const missingIn = (compiler: SparkdownCompiler) =>
       to: d.range.end.character,
       suggestion: (d.data as { closeMatch?: { match: string } } | undefined)?.closeMatch?.match,
     }))
-    .filter((d) => d.message.startsWith("Cannot find"));
+    .filter((d) => isUnresolved(d.message));
 
 const missing = (text: string) => missingIn(compilerFor({ [uri]: text }));
 const messages = (text: string) => missing(text).map((d) => d.message);
@@ -44,7 +46,7 @@ describe("color, framing, ease and animation names in define bodies", () => {
   it.each(["color", "framing", "ease", "animation"])("warns on an undeclared %s at the name", (kind) => {
     expect(missing(`define style.card {\n  field = ${kind}.nonexistent\n}\n`)).toEqual([
       {
-        message: `Cannot find ${kind} named \`nonexistent\``,
+        message: coded("unresolved-name", { type: kind, name: "nonexistent" }),
         code: "unresolved-name",
         severity: 2,
         line: 1,
@@ -62,7 +64,7 @@ describe("color, framing, ease and animation names in define bodies", () => {
     ["animation", "progress_sweep", "progresssweep"],
   ])("suggests the declared name for %s.%s", (kind, written, declared) => {
     expect(missing(`define style.card {\n  field = ${kind}.${written}\n}\n`)).toMatchObject([
-      { message: `Cannot find ${kind} named \`${written}\``, suggestion: declared },
+      { message: coded("unresolved-name", { type: kind, name: written }), suggestion: declared },
     ]);
   });
 
@@ -106,14 +108,14 @@ define animation.glow as show { }
 }
 `),
     ).toEqual([
-      "Cannot find color named `gone1`",
-      "Cannot find color named `gone2`",
-      "Cannot find animation named `gone3`",
-      "Cannot find animation named `gone4`",
-      "Cannot find animation named `gone5`",
-      "Cannot find ease named `gone6`",
-      "Cannot find color named `gone7`",
-      "Cannot find framing named `gone8`",
+      coded("unresolved-name", { type: "color", name: "gone1" }),
+      coded("unresolved-name", { type: "color", name: "gone2" }),
+      coded("unresolved-name", { type: "animation", name: "gone3" }),
+      coded("unresolved-name", { type: "animation", name: "gone4" }),
+      coded("unresolved-name", { type: "animation", name: "gone5" }),
+      coded("unresolved-name", { type: "ease", name: "gone6" }),
+      coded("unresolved-name", { type: "color", name: "gone7" }),
+      coded("unresolved-name", { type: "framing", name: "gone8" }),
     ]);
   });
 
@@ -134,16 +136,16 @@ define animation.glow as show { }
 }
 `),
     ).toEqual([
-      "Cannot find ease named `gone1`",
-      "Cannot find animation named `gone2`",
-      "Cannot find color named `gone3`",
-      "Cannot find color named `gone4`",
-      "Cannot find color named `gone5`",
-      "Cannot find color named `gone6`",
-      "Cannot find framing named `gone7`",
-      "Cannot find color named `gone8`",
-      "Cannot find color named `gone9`",
-      "Cannot find color named `gone10`",
+      coded("unresolved-name", { type: "ease", name: "gone1" }),
+      coded("unresolved-name", { type: "animation", name: "gone2" }),
+      coded("unresolved-name", { type: "color", name: "gone3" }),
+      coded("unresolved-name", { type: "color", name: "gone4" }),
+      coded("unresolved-name", { type: "color", name: "gone5" }),
+      coded("unresolved-name", { type: "color", name: "gone6" }),
+      coded("unresolved-name", { type: "framing", name: "gone7" }),
+      coded("unresolved-name", { type: "color", name: "gone8" }),
+      coded("unresolved-name", { type: "color", name: "gone9" }),
+      coded("unresolved-name", { type: "color", name: "gone10" }),
     ]);
   });
 
@@ -166,10 +168,10 @@ define animation.glow as show { }
 }
 `),
     ).toEqual([
-      "Cannot find color named `gone1`",
-      "Cannot find color named `gone2`",
-      "Cannot find ease named `gone3`",
-      "Cannot find color named `gone4`",
+      coded("unresolved-name", { type: "color", name: "gone1" }),
+      coded("unresolved-name", { type: "color", name: "gone2" }),
+      coded("unresolved-name", { type: "ease", name: "gone3" }),
+      coded("unresolved-name", { type: "color", name: "gone4" }),
     ]);
   });
 
@@ -240,19 +242,19 @@ define helper {
     };
 
     expect(missingIn(compiler)).toEqual([]);
-    expect(edit(otherUri, "color.brand", "color.house")).toEqual(["Cannot find color named `brand`"]);
+    expect(edit(otherUri, "color.brand", "color.house")).toEqual([coded("unresolved-name", { type: "color", name: "brand" })]);
     expect(edit(uri, "color.brand", "color.house")).toEqual([]);
     expect(edit(otherUri, `define color.house { value = "#ff0066" }\n`, "")).toEqual([
-      "Cannot find color named `house`",
+      coded("unresolved-name", { type: "color", name: "house" }),
     ]);
     expect(edit(uri, "define style.card", `define color.house { value = "#000" }\n\ndefine style.card`)).toEqual([]);
     expect(edit(uri, "{ animation.show }", "{ animation.shown }")).toEqual([
-      "Cannot find animation named `shown`",
+      coded("unresolved-name", { type: "animation", name: "shown" }),
     ]);
     expect(edit(uri, "{ animation.shown }", "{ animation.shown or 1 }")).toEqual([]);
-    expect(edit(uri, " or 1", "")).toEqual(["Cannot find animation named `shown`"]);
+    expect(edit(uri, " or 1", "")).toEqual([coded("unresolved-name", { type: "animation", name: "shown" })]);
     expect(edit(uri, "{ animation.shown }", "1\n    animation.shown")).toEqual([]);
-    expect(edit(uri, "animation = 1", "animation =")).toEqual(["Cannot find animation named `shown`"]);
+    expect(edit(uri, "animation = 1", "animation =")).toEqual([coded("unresolved-name", { type: "animation", name: "shown" })]);
     expect(edit(uri, "animation =", "animation = 1")).toEqual([]);
   });
 
@@ -264,6 +266,6 @@ define helper {
     ["the bending box sample", "docs/samples/bending-box/main.sd"],
   ])("finds nothing missing in %s", (_label, path) => {
     const text = readFileSync(resolve(__dirname, "../..", path), "utf8");
-    expect(messages(text).filter((m) => /^Cannot find (color|framing|ease|animation) /.test(m))).toEqual([]);
+    expect(messages(text).filter((m) => /^unresolved-name .*"type":"(?:color|framing|ease|animation)"/.test(m))).toEqual([]);
   });
 });

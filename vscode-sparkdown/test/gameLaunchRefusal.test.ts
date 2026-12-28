@@ -54,9 +54,10 @@ vi.mock("../src/managers/SparkProgramManager", () => ({
 }));
 
 import { activateDebugger } from "../src/debugger/activateDebugger";
+import { startSceneDiagnostics } from "@impower/sparkdown/src/compiler/validators";
 
 const MAIN = "vscode-test-web://mount/main.sd";
-const NO_START = "no scene named start; add one for the story to begin in";
+const NO_START = startSceneDiagnostics["no-start-scene"].text;
 
 const launch = () => {
   if (state.providers.length === 0) {

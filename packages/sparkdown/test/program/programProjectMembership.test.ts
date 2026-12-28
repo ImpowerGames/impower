@@ -346,7 +346,7 @@ describe("declaration order", () => {
           ]),
     );
     expect(errors).toEqual([
-      [UI, 0, "Redefinition of layout `hud`, previously defined at line 1 of `main.sd`. Use `replace layout hud { … }` to replace it."],
+      [UI, 0, coded("redefined-element-of-other-file", { definition: "layout `hud`", line: 1, path: "main.sd", form: "replace layout hud { … }" })],
     ]);
     expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).toContain("Main");
     expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).not.toContain("UI");
@@ -360,7 +360,7 @@ describe("declaration order", () => {
       [MAIN]: lines("component badge {", '  text "Main"', "}", "scene start", "  Main.", "end"),
       [UI]: lines("component badge {", '  text "UI"', "}"),
     });
-    expect(reported(program, "Redefinition of component `badge`, previously defined at line 1 of `main.sd`. Use `replace component badge { … }` to replace it.")).toEqual([
+    expect(reported(program, coded("redefined-element-of-other-file", { definition: "component `badge`", line: 1, path: "main.sd", form: "replace component badge { … }" }))).toEqual([
       [UI, 0],
     ]);
     expect(JSON.stringify(program.sparkle?.components?.["badge"])).toContain("Main");
@@ -445,7 +445,7 @@ describe("declaration order", () => {
       MAIN,
       hosts[host],
     );
-    const message = `Redefinition of layout \`hud\`, previously defined at line 1 of \`scripts/${file}\`. Use \`replace layout hud { … }\` to replace it.`;
+    const message = coded("redefined-element-of-other-file", { definition: "layout `hud`", line: 1, path: `scripts/${file}`, form: "replace layout hud { … }" });
     expect(reported(program, message)).toEqual([[later, 0]]);
   });
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, programCompiler, recordedScript, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -92,7 +93,7 @@ end
     );
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program)).toEqual([
-      [0, "Redefinition of config `ui`, previously defined in the built-in definitions. Use `override config.ui { … }` to change it."],
+      [0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })],
     ]);
     expect(program.context?.["config"]?.["ui"]?.["breakpoints"]?.["sm"]).toBe(
       960,

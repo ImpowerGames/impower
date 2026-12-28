@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 
@@ -29,9 +30,7 @@ function diagnosticsFrom(compiler: SparkdownCompiler): string[] {
   const { program } = compiler.compile({ textDocument: { uri: URI } });
   return Object.values(program.diagnostics ?? {}).flatMap((diagnostics) =>
     diagnostics.map((diagnostic: any) =>
-      typeof diagnostic.message === "string"
-        ? diagnostic.message
-        : diagnostic.message?.value,
+      reportText(diagnostic),
     ),
   );
 }
@@ -43,11 +42,11 @@ function diagnosticsFor(source: string, extraFiles: File[] = []): string[] {
 const missingParent = (diagnostics: string[], kind: string, parent: string) =>
   diagnostics.some(
     (message) =>
-      message.startsWith(`\`${parent}\` is not a kind of \`${kind}\``) || message.startsWith(`No ${kind} is named \`${parent}\``),
+      message === coded("define-parent-of-other-kind", { parent, kind }) || message === coded("unknown-define-parent", { parent, kind }),
   );
 
 const notAKind = (diagnostics: string[], kind: string) =>
-  diagnostics.some((message) => message.startsWith(`\`${kind}\` is not a builtin kind`));
+  diagnostics.includes(coded("define-kind", { kind }));
 
 describe("define parent type validity", () => {
   test("accepts a user-defined parent type declared in the same program", () => {

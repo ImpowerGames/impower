@@ -3,10 +3,11 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { PortedTypeChecks, withTypes } from "./compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const LIMIT = 240_000;
 const URI = "inmemory:///main.sd";
-const CODES = ["UnknownProperty", "UnknownSymbol", "unresolved-variable", "TypeMismatch", "UninhabitedTypeFunction"];
+const CODES = ["undeclared-key-with-match", "undeclared-key", "UnknownSymbol", "unresolved-variable", "TypeMismatch", "UninhabitedTypeFunction"];
 
 const HEAD = `define item {
   price = 1
@@ -35,9 +36,10 @@ const compiled = (text: string): { compiler: SparkdownCompiler; program: SparkPr
 const placed = (text: string, diagnostics: readonly SparkDiagnostic[] = []): string[] =>
   diagnostics
     .filter(({ code }) => CODES.includes(code as string))
-    .map(({ range: { start, end }, code, message }) => {
+    .map((diagnostic) => {
+      const { range: { start, end }, code } = diagnostic;
       const written = text.split("\n")[start.line]!.slice(start.character, start.line === end.line ? end.character : undefined);
-      return `${start.character} ${written} ${code}: ${typeof message === "string" ? message : message.value}`;
+      return `${start.character} ${written} ${code}: ${reportText(diagnostic)}`;
     });
 
 const found = async (line: string, mode = "nonstrict"): Promise<string[]> => {
@@ -46,7 +48,7 @@ const found = async (line: string, mode = "nonstrict"): Promise<string[]> => {
   return placed(text, (await withTypes(compiler, program)).program.diagnostics?.[URI]);
 };
 
-const prise = (column: number) => `${column} prise UnknownProperty: Key \`prise\` not found in table \`sword\`. Did you mean \`price\`?`;
+const prise = (column: number) => `${column} prise undeclared-key-with-match: ${coded("undeclared-key-with-match", { property: "prise", table: "sword", match: "price" })}`;
 
 describe("the braces of a double-quoted string on a code line", { timeout: LIMIT }, () => {
   test.each(["nonstrict", "strict"])("report a property the definition does not have, on that name only, in %s mode", async (mode) => {
@@ -75,7 +77,7 @@ describe("the braces of a double-quoted string on a code line", { timeout: LIMIT
   });
 
   test("report a name nothing declares once", async () => {
-    expect(await found('& print("it is {nowhere}")')).toEqual(["18 nowhere unresolved-variable: Cannot find variable named `nowhere`"]);
+    expect(await found('& print("it is {nowhere}")')).toEqual([`18 nowhere unresolved-variable: ${coded("unresolved-variable", { name: "nowhere" })}`]);
     expect(await found('& print("it is {{nowhere}}")')).toEqual(["19 nowhere UnknownSymbol: Unknown global 'nowhere'; consider assigning to it first"]);
     expect(await found("& print(`it is {{nowhere}}`)")).toEqual(["19 nowhere UnknownSymbol: Unknown global 'nowhere'; consider assigning to it first"]);
   });

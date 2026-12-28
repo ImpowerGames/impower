@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { runConformanceSource } from "./conformanceTestHarness";
 import { diagnoseDetailed } from "./diagnosticTestHarness";
+import { coded } from "../reportText";
 
 describe("while loop with an empty one-line body", () => {
   test.each([
@@ -10,7 +11,7 @@ describe("while loop with an empty one-line body", () => {
     "  while foo do end\n  print(1)",
   ])("%j warns about foo", (body) => {
     const warnings = diagnoseDetailed(`function run()\n${body}\nend\n`).filter(
-      (d) => d.message === "Cannot find variable named `foo`",
+      (d) => d.message === coded("unresolved-variable", { name: "foo" }),
     );
     expect(warnings).toHaveLength(1);
   });

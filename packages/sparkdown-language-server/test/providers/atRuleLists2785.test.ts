@@ -34,7 +34,7 @@ define style.frame {
 
 const warnings = (selector: string, code: string, source = keyed) =>
   (compile(source(selector)).diagnostics?.[MAIN] ?? [])
-    .filter((d: any) => d.code === code)
+    .filter((d: any) => d.code === code || d.code === `${code}-in-preview`)
     .map((d: any) => ({
       message: reportText(d),
       line: d.range.start.line,
@@ -42,12 +42,10 @@ const warnings = (selector: string, code: string, source = keyed) =>
       to: d.range.end.character,
     }));
 
-const dead = (consequence: string) => (consequence === "never applies" ? `this block ${consequence}` : "the screen preview drops this block");
-
 const listWarning = (selector: string, written: string, consequence = "never applies") => {
   const from = 3 + selector.indexOf(written);
   return {
-    message: `\`${/^@[\w-]+/.exec(written)![0]}\` is not on every selector of this comma list, so ${dead(consequence)}.\n> Write each selector of the list as its own key`,
+    message: coded(consequence === "never applies" ? "at-rule-list" : "at-rule-list-in-preview", { state: /^@([\w-]+)/.exec(written)![1]! }),
     line: 7,
     from,
     to: from + written.length,
@@ -88,7 +86,7 @@ describe("a comma list whose selectors hold different at-rule states is reported
 const queryListWarning = (selector: string, state: string, consequence = "never applies", column = 3) => {
   const from = column + selector.indexOf(`@${state} `);
   return {
-    message: `\`@${state}\` lists queries with a comma beside a selector or state, so ${dead(consequence)}.\n> Nest the blocks, as in \`(@${state} (…), (…)) { (@hovered) { … } }\`, or write each query as its own key`,
+    message: coded(consequence === "never applies" ? "at-rule-query-list" : "at-rule-query-list-in-preview", { state }),
     line: 7,
     from,
     to: column + selector.length,
@@ -156,7 +154,7 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
   it("warns on a state beside an at-rule in a key with a backslash the block header reads on its own", () => {
     const [warning] = warnings("@hovered @media (min-width: 1px)\\= print", "at-rule-escape");
     expect(warning?.message).toBe(
-      "`@media` sits beside a selector or state in a key with a backslash before `=`, which a block header does not read as an escape, so this block never applies.\n> Nest the blocks, as in `(@media …) { (@hovered) { … } }`, or write the key without that backslash",
+      coded("at-rule-escape", { state: "media", character: "=" }),
     );
   });
 });

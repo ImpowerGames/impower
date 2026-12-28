@@ -4,17 +4,10 @@ import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
 import assetDiagnostics from "./assetCollisions.diagnostics.ts";
 import { diagnosticMarkup, report } from "./defineDiagnostics.ts";
-import startParameters from "../validators/script/startSceneParameters.diagnostics.ts";
-import startScene from "../validators/statement/startScene.diagnostics.ts";
 import { publishedDataField, publishedPlaces, wordingOfReport } from "./wordedDiagnostics";
 
 export { diagnosticMarkup } from "./defineDiagnostics.ts";
 export { withMessageLines } from "./upstreamLines.ts";
-
-export const NO_START_SCENE_MESSAGE = startScene["no-start-scene"].text;
-
-export const isStartSceneMessage = (message: string): boolean =>
-  message === NO_START_SCENE_MESSAGE || message === startParameters["start-scene-parameters"].text;
 
 export const CHOICE_OUTSIDE_CHOOSE_MESSAGE =
   "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.";

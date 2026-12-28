@@ -3,7 +3,7 @@ import {
   diagnoseFilesDetailed as diagnoseAllFiles,
 } from "./diagnosticTestHarness";
 import { runConformanceSource } from "./conformanceTestHarness";
-import { isCoded } from "../reportText";
+import { coded, isCoded } from "../reportText";
 
 const diagnoseFilesDetailed = (sources: Record<string, string>) =>
   diagnoseAllFiles(sources).filter((d) => d.code !== "FunctionUnused" && d.code !== "GlobalUsedAsLocal");
@@ -27,7 +27,7 @@ describe("calling a missing stdlib member", () => {
   test("names the member in a scene", () => {
     expect(spans(inScene("& print(table.nogetn())"))).toEqual([
       [
-        "Cannot find item or path named `table.nogetn`",
+        coded("unresolved-path", { path: "table.nogetn" }),
         { line: 1, character: 10 },
         { line: 1, character: 22 },
       ],
@@ -36,7 +36,7 @@ describe("calling a missing stdlib member", () => {
 
   test("names the member of another library", () => {
     expect(diagnoseWithLints(inScene("& print(math.nosuch(1))"))).toEqual([
-      "Cannot find item or path named `math.nosuch`",
+      coded("unresolved-path", { path: "math.nosuch" }),
     ]);
   });
 
@@ -45,7 +45,7 @@ describe("calling a missing stdlib member", () => {
       diagnoseWithLints(
         "function run()\nreturn function ()\n    print(table.nogetn())\nend\nend\n",
       ),
-    ).toEqual(["Cannot find item or path named `table.nogetn`"]);
+    ).toEqual([coded("unresolved-path", { path: "table.nogetn" })]);
   });
 
   test("an existing member reports nothing", () => {
@@ -60,7 +60,7 @@ describe("calling a missing stdlib member", () => {
 
   test("an unknown global keeps its message", () => {
     expect(diagnoseWithLints(inScene("& print(foo.bar())"))).toEqual([
-      "Cannot find variable named `foo`",
+      coded("unresolved-variable", { name: "foo" }),
     ]);
   });
 
@@ -70,7 +70,7 @@ describe("calling a missing stdlib member", () => {
 });
 
 describe("a local named like a library", () => {
-  const MISSING = ["Cannot find item or path named `table.nogetn`"];
+  const MISSING = [coded("unresolved-path", { path: "table.nogetn" })];
   const SHADOW = "local table = { nogetn = function() return 1 end }";
 
   test("does not hide a missing member read before it", () => {
@@ -350,7 +350,7 @@ describe("a local named like a library in a project of several scripts", () => {
   const SHADOW = "local table = { nogetn = function() return 1 end }";
   const missing = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)
-      .filter((d) => d.message.startsWith("Cannot find item or path named"))
+      .filter((d) => isCoded(d.message, "unresolved-path"))
       .map((d) => `${d.file}:${d.range!.start.line + 1}`);
   const refused = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)
@@ -384,7 +384,7 @@ describe("calling a missing stdlib member with a colon", () => {
   test("names the member in a scene", () => {
     expect(spans(inScene("& print(table:nogetn())"))).toEqual([
       [
-        "Cannot find item or path named `table.nogetn`",
+        coded("unresolved-path", { path: "table.nogetn" }),
         { line: 1, character: 10 },
         { line: 1, character: 22 },
       ],
@@ -396,7 +396,7 @@ describe("calling a missing stdlib member with a colon", () => {
       diagnoseWithLints(
         "function run()\nreturn function ()\n    print(table:nogetn())\nend\nend\n",
       ),
-    ).toEqual(["Cannot find item or path named `table.nogetn`"]);
+    ).toEqual([coded("unresolved-path", { path: "table.nogetn" })]);
   });
 
   test("spans the call below earlier statements", () => {
@@ -404,7 +404,7 @@ describe("calling a missing stdlib member with a colon", () => {
       spans("store n = 0\n\nfunction tally()\n  n = table:nogetn()\nend\n"),
     ).toEqual([
       [
-        "Cannot find item or path named `table.nogetn`",
+        coded("unresolved-path", { path: "table.nogetn" }),
         { line: 3, character: 6 },
         { line: 3, character: 18 },
       ],
@@ -457,7 +457,7 @@ assert(string:padstart(4, "-") == "--ab", "padstart got " .. tostring(string:pad
 
   test("a builtin method name on an unshadowed library names the member", () => {
     expect(diagnoseWithLints(inScene("& print(table:len())"))).toEqual([
-      "Cannot find item or path named `table.len`",
+      coded("unresolved-path", { path: "table.len" }),
     ]);
   });
 });
@@ -499,7 +499,7 @@ assert(table.nogetn() == 1, "got " .. tostring(table.nogetn()))`, context);
 });
 
 describe("a colon call on a library and a local named like it", () => {
-  const MISSING = ["Cannot find item or path named `table.nogetn`"];
+  const MISSING = [coded("unresolved-path", { path: "table.nogetn" })];
   const SHADOW = "local table = { nogetn = function(self) return 1 end }";
 
   test("in a scene, before the local", () => {
@@ -583,7 +583,7 @@ describe("a colon call on a library and a local named like it in a project of se
   const SHADOW = "local table = { nogetn = function(self) return 1 end }";
   const missing = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)
-      .filter((d) => d.message.startsWith("Cannot find item or path named"))
+      .filter((d) => isCoded(d.message, "unresolved-path"))
       .map((d) => `${d.file}:${d.range!.start.line + 1}`);
   const refused = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)

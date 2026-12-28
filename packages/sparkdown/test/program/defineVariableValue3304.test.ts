@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript } from "./programHarness";
+import { reportText } from "../reportText";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
@@ -10,7 +11,7 @@ const diagnosticsOf = (program: SparkProgram) =>
     .map((d) => ({
       severity: d.severity,
       line: d.range.start.line,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
 
 const compiled = (...lines: string[]) => compileScript(`${lines.join("\n")}\n${SCENE}`).program;
@@ -28,7 +29,7 @@ describe("a value naming a variable in one of the config kinds is checked as in 
     it(`in \`define ${kind}\`, a value naming nothing warns that the variable cannot be found`, () => {
       const found = diagnosticsOf(compiled(body("missing_value")));
       expect(found).toContainEqual(
-        expect.objectContaining({ line: 0, message: expect.stringContaining("Cannot find variable named") }),
+        expect.objectContaining({ line: 0, message: expect.stringMatching(/^unresolved-variable /) }),
       );
       const errors = (program: SparkProgram) => diagnosticsOf(program).filter((d) => d.severity === 1);
       expect(errors(compiled(body("missing_value")))).toEqual(errors(compiled(body("2"))));

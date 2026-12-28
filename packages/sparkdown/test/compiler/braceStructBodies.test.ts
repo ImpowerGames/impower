@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
+import { coded, reportText } from "../reportText";
 
 type StructType = "style" | "animation" | "theme" | "morph" | "layout";
 
@@ -15,7 +16,7 @@ function structOf(source: string, type: StructType, name: string): any {
 
 const URI = "file:///main.sd";
 
-const NO_START = "no scene named start; add one for the story to begin in";
+const NO_START = coded("no-start-scene");
 
 interface Found {
   message: string;
@@ -42,10 +43,10 @@ function diagnosticsOf(text: string): Found[] {
   } as any);
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   const lines = text.split("\n");
-  return (program.diagnostics?.[URI] ?? []).filter((d) => (typeof d.message === "string" ? d.message : d.message.value) !== NO_START).map((d) => {
+  return (program.diagnostics?.[URI] ?? []).filter((d) => (reportText(d)) !== NO_START).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       line: start.line,
       character: start.character,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isWritableImageName } from "../../src/attributes/imageFileName";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { coded, reportText } from "../reportText";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
 workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**/*.{wav,mp3}" });
@@ -27,17 +28,15 @@ const messagesOf = (line: string, stems: readonly string[]): string[] => {
       }),
     ] as never,
   });
-  const program = compiler.compile({ textDocument: { uri: MAIN } }).program as unknown as {
-    diagnostics?: Record<string, { message: string | { value: string } }[]>;
-  };
+  const program = compiler.compile({ textDocument: { uri: MAIN } }).program;
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ message }) => (typeof message === "string" ? message : message.value));
+    .map(reportText);
 };
 
 const resolves = (name: string, line: string): boolean =>
   messagesOf(line, [name]).length === 0 &&
-  messagesOf(line, []).some((message) => message === `Cannot find image named \`${name}\``);
+  messagesOf(line, []).some((message) => message === coded("unresolved-name", { type: "image", name }));
 
 const NAMES = [
   "bar",

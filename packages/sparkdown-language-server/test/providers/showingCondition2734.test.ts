@@ -54,7 +54,7 @@ const showingWarnings = (text: string) =>
 describe("@showing(name) names a layout or an element (#2734)", () => {
   it("warns on a name that is no layout and no element", () => {
     expect(showingWarnings(styled("nmae"))).toEqual([
-      { message: "No layout or element is named `nmae`.", line: 13, from: 12, to: 16 },
+      { message: coded("showing-name", { name: "nmae" }), line: 13, from: 12, to: 16 },
     ]);
   });
 

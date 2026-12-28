@@ -12,6 +12,8 @@ import {
   getDiagnosticActions,
 } from "../../src/utils/providers/getCodeActions";
 import { getTodoNotes } from "../../src/utils/providers/getTodoNotes";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
+import { isUnresolved } from "../../../sparkdown/test/missingNames";
 
 const MAIN = "file:///proj/main.sd";
 const NEWLINE = String.fromCharCode(10);
@@ -58,12 +60,11 @@ const compile = (main: string, images: string[] = []): SparkProgram => {
   }
 };
 
-const messageOf = (d: { message: string | { value: string } }) =>
-  typeof d.message === "string" ? d.message : d.message.value;
+const messageOf = reportText;
 
 const cannotFind = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).filter((d) =>
-    messageOf(d).startsWith("Cannot find"),
+    isUnresolved(messageOf(d)),
   ) as Diagnostic[];
 
 const todoNotes = (text: string) => {
@@ -96,7 +97,7 @@ describe("the close-match quick fix", () => {
   test("replaces a misspelled image name with its one close match", () => {
     const text = show("alcie");
     const diagnostics = cannotFind(compile(text, ["alice", "bob"]));
-    expect(diagnostics.map(messageOf)).toEqual(["Cannot find image named `alcie`"]);
+    expect(diagnostics.map(messageOf)).toEqual([coded("unresolved-name", { type: "image", name: "alcie" })]);
     expect(summary(text, diagnostics)).toEqual([
       { title: "Use alice instead", done: "Changed to alice.", text: show("alice") },
     ]);
@@ -115,7 +116,7 @@ describe("the close-match quick fix", () => {
       );
     const text = define("backdrp");
     const diagnostics = cannotFind(compile(text, ["backdrop"]));
-    expect(diagnostics.map(messageOf)).toEqual(["Cannot find image named `backdrp`"]);
+    expect(diagnostics.map(messageOf)).toEqual([coded("unresolved-name", { type: "image", name: "backdrp" })]);
     expect(summary(text, diagnostics)).toEqual([
       {
         title: "Use backdrop instead",

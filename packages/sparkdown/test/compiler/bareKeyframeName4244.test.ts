@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
@@ -15,12 +16,12 @@ function compile(define: string) {
   const program = compiler.compile({ textDocument: { uri: URI } } as never).program;
   const lines = define.split("\n");
   const reports = (program.diagnostics?.[URI] ?? [])
-    .map(({ message, range: { start, end } }): Report => {
-      const text = message as string | { value: string };
+    .map((diagnostic): Report => {
+      const { start, end } = diagnostic.range;
       return [
         start.line,
         lines[start.line]!.slice(start.character, start.line === end.line ? end.character : undefined),
-        typeof text === "string" ? text : text.value,
+        reportText(diagnostic),
       ];
     })
     .sort((a, b) => a[0] - b[0]);
@@ -30,7 +31,7 @@ function compile(define: string) {
 const missing = (key: string) => `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`.`;
 const missingBlock = (label: string) => `Nothing is set here, because \`${label}\` holds a block. Write \`${label} { … }\`.`;
 const undeclared = (key: string) =>
-  `Cannot add property \`${key}\` to animation \`mine\`. To add it on purpose, write \`declare ${key}\`.`;
+  coded("unknown-property", { property: key, owner: "animation `mine`", declaration: key });
 
 const body = (lines: string[]) => lines.map((line) => `      ${line}\n`).join("");
 
@@ -82,7 +83,7 @@ describe.each(KEYFRAMES)("a property's name alone in a %s keyframe of an animati
   test("a wrong value beside it is still reported", () => {
     expect(found("opacity", "color = nope").reports).toEqual([
       [3, "opacity", missing("opacity")],
-      [4, "nope", "Cannot find variable named `nope`"],
+      [4, "nope", coded("unresolved-variable", { name: "nope" })],
     ]);
   });
 });

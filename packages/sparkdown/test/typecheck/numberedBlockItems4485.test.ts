@@ -4,9 +4,10 @@ import { buildDefinesContext } from "../../src/compiler/context/buildContextFrom
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { inScene, livingSession, reports, SCENE } from "./typeReports";
 import { compilerOf, edit, lines, MAIN, textOf } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const BAG = lines("define bag {", "  items = {}", "}");
-const GAP = "The numbers of a list must run from 1 without a gap.";
+const GAP = coded("list-gap");
 
 const table = (kind: string, list: string, items: readonly string[], keyword = "define") => lines(`${keyword} ${kind} {`, `  ${list} = {`, ...items.map((item) => `    ${item},`), "  }", "}");
 const block = (kind: string, list: string, items: readonly string[], keyword = "define") => lines(`${keyword} ${kind} {`, `  ${list} {`, ...items.map((item) => `    ${item}`), "  }", "}");

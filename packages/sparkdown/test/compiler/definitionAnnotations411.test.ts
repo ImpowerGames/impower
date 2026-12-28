@@ -535,7 +535,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
 });
 
 describe("a line whose type has no value is a line with an error for the lints (I-411)", () => {
-  const CALL = "`color` is a builtin type, so it cannot be called";
+  const CALL = coded("builtin-type-call", { name: "color" });
   const calls = async (source: string) => reportsOf(await compile(source)).filter(({ text }) => text === CALL).length;
 
   test.each([
@@ -593,7 +593,7 @@ describe("a block comment between any two parts of an annotation changes nothing
 describe("words in a type are never read as the property's value (I-411)", () => {
   test("an `avatar` looks for the picture its value names", async () => {
     const source = 'define character.ann {\n  avatar: "hero" | "villain" = "villain"\n}\n';
-    expect(await problems(source)).toEqual(["1:32-1:39 Cannot find image named `villain`"]);
+    expect(await problems(source)).toEqual([`1:32-1:39 ${coded("unresolved-name", { type: "image", name: "villain" })}`]);
   });
 
   test("`aliases` are the names in the value, not in a type", async () => {

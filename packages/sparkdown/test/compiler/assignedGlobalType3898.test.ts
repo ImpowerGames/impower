@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { withTypes } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -12,8 +13,8 @@ const reported = async (text: string, others: Record<string, string> = {}): Prom
   const { compiler, compile } = programCompiler({ [MAIN_URI]: text, ...others });
   const { program } = await withTypes(compiler, compile().program);
   return (program.diagnostics?.[MAIN_URI] ?? []).map(
-    ({ range: { start, end }, message }) =>
-      `${start.line}:${start.character}-${end.line}:${end.character} ${typeof message === "string" ? message : message.value}`,
+    ({ code, data, range: { start, end }, message }) =>
+      `${start.line}:${start.character}-${end.line}:${end.character} ${reportText({ code, message, data })}`,
   );
 };
 
@@ -96,12 +97,12 @@ test("a value of another type is reported in strict (I-914)", async () => {
 });
 
 test("a name nothing declares, assigned from its own value, is reported once", async () => {
-  expect(await reported(scene("& y = math.abs(y)"))).toEqual(["1:17-1:18 Cannot find variable named `y`"]);
+  expect(await reported(scene("& y = math.abs(y)"))).toEqual([`1:17-1:18 ${coded("unresolved-variable", { name: "y" })}`]);
 });
 
 test("two names nothing declares, swapped in strict, are not reported again where the second is assigned (I-914)", async () => {
   const messages = await reported(`${STRICT}function f()\n  a, b = b, a\nend\n${scene("& f()")}`);
-  expect(messages).toContain("4:9-4:10 Cannot find variable named `b`");
+  expect(messages).toContain(`4:9-4:10 ${coded("unresolved-variable", { name: "b" })}`);
   expect(messages.filter((message) => message.includes("Unknown global 'b'"))).toEqual([]);
 });
 

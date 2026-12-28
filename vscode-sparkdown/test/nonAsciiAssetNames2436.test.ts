@@ -10,6 +10,8 @@ import { getWorkspaceAudioFile } from "../src/utils/getWorkspaceAudioFile";
 import { getWorkspaceFontFile } from "../src/utils/getWorkspaceFontFile";
 import { getWorkspaceImageFile } from "../src/utils/getWorkspaceImageFile";
 import { getWorkspaceVideoFile } from "../src/utils/getWorkspaceVideoFile";
+import { coded, reportText } from "../../packages/sparkdown/test/reportText";
+import { isUnresolved } from "../../packages/sparkdown/test/missingNames";
 
 const MAIN = "file:///proj/main.sd";
 const fileUri = (path: string) => URI.file(path) as never;
@@ -35,8 +37,8 @@ const missingAudio = (file: { uri: string; name: string; type: string; ext: stri
   try {
     const program = compiler.compile({ textDocument: { uri: MAIN } }).program;
     return (program.diagnostics?.[MAIN] ?? [])
-      .map((d: any) => (typeof d.message === "string" ? d.message : d.message.value))
-      .filter((m: string) => m.startsWith("Cannot find audio"));
+      .map((d: any) => (reportText(d)))
+      .filter((m: string) => isUnresolved(m, "audio"));
   } finally {
     console.warn = warn;
     console.error = error;
@@ -50,7 +52,7 @@ describe("the extension names a percent-encoded asset file by its decoded name (
     expect(file.uri).toBe("file:///proj/Assets/Audio/caf%C3%A9.wav");
     expect(file.name).toBe("café");
     expect(missingAudio(file, "café")).toEqual([]);
-    expect(missingAudio(file, "cafe")).toEqual(["Cannot find audio named `cafe`"]);
+    expect(missingAudio(file, "cafe")).toEqual([coded("unresolved-name", { type: "audio", name: "cafe" })]);
   });
 
   test("every asset reader decodes the name and keeps ASCII and @ names and reads a layer file by its picture", async () => {

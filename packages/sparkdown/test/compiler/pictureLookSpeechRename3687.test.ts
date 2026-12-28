@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -121,17 +122,17 @@ describe("renaming a speech morph leaves every picture's look untouched (#3687)"
     };
     const about = (program: Program, name: string) =>
       (program.diagnostics?.[URI] ?? [])
-        .filter((d) => d.origin === "morph-clauses" && JSON.stringify(d.message).includes(`\`${name}\``))
-        .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+        .filter((d) => d.origin === "morph-clauses" && d.data?.values?.name === name)
+        .map((d) => (reportText(d)));
     apply("define morph.chatter {", "define morph.chitter {");
     const picked = apply("  Hi.\n", "  Hi.\n  [[wave morph chitter]]\n  Again.\n");
     expect(about(picked, "chitter")).toEqual([]);
     const mutterOff = apply(speech, "", text.indexOf(speech, text.indexOf("define morph.mutter")));
     expect(Object.keys(mutterOff.morphs?.picks?.["wave"] ?? {}).sort()).toEqual(["chitter", "none"]);
-    expect(about(mutterOff, "mutter")).toEqual([expect.stringContaining("is not a speech morph")]);
+    expect(about(mutterOff, "mutter")).toEqual([coded("morph-clause-not-speech", { name: "mutter" })]);
     const bothOff = apply(speech, "");
     expect(bothOff.morphs?.picks?.["wave"]).toBeUndefined();
-    expect(about(bothOff, "chitter")).toEqual([expect.stringContaining("is not a speech morph")]);
+    expect(about(bothOff, "chitter")).toEqual([coded("morph-clause-not-speech", { name: "chitter" })]);
     const mutterOn = apply("define morph.mutter {\n", `define morph.mutter {\n${speech}`);
     expect(Object.keys(mutterOn.morphs?.picks?.["wave"] ?? {}).sort()).toEqual(["mutter", "none"]);
     expect(about(mutterOn, "mutter")).toEqual([]);

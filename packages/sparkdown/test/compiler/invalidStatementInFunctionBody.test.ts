@@ -6,6 +6,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { officialErrorList, officialSyntaxErrors } from "./officialSyntax";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -48,7 +49,7 @@ function diagnostics(program: any): Found[] {
   for (const list of Object.values(program.diagnostics ?? {}) as any[]) {
     for (const d of list) {
       all.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         start: d.range?.start,
         end: d.range?.end,
@@ -165,7 +166,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
 
   it("gives a name read as a value the warning any name of a function body gets", async () => {
     expect((await warningsOf(inBody("Hello, I am here."))).map((d) => d.message)).toEqual([
-      "Cannot find variable named `am`",
+      coded("unresolved-variable", { name: "am" }),
       "Unknown global 'here'; consider assigning to it first",
     ]);
   });

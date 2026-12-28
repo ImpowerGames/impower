@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const errors = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
@@ -8,7 +9,7 @@ const errors = (program: SparkProgram): string[] =>
     .filter((d) => d.severity === 1)
     .map((d) => {
       const { start, end } = d.range;
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
     })
     .sort();
@@ -94,7 +95,7 @@ describe.each([
 
   test("two defines of one type report once, on the second", () => {
     expect(cold(`${TYPED}${TYPED}${START}`)).toEqual([
-      "3:7-3:14 Redefinition of color `x`, previously defined at line 1. Use `override color.x { … }` to change it.",
+      `3:7-3:14 ${coded("redefinition", { definition: "color `x`", line: 1, form: "override color.x { … }" })}`,
     ]);
   });
 

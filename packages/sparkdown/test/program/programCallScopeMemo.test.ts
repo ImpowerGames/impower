@@ -153,7 +153,7 @@ describe("a function written after an assignment that has no value yet", () => {
     ].join("\n");
     const { program } = programCompiler({ [MAIN_URI]: text }).compile();
     expect(errorsOf(program).map(([line]) => line)).toEqual([3]);
-    expect(warningsOf(program).filter(([, message]) => message.includes("Cannot find variable"))).toEqual([]);
+    expect(warningsOf(program).filter(([, message]) => message.includes("unresolved-variable"))).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { UndeclaredTargets } from "../../src/game/modules/ui/inspect/UndeclaredTargets";
+import { undeclaredTargetMessage, UndeclaredTargets } from "../../src/game/modules/ui/inspect/UndeclaredTargets";
 import { compileUI } from "./harness/uiTestHarness";
 
 const { sparkle } = compileUI(`component card {
@@ -32,12 +32,10 @@ function targetsOf() {
   return { write, now };
 }
 
-const warning = (name: string) => `No layout element is named \`${name}\`, so the line written to it draws nothing.`;
-
 describe("a write to a target that no layout element is named after", () => {
   test("warns once for each name, whichever of its elements is written", () => {
     const { write } = targetsOf();
-    expect(write("clock", "clock", "clock#2", "nowhere", "constructor", "constructor")).toEqual(["clock", "nowhere", "constructor"].map(warning));
+    expect(write("clock", "clock", "clock#2", "nowhere", "constructor", "constructor")).toEqual(["clock", "nowhere", "constructor"].map(undeclaredTargetMessage));
     expect(write("nowhere#1")).toEqual([]);
   });
 
@@ -50,11 +48,11 @@ describe("a write to a target that no layout element is named after", () => {
     const { write, now } = targetsOf();
     const named = { kind: "element", tag: "box", name: "gauge", classes: [], props: {}, events: [], children: [] };
     now.sparkle = { layouts: { hud: { body: [named] } } } as never;
-    expect(write("gauge", "box", "dial")).toEqual([warning("dial")]);
+    expect(write("gauge", "box", "dial")).toEqual([undeclaredTargetMessage("dial")]);
   });
 
   test.each(["text", "image", "stroke", "mask"])("warns for %s, which holds content and names no element", (name) => {
-    expect(targetsOf().write(name)).toEqual([warning(name)]);
+    expect(targetsOf().write(name)).toEqual([undeclaredTargetMessage(name)]);
   });
 
   test("is silent without a name or without layouts, and warns once there are some", () => {
@@ -65,6 +63,6 @@ describe("a write to a target that no layout element is named after", () => {
     expect(write("nowhere")).toEqual([]);
     now.sparkle = sparkle;
     expect(write("", "#1")).toEqual([]);
-    expect(write("nowhere")).toEqual([warning("nowhere")]);
+    expect(write("nowhere")).toEqual([undeclaredTargetMessage("nowhere")]);
   });
 });

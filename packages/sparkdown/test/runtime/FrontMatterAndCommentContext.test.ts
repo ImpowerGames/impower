@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 function compile(src: string) {
   const compiler = new SparkdownCompiler();
@@ -28,7 +29,7 @@ function compile(src: string) {
   const warnings: string[] = [];
   for (const ds of Object.values(result.program.diagnostics ?? {})) {
     for (const d of ds as any[]) {
-      const m = typeof d?.message === "string" ? d.message : d?.message?.value;
+      const m = reportText(d ?? {});
       if (d?.severity === 1 || d?.severity == null) errors.push(m);
       else if (d?.severity === 2) warnings.push(m);
     }
@@ -44,7 +45,7 @@ describe("front matter vs luau comment context", () => {
     expect(tree).toContain("FrontMatter");
     expect(tree).toContain("FrontMatterFieldKeyword");
     expect(tree).not.toContain("LuauDocLineComment");
-    expect(warnings.filter((w) => /Cannot find character/.test(w))).toEqual([]);
+    expect(warnings.filter((w) => /unresolved-name .*"type":"character"/.test(w))).toEqual([]);
   });
 
   test("`--` in prose / dialogue is an em-dash, not a comment", () => {
@@ -92,7 +93,7 @@ describe("typed OOP define registers in the struct registry", () => {
     const { warnings, program } = compile(
       `define character.raffles {\n  name = "RAFFLES"\n}\n\n\n\nscene start\n  RAFFLES:\n    Hello.\n  done\nend\n`,
     );
-    expect(warnings.filter((w) => /Cannot find character/.test(w))).toEqual([]);
+    expect(warnings.filter((w) => /unresolved-name .*"type":"character"/.test(w))).toEqual([]);
     expect(program.context?.["character"]?.["raffles"]).toMatchObject({
       $type: "character",
       $name: "raffles",

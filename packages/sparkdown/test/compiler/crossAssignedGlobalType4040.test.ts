@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -12,13 +13,13 @@ const reported = async (text: string, others: Record<string, string> = {}): Prom
   const { compiler } = programCompiler({ [MAIN_URI]: text, ...others });
   const { program } = await compileTyped(compiler, MAIN_URI);
   return (program.diagnostics?.[MAIN_URI] ?? []).map(
-    ({ range: { start, end }, message }) =>
-      `${start.line}:${start.character}-${end.line}:${end.character} ${typeof message === "string" ? message : message.value}`,
+    ({ code, data, range: { start, end }, message }) =>
+      `${start.line}:${start.character}-${end.line}:${end.character} ${reportText({ code, message, data })}`,
   );
 };
 
 const undeclared = (line: number, from: number, name: string) =>
-  `${line}:${from}-${line}:${from + name.length} Cannot find variable named \`${name}\``;
+  `${line}:${from}-${line}:${from + name.length} ${coded("unresolved-variable", { name })}`;
 
 const unassigned = (line: number, from: number, name: string) =>
   `${line}:${from}-${line}:${from + name.length} Unknown global '${name}'; consider assigning to it first`;
@@ -50,7 +51,7 @@ describe("undeclared names assigned from each other are only reported as undecla
     [
       "through a field",
       scene("& y = math.abs(t.z)", "& t = { z = math.abs(y) }"),
-      ["1:17-1:20 Cannot find item or path named `t.z`"],
+      [`1:17-1:20 ${coded("unresolved-path", { path: "t.z" })}`],
     ],
     ["a name read by a function inside its own assignment", scene("& y = math.abs((function() return y end)())"), []],
   ])("%s", async (_name, text, expected) => {
@@ -64,7 +65,7 @@ describe("undeclared names assigned from each other are only reported as undecla
     [
       "a field's method",
       scene("& y = t.z:upper()", "& t = { z = y:upper() }"),
-      ["4:8-4:11 Cannot find item or path named `t.z`", unassigned(4, 4, "y")],
+      [`4:8-4:11 ${coded("unresolved-path", { path: "t.z" })}`, unassigned(4, 4, "y")],
     ],
     [
       "a call of a field",

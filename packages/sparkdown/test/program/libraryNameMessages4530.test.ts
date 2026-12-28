@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, placeOf, programCompiler, programSession } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const START = "scene start\n  Hi.\nend\n";
 const OTHER = "inmemory:///other.sd";
@@ -10,9 +11,9 @@ type Reported = [place: string, message: string];
 const reportedIn = (program: SparkProgram, uri = MAIN_URI): Reported[] =>
   (program.diagnostics?.[uri] ?? [])
     .filter(({ severity }) => severity === 1 || severity === 2)
-    .map(({ range: { start, end }, message }): Reported => [
+    .map(({ code, data, range: { start, end }, message }): Reported => [
       `${start.line}:${start.character}-${end.line}:${end.character}`,
-      typeof message === "string" ? message : message.value,
+      reportText({ code, message, data }),
     ])
     .sort(([a, m], [b, n]) => a.localeCompare(b, undefined, { numeric: true }) || m.localeCompare(n));
 
@@ -21,7 +22,7 @@ const reported = (text: string) => reportedIn(programCompiler({ [MAIN_URI]: text
 const libraryFunction = (name: string, kind: string) =>
   `\`${name}\` cannot be used for the name of a ${kind} because it's a built in function`;
 const builtinGlobal = (name: string) =>
-  `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`;
+  coded("builtin-global-name", { name });
 const builtinDefine = (name: string) =>
   `Duplicate identifier \`${name}\`. A builtin define named \`${name}\` already exists`;
 const overwritten = (name: string) =>

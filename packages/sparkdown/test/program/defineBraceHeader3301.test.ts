@@ -6,7 +6,7 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "../../src/compiler/inspector/definitionFieldSources";
 import { compileScript, MAIN_URI } from "./programHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
@@ -433,8 +433,8 @@ describe("a define's structure errors state the form", () => {
   it.each([
     ["an `as` parent", 'define character.X as layout { name = "X" }', "A layout is declared with its own keyword"],
     ["a kind", 'define layout.box as character { name = "X" }', "A layout is declared with its own keyword"],
-    ["an `as` parent of another kind", 'define character.X as style { name = "X" }', "`style` is not a kind of `character`"],
-    ["the kind of a parent of another kind", 'define style.box as character { opacity = "1" }', "No style is named `character`"],
+    ["an `as` parent of another kind", 'define character.X as style { name = "X" }', coded("define-parent-of-other-kind", { parent: "style", kind: "character" })],
+    ["the kind of a parent of another kind", 'define style.box as character { opacity = "1" }', coded("unknown-define-parent", { kind: "style", parent: "character" })],
   ])("a tree kind, or a parent of another kind, as %s reports one error", (_label, line, message) => {
     const { errors } = compiled(line);
     expect(errors).toHaveLength(1);
@@ -447,7 +447,7 @@ describe("a define's structure errors state the form", () => {
   ])("%s is refused as an `as` parent of another kind", (_label, lines, parent) => {
     const { errors } = compiled(...lines);
     expect(errors.map((e) => e.message)).toEqual([
-      `\`${parent}\` is not a kind of \`character\`. A define's \`as\` parent is of the kind before its name: \`define character.NAME as PARENT { … }\`.`,
+      coded("define-parent-of-other-kind", { parent, kind: "character" }),
     ]);
   });
 });

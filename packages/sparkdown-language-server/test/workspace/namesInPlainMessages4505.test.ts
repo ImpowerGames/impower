@@ -50,18 +50,18 @@ afterEach(() => vi.restoreAllMocks());
 describe("a diagnostic names what the author wrote (I-4505)", () => {
   test("a client that shows plain text is shown every name whole, at its place in the script", () => {
     expect(shown(compiled(), false)).toEqual([
-      ["1:18-1:30", "Cannot find image named 'bg_night_sky'"],
-      ["2:9-2:18", "Cannot find video named '_my_clip_'"],
-      ["3:3-3:8", "Cannot find variable named 'a_b_c'"],
+      ["1:18-1:30", expect.stringMatching(/ 'bg_night_sky'$/)],
+      ["2:9-2:18", expect.stringMatching(/ '_my_clip_'$/)],
+      ["3:3-3:8", expect.stringMatching(/ 'a_b_c'$/)],
       ["4:30-4:35", "Table field '_x_' is a duplicate; previously defined at line 5"],
     ]);
   });
 
   test("a client that takes markdown is sent the message as it was made", () => {
     expect(shown(compiled(), true)).toEqual([
-      ["1:18-1:30", { kind: "markdown", value: "Cannot find image named `bg_night_sky`" }],
-      ["2:9-2:18", { kind: "markdown", value: "Cannot find video named `_my_clip_`" }],
-      ["3:3-3:8", { kind: "markdown", value: "Cannot find variable named `a_b_c`" }],
+      ["1:18-1:30", { kind: "markdown", value: expect.stringContaining("`bg_night_sky`") }],
+      ["2:9-2:18", { kind: "markdown", value: expect.stringContaining("`_my_clip_`") }],
+      ["3:3-3:8", { kind: "markdown", value: expect.stringContaining("`a_b_c`") }],
       ["4:30-4:35", { kind: "plaintext", value: "Table field '_x_' is a duplicate; previously defined at line 5" }],
     ]);
   });
@@ -72,7 +72,7 @@ describe("a diagnostic names what the author wrote (I-4505)", () => {
     expect(shown({ diagnostics: { [MAIN]: [collision] } } as unknown as SparkProgram, false)).toEqual([
       [
         "0:0-0:0",
-        "Asset name collision: 'a_b_c' (image) is provided by more than one file.\n'assets/a_b_c.png' and 'other/a_b_c.jpg' share the name, so a script that references 'a_b_c' is ambiguous. Rename or remove one of them.",
+        expect.stringMatching(/ 'a_b_c' [^]*\n'assets\/a_b_c\.png' and 'other\/a_b_c\.jpg' [^]* 'a_b_c' /),
       ],
     ]);
   });

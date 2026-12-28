@@ -8,16 +8,16 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 const MAIN = "file://proj/main.sd";
 const DEFS = "file://proj/scripts/defs.sd";
 const NEWLINE = String.fromCharCode(10);
-const NO_START = "no scene named start; add one for the story to begin in";
+const NO_START = coded("no-start-scene");
 
 const lines = (...text: string[]) => text.join(NEWLINE);
 
-const messageOf = (d: { message: string | { value: string } }) =>
-  typeof d.message === "string" ? d.message : d.message.value;
+const messageOf = reportText;
 
 const project = (main: string, defs = lines("store silver = 1", "")) => {
   const texts: Record<string, string> = { [MAIN]: main, [DEFS]: defs };

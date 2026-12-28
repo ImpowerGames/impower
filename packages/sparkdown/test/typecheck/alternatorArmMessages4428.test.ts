@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
 import { inScene, livingSession, reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -108,7 +109,7 @@ describe("an arm of an alternator gets the messages of an `if` body (I-4428)", {
 
   test("in a definition's function: a local of the other arm, once, where the resolver reports it", async () => {
     const { first, second } = otherArm!;
-    for (const place of [inDefinition, inMethod]) expect(await messages(true, place(arms("queue", first, second!)))).toEqual(["a: Cannot find variable named `a`"]);
+    for (const place of [inDefinition, inMethod]) expect(await messages(true, place(arms("queue", first, second!)))).toEqual([`a: ${coded("unresolved-variable", { name: "a" })}`]);
   });
 
   test("in blocks of one line, in story and in script", async () => {
@@ -120,7 +121,7 @@ describe("an arm of an alternator gets the messages of an `if` body (I-4428)", {
 
   test("and none for the alternator's own words, an empty arm or a name that is reported already", async () => {
     for (const kind of KINDS) expect([kind, await messages(true, inScene(...arms(kind, [], ["& local a = 1"])))]).toEqual([kind, []]);
-    const missing = "nope: Cannot find variable named `nope`";
+    const missing = `nope: ${coded("unresolved-variable", { name: "nope" })}`;
     expect(await messages(true, inScene(...arms("queue", ["& print(nope)", "& nope()"], ["{nope}"])))).toEqual([missing, missing, missing]);
   });
 });
@@ -136,8 +137,8 @@ test("an edit in an arm gives the messages a new checker gives", { timeout: LIMI
     ["store coins = 1", "store coins = 1\nstore more = 2", [mismatch('"x"'), mismatch("a"), unknown("a")]],
     ["print(2)", 'print(half("y"))', [mismatch('"x"'), mismatch('"y"'), mismatch("a"), unknown("a")]],
     ["scene start\n  queue", "scene start\n  if open then\n  end\n  cycle", [mismatch('"x"'), mismatch('"y"'), mismatch("a"), unknown("a")]],
-    ['& local a = "s"', "One.", [mismatch('"x"'), mismatch('"y"'), "a: Cannot find variable named `a`", "a: Cannot find variable named `a`"]],
-    ['half("x")', "half(3)", [mismatch('"y"'), "a: Cannot find variable named `a`", "a: Cannot find variable named `a`"]],
+    ['& local a = "s"', "One.", [mismatch('"x"'), mismatch('"y"'), `a: ${coded("unresolved-variable", { name: "a" })}`, `a: ${coded("unresolved-variable", { name: "a" })}`]],
+    ['half("x")', "half(3)", [mismatch('"y"'), `a: ${coded("unresolved-variable", { name: "a" })}`, `a: ${coded("unresolved-variable", { name: "a" })}`]],
   ];
   expect((await session.step()).found).toEqual([]);
   for (const [from, to, expected] of steps) {

@@ -9,7 +9,6 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { getCodeActions, type ActionableDiagnostic } from "../../src/utils/providers/getCodeActions";
 
 const MAIN = "file://proj/main.sd";
-const CODES = ["UnknownProperty", "CannotExtendTable"];
 
 const checks = new ProgramTypeChecks(createNodeAnalysisBackend(), { checkDeadlineMs: 60_000 });
 
@@ -40,7 +39,7 @@ const reported = async (text: string): Promise<SparkDiagnostic[]> => {
     files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
   } as never);
   const { program } = await compileWithTypes(compiler, { textDocument: { uri: MAIN } }, checks);
-  return (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => CODES.includes(code as string));
+  return (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => /^undeclared-/.test(String(code)));
 };
 
 const offered = async (line: string) => {

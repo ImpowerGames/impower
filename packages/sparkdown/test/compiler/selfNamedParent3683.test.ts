@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -21,14 +22,14 @@ const errorsOf = (text: string): string[] => {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === 1)
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => (reportText(d)));
 };
 
 const undeclared = (kind: string, parent: string) =>
-  `No ${kind} is named \`${parent}\`. The \`as\` parent of \`define ${kind}.NAME as PARENT { … }\` is declared as \`define ${kind}.PARENT { … }\`.`;
+  coded("unknown-define-parent", { kind, parent });
 
 const ownParent = (kind: string, name: string) =>
-  `\`${kind}.${name}\` is never its own parent. Remove \`as ${name}\`: \`define ${kind}.${name} { … }\` already extends an earlier \`${kind}.${name}\`.`;
+  coded("self-parented-define", { kind, parent: name });
 
 const KINDS = ["style", "animation", "theme", "framing", "texteffect"];
 

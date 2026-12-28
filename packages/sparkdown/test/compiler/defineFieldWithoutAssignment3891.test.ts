@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
@@ -24,12 +25,11 @@ function compile(define: string) {
   const lines = define.split("\n");
   return {
     context: (program.context ?? {}) as Record<string, Record<string, Record<string, unknown>>>,
-    reports: (program.diagnostics?.[URI] ?? []).map(({ message, range, severity }) => {
-      const { start, end } = range;
+    reports: (program.diagnostics?.[URI] ?? []).map((diagnostic) => {
+      const { range: { start, end }, severity } = diagnostic;
       const at = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined);
-      const text = message as string | { value: string };
       const level = severity === DiagnosticSeverity.Error ? "error" : "warning";
-      return [start.line, level, at, typeof text === "string" ? text : text.value];
+      return [start.line, level, at, reportText(diagnostic)];
     }),
   };
 }
@@ -119,8 +119,8 @@ describe("a line without its `=` in a block of a config define keeps the block's
     const names = compile("define style.mine {\n  names {\n    upper --[[ c\n    ]] lower\n  }\n}\n");
     expect(names.reports.map(([, , at, message]) => [at, message])).toEqual(
       expect.arrayContaining([
-        ["upper", "Cannot find variable named `upper`"],
-        ["lower", "Cannot find variable named `lower`"],
+        ["upper", coded("unresolved-variable", { name: "upper" })],
+        ["lower", coded("unresolved-variable", { name: "lower" })],
       ]),
     );
     expect(names.reports.map(([, , , message]) => message)).not.toContain(missingInBlock("upper"));

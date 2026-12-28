@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { SparkDebugSession } from "../src/SparkDebugSession";
+import { startSceneDiagnostics } from "@impower/sparkdown/src/compiler/validators";
 
-const NO_START = "no scene named start; add one for the story to begin in";
+const NO_START = startSceneDiagnostics["no-start-scene"].text;
 
 const restart = async (answer: () => Promise<unknown>) => {
   const responses: any[] = [];

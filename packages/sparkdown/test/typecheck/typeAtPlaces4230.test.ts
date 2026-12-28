@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { askType } from "./luauCompletions";
 import { inScene, ITEM, reports, STRICT } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -214,7 +215,7 @@ describe("the type at a place (I-4230)", () => {
 
   it("is `any` on a misspelt definition name, whose warning stays", async () => {
     const misspelt = (line: string) => lines(ITEM, inScene(line));
-    const swrd = "swrd: Key `swrd` not found in table `item`. Did you mean `sword`?";
+    const swrd = `swrd: ${coded("undeclared-key-with-match", { property: "swrd", table: "item", match: "sword" })}`;
     for (const line of ["Got {item.¦swrd}.", "Got {item.¦swrd.sharpness}.", "Got {new item.¦swrd()}.", "Got {item.¦swrd}, {item.sword.}."]) {
       expect(await typeAt(misspelt(line)), line).toBe("any");
       expect(await reports(misspelt(line.replace("¦", ""))), line).toContain(swrd);

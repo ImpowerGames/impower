@@ -4,6 +4,8 @@ import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileTyped } from "./compiledTypes";
 import { compilerOf, edit, lines, MAIN, textOf } from "./undeclaredPropertyReports";
+import { isUnresolved, refusedPath, unresolvedPath } from "../missingNames";
+import { reportText } from "../reportText";
 
 const LIMIT = 240_000;
 const ERROR = 1;
@@ -18,10 +20,10 @@ const SCENE = lines("scene start", "  Hi.", "end");
 type Report = [severity: number | undefined, written: string, message: string];
 
 const reportsIn = (text: string, program: SparkProgram): Report[] =>
-  (program.diagnostics?.[MAIN] ?? []).map(({ severity, range, message }: SparkDiagnostic) => [
+  (program.diagnostics?.[MAIN] ?? []).map(({ code, data, severity, range, message }: SparkDiagnostic) => [
     severity,
     text.split("\n")[range.start.line]!.slice(range.start.character, range.end.character),
-    typeof message === "string" ? message : message.value,
+    reportText({ code, message, data }),
   ]);
 
 const diagnosticsOf = async (text: string) => (await compileTyped(compilerOf({ [MAIN]: text }), MAIN)).program;
@@ -36,7 +38,7 @@ const inAxe = (line: string) => reports(lines("define tool.axe {", `  ${line}`, 
 const missing = (severity: number, path: string, match?: string): Report => [
   severity,
   path,
-  `Cannot find item or path named \`${path}\`${match ? `. Did you mean \`${match}\`?` : ""}`,
+  (severity === 1 ? refusedPath : unresolvedPath)(path, match),
 ];
 
 describe("a path that names nothing in a definition (I-4349)", { timeout: LIMIT }, () => {
@@ -80,14 +82,14 @@ describe("a path that names nothing in a definition (I-4349)", { timeout: LIMIT 
   ])("names the close path of %s in the error, and a list gets no new message", async (_place, before, path, match) => {
     const written = (value: string) => reports(lines(...before, "define tool.axe {", `  other = ${value}`, "}"));
     expect(await written(path)).toEqual([missing(ERROR, path, match)]);
-    expect((await written(`{ ${path}, 2 }`)).filter(([, , message]) => message.startsWith("Cannot find"))).toEqual([]);
+    expect((await written(`{ ${path}, 2 }`)).filter(([, , message]) => isUnresolved(message))).toEqual([]);
   });
 
   test("a name that exists is not reported as missing", async () => {
     expect(await inAxe("cost = ware.lamp.price")).toEqual([]);
     expect(await inAxe("cost = ware.lamp")).toEqual([[WARNING, "ware.lamp", "Expected this to be 'number', but got 'ware'"]]);
     const played = lines("define tool.axe {", "  other = ware.lamp.extra", "}", "function _set()", "  ware.lamp.extra = 3", "end");
-    expect((await reports(played)).filter(([, , message]) => message.startsWith("Cannot find"))).toEqual([]);
+    expect((await reports(played)).filter(([, , message]) => isUnresolved(message))).toEqual([]);
   });
 
   test.each([
@@ -96,7 +98,7 @@ describe("a path that names nothing in a definition (I-4349)", { timeout: LIMIT 
   ])("has %s", async (_name, box, expected) => {
     const dark = lines("define ware.dark {", `  ${box}`, "}");
     const found = await reports(dark + lines("define tool.axe {", "  other = ware.dark.box.width", "}"));
-    expect(found.filter(([, , message]) => message.startsWith("Cannot find"))).toEqual(expected);
+    expect(found.filter(([, , message]) => isUnresolved(message))).toEqual(expected);
   });
 
   test("the message carries its close names", async () => {

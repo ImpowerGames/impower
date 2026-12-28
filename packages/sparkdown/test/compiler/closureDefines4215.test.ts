@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, recordedScript, storyRun, type RecordingContext } from "../program/programHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -10,14 +11,14 @@ const KIND = 'define character.thing {\n  name = "T"\n}';
 const USE = "return thing.name";
 
 const unknown = (line: number, name: string) => `${line}: Unknown global '${name}'; consider assigning to it first`;
-const unresolved = (line: number, name: string) => `${line}: Cannot find variable named \`${name}\``;
+const unresolved = (line: number, name: string) => `${line}: ${coded("unresolved-variable", { name })}`;
 const lineOf = (text: string, needle: string) => text.slice(0, text.lastIndexOf(needle)).split("\n").length - 1;
 
 const warningsIn = (program: SparkProgram): string[] => {
   expect(errorsOf(program)).toEqual([]);
   return (program.diagnostics?.[MAIN_URI] ?? [])
     .filter(({ origin }) => origin === "types" || origin === "resolve")
-    .map(({ range: { start }, message }) => `${start.line}: ${typeof message === "string" ? message : message.value}`);
+    .map(({ code, data, range: { start }, message }) => `${start.line}: ${reportText({ code, message, data })}`);
 };
 
 const warnings = async (text: string, others: Record<string, string> = {}): Promise<string[]> => {

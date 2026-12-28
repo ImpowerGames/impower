@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/></svg>`;
@@ -13,7 +14,7 @@ const compile = (text: string) => {
 };
 const circularDiagnostics = (program: ReturnType<typeof compile>) =>
   (program.diagnostics?.[URI] ?? []).filter((diagnostic) =>
-    /circular/i.test(typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value),
+    /circular/i.test(reportText(diagnostic)),
   );
 
 describe("circular filteredimage chains", () => {
@@ -31,7 +32,7 @@ define filteredimage.loop_b {
     const [diagnostic] = diagnostics;
     expect(diagnostic!.severity).toBe(1);
     expect(diagnostic!.range.start.line).toBe(4);
-    const message = typeof diagnostic!.message === "string" ? diagnostic!.message : diagnostic!.message.value;
+    const message = reportText(diagnostic!);
     expect(message).toContain("loop_a");
     expect(message).toContain("loop_b");
   });
@@ -89,7 +90,7 @@ define character.mia_look {
 `);
     const lines = (program.diagnostics?.[URI] ?? [])
       .filter((diagnostic) =>
-        (typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value).includes('no attribute "nowhere"'),
+        diagnostic.code === "unknown-attribute" && diagnostic.data.values.attribute === "nowhere",
       )
       .map((diagnostic) => diagnostic.range.start.line);
     expect(lines).toContain(0);

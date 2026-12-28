@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -48,8 +49,8 @@ describe("typewriter prefix and suffix compiler & guide (#3232)", () => {
         "",
       ].join("\n"),
     );
-    expect((program.diagnostics?.[URI] ?? []).map(({ severity, message }) => [severity, message])).toEqual([
-      [2, "Redefinition of typewriter `dialogue`, previously defined in the built-in definitions. Use `override typewriter.dialogue { … }` to change it."],
+    expect((program.diagnostics?.[URI] ?? []).map((d) => [d.severity, reportText(d)])).toEqual([
+      [2, coded("redefined-builtin", { definition: "typewriter `dialogue`", form: "override typewriter.dialogue { … }" })],
     ]);
     const typewriters = (program.context as Record<string, any>)?.["typewriter"];
     expect(typewriters?.["dialogue"]?.["prefix"]).toBe("“");

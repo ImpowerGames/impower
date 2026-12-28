@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { parseMorphRecipe } from "../../src/morph/recipe";
-import { reportText } from "../reportText";
+import { isCoded, reportText } from "../reportText";
 import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
@@ -563,7 +563,7 @@ scene start
 end
 `;
     const lines = text.split("\n");
-    const found = diagnosticsOf(text).filter((d) => d.message.includes("plays on this look"));
+    const found = diagnosticsOf(text).filter((d) => isCoded(d.message, "hidden-look-option"));
     expect(found.map((d) => d.line)).toEqual([lines.findIndex((line) => line.startsWith("define filteredimage.bunny_shut"))]);
   });
 
@@ -578,7 +578,7 @@ scene start
   [[bunny_look:eyes.closed]]
 end
 `;
-    const found = diagnosticsOf(text).filter((d) => d.message.includes("plays on this look"));
+    const found = diagnosticsOf(text).filter((d) => isCoded(d.message, "hidden-look-option"));
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: "eyes.closed", line: text.split("\n").findIndex((line) => line.includes("[[bunny_look:eyes.closed]]")) });
   });

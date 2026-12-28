@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -20,7 +19,7 @@ function reportsOf(compiler: SparkdownCompiler, uri: string): string[] {
   return Object.values(program.diagnostics ?? {})
     .flat()
     .flatMap((d: any) => {
-      const name = /^`(\w+)` is a builtin global, so it cannot also be the name of a scene or function$/.exec(String(reportText(d)))?.[1];
+      const name = d.code === "builtin-global-name" ? d.data.values.name : undefined;
       const { start, end } = d.range;
       return name ? [`${name} ${start.line}:${start.character}-${end.line}:${end.character}`] : [];
     });

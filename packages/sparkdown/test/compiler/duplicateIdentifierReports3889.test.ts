@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -13,7 +14,7 @@ const listed = (program: SparkProgram): string[] =>
       .map((d) => {
         const { start, end } = d.range;
         const script = uri === MAIN_URI ? "" : `${uri.split("/").at(-1)} `;
-        const message = typeof d.message === "string" ? d.message : d.message.value;
+        const message = reportText(d);
         return `${script}${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
       }),
   );
@@ -87,16 +88,15 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
   });
 
   test("a builtin instance or root may be defined with a warning, and a second define of a root is a duplicate", () => {
-    const again = (at: string, shown: string, where: string, target: string) =>
-      `${at} Redefinition of ${shown}, previously defined ${where}. Use \`override ${target} { … }\` to change it.`;
-    const builtins = "in the built-in definitions";
+    const again = (at: string, definition: string, target: string, line?: number) =>
+      `${at} ${line === undefined ? coded("redefined-builtin", { definition, form: `override ${target} { … }` }) : coded("redefinition", { definition, line, form: `override ${target} { … }` })}`;
     expect(compiled(`define color.slate80 {\n}\n${START}`, seeded)).toEqual([
-      again("0:7-0:20", "color `slate80`", builtins, "color.slate80"),
+      again("0:7-0:20", "color `slate80`", "color.slate80"),
     ]);
     const root = "define game {\n  x = 1\n}\n";
-    const first = again("0:7-0:11", "`game`", builtins, "game");
+    const first = again("0:7-0:11", "`game`", "game");
     expect(compiled(`${root}${START}`, seeded)).toEqual([first]);
-    expect(compiled(`${root}${root}${START}`, seeded)).toEqual([first, again("3:7-3:11", "`game`", "at line 1", "game")]);
+    expect(compiled(`${root}${root}${START}`, seeded)).toEqual([first, again("3:7-3:11", "`game`", "game", 1)]);
   });
 });
 
@@ -104,7 +104,7 @@ test("a scene named after a builtin type root is still an error", () => {
   const text = `${START}scene game\n  Hi.\nend\n`;
   expect(compiled(text, true)).toEqual([builtin("3:6-3:10", "game")]);
   expect(compiled(text)).toEqual([
-    "3:6-3:10 `game` is a builtin global, so it cannot also be the name of a scene or function",
+    `3:6-3:10 ${coded("builtin-global-name", { name: "game" })}`,
   ]);
 });
 
@@ -304,7 +304,7 @@ describe("the report follows an edit", () => {
 test("a typed define declared twice reports once, on the second name (#675)", () => {
   const define = 'define character.thing {\n  name = "A"\n}\n';
   expect(compiled(`${define}\n${define}${START}`)).toEqual([
-    "4:7-4:22 Redefinition of character `thing`, previously defined at line 1. Use `override character.thing { … }` to change it.",
+    `4:7-4:22 ${coded("redefinition", { definition: "character `thing`", line: 1, form: "override character.thing { … }" })}`,
   ]);
 });
 

@@ -1,3 +1,4 @@
+import startScene from "../../src/compiler/validators/statement/startScene.diagnostics";
 import { describe, expect, test, vi } from "vitest";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
@@ -5,10 +6,9 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { CompilationAnnotator } from "../../src/compiler/documents/annotators/CompilationAnnotator";
 import { LoweredScript } from "../../src/compiler/documents/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 import { statementHolding } from "../../src/compiler/syntax/cstTraversal";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -68,12 +68,10 @@ const project = (texts: Record<string, string>) => {
   };
 };
 
-const wordsOf = (message: string | { value: string }) => (typeof message === "string" ? message : message.value);
-
 const reportsIn = (program: SparkProgram, uri: string) =>
   (program.diagnostics?.[uri] ?? []).map((d) => ({
     at: `${d.range.start.line}:${d.range.start.character}`,
-    message: wordsOf(d.message as string | { value: string }),
+    message: reportText(d),
     origin: d.origin,
   }));
 
@@ -180,8 +178,8 @@ describe("a story with no start scene (#3452)", () => {
             contentChanges: [changeOf(text, "Other.", "Another.")],
           } as never).program,
       );
-    expect(playRefusalOf(compile())).toBe(NO_START_SCENE_MESSAGE);
-    expect(playRefusalOf(preview(NO_START, 1))).toBe(NO_START_SCENE_MESSAGE);
+    expect(playRefusalOf(compile())).toBe(startScene["no-start-scene"].text);
+    expect(playRefusalOf(preview(NO_START, 1))).toBe(startScene["no-start-scene"].text);
     expect(playRefusalOf(edit(MAIN, "scene other", "scene start"))).toBeUndefined();
     expect(playRefusalOf(preview(NO_START.replace("scene other", "scene start"), 2))).toBeUndefined();
   });
@@ -192,7 +190,7 @@ describe("a function or an orphan branch named for a builtin global (#3452)", ()
   const BRANCH = ["branch game", "  Ho.", "end"];
   const collisions = (program: SparkProgram, uri: string) =>
     reportsIn(program, uri)
-      .filter(({ message }) => message.includes("`game` is a builtin global"))
+      .filter(({ message }) => message === coded("builtin-global-name", { name: "game" }))
       .map(({ at, origin }) => ({ at, origin }));
 
   test.each([
@@ -268,7 +266,7 @@ describe("the statements a change to the layouts evaluates (#3452)", () => {
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {
     const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: LAYOUT });
-    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No layout element")).map(({ at }) => at);
+    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => isCoded(message, "unknown-line-target", "unknown-line-target-with-match")).map(({ at }) => at);
     const before = missing(compile());
     const after = missing(edit(OTHER, "text clock", "text dial"));
     expect([before, after]).toEqual([["10:3"], ["6:3"]]);

@@ -9,7 +9,7 @@ interface Found {
   message: string;
 }
 
-const NO_END = "Scene is missing its closing";
+const NO_END = coded("unclosed-scene");
 
 function compiled(text: string) {
   const { program } = compileScript(text);
@@ -25,7 +25,7 @@ function compiled(text: string) {
         message: reportText(d),
       };
     })
-    .filter((d) => !/^Cannot find (?:image|audio|channel|layeredaudio)/.test(d.message) && !d.message.startsWith(NO_END));
+    .filter((d) => !/^unresolved-name .*"type":"(?:image|audio|channel|layeredaudio)/.test(d.message) && !d.message.startsWith(NO_END));
   return { program, found };
 }
 
@@ -83,8 +83,8 @@ define framing.topleft {
     expect(shake.keyframes.length).toBeGreaterThan(0);
     expect(program.context?.["framing"]?.["topleft"]).toMatchObject({ x: "10%", y: "0%", zoom: 1 });
     expect(found.map(({ severity, line, word, message }) => [severity, line, word, message])).toEqual([
-      [2, 0, "animation.shake", "Redefinition of animation `shake`, previously defined in the built-in definitions. Use `override animation.shake { … }` to change it."],
-      [2, 4, "framing.topleft", "Redefinition of framing `topleft`, previously defined in the built-in definitions. Use `override framing.topleft { … }` to change it."],
+      [2, 0, "animation.shake", coded("redefined-builtin", { definition: "animation `shake`", form: "override animation.shake { … }" })],
+      [2, 4, "framing.topleft", coded("redefined-builtin", { definition: "framing `topleft`", form: "override framing.topleft { … }" })],
     ]);
   });
 
@@ -133,10 +133,10 @@ describe("the at and to clauses (I-2479)", () => {
 
   test("a name after at or to that is not a framing is reported as an unknown name after with is", () => {
     const withMessage = diagnosticsOf("[[show backdrop bg with nowhere]]")[0]!;
-    expect(withMessage).toEqual([2, 1, "nowhere", "Cannot find animation named `nowhere`"]);
+    expect(withMessage).toEqual([2, 1, "nowhere", coded("unresolved-name", { type: "animation", name: "nowhere" })]);
     expect(diagnosticsOf("[[show backdrop bg at nowhere]]", "[[animate backdrop to elsewhere]]")).toEqual([
-      [2, 1, "nowhere", "Cannot find framing named `nowhere`"],
-      [2, 2, "elsewhere", "Cannot find framing named `elsewhere`"],
+      [2, 1, "nowhere", coded("unresolved-name", { type: "framing", name: "nowhere" })],
+      [2, 2, "elsewhere", coded("unresolved-name", { type: "framing", name: "elsewhere" })],
     ]);
   });
 

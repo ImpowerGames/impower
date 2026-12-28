@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
-const NO_END = "Scene is missing its closing";
+const NO_END = coded("unclosed-scene");
 
 function found(text: string) {
   const { program } = compileScript(text);
@@ -13,7 +14,7 @@ function found(text: string) {
       return {
         line: start.line,
         word: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : "",
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         code: d.code,
         severity: d.severity,
       };
@@ -55,7 +56,7 @@ describe("a #speaker value names a defined character (I-3173)", () => {
       {
         line: text.split("\n").findIndex((l) => l.includes("#speaker=left")),
         word: "left",
-        message: "No character is named `left`.",
+        message: coded("speaker-name", { name: "left" }),
         code: "speaker-name",
         severity: 2,
       },
@@ -68,6 +69,6 @@ describe("a #speaker value names a defined character (I-3173)", () => {
 
   test("a project with no characters warns on any #speaker value", () => {
     const text = layout("mia").replace(/\n  MIA \[left\]: Hello\.\n  SAM \[right\]: Hi\./, "\n  Hello.");
-    expect(found(text).map((d) => [d.word, d.message])).toEqual([["mia", "No character is named `mia`."]]);
+    expect(found(text).map((d) => [d.word, d.message])).toEqual([["mia", coded("speaker-name", { name: "mia" })]]);
   });
 });

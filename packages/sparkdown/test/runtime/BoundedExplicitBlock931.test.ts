@@ -4,7 +4,7 @@ import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
-import { reportText } from "../reportText";
+import { isCoded, reportText } from "../reportText";
 
 function diagnostics(text: string) {
   const uri = "inmemory:///bounded.sd";
@@ -89,7 +89,7 @@ describe("unfinished bounded headers yield scene and branch ownership", () => {
   });
   test.each(["scene", "branch", "scene\n    + 1"])("a function parenthetical preserves the identifier %s", async (expression) => {
     const source = `function f(scene, branch)\n  return (\n    ${expression}\n  )\nend\nscene start\n  Value {f(4, 5)}.\nend\n`;
-    expect(diagnostics(source).map(messageOf).filter((m) => MISSING.test(m) || m.includes("Branches are only"))).toEqual([]);
+    expect(diagnostics(source).map(messageOf).filter((m) => MISSING.test(m) || isCoded(m, "branch-outside-scene"))).toEqual([]);
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
   test.for([

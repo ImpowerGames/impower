@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const ROOT = "file:///game/";
 const MAIN = `${ROOT}main.sd`;
@@ -38,7 +39,7 @@ const programOf = (compiler: SparkdownCompiler) =>
 
 const collisionsOn = (program: any, uri: string) =>
   ((program.diagnostics?.[uri] ?? []) as any[]).filter((d) =>
-    String(d.message?.value ?? d.message).startsWith("Asset name collision"),
+    ["asset-collision", "asset-collision-in-file"].includes(d.code),
   );
 
 const marked = (program: any, lines: readonly string[]) =>
@@ -63,8 +64,8 @@ describe("a script reference to an asset name more than one file provides (I-208
     expect(marked(program, lines)).toEqual(["1:beach"]);
     const [warning] = collisionsOn(program, MAIN);
     expect(warning.severity).toBe(2);
-    expect(warning.message.value).toBe(
-      "Asset name collision: `beach` (image) is provided by more than one file.\n`Assets/Backdrops/beach.png` and `Assets/Portraits/beach.png` share the name, so a script that references `beach` is ambiguous. Rename or remove one of them.",
+    expect(reportText(warning)).toBe(
+      coded("asset-collision", { name: "beach", type: "image", paths: "`Assets/Backdrops/beach.png`", path_last: "Assets/Portraits/beach.png" }),
     );
     expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual(BEACHES.map((file) => file.uri));
   });
@@ -82,7 +83,9 @@ describe("a script reference to an asset name more than one file provides (I-208
     expect(marked(program, lines)).toEqual([]);
     const [warning, ...rest] = collisionsOn(program, BACKDROP.uri);
     expect(rest).toEqual([]);
-    expect(warning.message.value).toContain("`Assets/Backdrops/beach.png` and `Assets/Portraits/beach.png`");
+    expect(reportText(warning)).toBe(
+      coded("asset-collision-in-file", { name: "beach", type: "image", paths: "`Assets/Backdrops/beach.png`", path_last: "Assets/Portraits/beach.png" }),
+    );
     expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual([PORTRAIT.uri]);
     expect(collisionsOn(program, PORTRAIT.uri)).toEqual([]);
   });
@@ -93,8 +96,13 @@ describe("a script reference to an asset name more than one file provides (I-208
     const program = programOf(compilerOf(lines, [...BEACHES, third]));
     expect(marked(program, lines)).toEqual(["1:beach", "3:beach"]);
     const [warning] = collisionsOn(program, MAIN);
-    expect(warning.message.value).toContain(
-      "`Assets/Backdrops/beach.png`, `Assets/Portraits/beach.png` and `Assets/Extras/beach.jpg`",
+    expect(reportText(warning)).toBe(
+      coded("asset-collision", {
+        name: "beach",
+        type: "image",
+        paths: "`Assets/Backdrops/beach.png`, `Assets/Portraits/beach.png`",
+        path_last: "Assets/Extras/beach.jpg",
+      }),
     );
     expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual(
       [...BEACHES, third].map((file) => file.uri),
@@ -166,7 +174,7 @@ describe("every way a script names the asset (I-2084)", () => {
     ];
     const program = programOf(compilerOf(lines, files));
     expect(marked(program, lines)).toEqual(["1:ava"]);
-    expect(collisionsOn(program, MAIN)[0].message.value).toContain("`ava` (image) is provided");
+    expect(collisionsOn(program, MAIN)[0].data.values).toMatchObject({ name: "ava", type: "image" });
     for (const { uri } of files) expect(collisionsOn(program, uri)).toEqual([]);
   });
 
@@ -313,14 +321,14 @@ describe("a doubled name that an `override` or `replace` changes (I-396)", () =>
 });
 
 const messageOf = (type: string, name: string, first: string, second: string) =>
-  `Asset name collision: \`${name}\` (${type}) is provided by more than one file.\n\`${first}\` and \`${second}\` share the name, so a script that references \`${name}\` is ambiguous. Rename or remove one of them.`;
+  coded("asset-collision", { name, type, paths: `\`${first}\``, path_last: second });
 
 const reports = (program: any, uris: readonly string[]) =>
   uris.flatMap((uri) =>
-    collisionsOn(program, uri).map(({ range, message }) => ({
+    collisionsOn(program, uri).map((collision) => ({
       uri,
-      at: [range.start.line, range.start.character, range.end.line, range.end.character],
-      message: message.value,
+      at: [collision.range.start.line, collision.range.start.character, collision.range.end.line, collision.range.end.character],
+      message: reportText(collision),
     })),
   );
 

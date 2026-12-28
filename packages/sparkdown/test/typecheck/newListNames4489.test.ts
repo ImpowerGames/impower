@@ -18,7 +18,7 @@ const TYPED = lines(
   "}",
 );
 
-const unknown = (key: string, owner: string, suggestion = "", written = key) => extended(key, owner, suggestion, written).replace(" CannotExtendTable", "");
+const unknown = (key: string, owner: string, suggestion = "", written = key) => extended(key, owner, suggestion, written).replace(/^(\S+) [\w-]+:/, "$1:");
 
 const made = (kind: string, given: string) => inScene(`& local _made = new ${kind} { ${given} }`, "Made.");
 

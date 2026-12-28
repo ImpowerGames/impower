@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
@@ -15,12 +16,12 @@ function compile(define: string) {
   const program = compiler.compile({ textDocument: { uri: URI } } as never).program;
   const lines = define.split("\n");
   const reports = (program.diagnostics?.[URI] ?? [])
-    .map(({ message, range: { start, end } }): Report => {
-      const text = message as string | { value: string };
+    .map((diagnostic): Report => {
+      const { start, end } = diagnostic.range;
       return [
         start.line,
         lines[start.line]!.slice(start.character, start.line === end.line ? end.character : undefined),
-        typeof text === "string" ? text : text.value,
+        reportText(diagnostic),
       ];
     })
     .sort((a, b) => a[0] - b[0]);
@@ -28,7 +29,7 @@ function compile(define: string) {
 }
 
 const missing = (key: string) => `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`.`;
-const unknown = (name: string) => `Cannot find variable named \`${name}\``;
+const unknown = (name: string) => coded("unresolved-variable", { name });
 
 const POSES = 'keyframes { (from) { eyes { state = "open" } }; (to) { eyes { state = "closed" } } }';
 const FADE = "keyframes { (from) { opacity = 0 }; (to) { opacity = 1 } }";
@@ -87,7 +88,7 @@ describe("the other fields beside a bare name are still checked (I-4150)", () =>
   test("in the `timing` of a texteffect", () => {
     expect(compile(withTiming("texteffect", "easing", 'delay = "soon"')).reports).toEqual([
       [2, "easing", missing("easing")],
-      [3, '"soon"', expect.stringContaining("`delay` takes a time")],
+      [3, '"soon"', expect.stringMatching(/^text-as-time |`delay` takes a time/)],
     ]);
   });
 

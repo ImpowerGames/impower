@@ -3,6 +3,7 @@ import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.m
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { IncrementalContextBuilder } from "../../src/compiler/context/IncrementalContextBuilder";
 import { STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
+import { coded, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -162,7 +163,7 @@ const buildWork = (compiler: SparkdownCompiler) => compiler.validationWorkStats[
 
 const linesWith = (program: Program, uri: string, message: string) =>
   (program.diagnostics?.[uri] ?? [])
-    .filter((d) => (typeof d.message === "string" ? d.message : d.message.value).includes(message))
+    .filter((d) => (reportText(d)).includes(message))
     .map((d) => d.range.start.line)
     .sort((a, b) => a - b);
 
@@ -263,7 +264,7 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     expect(diagnosticsOf(run.program)).toEqual(diagnosticsOf(run.cold()));
 
     const renamed = run.apply(WRAPPED_RENAMED);
-    expect(linesWith(renamed, SURFACE, "Cannot find image named `hero_wrapped`")).toEqual(users);
+    expect(linesWith(renamed, SURFACE, coded("unresolved-name", { type: "image", name: "hero_wrapped" }))).toEqual(users);
     expect(diagnosticsOf(renamed)).toEqual(diagnosticsOf(run.cold()));
   });
 

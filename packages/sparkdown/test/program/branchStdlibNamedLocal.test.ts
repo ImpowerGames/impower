@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const diagnosticsOf = (lines: string[]) => {
   const { warn, error } = console;
@@ -8,7 +9,7 @@ const diagnosticsOf = (lines: string[]) => {
     const { program } = compileScript([...lines, ""].join("\n"));
     return Object.values(program.diagnostics ?? {})
       .flat()
-      .map((d: any) => [d.severity, d.message?.value ?? d.message]);
+      .map((d: any) => [d.severity, reportText(d)]);
   } finally {
     console.warn = warn;
     console.error = error;
@@ -56,7 +57,7 @@ describe("a branch reads its scene's local named like a library", () => {
 
   test("a read of a name nothing declares still warns", () => {
     expect(diagnosticsOf(sceneWithBranch([], "Got {nothing.answer}."))).toEqual([
-      [2, "Cannot find item or path named `nothing.answer`"],
+      [2, coded("unresolved-path", { path: "nothing.answer" })],
     ]);
   });
 });

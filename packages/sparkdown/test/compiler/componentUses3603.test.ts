@@ -5,6 +5,7 @@ import { layoutStreams, templateKinds } from "../../src/compiler/syntax/layoutSt
 import { holdsElement, holdsLine, variantLayoutKinds } from "../../src/compiler/syntax/variantLayouts";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const URI = "file:///main.sd";
 
@@ -322,7 +323,7 @@ layout radio {
 scene main
   [[hide ${name}]]
 end
-`).filter((line) => line.includes("Cannot find layer named") && line.includes(name));
+`).filter((line) => isUnresolved(line, "layer") && line.includes(name));
     const box = "component tile {\n  box { image }\n}\n";
     expect(unknown(box, "nowhere")).toHaveLength(1);
     expect([...unknown(box, "tile"), ...unknown(box, "wide")]).toEqual([]);

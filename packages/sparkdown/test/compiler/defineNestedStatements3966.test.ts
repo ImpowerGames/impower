@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
-import { DiagnosticSeverity, IGNORED_LIST_FIELD_CODE, IGNORED_STATEMENT_CODE, UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity, IGNORED_LIST_FIELD_CODE, IGNORED_STATEMENT_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { recordedScript } from "../program/programHarness";
 import { asScript, guideChapters, guideExamples } from "./guideExamples";
+import { reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const TYPE = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  hover {\n    size = 0\n  }\n}\n\n";
@@ -23,13 +24,13 @@ const configured = (text: string) => {
 const programOf = (compiler: SparkdownCompiler) => compiler.compile({ textDocument: { uri: MAIN } } as never).program;
 
 const reported = (compiler: SparkdownCompiler) =>
-  (programOf(compiler).diagnostics?.[MAIN] ?? []).map(({ message, range, severity, code }) => ({
-    text: typeof message === "string" ? message : message.value,
+  (programOf(compiler).diagnostics?.[MAIN] ?? []).map(({ data, message, range, severity, code }) => ({
+    text: reportText({ code, message, data }),
     severity,
     code,
     from: [range.start.line, range.start.character],
     to: [range.end.line, range.end.character],
-  })).filter(({ code }) => code !== UNKNOWN_PROPERTY_CODE);
+  })).filter(({ code }) => !String(code).startsWith("unknown-property"));
 
 const indented = (lines: string[], by: string) => lines.map((line) => `${by}${line}\n`).join("");
 

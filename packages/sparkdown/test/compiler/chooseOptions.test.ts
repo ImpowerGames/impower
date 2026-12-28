@@ -8,6 +8,7 @@ import { compileScript, MAIN_URI, programCompiler, programSession } from "../pro
 import { run } from "../program/programScopes";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { divergedFields, fieldSig } from "./programSignature";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///options.sd";
 
@@ -499,7 +500,7 @@ const menuScript = (menu: string[]): string =>
 const messagesIn = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map((d) => `${d.range.start.line}: ${typeof d.message === "string" ? d.message : d.message.value}`);
+    .map((d) => `${d.range.start.line}: ${reportText(d)}`);
 
 const messagesOf = (text: string): string[] => messagesIn(compileScript(text).program);
 
@@ -806,7 +807,7 @@ describe("the messages on a menu whose blocks hold options", () => {
     expect(await typedMessagesOf(menu("shop"))).toEqual([]);
     const unknown = menu("frist");
     expect(await typedMessagesOf(unknown)).toEqual([
-      `${lineOf(unknown, "if frist > 0 then")}: Cannot find variable named \`frist\``,
+      `${lineOf(unknown, "if frist > 0 then")}: ${coded("unresolved-variable", { name: "frist" })}`,
     ]);
   }, 120_000);
 });

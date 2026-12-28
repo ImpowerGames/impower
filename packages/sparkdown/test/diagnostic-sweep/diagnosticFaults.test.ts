@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { faultsIn, generatedNamesIn, SCRIPT_URI, ScriptSweeper, type Diagnostics, type ScriptReports } from "./diagnosticFaults";
 import { SWEEP_SHARD_COUNT, shardScripts, sweepFileIndices } from "./sweepShards";
+import { coded, reportText } from "../reportText";
 
 const lines = (...text: string[]) => `${text.join("\n")}\n`;
 
@@ -24,7 +25,7 @@ describe("the sweep finds each fault", () => {
     ["a negative character", [1, -1, 1, 2], "Bad.", "negative position: 1:-1-1:2 Bad."],
     ["a define's scoped key", [1, 2, 1, 7], "Duplicate `$character_thing`.", "generated name $character_thing: 1:2-1:7 Duplicate `$character_thing`."],
     ["a synthesized flow", [1, 2, 1, 7], "target not found: `-> __synth$f$4`", "generated name __synth$f$4: 1:2-1:7 target not found: `-> __synth$f$4`"],
-    ["the local that holds `...`", [1, 2, 1, 7], "Cannot find `__varargs$`", "generated name __varargs$: 1:2-1:7 Cannot find `__varargs$`"],
+    ["the local that holds `...`", [1, 2, 1, 7], "Not found: `__varargs$`", "generated name __varargs$: 1:2-1:7 Not found: `__varargs$`"],
     ["a type the checker had not solved", [1, 2, 1, 7], "*blocked-1* *blocked-tp-2* *pending-expansion-3*", "generated name *blocked-1*, *blocked-tp-2*, *pending-expansion-3*: 1:2-1:7 *blocked-1* *blocked-tp-2* *pending-expansion-3*"],
   ] as [string, [number, number, number, number], string, string][])("%s", (_name, at, message, fault) => {
     expect(faults(report(at, message))).toEqual([fault]);
@@ -51,15 +52,15 @@ describe("the sweep passes", () => {
   });
 
   test("a name the script wrote, and the syntax of a custom prop", () => {
-    expect(generatedNamesIn("Cannot find image named `__proto__`", "  [[show portrait __proto__]]\n")).toEqual([]);
-    expect(generatedNamesIn("Cannot find image named `__proto__`", SCRIPT)).toEqual(["__proto__"]);
+    expect(generatedNamesIn("No image: `__proto__`", "  [[show portrait __proto__]]\n")).toEqual([]);
+    expect(generatedNamesIn("No image: `__proto__`", SCRIPT)).toEqual(["__proto__"]);
     expect(generatedNamesIn("write it as `#__enabled`", SCRIPT)).toEqual([]);
   });
 });
 
 const written = ({ diagnostics }: ScriptReports): string[] =>
-  (diagnostics[SCRIPT_URI] ?? []).map(({ range: { start, end }, message }) => {
-    const text = typeof message === "string" ? message : message.value;
+  (diagnostics[SCRIPT_URI] ?? []).map(({ code, data, range: { start, end }, message }) => {
+    const text = reportText({ code, message, data });
     return `${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
   });
 
@@ -71,7 +72,7 @@ describe.each([
     [
       "no scene named start, under blank lines",
       lines("", "", "store a = 1"),
-      ["2:0-2:11 no scene named start; add one for the story to begin in"],
+      [`2:0-2:11 ${coded("no-start-scene")}`],
     ],
     [
       "a label repeated in a choice",
@@ -81,7 +82,7 @@ describe.each([
     [
       "a define repeated in its type",
       lines("define character.thing {", "}", "define character.thing {", "}", "scene start", "  Hi.", "end"),
-      ["2:7-2:22 Redefinition of character `thing`, previously defined at line 1. Use `override character.thing { … }` to change it."],
+      [`2:7-2:22 ${coded("redefinition", { definition: "character `thing`", line: 1, form: "override character.thing { … }" })}`],
     ],
     [
       "a scene that holds a loop, repeated",

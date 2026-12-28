@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const OTHER = "inmemory:///other.sd";
@@ -38,12 +38,12 @@ const compile = (compiler: SparkdownCompiler): SparkProgram => compiler.compile(
 const callReports = (program: SparkProgram, uri = MAIN): string[] =>
   (program.diagnostics?.[uri] ?? []).flatMap(({ code, data, message, range: { start, end }, severity }) => {
     const text = reportText({ code, message, data });
-    return text.includes("cannot be called") ? [`${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${text}`] : [];
+    return code === "builtin-type-call" ? [`${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${text}`] : [];
   });
 
 const inScene = (...lines: string[]): string => `scene start\n${lines.map((line) => `  ${line}\n`).join("")}  Done.\nend\n`;
 
-const refused = (name: string, at: string): string => `1 ${at} \`${name}\` is a builtin type, so it cannot be called`;
+const refused = (name: string, at: string): string => `1 ${at} ${coded("builtin-type-call", { name })}`;
 
 const CALLABLE = "function() return 7 end";
 
@@ -78,7 +78,7 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
   test("replaces the report that the compile stopped at a declaration that makes the call", () => {
     const { diagnostics } = compile(compilerOf({ [MAIN]: `store x = color("red")\n${inScene("Hi.")}` }, seeded));
     expect((diagnostics?.[MAIN] ?? []).map(({ code, data, message }) => (reportText({ code, message, data })))).toEqual([
-      "`color` is a builtin type, so it cannot be called",
+      coded("builtin-type-call", { name: "color" }),
     ]);
   });
 

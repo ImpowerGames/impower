@@ -6,6 +6,8 @@ import {
   makeRuntimeStoryFromSource, type RecordingContext, type CorpusStory, type RuntimeStory,
 } from "./runtimeRecordingHarness";
 import { programListing, stringCount } from "../programListing";
+import { reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const NOT_JOINED =
   "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.";
@@ -49,8 +51,8 @@ function diagnosticsOf(source: string) {
   return Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d: any) => d.severity === 1 || d.severity === 2)
-    .map((d: any) => String(d.message?.value ?? d.message))
-    .filter((message) => !message.startsWith("Cannot find character"));
+    .map((d: any) => reportText(d))
+    .filter((message) => !isUnresolved(message, "character"));
 }
 
 function programShape(context: RecordingContext, source: string) {

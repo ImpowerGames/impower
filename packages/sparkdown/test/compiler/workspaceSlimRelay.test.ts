@@ -1,8 +1,8 @@
+import startScene from "../../src/compiler/validators/statement/startScene.diagnostics";
 import { describe, expect, it } from "vitest";
 import { CompiledProgramMessage } from "../../src/compiler/messages/compilationMessages";
 import { CompileProgramMessage } from "../../src/compiler/messages/compilationMessages";
 import type { File } from "../../src/compiler/types/programTypes";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const MAIN = "file://proj/main.sd";
@@ -21,7 +21,7 @@ const FILES = Object.fromEntries(
 
 const DIAGNOSTICS = {
   [MAIN]: [
-    { severity: 1, message: NO_START_SCENE_MESSAGE },
+    { severity: 1, message: startScene["no-start-scene"].text },
     { severity: 2, message: "a warning" },
     { severity: 2, message: "another warning" },
   ],
@@ -62,7 +62,7 @@ class TestWorkspace extends SparkdownWorkspace {
             scripts: { [uri]: this._documentVersions.get(uri) ?? 0 },
             files: FILES,
             diagnostics: DIAGNOSTICS,
-            playRefusal: NO_START_SCENE_MESSAGE,
+            playRefusal: startScene["no-start-scene"].text,
           },
         });
       },
@@ -119,7 +119,7 @@ describe("the compiler/didCompile relay", () => {
     expect(params.program.scripts).toEqual({ [MAIN]: 0 });
     expect(params.program.version).toBeTypeOf("number");
     expect(params.program.diagnostics).toBeUndefined();
-    expect(params.program.playRefusal).toBe(NO_START_SCENE_MESSAGE);
+    expect(params.program.playRefusal).toBe(startScene["no-start-scene"].text);
   });
 
   it("keeps a slim relay small however many assets the project has", async () => {

@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const NEWLINE = String.fromCharCode(10);
 const lines = (...rows: string[]) => [...rows, ""].join(NEWLINE);
@@ -33,8 +35,8 @@ const compile = (source: string, files: File[] = []) => {
 
 const missing = (source: string, files: File[] = []) =>
   (compile(source, files).diagnostics?.[uri] ?? [])
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
-    .filter((message) => message.startsWith("Cannot find image"));
+    .map((d) => (reportText(d)))
+    .filter((message) => isUnresolved(message, "image"));
 
 const GRADIENT = "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)";
 
@@ -54,13 +56,13 @@ describe("image content the engine draws as CSS (#3631)", () => {
   });
 
   test("a misspelled plain name is still reported", () => {
-    expect(missing(component("blak"))).toEqual(["Cannot find image named `blak`"]);
-    expect(missing(style("blak"))).toEqual(["Cannot find image named `blak`"]);
+    expect(missing(component("blak"))).toEqual([coded("unresolved-name", { type: "image", name: "blak" })]);
+    expect(missing(style("blak"))).toEqual([coded("unresolved-name", { type: "image", name: "blak" })]);
   });
 
   test.each(["#12", "#zzzzzz", "#12345"])("a malformed hex colour %s is still reported", (value) => {
-    expect(missing(component(value))).toEqual([`Cannot find image named \`${value}\``]);
-    expect(missing(style(value))).toEqual([`Cannot find image named \`${value}\``]);
+    expect(missing(component(value))).toEqual([coded("unresolved-name", { type: "image", name: value })]);
+    expect(missing(style(value))).toEqual([coded("unresolved-name", { type: "image", name: value })]);
   });
 
   test("a picture named like a colour still resolves and is not reported", () => {

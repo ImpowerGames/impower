@@ -3,8 +3,6 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import {
   IGNORED_LIST_FIELD_CODE,
-  REDUNDANT_DECLARE_CODE,
-  UNKNOWN_PROPERTY_CODE,
   type SparkDiagnostic,
 } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test, vi } from "vitest";
@@ -14,7 +12,7 @@ import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLan
 import { getCodeActions, type ActionableDiagnostic } from "../../src/utils/providers/getCodeActions";
 
 const MAIN = "file://proj/main.sd";
-const CODES = [UNKNOWN_PROPERTY_CODE, REDUNDANT_DECLARE_CODE, IGNORED_LIST_FIELD_CODE];
+const isPropertyCode = (code: unknown) => code === IGNORED_LIST_FIELD_CODE || /^(?:redundant-declare$|unknown-property)/.test(String(code));
 
 const lines = (...text: string[]) => text.join("\n");
 
@@ -56,7 +54,7 @@ const compile = (text: string) => {
 };
 
 const reported = (text: string): SparkDiagnostic[] =>
-  (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => CODES.includes(code as string));
+  (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => isPropertyCode(code));
 
 const only = (text: string): SparkDiagnostic => {
   const found = reported(text);
@@ -258,7 +256,7 @@ describe("in an `override` or a `replace`", () => {
     ["replace component crad", "card", "replace component card"],
   ])("`%s` can use the name of a definition", (header, name, right) => {
     const targets = (text: string) =>
-      (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
+      (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => /^(?:amend-target|unknown-(?:override|replace)-kind)/.test(String(code)));
     const textOf = (written: string) => `${MINE}component card {\n  stage\n}\n\n${written} {\n}\n`;
     const found = targets(textOf(header));
     expect(found).toHaveLength(1);
@@ -269,7 +267,7 @@ describe("in an `override` or a `replace`", () => {
   test.each(["override", "replace"])("`%s view.mine` can use a kind with a like name", (word) => {
     const textOf = (kind: string) =>
       lines("define views {", "  power = 1", "}", "", "define views.mine {", "}", "", `${word} ${kind}.mine {`, "}", "");
-    const found = (compile(textOf("view")).diagnostics?.[MAIN] ?? []).filter(({ code }) => code === "amend-target");
+    const found = (compile(textOf("view")).diagnostics?.[MAIN] ?? []).filter(({ code }) => /^(?:amend-target|unknown-(?:override|replace)-kind)/.test(String(code)));
     expect(found).toHaveLength(1);
     expect(fixes(textOf("view"), found[0]!)).toEqual([quickfix("Use views instead", true, textOf("views"))]);
   });
@@ -319,7 +317,7 @@ describe("a property quick fix", { timeout: 600000 }, () => {
     const documents = new SparkdownDocumentRegistry([]);
     documents.add({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text } });
     Object.assign(workspace, { _documents: documents, _watchedFiles: new Map() });
-    const sent = workspace.getDiagnostics(program, MAIN).filter(({ code }) => CODES.includes(code as string));
+    const sent = workspace.getDiagnostics(program, MAIN).filter(({ code }) => isPropertyCode(code));
     const name = text.indexOf("powr");
     const word = text.lastIndexOf("declare");
     expect(sent.map(({ data }) => data)).toEqual([

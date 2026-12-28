@@ -39,7 +39,7 @@ function steps(story: CorpusStory): Step[] {
   return out;
 }
 
-const UNDECLARED = /^Cannot find character named/;
+const UNDECLARED = /^unresolved-name .*"type":"character"/;
 
 function inStart(source: string): string {
   const header = source.search(/^scene /m);

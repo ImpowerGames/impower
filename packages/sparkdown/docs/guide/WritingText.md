@@ -31,7 +31,7 @@ Unlike `@location: Beach` (which is a story line of its own and waits for a clic
 - Written in the middle of a line, `(write TARGET text)` runs when the line reaches it, using `TARGET`'s own typewriter (`define typewriter.TARGET { ... }`), including its `letter_pause`, `prefix` and `suffix`. The rest of the line waits until the write finishes, and the write never plays the speaker's voice or moves a portrait's mouth.
 - A second write to the same target replaces the first.
 - `(erase TARGET)` empties `TARGET` without a click. An empty `(write TARGET)` warns and writes nothing; write `(erase TARGET)` instead.
-- If `TARGET` does not match any declared element, the editor warns (`write-target`) and the story shows the parentheses as written.
+- If `TARGET` does not match any declared element, the editor warns and the story shows the parentheses as written.
 - Inside choice labels (`+ [...]`), `(write ...)` and `(erase ...)` stay literal text rather than running as directives.
 
 ```sparkdown
@@ -135,7 +135,7 @@ Where a bare `(text)` goes depends on whether any layout in your project declare
 1. **Typed where written (default):** No built-in layout declares a `parenthetical` element, so by default a bare `(text)` is typed right inside its line's box, under the line's click, by the `parenthetical` typewriter (which has the `dialogue` pace and `prefix = "("`, `suffix = ")"`). It sits inside the line's own typewriter pair wherever it sits in the box, and it does not sound the speaker's voice or move a portrait's mouth.
 2. **Written to an element:** When any layout declares an element named `T` (for example `parenthetical #clear { text }` in `layout dialogue`, or setting `text = "speakerparen"`), a bare `(text)` writes to that element instead of adding text to the line's box, with `T`'s typewriter pair typed round it. A dialogue box whose only line is `(sighs)` then writes to `parenthetical` and types no dialogue pair. If a bare `(text)` sits on a line whose layout does not hold `T` while another layout declares it, the editor warns that it is written off screen.
 
-A longhand `(write X ...)` or `(erase X)` whose target `X` no layout declares also falls back to a bare `(text)` and warns (`write-target`), so a thought such as `(write this down.)` still shows as typed. A bare `(text)` after `<!>` shows and writes nothing in the game, while screenplay export prints it as a parenthetical when alone on a dialogue line.
+A longhand `(write X ...)` or `(erase X)` whose target `X` no layout declares also falls back to a bare `(text)` with a warning, so a thought such as `(write this down.)` still shows as typed. A bare `(text)` after `<!>` shows and writes nothing in the game, while screenplay export prints it as a parenthetical when alone on a dialogue line.
 
 ### Literal parentheses
 

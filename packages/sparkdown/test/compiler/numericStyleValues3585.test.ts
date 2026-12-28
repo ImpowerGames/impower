@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 const STORY = "scene start\n  A coin.\nend\n\n";
@@ -28,11 +29,11 @@ function compile(source: string) {
 
 const typeErrors = (program: SparkProgram) =>
   (program.diagnostics?.[URI] ?? [])
-    .map(({ message, range }) => ({
-      message: typeof message === "string" ? message : message.value,
+    .map(({ code, data, message, range }) => ({
+      message: reportText({ code, message, data }),
       line: range.start.line,
     }))
-    .filter(({ message }) => message.startsWith("Cannot assign"));
+    .filter(({ message }) => message.startsWith("property-type"));
 
 describe("a number property in a define style body accepts a number or a string holding one", () => {
   test.each([
@@ -51,7 +52,7 @@ describe("a number property in a define style body accepts a number or a string 
     ["a number followed by a unit", '"1px"'],
   ])("%s still reports on its line", (_, value) => {
     const program = compile(`define style.a {\n  opacity = ${value}\n}\n`);
-    expect(typeErrors(program)).toEqual([{ message: "Cannot assign 'string' to 'number' property", line: 5 }]);
+    expect(typeErrors(program)).toEqual([{ message: coded("property-type", { type: "string", type_expected: "number" }), line: 5 }]);
   });
 
   test("a string property given a word reports nothing", () => {

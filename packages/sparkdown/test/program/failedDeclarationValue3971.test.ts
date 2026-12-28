@@ -12,6 +12,7 @@ import {
   storyBeats,
   type RecordingContext,
 } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 const RAN = "This starting value raised an error when it ran: ";
@@ -30,15 +31,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const messageOf = (message: string | { value: string }) =>
-  typeof message === "string" ? message : message.value;
-
 const errorsIn = (program: SparkProgram, uri = MAIN_URI) =>
   (program.diagnostics?.[uri] ?? [])
     .filter((d) => d.severity === 1)
-    .map(({ range, message }) => [
-      `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`,
-      messageOf(message),
+    .map((d) => [
+      `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,
+      reportText(d),
     ]);
 
 const scene = (line: string) => `scene start\n  ${line}\nend\n`;
@@ -190,8 +188,8 @@ describe("a property of an override or a replace whose value fails when the prog
 describe("a definition with one property that names nothing and another whose value cannot be worked out", () => {
   const reportsOf = (text: string) =>
     (compileScript(text).program.diagnostics?.[MAIN_URI] ?? [])
-      .filter((d) => /^(Cannot find item|Initial value must|This starting value)/.test(messageOf(d.message)))
-      .map((d) => [d.range.start.line, d.severity, messageOf(d.message)])
+      .filter((d) => (/^(?:unresolved|refused)-path/.test(String(d.code)) || /^(Initial value must|This starting value)/.test(reportText(d))))
+      .map((d) => [d.range.start.line, d.severity, reportText(d)])
       .sort(([a], [b]) => Number(a) - Number(b));
 
   it("has a report on each of the two lines of a config define, which refuses the value, and keeps the other property", (context) => {
@@ -204,7 +202,7 @@ describe("a definition with one property that names nothing and another whose va
       scene("{animation.slide.second} {animation.slide.third}"),
     ].join("\n");
     expect(reportsOf(text)).toEqual([
-      [1, 2, "Cannot find item or path named `nowhere.thing`"],
+      [1, 2, coded("unresolved-path", { path: "nowhere.thing" })],
       [2, 1, "Initial value must be a number, string, boolean, or reference"],
     ]);
     expect(recorded(text, context)).toEqual({ lines: ["nil 3\n"], raised: [] });
@@ -226,7 +224,7 @@ describe("a definition with one property that names nothing and another whose va
       scene("{shop.a.bag.x} {shop.a.bag.y} {shop.a.last}"),
     ].join("\n");
     expect(reportsOf(text)).toEqual([
-      [5, 2, "Cannot find item or path named `nowhere.thing`"],
+      [5, 2, coded("unresolved-path", { path: "nowhere.thing" })],
       [7, 1, `${RAN}attempt to concatenate number with nil`],
     ]);
     expect(recorded(text, context)).toEqual({

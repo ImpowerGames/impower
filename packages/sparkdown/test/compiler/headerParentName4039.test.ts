@@ -26,10 +26,10 @@ const missing = (kind: keyof typeof FORMS, mode = "") =>
   coded(mode ? "missing-parent-name-in-amendment" : "missing-parent-name", { declaration: `${mode}${kind}`, header_with_parent: `${mode}${FORMS[kind][0]}`, header: `${mode}${FORMS[kind][1]}` });
 
 const unknown = (name: string) =>
-  `No component is named \`${name}\`. The \`as\` parent of \`component NAME as PARENT { … }\` is declared as \`component PARENT { … }\`.`;
+  coded("unknown-element-parent", { keyword: "component", parent: name });
 
 const self = (name: string) =>
-  `\`component ${name}\` is never its own parent. Name another component after \`as\`, or remove \`as ${name}\`.`;
+  coded("self-parented-element", { keyword: "component", parent: name });
 
 const NAME_RULE =
   "Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).";
@@ -64,7 +64,7 @@ describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
   });
 
   test("a declaration in the body gives its own `as` to no header around it", () => {
-    const about = (source: string) => reports(source).filter((report) => report.includes("missing-parent-name") || report.includes("is named"));
+    const about = (source: string) => reports(source).filter((report) => report.includes("missing-parent-name") || report.includes("unknown-element-parent"));
     expect(about("layout hud {\n  define character.bell as\n}")).toEqual([]);
     expect(about("component hud {\n  component inner as d {\n  }\n}")).toEqual([]);
     expect(about("define tool {\n  function use()\n    component hud as\n  end\n}")).toEqual([`1 2:18-2:20 ${missing("component")}`]);

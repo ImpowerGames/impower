@@ -3,7 +3,6 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { officialSyntaxErrors } from "../compiler/officialSyntax";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { coded, reportText } from "../reportText";
 
 const inFunction = (body: string) =>
@@ -283,9 +282,8 @@ const errorMessages = (source: string) => {
   } as never);
   const program = (compiler.compile({ textDocument: { uri } } as never) as any).program;
   return ((program.diagnostics?.[uri] ?? []) as any[])
-    .filter((d) => d.severity === 1)
-    .map((d) => (reportText(d)))
-    .filter((message) => message !== NO_START_SCENE_MESSAGE);
+    .filter((d) => d.severity === 1 && d.code !== "no-start-scene")
+    .map((d) => (reportText(d)));
 };
 test.each(["local t = {}\n& t:missing()", "local a\n& a =", "& local v: = 1"])(
   "a marked line in a define's method is reported as Luau reports it: %s",

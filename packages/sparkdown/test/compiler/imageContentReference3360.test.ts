@@ -4,6 +4,8 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { joinSparkleContinuations } from "../../src/compiler/lower/sparkle/sparkleContinuations";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 vi.mock("../../src/compiler/lower/sparkle/sparkleContinuations", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/compiler/lower/sparkle/sparkleContinuations")>();
@@ -66,11 +68,11 @@ const missing = (source: string, files: File[] = []) => {
     const program = compiler.compile({ textDocument: { uri } }).program;
     return (program.diagnostics?.[uri] ?? [])
       .map((d) => ({
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         line: d.range.start.line,
         text: source.split(NEWLINE)[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
       }))
-      .filter((d) => d.message.startsWith("Cannot find image"));
+      .filter((d) => isUnresolved(d.message, "image"));
   } finally {
     console.warn = warn;
     console.error = error;
@@ -121,14 +123,14 @@ describe("an image element's content names a picture (#3360)", () => {
     });
 
     test("is warned about once, at the picture's name, when its picture is missing", () => {
-      expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 1, text: "ui_box" }]);
+      expect(missing(source)).toEqual([{ message: coded("unresolved-name", { type: "image", name: "ui_box" }), line: 1, text: "ui_box" }]);
     });
   });
 
   test("content on a continuation line records the reference of the image element it continues", () => {
     const source = lines("component card {", "  image #width=100", '    "ui_box"', "}", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
-    expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 2, text: "ui_box" }]);
+    expect(missing(source)).toEqual([{ message: coded("unresolved-name", { type: "image", name: "ui_box" }), line: 2, text: "ui_box" }]);
   });
 
   test("content after several continuation lines records the reference of the image element they continue", () => {
@@ -191,7 +193,7 @@ describe("an image element's content names a picture (#3360)", () => {
 
   test.each(HOSTS)("in a %s body a missing picture is warned about at its name", (_host, source) => {
     expect(missing(source)).toEqual([
-      { message: "Cannot find image named `ui_box`", line: source.split(NEWLINE).findIndex((row) => row.includes('"ui_box"')), text: "ui_box" },
+      { message: coded("unresolved-name", { type: "image", name: "ui_box" }), line: source.split(NEWLINE).findIndex((row) => row.includes('"ui_box"')), text: "ui_box" },
     ]);
     expect(missing(source, [UI_BOX])).toEqual([]);
   });
@@ -211,7 +213,7 @@ describe("a head prop's asset path names a picture (#3360)", () => {
   });
 
   test("a missing picture is warned about at its name", () => {
-    expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 1, text: "ui_box" }]);
+    expect(missing(source)).toEqual([{ message: coded("unresolved-name", { type: "image", name: "ui_box" }), line: 1, text: "ui_box" }]);
     expect(missing(source, [UI_BOX])).toEqual([]);
   });
 

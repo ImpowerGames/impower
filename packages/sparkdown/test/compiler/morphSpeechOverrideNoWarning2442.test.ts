@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isCoded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -90,12 +91,12 @@ function warnings(text: string) {
   const lines = text.split("\n");
   return (program.diagnostics?.[URI] ?? [])
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       line: lines[d.range.start.line]!,
       at: d.range.start.character,
       range: lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
     }))
-    .filter((d) => d.message.includes("plays on this look"));
+    .filter((d) => isCoded(d.message, "hidden-look-option"));
 }
 
 describe("a speech morph's override is never warned, on any line; other morphs are (I-2442)", () => {
@@ -122,7 +123,7 @@ describe("a speech morph's override is never warned, on any line; other morphs a
   ])("a morph that is not a speech morph still warns on %s", (_, lines) => {
     const found = warnings(story(lines));
     expect(found).toHaveLength(1);
-    expect(found[0]!.message).toContain("`blink` plays on this look");
+    expect(found[0]!.message).toMatch(/^hidden-look-option .*"morph":"blink"/);
     expect(found[0]!.line).toContain("[[bunny:eyes.closed]]");
   });
 
@@ -133,6 +134,6 @@ describe("a speech morph's override is never warned, on any line; other morphs a
     );
     const found = warnings(text);
     expect(found.map((d) => d.line)).toEqual(["define filteredimage.bunny_lidded {"]);
-    expect(found[0]!.message).toContain("`blink` plays on this look");
+    expect(found[0]!.message).toMatch(/^hidden-look-option .*"morph":"blink"/);
   });
 });

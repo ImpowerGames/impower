@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -14,7 +15,7 @@ const diagnostics = (text: string) => {
   });
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? []).map((d: any) => ({
-    message: (typeof d.message === "string" ? d.message : d.message.value) as string,
+    message: (reportText(d)) as string,
     line: d.range.start.line as number,
     from: d.range.start.character as number,
     to: d.range.end.character as number,
@@ -23,7 +24,7 @@ const diagnostics = (text: string) => {
 
 const missingAudio = (text: string) =>
   diagnostics(text)
-    .flatMap(({ message }) => message.match(/^Cannot find audio named `([^`]+)`/)?.[1] ?? [])
+    .flatMap(({ message }) => message.match(/^unresolved-name \{"name":"([^"]+)","type":"audio"\}$/)?.[1] ?? [])
     .sort();
 
 describe("a directive in a choice line is read over the text the story hands the interpreter (I-2225)", () => {

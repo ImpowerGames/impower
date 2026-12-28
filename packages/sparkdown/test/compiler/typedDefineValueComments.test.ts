@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 function compile(source: string): any {
   const compiler = new SparkdownCompiler();
@@ -51,8 +52,8 @@ describe("a trailing comment does not change a typed field's value", () => {
     );
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
-      .map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(messages).toContain("Cannot find variable named `note`");
+      .map((d: any) => (reportText(d)));
+    expect(messages).toContain(coded("unresolved-variable", { name: "note" }));
     expect(program.context?.Bird?.robin?.delay).not.toBe(5);
   });
 

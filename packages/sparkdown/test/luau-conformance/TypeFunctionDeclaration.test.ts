@@ -127,7 +127,7 @@ end
 `,
       },
     ], context);
-    expect(warnings).toEqual(["Cannot find variable named `t`", "Variable 't' shadows a global variable used at line 9"]);
+    expect(warnings).toEqual([coded("unresolved-variable", { name: "t" }), "Variable 't' shadows a global variable used at line 9"]);
   });
 
   test("the editor does not bind its parameters after its end", () => {

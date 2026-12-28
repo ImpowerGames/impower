@@ -2,16 +2,12 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
-import {
-  REDUNDANT_DECLARE_CODE,
-  UNKNOWN_PROPERTY_CODE,
-} from "@impower/sparkdown/src/compiler/types";
 
 const { SCRIPT_SAMPLES } =
   await import("../../src/modules/spark-editor/components/settings/scriptSamples");
 
 const MAIN_URI = "file://sample/main.sd";
-const PROPERTY_CODES: unknown[] = [UNKNOWN_PROPERTY_CODE, REDUNDANT_DECLARE_CODE];
+const isPropertyCode = (code: unknown) => /^(?:redundant-declare$|unknown-property)/.test(String(code));
 const lineOf = (text: string, offset: number) =>
   text.slice(0, offset).split("\n").length;
 
@@ -76,7 +72,7 @@ describe("the Script editor samples", () => {
   it.each(SCRIPT_SAMPLES.map((sample) => [sample.value, sample.text] as const))(
     "%s sets no property its kind lacks and declares none twice (I-4322)",
     (_value, text) => {
-      expect(reported(text, ({ code }) => PROPERTY_CODES.includes(code))).toEqual([]);
+      expect(reported(text, ({ code }) => isPropertyCode(code))).toEqual([]);
     },
   );
 });

@@ -270,7 +270,7 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
   test("a handler that names a branch is refused, one that names a function or a scene is not", { timeout: 120_000 }, () => {
     const refusals = (name: string) =>
       messagesOf(`${STORY}\nlayout hud {\n  button "a" @click=${name}\n}\n`).filter((message) =>
-        message.includes("for this handler"),
+        message.includes("missing-handler"),
       );
     expect(refusals("save")).toEqual([]);
     expect(refusals("go")).toEqual([]);

@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { GUIDE_DIR, guideExamples } from "./guideExamples";
+import { reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 const CHAPTER = "Framings.md";
@@ -27,8 +27,8 @@ function compile(text: string) {
   });
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   const messages = (program.diagnostics?.[URI] ?? [])
-    .map((d) => `${d.range.start.line + 1}: ${typeof d.message === "string" ? d.message : d.message.value}`)
-    .filter((m) => !m.endsWith(NO_START_SCENE_MESSAGE));
+    .filter((d) => d.code !== "no-start-scene")
+    .map((d) => `${d.range.start.line + 1}: ${reportText(d)}`);
   return { program, messages };
 }
 

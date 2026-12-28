@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, isCoded, reportText } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 const P = "file:///proj/assets/Images/Portraits";
@@ -131,13 +132,13 @@ describe("a morph mints references for pictures made of image files (#2629)", ()
     const talk = `define morph.talk {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (50%) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
     const text = `define character.ava {\n  name = "AVA"\n}\n\n${talk}\nscene start\n  AVA:\n    [[ava morph talk]]\n    Hello.\nend\n`;
     const painted = compile(text);
-    const messages = (painted.diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    const messages = (painted.diagnostics?.[MAIN] ?? []).map((d) => (reportText(d)));
     expect(painted.morphs?.picks?.["ava"]?.["talk"]).toHaveLength(1);
-    expect(messages.filter((message) => message.includes("plays on no image"))).toEqual([]);
+    expect(messages.filter((message) => isCoded(message, "morph-clause-unplayed"))).toEqual([]);
   });
 
   const messagesOf = (text: string) =>
-    (compile(text).diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    (compile(text).diagnostics?.[MAIN] ?? []).map((d) => (reportText(d)));
 
   test("a morph clause that names the speech morph of a picture with no layer shown at rest is accepted", () => {
     const talk = `define morph.chatter {\n  blend = "cut"\n  keyframes {\n    (from) {\n      lids {\n        state = "off"\n      }\n    }\n    (to) {\n      lids {\n        state = "on"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
@@ -157,9 +158,9 @@ describe("a morph mints references for pictures made of image files (#2629)", ()
       files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }, ...FILES.map(imageFile), face] as never,
     });
     const messages = (compiler.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? []).map((d) =>
-      typeof d.message === "string" ? d.message : d.message.value,
+      reportText(d),
     );
-    expect(messages.filter((message) => message.startsWith("`chatter` plays on no image"))).toEqual([]);
+    expect(messages.filter((message) => isCoded(message, "morph-clause-unplayed"))).toEqual([]);
   });
 
   test("a picture whose SVG layer plays a morph of its own gets the same diagnostics for its own morph's rest as a picture without one (#2632)", () => {
@@ -173,15 +174,15 @@ describe("a morph mints references for pictures made of image files (#2629)", ()
       files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }, ...FILES.map(imageFile), face] as never,
     });
     const program = compiler.compile({ textDocument: { uri: MAIN } }).program;
-    const messages = (program.diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(messages.filter((message) => message.includes("closed eyes"))).toHaveLength(1);
+    const messages = (program.diagnostics?.[MAIN] ?? []).map((d) => (reportText(d)));
+    expect(messages.filter((message) => isCoded(message, "look-with-closed-eyes"))).toHaveLength(1);
     const shown = compile(`${cut("shut", "eyes", "open", "closed")}\n${define}\nscene start\n  [[pip:look.left]]\nend\n`);
-    const warned = (shown.diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(warned.filter((message) => message.includes("closed eyes"))).toHaveLength(1);
+    const warned = (shown.diagnostics?.[MAIN] ?? []).map((d) => (reportText(d)));
+    expect(warned.filter((message) => isCoded(message, "look-with-closed-eyes"))).toHaveLength(1);
   });
 
   test("a painted portrait warns where its morph's rest replaces a written choice, as an SVG image does", () => {
     const messages = messagesOf(`${BLINK}\nscene start\n  [[ava:lids.on]]\nend\n`);
-    expect(messages.filter((message) => message.startsWith("`blink` plays on this look and rests its `lids` on `off`"))).toHaveLength(1);
+    expect(messages.filter((message) => message === coded("hidden-look-option", { morph: "blink", group: "lids", rest: "off", choice: "on" }))).toHaveLength(1);
   });
 });

@@ -902,7 +902,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:18-5:19 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
+    "2@5:18-5:19 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
     "2@5:6-5:32 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
    "scopes": "366b30ac"
@@ -1601,7 +1601,7 @@
    "rt": [],
    "diags": [
     "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's arrow.\"}",
-    "2@4:9-4:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@4:9-4:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "8f0855ec"
   },
@@ -1728,7 +1728,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:16-4:17 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@4:16-4:17 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "d685e59b"
   },
@@ -1882,7 +1882,7 @@
    "rt": [],
    "diags": [
     "2@4:17-4:19 unknown-tag {\"tag\":\"\"}",
-    "2@4:6-4:15 {\"value\":\"Cannot find character named `\\\\_u_ *a*\\\"`\",\"kind\":\"markdown\"}"
+    "2@4:6-4:15 unresolved-name {\"name\":\"\\\\_u_ *a*\\\"\",\"type\":\"character\"}"
    ],
    "scopes": "ca0c87cd"
   },
@@ -1902,7 +1902,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:14-5:15 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '['\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
@@ -1957,11 +1957,11 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (a)"
    ],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "2@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `a`\"}",
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
+    "2@4:14-4:15 unresolved-variable {\"name\":\"a\"}",
+    "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "7c58dd89"
   },
@@ -2416,7 +2416,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:21-4:22 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@4:21-4:22 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "4b4cd7aa"
   },
@@ -3266,7 +3266,7 @@
    "rt": [],
    "diags": [
     "1@4:13-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `home`\"}"
+    "2@4:14-4:18 unresolved-variable {\"name\":\"home\"}"
    ],
    "scopes": "047eaeb5"
   },
@@ -3746,7 +3746,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:12-4:13 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
+    "2@4:12-4:13 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
     "2@4:4-4:17 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
    "scopes": "8564d96f"
@@ -4414,7 +4414,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:22-4:23 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@4:22-4:23 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "4d74eded"
   },
@@ -5119,7 +5119,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:8-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:8-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
@@ -6032,10 +6032,10 @@
     "RUNTIME ERROR: 'main' line 5: attempt to index nil with 'done'"
    ],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
+    "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "df6b6ed9"
   },
@@ -6121,7 +6121,7 @@
    "diags": [
     "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
     "1@4:6-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:8-4:12 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `home`\"}"
+    "2@4:8-4:12 unresolved-variable {\"name\":\"home\"}"
    ],
    "scopes": "b97bf7c5"
   },
@@ -6929,7 +6929,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:22-8:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ |  \\n        Body.\\n        done\\n    end` after this divert's target.\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
@@ -7467,7 +7467,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:7-4:8 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@4:7-4:8 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "a1cc3425"
   },
@@ -7596,7 +7596,7 @@
    ],
    "diags": [
     "1@4:8-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:10-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `tag`\"}"
+    "2@4:10-4:13 unresolved-variable {\"name\":\"tag\"}"
    ],
    "scopes": "22a72407"
   },
@@ -7743,7 +7743,7 @@
    "rt": [],
    "diags": [
     "2@4:4-4:17 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}",
-    "2@4:6-4:14 {\"value\":\"Cannot find character named `.. ( )\\\\]`\",\"kind\":\"markdown\"}"
+    "2@4:6-4:14 unresolved-name {\"name\":\".. ( )\\\\]\",\"type\":\"character\"}"
    ],
    "scopes": "acc7766e"
   },
@@ -8084,7 +8084,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:8 {\"value\":\"Cannot find character named `+[ )`\",\"kind\":\"markdown\"}"
+    "2@4:4-4:8 unresolved-name {\"name\":\"+[ )\",\"type\":\"character\"}"
    ],
    "scopes": "07b31675"
   },
@@ -8307,7 +8307,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:27-4:28 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@4:27-4:28 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "16d854ba"
   },
@@ -8468,7 +8468,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:11-4:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:7-4:8 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '*'\"}",
@@ -8550,7 +8550,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:7-4:8 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@4:7-4:8 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "a1cc3425"
   },
@@ -8669,7 +8669,7 @@
    "diags": [
     "1@5:10-5:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:16-5:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '_u_'\"}",
-    "2@5:12-5:15 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `_u_`\"}"
+    "2@5:12-5:15 unresolved-variable {\"name\":\"_u_\"}"
    ],
    "scopes": "7c119b5d"
   },
@@ -8681,7 +8681,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:14 {\"value\":\"Cannot find character named `+\\\\]| Go --`\",\"kind\":\"markdown\"}"
+    "2@4:4-4:14 unresolved-name {\"name\":\"+\\\\]| Go --\",\"type\":\"character\"}"
    ],
    "scopes": "88af39b5"
   },
@@ -9079,8 +9079,8 @@
    ],
    "diags": [
     "1@5:18-5:30 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@5:20-5:22 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `Go`\"}",
-    "2@5:26-5:30 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `home`\"}"
+    "2@5:20-5:22 unresolved-variable {\"name\":\"Go\"}",
+    "2@5:26-5:30 unresolved-variable {\"name\":\"home\"}"
    ],
    "scopes": "18366500"
   },
@@ -9270,7 +9270,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "2@4:10-4:11 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
+    "2@4:10-4:11 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
     "2@4:4-4:24 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
    "scopes": "d0189fbf"
@@ -9645,10 +9645,10 @@
     "RUNTIME ERROR: 'main' line 5: attempt to index nil with 'done'"
    ],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
+    "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "15c6a89d"
   },
@@ -9730,10 +9730,10 @@
     "RUNTIME ERROR: 'main' line 5: attempt to index nil with 'done'"
    ],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
+    "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "fb1589af"
   },
@@ -10160,7 +10160,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:10-4:11 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got '<'\"}",
     "1@4:11-4:12 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
     "1@4:19-4:24 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got \\\"x\\\"\"}",
@@ -10405,12 +10405,12 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:19-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
     "2@4:4-7:5 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
+    "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "c9d48e72"
   },
@@ -10448,7 +10448,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:11-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -10631,7 +10631,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:15-8:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `{<>\\n        Body.\\n        done\\n    end` after this divert's target.\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
@@ -11108,7 +11108,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:15-5:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '['\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
@@ -11223,11 +11223,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:18-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
+    "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "25be9946"
   },
@@ -11400,7 +11400,7 @@
    "diags": [
     "1@4:17-4:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `) [a]` after this divert's arrow.\"}",
     "1@4:8-4:14 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:11-4:14 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `tag`\"}"
+    "2@4:11-4:14 unresolved-variable {\"name\":\"tag\"}"
    ],
    "scopes": "2a378811"
   },
@@ -11625,7 +11625,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:18-5:30 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:9-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
@@ -11716,12 +11716,12 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (home)"
    ],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:10-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
-    "2@4:11-4:15 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `home`\"}"
+    "2@4:11-4:15 unresolved-variable {\"name\":\"home\"}"
    ],
    "scopes": "cb436a25"
   },
@@ -11774,7 +11774,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:11-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:12-5:19 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
@@ -11837,7 +11837,7 @@
    "rt": [],
    "diags": [
     "1@4:15-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `a`\"}"
+    "2@4:17-4:18 unresolved-variable {\"name\":\"a\"}"
    ],
    "scopes": "624c9480"
   },
@@ -11911,7 +11911,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got \\\" []\\\"\"}",
     "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
@@ -11971,11 +11971,11 @@
     "RUNTIME ERROR: 'main' line 6: Tried to divert using a target from a variable that could not be found (a)"
    ],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:12-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:22-5:23 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '#'\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "2@5:13-5:14 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `a`\"}"
+    "2@5:13-5:14 unresolved-variable {\"name\":\"a\"}"
    ],
    "scopes": "66113ef3"
   },
@@ -12145,7 +12145,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:14-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:20-5:25 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '_u_Go'\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
@@ -12186,7 +12186,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:25-5:26 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@5:25-5:26 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "49c3750f"
   },
@@ -12288,7 +12288,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:26-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\n      Body.\\n      done\\n  end` after this divert's target.\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
@@ -12553,7 +12553,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:15-4:17 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Go'\"}",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
@@ -12851,7 +12851,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Attribute name is missing\"}",
     "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '{'\"}",
@@ -12895,7 +12895,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:19-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -12971,7 +12971,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:17-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:18-5:20 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '..'\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
@@ -13415,7 +13415,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:2-3:6 {\"value\":\"Cannot find character named `Lead`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:6 unresolved-name {\"name\":\"Lead\",\"type\":\"character\"}"
    ],
    "scopes": "a86e1c5a"
   },
@@ -13427,7 +13427,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:2-3:6 {\"value\":\"Cannot find character named `Lead`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:6 unresolved-name {\"name\":\"Lead\",\"type\":\"character\"}"
    ],
    "scopes": "0214508c"
   },
@@ -13687,7 +13687,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:2-3:6 {\"value\":\"Cannot find character named `Lead`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:6 unresolved-name {\"name\":\"Lead\",\"type\":\"character\"}"
    ],
    "scopes": "fb41a854"
   },
@@ -13699,7 +13699,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:2-3:6 {\"value\":\"Cannot find character named `Lead`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:6 unresolved-name {\"name\":\"Lead\",\"type\":\"character\"}"
    ],
    "scopes": "759fe2d2"
   },
@@ -13894,7 +13894,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "341d4fba"
   },
@@ -13906,7 +13906,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "ab541c30"
   },
@@ -13967,7 +13967,7 @@
    "rt": [],
    "diags": [
     "1@3:26-3:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[` after this divert's target.\"}",
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
     "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "e58124d4"
@@ -13981,7 +13981,7 @@
    "rt": [],
    "diags": [
     "1@3:26-3:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[` after this divert's target.\"}",
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
     "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "37fa0057"
@@ -14014,8 +14014,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:20-3:21 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:20-3:21 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "2f09ab20"
   },
@@ -14027,8 +14027,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:20-3:21 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:20-3:21 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "74d3febe"
   },
@@ -14146,7 +14146,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:11-3:12 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:11-3:12 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "d7c776d5"
   },
@@ -14158,7 +14158,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:11-3:12 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:11-3:12 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "e051c3bc"
   },
@@ -14183,9 +14183,9 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@3:12-5:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:2-4:6 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `done`\"}"
+    "2@4:2-4:6 unresolved-variable {\"name\":\"done\"}"
    ],
    "scopes": "88128cae"
   },
@@ -14361,7 +14361,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:15-3:16 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:15-3:16 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "69b12d85"
   },
@@ -14373,7 +14373,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:15-3:16 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:15-3:16 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "bba73166"
   },
@@ -14385,8 +14385,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:15-3:16 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:15-3:16 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "a7751aad"
   },
@@ -14398,8 +14398,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:15-3:16 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:15-3:16 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "95717564"
   },
@@ -14476,7 +14476,7 @@
    "rt": [],
    "diags": [
     "2@3:19-3:21 unknown-tag {\"tag\":\"\"}",
-    "2@3:2-3:16 {\"value\":\"Cannot find character named `Lead -> nextGo`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:16 unresolved-name {\"name\":\"Lead -> nextGo\",\"type\":\"character\"}"
    ],
    "scopes": "86d9075f"
   },
@@ -14489,7 +14489,7 @@
    "rt": [],
    "diags": [
     "2@3:19-3:21 unknown-tag {\"tag\":\"\"}",
-    "2@3:2-3:16 {\"value\":\"Cannot find character named `Lead -> nextGo`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:16 unresolved-name {\"name\":\"Lead -> nextGo\",\"type\":\"character\"}"
    ],
    "scopes": "4b439c7b"
   },
@@ -14605,7 +14605,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@3:12-5:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@3:13-3:15 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '..'\"}",
     "1@4:6-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected ')' (to close '(' at line 4), got <eof>\"}"
@@ -14640,8 +14640,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:18-3:19 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@3:2-3:14 {\"value\":\"Cannot find character named `Lead -> next`\",\"kind\":\"markdown\"}"
+    "2@3:18-3:19 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
+    "2@3:2-3:14 unresolved-name {\"name\":\"Lead -> next\",\"type\":\"character\"}"
    ],
    "scopes": "39ed1c93"
   },
@@ -14653,8 +14653,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:18-3:19 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@3:2-3:14 {\"value\":\"Cannot find character named `Lead -> next`\",\"kind\":\"markdown\"}"
+    "2@3:18-3:19 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
+    "2@3:2-3:14 unresolved-name {\"name\":\"Lead -> next\",\"type\":\"character\"}"
    ],
    "scopes": "fbca8d4f"
   },
@@ -14690,7 +14690,7 @@
     "1@3:20-3:21 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got '<'\"}",
     "1@3:21-3:22 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
     "1@3:22-4:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
-    "2@3:2-3:8 {\"value\":\"Cannot find character named `Lead \\\\`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:8 unresolved-name {\"name\":\"Lead \\\\\",\"type\":\"character\"}"
    ],
    "scopes": "9dc2c9fa"
   },
@@ -14704,12 +14704,12 @@
     "RUNTIME ERROR: 'main' line 4: attempt to compare nil < string"
    ],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@3:11-5:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@3:20-3:21 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got '<'\"}",
     "1@3:21-3:22 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
-    "2@3:2-3:8 {\"value\":\"Cannot find character named `Lead \\\\`\",\"kind\":\"markdown\"}",
-    "2@4:2-4:6 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `done`\"}"
+    "2@3:2-3:8 unresolved-name {\"name\":\"Lead \\\\\",\"type\":\"character\"}",
+    "2@4:2-4:6 unresolved-variable {\"name\":\"done\"}"
    ],
    "scopes": "3c6cf6cb"
   },
@@ -14765,7 +14765,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:14-3:15 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:14-3:15 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "887c5e51"
   },
@@ -14777,7 +14777,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:14-3:15 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:14-3:15 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "1271f1a8"
   },
@@ -14886,9 +14886,9 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@3:11-5:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:2-4:6 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `done`\"}"
+    "2@4:2-4:6 unresolved-variable {\"name\":\"done\"}"
    ],
    "scopes": "1464809f"
   },
@@ -15016,7 +15016,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "9fe35b91"
   },
@@ -15028,7 +15028,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:9-3:10 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "af832e68"
   },
@@ -15072,7 +15072,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:18-3:19 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
+    "2@3:18-3:19 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "c3ad5675"
   },
@@ -15153,7 +15153,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:2-3:6 {\"value\":\"Cannot find character named `Lead`\",\"kind\":\"markdown\"}"
+    "2@3:2-3:6 unresolved-name {\"name\":\"Lead\",\"type\":\"character\"}"
    ],
    "scopes": "e86fbd0c"
   },
@@ -15165,7 +15165,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:12-3:13 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
+    "2@3:12-3:13 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
     "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "1d3cb116"
@@ -15361,7 +15361,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@3:10-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ ->-> -\\n  done\\nend` after this divert's target.\"}"
    ],
    "scopes": "33a5c9bf"
@@ -15374,7 +15374,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
    ],
    "scopes": "f0cdeadd"
@@ -15734,10 +15734,10 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@3:2-4:6 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
-    "2@4:2-4:6 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `done`\"}"
+    "2@4:2-4:6 unresolved-variable {\"name\":\"done\"}"
    ],
    "scopes": "b787f077"
   },
@@ -15801,7 +15801,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
    ],
    "scopes": "e567ab7f"
@@ -16266,10 +16266,10 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@3:2-4:6 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
-    "2@4:2-4:6 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `done`\"}"
+    "2@4:2-4:6 unresolved-variable {\"name\":\"done\"}"
    ],
    "scopes": "b787f077"
   },
@@ -16579,11 +16579,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@6:18-8:12 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@9:4-9:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
-    "2@7:8-8:12 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
+    "2@7:8-8:12 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "790b3cf4"
   },
@@ -16862,7 +16862,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@6:16-6:17 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '{'\"}",
     "1@6:8-9:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
@@ -17235,7 +17235,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@6:19-9:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ =\\n        Body.\\n        done\\n    end` after this divert's target.\"}",
     "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
@@ -17311,7 +17311,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -17334,7 +17334,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:35-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -17491,7 +17491,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:14-5:15 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@5:14-5:15 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "ab77ed37"
   },
@@ -17898,7 +17898,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:31-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -17970,8 +17970,8 @@
     "1@4:35-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:36-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:39-4:53 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"} away* {`a`}` after this divert's arrow.\"}",
-    "2@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}",
-    "2@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}",
+    "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "56deae3c"
   },
@@ -18096,7 +18096,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:40-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -18216,7 +18216,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:16-4:17 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "3a765d5b"
   },
@@ -18228,7 +18228,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:18-4:19 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "309fbf4a"
   },
@@ -18254,7 +18254,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:9-4:10 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:9-4:10 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "d06eb9bf"
   },
@@ -18300,7 +18300,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:54-4:55 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:54-4:55 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "cf49f7c0"
   },
@@ -18362,7 +18362,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -18377,7 +18377,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -18444,7 +18444,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:11-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -18842,7 +18842,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:43-4:44 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:43-4:44 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "30968a32"
   },
@@ -18891,7 +18891,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:33-4:34 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:33-4:34 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "2405b471"
   },
@@ -18911,7 +18911,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -18926,7 +18926,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:54-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -19205,7 +19205,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:20-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -19237,7 +19237,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "50cf6fd8"
   },
@@ -19302,7 +19302,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [
-    "2@5:12-5:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@5:12-5:13 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "7b1efff6"
   },
@@ -19622,7 +19622,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:23-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -19662,7 +19662,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -19684,7 +19684,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:23-4:24 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "ca3557dc"
   },
@@ -19721,7 +19721,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -19891,7 +19891,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -19952,7 +19952,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:26-4:27 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:26-4:27 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "73165527"
   },
@@ -20108,7 +20108,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:31-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -20174,7 +20174,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -20418,7 +20418,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:12-5:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@5:12-5:13 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "b815c8b5"
   },
@@ -20432,7 +20432,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:9-4:10 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:9-4:10 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "c1d77d42"
   },
@@ -20447,7 +20447,7 @@
     "RUNTIME ERROR: 'main' line 6: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@5:29-5:30 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@5:29-5:30 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "04f8e5aa"
   },
@@ -20477,7 +20477,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -20636,7 +20636,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:12-5:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@5:12-5:13 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "74c935ea"
   },
@@ -21039,7 +21039,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:12-4:13 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "97aecfd5"
   },
@@ -21053,7 +21053,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:11-4:12 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:11-4:12 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "194ee6ff"
   },
@@ -21270,7 +21270,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -21375,7 +21375,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:20-4:21 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "295bcb0b"
   },
@@ -21444,7 +21444,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:19-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -21485,7 +21485,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:26-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -21831,7 +21831,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:41-4:42 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:41-4:42 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "02e0c65d"
   },
@@ -21869,7 +21869,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:49-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -21892,7 +21892,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -21910,7 +21910,7 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@4:13-4:14 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "4da52f52"
   },
@@ -22079,7 +22079,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:27-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -22256,7 +22256,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:14-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -22329,7 +22329,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:28-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -22401,7 +22401,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -22630,7 +22630,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@5:26-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -22653,7 +22653,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -22720,7 +22720,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [
-    "2@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@4:20-4:21 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "0f5b353a"
   },
@@ -22744,7 +22744,7 @@
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [
-    "2@3:29-3:30 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@3:29-3:30 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "92d24011"
   },
@@ -22870,7 +22870,7 @@
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@3:8-3:9 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@3:8-3:9 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "8dfa2062"
   },
@@ -22917,7 +22917,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:36-3:37 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@3:36-3:37 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "62a3b0ba"
   },
@@ -23293,7 +23293,7 @@
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@3:8-3:9 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@3:8-3:9 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "d89c1e17"
   },
@@ -23379,7 +23379,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:20-3:21 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@3:20-3:21 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "79c61a58"
   },
@@ -23413,7 +23413,7 @@
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
    "diags": [
-    "2@3:22-3:23 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+    "2@3:22-3:23 unresolved-variable {\"name\":\"f\"}"
    ],
    "scopes": "ab814894"
   },
@@ -23511,7 +23511,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:30-3:31 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
+    "2@3:30-3:31 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "07beb96a"
   },
@@ -23604,8 +23604,8 @@
     "1@4:22-4:23 invalid-syntax",
     "1@4:23-4:24 invalid-syntax",
     "1@4:24-4:25 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:26-4:27 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:26-4:27 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "1bde309a"
   },
@@ -23636,8 +23636,8 @@
     "1@4:26-4:27 invalid-syntax",
     "1@4:27-4:28 invalid-syntax",
     "1@4:28-4:29 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:30-4:31 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:30-4:31 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "f38caa1a"
   },
@@ -23668,8 +23668,8 @@
     "1@4:23-4:24 invalid-syntax",
     "1@4:24-4:25 invalid-syntax",
     "1@4:25-4:26 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:27-4:28 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "10e141f5"
   },
@@ -23700,8 +23700,8 @@
     "1@4:27-4:28 invalid-syntax",
     "1@4:28-4:29 invalid-syntax",
     "1@4:29-4:30 invalid-syntax",
-    "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:31-4:32 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:16-4:17 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:31-4:32 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "35a3b239"
   },
@@ -23749,8 +23749,8 @@
     "1@4:26-4:27 invalid-syntax",
     "1@4:27-4:28 invalid-syntax",
     "1@4:28-4:29 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:30-4:31 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:30-4:31 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "c7a23429"
   },
@@ -23781,8 +23781,8 @@
     "1@4:23-4:24 invalid-syntax",
     "1@4:24-4:25 invalid-syntax",
     "1@4:25-4:26 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:27-4:28 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:27-4:28 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "6cf26107"
   },
@@ -24055,8 +24055,8 @@
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
     "1@4:23-4:24 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:25-4:26 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "d918d907"
   },
@@ -24134,7 +24134,7 @@
     "1@4:17-4:18 invalid-syntax",
     "1@4:18-4:19 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}"
    ],
    "scopes": "76621b19"
   },
@@ -24156,7 +24156,7 @@
     "1@4:14-4:15 invalid-syntax",
     "1@4:15-4:16 invalid-syntax",
     "1@4:16-4:17 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"image\"}"
    ],
    "scopes": "ec89124e"
   },
@@ -24438,8 +24438,8 @@
     "1@4:23-4:24 invalid-syntax",
     "1@4:24-4:25 invalid-syntax",
     "1@4:25-4:26 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:27-4:28 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "9b045b43"
   },
@@ -24522,8 +24522,8 @@
     "1@4:23-4:24 invalid-syntax",
     "1@4:24-4:25 invalid-syntax",
     "1@4:25-4:26 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:27-4:28 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:27-4:28 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "21fff37f"
   },
@@ -24826,8 +24826,8 @@
     "1@4:26-4:27 invalid-syntax",
     "1@4:30-4:31 invalid-syntax",
     "1@4:31-4:32 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:33-4:34 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:33-4:34 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "6a4b9e79"
   },
@@ -24908,7 +24908,7 @@
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
     "1@4:23-4:24 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}"
    ],
    "scopes": "c824ba72"
   },
@@ -24933,7 +24933,7 @@
     "1@4:18-4:19 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
     "1@4:20-4:21 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"image\"}"
    ],
    "scopes": "44cbf3b9"
   },
@@ -25194,8 +25194,8 @@
     "1@4:16-4:17 invalid-syntax",
     "1@4:17-4:18 invalid-syntax",
     "1@4:18-4:19 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:20-4:21 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:20-4:21 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "0b56999a"
   },
@@ -25220,8 +25220,8 @@
     "1@4:20-4:21 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:24-4:25 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:24-4:25 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "ea6547a6"
   },
@@ -25247,8 +25247,8 @@
     "1@4:17-4:18 invalid-syntax",
     "1@4:18-4:19 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:21-4:22 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "545abb4d"
   },
@@ -25273,8 +25273,8 @@
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
     "1@4:23-4:24 invalid-syntax",
-    "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:16-4:17 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:25-4:26 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "2aaea8e3"
   },
@@ -25316,8 +25316,8 @@
     "1@4:20-4:21 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:24-4:25 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:24-4:25 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "116df2b9"
   },
@@ -25597,8 +25597,8 @@
     "1@4:16-4:17 invalid-syntax",
     "1@4:17-4:18 invalid-syntax",
     "1@4:18-4:19 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:20-4:21 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:20-4:21 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "0d6f3534"
   },
@@ -25622,8 +25622,8 @@
     "1@4:20-4:21 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:24-4:25 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:24-4:25 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "cbadc1d0"
   },
@@ -25647,8 +25647,8 @@
     "1@4:17-4:18 invalid-syntax",
     "1@4:18-4:19 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:21-4:22 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "468c99eb"
   },
@@ -25672,8 +25672,8 @@
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
     "1@4:23-4:24 invalid-syntax",
-    "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:16-4:17 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:25-4:26 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "a1eb1895"
   },
@@ -25715,8 +25715,8 @@
     "1@4:20-4:21 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:24-4:25 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:24-4:25 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "35ea890b"
   },
@@ -25992,8 +25992,8 @@
    "diags": [
     "1@4:13-4:14 invalid-syntax",
     "1@4:15-4:16 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:17-4:18 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:17-4:18 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "a2fe8350"
   },
@@ -26014,8 +26014,8 @@
    "diags": [
     "1@4:17-4:18 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:21-4:22 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "9da30e27"
   },
@@ -26036,8 +26036,8 @@
    "diags": [
     "1@4:14-4:15 invalid-syntax",
     "1@4:16-4:17 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:18-4:19 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:18-4:19 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "2dd0b7bb"
   },
@@ -26058,8 +26058,8 @@
    "diags": [
     "1@4:18-4:19 invalid-syntax",
     "1@4:20-4:21 invalid-syntax",
-    "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:16-4:17 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:22-4:23 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "9b4d464d"
   },
@@ -26097,8 +26097,8 @@
    "diags": [
     "1@4:17-4:18 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:21-4:22 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:21-4:22 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "a66813af"
   },
@@ -26119,8 +26119,8 @@
    "diags": [
     "1@4:14-4:15 invalid-syntax",
     "1@4:16-4:17 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:18-4:19 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:18-4:19 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "18662f20"
   },
@@ -26372,8 +26372,8 @@
     "1@4:16-4:17 invalid-syntax",
     "1@4:17-4:18 invalid-syntax",
     "1@4:20-4:21 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:22-4:23 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "f094b656"
   },
@@ -26396,8 +26396,8 @@
     "1@4:20-4:21 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
     "1@4:24-4:25 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:26-4:27 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:26-4:27 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "10b26fc4"
   },
@@ -26420,8 +26420,8 @@
     "1@4:17-4:18 invalid-syntax",
     "1@4:18-4:19 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:23-4:24 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:23-4:24 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "98dabd41"
   },
@@ -26444,8 +26444,8 @@
     "1@4:21-4:22 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
     "1@4:25-4:26 invalid-syntax",
-    "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:16-4:17 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:27-4:28 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "c5e89dfd"
   },
@@ -26465,7 +26465,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -26491,8 +26491,8 @@
     "1@4:20-4:21 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
     "1@4:24-4:25 invalid-syntax",
-    "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:26-4:27 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:15-4:16 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:26-4:27 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "5b47b4e9"
   },
@@ -26515,8 +26515,8 @@
     "1@4:17-4:18 invalid-syntax",
     "1@4:18-4:19 invalid-syntax",
     "1@4:21-4:22 invalid-syntax",
-    "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
-    "2@4:23-4:24 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
+    "2@4:12-4:13 unresolved-name {\"name\":\"a\",\"type\":\"image\"}",
+    "2@4:23-4:24 unresolved-name {\"name\":\"b\",\"type\":\"image\"}"
    ],
    "scopes": "a9e49f39"
   },
@@ -26536,7 +26536,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -26626,7 +26626,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
@@ -26649,7 +26649,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
@@ -26672,7 +26672,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
@@ -26695,7 +26695,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
@@ -26719,7 +26719,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -26742,7 +26742,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:19-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -26765,7 +26765,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:16-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -26788,7 +26788,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:20-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -28377,7 +28377,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -28399,7 +28399,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -28421,7 +28421,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -28443,7 +28443,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
@@ -28555,9 +28555,9 @@
     "1@4:15-4:16 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
     "1@4:20-4:21 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:17-4:18 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
-    "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:17-4:18 unresolved-name {\"name\":\"c\",\"type\":\"audio\"}",
+    "2@4:22-4:23 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "3ac99b28"
   },
@@ -28893,8 +28893,8 @@
     "1@4:17-4:18 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
     "1@4:20-4:21 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:22-4:23 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "5e06cb4a"
   },
@@ -29052,9 +29052,9 @@
     "1@4:13-4:14 invalid-syntax",
     "1@4:14-4:15 invalid-syntax",
     "1@4:15-4:16 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:17-4:18 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
-    "2@4:19-4:20 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:17-4:18 unresolved-name {\"name\":\"c\",\"type\":\"audio\"}",
+    "2@4:19-4:20 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "d6104f50"
   },
@@ -29212,9 +29212,9 @@
     "1@4:13-4:14 invalid-syntax",
     "1@4:14-4:15 invalid-syntax",
     "1@4:15-4:16 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:17-4:18 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
-    "2@4:19-4:20 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:17-4:18 unresolved-name {\"name\":\"c\",\"type\":\"audio\"}",
+    "2@4:19-4:20 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "d6104f50"
   },
@@ -29377,9 +29377,9 @@
     "1@4:18-4:19 invalid-syntax",
     "1@4:22-4:23 invalid-syntax",
     "1@4:23-4:24 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:20-4:21 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
-    "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:20-4:21 unresolved-name {\"name\":\"c\",\"type\":\"audio\"}",
+    "2@4:25-4:26 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "11ab68a8"
   },
@@ -29540,8 +29540,8 @@
     "1@4:17-4:18 invalid-syntax",
     "1@4:19-4:20 invalid-syntax",
     "1@4:20-4:21 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
-    "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}",
+    "2@4:22-4:23 unresolved-name {\"name\":\"b\",\"type\":\"audio\"}"
    ],
    "scopes": "5e06cb4a"
   },
@@ -29699,7 +29699,7 @@
     "1@4:13-4:14 invalid-syntax",
     "1@4:14-4:15 invalid-syntax",
     "1@4:15-4:16 invalid-syntax",
-    "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:12 unresolved-name {\"name\":\"a\",\"type\":\"audio\"}"
    ],
    "scopes": "32b00916"
   },

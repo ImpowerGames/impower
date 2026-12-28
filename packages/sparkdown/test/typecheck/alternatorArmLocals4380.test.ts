@@ -4,6 +4,7 @@ import { DECLARATION_PLACEMENT_CODES } from "../../src/compiler/syntax/declarati
 import { compareWithPreSlice, luauCorpusCompile } from "../compiler/luauSyntaxParity";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { check, compilerOf, edit, lines, MAIN, missing, place, textOf, undeclaredIn } from "./undeclaredPropertyReports";
+import { reportText } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -136,7 +137,7 @@ describe("an alternator that is not written in full", { timeout: LIMIT }, () => 
     const { program } = await compileTyped(compilerOf({ [MAIN]: script }), MAIN);
     return (program.diagnostics?.[MAIN] ?? []).flatMap(({ origin, code, range }) => (origin === "types" ? [`${script.split("\n")[range.start.line]!.trim()}: ${String(code)}`] : [])).sort();
   };
-  const unchanged = ["& print(x.sharpness): UnknownProperty", "{x.sharpness}: UnknownProperty"];
+  const unchanged = ["& print(x.sharpness): undeclared-key", "{x.sharpness}: undeclared-key"];
   const cases: [name: string, block: string[]][] = [
     ["no arm yet", ["queue", `  ${assign}`, "end"]],
     ["no arm yet, in an `if`", ["if true then", "  queue", `    ${assign}`, "  end", "end"]],
@@ -173,7 +174,7 @@ test.each<[where: string, line: number, body: string[], message?: string]>([
   expect(compareWithPreSlice(luauCorpusCompile("arm", script)).mismatch).toBeUndefined();
   const { program } = await compileTyped(compilerOf({ [MAIN]: script }), MAIN);
   const reported = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => !DECLARATION_PLACEMENT_CODES.includes(String(code)));
-  expect(reported.map(({ range, message }) => `${range.start.line} ${typeof message === "string" ? message : message.value}`)).toEqual([`${line} ${message}`]);
+  expect(reported.map(({ code, data, range, message }) => `${range.start.line} ${reportText({ code, message, data })}`)).toEqual([`${line} ${message}`]);
 });
 
 describe("the other type warnings", { timeout: LIMIT }, () => {
