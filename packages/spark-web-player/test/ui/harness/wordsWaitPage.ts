@@ -29,6 +29,7 @@ export interface Fault {
   behind?: number;
   stall?: number;
   overdue?: number;
+  gap?: { before: number; after: number };
   keep?: boolean;
 }
 
@@ -130,6 +131,9 @@ const holdFrames = (time: number) => {
     framesBehind += 1;
     spend(heard + fault.behind! - performance.now());
   }
+  if (fault.gap && player().ui?.batchWaiting && !told.some(({ method }) => method === "answer")) {
+    spend(fault.gap.before);
+  }
   if (fault.late && player().ui?._unfired) {
     lateStarts += 1;
     spend(fault.late);
@@ -195,6 +199,9 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
     booting.connection.receive = (message: any) => {
       if (message?.method === "ui/start-words") {
         told.push({ method: "answer", params: structuredClone(message.result), at: performance.now() });
+        if (fault.gap) {
+          setTimeout(() => spend(fault.gap!.after), 0);
+        }
       }
       if (message?.method !== "ui/start-words" || !("result" in message)) {
         receive(message);

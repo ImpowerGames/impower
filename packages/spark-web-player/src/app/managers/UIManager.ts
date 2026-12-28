@@ -381,6 +381,8 @@ const PREPARED_FRAME_MS = 1000 / 60;
 
 const PREPARED_FIRE_LIMIT_MS = 100;
 
+const TOLD_FRAME_SLACK_MS = 1;
+
 const LATE_GRACE_MS = 100;
 
 const UNENDED_SPEECH = 1e9;
@@ -1388,7 +1390,7 @@ export default class UIManager extends Manager {
     this.morphs?.setPaused(false);
     this._speech?.clips?.retime();
     this.resumeMovies();
-    this._wordStarts.resume();
+    this.fireAt(this._wordStarts.resume());
     this.scheduleCommit();
   }
 
@@ -3757,10 +3759,16 @@ export default class UIManager extends Manager {
     if (before) {
       this.veilMade(params, before);
     }
-    this._wordStarts.start(params, !this._unfired);
+    this.fireAt(this._wordStarts.start(params, !this._unfired));
   }
 
-  protected _unfired?: { fire: () => void; drop: () => void };
+  protected _unfired?: { fire: () => void; drop: () => void; at?: number };
+
+  protected fireAt(told: number | undefined) {
+    if (this._unfired) {
+      this._unfired.at = told ?? this._unfired.at;
+    }
+  }
 
   protected armFire(params: BatchElementsParams, now: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -3780,11 +3788,11 @@ export default class UIManager extends Manager {
     const fire = () => {
       if (settled()) {
         this._batchMarks.fired(params);
-        this._hold.open();
-        this.morphs?.open(this._inFrame);
+        this._hold.open(unfired.at);
+        this.morphs?.open(this._inFrame, Math.max(0, this.documentNow() - (unfired.at ?? Infinity)) / 1000);
       }
     };
-    const unfired = { fire, drop };
+    const unfired: NonNullable<UIManager["_unfired"]> = { fire, drop };
     this._unfired = unfired;
     const view = this.app.overlay?.ownerDocument.defaultView;
     if (now || !view?.requestAnimationFrame) {
@@ -3802,13 +3810,20 @@ export default class UIManager extends Manager {
       if (this._unfired !== unfired) {
         return;
       }
-      if (time < due) {
+      if (time < (unfired.at === undefined ? due : unfired.at - TOLD_FRAME_SLACK_MS)) {
         view.requestAnimationFrame(frame);
         return;
       }
       this.inFrame(fireThenDrain);
     };
-    timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
+    const framesMissing = () => {
+      if (!view.document.hidden && this.documentNow() < (unfired.at ?? 0)) {
+        timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
+        return;
+      }
+      fireThenDrain();
+    };
+    timer = setTimeout(framesMissing, PREPARED_FIRE_LIMIT_MS);
     view.requestAnimationFrame(frame);
   }
 

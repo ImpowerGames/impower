@@ -1462,24 +1462,24 @@ export class MorphPlayback {
     this.gated = true;
   }
 
-  open(advanced: boolean) {
+  open(advanced: boolean, late = 0) {
     this.gated = false;
-    if (!advanced || this.paused || !this.holdUnpainted()) return;
+    if (!advanced || this.paused || !this.holdUnpainted(late)) return;
     this.render();
-    this.startUnpainted();
+    this.startUnpainted(late);
   }
 
-  protected startUnpainted() {
-    this.holdWaiters();
+  protected startUnpainted(late = 0) {
+    this.holdWaiters(late);
     if (this.gated) return;
     for (const layer of this.layers) layer.paintedChanges();
   }
 
-  protected holdUnpainted(): boolean {
+  protected holdUnpainted(late = 0): boolean {
     let held = false;
     for (const occurrence of this.occurrences.values()) {
       if (!occurrence.unpainted || occurrence.preempted) continue;
-      occurrence.start = this.time;
+      occurrence.start = this.time - late;
       held = true;
     }
     return held;
@@ -1504,12 +1504,12 @@ export class MorphPlayback {
     return spans.length > 0 && [...this.layers].some((layer) => spans.includes(layer.span) && layer.changing());
   }
 
-  protected holdWaiters() {
+  protected holdWaiters(late = 0) {
     if (this.waiters.length === 0) return;
     const holding = new Set<Element>([...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span));
     if (holding.size === 0) return;
     for (const waiter of this.waiters) {
-      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds;
+      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - late;
     }
   }
 
