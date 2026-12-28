@@ -70,6 +70,7 @@ const GAPS: [name: string, gap: string][] = [
   ["a block comment", " --[[c]]\n    "],
   ["a block comment and a line comment", " --[[c]] -- d\n    "],
   ["two block comments", " --[[c]] --[=[d]=]\n    "],
+  ["a comment that holds a bracket", " --[====[ ] c ]====]\n    "],
   ["a comment over two lines", " --[[ c\n  d ]]\n    "],
   ["a comment line", " -- c\n    -- d\n    "],
   ["a comment before column 0", " -- c\n"],
@@ -200,6 +201,8 @@ const GLUED: [before: string, condition: string][] = [
   ["", '("\\"--")'],
   ["", "([[ -- ]])"],
   ["", 'id"--"'],
+  ["", "(`{`--`}`)"],
+  ["", "(`a{id(`{'--'}`)}b`)"],
   ['local s = "--"; ', "(c)"],
   ["--[[ -- ]] ", "(c)"],
   ["--[=========[ x ]=========] ", "(c)"],
@@ -226,7 +229,7 @@ describe("a `then` glued to its condition opens its arm whatever stands before i
 });
 
 const TRAILING = ["-- and then", "-- (and)then", "-- it's then", '-- "then', "--- then", "--[ then", "--[=x then", "--[[ x ]] -- then", "-- ]] then"];
-const LAST = ["-[[1]]", "3-[[1]]", "c --[=[ ]==] ]=]", "#[=[ ]] ]==]==]=]", "2", "3-1", "t[1] + 1", 'if id"--" then 2 else 1', "(if id([[ -- ]]) then 2 else 1)", "#'a\\'' "];
+const LAST = ["`{`it's`}`", "-[[1]]", "3-[[1]]", "c --[=[ ]==] ]=]", "#[=[ ]] ]==]==]=]", "2", "3-1", "t[1] + 1", 'if id"--" then 2 else 1', "(if id([[ -- ]]) then 2 else 1)", "#'a\\'' "];
 
 describe("a comment that ends in `then` leaves the line after an if expression to the block around it (I-4037)", () => {
   const write = (value: string, comment: string, clause: string) =>
@@ -239,6 +242,14 @@ describe("a comment that ends in `then` leaves the line after an if expression t
       expectValid(bodies);
       await expectSameScopes(bodies);
       for (const body of bodies) expect(shapeOf(functions([body])), body).toBe(plain);
+    }
+  });
+
+  test("a regex that holds a quote or two dashes is not Luau, and is read whole", () => {
+    for (const regex of ["@/\"/", "@/--/", "@/a[/]b--/i", "@/it's/"]) {
+      expect(shapeOf(functions([write(regex, "-- and then", "else")])), regex).toBe(shapeOf(functions([write(regex, "-- c", "else")])));
+      expect(shapeOf(functions([`  local x = if (${regex} ~= nil)then\n1\nelse 2`])), regex).toContain("(LuauThenNextLineArm");
+      expect(shapeOf(functions([`  local r = ${regex}; local v =\n  if c then 1 else 2`])), regex).toContain("(LuauAssignmentLineBreak (LuauCommaLineBreakGap ) (LuauTernaryExpression");
     }
   });
 
@@ -264,7 +275,7 @@ describe("a comment that ends in `=` leaves the next line to the block around it
   });
 
   test("the statement runs, and a value on the line after an operator is still its value", (context) => {
-    const bodies = [...VALUES.map((value) => write(value, "-- x =")), "  local n = -- x =\n    7\n  return n"];
+    const bodies = [...VALUES.map((value) => write(value, "-- x =")), "  local s = `{`--`}`; local n =\nif s then 7 else 2\n  return n", "  local n = -- x =\n    7\n  return n"];
     expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 7)));
   });
 });
