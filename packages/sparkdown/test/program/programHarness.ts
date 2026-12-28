@@ -88,14 +88,23 @@ export function errorsOf(program: SparkProgram): [number, string][] {
   return diagnosticsOf(program, 1);
 }
 
-export function placedErrorsOf(program: SparkProgram): [string, string][] {
+export function placedProblemsOf(
+  program: SparkProgram,
+): ["error" | "warning", string, string][] {
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .filter((d) => d.severity === 1)
-    .map(({ range: { start, end }, code, data, message }) => [
+    .filter((d) => d.severity === 1 || d.severity === 2)
+    .map(({ severity, range: { start, end }, code, data, message }) => [
+      severity === 1 ? "error" : "warning",
       `${start.line}:${start.character}-${end.line}:${end.character}`,
       reportText({ code, message, data }),
     ]);
+}
+
+export function placedErrorsOf(program: SparkProgram): [string, string][] {
+  return placedProblemsOf(program)
+    .filter(([severity]) => severity === "error")
+    .map(([, place, message]) => [place, message]);
 }
 
 export const placeOf = (line: number, character: number, text: string): string =>
