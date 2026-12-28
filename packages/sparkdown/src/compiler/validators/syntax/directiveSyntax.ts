@@ -1,5 +1,6 @@
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
 import { LAYOUT_VERBS, LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { formatList } from "../../diagnostics/messageFormatting";
 import { ancestorMatching, hasAncestorNamed } from "../../syntax/cstTraversal";
 import {
@@ -13,13 +14,13 @@ import {
   readSourceDirective,
   usingRefusalOf,
   type SourceDirective,
-  type UsingRefusal,
 } from "../../syntax/directives";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
 import type { LocalSyntaxRule, NodeRule, NodeView, Outcome } from "../contracts";
 import { statementReader, viewReader } from "../viewReader";
+import diagnostics from "./directiveSyntax.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
 
 const UNCLOSED_DIRECTIVE_CLOSERS: Readonly<Record<string, string>> = { "[[": "]]", "((": "))" };
@@ -38,39 +39,30 @@ const BRACKET_CONTROL_KEYWORDS = [
   ...MOVIE_CONTROL_KEYWORDS,
 ];
 
-const PLAY_ONE_VIDEO =
-  "`play` takes one video name\n> e.g. `[[play intro]]`, `[[play intro loop using fade]]`";
-
 const ASSET_COMMAND = nodeNameSet(["ImageCommand", "AudioCommand"]);
 const NAME_VALUE_CLAUSE_KEYWORDS: ReadonlySet<string> = new Set(["with", "using", "ease"]);
 
-const USING_REFUSAL_MESSAGES: Readonly<Record<UsingRefusal, string>> = {
-  sound:
-    "`using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`",
-  clear:
-    "`using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
-  animate:
-    "`using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`",
-};
+const REFUSED_USINGS = {
+  sound: diagnostics["using-on-sound-line"],
+  clear: diagnostics["using-on-clear"],
+  animate: diagnostics["using-on-animate-without-picture"],
+} as const;
 
-const unclosedDirectiveMessage = (opener: string, closer: string, inStoryText: boolean): string =>
-  inStoryText
-    ? `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the story text's closing backtick, so the game shows it as text. Close it inside the same story text.`
-    : `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`;
+const notOneVideo = (from: number, to: number): Outcome => validationDiagnostic(report(diagnostics["not-one-video"]), from, to);
 
 function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { control, target, names } = directive;
   if (!control) return;
   if (!target) {
-    outcomes.push(validationDiagnostic(PLAY_ONE_VIDEO, control.from, control.to, DiagnosticSeverity.Error));
+    outcomes.push(notOneVideo(control.from, control.to));
     return;
   }
   if (target.text.includes("+")) {
-    outcomes.push(validationDiagnostic(PLAY_ONE_VIDEO, target.from, names.at(-1)?.to ?? target.to, DiagnosticSeverity.Error));
+    outcomes.push(notOneVideo(target.from, names.at(-1)?.to ?? target.to));
     return;
   }
   if (names.length > 0) {
-    outcomes.push(validationDiagnostic(PLAY_ONE_VIDEO, names[0]!.from, names.at(-1)!.to, DiagnosticSeverity.Error));
+    outcomes.push(notOneVideo(names[0]!.from, names.at(-1)!.to));
   }
   for (const clause of directive.clauses) {
     const stray = clause.takesValue
@@ -81,7 +73,7 @@ function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
         ? undefined
         : clause.word;
     if (stray && directiveValueKind(stray.text) === "name") {
-      outcomes.push(validationDiagnostic(PLAY_ONE_VIDEO, stray.from, stray.to, DiagnosticSeverity.Error));
+      outcomes.push(notOneVideo(stray.from, stray.to));
     }
   }
 }
@@ -90,66 +82,35 @@ function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { bracket, kind, control } = directive;
   if (!control) return;
   if (bracket === "image" && !BRACKET_CONTROL_KEYWORDS.includes(control.text)) {
-    outcomes.push(
-      validationDiagnostic(
-        `Unrecognized command: \`[[ ]]\` commands only support ${formatList(BRACKET_CONTROL_KEYWORDS)}`,
-        control.from,
-        control.to,
-      ),
-    );
+    const commands = formatList(BRACKET_CONTROL_KEYWORDS)!;
+    outcomes.push(validationDiagnostic(report(diagnostics["unknown-command"], { commands }), control.from, control.to));
   } else if (bracket === "audio" && !AUDIO_CONTROL_KEYWORDS.includes(control.text)) {
-    outcomes.push(
-      validationDiagnostic(
-        `Unrecognized audio control: Audio commands only support ${formatList(AUDIO_CONTROL_KEYWORDS)}`,
-        control.from,
-        control.to,
-      ),
-    );
+    const controls = formatList(AUDIO_CONTROL_KEYWORDS)!;
+    outcomes.push(validationDiagnostic(report(diagnostics["unknown-audio-control"], { controls }), control.from, control.to));
   } else if (kind === "cutscene") {
     cutsceneIssues(outcomes, directive);
   }
 }
 
+function framingWordReport(word: string, control: string | undefined, namesPicture: boolean): Reported | undefined {
+  if (word === "at") {
+    if (control !== undefined && control !== "show") return report(diagnostics["at-without-show"], { control });
+    return namesPicture ? undefined : report(diagnostics["at-without-picture"]);
+  }
+  if (word !== "to" || control === "animate") return undefined;
+  return control ? report(diagnostics["to-without-animate"], { control }) : report(diagnostics["to-on-bare-picture-line"]);
+}
+
 function framingClauseIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const control = directive.control?.text;
-  const shows = control === undefined || control === "show";
   for (const { word } of directive.clauses) {
-    if (word.text === "at" && !shows) {
-      outcomes.push(
-        validationDiagnostic(
-          `\`at\` places a picture as it is shown, so it belongs on \`show\` or a bare picture line, not on \`${control}\`\n> To move a layer's picture, write \`to\`: \`[[animate backdrop to left over 2s]]\``,
-          word.from,
-          word.to,
-        ),
-      );
-    } else if (word.text === "at" && directive.names.length === 0) {
-      outcomes.push(
-        validationDiagnostic(
-          "`at` places the picture this line shows, and this line names no picture\n> e.g. `[[show backdrop bg_apartment at right]]`",
-          word.from,
-          word.to,
-        ),
-      );
-    } else if (word.text === "to" && control !== "animate") {
-      outcomes.push(
-        validationDiagnostic(
-          `\`to\` moves a layer's picture, so it belongs on \`animate\`, not on ${control ? `\`${control}\`` : "a bare picture line"}\n> e.g. \`[[animate backdrop to sofa over 1s]]\`; to place a picture as it is shown, write \`at\``,
-          word.from,
-          word.to,
-        ),
-      );
-    }
+    const misplaced = framingWordReport(word.text, control, directive.names.length > 0);
+    if (misplaced) outcomes.push(validationDiagnostic(misplaced, word.from, word.to));
   }
   const first = directive.names[0];
   const last = directive.names.at(-1);
   if (control === "animate" && first && last && directive.clauses.some((clause) => clause.word.text === "to")) {
-    outcomes.push(
-      validationDiagnostic(
-        "`to` moves the picture the layer already shows, so an `animate … to` line names no picture\n> e.g. `[[animate backdrop to sofa over 1s]]`",
-        first.from,
-        last.to,
-      ),
-    );
+    outcomes.push(validationDiagnostic(report(diagnostics["picture-on-animate-to"]), first.from, last.to));
   }
 }
 
@@ -158,17 +119,13 @@ function usingClauseIssues(outcomes: Outcome[], directive: SourceDirective): voi
   if (usings.length === 0) return;
   const control = directive.control?.text;
   const refusal = usingRefusalOf(directive);
-  const misplaced = refusal ? USING_REFUSAL_MESSAGES[refusal] : undefined;
-  if (misplaced) {
-    for (const word of usings) outcomes.push(validationDiagnostic(misplaced, word.from, word.to, DiagnosticSeverity.Error));
+  if (refusal) {
+    for (const word of usings) outcomes.push(validationDiagnostic(report(REFUSED_USINGS[refusal]), word.from, word.to));
     return;
   }
-  const oneUsing =
-    directive.kind === "layout"
-      ? `${control ?? LayoutVerb.open} inventory using fade with shake`
-      : "show portrait hero using fade with shake";
+  const line = directive.kind === "layout" ? `${control ?? LayoutVerb.open} inventory` : "show portrait hero";
   for (const word of usings.slice(1)) {
-    outcomes.push(validationDiagnostic(`A line takes one \`using\`\n> e.g. \`[[${oneUsing}]]\``, word.from, word.to, DiagnosticSeverity.Error));
+    outcomes.push(validationDiagnostic(report(diagnostics["second-using"], { line }), word.from, word.to));
   }
 }
 
@@ -179,71 +136,64 @@ function untimedLineClauseIssues(outcomes: Outcome[], directive: SourceDirective
     const keyword = clause.word.text;
     if (!DIRECTIVE_TIMING_WORDS.includes(keyword)) continue;
     outcomes.push(
-      validationDiagnostic(
-        `\`${keyword}\` times nothing here: this line has no show, hide or travel of its own. Write it after the \`with\` it should time.`,
-        clause.word.from,
-        clause.value?.to ?? clause.word.to,
-        DiagnosticSeverity.Warning,
-      ),
+      validationDiagnostic(report(diagnostics["untimed-clause"], { clause: keyword }), clause.word.from, clause.value?.to ?? clause.word.to),
     );
   }
 }
 
-const NAME_CLAUSE_MESSAGES: Readonly<Record<string, string>> = {
-  "with:image": "`with` should be followed by the name of an animation\n> e.g. `with shake`",
-  "with:audio": "`with` should be followed by the name of a modulation\n> e.g. `with echo`",
-  "using:image": "`using` should be followed by the name of a transition\n> e.g. `using fade`",
-  "using:audio": "`using` should be followed by the name of a transition\n> e.g. `using fade`",
-  "ease:image": "`ease` should be followed by the name of an ease\n> e.g. `ease linear`",
-};
+const MISSING_NAMES = {
+  "with:image": diagnostics["missing-animation-name"],
+  "with:audio": diagnostics["missing-modulation-name"],
+  "using:image": diagnostics["missing-transition-name"],
+  "using:audio": diagnostics["missing-transition-name"],
+  "ease:image": diagnostics["missing-ease-name"],
+} as const;
 
-function layoutPathMessage(
+const missingNameOf = (clause: string) => (Object.hasOwn(MISSING_NAMES, clause) ? MISSING_NAMES[clause as keyof typeof MISSING_NAMES] : undefined);
+
+function layoutPathReport(
   directive: SourceDirective,
   valueText: string | undefined,
   valueKind: string | undefined,
-): string {
+): Reported {
   const { control, target, path = [] } = directive;
   const name = target?.text ?? "menu";
-  if (control?.text === LayoutVerb.close) {
-    return `\`close\` takes no \`to\`: it closes the whole layout, as \`[[close ${name}]]\``;
-  }
-  if (control?.text === LayoutVerb.clear) {
-    return `\`clear\` takes no \`to\`: it clears the layout wherever it shows, as \`[[clear ${name}]]\``;
-  }
+  if (control?.text === LayoutVerb.close) return report(diagnostics["to-on-close"], { layout: name });
+  if (control?.text === LayoutVerb.clear) return report(diagnostics["to-on-clear"], { layout: name });
   const steps = [name, ...path.map((step) => step.text)];
   const placeholder = steps.includes("settings") ? "controls" : "settings";
   const shown = valueKind === "name" ? valueText : placeholder;
-  const example = `open ${[...steps, shown].join(" to ")}`;
+  const line = `open ${[...steps, shown].join(" to ")}`;
   return valueKind === "name"
-    ? `\`to\` comes right after the layout it opens inside, before the line's other words\n> e.g. \`[[${example}]]\``
-    : `\`to\` should be followed by the name of a layout that shows inside \`${steps.at(-1)}\`, as \`[[${example}]]\``;
+    ? report(diagnostics["late-layout-path"], { line })
+    : report(diagnostics["missing-inner-layout"], { layout: steps.at(-1)!, line });
 }
 
-function expectedClauseValueMessage(
+function clauseValueReport(
   directive: SourceDirective,
   keyword: string,
   valueText: string | undefined,
   valueKind: string | undefined,
-): string | undefined {
+): Reported | undefined {
   if (keyword === "after" || keyword === "over") {
     return valueKind !== "time" && valueKind !== "number"
-      ? `\`${keyword}\` should be followed by a time value\n> e.g. \`${keyword} 2\`, \`${keyword} 2s\`, \`${keyword} 200ms\``
+      ? report(diagnostics["missing-clause-time"], { clause: keyword })
       : undefined;
   }
-  const nameMessage = NAME_CLAUSE_MESSAGES[`${keyword}:${directive.bracket}`];
-  if (nameMessage) {
-    return valueKind !== "name" ? nameMessage : undefined;
+  const missingName = missingNameOf(`${keyword}:${directive.bracket}`);
+  if (missingName) {
+    return valueKind !== "name" ? report(missingName) : undefined;
   }
   if (directive.bracket === "image" && directive.kind === "image" && (keyword === "at" || keyword === "to")) {
     return valueKind !== "name"
-      ? `\`${keyword}\` should be followed by the name of a framing\n> e.g. \`${keyword} left\`, \`${keyword} sofa\``
+      ? report(diagnostics["missing-framing-name"], { clause: keyword })
       : undefined;
   }
   if (directive.kind === "layout" && keyword === "to") {
-    return layoutPathMessage(directive, valueText, valueKind);
+    return layoutPathReport(directive, valueText, valueKind);
   }
   if (keyword === "to" && (valueKind !== "number" || Number(valueText) < 0)) {
-    return "`to` should be followed by a number greater than 0\n> e.g. `to 0`, `to 0.5`, `to 1`";
+    return report(diagnostics["missing-fade-level"]);
   }
   return undefined;
 }
@@ -263,21 +213,18 @@ function clauseValueIssues(outcomes: Outcome[], directive: SourceDirective): voi
         (nextKind === "time" || nextKind === "number")
       ) {
         outcomes.push(
-          validationDiagnostic(`\`${keyword}\` is a flag and cannot take an argument`, clause.word.from, next.word.to, DiagnosticSeverity.Error),
+          validationDiagnostic(report(diagnostics["value-after-flag"], { flag: keyword }), clause.word.from, next.word.to),
         );
       }
       continue;
     }
     const value = clause.value;
     const valueKind = value ? directiveValueKind(value.text) : undefined;
-    const message = expectedClauseValueMessage(directive, keyword, value?.text, valueKind);
-    if (!message) continue;
-    if (directive.kind === "layout" && keyword === "to") {
-      outcomes.push(validationDiagnostic(message, clause.word.from, (value ?? clause.word).to, DiagnosticSeverity.Error));
-    } else {
-      const reported = value ?? clause.word;
-      outcomes.push(validationDiagnostic(message, reported.from, reported.to, DiagnosticSeverity.Error));
-    }
+    const refused = clauseValueReport(directive, keyword, value?.text, valueKind);
+    if (!refused) continue;
+    const at = value ?? clause.word;
+    const isPath = directive.kind === "layout" && keyword === "to";
+    outcomes.push(validationDiagnostic(refused, isPath ? clause.word.from : at.from, at.to));
   }
 }
 
@@ -293,14 +240,7 @@ export const DIRECTIVE_SYNTAX: NodeRule = {
     if (directive.bracket === "image" && directive.kind === "image") {
       for (const name of directive.names) {
         if (/^[:~]/.test(name.text)) {
-          outcomes.push(
-            validationDiagnostic(
-              `An image name can't start with \`${name.text[0]}\`: write the picture's name first, then its filters\n> e.g. \`[[portrait~happy]]\``,
-              name.from,
-              name.to,
-              DiagnosticSeverity.Error,
-            ),
-          );
+          outcomes.push(validationDiagnostic(report(diagnostics["filter-before-image-name"], { mark: name.text[0]! }), name.from, name.to));
         }
       }
       framingClauseIssues(outcomes, directive);
@@ -308,18 +248,12 @@ export const DIRECTIVE_SYNTAX: NodeRule = {
     } else {
       for (const { word } of directive.clauses) {
         if (word.text !== "at") continue;
-        outcomes.push(
-          validationDiagnostic(
-            "`at` places a picture as it is shown, so it belongs on `show` or a bare picture line\n> e.g. `[[show backdrop bg_apartment at right]]`",
-            word.from,
-            word.to,
-          ),
-        );
+        outcomes.push(validationDiagnostic(report(diagnostics["at-outside-picture-line"]), word.from, word.to));
       }
     }
     if (directive.bracket === "audio") {
       for (const { word } of directive.clauses.filter((clause) => clause.word.text === "with").slice(1)) {
-        outcomes.push(validationDiagnostic("A sound line takes one `with`\n> e.g. `((play music theme with echo))`", word.from, word.to, DiagnosticSeverity.Error));
+        outcomes.push(validationDiagnostic(report(diagnostics["second-with"]), word.from, word.to));
       }
     }
     usingClauseIssues(outcomes, directive);
@@ -335,12 +269,8 @@ export const UNCLOSED_DIRECTIVE: LocalSyntaxRule = {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     const opener = node.text();
     if (!Object.hasOwn(UNCLOSED_DIRECTIVE_CLOSERS, opener)) return [];
-    const message = unclosedDirectiveMessage(
-      opener,
-      UNCLOSED_DIRECTIVE_CLOSERS[opener]!,
-      hasAncestorNamed(node, STORY_TEXT_LITERAL),
-    );
-    return [validationDiagnostic(message, node.from, node.to, DiagnosticSeverity.Warning)];
+    const unclosed = diagnostics[hasAncestorNamed(node, STORY_TEXT_LITERAL) ? "unclosed-directive-in-story-text" : "unclosed-directive"];
+    return [validationDiagnostic(report(unclosed, { opener, closer: UNCLOSED_DIRECTIVE_CLOSERS[opener]! }), node.from, node.to)];
   },
 };
 
@@ -355,6 +285,6 @@ export const DIRECTIVE_ILLEGAL_CHAR: LocalSyntaxRule = {
     if (directive && directiveClauseWords(directive).some((word) => word.from <= node.from && node.to <= word.to)) {
       return [];
     }
-    return [validationDiagnostic("Invalid syntax", node.from, node.to, DiagnosticSeverity.Error)];
+    return [validationDiagnostic(report(unreadDiagnostics["invalid-syntax"]), node.from, node.to)];
   },
 };

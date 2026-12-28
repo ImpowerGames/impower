@@ -4,7 +4,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { messageOf } from "./luauSyntaxReadings";
 
 const URI = "inmemory:///main.sd";
-const MISSING_END = /missing its closing `(?:end|until[^`]*)`/;
+const MISSING_END = /^unclosed-|missing its closing `(?:end|until[^`]*)`/;
 
 function errors(text: string): { line: number; column: number; endColumn: number; message: string }[] {
   const compiler = new SparkdownCompiler();

@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { expectIncrementalEqualsCold, methodReadings } from "./defineReadings";
+import { reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -10,7 +11,7 @@ const TYPES = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  pow
 const FIRST_LINE = TYPES.split("\n").length - 1;
 const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
 const DOTTED = "Nothing is set here, because a property's name cannot hold a `.`. Write `a { b = … }`.";
-const MISSING_BRACE = /missing its closing `}`/;
+const MISSING_BRACE = /This define is missing its closing `}`/;
 const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"];
 
 const stray = (closer: string) => (/[)\]]/.test(closer) ? `Expected identifier when parsing expression, got '${closer}'` : `Expected <eof>, got '${closer}'`);
@@ -25,8 +26,8 @@ function read(text: string, kind = "gadget"): { fields: Record<string, unknown>;
   const { $type, $name, ...fields } = (program.context as any)?.[kind]?.["mine"] ?? {};
   const reports = (program.diagnostics?.[MAIN] ?? [])
     .filter(({ code }) => code !== UNKNOWN_PROPERTY_CODE)
-    .map(({ message, range, severity }) => {
-      const written = typeof message === "string" ? message : message.value;
+    .map(({ code, data, message, range, severity }) => {
+      const written = reportText({ code, message, data });
       return `${severity === 1 ? "error" : "warning"} ${range.start.line - FIRST_LINE}:${range.start.character}-${range.end.character} ${written}`;
     });
   return { fields, reports };

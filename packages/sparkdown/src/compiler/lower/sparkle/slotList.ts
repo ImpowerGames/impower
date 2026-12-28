@@ -1,7 +1,9 @@
 import type { SyntaxNode } from "@lezer/common";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { findChildByName, firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { MANAGED_LAYOUTS } from "../../syntax/slotLists";
+import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
 import { ErrorType } from "../../types/Error";
 import type { SlotNode } from "../../types/sparkleTypes";
 import type { LowerContext } from "../context";
@@ -34,7 +36,7 @@ const EMPTY_BAR = "This `|` has no layout after it: write a layout's name there,
 
 const LAYOUT_NAMES = nodeNameSet(["LuauSparkleSlotLayoutName"]);
 
-const report = (
+const push = (
   { from, to }: { from: number; to: number },
   message: string,
   ctx: LowerContext,
@@ -49,7 +51,7 @@ function readEntries(list: SyntaxNode, ctx: LowerContext): { empty: boolean; nam
   let bar: SyntaxNode | undefined;
   let apart = true;
   const emptyBar = () => {
-    if (bar) report(bar, EMPTY_BAR, ctx);
+    if (bar) push(bar, EMPTY_BAR, ctx);
   };
   const content = findChildByName(list, "LuauSparkleSlotList_content");
   for (let child = content?.firstChild; child; child = child.nextSibling) {
@@ -58,15 +60,15 @@ function readEntries(list: SyntaxNode, ctx: LowerContext): { empty: boolean; nam
       bar = child;
       apart = true;
     } else if (child.name === "LuauSparkleSlotListEntry") {
-      if (!apart) report(child, MISSING_BAR, ctx);
+      if (!apart) push(child, MISSING_BAR, ctx);
       empty = false;
       bar = undefined;
       apart = false;
       const name = firstDescendant(child, LAYOUT_NAMES);
       if (name) names.push(name);
     } else if (child.name === "LuauSparkleSlotListStraySeparator" || child.name === "LuauSparkleSlotListUnknown") {
-      if (child.name === "LuauSparkleSlotListStraySeparator") report(child, MISSING_BAR, ctx);
-      else report(child, "Invalid syntax", ctx, ErrorType.Error);
+      if (child.name === "LuauSparkleSlotListStraySeparator") push(child, MISSING_BAR, ctx);
+      else ctx.diagnostics?.push({ report: report(unreadDiagnostics["invalid-syntax"]), source: makeSource(child.from, child.to, ctx) });
       bar = undefined;
       apart = true;
     }
@@ -79,18 +81,18 @@ export function readSlotList({ word, name, list }: SlotParts, ctx: LowerContext)
   const owner = ctx.sparkleSlots;
   if (!owner) return {};
   if (owner.kind === "component") {
-    if (list) report(list, COMPONENT_LIST, ctx);
+    if (list) push(list, COMPONENT_LIST, ctx);
     return {};
   }
   if (MANAGED_LAYOUTS.has(owner.name)) {
-    report(word, `\`${owner.name}\` opens by itself and takes no \`slot\``, ctx);
+    push(word, `\`${owner.name}\` opens by itself and takes no \`slot\``, ctx);
     return {};
   }
-  if (owner.slotted) report(word, SECOND_SLOT, ctx);
+  if (owner.slotted) push(word, SECOND_SLOT, ctx);
   if (owner.listed) return {};
   const { empty, names } = list ? readEntries(list, ctx) : { empty: true, names: [] };
   if (empty) {
-    if (!owner.slotted) report(word, NO_LIST, ctx);
+    if (!owner.slotted) push(word, NO_LIST, ctx);
     owner.slotted = true;
     return {};
   }
@@ -98,12 +100,12 @@ export function readSlotList({ word, name, list }: SlotParts, ctx: LowerContext)
   owner.listed = true;
   if (name) {
     const written = ctx.read(name.from, name.to);
-    report(name, `A \`slot\` in a layout takes no name: remove \`${written}\` and keep the list, ${EXAMPLE}`, ctx);
+    push(name, `A \`slot\` in a layout takes no name: remove \`${written}\` and keep the list, ${EXAMPLE}`, ctx);
   }
   const entries = names.map((entry) => ctx.read(entry.from, entry.to));
   names.forEach((entry, index) => {
     if (MANAGED_LAYOUTS.has(entries[index]!)) {
-      report(entry, `\`${entries[index]}\` opens by itself and cannot be listed in a slot`, ctx);
+      push(entry, `\`${entries[index]}\` opens by itself and cannot be listed in a slot`, ctx);
     }
   });
   return { entries };

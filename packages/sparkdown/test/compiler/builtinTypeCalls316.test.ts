@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const OTHER = "inmemory:///other.sd";
@@ -35,8 +36,8 @@ const compilerOf = (texts: Record<string, string>, seedBuiltinsIntoStory: boolea
 const compile = (compiler: SparkdownCompiler): SparkProgram => compiler.compile({ textDocument: { uri: MAIN } }).program;
 
 const callReports = (program: SparkProgram, uri = MAIN): string[] =>
-  (program.diagnostics?.[uri] ?? []).flatMap(({ message, range: { start, end }, severity }) => {
-    const text = typeof message === "string" ? message : message.value;
+  (program.diagnostics?.[uri] ?? []).flatMap(({ code, data, message, range: { start, end }, severity }) => {
+    const text = reportText({ code, message, data });
     return text.includes("cannot be called") ? [`${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${text}`] : [];
   });
 
@@ -61,7 +62,7 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
     ["in a choice", inScene("choose", "  + [Go {game()}]", "    Gone.", "end"), [refused("game", "2:11-2:15")]],
     ["in a condition", inScene("if game() then", "  Yes.", "end"), [refused("game", "1:5-1:9")]],
     ["in a function", `function f()\n  return color("red")\nend\n${inScene("Hi {f()}.")}`, [refused("color", "1:9-1:14")]],
-    ["in a layout", `layout main {\n  text "{game()}"\n}\n${inScene("Hi.")}`, [refused("game", "1:9-1:13")]],
+    ["in layout text", `layout main {\n  text "{game()}"\n}\n${inScene("Hi.")}`, [refused("game", "1:9-1:13")]],
     ["under strict types", `---\ntypecheck: strict\n---\n${inScene("& game()")}`, [refused("game", "4:4-4:8")]],
     ["when the script extends the type", `define game {\n  x = 1\n}\n${inScene("& game()")}`, [refused("game", "4:4-4:8")]],
     ["before a local of its name", inScene("Hi {game()}.", `& local game = ${CALLABLE}`), [refused("game", "1:6-1:10")]],
@@ -76,7 +77,7 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
 
   test("replaces the report that the compile stopped at a declaration that makes the call", () => {
     const { diagnostics } = compile(compilerOf({ [MAIN]: `store x = color("red")\n${inScene("Hi.")}` }, seeded));
-    expect((diagnostics?.[MAIN] ?? []).map(({ message }) => (typeof message === "string" ? message : message.value))).toEqual([
+    expect((diagnostics?.[MAIN] ?? []).map(({ code, data, message }) => (reportText({ code, message, data })))).toEqual([
       "`color` is a builtin type, so it cannot be called",
     ]);
   });

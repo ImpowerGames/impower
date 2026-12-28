@@ -4,6 +4,7 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/><g data-name="hat.on" id="hat"/></svg>`;
@@ -18,7 +19,7 @@ const compile = (text: string) => {
 const messages = (program: ReturnType<typeof compile>) =>
   (program.diagnostics?.[URI] ?? []).map((diagnostic) => ({
     line: diagnostic.range.start.line,
-    message: typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value,
+    message: reportText(diagnostic),
   }));
 const shown = (program: ReturnType<typeof compile>, asset: string) => {
   const image = resolveImageReference(program.context, { $type: "", $name: sortFilteredName(asset) });
@@ -55,7 +56,7 @@ describe("only the colon marks an option in a directive", () => {
   it("reports a tilde after a colon option as invalid syntax at the tilde, on image and sound lines", () => {
     const program = compile("scene start\n  [[mia:happy~hat]]\n  ((bark:loud~soft))\nend\n");
     const invalid = (program.diagnostics?.[URI] ?? [])
-      .filter((diagnostic) => (typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value) === "Invalid syntax")
+      .filter((diagnostic) => (reportText(diagnostic)) === coded("invalid-syntax"))
       .map((diagnostic) => [diagnostic.range.start.line, diagnostic.range.start.character, diagnostic.range.end.character]);
     expect(invalid).toEqual([[1, 13, 14], [2, 13, 14]]);
   });

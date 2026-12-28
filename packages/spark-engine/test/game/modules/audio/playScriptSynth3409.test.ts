@@ -4,6 +4,7 @@ import { SynthBuffer } from "../../../../src/game/modules/audio/classes/helpers/
 import { LoadAudioPlayerParams } from "../../../../src/game/modules/audio/types/LoadAudioPlayerParams";
 import { renderSynthOneShot } from "../../../../src/game/modules/audio/utils/renderSynthOneShot";
 import { gameUnderTest } from "../../../harness/gameUnderTest";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 
 const SAMPLE_RATE = 44100;
 
@@ -80,7 +81,7 @@ const soundLoadsOf = async (script: string) => {
 const errorsOf = (script: string) =>
   ((compile(script).diagnostics?.[MAIN_URI] ?? []) as any[])
     .filter((d) => d.severity === 1 || d.severity === "error")
-    .map((d) => (typeof d.message === "string" ? d.message : d.message?.value));
+    .map((d) => (reportText(d)));
 
 describe("((play sound NAME)) with a script-defined synth", () => {
   it("compiles without an error", () => {
@@ -107,6 +108,6 @@ describe("((play sound NAME)) with a script-defined synth", () => {
 
 describe("the engine's tone suffix stays out of author syntax", () => {
   it("reports a tilde-joined sound name as invalid", () => {
-    expect(errorsOf(scriptPlaying("chime~t0"))).toContain("Invalid syntax");
+    expect(errorsOf(scriptPlaying("chime~t0"))).toContain(coded("invalid-syntax"));
   });
 });

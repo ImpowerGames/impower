@@ -18,6 +18,7 @@ import {
   storyRun,
   type RecordingContext,
 } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file://proj/main.sd";
 const FIRST = "file://proj/includes/first.sd";
@@ -25,7 +26,7 @@ const SECOND = "file://proj/includes/second.sd";
 const INNER = "file://proj/includes/inner.sd";
 
 const OUTSIDE_SCENE =
-  "statement must be inside a scene or branch; the top level holds declarations only";
+  coded("top-level-statement");
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -95,7 +96,7 @@ const reported = (program: SparkProgram): [string, number, string][] =>
         .map((d): [string, number, string] => [
           uri,
           d.range.start.line,
-          typeof d.message === "string" ? d.message : d.message.value,
+          reportText(d),
         ]),
     )
     .sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x - y));

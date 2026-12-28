@@ -1,9 +1,11 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { ErrorType } from "../../types/Error";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { lineTextSpan } from "../../syntax/luauTreeHelpers";
+import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { sparkleBlockHasElement } from "../sparkle/sparkleBlockEntries";
@@ -45,7 +47,7 @@ export function validateSparkleBlocks(
 ): InkDiagnostic[] {
   const diagnostics: InkDiagnostic[] = [];
   if (!contentNode) return diagnostics;
-  const report = (message: string, from: number, to: number) => {
+  const push = (message: string, from: number, to: number) => {
     diagnostics.push({
       message,
       severity: ErrorType.Error,
@@ -55,7 +57,7 @@ export function validateSparkleBlocks(
   const joins = joinSparkleContinuations(contentNode);
   for (const stray of joins.stray) {
     const line = lineTextSpan(stray.from, stray.to, ctx);
-    if (line) report(STRAY_SPARKLE_CONTINUATION, line.from, line.to);
+    if (line) push(STRAY_SPARKLE_CONTINUATION, line.from, line.to);
   }
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -64,16 +66,16 @@ export function validateSparkleBlocks(
         const from = open?.from ?? child.from;
         const to = open?.to ?? child.from + 1;
         if (!sparkleBlockHasElement(child) && !joins.joined.has(child.from)) {
-          report("Invalid syntax", from, to);
+          diagnostics.push({ report: report(unreadDiagnostics["invalid-syntax"]), source: makeSource(from, to, ctx) });
         } else if (!blockIsClosed(child)) {
-          report(UNCLOSED_SPARKLE_BLOCK, from, to);
+          push(UNCLOSED_SPARKLE_BLOCK, from, to);
         }
       } else {
         const label = CONTROLS[child.name];
         const end = label ? controlEnd(child) : null;
         if (label && (!end || !getDescendent("LuauEndKeyword", end))) {
           const line = lineTextSpan(child.from, child.to, ctx);
-          if (line) report(missingEndMessage(label), line.from, line.to);
+          if (line) push(missingEndMessage(label), line.from, line.to);
         }
       }
       walk(child);

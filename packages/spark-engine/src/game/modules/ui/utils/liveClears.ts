@@ -2,9 +2,7 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   clearMarkOf,
   marksClear,
-  refusedClear,
   templateSignature,
-  UNREAD_CLEAR,
   type LayoutTreeElement,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, PropValue } from "@impower/sparkdown/src/compiler/types";
@@ -21,6 +19,7 @@ import type { CastEntry } from "../types/CastState";
 import { isStoryRef } from "../reactive/storyValues";
 import { ClearPlaces, type ClearPlace } from "./liveClearPlaces";
 import { LoopItems, type LoopEntry } from "./loopItems";
+import { refusedClear, UNREAD_CLEAR } from "./refusedPropMessages";
 import { RefusedProps } from "./refusedProps";
 import type { PathChoice, ScopeEnv, TemplatedScopes } from "./templatedScopes";
 
