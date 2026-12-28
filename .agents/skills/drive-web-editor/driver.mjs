@@ -7,7 +7,7 @@ import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnDetached } from "../../../scripts/detached-launch.mjs";
-import { OWNER_EXIT_SECONDS, joinOwners, linuxProcesses, pidAlive, processStartedMs, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
+import { OWNER_EXIT_SECONDS, currentOwner, joinRecord, linuxProcesses, pidAlive, processStartedMs, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
 export { linuxProcesses, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
 import { gitTopLevel, parseRedGreenArgs, runRedGreen, sameDir } from "./redgreen.mjs";
 import { contextOptions, displayReport, hasDisplayFlags, screenshotPath, seedThemePreference, takeDisplayFlags, themeMismatch, themeSeed } from "./viewport.mjs";
@@ -360,9 +360,7 @@ export function observeLauncherExit(child, report = log) {
 }
 
 async function shareServers(record) {
-  if (!record?.owners || stateFile() !== STATE_FILE) return;
-  const owners = await joinOwners(record.owners, { session: SESSION });
-  if (owners) writeState({ ...record, owners });
+  if (record?.owners && stateFile() === STATE_FILE) await joinRecord(STATE_FILE, record, await currentOwner({ session: SESSION }));
 }
 
 export async function up(args) {
@@ -387,11 +385,11 @@ export async function up(args) {
   const idleExitSeconds = args.includes("--keep") ? null : IDLE_EXIT_SECONDS;
   const ports = await pickPorts();
   const url = `http://localhost:${ports.editor}`;
-  const owners = await joinOwners([], { session: SESSION });
+  const owners = [await currentOwner({ session: SESSION })];
 
   const child = spawnDetached(
     process.execPath,
-    [path.join(REPO_ROOT, "scripts", "dev-preview.mjs"), "--mode", mode, "--owners-file", STATE_FILE, "--owner-exit-seconds", String(OWNER_EXIT_SECONDS), ...(idleExitSeconds === null ? [] : ["--idle-exit-seconds", String(idleExitSeconds)])],
+    [path.join(REPO_ROOT, "scripts", "dev-preview.mjs"), "--mode", mode, "--owners-file", STATE_FILE, "--owners", JSON.stringify(owners), "--owner-exit-seconds", String(OWNER_EXIT_SECONDS), ...(idleExitSeconds === null ? [] : ["--idle-exit-seconds", String(idleExitSeconds)])],
     {
       cwd: REPO_ROOT,
       env: {

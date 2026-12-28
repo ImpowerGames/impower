@@ -35,20 +35,56 @@ export function processStartedMs(pid) {
   });
 }
 
-function ownerIdentity(session, env, alive) {
+const sameStart = (a, b) => a == null || b == null || Math.abs(a - b) <= START_TOLERANCE_MS;
+const sameOwner = (a, b) => a.pid === b.pid && a.session === b.session && a.person === b.person && sameStart(a.startedMs, b.startedMs);
+
+export async function currentOwner({ session, env = process.env, alive = pidAlive, started = processStartedMs } = {}) {
   const pid = Number(env[OWNER_VARIABLE] || env.CLAUDE_PID) || null;
-  if (pid && alive(pid)) return { pid };
+  if (pid && alive(pid)) return { pid, startedMs: await started(pid) };
   return session ? { session } : { person: true };
 }
 
-export async function joinOwners(owners, { session, env = process.env, alive = pidAlive, started = processStartedMs } = {}) {
-  const mine = ownerIdentity(session, env, alive);
-  if (owners.some((owner) => owner.pid === mine.pid && owner.session === mine.session && owner.person === mine.person)) return null;
-  return [...owners, mine.pid ? { ...mine, startedMs: await started(mine.pid) } : mine];
+const LOCK_WAIT_MS = 5_000;
+const LOCK_STALE_MS = 3_000;
+async function locked(file, action) {
+  const lock = `${file}.lock`;
+  for (const deadline = Date.now() + LOCK_WAIT_MS; ; ) {
+    try {
+      fs.closeSync(fs.openSync(lock, "wx"));
+      break;
+    } catch (error) {
+      if (!["EEXIST", "EPERM", "EACCES"].includes(error.code)) throw error;
+      let age = 0;
+      try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch {}
+      if (age > LOCK_STALE_MS) fs.rmSync(lock, { force: true });
+      else if (Date.now() > deadline) throw new Error(`${lock} is held, so this session could not be recorded as using the servers; retry, or remove it if no driver is running`);
+      else await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+  try { return action(); }
+  finally { fs.rmSync(lock, { force: true }); }
 }
 
-export function ownerWatch(file, { alive = pidAlive, started = processStartedMs, now = Date.now, read = (from) => JSON.parse(fs.readFileSync(from, "utf8")).owners } = {}) {
-  let owners = [];
+export async function joinRecord(file, record, mine) {
+  if (!record?.owners || record.owners.some((owner) => sameOwner(owner, mine))) return false;
+  return locked(file, () => {
+    let current;
+    try { current = JSON.parse(fs.readFileSync(file, "utf8")); }
+    catch (error) {
+      if (error.code === "ENOENT") return false;
+      throw error;
+    }
+    if (current.pid !== record.pid || current.startedAt !== record.startedAt || !Array.isArray(current.owners)) return false;
+    if (current.owners.some((owner) => sameOwner(owner, mine))) return false;
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ ...current, owners: [...current.owners, mine] }, null, 2));
+    fs.renameSync(tmp, file);
+    return true;
+  });
+}
+
+export function ownerWatch(file, initial, { alive = pidAlive, started = processStartedMs, now = Date.now, read = (from) => JSON.parse(fs.readFileSync(from, "utf8")).owners } = {}) {
+  let owners = initial;
   const verified = new Map();
   const present = async (owner) => {
     if (owner.person) return true;
@@ -59,7 +95,7 @@ export function ownerWatch(file, { alive = pidAlive, started = processStartedMs,
     if (last !== undefined && now() - last < IDENTITY_RECHECK_MS) return true;
     const current = await started(owner.pid);
     if (current === null) return alive(owner.pid);
-    if (Math.abs(current - owner.startedMs) > START_TOLERANCE_MS) return false;
+    if (!sameStart(current, owner.startedMs)) return false;
     verified.set(key, now());
     return true;
   };

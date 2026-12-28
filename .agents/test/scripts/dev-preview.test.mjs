@@ -275,6 +275,40 @@ try {
     assert.deepEqual(exits, stops ? [0] : [], `idle exit must respect known clients and inspection failures: ${output}`);
     assert.ok(now >= 1_140_000, "the idle period starts after readiness");
   };
+  const neverReady = async (present) => {
+    let now = 0;
+    const exits = [];
+    const timers = [];
+    const code = fs.readFileSync(launcher, "utf8").replace(/^import .*;\r?\n/gm, "").replace(/main\(\)\.catch\([\s\S]*$/, "main();").replaceAll("import.meta.url", '"file:///fixture/scripts/dev-preview.mjs"');
+    const processes = [{ pid: 100, ppid: 50, start: "10" }, { pid: 123, ppid: 100, start: "20" }];
+    vm.runInNewContext(code, {
+      Buffer, JSON,
+      join: path.join, dirname: path.dirname, fileURLToPath: () => launcher,
+      process: { pid: 100, platform: "win32", argv: ["node", "launcher", "--owners-file", "state", "--owners", "[]", "--owner-exit-seconds", "1800"], env: { EDITOR_PORT: "4000", PLAYER_PORT: "4001", HMR_PORT: "4002" }, stdout: { write: () => {} }, stderr: { write: () => {} }, on: () => {}, exit: (exit) => exits.push([exit, now]) },
+      treeSurvivors,
+      ownerWatch: () => async () => present(now),
+      windowsProcessTable: async () => processes,
+      spawnSync: () => ({ status: 0, stdout: "" }),
+      spawn: () => ({ pid: 123, on: () => {}, kill: () => {}, stdout: null, stderr: null }),
+      execFile: (command, args, options, done) => done(null, "TCP 127.0.0.1:9 0.0.0.0:0 LISTENING 77"),
+      fetch: async () => { throw new Error("the build never answers"); },
+      Date: { now: () => now },
+      setTimeout: (fn, delay) => { timers.push({ at: now + delay, fn }); },
+    });
+    for (let i = 0; i < 40_000 && !exits.length && now < 6_000_000; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      timers.sort((a, b) => a.at - b.at);
+      const timer = timers.shift();
+      if (timer) { now = timer.at; await timer.fn(); }
+    }
+    return exits;
+  };
+  await check("servers that never answered stop 30 minutes after their owner is gone, and never while it is present", async () => {
+    assert.deepEqual(await neverReady(() => true), []);
+    const [[code, at]] = await neverReady((now) => now < 600_000);
+    assert.equal(code, 0);
+    assert.ok(at >= 2_370_000 && at <= 2_470_000, `stopped at ${at / 1000} s`);
+  });
   await check("a build ready after four minutes still acquires its idle watchdog", () => delayedStartup());
   await check("an unrelated outbound source-port collision does not keep an idle launcher running", () => delayedStartup("\nTCP 10.0.0.1:4000 203.0.113.1:443 ESTABLISHED 456"));
   await check("PID reuse between process and connection observations cannot hide a new external client at the idle boundary", () => delayedStartup("", { reusedDuringCensus: true, stops: false }));
@@ -387,9 +421,14 @@ try {
         }));
         await sleep(20_000);
         assert.equal(kept().length, 1, "the servers stopped while their launcher ran");
+        const client = net.connect({ port: record().ports.editor, host: "localhost" });
+        await new Promise((resolve, reject) => { client.once("connect", resolve); client.once("error", reject); });
         const gone = exitOf(owner);
         owner.kill("SIGKILL");
         await gone;
+        await sleep(15_000);
+        assert.equal(kept().length, 1, "the servers stopped while a browser was connected");
+        client.destroy();
         for (let i = 0; i < 40 && kept().length; i++) await sleep(1000);
         assert.deepEqual(kept(), [], "clean-worktrees still keeps the checkout for servers whose launcher was killed");
         await assertTreeGone(before, pid, out);

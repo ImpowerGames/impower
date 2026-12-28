@@ -186,9 +186,10 @@ function parseMode() {
   return mode;
 }
 
-function parseOwnersFile() {
-  const i = process.argv.indexOf("--owners-file");
-  return i < 0 ? null : process.argv[i + 1];
+function parseOwners() {
+  const file = process.argv.indexOf("--owners-file");
+  const initial = process.argv.indexOf("--owners");
+  return file < 0 || initial < 0 ? null : ownerWatch(process.argv[file + 1], JSON.parse(process.argv[initial + 1]));
 }
 
 function parseSeconds(flag) {
@@ -315,7 +316,7 @@ async function main() {
   const mode = parseMode();
   const idleExitSeconds = parseSeconds("--idle-exit-seconds");
   const ownerExitSeconds = parseSeconds("--owner-exit-seconds");
-  const ownersFile = parseOwnersFile();
+  const inUse = parseOwners();
   if (IS_WIN) {
     const problem = joinKillOnCloseJob();
     if (problem) {
@@ -368,7 +369,7 @@ async function main() {
   }
 
   const ports = [editorPort, playerPort, hmrPort];
-  const stopOwnerWatch = ownersFile && ownerExitSeconds !== null ? stopWhenIdle(ownerExitSeconds, ports, ownerWatch(ownersFile)) : null;
+  const stopOwnerWatch = inUse && ownerExitSeconds !== null ? stopWhenIdle(ownerExitSeconds, ports, inUse) : null;
   const ready = await waitForHttp(editorOrigin + "/", idleExitSeconds === null ? {} : { timeoutMs: Infinity });
   if (ready) {
     process.stdout.write(

@@ -8,7 +8,7 @@ import net from "node:net";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnDetached } from "../../../scripts/detached-launch.mjs";
-import { OWNER_EXIT_SECONDS, joinOwners } from "../../../scripts/process-table.mjs";
+import { OWNER_EXIT_SECONDS, currentOwner, joinRecord } from "../../../scripts/process-table.mjs";
 import { driverSession } from "../drive-web-editor/session-dir.mjs";
 import { systemTemp, useWorktreeTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { desktop } from "./desktop.mjs";
@@ -676,22 +676,21 @@ function writeProjectSd(project, sdPath) {
   return src.length;
 }
 
-export function selfStopArgs(ownersFile, seconds = OWNER_EXIT_SECONDS) {
+export function selfStopArgs(ownersFile, owners, seconds = OWNER_EXIT_SECONDS) {
   const module = pathToFileURL(path.join(SKILL_DIR, "self-stop.mjs"));
-  module.searchParams.set("owners", ownersFile);
+  module.searchParams.set("file", ownersFile);
+  module.searchParams.set("owners", JSON.stringify(owners));
   module.searchParams.set("seconds", String(seconds));
   return ["--import", module.href];
 }
 
 export async function shareServer(record, deps) {
-  if (!record.owners) return;
-  const owners = await deps.joinOwners(record.owners);
-  if (owners) deps.writeState({ ...record, owners });
+  if (record.owners) await deps.joinRecord(record);
 }
 
-export function spawnServer(plan, io = { spawnDetached, openSync: fs.openSync, closeSync: fs.closeSync }) {
+export function spawnServer(plan, owners, io = { spawnDetached, openSync: fs.openSync, closeSync: fs.closeSync }) {
   const logFd = io.openSync(plan.logPath, "a");
-  const child = io.spawnDetached(process.execPath, [...selfStopArgs(CANONICAL_STATE_FILE), ...plan.args], { cwd: plan.cwd, stdio: ["ignore", logFd, logFd], linger: true });
+  const child = io.spawnDetached(process.execPath, [...selfStopArgs(CANONICAL_STATE_FILE, owners), ...plan.args], { cwd: plan.cwd, stdio: ["ignore", logFd, logFd], linger: true });
   child.unref();
   io.closeSync(logFd);
   return child.pid;
@@ -755,7 +754,8 @@ export const liveDeps = {
   readState,
   writeState,
   removeState,
-  joinOwners: (owners) => joinOwners(owners, { session: driverSession() }),
+  currentOwner: () => currentOwner({ session: driverSession() }),
+  joinRecord: async (record) => joinRecord(recordFile(record), record, await currentOwner({ session: driverSession() })),
   stateUnreadable,
   recordStands: stands,
   isUp,
@@ -950,8 +950,8 @@ async function launch(opts, deps) {
     if (plan.ownProject) deps.writeProjectSd(plan.project, opts["--sd"]);
     deps.mkdirp(plan.builds);
     deps.mkdirp(path.dirname(plan.logPath));
-    const owners = await deps.joinOwners([]);
-    const pid = deps.spawnServer(plan);
+    const owners = [await deps.currentOwner()];
+    const pid = deps.spawnServer(plan, owners);
     deps.writeState({ url, pid, port, data, builds: plan.builds, project: plan.project, ownProject: plan.ownProject, quality, commit, log: plan.logPath, startedAt: deps.now(), owners });
     deps.log(`serving ${plan.project} pid ${pid} → ${url}${commit ? ` (build ${commit.slice(0, 10)}, already unpacked)` : ""}`);
     if (!(await deps.waitReady(url, plan.builds, () => deps.pidAlive(pid), { downloading: !commit }))) {

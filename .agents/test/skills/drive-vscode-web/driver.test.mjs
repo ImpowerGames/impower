@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { pathToFileURL } from "node:url";
-import { desktop, diagnosticFailures, lspHealth, validateScenario, previewRead, settledText, classifyRuntimeErrors, hostCrashes, pollUntil, scriptProvenance, stopDesktop, ensurePreviewVisible } from "../../../skills/drive-vscode-web/desktop.mjs";
+import { desktop, diagnosticFailures, lspHealth, validateScenario, previewRead, settledText, classifyRuntimeErrors, hostCrashes, pollUntil, scriptProvenance, stopDesktop, stopWindowsTree, ensurePreviewVisible } from "../../../skills/drive-vscode-web/desktop.mjs";
 import { serverRows, serversFrom } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
 import { partitionConsole } from "../../../skills/drive-web-editor/driver.mjs";
 import {
@@ -738,7 +738,8 @@ const upDeps = (over = {}) => {
       return { artifacts: 3, oldest: "o", builtAt: "t" };
     },
     pickPort: async () => 34123,
-    joinOwners: async (owners) => (owners.length ? null : [{ session: "check" }]),
+    currentOwner: async () => ({ session: "check" }),
+    joinRecord: async () => false,
     otherWorktreeRecords: () => [],
     unpackedCommit: () => "c".repeat(40),
     missingBuildEntries: (builds, commit) => ({ dir: path.join(builds, `vscode-web-stable-${commit}`), missing: [] }),
@@ -1985,10 +1986,10 @@ await check("the server is spawned detached and unreferenced, in the extension d
   };
   const plan = planFor({ sd: "repro.sd" });
   assert.equal(plan.cwd, path.join(FIXTURE_ROOT, "repo", "vscode-sparkdown"));
-  assert.equal(spawnServer(plan, io), 77);
+  assert.equal(spawnServer(plan, [{ session: "check" }], io), 77);
   assert.deepEqual(calls, [
     ["open", plan.logPath, "a"],
-    ["spawnDetached", process.execPath, [...selfStopArgs(path.join(REPO, ".agents", "skills", "drive-vscode-web", ".state.json")), ...plan.args], { cwd: plan.cwd, stdio: ["ignore", 5, 5], linger: true }],
+    ["spawnDetached", process.execPath, [...selfStopArgs(path.join(REPO, ".agents", "skills", "drive-vscode-web", ".state.json"), [{ session: "check" }]), ...plan.args], { cwd: plan.cwd, stdio: ["ignore", 5, 5], linger: true }],
     ["unref"],
     ["close", 5],
   ]);
@@ -2226,6 +2227,13 @@ await check("desktop shutdown requires owned identity, a successful tree stop an
   assert.equal(stops, 1, "a reused PID is never signalled");
   await assert.rejects(stopDesktop(owner, { ...deps, stopWindows: () => {} }), /did not exit/);
   await assert.rejects(stopDesktop(owner, { ...deps, stopWindows: () => { throw new Error("denied"); } }), /denied/);
+  const refused = { table: async () => [{ pid: 42, ppid: 1, start: "1" }], kill: () => { throw new Error("denied"); } };
+  await stopWindowsTree(42, { ...refused, stopped: async () => ({ stopped: true }) });
+  await assert.rejects(stopWindowsTree(42, { ...refused, stopped: async () => ({ stopped: false, reason: "pid 43 of its tree still run" }) }), /denied; pid 43 of its tree/);
+  let killed = 0;
+  await stopWindowsTree(42, { table: async () => { throw new Error("no census"); }, kill: () => killed++ });
+  assert.equal(killed, 1, "a failed census does not keep the tree from being stopped");
+  await assert.rejects(stopWindowsTree(42, { ...refused, table: async () => { throw new Error("no census"); } }), /denied/);
   await stopDesktop(owner, { ...deps, platform: "linux", stopLinux: async () => { alive = false; } });
 });
 
