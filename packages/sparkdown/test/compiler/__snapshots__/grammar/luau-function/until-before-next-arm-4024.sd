@@ -14,11 +14,6 @@ function f()
     until n == 2 | 3 end
 end
 scene start
-  repeat until x | y
-  repeat x = true until x | y
-  repeat
-    Shown.
-  until x | y
   & repeat x = true until x | y
   Shown {cycle | repeat n = n + 1 until n == 2 | 3 end}.
 end

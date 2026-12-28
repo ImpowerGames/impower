@@ -14,15 +14,12 @@ const noArm = (name: string, line: number): [number, string] => [
 
 describe("an alternator keyword with no arms (#1617)", () => {
   it.for([
-    ["shuffle done", "scene start\n  shuffle done\nend\n", "shuffle", 1],
-    ["shuffle, done with a comma for an arm separator", "scene start\n  shuffle, done\nend\n", "shuffle", 1],
-    ["shuffle on its own line", "scene start\n  shuffle\n  done\nend\n", "shuffle", 1],
-    ["shuffle cycle x", "scene start\n  shuffle cycle x\nend\n", "shuffle cycle", 1],
-    ["shuffle once x", "scene start\n  shuffle once x\nend\n", "shuffle", 1],
-    ["shuffle x after a line that reads the scene's count", "scene start\n  Seen {start}.\n  shuffle x\nend\n", "shuffle", 2],
-    ["cycle x", "scene start\n  cycle x\nend\n", "cycle", 1],
-    ["queue done", "scene start\n  queue done\nend\n", "queue", 1],
-    ["shuffle queue x", "scene start\n  shuffle queue x\nend\n", "shuffle queue", 1],
+    ["shuffle", "scene start\n  shuffle\n  done\nend\n", "shuffle", 1],
+    ["shuffle cycle", "scene start\n  shuffle cycle\n  x\nend\n", "shuffle cycle", 1],
+    ["shuffle after a line that reads the scene's count", "scene start\n  Seen {start}.\n  shuffle\n  x\nend\n", "shuffle", 2],
+    ["cycle", "scene start\n  cycle\n  x\nend\n", "cycle", 1],
+    ["queue", "scene start\n  queue\n  done\nend\n", "queue", 1],
+    ["shuffle queue", "scene start\n  shuffle queue\n  x\nend\n", "shuffle queue", 1],
   ] as const)("reports the missing arm and does not throw out of Continue: %s", ([_name, text, keyword, line], context) => {
     let outcome: ReturnType<typeof run> | undefined;
     expect(() => {
@@ -40,7 +37,7 @@ describe("an alternator keyword with no arms (#1617)", () => {
   });
 
   it("leaves an alternator with arms unchanged", (context) => {
-    const { errors, result } = run("scene start\n  shuffle queue | Lucky. | Plain. end\nend\n", context);
+    const { errors, result } = run("scene start\n  shuffle queue\n    | Lucky.\n    | Plain.\n  end\nend\n", context);
     expect(errors).toEqual([]);
     expect(result!.errors).toEqual([]);
     expect(result!.beats.length).toBe(1);

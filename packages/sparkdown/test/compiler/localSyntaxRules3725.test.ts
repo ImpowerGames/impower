@@ -57,6 +57,7 @@ function runRuleStandalone(
     const outcomes: Outcome[] = rule.check(view, facts, {
       node: () => TreeNodeView.placed(node, depth, read),
       documentText: () => source,
+      noteRead: () => {},
     });
     for (const outcome of outcomes) {
       if (outcome.kind !== "diagnostic") continue;

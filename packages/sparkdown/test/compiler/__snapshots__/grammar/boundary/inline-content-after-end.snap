@@ -1,7 +1,7 @@
-sparkdown [0..81]
- ├─ SceneBlock [0..42]
+sparkdown [0..99]
+ ├─ SceneBlock [0..60]
  │   ├─ SceneBlock_begin 0
- │   ├─ SceneBlock_content [0..39]
+ │   ├─ SceneBlock_content [0..57]
  │   │   ├─ Scene [0..11]
  │   │   │   ├─ Scene_begin [0..6]
  │   │   │   │   ├─ Scene_begin_c1 0
@@ -17,117 +17,142 @@ sparkdown [0..81]
  │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
  │   │   │   └─ Scene_end 11
  │   │   ├─ Newline [11..12]: "\n"
- │   │   ├─ LuauSparkdownWhileLoop [12..28]
- │   │   │   ├─ LuauSparkdownWhileLoop_begin [12..20]
- │   │   │   │   ├─ LuauSparkdownWhileLoop_begin_c1 [12..14]
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock [12..56]
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [12..19]
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [12..14]
  │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
- │   │   │   │   ├─ LuauSparkdownWhileLoop_begin_c2 [14..19]
- │   │   │   │   │   └─ LuauWhileKeyword [14..19]: "while"
- │   │   │   │   └─ LuauSparkdownWhileLoop_begin_c3 [19..20]
- │   │   │   │       └─ OptionalWhitespace [19..20]: " "
- │   │   │   ├─ LuauSparkdownWhileLoop_content [20..28]
- │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition [20..21]
- │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_begin 20
- │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_content [20..21]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath [20..21]
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 20
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [20..21]
- │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [20..21]
- │   │   │   │   │   │       │       └─ LuauVariable [20..21]
- │   │   │   │   │   │       │           └─ LuauVariable_c1 [20..21]
- │   │   │   │   │   │       │               └─ LuauVariableName [20..21]: "x"
- │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 21
- │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 21
- │   │   │   │   │   └─ LuauSparkdownExplicitLoopCondition_end 21
- │   │   │   │   └─ LuauSparkdownDoBlock [21..28]
- │   │   │   │       ├─ LuauSparkdownDoBlock_begin [21..25]
- │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c1 [21..22]
- │   │   │   │       │   │   └─ OptionalWhitespace [21..22]: " "
- │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c2 [22..24]
- │   │   │   │       │   │   └─ LuauDoKeyword [22..24]: "do"
- │   │   │   │       │   └─ LuauSparkdownDoBlock_begin_c3 [24..25]
- │   │   │   │       │       └─ OptionalWhitespace [24..25]: " "
- │   │   │   │       └─ LuauSparkdownDoBlock_end [25..28]
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c1 25
- │   │   │   │           │   └─ OptionalWhitespace 25
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c2 [25..28]
- │   │   │   │           │   └─ LuauEndKeyword [25..28]: "end"
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c3 28
- │   │   │   └─ LuauSparkdownWhileLoop_end 28
- │   │   ├─ ImplicitAction [28..38]
- │   │   │   ├─ ImplicitAction_begin [28..29]
- │   │   │   │   └─ ImplicitAction_begin_c1 [28..29]
- │   │   │   │       └─ OptionalWhitespace [28..29]: " "
- │   │   │   ├─ ImplicitAction_content [29..38]
- │   │   │   │   └─ ActionLineEnd [29..38]
- │   │   │   │       ├─ ActionLineEnd_begin 29
- │   │   │   │       │   └─ ActionLineEnd_begin_c1 29
- │   │   │   │       │       └─ OptionalWhitespace 29
- │   │   │   │       ├─ ActionLineEnd_content [29..38]
- │   │   │   │       │   └─ TextChunk [29..38]
- │   │   │   │       │       ├─ TextChunk_begin 29
- │   │   │   │       │       ├─ TextChunk_content [29..38]
- │   │   │   │       │       │   ├─ Word [29..34]: "scene"
- │   │   │   │       │       │   ├─ Space [34..35]: " "
- │   │   │   │       │       │   └─ Word [35..38]: "foo"
- │   │   │   │       │       └─ TextChunk_end 38
- │   │   │   │       └─ ActionLineEnd_end 38
- │   │   │   └─ ImplicitAction_end 38
- │   │   └─ Newline [38..39]: "\n"
- │   └─ SceneBlock_end [39..42]
- │       └─ SceneBlock_end_c1 [39..42]
- │           └─ LuauEndKeyword [39..42]: "end"
- ├─ Newline [42..43]: "\n"
- ├─ SceneBlock [43..80]
- │   ├─ SceneBlock_begin 43
- │   ├─ SceneBlock_content [43..77]
- │   │   ├─ Scene [43..60]
- │   │   │   ├─ Scene_begin [43..49]
- │   │   │   │   ├─ Scene_begin_c1 43
- │   │   │   │   │   └─ OptionalWhitespace 43
- │   │   │   │   ├─ Scene_begin_c2 [43..48]
- │   │   │   │   │   └─ SceneKeyword [43..48]: "scene"
- │   │   │   │   └─ Scene_begin_c3 [48..49]
- │   │   │   │       └─ RequiredWhitespace [48..49]: " "
- │   │   │   ├─ Scene_content [49..60]
- │   │   │   │   └─ SceneWithParametersDeclaration [49..60]
- │   │   │   │       ├─ SceneWithParametersDeclaration_begin [49..58]
- │   │   │   │       │   ├─ SceneWithParametersDeclaration_begin_c1 [49..58]
- │   │   │   │       │   │   └─ SceneDeclarationName [49..58]: "RealScene"
- │   │   │   │       │   └─ SceneWithParametersDeclaration_begin_c2 58
- │   │   │   │       ├─ SceneWithParametersDeclaration_content [58..60]
- │   │   │   │       │   └─ LuauFunctionParameters [58..60]
- │   │   │   │       │       ├─ LuauFunctionParameters_begin [58..59]
- │   │   │   │       │       │   └─ LuauFunctionParameters_begin_c1 [58..59]
- │   │   │   │       │       │       └─ PunctuationParenOpen [58..59]: "("
- │   │   │   │       │       └─ LuauFunctionParameters_end [59..60]
- │   │   │   │       │           └─ LuauFunctionParameters_end_c1 [59..60]
- │   │   │   │       │               └─ PunctuationParenClose [59..60]: ")"
- │   │   │   │       └─ SceneWithParametersDeclaration_end 60
- │   │   │   └─ Scene_end 60
- │   │   ├─ Newline [60..61]: "\n"
- │   │   ├─ ImplicitAction [61..76]
- │   │   │   ├─ ImplicitAction_begin [61..63]
- │   │   │   │   └─ ImplicitAction_begin_c1 [61..63]
- │   │   │   │       └─ OptionalWhitespace [61..63]: "  "
- │   │   │   ├─ ImplicitAction_content [63..76]
- │   │   │   │   └─ ActionLineEnd [63..76]
- │   │   │   │       ├─ ActionLineEnd_begin 63
- │   │   │   │       │   └─ ActionLineEnd_begin_c1 63
- │   │   │   │       │       └─ OptionalWhitespace 63
- │   │   │   │       ├─ ActionLineEnd_content [63..76]
- │   │   │   │       │   └─ TextChunk [63..76]
- │   │   │   │       │       ├─ TextChunk_begin 63
- │   │   │   │       │       ├─ TextChunk_content [63..76]
- │   │   │   │       │       │   ├─ Word [63..67]: "Real"
- │   │   │   │       │       │   ├─ Space [67..68]: " "
- │   │   │   │       │       │   ├─ Word [68..75]: "content"
- │   │   │   │       │       │   └─ Punctuation [75..76]: "."
- │   │   │   │       │       └─ TextChunk_end 76
- │   │   │   │       └─ ActionLineEnd_end 76
- │   │   │   └─ ImplicitAction_end 76
- │   │   └─ Newline [76..77]: "\n"
- │   └─ SceneBlock_end [77..80]
- │       └─ SceneBlock_end_c1 [77..80]
- │           └─ LuauEndKeyword [77..80]: "end"
- └─ Newline [80..81]: "\n"
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 14
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 14
+ │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [14..19]
+ │   │   │   │   │   └─ LuauControlKeyword [14..19]: "queue"
+ │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 19
+ │   │   │   │       └─ OptionalWhitespace 19
+ │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [19..51]
+ │   │   │   │   ├─ Newline [19..20]: "\n"
+ │   │   │   │   ├─ LuauAlternatorSeparator [20..26]
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [20..24]
+ │   │   │   │   │   │   └─ ExtraWhitespace [20..24]: "    "
+ │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [24..25]: "|"
+ │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [25..26]
+ │   │   │   │   │       └─ OptionalWhitespace [25..26]: " "
+ │   │   │   │   ├─ LuauSparkdownWhileLoop [26..40]
+ │   │   │   │   │   ├─ LuauSparkdownWhileLoop_begin [26..32]
+ │   │   │   │   │   │   ├─ LuauSparkdownWhileLoop_begin_c1 26
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 26
+ │   │   │   │   │   │   ├─ LuauSparkdownWhileLoop_begin_c2 [26..31]
+ │   │   │   │   │   │   │   └─ LuauWhileKeyword [26..31]: "while"
+ │   │   │   │   │   │   └─ LuauSparkdownWhileLoop_begin_c3 [31..32]
+ │   │   │   │   │   │       └─ OptionalWhitespace [31..32]: " "
+ │   │   │   │   │   ├─ LuauSparkdownWhileLoop_content [32..40]
+ │   │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition [32..33]
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_begin 32
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_content [32..33]
+ │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath [32..33]
+ │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 32
+ │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [32..33]
+ │   │   │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [32..33]
+ │   │   │   │   │   │   │   │       │       └─ LuauVariable [32..33]
+ │   │   │   │   │   │   │   │       │           └─ LuauVariable_c1 [32..33]
+ │   │   │   │   │   │   │   │       │               └─ LuauVariableName [32..33]: "x"
+ │   │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 33
+ │   │   │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 33
+ │   │   │   │   │   │   │   └─ LuauSparkdownExplicitLoopCondition_end 33
+ │   │   │   │   │   │   └─ LuauSparkdownDoBlock [33..40]
+ │   │   │   │   │   │       ├─ LuauSparkdownDoBlock_begin [33..37]
+ │   │   │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c1 [33..34]
+ │   │   │   │   │   │       │   │   └─ OptionalWhitespace [33..34]: " "
+ │   │   │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c2 [34..36]
+ │   │   │   │   │   │       │   │   └─ LuauDoKeyword [34..36]: "do"
+ │   │   │   │   │   │       │   └─ LuauSparkdownDoBlock_begin_c3 [36..37]
+ │   │   │   │   │   │       │       └─ OptionalWhitespace [36..37]: " "
+ │   │   │   │   │   │       └─ LuauSparkdownDoBlock_end [37..40]
+ │   │   │   │   │   │           ├─ LuauSparkdownDoBlock_end_c1 37
+ │   │   │   │   │   │           │   └─ OptionalWhitespace 37
+ │   │   │   │   │   │           ├─ LuauSparkdownDoBlock_end_c2 [37..40]
+ │   │   │   │   │   │           │   └─ LuauEndKeyword [37..40]: "end"
+ │   │   │   │   │   │           └─ LuauSparkdownDoBlock_end_c3 40
+ │   │   │   │   │   └─ LuauSparkdownWhileLoop_end 40
+ │   │   │   │   ├─ ImplicitAction [40..50]
+ │   │   │   │   │   ├─ ImplicitAction_begin [40..41]
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [40..41]
+ │   │   │   │   │   │       └─ OptionalWhitespace [40..41]: " "
+ │   │   │   │   │   ├─ ImplicitAction_content [41..50]
+ │   │   │   │   │   │   └─ ActionLineEnd [41..50]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 41
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 41
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 41
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [41..50]
+ │   │   │   │   │   │       │   └─ TextChunk [41..50]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 41
+ │   │   │   │   │   │       │       ├─ TextChunk_content [41..50]
+ │   │   │   │   │   │       │       │   ├─ Word [41..46]: "scene"
+ │   │   │   │   │   │       │       │   ├─ Space [46..47]: " "
+ │   │   │   │   │   │       │       │   └─ Word [47..50]: "foo"
+ │   │   │   │   │   │       │       └─ TextChunk_end 50
+ │   │   │   │   │   │       └─ ActionLineEnd_end 50
+ │   │   │   │   │   └─ ImplicitAction_end 50
+ │   │   │   │   └─ Newline [50..51]: "\n"
+ │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [51..56]
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [51..53]
+ │   │   │       │   └─ OptionalWhitespace [51..53]: "  "
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [53..56]
+ │   │   │       │   └─ LuauEndKeyword [53..56]: "end"
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 56
+ │   │   └─ Newline [56..57]: "\n"
+ │   └─ SceneBlock_end [57..60]
+ │       └─ SceneBlock_end_c1 [57..60]
+ │           └─ LuauEndKeyword [57..60]: "end"
+ ├─ Newline [60..61]: "\n"
+ ├─ SceneBlock [61..98]
+ │   ├─ SceneBlock_begin 61
+ │   ├─ SceneBlock_content [61..95]
+ │   │   ├─ Scene [61..78]
+ │   │   │   ├─ Scene_begin [61..67]
+ │   │   │   │   ├─ Scene_begin_c1 61
+ │   │   │   │   │   └─ OptionalWhitespace 61
+ │   │   │   │   ├─ Scene_begin_c2 [61..66]
+ │   │   │   │   │   └─ SceneKeyword [61..66]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [66..67]
+ │   │   │   │       └─ RequiredWhitespace [66..67]: " "
+ │   │   │   ├─ Scene_content [67..78]
+ │   │   │   │   └─ SceneWithParametersDeclaration [67..78]
+ │   │   │   │       ├─ SceneWithParametersDeclaration_begin [67..76]
+ │   │   │   │       │   ├─ SceneWithParametersDeclaration_begin_c1 [67..76]
+ │   │   │   │       │   │   └─ SceneDeclarationName [67..76]: "RealScene"
+ │   │   │   │       │   └─ SceneWithParametersDeclaration_begin_c2 76
+ │   │   │   │       ├─ SceneWithParametersDeclaration_content [76..78]
+ │   │   │   │       │   └─ LuauFunctionParameters [76..78]
+ │   │   │   │       │       ├─ LuauFunctionParameters_begin [76..77]
+ │   │   │   │       │       │   └─ LuauFunctionParameters_begin_c1 [76..77]
+ │   │   │   │       │       │       └─ PunctuationParenOpen [76..77]: "("
+ │   │   │   │       │       └─ LuauFunctionParameters_end [77..78]
+ │   │   │   │       │           └─ LuauFunctionParameters_end_c1 [77..78]
+ │   │   │   │       │               └─ PunctuationParenClose [77..78]: ")"
+ │   │   │   │       └─ SceneWithParametersDeclaration_end 78
+ │   │   │   └─ Scene_end 78
+ │   │   ├─ Newline [78..79]: "\n"
+ │   │   ├─ ImplicitAction [79..94]
+ │   │   │   ├─ ImplicitAction_begin [79..81]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [79..81]
+ │   │   │   │       └─ OptionalWhitespace [79..81]: "  "
+ │   │   │   ├─ ImplicitAction_content [81..94]
+ │   │   │   │   └─ ActionLineEnd [81..94]
+ │   │   │   │       ├─ ActionLineEnd_begin 81
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 81
+ │   │   │   │       │       └─ OptionalWhitespace 81
+ │   │   │   │       ├─ ActionLineEnd_content [81..94]
+ │   │   │   │       │   └─ TextChunk [81..94]
+ │   │   │   │       │       ├─ TextChunk_begin 81
+ │   │   │   │       │       ├─ TextChunk_content [81..94]
+ │   │   │   │       │       │   ├─ Word [81..85]: "Real"
+ │   │   │   │       │       │   ├─ Space [85..86]: " "
+ │   │   │   │       │       │   ├─ Word [86..93]: "content"
+ │   │   │   │       │       │   └─ Punctuation [93..94]: "."
+ │   │   │   │       │       └─ TextChunk_end 94
+ │   │   │   │       └─ ActionLineEnd_end 94
+ │   │   │   └─ ImplicitAction_end 94
+ │   │   └─ Newline [94..95]: "\n"
+ │   └─ SceneBlock_end [95..98]
+ │       └─ SceneBlock_end_c1 [95..98]
+ │           └─ LuauEndKeyword [95..98]: "end"
+ └─ Newline [98..99]: "\n"

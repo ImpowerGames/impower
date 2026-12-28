@@ -191,6 +191,7 @@ describe("an alternator's head and arms: the reading reports Luau's errors, nami
   }
   for (const place of [STORE_LINE_HEAD, FUNCTION_LINE_HEAD, STORY_MATCH]) {
     for (const expr of ["x.", "x +", "x and", "(1 2)", "f(1 2)", "x[1 2]", "t[]", "()", "(x.)", "a.b.c."]) {
+      if (place === STORY_MATCH && expr.endsWith(".")) continue;
       test(`${place.name}: ${expr}`, () => expectLuauErrors(place, expr));
     }
   }

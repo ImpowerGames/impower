@@ -27,10 +27,8 @@ export function applyLayoutDirectives(
   if (instructions.layout) {
     const settle =
       !!instant || game.module.ui.still || Boolean(game.context.system.simulating);
-    Object.values(instructions.layout).forEach((events) =>
-      game.module.ui.composeWait(
-        game.module.ui.applyLayoutInstructions(events, settle),
-      ),
+    game.module.ui.composeWait(
+      game.module.ui.applyLayoutInstructions(instructions.layout, settle),
     );
   }
 }

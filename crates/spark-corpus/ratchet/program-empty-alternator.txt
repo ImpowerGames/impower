@@ -1,8 +1,5 @@
-reports-the-missing-arm-and-does-not-throw-out-of-continue-cycle-x
-reports-the-missing-arm-and-does-not-throw-out-of-continue-queue-done
-reports-the-missing-arm-and-does-not-throw-out-of-continue-shuf-05119f6e
-reports-the-missing-arm-and-does-not-throw-out-of-continue-shuf-5e65651e
-reports-the-missing-arm-and-does-not-throw-out-of-continue-shuf-7352853b
-reports-the-missing-arm-and-does-not-throw-out-of-continue-shuf-aad5cb4a
-reports-the-missing-arm-and-does-not-throw-out-of-continue-shuf-e7b9d756
-reports-the-missing-arm-and-does-not-throw-out-of-continue-shuffle-done
+reports-the-missing-arm-and-does-not-throw-out-of-continue-cycle
+reports-the-missing-arm-and-does-not-throw-out-of-continue-queue
+reports-the-missing-arm-and-does-not-throw-out-of-continue-shuffle
+reports-the-missing-arm-and-does-not-throw-out-of-continue-shuffle-cycle
+reports-the-missing-arm-and-does-not-throw-out-of-continue-shuffle-queue

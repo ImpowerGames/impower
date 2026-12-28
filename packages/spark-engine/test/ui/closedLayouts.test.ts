@@ -33,13 +33,13 @@ describe("ClosedLayouts", () => {
       lineText: { title: [] },
       image: { portrait: picture("mia") },
     });
-    closed.forget([[close("phone")]], false);
+    closed.forget([close("phone")], false);
     expect(did).toEqual([
       ["layout close", ["title"]],
       ["pictures", [], []],
     ]);
     did.length = 0;
-    closed.forget([[close("phone"), close("note")]], false);
+    closed.forget([close("phone"), close("note")], false);
     expect(did).toEqual([
       ["layout close", ["title", "caption"]],
       ["pictures", ["portrait"], []],
@@ -50,7 +50,7 @@ describe("ClosedLayouts", () => {
     const { closed, did } = closedLayoutsOf({
       styleImageNames: { portrait: { holds: { "*": [], "2": [] } }, title: { holds: { "*": [] } } } as never,
     });
-    closed.forget([[close("phone"), close("note")]], false);
+    closed.forget([close("phone"), close("note")], false);
     expect(did).toEqual([["pictures", ["portrait#2", "portrait", "title"], []]]);
   });
 
@@ -63,7 +63,7 @@ describe("ClosedLayouts", () => {
 }
 `,
     );
-    closed.forget([[open("card")]], false);
+    closed.forget([open("card")], false);
     const placeOf = (target: string) => catalog.contentPlaces(target, "all").get("layout:card")![0];
     expect(did).toEqual([
       ["layout open", [placeOf("title")]],
@@ -74,10 +74,10 @@ describe("ClosedLayouts", () => {
   test("a text that a script wrote ahead stays when its layout opens, and a line's text does not", () => {
     const { closed, did, showings, store } = closedLayoutsOf({ text: { title: words("Mia") }, writtenTexts: { title: true } });
     showings.record([close("phone")]);
-    closed.forget([[open("chat")]], false);
+    closed.forget([open("chat")], false);
     expect(did.splice(0)).toEqual([["pictures", [], []]]);
     delete store.state.writtenTexts;
-    closed.forget([[open("chat")]], false);
+    closed.forget([open("chat")], false);
     expect(did).toEqual([
       ["layout close", ["title"]],
       ["pictures", [], []],
@@ -86,10 +86,10 @@ describe("ClosedLayouts", () => {
 
   test("tells the open showings which layouts the beat reaches, also when it changes none", () => {
     const { closed, showings, did } = closedLayoutsOf();
-    closed.forget([[close("note")]], false);
+    closed.forget([close("note")], false);
     expect(showings.reached).toEqual([{ path: ["phone", "chat"] }]);
     did.length = 0;
-    closed.forget([[]], false);
+    closed.forget([], false);
     expect(showings.reached).toEqual([{ path: ["phone", "chat"] }, { path: ["note"] }]);
     expect(did).toEqual([]);
   });
@@ -106,7 +106,7 @@ describe("ClosedLayouts", () => {
       loose: { wrote: "d" },
     });
     store.state.styleImage = records();
-    closed.forget([[close("phone")]], false);
+    closed.forget([close("phone")], false);
     expect(store.state.styleImage).toEqual({
       [standing.id]: { wrote: "a" },
       other: { at: `${note}/0`, wrote: "c" },
@@ -114,7 +114,7 @@ describe("ClosedLayouts", () => {
     });
     now.simulating = true;
     store.state.styleImage = records();
-    closed.forget([[close("phone")]], false);
+    closed.forget([close("phone")], false);
     expect(Object.keys(store.state.styleImage)).toEqual(["other", "loose"]);
   });
 
@@ -122,7 +122,7 @@ describe("ClosedLayouts", () => {
     const { closed, now, did, showings } = closedLayoutsOf({ text: { title: words("Mia") } });
     now.declared = false;
     showings.reach([{ path: ["note"] }]);
-    closed.forget([[close("phone")]], false);
+    closed.forget([close("phone")], false);
     expect(did).toEqual([]);
     expect(showings.reached).toEqual([{ path: ["note"] }]);
   });

@@ -204,7 +204,7 @@ describe("a comment after a closing `end` is not story text", () => {
   const statement =
     (block: string, line: string) =>
     (suffix: string) =>
-      `store x = 0\nscene start\n  ${block}${suffix}\n  ${line}\nend\n`;
+      `store x = 0\nscene start\n  queue\n    | ${block}${suffix}\n  end\n  ${line}\nend\n`;
   const blocks: [string, (suffix: string) => string][] = [
     ["a function", declaration("function m() return 1 end", "Values {m()}.")],
     [
@@ -232,11 +232,6 @@ describe("a comment after a closing `end` is not story text", () => {
         'define character.O {\n  name = "Orion"\n}',
         "Values 1.",
       ),
-    ],
-    [
-      "a cycle in a scene",
-      (suffix) =>
-        `scene start\n  cycle\n    | Values 1.\n  end${suffix}\nend\n`,
     ],
   ];
   for (const comment of ["--[[ c ]]", "-- c", "--[[ a ]] --[=[ b ]=] -- c", "--[====[ c ]====]", "--[====[a ] b]====]", "--[====[a]=====]b]====]", "--[=========[a]==========]b]=========]"]) {

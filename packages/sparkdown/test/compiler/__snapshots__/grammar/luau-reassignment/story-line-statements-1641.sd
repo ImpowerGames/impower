@@ -13,10 +13,13 @@ scene start
   a = 1; if a == 1 then
     The hero waits; then leaves.
     b = 1; get()
-  end; b = 3
-  if a == 1 then b = 1; get() else b = 2; get() end
-  for i = 1, 2 do a = i; b = i end; get()
-  repeat a += 1; get() until a > 5; b = 4
+  end
+  b = 3
+  cycle
+  | if a == 1 then b = 1; get() else b = 2; get() end
+  | for i = 1, 2 do a = i; b = i end; get()
+  | repeat a += 1; get() until a > 5; b = 4
+  end
   local f = function() return 1 end; a = f()
   get()[1] = 1; get().y, b = 1, 2
   cycle

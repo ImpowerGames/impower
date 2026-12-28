@@ -104,7 +104,8 @@ sparkdown [0..338]
  │   │   │   │       │   │   └─ TextChunk_end 67
  │   │   │   │       │   ├─ Glue [67..69]
  │   │   │   │       │   │   ├─ Glue_c1 67
- │   │   │   │       │   │   └─ Glue_c2 [67..69]: ".."
+ │   │   │   │       │   │   └─ Glue_c2 [67..69]
+ │   │   │   │       │   │       └─ GlueMark [67..69]: ".."
  │   │   │   │       │   └─ SparkdownBlockComment [69..80]
  │   │   │   │       │       ├─ SparkdownBlockComment_begin [69..72]
  │   │   │   │       │       │   ├─ SparkdownBlockComment_begin_c1 [69..70]
