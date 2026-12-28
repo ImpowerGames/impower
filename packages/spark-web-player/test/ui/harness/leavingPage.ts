@@ -81,6 +81,47 @@ async function press(selectors: string[], ms: number): Promise<Moment[]> {
   return [before, ...(await watch(selectors, ms))];
 }
 
+async function pressInParts(selectors: string[], old: string, next: string, parts: number[]): Promise<{ moments: Moment[]; starts: number[] }> {
+  const moments = [moment(selectors, 0)];
+  const start = Number(document.timeline.currentTime);
+  const look = async () => {
+    const drawn = await step(16);
+    moments.push(moment(selectors, drawn - start));
+  };
+  const lookUntil = async (done: () => boolean, what: string) => {
+    for (let i = 0; !done(); i += 1) {
+      if (i === 300) {
+        throw new Error(what);
+      }
+      await look();
+    }
+  };
+  const leaves = () => elements(old).some((el) => el.closest("[data-leaving]"));
+  const stands = () => elements(next).some((el) => !el.closest("[data-leaving]") && el.getClientRects().length > 0);
+  const endOf = (animation: Animation) => Number(animation.effect?.getComputedTiming().endTime);
+  click();
+  await lookUntil(() => leaves() && stands(), `${old} and ${next} were never on the page together`);
+  const held = document.getAnimations().filter((animation) => animation.playState !== "finished" && Number.isFinite(endOf(animation)));
+  await Promise.all(held.map((animation) => animation.ready));
+  const starts = held.map((animation) => Number(animation.startTime));
+  held.forEach((animation) => animation.pause());
+  const longest = Math.max(...held.map(endOf));
+  for (const time of [...parts.map((part) => part * longest), longest]) {
+    for (const animation of held) {
+      if (time < endOf(animation)) {
+        animation.currentTime = time;
+      } else {
+        animation.finish();
+      }
+    }
+    await look();
+  }
+  await lookUntil(() => !leaves(), `${old} never left the page`);
+  await settled();
+  await look();
+  return { moments, starts };
+}
+
 async function settled(): Promise<void> {
   await rest(1);
   for (let i = 0; i < 600; i += 1) {
@@ -157,6 +198,7 @@ const under = (x: number, y: number): string => String((document.elementFromPoin
   settled,
   watch,
   press,
+  pressInParts,
   paint,
   freezeWhenOver,
   freezeBoth,
