@@ -12,7 +12,6 @@ import type { AnsweredStarts, BeatWait, Composition } from "./Composition";
 export interface WordWaitsPort {
   mayResize(elements: readonly Element[]): boolean;
   resizesOnArrival(elements: readonly Element[]): boolean;
-  turnsWords(): boolean;
   settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
   inside(element: Element, roots: WeakSet<Element>): boolean;
@@ -80,6 +79,10 @@ export class WordWaits {
     };
   }
 
+  entersLater(elements: readonly Element[], staged: WeakSet<Element> | undefined): boolean {
+    return staged !== undefined && elements.some((element) => staged.has(element) || this._port.inside(element, staged));
+  }
+
   textOf(write: IMessage): WaitingText | undefined {
     return this._texts.get(write)?.text;
   }
@@ -109,7 +112,7 @@ export class WordWaits {
       beat.entersAfterLeave ||= c.messages.some((message) => startsNow(writeOf(message)));
       return texts.length > 0 ? this.request(beat, texts, { line: beat.time + this._port.settledStoryLag() - beat.lag, entry: true }) : undefined;
     }
-    beat.turns = beat.motions.some(dropsPage) && this._port.turnsWords();
+    beat.turns &&= beat.motions.some(dropsPage);
     if (texts.some((text) => this.waitsForPage(text))) {
       return this.request(beat, texts);
     }
@@ -156,8 +159,7 @@ export class WordWaits {
   }
 
   protected enters(write: IMessage, { staged }: BeatWait): boolean {
-    const { elements } = this._texts.get(write)!;
-    return staged !== undefined && elements.some((element) => staged.has(element) || this._port.inside(element, staged));
+    return this.entersLater(this._texts.get(write)!.elements, staged);
   }
 
   protected waitsForPage(write: IMessage): boolean {

@@ -35,7 +35,7 @@ export interface StreamEntryParts {
   readonly tree: Pick<ElementTree, "attached" | "searchForAll">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren">;
   readonly timeline: Pick<PresenceTimeline, "presenceMark" | "present">;
-  readonly motions: Pick<BeatMotions, "afterLeave" | "own" | "stage">;
+  readonly motions: Pick<BeatMotions, "afterLeave" | "own">;
   readonly composer: Pick<BeatComposer, "afterSent" | "composingBeat">;
   readonly image: Pick<ImageChannel, "writeStyle">;
 }
@@ -86,14 +86,12 @@ export class StreamEntryViews {
 
   arrive(view: StreamEntryView, place: EntryPlace, animates: boolean, hidden: boolean): void {
     const { composer, motions, timeline } = this._parts;
-    const roots = collectNodes(view.group);
     const beat = composer.composingBeat();
     const waits = beat !== undefined && place === "follows";
     if (animates) {
       this.updateAll(view, (root) => ({ attributes: timeline.presenceMark(root, true) }));
     }
     if (waits) {
-      motions.stage(roots);
       this.updateAll(view, () => ({ style: { visibility: "hidden" } }));
     }
     const show = () => {

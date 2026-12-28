@@ -4,7 +4,7 @@ import type { LayoutPoint } from "../../../../spark-dom/src/classes/LayoutMotion
 import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { liftsOf, type Lift } from "../utils/liftsOf";
-import { isStream, streamEntries } from "../utils/streamEntries";
+import { isStream, shownEntries } from "../utils/streamEntries";
 import { holdsPlaced, paintPlace, paintStyles, paints, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
 
 const FREED: Readonly<Record<string, string>> = {
@@ -495,7 +495,7 @@ export class LeavingElements {
   }
 
   protected standing(parent: Element): Set<HTMLElement> {
-    return new Set([...this.drawn(parent), ...streamEntries(parent).filter((entry) => entry.getClientRects().length > 0)]);
+    return new Set([...this.drawn(parent), ...shownEntries(parent)]);
   }
 
   protected arranged(gone?: Element): PaintStyles {
@@ -503,7 +503,7 @@ export class LeavingElements {
     const leavers = [...this._leaving.keys()].filter((el) => el !== gone && el.parentElement);
     for (const parent of new Set(leavers.map((el) => el.parentElement!))) {
       const children = [...this.drawn(parent)].filter((el) => el !== gone);
-      const entries = streamEntries(parent).filter((entry) => entry.getClientRects().length > 0 && !this._leaving.has(entry));
+      const entries = shownEntries(parent).filter((entry) => !this._leaving.has(entry));
       const arrives = (el: HTMLElement, { stood }: Leaver) =>
         !stood.has(el) || entries.some((entry) => !stood.has(entry) && el.contains(entry));
       const painted = children.map((el): Painted => {

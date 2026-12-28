@@ -110,7 +110,6 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       inside: () => false,
       mayResize: () => now.mayResize,
       resizesOnArrival: () => false,
-      turnsWords: () => false,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
       swaps: () => NO_SWAPS,

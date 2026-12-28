@@ -39,6 +39,8 @@ export class BeatMotions {
 
   protected _collectingBeatPictures = false;
 
+  protected _leftTurning = new Set<BeatWait>();
+
   constructor(
     protected readonly _composer: BeatMotionComposer,
     protected readonly _tree: Pick<ElementTree, "attached">,
@@ -137,7 +139,8 @@ export class BeatMotions {
     return [...new Set(beat.motions.flatMap((m) => (!m.late || m.together ? (m.hides ?? []) : [])))];
   }
 
-  onTurn(beat: BeatWait, turn: PageTurn): void {
+  onTurn(beat: BeatWait, words: boolean, turn: PageTurn): void {
+    beat.turns ||= words;
     (beat.pages ??= []).push(turn);
   }
 
@@ -185,11 +188,14 @@ export class BeatMotions {
         this.runAfterLeave(beat);
       });
     }
+    this.endLeft();
   }
 
   finishTurn(): void {
     if (this._beat?.swapping && !this._beat.leavePlayed) {
       this.settleBeat();
+    } else {
+      this.endLeft();
     }
   }
 
@@ -281,6 +287,13 @@ export class BeatMotions {
     }
   }
 
+  protected endLeft(): void {
+    for (const beat of this._leftTurning) {
+      this.endLeave(beat);
+    }
+    this._leftTurning.clear();
+  }
+
   protected turnPages(beat: BeatWait, settled: boolean): void {
     for (const turn of beat.pages?.splice(0) ?? []) {
       turn(settled);
@@ -310,8 +323,13 @@ export class BeatMotions {
           motion.settle();
         }
       }
-      if (beat.pages?.length || beat.afterLeave?.length) {
+      const turning = Boolean(beat.swapping && !beat.leavePlayed);
+      if (turning) {
+        this._leftTurning.add(beat);
+      }
+      if (turning || beat.pages?.length || beat.afterLeave?.length) {
         void Promise.allSettled(beat.motions.filter(dropsPage).map((m) => m.started)).then(() => {
+          this._leftTurning.delete(beat);
           this.turnPages(beat, false);
           this.runAfterLeave(beat);
         });

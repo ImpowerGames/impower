@@ -26,6 +26,7 @@ function channelOf(places: Record<string, string[]>) {
   const now = {
     simulating: false,
     moving: false,
+    entersLater: false,
     lag: 0,
 
     leaving: new Set<string>(),
@@ -88,6 +89,7 @@ function channelOf(places: Record<string, string[]>) {
       replayTime: (presented: { time?: number; lag?: number }) => (presented.time ?? 0) + 1000,
     } as never,
     {
+      entersLater: () => now.entersLater,
       flush: () => log.push("flush"),
       knownEmpty: () => now.knownEmpty,
       noteContent: (_kind: string, els: Element[], empty: boolean) => log.push(`content ${els.map(({ id }) => id)} ${empty ? "empty" : "full"}`),
@@ -230,6 +232,16 @@ describe("words written to the screen", () => {
     await t.text.change("line write", "dialogue", sequence, false, 100);
     expect(t.requests.map(({ plays }) => plays)).toEqual([waits !== undefined]);
     expect(t.waits()).toEqual(waits ? [waits] : []);
+  });
+
+  test.each<[string, TextInstruction[], object[]]>([
+    ["typed text told to start with the line waits for its element", types({ start_after: "nothing" }), [{ waits: "resize", until: [] }]],
+    ["text that shows all at once waits for nothing", [says("Hi")], []],
+  ])("in an element that comes in later, %s", async (_, sequence, waits) => {
+    const t = channelOf({ dialogue: ["a"] });
+    t.now.entersLater = true;
+    await t.text.change("line write", "dialogue", sequence, false, 100);
+    expect(t.waits()).toEqual(waits);
   });
 
   test("a write that is reached part-way is held for the line's clock, and waits for no box of its own", async () => {

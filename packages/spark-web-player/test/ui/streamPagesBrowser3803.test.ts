@@ -15,6 +15,7 @@ interface Look {
   outer?: string;
   hall?: string;
   beside?: string;
+  template?: string;
   thread?: string;
   bubble?: string;
   extra?: string;
@@ -29,7 +30,7 @@ mia [in]: <speed=0>three >`;
 const NEXT = `mia [in]: <speed=0>four
 mia [in]: <speed=0>five >`;
 
-const story = ({ stream = "#replace=run", pause = "0.4s", outer = "", hall = "", beside = "", thread = "", bubble = "", extra = "", first = FIRST, next = NEXT }: Look) => `define character.mia {
+const story = ({ stream = "#replace=run", pause = "0.4s", outer = "", hall = "", beside = "", template = "", thread = "", bubble = "", extra = "", first = FIRST, next = NEXT }: Look) => `define character.mia {
   name = "MIA"
 }
 
@@ -41,6 +42,7 @@ layout main {
     stream.thread #advance=auto #pause=${pause} ${stream} {
       template.dialogue.bubble #variant=in { text }
       template.dialogue.bubble.reply #variant=out #add=after { text }
+      ${template}
     }
     draft.dialogue #variant=out #clear { text }
     ${beside}
@@ -294,6 +296,44 @@ describe("in Chromium, a stream's next page starts with the line that turns it (
     });
   }, 60_000);
 
+  test("a positioned stream scrolled to its end, on a line that adds nothing to it: the old page keeps its place on screen", async () => {
+    const look = {
+      stream: "#carry=1",
+      thread: `position = "relative"
+  ${SCROLLED}`,
+      bubble: SLOW_LEAVE,
+      first: FIRST.replace(" >", "") + "\nmia [in]: <speed=0>four >",
+      next: "[[clear main]] They look up. >",
+    };
+    await inPage(story(look), "four", async (page) => {
+      const { frames, told } = await press(page, [...OLD, "four"], 1200);
+      near(named(frames[0]!.old, "three")!.y, 14, told);
+      staysPut(frames, told);
+      const { turning, after } = parted(frames, told);
+      expect(turning[0]!.old.filter(({ leaving }) => leaving), told).toHaveLength(3);
+      near(named(after.at(-1)!.old, "four")!.y, 0, told);
+    });
+  }, 60_000);
+
+  test("a stream with room for its page in a parent that may scroll: the new entry's own motion does not scroll it", async () => {
+    const look = {
+      stream: "#replace=run #carry=1",
+      outer: ".scroller",
+      extra: 'define style.scroller {\n  max_height = "200px"\n  overflow_y = "auto"\n}',
+      thread: 'transition = "none"',
+      bubble: `transition = "opacity 0.4s linear, translate 0.4s linear"
+  (@initial) { opacity = 0, translate = "0 24px" }`,
+      next: "mia [in]: <speed=0>four >",
+    };
+    await inPage(story(look), "three", async (page) => {
+      const { frames, told } = await press(page, OLD, 1000);
+      const { turning, after } = parted(frames, told);
+      for (const { old } of [...turning, ...after]) {
+        near(named(old, "three")!.y, 0, told);
+      }
+    });
+  }, 60_000);
+
   test.each(["#replace=run #carry=1", "#replace=run #carry=1 #swap=wait"])("with %s, a stream that may scroll and has room for its page does not scroll, and cuts what leaves at its edges", async (stream) => {
     const rises = `transition = "opacity 0.4s linear, translate 0.4s linear, layout 0.4s linear"
   (@initial) { opacity = 0, translate = "0 24px" }
@@ -443,7 +483,54 @@ describe("in Chromium, a stream with `#swap=wait` keeps its next page back until
   }, 60_000);
 });
 
+describe("in Chromium, words that do not wait for their box start with their entry (#3803)", () => {
+  test("in a page that waits, typed text begins when the entry comes, not while the old page leaves", async () => {
+    const look = {
+      stream: "#replace=run #swap=wait",
+      bubble: SLOW_LEAVE,
+      extra: 'override typewriter.dialogue {\n  letter_pause = 0.08\n  start_after = "nothing"\n}',
+      next: "mia [in]: ABCDEFGHIJKLMNOPQRST >",
+    };
+    await inPage(story(look), "three", async (page) => {
+      await call(page, "press", [BUBBLE], 0);
+      const typed = () =>
+        page.evaluate(() => {
+          const entry = Array.from(document.querySelectorAll<HTMLElement>("#game-ui .thread .bubble")).find(
+            (el) => !el.closest("[data-leaving]") && el.textContent!.startsWith("ABC") && Number(getComputedStyle(el).opacity) > 0 && getComputedStyle(el).visibility === "visible",
+          );
+          const letters = Array.from(entry?.querySelectorAll("span") ?? []).filter((el) => el.textContent!.length === 1);
+          return entry && [letters.length, letters.filter((el) => Number(getComputedStyle(el).opacity) > 0.5 && getComputedStyle(el).visibility === "visible").length];
+        });
+      let first: number[] | undefined;
+      for (let i = 0; i < 200 && !first; i += 1) {
+        await call(page, "watch", [BUBBLE], 16);
+        first = await typed();
+      }
+      expect(first![0]).toBe(20);
+      expect(first![1]).toBeLessThan(5);
+      await call(page, "watch", [BUBBLE], 2200);
+      expect(await typed()).toEqual([20, 20]);
+    });
+  }, 60_000);
+});
+
 describe("in Chromium, a click, a save, a step back and the preview around a turn (#3803)", () => {
+  test("a click finishes the turn of a line that went on by itself", async () => {
+    const look = {
+      stream: "#swap=wait",
+      bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
+      first: "mia [in]: <speed=0>one >",
+      next: "[[clear main]] <speed=0>They look up. >>\nmia [in]: <speed=0>three >",
+    };
+    await inPage(story(look), "one", async (page) => {
+      const leaving = (await call<Moment[]>(page, "press", [BUBBLE], 150)).at(-1)!;
+      expect(leaving.seen[BUBBLE]!.some(({ text, leaving }) => text === "one" && leaving)).toBe(true);
+      const clicked = (await call<Moment[]>(page, "press", [BUBBLE], 150)).at(-1)!;
+      expect(clicked.seen[BUBBLE]!.map(({ text, leaving }) => [text, leaving])).toEqual([["three", false]]);
+      expect(clicked.seen[BUBBLE]![0]!.shown).toBeGreaterThan(0);
+    });
+  }, 60_000);
+
   const settledPage = (frame: Moment) => frame.seen[BUBBLE]!.map(({ text, y, shown, leaving }) => [text, Math.round(y), shown, leaving]);
 
   test.each([
@@ -517,6 +604,21 @@ describe("in Chromium, an entry is drawn over what leaves beside its stream (#38
   (@hide) { opacity = 0 }
 }`;
 
+  const isOver = async (page: Page, spot: { x: number; y: number } | undefined) => {
+    expect(spot, "what leaves and the new entry are on the page together").toBeDefined();
+    for (const part of [0, 0.05, 0.3, 0.6, 0.95]) {
+      await page.evaluate((at) => {
+        for (const animation of document.getAnimations()) {
+          const end = Number(animation.effect!.getComputedTiming().endTime);
+          if (Number.isFinite(end)) {
+            animation.currentTime = at * end;
+          }
+        }
+      }, part);
+      expect(await pixelAt(page, spot!.x + 80, spot!.y), `at ${part} of the way out`).toEqual([0, 0, 200]);
+    }
+  };
+
   test.each([
     ["adds an entry", "", FIRST],
     ["turns the page", "#replace=run", FIRST],
@@ -533,18 +635,23 @@ describe("in Chromium, an entry is drawn over what leaves beside its stream (#38
     await inPage(source, first ? "three" : undefined, async (page) => {
       await call(page, "press", [BUBBLE], 0);
       const spot = await call<{ x: number; y: number } | undefined>(page, "freezeBoth", ".lamp", `${BUBBLE}:last-of-type`);
-      expect(spot, "the lamp and the new entry are on the page together").toBeDefined();
-      for (const part of [0, 0.05, 0.3, 0.6, 0.95]) {
-        await page.evaluate((at) => {
-          for (const animation of document.getAnimations()) {
-            const end = Number(animation.effect!.getComputedTiming().endTime);
-            if (Number.isFinite(end)) {
-              animation.currentTime = at * end;
-            }
-          }
-        }, part);
-        expect(await pixelAt(page, spot!.x + 80, spot!.y), `at ${part} of the lamp's way out`).toEqual([0, 0, 200]);
-      }
+      await isOver(page, spot);
+    });
+  }, 60_000);
+
+  test("on a later line of a run, whose room was already held, that empties a banner after the stream", async () => {
+    const source = story({
+      stream: "",
+      template: "template.dialogue.bubble #variant=other { text }",
+      beside: "banner.dialogue.lamp #variant=in #clear { text }",
+      extra: lamp,
+      bubble: 'transition = "layout 0.4s linear"\n  (@initial) { opacity = 1 }',
+      first: "mia [in]: <speed=0>one >",
+      next: "mia [in]: <speed=0>two\nmia [other]: <speed=0>three >",
+    });
+    await inPage(source, "one", async (page) => {
+      await call(page, "press", [BUBBLE], 0);
+      await isOver(page, await call<{ x: number; y: number } | undefined>(page, "freezeBoth", ".banner", `${BUBBLE}:nth-of-type(3)`));
     });
   }, 60_000);
 });

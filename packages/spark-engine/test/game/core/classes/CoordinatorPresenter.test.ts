@@ -81,6 +81,7 @@ const createGame = (previewing?: boolean) => {
     wordsTime: (time: number) => time,
     closeBeat: () => {},
     settleBeatPictures: () => {},
+    finishTurn: () => {},
     line: () => {},
     noteImageRecordsBeforeWrite: () => {},
     takeImageRecordsBeforeWrite: () => undefined,

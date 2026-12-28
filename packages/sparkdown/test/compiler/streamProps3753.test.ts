@@ -213,9 +213,16 @@ describe("the guide's streams and the attributes the engine sets", () => {
     reports(source).filter((line) => !line.includes("| Cannot find character named"));
 
   test("the guide's replacing example compiles, with only its undeclared speakers reported (I-2745)", () => {
-    const code = guideExample((text) => text.includes("#carry=1"));
+    const code = guideExample((text) => text.includes("#carry=1") && !text.includes("#swap=wait"));
     expect(besidesSpeakers(code)).toEqual([]);
     expect(streamPropsOf(compile(code), "phone")).toEqual({ advance: "auto", pause: "0.6s", replace: "run", carry: 1 });
+  });
+
+  test("the guide's example of a page that waits compiles with nothing reported (I-3803)", () => {
+    const code = guideExample((text) => text.includes("#carry=1") && text.includes("#swap=wait"));
+    const source = `${code}\nscene start\n  [[open phone]]\nend\n`;
+    expect(reports(source)).toEqual([]);
+    expect(streamPropsOf(compile(source), "phone")).toEqual({ advance: "auto", pause: "0.6s", replace: "run", carry: 1, swap: "wait" });
   });
 
   test("the guide's stacking example compiles, with only its undeclared speakers reported (I-3167)", () => {
@@ -236,7 +243,7 @@ describe("the guide's streams and the attributes the engine sets", () => {
       layout("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
     const unrecognized = (name: string) =>
       reports(withProp(name)).filter((line) => line.includes(`| Unrecognized prop \`#${name}\``));
-    for (const name of ["data_stream_stack", "data_stream_reserved"]) {
+    for (const name of ["data_stream", "data_stream_stack", "data_stream_reserved"]) {
       expect(unrecognized(name), name).toHaveLength(1);
     }
     for (const name of ["data_stack", "data_reserved"]) {

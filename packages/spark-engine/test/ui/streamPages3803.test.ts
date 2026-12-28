@@ -251,6 +251,27 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     await nothingLeft(h, []);
   });
 
+  test("a click finishes a turn whose line went on by itself while the old page still leaves", async () => {
+    const h = await playUntil(
+      phone(
+        { stream: "#swap=wait", beside: "action #clear { text }" },
+        "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>\nMIA [receive]: three >",
+      ),
+      "one",
+    );
+    await clickOn(h);
+    for (let i = 0; i < 20 && shown(h) !== "three"; i += 1) {
+      await tick(h, 50, 20);
+    }
+    expect(shown(h)).toBe("three");
+    expect(playing(h.messages, "hide")).toHaveLength(1);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    h.reset();
+    await clickOn(h);
+    expect(wire(h.messages).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    await nothingLeft(h, ["three"]);
+  });
+
   test("a live value is read when the page turns, and a wrong one is reported once and reads as `together`", async () => {
     const lines = `
       MIA [receive]: one >
@@ -326,15 +347,20 @@ describe("a reply with `#add=after` is in its place before the next line's entry
     await nothingLeft(h, ["reply", "three"]);
   });
 
-  test("a bend elsewhere on the page does not hold the next entry back", async () => {
-    const h = await playUntil(phone({ stream: "" }, REPLY), "reply");
+  test("a portrait and a style picture that still change elsewhere on the page do not hold the next entry back", async () => {
+    const extra = `define style.card {
+  image = "MIA"
+  (@speaker(SAM)) { image = "SAM" }
+}`;
+    const h = await playUntil(phone({ stream: "", beside: "card { image }", extra }, REPLY), "reply");
     await clickOn(h);
+    expect(wire(beatBatches(h)).filter((m) => m?.method === "ui/style-bends")).toHaveLength(1);
     h.reset();
     h.releaseLayout();
     await answer(h, "show", "outgoing");
     expect(h.heldPresence().some((request) => /portrait|actor/.test(request.params.effects[0].element))).toBe(true);
     expect(playing(h.messages, "show")).toEqual(entryIds(h, "three"));
-    await flushMicrotasks(20);
+    await clickOn(h);
     await nothingLeft(h, ["one", "reply", "three"]);
   });
 });
@@ -401,14 +427,14 @@ describe("a line's words and its sounds start together (#3803)", () => {
     await nothingLeft(h, ["two", "three"]);
   });
 
-  test("on a line beside a page that waits and holds only the room of a later line", async () => {
+  test.each([
+    ["holds only the room of a later line", "#replace=run #swap=wait", "MIA [aside]: two\nMIA [receive]: three >", ["three"]],
+    ["stays empty", "#swap=wait", "[[clear phone]] MIA [aside]: two >", []],
+  ])("on a line beside a page that waits and %s, before that page is there", async (_name, stream, next, entries) => {
     const beside = `stream.log #advance=auto #pause=0.2s {
       template.dialogue.note #variant=aside { text }
     }`;
-    const h = await playUntil(
-      phone({ stream: "#replace=run #swap=wait", beside }, "MIA [receive]: one >\nMIA [aside]: two\nMIA [receive]: three >"),
-      "one",
-    );
+    const h = await playUntil(phone({ stream, beside }, `MIA [receive]: one >\n${next}`), "one");
     const { clock, sounds } = timed(h);
     await clickOn(h);
     expect(shown(h)).toBe("two");
@@ -416,10 +442,53 @@ describe("a line's words and its sounds start together (#3803)", () => {
     const line = clock.now + BEAT_LEAD_MS;
     clock.now += 90;
     h.releaseWords();
+    await flushMicrotasks(60);
+    expect(sounds).toEqual([line]);
     await answer(h, "hide");
     await answer(h, "show");
     expect(sounds).toEqual([line]);
-    await nothingLeft(h, ["three"]);
+    await nothingLeft(h, entries);
+  });
+
+  const NOW = `define typewriter.receive {
+  letter_pause = 0.05
+  start_after = "nothing"
+}`;
+
+  test("with `start_after = \"nothing\"` in a page that waits, once that page is there", async () => {
+    const h = await playUntil(phone({ stream: "#replace=run #swap=wait", extra: NOW }, "MIA [receive]: one >\nMIA [receive]: typed later >"), "one");
+    const { clock, sounds } = timed(h);
+    await clickOn(h);
+    const [, page] = beatBatches(h);
+    expect(writesOf([page], "typed later").map((m) => m.params.held)).toEqual([true]);
+    expect(askedIn([page])).toEqual(writesOf([page], "typed later")[0].params.elements);
+    clock.now += 500;
+    await answer(h, "hide");
+    expect(sounds).toEqual([]);
+    h.releaseWords({ resize: 500 });
+    await flushMicrotasks(60);
+    expect(sounds).toHaveLength(1);
+    expect(sounds[0]).toBeGreaterThan(500);
+    await nothingLeft(h, ["typed later"]);
+  });
+
+  test("with `start_after = \"nothing\"` after a reply that joins, once the reply is in place", async () => {
+    const h = await playUntil(phone({ stream: "", extra: NOW }, "MIA [receive]: one\nSAM [send]: reply >\nMIA [receive]: typed later >"), "reply");
+    const { clock, sounds } = timed(h);
+    await clickOn(h);
+    const [next] = entryIds(h, "typed later");
+    const writes = () => writesOf(h.messages, "typed later").filter((m) => m.params.elements.some((id: string) => id.startsWith(next!)));
+    expect(writes().map((m) => m.params.held)).toEqual([true]);
+    const asked = () => askedIn(h.messages).some((id) => id.startsWith(next!));
+    expect(asked()).toBe(false);
+    clock.now += 400;
+    h.releaseLayout();
+    await answer(h, "show", "outgoing");
+    expect(asked()).toBe(true);
+    h.releaseWords();
+    await flushMicrotasks(60);
+    expect(sounds).toEqual([clock.now + BEAT_LEAD_MS]);
+    await nothingLeft(h, ["one", "reply", "typed later"]);
   });
 });
 

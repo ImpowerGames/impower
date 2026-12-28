@@ -242,7 +242,7 @@ describe("the motions of a line", () => {
     ];
     t.motions.own(beat, leave.owned);
     t.motions.own(beat, other.owned);
-    t.motions.onTurn(beat, (settled) => {
+    t.motions.onTurn(beat, false, (settled) => {
       t.log.push(`turn ${settled}`);
       t.motions.own(beat, page.owned);
     });
@@ -265,7 +265,7 @@ describe("the motions of a line", () => {
     const t = motionsOf();
     const { beat } = t.beatOf();
     t.motions.own(beat, t.motion("leave", "leave", { drops: true }).owned);
-    t.motions.onTurn(beat, (settled) => t.log.push(`turn ${settled}`));
+    t.motions.onTurn(beat, false, (settled) => t.log.push(`turn ${settled}`));
     t.motions.settleBeat();
     expect(t.said()).toEqual(["start leave", "settle leave", "turn true"]);
     await t.play(beat);

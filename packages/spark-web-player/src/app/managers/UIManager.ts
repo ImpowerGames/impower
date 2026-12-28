@@ -34,6 +34,7 @@ import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
 import { scrollEnd } from "../utils/scrollEnd";
+import { streamEntries } from "../utils/streamEntries";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 import { BatchPage, findTargets } from "./BatchPage";
 import {
@@ -1542,13 +1543,13 @@ export default class UIManager extends Manager {
         if (holdsBottom() || turning) {
           hold(observer?.takeRecords() ?? []);
         }
-        if (turning && !follow.pinned && el.scrollTop > endOf()) {
+        if (turning && el.scrollTop > endOf()) {
           jump(endOf());
         }
       },
     };
     (el as any).__sdFollow = follow;
-    const endOf = () => this._leaving.without(el, () => scrollEnd(el, entries(), (child) => this._leaving.has(child)), () => observer?.takeRecords());
+    const endOf = () => this._leaving.without(el, () => scrollEnd(el, inner(), (child) => this._leaving.has(child)), () => observer?.takeRecords());
     const atEnd = () => endOf() - el.scrollTop <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
     const now = () => view?.performance.now() ?? Date.now();
@@ -1567,6 +1568,7 @@ export default class UIManager extends Manager {
       el.matches(BOTTOM_STREAM)
         ? placed(el)
         : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
+    const inner = () => streamEntries(el).filter((entry) => !this.staged(entry) && !this._leaving.has(entry));
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
     const jump = (top: number, behavior: ScrollBehavior = "instant") => {
       if (typeof el.scrollTo === "function") {

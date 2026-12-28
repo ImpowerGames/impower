@@ -169,7 +169,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
     own: (_beat: unknown, motion: OwnedMotion) => void owned.push(motion),
     stage: () => {},
     afterLeave: (work: () => void) => work(),
-    onTurn: (_beat: unknown, turn: PageTurn) => void turns.push(turn),
+    onTurn: (_beat: unknown, _words: boolean, turn: PageTurn) => void turns.push(turn),
     moveLayout: () => {
       log.push(["move layout"]);
       return Promise.resolve();
@@ -370,7 +370,7 @@ describe("what a stream draws", () => {
     expect(shown).toContainEqual(["set", two!.id, { visibility: null }]);
     expect(shown).toContainEqual(["set", two!.id, { "data-typing": "" }]);
     expect(shown.filter(([kind]) => kind === "avatar")).toEqual([]);
-    expect(shown.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "9,,false", 0]]);
+    expect(shown.filter(([kind]) => kind === "text")).toEqual([["text", expect.any(String), "two", "timed", "9,0,false", 0]]);
   });
 
   test("the beat's stack marks the stream and the entries it holds for lines ahead", () => {

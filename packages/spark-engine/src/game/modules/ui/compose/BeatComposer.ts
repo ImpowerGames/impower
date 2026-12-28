@@ -87,7 +87,6 @@ export class BeatComposer {
     this._words = new WordWaits({
       mayResize: _port.mayResize,
       resizesOnArrival: _port.resizesOnArrival,
-      turnsWords: _port.turnsWords,
       settledStoryLag: _port.settledStoryLag,
       removedIds: _port.removedIds,
       inside: _port.inside,
@@ -278,6 +277,10 @@ export class BeatComposer {
 
   noteWaiting(write: IMessage, elements: readonly Element[], text: Omit<WaitingText, "elements">): void {
     this._words.note(write, elements, text);
+  }
+
+  entersLater(elements: readonly Element[]): boolean {
+    return this.turning || this._words.entersLater(elements, this.composingBeat()?.staged);
   }
 
   waitingText(write: IMessage): WaitingText | undefined {

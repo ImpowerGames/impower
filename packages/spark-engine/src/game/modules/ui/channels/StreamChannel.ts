@@ -34,7 +34,7 @@ export interface StreamParts {
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "insideStream">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "removeGroup">;
   readonly timeline: Pick<PresenceTimeline, "contentsOf" | "finishLeaves" | "moving" | "styled">;
-  readonly motions: Pick<BeatMotions, "moveLayout" | "onTurn" | "resumeTime">;
+  readonly motions: Pick<BeatMotions, "moveLayout" | "onTurn" | "resumeTime" | "stage">;
   readonly composer: Pick<BeatComposer, "composeDisplay" | "composingBeat">;
   readonly swaps: Pick<SwapGroups, "pagesWait">;
   readonly clears: Pick<LiveClears, "end" | "targets">;
@@ -355,13 +355,13 @@ export class StreamChannel {
   }
 
   protected renderOnTurn(pass: StreamPass, beat: BeatWait): void {
-    const { mount, presented, instant, rewriteFrom, arriving, fresh, entries, started } = pass;
+    const { mount, presented, instant, rewriteFrom, arriving, fresh, entries, started, current } = pass;
     const { views, timeline } = this._parts;
     const origins =
       arriving && !instant && timeline.moving()
         ? views.holdOrigins(mount, entries.slice(0, started))
         : new Set<Element>();
-    this.enterOnTurn(beat, mount, (settled) => {
+    this.enterOnTurn(beat, mount, !instant && started > current, (settled) => {
       const shownNow = settled ? { instant: true } : (this._presented ?? presented);
       const growing = mount.growing?.reused ? mount.growing.index : undefined;
       mount.growing = undefined;
@@ -392,6 +392,13 @@ export class StreamChannel {
     }
   }
 
+  protected stageFollowing({ mount, joining }: StreamPass, index: number, view = mount.entries[index]!): void {
+    const { composer, motions } = this._parts;
+    if (joining && composer.composingBeat()) {
+      motions.stage(collectNodes(view.group));
+    }
+  }
+
   protected showReserved(pass: StreamPass, kept: number): void {
     const { views } = this._parts;
     const { mount, started } = pass;
@@ -411,6 +418,7 @@ export class StreamChannel {
   protected showKept(pass: StreamPass, index: number, view: StreamEntryView): void {
     const { mount, presented, instant, rewriteFrom, current } = pass;
     const starts = !instant && index >= current;
+    this.stageFollowing(pass, index, view);
     if (starts) {
       this.write(mount, index, pass.entries[index]!, { complete: false, time: presented?.time, clock: presented?.clock, lag: presented?.lag });
     } else if (!instant || index < (rewriteFrom ?? current)) {
@@ -449,6 +457,7 @@ export class StreamChannel {
       this.write(mount, index, entry, { complete: false, held: true });
       return;
     }
+    this.stageFollowing(pass, index);
     const atOnce = this.revealAdded(pass, index, entry);
     if (index >= shown) {
       this.enter(pass, index, view, !atOnce);
@@ -584,10 +593,10 @@ export class StreamChannel {
     this._parts.views.applySaved(mount, view, index);
   }
 
-  protected enterOnTurn(beat: BeatWait, mount: MountedStream, resume: (settled: boolean) => void): void {
+  protected enterOnTurn(beat: BeatWait, mount: MountedStream, words: boolean, resume: (settled: boolean) => void): void {
     const { recorder, views, tree, motions } = this._parts;
     mount.awaitingLeave = true;
-    motions.onTurn(beat, (settled) => {
+    motions.onTurn(beat, words, (settled) => {
       mount.awaitingLeave = false;
       if (!tree.attached(mount.element)) {
         return;
