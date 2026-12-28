@@ -294,7 +294,7 @@ export function fastTierDiagnostics(
   const isReported = (d: SparkDiagnostic) => stands(d) && !yielded.has(d) && !superseded.has(d) && !escapeOwned.has(d);
   const once = new Set(oncePerPlace([...ofRules, ...lowering, ...syntaxErrors, ...lints].filter(isReported)));
   const reported = [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d));
-  return { diagnostics: oneReportPerKeywordLine(reported, document), luauSyntax, relations };
+  return { diagnostics: oneReportPerKeywordLine(reported, document, sources.tree), luauSyntax, relations };
 }
 
 function settleLuauSyntax(

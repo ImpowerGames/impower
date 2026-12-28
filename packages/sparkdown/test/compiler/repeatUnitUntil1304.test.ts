@@ -26,7 +26,7 @@ const unitErrors = (units: ReturnType<typeof read>["units"]) =>
 
 describe("repeat conditions of the start scene remain in checking units (#1304)", () => {
   test.each([
-    "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
+    "store n = 0\nscene start\n  & repeat n = n + 1 until n > 3\n  Count {n}.\nend",
     "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
   ])("reads the complete repeat without a missing-until error: %s", (text) => {
     const { units, repeats } = read(text);

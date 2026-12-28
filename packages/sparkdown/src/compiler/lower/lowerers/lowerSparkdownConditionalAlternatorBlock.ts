@@ -87,8 +87,8 @@ function collectAlternatorDiagnostics(
 ): InkDiagnostic[] {
   const { name, valued, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
-  const holdsArms = arms.length > 0 || condNodes.length === 0 || readLuauExpression(condNodes, documentText(ctx), ctx.luauCache).errors.length === 0;
-  if (node.name === "LuauSparkdownConditionalAlternatorBlock" && holdsArms) {
+  const isHead = condNodes.length === 0 || readLuauExpression(condNodes, documentText(ctx), ctx.luauCache).errors.length === 0;
+  if (node.name === "LuauSparkdownConditionalAlternatorBlock" && isHead) {
     for (
       let child = content?.firstChild ?? null;
       child && child.name !== "LuauAlternatorSeparator";

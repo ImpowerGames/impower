@@ -272,13 +272,13 @@ describe("a story `if` header ends at its line", () => {
     expect(errorsOf(source)).toEqual([`${line}:${lineText.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`]);
   });
 
-  test.each([
+  test.each<[string, string, string, string[]?]>([
     ["a trailing operator", "store a = 1\nscene start\n  if a == 1 and\n    a == 1\n  then\n    Text.\n  end\nend\n", "  if a == 1 and"],
-    ["an if expression's `then`", "store c = true\nscene start\n  if if c then\n    false\n  else true then\n    Text.\n  end\nend\n", "  if if c then"],
+    ["an if expression's `then`", "store c = true\nscene start\n  if if c then\n    false\n  else true then\n    Text.\n  end\nend\n", "  if if c then", ["4:2-4:16 `else` opens the last part of a block here, and nothing can follow it on its line. To show this line as text, write `\\else true then`."]],
     ["an `elseif` comparison", "store a = 1\nscene start\n  if a == 2 then\n    Two.\n  elseif a ==\n    1 then\n    One.\n  end\nend\n", "  elseif a =="],
-  ])("a condition that ends its line with %s is missing its expression there", (_name, source, header) => {
+  ])("a condition that ends its line with %s is missing its expression there", (_name, source, header, others = []) => {
     const line = source.split("\n").indexOf(header);
-    expect(errorsOf(source)[0]).toBe(`${line}:${header.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`);
+    expect(errorsOf(source)).toEqual([`${line}:${header.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`, ...others]);
   });
 
   test("a message naming `<eof>` is plain text, so the tooltip shows the token", () => {

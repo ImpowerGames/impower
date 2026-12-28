@@ -252,7 +252,7 @@ export class ProgramValidationStage {
 
     flushDeferredDiagnostics(program, plan.deferredDiagnostics);
     for (const [uri, diagnostics] of Object.entries(program.diagnostics ?? {})) {
-      program.diagnostics![uri] = oneReportPerKeywordLine(diagnostics, this._host.documents.get(uri));
+      program.diagnostics![uri] = oneReportPerKeywordLine(diagnostics, this._host.documents.get(uri), this._host.documents.tree(uri));
     }
   }
 

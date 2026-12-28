@@ -60,7 +60,7 @@ function place({ keyword, part }: KeywordLine): string {
 
 function remedy({ keyword, is, rest }: KeywordLine): string {
   if (is === "comment") {
-    const note = rest.text.startsWith("/*") ? rest.text.slice(2).replace(/\*\/.*$/, "") : rest.text.replace(/^-+/, "");
+    const note = rest.text.startsWith("/*") ? rest.text.slice(2).replace(/\*\/.*$/, "") : rest.text.replace(/^--\[(=*)\[(.*)\]\1\].*$/, "$2").replace(/^-+/, "");
     return `Write it as ${quote(`// ${note.trim()}`)}.`;
   }
   if (is === "elseif") return "Write `elseif`, as one word, to test another condition.";
