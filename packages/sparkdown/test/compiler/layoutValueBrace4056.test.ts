@@ -129,6 +129,19 @@ describe("a `{` right after a value with parentheses opens the element's block (
     expect(entries("button @click=go(1){ id = 3 }")[0].events[0].handler.binding.source).toBe("go(1)");
   });
 
+  test("a brace after an operator opens the block, with and without parentheses before the operator", () => {
+    const [plain] = entries("text #x=1+{a=1}");
+    const [call] = entries("text #x=f(1)+{a=1}");
+    expect(plain.props).toEqual({ x: { kind: "literal", value: "1+" } });
+    expect(call.props).toEqual({ x: { kind: "literal", value: "f(1)+" } });
+    expect({ ...call, props: {} }).toEqual({ ...plain, props: {} });
+    expect(compile("text #x=f(1)+{a=1}").messages).toEqual(compile("text #x=1+{a=1}").messages);
+    for (const value of ["1+", "f(1)+"]) {
+      const { layout } = compile(`text #x=${value}{ stroke }`);
+      expect(layout.children[0].children[0].children.map((element: any) => element.tag)).toEqual(["stroke"]);
+    }
+  });
+
   test("the block opens on a line that continues the element, in a nested block and in a slot's list", () => {
     for (const [glued, spaced] of [
       ["row\n      @click=go(1){ text }", "row\n      @click=go(1) { text }"],
