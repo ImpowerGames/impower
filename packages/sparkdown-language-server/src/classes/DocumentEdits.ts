@@ -1,8 +1,8 @@
-import type { LineEdit } from "../utils/lineEdits";
+import type { ReplacedText } from "../utils/replacedText";
 
 export interface DocumentEdit {
   version: number;
-  lines: LineEdit[];
+  replaced: ReplacedText[];
 }
 
 export const KEPT_EDITS = 512;
@@ -12,8 +12,8 @@ export class DocumentEdits {
 
   constructor(public floor: number) {}
 
-  add(version: number, lines: LineEdit[]): void {
-    this.edits.push({ version, lines });
+  add(version: number, replaced: ReplacedText[]): void {
+    this.edits.push({ version, replaced });
     if (this.edits.length > KEPT_EDITS) this.floor = this.edits.shift()!.version;
   }
 

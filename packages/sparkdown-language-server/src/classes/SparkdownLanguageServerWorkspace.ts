@@ -61,7 +61,7 @@ import { CompilerRestartedError, SparkdownWorkspace } from "@impower/sparkdown/s
 import { getCodeActions, getDiagnosticActions, type ActionableDiagnostic } from "../utils/providers/getCodeActions";
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
-import { type LineEdit, lineEditsOf } from "../utils/lineEdits";
+import { type ReplacedText, replacedTextOf } from "../utils/replacedText";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
 import { nextTask } from "@impower/sparkdown/src/workspace/utils/timing/nextTask";
 import { type DocumentEdit, DocumentEdits, KEPT_EDITS } from "./DocumentEdits";
@@ -654,7 +654,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }) {
     const readers = this.luauDocumentsReading(params.textDocument.uri);
     const before = readers.length > 0 ? this.parsedStory(params.textDocument.uri) : undefined;
-    const lines = lineEditsOf(params.contentChanges, () => this._documents.get(params.textDocument.uri)?.getText() ?? "");
+    const replaced = replacedTextOf(params.contentChanges, this._documents.get(params.textDocument.uri));
     const applied = this._documents.update(params);
     const after = before && applied ? this.parsedStory(params.textDocument.uri) : undefined;
     this.rereadLuauDocuments(
@@ -668,9 +668,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     this.scheduleLuauDocument(params.textDocument.uri);
     if (applied) {
-      this.typeWarnings.edited(params.textDocument.uri, params.textDocument.version, lines);
-      this._keptRun?.edited(params.textDocument.uri, lines);
-      this.editFastTier(params.textDocument.uri, params.textDocument.version, lines);
+      this.typeWarnings.edited(params.textDocument.uri, params.textDocument.version, replaced);
+      this._keptRun?.edited(params.textDocument.uri, replaced);
+      this.editFastTier(params.textDocument.uri, params.textDocument.version, replaced);
     } else if (this.fastTierSkips.has(params.textDocument.uri) && !this.newerChangeWaiting(params.textDocument.uri)) {
       this.scheduleFastTierPublish(params.textDocument.uri);
     }
@@ -1516,16 +1516,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this.fastTierSkips.delete(uri);
   }
 
-  protected editFastTier(uri: string, version: number, lines: LineEdit[]) {
+  protected editFastTier(uri: string, version: number, replaced: ReplacedText[]) {
     if (!this.tracksFastTier(uri)) {
       return;
     }
-    this.fastTierEdits.get(uri)!.add(version, lines);
+    this.fastTierEdits.get(uri)!.add(version, replaced);
     const baseline = this.projectBaselines.get(uri);
     if (baseline) {
-      baseline.compiled = moveDiagnostics(baseline.compiled, uri, lines);
+      baseline.compiled = moveDiagnostics(baseline.compiled, uri, replaced);
       baseline.version = version;
-      baseline.trail?.push({ version, lines });
+      baseline.trail?.push({ version, replaced });
       if ((baseline.trail?.length ?? 0) > KEPT_EDITS) {
         baseline.trail = undefined;
       }
@@ -1572,11 +1572,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       ...this.morphDiagnosticsFor(program, uri),
     ];
     for (const edit of trail) {
-      compiled = moveDiagnostics(compiled, uri, edit.lines);
+      compiled = moveDiagnostics(compiled, uri, edit.replaced);
     }
     const report = this.matchingReport();
     if (report) {
-      this._keptRun?.replace(uri, trail.reduce((moved, edit) => moveDiagnostics(moved, uri, edit.lines), this.reportedIn(report, uri)));
+      this._keptRun?.replace(uri, trail.reduce((moved, edit) => moveDiagnostics(moved, uri, edit.replaced), this.reportedIn(report, uri)));
     }
     this.projectBaselines.set(uri, {
       program,
