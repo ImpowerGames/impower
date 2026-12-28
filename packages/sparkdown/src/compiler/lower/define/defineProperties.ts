@@ -61,6 +61,7 @@ import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnost
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression, placeRefusedValue, placeWhole } from "../expression/lowerExpression";
+import { staticNumberKey } from "../expression/literalNumbers";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { documentText, positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
@@ -590,7 +591,8 @@ function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | n
   const keyExpr = lowerDefineExpression(key, indexNode, ctx);
   if (!keyExpr) return null;
   stampDebugMetadata([keyExpr], indexNode.from, indexNode.to, ctx);
-  return { name: "", keyExpr };
+  const numberKey = staticNumberKey(key.expr);
+  return { name: "", keyExpr, ...(numberKey === null ? {} : { numberKey }) };
 }
 
 function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void {
@@ -622,7 +624,7 @@ function readBlockProperty(
   return {
     name: key.name,
     ...(key.nameBytes ? { nameBytes: key.nameBytes } : {}),
-    ...(key.keyExpr ? { key: key.keyExpr } : {}),
+    ...(key.keyExpr ? { key: key.keyExpr, numberKey: key.numberKey } : {}),
     expr,
     ...modifiersOf(propNode, ctx),
     node: propNode,
@@ -675,7 +677,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
       if (prop) {
         entries.push(
           new ObjectExpressionEntry(
-            prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
+            prop.numberKey ?? prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
             asOneValue(prop.expr),
           ),
         );
@@ -819,7 +821,7 @@ export function readPropertyDefinition(
   if (blockAssignment) return readBlockProperty(propNode, blockAssignment, ctx, structureErrors);
   const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf);
   if (!parts) return null;
-  const { name, nameBytes, keyExpr } = parts.key;
+  const { name, nameBytes, keyExpr, numberKey } = parts.key;
   const { opNode, consumed } = parts.values;
   const reading = parts.reading;
   const expr = reading ? lowerDefineExpression(reading, propNode, ctx) : null;
@@ -839,7 +841,7 @@ export function readPropertyDefinition(
   return {
     name,
     ...(nameBytes ? { nameBytes } : {}),
-    ...(keyExpr ? { key: keyExpr } : {}),
+    ...(keyExpr ? { key: keyExpr, numberKey } : {}),
     expr,
     scope,
     access,

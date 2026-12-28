@@ -15,6 +15,8 @@ extern const char* const kStringValueName;
 extern const char* const kStoryTextValueName;
 extern const char* const kMakeName;
 extern const char* const kValueName;
+extern const char* const kNewName;
+extern const char* const kDefaultsName;
 extern const char* const kAnnotationMark;
 
 struct NewValue {

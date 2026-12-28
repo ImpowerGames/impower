@@ -176,7 +176,7 @@ bool isReadingName(const std::string& name) {
 }
 
 bool isMadeKey(const std::string& written) {
-    for (const char* made : {kMakeName, kValueName}) {
+    for (const char* made : {kMakeName, kValueName, kNewName}) {
         const std::string name = escape(made);
         if (written == name || written == '"' + name + '"') return true;
     }

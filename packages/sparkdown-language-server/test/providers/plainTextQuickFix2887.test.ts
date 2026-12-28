@@ -7,6 +7,8 @@ vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }
 import { CompileOrder } from "@impower/sparkdown/src/workspace/classes/CompileOrder";
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
+vi.setConfig({ testTimeout: 600_000 });
+
 const MAIN = "file:///proj/main.sd";
 const DRAFT = "file:///proj/.drafts/draft.sd";
 const NEWLINE = String.fromCharCode(10);

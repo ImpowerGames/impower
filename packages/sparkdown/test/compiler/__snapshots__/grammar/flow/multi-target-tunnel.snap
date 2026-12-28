@@ -27,8 +27,7 @@ sparkdown [0..32]
  │   │   │   │   ├─ DivertTarget [16..20]
  │   │   │   │   │   ├─ DivertTarget_begin [16..17]
  │   │   │   │   │   │   └─ DivertTarget_begin_c1 [16..17]
- │   │   │   │   │   │       └─ DivertTarget_begin_c1 [16..17]
- │   │   │   │   │   │           └─ OptionalWhitespace [16..17]: " "
+ │   │   │   │   │   │       └─ OptionalWhitespace [16..17]: " "
  │   │   │   │   │   ├─ DivertTarget_content [17..20]
  │   │   │   │   │   │   └─ DivertPath [17..20]
  │   │   │   │   │   │       ├─ DivertPath_begin 17
@@ -40,16 +39,14 @@ sparkdown [0..32]
  │   │   │   │   └─ Tunnel [20..27]
  │   │   │   │       ├─ Tunnel_begin [20..23]
  │   │   │   │       │   ├─ Tunnel_begin_c1 [20..21]
- │   │   │   │       │   │   └─ Tunnel_begin_c1 [20..21]
- │   │   │   │       │   │       └─ OptionalWhitespace [20..21]: " "
+ │   │   │   │       │   │   └─ OptionalWhitespace [20..21]: " "
  │   │   │   │       │   └─ Tunnel_begin_c2 [21..23]
  │   │   │   │       │       └─ DivertMark [21..23]: "->"
  │   │   │   │       ├─ Tunnel_content [23..27]
  │   │   │   │       │   └─ DivertTarget [23..27]
  │   │   │   │       │       ├─ DivertTarget_begin [23..24]
  │   │   │   │       │       │   └─ DivertTarget_begin_c1 [23..24]
- │   │   │   │       │       │       └─ DivertTarget_begin_c1 [23..24]
- │   │   │   │       │       │           └─ OptionalWhitespace [23..24]: " "
+ │   │   │   │       │       │       └─ OptionalWhitespace [23..24]: " "
  │   │   │   │       │       ├─ DivertTarget_content [24..27]
  │   │   │   │       │       │   └─ DivertPath [24..27]
  │   │   │   │       │       │       ├─ DivertPath_begin 24

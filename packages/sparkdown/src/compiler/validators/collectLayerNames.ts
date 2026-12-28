@@ -5,7 +5,7 @@ const MAX_DEPTH = 32;
 
 export const IMPLICIT_ELEMENT_NAMES: readonly string[] = ["foldoutlabel"];
 
-export const LAYER_STRUCT_TYPES = ["layout", "screen", "component"] as const;
+export const LAYER_STRUCT_TYPES = ["layout", "component"] as const;
 
 
 const nameAdder = (names: Set<string>) => (key: string) => {

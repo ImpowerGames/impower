@@ -1,0 +1,17 @@
+[bans]
+allow = [
+  { crate = "spark-corpus" },
+  { crate = "spark-program" },
+  { crate = "spark-stdlib" },
+  { crate = "spark-vm" },
+  { crate = "spark-vm-ffi" },
+  { crate = "spark-vm-wasm" },
+  { crate = "spark-wire" },
+]
+
+[licenses]
+allow = ["MIT"]
+
+[sources]
+unknown-git = "deny"
+unknown-registry = "deny"

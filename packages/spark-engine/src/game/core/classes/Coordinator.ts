@@ -17,15 +17,13 @@ import {
   textstreamOpenAfter,
 } from "./presenters/InteractiveFictionPresenter";
 import type { PresentOptions, Presenter } from "./presenters/Presenter";
-import { StagePresenter } from "./presenters/StagePresenter";
 import {
-  holdsForClosing,
+  waitsForMotion,
   layoutEvents,
   openInitialLayouts,
   presentsText,
   routeLine,
   textLayoutOpenAfter,
-  UNSHOWN_TEXT_MESSAGE,
 } from "./presenters/textLayouts";
 import { advancesInStream, streamRun } from "./presenters/streamRuns";
 import { VisualNovelPresenter } from "./presenters/VisualNovelPresenter";
@@ -57,10 +55,11 @@ const NEXT_KEYS = ["ArrowDown", "ArrowRight"];
 
 const PREVIOUS_KEYS = ["ArrowUp", "ArrowLeft"];
 
-const reportedUnshownText = new WeakSet<Game>();
-
 const endsAtOnce = (instructions: Instructions): boolean =>
   Boolean(instructions.onward) && !instructions.end && !instructions.wordsAfter;
+
+const startElapsedMS = (instructions: Instructions, waitMS: number, latencyMS: number): number =>
+  endsAtOnce(instructions) && waitMS < BEAT_LEAD_MS + 1 ? 0 : -(waitMS + latencyMS);
 
 const finishesPlay = (params: Event): boolean => {
   if (params.type === "pointerdown") {
@@ -367,19 +366,7 @@ export class Coordinator<G extends Game> {
   protected presenters(options: Omit<PresentOptions, "stage">): Presenter[] {
     const game = this._game;
     const instructions = this._instructions;
-    const open = PRESENTERS.filter((kind) => kind.presents(game, instructions));
-    if (open.length === 0) {
-      if (
-        presentsText(instructions) &&
-        !game.replaying &&
-        !reportedUnshownText.has(game)
-      ) {
-        reportedUnshownText.add(game);
-        game.warn(UNSHOWN_TEXT_MESSAGE, instructions.source);
-      }
-      return [new StagePresenter(game, instructions, { ...options, stage: true })];
-    }
-    return open.map((kind, index) =>
+    return PRESENTERS.filter((kind) => kind.presents(game, instructions)).map((kind, index) =>
       kind.create(game, instructions, { ...options, stage: index === 0 }),
     );
   }
@@ -682,7 +669,6 @@ export class Coordinator<G extends Game> {
     let finished = false;
     let beatTime: number | undefined;
     const totalDurationMS = (instructions.end ?? 0) * 1000;
-    const atOnce = endsAtOnce(instructions);
     const start = (time?: number, sound = true) => {
       if (started) {
         return;
@@ -695,7 +681,7 @@ export class Coordinator<G extends Game> {
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
       game.module.audio.endTurn(audioTriggerIds);
-      elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
+      elapsedMS = startElapsedMS(instructions, at - now, game.module.audio.outputLatency * 1000);
     };
     const becomeReady = (): boolean => {
       if (pendingLoad) {
@@ -718,7 +704,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, holdsForClosing(instructions));
+      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, waitsForMotion(instructions));
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }
@@ -775,7 +761,7 @@ export class Coordinator<G extends Game> {
         }
         if (
           started &&
-          (atOnce || elapsedMS >= totalDurationMS) &&
+          elapsedMS >= totalDurationMS &&
           cutsceneTriggerId == null
         ) {
           finished = true;

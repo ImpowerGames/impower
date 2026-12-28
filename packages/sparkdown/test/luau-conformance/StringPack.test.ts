@@ -1,6 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { runConformanceSource } from "./conformanceTestHarness";
+import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
+
+let vm: LuauVm;
+
+beforeAll(async () => {
+  vm = await loadOfficialLuauVm();
+});
 
 function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
@@ -256,49 +264,37 @@ end
   });
 
   test("errors on variable-width specs", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-scene start
-  & run()
-  done
-end
-
-function run()
-host_record(string.packsize("s"))
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("variable-length");
+    const snippet = `local size = string.packsize("s")`;
+    expect(vm(snippet)).toMatchObject({
+      status: "runtime-error",
+      error: "main:1: invalid argument #1 to 'packsize' (variable-length format)",
+    });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 });
 
 describe("string.pack — error paths", () => {
   test("not enough args", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-scene start
-  & run()
-  done
-end
-
-function run()
-local s = string.pack("BB", 1)
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("not enough");
+    const snippet = `local s = string.pack("BB", 1)`;
+    expect(vm(snippet)).toMatchObject({
+      status: "runtime-error",
+      error: "main:1: invalid argument #3 to 'pack' (number expected, got nil)",
+    });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 
   test("unknown format char", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-scene start
-  & run()
-  done
-end
-
-function run()
-local s = string.pack("Q", 42)
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("invalid format option");
+    const snippet = `local s = string.pack("Q", 42)`;
+    expect(vm(snippet)).toMatchObject({
+      status: "runtime-error",
+      error: "main:1: invalid format option 'Q'",
+    });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 });

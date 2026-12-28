@@ -32,7 +32,7 @@ export class UndeclaredTargets {
     if (!name || !sparkle?.layouts || this._warned.has(name)) {
       return;
     }
-    if ([sparkle.layouts, sparkle.screens, sparkle.components].some((trees) => declares(Object.values(trees ?? {}), name))) {
+    if ([sparkle.layouts, sparkle.components].some((trees) => declares(Object.values(trees ?? {}), name))) {
       return;
     }
     this._warned.add(name);

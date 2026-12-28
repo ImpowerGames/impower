@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   dialogue #clear {
     text
   }
@@ -48,7 +48,7 @@ async function runBeats(source: string, count: number, allowErrors = false) {
 describe("typewriter tilde_effect and colon_effect", () => {
   test("variant typewriter colon_effect overrides :: on that variant line while other lines play shaky", async () => {
     const [robotBeat, normalBeat] = await runBeats(
-      `${SCREEN}
+      `${LAYOUT}
 ${WOBBLE}
 define typewriter.robot {
   colon_effect = "wobble"
@@ -83,7 +83,7 @@ end
 
   test("project setting neither property plays wavy on ~~ and shaky on ::", async () => {
     const [beat] = await runBeats(
-      `${SCREEN}
+      `${LAYOUT}
 scene start
   ~~a~~ ::b::
 end
@@ -103,7 +103,7 @@ end
 
   test("unknown tilde_effect name leaves ~~x~~ carrying no effect", async () => {
     const [beat] = await runBeats(
-      `${SCREEN}
+      `${LAYOUT}
 define typewriter.broken {
   tilde_effect = "wobbel"
 }

@@ -66,8 +66,7 @@ sparkdown [0..169]
  │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [32..34]
  │   │   │   │   │   └─ LuauIfKeyword [32..34]: "if"
  │   │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [34..35]
- │   │   │   │       └─ LuauSparkdownIfBlock_begin_c3 [34..35]
- │   │   │   │           └─ OptionalWhitespace [34..35]: " "
+ │   │   │   │       └─ OptionalWhitespace [34..35]: " "
  │   │   │   ├─ LuauSparkdownIfBlock_content [35..159]
  │   │   │   │   ├─ LuauSparkdownExplicitIfCondition [35..52]
  │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 35
@@ -89,8 +88,7 @@ sparkdown [0..169]
  │   │   │   │   │   │   │   │               └─ LuauPropertyName [37..42]: "trust"
  │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [42..43]
  │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [42..43]
- │   │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [42..43]
- │   │   │   │   │   │   │               └─ OptionalWhitespace [42..43]: " "
+ │   │   │   │   │   │   │           └─ OptionalWhitespace [42..43]: " "
  │   │   │   │   │   │   └─ LuauSparkdownExplicitCompareOperation [43..47]
  │   │   │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_begin 43
  │   │   │   │   │   │       │   └─ LuauSparkdownExplicitCompareOperation_begin_c1 43
@@ -101,8 +99,7 @@ sparkdown [0..169]
  │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 43
  │   │   │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c2 [43..45]: "=="
  │   │   │   │   │   │       │   │   │   └─ LuauSparkdownExplicitCompareOperator_begin_c3 [45..46]
- │   │   │   │   │   │       │   │   │       └─ LuauSparkdownExplicitCompareOperator_begin_c3 [45..46]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [45..46]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [45..46]: " "
  │   │   │   │   │   │       │   │   └─ LuauSparkdownExplicitCompareOperator_end 46
  │   │   │   │   │   │       │   └─ LuauNumericDecimal [46..47]
  │   │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [46..47]: "0"
@@ -110,8 +107,7 @@ sparkdown [0..169]
  │   │   │   │   │   │       └─ LuauSparkdownExplicitCompareOperation_end 47
  │   │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [47..52]
  │   │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [47..48]
- │   │   │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [47..48]
- │   │   │   │   │       │       └─ OptionalWhitespace [47..48]: " "
+ │   │   │   │   │       │   └─ OptionalWhitespace [47..48]: " "
  │   │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [48..52]
  │   │   │   │   │           └─ LuauThenKeyword [48..52]: "then"
  │   │   │   │   ├─ Newline [52..53]: "\n"
@@ -177,8 +173,7 @@ sparkdown [0..169]
  │   │   │   │       │   ├─ LuauSparkdownElseBlock_begin_c2 [94..98]
  │   │   │   │       │   │   └─ LuauElseKeyword [94..98]: "else"
  │   │   │   │       │   └─ LuauSparkdownElseBlock_begin_c3 98
- │   │   │   │       │       └─ LuauSparkdownElseBlock_begin_c3 98
- │   │   │   │       │           └─ OptionalWhitespace 98
+ │   │   │   │       │       └─ OptionalWhitespace 98
  │   │   │   │       ├─ LuauSparkdownElseBlock_content [98..159]
  │   │   │   │       │   ├─ Newline [98..99]: "\n"
  │   │   │   │       │   ├─ LuauSparkdownExplicitStatement [99..117]
@@ -207,8 +202,7 @@ sparkdown [0..169]
  │   │   │   │       │   │   │   │   │               └─ LuauPropertyName [107..112]: "trust"
  │   │   │   │       │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [112..113]
  │   │   │   │       │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [112..113]
- │   │   │   │       │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [112..113]
- │   │   │   │       │   │   │   │               └─ OptionalWhitespace [112..113]: " "
+ │   │   │   │       │   │   │   │           └─ OptionalWhitespace [112..113]: " "
  │   │   │   │       │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [113..117]
  │   │   │   │       │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 113
  │   │   │   │       │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 113
@@ -218,8 +212,7 @@ sparkdown [0..169]
  │   │   │   │       │   │   │       │   │   ├─ LuauAssignmentOperator_begin [113..116]
  │   │   │   │       │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [113..115]: "-="
  │   │   │   │       │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [115..116]
- │   │   │   │       │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [115..116]
- │   │   │   │       │   │   │       │   │   │           └─ OptionalWhitespace [115..116]: " "
+ │   │   │   │       │   │   │       │   │   │       └─ OptionalWhitespace [115..116]: " "
  │   │   │   │       │   │   │       │   │   └─ LuauAssignmentOperator_end 116
  │   │   │   │       │   │   │       │   └─ LuauNumericDecimal [116..117]
  │   │   │   │       │   │   │       │       ├─ LuauNumericDecimal_c1 [116..117]: "1"
@@ -285,8 +278,7 @@ sparkdown [0..169]
  │   │   │   │       └─ LuauSparkdownElseBlock_end 159
  │   │   │   └─ LuauSparkdownIfBlock_end [159..164]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [159..161]
- │   │   │       │   └─ LuauSparkdownIfBlock_end_c1 [159..161]
- │   │   │       │       └─ OptionalWhitespace [159..161]: "  "
+ │   │   │       │   └─ OptionalWhitespace [159..161]: "  "
  │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [161..164]
  │   │   │       │   └─ LuauEndKeyword [161..164]: "end"
  │   │   │       └─ LuauSparkdownIfBlock_end_c3 164

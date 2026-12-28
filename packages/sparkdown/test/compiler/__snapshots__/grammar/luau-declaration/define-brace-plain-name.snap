@@ -6,8 +6,7 @@ sparkdown [0..75]
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
  │   │   ├─ LuauDefine_begin_c3 [6..7]
- │   │   │   └─ LuauDefine_begin_c3 [6..7]
- │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
  │   │   ├─ LuauDefine_begin_c7 [7..12]
  │   │   │   └─ LuauDefineNameAndInheritance [7..12]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..11]
@@ -46,8 +45,7 @@ sparkdown [0..75]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [20..22]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [20..21]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [21..22]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [21..22]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [21..22]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [21..22]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 22
  │   │       │   │   │       │       │   └─ LuauBoolean [22..27]
  │   │       │   │   │       │       │       ├─ LuauBoolean_c1 [22..27]: "false"
@@ -63,8 +61,7 @@ sparkdown [0..75]
  │   │       │   │   │   ├─ LuauMethodDefinition_begin_c4 [30..36]
  │   │       │   │   │   │   └─ LuauFunctionName [30..36]: "toggle"
  │   │       │   │   │   └─ LuauMethodDefinition_begin_c5 36
- │   │       │   │   │       └─ LuauMethodDefinition_begin_c5 36
- │   │       │   │   │           └─ OptionalWhitespace 36
+ │   │       │   │   │       └─ OptionalWhitespace 36
  │   │       │   │   ├─ LuauMethodDefinition_content [36..67]
  │   │       │   │   │   ├─ LuauFunctionParameters [36..38]
  │   │       │   │   │   │   ├─ LuauFunctionParameters_begin [36..37]
@@ -106,8 +103,7 @@ sparkdown [0..75]
  │   │       │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [52..54]
  │   │       │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [52..53]: "="
  │   │       │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [53..54]
- │   │       │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [53..54]
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace [53..54]: " "
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace [53..54]: " "
  │   │       │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 54
  │   │       │   │   │   │   │       │   └─ LuauLogicalOperation [54..66]
  │   │       │   │   │   │   │       │       ├─ LuauLogicalOperation_begin 54
@@ -119,8 +115,7 @@ sparkdown [0..75]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace 54
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauLogicalOperator_begin_c2 [54..57]: "not"
  │   │       │   │   │   │   │       │       │   │   │   └─ LuauLogicalOperator_begin_c3 [57..58]
- │   │       │   │   │   │   │       │       │   │   │       └─ LuauLogicalOperator_begin_c3 [57..58]
- │   │       │   │   │   │   │       │       │   │   │           └─ OptionalWhitespace [57..58]: " "
+ │   │       │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [57..58]: " "
  │   │       │   │   │   │   │       │       │   │   └─ LuauLogicalOperator_end 58
  │   │       │   │   │   │   │       │       │   └─ LuauAccessPath [58..66]
  │   │       │   │   │   │   │       │       │       ├─ LuauAccessPath_begin 58
@@ -145,8 +140,7 @@ sparkdown [0..75]
  │   │       │   │   │   └─ Newline [66..67]: "\n"
  │   │       │   │   └─ LuauMethodDefinition_end [67..72]
  │   │       │   │       ├─ LuauMethodDefinition_end_c1 [67..69]
- │   │       │   │       │   └─ LuauMethodDefinition_end_c1 [67..69]
- │   │       │   │       │       └─ OptionalWhitespace [67..69]: "  "
+ │   │       │   │       │   └─ OptionalWhitespace [67..69]: "  "
  │   │       │   │       └─ LuauMethodDefinition_end_c2 [69..72]
  │   │       │   │           └─ LuauEndKeyword [69..72]: "end"
  │   │       │   └─ Newline [72..73]: "\n"

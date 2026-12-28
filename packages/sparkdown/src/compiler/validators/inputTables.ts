@@ -20,9 +20,9 @@ export const FUNCTION_LOCATIONS = locations("functionLocations");
 export const SCENE_LOCATIONS = locations("sceneLocations");
 export const KNOT_LOCATIONS = locations("knotLocations");
 
-export type SparkleKind = "layouts" | "screens" | "components";
+export type SparkleKind = "layouts" | "components";
 
-export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
+export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "components"];
 
 export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleNames",
@@ -92,6 +92,13 @@ export const PROGRAM_FILE: InputTable<string, boolean> = {
 export const BUILTIN_ENTRY: InputTable<readonly [type: string, name: string], boolean> = {
   name: "builtinEntry",
   input: ([type, name], inputs) => own(own(inputs.builtinContext, type) as object | undefined, name) !== undefined,
+};
+
+export const BUILTIN_VALUE: InputTable<readonly [type: string, name: string], unknown> = {
+  name: "builtinValue",
+  input: ([type, name], inputs) =>
+    own(own((inputs.builtinContext ?? own(inputs.definitions, "builtins")) as object | undefined, type) as object | undefined, name),
+  equal: sameJson,
 };
 
 const NO_VALUES: readonly WrittenValue[] = Object.freeze([]);

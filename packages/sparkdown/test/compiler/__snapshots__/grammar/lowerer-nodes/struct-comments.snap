@@ -6,8 +6,7 @@ sparkdown [0..110]
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
  │   │   ├─ LuauDefine_begin_c3 [6..7]
- │   │   │   └─ LuauDefine_begin_c3 [6..7]
- │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
  │   │   ├─ LuauDefine_begin_c7 [7..18]
  │   │   │   └─ LuauDefineNameAndInheritance [7..18]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..17]
@@ -61,8 +60,7 @@ sparkdown [0..110]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [50..52]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [50..51]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [51..52]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [51..52]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [51..52]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [51..52]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 52
  │   │       │   │   │       │       │   └─ LuauNumericDecimal [52..54]
  │   │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [52..54]: "16"
@@ -129,8 +127,7 @@ sparkdown [0..110]
  │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [99..101]
  │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [99..100]: "="
  │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [100..101]
- │   │       │   │   │       │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [100..101]
- │   │       │   │   │       │       │   │   │       │       │   │   │           └─ OptionalWhitespace [100..101]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [100..101]: " "
  │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 101
  │   │       │   │   │       │       │   │   │       │       │   └─ LuauNumericDecimal [101..103]
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [101..103]: "32"

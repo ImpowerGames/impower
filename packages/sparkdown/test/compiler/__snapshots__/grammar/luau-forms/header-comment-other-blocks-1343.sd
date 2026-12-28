@@ -16,7 +16,7 @@ define --[[ c ]] --[[ d ]] morph.m {
     { offset = 0.4, eyes { state = "eyes.closed" } }
   }
 }
-screen --[[ c ]] hud {
+layout --[[ c ]] hud {
 }
 external --[[ c ]] message(x)
 scene start

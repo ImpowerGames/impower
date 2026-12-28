@@ -1,4 +1,5 @@
 import {
+  definedNameOf,
   fieldId,
   fieldKeyOf,
   formatLiteral,
@@ -150,6 +151,8 @@ export const savedValueOf = (
   return value;
 };
 
+const isDefineName = (value: Literal): boolean => definedNameOf(value)?.changes.length === 0;
+
 export const withSavedValue = (
   values: Readonly<StartingValueSet>,
   key: string,
@@ -160,9 +163,14 @@ export const withSavedValue = (
     return out;
   }
   const parsed = parseLiteral(text);
+  const isDefine = parsed.ok && isDefineName(parsed.value);
   for (const child of Object.keys(out)) {
     const fieldKey = child.startsWith(key) ? fieldKeyOf(child.slice(key.length)) : undefined;
     if (fieldKey === undefined) {
+      continue;
+    }
+    if (isDefine) {
+      delete out[child];
       continue;
     }
     const field =
@@ -175,7 +183,7 @@ export const withSavedValue = (
   const parentKey = split ? storeKey(split.store) : undefined;
   const parent =
     parentKey && Object.hasOwn(out, parentKey) ? parseLiteral(out[parentKey]!) : undefined;
-  if (split && parsed.ok && parent?.ok && isLiteralTable(parent.value)) {
+  if (split && parsed.ok && parent?.ok && isLiteralTable(parent.value) && !isDefineName(parent.value)) {
     out[parentKey!] = formatLiteral({
       ...parent.value,
       entries: withField(parent.value.entries, split.key, parsed.value),

@@ -22,7 +22,6 @@ const CORPUS_FILES = ["packages/sparkdown/src/compiler/builtins/builtins.sd"];
 const KEYWORDS: Record<string, string> = {
   LuauLayout: "layout",
   LuauComponent: "component",
-  LuauScreen: "screen",
 };
 
 export interface CorpusFile {

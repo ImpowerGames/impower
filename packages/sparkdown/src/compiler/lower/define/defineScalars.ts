@@ -9,7 +9,6 @@ import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy
 import {
   ObjectExpression,
   ObjectExpressionEntry,
-  type ObjectExpressionKey,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
@@ -135,6 +134,7 @@ export interface DefineProperty {
   name: string;
   nameBytes?: Uint8Array;
   key?: Expression;
+  numberKey?: number;
   expr: Expression;
   scope: string;
   access: string;
@@ -146,6 +146,7 @@ export interface DefineKey {
   name: string;
   nameBytes?: Uint8Array;
   keyExpr?: Expression;
+  numberKey?: number;
 }
 
 function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
@@ -194,12 +195,6 @@ export const nameExpression = (name: string, bytes?: Uint8Array): StringExpressi
 const isBareWord = (expr: VariableReference): boolean => expr.path.length === 1 && !expr.readsVarargs;
 
 const isDottedPair = (expr: VariableReference): boolean => expr.path.length === 2;
-
-function contextKey(key: ObjectExpressionKey): string | null {
-  if (typeof key === "number") return String(key);
-  if (typeof key === "string") return key;
-  return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
-}
 
 function holdsStructRef(expr: Expression | null): boolean {
   if (expr instanceof VariableReference) return isDottedPair(expr);
@@ -326,26 +321,17 @@ export function expressionToContextValue(expr: Expression | null): unknown {
     return isBareWord(expr) ? new ContextVariable(expr.name) : undefined;
   }
   if (expr instanceof ObjectExpression) {
-    const entries = expr.entries;
-    if (entries.length === 0) return {};
-    if (entries.every((entry, i) => entry.key === i + 1)) {
-      const arr: unknown[] = [];
-      for (const entry of entries) {
-        const value = expressionToContextValue(entry.value);
-        if (value === undefined) return undefined;
-        arr.push(value);
-      }
-      return arr;
-    }
+    const written = expr.writtenFields;
+    if (!written) return undefined;
+    const items: unknown[] = [];
     const obj: Record<string, unknown> = {};
-    for (const entry of entries) {
-      const key = contextKey(entry.key);
-      if (key === null) return undefined;
-      const value = expressionToContextValue(entry.value);
+    for (const [key, field] of written.fields) {
+      const value = expressionToContextValue(field);
       if (value === undefined) return undefined;
-      setStructField(obj, key, value);
+      if (written.isList) items.push(value);
+      else setStructField(obj, key, value);
     }
-    return obj;
+    return written.isList ? items : obj;
   }
   return undefined;
 }
@@ -357,10 +343,7 @@ export function propertyContextValue(prop: DefineProperty, ctx: LowerContext): u
 }
 
 export function isMapTable(expr: Expression): boolean {
-  return (
-    expr instanceof ObjectExpression &&
-    !(expr.entries.length > 0 && expr.entries.every((entry, i) => entry.key === i + 1))
-  );
+  return expr instanceof ObjectExpression && !expr.writtenFields?.isList;
 }
 
 export function contextValueToExpression(value: unknown): Expression {

@@ -1344,7 +1344,7 @@ test("UIModule.ts leaves morph baking, style subjects and the layout nodes to it
     await assertForbidden(UI_MODULE_FILE, spec, message);
   }
   const types = "@impower/sparkdown/src/compiler/types";
-  for (const node of ["SparkleNode", "BodyNode", "LayoutNode", "ScreenNode", "ComponentNode", "ElementNode", "StreamNode", "IfNode", "ForNode", "MatchNode", "SlotNode", "FillNode"]) {
+  for (const node of ["SparkleNode", "BodyNode", "LayoutNode", "ComponentNode", "ElementNode", "StreamNode", "IfNode", "ForNode", "MatchNode", "SlotNode", "FillNode"]) {
     for (const code of [
       `import type { ${node} } from "${types}";\nexport type N = ${node};\n`,
       `export type { ${node} } from "${types}";\n`,

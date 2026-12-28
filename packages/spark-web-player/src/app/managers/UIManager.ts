@@ -57,6 +57,7 @@ import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import { StartWordsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
 import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
@@ -75,11 +76,6 @@ import {
   type ShowingParams,
   ShowingMessage,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
-import {
-  LINE_SPEAKER_ATTRIBUTE,
-  LINE_VARIANT_ATTRIBUTE,
-  SHOWING_ATTRIBUTE,
-} from "../../../../spark-dom/src/utils/getStyleContent";
 import { ColorSchemeHost } from "../ColorSchemeHost";
 import { SkipCutsceneMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SkipCutsceneMessage";
 import { EndLeaveMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
@@ -112,6 +108,9 @@ import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
 import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
+import { remainingMs } from "../utils/remainingMs";
+import { shiftBatch } from "../utils/shiftBatch";
+import { showingMarks } from "../utils/showingMarks";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -122,10 +121,12 @@ import { MorphGroup, MorphPlayback, readElementImageSlice, type MorphLayer, type
 import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import { BoxForecast } from "./BoxForecast";
 import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
+import { WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
@@ -154,6 +155,7 @@ const LAYOUT_NEUTRAL_METHODS = new Set<string>([
   MotionEndedMessage.method,
   ObserveElementMessage.method,
   UnobserveElementMessage.method,
+  StartWordsMessage.method,
   StyleImagesMessage.method,
 ]);
 
@@ -234,7 +236,7 @@ interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-type Waiting = BatchElementsParams & { direct?: DirectOp };
+type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number };
 
 interface StagedSwap {
   owner: UIManager;
@@ -314,30 +316,6 @@ const HALTS_DRAWING_AHEAD = new Set([
 const INTERRUPTS_DRAWING_AHEAD = new Set(["ui/update", "ui/animate", "ui/presence", "ui/write-text"]);
 
 type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
-
-function showingMarks(counts: Map<string, number>, params: ShowingParams): [string, string | null][] {
-  for (const [name, change] of Object.entries(params.changes)) {
-    const count = (counts.get(name) ?? 0) + change;
-    if (count === 0) {
-      counts.delete(name);
-    } else {
-      counts.set(name, count);
-    }
-  }
-  const value = [...counts]
-    .filter(([, count]) => count > 0)
-    .map(([name]) => name)
-    .sort()
-    .join(" ");
-  const marks: [string, string | null][] = [[SHOWING_ATTRIBUTE, value || null]];
-  if (params.line) {
-    marks.push(
-      [LINE_VARIANT_ATTRIBUTE, params.line.variant || null],
-      [LINE_SPEAKER_ATTRIBUTE, params.line.speaker || null],
-    );
-  }
-  return marks;
-}
 
 interface Cutscene {
   element: HTMLElement;
@@ -423,23 +401,6 @@ function batchOps(params: BatchElementsParams): IMessage[] {
       ? (((message as NotificationMessage).params as { messages?: IMessage[] })
           ?.messages ?? [])
       : [message],
-  );
-}
-
-function remainingMs(el: Element, subtree: boolean): number {
-  const animations = (el as Element & { getAnimations?: (options?: { subtree?: boolean }) => globalThis.Animation[] }).getAnimations?.({ subtree }) ?? [];
-  return Math.max(
-    0,
-    ...animations.map((animation) => {
-      const end = Number(animation.effect?.getComputedTiming().endTime);
-      if (!Number.isFinite(end) || animation.playState === "finished" || animation.playState === "idle") {
-        return 0;
-      }
-      if (animation.playState === "paused") {
-        return Infinity;
-      }
-      return (end - Number(animation.currentTime ?? 0)) / Math.abs(animation.playbackRate || 1);
-    }),
   );
 }
 
@@ -859,6 +820,30 @@ export default class UIManager extends Manager {
     show: (holder) => this.showHolder(holder),
     refit: () => this.refitAdopted(),
     report: (params) => this.app.emit(StyleImageMessage.type.notification(params)),
+  });
+
+  protected _boxForecast = new BoxForecast({
+    overlay: () => this.app.overlay ?? undefined,
+    element: (id) => this.peekElement(id) ?? undefined,
+    page: () => this.batchPage(true, true),
+    standing: (id) => this._styleBends.standing(id),
+    write: (leaf, instructions) => this.processText(leaf, instructions, true, [], 0, [], [], []),
+  });
+
+  protected _wordStarts = new WordStarts({
+    element: (id) => this.peekElement(id) ?? undefined,
+    now: () => this.documentNow(),
+    preciseNow: (now) => this.preciseNow(now),
+    outputLatency: () => this.app.audioClock.reading.outputLatency * 1000,
+    paused: () => this._heldAt != null,
+    lag: () => this.lag(),
+    displayTime: (time) => this.getDisplayTime(time),
+    clockTime: (shown) => this.app.audioClock.toClockTime(shown) - this.app.audioClock.reading.outputLatency * 1000,
+    waits: (animation) => this._hold.waits(animation),
+    layersIn: (root) => this.morphs?.layersIn(root) ?? [],
+    reveal: (element, startTime) => this.startHeldReveal([element], startTime),
+    keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
+    answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
   protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends);
@@ -1403,6 +1388,7 @@ export default class UIManager extends Manager {
     this.morphs?.setPaused(false);
     this._speech?.clips?.retime();
     this.resumeMovies();
+    this._wordStarts.resume();
     this.scheduleCommit();
   }
 
@@ -1798,7 +1784,7 @@ export default class UIManager extends Manager {
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;
     this._batchMarks.received(params);
-    this._waitingBatches.push(params);
+    this._waitingBatches.push(Object.assign(params, { lag: this._lag }));
     this.drainWaiting();
   }
 
@@ -1827,7 +1813,7 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBatches.length > 0 && !this._unfired && !this.drawingPending()) {
+      while (this._waitingBatches.length > 0 && !this._unfired && !this.drawingPending() && !this.followsWords()) {
         const next = this._waitingBatches.shift()!;
         this.flushPendingBatch();
         if (this._unfired || this.drawingPending()) {
@@ -1854,6 +1840,12 @@ export default class UIManager extends Manager {
     } finally {
       this._draining = false;
     }
+  }
+
+  protected followsWords(): boolean {
+    const [next] = this._waitingBatches;
+    const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch?.params;
+    return !!pending && !next!.direct && next!.beat === pending.beat && this._wordStarts.foresaw(pending);
   }
 
   protected awaitSwap(batch: Waiting): boolean {
@@ -2574,7 +2566,7 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected processBatch(params: BatchElementsParams, force = false) {
+  protected processBatch(params: Waiting, force = false) {
     const overlay = this.app.overlay as OverlayWithBatch | undefined;
     const ops = batchOps(params);
     this.findArrivedPictures();
@@ -2585,7 +2577,7 @@ export default class UIManager extends Manager {
       }
     }
     const now = this.documentNow();
-    const lag = this._heldAt != null ? this._lag : this.lag(now);
+    const lag = params.lag ?? this._lag;
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
@@ -2605,7 +2597,7 @@ export default class UIManager extends Manager {
       this._batchMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
-      this.shiftBatch(params, ops, this.lag(now) - lag);
+      shiftBatch(params, ops, this.lag(now) - lag);
       this.applyBatch(params, ops, plan, veil, force || params.swap === true);
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
@@ -2820,7 +2812,7 @@ export default class UIManager extends Manager {
 
   protected _inert?: Document;
 
-  protected batchPage(styled = false): BatchPage | undefined {
+  protected batchPage(styled = false, lettered = false): BatchPage | undefined {
     const overlay = this.app.overlay;
     if (!overlay) {
       return undefined;
@@ -2848,6 +2840,7 @@ export default class UIManager extends Manager {
       },
       () => (this._inert ??= overlay.ownerDocument.implementation.createHTMLDocument("")),
       styled,
+      lettered,
     );
   }
 
@@ -3419,6 +3412,7 @@ export default class UIManager extends Manager {
       return;
     }
     if (this._heldAt == null) {
+      this._wordStarts.foresee(pending.params, pending.ops, pending.plan, this.lag(now) - pending.lag);
       pending.timer = setTimeout(() => pending.owner.commitWhenDue(pending), Math.max(0, due - this.preciseNow(now)));
     }
   }
@@ -3495,7 +3489,7 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
-    this.shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
+    shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
@@ -3525,21 +3519,6 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected shiftBatch(params: BatchElementsParams, ops: IMessage[], shift: number) {
-    if (shift === 0 || !Number.isFinite(shift)) {
-      return;
-    }
-    if (params.time != null) {
-      params.time += shift;
-    }
-    for (const op of ops) {
-      const stamped = (op as { params?: { time?: unknown } }).params;
-      if (typeof stamped?.time === "number") {
-        stamped.time += shift;
-      }
-    }
-  }
-
   protected waitToCommit(
     params: BatchElementsParams,
     ops: IMessage[],
@@ -3550,10 +3529,14 @@ export default class UIManager extends Manager {
       return 0;
     }
     const shown = this.getDisplayTime(params.time);
-    if (!Number.isFinite(now) || shown == null || shown - now > COMMIT_WAIT_LIMIT_MS) {
+    const painted = this.documentNow();
+    const missed = this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
+    if (!Number.isFinite(now) || shown == null || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
-    let first = ops.some((op) => (op as RequestMessage<string, WriteImageParams>).params?.startsWithLine) ? 0 : undefined;
+    let first = ops.some((op) => StartWordsMessage.type.isRequest(op as RequestMessage) || (op as RequestMessage<string, WriteImageParams>).params?.startsWithLine)
+      ? 0
+      : undefined;
     for (const op of ops) {
       const msg = op as RequestMessage;
       if (!WriteTextMessage.type.isRequest(msg)) {
@@ -3774,6 +3757,7 @@ export default class UIManager extends Manager {
     if (before) {
       this.veilMade(params, before);
     }
+    this._wordStarts.start(params, !this._unfired);
   }
 
   protected _unfired?: { fire: () => void; drop: () => void };
@@ -4935,6 +4919,9 @@ export default class UIManager extends Manager {
         }),
       );
     }
+    if (StartWordsMessage.type.isRequest(msg)) {
+      return StartWordsMessage.type.result(await this._wordStarts.ask(msg.params));
+    }
     if (StyleBendsMessage.type.isRequest(msg)) {
       return StyleBendsMessage.type.result(await this._styleBends.bend(msg.params));
     }
@@ -5341,7 +5328,7 @@ export default class UIManager extends Manager {
   ) {
     const latency = this.app.audioClock.reading.outputLatency;
     const audioNow = () => this.app.audioContext?.currentTime ?? 0;
-    const heard: { clip: LiveClip; start: number; end: number }[] = [];
+    const heard: { clip: LiveClip; start: number; end: number; paused: boolean }[] = [];
     const seen = new Set<Promise<unknown>>();
     const update = () => {
       if (this._speech !== speech || this._disposed) {
@@ -5361,7 +5348,7 @@ export default class UIManager extends Manager {
         return;
       }
       seen.add(clip.ended);
-      const span = { clip, start: morphs.now + (clip.startedAt - audioNow()) + latency, end: Infinity };
+      const span = { clip, start: morphs.now + (clip.startedAt - audioNow()) + latency, end: Infinity, paused: this._heldAt != null };
       heard.push(span);
       void clip.ended.then(() => {
         span.end = morphs.now + latency;
@@ -5372,8 +5359,9 @@ export default class UIManager extends Manager {
     speech.clips = {
       retime: () => {
         const now = morphs.now;
-        const pending = heard.filter((span) => span.start > now);
+        const pending = heard.filter((span) => span.paused && span.start > now);
         for (const span of pending) {
+          span.paused = false;
           span.start = now + Math.max(0, span.clip.startedAt - audioNow()) + latency;
         }
         if (pending.length > 0) {
