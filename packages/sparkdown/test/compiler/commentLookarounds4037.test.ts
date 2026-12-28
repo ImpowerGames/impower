@@ -206,6 +206,27 @@ const GLUED: [before: string, condition: string][] = [
   ["--[=========[ x ]=========] ", "(c)"],
 ];
 
+const LATER_IF = ["(t).k :: any", "(t)--[[c]].k :: any", "5\n    - 3", "5 -- c\n    - -- c\n    3", "5 - -- c\n    3", "(t) -- c\n    .k"].flatMap((value) =>
+  [", ", " ,--[[c]]", ",\n    ", ", -- c\n    ", ",\n"].map((comma) => `${value}${comma}if c then 1 else 2`),
+);
+
+describe("an `if` after a comma is a value of the list, also where the declaration ends before the comma (I-4037)", () => {
+  const bodies = LATER_IF.flatMap((list) => [
+    `  local v, w = ${list}\n  if c then w += 6 end\n  return w`,
+    `  local v, w\n  v, w = ${list}\n  if c then w += 6 end\n  return w`,
+    `  local function g() return ${list} end\n  return select(2, g()) + 6`,
+  ]);
+
+  test("in a declaration, an assignment and a returned list", (context) => {
+    expectValid(bodies);
+    expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 7)));
+  });
+
+  test("the statement on the next line stays a statement", () => {
+    expect(shapeOf(functions([bodies[0]!]))).toMatch(/LuauTernaryExpression.*LuauIfBlock.*LuauReturnStatement/);
+  });
+});
+
 describe("a `then` glued to its condition opens its arm whatever stands before it on the line (I-1541)", () => {
   test("a value at column 0 is the arm's", async () => {
     const write = (before: string, condition: string, after: string) => `${before}local x = if ${condition}then${after}\n1\nelse 2\nreturn x`;

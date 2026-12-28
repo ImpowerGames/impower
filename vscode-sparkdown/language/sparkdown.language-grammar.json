@@ -14262,6 +14262,9 @@
           "include": "#LuauComment"
         },
         {
+          "include": "#LuauCommaSeparator"
+        },
+        {
           "include": "#LuauBlockBody"
         },
         {
@@ -14333,6 +14336,9 @@
           "include": "#LuauStrayBracket"
         },
         {
+          "include": "#LuauCommaSeparator"
+        },
+        {
           "include": "#LuauBlockBody"
         },
         {
@@ -14401,6 +14407,9 @@
         },
         {
           "include": "#LuauStrayBracket"
+        },
+        {
+          "include": "#LuauCommaSeparator"
         },
         {
           "include": "#LuauBlockBody"
@@ -15265,6 +15274,9 @@
           "include": "#LuauDefineBlockIf"
         },
         {
+          "include": "#LuauCommaSeparator"
+        },
+        {
           "include": "#LuauBlockBody"
         },
         {
@@ -15307,6 +15319,9 @@
         },
         {
           "include": "#LuauDefineBlockIf"
+        },
+        {
+          "include": "#LuauCommaSeparator"
         },
         {
           "include": "#LuauBlockBody"
@@ -19216,6 +19231,9 @@
         },
         {
           "include": "#LuauMinusLineContinuation"
+        },
+        {
+          "include": "#LuauBodyCommaLineBreak"
         },
         {
           "include": "#LuauDefineAsName"
@@ -28764,6 +28782,40 @@
         }
       ],
       "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?<!,(?:[^\\S\\n\\r])*)(?!^if(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))"
+    },
+    "LuauBodyCommaLineBreak": {
+      "begin": "((?:[^\\S\\n\\r])*)([,])((?:[^\\S\\n\\r])*)(?=$|(?:[-][-])|if(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "tag": "operator",
+          "name": "keyword.operator.comma.luau"
+        },
+        "3": {
+          "emit": true,
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauCommaLineBreakGap"
+        },
+        {
+          "include": "#LuauTernaryExpression"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?<!,(?:[^\\S\\n\\r])*)(?!if(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))",
+      "node": "LuauCommaLineBreak"
     },
     "LuauAssignmentLineBreak": {
       "begin": "(?:(?<=[^=~<>]=(?:[^\\S\\n\\r])*)(?<!(?:--[^\"'`\\]/\\r\\n]*|^[^@\\r\\n]*--[^\"'`\\]\\r\\n]*)))(?=$|(?:[-][-]))",
