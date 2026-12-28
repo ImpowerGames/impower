@@ -1,6 +1,6 @@
 //! The VM as a C caller holds it: a handle, and the calls that take one.
 //!
-//! A [`SparkVm`] owns a VM and the buffer of the last result that VM returned. A handle is used by one call at a time: while a call runs, the handle is busy, and a call that a host function makes on the same handle answers [`SparkStatus::Busy`] and touches nothing. That guard is for a call from inside a call. A caller may use a handle from any thread, and keeps two threads from calling it at once, which every function's safety section requires. Every call returns a [`SparkStatus`], catches a panic of the VM's own as [`SparkStatus::Panic`], and hands a structured result back in the wire form of `spark-wire`, as bytes that belong to the handle until the next call on it. A call writes each place it is given for a result whatever it returns, so a caller never reads a place the call left as it was.
+//! A [`SparkVm`] owns a VM and the buffer of the last result that VM returned. A handle is used by one call at a time: while a call runs, the handle is busy, and a call that a host function makes on the same handle answers [`SparkStatus::Busy`] and touches nothing. That guard is for a call from inside a call. A caller may use a handle from any thread, and keeps two threads from calling it at once, which every function's safety section requires. Every call returns a [`SparkStatus`], catches a panic of the VM's own as [`SparkStatus::Panic`], and hands a structured result back in the wire form of `spark-wire`, as bytes that belong to the handle until the next call on it. A call writes each place it is given for a result whatever it returns, so a caller never reads a place the call left as it was. `c/play_case.c` is the example that runs: it makes a VM of a packed program, starts it, runs it to its end and frees it, and the Rust workflow compiles and runs it.
 
 use alloc::sync::Arc;
 use core::cell::{Cell, UnsafeCell};
@@ -218,7 +218,7 @@ mod tests {
 
     use super::{SparkVm, call, spark_vm_free, spark_vm_new, spark_vm_run, spark_vm_start};
     use crate::bytes::{SparkBytes, SparkErrorBuffer};
-    use crate::fixture::{Heard, host};
+    use crate::fixture::{Heard, host, is_empty, unwritten};
     use crate::host::SparkHost;
     use crate::status::SparkStatus;
 
@@ -249,18 +249,6 @@ mod tests {
         declared: Vec<u8>,
         message: Vec<u8>,
         message_length: usize,
-    }
-
-    /// A place for bytes that no call has written yet.
-    fn unwritten() -> SparkBytes {
-        SparkBytes {
-            data: ptr::dangling(),
-            len: 99,
-        }
-    }
-
-    fn is_empty(view: SparkBytes) -> bool {
-        view.data.is_null() && view.len == 0
     }
 
     fn make(program: &[u8], host: *const SparkHost, capacity: usize) -> Made {

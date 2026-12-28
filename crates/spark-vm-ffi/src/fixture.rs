@@ -45,6 +45,19 @@ impl Heard {
     }
 }
 
+/// A place for bytes that no call has written yet.
+pub(crate) const fn unwritten() -> SparkBytes {
+    SparkBytes {
+        data: ptr::dangling(),
+        len: 99,
+    }
+}
+
+/// Whether a place for bytes holds none, as a call that had none to give leaves it.
+pub(crate) const fn is_empty(view: SparkBytes) -> bool {
+    view.data.is_null() && view.len == 0
+}
+
 /// A host whose functions write to `heard`.
 pub(crate) fn host(heard: *mut Heard) -> SparkHost {
     SparkHost {
@@ -91,10 +104,7 @@ unsafe extern "C" fn progress(user_data: *mut c_void, at: *const i64) {
     let (heard, at) = unsafe { (&mut *user_data.cast::<Heard>(), at.as_ref().copied()) };
     heard.progress.push(at);
     if !heard.calls_back.is_null() {
-        let mut result = SparkBytes {
-            data: ptr::dangling(),
-            len: 99,
-        };
+        let mut result = unwritten();
         // SAFETY: the test set `calls_back` to a VM it has not freed.
         let answers = unsafe {
             [
@@ -104,6 +114,6 @@ unsafe extern "C" fn progress(user_data: *mut c_void, at: *const i64) {
             ]
         };
         heard.answered.extend(answers);
-        heard.emptied.push(result.data.is_null() && result.len == 0);
+        heard.emptied.push(is_empty(result));
     }
 }

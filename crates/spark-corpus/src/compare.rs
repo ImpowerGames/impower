@@ -22,7 +22,7 @@ pub struct Difference {
 
 /// The first difference between the record a case expects and the record a VM gave, or `None` when they match.
 #[must_use]
-pub fn first_difference(expected: &Value, actual: &Value) -> Option<Difference> {
+pub(crate) fn first_difference(expected: &Value, actual: &Value) -> Option<Difference> {
     differ(Some(expected), Some(actual), &mut String::new())
 }
 

@@ -1,6 +1,6 @@
 //! The VM as a JavaScript caller holds it, and the function that makes one.
 //!
-//! Every call answers with one buffer in the wire form of `spark-wire`, which the caller decodes into the result of the VM's surface. A program that is refused is an answer like any other, and [`Made`] carries the VM only when one was made. A call throws in two cases, each time after the VM's own call has returned, so that no exception unwinds a frame of the VM: a call on a VM that is in the middle of another call, which only a host function can make, and a call during which a host function threw, which throws what that function threw. The VM plays on after either.
+//! Every call answers with one buffer in the wire form of `spark-wire`, which the caller decodes into the result of the VM's surface. A program that is refused is an answer like any other, and [`Made`] carries the VM only when one was made. A call throws in two cases, each time after the VM's own call has returned, so that no exception unwinds a frame of the VM: a call on a VM that is in the middle of another call, which only a host function can make, and a call during which a host function threw, which throws what that function threw. The VM plays on after either. `packages/sparkdown/test/rust-vm/wasmCase.test.ts` is the example that runs: it makes a VM of a corpus case's program, plays it, and plays a host that calls back and a host that throws.
 
 #![expect(
     clippy::disallowed_types,
@@ -17,7 +17,7 @@ use spark_wire::{ProgramFailure, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
 
-use crate::host::{Calls, JsHost};
+use crate::host::{CatchingHost, JsHost};
 
 /// What a call throws when a host function made it from inside another call of the same VM.
 const NOT_REENTRANT: &str =
@@ -26,12 +26,12 @@ const NOT_REENTRANT: &str =
 /// A story VM over one program.
 #[wasm_bindgen]
 pub struct WasmVm {
-    vm: RefCell<Vm<Calls>>,
+    vm: RefCell<Vm<CatchingHost>>,
 }
 
 impl WasmVm {
     /// Makes one call on the VM, which is in that call until it returns.
-    fn call<T>(&self, call: impl FnOnce(&mut Vm<Calls>) -> T) -> Result<T, JsValue> {
+    fn call<T>(&self, call: impl FnOnce(&mut Vm<CatchingHost>) -> T) -> Result<T, JsValue> {
         let Ok(mut vm) = self.vm.try_borrow_mut() else {
             return Err(JsError::new(NOT_REENTRANT).into());
         };
@@ -99,7 +99,8 @@ pub fn create_vm(program: &[u8], host: JsHost) -> Made {
         .map_err(ProgramFailure::from)
         .and_then(|program| {
             let library = Arc::new(spark_stdlib::library());
-            Vm::new(Arc::new(program), library, Calls::new(host)).map_err(ProgramFailure::from)
+            Vm::new(Arc::new(program), library, CatchingHost::new(host))
+                .map_err(ProgramFailure::from)
         });
     match made {
         Ok((vm, declared)) => Made {

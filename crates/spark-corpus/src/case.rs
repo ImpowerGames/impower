@@ -18,7 +18,7 @@ const CASE_LINE: &str = r#"{"case":"#;
 
 /// The folder that holds the corpus, in a checkout of the repository.
 #[must_use]
-pub fn corpus_root() -> PathBuf {
+fn corpus_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus")
 }
 

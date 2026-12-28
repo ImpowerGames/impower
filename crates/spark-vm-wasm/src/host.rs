@@ -1,6 +1,6 @@
 //! The host a JavaScript caller gives a VM: an object with the functions the VM asks of its environment.
 //!
-//! A [`JsHost`] is that object, and [`Calls`] is the host a VM holds over it. Each function of [`Host`] calls the object's function of the same name in camel case, with numbers as JavaScript numbers and an address that is not there as `null`. A function that throws unwinds nothing of the VM: the import catches what it threw, [`Calls`] keeps it, answers the VM with a zero or with nothing, and calls the object no more until the boundary has taken what was thrown, which it throws once the VM's own call has returned.
+//! A [`JsHost`] is that object, and [`CatchingHost`] is the host a VM holds over it. Each function of [`Host`] calls the object's function of the same name in camel case, with numbers as JavaScript numbers and an address that is not there as `null`. A function that throws unwinds nothing of the VM: the import catches what it threw, [`CatchingHost`] keeps it, answers the VM with a zero or with nothing, and calls the object no more until the boundary has taken what was thrown, which it throws once the VM's own call has returned.
 
 use spark_program::Address;
 use spark_vm::{Host, LogLevel};
@@ -29,12 +29,12 @@ unsafe extern "C" {
 }
 
 /// The host a VM holds: a JavaScript object, and what one of its functions threw.
-pub(crate) struct Calls {
+pub(crate) struct CatchingHost {
     host: JsHost,
     thrown: Option<JsValue>,
 }
 
-impl Calls {
+impl CatchingHost {
     /// The host that calls the functions of `host`.
     pub(crate) const fn new(host: JsHost) -> Self {
         Self { host, thrown: None }
@@ -45,7 +45,7 @@ impl Calls {
         self.thrown.take()
     }
 
-    /// Calls a function of the host and gives its answer. A function that throws, and every call after it until what it threw is taken, answers `T::default()`.
+    /// Asks a function of the host and gives its answer. A function that throws, and every call after it until what it threw is taken, answers `T::default()`.
     fn ask<T: Default>(&mut self, call: impl FnOnce(&JsHost) -> Result<T, JsValue>) -> T {
         if self.thrown.is_some() {
             return T::default();
@@ -57,7 +57,7 @@ impl Calls {
     }
 }
 
-impl Host for Calls {
+impl Host for CatchingHost {
     fn log(&mut self, level: LogLevel, text: &str) {
         let level = match level {
             LogLevel::Info => "info",

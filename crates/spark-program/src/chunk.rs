@@ -96,20 +96,16 @@ impl Chunk {
 
 #[cfg(test)]
 mod tests {
-    use alloc::vec::Vec;
-
     use super::Chunk;
     use crate::address::{Address, ChunkId};
     use crate::error::{Part, ProgramError};
+    use crate::fixture;
     use crate::instruction::Instruction;
     use crate::reader::Reader;
 
-    fn bytes(words: &[i32]) -> Vec<u8> {
-        words.iter().flat_map(|word| word.to_le_bytes()).collect()
-    }
-
     fn read(id: u32, words: &[i32]) -> Result<Chunk, ProgramError> {
-        Chunk::read(ChunkId::new(id), Reader::new(&bytes(words), Part::Chunks))
+        let bytes = fixture::words(words);
+        Chunk::read(ChunkId::new(id), Reader::new(&bytes, Part::Chunks))
     }
 
     const LINE_START: i32 = 1;

@@ -93,7 +93,7 @@ fn lists() -> PathBuf {
 /// # Errors
 ///
 /// [`CorpusError::Read`] when the list is there and cannot be read.
-pub fn listed(area: &str) -> Result<Option<Vec<String>>, CorpusError> {
+fn listed(area: &str) -> Result<Option<Vec<String>>, CorpusError> {
     let path = lists().join(format!("{area}{LIST_SUFFIX}"));
     match fs::read_to_string(&path) {
         Ok(list) => Ok(Some(list.lines().map(str::to_owned).collect())),
@@ -104,7 +104,7 @@ pub fn listed(area: &str) -> Result<Option<Vec<String>>, CorpusError> {
 
 /// Holds the list of one area to the outcome of each of its cases. `list` is the names the list holds, or `None` for an area with no list.
 #[must_use]
-pub fn violations(
+fn violations(
     area: &str,
     list: Option<&[String]>,
     outcomes: &[(String, Result<(), Failure>)],
