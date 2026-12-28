@@ -6,11 +6,11 @@
   "nativeSha256": {
     "bridge.cpp": "e7a42f76ef5734289d6fbe35e39c1c88cd2baa6602dc64cb9a398d1b1d1fdf1c",
     "completions.cpp": "011c8b4d427fe6b26a049da3dbf47ca560557821407394e11c9e7f76f266b37d",
-    "definition-types.cpp": "ff501edb0b0352a3aa913aac813c654ebb486072662f90fb65c4ebc81912616c",
+    "definition-types.cpp": "28e95808eb3cd3b7509af6dc1808d18969f7f343c50ef93be551e8174ce1abd8",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "453d2d3eaf5ea96163c47b37e90226bdf1a1bd1152a06f54c52428ce25b3f74b",
     "sparkdown-types.cpp": "400f9a60aa8217e968ff583ecc1bc6db430309ef4879dd40993ba8a6e5f2cc85",
-    "unit-ast.cpp": "95895a285c2d92ef17964dd11e11f367cf35e5049ad25055f8d46006caee5697",
+    "unit-ast.cpp": "ef0ff477a4e53801b4e98051722481886f90fb6b3fbfd7f9dd46e40ae47685b4",
     "unit-exports.cpp": "0b98ad10210f1a6b66242409df0eb8fe1c4f8d59fa67cee4ccf129f989b02cfb",
     "units.cpp": "7525bb6667d7cb2b5e5ee24dc9148765c6f00ea0bc670e7d08c4344db1e39ba1",
     "completions.h": "298f90257d7889b5ed457253a677600a4396f7de94543be9e0b29e00b7558c7c",
@@ -18,7 +18,7 @@
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
     "global-reads.h": "da96829c8666557f2e79ff63012c12e21295f5937c10d1abdd34b09f27568fb7",
     "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
-    "unit-ast.h": "29ca3b8d7c952a5f02da052bf5381d3a1dba20e519ea6cface7ae7711334aa18",
+    "unit-ast.h": "60c23503a22cde0d6dab229b5bdb44d88ca4a96ffe67bc77420b8fc09209cb4a",
     "unit-exports.h": "e5779abefdabe3e6c84ee2551e7c911822214aa03558fec7f816fef2e3c4f8a7",
     "units.h": "7f2804d69d6ae80f11eab361f3ffc5ffbbe08f2051b8e5cb3a36c8ed666d4c59",
     "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb",
@@ -61,8 +61,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "2c636450f27d45626992b5ea93f331893a311ac7db4edf6fa294fe7bf1a4df85",
-      "bytes": 3571420
+      "sha256": "bfd975f5db78caedd08c4f21ec01c015c726e258bb749c094478967081d77dae",
+      "bytes": 3573389
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

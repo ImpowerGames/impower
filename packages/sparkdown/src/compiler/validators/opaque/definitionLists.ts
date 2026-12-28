@@ -21,6 +21,8 @@ const mayGiveSeveral = (expr: AstExpr): boolean =>
 
 const WHOLE_NUMBER = /^[1-9][0-9]*$/;
 
+export const runsFromOne = (keys: ReadonlySet<string>): boolean => [...keys].every((key) => WHOLE_NUMBER.test(key) && Number(key) <= keys.size);
+
 function mayBeNoList({ fields, dropsKeys }: ConfigValue & { kind: "table" }): boolean {
   const last = fields.at(-1);
   return (

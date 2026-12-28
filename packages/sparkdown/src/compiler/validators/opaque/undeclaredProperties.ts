@@ -52,7 +52,7 @@ export function programDefinitions(
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
   const held = heldIn(view);
-  const types = { read: view, heldLines: held.linesOf.bind(held), ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
+  const types = { read: view, heldLines: held.linesOf.bind(held), holdsValue: held.holdsValue.bind(held), ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>

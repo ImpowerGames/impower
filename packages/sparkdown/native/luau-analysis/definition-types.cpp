@@ -29,6 +29,7 @@ constexpr const char* kWhole = "\x01whole";
 constexpr const char* kHeld = "\x01held";
 constexpr const char* kInPlace = "\x01inPlace";
 constexpr const char* kSomeValue = "x";
+constexpr const char* kNotNilShown = "`~nil`";
 constexpr char kNextType = '\x01';
 constexpr char kNextPart = '\x02';
 constexpr char kNextHeld = '\x03';
@@ -269,6 +270,7 @@ struct TableBuilder {
         return tables.notNil;
     }
     static bool takesEmpty(TypeId type) {
+        if (auto parts = get<IntersectionType>(follow(type))) return std::all_of(parts->parts.begin(), parts->parts.end(), takesEmpty);
         auto table = get<TableType>(follow(type));
         return table && !table->indexer && std::all_of(table->props.begin(), table->props.end(), [](const auto& entry) { return !entry.second.readTy || isOptional(*entry.second.readTy); });
     }
@@ -338,14 +340,18 @@ struct TableBuilder {
         }
     }
     TypeId withHeld(const ShapeLevel& level, const std::vector<std::string>& path, std::size_t depth, const HeldFields& held) {
-        if (depth == path.size()) return whole(level, &held);
+        auto named = [&](TypeId complete, TypeId shown) {
+            tables.blocks.emplace(complete, shown);
+            return complete;
+        };
+        if (depth == path.size()) return named(whole(level, &held), given(level));
         const std::string& key = path[depth];
-        if (key == kOpen) return loosened(valued(level.openType), &held);
+        if (key == kOpen) return named(loosened(valued(level.openType), &held), valued(level.openType));
         return within(key, [&] {
             if (auto inner = level.inner.find(key); inner != level.inner.end()) return withHeld(inner->second, path, depth + 1, held);
             if (key == kItem && level.items) return withHeld(*level.items, path, depth + 1, held);
             auto leaf = level.leaves.find(key);
-            return leaf == level.leaves.end() ? builtins.anyType : loosened(valued(leaf->second), &held);
+            return leaf == level.leaves.end() ? builtins.anyType : named(loosened(valued(leaf->second), &held), valued(leaf->second));
         });
     }
     static std::string typeWritten(const ShapeLevel& root, const std::string& place) {
@@ -951,12 +957,14 @@ std::map<const TypeError*, MissedField> DefinitionTypes::missedFields(const Modu
 
 void DefinitionTypes::nameBlocks(Module& module) const {
     for (TypeError& error : module.errors) {
-        auto mismatch = get<TypeMismatch>(error);
-        if (!mismatch || isTable(mismatch->givenType)) continue;
+        auto mismatch = get_if<TypeMismatch>(&error.data);
+        if (!mismatch) continue;
         TypeId wanted = follow(mismatch->wantedType);
         auto arena = arenas.find(wanted->owningArena);
         auto tables = arena == arenas.end() ? nullptr : arena->second.lock();
-        if (!tables || !tables->blocks.count(wanted)) continue;
+        if (!tables) continue;
+        if (tables->notNil) mismatch->reason = withoutReasons(mismatch->reason, [](const std::string& reason) { return reason.find(kNotNilShown) != std::string::npos; });
+        if (isTable(mismatch->givenType) || !tables->blocks.count(wanted)) continue;
         TypeMismatch named = *mismatch;
         named.wantedType = tables->blocks.at(wanted);
         error.data = std::move(named);

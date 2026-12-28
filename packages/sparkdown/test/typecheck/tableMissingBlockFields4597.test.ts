@@ -21,6 +21,7 @@ const STORES = lines(
   "store ones = { one = 9 }",
   "store list = { 1, 2 }",
   "store empty = {}",
+  "store gapped = { [2] = 1 }",
   "const fixed = { strength = 4, deep = { one = 1, two = 2 } }",
   "const fixed_list = { 1, 2 }",
   "function make()",
@@ -83,6 +84,7 @@ describe("a table that lacks fields of the kind's block is reported where the st
     ["what a function returned and then a table", { defines: ["define item.axe { stats = made }", "override item.axe { stats = mine }"], story: "S 1 L nil.", reported: "made" }],
     ["a variable that starts with an empty table", { defines: ["define item.axe { stats = empty }"], story: "S nil L nil.", reported: "empty" }],
     ["a block in the table, in an override of a definition that writes only the block around it", { defines: ["define item.axe { stats { strength = 6 } }", "override item.axe { stats = part }"], reads: "{item.axe.stats.luck} {item.axe.stats.deep.two}", story: "2 nil", reported: "part" }],
+    ["an override in place with a number that makes no list", { defines: ["define item.axe { stats = mine }", "override item.axe { stats { [2] = 1 } }"], story: "S 1 L nil.", reported: "mine" }],
     ["a scene's assignment, in strict", { defines: ["define item.axe { }"], body: ["& item.axe.stats = mine"], story: "S 1 L nil.", reported: "mine", strictOnly: true }],
     ["a scene's assignment in place, in strict", { defines: ["define item.axe { }"], body: ["& item.axe.stats = { strength = 1, deep = full.deep }"], story: "S 1 L nil.", reported: "{ strength = 1, deep = full.deep }", strictOnly: true }],
   ])("%s", (_name, row) => check(row));
@@ -117,6 +119,8 @@ describe("nothing is reported where the story holds every field (I-4597)", () =>
     ["an override in place of the field that is missing from a constant", { defines: ["define item.axe { stats = fixed }", "override item.axe { stats { luck = 9 } }"], story: "S 4 L 9." }],
     ["an override with a table that has the field that is missing", { defines: ["define item.axe { stats = mine }", "override item.axe { stats = other }"], story: "S 1 L 9." }],
     ["an override in place inside the block that is missing", { defines: ["define item.axe { stats = part }", "override item.axe { stats { deep { two = 5 } } }"], reads: "{item.axe.stats.deep.one} {item.axe.stats.deep.two}", story: "9 5" }],
+    ["an override of a table in place with a number that makes no list", { defines: ["define item.axe { stats = { [2] = 1 } }", "override item.axe { stats = mine }"], story: "S 1 L 5." }],
+    ["an override with a table whose number makes no list", { defines: ["define item.axe { stats { strength = 6 } }", "override item.axe { stats = gapped }"], story: "S 6 L 5." }],
     ["a replace that takes the table away", { defines: ["define item.axe { stats = mine }", "replace item.axe { stats { strength = 6 } }"], story: "S 6 L 5." }],
     ["an override in place of a list", { defines: ["define item.axe { stats = { 1, 2 } }", "override item.axe { stats { strength = 4 } }"], story: "S 4 L 5." }],
   ])("%s", (_name, row) => check(row));
@@ -158,9 +162,10 @@ describe("every kind of field counts (I-4597)", () => {
   test("a field that a parent declares, and not one that the definition declares itself", async () => {
     const start = KINDS["without a written type"]! + STORES;
     const parent = lines("define item.big { stats { declare extra = 1 } }", "define item.axe as big { stats = full }");
-    const own = lines("define item.axe { stats { declare extra = 1 } }", "replace item.axe { stats = full }");
+    const own = lines("define item.axe { stats { declare extra = 1 } }", "override item.axe { stats = full }");
     expect((await reports(start + parent + inScene("Hi."))).map((report) => report.split(":")[0])).toEqual(["full"]);
     expect(await reports(start + own + inScene("Hi."))).toEqual([]);
+    expect((await reports(start + own.replace("override", "replace") + inScene("Hi."))).map((report) => report.split(":")[0])).toEqual(["full"]);
   });
 
   test("a block of the built-in animation", async () => {
@@ -169,7 +174,58 @@ describe("every kind of field counts (I-4597)", () => {
   });
 });
 
+describe("a block with a function in it, or with a variable (I-4597)", () => {
+  const TWICE = "twice = function(n: number): number return n * 2 end";
+
+  test.each([
+    ["a function", TWICE, `store part = { ${TWICE} }`],
+    ["a constant", "twice = two", "store part = { twice = 4 }"],
+  ])("needs its other fields too: %s", async (_name, field, part) => {
+    const text = lines("const two = 2", "define bag {", "  stats {", "    size = 1", `    ${field}`, "  }", "}", part, "store small = { size = 2 }", "define bag.a { stats = part }", "define bag.b { stats = small }") + inScene("{bag.a.stats.size} {bag.b.stats.twice}");
+    expect(storyOf(text)).toEqual(["nil nil"]);
+    expect((await reports(text)).map((report) => report.split(":")[0])).toEqual(["part", "small"]);
+  });
+
+  test("no message names a type that only the checker has", async () => {
+    const text = lines("define bag {", "  stats {", "    size = 1", `    ${TWICE}`, "  }", "}", "store bad = { size = 2, twice = nil }", "define bag.a { stats = bad }") + inScene("Hi.");
+    const [message, ...others] = await messagesOf(text);
+    expect(others).toEqual([]);
+    expect(message).toContain("'{ size: any, twice: any }'");
+    expect(message).not.toContain("~nil");
+  });
+});
+
+describe("a type written with the table is believed (I-4597)", () => {
+  test.each(Object.entries(KINDS))("in a kind %s", async (_name, kind) => {
+    for (const value of [`{} :: ${TYPE}`, `({} :: ${TYPE})`]) expect(await reports(kind + lines(`store typed = ${value}`, "define item.axe { stats = typed }") + inScene("Hi."))).toEqual([]);
+  });
+});
+
+describe("a definition in a function (I-4597)", () => {
+  test("has the same reports for a kind with and without a written type", async () => {
+    const found = [];
+    for (const kind of Object.values(KINDS)) found.push(await messagesOf(kind + STORES + lines("function f()", "  define item.inner { stats = { 1, 2 } }", "end") + inScene("Hi.")));
+    expect(found[0]!.map((message) => message.split(" | ")[0])).toEqual(["{ 1, 2 }"]);
+    expect(found[1]).toEqual(found[0]);
+  });
+});
+
+describe("a block with a written type of several parts (I-4597)", () => {
+  test("may lack a block that another statement writes whole", async () => {
+    const start = lines("type Deep = { one: number } & { two: number }", "define item { stats: { strength: number, deep: Deep } = { strength = 3, deep = { one = 1, two = 2 } } }", "store mine = { strength = 1 }", "define item.axe { stats = mine }");
+    const text = start + lines("override item.axe { stats { deep { one = 4, two = 5 } } }") + inScene("{item.axe.stats.deep.one} {item.axe.stats.deep.two}");
+    expect(storyOf(text)).toEqual(["4 5"]);
+    expect(await reports(text)).toEqual([]);
+    expect(await reports(start + inScene("Hi."))).toHaveLength(1);
+  });
+});
+
 describe("a value that is no table keeps its message (I-4597)", () => {
+  test("a number that a function returned, in an override of a block that the definition writes", async () => {
+    const text = KINDS["without a written type"]! + lines("function make_five(): number", "  return 5", "end", "store five = make_five()", "define item.axe { stats { strength = 6 } }", "override item.axe { stats = five }") + inScene("Hi.");
+    expect(await reports(text)).toEqual([wrong("five", "item.stats", "number")]);
+  });
+
   test("a number, by itself and by a variable", async () => {
     const text = KINDS["without a written type"]! + lines("store five = 5", "define item.axe { stats = 5 }", "define item.bow { stats = five }") + inScene("Hi.");
     expect(await reports(text)).toEqual([wrong("5", "item.stats", "number"), wrong("five", "item.stats", "number")]);

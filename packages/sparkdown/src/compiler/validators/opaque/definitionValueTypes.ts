@@ -51,7 +51,7 @@ import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, knownDefinitionProperties, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
-import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
+import { LIST_GAP_MESSAGE, listGaps, runsFromOne } from "./definitionLists";
 import type { StatementPlace } from "./heldFields";
 import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
@@ -128,8 +128,7 @@ const hasOnlyNames = (fields: readonly ConfigField[]): boolean => fields.length 
 
 function makesList(fields: readonly ConfigField[]): boolean {
   let next = 1;
-  const numbers = new Set(fields.flatMap((field) => (field.kind === "item" ? [field.number ?? next++] : [])));
-  return [...numbers].every((number) => Number.isInteger(number) && number >= 1 && number <= numbers.size);
+  return runsFromOne(new Set(fields.flatMap((field) => (field.kind === "item" ? [String(field.number ?? next++)] : []))));
 }
 
 const isListGiven = (fields: readonly ConfigField[]): boolean => fields.length > 0 && fields.every((field) => field.kind === "item" && !field.misread) && makesList(fields);
@@ -393,18 +392,22 @@ class DefinitionValues {
     else this.typeFits(type, expected);
   }
 
-  private wholeType(expected: ExpectedType): AstType {
+  private typedIn(expected: ExpectedType): string {
     const { type, name } = this.target;
-    const declaredIn = this.document.definitions.view.entry(type, name) === undefined ? expected.declaredIn : name;
-    return typeAt(type, { ...expected, declaredIn, path: [...expected.path, WHOLE] });
+    return this.document.definitions.view.entry(type, name) === undefined ? expected.declaredIn : name;
+  }
+
+  private wholeType(expected: ExpectedType): AstType {
+    return typeAt(this.target.type, { ...expected, declaredIn: this.typedIn(expected), path: [...expected.path, WHOLE] });
   }
 
   private typeGiven(expr: AstExpr, expected: ExpectedType, path: readonly string[]): AstType {
     const isUntyped = expected.written === "";
     const mayTakeTable = isUntyped || (writtenType(expected.written) !== undefined && !takesNoTable(expected));
     if (!mayTakeTable || literalType(expr) !== undefined || this.storeValue(expr)?.type !== undefined) return typeAt(this.target.type, expected);
-    const held = this.document.definitions.held.placeOf(this.statement, this.target, path, expr, expected);
-    if (held) return typeAt(this.target.type, { ...expected, declaredIn: this.target.name, path: held });
+    const declaredIn = this.typedIn(expected);
+    const held = this.document.definitions.held.placeOf(this.statement, this.target, path, expr, { ...expected, declaredIn });
+    if (held) return typeAt(this.target.type, { ...expected, declaredIn, path: held });
     return isUntyped ? this.wholeType(expected) : typeAt(this.target.type, expected);
   }
 
@@ -497,8 +500,9 @@ class DefinitionValues {
 
   private listGiven(location: Location, fields: readonly ConfigField[], expected: ExpectedType, path: readonly string[]): void {
     if (this.isReplaced(path)) return;
-    const place = this.document.definitions.held.listPlaceOf(this.target, expected);
-    this.check(valueOfType(location, listType(fields)), { ...expected, declaredIn: this.target.name, path: place, inner: [] });
+    const declaredIn = this.typedIn(expected);
+    const place = this.document.definitions.held.listPlaceOf(this.target, { ...expected, declaredIn });
+    this.check(valueOfType(location, listType(fields)), { ...expected, declaredIn, path: place, inner: [] });
   }
 
   private isReplaced(path: readonly string[]): boolean {

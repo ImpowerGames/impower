@@ -780,20 +780,15 @@ bool isMadeName(const std::string& name) {
     return name == kMakeName || name == kValueName || name == kNewName;
 }
 
-namespace {
-
-std::string withoutMadeReasons(const std::string& reason) {
+std::string withoutReasons(const std::string& reason, const std::function<bool(const std::string&)>& isDropped) {
     static const std::string kBullet = "\n\t * ";
-    auto namesMade = [](const std::string& text) {
-        return text.find(kMakeName) != std::string::npos || text.find(kValueName) != std::string::npos || text.find(kNewName) != std::string::npos;
-    };
-    if (!namesMade(reason)) return reason;
+    if (!isDropped(reason)) return reason;
     std::vector<std::string> kept;
     for (std::size_t bullet = reason.find(kBullet); bullet != std::string::npos;) {
         const std::size_t begin = bullet + kBullet.size();
         bullet = reason.find(kBullet, begin);
         std::string one = reason.substr(begin, bullet == std::string::npos ? bullet : bullet - begin);
-        if (!namesMade(one)) kept.push_back(std::move(one));
+        if (!isDropped(one)) kept.push_back(std::move(one));
     }
     if (kept.empty()) return "";
     if (kept.size() == 1) return "\n" + kept.front();
@@ -802,12 +797,13 @@ std::string withoutMadeReasons(const std::string& reason) {
     return text;
 }
 
-}
-
 void hideMadeNames(Module& module) {
-    auto lacksOnlyMade = [](TypeError& error) {
-        if (auto mismatch = get_if<TypeMismatch>(&error.data)) mismatch->reason = withoutMadeReasons(mismatch->reason);
-        if (auto mismatch = get_if<TypePackMismatch>(&error.data)) mismatch->reason = withoutMadeReasons(mismatch->reason);
+    auto namesMade = [](const std::string& text) {
+        return text.find(kMakeName) != std::string::npos || text.find(kValueName) != std::string::npos || text.find(kNewName) != std::string::npos;
+    };
+    auto lacksOnlyMade = [&](TypeError& error) {
+        if (auto mismatch = get_if<TypeMismatch>(&error.data)) mismatch->reason = withoutReasons(mismatch->reason, namesMade);
+        if (auto mismatch = get_if<TypePackMismatch>(&error.data)) mismatch->reason = withoutReasons(mismatch->reason, namesMade);
         auto missing = get_if<MissingProperties>(&error.data);
         if (!missing) return false;
         auto& fields = missing->properties;

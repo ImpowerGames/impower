@@ -44,12 +44,8 @@ function membersIn(fields: readonly ConfigField[]): readonly WrittenMember[] {
       if (field.value.kind === "table") {
         const before = members.length;
         read(field.value.fields, at);
-        if (members.length === before) members.push({ path: [...at, ITEM], signature: undefined, isFunction: false });
-      } else {
-        const { expr } = field.value;
-        const isFunction = expr instanceof AstExprFunction;
-        members.push({ path: at, signature: isFunction ? signatureOf(expr, false)?.text : undefined, isFunction });
-      }
+        if (members.length === before) members.push({ path: [...at, ITEM], signature: undefined });
+      } else members.push({ path: at, signature: field.value.expr instanceof AstExprFunction ? signatureOf(field.value.expr, false)?.text : undefined });
     }
   };
   read(fields, []);
@@ -69,7 +65,7 @@ function definitionMembers({ tree, text, cache }: StoringDocument): readonly Def
     if (!target || isRefused) return [];
     const members = [...membersIn(fields), ...methods];
     const isResolved = isStatement(define) && !readsNumbers;
-    return [{ ...target, amends, replaces, members: isResolved ? members : members.map((member) => ({ ...member, signature: undefined })) }];
+    return [{ ...target, amends, replaces, members: isResolved ? members : members.map(({ path }) => ({ path, signature: undefined })) }];
   });
   membersRead.set(tree, found);
   return found;
@@ -81,19 +77,19 @@ function membersOf(type: string, documents: readonly StoringDocument[]): KindMem
   const names = new Set<string>();
   const replaced = new Set<string>();
   const given = new Map<string, GivenMember[]>();
-  let holdsFunction = false;
+  let holdsSignature = false;
   for (const document of documents) {
     for (const definition of definitionMembers(document)) {
       if (definition.type !== type) continue;
       names.add(definition.name);
-      holdsFunction ||= definition.members.some(({ isFunction }) => isFunction);
+      holdsSignature ||= definition.members.some(({ signature }) => signature !== undefined);
       const place = placeOf(definition.name, definition.amends);
       if (definition.replaces) replaced.add(definition.name);
       const before = definition.replaces ? [] : (given.get(place) ?? []);
       given.set(place, [...before, ...definition.members.map((member) => ({ ...member, uri: document.uri }))]);
     }
   }
-  return holdsFunction ? { names, replaced, given } : undefined;
+  return holdsSignature ? { names, replaced, given } : undefined;
 }
 
 const startsWith = (path: readonly string[], start: readonly string[]): boolean => start.length <= path.length && start.every((key, at) => path[at] === key);
@@ -130,10 +126,6 @@ export function writtenSignatures(
       const names = name === KIND_DEFAULTS ? [...kind.names] : chain;
       const found = agreedType(layersOf(kind, names, path).flat(), path);
       return found !== undefined && !isAssigned(type, [...names, ...path]) ? found : undefined;
-    },
-    isFunctionAt(type, name, path, amended) {
-      const members = kindOf(type)?.given.get(placeOf(name, amended)) ?? [];
-      return members.some((member) => member.isFunction && member.path.length === path.length && startsWith(path, member.path));
     },
     makerOf(type, chain) {
       const kind = kindOf(type);

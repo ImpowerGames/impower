@@ -289,18 +289,18 @@ export interface WrittenTypes {
 
 export interface WrittenSignatures {
   functionAt(type: string, name: string, chain: readonly string[], path: readonly string[]): string | undefined;
-  isFunctionAt(type: string, name: string, path: readonly string[], amended: boolean): boolean;
   makerOf(type: string, chain: readonly string[]): string | undefined;
 }
 
 export interface PropertyTypes extends WrittenTypes, WrittenSignatures {
   read: ProjectReadView;
   heldLines(type: string, name: string): readonly string[];
+  holdsValue(type: string, name: string, path: readonly string[]): boolean;
   found: Map<string, string>;
   ownNames: Map<string, string>;
 }
 
-export const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
+const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
   path
     .reduce<unknown[]>(
       (values, segment) => values.flatMap((held) => (Array.isArray(held) && isIndex(segment) ? held : [ownValue(held, segment)])),
@@ -445,8 +445,8 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
       continue;
     }
     const found = propertyType(types, type, name, property, at, nested, open);
-    const isFunction = () => types.isFunctionAt(type, property.owner.name ?? KIND_DEFAULTS, at, property.amended ?? false);
-    const written = nested || (found && found !== ANY_TYPE) ? found : functionType(types, type, name, at) || found || (isFunction() ? ANY_TYPE : "");
+    const holdsValue = () => types.holdsValue(type, property.owner.name ?? KIND_DEFAULTS, at);
+    const written = nested || (found && found !== ANY_TYPE) ? found : functionType(types, type, name, at) || found || (holdsValue() ? ANY_TYPE : "");
     if (written) lines.push(`T${written}`);
     if (mayLack(types, type, property, path, nested)) lines.push("Q");
     lines.push(`${nested ? "N" : "P"}${key}`);
@@ -503,12 +503,6 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
     lastNamedIn = namedIn;
   }
   return { declaredIn, amended, written, path: at, inner: [], namedIn: lastNamedIn };
-};
-
-export const ownPlaces = (read: ProjectReadView, type: string, name: string, path: readonly string[]): (readonly string[])[] => {
-  const walk = (layers: readonly Layer[]): (readonly string[])[] =>
-    propertiesOf(layers).flatMap(({ key, ownedHere }) => (ownedHere ? [[key]] : walk(stepInto(layers, key)).map((inner) => [key, ...inner])));
-  return walk(itemPath(type, path).reduce(stepInto, chainOf(read, true, type, name)));
 };
 
 export const propertyOwner = (read: ProjectReadView, type: string, name: string, path: readonly string[]): NamedIn | undefined => {

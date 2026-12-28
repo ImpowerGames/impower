@@ -1,4 +1,4 @@
-import type { ConfigField } from "../../lower/define/configDefineReading";
+import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { isStatement } from "../../syntax/cstTraversal";
 import { isLuauFile } from "../../syntax/parser";
@@ -20,8 +20,9 @@ import {
 } from "../../typecheck/luau/Ast";
 import type { ProjectReadView } from "../contracts";
 import { BUILTIN_VALUE } from "../inputTables";
-import { type ExpectedType, ownPlaces } from "../tables/definitionProperties";
+import type { ExpectedType } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
+import { runsFromOne } from "./definitionLists";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import type { FieldDocument } from "./storeFields";
 
@@ -46,13 +47,22 @@ export interface HeldFields {
   isReplaced(statement: StatementPlace | undefined, target: DefinedTarget, path: Path): boolean;
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean;
   linesOf(type: string, name: string): readonly string[];
+  holdsValue(type: string, name: string, path: Path): boolean;
 }
 
-export const NOTHING_HELD: HeldFields = { placeOf: () => undefined, listPlaceOf: (_, { path }) => path, isReplaced: () => false, startsEmpty: () => false, linesOf: () => [] };
+export const NOTHING_HELD: HeldFields = {
+  placeOf: () => undefined,
+  listPlaceOf: (_, { path }) => path,
+  isReplaced: () => false,
+  startsEmpty: () => false,
+  linesOf: () => [],
+  holdsValue: () => false,
+};
 
 interface Statement extends StatementPlace {
   isDefine: boolean;
   fields: readonly ConfigField[];
+  methods: readonly Path[];
 }
 
 interface StartingValue {
@@ -64,34 +74,33 @@ interface StartingValue {
 interface HeldTable {
   inPlace: boolean;
   isKnown: boolean;
-  isChecked: boolean;
   fields: ReadonlyMap<string, Held>;
 }
 
 type Held = HeldTable | "value";
 
-const UNKNOWN: HeldTable = { inPlace: false, isKnown: false, isChecked: true, fields: new Map() };
+const UNKNOWN: HeldTable = { inPlace: false, isKnown: false, fields: new Map() };
 
 const withoutBrackets = (value: AstExpr): AstExpr => (value instanceof AstExprGroup || value instanceof AstExprTypeAssertion ? withoutBrackets(value.expr) : value);
 
-const isNil = (value: AstExpr): boolean => withoutBrackets(value) instanceof AstExprConstantNil;
+const isAsserted = (value: AstExpr | undefined): boolean => value instanceof AstExprTypeAssertion || (value instanceof AstExprGroup && isAsserted(value.expr));
+
+const isTable = (held: Held | undefined): held is HeldTable => held !== undefined && held !== "value";
+
+const listOr = (table: HeldTable): Held => (table.isKnown && table.fields.size > 0 && runsFromOne(new Set(table.fields.keys())) ? "value" : table);
+
+function setHeld(fields: Map<string, Held>, key: string, held: Held | undefined): void {
+  if (held === undefined) fields.delete(key);
+  else fields.set(key, held);
+}
 
 const within = (key: string, places: readonly Path[]): Path[] => places.map((place) => [key, ...place]);
 
-function keptApart(held: Held, isChecked: boolean): Held {
-  if (held === "value") return held;
-  const isCheckedHere = held.inPlace ? isChecked : held.isChecked;
-  return { ...held, inPlace: false, isChecked: isCheckedHere, fields: new Map([...held.fields].map(([key, field]) => [key, keptApart(field, isCheckedHere)])) };
-}
-
 function laidOver(before: Held | undefined, given: Held): Held {
-  if (given === "value" || before === undefined || before === "value") return given;
+  if (!isTable(given) || !isTable(before)) return given;
   const fields = new Map(before.fields);
-  for (const [key, field] of given.fields) {
-    const held = before.fields.get(key);
-    fields.set(key, held === undefined && !before.inPlace ? keptApart(field, before.isChecked) : laidOver(held, field));
-  }
-  return { inPlace: before.inPlace, isKnown: before.isKnown && given.isKnown, isChecked: before.isChecked || (!given.inPlace && given.isChecked), fields };
+  for (const [key, field] of given.fields) fields.set(key, laidOver(before.fields.get(key), field));
+  return { inPlace: before.inPlace, isKnown: before.isKnown && given.isKnown, fields };
 }
 
 function heldAt(held: Held | undefined, path: Path): Held | undefined {
@@ -107,9 +116,9 @@ function placesIn(held: Held | undefined): Path[] {
 }
 
 function placesBefore(before: Held | undefined, path: Path, given: Held | undefined): Path[] {
-  if (before === undefined || before === "value") return [];
+  if (!isTable(before)) return [];
   if (!before.isKnown) return [[]];
-  const isAlone = !before.isChecked || (given !== undefined && given !== "value" && !given.isKnown);
+  const isAlone = isTable(given) && !given.isKnown;
   const [key, ...inner] = path;
   if (key !== undefined) {
     const held = before.fields.get(key);
@@ -121,11 +130,12 @@ function placesBefore(before: Held | undefined, path: Path, given: Held | undefi
 
 function valueHeld(value: unknown): Held {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return "value";
-  return { inPlace: true, isKnown: true, isChecked: true, fields: new Map(Object.entries(value).map(([key, field]) => [key, valueHeld(field)])) };
+  return { inPlace: true, isKnown: true, fields: new Map(Object.entries(value).map(([key, field]) => [key, valueHeld(field)])) };
 }
 
 class ProgramHeldFields implements HeldFields {
   private readonly lines = new Map<string, Set<string>>();
+  private readonly records = new Map<string, Held | undefined>();
   private statements: ReadonlyMap<string, readonly Statement[]> | undefined;
   private starts: ReadonlyMap<string, readonly StartingValue[]> | undefined;
 
@@ -135,22 +145,22 @@ class ProgramHeldFields implements HeldFields {
     private readonly view: ProjectReadView,
   ) {}
 
-  placeOf(statement: StatementPlace | undefined, target: DefinedTarget, path: Path, value: AstExpr, { path: place, inner }: ExpectedType): Path | undefined {
+  placeOf(statement: StatementPlace | undefined, target: DefinedTarget, path: Path, value: AstExpr, { declaredIn, path: place, inner }: ExpectedType): Path | undefined {
     const held = withoutBrackets(value) instanceof AstExprTable ? [[]] : statement && this.heldBeside(statement, target, path, value);
     if (!held || held.length === 0) return undefined;
     const written = [...new Set(held.map((at) => [...inner, ...at].join(NEXT_PART)))].sort();
     const text = written.includes("") ? "" : written.join(NEXT_HELD);
-    this.addLine(target, `H${place.join(NEXT_PART)}${HELD_AT}${text}`);
+    this.addLine(target.type, declaredIn, `H${place.join(NEXT_PART)}${HELD_AT}${text}`);
     return [...place, `${HELD}${text}`];
   }
 
-  listPlaceOf(target: DefinedTarget, { path, inner }: ExpectedType): Path {
+  listPlaceOf({ type }: DefinedTarget, { declaredIn, path, inner }: ExpectedType): Path {
     const inside = inner.join(NEXT_PART);
-    this.addLine(target, `L${path.join(NEXT_PART)}${HELD_AT}${inside}`);
+    this.addLine(type, declaredIn, `L${path.join(NEXT_PART)}${HELD_AT}${inside}`);
     return [...path, `${LIST_GIVEN}${inside}`];
   }
 
-  private addLine({ type, name }: DefinedTarget, line: string): void {
+  private addLine(type: string, name: string, line: string): void {
     const key = `${type}.${name}`;
     this.lines.set(key, (this.lines.get(key) ?? new Set<string>()).add(line));
   }
@@ -171,71 +181,101 @@ class ProgramHeldFields implements HeldFields {
     return [...(this.lines.get(`${type}.${name}`) ?? [])].sort();
   }
 
+  holdsValue(type: string, name: string, path: Path): boolean {
+    const around = heldAt(this.recordOf(type, name), path.slice(0, -1));
+    const held = isTable(around) ? around.fields.get(path.at(-1)!) : undefined;
+    return held === "value" || held?.isKnown === true;
+  }
+
+  private statementsFor(type: string, name: string): readonly Statement[] {
+    this.statements ??= joined(this.documents, statementsOf, (statements) => [...statements.filter(({ isDefine }) => isDefine), ...statements.filter(({ isDefine }) => !isDefine)]);
+    return this.statements.get(`${type}.${name}`) ?? [];
+  }
+
+  private laid(type: string, name: string, statements: readonly Statement[]): Held | undefined {
+    const builtin = this.view.get(BUILTIN_VALUE, [type, name]);
+    return statements.reduce<Held | undefined>(
+      (held, statement) => laidOver(statement.replaces ? undefined : held, this.heldIn(statement)),
+      builtin === undefined ? undefined : valueHeld(builtin),
+    );
+  }
+
+  private recordOf(type: string, name: string): Held | undefined {
+    const key = `${type}.${name}`;
+    if (!this.records.has(key)) this.records.set(key, this.laid(type, name, this.statementsFor(type, name)));
+    return this.records.get(key);
+  }
+
   private statementsBeside(statement: StatementPlace | undefined, { type, name }: DefinedTarget): [before: readonly Statement[], after: readonly Statement[]] {
     if (!statement) return [[], []];
-    this.statements ??= joined(this.documents, statementsOf, (statements) => [...statements.filter(({ isDefine }) => isDefine), ...statements.filter(({ isDefine }) => !isDefine)]);
-    const statements = this.statements.get(`${type}.${name}`) ?? [];
+    const statements = this.statementsFor(type, name);
     const at = statements.findIndex(({ uri, from }) => uri === statement.uri && from === statement.from);
     return at < 0 ? [statements, []] : [statements.slice(0, at), statements.slice(at + 1)];
   }
 
   private heldBeside(statement: StatementPlace, target: DefinedTarget, path: Path, value: AstExpr): Path[] {
-    const { type, name } = target;
     const [earlier, later] = this.statementsBeside(statement, target);
-    const given = this.tableOf(value, statement.uri, false);
-    if (given === "value") return this.isReplaced(statement, target, path) ? [[]] : [];
-    const builtin = this.view.get(BUILTIN_VALUE, [type, name]);
-    const before = earlier.reduce<Held | undefined>(
-      (held, amending) => laidOver(amending.replaces ? undefined : held, this.heldIn(amending)),
-      builtin === undefined ? undefined : valueHeld(builtin),
-    );
+    const given = this.tableOf(value, false);
+    if (!isTable(given)) return this.isReplaced(statement, target, path) ? [[]] : [];
+    const before = statement.replaces ? undefined : this.laid(target.type, target.name, earlier);
     const places = [
-      ...(statement.replaces ? [] : placesBefore(before, path, given)),
+      ...placesBefore(before, path, given),
       ...later.flatMap((amending) => (amending.replaces ? [[]] : placesIn(heldAt(this.heldIn(amending), path)))),
-      ...ownPlaces(this.view, type, name, path),
     ];
     const own = new Set(this.isAnnotated(value) || !given.isKnown ? [] : placesIn(given).map((place) => place.join(NEXT_PART)));
     return places.filter((place) => place.length === 0 || !own.has(place.join(NEXT_PART)));
   }
 
-  private heldIn({ fields, uri }: Statement): Held {
-    return this.blockOf(fields, uri);
+  private heldIn({ fields, methods }: Statement): HeldTable {
+    const held = this.fieldsOf(fields);
+    for (const [name] of methods) held.fields.set(name!, "value");
+    return { inPlace: true, ...held };
   }
 
-  private blockOf(fields: readonly ConfigField[], uri: string): Held {
-    if (fields.some((field) => field.kind === "item")) return "value";
+  private blockOf({ fields, dropsKeys }: ConfigValue & { kind: "table" }): Held {
+    const held = this.fieldsOf(fields);
+    return listOr({ inPlace: true, ...held, isKnown: held.isKnown && !dropsKeys });
+  }
+
+  private fieldsOf(fields: readonly ConfigField[]): { isKnown: boolean; fields: Map<string, Held> } {
     const held = new Map<string, Held>();
+    let isKnown = true;
+    let next = 1;
     for (const field of fields) {
-      if (field.kind !== "field") continue;
+      if (field.kind === "pending") continue;
+      if (field.kind === "item" && field.misread) {
+        isKnown = false;
+        continue;
+      }
       const { value } = field;
-      if (value.kind === "table") held.set(field.key, this.blockOf(value.fields, uri));
-      else if (!isNil(value.expr)) held.set(field.key, this.tableOf(value.expr, uri, true));
+      const given = value.kind === "table" ? this.blockOf(value) : this.tableOf(value.expr, true);
+      setHeld(held, field.kind === "field" ? field.key : String(field.number ?? next++), given);
     }
-    return { inPlace: true, isKnown: true, isChecked: true, fields: held };
+    return { isKnown, fields: held };
   }
 
-  private tableOf(value: AstExpr, uri: string, inPlace: boolean, isChecked = true, through: ReadonlySet<string> = new Set()): Held {
+  private tableOf(value: AstExpr, inPlace: boolean, through: ReadonlySet<string> = new Set()): Held | undefined {
     const place = withoutBrackets(value);
+    if (place instanceof AstExprConstantNil) return undefined;
     if (place instanceof AstExprTable) {
       const fields = new Map<string, Held>();
-      let items = 0;
       let isKnown = true;
+      let next = 1;
       for (const { kind, key, value: held } of place.items) {
-        if (kind === TableItemKind.List || key instanceof AstExprConstantNumber) items += 1;
-        else if (!(key instanceof AstExprConstantString)) isKnown = false;
-        else if (!isNil(held)) fields.set(key.value, this.tableOf(held, uri, inPlace, isChecked, through));
+        const name = kind === TableItemKind.List ? next++ : key instanceof AstExprConstantNumber || key instanceof AstExprConstantString ? key.value : undefined;
+        if (name === undefined) isKnown = false;
+        else setHeld(fields, String(name), this.tableOf(held, inPlace, through));
       }
-      return items > 0 && items === place.items.length ? "value" : { inPlace, isKnown, isChecked, fields };
+      return listOr({ inPlace, isKnown, fields });
     }
     if (place instanceof AstExprFunction || literalType(place) !== undefined) return "value";
     if (place instanceof AstExprGlobal && !through.has(place.name)) {
       const start = this.startOf(place.name);
-      if (start?.value) return this.tableOf(start.value, start.uri, false, isChecked && start.uri === uri, new Set([...through, place.name]));
+      if (start?.value) return this.tableOf(start.value, false, new Set([...through, place.name]));
     }
     if (place instanceof AstExprIndexName) {
-      const holder = this.tableOf(place.expr, uri, false, isChecked, through);
-      const held = heldAt(holder, [place.index]);
-      return held === undefined || holder === "value" ? UNKNOWN : held;
+      const holder = this.tableOf(place.expr, false, through);
+      if (isTable(holder)) return heldAt(holder, [place.index]);
     }
     return UNKNOWN;
   }
@@ -264,9 +304,9 @@ function statementsOf({ uri, tree, text, cache }: FieldDocument): readonly Keyed
   const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
   found = defines.flatMap((define) => {
     if (!isStatement(define)) return [];
-    const { target, isRefused, amends, replaces, fields } = definitionReading(define, tree, text, cache);
+    const { target, isRefused, amends, replaces, fields, methods } = definitionReading(define, tree, text, cache);
     if (!target || isRefused) return [];
-    return [{ key: `${target.type}.${target.name}`, uri, from: define.from, replaces, isDefine: !amends, fields }];
+    return [{ key: `${target.type}.${target.name}`, uri, from: define.from, replaces, isDefine: !amends, fields, methods: methods.map(({ path }) => path) }];
   });
   statementsRead.set(tree, found);
   return found;
@@ -278,8 +318,8 @@ function startsOf({ uri, tree, text, cache }: FieldDocument): readonly Keyed<Sta
   let found = startsRead.get(tree);
   if (found) return found;
   found = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root.body.flatMap((stat) => {
-    if (stat instanceof AstStatStoreAssign) return stat.vars.map(({ name }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: stat.annotations[at] !== undefined || stat.values[at] instanceof AstExprTypeAssertion }));
-    if (stat instanceof AstStatLocal && stat.isConst) return stat.vars.map(({ name, annotation }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: annotation !== undefined || stat.values[at] instanceof AstExprTypeAssertion }));
+    if (stat instanceof AstStatStoreAssign) return stat.vars.map(({ name }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: stat.annotations[at] !== undefined || isAsserted(stat.values[at]) }));
+    if (stat instanceof AstStatLocal && stat.isConst) return stat.vars.map(({ name, annotation }, at) => ({ key: name, uri, value: stat.values[at], isAnnotated: annotation !== undefined || isAsserted(stat.values[at]) }));
     return [];
   });
   startsRead.set(tree, found);

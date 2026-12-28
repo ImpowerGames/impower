@@ -27,7 +27,6 @@ export interface OpenAnnotation extends WrittenAnnotation {
 export interface WrittenMember {
   path: readonly string[];
   signature: string | undefined;
-  isFunction: boolean;
 }
 
 export interface DefinedTarget {
@@ -107,7 +106,7 @@ function readAnnotations(define: SyntaxNode, level: FieldLevel, tree: Tree, text
 
 function readMethods(define: SyntaxNode, text: string, cache: LuauDocumentCache): WrittenMember[] {
   const index = cache.lineIndex(text);
-  return functionsIn(define, text, index).flatMap(({ node, name }) => (name ? [{ path: [text.slice(name.from, name.to)], signature: readSignature(node, true, text, index)?.text, isFunction: true }] : []));
+  return functionsIn(define, text, index).flatMap(({ node, name }) => (name ? [{ path: [text.slice(name.from, name.to)], signature: readSignature(node, true, text, index)?.text }] : []));
 }
 
 export function definitionReading(define: SyntaxNode, tree: Tree, text: string, cache: LuauDocumentCache): PlacedReading {
