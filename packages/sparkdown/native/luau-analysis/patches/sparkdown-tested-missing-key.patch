@@ -1,0 +1,59 @@
+Sparkdown's own change to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98. It is
+not in any Luau release.
+Luau reads a key that a table lacks as any, and as unknown where a test reads
+it. TypeChecker2 reports the missing key in both places. As unknown, the value
+is ~(false?) inside the test, so a second error said that it cannot be called,
+indexed or used. This reads the key as any in a test too, so the report of the
+missing key is the only one.
+A test also adds the key to the table it narrows. A branch of an if expression
+and a function inside the test read the key from there, so
+sparkdown-tested-key-mark.patch marks such a key and this reads a marked key as
+missing. A table that has only marked keys is a value known only to be some
+table: no key of it is reported as missing, and it keeps what the test says.
+
+Luau is distributed under the MIT License, in LICENSE.txt beside the built
+artifact. When the pinned commit moves, carry this change over to it.
+
+diff --git a/Analysis/src/ConstraintSolver.cpp b/Analysis/src/ConstraintSolver.cpp
+index 943d394..3d134fc 100644
+--- a/Analysis/src/ConstraintSolver.cpp
++++ b/Analysis/src/ConstraintSolver.cpp
+@@ -3539,6 +3539,16 @@ NotNull<const Constraint> ConstraintSolver::unpackAndAssign(
+     return c;
+ }
+ 
++static bool isKnownFromTestOnly(const TableType& table, const Property& prop)
++{
++    const auto isTested = [](const Property& prop)
++    {
++        return std::find(prop.tags.begin(), prop.tags.end(), "*tested*") != prop.tags.end();
++    };
++    return table.state != TableState::Free && isTested(prop) &&
++           !std::all_of(table.props.begin(), table.props.end(), [&](const auto& entry) { return isTested(entry.second); });
++}
++
+ TablePropLookupResult ConstraintSolver::lookupTableProp(
+     NotNull<const Constraint> constraint,
+     TypeId subjectType,
+@@ -3577,7 +3587,7 @@ TablePropLookupResult ConstraintSolver::lookupTableProp(
+     }
+     else if (auto ttv = getMutable<TableType>(subjectType))
+     {
+-        if (auto prop = ttv->props.find(propName); prop != ttv->props.end())
++        if (auto prop = ttv->props.find(propName); prop != ttv->props.end() && !isKnownFromTestOnly(*ttv, prop->second))
+         {
+             switch (context)
+             {
+@@ -3636,12 +3646,6 @@ TablePropLookupResult ConstraintSolver::lookupTableProp(
+             }
+             return {{}, result};
+         }
+-
+-        // if we are in a conditional context, we treat the property as present and `unknown` because
+-        // we may be _refining_ a table to include that property. we will want to revisit this a bit
+-        // in the future once luau has support for exact tables since this only applies when inexact.
+-        if (inConditional)
+-            return {{}, builtinTypes->unknownType};
+     }
+     else if (auto mt = get<MetatableType>(subjectType); mt && context == ValueContext::LValue)
+     {

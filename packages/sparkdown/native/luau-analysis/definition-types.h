@@ -4,6 +4,7 @@
 #include "Luau/Scope.h"
 #include "Luau/Type.h"
 #include "Luau/TypeArena.h"
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -67,7 +68,8 @@ struct HeldKinds;
 
 struct DefinitionTables {
     Luau::TypeArena arena;
-    std::map<Luau::TypeId, DefinitionLevel> levels;
+    std::size_t serial = 0;
+    std::deque<DefinitionLevel> levels;
     std::set<Luau::TypeId> functions;
     AnnotationInputs annotations;
     std::map<std::string, KindVersion> named;
@@ -121,7 +123,8 @@ private:
     std::map<std::string, Kind> kinds;
     std::shared_ptr<HeldKinds> heldKinds;
     std::size_t nextVersion = 0;
-    std::map<const Luau::TypeArena*, std::weak_ptr<const DefinitionTables>> arenas;
+    std::size_t nextSerial = 0;
+    std::map<std::size_t, std::weak_ptr<const DefinitionTables>> made;
 
     bool isDefinitionFunction(Luau::TypeId type) const;
     KindVersion versionOf(const std::string& name, const AnnotationTypes& written) const;
