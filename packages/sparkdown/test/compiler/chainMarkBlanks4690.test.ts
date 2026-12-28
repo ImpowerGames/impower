@@ -6,7 +6,7 @@ const played = (body: string, context: TestContext) =>
     (beat) => beat.text,
   );
 
-const AFTER_THE_MARK = [" ", "\t", " \t ", " // note", " /* note */", " /* note */ // note "];
+const AFTER_THE_MARK = [" ", "\t", " \t ", " // note", " /* note */", " /* note */ // note ", " /* note */ "];
 
 const SCRIPTS = [
   { name: "a line with no cue", body: "  A. \\~\n  B.", beats: ["A.\nB.\n"] },
@@ -24,6 +24,14 @@ describe("a chain mark plays the same whatever blanks or comments end its line (
     for (const after of AFTER_THE_MARK) {
       expect(played(body.replace("~", after), context), JSON.stringify(after)).toEqual(beats);
     }
+  });
+
+  test("a chain mark before a tag that ends its line breaks the line once", (context) => {
+    expect(played("  GUIDE:\n    A. \\ # tag\n    B.", context)).toEqual(["A.\nB.\n"]);
+  });
+
+  test("an escaped backslash is no chain mark, with or without a blank after it", (context) => {
+    expect(played("  GUIDE:\n    A. \\\\ \n    B.", context)).toEqual(played("  GUIDE:\n    A. \\\\\n    B.", context));
   });
 
   test("a chain mark before text on its own line still breaks the line there", (context) => {

@@ -327,12 +327,6 @@ function editLastText(pieces: PartPiece[], edit: (text: string) => string): void
   if (typeof pieces[last] === "string") pieces[last] = edit(pieces[last]);
 }
 
-function followsChainMark(node: SyntaxNode): boolean {
-  let before: SyntaxNode | null = node.resolveInner(node.from, -1);
-  while (before && before.to === node.from && before.name !== "Chain") before = before.parent;
-  return before?.name === "Chain" && before.to === node.from;
-}
-
 function withoutLineIndents(
   pieces: readonly PartPiece[],
   startsSourceLine: boolean,
@@ -499,9 +493,6 @@ export function collectBodySegments(
     addCodes(i);
     const next = injections[idx];
     if (next && next.from === i) {
-      if (next.kind === "comment" && followsChainMark(next.node) && pastCommentLine(injections, idx, bodyEnd, ctx)) {
-        editLastText(textBuf, (text) => text.trimEnd());
-      }
       const step = advanceAtInjection(
         next,
         injections,
@@ -548,8 +539,7 @@ function normalizeDisplaySegments(
     }
     const last = segments[segments.length - 1];
     if (last && last.kind === "text") {
-      // value-level: the block's last text, whose closing line breaks and the blanks after its last chain mark play nothing
-      editLastText(last.pieces, (text) => text.replace(/\n+$/, "").replace(/\\[ \t]+$/, "\\"));
+      editLastText(last.pieces, (text) => text.replace(/\n+$/, ""));
     }
   } else {
     const first = segments[0];

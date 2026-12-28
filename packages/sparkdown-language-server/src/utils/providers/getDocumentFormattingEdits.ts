@@ -47,7 +47,7 @@ const VERBATIM_LINES_NODE_REGEX = /String$|^SparkdownBlockComment$/;
 const LITERAL_NODE_REGEX = /(?:String|Comment)$/;
 const COMMENT_NODE_REGEX = /Comment$/;
 const STRING_NODE_REGEX = /String$/;
-const DIVERT_NODE_REGEX = /^(?:Arm)?(?:Divert|Tunnel)$/;
+const DIVERT_NODE_REGEX = /^(?:Divert|Tunnel)$/;
 
 function insideNode(tree: Tree, pos: number, regex: RegExp): boolean {
   for (let n: SyntaxNode | null = tree.resolveInner(pos, 1); n; n = n.parent) {

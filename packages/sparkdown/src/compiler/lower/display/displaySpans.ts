@@ -9,6 +9,7 @@ import {
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
+import { blanksEndingLineAfterChain } from "./chainMarks";
 
 type SourceReader = Pick<LowerContext, "read"> &
   Pick<Partial<LowerContext>, "layoutElementNames" | "textFallback"> & {
@@ -273,6 +274,11 @@ export function collectStoryParts(
       codes.push({ at: node.from, part: { kind: "tag", tag }, closes: false, depth });
       return;
     }
+    if (node.name === "Chain") {
+      const blanks = blanksEndingLineAfterChain(node);
+      if (blanks) hide(blanks.from, blanks.to);
+      return;
+    }
     let nextDepth = depth;
     if (SPAN_NODES.has(node.name)) {
       const span = collectSpanNode(node, depth, collector);
@@ -379,15 +385,10 @@ export function applyDisplayEscapes(raw: string): string {
         out += "\\";
         i++;
       } else if (next === " " || next === "\t" || next === "\n") {
-        const skipBlanks = () => {
-          while (input[i] === " " || input[i] === "\t") i++;
-        };
         out += "\n";
-        i++;
-        skipBlanks();
-        if (input[i] === "\n") {
+        i += 2;
+        while (i < input.length && (input[i] === " " || input[i] === "\t")) {
           i++;
-          skipBlanks();
         }
       } else {
         out += "\\" + next;
