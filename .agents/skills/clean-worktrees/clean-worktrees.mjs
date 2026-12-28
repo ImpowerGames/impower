@@ -2,6 +2,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
@@ -10,6 +11,7 @@ import { ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
+import { RECORD_VERSION, acquire, emptyRecordFolder, launchDirOf, lockState, pointerName, recordFolderProblem } from "../orchestrate-issues/record-folder.mjs";
 
 const norm = (p) => {
   const r = path.resolve(p);
@@ -2542,10 +2544,11 @@ export function runPointers(ctx, deps) {
   for (const name of names) {
     if (!name.endsWith(".json")) continue;
     const pointer = path.join(dir, name);
+    if (ctx.leavingPointers?.has(pointer)) continue;
     try {
-      const record = JSON.parse(deps.readFile(pointer))?.record;
+      const { record, coordinator = null, host = null, since = null } = JSON.parse(deps.readFile(pointer)) ?? {};
       if (typeof record !== "string" || !path.isAbsolute(record)) throw new Error("it names no absolute run record");
-      records.push({ pointer, record });
+      records.push({ pointer, record, coordinator, host, since });
     } catch (err) {
       unreadable.push({ pointer, why: String(err?.code ?? err?.message ?? err).split("\n")[0] });
     }
@@ -2558,6 +2561,182 @@ function pointerReason(dir, pointers) {
   if (named.length) return named.map((p) => `the coordinator pointer ${p.pointer} names its run record ${p.record}`).join("; ");
   if (pointers.unreadable.length) return `the coordinator pointer ${pointers.unreadable[0].pointer} could not be read (${pointers.unreadable[0].why}), so whether it names a run record here cannot be told`;
   return null;
+}
+
+const RUN_AGE_MS = 24 * 60 * 60 * 1000;
+const errorText = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
+
+function parentOf(pointer) {
+  const m = /^([A-Za-z0-9-]+)_(.+)-([1-9]\d*)\.json$/.exec(path.basename(pointer));
+  return m ? { repo: `${m[1]}/${m[2]}`, issue: Number(m[3]) } : null;
+}
+
+async function parentState(pointer, ctx, deps) {
+  const parent = parentOf(pointer);
+  if (!parent) return { state: null, err: "its file name gives no repository and issue" };
+  const r = await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", ["api", `repos/${parent.repo}/issues/${parent.issue}`, "--jq", '.state + " " + (.closed_at // "")'], ctx.mainRoot, 60_000));
+  const m = r.status === 0 ? /^(open|closed)(?: (\S+))?$/.exec(r.out.trim()) : null;
+  if (!m) return { state: null, err: r.err || `unexpected output ${JSON.stringify(r.out)}` };
+  if (m[1] === "closed" && Number.isNaN(Date.parse(m[2]))) return { state: null, err: "it is closed at no readable time" };
+  return { state: m[1], closedAt: m[1] === "closed" ? m[2] : null };
+}
+
+function readRunRecord(named, deps) {
+  if (isGone(named.record, deps)) return { gone: true };
+  try {
+    const record = JSON.parse(deps.readFile(named.record));
+    if (record?.version !== RECORD_VERSION || !Number.isSafeInteger(record.issue) || typeof record.checkout !== "string" || !path.isAbsolute(record.checkout) || typeof (record.ticketsRepository ?? record.repository) !== "string") throw new Error(`it is not a version ${RECORD_VERSION} issue run record`);
+    return { record };
+  } catch (err) {
+    return { err: errorText(err) };
+  }
+}
+
+function recordedWriters(record, ctx, deps) {
+  const host = os.hostname();
+  const starts = processStartsOf(ctx.processes);
+  const running = [];
+  for (const [number, ticket] of Object.entries(record.tickets ?? {})) {
+    const { owner, pending } = ticket ?? {};
+    const handle = owner?.handle;
+    const here = (at) => !at || at === host;
+    const dirs = [];
+    const before = running.length;
+    if (handle && here(handle.host)) {
+      if (handle.kind === "process") {
+        const alive = recordedProcessAlive(handle.pid, new Set(handle.start ? [handle.start] : []), deps, starts);
+        if (alive === "unreadable") running.push(`its writer of #${number} may still run: the start time of pid ${handle.pid} cannot be read`);
+        else if (alive) running.push(`its writer of #${number}, pid ${handle.pid}, is running on this host`);
+      }
+      dirs.push(handle.launchDir, owner.resuming?.launchDir);
+    }
+    if (pending && here(pending.host) && typeof pending.artifactParent === "string" && pending.launchId) dirs.push(launchDirOf(pending, number));
+    for (const dir of dirs.filter((d) => typeof d === "string" && path.isAbsolute(d))) {
+      if (running.length > before) break;
+      const using = commandLineReason(dir, deps, ctx);
+      if (using) running.push(`its writer of #${number} may still run: for its launch directory ${dir}, ${using}`);
+    }
+  }
+  return running;
+}
+
+function classifyRunPointer(named, parent, scan, deps, ctx, fresh = false) {
+  const now = Date.parse(deps.now());
+  const run = readRunRecord(named, deps);
+  if (run.gone) {
+    const mtime = deps.mtimeMs(named.pointer);
+    if (mtime == null) return { remove: false, reason: "its record is gone, but when the pointer was last written could not be read" };
+    const age = now - mtime;
+    if (age <= RUN_AGE_MS) return { remove: false, reason: `its record is gone, but the pointer was written ${hours(age)} ago, under the ${hours(RUN_AGE_MS)} threshold` };
+    return { remove: true, gone: true, reason: `no record remains for it to guard, and it was last written ${hours(age)} ago` };
+  }
+  if (run.err) return { remove: false, reason: `its record could not be read (${run.err}), so what its run still holds cannot be told; left for a person` };
+  const { record } = run;
+  const dir = path.dirname(path.resolve(named.record));
+  if (parent.state === "open") return { remove: false, reason: `its parent issue is open; its record shows ${record.handoff?.state === "ready" ? `a handoff published ${record.handoff.published ?? "at an unrecorded time"}` : "no published handoff"}` };
+  const keep = [];
+  if (!parent.state) keep.push(`the state of its parent issue could not be read (${parent.err})`);
+  else {
+    const age = now - Date.parse(parent.closedAt);
+    if (age <= RUN_AGE_MS) keep.push(`its parent issue closed ${hours(age)} ago, under the ${hours(RUN_AGE_MS)} its coordinating session has to retire the run`);
+  }
+  if (path.basename(named.pointer) !== pointerName(record.ticketsRepository ?? record.repository, record.issue)) keep.push(`its record is of ${record.ticketsRepository ?? record.repository}#${record.issue}, another run`);
+  const problem = recordFolderProblem(named.record, record) ?? recordFolderProblem(named.record, { issue: record.issue, checkout: ctx.mainRoot });
+  if (problem) keep.push(problem);
+  try { if (deps.isLink(dir)) keep.push(`${dir} is a link`); }
+  catch (err) { keep.push(`${dir} could not be read (${errorText(err)})`); }
+  keep.push(...recordedWriters(record, ctx, deps));
+  const using = commandLineReason(dir, deps, ctx);
+  if (using) keep.push(using);
+  if (!keep.length) {
+    const holding = holdingReason(dir, scan, ctx, deps, fresh);
+    if (holding) keep.push(holding);
+  }
+  if (keep.length) return { remove: false, reason: keep.join("; ") };
+  return { remove: true, reason: `its run is over: its parent issue closed ${hours(now - Date.parse(parent.closedAt))} ago, no writer process it lists runs on this host and no process names its folder` };
+}
+
+const pointerLocks = (named, gone) => (gone ? [named.pointer] : [named.pointer, named.record]);
+
+function removeRunPointer(named, parent, scan, gone, ctx, deps) {
+  const releases = [];
+  try {
+    for (const file of pointerLocks(named, gone)) {
+      try { releases.unshift(acquire(file)); }
+      catch (err) { throw err.code ? err : new Refusal(err.message); }
+    }
+    const fresh = { ...ctx, processes: deps.processes?.() ?? ctx.processes };
+    let now;
+    try { now = JSON.parse(deps.readFile(named.pointer)); }
+    catch (err) { throw new Refusal(`the pointer could not be read again (${errorText(err)})`); }
+    if (["record", "coordinator", "since"].some((key) => (now?.[key] ?? null) !== named[key])) throw new Refusal(`the pointer was replaced during cleanup and now names ${now?.record} (coordinator ${now?.coordinator})`);
+    const again = classifyRunPointer(named, parent, scan, deps, fresh, true);
+    if (!again.remove || Boolean(again.gone) !== gone) throw new Refusal(again.remove ? "its record changed during cleanup" : again.reason);
+    if (!gone) {
+      const file = path.basename(named.record);
+      emptyRecordFolder(path.dirname(path.resolve(named.record)), deps.removeScratch, [file, `${file}.lock`]);
+    }
+    deps.removeFile(named.pointer);
+    if (!gone) deps.removeFile(named.record);
+  } finally {
+    for (const release of releases) release();
+  }
+}
+
+export async function cleanRunPointers(ctx, deps, apply, record) {
+  const { records, unreadable } = runPointers(ctx, deps);
+  if (!records.length && !unreadable.length) return { failed: 0, rows: [] };
+  const log = deps.log;
+  log("");
+  log(`coordinator pointers under ${path.join(ctx.mainRoot, ".git", "orchestrate-issues")}:`);
+  const parents = await mapLimit(records, GH_CONCURRENCY, (named) => parentState(named.pointer, ctx, deps));
+  const rows = [];
+  let failed = 0;
+  let removable = 0;
+  let bytes = 0;
+  const settle = (pointer, label, verdict, size, facts, remove) => {
+    let decision = verdict.remove ? "remove" : "keep";
+    let why = verdict.reason;
+    if (verdict.remove) {
+      removable++;
+      bytes += size ?? 0;
+    }
+    if (apply) {
+      if (!verdict.remove) decision = "kept";
+      else {
+        record({ decision: "removing", path: pointer, why });
+        try {
+          remove();
+          decision = "removed";
+        } catch (err) {
+          if (err instanceof Refusal) decision = "kept";
+          else { failed++; decision = "failed"; }
+          why = `${err.message}; the pointer is ${isGone(pointer, deps) ? "gone" : "still there"}; ${why}`;
+        }
+      }
+      record({ decision, path: pointer, why });
+    }
+    rows.push({ path: pointer, decision, why, size });
+    log(`${decision.padEnd(DECISION_WIDTH)}  ${label}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${[...facts, why].join("; ")}`);
+  };
+  for (const [i, named] of records.entries()) {
+    const parent = parents[i];
+    const at = parentOf(named.pointer);
+    const absent = isGone(named.record, deps);
+    const dir = path.dirname(path.resolve(named.record));
+    const scan = absent ? null : await deps.scan(dir).catch(() => null);
+    const verdict = classifyRunPointer(named, parent, scan, deps, ctx);
+    const locked = verdict.remove ? pointerLocks(named, Boolean(verdict.gone)).find((file) => !isGone(`${file}.lock`, deps)) : null;
+    const facts = [
+      `parent ${parent.state === "closed" ? `closed ${parent.closedAt}` : parent.state ?? `state unknown (${parent.err})`}`,
+      `pointer of ${named.host ?? "an unrecorded host"} since ${named.since ?? "an unrecorded time"}`,
+      `record ${named.record} ${absent ? "is gone" : "is there"}`,
+    ];
+    settle(named.pointer, at ? `${at.repo}#${at.issue}` : path.basename(named.pointer), locked ? { remove: false, reason: lockState(locked) } : verdict, scan?.bytes ?? null, facts, () => removeRunPointer(named, parent, scan, Boolean(verdict.gone), ctx, deps));
+  }
+  for (const { pointer, why } of unreadable) settle(pointer, path.basename(pointer), { remove: false, reason: `it could not be read (${why}); left for a person` }, null, []);
+  log(`${n(rows.length, "coordinator pointer")}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${rows.length - removable} kept.`);
+  return { failed, rows };
 }
 
 export function classifyWriterArtifacts(dir, deps, ctx, layout = "cli", foreign = null) {
@@ -2903,8 +3082,10 @@ export async function main(argv, deps = liveDeps) {
   const jobs = await cleanJobsAsync(ctx, deps, apply, record);
   const filerJobs = await cleanFilerJobs(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);
+  const runs = await cleanRunPointers(ctx, deps, apply, record);
+  if (!apply) ctx.leavingPointers = new Set(runs.rows.filter((r) => r.decision === "remove").map((r) => r.path));
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
-  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;
+  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || runs.failed || artifacts.failed ? 1 : 0;
 }
 
 if (process.argv[1] && samePath(fs.realpathSync(fileURLToPath(import.meta.url)), fs.realpathSync(process.argv[1]))) {

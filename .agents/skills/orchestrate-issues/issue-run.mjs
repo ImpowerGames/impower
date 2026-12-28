@@ -22,11 +22,12 @@ import { assertLiveWatch, samePath, startWatch } from "./watch-liveness.mjs";
 
 const WATCH_GATED = new Set(["claim", "launch", "start-check", "open", "resume", "release", "result"]);
 import { runParallel } from "./gh-parallel.mjs";
+import { RECORD_VERSION, acquire, launchDirOf, pointerName } from "./record-folder.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
 import { SUITE_FILE, SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const RECORD_VERSION = 2;
+export { RECORD_VERSION, acquire, launchDirOf };
 export const BEFORE_RENAME = {
   skill: "orchestrate-feature",
   commit: "b3dd72d54c9a821731f8b7795b05e692547ad0f6",
@@ -149,7 +150,7 @@ export function observeWriterMachine(record) {
   const directory = path.dirname(pointerFile(record.checkout, record.repository, record.issue));
   const unknown = (pointerPath, recordPath, error) => diagnostics.push({
     pointerPath, recordPath, reason: error.code ?? error.message,
-    next: "Locate the run record with its coordinator and preserve the pointer while ownership is unknown",
+    next: "Locate the run record with its coordinator. Leave the pointer to the full clean-worktrees run, which lists it and whose --apply removes one whose record is gone once the pointer is over 24 hours old",
   });
   try {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -290,22 +291,6 @@ function writeAtomic(file, value) {
   fs.renameSync(temp, file);
 }
 
-export function acquire(file, identify = processIdentity) {
-  const lock = `${file}.lock`, token = randomUUID();
-  try { writeExclusive(lock, { token, identity: currentIdentity() }); }
-  catch (error) {
-    if (error.code !== "EEXIST") throw error;
-    throw new Error(`${lockState(file, identify)}; nothing was changed`);
-  }
-  const release = () => {
-    let held;
-    try { held = readJson(lock).token === token; } catch { held = false; }
-    if (held) fs.unlinkSync(lock);
-  };
-  if (fs.existsSync(`${lock}.recovery`)) { release(); throw new Error(`Recovery of ${lock} is in progress or was interrupted; nothing was changed`); }
-  return release;
-}
-
 export function updateRecord(file, { expectRevision, coordinator }, mutate, { identify = processIdentity } = {}) {
   const release = acquire(file, identify);
   try {
@@ -323,15 +308,6 @@ export function updateRecord(file, { expectRevision, coordinator }, mutate, { id
     writeAtomic(file, next);
     return { record: next, output };
   } finally { release(); }
-}
-
-function lockState(file, identify) {
-  const lock = `${file}.lock`;
-  let owner;
-  try { owner = readJson(lock); } catch { return `The lock ${lock} is unreadable; preserve it and inspect it`; }
-  let running;
-  try { running = alive(owner.identity, identify); } catch (error) { return `The lock ${lock} names an owner whose state is unknown (${error.message}); preserve it`; }
-  return running ? `Process ${owner.identity.pid} holds ${lock}; retry after it exits` : `The lock ${lock} was left by process ${owner.identity.pid}, which has exited; run recover-lock --record ${file}`;
 }
 
 export function recoverLock(file, { identify = processIdentity } = {}) {
@@ -353,7 +329,7 @@ const ticketOf = (record, number) => (record.tickets[number] ??= { owner: null, 
 
 export function pointerFile(checkout, repository, issue) {
   const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: checkout, encoding: "utf8", windowsHide: true }).trim();
-  return path.join(common, "orchestrate-issues", `${repository.replace(/[^A-Za-z0-9.-]+/g, "_")}-${issue}.json`);
+  return path.join(common, "orchestrate-issues", pointerName(repository, issue));
 }
 
 export function startRepositories(repository, repos = readRepos()) {
@@ -2404,8 +2380,6 @@ export function startDetachedWriter({ executable, args, cwd, launchDir }, { exec
   child.unref();
   return { started: true, pid: child.pid };
 }
-
-export const launchDirOf = (pending, number) => path.join(pending.artifactParent, `launch-${number}-${pending.launchId}`);
 
 export function launch(record, { ticket: number, executable, args = [], prompt, host = os.hostname(), identify = processIdentity, spawner = startDetachedWriter, observe, observations }) {
   const ticket = ticketOf(record, number), pending = ticket.pending;
