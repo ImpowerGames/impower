@@ -47,7 +47,7 @@ describe("Misc — ported from ink fixture rewrites", () => {
   test("empty source reports the missing scene start", (context) => {
     const ctx = makeRuntimeStoryFromFile("misc", "empty", context);
     expect(ctx.errorMessages).toEqual([
-      "no scene named start; the story starts in a scene named start",
+      "no scene named start; add one for the story to begin in",
     ]);
   });
 

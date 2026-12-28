@@ -8233,7 +8233,7 @@ repository:
 
   LuauTableIndexDeclaration:
     brackets: true
-    begin: (\[)
+    begin: ({{LUAU_INDEXER_START}})
     beginCaptures:
       1:
         patterns:

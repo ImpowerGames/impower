@@ -438,7 +438,7 @@ describe("a check that reads past the window of an edit reports what a fresh one
   const cases: [label: string, source: string, insert: string, message: string, reported: { before: boolean; after: boolean }][] = [
     [
       "a dangling dot whose next word turns into a keyword",
-      "The village waits {count(trust)} and {queue: fi'st|second|third}.\n  - local a = {\n     [[ 0;\n  - Words here.\nend\nif trust > 1 then\nend\n\nfunction answer(n)\n<HERE>  local total = n + 1\n]]    print({\n",
+      "The village [[ waits {count(trust)} and {queue: fi'st|second|third}.\n  - local a = {\n     0;\n  - Words here.\nend\nif trust > 1 then\nend\n\nfunction answer(n)\n<HERE>  local total = n + 1\n]]    print({\n",
       "]]",
       NAME_ON_LATER_LINE,
       { before: true, after: false },

@@ -4,7 +4,7 @@ import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
 
 export const NO_START_SCENE_MESSAGE =
-  "no scene named start; the story starts in a scene named start";
+  "no scene named start; add one for the story to begin in";
 
 export const START_SCENE_PARAMETERS_MESSAGE =
   "scene start cannot take parameters; the story starts there with none";

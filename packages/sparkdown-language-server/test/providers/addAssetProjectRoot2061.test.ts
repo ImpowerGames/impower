@@ -57,7 +57,6 @@ describe("the project root an Add to assets fix carries, without being given a p
     const actions = getCodeActions(
       workspace.document(SCENE),
       diagnostics,
-      workspace.startSceneMissingIn(SCENE),
       workspace.projectRootOf(SCENE),
     );
     expect(actions.find(action => action.command)?.command?.arguments).toEqual([

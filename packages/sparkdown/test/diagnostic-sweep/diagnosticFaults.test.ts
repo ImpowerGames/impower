@@ -71,7 +71,7 @@ describe.each([
     [
       "no scene named start, under blank lines",
       lines("", "", "store a = 1"),
-      ["2:0-2:11 no scene named start; the story starts in a scene named start"],
+      ["2:0-2:11 no scene named start; add one for the story to begin in"],
     ],
     [
       "a label repeated in a choice",

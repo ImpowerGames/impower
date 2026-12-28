@@ -6,7 +6,6 @@ import { statementHolding, topLevelNodes } from "../../src/compiler/syntax/cstTr
 import { misplacedDeclarations, nestedDeclarationPosition } from "../../src/compiler/syntax/declarationPlacement";
 import {
   insideFlow,
-  runnableTopLevelRuns,
   sceneStatementsAfterBranches,
   statementsOutsideFlows,
 } from "../../src/compiler/syntax/declarations";
@@ -34,7 +33,6 @@ interface Answers {
   outside: boolean;
   inside: boolean;
   afterBranch: boolean;
-  runnable: boolean;
   nested: string | undefined;
   misplaced: string;
   localEndsAt: string;
@@ -47,7 +45,6 @@ const read = (text: string) => {
   const nodes = topLevelNodes(tree);
   const outside = new Set(statementsOutsideFlows(nodes).map(({ from }) => from));
   const afterBranches = new Set(sceneStatementsAfterBranches(nodes));
-  const runs = runnableTopLevelRuns(nodes, slice);
   const misplaced = misplacedDeclarations(TreeNodeView.script(nodes, slice), slice);
   const lineAt = (at: number) => (at >= text.length ? "the end of the script" : `line ${text.slice(0, at).split("\n").length}: ${text.slice(at).trimStart().split("\n")[0]}`);
   const answers = (name: string): Answers => {
@@ -62,7 +59,6 @@ const read = (text: string) => {
       outside: outside.has(line.from),
       inside: insideFlow(line),
       afterBranch: afterBranches.has(line.from),
-      runnable: runs.some(({ from, to }) => from <= line.from && line.to <= to),
       nested: nestedDeclarationPosition(definition, slice),
       misplaced: reported.map(({ from }) => (from === store ? "store" : "local")).join(),
       localEndsAt: lineAt(getLocalScope(tree, local, slice, true, "var")!.to),
@@ -75,7 +71,6 @@ const AT_THE_TOP: Answers = {
   outside: true,
   inside: false,
   afterBranch: false,
-  runnable: true,
   nested: "if block",
   misplaced: "local",
   localEndsAt: "the end of the script",
@@ -85,7 +80,6 @@ const inScene = (localEndsAt: string): Answers => ({
   outside: false,
   inside: true,
   afterBranch: false,
-  runnable: false,
   nested: undefined,
   misplaced: "store",
   localEndsAt,

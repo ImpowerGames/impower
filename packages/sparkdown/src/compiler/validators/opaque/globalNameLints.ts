@@ -13,6 +13,7 @@ import { builtinTypeCallMessage, findBuiltinTypeCalls } from "../../lint/builtin
 import { indexProgramNames, type LuauProgramNames } from "../../lint/luauNames";
 import { lintDiagnostics, scriptLints } from "../../lint/scriptLints";
 import { defineReader } from "../../lower/define/defineReader";
+import { isLuauFile } from "../../syntax/parser";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { BUILTIN_TYPE_CALL_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
@@ -83,8 +84,9 @@ export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram
   host.passWork.pass("validateLints:names", "keys").evaluated += scripts.reduce((sum, script) => sum + script.names.declarations.length + script.names.references.length, 0);
   if (!(host.preludeUri in program.scripts)) {
     const builtins = host.builtinNames();
-    for (const { uri: scriptUri, lint } of lintBuiltinGlobalWrites(names)) report(scriptUri, lint);
-    for (const { uri: scriptUri, lint } of lintUnusedGlobalFunctions(names, scripts, builtins)) report(scriptUri, lint);
+    const runFiles = new Set(scripts.map((script) => script.uri).filter((scriptUri) => scriptUri !== uri && isLuauFile(scriptUri)));
+    for (const { uri: scriptUri, lint } of lintBuiltinGlobalWrites(names, runFiles)) report(scriptUri, lint);
+    for (const { uri: scriptUri, lint } of lintUnusedGlobalFunctions(names, scripts, builtins, runFiles)) report(scriptUri, lint);
     const duplicates = lintDuplicateGlobalMembers(names, scripts, (name, original) =>
       duplicateGlobalMemberMessage(name, lineOf(original.uri, original.from), host.scriptPath(original.uri, uri)),
     );
