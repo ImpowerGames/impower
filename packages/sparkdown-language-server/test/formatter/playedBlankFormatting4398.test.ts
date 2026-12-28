@@ -136,6 +136,15 @@ describe("Format Document and a blank that is not a space or a tab (I-4398)", { 
 
   test.each(BLANKS_WITHOUT_MEANING)("removes it $name", expectSamePlay);
 
+  test("keeps it on a line that moves while line ends are not trimmed", () => {
+    for (const { blank, name } of BLANKS) {
+      const source = inDialogue(`      A.${blank} \n      ${blank}\n      B.`);
+      const once = formatSource(source, { trimTrailingWhitespace: false });
+      expect(once, name).toBe(inDialogue(`    A.${blank} \n    ${blank}\n    B.`));
+      expect(played(once), name).toEqual(played(source));
+    }
+  });
+
   test("still trims spaces and tabs", () => {
     expect(formatSource(inDialogue("    A. \t\n   \t \n    B.\t"))).toBe(inDialogue("    A.\n\n    B."));
   });
