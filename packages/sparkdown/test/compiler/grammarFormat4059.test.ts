@@ -426,22 +426,29 @@ repository:
     expect(await readBoth(grammar, "abcd!go")).toEqual(["o", "o", "n", "n", "n m", "n", "n"]);
   });
 
-  test("a new variable that repeats a `words:` list or an old variable repeats all of it in an old rule", async () => {
+  test("a new variable reads all of a `words:` list or an old variable it names, in an old rule too", async () => {
     const grammar = build(
       `
 variables:
   VERBS: { words: [show, hide] }
+  VERB_ALIAS: '{{VERBS}}'
   MAYBE_VERB: '{{VERBS}}?!'
+  MAYBE_ALIAS: '{{VERB_ALIAS}}?[?]'
   MAYBE_OLD: '{{OLD}}?-?{{OLD_WORDS}}?[.]'
+  MAYBE_OLD_ALIAS: '{{OLD_ALIAS}}?;'
+  AFTER_OLD_CHOICE: '~{{OLD_CHOICE}}~'
 repository:
   Root: { patterns: [Old] }
 `,
       {
-        variables: { OLD: "ab", OLD_WORDS: ["go"] },
-        repository: { Old: { name: "o", match: "{{MAYBE_VERB}}|{{MAYBE_OLD}}" } },
+        variables: { OLD: "ab", OLD_WORDS: ["go"], OLD_ALIAS: "{{OLD_WORDS}}", OLD_CHOICE: "a|b" },
+        repository: {
+          Old: { name: "o", match: "{{MAYBE_VERB}}|{{MAYBE_ALIAS}}|{{MAYBE_OLD}}|{{MAYBE_OLD_ALIAS}}|{{AFTER_OLD_CHOICE}}" },
+        },
       },
     );
-    for (const text of ["show!", "!", "ab-go.", "ab.", "."]) {
+    expect(() => new RegExp(grammar.repository.Old.match, "u")).not.toThrow();
+    for (const text of ["show!", "!", "hide?", "?", "ab-go.", "ab.", ".", "go;", ";", "~a~", "~b~"]) {
       expect(await readBoth(grammar, text), text).toEqual([...text].map(() => "o"));
     }
   });

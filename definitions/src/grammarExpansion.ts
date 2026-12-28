@@ -78,7 +78,7 @@ const reasonsAfter = <T>(place: string, run: () => T): T => {
 
 const asUnit = (text: string): string => {
   const { type } = readOldPattern(text);
-  return ["text", "class", "look", "group", "call", "variable"].includes(type) ? text : `(?:${text})`;
+  return ["text", "class", "look", "group", "call"].includes(type) ? text : `(?:${text})`;
 };
 
 const groupDefinition = (name: string, body: string) => `(?<${name}>${body}){0}`;
@@ -265,23 +265,26 @@ export class GrammarExpansion {
     }
   }
 
-  private isWrittenWhole(name: string): boolean {
+  private needsGroup(name: string, place: PatternNode["type"]): boolean {
+    if (place !== "repeat" && place !== "sequence") return false;
     const value = this.variables.get(name);
-    if (value !== undefined && !isWordList(value) && !this.isClassText(name)) return true;
+    if (value !== undefined && !isWordList(value) && !this.isClassText(name)) return false;
     const text = value ?? this.old.variables[name];
-    return typeof text === "string" && asUnit(text) === text;
+    if (typeof text !== "string") return place === "repeat";
+    return place === "repeat" ? asUnit(text) !== text : readOldPattern(text).type === "options";
   }
 
   private textWithNames(name: string, value: string | string[], writtenOut?: (used: string) => PatternNode | undefined): string {
     const pattern = fieldPattern(value);
     this.refuseGroups(name, pattern);
-    const keepNames = (node: PatternNode, isBehind: boolean): PatternNode => {
-      if (node.type === "variable") return (isBehind && writtenOut?.(node.name)) || { type: "text", text: `{{${node.name}}}` };
-      const changed = mapChildren(node, (child) => keepNames(child, isBehind || (node.type === "look" && node.kind.startsWith("?<"))));
-      if (changed.type !== "repeat" || node.type !== "repeat" || node.item.type !== "variable" || this.isWrittenWhole(node.item.name)) return changed;
-      return { ...changed, item: { type: "group", content: changed.item } };
+    const keepNames = (node: PatternNode, isBehind: boolean, place: PatternNode["type"]): PatternNode => {
+      if (node.type === "variable") {
+        const written = (isBehind && writtenOut?.(node.name)) || { type: "text" as const, text: `{{${node.name}}}` };
+        return this.needsGroup(node.name, place) ? { type: "group", content: written } : written;
+      }
+      return mapChildren(node, (child) => keepNames(child, isBehind || (node.type === "look" && node.kind.startsWith("?<")), node.type));
     };
-    return asUnit(this.plainText(keepNames(pattern, false)).text);
+    return asUnit(this.plainText(keepNames(pattern, false, pattern.type)).text);
   }
 
   private classText(name: string, reader: PatternReader, trail: string[] = []): string {
