@@ -1,4 +1,5 @@
 import { RegExpMatcher } from "@impower/textmate-grammar-tree/src/grammar/classes/RegExpMatcher";
+import { classesReadAsOniguruma } from "@impower/textmate-grammar-tree/src/grammar/utils/onigurumaProperties";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import onig from "vscode-oniguruma";
@@ -75,6 +76,19 @@ describe("`.`, letters, numbers and marks read text as Oniguruma does (I-4562)",
     }
   });
 
+});
+
+describe("a pattern outside the grammar reads letters, numbers and marks as Oniguruma does (I-4562)", () => {
+  test.each([
+    /^\p{L}/u, /^\P{L}/u, /^[\p{L}_]/u, /^[^\p{L}\p{N}]/u, /^[\P{N}]/u, /^[[\]\p{L}]\p{Mn}/u, /^\\?\[?\p{N}/u, /^[\[\\]?\P{Mn}/u,
+  ])("%s", (pattern) => {
+    const read = classesReadAsOniguruma(pattern);
+    const source = pattern.source.slice(1).replace("[[", "[\\[");
+    const lines = texts.filter((text) => !text.slice(0, -1).includes("\n"));
+    expect(lines.map((text) => [text, read(text).exec(text)?.[0] ?? null])).toEqual(
+      lines.map((text) => [text, onigMatch(source, text)]),
+    );
+  });
 });
 
 describe("a pattern reads text with a line separator as it reads other text (I-4562)", () => {

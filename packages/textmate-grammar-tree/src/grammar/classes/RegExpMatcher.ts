@@ -10,10 +10,16 @@ import { analyzeCaptureGroups } from "../utils/analyzeCaptureGroups";
 import { anchorsAtMatchStart } from "../utils/anchorsAtMatchStart";
 import { needsInput } from "../utils/needsInput";
 import { escapeRegExpPattern } from "../utils/escapeRegExpPattern";
-import { hasUnsharedCharacter, PROPERTY_RANGES } from "../utils/onigurumaProperties";
+import {
+  hasUnsharedCharacter,
+  propertiesInClass,
+  propertiesOutsideClass,
+  PROPERTY_MARKERS,
+} from "../utils/onigurumaProperties";
 import {
   classBody,
   type CodeRange,
+  complement,
   ONIGURUMA_CLASS_WORD_RANGES,
   ONIGURUMA_DIGIT_RANGES,
   ONIGURUMA_SPACE_RANGES,
@@ -113,8 +119,6 @@ interface UnicodeEscapes {
 
 const BMP_END = 0xffff;
 
-const MAX_CODE_POINT = 0x10ffff;
-
 const WORD = parseRanges(ONIGURUMA_WORD_RANGES);
 
 const CLASS_WORD = parseRanges(ONIGURUMA_CLASS_WORD_RANGES);
@@ -132,21 +136,6 @@ const astralPart = (ranges: CodeRange[]): CodeRange[] =>
   ranges
     .filter(([, to]) => to > BMP_END)
     .map(([from, to]) => [Math.max(from, BMP_END + 1), to]);
-
-const complement = (ranges: CodeRange[]): CodeRange[] => {
-  const result: CodeRange[] = [];
-  let next = 0;
-  for (const [from, to] of ranges) {
-    if (from > next) {
-      result.push([next, from - 1]);
-    }
-    next = to + 1;
-  }
-  if (next <= MAX_CODE_POINT) {
-    result.push([next, MAX_CODE_POINT]);
-  }
-  return result;
-};
 
 const unicodeEscapes = (
   word: CodeRange[],
@@ -185,23 +174,12 @@ const REWRITE_MARKERS: UnicodeEscapes = {
   inside: { w: "", W: "", d: "", D: "", s: "", S: "" },
 };
 
-const propertyEscapes = (
-  has: (ranges: CodeRange[]) => string,
-  lacks: (ranges: CodeRange[]) => string,
-): Record<string, string> =>
-  Object.fromEntries(
-    Array.from(PROPERTY_RANGES, ([name, ranges]) => [
-      [`p{${name}}`, has(ranges)],
-      [`P{${name}}`, lacks(ranges)],
-    ]).flat(),
-  );
-
 const UNSHARED_MARKERS: UnicodeEscapes = {
   bare: { ".": "", "^": "", $: "" },
-  outside: propertyEscapes(() => "", () => ""),
+  outside: PROPERTY_MARKERS,
   afterWord: {},
   beforeWord: {},
-  inside: propertyEscapes(() => "", () => ""),
+  inside: PROPERTY_MARKERS,
 };
 
 let spaceEscapesCache: UnicodeEscapes | undefined;
@@ -249,14 +227,11 @@ const unsharedEscapes = (): UnicodeEscapes => {
       bare: LINE_OPERATORS,
       outside: {
         ...full.outside,
-        ...propertyEscapes(
-          (ranges) => `[${classBody(ranges)}]`,
-          (ranges) => `[^${classBody(ranges)}]`,
-        ),
+        ...propertiesOutsideClass(),
       },
       inside: {
         ...full.inside,
-        ...propertyEscapes(classBody, (ranges) => classBody(complement(ranges))),
+        ...propertiesInClass(),
       },
     };
   }

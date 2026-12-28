@@ -6,6 +6,23 @@ export const parseRanges = (ranges: string): CodeRange[] =>
     return [parseInt(from!, 16), parseInt(to!, 16)];
   });
 
+const MAX_CODE_POINT = 0x10ffff;
+
+export const complement = (ranges: CodeRange[]): CodeRange[] => {
+  const result: CodeRange[] = [];
+  let next = 0;
+  for (const [from, to] of ranges) {
+    if (from > next) {
+      result.push([next, from - 1]);
+    }
+    next = to + 1;
+  }
+  if (next <= MAX_CODE_POINT) {
+    result.push([next, MAX_CODE_POINT]);
+  }
+  return result;
+};
+
 const codePoint = (c: number) => "\\u{" + c.toString(16) + "}";
 
 export const classBody = (ranges: CodeRange[]) =>
