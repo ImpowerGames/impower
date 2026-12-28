@@ -99,7 +99,7 @@ describe("a script's write to a block that one definition declares (I-412)", { t
   test("is held to the types of that block, and to those it adds to a block of its kind", async () => {
     const item = lines("define item {", "  sharpness = 1", "  timing {", "    duration = 1", "  }", "}", "define item.bow {", "  declare stats {", "    range = 10", "  }", "  timing {", "    declare delay = 2", "  }", "}", "define item.sword {}");
     const text = (...body: string[]) => STRICT + item + inScene(...body);
-    expect(await reports(text('& item.bow.stats = { range = "far" }', '& item.bow.timing = { delay = "late", duration = 1 }'))).toEqual([wrong('"far"', "number", "string"), wrong('"late"', "number?", "string")]);
+    expect(await reports(text('& item.bow.stats = { range = "far" }', '& item.bow.timing = { delay = "late", duration = 1 }'))).toEqual([wrong('"far"', "number", "string"), wrong('"late"', "number", "string")]);
     expect(await reports(text("& item.bow.stats = 5"))).toEqual([wrong("5", "item.stats", "number")]);
     expect(await reports(text("& item.bow.stats = { range = 3 }", "& item.bow.timing = { delay = 1, duration = 2 }", "& item.sword.timing = { duration = 2 }"))).toEqual([]);
   });

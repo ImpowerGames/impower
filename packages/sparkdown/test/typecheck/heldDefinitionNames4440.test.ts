@@ -218,34 +218,6 @@ describe("a name read or written through a property that holds a definition (I-4
     });
   });
 
-  describe("a definition that declares a key stays one of its kind", () => {
-    const TOOL = lines("define tool {", "  grip { length = 1, tape { width = 1 } }", "  teeth = { { size = 1 } }", "}");
-    const uses = HERO + item("one: tool = tool.saw", "first = tool.saw", "either: tool | hero = tool.saw") + lines("define item.axe {", "  one = tool.saw", "  first = tool.saw", "  either = tool.saw", "}");
-    const scene = inScene("& local t: tool = tool.saw", "Got {t.grip.length}.");
-
-    test.each([
-      ["in a block", TOOL + lines("define tool.saw {", "  grip { declare colour = 1 }", "}")],
-      ["in a block of a block", TOOL + lines("define tool.saw {", "  grip { tape { declare colour = 1 } }", "}")],
-      ["in an item of a list", TOOL + lines("define tool.saw {", "  teeth { { size = 1, declare colour = 1 } }", "}")],
-      ["in an `override` of the definition", TOOL + lines("define tool.saw {}", "override tool.saw {", "  grip { declare colour = 1 }", "}")],
-      ["in an `override` of the kind and in the definition", TOOL + lines("define tool.saw {", "  grip { declare edge = 1 }", "}", "override tool {", "  grip { declare colour = 1 }", "}")],
-      ["in its parent", TOOL + lines("define tool.old {", "  grip { declare colour = 1 }", "}", "define tool.saw as old {", "  grip { declare edge = 1 }", "}")],
-      ["with an open mark of its own", TOOL + lines("define tool.saw {", "  grip { ...: number", "  }", "}")],
-      ["where the kind has an open mark", lines("define tool {", "  grip { length = 1", "    ...", "  }", "}", "define tool.saw {", "  grip { colour = 1 }", "}")],
-    ])("%s", async (_, tools) => {
-      await inBothModes(tools + uses + scene, []);
-    });
-
-    test("and a script's table for that block is held to the types of its keys, and may leave out what only the definition declares", async () => {
-      const text = STRICT + TOOL + lines("define tool.saw {", "  grip { declare colour = 1, tape { declare glue = 1 } }", "}");
-      const writes = (...values: string[]) => text + inScene(...values.map((value) => `& tool.saw.grip = ${value}`));
-      expect(await reports(writes("{ length = 2, tape = { width = 1 } }", "{ length = 2, colour = 2, tape = { width = 1, glue = 2 } }"))).toEqual([]);
-      expect(await reports(writes('{ length = 2, colour = "x", tape = { width = 1 } }', '{ length = 2, tape = { width = 1, glue = "x" } }'))).toEqual(Array(2).fill(wrong('"x"', "number?", "string")));
-      expect(await reports(writes("{ length = 2, colour = 1 }"))).toEqual([expect.stringMatching(/^\{ length = 2, colour = 1 \}: .*missing field 'tape'/)]);
-      expect(await reports(text + inScene("& tool.saw.grip = { length = 2, tape = { width = 1 } }") + lines("function weigh()", "  return tool.saw.grip.colour + 1 + tool.saw.grip.tape.glue", "end"))).toEqual([]);
-    });
-  });
-
   test("a key that one part of a union has and one definition of the other allows is no mistake in `strict`", async () => {
     for (const [name, body] of [["big", "..."], ["saw", "declare health = 1"]]) {
       const text = HERO + lines("define tool {", "  size = 1", "}", `define tool.${name} {`, `  ${body}`, "}") + item(`either: tool | hero = tool.${name}`);

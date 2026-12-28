@@ -246,7 +246,6 @@ struct TableBuilder {
     HeldDefinitions joined = {};
     std::map<std::tuple<TypeId, bool, Use>, TypeId> loose = {};
     std::map<TypeId, TypeId> readable = {};
-    PathTypes kindItems = {};
     std::size_t writtenKeysLeft = 0;
     std::deque<PendingNames> pending = {};
 
@@ -683,14 +682,6 @@ struct TableBuilder {
         fillLevel(type, all, isTyped, names);
         at.kinds = outer;
     }
-    TypeId itemOf(const ShapeLevel& level) {
-        const std::string place = pathInside();
-        auto kind = kindItems.find(place);
-        if (kind != kindItems.end()) return kind->second;
-        TypeId type = tableOf(level, true);
-        if (at.path[0] == kDefaultsName) kindItems.emplace(place, type);
-        return type;
-    }
     void fillLevel(TypeId type, const ShapeLevel& level, bool isTyped, const WrittenNames* names) {
         TypeId any = builtins.anyType;
         TableType table;
@@ -706,7 +697,7 @@ struct TableBuilder {
             else table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, true); }), writeOf(key));
         }
         std::optional<TypeId> item;
-        if (level.items) item = within(kItem, [&] { return isTyped ? itemOf(*level.items) : withNames(*level.items, names ? names->items : std::vector<TypeId>{}); });
+        if (level.items) item = within(kItem, [&] { return isTyped ? tableOf(*level.items, true) : withNames(*level.items, names ? names->items : std::vector<TypeId>{}); });
         else if (names && !names->items.empty()) item = namesAlone(kItem, names->items);
         DefinitionLevel place = at;
         if (!place.kinds.empty()) {
@@ -767,50 +758,12 @@ struct TableBuilder {
         persist(type);
         return type;
     }
-    TypeId wholeAs(const ShapeLevel& level, const ShapeLevel& kind) {
-        if (!level.type.empty()) return valued(level.type);
-        TableType table;
-        auto put = [&](const std::string& key, TypeId type) {
-            const bool mayLack = level.absent.count(key) || (!kind.leaves.count(key) && !kind.inner.count(key));
-            table.props[key] = Property::readonly(mayLack ? optional(type) : type);
-        };
-        for (const auto& [key, type] : level.leaves) put(key, valued(type));
-        for (const auto& [key, inside] : level.inner) {
-            auto same = kind.inner.find(key);
-            put(key, within(key, [&, &inside = inside] { return same == kind.inner.end() ? whole(inside) : wholeAs(inside, same->second); }));
-        }
-        if (level.items && !level.open)
-            table.indexer = TableIndexer{level.keyed ? builtins.anyType : builtins.numberType, within(kItem, [&] { return level.keyed ? given(*level.items) : kind.items ? wholeAs(*level.items, *kind.items) : whole(*level.items); }), true};
-        TypeId type = add(std::move(table), "");
-        tables.wholes.push_back(type);
-        return type;
-    }
-    bool writeAs(const ShapeLevel& level, const ShapeLevel& kind, const PathTypes& kindWrites) {
-        for (const auto& [key, inside] : level.inner) {
-            auto found = kind.inner.find(key);
-            if (found == kind.inner.end()) continue;
-            within(key, [&, &inside = inside] {
-                const std::string place = pathInside() + kNextPart + kWhole;
-                auto write = writes.find(place);
-                auto same = kindWrites.find(place);
-                if (write != writes.end() && same != kindWrites.end()) {
-                    const bool addsNothing = sameShape(inside, found->second);
-                    write->second = addsNothing ? same->second : wholeAs(inside, found->second);
-                    if (!addsNothing) tables.blocks.emplace(write->second, given(inside));
-                }
-                return writeAs(inside, found->second, kindWrites);
-            });
-        }
-        return true;
-    }
     void withTypes(const ShapeLevel& root) {
         PathTypes values;
         PathTypes makers;
-        PathTypes kindWrites;
         if (root.made) {
             writes = within(kDefaultsName, [&] { return valuesOf(*root.made); });
             values.emplace(kDefaultsName, lookup(writes));
-            kindWrites = writes;
             tables.made = within(kDefaultsName, [&] { return tableOf(*root.made, true); });
             makers.emplace(kDefaultsName, makerOf(*root.made, *tables.made));
         }
@@ -825,7 +778,6 @@ struct TableBuilder {
             }
             writes = within(key, [&, &inner = inner] { return valuesOf(inner); });
             values.emplace(key, lookup(writes));
-            if (root.made) within(key, [&, &inner = inner] { return writeAs(inner, *root.made, kindWrites); });
             TypeId definition = within(key, [&, &inner = inner] { return tableOf(inner, true); });
             table.props[key] = Property::rw(definition, builtins.anyType);
             makers.emplace(key, makerOf(inner, definition));
