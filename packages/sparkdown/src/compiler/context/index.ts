@@ -1,8 +1,7 @@
 export {
   buildDefinesContext,
   convertDefine,
-  overlayStructs,
   readProgramDefine,
   readRuntimeDefine,
 } from "./buildContextFromStory";
-export { builtinBeneath } from "./styleOrigins";
+export { declaredStylesOf, mergedStyles, shownStyleOrigins, type DeclaredStyles } from "./declaredStyles";

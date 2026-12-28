@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ChunkStore } from "../../src/program/ChunkStore";
-import { buildDefinesContext, overlayStructs } from "../../src/compiler/context/buildContextFromStory";
+import { buildDefinesContext, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
 import { REDEFINITION_CODE, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
@@ -191,8 +191,9 @@ describe("what never warns", () => {
 describe("a declaration that warns compiles as it did", () => {
   const tables = (program: SparkProgram) => {
     expect(errorsOf(program)).toEqual([]);
-    const live = buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Record<string, any>;
-    return [program.context as Record<string, any>, { ...live, style: overlayStructs(program.context!["style"], live["style"] ?? {}) }];
+    const defines = new ChunkStore().runtimeDefines(program.chunks!);
+    const live = buildDefinesContext(defines) as Record<string, any>;
+    return [program.context as Record<string, any>, { ...live, style: mergedStyles(program, declaredStylesOf(defines) ?? {}) }];
   };
 
   test("a define merges into the built-in, on the compiled context and the live table", () => {
