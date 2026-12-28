@@ -33,7 +33,7 @@ import { Path } from "./Path";
 import { inSetupOrder } from "./Variable/SetupOrder";
 import { rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
-import { VariableAssignment } from "./Variable/VariableAssignment";
+import { SET_BEFORE_STORES, type StartingValue, VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
@@ -48,7 +48,7 @@ import {
   type DefinitionFacts,
   isBuiltinDefinition,
 } from "./Variable/definitionFieldReads";
-import { ANY_FIELD, fieldKey } from "../../../../program/fieldWrites";
+import { ANY_FIELD, fieldKey, functionKey } from "../../../../program/fieldWrites";
 import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
 import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
 
@@ -797,6 +797,41 @@ export class Story extends FlowBase {
         placeOf: (declaration) => this._declarationPlaces.get(declaration),
       },
     );
+  }
+
+  public CheckStartingValues(): void {
+    let places: Map<VariableAssignment, number> | null = null;
+    const placeOf = (declaration: VariableAssignment): number => {
+      places ??= new Map([...this.DeclaredGlobals()].map(([, declared], place) => [declared, place]));
+      return places.get(declaration) ?? Infinity;
+    };
+    for (const declaration of this.variableDeclarations.values()) {
+      if (declaration.isGlobalDeclaration) {
+        declaration.CheckStartingValue(this, (source, store) => placeOf(source) < placeOf(store));
+      }
+    }
+  }
+
+  public StartingValueNamedBy(reference: VariableReference): StartingValue | typeof SET_BEFORE_STORES | null {
+    const path = reference.globalPath;
+    const [name, member] = path;
+    if (name === undefined || this.WritesField(functionKey(path.join(".")))) return null;
+    if (path.length === reference.path.length) {
+      const variable = this.ResolveVariableWithName(name, reference);
+      if (variable.found && !variable.isGlobal) return null;
+    }
+    if (this.constants.has(name)) return SET_BEFORE_STORES;
+    if (member !== undefined && this.HoldsDefinition(name, member)) {
+      if (path.length > 2 && !this.ReadsFieldAlong(path)) return null;
+      const definition = this.DefinitionNamed(name, member);
+      return definition ? { name: `${name}.${member}`, declaration: definition } : SET_BEFORE_STORES;
+    }
+    const declaration = this.variableDeclarations.get(name);
+    if (!declaration?.isGlobalDeclaration || declaration.isPreludeDeclaration) return null;
+    if (declaration.isDefineDeclaration && !(declaration.expression && (!member || this.ReadsFieldAlong(path)))) {
+      return null;
+    }
+    return { name, declaration };
   }
 
   /** The story's globals in the order the story declared them (#705): each

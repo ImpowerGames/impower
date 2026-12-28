@@ -28,6 +28,13 @@ const both = (source: string) => [compiled(source, false), compiled(source, true
 
 describe("a starting value that reads a built-in definition's field", () => {
   test.each<[name: string, source: string, value: Value]>([
+    ["a store of the field alone", "store c = color.red.value\n", RED],
+    [
+      "a store of the field alone, of a definition overridden below",
+      'store c = color.red.value\noverride color.red {\n  value = "rgb(1,2,3)"\n}\n',
+      "rgb(1,2,3)",
+    ],
+    ["a store of a store of the definition", "store held = color.red\nstore c = held.value\n", RED],
     ["a table in a store", "store c = { a = color.red.value }\n", { a: RED }],
     ["a text in a store", 'store c = "{color.red.value}"\n', RED],
     ["a function the value calls", "function f()\n  return color.red.value\nend\nstore c = f()\n", RED],

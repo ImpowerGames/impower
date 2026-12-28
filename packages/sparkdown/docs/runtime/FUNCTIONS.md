@@ -226,6 +226,8 @@ Assignments to existing `store` variables are allowed in scenes, branches and fu
 
 R2: A `store` may hold a function value, directly or inside a table. An assignment or a save never refuses one. The declaration's own value may be a function literal, the name of a top-level function of any script (`store f = double`, above or below `double`) or a table that holds functions. The bare name of a builtin, as in `store f = tostring`, is a compile error (`A variable must be initialized to a number, string, boolean, constant, or divert target.`), so declare the store and assign that name where the story runs.
 
+R3: A `store` may start with the value of another store, a `define` or a `const`, written as its name or as a field of it (`store b = a`, `store b = a.x`, `store held = weapon.axe`). A table is shared, not copied. Stores take their first values in order, from the top of `main.sd` down and then through the other scripts, so a store that `b` names must be declared above `b` or, for a `b` in another script, in `main.sd`. When it takes its value later, the line is a compile error: `` `a` has no value yet here; declare `a` above `b` ``. A `const` is ready wherever it is written. So is a `define`, unless it reads the store that names it.
+
 Examples:
 
 ```sparkdown

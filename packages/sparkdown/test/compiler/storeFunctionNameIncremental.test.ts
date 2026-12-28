@@ -55,7 +55,9 @@ function reading(program: any) {
 
 type Reading = ReturnType<typeof reading>;
 
-const refusals = ({ diagnostics }: Reading) => diagnostics.filter((d) => d.includes(MESSAGE)).length;
+const EARLY = "has no value yet here";
+
+const refusals = ({ diagnostics }: Reading) => diagnostics.filter((d) => d.includes(MESSAGE) || d.includes(EARLY)).length;
 
 const cold = (project: Project): Reading =>
   quiet(() => {
@@ -156,7 +158,7 @@ describe("a store's line that names a function reads as a cold compile after edi
         { file: "main", find: DOUBLE, replace: "store double = 3\n" },
         { file: "main", find: "store double = 3\n", replace: DOUBLE },
       ],
-      [0, 1, 0],
+      [0, 0, 0],
     ],
     [
       "an assignment of the function's name added to a scene above it, then removed",
@@ -180,6 +182,80 @@ describe("a store's line that names a function reads as a cold compile after edi
       "a refused second store whose function is deleted, then added",
       { main: main(`store f = 1\n${DOUBLE}${OTHER}`) },
       [removed("main"), added("main", OTHER)],
+      [0, 1, 0],
+    ],
+  ])("%s", (_name, project, edits, expected) => {
+    const steps = afterEdits(project, edits);
+    expect(steps.map(({ fresh }) => refusals(fresh))).toEqual(expected);
+    for (const { incremental, fresh } of steps) {
+      expect(incremental).toEqual(fresh);
+    }
+  });
+});
+
+describe("a store's line that names a store reads as a cold compile after edits elsewhere", () => {
+  const SHOWS = lines("scene start", "  Value {b}.", "end");
+  const A = "store a = 4\n";
+  const B = "store b = a\n";
+  const NOTE = lines("define note {", "  page = 1", "}");
+
+  test.each<[string, Project, Edit[], number[]]>([
+    [
+      "the store it names moved below it, then back above",
+      { main: `${A}${OTHER}${B}\n${SHOWS}` },
+      [
+        { file: "main", find: `${A}${OTHER}${B}`, replace: `${OTHER}${B}${A}` },
+        { file: "main", find: `${B}${A}`, replace: `${A}${B}` },
+      ],
+      [0, 1, 0],
+    ],
+    [
+      "the store it names deleted above it and written below, one edit each",
+      { main: `${A}${B}${OTHER}\n${SHOWS}` },
+      [
+        { file: "main", find: A, replace: "" },
+        { file: "main", find: OTHER, replace: `${OTHER}${A}` },
+        { file: "main", find: `${OTHER}${A}`, replace: OTHER },
+        { file: "main", find: B, replace: `${A}${B}` },
+      ],
+      [0, 1, 1, 1, 0],
+    ],
+    [
+      "the store it names moved to a script read later, then back",
+      { main: `${A}${B}\n${SHOWS}`, other: OTHER },
+      [
+        { file: "main", find: A, replace: "" },
+        { file: "other", find: OTHER, replace: `${A}${OTHER}` },
+        { file: "other", find: A, replace: "" },
+        { file: "main", find: B, replace: `${A}${B}` },
+      ],
+      [0, 1, 1, 1, 0],
+    ],
+    [
+      "a line written above both, then deleted",
+      { main: `${B}${A}\n${SHOWS}` },
+      [
+        { file: "main", find: B, replace: `${OTHER}${B}` },
+        { file: "main", find: OTHER, replace: "" },
+      ],
+      [1, 1, 1],
+    ],
+    [
+      "a define it names made to read it, then not",
+      { main: `store b = note\n${NOTE}\n${lines("scene start", "  Value {b == nil}.", "end")}` },
+      [
+        { file: "main", find: "page = 1", replace: "page = b" },
+        { file: "main", find: "page = b", replace: "page = 1" },
+      ],
+      [0, 1, 0],
+    ],
+    [
+      "a function written into the field it names, then deleted",
+      { main: `store t = { run = 1 }\nstore b = t.run\n${OTHER}\n${SHOWS}` },
+      [
+        { file: "main", find: OTHER, replace: `${OTHER}function t.run()\n  return 1\nend\n` },
+        { file: "main", find: "function t.run()\n  return 1\nend\n", replace: "" },
+      ],
       [0, 1, 0],
     ],
   ])("%s", (_name, project, edits, expected) => {

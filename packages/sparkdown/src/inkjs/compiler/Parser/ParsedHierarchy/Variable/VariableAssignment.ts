@@ -19,6 +19,13 @@ import {
   SET_INITIALIZE,
 } from "../../../../../program/ProgramInstructions";
 
+export const SET_BEFORE_STORES = "set before stores";
+
+export interface StartingValue {
+  readonly name: string;
+  readonly declaration: VariableAssignment;
+}
+
 export class VariableAssignment extends ParsedObject {
   // Whether preparation made the assignment a statement that runs (not a
   // global's declaration, which the story initializes). Kept across
@@ -330,22 +337,6 @@ export class VariableAssignment extends ParsedObject {
       );
     }
 
-    // Initial var x = [intialValue] declaration, not re-assignment
-    if (this.isGlobalDeclaration) {
-      const variableReference = asOrNull(this.expression, VariableReference);
-      if (
-        variableReference &&
-        !variableReference.isConstantReference &&
-        !variableReference.readsVarargs &&
-        !variableReference.NamesFunction(context)
-      ) {
-        this.Error(
-          "A variable must be initialized to a number, string, boolean, constant, or divert target.",
-          variableReference.diagnosticSource,
-        );
-      }
-    }
-
     // Constants are immutable. This has to be checked OUTSIDE the
     // "unresolved name" branch below: constants are now registered in
     // `variableDeclarations`, so `ResolveVariableWithName` finds them and
@@ -402,6 +393,43 @@ export class VariableAssignment extends ParsedObject {
           }
         }
       }
+    }
+  }
+
+  public CheckStartingValue(
+    context: Story,
+    isSetBefore: (source: VariableAssignment, store: VariableAssignment) => boolean,
+  ): void {
+    const reference = asOrNull(this.expression, VariableReference);
+    if (
+      !reference ||
+      this.isConstantDeclaration ||
+      reference.isConstantReference ||
+      reference.readsVarargs ||
+      reference.NamesFunction(context)
+    ) {
+      return;
+    }
+    const source = context.StartingValueNamedBy(reference);
+    if (source === SET_BEFORE_STORES) {
+      return;
+    }
+    if (source === null) {
+      this.Error(
+        "A variable must be initialized to a number, string, boolean, constant, or divert target.",
+        reference.diagnosticSource,
+      );
+      return;
+    }
+    if (source.declaration === this) {
+      this.Error(`\`${source.name}\` cannot start with its own value`, reference.diagnosticSource);
+      return;
+    }
+    if (this.statementGlobals.includes(source.declaration) || !isSetBefore(source.declaration, this)) {
+      this.Error(
+        `\`${source.name}\` has no value yet here; declare \`${source.name}\` above \`${this.variableName}\``,
+        reference.diagnosticSource,
+      );
     }
   }
 
