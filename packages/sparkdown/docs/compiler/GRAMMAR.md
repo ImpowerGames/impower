@@ -1203,7 +1203,7 @@ LuauIfBlockCondition:
     - '{{END}}'
     - '[)\]}]'
     # A line that neither goes on with the condition nor holds only a comment.
-    - ^(?!{{WS}}*then{{LUAU_NAME_END}})(?!{{LUAU_EXPRESSION_LINE_CONTINUATION}})(?!{{WS}}*$)(?!{{WS}}*{{LUAU_COMMENT_START}})
+    - ^(?!{{WS}}*then{{LUAU_NAME_END}})(?!{{LUAU_EXPRESSION_LINE_CONTINUATION}})(?!{{LUAU_ARGUMENT_LINE_START}})(?!{{WS}}*$)(?!{{WS}}*{{LUAU_COMMENT_START}})
 ```
 
 For `if\n  a == 1 and\n  b == 2\n  then …`, the begin fires right after `if`, the body iterates `Newline` → `ExtraWhitespace` → `LuauExpression` → `Newline` → `ExtraWhitespace` → ... until `then` matches the end. No single regex ever crossed a newline.
