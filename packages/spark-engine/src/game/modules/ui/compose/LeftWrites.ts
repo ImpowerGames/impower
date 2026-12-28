@@ -8,7 +8,7 @@ type TextWrite = RequestMessage<string, WriteTextParams>;
 const textWrite = (message: IMessage): TextWrite | undefined =>
   WriteTextMessage.type.isRequest(message as RequestMessage) ? (message as TextWrite) : undefined;
 
-const wholeWrite = (write: TextWrite): TextWrite => {
+export const wholeWrite = (write: TextWrite): TextWrite => {
   const { target, instructions, textEffects, elements } = write.params;
   const last = finalBeatWritePhase(instructions);
   return {

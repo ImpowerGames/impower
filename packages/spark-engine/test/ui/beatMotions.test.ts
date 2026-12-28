@@ -84,6 +84,7 @@ function motionsOf() {
       settledStoryLag: () => now.settledStoryLag,
       moving: () => now.moving,
       transitionsLayout: () => now.transitionsLayout,
+      groupsEntered: () => undefined,
       retiring: () => now.retiring,
       dropExits: (drops) => log.push(`drop exits ${["a", "b"].filter((id) => drops(elements[id]!))}`),
       emitSettled: async (request: RequestMessage<string, any>) => {

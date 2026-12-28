@@ -59,6 +59,7 @@ interface Leaver {
   parent: HTMLElement;
   free: boolean;
   still: boolean;
+  stays: boolean;
   held?: { parent?: Extent; box?: Extent };
   cover?: Readonly<Record<string, string>>;
   inert: boolean;
@@ -110,7 +111,8 @@ export class LeavingElements {
   exclude(boxes: Map<HTMLElement, unknown> | undefined): void {
     for (const el of [...(boxes?.keys() ?? [])]) {
       const root = el.closest(`[${LEAVING_ATTRIBUTE}]`);
-      if (root && (root === el || !this._leaving.get(root as HTMLElement)?.still)) {
+      const leaver = root ? this._leaving.get(root as HTMLElement) : undefined;
+      if (root && !leaver?.stays && (root === el || !leaver?.still)) {
         boxes!.delete(el);
       }
     }
@@ -131,7 +133,7 @@ export class LeavingElements {
     const outermost = [...lifted.keys()].filter((el) => ![...lifted.keys()].some((other) => other !== el && other.contains(el)));
     if (overlay && outermost.length > 0) {
       outermost.forEach((el) => this.lower(el));
-      const leavers = outermost.map((el) => [el, this.measured(el, lifted.get(el)!.still)] as const);
+      const leavers = outermost.map((el) => [el, this.measured(el, lifted.get(el)!)] as const);
       for (const [el, leaver] of leavers) {
         this._leaving.set(el, leaver);
         this._taken.push(el);
@@ -304,7 +306,7 @@ export class LeavingElements {
     this._frame = undefined;
   }
 
-  protected measured(el: HTMLElement, still: boolean): Leaver {
+  protected measured(el: HTMLElement, { still, stays }: Pick<Lift, "still" | "stays">): Leaver {
     const parent = el.parentElement!;
     const view = el.ownerDocument.defaultView;
     const style = view?.getComputedStyle(el);
@@ -312,13 +314,14 @@ export class LeavingElements {
       parent,
       free: style?.position === "absolute",
       still,
+      stays,
       inert: el.hasAttribute("inert"),
       place: paintPlace(el),
       stood: this.drawn(parent),
       fix: { x: 0, y: 0 },
       written: new Map(),
     };
-    if (!style || style.position === "fixed" || el.getClientRects().length === 0) {
+    if (stays || !style || style.position === "fixed" || el.getClientRects().length === 0) {
       return leaver;
     }
     leaver.scale = this._host.motion.scaleAround(el);

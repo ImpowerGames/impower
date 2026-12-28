@@ -41,6 +41,8 @@ function showingOf() {
         exitingElements: () => now.exiting,
         isLeavingRoot: (el) => now.leaving.has(el),
         retiringNames: () => now.retiring as never,
+        heldBack: () => false,
+        leavingGroup: () => [],
       },
       styleImages: { styleImageElements: () => now.styled, stylePinned: (el) => now.pinned.has(el) },
     },

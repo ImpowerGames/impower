@@ -4,6 +4,7 @@ import type { StyleBend } from "../media/StyleImagePort";
 import type { Animation } from "../types/Animation";
 import type { HeldPresence } from "../utils/presenceRecords";
 import type { BeatWait } from "./Composition";
+import type { SwapTurn } from "./SwapGroups";
 
 export type ContentKind = "text" | "image";
 
@@ -13,6 +14,8 @@ export interface Leave {
   kind: ContentKind;
   hide: LeaveHide;
   moves: boolean;
+  stays?: boolean;
+  turn?: SwapTurn;
 }
 
 export type RetirementHolder = "presence" | "beside";
@@ -26,6 +29,8 @@ export interface Retirement {
   pins: readonly string[];
   holders?: Set<RetirementHolder>;
   swaps?: boolean;
+  stays?: boolean;
+  turn?: SwapTurn;
 }
 
 export interface PictureExit {

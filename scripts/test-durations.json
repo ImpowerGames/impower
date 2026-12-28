@@ -737,6 +737,8 @@
     "test/ui/svgLayerOwnMorphs2632.test.ts": 10.2,
     "test/ui/svgLayerPosesOnCanvas2873.test.ts": 57.1,
     "test/ui/svgLayerRaster2631.test.ts": 2.2,
+    "test/ui/swapWaitsBrowser3802.test.ts": 92.3,
+    "test/ui/swapWordsBrowser3802.test.ts": 32,
     "test/ui/textboxLayoutName.test.ts": 12.5,
     "test/ui/textstreamPage.test.ts": 15,
     "test/ui/themeMembershipReuse.test.ts": 13.2,
