@@ -554,12 +554,16 @@ function dividesSilentOptionFromDivert(document: SparkdownDocument, tree: Tree, 
   return !!suppression && nodeBefore(suppression)?.name !== "ChoiceStartText";
 }
 
-function displayBlockAround(tree: Tree, pos: number): SyntaxNode | undefined {
-  for (let node: SyntaxNode | null = tree.resolveInner(pos, 1); node; node = node.parent) {
+function displayBlockOf(inner: SyntaxNode | null | undefined): SyntaxNode | undefined {
+  for (let node = inner; node; node = node.parent) {
     if (DISPLAY_BLOCKS.has(node.name)) return node;
     if (TEXTLESS_NODE_REGEX.test(node.name)) return undefined;
   }
   return undefined;
+}
+
+function displayBlockAround(tree: Tree, pos: number): SyntaxNode | undefined {
+  return displayBlockOf(tree.resolveInner(pos, 1));
 }
 
 function lastLineEnd(document: SparkdownDocument, block: SyntaxNode): number {
@@ -575,6 +579,15 @@ function commentEndingAt(tree: Tree, pos: number): SyntaxNode | undefined {
     if (COMMENT_NODE_REGEX.test(node.name)) comment = node;
   }
   return comment;
+}
+
+function endsBlockAfterComment(document: SparkdownDocument, tree: Tree, line: number): boolean {
+  if (line === 0 || displayBlockAround(tree, document.offsetAt({ line, character: 0 }))) return false;
+  const textBefore = document.getLineText(line - 1).trimEnd();
+  if (!textBefore) return false;
+  const comment = commentEndingAt(tree, document.offsetAt({ line: line - 1, character: textBefore.length }));
+  if (!comment || comment.from > document.offsetAt({ line: line - 1, character: textBefore.search(/\S/) })) return false;
+  return !!displayBlockOf(comment.parent);
 }
 
 function followsOnlyComments(document: SparkdownDocument, tree: Tree, pos: number): boolean {
@@ -968,6 +981,7 @@ export const getFormatting = (
         character: 0,
       });
       if (insideNode(tree, lineStart, VERBATIM_LINES_NODE_REGEX)) return;
+      if (firstNonWs < 0 && endsBlockAfterComment(document, tree, range.start.line)) return;
       const lineText = document.read(lineStart, lineEnd);
       const stackPos = firstNonWs >= 0 ? lineStart + firstNonWs : from;
       const stack = outsideEndedBlock(

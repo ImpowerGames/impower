@@ -44,6 +44,8 @@ const EMPTY_LINES: Script[] = [
   { name: "two under a colon", written: inScene("  :\n    A.\n\n\n    B.") },
   { name: "two in a block that opens in an arm", written: inScene("  queue\n    | GUIDE:\n        A.\n\n\n        B.\n    | C.\n  end") },
   { name: "two in a block that opens after `then`", written: inScene("  if true then GUIDE:\n      A.\n\n\n      B.\n  end") },
+  { name: "one before a comment and a line of spaces that ends the block", written: inDialogue("    A.\n\n    // note\n  ") },
+  { name: "one before a comment and an empty line that the block holds", written: inDialogue("    A.\n\n    // note\n") },
 ];
 
 const EMPTY_LINES_WITHOUT_MEANING: Script[] = [
@@ -51,6 +53,7 @@ const EMPTY_LINES_WITHOUT_MEANING: Script[] = [
   { name: "in a block that holds nothing else", written: inDialogue("\n"), formatted: inDialogue("") },
   { name: "of spaces in a block that holds nothing else", written: inDialogue("    \n    "), formatted: inDialogue("") },
   { name: "after a block", written: inDialogue("    A.\n\n"), formatted: inDialogue("    A.\n") },
+  { name: "of spaces after a block whose last line ends in a comment", written: inDialogue("    A. // note\n  \n"), formatted: inDialogue("    A. // note\n") },
   {
     name: "in a value of a block",
     written: inDialogue("    A {\n    1\n\n\n      + 1\n    }"),
