@@ -72,11 +72,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │           │   │   └─ Separator [46..47]: " "
  │   │       │   │   │       │   │       │           │   └─ SelectorAtRule_end 47
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [47..55]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [47..55]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [47..48]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [47..48]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [48..55]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [48..55]: "hovered"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [47..48]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [47..48]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [48..55]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [48..55]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [55..56]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [55..56]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [56..57]
@@ -174,25 +173,25 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │           │   │   │           └─ PunctuationParenClose [106..107]: ")"
  │   │       │   │   │       │   │       │           │   │   └─ Separator [107..108]: " "
  │   │       │   │   │       │   │       │           │   └─ SelectorAtRule_end 108
- │   │       │   │   │       │   │       │           └─ SimpleSelectorFunction [108..121]
- │   │       │   │   │       │   │       │               ├─ SimpleSelectorFunction_begin [108..116]
- │   │       │   │   │       │   │       │               │   ├─ SimpleSelectorFunction_begin_c1 [108..109]
+ │   │       │   │   │       │   │       │           └─ SelectorValueFunction [108..121]
+ │   │       │   │   │       │   │       │               ├─ SelectorValueFunction_begin [108..116]
+ │   │       │   │   │       │   │       │               │   ├─ SelectorValueFunction_begin_c1 [108..109]
  │   │       │   │   │       │   │       │               │   │   └─ SelectorStateOperator [108..109]: "@"
- │   │       │   │   │       │   │       │               │   └─ SimpleSelectorFunction_begin_c2 [109..116]
+ │   │       │   │   │       │   │       │               │   └─ SelectorValueFunction_begin_c2 [109..116]
  │   │       │   │   │       │   │       │               │       └─ SelectorStateName [109..116]: "showing"
- │   │       │   │   │       │   │       │               ├─ SimpleSelectorFunction_content [116..121]
- │   │       │   │   │       │   │       │               │   └─ SimpleSelectorFunctionParameters [116..121]
- │   │       │   │   │       │   │       │               │       ├─ SimpleSelectorFunctionParameters_begin [116..117]
- │   │       │   │   │       │   │       │               │       │   ├─ SimpleSelectorFunctionParameters_begin_c1 [116..117]
+ │   │       │   │   │       │   │       │               ├─ SelectorValueFunction_content [116..121]
+ │   │       │   │   │       │   │       │               │   └─ SelectorValueParameters [116..121]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorValueParameters_begin [116..117]
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorValueParameters_begin_c1 [116..117]
  │   │       │   │   │       │   │       │               │       │   │   └─ PunctuationParenOpen [116..117]: "("
- │   │       │   │   │       │   │       │               │       │   └─ SimpleSelectorFunctionParameters_begin_c2 117
- │   │       │   │   │       │   │       │               │       ├─ SimpleSelectorFunctionParameters_content [117..120]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorValueParameters_begin_c2 117
+ │   │       │   │   │       │   │       │               │       ├─ SelectorValueParameters_content [117..120]
  │   │       │   │   │       │   │       │               │       │   └─ ParameterStringIdentifier [117..120]: "hud"
- │   │       │   │   │       │   │       │               │       └─ SimpleSelectorFunctionParameters_end [120..121]
- │   │       │   │   │       │   │       │               │           ├─ SimpleSelectorFunctionParameters_end_c1 120
- │   │       │   │   │       │   │       │               │           └─ SimpleSelectorFunctionParameters_end_c2 [120..121]
+ │   │       │   │   │       │   │       │               │       └─ SelectorValueParameters_end [120..121]
+ │   │       │   │   │       │   │       │               │           ├─ SelectorValueParameters_end_c1 120
+ │   │       │   │   │       │   │       │               │           └─ SelectorValueParameters_end_c2 [120..121]
  │   │       │   │   │       │   │       │               │               └─ PunctuationParenClose [120..121]: ")"
- │   │       │   │   │       │   │       │               └─ SimpleSelectorFunction_end 121
+ │   │       │   │   │       │   │       │               └─ SelectorValueFunction_end 121
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [121..122]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [121..122]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [122..123]
@@ -264,48 +263,48 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [150..197]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [150..197]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [150..158]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [150..158]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [150..151]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [150..151]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [151..158]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [151..158]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [150..151]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [150..151]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [151..158]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [151..158]: "hovered"
  │   │       │   │   │       │   │       │           ├─ Separator [158..159]: " "
- │   │       │   │   │       │   │       │           ├─ SelectorAtRule [159..189]
- │   │       │   │   │       │   │       │           │   ├─ SelectorAtRule_begin [159..165]
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorAtRule_begin_c1 [159..160]
- │   │       │   │   │       │   │       │           │   │   │   └─ SelectorStateOperator [159..160]: "@"
- │   │       │   │   │       │   │       │           │   │   └─ SelectorAtRule_begin_c2 [160..165]
- │   │       │   │   │       │   │       │           │   │       └─ SelectorStateName [160..165]: "media"
- │   │       │   │   │       │   │       │           │   ├─ SelectorAtRule_content [165..189]
- │   │       │   │   │       │   │       │           │   │   ├─ Separator [165..166]: " "
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorAtRuleGroup [166..182]
- │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorAtRuleGroup_begin [166..167]
- │   │       │   │   │       │   │       │           │   │   │   │   └─ SelectorAtRuleGroup_begin_c1 [166..167]
- │   │       │   │   │       │   │       │           │   │   │   │       └─ PunctuationParenOpen [166..167]: "("
- │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorAtRuleGroup_content [167..181]
- │   │       │   │   │       │   │       │           │   │   │   │   ├─ SelectorCssWord [167..176]: "min-width"
- │   │       │   │   │       │   │       │           │   │   │   │   └─ SelectorAtRuleDeclarationValue [176..181]
- │   │       │   │   │       │   │       │           │   │   │   │       ├─ SelectorAtRuleDeclarationValue_begin [176..177]
- │   │       │   │   │       │   │       │           │   │   │   │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [176..177]
- │   │       │   │   │       │   │       │           │   │   │   │       │       └─ SelectorCssPunctuation [176..177]: ":"
- │   │       │   │   │       │   │       │           │   │   │   │       ├─ SelectorAtRuleDeclarationValue_content [177..181]
- │   │       │   │   │       │   │       │           │   │   │   │       │   ├─ Separator [177..178]: " "
- │   │       │   │   │       │   │       │           │   │   │   │       │   └─ SelectorCssWord [178..181]: "1px"
- │   │       │   │   │       │   │       │           │   │   │   │       └─ SelectorAtRuleDeclarationValue_end 181
- │   │       │   │   │       │   │       │           │   │   │   └─ SelectorAtRuleGroup_end [181..182]
- │   │       │   │   │       │   │       │           │   │   │       └─ SelectorAtRuleGroup_end_c1 [181..182]
- │   │       │   │   │       │   │       │           │   │   │           └─ PunctuationParenClose [181..182]: ")"
- │   │       │   │   │       │   │       │           │   │   ├─ PunctuationComma [182..183]: ","
- │   │       │   │   │       │   │       │           │   │   ├─ Separator [183..184]: " "
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorCssWord [184..188]: "text"
- │   │       │   │   │       │   │       │           │   │   └─ Separator [188..189]: " "
- │   │       │   │   │       │   │       │           │   └─ SelectorAtRule_end 189
- │   │       │   │   │       │   │       │           └─ SelectorAttribute [189..197]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [189..197]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [189..190]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [189..190]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [190..197]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [190..197]: "focused"
+ │   │       │   │   │       │   │       │           └─ SelectorAtRule [159..197]
+ │   │       │   │   │       │   │       │               ├─ SelectorAtRule_begin [159..165]
+ │   │       │   │   │       │   │       │               │   ├─ SelectorAtRule_begin_c1 [159..160]
+ │   │       │   │   │       │   │       │               │   │   └─ SelectorStateOperator [159..160]: "@"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRule_begin_c2 [160..165]
+ │   │       │   │   │       │   │       │               │       └─ SelectorStateName [160..165]: "media"
+ │   │       │   │   │       │   │       │               ├─ SelectorAtRule_content [165..197]
+ │   │       │   │   │       │   │       │               │   ├─ Separator [165..166]: " "
+ │   │       │   │   │       │   │       │               │   ├─ SelectorAtRuleGroup [166..182]
+ │   │       │   │   │       │   │       │               │   │   ├─ SelectorAtRuleGroup_begin [166..167]
+ │   │       │   │   │       │   │       │               │   │   │   └─ SelectorAtRuleGroup_begin_c1 [166..167]
+ │   │       │   │   │       │   │       │               │   │   │       └─ PunctuationParenOpen [166..167]: "("
+ │   │       │   │   │       │   │       │               │   │   ├─ SelectorAtRuleGroup_content [167..181]
+ │   │       │   │   │       │   │       │               │   │   │   ├─ SelectorCssWord [167..176]: "min-width"
+ │   │       │   │   │       │   │       │               │   │   │   └─ SelectorAtRuleDeclarationValue [176..181]
+ │   │       │   │   │       │   │       │               │   │   │       ├─ SelectorAtRuleDeclarationValue_begin [176..177]
+ │   │       │   │   │       │   │       │               │   │   │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [176..177]
+ │   │       │   │   │       │   │       │               │   │   │       │       └─ SelectorCssPunctuation [176..177]: ":"
+ │   │       │   │   │       │   │       │               │   │   │       ├─ SelectorAtRuleDeclarationValue_content [177..181]
+ │   │       │   │   │       │   │       │               │   │   │       │   ├─ Separator [177..178]: " "
+ │   │       │   │   │       │   │       │               │   │   │       │   └─ SelectorCssWord [178..181]: "1px"
+ │   │       │   │   │       │   │       │               │   │   │       └─ SelectorAtRuleDeclarationValue_end 181
+ │   │       │   │   │       │   │       │               │   │   └─ SelectorAtRuleGroup_end [181..182]
+ │   │       │   │   │       │   │       │               │   │       └─ SelectorAtRuleGroup_end_c1 [181..182]
+ │   │       │   │   │       │   │       │               │   │           └─ PunctuationParenClose [181..182]: ")"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleList [182..197]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_begin [182..183]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleList_begin_c1 [182..183]
+ │   │       │   │   │       │   │       │               │       │       └─ PunctuationComma [182..183]: ","
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_content [183..197]
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [183..184]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssWord [184..188]: "text"
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [188..189]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssPunctuation [189..190]: "@"
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorCssWord [190..197]: "focused"
+ │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleList_end 197
+ │   │       │   │   │       │   │       │               └─ SelectorAtRule_end 197
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [197..198]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [197..198]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [198..199]
@@ -377,11 +376,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [226..269]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [226..269]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [226..234]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [226..234]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [226..227]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [226..227]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [227..234]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [227..234]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [226..227]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [226..227]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [227..234]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [227..234]: "hovered"
  │   │       │   │   │       │   │       │           ├─ Separator [234..235]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAtRule [235..269]
  │   │       │   │   │       │   │       │               ├─ SelectorAtRule_begin [235..241]
@@ -408,10 +406,15 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │               │   │   └─ SelectorAtRuleGroup_end [257..258]
  │   │       │   │   │       │   │       │               │   │       └─ SelectorAtRuleGroup_end_c1 [257..258]
  │   │       │   │   │       │   │       │               │   │           └─ PunctuationParenClose [257..258]: ")"
- │   │       │   │   │       │   │       │               │   ├─ PunctuationComma [258..259]: ","
- │   │       │   │   │       │   │       │               │   ├─ Separator [259..260]: " "
- │   │       │   │   │       │   │       │               │   ├─ SelectorAtRulePunctuation [260..261]: "#"
- │   │       │   │   │       │   │       │               │   └─ SelectorCssWord [261..269]: "selected"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleList [258..269]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_begin [258..259]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleList_begin_c1 [258..259]
+ │   │       │   │   │       │   │       │               │       │       └─ PunctuationComma [258..259]: ","
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_content [259..269]
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [259..260]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssPunctuation [260..261]: "#"
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorCssWord [261..269]: "selected"
+ │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleList_end 269
  │   │       │   │   │       │   │       │               └─ SelectorAtRule_end 269
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [269..270]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [269..270]: ")"
@@ -508,9 +511,14 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │               │   │   └─ SelectorAtRuleGroup_end [320..321]
  │   │       │   │   │       │   │       │               │   │       └─ SelectorAtRuleGroup_end_c1 [320..321]
  │   │       │   │   │       │   │       │               │   │           └─ PunctuationParenClose [320..321]: ")"
- │   │       │   │   │       │   │       │               │   ├─ PunctuationComma [321..322]: ","
- │   │       │   │   │       │   │       │               │   ├─ Separator [322..323]: " "
- │   │       │   │   │       │   │       │               │   └─ SelectorCssWord [323..328]: "print"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleList [321..328]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_begin [321..322]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleList_begin_c1 [321..322]
+ │   │       │   │   │       │   │       │               │       │       └─ PunctuationComma [321..322]: ","
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_content [322..328]
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [322..323]: " "
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorCssWord [323..328]: "print"
+ │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleList_end 328
  │   │       │   │   │       │   │       │               └─ SelectorAtRule_end 328
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [328..329]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [328..329]: ")"
@@ -610,11 +618,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │           │   │   └─ Separator [382..383]: " "
  │   │       │   │   │       │   │       │           │   └─ SelectorSupportsAtRule_end 383
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [383..391]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [383..391]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [383..384]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [383..384]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [384..391]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [384..391]: "hovered"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [383..384]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [383..384]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [384..391]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [384..391]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [391..392]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [391..392]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [392..393]
@@ -707,11 +714,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │           │   │   └─ Separator [433..434]: " "
  │   │       │   │   │       │   │       │           │   └─ SelectorScopeAtRule_end 434
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [434..442]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [434..442]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [434..435]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [434..435]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [435..442]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [435..442]: "hovered"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [434..435]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [434..435]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [435..442]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [435..442]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [442..443]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [442..443]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [443..444]
@@ -808,26 +814,31 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │               │   │   └─ SelectorAtRuleGroup_end [500..501]
  │   │       │   │   │       │   │       │               │   │       └─ SelectorAtRuleGroup_end_c1 [500..501]
  │   │       │   │   │       │   │       │               │   │           └─ PunctuationParenClose [500..501]: ")"
- │   │       │   │   │       │   │       │               │   ├─ PunctuationComma [501..502]: ","
- │   │       │   │   │       │   │       │               │   ├─ Separator [502..503]: " "
- │   │       │   │   │       │   │       │               │   ├─ SelectorCssWord [503..508]: "style"
- │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleGroup [508..526]
- │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleGroup_begin [508..509]
- │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleGroup_begin_c1 [508..509]
- │   │       │   │   │       │   │       │               │       │       └─ PunctuationParenOpen [508..509]: "("
- │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleGroup_content [509..525]
- │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssWord [509..515]: "__mode"
- │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleDeclarationValue [515..525]
- │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleDeclarationValue_begin [515..516]
- │   │       │   │   │       │   │       │               │       │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [515..516]
- │   │       │   │   │       │   │       │               │       │       │       └─ SelectorCssPunctuation [515..516]: ":"
- │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleDeclarationValue_content [516..525]
- │   │       │   │   │       │   │       │               │       │       │   ├─ Separator [516..517]: " "
- │   │       │   │   │       │   │       │               │       │       │   └─ LuauStructBlockKeyString [517..525]: "\"@night\""
- │   │       │   │   │       │   │       │               │       │       └─ SelectorAtRuleDeclarationValue_end 525
- │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleGroup_end [525..526]
- │   │       │   │   │       │   │       │               │           └─ SelectorAtRuleGroup_end_c1 [525..526]
- │   │       │   │   │       │   │       │               │               └─ PunctuationParenClose [525..526]: ")"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleList [501..526]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_begin [501..502]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleList_begin_c1 [501..502]
+ │   │       │   │   │       │   │       │               │       │       └─ PunctuationComma [501..502]: ","
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_content [502..526]
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [502..503]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssWord [503..508]: "style"
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleGroup [508..526]
+ │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleGroup_begin [508..509]
+ │   │       │   │   │       │   │       │               │       │       │   └─ SelectorAtRuleGroup_begin_c1 [508..509]
+ │   │       │   │   │       │   │       │               │       │       │       └─ PunctuationParenOpen [508..509]: "("
+ │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleGroup_content [509..525]
+ │   │       │   │   │       │   │       │               │       │       │   ├─ SelectorCssWord [509..515]: "__mode"
+ │   │       │   │   │       │   │       │               │       │       │   └─ SelectorAtRuleDeclarationValue [515..525]
+ │   │       │   │   │       │   │       │               │       │       │       ├─ SelectorAtRuleDeclarationValue_begin [515..516]
+ │   │       │   │   │       │   │       │               │       │       │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [515..516]
+ │   │       │   │   │       │   │       │               │       │       │       │       └─ SelectorCssPunctuation [515..516]: ":"
+ │   │       │   │   │       │   │       │               │       │       │       ├─ SelectorAtRuleDeclarationValue_content [516..525]
+ │   │       │   │   │       │   │       │               │       │       │       │   ├─ Separator [516..517]: " "
+ │   │       │   │   │       │   │       │               │       │       │       │   └─ LuauStructBlockKeyString [517..525]: "\"@night\""
+ │   │       │   │   │       │   │       │               │       │       │       └─ SelectorAtRuleDeclarationValue_end 525
+ │   │       │   │   │       │   │       │               │       │       └─ SelectorAtRuleGroup_end [525..526]
+ │   │       │   │   │       │   │       │               │       │           └─ SelectorAtRuleGroup_end_c1 [525..526]
+ │   │       │   │   │       │   │       │               │       │               └─ PunctuationParenClose [525..526]: ")"
+ │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleList_end 526
  │   │       │   │   │       │   │       │               └─ SelectorAtRule_end 526
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [526..527]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [526..527]: ")"
@@ -900,76 +911,76 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [555..621]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [555..621]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [555..563]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [555..563]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [555..556]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [555..556]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [556..563]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [556..563]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [555..556]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [555..556]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [556..563]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [556..563]: "hovered"
  │   │       │   │   │       │   │       │           ├─ Separator [563..564]: " "
- │   │       │   │   │       │   │       │           ├─ SelectorAtRule [564..613]
- │   │       │   │   │       │   │       │           │   ├─ SelectorAtRule_begin [564..570]
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorAtRule_begin_c1 [564..565]
- │   │       │   │   │       │   │       │           │   │   │   └─ SelectorStateOperator [564..565]: "@"
- │   │       │   │   │       │   │       │           │   │   └─ SelectorAtRule_begin_c2 [565..570]
- │   │       │   │   │       │   │       │           │   │       └─ SelectorStateName [565..570]: "media"
- │   │       │   │   │       │   │       │           │   ├─ SelectorAtRule_content [570..613]
- │   │       │   │   │       │   │       │           │   │   ├─ Separator [570..571]: " "
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorAtRuleGroup [571..587]
- │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorAtRuleGroup_begin [571..572]
- │   │       │   │   │       │   │       │           │   │   │   │   └─ SelectorAtRuleGroup_begin_c1 [571..572]
- │   │       │   │   │       │   │       │           │   │   │   │       └─ PunctuationParenOpen [571..572]: "("
- │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorAtRuleGroup_content [572..586]
- │   │       │   │   │       │   │       │           │   │   │   │   ├─ SelectorCssWord [572..581]: "min-width"
- │   │       │   │   │       │   │       │           │   │   │   │   └─ SelectorAtRuleDeclarationValue [581..586]
- │   │       │   │   │       │   │       │           │   │   │   │       ├─ SelectorAtRuleDeclarationValue_begin [581..582]
- │   │       │   │   │       │   │       │           │   │   │   │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [581..582]
- │   │       │   │   │       │   │       │           │   │   │   │       │       └─ SelectorCssPunctuation [581..582]: ":"
- │   │       │   │   │       │   │       │           │   │   │   │       ├─ SelectorAtRuleDeclarationValue_content [582..586]
- │   │       │   │   │       │   │       │           │   │   │   │       │   ├─ Separator [582..583]: " "
- │   │       │   │   │       │   │       │           │   │   │   │       │   └─ SelectorCssWord [583..586]: "1px"
- │   │       │   │   │       │   │       │           │   │   │   │       └─ SelectorAtRuleDeclarationValue_end 586
- │   │       │   │   │       │   │       │           │   │   │   └─ SelectorAtRuleGroup_end [586..587]
- │   │       │   │   │       │   │       │           │   │   │       └─ SelectorAtRuleGroup_end_c1 [586..587]
- │   │       │   │   │       │   │       │           │   │   │           └─ PunctuationParenClose [586..587]: ")"
- │   │       │   │   │       │   │       │           │   │   ├─ PunctuationComma [587..588]: ","
- │   │       │   │   │       │   │       │           │   │   ├─ Separator [588..589]: " "
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorCssWord [589..593]: "card"
- │   │       │   │   │       │   │       │           │   │   ├─ Separator [593..594]: " "
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorAtRulePunctuation [594..595]: ":"
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorCssWord [595..597]: "is"
- │   │       │   │   │       │   │       │           │   │   ├─ SelectorAtRuleGroup [597..612]
- │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorAtRuleGroup_begin [597..598]
- │   │       │   │   │       │   │       │           │   │   │   │   └─ SelectorAtRuleGroup_begin_c1 [597..598]
- │   │       │   │   │       │   │       │           │   │   │   │       └─ PunctuationParenOpen [597..598]: "("
- │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorAtRuleGroup_content [598..611]
- │   │       │   │   │       │   │       │           │   │   │   │   └─ SelectorAtRuleDeclarationValue [598..611]
- │   │       │   │   │       │   │       │           │   │   │   │       ├─ SelectorAtRuleDeclarationValue_begin [598..599]
- │   │       │   │   │       │   │       │           │   │   │   │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [598..599]
- │   │       │   │   │       │   │       │           │   │   │   │       │       └─ SelectorCssPunctuation [598..599]: ":"
- │   │       │   │   │       │   │       │           │   │   │   │       ├─ SelectorAtRuleDeclarationValue_content [599..611]
- │   │       │   │   │       │   │       │           │   │   │   │       │   ├─ SelectorCssWord [599..602]: "not"
- │   │       │   │   │       │   │       │           │   │   │   │       │   └─ SelectorAtRuleGroup [602..611]
- │   │       │   │   │       │   │       │           │   │   │   │       │       ├─ SelectorAtRuleGroup_begin [602..603]
- │   │       │   │   │       │   │       │           │   │   │   │       │       │   └─ SelectorAtRuleGroup_begin_c1 [602..603]
- │   │       │   │   │       │   │       │           │   │   │   │       │       │       └─ PunctuationParenOpen [602..603]: "("
- │   │       │   │   │       │   │       │           │   │   │   │       │       ├─ SelectorAtRuleGroup_content [603..610]
- │   │       │   │   │       │   │       │           │   │   │   │       │       │   ├─ SelectorCssPunctuation [603..604]: "."
- │   │       │   │   │       │   │       │           │   │   │   │       │       │   └─ SelectorCssWord [604..610]: "absent"
- │   │       │   │   │       │   │       │           │   │   │   │       │       └─ SelectorAtRuleGroup_end [610..611]
- │   │       │   │   │       │   │       │           │   │   │   │       │           └─ SelectorAtRuleGroup_end_c1 [610..611]
- │   │       │   │   │       │   │       │           │   │   │   │       │               └─ PunctuationParenClose [610..611]: ")"
- │   │       │   │   │       │   │       │           │   │   │   │       └─ SelectorAtRuleDeclarationValue_end 611
- │   │       │   │   │       │   │       │           │   │   │   └─ SelectorAtRuleGroup_end [611..612]
- │   │       │   │   │       │   │       │           │   │   │       └─ SelectorAtRuleGroup_end_c1 [611..612]
- │   │       │   │   │       │   │       │           │   │   │           └─ PunctuationParenClose [611..612]: ")"
- │   │       │   │   │       │   │       │           │   │   └─ Separator [612..613]: " "
- │   │       │   │   │       │   │       │           │   └─ SelectorAtRule_end 613
- │   │       │   │   │       │   │       │           └─ SelectorAttribute [613..621]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [613..621]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [613..614]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [613..614]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [614..621]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [614..621]: "focused"
+ │   │       │   │   │       │   │       │           └─ SelectorAtRule [564..621]
+ │   │       │   │   │       │   │       │               ├─ SelectorAtRule_begin [564..570]
+ │   │       │   │   │       │   │       │               │   ├─ SelectorAtRule_begin_c1 [564..565]
+ │   │       │   │   │       │   │       │               │   │   └─ SelectorStateOperator [564..565]: "@"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRule_begin_c2 [565..570]
+ │   │       │   │   │       │   │       │               │       └─ SelectorStateName [565..570]: "media"
+ │   │       │   │   │       │   │       │               ├─ SelectorAtRule_content [570..621]
+ │   │       │   │   │       │   │       │               │   ├─ Separator [570..571]: " "
+ │   │       │   │   │       │   │       │               │   ├─ SelectorAtRuleGroup [571..587]
+ │   │       │   │   │       │   │       │               │   │   ├─ SelectorAtRuleGroup_begin [571..572]
+ │   │       │   │   │       │   │       │               │   │   │   └─ SelectorAtRuleGroup_begin_c1 [571..572]
+ │   │       │   │   │       │   │       │               │   │   │       └─ PunctuationParenOpen [571..572]: "("
+ │   │       │   │   │       │   │       │               │   │   ├─ SelectorAtRuleGroup_content [572..586]
+ │   │       │   │   │       │   │       │               │   │   │   ├─ SelectorCssWord [572..581]: "min-width"
+ │   │       │   │   │       │   │       │               │   │   │   └─ SelectorAtRuleDeclarationValue [581..586]
+ │   │       │   │   │       │   │       │               │   │   │       ├─ SelectorAtRuleDeclarationValue_begin [581..582]
+ │   │       │   │   │       │   │       │               │   │   │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [581..582]
+ │   │       │   │   │       │   │       │               │   │   │       │       └─ SelectorCssPunctuation [581..582]: ":"
+ │   │       │   │   │       │   │       │               │   │   │       ├─ SelectorAtRuleDeclarationValue_content [582..586]
+ │   │       │   │   │       │   │       │               │   │   │       │   ├─ Separator [582..583]: " "
+ │   │       │   │   │       │   │       │               │   │   │       │   └─ SelectorCssWord [583..586]: "1px"
+ │   │       │   │   │       │   │       │               │   │   │       └─ SelectorAtRuleDeclarationValue_end 586
+ │   │       │   │   │       │   │       │               │   │   └─ SelectorAtRuleGroup_end [586..587]
+ │   │       │   │   │       │   │       │               │   │       └─ SelectorAtRuleGroup_end_c1 [586..587]
+ │   │       │   │   │       │   │       │               │   │           └─ PunctuationParenClose [586..587]: ")"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleList [587..621]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_begin [587..588]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleList_begin_c1 [587..588]
+ │   │       │   │   │       │   │       │               │       │       └─ PunctuationComma [587..588]: ","
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_content [588..621]
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [588..589]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssWord [589..593]: "card"
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [593..594]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssPunctuation [594..595]: ":"
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssWord [595..597]: "is"
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorAtRuleGroup [597..612]
+ │   │       │   │   │       │   │       │               │       │   │   ├─ SelectorAtRuleGroup_begin [597..598]
+ │   │       │   │   │       │   │       │               │       │   │   │   └─ SelectorAtRuleGroup_begin_c1 [597..598]
+ │   │       │   │   │       │   │       │               │       │   │   │       └─ PunctuationParenOpen [597..598]: "("
+ │   │       │   │   │       │   │       │               │       │   │   ├─ SelectorAtRuleGroup_content [598..611]
+ │   │       │   │   │       │   │       │               │       │   │   │   └─ SelectorAtRuleDeclarationValue [598..611]
+ │   │       │   │   │       │   │       │               │       │   │   │       ├─ SelectorAtRuleDeclarationValue_begin [598..599]
+ │   │       │   │   │       │   │       │               │       │   │   │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [598..599]
+ │   │       │   │   │       │   │       │               │       │   │   │       │       └─ SelectorCssPunctuation [598..599]: ":"
+ │   │       │   │   │       │   │       │               │       │   │   │       ├─ SelectorAtRuleDeclarationValue_content [599..611]
+ │   │       │   │   │       │   │       │               │       │   │   │       │   ├─ SelectorCssWord [599..602]: "not"
+ │   │       │   │   │       │   │       │               │       │   │   │       │   └─ SelectorAtRuleGroup [602..611]
+ │   │       │   │   │       │   │       │               │       │   │   │       │       ├─ SelectorAtRuleGroup_begin [602..603]
+ │   │       │   │   │       │   │       │               │       │   │   │       │       │   └─ SelectorAtRuleGroup_begin_c1 [602..603]
+ │   │       │   │   │       │   │       │               │       │   │   │       │       │       └─ PunctuationParenOpen [602..603]: "("
+ │   │       │   │   │       │   │       │               │       │   │   │       │       ├─ SelectorAtRuleGroup_content [603..610]
+ │   │       │   │   │       │   │       │               │       │   │   │       │       │   ├─ SelectorCssPunctuation [603..604]: "."
+ │   │       │   │   │       │   │       │               │       │   │   │       │       │   └─ SelectorCssWord [604..610]: "absent"
+ │   │       │   │   │       │   │       │               │       │   │   │       │       └─ SelectorAtRuleGroup_end [610..611]
+ │   │       │   │   │       │   │       │               │       │   │   │       │           └─ SelectorAtRuleGroup_end_c1 [610..611]
+ │   │       │   │   │       │   │       │               │       │   │   │       │               └─ PunctuationParenClose [610..611]: ")"
+ │   │       │   │   │       │   │       │               │       │   │   │       └─ SelectorAtRuleDeclarationValue_end 611
+ │   │       │   │   │       │   │       │               │       │   │   └─ SelectorAtRuleGroup_end [611..612]
+ │   │       │   │   │       │   │       │               │       │   │       └─ SelectorAtRuleGroup_end_c1 [611..612]
+ │   │       │   │   │       │   │       │               │       │   │           └─ PunctuationParenClose [611..612]: ")"
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [612..613]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssPunctuation [613..614]: "@"
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorCssWord [614..621]: "focused"
+ │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleList_end 621
+ │   │       │   │   │       │   │       │               └─ SelectorAtRule_end 621
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [621..622]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [621..622]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [622..623]
@@ -1066,26 +1077,31 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │               │   │   └─ SelectorAtRuleGroup_end [679..680]
  │   │       │   │   │       │   │       │               │   │       └─ SelectorAtRuleGroup_end_c1 [679..680]
  │   │       │   │   │       │   │       │               │   │           └─ PunctuationParenClose [679..680]: ")"
- │   │       │   │   │       │   │       │               │   ├─ PunctuationComma [680..681]: ","
- │   │       │   │   │       │   │       │               │   ├─ Separator [681..682]: " "
- │   │       │   │   │       │   │       │               │   ├─ SelectorCssWord [682..687]: "style"
- │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleGroup [687..707]
- │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleGroup_begin [687..688]
- │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleGroup_begin_c1 [687..688]
- │   │       │   │   │       │   │       │               │       │       └─ PunctuationParenOpen [687..688]: "("
- │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleGroup_content [688..706]
- │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssWord [688..695]: "__label"
- │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleDeclarationValue [695..706]
- │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleDeclarationValue_begin [695..696]
- │   │       │   │   │       │   │       │               │       │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [695..696]
- │   │       │   │   │       │   │       │               │       │       │       └─ SelectorCssPunctuation [695..696]: ":"
- │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleDeclarationValue_content [696..706]
- │   │       │   │   │       │   │       │               │       │       │   ├─ Separator [696..697]: " "
- │   │       │   │   │       │   │       │               │       │       │   └─ LuauStructBlockKeyString [697..706]: "\")@night\""
- │   │       │   │   │       │   │       │               │       │       └─ SelectorAtRuleDeclarationValue_end 706
- │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleGroup_end [706..707]
- │   │       │   │   │       │   │       │               │           └─ SelectorAtRuleGroup_end_c1 [706..707]
- │   │       │   │   │       │   │       │               │               └─ PunctuationParenClose [706..707]: ")"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleList [680..707]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_begin [680..681]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleList_begin_c1 [680..681]
+ │   │       │   │   │       │   │       │               │       │       └─ PunctuationComma [680..681]: ","
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_content [681..707]
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [681..682]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorCssWord [682..687]: "style"
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleGroup [687..707]
+ │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleGroup_begin [687..688]
+ │   │       │   │   │       │   │       │               │       │       │   └─ SelectorAtRuleGroup_begin_c1 [687..688]
+ │   │       │   │   │       │   │       │               │       │       │       └─ PunctuationParenOpen [687..688]: "("
+ │   │       │   │   │       │   │       │               │       │       ├─ SelectorAtRuleGroup_content [688..706]
+ │   │       │   │   │       │   │       │               │       │       │   ├─ SelectorCssWord [688..695]: "__label"
+ │   │       │   │   │       │   │       │               │       │       │   └─ SelectorAtRuleDeclarationValue [695..706]
+ │   │       │   │   │       │   │       │               │       │       │       ├─ SelectorAtRuleDeclarationValue_begin [695..696]
+ │   │       │   │   │       │   │       │               │       │       │       │   └─ SelectorAtRuleDeclarationValue_begin_c1 [695..696]
+ │   │       │   │   │       │   │       │               │       │       │       │       └─ SelectorCssPunctuation [695..696]: ":"
+ │   │       │   │   │       │   │       │               │       │       │       ├─ SelectorAtRuleDeclarationValue_content [696..706]
+ │   │       │   │   │       │   │       │               │       │       │       │   ├─ Separator [696..697]: " "
+ │   │       │   │   │       │   │       │               │       │       │       │   └─ LuauStructBlockKeyString [697..706]: "\")@night\""
+ │   │       │   │   │       │   │       │               │       │       │       └─ SelectorAtRuleDeclarationValue_end 706
+ │   │       │   │   │       │   │       │               │       │       └─ SelectorAtRuleGroup_end [706..707]
+ │   │       │   │   │       │   │       │               │       │           └─ SelectorAtRuleGroup_end_c1 [706..707]
+ │   │       │   │   │       │   │       │               │       │               └─ PunctuationParenClose [706..707]: ")"
+ │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleList_end 707
  │   │       │   │   │       │   │       │               └─ SelectorAtRule_end 707
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [707..708]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [707..708]: ")"

@@ -1374,8 +1374,10 @@ sparkdown [0..1638]
  │   │   │   │   │   │       │       │   ├─ SparkdownInlineComment [917..930]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownInlineComment_c1 [917..918]
  │   │   │   │   │   │       │       │   │   │   └─ OptionalWhitespace [917..918]: " "
- │   │   │   │   │   │       │       │   │   ├─ SparkdownInlineComment_c2 [918..920]: "//"
- │   │   │   │   │   │       │       │   │   └─ SparkdownInlineComment_c3 [920..930]: " The last."
+ │   │   │   │   │   │       │       │   │   ├─ SparkdownInlineComment_c2 [918..920]
+ │   │   │   │   │   │       │       │   │   │   └─ LineCommentMark [918..920]: "//"
+ │   │   │   │   │   │       │       │   │   └─ SparkdownInlineComment_c3 [920..930]
+ │   │   │   │   │   │       │       │   │       └─ LineCommentText [920..930]: " The last."
  │   │   │   │   │   │       │       │   ├─ Newline [930..931]: "\n"
  │   │   │   │   │   │       │       │   ├─ SparkdownBlockComment [931..953]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [931..941]
@@ -1761,8 +1763,10 @@ sparkdown [0..1638]
  │   │   │   │   │   │       │   ├─ SparkdownInlineComment [1324..1337]
  │   │   │   │   │   │       │   │   ├─ SparkdownInlineComment_c1 [1324..1325]
  │   │   │   │   │   │       │   │   │   └─ OptionalWhitespace [1324..1325]: " "
- │   │   │   │   │   │       │   │   ├─ SparkdownInlineComment_c2 [1325..1327]: "//"
- │   │   │   │   │   │       │   │   └─ SparkdownInlineComment_c3 [1327..1337]: " The last."
+ │   │   │   │   │   │       │   │   ├─ SparkdownInlineComment_c2 [1325..1327]
+ │   │   │   │   │   │       │   │   │   └─ LineCommentMark [1325..1327]: "//"
+ │   │   │   │   │   │       │   │   └─ SparkdownInlineComment_c3 [1327..1337]
+ │   │   │   │   │   │       │   │       └─ LineCommentText [1327..1337]: " The last."
  │   │   │   │   │   │       │   ├─ Newline [1337..1338]: "\n"
  │   │   │   │   │   │       │   └─ MidLineBlockCommentLines [1338..1450]
  │   │   │   │   │   │       │       ├─ MidLineBlockCommentLines_begin 1338

@@ -33,7 +33,7 @@ interface ChangedCopy {
 
 const SET_FIELDS = ["of", "from", "with", "replace"];
 
-const BEGIN_FIELDS = ["begin", "end", "stopBefore", "patterns", "contentName", "applyEndPatternLast"];
+const BEGIN_FIELDS = ["begin", "end", "stopBefore", "patterns", "contentName", "contentTag", "applyEndPatternLast"];
 
 const ORIGINAL = "{{$original}}";
 

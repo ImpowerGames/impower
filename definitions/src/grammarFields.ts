@@ -36,6 +36,7 @@ export const PLAIN_FIELDS = [
   "tag",
   "name",
   "contentName",
+  "contentTag",
   "brackets",
   "openedBy",
   "closedBy",

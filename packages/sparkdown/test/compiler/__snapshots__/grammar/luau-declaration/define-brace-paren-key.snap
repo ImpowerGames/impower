@@ -107,25 +107,29 @@ sparkdown [0..97]
  │   │       │   │   │   │   │       ├─ LuauDefineParenKey_c2 [45..61]
  │   │       │   │   │   │   │       │   └─ LuauDefineParenKeyText [45..61]
  │   │       │   │   │   │   │       │       └─ LuauDefineParenKeyText_c1 [45..61]
- │   │       │   │   │   │   │       │           └─ SimpleSelectorFunction [45..61]
- │   │       │   │   │   │   │       │               ├─ SimpleSelectorFunction_begin [45..57]
- │   │       │   │   │   │   │       │               │   ├─ SimpleSelectorFunction_begin_c1 [45..46]
+ │   │       │   │   │   │   │       │           └─ SelectorSizeAtRule [45..61]
+ │   │       │   │   │   │   │       │               ├─ SelectorSizeAtRule_begin [45..57]
+ │   │       │   │   │   │   │       │               │   ├─ SelectorSizeAtRule_begin_c1 [45..46]
  │   │       │   │   │   │   │       │               │   │   └─ SelectorStateOperator [45..46]: "@"
- │   │       │   │   │   │   │       │               │   └─ SimpleSelectorFunction_begin_c2 [46..57]
+ │   │       │   │   │   │   │       │               │   └─ SelectorSizeAtRule_begin_c2 [46..57]
  │   │       │   │   │   │   │       │               │       └─ SelectorStateName [46..57]: "screen_size"
- │   │       │   │   │   │   │       │               ├─ SimpleSelectorFunction_content [57..61]
- │   │       │   │   │   │   │       │               │   └─ SimpleSelectorFunctionParameters [57..61]
- │   │       │   │   │   │   │       │               │       ├─ SimpleSelectorFunctionParameters_begin [57..58]
- │   │       │   │   │   │   │       │               │       │   ├─ SimpleSelectorFunctionParameters_begin_c1 [57..58]
- │   │       │   │   │   │   │       │               │       │   │   └─ PunctuationParenOpen [57..58]: "("
- │   │       │   │   │   │   │       │               │       │   └─ SimpleSelectorFunctionParameters_begin_c2 58
- │   │       │   │   │   │   │       │               │       ├─ SimpleSelectorFunctionParameters_content [58..60]
- │   │       │   │   │   │   │       │               │       │   └─ ParameterStringIdentifier [58..60]: "sm"
- │   │       │   │   │   │   │       │               │       └─ SimpleSelectorFunctionParameters_end [60..61]
- │   │       │   │   │   │   │       │               │           ├─ SimpleSelectorFunctionParameters_end_c1 60
- │   │       │   │   │   │   │       │               │           └─ SimpleSelectorFunctionParameters_end_c2 [60..61]
- │   │       │   │   │   │   │       │               │               └─ PunctuationParenClose [60..61]: ")"
- │   │       │   │   │   │   │       │               └─ SimpleSelectorFunction_end 61
+ │   │       │   │   │   │   │       │               ├─ SelectorSizeAtRule_content [57..61]
+ │   │       │   │   │   │   │       │               │   └─ SelectorSizeArgument [57..61]
+ │   │       │   │   │   │   │       │               │       ├─ SelectorSizeArgument_begin 57
+ │   │       │   │   │   │   │       │               │       ├─ SelectorSizeArgument_content [57..61]
+ │   │       │   │   │   │   │       │               │       │   └─ SelectorValueParameters [57..61]
+ │   │       │   │   │   │   │       │               │       │       ├─ SelectorValueParameters_begin [57..58]
+ │   │       │   │   │   │   │       │               │       │       │   ├─ SelectorValueParameters_begin_c1 [57..58]
+ │   │       │   │   │   │   │       │               │       │       │   │   └─ PunctuationParenOpen [57..58]: "("
+ │   │       │   │   │   │   │       │               │       │       │   └─ SelectorValueParameters_begin_c2 58
+ │   │       │   │   │   │   │       │               │       │       ├─ SelectorValueParameters_content [58..60]
+ │   │       │   │   │   │   │       │               │       │       │   └─ ParameterStringIdentifier [58..60]: "sm"
+ │   │       │   │   │   │   │       │               │       │       └─ SelectorValueParameters_end [60..61]
+ │   │       │   │   │   │   │       │               │       │           ├─ SelectorValueParameters_end_c1 60
+ │   │       │   │   │   │   │       │               │       │           └─ SelectorValueParameters_end_c2 [60..61]
+ │   │       │   │   │   │   │       │               │       │               └─ PunctuationParenClose [60..61]: ")"
+ │   │       │   │   │   │   │       │               │       └─ SelectorSizeArgument_end 61
+ │   │       │   │   │   │   │       │               └─ SelectorSizeAtRule_end 61
  │   │       │   │   │   │   │       └─ LuauDefineParenKey_c3 [61..62]
  │   │       │   │   │   │   │           └─ PunctuationParenClose [61..62]: ")"
  │   │       │   │   │   │   └─ LuauDefineParenKeyAssignment_end 62
