@@ -42,7 +42,7 @@ describe.each(Object.entries(MODES))("a misspelt definition name in %s (I-4358)"
     ["a condition", inScene("if item.swrd then", "  Yes.", "else", "  No.", "end"), [swrd]],
     ["a function", lines("function f()", "  return item.swrd.sharpness", "end") + inScene("Got {f()}."), [swrd]],
     ["a definition's function", lines("define box {", "  n = 1", "  function open()", "    return item.swrd", "  end", "}") + inScene("Hi."), [swrd]],
-    ["a screen", lines("screen hud {", '  text "{item.swrd.sharpness}"', "}") + inScene("Hi."), [swrd]],
+    ["a layout", lines("layout hud {", '  text "{item.swrd.sharpness}"', "}") + inScene("Hi."), [swrd]],
     ["the subject and an arm of a match", inScene("match item.swrd", "  | 1 => One {item.swrd}.", "end"), [swrd, swrd]],
     ["a `new`", inScene("& local made = new item.swrd()", "Got {made}."), [swrd]],
     ["a method call on it", inScene("& item.swrd:use()"), [swrd]],
