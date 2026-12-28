@@ -29,7 +29,7 @@ function readLock(file) {
     if (TOKEN.test(row.token) && isProcessId(row.pid)) return row;
   } catch {
   }
-  return { unreadable: "it names no process", empty: text === "" };
+  return { unreadable: "it names no process" };
 }
 
 function isLive(holder, identify) {
@@ -56,38 +56,52 @@ function dropDeadLock(file, dead) {
   try {
     if (readLock(file)?.token === dead.token) fs.unlinkSync(file);
   } finally {
-    fs.rmSync(marker, { force: true });
+    fs.rmSync(marker, { force: true, maxRetries: 5, retryDelay: 100 });
   }
   return null;
+}
+
+function writeLock(file, row) {
+  const fd = fs.openSync(file, "wx");
+  let failure = null;
+  try { fs.writeFileSync(fd, row); }
+  catch (err) { failure = err; }
+  finally { fs.closeSync(fd); }
+  if (!failure) return true;
+  if (failure.code === "ENOSPC") return false;
+  fs.rmSync(file, { force: true, maxRetries: 5, retryDelay: 100 });
+  throw failure;
 }
 
 export async function lockApply(mainRoot, run, log, { waitMs = 10 * 60_000, pollMs = 2000, identify = processIdentity } = {}) {
   const file = lockPathOf(mainRoot);
   const token = randomUUID();
+  let cutShort = false;
   const release = () => {
     const now = readLock(file);
-    if (now?.token !== token && !now?.empty) return;
+    if (now?.token !== token && !(cutShort && now?.unreadable)) return;
     try { fs.rmSync(file, { force: true, maxRetries: 5, retryDelay: 100 }); }
     catch (err) { log(`the lock ${file} could not be removed (${err.code ?? err.message}); the next --apply run clears it`); }
   };
   const deadline = Date.now() + waitMs;
+  const full = () => log(`the disk is full, so ${file} could not record this run; do not start another --apply until this one ends`);
   let busy = 0;
   let waitingOn = null;
   for (;;) {
     let blocked;
     try {
-      const row = JSON.stringify({ token, pid: process.pid, start: startOfThisProcess(), at: new Date().toISOString(), run });
-      fs.writeFileSync(file, row, { flag: "wx" });
+      cutShort = !writeLock(file, JSON.stringify({ token, pid: process.pid, start: startOfThisProcess(), at: new Date().toISOString(), run }));
+      if (cutShort) full();
       if (waitingOn) log("that run has ended; starting this one");
       return { release };
     } catch (err) {
       if (err.code === "ENOSPC") {
-        log(`the disk is full, so ${file} could not record this run; do not start another --apply until this one ends`);
+        full();
         return { release };
       }
       if (err.code !== "EEXIST") {
         if (!BUSY.has(err.code) || ++busy > BUSY_TRIES) return { refused: `the lock ${file} could not be taken (${err.code ?? err.message}); nothing was touched` };
-        blocked = { holder: { unreadable: err.code } };
+        blocked = { holder: { unreadable: err.code }, busy: true };
       }
     }
     if (!blocked) {
@@ -95,14 +109,18 @@ export async function lockApply(mainRoot, run, log, { waitMs = 10 * 60_000, poll
       if (!holder) continue;
       if (holder.unreadable || isLive(holder, identify)) blocked = { holder };
       else {
-        let marker;
-        try { marker = dropDeadLock(file, holder); }
-        catch (err) { return { refused: `the lock a stopped run left at ${file} could not be cleared (${err.code ?? err.message}); nothing was touched` }; }
-        if (!marker) continue;
-        blocked = { holder, marker };
+        try {
+          const marker = dropDeadLock(file, holder);
+          if (!marker) continue;
+          blocked = { holder, marker };
+        } catch (err) {
+          if (!BUSY.has(err.code) || ++busy > BUSY_TRIES) return { refused: `the lock a stopped run left at ${file} could not be cleared (${err.code ?? err.message}); nothing was touched` };
+          blocked = { holder: { unreadable: err.code }, busy: true };
+        }
       }
     }
-    if (waitingOn === null && !busy) {
+    if (!blocked.busy) busy = 0;
+    if (waitingOn === null && !blocked.busy) {
       waitingOn = blocked.holder;
       log(`waiting up to ${Math.round(waitMs / 1000)} s for ${named(blocked.holder, file)}, to end; two runs at once would remove the same directories`);
     }

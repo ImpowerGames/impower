@@ -190,6 +190,85 @@ try {
     fs.unlinkSync(lockFile);
   });
 
+  const fault = (code) => Object.assign(new Error(code), { code });
+  const withFs = async (patches, body) => {
+    const real = Object.fromEntries(Object.keys(patches).map((name) => [name, fs[name]]));
+    for (const [name, make] of Object.entries(patches)) fs[name] = make(real[name]);
+    try { return await body(); }
+    finally { Object.assign(fs, real); }
+  };
+
+  await check("a lock cut short by a full disk is removed when its run ends", async () => {
+    const lines = [];
+    const got = await withFs({
+      writeFileSync: (write) => (target, text, ...rest) => {
+        if (typeof target !== "number" && target !== lockFile) return write(target, text, ...rest);
+        write(target, String(text).slice(0, 20), ...rest);
+        throw fault("ENOSPC");
+      },
+    }, () => lockApply(mainRoot, "--apply", (line) => lines.push(line), quick));
+    assert.ok(!got.refused, got.refused);
+    holds(lines.join(), "the disk is full");
+    assert.equal(fs.readFileSync(lockFile, "utf8").length, 20);
+    got.release();
+    assert.ok(!fs.existsSync(lockFile), "the cut-short lock stays");
+  });
+
+  await check("a full disk that keeps the lock from being made does not stop the run, whose end leaves another's lock", async () => {
+    const got = await withFs({
+      openSync: (open) => (target, ...rest) => { if (target === lockFile) throw fault("ENOSPC"); return open(target, ...rest); },
+      writeFileSync: (write) => (target, ...rest) => { if (target === lockFile) throw fault("ENOSPC"); return write(target, ...rest); },
+    }, () => lockApply(mainRoot, "--apply", () => {}, quick));
+    assert.ok(!got.refused, got.refused);
+    fs.writeFileSync(lockFile, "");
+    got.release();
+    assert.ok(fs.existsSync(lockFile));
+    fs.unlinkSync(lockFile);
+  });
+
+  await check("a run that first finds the lock file busy still says whom it waits for", async () => {
+    fs.writeFileSync(lockFile, lockRow("a", process.pid, null));
+    const lines = [];
+    let faults = 0;
+    const once = (real) => (target, ...rest) => { if (target === lockFile && rest.some((r) => r === "wx" || r?.flag === "wx") && !faults++) throw fault("EPERM"); return real(target, ...rest); };
+    const got = await withFs({ openSync: once, writeFileSync: once }, () => lockApply(mainRoot, "--apply", (line) => lines.push(line), quick));
+    assert.ok(got.refused);
+    assert.ok(faults > 1);
+    holds(lines.join(), `the --apply run of pid ${process.pid}`);
+    fs.unlinkSync(lockFile);
+  });
+
+  await check("a lock file that stays busy refuses after a few tries", async () => {
+    const got = await withFs({
+      openSync: (open) => (target, ...rest) => { if (target === lockFile) throw fault("EPERM"); return open(target, ...rest); },
+      writeFileSync: (write) => (target, ...rest) => { if (target === lockFile) throw fault("EPERM"); return write(target, ...rest); },
+    }, () => lockApply(mainRoot, "--apply", () => {}, { waitMs: 60_000, pollMs: 1 }));
+    holds(got.refused, "could not be taken (EPERM)");
+  });
+
+  await check("a stale lock that is briefly busy is cleared on a later try", async () => {
+    fs.writeFileSync(lockFile, lockRow("b", process.pid, "another start"));
+    let faults = 0;
+    const got = await withFs({
+      unlinkSync: (unlink) => (target) => { if (target === lockFile && !faults++) throw fault("EBUSY"); return unlink(target); },
+    }, () => lockApply(mainRoot, "--apply", () => {}, { ...quick, waitMs: 20_000 }));
+    assert.ok(!got.refused, got.refused);
+    assert.equal(faults, 2);
+    got.release();
+  });
+
+  await check("a clearing marker a killed run left is named for a person", async () => {
+    const row = lockRow("c", process.pid, "another start");
+    const marker = `${lockFile}.stale-${JSON.parse(row).token}`;
+    fs.writeFileSync(lockFile, row);
+    fs.writeFileSync(marker, "1");
+    const got = await lockApply(mainRoot, "--apply", () => {}, quick);
+    holds(got.refused, `delete ${marker} once no clean-worktrees run is alive`);
+    assert.equal(fs.readFileSync(lockFile, "utf8"), row);
+    fs.unlinkSync(marker);
+    fs.unlinkSync(lockFile);
+  });
+
   await check("of several runs that find one stale lock, one at a time holds it", async () => {
     const dead = sleeper();
     const start = processIdentity(dead.pid).start;
