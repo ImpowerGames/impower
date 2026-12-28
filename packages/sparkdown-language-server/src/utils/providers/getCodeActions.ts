@@ -13,11 +13,6 @@ import {
   type MissingAsset,
 } from "@impower/sparkdown/src/compiler/diagnostics";
 import {
-  TOP_LEVEL_STATEMENT_MESSAGE,
-  runnableTopLevelRuns,
-  topLevelNodes,
-} from "@impower/sparkdown/src/compiler/syntax";
-import {
   STORE_INSIDE_FLOW_MESSAGE,
   assignmentFixOf,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -27,8 +22,8 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import { listedLayoutOf, redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
-import type { SyntaxNode, Tree } from "@lezer/common";
+import { NO_START_SCENE_CODE, listedLayoutOf, redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import type { Tree } from "@lezer/common";
 import {
   CodeAction,
   CodeActionKind,
@@ -43,6 +38,7 @@ import {
   SLASH_COMMENT_FIX_TITLE,
   slashCommentFixOf,
 } from "./slashCommentFix";
+import { START_SCENE_FIX_DONE, START_SCENE_FIX_TITLE, startSceneFixOf } from "./startSceneFix";
 
 export type ActionableDiagnostic = Omit<Diagnostic, "message"> & {
   message: string | MarkupContent;
@@ -67,11 +63,7 @@ type QuickFixData = Pick<DiagnosticEditAction, "done" | "expect" | "kind">;
 
 const QUICK_FIXES = new Map<
   string,
-  (
-    document: TextDocument,
-    diagnostic: ActionableDiagnostic,
-    startSceneMissingIn?: Tree,
-  ) => CodeAction[]
+  (document: TextDocument, diagnostic: ActionableDiagnostic) => CodeAction[]
 >([
   [
     INCLUDE_LINE_MESSAGE,
@@ -98,31 +90,11 @@ const QUICK_FIXES = new Map<
           ];
     },
   ],
-  [
-    TOP_LEVEL_STATEMENT_MESSAGE,
-    (document, diagnostic, startSceneMissingIn) => {
-      const wrap =
-        startSceneMissingIn &&
-        wrapInStartScene(document, startSceneMissingIn, diagnostic);
-      return wrap
-        ? [
-            quickFix(
-              "Wrap in scene start",
-              "Wrapped in scene start.",
-              document,
-              diagnostic,
-              [wrap],
-            ),
-          ]
-        : [];
-    },
-  ],
 ]);
 
 export const getCodeActions = (
   document: TextDocument | undefined,
   diagnostics: readonly ActionableDiagnostic[],
-  startSceneMissingIn?: Tree,
   projectRoot?: string,
   tree?: Tree | null,
 ): CodeAction[] => {
@@ -143,7 +115,7 @@ export const getCodeActions = (
     ) {
       return [];
     }
-    const fixes = reportedFixes(document, diagnostic, startSceneMissingIn, projectRoot);
+    const fixes = reportedFixes(document, diagnostic, projectRoot, tree);
     const marker = tree && slashCommentFixOf(document, tree, diagnostic.range);
     return marker
       ? [
@@ -165,9 +137,15 @@ export const getCodeActions = (
 const reportedFixes = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
-  startSceneMissingIn?: Tree,
   projectRoot?: string,
+  tree?: Tree | null,
 ): CodeAction[] => {
+  if (diagnostic.code === NO_START_SCENE_CODE) {
+    const scene = tree && startSceneFixOf(document, tree);
+    return scene
+      ? [quickFix(START_SCENE_FIX_TITLE, START_SCENE_FIX_DONE, document, diagnostic, [scene])]
+      : [];
+  }
   const property = propertyFixes(document, diagnostic);
   if (property) {
     return property;
@@ -182,7 +160,7 @@ const reportedFixes = (
   }
   const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
   if (byMessage) {
-    return byMessage(document, diagnostic, startSceneMissingIn);
+    return byMessage(document, diagnostic);
   }
   if (diagnostic.source === TODO_NOTE_SOURCE) {
     return [
@@ -324,11 +302,10 @@ const fullPathFixes = (
 export const getDiagnosticActions = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
-  startSceneMissingIn?: Tree,
   projectRoot?: string,
   tree?: Tree | null,
 ): DiagnosticAction[] =>
-  getCodeActions(document, [diagnostic], startSceneMissingIn, projectRoot, tree).map((action) =>
+  getCodeActions(document, [diagnostic], projectRoot, tree).map((action) =>
     action.command
       ? {
           name: action.title,
@@ -496,75 +473,6 @@ const removeNote = (
     },
     newText: "",
   };
-};
-
-const wrapInStartScene = (
-  document: TextDocument,
-  tree: Tree,
-  diagnostic: ActionableDiagnostic,
-): TextEdit | undefined => {
-  const text = document.getText();
-  const at = document.offsetAt(diagnostic.range.start);
-  const run = runnableTopLevelRuns(topLevelNodes(tree), (from, to) => text.slice(from, to)).find(
-    ({ from, to }) => from <= at && at < to,
-  );
-  if (!run) {
-    return undefined;
-  }
-  const first = document.positionAt(run.from).line;
-  const last = document.positionAt(
-    run.from + text.slice(run.from, run.to).trimEnd().length,
-  ).line;
-  const lines = text.split(/\r?\n/);
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const literal = (line: number) =>
-    startsInsideString(tree, document.offsetAt({ line, character: 0 }));
-  const indent = indentOf(lines, literal);
-  const body = lines
-    .slice(first, last + 1)
-    .map((line, i) =>
-      literal(first + i) ? line : line.trim() ? indent + line : "",
-    );
-  return {
-    range: {
-      start: { line: first, character: 0 },
-      end: { line: last, character: lines[last]!.length },
-    },
-    newText: ["scene start", ...body, "end"].join(eol),
-  };
-};
-
-const startsInsideString = (tree: Tree, at: number): boolean => {
-  for (
-    let node: SyntaxNode | null = tree.resolveInner(at, 1);
-    node;
-    node = node.parent
-  ) {
-    if (node.from < at && node.name.endsWith("String")) {
-      return true;
-    }
-  }
-  return false;
-};
-
-const indentOf = (
-  lines: readonly string[],
-  literal: (line: number) => boolean,
-): string => {
-  let spaces = 0;
-  for (const [i, line] of lines.entries()) {
-    const leading = /^[ \t]*/.exec(line)![0];
-    if (!leading || !line.trim() || literal(i)) {
-      continue;
-    }
-    if (leading.startsWith("\t")) {
-      return "\t";
-    }
-    if (spaces === 0 || leading.length < spaces) {
-      spaces = leading.length;
-    }
-  }
-  return " ".repeat(spaces || 2);
 };
 
 const deleteLine = (document: TextDocument, line: number): TextEdit => {
