@@ -22,6 +22,7 @@ export const wirePlayback = (host: UIHost, ui: UICollaborators): void => {
   const { game, context } = host;
   ui.playback = new BeatPlayback(ui.composer, ui.motions, {
     context,
+    swaps: () => ui.swaps,
     emit: (message) => host.emit(message),
     emitSettled: (request) => host.emitSettled(request),
   });
@@ -200,6 +201,7 @@ export const wireCasts = ({ game, context, simulating }: UIHost, ui: UICollabora
     timeline: ui.timeline,
     streams: ui.streams,
     casts: ui.casts,
+    swaps: ui.swaps,
   });
   ui.templatedMounts = new TemplatedMounts(
     {

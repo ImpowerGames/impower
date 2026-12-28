@@ -86,6 +86,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
       attached: (element) => tree.findElementById(element.id) === element,
       leaving: (element) => now.leaving.has(element),
       keepsLook: () => false,
+      waitsWith: () => undefined,
       moves: () => false,
       ownsPresence: (bend, element) => now.presence === bend && !now.lost.has(element),
       pictureEmptied: () => false,

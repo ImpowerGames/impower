@@ -16,6 +16,7 @@ import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
 import { type SparkleAttributeTyping } from "./sparkleAttributeHelp";
 import { STREAM_PROP_DOCS } from "./streamPropDocs";
+import { SWAP_PROP_DOCUMENTATION } from "./swapPropHelp";
 import { STYLE_IMAGE_DOCUMENTATION, STYLE_IMAGE_SLICE_DOCUMENTATION } from "./styleImageHelp";
 
 const PROPS_GUIDE =
@@ -42,10 +43,16 @@ const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; place
     name: "clear",
     documentation: CLEAR_PROP_DOCUMENTATION,
     anyBody: true,
-    places: ["stream-template", "cast-template", "elsewhere"],
+    places: ["stream-template", "cast-template", "slot", "outside", "elsewhere"],
   },
   { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, places: ["stream-template"] },
   { name: "from", documentation: FROM_PROP_DOCUMENTATION, anyBody: true, places: ["stream-template"] },
+  {
+    name: "swap",
+    documentation: SWAP_PROP_DOCUMENTATION,
+    anyBody: true,
+    places: ["stream", "stream-template", "cast-template", "outside", "elsewhere"],
+  },
   {
     name: "variant",
     documentation: [

@@ -19,6 +19,7 @@ import type { MotionPhase } from "../types/OwnedMotion";
 import type { LiveClears } from "../utils/liveClears";
 import { pictureShown } from "../utils/pictureSequence";
 import { drawnPicture, showOf, styleImageRecordsByPlace, styleImageRecordsReported } from "../utils/styleImageRecords";
+import { grouped } from "../utils/togetherMotions";
 import {
   matchesElement,
   savedShowingNames,
@@ -806,7 +807,10 @@ export class StyleImageController<B extends LineBeat> {
     if (fresh.length === 0) {
       return false;
     }
-    this.bends.own(beat, fresh, phase);
+    for (const group of grouped(fresh, (element) => this._port.waitsWith(element))) {
+      const waits = this._port.waitsWith(group[0]!) !== undefined;
+      this.bends.own(beat, group, waits ? "arrive" : phase, waits);
+    }
     return true;
   }
 
