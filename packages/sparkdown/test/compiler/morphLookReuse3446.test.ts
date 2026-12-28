@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { materializeMorphChannel, prepareMorphChannelBase } from "../../src/morph/channel";
+import { reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -152,7 +153,7 @@ const morphsOf = (program: SparkProgram) => ({
   imageSizeRequests: program.imageSizeRequests,
   sizeWarnings: Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
     list
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+      .map((d) => (reportText(d)))
       .filter((message) => message.startsWith("Layer file"))
       .map((message) => [uri, message]),
   ),
@@ -224,7 +225,7 @@ const OUTCOMES: [string, Edit, { bases: number; looks: number | "every" }][] = [
   ["a word of the story", STORY_WORD, { bases: 0, looks: 0 }],
   ["a style", STYLE, { bases: 0, looks: 0 }],
   ["a morph", MORPH, { bases: 1, looks: "every" }],
-  ["a layered picture", PICTURE, { bases: 1, looks: "every" }],
+  ["one layered picture", PICTURE, { bases: 1, looks: "every" }],
 ];
 
 describe("an edit or a preview binds the morphs only on the looks it adds (I-3446)", () => {

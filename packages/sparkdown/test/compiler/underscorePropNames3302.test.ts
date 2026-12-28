@@ -4,7 +4,7 @@ import { CSS_ALIASES } from "../../../sparkle-style-transformer/src/constants/CS
 import { STYLE_ALIASES } from "../../../sparkle-style-transformer/src/constants/STYLE_ALIASES";
 import { STYLE_TRANSFORMERS } from "../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
 
-const diagnose = (source: string): string[] => {
+const diagnose = (source: string) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -20,16 +20,12 @@ const diagnose = (source: string): string[] => {
     ],
   });
   const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
-  return Object.values(result.program.diagnostics ?? {}).flatMap((list) =>
-    (list as { message: unknown }[]).map((d) =>
-      typeof d.message === "string" ? d.message : ((d.message as { value?: string })?.value ?? ""),
-    ),
-  );
+  return Object.values(result.program.diagnostics ?? {}).flat();
 };
 
 const unrecognized = (prop: string) =>
-  diagnose(`layout hud {\n  column #${prop}=1 {\n    text "Score"\n  }\n}\n`).filter((m) =>
-    m.includes("Unrecognized prop"),
+  diagnose(`layout hud {\n  column #${prop}=1 {\n    text "Score"\n  }\n}\n`).filter(
+    ({ code }) => code === "unknown-prop",
   );
 
 const underscore = (name: string) => name.replaceAll("-", "_");

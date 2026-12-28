@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { BlankValues, SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { messageText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -42,7 +44,7 @@ const entry = (fields: string) => morph(`paints { { targets { "eyelash-left" }, 
 
 interface Compiled {
   text: string;
-  diagnostics: { from: number; to: number; message: string }[];
+  diagnostics: { from: number; to: number; code: SparkDiagnostic["code"]; values?: BlankValues; message: string }[];
 }
 
 function compile(text: string): Compiled {
@@ -63,7 +65,9 @@ function compile(text: string): Compiled {
     diagnostics: (program.diagnostics?.[URI] ?? []).map((d) => ({
       from: offset(d.range.start),
       to: offset(d.range.end),
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      code: d.code,
+      values: d.data?.values,
+      message: messageText(d.message),
     })),
   };
 }
@@ -75,7 +79,7 @@ const isExample = (span: string) => !span.includes("…") && (/ = |\{|^"/.test(s
 interface Case {
   name: string;
   source: string;
-  message: RegExp;
+  message: RegExp | string;
   host: (example: string) => string;
   examples: string[];
   echo?: string[];
@@ -108,8 +112,8 @@ const CASES: Case[] = [
   { name: "an unless without its group", source: morph('unless = "closed"'), message: /`unless`/, host: (e) => morph(e), examples: ['unless = "eyes.closed"'] },
   { name: "a container that chooses with option", source: posed('creases { option = "closed" }'), message: /Use `state`/, host: (e) => eyesTo(e), examples: ['state = "closed"'] },
   { name: "a layer that poses nothing", source: posed("creases { }"), message: /poses nothing/, host: (e) => posed(`creases { ${e} }`), examples: ['translate = "0 8px"'] },
-  { name: "a state written with two groups", source: mouthPose('state = "mouth.mouth.closed"'), message: /is not a state/, host: (e) => mouthTo(e), examples: ['state = "closed"', 'state = "mouth.closed"'] },
-  { name: "a state of another group", source: mouthPose('state = "eyes.closed"'), message: /names a state of the/, host: (e) => mouthTo(e), examples: ['state = "closed"', 'state = "mouth.closed"'] },
+  { name: "a state written with two groups", source: mouthPose('state = "mouth.mouth.closed"'), message: "nested-pose-state", host: (e) => mouthTo(e), examples: ['state = "closed"', 'state = "mouth.closed"'] },
+  { name: "a state of another group", source: mouthPose('state = "eyes.closed"'), message: "pose-state-of-other-group", host: (e) => mouthTo(e), examples: ['state = "closed"', 'state = "mouth.closed"'] },
   { name: "layers written as a value", source: morph("layers = 5"), message: /`layers` holds labels/, host: (e) => morph(e), examples: ['layers { creases { fallback = "scale" } }'] },
   { name: "timing written as a value", source: morph("timing = 5"), message: /`timing` is a block/, host: (e) => morph(e), examples: ["timing { duration = 0.25 }"] },
   { name: "replay written as a value", source: morph("replay = 5"), message: /`replay` is a block/, host: (e) => morph(e), examples: ['replay { from = "0%", to = "66.667%", chance = "50%" }'] },
@@ -140,13 +144,13 @@ const CASES: Case[] = [
 ];
 
 test("a diagnostic that sends a state to a group whose name is not a plain name parenthesises it", () => {
-  const found = compile(mouthTo('state = "eye-lids.closed"')).diagnostics.map((d) => d.message);
-  expect(found.find((m) => m.includes("names a state of the `eye-lids` group"))).toContain("move it into a `(eye-lids) { … }` container");
+  const found = compile(mouthTo('state = "eye-lids.closed"')).diagnostics;
+  expect(found.find((d) => d.code === "pose-state-of-other-group")?.values).toMatchObject({ group_named: "eye-lids", container: "(eye-lids)" });
 });
 
 describe("every example a morph or framing diagnostic gives compiles in a define body with no diagnostic about it (#3305)", () => {
   test.each(CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    const found = compile(c.source).diagnostics.filter((d) => c.message.test(d.message));
+    const found = compile(c.source).diagnostics.filter((d) => (typeof c.message === "string" ? d.code === c.message : c.message.test(d.message)));
     expect(found.map((d) => d.message), "the diagnostic is reported").not.toEqual([]);
     const examples = [...new Set(found.flatMap((d) => spans(d.message)))].filter((s) => isExample(s) && !(c.echo ?? []).includes(s));
     expect(examples, `examples in ${JSON.stringify(found.map((d) => d.message))}`).toEqual(c.examples);

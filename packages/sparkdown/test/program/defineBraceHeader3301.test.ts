@@ -6,6 +6,7 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "../../src/compiler/inspector/definitionFieldSources";
 import { compileScript, MAIN_URI } from "./programHarness";
+import { reportText } from "../reportText";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
@@ -24,7 +25,7 @@ const diagnosticsOf = (program: SparkProgram) =>
     .map((d) => ({
       severity: d.severity,
       line: d.range.start.line,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
 
 const compiled = (...lines: string[]) => {
@@ -169,7 +170,7 @@ describe("a brace define's members end where its body does", () => {
     (line) => {
       const { program } = compileScript(["scene start", `  if true then ${line}`, "  Hi.", "end", ""].join("\n"));
       const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-      expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+      expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
     },
   );
 
@@ -250,13 +251,13 @@ describe("a brace define's members end where its body does", () => {
       ["scene start", "  if true then", "    define as --[[c]] {", "      x = 1", "    }", "  end", "  Hi.", "end", ""].join("\n"),
     );
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
   });
 
   it("`define as companion` inside a block leaves the block its `end`", () => {
     const { program } = compileScript(["scene start", "  if true then", "    define as companion", "  end", "  Hi.", "end", ""].join("\n"));
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
   });
 
   it.each([
@@ -272,7 +273,7 @@ describe("a brace define's members end where its body does", () => {
   it("`define as { … }` left open inside a block leaves the block its `end`", () => {
     const { program } = compileScript(["scene start", "  if true then", "    define as {", "      x = 1", "  end", "  Hi.", "end", ""].join("\n"));
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
   });
 
   it("a brace define left open inside a block leaves the block its `end`", () => {
@@ -280,8 +281,8 @@ describe("a brace define's members end where its body does", () => {
       ["scene start", "  if true then", "    define character.hero {", '      name = "Hero"', "  end", "  Hi.", "end", ""].join("\n"),
     );
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.some((m) => m.includes("missing its closing `}`"))).toBe(true);
-    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+    expect(messages.some((m) => m.includes("This define is missing its closing `}`"))).toBe(true);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
   });
 });
 

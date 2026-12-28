@@ -11,6 +11,7 @@ import {
 import { ENGINE_PROPS } from "../../src/compiler/syntax/styleConstants";
 import { guideExamples } from "./guideExamples";
 import { streamPropsOf } from "./streamPropsOf";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -29,7 +30,7 @@ const written = (source: string, range: { start: any; end: any }): string =>
 
 function reports(source: string): string[] {
   return (compile(source).diagnostics?.[URI] ?? []).map((d) => {
-    const message = typeof d.message === "string" ? d.message : d.message.value;
+    const message = reportText(d);
     return `${d.severity} ${written(source, d.range)} | ${message}`;
   });
 }
@@ -46,15 +47,15 @@ const layout = (props: string) => `layout phone {
 
 const VALUES: Record<StreamPropName, string> = {
   advance:
-    "`#advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it\n> e.g. `#advance=auto`",
+    coded("invalid-stream-advance"),
   pause:
-    "`#pause` should be a time, how long after a line finishes typing the next one starts\n> e.g. `#pause=0.6s`, `#pause=600ms`",
+    coded("invalid-stream-pause"),
   replace:
-    "`#replace` should be `run`, where each new run replaces the entries of the runs before it; without `#replace` the stream adds to what it holds\n> e.g. `#replace=run`",
+    coded("invalid-stream-replace"),
   carry:
-    "`#carry` should be a count, how many of the newest entries stay through a replace and through `[[clear NAME]]`\n> e.g. `#carry=1`",
+    coded("invalid-stream-carry"),
   stack:
-    "`#stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `#stack=bottom`",
+    coded("invalid-stream-stack"),
 };
 
 const NAMES: StreamPropName[] = ["advance", "pause", "replace", "carry", "stack"];
@@ -140,18 +141,18 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
       expect(found[0], head).toContain(`| ${VALUES[name]}`);
     }
     expect(warnings(`layout phone {\n  thread #${name}=\n}\n`)).toEqual([
-      `2 #${name}= | \`#${name}\` only applies to a \`stream\`.`,
+      `2 #${name}= | ${coded("prop-outside-stream", { prop: name })}`,
     ]);
   });
 
   test("each prop on an element that is not a stream gets the warning that names the stream", () => {
     const props = "#advance=auto #pause=0.6s #replace=run #carry=1 #stack=bottom";
     const placement = [
-      "2 #advance=auto | `#advance` only applies to a `stream`.",
-      "2 #pause=0.6s | `#pause` only applies to a `stream`.",
-      "2 #replace=run | `#replace` only applies to a `stream`.",
-      "2 #carry=1 | `#carry` only applies to a `stream`.",
-      "2 #stack=bottom | `#stack` only applies to a `stream`.",
+      `2 #advance=auto | ${coded("prop-outside-stream", { prop: "advance" })}`,
+      `2 #pause=0.6s | ${coded("prop-outside-stream", { prop: "pause" })}`,
+      `2 #replace=run | ${coded("prop-outside-stream", { prop: "replace" })}`,
+      `2 #carry=1 | ${coded("prop-outside-stream", { prop: "carry" })}`,
+      `2 #stack=bottom | ${coded("prop-outside-stream", { prop: "stack" })}`,
     ];
     const places: Record<string, string> = {
       "a plain element": `layout phone {\n  thread ${props} {\n    dialogue { text }\n  }\n}\n`,
@@ -171,8 +172,8 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
 
   test("a wrong value away from a stream gets the placement warning alone", () => {
     expect(warnings("layout phone {\n  thread #advance=fast #pause { text }\n}\n")).toEqual([
-      "2 #advance=fast | `#advance` only applies to a `stream`.",
-      "2 #pause | `#pause` only applies to a `stream`.",
+      `2 #advance=fast | ${coded("prop-outside-stream", { prop: "advance" })}`,
+      `2 #pause | ${coded("prop-outside-stream", { prop: "pause" })}`,
     ]);
   });
 
@@ -180,7 +181,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     const live = NAMES.map((name) => `#${name}=${value}`).join(" ");
     expect(warnings(`store setting = "auto"\n${layout(live)}`)).toEqual([]);
     expect(warnings(`store setting = "auto"\nlayout phone {\n  thread ${live} { text }\n}\n`)).toEqual(
-      NAMES.map((name) => `2 #${name}=${value} | \`#${name}\` only applies to a \`stream\`.`),
+      NAMES.map((name) => `2 #${name}=${value} | ${coded("prop-outside-stream", { prop: name })}`),
     );
   });
 });
@@ -235,7 +236,7 @@ describe("the guide's streams and the attributes the engine sets", () => {
     const withProp = (name: string) =>
       layout("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
     const unrecognized = (name: string) =>
-      reports(withProp(name)).filter((line) => line.includes(`| Unrecognized prop \`#${name}\``));
+      reports(withProp(name)).filter((line) => line.includes(`| unknown-prop {"prop":"${name}"`));
     for (const name of ["data_stream_stack", "data_stream_reserved"]) {
       expect(unrecognized(name), name).toHaveLength(1);
     }

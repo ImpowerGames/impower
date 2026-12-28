@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 import { flowListings } from "../programListing";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -21,13 +22,13 @@ function errors(text: string) {
 
 describe("struct bodies use blocks and ignore indentation", () => {
   test.each([
-    ["layout", "A line in a layout or component is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`)."],
+    ["layout", coded("unread-layout-line")],
   ])("%s rejects colon headers and dash items", (keyword, colonMessage) => {
-    for (const [line, token, message] of [["title:", ":", colonMessage], ["- title", "-", "Invalid syntax"]]) {
+    for (const [line, token, message] of [["title:", ":", colonMessage], ["- title", "-", coded("invalid-syntax")]]) {
       const text = `${keyword} example {\n  ${line}\n}\nscene start\nend`;
       const found = errors(text);
       expect(found).toHaveLength(1);
-      expect(typeof found[0]!.message === "string" ? found[0]!.message : found[0]!.message.value).toBe(message);
+      expect(reportText(found[0]!)).toBe(message);
       expect(found[0]!.range.start.line).toBe(1);
       const { start, end } = found[0]!.range;
       expect(text.split("\n")[1]!.slice(start.character, end.character)).toBe(token);

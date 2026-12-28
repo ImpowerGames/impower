@@ -1,9 +1,8 @@
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LocalSyntaxRule, NodeView } from "../contracts";
-
-export const BARE_GLUED_VALUE_CODE = "bare-glued-value";
+import diagnostics from "./bareGluedValues.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
 const NOT_STORY_TEXT: ReadonlySet<string> = nodeNameSet([
   "LuauString",
@@ -165,18 +164,6 @@ export const BARE_GLUED_VALUES: LocalSyntaxRule = {
     const keyword = node.text();
     if (!KEYWORDS.has(keyword) || !inStoryText(node)) return [];
     const value = bareGluedValue(node);
-    if (!value) return [];
-    return [
-      {
-        kind: "diagnostic",
-        from: value.from,
-        to: value.to,
-        code: BARE_GLUED_VALUE_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: diagnosticMarkup(
-          `This line looks like a \`${keyword}\` set between \`..\` marks, but it is printed as text because its value has no brackets. If a set was meant, write \`.. ${keyword}(${value.text}) | ...\``,
-        ),
-      },
-    ];
+    return value ? [validationDiagnostic(report(diagnostics["bare-glued-value"], { keyword, value: value.text }), value.from, value.to)] : [];
   },
 };

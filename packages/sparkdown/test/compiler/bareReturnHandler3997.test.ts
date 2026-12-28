@@ -84,7 +84,7 @@ describe("a return with a value in a handler", () => {
 
 describe("a return before a closing brace nothing opened", () => {
   test.each([
-    ["on its line", "function f()\n  return }\nend", 1],
+    ["on that line", "function f()\n  return }\nend", 1],
     ["on the next line", "function f()\n  return\n}\nend", 2],
     ["in an if", "function f()\n  if true then return } end\nend", 1],
   ])("%s", (_, source, line) => {

@@ -4,6 +4,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf } from "./luauSyntaxReadings";
 import { withoutValueRefusals } from "./valueRefusals";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -103,7 +104,7 @@ describe("a define body property reports every Luau error of its value once (I-1
     ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
     ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
     ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
-    ["a missing `}`", `define X {\n${BROKEN_BODY}`, "missing its closing `}`"],
+    ["a missing `}`", `define X {\n${BROKEN_BODY}`, "This define is missing its closing `}`"],
   ];
   for (const [form, text, header] of BROKEN) {
     test(`a define with ${form} reports its properties' errors`, () => {
@@ -204,7 +205,7 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
   });
 
   test("a hyphen in a config table's key is one error on the key, beside the table's other errors", () => {
-    const name = "1:15-1:18 A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
+    const name = `1:15-1:18 ${coded("hyphenated-name")}`;
     const styled = (body: string) => define(body).replace("define X", "define style.s");
     for (const key of ["(@hover)", "yyyyyyyy"]) {
       expect(errors(styled(`  ${key} = { a-b = 1 }\n`)), key).toEqual([name]);

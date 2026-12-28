@@ -1,39 +1,34 @@
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
-import { controlFlowBodies, outerElements, type OuterElements, type OuterMiss } from "./outerElements";
+import diagnostics from "./componentUses.diagnostics.ts";
+import { controlFlowBodies, outerElements, type OuterElements } from "./outerElements";
 
 export interface ComponentUseWarning {
   at: object;
-  code: "component-use";
-  message: string;
+  report: Reported;
 }
 
-const wrapBody = (name: string): string => `Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`;
-
-const UNREACHED: Readonly<Record<OuterMiss["reach"], (name: string) => string>> = {
-  several: (name) =>
-    `\`${name}\` shows several elements or components side by side, and a prop or an event written on its use needs one to go to. ${wrapBody(name)}`,
-  none: (name) => `\`${name}\` has no outer element of its own for it to go to. ${wrapBody(name)}`,
-};
-
-export const notApplied = (written: string, used: string, { reached, misses }: OuterElements): string | undefined => {
+const notApplied = (written: string, used: string, { reached, misses }: OuterElements): Reported | undefined => {
   const miss = misses.find(({ reach }) => reach === "several") ?? misses[0];
   if (!miss) {
     return undefined;
   }
   if (reached.length === 0) {
-    return `\`${written}\` is not applied: ${UNREACHED[miss.reach](used)}`;
+    return report(diagnostics[miss.reach === "several" ? "prop-on-several-elements" : "prop-without-outer-element"], { written, component: used });
   }
-  return miss.name === used
-    ? `\`${written}\` is not applied while \`${used}\` shows only its slot. ${wrapBody(used)}`
-    : `\`${written}\` is not applied while \`${miss.name}\` shows: ${UNREACHED[miss.reach](miss.name)}`;
+  if (miss.name === used) return report(diagnostics["prop-on-slot-only"], { written, component: used });
+  return report(diagnostics[miss.reach === "several" ? "prop-while-several-elements" : "prop-while-no-outer-element"], {
+    written,
+    component: miss.name,
+  });
 };
 
-export const textNotShown = ({ tag, classes }: ElementNode, takesParams: boolean): string => {
-  const parameter = takesParams ? "" : `Give the component a parameter, as in \`component ${tag}(label)\`. `;
-  const written = [`${tag}("…")`, ...classes].join(".");
-  return `Quoted text written on \`${tag}\` is not shown. ${parameter}Pass it in parentheses straight after the name: \`${written}\`.`;
-};
+const textNotShown = ({ tag, classes }: ElementNode, takesParams: boolean): Reported =>
+  report(diagnostics[takesParams ? "quoted-component-text" : "quoted-text-without-parameter"], {
+    component: tag,
+    call: [`${tag}("…")`, ...classes].join("."),
+  });
 
 const useWarnings = (
   use: ElementNode,
@@ -43,13 +38,13 @@ const useWarnings = (
   const warnings: ComponentUseWarning[] = [];
   const text = use.content?.[0];
   if (text) {
-    warnings.push({ at: text, code: "component-use", message: textNotShown(use, (component.params ?? []).length > 0) });
+    warnings.push({ at: text, report: textNotShown(use, (component.params ?? []).length > 0) });
   }
   const outer = outerElements(component, components ?? {});
   const unreached = (at: object, written: string) => {
-    const message = notApplied(written, use.tag, outer);
-    if (message !== undefined) {
-      warnings.push({ at, code: "component-use", message });
+    const refused = notApplied(written, use.tag, outer);
+    if (refused) {
+      warnings.push({ at, report: refused });
     }
   };
   Object.entries(use.props).forEach(([prop, value]) => unreached(value, `#${prop}`));

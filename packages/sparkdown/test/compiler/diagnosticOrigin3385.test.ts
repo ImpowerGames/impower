@@ -6,6 +6,7 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { File } from "../../src/compiler/types/programTypes";
 import { Conditional } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { reportText } from "../reportText";
 
 const ROOT = "file:///project/";
 const MAIN = `${ROOT}main.sd`;
@@ -39,7 +40,7 @@ function compiled(files: File[]): { compiler: SparkdownCompiler; program: SparkP
   }
 }
 
-const messageOf = (d: SparkDiagnostic) => (typeof d.message === "string" ? d.message : d.message.value);
+const messageOf = (d: SparkDiagnostic) => (reportText(d));
 
 const all = (program: SparkProgram) =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) => list.map((d) => ({ uri, d, message: messageOf(d) })));
@@ -50,7 +51,8 @@ function validationMarks(compiler: SparkdownCompiler, uri: string): string[] {
   const document = compiler.documents.get(uri)!;
   const marks: string[] = [];
   for (const cursor = compiler.documents.annotations(uri).validations.iter(); cursor.value; cursor.next()) {
-    const message = wordedText(cursor.value.type);
+    const { report } = cursor.value.type;
+    const message = report ? reportText({ ...report, data: { values: report.values } }) : wordedText(cursor.value.type);
     if (message) marks.push(`${at(document.range(cursor.from, cursor.to))} ${message}`);
   }
   return marks;
@@ -97,7 +99,7 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
         .filter(({ d }) => d.origin === FAST_TIER_ORIGIN && d.code !== "SyntaxError" && !marks.includes(`${at(d.range)} ${messageOf(d)}`))
         .map(({ d }) => d.code),
     ).toEqual(["LocalUnused"]);
-    expect(originOf(program, /opens no directive/)).toEqual([FAST_TIER_ORIGIN]);
+    expect(originOf(program, /^unclosed-directive\b/)).toEqual([FAST_TIER_ORIGIN]);
     expect(originOf(program, /^Expected identifier when parsing expression, got 'end'$/)).toEqual([FAST_TIER_ORIGIN]);
     expect(originOf(program, /missing_picture/)).toEqual(["references"]);
     expect(new Set(originOf(program, /never used/))).toEqual(new Set([FAST_TIER_ORIGIN, "lints"]));

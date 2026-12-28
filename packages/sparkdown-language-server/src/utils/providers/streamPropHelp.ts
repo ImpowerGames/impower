@@ -1,5 +1,5 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { onlyOnStream, sparkleAttributeName, sparkleClosureAttributeEnd, STREAM_PROP_NAMES } from "@impower/sparkdown/src/compiler/syntax";
+import { propOutsideStream, sparkleAttributeName, sparkleClosureAttributeEnd, STREAM_PROP_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -39,7 +39,7 @@ export const getStreamPropHover = (
   }
   if (addPropPlace(stack, (from, to) => document.read(from, to), program) !== "stream") {
     return {
-      contents: { kind: MarkupKind.Markdown, value: onlyOnStream(prop) },
+      contents: propOutsideStream(prop).message,
       range: document.range(attribute.from, attributeTo),
     };
   }
