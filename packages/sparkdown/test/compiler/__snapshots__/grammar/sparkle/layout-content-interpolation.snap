@@ -185,8 +185,10 @@ sparkdown [0..147]
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [104..105]: "l"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [105..106]: " "
  │   │       │   │   │       │   │   │               │           ├─ StringEscape [106..108]
- │   │       │   │   │       │   │   │               │           │   ├─ StringEscape_c1 [106..107]: "\\"
- │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [107..108]: "{"
+ │   │       │   │   │       │   │   │               │           │   ├─ StringEscape_c1 [106..107]
+ │   │       │   │   │       │   │   │               │           │   │   └─ EscapeMark [106..107]: "\\"
+ │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [107..108]
+ │   │       │   │   │       │   │   │               │           │       └─ StringCharacter [107..108]: "{"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [108..109]: "b"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [109..110]: "r"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [110..111]: "a"
@@ -194,8 +196,10 @@ sparkdown [0..147]
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [112..113]: "e"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [113..114]: "s"
  │   │       │   │   │       │   │   │               │           ├─ StringEscape [114..116]
- │   │       │   │   │       │   │   │               │           │   ├─ StringEscape_c1 [114..115]: "\\"
- │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [115..116]: "}"
+ │   │       │   │   │       │   │   │               │           │   ├─ StringEscape_c1 [114..115]
+ │   │       │   │   │       │   │   │               │           │   │   └─ EscapeMark [114..115]: "\\"
+ │   │       │   │   │       │   │   │               │           │   └─ StringEscape_c2 [115..116]
+ │   │       │   │   │       │   │   │               │           │       └─ StringCharacter [115..116]: "}"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [116..117]: " "
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [117..118]: "o"
  │   │       │   │   │       │   │   │               │           ├─ StringCharacter [118..119]: "n"

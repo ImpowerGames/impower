@@ -871,9 +871,9 @@ ImageCommand:
   tag: macroName
   name: meta.image.sd
   brackets: true
-  begin: (?<#ImageBeginMark>\[\[)(?={{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])(?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)
+  begin: '{{#ImageBeginMark}}(?={{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])(?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)'
   patterns: [ImageCommandContent]
-  end: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)(?<#ImageEndMark>\]\]){{#OptionalWhitespace}}
+  end: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*){{#ImageEndMark}}{{#OptionalWhitespace}}
   stopBefore: $
 ```
 

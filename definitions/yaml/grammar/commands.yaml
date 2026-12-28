@@ -1,11 +1,230 @@
 variables:
+  IMAGE_CONTROL_KEYWORDS:
+    words: [show, hide, animate]
+
+  IMAGE_CLAUSE_KEYWORDS:
+    words: [over, after, with, using, wait, ease, morph, at]
+
+  ASSET_VALUE_CLAUSE_KEYWORDS:
+    words: [after, over, to, at, with, using, ease, morph]
+
+  AUDIO_CONTROL_KEYWORDS:
+    words: [play, stop, fade, queue, await]
+
+  AUDIO_CLAUSE_KEYWORDS:
+    words: [over, after, to, loop, once, mute, unmute, now]
+
+  LAYOUT_CONTROL_KEYWORDS:
+    words: [open, close, clear]
+
+  MOVIE_CONTROL_KEYWORDS:
+    words: [play]
+
+  WRITE_CONTROL_KEYWORDS:
+    words: [write]
+
+  DIRECTIVE_WORD: '[#]*[^ \t\r\n#][^ \t\r\n]*'
+
+  DIRECTIVE_NEXT_WORD: '{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_WORD}}'
+
+  DIRECTIVE_NAMES: '{{DIRECTIVE_NEXT_WORD}}*?'
+
+  DIRECTIVE_CLAUSE_WORD:
+    - '{{IMAGE_CLAUSE_KEYWORDS}}'
+    - '{{AUDIO_CLAUSE_KEYWORDS}}'
+
+  DIRECTIVE_FIRST_CLAUSES: '{{DIRECTIVE_CLAUSE_WORD}}{{DIRECTIVE_NEXT_WORD}}*'
+
+  DIRECTIVE_LATER_CLAUSES: '{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_FIRST_CLAUSES}}'
+
+  DIRECTIVE_TAG: '[#]+({{DIRECTIVE_SEPARATOR}}.*?)?'
+
+  DIRECTIVE_CONTROL:
+    - '{{IMAGE_CONTROL_KEYWORDS}}'
+    - '{{AUDIO_CONTROL_KEYWORDS}}'
+    - '{{LOAD_CONTROL_KEYWORDS}}'
+    - '{{MOVIE_CONTROL_KEYWORDS}}'
+    - '{{WRITE_CONTROL_KEYWORDS}}'
+
+  IMAGE_DIRECTIVE_CONTROL:
+    - '{{DIRECTIVE_CONTROL}}'
+    - '{{LAYOUT_CONTROL_KEYWORDS}}'
+
+  DIRECTIVE_NAME_TEXT: '[^ \t\r\n+]+'
+
+  DIRECTIVE_END: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)$
+
+  DIRECTIVE_TAG_AND_END: (?<#Annotation>{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_TAG}})?{{DIRECTIVE_END}}
+
+  DIRECTIVE_TARGET: (?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#AssetCommandTarget>{{DIRECTIVE_WORD}})
+
+  DIRECTIVE_CONTROLLED_WORDS: '{{DIRECTIVE_TARGET}}?(?<#AssetCommandNames>{{DIRECTIVE_NAMES}})(?<#AssetCommandClauses>{{DIRECTIVE_LATER_CLAUSES}}?){{DIRECTIVE_TAG_AND_END}}'
+
+  ASSET_FILTERS: ([:][^:~+\s]+)+
+
+  ASSET_FILTER_TEXT:
+    - $
+    - '[^:~\s]+'
+
+  ASSET_FILTER_NAME_PART: '[a-zA-Z0-9_][a-zA-Z0-9_-]*'
+
+  ASSET_NONE_END:
+    - '{{#AssetCommandAddOperator}}'
+    - (?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})
+    - $
+
+  ASSET_BARE_CLAUSE_END:
+    - '{{DIRECTIVE_SEPARATOR}}'
+    - $
+
+  IMAGE_COMMAND_CHAR:
+    - \\.
+    - '[^\]\r\n]'
+
+  AUDIO_COMMAND_CHAR:
+    - \\.
+    - '[^)\r\n]'
+
+  LINE_IMAGE_COMMAND: \[\[{{IMAGE_COMMAND_CHAR}}*?\]\]
+
+  LINE_AUDIO_COMMAND: '[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]'
+
+  IMAGE_LINE_PART:
+    - '{{LINE_IMAGE_COMMAND}}'
+    - '{{WS}}+'
+
+  AUDIO_LINE_PART:
+    - '{{LINE_AUDIO_COMMAND}}'
+    - '{{WS}}+'
+
+  IMAGE_AND_AUDIO_LINE_PART:
+    - '{{LINE_IMAGE_COMMAND}}'
+    - '{{LINE_AUDIO_COMMAND}}'
+    - '{{WS}}+'
+
   TEXT_DIRECTIVE_CONTROLLED_BODY: (?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#TextDirectiveBody>{{TEXT_DIRECTIVE_BODY}})
 
   TEXT_DIRECTIVE_INSIDE:
     - (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)(?<#AssetCommandControl>{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}})(?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#AssetCommandTarget>{{TEXT_DIRECTIVE_TARGET}}){{TEXT_DIRECTIVE_CONTROLLED_BODY}}?
     - (?<#TextDirectiveBody>{{TEXT_DIRECTIVE_CONTENT}})
 
+  TEXT_COMMAND_AFTER_NAME:
+    - '{{#EqualOperator}}{{#ExtraWhitespace}}?(?<#TextCommandArguments>.*)'
+    - (?<#TextCommandWords>.+)
+
+  TEXT_COMMAND_NUMBER:
+    - '[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?'
+    - 0[xX][0-9a-fA-F]+
+    - 0[bB][01]+
+    - 0[oO][0-7]+
+
+  COLOR_ARGUMENTS: '[(][^()"''`\\\[\]{}\r\n]*[)]'
+
 repository:
+  Color:
+    emit: true
+    patterns: [HEXColor, RGBColor, HSLColor]
+
+  HEXColor:
+    tag: string
+    name: string.color.hex.sd
+    match: '[#][0-9a-fA-F]{3,}'
+    color: true
+
+  RGBColor:
+    tag: string
+    name: string.color.rgb.sd
+    match: rgba?{{COLOR_ARGUMENTS}}
+    color: true
+
+  HSLColor:
+    tag: string
+    name: string.color.hsl.sd
+    match: hsla?{{COLOR_ARGUMENTS}}
+    color: true
+
+  AssetLine:
+    patterns: [ImageLine, AudioLine, ImageAndAudioLine]
+
+  # lookaround: TrailingWhitespace and Whitespace read a line that holds only
+  # whitespace. Whitespace is a part of a line of commands too, so without a
+  # character that is none after the indent this rule would read such a line,
+  # and it is one Match, with no end that could leave the line out.
+  ImageLine:
+    match: ^{{#OptionalWhitespace}}(?=\S)(?<#ImageCommand|#ExtraWhitespace>{{IMAGE_LINE_PART}}+)(?<#EndOfLine>{{EOL}})
+
+  # lookaround: as ImageLine's.
+  AudioLine:
+    match: ^{{#OptionalWhitespace}}(?=\S)(?<#AudioCommand|#ExtraWhitespace>{{AUDIO_LINE_PART}}+)(?<#EndOfLine>{{EOL}})
+
+  # lookaround: as ImageLine's.
+  ImageAndAudioLine:
+    match: ^{{#OptionalWhitespace}}(?=\S)(?<#ImageCommand|#AudioCommand|#ExtraWhitespace>{{IMAGE_AND_AUDIO_LINE_PART}}+)(?<#EndOfLine>{{EOL}})
+
+  # lookaround: Punctuation, which takes an opener with no closer on its line as
+  # text. Its begin is tried first in DisplayText so that a closed directive is
+  # the directive, and a begin once taken holds to its end, so no order can hand
+  # an unclosed opener back to Punctuation; DisplayText has no end to carry it,
+  # and the rule is no Switch. The closer it looks for is the first one its own
+  # end and the interpreter stop at (SPAN_DOUBLE_BRACKET_TEXT).
+  ImageCommand:
+    tag: macroName
+    name: meta.image.sd
+    brackets: true
+    begin: '{{#ImageBeginMark}}(?={{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])(?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)'
+    patterns: [ImageCommandContent]
+    end: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*){{#ImageEndMark}}{{#OptionalWhitespace}}
+    stopBefore: $
+
+  ImageCommandContent:
+    match: (?<#ImageCommandWords>{{SPAN_DOUBLE_BRACKET_TEXT}}+)
+
+  ImageCommandWords:
+    patterns: [ImageCommandControlled, AssetCommandUncontrolled]
+
+  ImageCommandControlled:
+    match: (?<#AssetCommandControl>{{IMAGE_DIRECTIVE_CONTROL}}){{DIRECTIVE_CONTROLLED_WORDS}}
+
+  ImageBeginMark:
+    tag: keyword
+    name: keyword.operator.expression.begin.image.sd
+    match: \[\[
+
+  ImageEndMark:
+    tag: keyword
+    name: keyword.operator.expression.end.image.sd
+    match: \]\]
+
+  # lookaround: Punctuation, as for ImageCommand; the closer is the first `))`
+  # (SPAN_DOUBLE_PAREN_TEXT).
+  AudioCommand:
+    tag: macroName
+    name: meta.audio.sd
+    brackets: true
+    begin: '{{#AudioBeginMark}}(?={{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])(?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)'
+    patterns: [AudioCommandContent]
+    end: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*){{#AudioEndMark}}{{#OptionalWhitespace}}
+    stopBefore: $
+
+  AudioCommandContent:
+    match: (?<#AudioCommandWords>{{SPAN_DOUBLE_PAREN_TEXT}}+)
+
+  AudioCommandWords:
+    patterns: [AudioCommandControlled, AssetCommandUncontrolled]
+
+  AudioCommandControlled:
+    match: (?<#AssetCommandControl>{{DIRECTIVE_CONTROL}}){{DIRECTIVE_CONTROLLED_WORDS}}
+
+  AudioBeginMark:
+    tag: keyword
+    name: keyword.operator.expression.begin.audio.sd
+    match: '[(][(]'
+
+  AudioEndMark:
+    tag: keyword
+    name: keyword.operator.expression.end.audio.sd
+    match: '[)][)]'
+
   TextDirective:
     tag: macroName
     name: meta.text-directive.sd
@@ -24,3 +243,179 @@ repository:
     tag: keyword
     name: keyword.operator.expression.end.text.sd
     match: '[)]'
+
+  AssetCommandUncontrolled:
+    patterns: [AssetCommandClausesFirst, AssetCommandTagFirst, AssetCommandNamesFirst]
+
+  AssetCommandClausesFirst:
+    match: (?<#AssetCommandClauses>{{DIRECTIVE_FIRST_CLAUSES}}){{DIRECTIVE_TAG_AND_END}}
+
+  AssetCommandTagFirst:
+    match: (?<#Annotation>{{DIRECTIVE_TAG}}){{DIRECTIVE_END}}
+
+  AssetCommandNamesFirst:
+    match: (?<#AssetCommandNames>{{DIRECTIVE_WORD}}{{DIRECTIVE_NAMES}})(?<#AssetCommandClauses>{{DIRECTIVE_LATER_CLAUSES}}?){{DIRECTIVE_TAG_AND_END}}
+
+  AssetCommandControl:
+    tag: controlKeyword
+    name: keyword.control.asset.control.sd
+    match: .+
+
+  AssetCommandTarget:
+    tag: typeName
+    name: entity.name.type.asset.target.sd
+    match: .+
+
+  AssetCommandNames:
+    patterns: [AssetCommandSeparator, AssetCommandAddOperator, AssetCommandNoneName, AssetCommandName]
+
+  AssetCommandSeparator:
+    match: (?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})
+
+  AssetCommandAddOperator:
+    tag: propertyName
+    name: variable.other.property.add.sd
+    match: '[+]'
+
+  AssetCommandNoneName:
+    match: '{{#AssetCommandKeywordNone}}(?<#AssetCommandFilter>{{ASSET_FILTERS}}?){{ASSET_NONE_END}}'
+
+  AssetCommandKeywordNone:
+    tag: keyword
+    name: keyword.asset.keyword.none.sd
+    match: none
+
+  AssetCommandName:
+    match: (?<#AssetCommandFilteredFileName|#AssetCommandFileName|#AssetCommandFilter|#IllegalChar>{{DIRECTIVE_NAME_TEXT}})
+
+  AssetCommandFilteredFileName:
+    tag: constant(variableName)
+    name: variable.other.constant.asset.file.sd
+    match: '{{#AssetCommandFileName}}(?<#AssetCommandFilter>{{ASSET_FILTERS}})'
+
+  AssetCommandFileName:
+    tag: constant(variableName)
+    name: variable.other.constant.asset.file.sd
+    match: '{{IDENTIFIER}}'
+
+  AssetCommandFilter:
+    match: '{{#AssetCommandFilterOperator}}(?<#AssetCommandFilterName>{{ASSET_FILTER_TEXT}})?'
+
+  AssetCommandFilterOperator:
+    tag: propertyName
+    name: variable.other.property.filter.sd
+    match: '[:]'
+
+  AssetCommandFilterName:
+    tag: constant(variableName)
+    name: variable.other.constant.asset.filter.sd
+    match: '{{ASSET_FILTER_NAME_PART}}([.]{{ASSET_FILTER_NAME_PART}})*'
+
+  AssetCommandClauses:
+    patterns: [AssetCommandSeparator, AssetCommandValueClause, AssetCommandBareClause, AssetCommandClauseValue]
+
+  AssetCommandValueClause:
+    match: (?<#AssetCommandClauseKeyword>{{ASSET_VALUE_CLAUSE_KEYWORDS}})(?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#AssetCommandClauseValue>{{DIRECTIVE_WORD}})
+
+  AssetCommandBareClause:
+    match: '{{#AssetCommandClauseKeyword}}(?<#RequiredWhitespace>{{ASSET_BARE_CLAUSE_END}})'
+
+  AssetCommandClauseKeyword:
+    tag: keyword
+    name: keyword.asset.clause.keyword.sd
+    match: '{{DIRECTIVE_CLAUSE_WORD}}'
+
+  AssetCommandClauseValue:
+    match: (?<#TimeValue|#NumberValue|#NameValue|#IllegalChar>{{DIRECTIVE_WORD}})
+
+  # lookaround: NumberValue, NameValue and IllegalChar read the same word of a
+  # clause. A time is a time only when its unit ends the word (`5s`, not `5st`),
+  # which no order of the four can tell, and none of them has an end that could.
+  TimeValue:
+    tag: number
+    name: constant.numeric.time.sd
+    match: '{{#TimeAmount}}{{#TimeUnit}}(?={{SPACE_OR_LINE_END}})'
+
+  TimeAmount:
+    tag: number
+    name: constant.numeric.time.amount.sd
+    match: '{{DECIMAL_NUMBER}}'
+
+  TimeUnit:
+    tag: number
+    name: constant.numeric.time.unit.sd
+    match:
+      - ms
+      - s
+
+  # lookaround: as TimeValue's; a number is one only when it is the whole word.
+  NumberValue:
+    tag: number
+    name: constant.numeric.number.sd
+    match: '{{DECIMAL_NUMBER}}(?={{SPACE_OR_LINE_END}})'
+
+  # lookaround: as TimeValue's; a word that goes on after a name's characters is
+  # no name, and IllegalChar reads it.
+  NameValue:
+    tag: constant(variableName)
+    name: variable.other.constant.sd
+    match: '{{IDENTIFIER}}(?={{SPACE_OR_LINE_END}})'
+
+  TextCommand:
+    tag: macroName
+    name: meta.text.sd
+    match: '{{#TextCommandOpen}}(?<#TextCommandContent>{{TEXT_COMMAND_CONTENT}}){{#TextCommandClose}}'
+
+  # lookaround: Punctuation takes a `<` before whitespace (`a < b`), which opens no
+  # command, as CHOICE_START_TEXT_COMMAND reads it. Both rules start at the same `<` and
+  # TextCommand is tried first so that a command wins, so no order decides it, and
+  # no parent end applies inside one Match. Refusing whitespace in the content's
+  # first unit instead would need a second copy of both content alternatives, one
+  # with a first unit and one without, to keep `<>` a command.
+  TextCommandOpen:
+    tag: keyword
+    name: keyword.operator.expression.begin.tag.sd
+    match: '[<](?!{{WS}})'
+
+  TextCommandClose:
+    tag: keyword
+    name: keyword.operator.expression.end.tag.sd
+    match: '[>]'
+
+  TextCommandContent:
+    match: '{{#ExtraWhitespace}}?(?<#TextCommandControl>[^ =\r\n]+){{#ExtraWhitespace}}?{{TEXT_COMMAND_AFTER_NAME}}?'
+
+  TextCommandWords:
+    match: '{{#ExtraWhitespace}}?(?<#TextCommandControl>[^ \r\n]+){{#ExtraWhitespace}}?'
+
+  TextCommandControl:
+    match: (?<#LuauNumber|#TextCommandControlKeyword>.+)
+
+  TextCommandControlKeyword:
+    tag: keyword
+    name: keyword.style.control.keyword.sd
+
+  TextCommandArguments:
+    match: (?<#TextCommandArgument>.+)
+
+  TextCommandArgument:
+    tag: meta
+    name: meta.argument.sd
+    match: (?<#TextCommandArgumentNumber|#TextCommandArgumentText>.+?){{#ExtraWhitespace}}?$
+
+  TextCommandArgumentNumber:
+    tag: number
+    name: constant.numeric.decimal.sd
+    match: '{{TEXT_COMMAND_NUMBER}}$'
+
+  TextCommandArgumentText:
+    tag: string
+    name: string.unquoted.argument.sd
+    match: .+
+
+  LiteralDirectiveOpener:
+    tag: content
+    name: markup.raw.punctuation.sd
+    match:
+      - \[\[
+      - '[(][(]'

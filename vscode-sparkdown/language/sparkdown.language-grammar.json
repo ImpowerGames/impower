@@ -26,75 +26,8 @@
     "ARM_CHARACTER": "(?:(?!{{ARM_TEXT_END}})[^\\r\\n])",
     "ARM_BLOCK_COMMENT_CHARACTER": "(?:(?!{{ARM_TEXT_END}}){{BLOCK_COMMENT_CHARACTER}})",
     "ARM_STRAY_CHARACTER": "(?:(?!{{WS}}*{{COMMENT_START}}|{{STORY_COMMENT_START}}){{ARM_CHARACTER}})",
-    "IMAGE_CONTROL_KEYWORDS": [
-      "show",
-      "hide",
-      "animate"
-    ],
-    "IMAGE_CLAUSE_KEYWORDS": [
-      "over",
-      "after",
-      "with",
-      "using",
-      "wait",
-      "ease",
-      "morph",
-      "at"
-    ],
-    "ASSET_VALUE_CLAUSE_KEYWORDS": [
-      "after",
-      "over",
-      "to",
-      "at",
-      "with",
-      "using",
-      "ease",
-      "morph"
-    ],
-    "AUDIO_CONTROL_KEYWORDS": [
-      "play",
-      "stop",
-      "fade",
-      "queue",
-      "await"
-    ],
-    "AUDIO_CLAUSE_KEYWORDS": [
-      "over",
-      "after",
-      "to",
-      "loop",
-      "once",
-      "mute",
-      "unmute",
-      "now"
-    ],
-    "LAYOUT_CONTROL_KEYWORDS": [
-      "open",
-      "close",
-      "clear"
-    ],
-    "MOVIE_CONTROL_KEYWORDS": [
-      "play"
-    ],
-    "WRITE_CONTROL_KEYWORDS": [
-      "write"
-    ],
     "STORY_NAME_END": "(?![0-9_\\p{L}]|[@][0-9_\\p{L}])",
     "STORY_NAME_START": "(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])",
-    "DIRECTIVE_WORD": "(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)",
-    "DIRECTIVE_NEXT_WORD": "(?:{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_WORD}})",
-    "DIRECTIVE_NAMES": "(?:{{DIRECTIVE_NEXT_WORD}}*?)",
-    "DIRECTIVE_CLAUSE_WORD": "(?:{{IMAGE_CLAUSE_KEYWORDS}}|{{AUDIO_CLAUSE_KEYWORDS}})",
-    "DIRECTIVE_FIRST_CLAUSES": "(?:{{DIRECTIVE_CLAUSE_WORD}}{{DIRECTIVE_NEXT_WORD}}*)",
-    "DIRECTIVE_LATER_CLAUSES": "(?:{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_FIRST_CLAUSES}})",
-    "DIRECTIVE_TAG": "(?:[#]+(?:{{DIRECTIVE_SEPARATOR}}.*?)?)",
-    "DIRECTIVE_CONTROL": "(?:{{IMAGE_CONTROL_KEYWORDS}}|{{AUDIO_CONTROL_KEYWORDS}}|{{LOAD_CONTROL_KEYWORDS}}|{{MOVIE_CONTROL_KEYWORDS}}|{{WRITE_CONTROL_KEYWORDS}})",
-    "IMAGE_DIRECTIVE_CONTROL": "(?:{{DIRECTIVE_CONTROL}}|{{LAYOUT_CONTROL_KEYWORDS}})",
-    "DIRECTIVE_NAME_TEXT": "(?:[^ \\t\\r\\n+]+)",
-    "ASSET_FILTERS": "(?:(?:[:][^:~+\\s]+)+)",
-    "_DIRECTIVE_END_": "({{DIRECTIVE_SPACE}}*)$",
-    "_DIRECTIVE_TAG_AND_END_": "(?:({{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_TAG}}))?{{_DIRECTIVE_END_}}",
-    "_DIRECTIVE_CONTROLLED_WORDS_": "(?:({{DIRECTIVE_SEPARATOR}})({{DIRECTIVE_WORD}}))?({{DIRECTIVE_NAMES}})({{DIRECTIVE_LATER_CLAUSES}}?){{_DIRECTIVE_TAG_AND_END_}}",
     "NAMED_BEAT": "(?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{WS}}+(?!{{LUAU_KEYWORD}}){{IDENTIFIER_START}})",
     "AFTER_LUAU_GLUEABLE_OPERAND": "(?<={{LUAU_GLUEABLE_OPERAND_END}})",
     "AFTER_LUAU_GLUED_THEN": "(?<={{LUAU_GLUED_THEN_BEHIND}})(?<!{{LUAU_COMMENT_START}}.*)",
@@ -122,16 +55,9 @@
     "_GLUED_ARM_NESTED_SPAN_5_": "(?:({{SLASH_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})",
     "_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_": "(?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_2}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER_1}})",
     "CONFIG_VALUE_NUMBER": "(?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\\w%.]))",
-    "CONFIG_VALUE_NUMBER_DIGITS": "(?:\\d+(?:[.]\\d*)?|[.]\\d+)",
-    "CONFIG_VALUE_NUMBER_EXPONENT": "(?:[eE][-+]?\\d+)",
-    "DOUBLE_QUOTED_CHAR": "(?:\\\\.|[^\"\\r\\n])",
-    "SINGLE_QUOTED_CHAR": "(?:\\\\.|[^'\\r\\n])",
-    "IMAGE_COMMAND_CHAR": "(?:\\\\.|[^\\]\\r\\n])",
-    "AUDIO_COMMAND_CHAR": "(?:\\\\.|[^)\\r\\n])",
     "BEFORE_KEYWORD": "(?<![{{IDENTIFIER_END_CHAR}}]|[{{IDENTIFIER_END_CHAR}}][@])(?:(?<=\\.\\.\\.)|(?<!\\.))",
     "AFTER_KEYWORD": "(?!{{IDENTIFIER_GOES_ON}})(?:(?=\\.\\.\\.)|(?!\\.))",
     "COMPARISON_OPERATOR": "(?:[~]|[|]|[\\^]|[$]|[*])",
-    "UNQUOTED_STRING_TERMINATOR": "(?:$|[\\s\"'`<>=:(){}\\[\\]])",
     "SPARKLE_ELEMENT_BOUNDARY": "(?:[;},:]|$|{{SPARKLE_ELEMENT_NAME}})",
     "STRUCT_BLOCK_QUOTED": "(?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))",
     "STRUCT_BLOCK_TEXT_STOP": "(?:{{LUAU_COMMENT_START}}|[/][/])",
@@ -1151,6 +1077,82 @@
     "CHOICE_START_SPAN_END": "(?:{{SPAN_END}}|{{WS}}*{{CHOICE_START_TEXT_END}})",
     "CHOICE_START_SPAN_CHARACTER_END": "(?:{{CHOICE_SPAN_MARK}}|{{CHOICE_TEXT_DOTS}}|{{CHOICE_START_SPAN_END}})",
     "CHOICE_START_SPAN_CHARACTER": "(?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_TEXT_ESCAPED_BRACE}}|(?!{{CHOICE_START_SPAN_CHARACTER_END}}){{CHOICE_START_TEXT_PIECE}})",
+    "IMAGE_CONTROL_KEYWORDS": [
+      "show",
+      "hide",
+      "animate"
+    ],
+    "IMAGE_CLAUSE_KEYWORDS": [
+      "over",
+      "after",
+      "with",
+      "using",
+      "wait",
+      "ease",
+      "morph",
+      "at"
+    ],
+    "ASSET_VALUE_CLAUSE_KEYWORDS": [
+      "after",
+      "over",
+      "to",
+      "at",
+      "with",
+      "using",
+      "ease",
+      "morph"
+    ],
+    "AUDIO_CONTROL_KEYWORDS": [
+      "play",
+      "stop",
+      "fade",
+      "queue",
+      "await"
+    ],
+    "AUDIO_CLAUSE_KEYWORDS": [
+      "over",
+      "after",
+      "to",
+      "loop",
+      "once",
+      "mute",
+      "unmute",
+      "now"
+    ],
+    "LAYOUT_CONTROL_KEYWORDS": [
+      "open",
+      "close",
+      "clear"
+    ],
+    "MOVIE_CONTROL_KEYWORDS": [
+      "play"
+    ],
+    "WRITE_CONTROL_KEYWORDS": [
+      "write"
+    ],
+    "DIRECTIVE_WORD": "(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)",
+    "DIRECTIVE_NEXT_WORD": "(?:{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_WORD}})",
+    "DIRECTIVE_NAMES": "(?:{{DIRECTIVE_NEXT_WORD}}*?)",
+    "DIRECTIVE_CLAUSE_WORD": "(?:{{IMAGE_CLAUSE_KEYWORDS}}|{{AUDIO_CLAUSE_KEYWORDS}})",
+    "DIRECTIVE_FIRST_CLAUSES": "(?:{{DIRECTIVE_CLAUSE_WORD}}{{DIRECTIVE_NEXT_WORD}}*)",
+    "DIRECTIVE_LATER_CLAUSES": "(?:{{DIRECTIVE_SEPARATOR}}{{DIRECTIVE_FIRST_CLAUSES}})",
+    "DIRECTIVE_TAG": "(?:[#]+(?:{{DIRECTIVE_SEPARATOR}}.*?)?)",
+    "DIRECTIVE_CONTROL": "(?:{{IMAGE_CONTROL_KEYWORDS}}|{{AUDIO_CONTROL_KEYWORDS}}|{{LOAD_CONTROL_KEYWORDS}}|{{MOVIE_CONTROL_KEYWORDS}}|{{WRITE_CONTROL_KEYWORDS}})",
+    "IMAGE_DIRECTIVE_CONTROL": "(?:{{DIRECTIVE_CONTROL}}|{{LAYOUT_CONTROL_KEYWORDS}})",
+    "DIRECTIVE_NAME_TEXT": "(?:[^ \\t\\r\\n+]+)",
+    "ASSET_FILTERS": "(?:(?:[:][^:~+\\s]+)+)",
+    "ASSET_FILTER_TEXT": "(?:$|[^:~\\s]+)",
+    "ASSET_FILTER_NAME_PART": "(?:[a-zA-Z0-9_][a-zA-Z0-9_-]*)",
+    "ASSET_BARE_CLAUSE_END": "(?:{{DIRECTIVE_SEPARATOR}}|$)",
+    "IMAGE_COMMAND_CHAR": "(?:\\\\.|[^\\]\\r\\n])",
+    "AUDIO_COMMAND_CHAR": "(?:\\\\.|[^)\\r\\n])",
+    "LINE_IMAGE_COMMAND": "(?:\\[\\[{{IMAGE_COMMAND_CHAR}}*?\\]\\])",
+    "LINE_AUDIO_COMMAND": "(?:[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)])",
+    "IMAGE_LINE_PART": "(?:{{LINE_IMAGE_COMMAND}}|{{WS}}+)",
+    "AUDIO_LINE_PART": "(?:{{LINE_AUDIO_COMMAND}}|{{WS}}+)",
+    "IMAGE_AND_AUDIO_LINE_PART": "(?:{{LINE_IMAGE_COMMAND}}|{{LINE_AUDIO_COMMAND}}|{{WS}}+)",
+    "TEXT_COMMAND_NUMBER": "(?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?|0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+)",
+    "COLOR_ARGUMENTS": "(?:[(][^()\"'`\\\\\\[\\]{}\\r\\n]*[)])",
     "DISPLAY_CHAIN_TEXT_BEFORE_TAG_END": "(?:{{STORY_COMMENT_START}}|{{TAG_START}}|{{CHOICE_PLAIN_INTERPOLATION}})",
     "DISPLAY_CHAIN_TEXT_BEFORE_TAG": "(?:{{CHOICE_PLAIN_INTERPOLATION}}|(?!{{DISPLAY_CHAIN_TEXT_BEFORE_TAG_END}})[^\\r\\n])",
     "DISPLAY_CHAIN_TAG": "(?:{{TAG_START}}[^\\r\\n]*?)",
@@ -1455,7 +1457,44 @@
     "LUAU_ASSIGNMENT_OPERATORS": "(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))",
     "BEAT": "(?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{EOK}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}))",
     "LUAU_CLOSING_WORD": "(?:end|else|elseif|until)",
-    "LUAU_CLOSER": "(?:{{LUAU_CLOSING_WORD}}{{LUAU_NAME_END}})"
+    "LUAU_CLOSER": "(?:{{LUAU_CLOSING_WORD}}{{LUAU_NAME_END}})",
+    "DECIMAL_NUMBER": "(?:[-]?(?:\\d*[.])?\\d+)",
+    "CONFIG_VALUE_NUMBER_DIGITS": "(?:\\d+(?:[.]\\d*)?|[.]\\d+)",
+    "CONFIG_VALUE_NUMBER_EXPONENT": "(?:[eE][-+]?\\d+)",
+    "DOUBLE_QUOTED_CHAR": "(?:\\\\.|[^\"\\r\\n])",
+    "DOUBLE_QUOTED_END": "(?:$|[\"])",
+    "SINGLE_QUOTED_CHAR": "(?:\\\\.|[^'\\r\\n])",
+    "SINGLE_QUOTED_END": "(?:$|['])",
+    "UNQUOTED_STRING_TERMINATOR": "(?:$|[\\s\"'`<>=:(){}\\[\\]])",
+    "UNQUOTED_STYLE_VALUE_END": "(?:{{UNQUOTED_STRING_TERMINATOR}}|[,])",
+    "UNQUOTED_STYLE_VALUE_ESCAPED": "(?:[0-9a-fA-F]{1,6}{{WS}}?|.)",
+    "UNQUOTED_STYLE_VALUE_PART": "(?:[\\\\]{{UNQUOTED_STYLE_VALUE_ESCAPED}}|(?!{{UNQUOTED_STYLE_VALUE_END}})[^\\\\\\r\\n])",
+    "RICH_TEXT_TAG_NAMES": [
+      "font-weight",
+      "line-height",
+      "uppercase",
+      "lowercase",
+      "smallcaps",
+      "allcaps",
+      "voffset",
+      "noparse",
+      "cspace",
+      "indent",
+      "color",
+      "align",
+      "alpha",
+      "nobr",
+      "mark",
+      "size",
+      "sub",
+      "sup",
+      "br",
+      "b",
+      "i",
+      "u",
+      "s"
+    ],
+    "RICH_TEXT_TAG_VALUE": "(?:\"[^\"\\r\\n]*\"|[^>\\r\\n]*)"
   },
   "patterns": [
     {
@@ -1802,950 +1841,6 @@
       "tag": "keyword",
       "name": "punctuation.definition.template-expression.end.sd",
       "match": "([>][>])"
-    },
-    "Color": {
-      "emit": true,
-      "patterns": [
-        {
-          "include": "#HEXColor"
-        },
-        {
-          "include": "#RGBColor"
-        },
-        {
-          "include": "#HSLColor"
-        }
-      ]
-    },
-    "HEXColor": {
-      "tag": "string",
-      "name": "string.color.hex.sd",
-      "match": "(#)([0-9a-fA-F]{3,})",
-      "color": true
-    },
-    "RGBColor": {
-      "tag": "string",
-      "name": "string.color.rgb.sd",
-      "match": "(rgb)(a)?([(])([^()\"'`\\\\\\[\\]{}\\r\\n]*)([)])",
-      "color": true
-    },
-    "HSLColor": {
-      "tag": "string",
-      "name": "string.color.hsl.sd",
-      "match": "(hsl)(a)?([(])([^()\"'`\\\\\\[\\]{}\\r\\n]*)([)])",
-      "color": true
-    },
-    "ImageLine": {
-      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*(?:[#]+(?=(?:$|[^\\S\\n\\r]))).*$))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#OptionalWhitespace"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ImageCommand"
-            },
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#EndOfLine"
-            }
-          ]
-        }
-      }
-    },
-    "AudioLine": {
-      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:[(][(](?:\\\\.|[^)\\r\\n])*?[)][)]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*(?:[#]+(?=(?:$|[^\\S\\n\\r]))).*$))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#OptionalWhitespace"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#AudioCommand"
-            },
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#EndOfLine"
-            }
-          ]
-        }
-      }
-    },
-    "ImageAndAudioLine": {
-      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[(][(](?:\\\\.|[^)\\r\\n])*?[)][)]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*(?:[#]+(?=(?:$|[^\\S\\n\\r]))).*$))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#OptionalWhitespace"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ImageCommand"
-            },
-            {
-              "include": "#AudioCommand"
-            },
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#EndOfLine"
-            }
-          ]
-        }
-      }
-    },
-    "AssetLine": {
-      "patterns": [
-        {
-          "include": "#ImageLine"
-        },
-        {
-          "include": "#AudioLine"
-        },
-        {
-          "include": "#ImageAndAudioLine"
-        }
-      ]
-    },
-    "ImageCommand": {
-      "tag": "macroName",
-      "name": "meta.image.sd",
-      "brackets": true,
-      "begin": "(\\[\\[)(?=(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\])([ \\t]*)",
-      "beginCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#ImageBeginMark"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      },
-      "patterns": [
-        {
-          "include": "#ImageCommandContent"
-        }
-      ],
-      "end": "$|([ \\t]*)(\\]\\])([^\\S\\n\\r]*)",
-      "endCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ImageEndMark"
-            }
-          ]
-        },
-        "3": {
-          "emit": true,
-          "patterns": [
-            {
-              "include": "#OptionalWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "ImageCommandContent": {
-      "match": "((?:[^\\]\\r\\n]|\\](?!\\]))+)",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#ImageCommandWords"
-            }
-          ]
-        }
-      }
-    },
-    "ImageCommandWords": {
-      "patterns": [
-        {
-          "include": "#ImageCommandControlled"
-        },
-        {
-          "include": "#AssetCommandUncontrolled"
-        }
-      ]
-    },
-    "ImageCommandControlled": {
-      "match": "((?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:open|close|clear)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:((?:[ \\t]+))((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)))?((?:(?:(?:[ \\t]+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*?))((?:(?:[ \\t]+)(?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:[ \\t]+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))?)(?:((?:[ \\t]+)(?:[#]+(?:(?:[ \\t]+).*?)?)))?([ \\t]*)$",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandControl"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#RequiredWhitespace"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#AssetCommandTarget"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#AssetCommandNames"
-            }
-          ]
-        },
-        "5": {
-          "patterns": [
-            {
-              "include": "#AssetCommandClauses"
-            }
-          ]
-        },
-        "6": {
-          "patterns": [
-            {
-              "include": "#Annotation"
-            }
-          ]
-        },
-        "7": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AudioCommand": {
-      "tag": "macroName",
-      "name": "meta.audio.sd",
-      "brackets": true,
-      "begin": "([(][(])(?=(?:[^)\\r\\n]|[)](?![)]))*[)][)])([ \\t]*)",
-      "beginCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AudioBeginMark"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      },
-      "patterns": [
-        {
-          "include": "#AudioCommandContent"
-        }
-      ],
-      "end": "$|([ \\t]*)([)][)])([^\\S\\n\\r]*)",
-      "endCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#AudioEndMark"
-            }
-          ]
-        },
-        "3": {
-          "emit": true,
-          "patterns": [
-            {
-              "include": "#OptionalWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AudioCommandContent": {
-      "match": "((?:[^)\\r\\n]|[)](?![)]))+)",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AudioCommandWords"
-            }
-          ]
-        }
-      }
-    },
-    "AudioCommandWords": {
-      "patterns": [
-        {
-          "include": "#AudioCommandControlled"
-        },
-        {
-          "include": "#AssetCommandUncontrolled"
-        }
-      ]
-    },
-    "AudioCommandControlled": {
-      "match": "((?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:((?:[ \\t]+))((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)))?((?:(?:(?:[ \\t]+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*?))((?:(?:[ \\t]+)(?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:[ \\t]+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))?)(?:((?:[ \\t]+)(?:[#]+(?:(?:[ \\t]+).*?)?)))?([ \\t]*)$",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandControl"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#RequiredWhitespace"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#AssetCommandTarget"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#AssetCommandNames"
-            }
-          ]
-        },
-        "5": {
-          "patterns": [
-            {
-              "include": "#AssetCommandClauses"
-            }
-          ]
-        },
-        "6": {
-          "patterns": [
-            {
-              "include": "#Annotation"
-            }
-          ]
-        },
-        "7": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandUncontrolled": {
-      "patterns": [
-        {
-          "include": "#AssetCommandClausesFirst"
-        },
-        {
-          "include": "#AssetCommandTagFirst"
-        },
-        {
-          "include": "#AssetCommandNamesFirst"
-        }
-      ]
-    },
-    "AssetCommandClausesFirst": {
-      "match": "((?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:[ \\t]+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))(?:((?:[ \\t]+)(?:[#]+(?:(?:[ \\t]+).*?)?)))?([ \\t]*)$",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandClauses"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#Annotation"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandTagFirst": {
-      "match": "((?:[#]+(?:(?:[ \\t]+).*?)?))([ \\t]*)$",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#Annotation"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandNamesFirst": {
-      "match": "((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)(?:(?:(?:[ \\t]+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*?))((?:(?:[ \\t]+)(?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:[ \\t]+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))?)(?:((?:[ \\t]+)(?:[#]+(?:(?:[ \\t]+).*?)?)))?([ \\t]*)$",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandNames"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#AssetCommandClauses"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#Annotation"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandNames": {
-      "patterns": [
-        {
-          "include": "#AssetCommandSeparator"
-        },
-        {
-          "include": "#AssetCommandAddOperator"
-        },
-        {
-          "include": "#AssetCommandNoneName"
-        },
-        {
-          "include": "#AssetCommandName"
-        }
-      ]
-    },
-    "AssetCommandClauses": {
-      "patterns": [
-        {
-          "include": "#AssetCommandSeparator"
-        },
-        {
-          "include": "#AssetCommandValueClause"
-        },
-        {
-          "include": "#AssetCommandBareClause"
-        },
-        {
-          "include": "#AssetCommandClauseValue"
-        }
-      ]
-    },
-    "AssetCommandSeparator": {
-      "match": "((?:[ \\t]+))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#RequiredWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandValueClause": {
-      "match": "((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:after|over|to|at|with|using|ease|morph)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))((?:[ \\t]+))((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandClauseKeyword"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#RequiredWhitespace"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#AssetCommandClauseValue"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandBareClause": {
-      "match": "((?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))((?:[ \\t]+)|$)",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandClauseKeyword"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#RequiredWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandClauseValue": {
-      "match": "((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#TimeValue"
-            },
-            {
-              "include": "#NumberValue"
-            },
-            {
-              "include": "#NameValue"
-            },
-            {
-              "include": "#IllegalChar"
-            }
-          ]
-        }
-      }
-    },
-    "ImageBeginMark": {
-      "tag": "keyword",
-      "name": "keyword.operator.expression.begin.image.sd",
-      "match": "(.+)"
-    },
-    "ImageEndMark": {
-      "tag": "keyword",
-      "name": "keyword.operator.expression.end.image.sd",
-      "match": "(.+)"
-    },
-    "AudioBeginMark": {
-      "tag": "keyword",
-      "name": "keyword.operator.expression.begin.audio.sd",
-      "match": "(.+)"
-    },
-    "AudioEndMark": {
-      "tag": "keyword",
-      "name": "keyword.operator.expression.end.audio.sd",
-      "match": "(.+)"
-    },
-    "AssetCommandControl": {
-      "tag": "controlKeyword",
-      "name": "keyword.control.asset.control.sd",
-      "match": "(.+)"
-    },
-    "AssetCommandTarget": {
-      "tag": "typeName",
-      "name": "entity.name.type.asset.target.sd",
-      "match": "(.+)"
-    },
-    "AssetCommandClauseKeyword": {
-      "tag": "keyword",
-      "name": "keyword.asset.clause.keyword.sd",
-      "match": "((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))"
-    },
-    "AssetCommandName": {
-      "match": "((?:[^ \\t\\r\\n+]+))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandFilteredFileName"
-            },
-            {
-              "include": "#AssetCommandFileName"
-            },
-            {
-              "include": "#AssetCommandFilter"
-            },
-            {
-              "include": "#IllegalChar"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandNoneName": {
-      "match": "(none)((?:(?:[:][^:~+\\s]+)+)?)(?:([+])|((?:[ \\t]+))|$)",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandKeywordNone"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#AssetCommandFilter"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#AssetCommandAddOperator"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#RequiredWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandKeywordNone": {
-      "tag": "keyword",
-      "name": "keyword.asset.keyword.none.sd",
-      "match": "(none)"
-    },
-    "AssetCommandFilteredFileName": {
-      "tag": "constant(variableName)",
-      "name": "variable.other.constant.asset.file.sd",
-      "match": "((?:[_\\p{L}](?:[0-9_\\p{L}-]*)(?:(?:[@][0-9_\\p{L}])(?:[0-9_\\p{L}-]*))*(?<![-])))((?:(?:[:][^:~+\\s]+)+))",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandFileName"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#AssetCommandFilter"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandFileName": {
-      "tag": "constant(variableName)",
-      "name": "variable.other.constant.asset.file.sd",
-      "match": "((?:[_\\p{L}](?:[0-9_\\p{L}-]*)(?:(?:[@][0-9_\\p{L}])(?:[0-9_\\p{L}-]*))*(?<![-])))"
-    },
-    "AssetCommandAddOperator": {
-      "tag": "propertyName",
-      "name": "variable.other.property.add.sd",
-      "match": "([+])"
-    },
-    "AssetCommandFilter": {
-      "match": "([:])($|[^:~\\s]+)?",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#AssetCommandFilterOperator"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#AssetCommandFilterName"
-            }
-          ]
-        }
-      }
-    },
-    "AssetCommandFilterOperator": {
-      "tag": "propertyName",
-      "name": "variable.other.property.filter.sd",
-      "match": "([:])"
-    },
-    "AssetCommandFilterName": {
-      "tag": "constant(variableName)",
-      "name": "variable.other.constant.asset.filter.sd",
-      "match": "([a-zA-Z0-9_][a-zA-Z0-9_-]*(?:[.][a-zA-Z0-9_][a-zA-Z0-9_-]*)*)"
-    },
-    "TimeValue": {
-      "tag": "number",
-      "name": "constant.numeric.time.sd",
-      "match": "([-]?(?:\\d*[.])?\\d+)(ms|s)(?=$|[^\\S\\n\\r])",
-      "captures": {
-        "1": {
-          "tag": "number",
-          "name": "constant.numeric.time.amount.sd"
-        },
-        "2": {
-          "tag": "number",
-          "name": "constant.numeric.time.unit.sd"
-        }
-      }
-    },
-    "NumberValue": {
-      "tag": "number",
-      "name": "constant.numeric.number.sd",
-      "match": "([-]?(?:\\d*[.])?\\d+)(?=$|[^\\S\\n\\r])"
-    },
-    "NameValue": {
-      "tag": "constant(variableName)",
-      "name": "variable.other.constant.sd",
-      "match": "((?:[_\\p{L}](?:[0-9_\\p{L}-]*)(?:(?:[@][0-9_\\p{L}])(?:[0-9_\\p{L}-]*))*(?<![-])))(?=$|[^\\S\\n\\r])"
-    },
-    "TextCommand": {
-      "tag": "macroName",
-      "name": "meta.text.sd",
-      "match": "([<](?![^\\S\\n\\r]))((?:(?:[\\\\][^\\r\\n]|[^>\\\\\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\\\r\\n])*[\\\\]))([>])",
-      "captures": {
-        "1": {
-          "tag": "keyword",
-          "name": "keyword.operator.expression.begin.tag.sd"
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#TextCommandContent"
-            }
-          ]
-        },
-        "3": {
-          "tag": "keyword",
-          "name": "keyword.operator.expression.end.tag.sd"
-        }
-      }
-    },
-    "TextCommandContent": {
-      "match": "([^\\S\\n\\r]*)([^ =\\r\\n]+)([^\\S\\n\\r]*)(?:([=])([^\\S\\n\\r]*)(.*)|(.+))?",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#TextCommandControl"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#EqualOperator"
-            }
-          ]
-        },
-        "5": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "6": {
-          "patterns": [
-            {
-              "include": "#TextCommandArguments"
-            }
-          ]
-        },
-        "7": {
-          "patterns": [
-            {
-              "include": "#TextCommandWords"
-            }
-          ]
-        }
-      }
-    },
-    "TextCommandWords": {
-      "match": "([^\\S\\n\\r]*)([^ \\r\\n]+)([^\\S\\n\\r]*)",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#TextCommandControl"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "TextCommandControl": {
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#LuauNumber"
-            },
-            {
-              "include": "#TextCommandControlKeyword"
-            }
-          ]
-        }
-      },
-      "match": "(.+)"
-    },
-    "TextCommandControlKeyword": {
-      "tag": "keyword",
-      "name": "keyword.style.control.keyword.sd",
-      "match": "(.+)"
-    },
-    "TextCommandArguments": {
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#TextCommandArgument"
-            }
-          ]
-        }
-      },
-      "match": "(.+)"
-    },
-    "TextCommandArgument": {
-      "tag": "meta",
-      "name": "meta.argument.sd",
-      "match": "(.+?)([^\\S\\n\\r]*)$",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#TextCommandArgumentNumber"
-            },
-            {
-              "include": "#TextCommandArgumentText"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "TextCommandArgumentNumber": {
-      "tag": "number",
-      "name": "constant.numeric.decimal.sd",
-      "match": "([-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+)(?:[eE][-+]?\\d+)?|0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+)$"
-    },
-    "TextCommandArgumentText": {
-      "tag": "string",
-      "name": "string.unquoted.argument.sd",
-      "match": "(.+)"
-    },
-    "LiteralDirectiveOpener": {
-      "tag": "content",
-      "name": "markup.raw.punctuation.sd",
-      "match": "(\\[\\[|[(][(])"
     },
     "Styling": {
       "patterns": [
@@ -4084,27 +3179,6 @@
         }
       }
     },
-    "PlainText": {
-      "patterns": [
-        {
-          "include": "#Newline"
-        },
-        {
-          "include": "#Space"
-        },
-        {
-          "include": "#Word"
-        },
-        {
-          "include": "#Punctuation"
-        }
-      ]
-    },
-    "IllegalChar": {
-      "tag": "invalid",
-      "name": "invalid.illegal.illegal-char.sd",
-      "match": "(.)"
-    },
     "BuiltinComponentName": {
       "tag": "definitionKeyword",
       "name": "keyword.other.component.builtin.name.sd",
@@ -4198,24 +3272,6 @@
           ]
         }
       }
-    },
-    "UnitValue": {
-      "match": "([-]?(?:\\d*[.])?\\d+)([%]|[a-zA-Z]+)",
-      "captures": {
-        "1": {
-          "tag": "number",
-          "name": "constant.numeric.amount.sd"
-        },
-        "2": {
-          "tag": "number",
-          "name": "constant.numeric.unit.sd"
-        }
-      }
-    },
-    "CalcOperator": {
-      "tag": "keyword",
-      "name": "keyword.other.calc.operator.sd",
-      "match": "([+]|[-]|[*]|[/])"
     },
     "StylingFunctionName": {
       "tag": "function(name)",
@@ -4369,39 +3425,10 @@
       "tag": "string",
       "name": "punctuation.definition.string.begin.sd"
     },
-    "PlainStringContent": {
-      "match": "((?:\\\\.|[^\"\\r\\n])*?)(?=$|\")",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#StringEscape"
-            },
-            {
-              "include": "#SparkleRichTextTag"
-            },
-            {
-              "include": "#SparkleRichTextTagUnknown"
-            },
-            {
-              "include": "#Color"
-            },
-            {
-              "include": "#StringCharacter"
-            }
-          ]
-        }
-      }
-    },
     "PunctuationStringClose": {
       "match": "([\"])",
       "tag": "string",
       "name": "punctuation.definition.string.end.sd"
-    },
-    "UnquotedString": {
-      "tag": "string",
-      "name": "string.unquoted.sd",
-      "match": "(.+)"
     },
     "StyleAttribute": {
       "emit": true,
@@ -4416,11 +3443,6 @@
           "include": "#UnassignedStyleAttribute"
         }
       ]
-    },
-    "EqualOperator": {
-      "tag": "updateOperator",
-      "name": "keyword.operator.assignment.sd",
-      "match": "([=])"
     },
     "ParameterStringIdentifier": {
       "tag": "string",
@@ -4446,24 +3468,6 @@
           "include": "#NaN"
         }
       ]
-    },
-    "StringEscape": {
-      "match": "(\\\\)(.)",
-      "captures": {
-        "1": {
-          "tag": "definition(escape)",
-          "name": "constant.character.escape.sd"
-        },
-        "2": {
-          "tag": "content",
-          "name": "markup.raw.whitespace.sd"
-        }
-      }
-    },
-    "StringCharacter": {
-      "tag": "content",
-      "name": "markup.raw.whitespace.sd",
-      "match": "(.)"
     },
     "EventAttributeOperator": {
       "tag": "function(name)",
@@ -4624,32 +3628,6 @@
       "name": "keyword.operator.comparison.sd",
       "match": "((?:[~]|[|]|[\\^]|[$]|[*]))"
     },
-    "StringContent": {
-      "match": "((?:\\\\.|[^\"\\r\\n])*?)(?=$|\")",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#StringEscape"
-            },
-            {
-              "include": "#LuauFunctionCallShorthand"
-            },
-            {
-              "include": "#LuauInterpolatedStringExpression"
-            },
-            {
-              "include": "#StringCharacter"
-            }
-          ]
-        }
-      }
-    },
-    "UnquotedStyleAttributeValue": {
-      "tag": "string",
-      "name": "string.unquoted.attribute.value.sd",
-      "match": "((?:[\\\\](?:[0-9a-fA-F]{1,6}[^\\S\\n\\r]?|.)|(?!(?:$|[\\s\"'`<>=:(){}\\[\\]])|[,])[^\\\\\\r\\n])+)"
-    },
     "InlinePropQuotedValue": {
       "tag": "string",
       "name": "string.quoted.double.sd",
@@ -4803,90 +3781,6 @@
         }
       ],
       "end": "(?=$)|(?!(?:[_\\p{L}](?:[0-9_\\p{L}-]*)(?:(?:[@][0-9_\\p{L}])(?:[0-9_\\p{L}-]*))*(?<![-]))|[.^])"
-    },
-    "SparkleRichTextTag": {
-      "match": "(</?)(font-weight|line-height|uppercase|lowercase|smallcaps|allcaps|voffset|noparse|cspace|indent|color|align|alpha|nobr|mark|size|sub|sup|br|b|i|u|s)(?:(=)(\"[^\"\\r\\n]*\"|[^>\\r\\n]*))?(>)",
-      "captures": {
-        "1": {
-          "tag": "keyword",
-          "name": "punctuation.definition.tag.begin.sd"
-        },
-        "2": {
-          "tag": "keyword",
-          "name": "keyword.other.richtext.tag.sd"
-        },
-        "3": {
-          "tag": "updateOperator",
-          "name": "keyword.operator.assignment.sd"
-        },
-        "4": {
-          "tag": "string",
-          "name": "string.other.richtext.value.sd",
-          "patterns": [
-            {
-              "include": "#Color"
-            }
-          ]
-        },
-        "5": {
-          "tag": "keyword",
-          "name": "punctuation.definition.tag.end.sd"
-        }
-      }
-    },
-    "SparkleRichTextTagUnknown": {
-      "match": "(</?)([a-zA-Z][a-zA-Z0-9-]*)(?:(=)(\"[^\"\\r\\n]*\"|[^>\\r\\n]*))?(>)",
-      "captures": {
-        "1": {
-          "tag": "invalid",
-          "name": "punctuation.definition.tag.begin.sd"
-        },
-        "2": {
-          "tag": "invalid",
-          "name": "invalid.illegal.richtext.tag.sd"
-        },
-        "3": {
-          "tag": "updateOperator",
-          "name": "keyword.operator.assignment.sd"
-        },
-        "4": {
-          "tag": "string",
-          "name": "string.other.richtext.value.sd",
-          "patterns": [
-            {
-              "include": "#Color"
-            }
-          ]
-        },
-        "5": {
-          "tag": "invalid",
-          "name": "punctuation.definition.tag.end.sd"
-        }
-      }
-    },
-    "PlainStringContentSingleQuoted": {
-      "match": "((?:\\\\.|[^'\\r\\n])*?)(?=$|')",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#StringEscape"
-            },
-            {
-              "include": "#SparkleRichTextTag"
-            },
-            {
-              "include": "#SparkleRichTextTagUnknown"
-            },
-            {
-              "include": "#Color"
-            },
-            {
-              "include": "#StringCharacter"
-            }
-          ]
-        }
-      }
     },
     "LuauFile": {
       "patterns": [
@@ -22505,6 +21399,415 @@
         }
       }
     },
+    "Color": {
+      "emit": true,
+      "patterns": [
+        {
+          "include": "#HEXColor"
+        },
+        {
+          "include": "#RGBColor"
+        },
+        {
+          "include": "#HSLColor"
+        }
+      ]
+    },
+    "HEXColor": {
+      "tag": "string",
+      "name": "string.color.hex.sd",
+      "match": "[#][0-9a-fA-F]{3,}",
+      "color": true
+    },
+    "RGBColor": {
+      "tag": "string",
+      "name": "string.color.rgb.sd",
+      "match": "rgba?[(][^()\"'`\\\\\\[\\]{}\\r\\n]*[)]",
+      "color": true
+    },
+    "HSLColor": {
+      "tag": "string",
+      "name": "string.color.hsl.sd",
+      "match": "hsla?[(][^()\"'`\\\\\\[\\]{}\\r\\n]*[)]",
+      "color": true
+    },
+    "AssetLine": {
+      "patterns": [
+        {
+          "include": "#ImageLine"
+        },
+        {
+          "include": "#AudioLine"
+        },
+        {
+          "include": "#ImageAndAudioLine"
+        }
+      ]
+    },
+    "ImageLine": {
+      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ImageCommand"
+            },
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#EndOfLine"
+            }
+          ]
+        }
+      }
+    },
+    "AudioLine": {
+      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:[(][(](?:\\\\.|[^)\\r\\n])*?[)][)]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#AudioCommand"
+            },
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#EndOfLine"
+            }
+          ]
+        }
+      }
+    },
+    "ImageAndAudioLine": {
+      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[(][(](?:\\\\.|[^)\\r\\n])*?[)][)]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ImageCommand"
+            },
+            {
+              "include": "#AudioCommand"
+            },
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#EndOfLine"
+            }
+          ]
+        }
+      }
+    },
+    "ImageCommand": {
+      "tag": "macroName",
+      "name": "meta.image.sd",
+      "brackets": true,
+      "begin": "(\\[\\[)(?=(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\])([ \\t]*)",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ImageBeginMark"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#ImageCommandContent"
+        }
+      ],
+      "end": "(?:([ \\t]*)(\\]\\])([^\\S\\n\\r]*)|(?=$))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ImageEndMark"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "ImageCommandContent": {
+      "match": "((?:[^\\]\\r\\n]|\\](?!\\]))+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ImageCommandWords"
+            }
+          ]
+        }
+      }
+    },
+    "ImageCommandWords": {
+      "patterns": [
+        {
+          "include": "#ImageCommandControlled"
+        },
+        {
+          "include": "#AssetCommandUncontrolled"
+        }
+      ]
+    },
+    "ImageCommandControlled": {
+      "match": "((?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:open|close|clear)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:([ \\t]+)([#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))?((?:[ \\t]+[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)*?)((?:[ \\t]+(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:[ \\t]+[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)*)?)([ \\t]+[#]+(?:[ \\t]+.*?)?)?([ \\t]*)$",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandControl"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#AssetCommandTarget"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#AssetCommandNames"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#AssetCommandClauses"
+            }
+          ]
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#Annotation"
+            }
+          ]
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "ImageBeginMark": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.begin.image.sd",
+      "match": "\\[\\["
+    },
+    "ImageEndMark": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.end.image.sd",
+      "match": "\\]\\]"
+    },
+    "AudioCommand": {
+      "tag": "macroName",
+      "name": "meta.audio.sd",
+      "brackets": true,
+      "begin": "([(][(])(?=(?:[^)\\r\\n]|[)](?![)]))*[)][)])([ \\t]*)",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AudioBeginMark"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#AudioCommandContent"
+        }
+      ],
+      "end": "(?:([ \\t]*)([)][)])([^\\S\\n\\r]*)|(?=$))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#AudioEndMark"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AudioCommandContent": {
+      "match": "((?:[^)\\r\\n]|[)](?![)]))+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AudioCommandWords"
+            }
+          ]
+        }
+      }
+    },
+    "AudioCommandWords": {
+      "patterns": [
+        {
+          "include": "#AudioCommandControlled"
+        },
+        {
+          "include": "#AssetCommandUncontrolled"
+        }
+      ]
+    },
+    "AudioCommandControlled": {
+      "match": "((?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:([ \\t]+)([#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))?((?:[ \\t]+[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)*?)((?:[ \\t]+(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:[ \\t]+[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)*)?)([ \\t]+[#]+(?:[ \\t]+.*?)?)?([ \\t]*)$",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandControl"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#AssetCommandTarget"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#AssetCommandNames"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#AssetCommandClauses"
+            }
+          ]
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#Annotation"
+            }
+          ]
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AudioBeginMark": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.begin.audio.sd",
+      "match": "[(][(]"
+    },
+    "AudioEndMark": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.end.audio.sd",
+      "match": "[)][)]"
+    },
     "TextDirective": {
       "tag": "macroName",
       "name": "meta.text-directive.sd",
@@ -22618,6 +21921,566 @@
       "tag": "keyword",
       "name": "keyword.operator.expression.end.text.sd",
       "match": "[)]"
+    },
+    "AssetCommandUncontrolled": {
+      "patterns": [
+        {
+          "include": "#AssetCommandClausesFirst"
+        },
+        {
+          "include": "#AssetCommandTagFirst"
+        },
+        {
+          "include": "#AssetCommandNamesFirst"
+        }
+      ]
+    },
+    "AssetCommandClausesFirst": {
+      "match": "((?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:[ \\t]+[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)*)([ \\t]+[#]+(?:[ \\t]+.*?)?)?([ \\t]*)$",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandClauses"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#Annotation"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandTagFirst": {
+      "match": "([#]+(?:[ \\t]+.*?)?)([ \\t]*)$",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#Annotation"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandNamesFirst": {
+      "match": "([#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*(?:[ \\t]+[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)*?)((?:[ \\t]+(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:[ \\t]+[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)*)?)([ \\t]+[#]+(?:[ \\t]+.*?)?)?([ \\t]*)$",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandNames"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#AssetCommandClauses"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#Annotation"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandControl": {
+      "tag": "controlKeyword",
+      "name": "keyword.control.asset.control.sd",
+      "match": ".+"
+    },
+    "AssetCommandTarget": {
+      "tag": "typeName",
+      "name": "entity.name.type.asset.target.sd",
+      "match": ".+"
+    },
+    "AssetCommandNames": {
+      "patterns": [
+        {
+          "include": "#AssetCommandSeparator"
+        },
+        {
+          "include": "#AssetCommandAddOperator"
+        },
+        {
+          "include": "#AssetCommandNoneName"
+        },
+        {
+          "include": "#AssetCommandName"
+        }
+      ]
+    },
+    "AssetCommandSeparator": {
+      "match": "([ \\t]+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandAddOperator": {
+      "tag": "propertyName",
+      "name": "variable.other.property.add.sd",
+      "match": "[+]"
+    },
+    "AssetCommandNoneName": {
+      "match": "(none)((?:(?:[:][^:~+\\s]+)+)?)(?:([+])|([ \\t]+)|$)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandKeywordNone"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#AssetCommandFilter"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#AssetCommandAddOperator"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandKeywordNone": {
+      "tag": "keyword",
+      "name": "keyword.asset.keyword.none.sd",
+      "match": "none"
+    },
+    "AssetCommandName": {
+      "match": "([^ \\t\\r\\n+]+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandFilteredFileName"
+            },
+            {
+              "include": "#AssetCommandFileName"
+            },
+            {
+              "include": "#AssetCommandFilter"
+            },
+            {
+              "include": "#IllegalChar"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandFilteredFileName": {
+      "tag": "constant(variableName)",
+      "name": "variable.other.constant.asset.file.sd",
+      "match": "([_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))((?:[:][^:~+\\s]+)+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandFileName"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#AssetCommandFilter"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandFileName": {
+      "tag": "constant(variableName)",
+      "name": "variable.other.constant.asset.file.sd",
+      "match": "[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-])"
+    },
+    "AssetCommandFilter": {
+      "match": "([:])((?:$|[^:~\\s]+))?",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandFilterOperator"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#AssetCommandFilterName"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandFilterOperator": {
+      "tag": "propertyName",
+      "name": "variable.other.property.filter.sd",
+      "match": "[:]"
+    },
+    "AssetCommandFilterName": {
+      "tag": "constant(variableName)",
+      "name": "variable.other.constant.asset.filter.sd",
+      "match": "[a-zA-Z0-9_][a-zA-Z0-9_-]*(?:[.][a-zA-Z0-9_][a-zA-Z0-9_-]*)*"
+    },
+    "AssetCommandClauses": {
+      "patterns": [
+        {
+          "include": "#AssetCommandSeparator"
+        },
+        {
+          "include": "#AssetCommandValueClause"
+        },
+        {
+          "include": "#AssetCommandBareClause"
+        },
+        {
+          "include": "#AssetCommandClauseValue"
+        }
+      ]
+    },
+    "AssetCommandValueClause": {
+      "match": "((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:after|over|to|at|with|using|ease|morph)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))([ \\t]+)([#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandClauseKeyword"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#AssetCommandClauseValue"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandBareClause": {
+      "match": "((?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))((?:[ \\t]+|$))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#AssetCommandClauseKeyword"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "AssetCommandClauseKeyword": {
+      "tag": "keyword",
+      "name": "keyword.asset.clause.keyword.sd",
+      "match": "(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))"
+    },
+    "AssetCommandClauseValue": {
+      "match": "([#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#TimeValue"
+            },
+            {
+              "include": "#NumberValue"
+            },
+            {
+              "include": "#NameValue"
+            },
+            {
+              "include": "#IllegalChar"
+            }
+          ]
+        }
+      }
+    },
+    "TimeValue": {
+      "tag": "number",
+      "name": "constant.numeric.time.sd",
+      "match": "([-]?(?:\\d*[.])?\\d+)((?:ms|s))(?=(?:$|[^\\S\\n\\r]))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#TimeAmount"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#TimeUnit"
+            }
+          ]
+        }
+      }
+    },
+    "TimeAmount": {
+      "tag": "number",
+      "name": "constant.numeric.time.amount.sd",
+      "match": "[-]?(?:\\d*[.])?\\d+"
+    },
+    "TimeUnit": {
+      "tag": "number",
+      "name": "constant.numeric.time.unit.sd",
+      "match": "(?:ms|s)"
+    },
+    "NumberValue": {
+      "tag": "number",
+      "name": "constant.numeric.number.sd",
+      "match": "[-]?(?:\\d*[.])?\\d+(?=(?:$|[^\\S\\n\\r]))"
+    },
+    "NameValue": {
+      "tag": "constant(variableName)",
+      "name": "variable.other.constant.sd",
+      "match": "[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-])(?=(?:$|[^\\S\\n\\r]))"
+    },
+    "TextCommand": {
+      "tag": "macroName",
+      "name": "meta.text.sd",
+      "match": "([<](?![^\\S\\n\\r]))((?:(?:[\\\\][^\\r\\n]|[^>\\\\\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\\\r\\n])*[\\\\]))([>])",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#TextCommandOpen"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#TextCommandContent"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#TextCommandClose"
+            }
+          ]
+        }
+      }
+    },
+    "TextCommandOpen": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.begin.tag.sd",
+      "match": "[<](?![^\\S\\n\\r])"
+    },
+    "TextCommandClose": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.end.tag.sd",
+      "match": "[>]"
+    },
+    "TextCommandContent": {
+      "match": "([^\\S\\n\\r]+)?([^ =\\r\\n]+)([^\\S\\n\\r]+)?(?:([=])([^\\S\\n\\r]+)?(.*)|(.+))?",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#TextCommandControl"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#EqualOperator"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#TextCommandArguments"
+            }
+          ]
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#TextCommandWords"
+            }
+          ]
+        }
+      }
+    },
+    "TextCommandWords": {
+      "match": "([^\\S\\n\\r]+)?([^ \\r\\n]+)([^\\S\\n\\r]+)?",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#TextCommandControl"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "TextCommandControl": {
+      "match": "(.+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauNumber"
+            },
+            {
+              "include": "#TextCommandControlKeyword"
+            }
+          ]
+        }
+      }
+    },
+    "TextCommandArguments": {
+      "match": "(.+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#TextCommandArgument"
+            }
+          ]
+        }
+      }
+    },
+    "TextCommandArgument": {
+      "tag": "meta",
+      "name": "meta.argument.sd",
+      "match": "(.+?)([^\\S\\n\\r]+)?$",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#TextCommandArgumentNumber"
+            },
+            {
+              "include": "#TextCommandArgumentText"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "TextCommandArgumentNumber": {
+      "tag": "number",
+      "name": "constant.numeric.decimal.sd",
+      "match": "(?:[-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+)(?:[eE][-+]?\\d+)?|0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+)$"
+    },
+    "TextCommandArgumentText": {
+      "tag": "string",
+      "name": "string.unquoted.argument.sd",
+      "match": ".+"
+    },
+    "LiteralDirectiveOpener": {
+      "tag": "content",
+      "name": "markup.raw.punctuation.sd",
+      "match": "(?:\\[\\[|[(][(])"
     },
     "DisplayStatements": {
       "patterns": [
@@ -26295,11 +26158,6 @@
         }
       }
     },
-    "EscapeMark": {
-      "tag": "definition(escape)",
-      "name": "constant.character.escape.sd",
-      "match": "[\\\\]"
-    },
     "SelectorPropertyNamePart": {
       "patterns": [
         {
@@ -27699,6 +27557,293 @@
       "tag": "content",
       "name": "markup.raw.punctuation.sd",
       "match": "."
+    },
+    "PlainText": {
+      "patterns": [
+        {
+          "include": "#Newline"
+        },
+        {
+          "include": "#Space"
+        },
+        {
+          "include": "#Word"
+        },
+        {
+          "include": "#Punctuation"
+        }
+      ]
+    },
+    "IllegalChar": {
+      "tag": "invalid",
+      "name": "invalid.illegal.illegal-char.sd",
+      "match": "."
+    },
+    "EqualOperator": {
+      "tag": "updateOperator",
+      "name": "keyword.operator.assignment.sd",
+      "match": "[=]"
+    },
+    "EscapeMark": {
+      "tag": "definition(escape)",
+      "name": "constant.character.escape.sd",
+      "match": "[\\\\]"
+    },
+    "UnitValue": {
+      "match": "([-]?(?:\\d*[.])?\\d+)((?:[%]|[a-zA-Z]+))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#UnitAmount"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#UnitName"
+            }
+          ]
+        }
+      }
+    },
+    "UnitAmount": {
+      "tag": "number",
+      "name": "constant.numeric.amount.sd",
+      "match": "[-]?(?:\\d*[.])?\\d+"
+    },
+    "UnitName": {
+      "tag": "number",
+      "name": "constant.numeric.unit.sd",
+      "match": "(?:[%]|[a-zA-Z]+)"
+    },
+    "CalcOperator": {
+      "tag": "keyword",
+      "name": "keyword.other.calc.operator.sd",
+      "match": "[-+*/]"
+    },
+    "StringContent": {
+      "match": "((?:\\\\.|[^\"\\r\\n])*?)(?=(?:$|[\"]))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#StringEscape"
+            },
+            {
+              "include": "#LuauFunctionCallShorthand"
+            },
+            {
+              "include": "#LuauInterpolatedStringExpression"
+            },
+            {
+              "include": "#StringCharacter"
+            }
+          ]
+        }
+      }
+    },
+    "PlainStringContent": {
+      "match": "((?:\\\\.|[^\"\\r\\n])*?)(?=(?:$|[\"]))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#StringEscape"
+            },
+            {
+              "include": "#SparkleRichTextTag"
+            },
+            {
+              "include": "#SparkleRichTextTagUnknown"
+            },
+            {
+              "include": "#Color"
+            },
+            {
+              "include": "#StringCharacter"
+            }
+          ]
+        }
+      }
+    },
+    "PlainStringContentSingleQuoted": {
+      "match": "((?:\\\\.|[^'\\r\\n])*?)(?=(?:$|[']))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#StringEscape"
+            },
+            {
+              "include": "#SparkleRichTextTag"
+            },
+            {
+              "include": "#SparkleRichTextTagUnknown"
+            },
+            {
+              "include": "#Color"
+            },
+            {
+              "include": "#StringCharacter"
+            }
+          ]
+        }
+      }
+    },
+    "StringEscape": {
+      "match": "([\\\\])(.)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#EscapeMark"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#StringCharacter"
+            }
+          ]
+        }
+      }
+    },
+    "StringCharacter": {
+      "tag": "content",
+      "name": "markup.raw.whitespace.sd",
+      "match": "."
+    },
+    "UnquotedString": {
+      "tag": "string",
+      "name": "string.unquoted.sd",
+      "match": ".+"
+    },
+    "UnquotedStyleAttributeValue": {
+      "tag": "string",
+      "name": "string.unquoted.attribute.value.sd",
+      "match": "(?:[\\\\](?:[0-9a-fA-F]{1,6}[^\\S\\n\\r]?|.)|(?!(?:(?:$|[\\s\"'`<>=:(){}\\[\\]])|[,]))[^\\\\\\r\\n])+"
+    },
+    "SparkleRichTextTag": {
+      "match": "([<][/]?)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:font-weight|line-height|uppercase|lowercase|smallcaps|allcaps|voffset|noparse|cspace|indent|color|align|alpha|nobr|mark|size|sub|sup|br|b|i|u|s)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:([=])((?:\"[^\"\\r\\n]*\"|[^>\\r\\n]*)))?([>])",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#RichTextTagOpen"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#RichTextTagName"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#RichTextTagAssign"
+            }
+          ]
+        },
+        "4": {
+          "tag": "string",
+          "name": "string.other.richtext.value.sd",
+          "patterns": [
+            {
+              "include": "#Color"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#RichTextTagClose"
+            }
+          ]
+        }
+      }
+    },
+    "RichTextTagOpen": {
+      "tag": "keyword",
+      "name": "punctuation.definition.tag.begin.sd",
+      "match": "[<][/]?"
+    },
+    "RichTextTagName": {
+      "tag": "keyword",
+      "name": "keyword.other.richtext.tag.sd",
+      "match": "(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:font-weight|line-height|uppercase|lowercase|smallcaps|allcaps|voffset|noparse|cspace|indent|color|align|alpha|nobr|mark|size|sub|sup|br|b|i|u|s)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])"
+    },
+    "RichTextTagAssign": {
+      "tag": "updateOperator",
+      "name": "keyword.operator.assignment.sd",
+      "match": "[=]"
+    },
+    "RichTextTagClose": {
+      "tag": "keyword",
+      "name": "punctuation.definition.tag.end.sd",
+      "match": "[>]"
+    },
+    "SparkleRichTextTagUnknown": {
+      "match": "([<][/]?)([a-zA-Z][a-zA-Z0-9-]*)(?:([=])((?:\"[^\"\\r\\n]*\"|[^>\\r\\n]*)))?([>])",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#UnknownRichTextTagOpen"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#UnknownRichTextTagName"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#RichTextTagAssign"
+            }
+          ]
+        },
+        "4": {
+          "tag": "string",
+          "name": "string.other.richtext.value.sd",
+          "patterns": [
+            {
+              "include": "#Color"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#UnknownRichTextTagClose"
+            }
+          ]
+        }
+      }
+    },
+    "UnknownRichTextTagOpen": {
+      "tag": "invalid",
+      "name": "punctuation.definition.tag.begin.sd",
+      "match": "[<][/]?"
+    },
+    "UnknownRichTextTagName": {
+      "tag": "invalid",
+      "name": "invalid.illegal.richtext.tag.sd",
+      "match": "[a-zA-Z][a-zA-Z0-9-]*"
+    },
+    "UnknownRichTextTagClose": {
+      "tag": "invalid",
+      "name": "punctuation.definition.tag.end.sd",
+      "match": "[>]"
     },
     "MidLineBlockTitle": {
       "tag": "monospace",
@@ -31577,6 +31722,11 @@
         }
       },
       "node": "SelectorHyphenatedName"
+    },
+    "TextCommandControlKeyword": {
+      "tag": "keyword",
+      "name": "keyword.style.control.keyword.sd",
+      "match": ".+"
     }
   }
 }

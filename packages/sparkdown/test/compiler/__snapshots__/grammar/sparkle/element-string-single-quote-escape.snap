@@ -39,8 +39,10 @@ sparkdown [0..56]
  │   │       │   │   │               │           ├─ StringCharacter [22..23]: "i"
  │   │       │   │   │               │           ├─ StringCharacter [23..24]: "t"
  │   │       │   │   │               │           ├─ StringEscape [24..26]
- │   │       │   │   │               │           │   ├─ StringEscape_c1 [24..25]: "\\"
- │   │       │   │   │               │           │   └─ StringEscape_c2 [25..26]: "'"
+ │   │       │   │   │               │           │   ├─ StringEscape_c1 [24..25]
+ │   │       │   │   │               │           │   │   └─ EscapeMark [24..25]: "\\"
+ │   │       │   │   │               │           │   └─ StringEscape_c2 [25..26]
+ │   │       │   │   │               │           │       └─ StringCharacter [25..26]: "'"
  │   │       │   │   │               │           ├─ StringCharacter [26..27]: "s"
  │   │       │   │   │               │           ├─ StringCharacter [27..28]: " "
  │   │       │   │   │               │           ├─ StringCharacter [28..29]: "h"
@@ -69,8 +71,10 @@ sparkdown [0..56]
  │   │       │   │   │               │           ├─ StringCharacter [42..43]: "i"
  │   │       │   │   │               │           ├─ StringCharacter [43..44]: "t"
  │   │       │   │   │               │           ├─ StringEscape [44..46]
- │   │       │   │   │               │           │   ├─ StringEscape_c1 [44..45]: "\\"
- │   │       │   │   │               │           │   └─ StringEscape_c2 [45..46]: "\""
+ │   │       │   │   │               │           │   ├─ StringEscape_c1 [44..45]
+ │   │       │   │   │               │           │   │   └─ EscapeMark [44..45]: "\\"
+ │   │       │   │   │               │           │   └─ StringEscape_c2 [45..46]
+ │   │       │   │   │               │           │       └─ StringCharacter [45..46]: "\""
  │   │       │   │   │               │           ├─ StringCharacter [46..47]: "s"
  │   │       │   │   │               │           ├─ StringCharacter [47..48]: " "
  │   │       │   │   │               │           ├─ StringCharacter [48..49]: "h"
