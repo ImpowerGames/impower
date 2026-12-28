@@ -51,7 +51,7 @@ Dependencies point one way: `spark-program`, then `spark-vm`, then `spark-stdlib
 Modules hold one concept each:
 
 - `spark-program`: `address`, `instruction`, `intrinsic`, `decode`, `chunk`, `chunk_part`, `sequence`, `symbol`, `table`, `keyed`, `data`, `json`, `story_part`, `struct_definition`, `file`, `contents`, `program`, `location`, `reader`, `validate`, `update`, `error`
-- `spark-vm`: `value`, `literal`, `num`, `heap` with `arena` (generational slots), `index` (open addressing), `strings` (interning), `table` (a Luau table), `versions` (table identity, the version pool and the one way to write a table), `changes` (what was written, for the next snapshot, the write summary and the changed set), `objects` (closures, iterators, userdata), `collect` (roots, marking and the sweep) and `copy` (`SurfaceValue` out and in), `refs` (`ValueRef`, `Argument`, holds and what was handed out until the script next runs), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `step`, `call`, `flow`, `output` and `choice`
+- `spark-vm`: `value`, `literal`, `num`, `heap` with `arena` (generational slots), `index` (open addressing), `strings` (interning), `table` (a Luau table), `versions` (table identity, the version pool, the one way the story writes a table, the host's fields and which story a table is of), `changes` (what was written, for the next snapshot, the write summary and the changed set), `objects` (closures, iterators, userdata), `collect` (roots, marking and the sweep) and `copy` (`SurfaceValue` out and in), `refs` (`ValueRef`, `Argument`, holds and what was handed out until the script next runs), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `step`, `call`, `flow`, `output` and `choice`
 - `spark-stdlib`: one file per library: `base`, `math`, `string`, `table`, `utf8`, `os`, `bit32`, `story`, and `library`, which gathers their functions under the names a program calls them by
 - `spark-wire`: `writer`, `result`, `failure`
 - `spark-vm-ffi`: `status`, `bytes`, `host`, `vm`
@@ -251,15 +251,18 @@ impl<H: Host> Vm<H> {
 
 A table answers as Luau's does wherever Luau's answer follows from the operations the table was given: which keys are one key, what the array part holds and how the two parts are sized, which border `#` finds in a table with holes and which border the table keeps, that a cleared key keeps its place for `next` until the hash part is sized again, and what a nil key, a NaN key and an unknown key to `next` raise. `crates/spark-vm/src/heap/table.rs` follows `VM/src/ltable.cpp` of Luau for these.
 
-Where Luau's answer follows from how its hash part happens to be laid out, a table gives an answer that follows from the operations alone, so that a story plays the same on every machine:
+Where Luau's answer follows from how its hash part happens to be laid out, or from when its collector ran, a table gives an answer that follows from the operations alone, so that a story plays the same on every machine and in every run:
 
 | | The Rust VM | Luau |
 | --- | --- | --- |
 | The order `next` visits the hash part in | The order its keys arrived | The order of the places its hash function gave the keys |
 | When the hash part is sized again | When a key arrives and every place has held a key | When a key arrives whose own place is taken and no free place is left, so a key may take the place of a cleared one |
 | The border a table keeps from one `#` to the next | None while its hash part has a place | One, once its search for a free place has run through every place |
+| A cleared key that is a string nothing else holds | Keeps its place until the hash part is next sized, so the same bytes spelled again are the same key | Loses its place when the collector frees the string, so `next` then raises for the same bytes |
 
 After such a point the sizes of the two parts can differ from Luau's, and with them the border `#` finds in a table that has holes.
+
+A part can have 2^26 slots or places, as in Luau, and a value under the key one past an array part of that size raises `table overflow`, as it does in Luau.
 
 `Table::with_capacity` makes a table with the parts a constructor or `table.create` asks for, and `Table::resize_array` gives the array part the room a run of values from 1 needs, as Luau does before it writes one. `MakeTable` gives its table no parts before it writes its pairs, which holds the same entries in parts of other sizes than a constructor's. Sizing a constructor's table as Luau's compiler does, an array part for its list items and a hash part for its named entries, comes with the Luau core in I-3037.
 
@@ -269,13 +272,17 @@ An object lives in a slot of its arena, and its id is the slot with the generati
 
 A `FunctionId` names a closure, an iterator, a function of the program or a function of the library, and a function keeps the one id for as long as it lives. `Refs` gives the ids and keeps what `docs/engine/vm-surface.md` promises of them: `Refs::ref_of` keeps what it hands out until `Refs::begin_run`, which every operation that runs the script calls after it has resolved its arguments, and `Refs::hold` and `Refs::release` count a caller's holds.
 
+Every id goes stale when the story's tables are replaced. The operation that replaces them calls `Refs::begin_story`, which ends every hold, forgets every function id and begins a new story in the heap. A table made before that may live on, where a snapshot keeps it or the write summary or the changed set still names it, and it is then no table to code outside the VM: `Refs` and `Heap::set_entry` answer only for a table that `Heap::in_story` holds to be of the story. The restore of a snapshot that holds such a table takes it into the story again with `Heap::adopt`.
+
 ### Collection
 
-`Heap::collect` frees what no root reaches, and runs only where everything a story uses is in a root. `Story::collect_when_wanted` is that place between two instructions: it collects once the heap has allocated as much as its last collection left alive, and at least 64 KiB. An operation that calls into the script from outside collects the same way once its call has returned. The roots are in `Roots` in `crates/spark-vm/src/vm.rs`, and a slice that adds a place where values live, such as globals, call frames or a snapshot's versions, adds it there in the same pull request. A snapshot keeps what a table held with `Heap::retain_version`, marks the version through `Marker::version`, and ends the hold with `Heap::release_version`.
+`Heap::collect` frees what no root reaches, and runs only where everything a story uses is in a root. `Story::collect_when_wanted` is that place between two instructions: it collects once the heap has allocated as much as its last collection left alive, as much as its slots hold at 16 bytes each, since a collection looks through every slot the heap ever filled, and at least 64 KiB. An operation that calls into the script from outside collects the same way once its call has returned. The roots are in `Roots` in `crates/spark-vm/src/vm.rs`, and a slice that adds a place where values live, such as globals, call frames or a snapshot's versions, adds it there in the same pull request. A snapshot keeps what a table held with `Heap::retain_version`, marks the version through `Marker::version`, and ends the hold with `Heap::release_version`.
 
-Every write to a table goes through `Heap::table_mut`, and every write to a captured variable through `Heap::set_cell`. `Write::Story` is a write the story made or could have made: a frozen table declines it, a table whose version is retained is first given a version of its own, and the next snapshot, the write summary and the changed set hear of it. `Write::Host` is `set_host_field`'s: it writes the version in place, frozen or retained, and only the changed set hears of it.
+Every write the story makes or could have made goes through `Heap::table_mut` for a table and `Heap::set_cell` for a captured variable: a frozen table declines it, a table whose version is retained is first given a version of its own, and the next snapshot, the write summary and the changed set hear of it.
 
-What a caller is told never depends on when the heap collected. A table that the write summary or the changed set is still to list is kept until the list is taken, and a captured variable that was written is counted whether or not anything still reaches its cell. The list of what the next snapshot holds is the heap's own, and a collection takes what it freed off it.
+A field in which the host publishes its own state is no part of the story, and `Heap::set_host_field` is the one way it is written. It writes the field in every version of the table, the one it holds now and each one a snapshot retained, so every version agrees on it and a restore undoes nothing the host wrote. A frozen table takes the write, neither the next snapshot nor the write summary hears of it, and the changed set does. `Heap::host_keys` lists the keys the host wrote in a table, for the slices that write a table out, a save and a snapshot's digest, and have to leave the host's fields behind.
+
+Nothing a script or a caller can tell depends on when the heap collected. A table keeps the string of a cleared key while the key keeps its place. A table that the write summary or the changed set is still to list is kept until the list is taken, and a captured variable that was written is counted whether or not anything still reaches its cell. The list of what the next snapshot holds is the heap's own, and a collection takes what it freed off it.
 
 ### Copies
 

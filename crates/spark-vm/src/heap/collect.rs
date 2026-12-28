@@ -1,6 +1,6 @@
 //! Reclaiming what a story no longer reaches: the roots, the marking and the sweep.
 //!
-//! A collection marks every object a root reaches and then frees the rest. Whatever holds values outside the heap says which through [`Trace`], and a [`Marker`] follows each marked object to the objects it refers to, with a list of its own in place of recursion, so the depth of what a script builds is never the depth of a call stack. A heap counts what it allocates as a debt, and [`Heap::wants_collection`] says when the debt has reached what the last collection left alive, so the work of collecting stays in proportion to the work of allocating.
+//! A collection marks every object a root reaches and then frees the rest. Whatever holds values outside the heap says which through [`Trace`], and a [`Marker`] follows each marked object to the objects it refers to, with a list of its own in place of recursion, so the depth of what a script builds is never the depth of a call stack. A heap counts what it allocates as a debt, and [`Heap::wants_collection`] says when the debt has reached what the last collection left alive and what a collection has to look through, so the work of collecting stays in proportion to the work of allocating.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -147,12 +147,16 @@ impl<'heap> Marker<'heap> {
         mark(&mut self.marks.texts, self.heap.texts.slot_of(text.0));
     }
 
-    /// Marks a table, and what it holds now.
+    /// Marks a table, with what it holds now and the keys of the fields the host wrote in it.
     pub fn table(&mut self, table: TableId) {
-        if mark(&mut self.marks.tables, self.heap.tables.slot_of(table.0))
-            && let Some(version) = self.heap.version_of(table)
+        let heap = self.heap;
+        if mark(&mut self.marks.tables, heap.tables.slot_of(table.0))
+            && let Some(slot) = heap.tables.get(table.0)
         {
-            self.contents(version);
+            self.contents(slot.version);
+            for key in &slot.host {
+                self.value(*key);
+            }
         }
     }
 
@@ -268,7 +272,7 @@ fn mark(marks: &mut [bool], slot: Option<usize>) -> bool {
 }
 
 impl Heap {
-    /// Whether the heap has allocated enough since its last collection to be worth collecting: as much as that collection left alive, and at least 64 KiB.
+    /// Whether the heap has allocated enough since its last collection to be worth collecting: as much as that collection left alive, as much as its slots hold at 16 bytes each, since a collection looks through every slot the heap ever filled, and at least 64 KiB.
     ///
     /// A VM asks at each point where everything it uses is in a root, which is between two instructions and after a call from outside has returned, and collects when the answer is yes.
     #[must_use]
@@ -281,13 +285,13 @@ impl Heap {
     /// The ids of the freed objects are stale from now on. A table that is freed lets go of its version, and a version that someone retained stays until they release it. A table that [`Heap::take_written`] or [`Heap::take_changed`] is still to list is kept as a root is, until the list is taken.
     ///
     /// ```
-    /// use spark_vm::heap::{Heap, Table, Write};
+    /// use spark_vm::heap::{Heap, Table};
     /// use spark_vm::value::Value;
     ///
     /// let mut heap = Heap::new();
     /// let [first, second] = [(); 2].map(|()| heap.new_table(Table::new()));
-    /// heap.table_mut(first, Write::Story)?.set(Value::Number(1.0), Value::Table(second))?;
-    /// heap.table_mut(second, Write::Story)?.set(Value::Number(1.0), Value::Table(first))?;
+    /// heap.table_mut(first)?.set(Value::Number(1.0), Value::Table(second))?;
+    /// heap.table_mut(second)?.set(Value::Number(1.0), Value::Table(first))?;
     ///
     /// assert_eq!(heap.collect(&Value::Table(first)), 0);
     /// assert_eq!(heap.collect(&()), 2);
@@ -343,7 +347,21 @@ impl Heap {
         self.debt = 0;
         self.threshold = strings
             .saturating_add(self.live_bytes())
+            .max(self.slots().saturating_mul(SLOT_BYTES))
             .max(FIRST_THRESHOLD);
+    }
+
+    /// How many slots the heap's arenas have, taken or not. A collection looks through each of them, whatever it holds.
+    const fn slots(&self) -> usize {
+        self.strings.slots()
+            + self.texts.slots()
+            + self.tables.slots()
+            + self.versions.slots()
+            + self.closures.slots()
+            + self.tuples.slots()
+            + self.iterators.slots()
+            + self.userdata.slots()
+            + self.cells.slots()
     }
 
     /// How many bytes the objects of the heap hold, strings aside.
@@ -374,11 +392,11 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{Marker, Trace};
-    use crate::heap::{Closure, Counts, Heap, Table, TableId, Userdata, Write};
-    use crate::value::{StoryPart, SymbolRef, Value};
+    use crate::heap::{Closure, Counts, Heap, Table, TableId, Userdata};
+    use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
     fn link(heap: &mut Heap, from: TableId, key: f64, to: Value) {
-        let mut table = heap.table_mut(from, Write::Story).unwrap();
+        let mut table = heap.table_mut(from).unwrap();
         table.set(Value::Number(key), to).unwrap();
     }
 
@@ -431,7 +449,7 @@ mod tests {
         let key = heap.new_table(Table::new());
         let root = heap.new_table(Table::new());
         link(&mut heap, root, 1.0, Value::Table(key));
-        let mut table = heap.table_mut(root, Write::Story).unwrap();
+        let mut table = heap.table_mut(root).unwrap();
         table.set(Value::Table(key), Value::Bool(true)).unwrap();
         table.set(Value::Table(key), Value::Nil).unwrap();
         table.set(Value::Number(1.0), Value::Nil).unwrap();
@@ -440,6 +458,44 @@ mod tests {
         assert_eq!(heap.collect(&Value::Table(root)), 1);
 
         assert!(heap.table(key).is_none());
+    }
+
+    #[test]
+    fn a_cleared_string_key_keeps_its_place_whenever_the_heap_collects() {
+        let played = |collects: bool| {
+            let mut heap = Heap::new();
+            let mut list = Table::with_capacity(4, 2).unwrap();
+            list.set(Value::Number(1.0), Value::Bool(true)).unwrap();
+            list.set(Value::Number(4.0), Value::Bool(true)).unwrap();
+            let table = heap.new_table(list);
+            let first = Value::String(heap.intern(b"first"));
+            let mut held = heap.table_mut(table).unwrap();
+            held.set(first, Value::Number(10.0)).unwrap();
+            held.set(first, Value::Nil).unwrap();
+            drop(held);
+            if collects {
+                heap.collect(&Value::Table(table));
+            }
+            let first = Value::String(heap.intern(b"first"));
+            let after = heap.table(table).unwrap().next(first);
+            let second = Value::String(heap.intern(b"second"));
+            let mut held = heap.table_mut(table).unwrap();
+            held.set(first, Value::Number(20.0)).unwrap();
+            held.set(second, Value::Number(30.0)).unwrap();
+            drop(held);
+            let keys = heap.table(table).unwrap().entries();
+            let keys: Vec<SurfaceValue> = keys.map(|(key, _)| heap.copy_out(key)).collect();
+            (after, heap.length(table), keys)
+        };
+
+        let keys = vec![
+            SurfaceValue::Number(1.0),
+            SurfaceValue::Number(4.0),
+            SurfaceValue::String(b"first"[..].into()),
+            SurfaceValue::String(b"second"[..].into()),
+        ];
+        assert_eq!(played(false), (Ok(None), Some(4), keys.clone()));
+        assert_eq!(played(true), (Ok(None), Some(4), keys));
     }
 
     #[test]
@@ -542,6 +598,24 @@ mod tests {
         assert_eq!(made, first);
         heap.collect(&());
         assert_eq!(heap.counts(), Counts::default());
+    }
+
+    #[test]
+    fn a_heap_that_once_held_many_objects_waits_for_as_much_as_a_collection_looks_through() {
+        let mut heap = Heap::new();
+        for _ in 0..20_000 {
+            heap.new_table(Table::new());
+        }
+        heap.collect(&());
+        assert_eq!(heap.counts(), Counts::default());
+
+        let mut made = 0;
+        while !heap.wants_collection() {
+            heap.new_table(Table::new());
+            made += 1;
+        }
+
+        assert!(made > 2_000, "{made}");
     }
 
     #[test]

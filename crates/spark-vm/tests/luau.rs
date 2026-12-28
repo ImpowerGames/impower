@@ -6,7 +6,7 @@
 mod luau {
     use core::cmp::Ordering;
 
-    use spark_vm::heap::{Heap, Table, TableId, Write};
+    use spark_vm::heap::{Heap, Table, TableId};
     use spark_vm::num::number_text;
     use spark_vm::value::Value;
 
@@ -120,7 +120,7 @@ mod luau {
 
         fn set(&mut self, key: Value, value: Value) -> Result<(), String> {
             let table = self.table();
-            let mut written = self.heap.table_mut(table, Write::Story);
+            let mut written = self.heap.table_mut(table);
             let written = written.as_mut().map_err(|error| error.to_string())?;
             written.set(key, value).map_err(|error| error.to_string())
         }
@@ -242,11 +242,11 @@ mod luau {
                 ["keys"] => self.printed.push(self.keys()),
                 ["freeze"] => {
                     let table = self.table();
-                    self.heap.table_mut(table, Write::Story).unwrap().freeze();
+                    self.heap.table_mut(table).unwrap().freeze();
                 }
                 ["clear"] => {
                     let table = self.table();
-                    let done = match self.heap.table_mut(table, Write::Story) {
+                    let done = match self.heap.table_mut(table) {
                         Ok(mut written) => {
                             written.clear();
                             Ok(())

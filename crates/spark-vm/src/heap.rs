@@ -6,19 +6,23 @@
 //!
 //! - Only a heap makes an id, and an id names one object for good. Once that object is freed the id names nothing: every operation declines it, with `None`, `false` or an error, and none answers with an object that came later.
 //! - A string is held once, so two strings are the same bytes exactly when their ids are equal.
-//! - Story text, a closure, a tuple, an iterator and a userdata never change once made. A table and the cell of a captured variable do, and each has one way to be written, [`Heap::table_mut`] and [`Heap::set_cell`], which note every write for whoever needs to hear of it.
+//! - Story text, a closure, a tuple, an iterator and a userdata never change once made. A table and the cell of a captured variable do, and the story has one way to write each, [`Heap::table_mut`] and [`Heap::set_cell`], which note every write for whoever needs to hear of it.
+//! - A table is of one story. When the story's tables are replaced, every table made until then is of an earlier story: [`Heap::in_story`] tells them apart, and code outside the VM is answered for a table of the story alone.
 //!
 //! # What the version pool keeps
 //!
 //! Which table a table is and what it holds are two things. A [`TableId`] is the first, and a table keeps it for as long as it lives. What the table holds is a version in the pool, named by a [`TableVersionId`], and a version counts its holders: the table whose state it is now, and each [`Heap::retain_version`], which is how a snapshot keeps what a table held.
 //!
 //! - A write of the story's never changes a version that anyone retained. [`Heap::table_mut`] first gives the table a copy of its own, so whoever retained the version goes on reading what it held, and the table is still the same table.
+//! - A field of the host's is the same in every version of its table. [`Heap::set_host_field`] writes them all, so giving a table an earlier version back undoes nothing the host wrote.
 //! - A version is freed when its last holder lets go of it, and not before.
 //! - [`Heap::take_dirty`] lists every table and cell that was made or written since it last listed them, so a snapshot that holds those holds everything that differs from the snapshot before it.
 //!
 //! # What the root set keeps
 //!
-//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks: a VM marks its stacks, its globals, the values its library functions hold, each version its snapshots retained, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. A table that is reached is traced through the version it holds now, and a version that a root marks keeps what it holds, and its table, whether or not the table still holds that version. A table that the write summary or the changed set is still to list is kept too, so what either lists does not depend on when the heap collected. A heap collects only when it is told to, between two instructions, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
+//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks: a VM marks its stacks, its globals, the values its library functions hold, each version its snapshots retained, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. A table that is reached is traced through the version it holds now, and a version that a root marks keeps what it holds, and its table, whether or not the table still holds that version. A heap collects only when it is told to, between two instructions, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
+//!
+//! Nothing a script or a caller can tell depends on when a collection ran. A table keeps the string of a cleared key for as long as the key keeps its place, so the same bytes spelled again are the same key. A table that the write summary or the changed set is still to list is kept until the list is taken. And a table keeps the keys of the fields the host wrote in it.
 
 mod arena;
 mod changes;
@@ -45,7 +49,7 @@ pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
 pub use objects::{Closure, NativeIterator, Userdata};
 pub use table::{GrowError, NextError, SetError, Table};
-pub use versions::{TableMut, Write, WriteError};
+pub use versions::{HostFieldError, TableMut, WriteError};
 
 /// What an object costs beside what it holds, counted towards a heap's debt: its slot in the arena.
 const SLOT_BYTES: usize = 16;
@@ -152,13 +156,13 @@ pub struct Counts {
 /// The strings, tables and other objects of one VM.
 ///
 /// ```
-/// use spark_vm::heap::{Heap, Table, Write};
+/// use spark_vm::heap::{Heap, Table};
 /// use spark_vm::value::Value;
 ///
 /// let mut heap = Heap::new();
 /// let name = Value::String(heap.intern(b"name"));
 /// let table = heap.new_table(Table::new());
-/// heap.table_mut(table, Write::Story)?.set(name, Value::Number(1.0))?;
+/// heap.table_mut(table)?.set(name, Value::Number(1.0))?;
 ///
 /// let held = heap.table(table).map(|table| table.get(name));
 /// assert_eq!(held, Some(Value::Number(1.0)));
@@ -181,6 +185,7 @@ pub struct Heap {
     userdata: Arena<Userdata>,
     cells: Arena<Cell>,
     changes: Changes,
+    story: u64,
     debt: usize,
     threshold: usize,
 }
@@ -198,6 +203,7 @@ impl Default for Heap {
             userdata: Arena::default(),
             cells: Arena::default(),
             changes: Changes::default(),
+            story: 0,
             debt: 0,
             threshold: FIRST_THRESHOLD,
         }

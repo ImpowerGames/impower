@@ -84,12 +84,12 @@ impl Strings {
         self.arena.slots()
     }
 
-    /// Frees every string whose slot `kept` does not mark, and says how many bytes the strings left hold.
+    /// Frees every string whose slot `kept` does not mark, and says how many bytes the strings left hold. The index is then sized for the strings that are left, so a heap that held many strings once does not go on paying for them.
     pub(super) fn sweep(&mut self, kept: &[bool]) -> usize {
         let before = self.arena.len();
         self.arena.sweep(kept, |_, _| {});
         if self.arena.len() != before {
-            self.index_again(self.index.room());
+            self.index_again(FIRST_ROOM);
         }
         let held = self.arena.iter().map(|(_, entry)| entry.bytes.len());
         held.fold(0, |bytes: usize, length| {
@@ -112,7 +112,7 @@ impl Strings {
         self.arena.get(key).map(|entry| (key, entry))
     }
 
-    /// Builds the index again over the strings the heap holds, with room for `room` of them.
+    /// Builds the index again over the strings the heap holds, with room for `room` of them, or for all of them where they are more.
     fn index_again(&mut self, room: usize) {
         let mut index = Index::with_room(room.max(self.arena.len()));
         for (key, entry) in self.arena.iter() {
@@ -137,9 +137,10 @@ fn hash_of(bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use alloc::format;
+    use alloc::vec;
     use alloc::vec::Vec;
 
-    use super::{ENTRY_BYTES, Strings, hash_of};
+    use super::{ENTRY_BYTES, FIRST_ROOM, Strings, hash_of};
 
     #[test]
     fn a_string_is_held_once() {
@@ -202,6 +203,24 @@ mod tests {
         assert_eq!(strings.find(b"kept"), Some(kept));
         assert_eq!(held, b"kept".len() + ENTRY_BYTES);
         assert_ne!(strings.intern(b"swept").key, swept);
+    }
+
+    #[test]
+    fn a_sweep_sizes_the_index_for_the_strings_it_left() {
+        let mut strings = Strings::default();
+        let kept = strings.intern(b"kept").key;
+        for number in 0..1000 {
+            strings.intern(format!("string {number}").as_bytes());
+        }
+        assert!(strings.index.room() >= 1000);
+        let mut marks = vec![false; strings.slots()];
+        marks[strings.slot_of(kept).unwrap()] = true;
+
+        strings.sweep(&marks);
+
+        assert_eq!(strings.index.room(), FIRST_ROOM);
+        assert_eq!(strings.find(b"kept"), Some(kept));
+        assert_eq!(strings.find(b"string 7"), None);
     }
 
     #[test]

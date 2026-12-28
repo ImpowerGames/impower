@@ -212,7 +212,7 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::COPY_DEPTH;
-    use crate::heap::{Closure, Heap, Userdata, Write};
+    use crate::heap::{Closure, Heap, Userdata};
     use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> SurfaceValue {
@@ -351,9 +351,7 @@ mod tests {
         let Value::Table(own) = table(&mut heap, &[]) else {
             panic!("a table was made")
         };
-        heap.table_mut(own, Write::Story)
-            .unwrap()
-            .set_metatable(Some(inherited));
+        heap.table_mut(own).unwrap().set_metatable(Some(inherited));
 
         assert_eq!(
             heap.copy_out(Value::Table(own)),
@@ -413,7 +411,7 @@ mod tests {
         let Value::Table(outer) = table(&mut heap, &[(left, shared), (right, shared)]) else {
             panic!("a table was made")
         };
-        let mut held = heap.table_mut(outer, Write::Story).unwrap();
+        let mut held = heap.table_mut(outer).unwrap();
         held.set(me, Value::Table(outer)).unwrap();
         drop(held);
 
@@ -434,7 +432,7 @@ mod tests {
         else {
             panic!("a table was made")
         };
-        let mut held = heap.table_mut(list, Write::Story).unwrap();
+        let mut held = heap.table_mut(list).unwrap();
         held.set(Value::Number(2.0), Value::Table(list)).unwrap();
         drop(held);
 

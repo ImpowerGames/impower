@@ -11,7 +11,7 @@
 //! - The parts are sized as Luau sizes them, when a key arrives that neither has room for: the array part takes the largest size of which more than half would hold a value.
 //! - [`Table::next`] visits the array part in order and then the hash part. A key whose value was cleared keeps its place until the hash part is next sized, so a traversal goes on from the key it has just cleared.
 //!
-//! Where Luau's answer depends on how its hash part happens to be laid out, a table gives an answer that depends on nothing but the operations it was given, so that it is the same on every machine. The hash part is visited in the order its entries came to it. It is sized again when a key arrives and every place has held a key, where Luau may also give the new key the place of a cleared one. And a table whose hash part has any place keeps no border, where Luau keeps one in the rare layout that has used up its search for free places.
+//! Where Luau's answer depends on how its hash part happens to be laid out, or on when its collector ran, a table gives an answer that depends on nothing but the operations it was given, so that it is the same on every machine and in every run. The hash part is visited in the order its entries came to it. It is sized again when a key arrives and every place has held a key, where Luau may also give the new key the place of a cleared one. A table whose hash part has any place keeps no border, where Luau keeps one in the rare layout that has used up its search for free places. And a cleared string key keeps its place until the hash part is next sized, where Luau's loses it as soon as the collector frees a string that nothing else holds.
 
 use alloc::vec::Vec;
 use core::fmt;
@@ -338,10 +338,17 @@ impl Table {
             + self.index.bytes()
     }
 
-    /// What every value the table refers to is: each key that holds a value, each value, and the metatable.
+    /// What every value the table refers to is: each key that holds a value, each value, the metatable, and each string that is the key of a cleared entry.
+    ///
+    /// A cleared entry keeps its place for its key, and a string is its bytes: the same bytes spelled again have to be the same key. So the table keeps the string, and whether a collection ran between the two spellings changes nothing a script can tell. A cleared key of any other kind names an object that nothing can name again once it is freed.
     pub(super) fn references(&self) -> impl Iterator<Item = Value> + '_ {
         let entries = self.entries().flat_map(|(key, value)| [key, value]);
-        entries.chain(self.metatable.map(Value::Table))
+        let cleared = self.nodes.iter().filter(|node| node.value.is_nil());
+        let cleared = cleared.map(|node| node.key);
+        let cleared = cleared.filter(|key| matches!(key, Value::String(_)));
+        entries
+            .chain(cleared)
+            .chain(self.metatable.map(Value::Table))
     }
 
     /// What a search for a border finds, and the border the table keeps after it.
@@ -460,12 +467,8 @@ impl Table {
 
     /// Gives `key`, which the table has no place for, a place that holds nil.
     fn new_key(&mut self, key: Value) -> Result<Place, SetError> {
-        if hash_of(key).is_none() {
-            return Err(if matches!(key, Value::Number(_)) {
-                SetError::NanKey
-            } else {
-                SetError::NilKey
-            });
+        if let Some(error) = key_error(key) {
+            return Err(error);
         }
         let one_past = self.array.len().saturating_add(1);
         if key == Value::Number(one_past as f64) || self.nodes.len() >= self.room {
@@ -627,6 +630,17 @@ fn hash_of(key: Value) -> Option<u64> {
         Value::VarPtr(cell) => (11, cell.0.to_bits()),
     };
     Some(mix(bits ^ kind.wrapping_mul(0x9e37_79b9_7f4a_7c15)))
+}
+
+/// Why `key` can be the key of no table, or `None` when it can be one.
+pub(super) fn key_error(key: Value) -> Option<SetError> {
+    if hash_of(key).is_some() {
+        None
+    } else if matches!(key, Value::Number(_)) {
+        Some(SetError::NanKey)
+    } else {
+        Some(SetError::NilKey)
+    }
 }
 
 /// The key `number` as a whole number an array part can have a slot for, or `None` when it is none.

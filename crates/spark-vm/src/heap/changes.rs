@@ -115,10 +115,10 @@ impl Changes {
 impl Heap {
     /// The tables and cells made or written since this was last called, for the snapshot that is about to be taken.
     ///
-    /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`] with [`Write::Story`](super::Write::Story), and when [`Heap::length`] kept a new border for it. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.
+    /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`], and when [`Heap::length`] kept a new border for it. A field the host wrote through [`Heap::set_host_field`] lists nothing. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.
     ///
     /// ```
-    /// use spark_vm::heap::{Heap, Table, Write};
+    /// use spark_vm::heap::{Heap, Table};
     /// use spark_vm::value::Value;
     ///
     /// let mut heap = Heap::new();
@@ -126,8 +126,8 @@ impl Heap {
     /// assert_eq!(heap.take_dirty().tables, [table]);
     /// assert!(heap.take_dirty().tables.is_empty());
     ///
-    /// heap.table_mut(table, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
-    /// heap.table_mut(table, Write::Story)?.set(Value::Number(2.0), Value::Bool(true))?;
+    /// heap.table_mut(table)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// heap.table_mut(table)?.set(Value::Number(2.0), Value::Bool(true))?;
     /// assert_eq!(heap.take_dirty().tables, [table]);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
@@ -150,17 +150,17 @@ impl Heap {
     /// Begins or stops keeping what the story writes for the write summary. Beginning while it is kept changes nothing, and stopping drops what was kept.
     ///
     /// ```
-    /// use spark_vm::heap::{Heap, Table, Tracking, Write};
+    /// use spark_vm::heap::{Heap, Table, Tracking};
     /// use spark_vm::value::Value;
     ///
     /// let mut heap = Heap::new();
     /// let table = heap.new_table(Table::new());
     /// let captured = heap.new_cell(Value::Nil);
-    /// heap.table_mut(table, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// heap.table_mut(table)?.set(Value::Number(1.0), Value::Bool(true))?;
     /// assert!(heap.take_written().tables.is_empty());
     ///
     /// heap.track_writes(Tracking::On);
-    /// heap.table_mut(table, Write::Story)?.set(Value::Number(2.0), Value::Bool(true))?;
+    /// heap.table_mut(table)?.set(Value::Number(2.0), Value::Bool(true))?;
     /// heap.set_cell(captured, Value::Bool(true));
     /// let written = heap.take_written();
     /// assert_eq!((written.tables, written.captures), (vec![table], 1));
@@ -182,13 +182,13 @@ impl Heap {
     /// The heap keeps every table on the list until the list is taken, so each id it gives names a table, and a captured variable is counted once however often it was written, whether or not anything still reaches it.
     ///
     /// ```
-    /// use spark_vm::heap::{Heap, Table, Tracking, Write};
+    /// use spark_vm::heap::{Heap, Table, Tracking};
     /// use spark_vm::value::Value;
     ///
     /// let mut heap = Heap::new();
     /// heap.track_writes(Tracking::On);
     /// let unreached = heap.new_table(Table::new());
-    /// heap.table_mut(unreached, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// heap.table_mut(unreached)?.set(Value::Number(1.0), Value::Bool(true))?;
     ///
     /// heap.collect(&());
     /// assert_eq!(heap.take_written().tables, [unreached]);
@@ -218,15 +218,15 @@ impl Heap {
     /// Begins or stops keeping the tables that are written, by the story or by the host, for the reactive changed set. Stopping empties the set.
     ///
     /// ```
-    /// use spark_vm::heap::{Heap, Table, Tracking, Write};
+    /// use spark_vm::heap::{Heap, Table, Tracking};
     /// use spark_vm::value::Value;
     ///
     /// let mut heap = Heap::new();
     /// let [story, host] = [(); 2].map(|()| heap.new_table(Table::new()));
     ///
     /// heap.track_changes(Tracking::On);
-    /// heap.table_mut(story, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
-    /// heap.table_mut(host, Write::Host)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// heap.table_mut(story)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// heap.set_host_field(host, Value::Number(1.0), Value::Bool(true))?;
     /// let changed = heap.take_changed();
     /// assert_eq!(changed, [story, host]);
     /// assert!(heap.take_changed().is_empty());
@@ -279,12 +279,17 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{Dirty, Tracking, Written};
-    use crate::heap::{Heap, Table, Write};
+    use crate::heap::{Heap, Table, TableId};
     use crate::value::Value;
 
-    fn write(heap: &mut Heap, table: crate::heap::TableId, write: Write) {
-        let mut table = heap.table_mut(table, write).unwrap();
+    fn write(heap: &mut Heap, table: TableId) {
+        let mut table = heap.table_mut(table).unwrap();
         table.set(Value::Bool(true), Value::Bool(true)).unwrap();
+    }
+
+    fn host_write(heap: &mut Heap, table: TableId) {
+        heap.set_host_field(table, Value::Bool(false), Value::Bool(true))
+            .unwrap();
     }
 
     #[test]
@@ -293,7 +298,7 @@ mod tests {
         let first = heap.new_table(Table::new());
         let cell = heap.new_cell(Value::Nil);
         let second = heap.new_table(Table::new());
-        write(&mut heap, first, Write::Story);
+        write(&mut heap, first);
         heap.set_cell(cell, Value::Bool(true));
 
         let dirty = heap.take_dirty();
@@ -302,7 +307,7 @@ mod tests {
         assert_eq!(dirty.cells, [cell]);
         assert_eq!(heap.take_dirty(), Dirty::default());
 
-        write(&mut heap, second, Write::Story);
+        write(&mut heap, second);
         heap.set_cell(cell, Value::Nil);
         assert_eq!(heap.take_dirty().tables, [second]);
     }
@@ -333,7 +338,7 @@ mod tests {
         heap.track_writes(Tracking::On);
         heap.track_changes(Tracking::On);
 
-        write(&mut heap, table, Write::Host);
+        host_write(&mut heap, table);
 
         assert_eq!(heap.take_dirty(), Dirty::default());
         assert_eq!(heap.take_written(), Written::default());
@@ -345,12 +350,12 @@ mod tests {
         let mut heap = Heap::new();
         let table = heap.new_table(Table::new());
         let cells = [heap.new_cell(Value::Nil), heap.new_cell(Value::Nil)];
-        write(&mut heap, table, Write::Story);
+        write(&mut heap, table);
         assert_eq!(heap.take_written(), Written::default());
 
         heap.track_writes(Tracking::On);
-        write(&mut heap, table, Write::Story);
-        write(&mut heap, table, Write::Story);
+        write(&mut heap, table);
+        write(&mut heap, table);
         for cell in [cells[0], cells[1], cells[0]] {
             heap.set_cell(cell, Value::Bool(true));
         }
@@ -366,13 +371,13 @@ mod tests {
         let mut heap = Heap::new();
         let table = heap.new_table(Table::new());
         heap.track_writes(Tracking::On);
-        write(&mut heap, table, Write::Story);
+        write(&mut heap, table);
 
         heap.track_writes(Tracking::Off);
         heap.track_writes(Tracking::On);
 
         assert_eq!(heap.take_written(), Written::default());
-        write(&mut heap, table, Write::Story);
+        write(&mut heap, table);
         assert_eq!(heap.take_written().tables, [table]);
     }
 
@@ -380,18 +385,18 @@ mod tests {
     fn the_changed_set_holds_each_table_written_while_tracked_and_takes_a_set_back() {
         let mut heap = Heap::new();
         let [first, second] = [(); 2].map(|()| heap.new_table(Table::new()));
-        write(&mut heap, first, Write::Story);
+        write(&mut heap, first);
         assert!(heap.take_changed().is_empty());
 
         heap.track_changes(Tracking::On);
-        write(&mut heap, first, Write::Story);
-        write(&mut heap, first, Write::Host);
-        write(&mut heap, second, Write::Story);
+        write(&mut heap, first);
+        host_write(&mut heap, first);
+        write(&mut heap, second);
         let taken = heap.take_changed();
         assert_eq!(taken, [first, second]);
         assert!(heap.take_changed().is_empty());
 
-        write(&mut heap, second, Write::Story);
+        write(&mut heap, second);
         heap.restore_changed(&taken);
         assert_eq!(heap.take_changed(), [second, first]);
 
@@ -406,7 +411,7 @@ mod tests {
         let mut heap = Heap::new();
         heap.track_writes(Tracking::On);
         let unreached = heap.new_table(Table::new());
-        write(&mut heap, unreached, Write::Story);
+        write(&mut heap, unreached);
 
         assert_eq!(heap.collect(&()), 0);
         assert_eq!(heap.take_written().tables, [unreached]);
@@ -420,14 +425,14 @@ mod tests {
         let mut heap = Heap::new();
         heap.track_changes(Tracking::On);
         let [taken, dropped] = [(); 2].map(|()| heap.new_table(Table::new()));
-        write(&mut heap, taken, Write::Host);
+        host_write(&mut heap, taken);
 
         assert_eq!(heap.collect(&()), 1);
         assert_eq!(heap.take_changed(), [taken]);
         assert_eq!(heap.collect(&()), 1);
 
         let dropped_later = heap.new_table(Table::new());
-        write(&mut heap, dropped_later, Write::Story);
+        write(&mut heap, dropped_later);
         assert_eq!(heap.collect(&()), 0);
         heap.track_changes(Tracking::Off);
         assert_eq!(heap.collect(&()), 1);

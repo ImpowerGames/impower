@@ -301,7 +301,7 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{Literal, LiteralEntry, LiteralTable, READ_DEPTH, WRITE_DEPTH};
-    use crate::heap::{Closure, Heap, NextError, Write};
+    use crate::heap::{Closure, Heap, NextError};
     use crate::value::{StoryPart, SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> Literal {
@@ -421,7 +421,7 @@ mod tests {
         let Value::Table(table) = heap.table_of(vec![]) else {
             panic!("a table was made")
         };
-        heap.table_mut(table, Write::Story)
+        heap.table_mut(table)
             .unwrap()
             .set_metatable(Some(metatable));
         let holder = heap.table_of(vec![(Value::Number(1.0), Value::Table(table))]);
@@ -436,7 +436,7 @@ mod tests {
         let Value::Table(table) = heap.table_of(vec![]) else {
             panic!("a table was made")
         };
-        let mut held = heap.table_mut(table, Write::Story).unwrap();
+        let mut held = heap.table_mut(table).unwrap();
         held.set(Value::Number(1.0), Value::Table(table)).unwrap();
         drop(held);
 
