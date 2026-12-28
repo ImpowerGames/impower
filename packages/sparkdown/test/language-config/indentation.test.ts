@@ -237,6 +237,8 @@ describe("the story increaseIndentPattern", () => {
       "I wonder about the function (and then",
       "Is a function  (x)",
       "Every function f(x) did",
+      "Every type function f(x) did",
+      "This type of function f(x) did",
       "  Function (the new one) and function (the old one) work differently",
       "  Cats or function (any kind) of dogs",
       "  Not function (really) at all",
@@ -262,6 +264,9 @@ describe("the story increaseIndentPattern", () => {
       "function f()",
       "local g = function(x)",
       "local function f(a, b)",
+      "export function f(a, b)",
+      "type function f(a, b)",
+      "export type function f(a, b)",
       "function a.b:c(x)",
       "  call(a, function(x)",
       "  return function(x)",
@@ -297,6 +302,8 @@ describe("the story increaseIndentPattern", () => {
       "  note // [",
       "  if x then f() end",
       "function f() end",
+      "type function f() end",
+      "export type function f() end",
     ]) {
       expect(increase.test(line), line).toBe(false);
     }
