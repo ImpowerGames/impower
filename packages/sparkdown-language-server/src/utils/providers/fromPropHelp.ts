@@ -23,9 +23,9 @@ const VALUE_AFTER_CURSOR = /^[\w-]*/;
 
 const ELEMENT_HEAD = /^\s*([\w.-]+)/;
 
-const BODY_HEAD = /^\s*(layout|screen|component)\s+([\w-]+)/;
+const BODY_HEAD = /^\s*(layout|component)\s+([\w-]+)/;
 
-const BODY_KINDS = { layout: "layouts", screen: "screens", component: "components" } as const;
+const BODY_KINDS = { layout: "layouts", component: "components" } as const;
 
 const elementWords = (element: SyntaxNode, read: (from: number, to: number) => string): string[] => {
   const { name } = sparkleElementParts(element);

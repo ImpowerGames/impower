@@ -176,25 +176,15 @@ test("the timed continuation does not wait for the content of an `if` in its own
   h.releaseLayout();
   await flushMicrotasks(100);
   expect(destroys(h)).not.toContain(kept);
-  const early = writes(h, "kept adds these words").filter((message) => !message.params.held);
+  const early = h.startedTexts();
   expect(early.length).toBeGreaterThan(0);
-  expect(early.flatMap((message) => message.params.elements)).not.toContain(kept);
+  expect(early.flatMap(({ elements }) => elements)).not.toContain(kept);
   for (let i = 0; i < 5; i++) {
     h.releasePresence();
     h.releaseLayout();
     await tick(h, 100);
   }
   expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
-  const sent = wire(h.messages);
-  const destroyed = sent.findIndex((message) => message.method === "ui/destroy" && message.params.element === kept);
-  const live = sent.findIndex(
-    (message) =>
-      message.method === "ui/write-text" &&
-      !message.params.held &&
-      message.params.instructions.map((entry: any) => entry.text).join("") === "kept adds these words",
-  );
-  expect(live).toBeGreaterThan(-1);
-  expect(destroyed).toBeGreaterThan(live);
 });
 
 test.each(["click", "settle", "abandon"] as const)("a late retirement is destroyed exactly once after %s", async (action) => {

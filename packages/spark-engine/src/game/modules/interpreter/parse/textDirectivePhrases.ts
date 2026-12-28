@@ -59,6 +59,9 @@ export function buildTextDirectivePhrases(
     typewriterFor,
   );
   let markedStart = false;
+  if (phrases[0]) {
+    phrases[0].writeOpens = true;
+  }
   for (const phrase of phrases) {
     phrase.writeDirective = true;
     if (!markedStart && (phrase.chunks ?? []).some((c) => c.text != null)) {

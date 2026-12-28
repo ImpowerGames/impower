@@ -626,12 +626,12 @@ describe("an annotation where a type does nothing (I-411)", () => {
     expect(await problems('define style.big {\n  color = "red"\n}\n')).toEqual([]);
   });
 
-  test("the bodies of `layout`, `screen` and `component` keep their own error", async () => {
-    for (const keyword of ["layout", "screen", "component"]) {
+  test("the bodies of `layout` and `component` keep their own error", async () => {
+    for (const keyword of ["layout", "component"]) {
       const [report, ...rest] = reportsOf(await compile(`${keyword} hall {\n  title: string = "a"\n}\n`));
       expect(rest).toEqual([]);
       expect(report).toMatchObject({ code: "validation", severity: DiagnosticSeverity.Error });
-      expect(report!.text).toMatch(/^A line in a layout, component or screen is an element or a control block/);
+      expect(report!.text).toMatch(/^A line in a layout or component is an element or a control block/);
     }
   });
 });

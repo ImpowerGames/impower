@@ -24,8 +24,7 @@ sparkdown [0..30]
  │   │   │   │   ├─ InlineWrite_begin_c2 [14..15]
  │   │   │   │   │   └─ WriteMark [14..15]: "@"
  │   │   │   │   ├─ InlineWrite_begin_c3 [15..16]
- │   │   │   │   │   └─ InlineWrite_begin_c3 [15..16]
- │   │   │   │   │       └─ OptionalWhitespace [15..16]: " "
+ │   │   │   │   │   └─ OptionalWhitespace [15..16]: " "
  │   │   │   │   ├─ InlineWrite_begin_c4 [16..19]
  │   │   │   │   │   └─ WriteTarget [16..19]: "hud"
  │   │   │   │   ├─ InlineWrite_begin_c5 [19..20]

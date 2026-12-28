@@ -24,8 +24,7 @@ sparkdown [0..82]
  │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [14..20]
  │   │   │   │   │   └─ LuauChooseKeyword [14..20]: "choose"
  │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 20
- │   │   │   │       └─ LuauSparkdownChooseBlock_begin_c3 20
- │   │   │   │           └─ OptionalWhitespace 20
+ │   │   │   │       └─ OptionalWhitespace 20
  │   │   │   ├─ LuauSparkdownChooseBlock_content [20..72]
  │   │   │   │   ├─ Newline [20..21]: "\n"
  │   │   │   │   ├─ Choice [21..56]
@@ -45,8 +44,7 @@ sparkdown [0..82]
  │   │   │   │   │   │   │       ├─ Label_c5 [35..36]
  │   │   │   │   │   │   │       │   └─ LabelEndMark [35..36]: ")"
  │   │   │   │   │   │   │       └─ Label_c6 36
- │   │   │   │   │   │   │           └─ Label_c6 36
- │   │   │   │   │   │   │               └─ OptionalWhitespace 36
+ │   │   │   │   │   │   │           └─ OptionalWhitespace 36
  │   │   │   │   │   │   └─ Choice_begin_c4 [36..37]
  │   │   │   │   │   │       └─ Newline [36..37]: "\n"
  │   │   │   │   │   ├─ Choice_content [37..56]
@@ -89,8 +87,7 @@ sparkdown [0..82]
  │   │   │   │   └─ Newline [71..72]: "\n"
  │   │   │   └─ LuauSparkdownChooseBlock_end [72..77]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [72..74]
- │   │   │       │   └─ LuauSparkdownChooseBlock_end_c1 [72..74]
- │   │   │       │       └─ OptionalWhitespace [72..74]: "  "
+ │   │   │       │   └─ OptionalWhitespace [72..74]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [74..77]
  │   │   │       │   └─ LuauEndKeyword [74..77]: "end"
  │   │   │       └─ LuauSparkdownChooseBlock_end_c3 77

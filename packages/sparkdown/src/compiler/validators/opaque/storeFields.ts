@@ -51,6 +51,7 @@ import {
 import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import { oneOf } from "../statement/definitionProperties";
 import { ITEM } from "../tables/definitionProperties";
+import { definedTarget } from "./definitionReadings";
 
 interface StoreLevel {
   fields: ReadonlyMap<string, StoreLevel | undefined>;
@@ -66,6 +67,7 @@ interface Store {
 
 interface FieldWrites {
   names: Set<string>;
+  assigned: Set<string>;
   replaced: Set<string>;
   replacedStores: Set<string>;
   computed: Set<string>;
@@ -89,7 +91,9 @@ export interface StoreFields {
   isStore(name: string): boolean;
   isChecked(name: string): boolean;
   shapeOf(name: string): string | undefined;
+  isAssigned(name: string, keys: readonly string[]): boolean;
   mayHold(owners: readonly FieldOwner[], key: string): boolean;
+  mayGiveName(type: string, key: string): boolean;
   report(undeclared: UndeclaredProperty, code: string, written: string): Pick<SparkDiagnostic, "message" | "data"> | undefined;
 }
 
@@ -181,6 +185,7 @@ function storesIn(prelude: AstStatBlock): ReadonlyMap<string, readonly Store[]> 
 
 const newWrites = (): FieldWrites => ({
   names: new Set(),
+  assigned: new Set(),
   replaced: new Set(),
   replacedStores: new Set(),
   computed: new Set(),
@@ -255,7 +260,10 @@ function readWrites(root: AstNode): FieldWrites {
       return;
     }
     const place = placeOf(target);
-    if (addsField && place && "key" in place) writes.names.add(place.key);
+    if (addsField && place && "key" in place) {
+      writes.names.add(place.key);
+      writes.assigned.add(place.key);
+    }
     if (!isKnownValue) mark(target, writes.replaced, writes.replacedStores);
   };
   const visitor: AstVisitor = {
@@ -269,7 +277,10 @@ function readWrites(root: AstNode): FieldWrites {
       else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => write(target, node.values[at], true));
       else if (node instanceof AstStatCompoundAssign) write(node.variable, undefined, false);
       else if (node instanceof AstStatFunction) {
-        if (node.name instanceof AstExprIndexName) writes.names.add(node.name.index);
+        if (node.name instanceof AstExprIndexName) {
+          writes.names.add(node.name.index);
+          writes.assigned.add(node.name.index);
+        }
         settle(node.name);
       } else if (node instanceof AstExprTable) {
         for (const { key, value } of node.items) {
@@ -295,7 +306,7 @@ function readWrites(root: AstNode): FieldWrites {
 }
 
 function joinWrites(into: FieldWrites, from: FieldWrites): void {
-  for (const part of ["names", "replaced", "replacedStores", "computed", "computedStores", "handed", "handedStores", "walked", "walkedStores"] as const) for (const name of from[part]) into[part].add(name);
+  for (const part of ["names", "assigned", "replaced", "replacedStores", "computed", "computedStores", "handed", "handedStores", "walked", "walkedStores"] as const) for (const name of from[part]) into[part].add(name);
   into.placesTables ||= from.placesTables;
   into.hasComputedElsewhere ||= from.hasComputedElsewhere;
 }
@@ -310,11 +321,27 @@ function writesIn(root: AstNode): FieldWrites {
 
 const documentWrites = new WeakMap<Tree, FieldWrites>();
 
-function writesInDocument({ uri, tree, text, cache }: FieldDocument): FieldWrites {
+function factsIn({ uri, tree, text, cache }: FieldDocument) {
+  const read = readDocumentUnits(tree, text, isLuauFile(uri), cache);
+  return { read, facts: getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, read, cache, unreadDefineLines) };
+}
+
+const definitionsWritten = new WeakMap<Tree, ReadonlySet<string>>();
+
+function definitionsIn(document: FieldDocument): ReadonlySet<string> {
+  const { tree, text } = document;
+  let found = definitionsWritten.get(tree);
+  if (found) return found;
+  const targets = factsIn(document).facts.defines.flatMap((define) => definedTarget(define, (from, to) => text.slice(from, to)) ?? []);
+  definitionsWritten.set(tree, (found = new Set(targets.map(({ type, name }) => `${type}.${name}`))));
+  return found;
+}
+
+function writesInDocument(document: FieldDocument): FieldWrites {
+  const { tree } = document;
   let found = documentWrites.get(tree);
   if (found) return found;
-  const read = readDocumentUnits(tree, text, isLuauFile(uri), cache);
-  const facts = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, read, cache, unreadDefineLines);
+  const { read, facts } = factsIn(document);
   found = newWrites();
   const withArms = [...read.flows, ...read.emptyFlows].flatMap((flow) => flow.withArms ?? []);
   for (const { root } of [...facts.roots, ...withArms]) for (const node of root instanceof AstStatBlock ? root.body : [root]) joinWrites(found, writesIn(node));
@@ -371,9 +398,18 @@ export function readStoreFields(documents: readonly FieldDocument[], isOtherName
       const level = only(name)?.level;
       return level && `${["S", ...levelLines(level)].join("\n")}\n`;
     },
+    isAssigned: (name, keys) => {
+      const { assigned, computed, computedStores } = writes();
+      return computedStores.has(name) || keys.some((key) => assigned.has(key) || computed.has(key));
+    },
     mayHold: (owners, key) => {
       const stores = owners.filter(({ name }) => declared.has(name));
       return stores.length > 0 && stores.every(({ name, path }) => mayTake(name, path, key));
+    },
+    mayGiveName: (type, key) => {
+      const { names, computedStores, handedStores, hasComputedElsewhere } = writes();
+      const isWritten = names.has(key) || computedStores.has(type) || (hasComputedElsewhere && handedStores.has(type));
+      return isWritten || documents.some((document) => definitionsIn(document).has(`${type}.${key}`));
     },
     report: ({ type: name, path, key }, code, text) => {
       if (!isAuthoredLuauName(key) || mayTake(name, path, key)) return undefined;

@@ -470,6 +470,39 @@ describe("starting the story's first scene with its starting values", () => {
     }
   });
 
+  test("lists a store that starts with a define another define holds, and its fields, and takes both", () => {
+    const lines = [
+      "define weapon {",
+      "  store power = 1",
+      "}",
+      "define weapon.axe { power = 4 }",
+      "define weapon.bow { power = 2 }",
+      "define soldier.kim { equipped = weapon.axe }",
+      "define soldier { }",
+      "function pick() return soldier.kim.equipped end",
+      "store chosen = pick()",
+      "scene start",
+      "  Power {chosen.power} {chosen == weapon.bow} {weapon.axe.power} {weapon.bow.power}.",
+      "end",
+    ];
+    const chosen = (gameOf(lines) as any).startingValueListing("start").items.find((item: any) => item.name === "chosen");
+    expect(chosen).toMatchObject({
+      key: "store:chosen",
+      first: '{ ["$type"] = "weapon", ["$name"] = "axe" }',
+      fields: [{ key: "store:chosen.power", name: ".power", first: "4" }],
+    });
+    const played = (values: Record<string, string>) => {
+      const game = gameOf(lines);
+      game.setStartingValues({ start: values });
+      game.jumpToFlow("start");
+      return runLine(game.vm).trim();
+    };
+    const bow = '{ ["$type"] = "weapon", ["$name"] = "bow" }';
+    expect(played({ "store:chosen": bow })).toBe("Power 2 true 4 2.");
+    expect(played({ "store:chosen.power": "9" })).toBe("Power 9 false 9 2.");
+    expect(played({ "store:chosen": bow, "store:chosen.power": "9" })).toBe("Power 9 true 4 9.");
+  });
+
   test("begins no turn for a route into a first scene without arguments", () => {
     const game = gameOf(["scene start", "  Turn {count.turns()}.", "end"]);
     game.jumpToFlow("start");

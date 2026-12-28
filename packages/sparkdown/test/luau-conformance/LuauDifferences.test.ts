@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { runConformanceSource } from "./conformanceTestHarness";
+import { runConformanceSource, runRecordedSource } from "./conformanceTestHarness";
+import { inFunction, luauOfScript, messageOf, playedScript } from "./luauSnippets";
 import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
 
 let vm: LuauVm;
@@ -21,13 +22,20 @@ const checks = (differences: Difference[]) => {
   });
 };
 
-const messageOf = (call: string): string => `local ok, e = pcall(${call})
-print((string.gsub(tostring(e), "^[^:]+:%d+: ", "")))`;
+const scriptChecks = (differences: Difference[]) => {
+  test.for(differences)("%s", ([, script, luauPrints], context) => {
+    const luau = vm(luauOfScript(script));
+    expect(luau).toMatchObject({ status: "ok", error: null });
+    expect(luau.prints).toEqual([luauPrints]);
+    const layer = luauOfScript(script).startsWith(script) ? "luau" : "story";
+    const result = runRecordedSource(playedScript(script), context, layer);
+    expect(result.errorMessages).toEqual([]);
+    expect(result.printed).toHaveLength(1);
+  });
+};
 
 const placedMessageOf = (body: string): string => `local ok, e = pcall(function() ${body} end)
 print((string.gsub(tostring(e), "^[^:]+:%d+: ", "CHUNK:LINE: ")))`;
-
-const inFunction = (body: string): string => `function() ${body} end`;
 
 const trapped = (call: string): string => `local ok = pcall(${call})
 print(ok)`;
@@ -50,6 +58,12 @@ print(got)`,
       "attempt to modify a readonly table",
     ],
   ]);
+
+  test("the count namespace read as a value is a table", (context) => {
+    const result = runConformanceSource(`print(type(count))`, context, "story");
+    expect(result.errorMessages).toEqual([]);
+    expect(result.returnedOK).toBe(true);
+  });
 });
 
 describe("a colon call", () => {
@@ -203,6 +217,46 @@ describe("a builtin function passed where a table is expected", () => {
   ]);
 });
 
+const raising = (rows: [call: string, message: string][]): Difference[] =>
+  rows.map(([call, message]) => [`${call} raises Luau's error`, messageOf(inFunction(`return ${call}`)), message]);
+
+describe("a library function given a wrong or missing argument", () => {
+  checks(
+    raising([
+      [`utf8.char("x")`, "invalid argument #1 to 'char' (number expected, got string)"],
+      [`utf8.offset("x", "y")`, "invalid argument #2 to 'offset' (number expected, got string)"],
+      [`string.pack("i")`, "invalid argument #2 to 'pack' (number expected, got nil)"],
+      [`string.pack("i", "x")`, "invalid argument #2 to 'pack' (number expected, got string)"],
+      [`math.random("x")`, "invalid argument #1 to 'random' (number expected, got string)"],
+      ["xpcall()", "missing argument #2 to 'xpcall' (function expected)"],
+      ["setfenv()", "missing argument #2 to 'setfenv' (table expected)"],
+      ["bit32.lrotate()", "missing argument #2 to 'lrotate' (number expected)"],
+      ["bit32.rrotate()", "missing argument #2 to 'rrotate' (number expected)"],
+      ["table.move()", "missing argument #1 to 'move' (table expected)"],
+      ["debug.info()", "invalid argument #1 to 'info' (function or level expected)"],
+      ["table.insert({})", "wrong number of arguments to 'insert'"],
+    ]),
+  );
+});
+
+describe("a string method given a wrong or missing argument", () => {
+  checks(
+    raising([
+      [`("x"):rep()`, "missing argument #2 to 'rep' (number expected)"],
+      [`("x"):sub()`, "missing argument #2 to 'sub' (number expected)"],
+      [`("x"):sub("x")`, "invalid argument #2 to 'sub' (number expected, got string)"],
+      [`("x"):sub(1, "x")`, "invalid argument #3 to 'sub' (number expected, got string)"],
+      [`("x"):find()`, "missing argument #2 to 'find' (string expected)"],
+      [`("x"):find(nil)`, "invalid argument #2 to 'find' (string expected, got nil)"],
+      [`("x"):match()`, "missing argument #2 to 'match' (string expected)"],
+      [`("x"):match(nil)`, "invalid argument #2 to 'match' (string expected, got nil)"],
+      [`("x"):gsub()`, "missing argument #2 to 'gsub' (string expected)"],
+      [`("x"):gsub("a")`, "missing argument #3 to 'gsub' (string/function/table expected)"],
+      [`("x"):gsub(nil, "a")`, "invalid argument #2 to 'gsub' (string expected, got nil)"],
+    ]),
+  );
+});
+
 describe("the levels of error and debug.info", () => {
   const lineOf = (name: string): string => `(tonumber(string.match(${name}, ":(%d+):")) or 0)`;
   checks([
@@ -287,6 +341,43 @@ print((string.gsub(tostring(got), "^[^:]+:%d+: ", "")))`,
       messageOf(inFunction("return missing()")),
       "attempt to call a nil value",
     ],
+  ]);
+});
+
+describe("a call of a store that holds no function", () => {
+  scriptChecks(
+    [
+      ["table", "{ a = 1 }"],
+      ["number", "3"],
+      ["string", `"Ann"`],
+    ].map(([type, value]) => [
+      `a bare call of a store that holds a ${type} raises Luau's error`,
+      `store held = ${value}
+function run()
+  ${messageOf(inFunction("return held()"))}
+end`,
+      `attempt to call a ${type} value`,
+    ]),
+  );
+});
+
+describe("a named function compared with another value", () => {
+  const compared = (left: string, operator: string, right: string): string => `function named() return 1 end
+function run()
+  local closure = function() return 1 end
+  local plain = {}
+  local ok, got = pcall(function() return ${left} ${operator} ${right} end)
+  print(tostring(got))
+end`;
+  scriptChecks([
+    ["a named function does not equal a closure", compared("named", "==", "closure"), "false"],
+    ["a closure does not equal a named function", compared("closure", "==", "named"), "false"],
+    ["a named function differs from a closure", compared("named", "~=", "closure"), "true"],
+    ["a named function does not equal a builtin", compared("named", "==", "math.abs"), "false"],
+    ["a builtin does not equal a named function", compared("math.abs", "==", "named"), "false"],
+    ["a named function differs from a builtin", compared("named", "~=", "math.abs"), "true"],
+    ["a named function does not equal a plain table", compared("named", "==", "plain"), "false"],
+    ["a named function differs from a plain table", compared("named", "~=", "plain"), "true"],
   ]);
 });
 

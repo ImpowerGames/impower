@@ -3,8 +3,8 @@ import { createHarness, type UIHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
 
-function exprId(program: any, screen: string, childIndex: number): string {
-  const node = program.sparkle.layouts[screen].children[childIndex];
+function exprId(program: any, layout: string, childIndex: number): string {
+  const node = program.sparkle.layouts[layout].children[childIndex];
   return node.content.find((p: any) => p.kind === "binding").binding.exprId;
 }
 

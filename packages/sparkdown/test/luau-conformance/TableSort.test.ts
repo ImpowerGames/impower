@@ -1,6 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { runConformanceSource } from "./conformanceTestHarness";
+import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
+
+let vm: LuauVm;
+
+beforeAll(async () => {
+  vm = await loadOfficialLuauVm();
+});
 
 function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
@@ -171,19 +179,10 @@ end
   });
 
   test("default comparator errors on mismatched types", (context) => {
-    const { errors } = compileAndCapture(`external host_record(v)
-
-scene start
-  & run()
-  done
-end
-
-function run()
-local t = { 1, "two", 3 }
-table.sort(t)
-end
-`, context);
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]!).toContain("compare");
+    const snippet = `local t = { 1, "two", 3 }\ntable.sort(t)`;
+    expect(vm(snippet)).toMatchObject({ status: "runtime-error", error: "attempt to compare string < number" });
+    const result = runConformanceSource(snippet, context);
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages).toHaveLength(1);
   });
 });

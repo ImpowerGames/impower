@@ -396,7 +396,7 @@ const FORMS: Record<string, Form> = {
       "define animation.fade {\n  keyframes {\n    (from) { opacity = 0 }\n  }\n}\n" +
       "define theme.t {\n  colors { primary = \"red\" }\n}\n" +
       "define morph.m {\n  method = \"bend\"\n  keyframes {\n    { offset = 0, eyes { state = \"eyes.open\" } }\n    { offset = 0.4, eyes { state = \"eyes.closed\" } }\n  }\n}\n" +
-      "screen hud {\n}\n" +
+      "layout hud {\n}\n" +
       "external message(x)\nscene start\n  Hi.\nend\n",
     scopes: [
       ["Person", DEFINE_NAME],

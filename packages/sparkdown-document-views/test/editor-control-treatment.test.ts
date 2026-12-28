@@ -66,7 +66,7 @@ describe("the context menu and suggestion rows the shared rule reaches", () => {
       state: EditorState.create({
         doc: "sc",
         selection: { anchor: 2 },
-        extensions: [autocompletion({ override: [() => ({ from: 0, options: [{ label: "scene" }, { label: "screen" }] })] })],
+        extensions: [autocompletion({ override: [() => ({ from: 0, options: [{ label: "scene" }, { label: "script" }] })] })],
       }),
       parent: document.body.appendChild(document.createElement("div")),
     });

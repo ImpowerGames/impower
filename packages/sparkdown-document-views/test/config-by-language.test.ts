@@ -180,7 +180,6 @@ const VSCODE_HEADER_ENTER: [header: string, close: string, indent: string, inden
   ["layout sheet {", "}", "", true],
   ["define style.list {", "}", "", true],
   ["component card(title) {", "}", "", true],
-  ["screen hud {", "}", "", true],
   ["define animation.fade {", "}", "", true],
   ["define theme.label {", "}", "", true],
   ["define morph.blink {", "}", "", true],

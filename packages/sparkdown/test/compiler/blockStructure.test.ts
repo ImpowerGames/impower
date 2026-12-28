@@ -41,7 +41,6 @@ const UNREADABLE = "cannot be read past";
 
 const FORMS = [
   { kind: "layout", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
-  { kind: "screen", keyword: "screen", name: "menu", header: "screen menu", body: "" },
   { kind: "component", keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
 ] as const;
 
@@ -154,8 +153,6 @@ describe("valid blocks report nothing new", () => {
       "define style.s { -- note\n  color = \"red\"\n}\nscene start\n  Hi.\nend\n",
     "a style with a nested block":
       "define style.s {\n  (&.a) {\n    color = \"red\"\n  }\n}\nscene start\n  Hi.\nend\n",
-    "a layout in a screen":
-      "screen hud {\n}\nlayout main as base in hud {\n  box {\n  }\n}\nlayout base {\n}\nscene start\n  Hi.\nend\n",
   };
   for (const form of FORMS) {
     cases[`a one-line ${form.kind}`] = `${form.header} {}\nscene start\n  Hi.\nend\n`;

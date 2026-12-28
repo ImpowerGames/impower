@@ -31,6 +31,16 @@ export function assertCoalescedProgress(journal,nativeProgress) {
   return {sequence,publications,elapsedMs,allowance};
 }
 
+export const waitSeconds='600';
+export const serviceHangGuardSeconds=1800;
+const runHangGuardMs=2100000;
+const reservationAcquired=/^\{"status":"acquired"\}$/m;
+
+export function budgetSeconds({floor,measuredMs,factor,ceiling=Infinity}) {
+  assert.ok(Number.isFinite(measuredMs)&&measuredMs>0,'A budget needs a measured duration');
+  return Math.min(ceiling,Math.max(floor,Math.ceil(measuredMs*factor/1000)));
+}
+
 export const scratch=()=>fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'vitest-integration-control-')));
 export const terminalSummary=result=>result.stdout.split(/\r?\n/).flatMap(line=>{
   try{const value=JSON.parse(line);return value.evidence&&typeof value.exit==='number'?[value]:[]}catch{return []}
@@ -226,8 +236,9 @@ export function createApiIntegrationContext(dependencies) {
     execFileSync('git',['-C',directory,'add','package.json','vitest.config.ts','.gitignore',...Object.keys(files)],{windowsHide:true});
     return directory;
   }
-  function guardedTest(name,options,fn) {
-    return test(name,options,async context=>{
+  function guardedTest(name,fn) {
+    assert.equal(typeof fn,'function','A guarded case takes no clock limit: ending it early leaves its child running and blocks every later case');
+    return test(name,async context=>{
       if(ownershipGuard.skipIfPriorFailure(context))return;
       try {await fn(context);}
       finally {
@@ -265,7 +276,7 @@ export function createApiIntegrationContext(dependencies) {
       authored=createReceiptDescriptor({directory:receiptDirectory,operation:evidence,runnerRoot,
         head:execFileSync('git',['rev-parse','HEAD'],{cwd:runnerRoot,windowsHide:true,encoding:'utf8'}).trim(),
         packageRoot:directory,files:argv.slice(2,boundary),waitMs:waitIndex<0?0:Number(argv[waitIndex+1])*1000,
-        fileTimeoutMs:budgetIndex<0?1800000:Number(argv[budgetIndex+1])*1000,outerTimeoutMs:120000});
+        fileTimeoutMs:budgetIndex<0?1800000:Number(argv[budgetIndex+1])*1000,outerTimeoutMs:runHangGuardMs});
       argv=[...argv,'--internal-receipt',authored.file];
     }
     const began=Date.now();
@@ -273,13 +284,17 @@ export function createApiIntegrationContext(dependencies) {
     let child;
     try {child=spawn(process.execPath,[runner,...argv],{windowsHide:true,stdio:['ignore','pipe','pipe']});}
     catch(error) {ownershipGuard.clear();throw error;}
-    let stdout='',stderr='',launchError=null,outerCutoff=false,coordinator=null,identityError=null;
+    let stdout='',stderr='',launchError=null,outerCutoff=false,coordinator=null,identityError=null,admittedAt=null;
     const completion=new Promise(resolve=>{
       child.once('error',error=>{launchError=error.message;});
       child.once('close',(exit,signal)=>resolve({exit,signal}));
     });
     child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
-    child.stdout.on('data',chunk=>{stdout+=chunk;});child.stderr.on('data',chunk=>{stderr+=chunk;});
+    child.stdout.on('data',chunk=>{
+      stdout+=chunk;
+      if(admittedAt===null&&reservationAcquired.test(stdout))admittedAt=Date.now();
+    });
+    child.stderr.on('data',chunk=>{stderr+=chunk;});
     try {coordinator=processIdentity(child.pid);} catch(error) {identityError=error.message;}
     const observations=[];
     const observer=observe&&authored?setInterval(()=>{
@@ -292,8 +307,9 @@ export function createApiIntegrationContext(dependencies) {
         if(journal.progress)observations.push({observedAt:Date.now(),id:current.id,progress:journal.progress});
       } catch {}
     },200):undefined;
-    const timer=setTimeout(()=>{outerCutoff=true;ownershipGuard.markUnconfirmed('Outer coordinator cutoff: owned tree unconfirmed');child.kill();},120000);
+    const timer=setTimeout(()=>{outerCutoff=true;ownershipGuard.markUnconfirmed('Outer coordinator cutoff: owned tree unconfirmed');child.kill();},runHangGuardMs);
     const close=await completion;clearTimeout(timer);clearInterval(observer);
+    const sinceAdmissionMs=admittedAt===null?null:Date.now()-admittedAt;
     let disposition;
     if(authored)disposition=await awaitReceiptDisposition(authored,{coordinator});
     else {
@@ -307,7 +323,7 @@ export function createApiIntegrationContext(dependencies) {
     if(disposition.confirmed)ownershipGuard.clear();
     else ownershipGuard.markUnconfirmed(disposition.error);
     retainNativeEvidence(directory,evidence,disposition);
-    const result={argv,close,launchError,outerCutoff,coordinator,identityError,disposition,observations,elapsedMs:Date.now()-began};
+    const result={argv,close,launchError,outerCutoff,coordinator,identityError,disposition,observations,sinceAdmissionMs,elapsedMs:Date.now()-began};
     fs.writeFileSync(path.join(directory,'.git',evidence+'.stdout.log'),stdout);
     fs.writeFileSync(path.join(directory,'.git',evidence+'.stderr.log'),stderr);
     fs.writeFileSync(path.join(directory,'.git',evidence+'.json'),JSON.stringify(result));
@@ -320,6 +336,18 @@ export function createApiIntegrationContext(dependencies) {
     assert.equal(close.signal,null);
     return {...result,stdout,stderr,authored};
   }
+  let pace;
+  const machinePace=()=>pace??=(async()=>{
+    const directory=realPackage('machine-pace',{coverage:true},{'src/pace.test.ts':'pace'});
+    const result=await publicRunner(directory,['run',directory,'src/pace.test.ts','--wait',waitSeconds]);
+    assert.equal(result.close.exit,0,result.stderr);
+    const unitMs=Math.max(...result.disposition.record.attempts.map(({supervision})=>Date.parse(supervision.finishedAt)-Date.parse(supervision.startedAt)));
+    const measured={unitMs,runMs:result.sinceAdmissionMs};
+    console.log('Machine pace '+JSON.stringify(measured));
+    return measured;
+  })();
+  const unitBudgetSeconds=async floor=>budgetSeconds({floor,measuredMs:(await machinePace()).unitMs,factor:5});
+  const runBudgetSeconds=async floor=>budgetSeconds({floor,measuredMs:(await machinePace()).runMs,factor:3,ceiling:serviceHangGuardSeconds});
   return {
     dependencies,
     runner,
@@ -328,6 +356,8 @@ export function createApiIntegrationContext(dependencies) {
     realPackage,
     copyOwnedRunner,
     publicRunner,
+    unitBudgetSeconds,
+    runBudgetSeconds,
     getOperationSequence:()=>operationSequence,
   };
 }

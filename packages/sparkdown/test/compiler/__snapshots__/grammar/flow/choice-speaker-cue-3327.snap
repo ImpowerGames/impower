@@ -24,8 +24,7 @@ sparkdown [0..1033]
  │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [14..20]
  │   │   │   │   │   └─ LuauChooseKeyword [14..20]: "choose"
  │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 20
- │   │   │   │       └─ LuauSparkdownChooseBlock_begin_c3 20
- │   │   │   │           └─ OptionalWhitespace 20
+ │   │   │   │       └─ OptionalWhitespace 20
  │   │   │   ├─ LuauSparkdownChooseBlock_content [20..1023]
  │   │   │   │   ├─ Newline [20..21]: "\n"
  │   │   │   │   ├─ Choice [21..54]
@@ -428,8 +427,7 @@ sparkdown [0..1033]
  │   │   │   │   │   │   │       ├─ Label_c5 [273..274]
  │   │   │   │   │   │   │       │   └─ LabelEndMark [273..274]: ")"
  │   │   │   │   │   │   │       └─ Label_c6 [274..275]
- │   │   │   │   │   │   │           └─ Label_c6 [274..275]
- │   │   │   │   │   │   │               └─ OptionalWhitespace [274..275]: " "
+ │   │   │   │   │   │   │           └─ OptionalWhitespace [274..275]: " "
  │   │   │   │   │   │   └─ Choice_begin_c4 275
  │   │   │   │   │   ├─ Choice_content [275..290]
  │   │   │   │   │   │   ├─ ChoiceCue [275..282]
@@ -715,8 +713,7 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   ├─ DivertTarget [463..468]
  │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [463..464]
  │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [463..464]
- │   │   │   │   │   │       │   │   │       └─ DivertTarget_begin_c1 [463..464]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [463..464]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [463..464]: " "
  │   │   │   │   │   │       │   │   ├─ DivertTarget_content [464..468]
  │   │   │   │   │   │       │   │   │   └─ DivertPath [464..468]
  │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 464
@@ -854,8 +851,7 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   ├─ DivertTarget [577..582]
  │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [577..578]
  │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [577..578]
- │   │   │   │   │   │       │   │   │       └─ DivertTarget_begin_c1 [577..578]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [577..578]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [577..578]: " "
  │   │   │   │   │   │       │   │   ├─ DivertTarget_content [578..582]
  │   │   │   │   │   │       │   │   │   └─ DivertPath [578..582]
  │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 578
@@ -964,8 +960,7 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │           │       ├─ AudioCommand_end_c2 [635..637]
  │   │   │   │   │   │       │           │       │   └─ AudioEndMark [635..637]: "))"
  │   │   │   │   │   │       │           │       └─ AudioCommand_end_c3 [637..638]
- │   │   │   │   │   │       │           │           └─ AudioCommand_end_c3 [637..638]
- │   │   │   │   │   │       │           │               └─ OptionalWhitespace [637..638]: " "
+ │   │   │   │   │   │       │           │           └─ OptionalWhitespace [637..638]: " "
  │   │   │   │   │   │       │           ├─ Word [638..643]: "BUNNY"
  │   │   │   │   │   │       │           ├─ Punctuation [643..644]: ":"
  │   │   │   │   │   │       │           ├─ Space [644..645]: " "
@@ -1112,8 +1107,7 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │       │   ├─ DivertTarget [740..745]
  │   │   │   │   │   │       │       │   │   ├─ DivertTarget_begin [740..741]
  │   │   │   │   │   │       │       │   │   │   └─ DivertTarget_begin_c1 [740..741]
- │   │   │   │   │   │       │       │   │   │       └─ DivertTarget_begin_c1 [740..741]
- │   │   │   │   │   │       │       │   │   │           └─ OptionalWhitespace [740..741]: " "
+ │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [740..741]: " "
  │   │   │   │   │   │       │       │   │   ├─ DivertTarget_content [741..745]
  │   │   │   │   │   │       │       │   │   │   └─ DivertPath [741..745]
  │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_begin 741
@@ -1581,8 +1575,7 @@ sparkdown [0..1033]
  │   │   │   │   └─ Newline [1022..1023]: "\n"
  │   │   │   └─ LuauSparkdownChooseBlock_end [1023..1028]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [1023..1025]
- │   │   │       │   └─ LuauSparkdownChooseBlock_end_c1 [1023..1025]
- │   │   │       │       └─ OptionalWhitespace [1023..1025]: "  "
+ │   │   │       │   └─ OptionalWhitespace [1023..1025]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [1025..1028]
  │   │   │       │   └─ LuauEndKeyword [1025..1028]: "end"
  │   │   │       └─ LuauSparkdownChooseBlock_end_c3 1028

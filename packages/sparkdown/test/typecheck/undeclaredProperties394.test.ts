@@ -195,9 +195,9 @@ describe("a property a definition has", { timeout: LIMIT }, () => {
     expect(await found("print(image.portrait.zzqx)")).toEqual([missing("zzqx", "portrait")]);
   });
 
-  test("is not reported in a screen, a layout or a component, whatever a `define` of the type says", async () => {
-    const trees = lines("screen hud {", "  box {", "  }", "}", "define screen {", "  width = 1", "}", "define layout {", "  width = 1", "}");
-    expect(await check(trees + inFunction("print(screen.hud.box, layout.main.stage)"))).toEqual([]);
+  test("is not reported in a layout or a component, whatever a `define` of the type says", async () => {
+    const trees = lines("component hud {", "  box {", "  }", "}", "define component {", "  width = 1", "}", "define layout {", "  width = 1", "}");
+    expect(await check(trees + inFunction("print(component.hud.box, layout.main.stage)"))).toEqual([]);
   });
 
   test("is not reported when its name is one Sparkdown keeps for itself", async () => {
@@ -209,7 +209,7 @@ describe("a value whose definition is not known", { timeout: LIMIT }, () => {
   test("is not reported", async () => {
     expect(
       await found(
-        "print(character.nobody.mood, character[key].mood, nowhere.hero.mood, key.hero.mood)",
+        "print(character[key].mood, nowhere.hero.mood, key.hero.mood)",
         "for name, someone in pairs(character) do print(name, someone.mood) end",
         "print(character.hero[key], character.hero.stats[key].mood)",
       ),

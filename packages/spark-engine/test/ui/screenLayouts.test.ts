@@ -108,7 +108,7 @@ describe("ScreenLayouts", () => {
 
   test("opens the starting layouts through the navigator, and keeps the display mode", async () => {
     const { screen, store, taken, mount } = screenLayoutsOf();
-    const opened = screen.openInitial(["note", "phone", "textbox"], true, "page" as never);
+    const opened = screen.openInitial(["note", "textbox"], true, "page" as never);
     expect(opened).toBeInstanceOf(Promise);
     expect(taken()).toEqual([
       [
@@ -122,7 +122,7 @@ describe("ScreenLayouts", () => {
     ]);
     expect(store.state).toEqual({ layout: [], displayMode: "page" });
     mount("loading");
-    expect(screen.openInitial(["phone", "loading"], true, "textbox")).toBeUndefined();
+    expect(screen.openInitial(["loading"], true, "textbox")).toBeUndefined();
     expect(taken()).toEqual([]);
   });
 

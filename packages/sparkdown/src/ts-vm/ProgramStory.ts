@@ -4,6 +4,7 @@ import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { ErrorType } from "../compiler/types/Error";
 import type { RaisedError } from "./RaisedError";
 import type { BuiltinValues } from "./BuiltinValues";
+import { NamedDefinitions } from "./NamedDefinitions";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
 import { InkObject } from "./Object";
@@ -198,6 +199,7 @@ const TEXT_BUILTINS = new Set([
   "__def",
   "__defs",
   "__amend",
+  "__definition",
 ]);
 
 const entryBindings = (
@@ -430,6 +432,8 @@ export class ProgramStory {
     this.amendments.push({ address, fields: copyFields(table, () => true) });
   }
   protected _amendmentsRun = new Map<string, ObjectValue>();
+
+  readonly namedDefinitions = new NamedDefinitions();
 
   runAmendment(table: ObjectValue): ObjectValue | undefined {
     if (this._declarationRunning === null) return undefined;
@@ -3381,6 +3385,7 @@ export class ProgramStory {
     this._declarationsClean = false;
     this.amendments = [];
     this._amendmentsRun.clear();
+    this.namedDefinitions.begin();
     const pause = this.pauseBeforeEvaluatingConditions;
     this.pauseBeforeEvaluatingConditions = false;
     const onExecute = this.onExecute;
@@ -3450,8 +3455,10 @@ export class ProgramStory {
         resumeAt(guard.end);
         this.stepLimit = this.stepCount + DECLARATION_STEPS;
       }
+      this.namedDefinitions.settle();
       this.declarationsRun += 1;
     }
+    this.namedDefinitions.end();
     this.stepLimit = stepLimit;
     this._declarationRunning = null;
     this.pauseBeforeEvaluatingConditions = pause;

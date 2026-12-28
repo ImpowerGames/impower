@@ -11,39 +11,32 @@ import {
 } from "../../src/game/modules/ui/navigation/openLayouts";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
 
-const layout = (name: string, entries?: string[], screen?: string) => [
+const layout = (name: string, entries?: string[]) => [
   name,
   {
     kind: "layout",
     name,
-    ...(screen ? { screen } : {}),
     children: entries ? [{ kind: "element", tag: "body", classes: [], props: [], children: [{ kind: "slot", entries }] }] : [],
   },
 ];
 
-const sparkleOf = (layouts: ReturnType<typeof layout>[], screens: string[] = []) =>
-  ({
-    layouts: Object.fromEntries(layouts),
-    screens: Object.fromEntries(screens.map((name) => [name, { kind: "screen", name, children: [] }])),
-  }) as never;
+const sparkleOf = (layouts: ReturnType<typeof layout>[]) => ({ layouts: Object.fromEntries(layouts) }) as never;
 
-const PHONE = sparkleOf(
-  [
-    layout("main"),
-    layout("phone", ["chat", "map", "missing", "main"]),
-    layout("chat", ["room", "people"]),
-    layout("room"),
-    layout("people"),
-    layout("map"),
-    layout("tablet", ["map", "chat"]),
-    layout("hud"),
-    layout("pause", undefined, "menu"),
-    layout("settings", ["sound", "keys"], "menu"),
-    layout("sound"),
-    layout("keys"),
-  ],
-  ["menu"],
-);
+const PHONE = sparkleOf([
+  layout("main"),
+  layout("phone", ["chat", "map", "missing", "main"]),
+  layout("chat", ["room", "people"]),
+  layout("room"),
+  layout("people"),
+  layout("map"),
+  layout("tablet", ["map", "chat"]),
+  layout("hud"),
+  layout("menu", ["pause", "settings"]),
+  layout("pause"),
+  layout("settings", ["sound", "keys"]),
+  layout("sound"),
+  layout("keys"),
+]);
 
 const tree = layoutTreeOf(() => PHONE);
 
@@ -59,11 +52,11 @@ const after = (...events: LayoutInstruction[]): string[][] =>
   (openLayoutsAfter(undefined, events, tree) ?? []).map(({ path }) => path);
 
 describe("what a program's layouts list (I-3864)", () => {
-  test("a layout answers the entries of its slot, and a screen the layouts joined to it in the order they are written", () => {
+  test("a layout answers the entries of its slot, and the layouts that list it in the order they are written", () => {
     const catalog = new LayoutCatalog({ sparkle: () => PHONE, context: () => undefined } as never);
-    expect(catalog.entriesOf("phone")).toEqual(["chat", "map"]);
-    expect(catalog.entriesOf("menu")).toEqual(["pause", "settings"]);
-    expect(catalog.entriesOf("hud")).toEqual([]);
+    expect(tree.listOf("phone")).toEqual(["chat", "map"]);
+    expect(tree.listOf("menu")).toEqual(["pause", "settings"]);
+    expect(tree.listOf("hud")).toEqual([]);
     expect(catalog.parentsOf("chat")).toEqual(["phone", "tablet"]);
     expect(catalog.parentsOf("pause")).toEqual(["menu"]);
     expect(catalog.parentsOf("phone")).toEqual([]);
@@ -77,14 +70,15 @@ describe("what a program's layouts list (I-3864)", () => {
     expect(tree.pathsTo("sound")).toEqual([["menu", "settings", "sound"]]);
     expect(tree.pathsTo("hud")).toEqual([["hud"]]);
     expect(tree.pathsTo("missing")).toEqual([]);
-    expect(tree.pathsTo("menu")).toEqual([]);
+    expect(tree.pathsTo("menu")).toEqual([["menu"]]);
   });
 
-  test("a default path follows the first entry of each slot, and a screen has none", () => {
+  test("a default path follows the first entry of each slot", () => {
     expect(tree.defaultPath("phone")).toEqual(["phone", "chat", "room"]);
     expect(tree.defaultPath("tablet")).toEqual(["tablet", "map"]);
     expect(tree.defaultPath("settings")).toEqual(["settings", "sound"]);
-    expect(tree.defaultPath("menu")).toEqual(["menu"]);
+    expect(tree.defaultPath("menu")).toEqual(["menu", "pause"]);
+    expect(tree.defaultPath("hud")).toEqual(["hud"]);
   });
 
   test("layouts that list each other end their paths instead of repeating", () => {
@@ -96,55 +90,15 @@ describe("what a program's layouts list (I-3864)", () => {
     expect(closed.defaultPath("a")).toEqual(["a", "b"]);
   });
 
-  test("a layout with the name of a screen has its own entries, and the screen has the layouts joined to it", () => {
-    const both = layoutTreeOf(() =>
-      sparkleOf(
-        [
-          layout("menu", ["card", "map"]),
-          layout("card"),
-          layout("map"),
-          layout("pause", ["tip"], "menu"),
-          layout("tip"),
-          layout("help", undefined, "menu"),
-        ],
-        ["menu"],
-      ),
-    );
-    expect(both.entriesOf("menu")).toEqual(["card", "map", "pause", "help"]);
-    expect([["menu", "pause"], ["menu", "card"]].map((path) => both.inFrame(path))).toEqual([true, false]);
-    expect(both.pathsTo("tip")).toEqual([["menu", "pause", "tip"]]);
-    expect(both.keysOf(["menu", "pause", "tip"])).toEqual(["menu/pause", "menu/pause/tip"]);
-    expect(both.keysOf(["menu", "card"])).toEqual(["menu", "menu/card"]);
-    const list: OpenLayout[] = [{ path: ["menu", "pause", "tip"] }, { path: ["menu", "card"] }];
-    expect(standingLayouts(list, both)).toBe(list);
-    expect(openLayoutsAfter(list, [open("menu", "map")], both)).toEqual([{ path: ["menu", "pause", "tip"] }, { path: ["menu", "map"] }]);
-    expect(openLayoutsAfter(list, [open("menu", "help")], both)).toEqual([{ path: ["menu", "card"] }, { path: ["menu", "help"] }]);
-    expect(openLayoutsAfter(list, [close("menu")], both)).toEqual([{ path: ["menu", "pause", "tip"] }]);
-    expect([...keysClosedBy(list, [close("menu")], both)]).toEqual(["menu", "menu/card"]);
-  });
-
-  test("a layout listed inside a layout with the name of a screen is found under that layout", () => {
-    const nested = layoutTreeOf(() =>
-      sparkleOf([layout("phone", ["menu"]), layout("menu", ["card"]), layout("card"), layout("pause", undefined, "menu")], ["menu"]),
-    );
-    expect(nested.pathsTo("card")).toEqual([["phone", "menu", "card"]]);
-    expect(nested.pathsTo("pause")).toEqual([["menu", "pause"]]);
-    const list: OpenLayout[] = [{ path: ["menu", "pause"] }];
-    expect(openLayoutsAfter(list, [open("menu", "card")], nested)).toEqual([
-      { path: ["menu", "pause"] },
-      { path: ["phone", "menu", "card"] },
-    ]);
-  });
-
   test("everything that can show inside a layout is found once", () => {
     expect(tree.within("phone")).toEqual(["phone", "chat", "map", "room", "people"]);
-    expect(tree.within("menu")).toEqual(["menu"]);
+    expect(tree.within("hud")).toEqual(["hud"]);
   });
 
   test("a layout is loaded with every layout that shows beside it when it opens", () => {
     expect(tree.shownWith("phone")).toEqual(["phone", "chat", "room"]);
     expect(tree.shownWith("chat")).toEqual(["chat", "phone", "room", "tablet"]);
-    expect(tree.shownWith("pause")).toEqual(["pause"]);
+    expect(tree.shownWith("pause")).toEqual(["pause", "menu"]);
     expect(tree.shownWith("main")).toEqual(["main"]);
   });
 });
@@ -163,7 +117,7 @@ describe("the open list of layouts whose slots list others (I-3864)", () => {
     ["one layout shows in two open layouts", [open("phone", "map"), open("tablet")], [["phone", "map"], ["tablet", "map"]]],
     ["a close takes out everything under the layout", [open("phone"), open("hud"), close("phone")], [["hud"]]],
     ["a layout that is listed is not closed by its own name", [open("phone"), close("chat")], [["phone", "chat", "room"]]],
-    ["a screen keeps a slot of one of its layouts", [open("pause"), open("menu", "settings", "keys")], [["menu", "settings", "keys"]]],
+    ["a path of three names turns the slot inside the one it turns", [open("pause"), open("menu", "settings", "keys")], [["menu", "settings", "keys"]]],
   ])("%s", (_, events, paths) => {
     expect(after(...events)).toEqual(paths);
   });
@@ -175,10 +129,11 @@ describe("the open list of layouts whose slots list others (I-3864)", () => {
       "phone/map",
       "tablet",
       "tablet/map",
+      "menu",
       "menu/settings",
       "menu/settings/keys",
     ]);
-    expect(openNames(list, tree)).toEqual(["phone", "map", "tablet", "settings", "keys"]);
+    expect(openNames(list)).toEqual(["phone", "map", "tablet", "menu", "settings", "keys"]);
   });
 
   test("a turned slot closes the showings that leave it, and nothing else", () => {

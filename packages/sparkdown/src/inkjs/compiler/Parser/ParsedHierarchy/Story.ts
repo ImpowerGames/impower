@@ -11,6 +11,7 @@ import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
 import {
+  refusedLibraryFunctionName,
   reportDuplicateIdentifier,
   type NamedDeclaration,
 } from "./DuplicateIdentifier";
@@ -377,13 +378,21 @@ export class Story extends FlowBase {
     return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
   }
 
-  public ReadsFieldAlong([kind, name, ...fields]: readonly string[]): boolean {
-    const facts: DefinitionFacts = {
+  public HoldsDefinition(kind: string, name: string): boolean {
+    return this.DeclaresDefinition(kind, name) || isBuiltinDefinition(this.definitionFacts, kind, name);
+  }
+
+  private get definitionFacts(): DefinitionFacts {
+    return {
       writes: (key) => this.WritesField(key),
       declarationOf: (of, named) => this.DefinitionNamed(of, named),
       builtins: this.builtinDefinitions,
     };
-    if (this.DeclaresDefinition(kind!, name!) || isBuiltinDefinition(facts, kind!, name!)) {
+  }
+
+  public ReadsFieldAlong([kind, name, ...fields]: readonly string[]): boolean {
+    const facts = this.definitionFacts;
+    if (this.HoldsDefinition(kind!, name!)) {
       return definitionHoldsField(facts, kind!, name!, fields);
     }
     if (this.variableDeclarations.get(kind!)?.isDefineDeclaration || this.builtinGlobalNames.has(kind!)) {
@@ -1117,9 +1126,7 @@ export class Story extends FlowBase {
     obj: ParsedObject,
     identifier: Identifier,
     symbolType: SymbolType,
-    typeNameOverride: string = "",
   ): void => {
-    const typeNameToPrint: string = typeNameOverride || obj.typeName;
     const declaration: NamedDeclaration =
       symbolType === SymbolType.Arg
         ? {
@@ -1151,36 +1158,20 @@ export class Story extends FlowBase {
       for (const part of identifier.name.split(".")) {
         if (luauName && Story.IsReservedKeyword(part)) {
           obj.Error(
-            `\`${part}\` cannot be used for the name of a ${typeNameToPrint.toLowerCase()} because it's a reserved keyword`,
+            `\`${part}\` cannot be used for the name of a ${declaration.authoredKind} because it's a reserved keyword`,
             identifier?.debugMetadata,
           );
-          return;
-        } else if (FunctionCall.IsBuiltIn(part)) {
-          // Lua-fidelity stdlib shadowing: locals (SymbolType.Temp)
-          // may bind a built-in name; references inside the local's
-          // scope read the binding. Globals (Var) still error to
-          // preserve top-level safety — `var print = 1` would silently
-          // break every `print(...)` call in the story. Function
-          // parameters (Arg) also permit shadowing since they're
-          // scoped to the function body. A scene or branch may also take a
-          // builtin's name: it is only diverted to, never called, so
-          // `scene next` leaves every `next(...)` call reading the builtin.
-          if (
-            symbolType === SymbolType.Temp ||
-            symbolType === SymbolType.Arg ||
-            symbolType === SymbolType.Struct ||
-            (obj instanceof FlowBase && !obj.isFunction)
-          ) {
-            continue;
-          }
-          obj.Error(
-            `\`${part}\` cannot be used for the name of a ${typeNameToPrint.toLowerCase()} because it's a built in function`,
-            identifier?.debugMetadata,
-          );
-
           return;
         }
       }
+    }
+    const libraryFunction = refusedLibraryFunctionName(declaration);
+    if (libraryFunction !== undefined) {
+      obj.Error(
+        `\`${libraryFunction}\` cannot be used for the name of a ${declaration.authoredKind} because it's a built in function`,
+        identifier.debugMetadata,
+      );
+      return;
     }
 
     // Top level knots

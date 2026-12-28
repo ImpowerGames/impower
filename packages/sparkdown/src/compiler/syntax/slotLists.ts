@@ -17,7 +17,6 @@ export interface LayoutLists {
   listing: LayoutNamesOf;
   reachedFrom: LayoutNamesOf;
   pathsBelow: LayoutPathsOf;
-  screenOf: (layout: string) => string | undefined;
 }
 
 const childBodies = (node: BodyNode): readonly (readonly BodyNode[] | undefined)[] => {
@@ -96,18 +95,16 @@ export const layoutPathsBelow = (
     ...lists.pathsBelow(entry).map((path) => [layout, ...path]),
   ]);
 
-type PathLists = Pick<LayoutLists, "listing" | "reachedFrom" | "pathsBelow" | "screenOf">;
+type PathLists = Pick<LayoutLists, "listing" | "reachedFrom" | "pathsBelow">;
 
-const pathStarts = (name: string, { listing, reachedFrom, screenOf }: PathLists): string[][] => {
+const pathStarts = (name: string, { listing, reachedFrom }: PathLists): string[] => {
   const above = new Set([name]);
   for (const at of above) listing(at).forEach((outer) => above.add(outer));
-  return [...above]
-    .filter((layout) => !MANAGED_LAYOUTS.has(layout))
-    .flatMap((layout) => {
-      const screen = screenOf(layout);
-      const inner = listing(layout).some((outer) => outer !== layout && !reachedFrom(layout).includes(outer));
-      return screen ? [[screen, layout]] : inner ? [] : [[layout]];
-    });
+  return [...above].filter(
+    (layout) =>
+      !MANAGED_LAYOUTS.has(layout) &&
+      !listing(layout).some((outer) => outer !== layout && !reachedFrom(layout).includes(outer)),
+  );
 };
 
 export const layoutPathsTo = (name: string, lists: PathLists): string[][] => {
@@ -118,10 +115,11 @@ export const layoutPathsTo = (name: string, lists: PathLists): string[][] => {
     while (back < a.length && back < b.length && placeAt(a, back) === placeAt(b, back)) back += 1;
     return placeAt(a, back) - placeAt(b, back);
   };
-  const paths = pathStarts(name, lists)
-    .flatMap((start) => [start, ...lists.pathsBelow(start.at(-1)!).map((path) => [...start.slice(0, -1), ...path])])
-    .filter((path) => path.length > 1 && path.at(-1) === name);
-  return [...new Map(paths.map((path) => [openDirective(path), path])).values()].sort(inOrder);
+  return pathStarts(name, lists)
+    .flatMap((start) => lists.pathsBelow(start))
+    .filter((path) => path.at(-1) === name)
+    .map((path) => [...path])
+    .sort(inOrder);
 };
 
 const memoized = <T>(compute: (layout: string) => T): ((layout: string) => T) => {
@@ -151,7 +149,6 @@ export const layoutListsOf = (program: SparkProgram | undefined): LayoutLists =>
     listing: (layout) => listings.get(layout) ?? NONE,
     reachedFrom,
     pathsBelow,
-    screenOf: (layout) => ownEntry(layouts, layout)?.screen,
   };
   programLists.set(layouts, lists);
   return lists;

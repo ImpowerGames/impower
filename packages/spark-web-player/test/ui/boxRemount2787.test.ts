@@ -165,7 +165,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
     expect(visible(h)).toBe(letters(h).length);
   });
 
-  test("a box whose layout a screen branch rehosts keeps its line", async () => {
+  test("a box whose layout an outer layout's branch rehosts keeps its line", async () => {
     const h = createDOMHarness(
       inShell(source(`dialogue {
     text
@@ -331,7 +331,7 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
     expect(boxes(h)).toEqual({ back: ["slight problem"], gone: [""] });
   });
 
-  test("a layout its screen rehosts", async () => {
+  test("a layout its outer layout rehosts", async () => {
     const h = createDOMHarness(
       inShell(source(PAIR)),
       0,
@@ -392,7 +392,7 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
   end`),
     ],
     [
-      "a screen slot",
+      "an outer layout's slot",
       inShell(source(`dialogue {
     text
   }`)),
@@ -580,7 +580,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     }
   end`);
     }
-    if (mode === "screen") {
+    if (mode === "outer slot") {
       return inShell(source(`dialogue${limit} {
     text
   }`));
@@ -612,7 +612,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
       .join("");
 
   test.each(
-    ["slot", "box", "screen", "loop"].flatMap((mode) =>
+    ["slot", "box", "outer slot", "loop"].flatMap((mode) =>
       ["", " #speaker=raffles", " #variant=aside"].map((limit) => [mode, limit]),
     ),
   )("after an earlier complete write, when the %s is replaced (limit:%s)", async (mode, limit) => {
@@ -636,7 +636,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     expect(shown(h)).toBe(mode === "loop" ? before + before : before);
   });
 
-  test("after the line waited for its box to arrive", async () => {
+  test("while the line's box still arrives", async () => {
     const h = createDOMHarness(
       source(`dialogue {
     ${BRANCH}
@@ -652,8 +652,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     timed(h);
     (h.game.context.system as any).composeBeats = true;
     await next(h);
-    await at(400);
-    await at(500);
+    await at(100);
     const before = shown(h);
     expect(before.length).toBeGreaterThan(0);
     expect(before.length).toBeLessThan("slight problem".length);

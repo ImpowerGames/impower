@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { writeBeatText } from "@impower/spark-engine/src/game/core/classes/Coordinator";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SCREEN = `define character.HERO {
+const LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
@@ -21,7 +21,7 @@ layout main {
 `;
 
 function story(body: string) {
-  return `${SCREEN}\n-> start\n\nscene start\n${body}\nend\n`;
+  return `${LAYOUT}\n-> start\n\nscene start\n${body}\nend\n`;
 }
 
 function lines(overlay: HTMLElement): string[][] {

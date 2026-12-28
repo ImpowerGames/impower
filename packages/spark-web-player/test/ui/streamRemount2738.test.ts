@@ -110,7 +110,7 @@ describe("a stream is named like any element (#2738)", () => {
 });
 
 describe("stream entries across remounts (#2738)", () => {
-  test("a stream rebuilt by its screen's slot writes each entry once", async () => {
+  test("a stream rebuilt by its outer layout's slot writes each entry once", async () => {
     const messages: any[] = [];
     const h = createDOMHarness(source("text", undefined, true), 0, {
       reactive: true,
@@ -135,7 +135,7 @@ describe("stream entries across remounts (#2738)", () => {
     ]);
   });
 
-  test("a layout moved by its screen's slot keeps its entries and the latest", async () => {
+  test("a layout moved by its outer layout's slot keeps its entries and the latest", async () => {
     const h = createDOMHarness(source("text", undefined, true), 0, {
       reactive: true,
       autoOpenAll: false,
@@ -320,7 +320,7 @@ describe("stream entries across remounts (#2738)", () => {
   });
 
   test.each([false, true])(
-    "a save taken while a line types loads with that entry complete, and a remount keeps it complete (in a screen frame: %s)",
+    "a save taken while a line types loads with that entry complete, and a remount keeps it complete (in an outer layout: %s)",
     async (frame) => {
       const story = source(BRANCH, undefined, frame);
       const h = createDOMHarness(story, 0, { reactive: true, autoOpenAll: false });
@@ -356,7 +356,7 @@ describe("stream entries across remounts (#2738)", () => {
     },
   );
 
-  test("a completed, restored entry stays complete when a screen branch remounts the whole stream", async () => {
+  test("a completed, restored entry stays complete when an outer layout's branch remounts the whole stream", async () => {
     const h = createDOMHarness(source("text", undefined, true), 0, {
       reactive: true,
       autoOpenAll: false,

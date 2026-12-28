@@ -6,8 +6,7 @@ sparkdown [0..62]
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
  │   │   ├─ LuauDefine_begin_c3 [6..7]
- │   │   │   └─ LuauDefine_begin_c3 [6..7]
- │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
  │   │   ├─ LuauDefine_begin_c7 [7..18]
  │   │   │   └─ LuauDefineNameAndInheritance [7..18]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..17]
@@ -51,8 +50,7 @@ sparkdown [0..62]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [30..32]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [30..31]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [31..32]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [31..32]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [31..32]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [31..32]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 32
  │   │       │   │   │       │       │   └─ LuauDoubleQuotedString [32..37]
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [32..33]
@@ -89,8 +87,7 @@ sparkdown [0..62]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [52..54]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [52..53]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [53..54]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [53..54]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [53..54]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [53..54]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 54
  │   │       │   │   │       │       │   └─ LuauDoubleQuotedString [54..59]
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [54..55]

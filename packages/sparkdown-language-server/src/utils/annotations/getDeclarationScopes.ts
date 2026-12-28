@@ -1,7 +1,7 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { innermostNodeAt, getLocalScope, getLoopVariableScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
+import { flowBlocksAt, flowPathOf, innermostNodeAt, getLocalScope, getLoopVariableScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
@@ -42,10 +42,7 @@ export const getDeclarationScopes = (
     scopes[scopePath][type]!.push(name);
   };
   for (const [uri, { annotations, tree, read }] of scripts) {
-    let scopePathParts: {
-      kind: "scene" | "branch";
-      name: string;
-    }[] = [];
+    const flowPathAt = (offset: number) => tree ? flowPathOf(flowBlocksAt(tree, offset), read) : [];
     const inCursorScript = uri === cursor.uri;
     const cursorSection = inCursorScript && tree
       ? getParentSectionPath(getStack<SparkdownNodeName>(tree, cursor.offset, -1), read)
@@ -86,20 +83,8 @@ export const getDeclarationScopes = (
           cur.next();
           continue;
         }
-        if (type === "scene") {
-          scopePathParts = [];
-          scopePathParts.push({ kind: "scene", name: text });
-        }
-        if (type === "end") {
-          scopePathParts.pop();
-        }
         if (type === "branch") {
-          const prevKind = scopePathParts.at(-1)?.kind || "";
-          if (prevKind !== "scene") {
-            scopePathParts.pop();
-          }
-          file(scopePathParts.map((p) => p.name).join("."), type, text);
-          scopePathParts.push({ kind: "branch", name: text });
+          file(flowPathAt(cur.from).slice(0, -1).join("."), type, text);
         }
         if (
           type === "function" ||
@@ -113,7 +98,7 @@ export const getDeclarationScopes = (
           file("", type, name);
         }
         if (type === "label" || type === "param") {
-          const sectionParts = scopePathParts.map((p) => p.name);
+          const sectionParts = flowPathAt(cur.from);
           const scopePath = sectionParts.join(".");
           if (type === "param" && inCursorScript && sectionParts.length > 0 &&
               cur.to < cursor.offset &&

@@ -1,10 +1,30 @@
 import { DUPLICATE_NAME_CODE } from "../../../../compiler/types/diagnosticTypes";
+import { isLibraryFunctionName } from "../../../../program/stdlib/libraryFunctionNames";
 import type { ParsedObject } from "./Object";
 
 export type NamedDeclaration = Pick<
   ParsedObject,
   "authoredKind" | "identifier" | "debugMetadata"
-> & { readonly isPreludeDeclaration?: boolean };
+> &
+  Partial<Pick<ParsedObject, "hidesLibraryFunction" | "hidesBuiltinGlobal">> & {
+    readonly isPreludeDeclaration?: boolean;
+  };
+
+export const refusedLibraryFunctionName = ({
+  identifier,
+  hidesLibraryFunction,
+}: NamedDeclaration): string | undefined =>
+  hidesLibraryFunction
+    ? identifier?.name.split(".").find(isLibraryFunctionName)
+    : undefined;
+
+const isRefusedForLibraryName = (
+  declaration: NamedDeclaration,
+  builtinGlobalNames: ReadonlySet<string>,
+): boolean =>
+  refusedLibraryFunctionName(declaration) !== undefined ||
+  (!!declaration.hidesBuiltinGlobal &&
+    builtinGlobalNames.has(declaration.identifier?.name ?? ""));
 
 const positionOf = (declaration: NamedDeclaration) =>
   declaration.identifier?.debugMetadata ?? declaration.debugMetadata;
@@ -58,6 +78,13 @@ export function reportDuplicateIdentifier<
   raiser: ParsedObject;
 }): A | B {
   const [earlier, later] = inWrittenOrder(first, second);
+  const { builtinGlobalNames } = raiser.story;
+  if (
+    isRefusedForLibraryName(earlier, builtinGlobalNames) ||
+    isRefusedForLibraryName(later, builtinGlobalNames)
+  ) {
+    return earlier;
+  }
   raiser.Error(
     earlier.isPreludeDeclaration
       ? `Duplicate identifier \`${name}\`. A builtin ${earlier.authoredKind} named \`${name}\` already exists`

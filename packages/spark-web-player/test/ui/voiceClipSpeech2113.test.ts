@@ -231,7 +231,10 @@ describe("a line's voice clip drives the speaker's speech (#2113)", () => {
     page.pause();
     page.frame(2);
     page.unpause();
-    page.frame(0.05);
+    page.frame(0.3);
+    expect(page.speaking()).toBe(false);
+    page.frame(0.15);
+    expect(page.sources.at(-1)!.startedAt).toBeCloseTo(2.5, 9);
     expect(page.speaking()).toBe(true);
   });
 
@@ -244,9 +247,10 @@ describe("a line's voice clip drives the speaker's speech (#2113)", () => {
     page.pause();
     page.frame(1);
     page.unpause();
-    page.frame(1);
+    page.frame(2);
     expect(page.speaking()).toBe(false);
     page.frame(1);
+    expect(page.sources.at(-1)!.startedAt).toBeCloseTo(4, 9);
     expect(page.speaking()).toBe(true);
   });
 

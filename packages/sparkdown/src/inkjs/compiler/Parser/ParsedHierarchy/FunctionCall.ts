@@ -1,5 +1,9 @@
 import { NATIVE_FUNCTION_ARITIES, isNativeFunction } from "../../../../program/stdlib/nativeFunctions";
 import {
+  INK_LIST_BUILTINS,
+  isLibraryFunctionName,
+} from "../../../../program/stdlib/libraryFunctionNames";
+import {
   VARIADIC_ARITY,
   builtinMethodNative,
   isStateAwareStdLib,
@@ -31,32 +35,8 @@ import { COUNT_WITHOUT_TARGET } from "../../../../compiler/story/unsupportedCons
 import { displayLeavesLineOpen } from "../../../../program/displayCallFlags";
 import { resolveChild } from "./Object";
 
-/** ink's LIST builtins other than `LIST_RANGE`, which stay builtin names a
- *  global cannot take. Sparkdown has no list type (#1752), so a call of any of
- *  them, or of `LIST_RANGE`, is the unsupported `list` construct. */
-const INK_LIST_BUILTINS: ReadonlySet<string> = new Set([
-  "LIST_ALL",
-  "LIST_COUNT",
-  "LIST_INVERT",
-  "LIST_MAX",
-  "LIST_MIN",
-  "LIST_RANDOM",
-  "LIST_VALUE",
-]);
-
 export class FunctionCall extends Expression {
-  public static readonly IsBuiltIn = (name: string): boolean => {
-    if (isNativeFunction(name)) {
-      return true;
-    }
-
-    return (
-      name === "TURNS_SINCE" ||
-      name === "READ_COUNT" ||
-      INK_LIST_BUILTINS.has(name) ||
-      isStateAwareStdLib(name)
-    );
-  };
+  public static readonly IsBuiltIn = isLibraryFunctionName;
 
   private _proxyDivert: Divert;
   get proxyDivert(): Divert {
@@ -468,7 +448,9 @@ export class FunctionCall extends Expression {
     // is no longer in the content array.
     if (!this.content.includes(this._proxyDivert) && this.args !== null) {
       for (const arg of this.args) {
-        resolveChild(arg, context);
+        if (!this.content.includes(arg)) {
+          resolveChild(arg, context);
+        }
       }
     }
 
@@ -495,10 +477,14 @@ export class FunctionCall extends Expression {
     }
   }
 
+  public reportsTarget(target: DivertTarget): boolean {
+    return target === this._divertTargetToCount && !this._readsScriptValue;
+  }
+
   protected CheckCountTarget(): void {
     if (this._divertTargetToCount) {
       const divert = this._divertTargetToCount.divert;
-      if (!divert.isGenerated) {
+      if (!divert.isGenerated && !divert.isEnd && !divert.isDone) {
         throw new Error();
       }
       const attemptingTurnCountOfVariableTarget =

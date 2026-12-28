@@ -1,4 +1,4 @@
-import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
+import { closeMatchDataOf, closeMatches } from "../../diagnostics/messageFormatting";
 import { isAuthoredLuauName } from "../../lint/luauNames";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
@@ -11,6 +11,7 @@ import type { ProjectReadView } from "../contracts";
 import { finishedProgramView, type LiveInputs } from "../programView";
 import type { StoreValue } from "./definitionAnnotationTypes";
 import { oneOf, ownerText } from "../statement/definitionProperties";
+import { mayBeUnlisted } from "../statement/definitionValues";
 import {
   definitionTypeShape,
   type ExpectedType,
@@ -23,6 +24,7 @@ import {
   propertyOwner,
   suggestedProperty,
   takesNewKeys,
+  type WrittenSignatures,
   type WrittenTypes,
 } from "../tables/definitionProperties";
 import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
@@ -41,7 +43,7 @@ export function programDefinitions(
   program: SparkProgram,
   inputs: LiveInputs,
   assignedGlobals: readonly string[],
-  written: WrittenTypes,
+  written: WrittenTypes & WrittenSignatures,
   storeValue: (name: string) => StoreValue | undefined,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
@@ -81,6 +83,30 @@ function suggestedKeys(
   return isInside && !inBrackets && inner.every(isLuauName) ? [inner.join(".")] : [];
 }
 
+function reported(problem: string, key: string, keys: readonly string[], written: string): Pick<SparkDiagnostic, "message" | "data"> {
+  if (keys.length === 0) return { message: problem };
+  const [match, ...others] = written !== key ? keys.map(quoteLuauString) : keys;
+  return {
+    message: `${problem}. Did you mean ${oneOf(keys)}?`,
+    data: { ...closeMatchDataOf(key, match!, others), expect: written },
+  };
+}
+
+export function undeclaredName(
+  { view }: ProgramDefinitions,
+  mayGiveName: (type: string, key: string) => boolean,
+  { type, key }: UndeclaredProperty,
+  code: string,
+  written: string,
+): Pick<SparkDiagnostic, "message" | "data"> | undefined {
+  if (key.startsWith("$") || !isAuthoredLuauName(key) || view.has(type, key) || mayBeUnlisted(view, type, key)) return undefined;
+  const known = knownDefinitionProperties(view, type, KIND_DEFAULTS, [], true);
+  if (knownProperty(known, type, key) || mayGiveName(type, key)) return undefined;
+  const near = closeMatches(key, [...view.names(type), ...known.properties.map((property) => property.key)]);
+  const problem = code === WRITE ? `Cannot add property \`${key}\` to ${type}` : `Key \`${key}\` not found in table \`${type}\``;
+  return reported(problem, key, written !== key ? near : near.filter(isLuauName), written);
+}
+
 export function undeclaredProperty(
   { view }: ProgramDefinitions,
   undeclared: UndeclaredProperty,
@@ -96,12 +122,5 @@ export function undeclaredProperty(
     code === WRITE
       ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`
       : `Key \`${key}\` not found in table \`${name === KIND_DEFAULTS ? type : name}\``;
-  const inBrackets = written !== key;
-  const keys = suggestedKeys(view, undeclared, inBrackets, known.written?.keys);
-  if (keys.length === 0) return { message: problem };
-  const [match, ...others] = inBrackets ? keys.map(quoteLuauString) : keys;
-  return {
-    message: `${problem}. Did you mean ${oneOf(keys)}?`,
-    data: { ...closeMatchDataOf(key, match!, others), expect: written },
-  };
+  return reported(problem, key, suggestedKeys(view, undeclared, written !== key, known.written?.keys), written);
 }

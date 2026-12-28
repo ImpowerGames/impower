@@ -74,7 +74,6 @@ const HEADER_PARTS: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauDefineKindName",
   "LuauDefineName",
   "LuauLayoutKeyword",
-  "LuauScreenKeyword",
   "LuauComponentKeyword",
 ]);
 
