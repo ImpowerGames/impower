@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -19,10 +20,8 @@ function builtinConflictsOf(text: string, builtins?: Record<string, Record<strin
   const { program } = compiler.compile({ textDocument: { uri: URI } });
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .flatMap((d: any) => {
-      const message = String(d.message?.value ?? d.message);
-      return message.includes("Conflicts with builtin type") ? [message] : [];
-    });
+    .filter(({ code }) => String(code).endsWith("-named-as-builtin-type"))
+    .map(reportText);
 }
 
 describe("only a configured builtin type's own name conflicts with a declaration (I-3503)", () => {
@@ -40,8 +39,8 @@ describe("only a configured builtin type's own name conflicts with a declaration
 
   test("a configured name still conflicts, even one Object.prototype also carries", () => {
     expect(builtinConflictsOf("store mia = 1\nconst toString = 1\nconst valueOf = 1\n", { mia: {}, toString: {} } as any)).toEqual([
-      "Cannot declare var named `mia`:\nConflicts with builtin type `mia`",
-      "Cannot declare const named `toString`:\nConflicts with builtin type `toString`",
+      coded("variable-named-as-builtin-type", { name: "mia" }),
+      coded("constant-named-as-builtin-type", { name: "toString" }),
     ]);
   });
 });

@@ -1,8 +1,10 @@
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, PropValue } from "../types/sparkleTypes";
 import { isTemplated } from "./layoutTree";
 import { controlFlowBodies, outerElements } from "./outerElements";
 import { clearMarkOf, STREAM_CHECKED_PROPS } from "./streamProps";
+import diagnostics from "./swapProp.diagnostics.ts";
 
 export const SWAP = "swap";
 
@@ -23,10 +25,7 @@ export const readsAsUnwritten = (value: unknown): boolean => value === undefined
 const SWAP_TAKES =
   "should be `together`, where what arrives starts while the old one leaves, or `wait`, where it starts once the old one is gone";
 
-export const SWAP_VALUE = `\`#swap\` ${SWAP_TAKES}`;
-
-export const SWAP_PLACE =
-  "`#swap` only applies to an element whose contents trade places: a `cast`, a `stream`, or an element that directly holds a `slot`, an `if`, a `match`, a `for` or an element with `#clear`.";
+export const misplacedSwap = (): Reported => report(diagnostics["misplaced-swap-prop"]);
 
 export const refusedSwap = (got: string): string =>
   `\`#swap\` got \`${got}\`. It ${SWAP_TAKES}. What arrives here starts while the old one leaves.`;
@@ -36,8 +35,7 @@ export const UNREAD_SWAP =
 
 export interface SwapWarning {
   at: object;
-  code: "swap-prop";
-  message: string;
+  report: Reported;
 }
 
 type Components = NonNullable<NonNullable<SparkProgram["sparkle"]>["components"]>;
@@ -118,16 +116,16 @@ const elementsIn = (nodes: readonly BodyNode[] | undefined): ElementNode[] =>
 
 const swapWarnings = (
   nodes: readonly BodyNode[] | undefined,
-  message: string,
+  reported: () => Reported,
   refuses: (node: ElementNode, prop: PropValue) => boolean,
 ): SwapWarning[] =>
   elementsIn(nodes).flatMap((node) => {
     const prop = swapPropOf(node);
-    return prop && refuses(node, prop) ? [{ at: prop, code: "swap-prop" as const, message }] : [];
+    return prop && refuses(node, prop) ? [{ at: prop, report: reported() }] : [];
   });
 
 export const swapValueWarnings = (nodes: readonly BodyNode[] | undefined): SwapWarning[] =>
-  swapWarnings(nodes, SWAP_VALUE, (_, prop) => refusesValue(prop));
+  swapWarnings(nodes, () => report(diagnostics["invalid-swap-prop"]), (_, prop) => refusesValue(prop));
 
 export const swapPlaceWarnings = (nodes: readonly BodyNode[] | undefined, components: Components = {}): SwapWarning[] =>
-  swapWarnings(nodes, SWAP_PLACE, (node, prop) => !refusesValue(prop) && isMisplaced(node, components));
+  swapWarnings(nodes, misplacedSwap, (node, prop) => !refusesValue(prop) && isMisplaced(node, components));

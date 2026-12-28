@@ -14,6 +14,7 @@ import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from
 import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -30,11 +31,11 @@ async function compile(source: string) {
 }
 
 const reportsOf = (program: SparkProgram) =>
-  (program.diagnostics?.[MAIN] ?? []).map(({ range: { start, end }, code, severity, message }) => ({
+  (program.diagnostics?.[MAIN] ?? []).map(({ range: { start, end }, code, severity, data, message }) => ({
     at: `${start.line}:${start.character}-${end.line}:${end.character}`,
     code: String(code),
     severity,
-    text: typeof message === "string" ? message : message.value,
+    text: reportText({ code, message, data }),
   }));
 
 const problems = async (source: string): Promise<string[]> => reportsOf(await compile(source)).map(({ at, text }) => `${at} ${text}`);
@@ -226,7 +227,7 @@ describe("`...: Type` types an open block's values (I-411)", () => {
 
   test("a second one in the same level is told that it does nothing, and the first types the values", async () => {
     const repeated = (at: string, type: string) =>
-      `${at} A \`...\` above already gives a type to the properties added here, so this one does nothing. Remove \`...: ${type}\`.`;
+      `${at} ${coded("repeated-open-type", { type: `: ${type}` })}`;
     const reports = await problems(define("stats {", "  ...: number", "  ...: Missing", '  strength = "x"', "  ...: string", "}"));
     expect(reports.sort()).toEqual([
       repeated("3:7-3:16", "Missing"),
@@ -238,7 +239,7 @@ describe("`...: Type` types an open block's values (I-411)", () => {
   });
 
   test.each([
-    ["on one line", ["  ...: { x: number } = 0"], "2:23-2:26"],
+    ["on a single line", ["  ...: { x: number } = 0"], "2:23-2:26"],
     ["over lines", ["  ...: { x: number,", "    y: string } = 0"], "3:18-3:21"],
   ])("a value after its type %s is told that `...` takes none", async (_, lines, at) => {
     const message = "`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.";
@@ -481,8 +482,8 @@ describe("a property with a type and no value says how to give it one (I-411)", 
   });
 
   test.each([
-    ["at the top", (line: string) => define(line, "b = 1"), 1],
-    ["in a block", (line: string) => define("stats {", `  ${line}`, "  b = 1", "}"), 2],
+    ["on the first line", (line: string) => define(line, "b = 1"), 1],
+    ["in a nested block", (line: string) => define("stats {", `  ${line}`, "  b = 1", "}"), 2],
     ["in an animation", (line: string) => `define animation.a {\n  ${line}\n  declare b = 1\n}\n`, 1],
   ] as const)("`...` with no type after its `:`, or with a value: %s", async (_, within, row) => {
     const column = row * 2;
@@ -602,7 +603,7 @@ describe("words in a type are never read as the property's value (I-411)", () =>
 
 describe("an annotation where a type does nothing (I-411)", () => {
   const ignored = (at: string, written: string, kind = "style") =>
-    `${at} A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written}\`.`;
+    `${at} ${coded("type-in-untyped-definition", { kind, type: written })}`;
 
   test("each annotation in a `style` warns, at every depth, and none is checked", async () => {
     const source = 'define style.big {\n  color: number = "red"\n  hover {\n    ...: Missing\n    size : string = 1\n  }\n}\n';
@@ -612,8 +613,8 @@ describe("an annotation where a type does nothing (I-411)", () => {
       ignored("3:7-3:16", ": Missing"),
       ignored("4:9-4:17", ": string"),
     ]);
-    expect(reports.every(({ code, severity }) => code === "ignored-annotation" && severity === DiagnosticSeverity.Warning)).toBe(true);
-    const written = (await compile(source)).diagnostics?.[MAIN]?.map(({ message }) => typeof message === "string" ? message : message.kind);
+    expect(reports.every(({ code, severity }) => code === "type-in-untyped-definition" && severity === DiagnosticSeverity.Warning)).toBe(true);
+    const written = (await compile(source)).diagnostics?.[MAIN]?.map(({ message }) => (typeof message === "string" ? message : message.kind));
     expect(written).toEqual(["markdown", "markdown", "markdown"]);
     expect(await problems('override style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
   });
@@ -630,8 +631,7 @@ describe("an annotation where a type does nothing (I-411)", () => {
     for (const keyword of ["layout", "component"]) {
       const [report, ...rest] = reportsOf(await compile(`${keyword} hall {\n  title: string = "a"\n}\n`));
       expect(rest).toEqual([]);
-      expect(report).toMatchObject({ code: "validation", severity: DiagnosticSeverity.Error });
-      expect(report!.text).toMatch(/^A line in a layout or component is an element or a control block/);
+      expect(report).toMatchObject({ code: "unread-layout-line", severity: DiagnosticSeverity.Error });
     }
   });
 });
@@ -1152,7 +1152,7 @@ describe("annotations are highlighted as types (I-411)", () => {
 
   const source = readFileSync(FIXTURE, "utf8");
   test.each([
-    ["with a value", source.slice(source.indexOf("define")), "string string Mood number string number Pair number string string number number number"],
+    ["beside a value", source.slice(source.indexOf("define")), "string string Mood number string number Pair number string string number number number"],
     [
       "with no value yet",
       define("hp: number", "alt: Mood | string, on: (number) -> string", '["max hp"]: Pair<number>', "a: red.blue()", 'b: "red"', "c: { red, blue }", "stats { hp: string }", "e: --[[a]] Mood", "f: Mood | string |"),

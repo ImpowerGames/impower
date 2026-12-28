@@ -3,6 +3,7 @@ import { officialSyntaxErrors } from "./officialSyntax";
 import { checkerTextUnits, rawIslandSyntaxErrors } from "./luauCheckerText";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { LuauInput } from "./luauFixtures";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -17,9 +18,7 @@ export const NOT_SYNTAX: RegExp[] = [
   /cannot be used for the name of a function because it's a built in function$/,
   /^A variable must be initialized to /,
   /^(?:Scene|Branch) is missing its closing `end` keyword\./,
-  /^statement must be inside a scene or branch; /,
-  / must be at the top level(?:;|$)/,
-  /^local declaration must be inside a scene, branch or function; /,
+  /^(?:top-level-statement|local-outside-flow|store-inside-flow|definition-inside-flow|declaration-inside-flow)\b/,
   /^no scene named start; /,
   /^scene start cannot take parameters; /,
   /^`external` functions are not supported: /,
@@ -31,7 +30,7 @@ export const NOT_SYNTAX: RegExp[] = [
 ];
 
 export function messageOf(d: SparkDiagnostic): string {
-  return typeof d.message === "string" ? d.message : d.message.value;
+  return reportText(d);
 }
 
 export function readings({ text, luau: source }: LuauInput): { sparkdown: string[]; luau: string[] } {

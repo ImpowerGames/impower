@@ -1,35 +1,32 @@
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { GAME_WIDE_STATES, type GameWideStateName, type SelectorPlace } from "../../syntax/styleConstants";
 import { selectorKeyRefusals } from "../../syntax/styleSyntax";
 import type { LocalSyntaxRule } from "../contracts";
 import { statementReader } from "../viewReader";
+import diagnostics from "./showingPosition.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
-export const SHOWING_POSITION_CODE = "showing-position";
+const isGameWide = (state: string): state is GameWideStateName => GAME_WIDE_STATES.has(state);
 
-const GAME_WIDE_EXAMPLES: Readonly<Record<string, { name: string; otherwise: string }>> = {
-  showing: { name: "action", otherwise: "the name is not showing" },
-  variant: { name: "shout", otherwise: "the newest line has another variant" },
-  speaker: { name: "bunny", otherwise: "someone else speaks the newest line" },
-};
+function placeReport(state: GameWideStateName, place: SelectorPlace): Reported {
+  switch (place.kind) {
+    case "in-function":
+      return report(diagnostics[`${state}-state-in-function`], { function: place.name });
+    case "in-prelude":
+      return report(diagnostics[`${state}-state-in-prelude`], { at_rule: place.name });
+    default:
+      return report(diagnostics[`${state}-state-${place.kind}`]);
+  }
+}
 
 export const SHOWING_POSITION: LocalSyntaxRule = {
   name: "showingPosition",
   nodes: ["LuauDefineParenKeyText"],
   check(node) {
-    return selectorKeyRefusals(node, statementReader(node))
-      .filter(({ kind }) => kind === "game-wide")
-      .map(({ state, where, from, to }) => {
-        const example = GAME_WIDE_EXAMPLES[state]!;
-        return {
-          kind: "diagnostic",
-          from,
-          to,
-          code: SHOWING_POSITION_CODE,
-          severity: DiagnosticSeverity.Warning,
-          message: {
-            kind: "markdown",
-            value: `\`@${state}\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@${state}(${example.name}) @hovered)\`; the style's own properties are its look while ${example.otherwise}`,
-          },
-        };
-      });
+    return selectorKeyRefusals(node, statementReader(node)).flatMap((refusal) =>
+      refusal.kind === "game-wide" && isGameWide(refusal.state)
+        ? [validationDiagnostic(placeReport(refusal.state, refusal.place), refusal.from, refusal.to)]
+        : [],
+    );
   },
 };

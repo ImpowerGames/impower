@@ -1,13 +1,10 @@
 import type { SparkdownNodeName } from "../../types/documentTypes";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { configDefineBodyKindAround } from "../../syntax/defineSyntax";
-import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
+import type { LocalSyntaxRule, NodeView } from "../contracts";
 import { viewReader } from "../viewReader";
-
-export const HYPHENATED_NAME_CODE = "hyphenated-name";
-
-export const HYPHENATED_NAME =
-  "A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
+import diagnostics from "./hyphenatedNames.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
 export type AuthoredNamePlace = "anywhere" | "style key";
 
@@ -193,14 +190,6 @@ export const HYPHENATED_NAMES: LocalSyntaxRule = {
     ) {
       return [];
     }
-    const outcome: Outcome = {
-      kind: "diagnostic",
-      from: run.from,
-      to: run.to,
-      code: HYPHENATED_NAME_CODE,
-      severity: DiagnosticSeverity.Error,
-      message: HYPHENATED_NAME,
-    };
-    return [outcome];
+    return [validationDiagnostic(report(diagnostics["hyphenated-name"]), run.from, run.to)];
   },
 };

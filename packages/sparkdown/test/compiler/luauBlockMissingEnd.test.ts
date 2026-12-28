@@ -3,6 +3,7 @@ import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
 import { loadOfficialLuau } from "./officialLuau";
+import { coded, reportText } from "../reportText";
 
 let official: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => {
@@ -55,7 +56,7 @@ function readDiags(program: {
   for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
     for (const d of docDiagnostics as any[]) {
       diags.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         startLine: d.range?.start?.line,
         startCharacter: d.range?.start?.character,
@@ -67,7 +68,13 @@ function readDiags(program: {
   return diags;
 }
 
-const MISSING_END = "missing its closing `end`";
+const MISSING_END = /^unclosed-(?:function|statement-block|loop|one-line-alternator)\b/;
+
+const missingEndOf = (kind: string): string => {
+  const [, keyword, form] = /^`(\w+)` (block|loop)$/.exec(kind) ?? [];
+  if (!keyword) return coded("unclosed-function", { keyword: kind });
+  return coded(form === "block" ? "unclosed-statement-block" : "unclosed-loop", { keyword });
+};
 
 const lineStarts = (diags: Diag[]) =>
   diags
@@ -84,8 +91,7 @@ const missingEndErrors = (diags: Diag[]) =>
   diags.filter(
     (d) =>
       d.severity === 1 &&
-      d.message.startsWith("This ") &&
-      d.message.includes(MISSING_END),
+      MISSING_END.test(d.message),
   );
 
 const luauEndErrors = (diags: Diag[]): [number, string][] =>
@@ -208,7 +214,7 @@ describe("Luau block without `end`", () => {
       const errs = missingEndErrors(diags);
       expect(errs).toHaveLength(1);
       expect(errs[0]).toMatchObject({ startLine: 0, endLine: 0 });
-      expect(errs[0]!.message).toContain(`This ${kind} is missing`);
+      expect(errs[0]!.message).toBe(missingEndOf(kind));
     },
   );
 
@@ -261,7 +267,7 @@ describe("Luau block without `end`", () => {
 
   test.for<[string, string[], number]>([
     [
-      "the end of the file",
+      "the last line",
       ["function greet", "  Hello there.", "  How are you?", ""],
       2,
     ],
@@ -490,7 +496,7 @@ describe("Luau block without `end`", () => {
       );
       expect(errs).toHaveLength(1);
       expect(errs[0]).toMatchObject({ startLine: 0, endLine: 0 });
-      expect(errs[0]!.message).toContain(`This ${kind} is missing`);
+      expect(errs[0]!.message).toBe(missingEndOf(kind));
     },
   );
 
@@ -512,7 +518,7 @@ describe("Luau block without `end`", () => {
       [3, "Incomplete"],
       [4, "Expected"],
     ]);
-    expect(errs.find((d) => d.startLine === 0)!.message).toContain("missing its closing `end`");
+    expect(errs.find((d) => d.startLine === 0)!.message).toContain("Scene is missing its closing `end`");
   });
 
   test("a `repeat` with no `until` around one that has its own is Luau's error", (context) => {
@@ -630,7 +636,7 @@ describe("Luau block without `end`", () => {
       );
       const line = lines.indexOf("store f = function()");
       expect(errs).toHaveLength(1);
-      expect(errs[0]!.message).toContain("This function is missing");
+      expect(errs[0]!.message).toBe(missingEndOf("function"));
       expect(errs[0]).toMatchObject({ startLine: line, endLine: line });
     },
   );
@@ -683,7 +689,7 @@ describe("Luau block without `end`", () => {
       context,
     ).diags.filter((d) => d.severity === 1);
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`until`");
+    expect(errs[0]!.message).toBe("unclosed-repeat-loop");
     expect(errs[0]).toMatchObject({ startLine: 1, endLine: 1 });
   });
 
@@ -739,7 +745,7 @@ describe("Luau block without `end`", () => {
       context,
     ).diags.filter((d) => d.severity === 1);
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("This `if` block is missing");
+    expect(errs[0]!.message).toBe(missingEndOf("`if` block"));
     expect(errs[0]).toMatchObject({ startLine: 2, endLine: 2 });
   });
 

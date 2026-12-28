@@ -52,13 +52,17 @@ export interface SelectorName {
   to: number;
 }
 
-export interface SelectorRefusal {
-  kind: "game-wide" | "at-rule-list" | "query-list" | "escape";
+export type GameWideStateName = typeof SHOWING_STATE | typeof VARIANT_STATE | typeof SPEAKER_STATE;
+
+export type SelectorPlace =
+  | { kind: "after-combinator" | "in-argument" | "in-parentheses" }
+  | { kind: "in-function" | "in-prelude"; name: string };
+
+export type SelectorRefusal = {
   state: string;
-  where: string;
   from: number;
   to: number;
-}
+} & ({ kind: "game-wide"; place: SelectorPlace } | { kind: "at-rule-list" | "query-list" | "escape"; where: string });
 
 const table = (entries: Record<string, string>): ReadonlyMap<string, string> => new Map(Object.entries(entries));
 
@@ -291,7 +295,7 @@ const escapeAts = (text: string) => text.replace(ESCAPE_OR_AT, (match) => (match
 class SparkleSelectorWriter {
   private i = 0;
 
-  private positions: string[] = [];
+  private positions: SelectorPlace[] = [];
 
   private compound = 0;
 
@@ -301,7 +305,7 @@ class SparkleSelectorWriter {
 
   private seen = new Set<number>();
 
-  private preludes: { from: number; to: number; where: string }[] = [];
+  private preludes: { from: number; to: number; place: SelectorPlace }[] = [];
 
   private itemAtRules: { state: string; rule: string; text: string; from: number; to: number }[][] = [];
 
@@ -377,13 +381,13 @@ class SparkleSelectorWriter {
       const swallowed =
         groupDepthAt(this.src, from) === 0 && refusedLists.some((list) => list.from <= from && from < list.to);
       if (!this.seen.has(from) && !swallowed) {
-        this.refusals.push({ kind: "game-wide", state, where: this.positionAt(from), from, to });
+        this.refusals.push({ kind: "game-wide", state, place: this.positionAt(from), from, to });
       }
     }
     return out.trim();
   }
 
-  private within<T>(position: string, write: () => T): T {
+  private within<T>(position: SelectorPlace, write: () => T): T {
     this.positions.push(position);
     try {
       return write();
@@ -408,9 +412,9 @@ class SparkleSelectorWriter {
     }
   }
 
-  private positionAt(offset: number): string {
+  private positionAt(offset: number): SelectorPlace {
     const prelude = this.preludes.find(({ from, to }) => from <= offset && offset < to);
-    return prelude?.where ?? "inside an argument";
+    return prelude?.place ?? { kind: "in-argument" };
   }
 
   private gameWide(state: string): string {
@@ -419,10 +423,10 @@ class SparkleSelectorWriter {
     this.seen.add(from);
     const { text, close } = this.argument(() => this.value());
     const written = `@${state}(${text}${close}`;
-    const where =
-      this.positions.at(-1) ?? (this.compound > 0 ? "in a compound after a combinator" : undefined);
-    if (where) {
-      this.refusals.push({ kind: "game-wide", state, where, from, to: this.i });
+    const place: SelectorPlace | undefined =
+      this.positions.at(-1) ?? (this.compound > 0 ? { kind: "after-combinator" } : undefined);
+    if (place) {
+      this.refusals.push({ kind: "game-wide", state, place, from, to: this.i });
       return written;
     }
     const name = text.trim();
@@ -521,11 +525,11 @@ class SparkleSelectorWriter {
             continue;
           }
           const from = this.i;
-          const where = `inside an \`${written.atRule}\` prelude`;
+          const place: SelectorPlace = { kind: "in-prelude", name: written.atRule };
           const shorthand = !AT_RULE_STATES.has(listedState(name));
-          const prelude = this.within(where, () => this.prelude(written.atRule!, shorthand));
+          const prelude = this.within(place, () => this.prelude(written.atRule!, shorthand));
           const text = written.text + prelude.text;
-          this.preludes.push({ from, to: this.i, where });
+          this.preludes.push({ from, to: this.i, place });
           if (this.positions.length === 0) {
             (this.itemAtRules[this.item] ??= []).push({ state: name, rule: written.atRule, text, from: start, to: this.i });
             if (name === COLOR_SCHEME_STATE || prelude.stateAfter) {
@@ -557,10 +561,10 @@ class SparkleSelectorWriter {
     }
     if (char === ":") {
       const pseudo = this.match(PSEUDO(this.src))![0];
-      return this.src[this.i] === "(" ? pseudo + this.within(`inside \`${pseudo}(…)\``, () => this.raw()) : pseudo;
+      return this.src[this.i] === "(" ? pseudo + this.within({ kind: "in-function", name: pseudo }, () => this.raw()) : pseudo;
     }
     if (char === "(") {
-      return this.within("inside parentheses", () => this.raw());
+      return this.within({ kind: "in-parentheses" }, () => this.raw());
     }
     this.i++;
     return char;
@@ -677,16 +681,16 @@ class SparkleSelectorWriter {
       this.presenceStates.push({ presence: name as Presence, item: this.item });
     }
     if (alias) {
-      return { text: called ? alias + this.within(`inside \`@${written}(…)\``, () => this.raw()) : alias };
+      return { text: called ? alias + this.within({ kind: "in-function", name: `@${written}` }, () => this.raw()) : alias };
     }
     const pseudo = ARGUMENT_STATE_ALIASES.get(name) ?? (STANDARD_PSEUDO_CLASSES.has(name) ? name : undefined);
     if (pseudo && called) {
-      return { text: `:${pseudo}${this.within(`inside \`@${written}(…)\``, () => this.pseudoArgument(pseudo))}` };
+      return { text: `:${pseudo}${this.within({ kind: "in-function", name: `@${written}` }, () => this.pseudoArgument(pseudo))}` };
     }
     if (pseudo && STANDARD_PSEUDO_CLASSES.has(name)) {
       return { text: `:${pseudo}` };
     }
-    return { text: called ? `@${name}${this.within(`inside \`@${written}(…)\``, () => this.raw())}` : `@${name}` };
+    return { text: called ? `@${name}${this.within({ kind: "in-function", name: `@${written}` }, () => this.raw())}` : `@${name}` };
   }
 
   private pseudoArgument(pseudo: string): string {

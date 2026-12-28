@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 const message = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
+  reportText(d);
 
 const MAIN = "file://proj/main.sd";
 
@@ -55,7 +56,7 @@ const places = {
     line: 3,
     character: 2,
   }),
-  "at the top level": (header: string) => ({
+  "in top-level code": (header: string) => ({
     text: [
       "store n = 0",
       "",

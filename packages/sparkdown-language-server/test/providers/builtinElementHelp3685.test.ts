@@ -208,8 +208,7 @@ describe("hover on a builtin element", () => {
             .diagnostics ?? {},
         )
           .flat()
-          .map(({ message }) => JSON.stringify(message))
-          .filter((message) => message.includes("Unrecognized event"));
+          .filter(({ code }) => code === "unknown-event");
       expect(refusalsOf("nonsense")).toHaveLength(1);
       for (const event of events) {
         expect(refusalsOf(event), event).toEqual([]);

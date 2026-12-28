@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 import { unknownGlobalsIn } from "../typecheck/compiledTypes";
+import { coded } from "../reportText";
 
 function run(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -293,7 +294,7 @@ describe("Luau code: a comma with nothing after it", () => {
 const missingAtLineEnd = "Expected identifier when parsing expression, got <eof>";
 
 const placed =
-  "statement must be inside a scene or branch; the top level holds declarations only";
+  coded("top-level-statement");
 
 describe("narrative body: the declaration ends at its line", () => {
   test.each([

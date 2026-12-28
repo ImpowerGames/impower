@@ -27,7 +27,7 @@ const REPEATED: [name: string, body: string, line: number, token: string][] = [
   ["in column 0", "  x =\n= 5\n", 2, "="],
   ["after a comment and a blank line", "  x = -- note\n\n  = 5\n", 3, "="],
   ["before a table", "  x =\n  = { 1 }\n", 2, "="],
-  ["with no value", "  x =\n  =\n", 2, "="],
+  ["without a value", "  x =\n  =\n", 2, "="],
   ["after a bracketed key", '  ["x"] =\n  = 5\n', 2, "="],
   ["after a parenthesised key", "  (x) =\n  = 5\n", 2, "="],
   ["a compound operator on the same line", "  x = += 5\n", 1, "+="],

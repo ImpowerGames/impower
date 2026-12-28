@@ -3,6 +3,7 @@ import { compileScript } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 import { officialErrorList } from "./officialSyntax";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
+import { reportText } from "../reportText";
 
 const SCENE = "scene start\n  ";
 
@@ -10,8 +11,8 @@ const syntaxErrors = (source: string): string[] =>
   Object.values(compileScript(source).program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
-    .map(({ range: { start, end }, message }) => `${start.line}:${start.character}-${end.line}:${end.character} ${typeof message === "string" ? message : message.value}`)
-    .filter((error) => !/must be inside a scene or branch|must be at the top level|no scene named/.test(error))
+    .map(({ range: { start, end }, code, data, message }) => `${start.line}:${start.character}-${end.line}:${end.character} ${reportText({ code, message, data })}`)
+    .filter((error) => !/ (?:top-level-statement|(?:local-outside|store-inside|definition-inside|declaration-inside)-flow)\b|no scene named/.test(error))
     .sort();
 
 const shifted = (errors: string[], line: number, column: number): string[] =>
@@ -308,7 +309,7 @@ describe("a call left open on a story line reports Luau's error at that line", (
 
 describe("each statement of a story line has its own extent", () => {
   test.each([
-    ["at the top level", "", "store"],
+    ["in top-level code", "", "store"],
     ["in a scene", SCENE, "local"],
   ])("%s", (_name, before, keyword) => {
     const source = `${before}${keyword} n = 5; ${keyword} q = 1; get() m = 2\n${before ? "end\n" : ""}`;

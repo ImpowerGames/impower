@@ -5,10 +5,10 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import {
   AUTHORED_NAME_NODES,
-  HYPHENATED_NAME,
   OTHER_NAME_NODES,
 } from "../../src/compiler/validators/syntax/hyphenatedNames";
 import { parseSource } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 const REPOSITORY = (GRAMMAR as unknown as { repository: Record<string, { tag?: string; node?: string }> }).repository;
@@ -21,7 +21,7 @@ function hyphenErrors(text: string): string[] {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   const lines = text.split("\n");
   return (program.diagnostics?.[URI] ?? [])
-    .filter((d) => (typeof d.message === "string" ? d.message : (d.message as any).value) === HYPHENATED_NAME)
+    .filter((d) => d.code === "hyphenated-name")
     .map((d) => lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character));
 }
 
@@ -145,18 +145,18 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
         files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: `${text}\nscene start\nend\n`, version: 1, languageId: "sparkdown" }],
       } as any);
       const program = compiler.compile({ textDocument: { uri: URI } }).program;
-      return (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
+      return (program.diagnostics?.[URI] ?? []).map((d) => (reportText(d)));
     };
     const dotlessBadState = compileMessages("override style {\n  (@bad_state) { opacity = 1 }\n}");
     expect(dotlessBadState).toEqual(compileMessages("override style.card {\n  (@bad_state) { opacity = 1 }\n}"));
-    expect(dotlessBadState.join("\n")).toContain("is not a known state");
+    expect(dotlessBadState.join("\n")).toContain(coded("unknown-selector-state", { state: "bad_state" }));
     const dotlessShowingPos = compileMessages("override style {\n  (> text @showing(a)) { opacity = 1 }\n}");
     expect(dotlessShowingPos).toEqual(compileMessages("override style.card {\n  (> text @showing(a)) { opacity = 1 }\n}"));
     expect(dotlessShowingPos.length).toBeGreaterThan(0);
     const dotlessThemeHint = compileMessages("override style {\n  (@theme(sepia)) { opacity = 1 }\n}").join("\n");
-    expect(dotlessThemeHint).toContain('(@theme(dark)) { text_color = "slate90" }');
+    expect(dotlessThemeHint).toContain(coded("unknown-theme-scheme", { arguments: "(sepia)" }));
     expect(compileMessages('override style {\n  (@theme(dark ")) { opacity = 1 }\n}')).toContain(
-      "Missing ')' to close the selector's parameter list",
+      coded("unclosed-selector-parameters"),
     );
 
     const colorText = 'override style {\n  text_color = "white"\n}\n';

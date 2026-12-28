@@ -1,5 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { ErrorType } from "../../types/Error";
 import { amendKeywordNode, configKindOf } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
@@ -17,7 +18,8 @@ import {
   ownKeywordNode,
   unreadHeaderToken,
 } from "../../syntax/defineSyntax";
-import { missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
+import { missingParentValues, parentWordWithoutName } from "../../syntax/parentClause";
+import parentDiagnostics from "../../syntax/parentClause.diagnostics.ts";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
@@ -177,7 +179,12 @@ function validateBraceDefine(
 ): InkDiagnostic[] {
   const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
   if (unnamedParent) {
-    return [error(missingParentMessage(node, "define"), unnamedParent.from, unnamedParent.to)];
+    return [
+      {
+        report: report(parentDiagnostics["missing-parent-name"], missingParentValues(node, "define")),
+        source: makeSource(unnamedParent.from, unnamedParent.to, ctx),
+      },
+    ];
   }
   const header = defineHeader(node);
   const body = defineBody(node);
