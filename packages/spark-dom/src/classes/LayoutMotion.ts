@@ -669,7 +669,8 @@ export default class LayoutMotion {
     }
     const targets = this.targetsOf(boxes);
     const { groups, slides } = this.groupsOf(boxes);
-    for (const [el, slide] of this.travelsOf(starts)) {
+    const travels = this.travelsOf(starts);
+    for (const [el, slide] of travels) {
       targets.delete(el);
       slides.set(el, slide);
     }
@@ -721,7 +722,7 @@ export default class LayoutMotion {
         clock: this.animation(el, [], timing, "both", "add"),
         shift: NO_SHIFT,
         changed,
-        beside: !from && translates(el),
+        beside: !travels.has(el) && translates(el),
       };
       const size = getSizeKeyframes(start, to);
       if (size) {

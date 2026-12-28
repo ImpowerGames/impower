@@ -43,5 +43,6 @@ export interface ComposePort {
   resizesOnArrival(elements: readonly Element[]): boolean;
   settledStoryLag(): number;
   removedIds(): ReadonlySet<string>;
+  pageLeft(): boolean;
   swaps(): SwapGate;
 }

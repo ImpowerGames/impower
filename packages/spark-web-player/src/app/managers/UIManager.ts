@@ -2687,12 +2687,13 @@ export default class UIManager extends Manager {
   protected leaveEnded(after: readonly string[]): Promise<void> | undefined {
     const overlay = this.app.overlay;
     const view = overlay?.ownerDocument.defaultView;
-    const layout = () => (overlay ? this._layoutMotion.moving(overlay) : []);
-    const waiting = () =>
+    const named = () =>
       after.flatMap((id) => {
         const el = this.peekElement(id);
-        return el && el.isConnected && !this._presenceRequests.hidden.has(el) ? [el] : [];
+        return el?.isConnected ? [el] : [];
       });
+    const waiting = () => named().filter((el) => !this._presenceRequests.hidden.has(el));
+    const layout = () => named().flatMap((el) => this._layoutMotion.moving(el));
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }

@@ -89,6 +89,7 @@ export class BeatComposer {
       resizesOnArrival: _port.resizesOnArrival,
       settledStoryLag: _port.settledStoryLag,
       removedIds: _port.removedIds,
+      pageLeft: _port.pageLeft,
       inside: _port.inside,
       expect: (request) => _port.wire.expect(request),
     });
@@ -280,7 +281,7 @@ export class BeatComposer {
   }
 
   entersLater(elements: readonly Element[]): boolean {
-    return this.turning || this._words.entersLater(elements, this.composingBeat()?.staged);
+    return this.turning || this._port.pageLeft() || this._words.entersLater(elements, this.composingBeat()?.staged);
   }
 
   waitingText(write: IMessage): WaitingText | undefined {
@@ -748,7 +749,7 @@ export class BeatComposer {
     c.messages = swaps.keep(c.messages, holder);
     swaps.sent(c.number);
     const ask = holder && this._words.askWith(c, holder);
-    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || swaps.holdsWords(holder));
+    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || swaps.holdsWords(holder) || this._port.pageLeft());
     const batch = this.batchOf(c, beat, waits ? holder : undefined);
     this.sendBatch(ask ? { ...batch, messages: [...batch.messages, ask] } : batch, c.number);
     this.keepStanding(c);

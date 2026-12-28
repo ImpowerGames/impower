@@ -112,6 +112,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       resizesOnArrival: () => false,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
+      pageLeft: () => false,
       swaps: () => NO_SWAPS,
       showingClaims: (settled) => (settled ? now.settledClaims : now.claims),
       settlingElements: () => now.settling,

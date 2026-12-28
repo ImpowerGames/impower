@@ -190,7 +190,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts` | `_column`, `_elements`, `_rendered`, `_options`, `_choose`, `_loaded`, `_resumed`, `_presented`. The page of a story shown as running text, with its choices. |
 | `packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts` | `_line`, `_closing`, `_loaded`, `_resumed`. Which entries each stream holds after a line. |
 | `packages/spark-engine/src/game/modules/ui/channels/StreamChannel.ts` | `_mounted`, `_reveals`, `_typing`, `_typed`, `_presented`. Draws the entries of the mounted streams and types them. |
-| `packages/spark-engine/src/game/modules/ui/channels/StreamEntryViews.ts` | No state. Builds, marks and moves the elements of one stream entry. |
+| `packages/spark-engine/src/game/modules/ui/channels/StreamEntryViews.ts` | `_origins`. Builds, marks and moves the elements of one stream entry. |
 | `packages/spark-engine/src/game/modules/ui/channels/HeldRooms.ts` | `_rooms`. Keeps room in a stream for lines that wait to be shown. |
 | `packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts` | `_before`, `_loaded`, `_resumed`, `_layers`. Which characters each cast holds after a line, and what each one shows. |
 | `packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts` | `_mounted`, `_pending`. Draws the characters of the mounted casts. |

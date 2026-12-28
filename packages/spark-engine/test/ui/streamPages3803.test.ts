@@ -275,6 +275,66 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     await nothingLeft(h, ["three"]);
   });
 
+  const WENT_ON = "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>";
+  const ACTION = { stream: "#swap=wait", beside: "action #clear { text }" };
+
+  const goesOnTo = async (lines: string, done: (h: UIHarness) => boolean): Promise<UIHarness> => {
+    const h = await playUntil(phone(ACTION, `${WENT_ON}\n${lines}`), "one");
+    await clickOn(h);
+    for (let i = 0; i < 20 && !done(h); i += 1) {
+      await tick(h, 50, 20);
+    }
+    expect(done(h)).toBe(true);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    return h;
+  };
+
+  test("the line after a `>>` is not done while the page before it still waits, and one click shows it whole", async () => {
+    const h = await goesOnTo("MIA [receive]: <speed=0>three >\nMIA [receive]: <speed=0>four >", (at) => shown(at) === "three");
+    expect(coordinator(h)._finishedExecution).toBe(false);
+    await clickOn(h);
+    expect(shown(h)).toBe("three");
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    await clickOn(h);
+    expect(shown(h)).toBe("four");
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test.each(["", "  start_after = \"nothing\""])("the line after a `>>` types and sounds once the page before it is there (`%s`)", async (start) => {
+    const h = await playUntil(
+      phone({ ...ACTION, extra: `define typewriter.receive {\n  letter_pause = 0.05\n${start}\n}` }, `${WENT_ON}\nMIA [receive]: three >`),
+      "one",
+    );
+    await clickOn(h);
+    for (let i = 0; i < 20 && shown(h) !== "three"; i += 1) {
+      await tick(h, 50, 20);
+    }
+    await tick(h, 50, 20);
+    const [next] = entryIds(h, "three");
+    expect(askedIn(h.messages)).toContain(next);
+    for (let i = 0; i < 20; i += 1) {
+      await tick(h, 100, 20);
+    }
+    expect(coordinator(h)._finishedExecution).toBe(false);
+    await nothingLeft(h, ["three"]);
+  });
+
+  test("after a `>>` a click on a beat with no words finishes the page before it and stays there", async () => {
+    const h = await goesOnTo("[[show portrait MIA]] >\nMIA [receive]: <speed=0>four >", (at) => portraitShows(at.messages).length > 0);
+    h.releaseLayout();
+    await answer(h, "hide", "action");
+    await answer(h, "show", "actor");
+    await tick(h, 50, 20);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    h.reset();
+    await clickOn(h);
+    expect(wire(h.messages).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    expect(shown(h)).toBe("");
+    await clickOn(h);
+    expect(shown(h)).toBe("four");
+    await nothingLeft(h, ["four"]);
+  });
+
   test("a live value is read when the page turns, and a wrong one is reported once and reads as `together`", async () => {
     const lines = `
       MIA [receive]: one >
@@ -348,6 +408,30 @@ describe("a reply with `#add=after` is in its place before the next line's entry
     expect(playing(h.messages, "show")).toEqual([next]);
     expect(askedIn(h.messages)).toEqual([next]);
     await nothingLeft(h, ["reply", "three"]);
+  });
+
+  test.each(["", "#replace=run", "#replace=run #swap=wait"])("the next line's entry travels from where its `#from` element was once the reply is in place (`%s`)", async (stream) => {
+    const h = await playUntil(phone({ stream, incoming: "#from=draft" }, REPLY), "reply");
+    const marks = (messages: any[], name: string): [string, string | null][] =>
+      wire(messages).flatMap((m: any) =>
+        m?.method === "ui/update" && m.params.attributes && name in m.params.attributes ? [[m.params.element, m.params.attributes[name]] as [string, string | null]] : [],
+      );
+    await clickOn(h);
+    const [next] = entryIds(h, "three");
+    const origins = marks(h.messages, "data-stream-origin");
+    expect(origins.map(([, value]) => value)).toEqual([""]);
+    expect(origins[0]![0]).toContain("draft");
+    expect(marks(h.messages, "data-stream-from")).toEqual([]);
+    await answer(h, "hide");
+    h.releaseLayout();
+    h.reset();
+    await answer(h, "show", "outgoing");
+    expect(playing(h.messages, "show")).toEqual([next]);
+    const travelling = h.messages.findIndex((m) => marks([m], "data-stream-from").some(([, value]) => value !== null));
+    expect(marks([h.messages[travelling]], "data-stream-from")).toEqual([[next, origins[0]![0]]]);
+    expect(marks(h.messages.slice(travelling + 1), "data-stream-from")).toEqual([[next, null]]);
+    expect(marks(h.messages, "data-stream-origin")).toEqual([[origins[0]![0], null]]);
+    await nothingLeft(h, stream ? ["reply", "three"] : ["one", "reply", "three"]);
   });
 
   test("a portrait and a style picture that still change elsewhere on the page do not hold the next entry back", async () => {

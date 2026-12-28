@@ -6,6 +6,7 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./uiTestHarness"
 
 export interface PhoneOptions {
   stream?: string;
+  incoming?: string;
   outgoing?: string;
   bubble?: string;
   look?: string;
@@ -19,7 +20,7 @@ export const BUBBLE = `  transition_property = "opacity, translate, layout"
   (@hide) { opacity = 0, transition_duration = "0.22s" }`;
 
 export const phone = (
-  { stream = "#replace=run", outgoing = "#add=after", bubble = BUBBLE, beside = "", extra = "" }: PhoneOptions,
+  { stream = "#replace=run", incoming = "", outgoing = "#add=after", bubble = BUBBLE, beside = "", extra = "" }: PhoneOptions,
   lines: string,
 ): string => `define config.ui {
   layouts_initial = { }
@@ -52,7 +53,7 @@ layout phone {
   }
   handset {
     stream.thread #advance=auto #pause=0.2s ${stream} {
-      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.incoming #variant=receive ${incoming} { text }
       template.dialogue.bubble.outgoing #variant=send ${outgoing} { text }
     }
     ${beside}

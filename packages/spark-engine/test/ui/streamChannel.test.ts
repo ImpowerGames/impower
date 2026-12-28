@@ -170,6 +170,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
     stage: () => {},
     afterLeave: (work: () => void) => work(),
     onTurn: (_beat: unknown, _words: boolean, turn: PageTurn) => void turns.push(turn),
+    leadTime: () => 0,
     moveLayout: () => {
       log.push(["move layout"]);
       return Promise.resolve();

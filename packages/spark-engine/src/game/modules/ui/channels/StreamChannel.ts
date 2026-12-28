@@ -383,12 +383,15 @@ export class StreamChannel {
     const entry = pass.entries[index]!;
     const joins = !pass.instant && entry.id === pass.stream?.joined?.id;
     const arrives = joins || starts;
-    const travels = arrives && pass.arriving && timeline.moving() && views.travel(pass.mount, view, entry);
+    const origin = arrives && pass.arriving && timeline.moving() ? views.originOf(pass.mount, entry, view) : undefined;
     const animates = arrives && this.animates(pass);
-    const place: EntryPlace = joins && (travels || animates) ? "joins" : starts && pass.joining ? "follows" : "starts";
+    const place: EntryPlace = joins && (origin || animates) ? "joins" : starts && pass.joining ? "follows" : "starts";
     pass.joining ||= place === "joins";
+    if (origin && place !== "follows") {
+      views.travel(view, origin);
+    }
     if (animates || hidden || place === "follows") {
-      views.arrive(view, place, animates, hidden);
+      views.arrive(view, place, animates, hidden, origin);
     }
   }
 
@@ -712,7 +715,11 @@ export class StreamChannel {
     for (const mount of this.attachedMounts(key)) {
       const index = mount.rendered.findIndex((signature) => Number(idOf(signature)) === entry.id);
       const view = index < 0 ? undefined : mount.entries[index];
-      travels = (view !== undefined && views.travel(mount, view, entry)) || travels;
+      const origin = view && views.originOf(mount, entry, view);
+      if (origin) {
+        views.travel(view, origin);
+        travels = true;
+      }
     }
     return travels;
   }

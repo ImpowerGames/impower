@@ -1,220 +1,28 @@
 // @vitest-environment node
-import { build } from "esbuild";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { Moment, Seen } from "./harness/leavingPage";
-import { VM_IN_PAGE } from "./harness/vmInPage";
+import type { Page } from "playwright";
+import { describe, expect, test } from "vitest";
+import type { Moment } from "./harness/leavingPage";
+import {
+  BUBBLE,
+  call,
+  FIRST,
+  goesOnce,
+  LONG,
+  named,
+  near,
+  OLD,
+  parted,
+  press,
+  reach,
+  SCROLLED,
+  SLOW_LEAVE,
+  staysPut,
+  story,
+  streamPagesBrowser,
+  type Look,
+} from "./harness/streamPagesBrowser";
 
-interface Look {
-  stream?: string;
-  pause?: string;
-  outer?: string;
-  hall?: string;
-  beside?: string;
-  template?: string;
-  thread?: string;
-  bubble?: string;
-  extra?: string;
-  first?: string;
-  next?: string;
-}
-
-const FIRST = `mia [in]: <speed=0>one
-mia [in]: <speed=0>two
-mia [in]: <speed=0>three >`;
-
-const NEXT = `mia [in]: <speed=0>four
-mia [in]: <speed=0>five >`;
-
-const story = ({ stream = "#replace=run", pause = "0.4s", outer = "", hall = "", beside = "", template = "", thread = "", bubble = "", extra = "", first = FIRST, next = NEXT }: Look) => `define character.mia {
-  name = "MIA"
-}
-
-store shown = true
-
-layout main {
-  action #clear { text }
-  hall${outer} {
-    stream.thread #advance=auto #pause=${pause} ${stream} {
-      template.dialogue.bubble #variant=in { text }
-      template.dialogue.bubble.reply #variant=out #add=after { text }
-      ${template}
-    }
-    draft.dialogue #variant=out #clear { text }
-    ${beside}
-  }
-  below { text "Below" }
-}
-
-define style.hall {
-  position = "relative"
-  display = "block"
-  width = "300px"
-  ${hall}
-}
-
-define style.below {
-  position = "static"
-  height = "20px"
-  transition = "layout 0.4s linear"
-}
-
-define style.thread {
-  position = "static"
-  display = "flex"
-  flex_direction = "column"
-  gap = "6px"
-  transition = "layout 0.4s linear"
-  ${thread}
-}
-
-define style.bubble {
-  position = "static"
-  height = "40px"
-  flex_shrink = 0
-  opacity = 1
-  background = "rgb(0, 0, 200)"
-  transition = "opacity 0.4s linear, layout 0.4s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  ${bubble}
-}
-
-${extra}
-
-scene start
-${[first, next]
-  .join("\n")
-  .trim()
-  .split("\n")
-  .map((line) => `  ${line.trim()}`)
-  .join("\n")}
-end
-`;
-
-let outDir: string;
-let browser: Browser;
-let css: string;
-
-beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), "stream-pages-"));
-  await build({
-    entryPoints: [resolve(__dirname, "harness/leavingPage.ts")],
-    bundle: true,
-    define: VM_IN_PAGE,
-    format: "iife",
-    outfile: join(outDir, "page.js"),
-    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
-    logLevel: "silent",
-  });
-  writeFileSync(
-    join(outDir, "page.html"),
-    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
-  );
-  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
-  browser = await chromium.launch();
-}, 180_000);
-
-afterAll(async () => {
-  await browser?.close();
-  rmSync(outDir, { recursive: true, force: true });
-}, 60_000);
-
-const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
-  page.evaluate(({ name, args }) => (window as any).leavingProbe[name](...args), { name, args }) as Promise<T>;
-
-const BUBBLE = ".thread .bubble";
-
-const reach = async (page: Page, last: string) => {
-  for (let i = 0; i < 100; i += 1) {
-    const { seen } = (await call<Moment[]>(page, "watch", [BUBBLE], 60)).at(-1)!;
-    if (seen[BUBBLE]!.some(({ text, shown }) => text === last && shown === 1)) {
-      await call(page, "settled");
-      return;
-    }
-  }
-  throw new Error(`"${last}" never came`);
-};
-
-const inPage = async (source: string, last: string | undefined, run: (page: Page) => Promise<void>, play = true) => {
-  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
-  try {
-    const page = await context.newPage();
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
-    await page.waitForFunction(() => "leavingProbe" in window);
-    await call(page, "boot", source, css, play);
-    if (play) {
-      await (last ? reach(page, last) : call(page, "settled"));
-    }
-    await run(page);
-    expect(errors).toEqual([]);
-  } finally {
-    await context.close();
-  }
-};
-
-interface Drawn {
-  at: number;
-  height: number;
-  below: number;
-  old: Seen[];
-  next: Seen[];
-}
-
-const press = async (page: Page, old: readonly string[], ms: number): Promise<{ frames: Drawn[]; told: string }> => {
-  const moments = await call<Moment[]>(page, "press", [BUBBLE, ".thread", ".below"], ms);
-  const frames = moments.map(({ at, seen }) => ({
-    at,
-    height: seen[".thread"]![0]!.height,
-    below: seen[".below"]![0]!.y,
-    old: seen[BUBBLE]!.filter(({ text }) => old.includes(text)),
-    next: seen[BUBBLE]!.filter(({ text }) => !old.includes(text)),
-  }));
-  const each = ({ text, y, shown, leaving }: Seen) => `${text}@${y.toFixed(1)}/${shown.toFixed(2)}${leaving ? "-" : ""}`;
-  const told = frames
-    .map(({ at, height, below, old, next }, i) => `${i}: ${Math.round(at)} height=${height.toFixed(1)} below=${below.toFixed(1)} ${[...old, ...next].map(each).join(" ")}`)
-    .join("\n");
-  return { frames, told };
-};
-
-const OLD = ["one", "two", "three"];
-
-const SCROLLED = `height = "100px"
-  overflow_y = "auto"`;
-
-const near = (actual: number, expected: number, told: string) => expect(Math.abs(actual - expected), told).toBeLessThan(0.6);
-
-const goesOnce = (heights: readonly number[], told: string) => {
-  const steps = heights.slice(1).map((height, i) => height - heights[i]!);
-  expect(steps.every((step) => step > -0.6) || steps.every((step) => step < 0.6), told).toBe(true);
-};
-
-const staysPut = (frames: readonly Drawn[], told: string) => {
-  const from = new Map(frames[0]!.old.map(({ id, y }) => [id, y]));
-  for (const { id, y, leaving } of frames.flatMap(({ old }) => old)) {
-    if (leaving) {
-      near(y, from.get(id)!, told);
-    }
-  }
-};
-
-const parted = (frames: readonly Drawn[], told: string) => {
-  const turn = frames.findIndex(({ old }) => old.some(({ leaving }) => leaving));
-  const over = frames.findIndex(({ old }, i) => i > turn && !old.some(({ leaving }) => leaving));
-  expect(turn, told).toBeGreaterThan(0);
-  expect(over, told).toBeGreaterThan(turn + 3);
-  return { before: frames[0]!, turning: frames.slice(turn, over), after: frames.slice(over) };
-};
-
-const named = (entries: readonly Seen[], text: string) => entries.find((entry) => entry.text === text);
-
-const SLOW_LEAVE = '(@hide) { opacity = 0, transition_duration = "0.7s, 0.4s" }';
+const { inPage } = streamPagesBrowser();
 
 const TOGETHER: [string, Look, string[]][] = [
   ["that fits its box", {}, []],
@@ -418,8 +226,6 @@ describe("in Chromium, a stream's next page starts with the line that turns it (
   }, 60_000);
 });
 
-const LONG = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-
 describe("in Chromium, a new entry of a thread that keeps its lines arrives while the ones above it move up (#3803)", () => {
   const scroller = `define style.scroller {
   ${SCROLLED}
@@ -480,102 +286,6 @@ describe("in Chromium, a stream with `#swap=wait` keeps its next page back until
       expect(after[arrives]!.at - turning.at(-1)!.at, told).toBeLessThan(120);
       expect(after.at(-1)!.next.map(({ text, shown }) => [text, shown]), told).toEqual([["four", 1], ["five", 1]]);
     });
-  }, 60_000);
-});
-
-describe("in Chromium, words that do not wait for their box start with their entry (#3803)", () => {
-  test("in a page that waits, typed text begins when the entry comes, not while the old page leaves", async () => {
-    const look = {
-      stream: "#replace=run #swap=wait",
-      bubble: SLOW_LEAVE,
-      extra: 'override typewriter.dialogue {\n  letter_pause = 0.08\n  start_after = "nothing"\n}',
-      next: "mia [in]: ABCDEFGHIJKLMNOPQRST >",
-    };
-    await inPage(story(look), "three", async (page) => {
-      await call(page, "press", [BUBBLE], 0);
-      const typed = () =>
-        page.evaluate(() => {
-          const entry = Array.from(document.querySelectorAll<HTMLElement>("#game-ui .thread .bubble")).find(
-            (el) => !el.closest("[data-leaving]") && el.textContent!.startsWith("ABC") && Number(getComputedStyle(el).opacity) > 0 && getComputedStyle(el).visibility === "visible",
-          );
-          const letters = Array.from(entry?.querySelectorAll("span") ?? []).filter((el) => el.textContent!.length === 1);
-          return entry && [letters.length, letters.filter((el) => Number(getComputedStyle(el).opacity) > 0.5 && getComputedStyle(el).visibility === "visible").length];
-        });
-      let first: number[] | undefined;
-      for (let i = 0; i < 200 && !first; i += 1) {
-        await call(page, "watch", [BUBBLE], 16);
-        first = await typed();
-      }
-      expect(first![0]).toBe(20);
-      expect(first![1]).toBeLessThan(5);
-      await call(page, "watch", [BUBBLE], 2200);
-      expect(await typed()).toEqual([20, 20]);
-    });
-  }, 60_000);
-});
-
-describe("in Chromium, a click, a save, a step back and the preview around a turn (#3803)", () => {
-  test("a click finishes the turn of a line that went on by itself", async () => {
-    const look = {
-      stream: "#swap=wait",
-      bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
-      first: "mia [in]: <speed=0>one >",
-      next: "[[clear main]] <speed=0>They look up. >>\nmia [in]: <speed=0>three >",
-    };
-    await inPage(story(look), "one", async (page) => {
-      const leaving = (await call<Moment[]>(page, "press", [BUBBLE], 150)).at(-1)!;
-      expect(leaving.seen[BUBBLE]!.some(({ text, leaving }) => text === "one" && leaving)).toBe(true);
-      const clicked = (await call<Moment[]>(page, "press", [BUBBLE], 150)).at(-1)!;
-      expect(clicked.seen[BUBBLE]!.map(({ text, leaving }) => [text, leaving])).toEqual([["three", false]]);
-      expect(clicked.seen[BUBBLE]![0]!.shown).toBeGreaterThan(0);
-    });
-  }, 60_000);
-
-  const settledPage = (frame: Moment) => frame.seen[BUBBLE]!.map(({ text, y, shown, leaving }) => [text, Math.round(y), shown, leaving]);
-
-  test.each([
-    ["together", "#replace=run", 200],
-    ["waiting, while the old page leaves", "#replace=run #swap=wait", 200],
-    ["waiting, while the new page arrives", "#replace=run #swap=wait", 600],
-  ])("%s: a click shows the page the run ends on, and a save loads as that page", async (_name, stream, ms) => {
-    const source = story({ stream });
-    await inPage(source, "three", async (page) => {
-      await press(page, OLD, ms);
-      const saved = await call<string>(page, "save");
-      const clicked = await call<Moment[]>(page, "press", [BUBBLE], 150);
-      expect(settledPage(clicked.at(-1)!)).toEqual([["four", 0, 1, false], ["five", 46, 1, false]]);
-      await call(page, "loadSave", source, css, BUBBLE, saved);
-      const loaded = await call<Moment[]>(page, "watch", [BUBBLE], 700);
-      for (const frame of loaded) {
-        expect(frame.seen[BUBBLE]!.filter(({ text, leaving }) => leaving || OLD.includes(text))).toEqual([]);
-      }
-      expect(loaded.at(-1)!.seen[BUBBLE]![0]).toMatchObject({ text: "four", shown: 1 });
-    });
-  }, 60_000);
-
-  test.each(["#replace=run #swap=wait"])("with %s the preview and a step back show the settled page", async (stream) => {
-    const source = story({ stream });
-    const lineOf = (text: string) => source.split("\n").findIndex((line) => line.endsWith(text));
-    await inPage(source, "three", async (page) => {
-      await press(page, OLD, 1500);
-      await call(page, "stepBack", BUBBLE);
-      const [back] = await call<Moment[]>(page, "watch", [BUBBLE], 1);
-      expect(back!.seen[BUBBLE]!.filter(({ text, shown, leaving }) => leaving || (shown > 0 && !OLD.includes(text)))).toEqual([]);
-    });
-    await inPage(
-      source,
-      undefined,
-      async (page) => {
-        const seen = async (line: string) => {
-          await call(page, "preview", lineOf(line), BUBBLE);
-          const [frame] = await call<Moment[]>(page, "watch", [BUBBLE], 1);
-          return frame!.seen[BUBBLE]!.filter(({ shown }) => shown > 0).map(({ text, y, leaving }) => [text, Math.round(y), leaving]);
-        };
-        expect(await seen("three >")).toEqual([["three", 0, false]]);
-        expect(await seen("four")).toEqual([["four", 0, false]]);
-      },
-      false,
-    );
   }, 60_000);
 });
 
