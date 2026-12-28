@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
+import { DECLARATION_PLACEMENT_CODES } from "../../src/compiler/syntax/declarationPlacement";
 import { compareWithPreSlice, luauCorpusCompile } from "../compiler/luauSyntaxParity";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { check, compilerOf, edit, lines, MAIN, missing, place, textOf, undeclaredIn } from "./undeclaredPropertyReports";
@@ -171,7 +172,7 @@ test.each<[where: string, line: number, body: string[], message?: string]>([
   const script = lines("scene start", ...indented(body), "end");
   expect(compareWithPreSlice(luauCorpusCompile("arm", script)).mismatch).toBeUndefined();
   const { program } = await compileTyped(compilerOf({ [MAIN]: script }), MAIN);
-  const reported = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code !== "declaration-placement");
+  const reported = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => !DECLARATION_PLACEMENT_CODES.includes(String(code)));
   expect(reported.map(({ range, message }) => `${range.start.line} ${typeof message === "string" ? message : message.value}`)).toEqual([`${line} ${message}`]);
 });
 

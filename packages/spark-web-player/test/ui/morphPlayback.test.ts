@@ -1074,7 +1074,7 @@ end
 `;
   const BLINK_AT_20 = replaceOrThrow(TIMING, "frame_rate = 80", "frame_rate = 20");
   const rows: [string, string][] = [
-    ["a speech morph", `${blinkScript(BLINK_AT_20)}\n${talkScript(SPEECH_TIMING)}${scene}`],
+    ["one speech morph", `${blinkScript(BLINK_AT_20)}\n${talkScript(SPEECH_TIMING)}${scene}`],
     [
       "a child of a speech morph",
       `${blinkScript(BLINK_AT_20)}\n${talkScript(`  when = "eyes.closed"\n${SPEECH_TIMING}`, "speaking")}\ndefine morph.talk as speaking {\n  when = "eyes.open"\n}\n${scene}`,
@@ -1145,7 +1145,7 @@ end
   const art = (name: string) => ({ uri: `inmemory:///${name}.svg`, type: "image", name, ext: "svg", data: talkingPortrait({ dx: 0, dy: 0 }) });
   const files = [art("mia"), art("mia@night"), art("bunny")];
   const speechMorphs: [string, string][] = [
-    ["a speech morph", talkScript(SPEECH_TIMING)],
+    ["one speech morph", talkScript(SPEECH_TIMING)],
     ["a child of a speech morph", `${talkScript(`  when = "eyes.closed"\n${SPEECH_TIMING}`, "speaking")}\ndefine morph.talk as speaking {\n  when = "eyes.open"\n}\n`],
   ];
 

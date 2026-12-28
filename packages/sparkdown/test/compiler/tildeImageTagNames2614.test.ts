@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { coded, reportText } from "../reportText";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
 workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**/*.{wav,mp3}" });
@@ -29,10 +30,10 @@ const compile = (uris: readonly string[], text: string): SparkProgram => {
 
 const messagesOf = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {}).flatMap((list) =>
-    (list ?? []).map((d) => ({ message: typeof d.message === "string" ? d.message : d.message.value, severity: d.severity, line: d.range.start.line, from: d.range.start.character, to: d.range.end.character })),
+    (list ?? []).map((d) => ({ message: reportText(d), severity: d.severity, line: d.range.start.line, from: d.range.start.character, to: d.range.end.character })),
   );
 
-const TILDE = "An image name can't start with `~`: write the picture's name first, then its filters\n> e.g. `[[portrait~happy]]`";
+const TILDE = coded("filter-before-image-name", { mark: "~" });
 
 describe("an image tag whose name starts with ~ is an error, since no script can write that name (#2614)", () => {
   it.each([

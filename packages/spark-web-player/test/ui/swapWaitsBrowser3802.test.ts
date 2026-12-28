@@ -292,7 +292,7 @@ describe("in Chromium, what arrives in an element with `#swap=wait` waits for wh
     }, 60_000);
 
     test.each([
-      ["the old one leaves", 200],
+      ["the old one is leaving", 200],
       ["the new one comes in", 600],
     ])(`${place.name}: a click while %s finishes both`, async (_, ms) => {
       await inPage(place.source(WAIT), async (page) => {

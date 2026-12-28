@@ -22,7 +22,7 @@ const arms = (options: Options, quote = "") => options.map(([name, text]) => `| 
 
 const FORMS: [string, (keyword: string, value: string, options: Options) => string, (text: string) => string][] = [
   ["over several lines", (keyword, value, options) => inScene(value, `${keyword} v`, ...arms(options).map((arm) => `  ${arm}`), "end"), (text) => `${text}\n`],
-  ["on one line", (keyword, value, options) => inScene(value, `${keyword} v ${arms(options).join(" ")} end`), (text) => `${text}\n`],
+  ["on a single line", (keyword, value, options) => inScene(value, `${keyword} v ${arms(options).join(" ")} end`), (text) => `${text}\n`],
   ["in braces", (keyword, value, options) => inScene(value, `Got {${keyword} v ${arms(options, '"').join(" ")} end}.`), (text) => `Got ${text}.\n`],
   [
     "in braces with no spaces",

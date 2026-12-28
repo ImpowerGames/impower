@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
 import { complete } from "./completionHarness";
+import { coded, isCoded, reportText } from "@impower/sparkdown/test/reportText";
 
 const program = {
   context: {
@@ -57,7 +58,7 @@ const compile = (main: string): SparkProgram => {
 
 const kindErrors = (text: string) =>
   (compile(text).diagnostics?.[MAIN] ?? []).filter((d) =>
-    (typeof d.message === "string" ? d.message : d.message.value).includes("is a transition: write"),
+    d.code === "transition-in-with-clause",
   );
 
 const scene = (line: string) => `scene start\n  ${line}\n  Hello.\nend\n`;
@@ -81,7 +82,7 @@ describe("the quick fix on a transition after `with` rewrites the word to `using
     (line) => {
       const text = scene(line);
       const diagnostics = (compile(text).diagnostics?.[MAIN] ?? []).filter((d) =>
-        (typeof d.message === "string" ? d.message : d.message.value).startsWith("`fade` is a transition"),
+        isCoded(reportText(d), "refused-transition", "transition-on-clear"),
       );
       expect(diagnostics).toHaveLength(1);
       expect(getCodeActions(TextDocument.create(MAIN, "sparkdown", 1, text), diagnostics)).toEqual([]);
@@ -98,22 +99,21 @@ describe("the quick fix on a transition after `with` rewrites the word to `using
   it("offers no rewrite that would make a second `using` on a line that has one", () => {
     const text = scene("[[show portrait hero using fade with screenfade]]");
     const errors = (compile(text).diagnostics?.[MAIN] ?? []).filter((d) => d.range.start.line === 1 && d.severity === 1);
-    expect(errors.map((d) => (typeof d.message === "string" ? d.message : d.message.value))).toEqual([
-      "`screenfade` is a transition, and this line already has `using fade`: keep one transition, after `using`",
+    expect(errors.map((d) => (reportText(d)))).toEqual([
+      coded("second-transition", { name: "screenfade", using: "using fade" }),
     ]);
     expect(getCodeActions(TextDocument.create(MAIN, "sparkdown", 1, text), errors)).toEqual([]);
   });
 
   it.each([
-    ["[[show portrait hero with fade using]]", "`fade` is a transition"],
-    ["[[clear inventory using shake]]", "`shake` is an animation"],
-  ])("offers no rewrite on `%s`, where it would make a clause the line refuses", (line, start) => {
+    ["[[show portrait hero with fade using]]", "transition-in-with-clause"],
+    ["[[clear inventory using shake]]", "animation-in-using-clause"],
+  ])("offers no rewrite on `%s`, where it would make a clause the line refuses", (line, code) => {
     const text = scene(line);
     const diagnostics = (compile(text).diagnostics?.[MAIN] ?? []).filter((d) => d.range.start.line === 1);
     const document = TextDocument.create(MAIN, "sparkdown", 1, text);
     expect(getCodeActions(document, diagnostics).map((action) => action.title).filter((title) => title.startsWith("Write"))).toEqual([]);
-    const messages = diagnostics.map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(messages.filter((message) => message.startsWith(start) && message.includes(": write"))).toEqual([]);
+    expect(diagnostics.filter((d) => d.code === code)).toEqual([]);
   });
 
   it("after one of two rewrites, the other transition is told the line already has its `using`", () => {

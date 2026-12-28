@@ -1,31 +1,28 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import { amendKeywordNode, isAmendKeyword } from "./amendSyntax";
 import { flowBlockHolding, isTopLevelNode } from "./cstTraversal";
 import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
-import { EXPLICIT, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, insideFlow, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
+import { EXPLICIT, childEndingWith, findWithin, insideFlow, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
 import { endsOptionBody } from "./alternators";
-import { asBlock, REPEAT_LOOPS } from "./storyBlocks";
+import { asBlock, blockLabel, REPEAT_LOOPS } from "./storyBlocks";
+import diagnostics from "./declarationPlacement.diagnostics.ts";
+import statementDiagnostics from "./declarations.diagnostics.ts";
 
-export const LOCAL_OUTSIDE_FLOW_MESSAGE =
-  "local declaration must be inside a scene, branch or function; use store or const at the top level";
+export const DECLARATION_PLACEMENT_CODES: readonly string[] = Object.keys(diagnostics);
 
-export const STORE_INSIDE_FLOW_MESSAGE =
-  "store declaration must be at the top level; assign it here with & name = value instead";
+export const PLACEMENT_CODES: ReadonlySet<string> = new Set([...Object.keys(statementDiagnostics), ...DECLARATION_PLACEMENT_CODES]);
 
-export const hoistedInsideFlowMessage = (keyword: string): string =>
+export const STORE_INSIDE_FLOW_MESSAGE = diagnostics["store-inside-flow"].text;
+
+const hoistedInsideFlow = (keyword: string): Reported =>
   keyword === "define" || isAmendKeyword(keyword) || OWN_KEYWORD_KINDS.has(keyword)
-    ? `${keyword} must be at the top level`
-    : `${keyword} declaration must be at the top level`;
-
-export const isPlacementMessage = (message: string): boolean =>
-  message === TOP_LEVEL_STATEMENT_MESSAGE ||
-  message === LOCAL_OUTSIDE_FLOW_MESSAGE ||
-  message === STORE_INSIDE_FLOW_MESSAGE ||
-  / must be at the top level$/.test(message);
+    ? report(diagnostics["definition-inside-flow"], { keyword })
+    : report(diagnostics["declaration-inside-flow"], { keyword });
 
 export interface AssignmentFixData {
   assignment: string;
@@ -40,7 +37,7 @@ export const assignmentFixOf = (data: unknown): string | undefined => {
 export interface MisplacedDeclaration {
   from: number;
   to: number;
-  message: string;
+  report: Reported;
   statement?: number;
   assignment?: string;
 }
@@ -91,7 +88,8 @@ const storyBlockLabel = (
     const keyword = findWithin(node, "LuauControlKeyword");
     return `${keyword ? read(keyword.from, keyword.to) : "alternator"} block`;
   }
-  return asBlock(node)?.label.replaceAll("`", "");
+  const block = asBlock(node);
+  return block ? blockLabel(block.kind).replaceAll("`", "") : undefined;
 };
 
 export function nestedDeclarationPosition(
@@ -125,9 +123,9 @@ const holdsStatements = (name: string): boolean =>
   !name.endsWith("Comment") &&
   !name.endsWith("Whitespace");
 
-type ReportMisplaced = (
+type NoteMisplaced = (
   node: SyntaxNodeLike,
-  message: string,
+  report: Reported,
   statement: number | undefined,
   assignment?: (to: number) => string | undefined,
 ) => void;
@@ -136,17 +134,17 @@ function scanTopLevelMisplaced(
   node: SyntaxNodeLike,
   statement: number | undefined,
   read: (from: number, to: number) => string,
-  report: ReportMisplaced,
+  note: NoteMisplaced,
 ): void {
   if (EXPLICIT.has(node.name)) {
     const content = childEndingWith(node, "_content");
     if (content && localIn(content, read)) {
-      report(node, LOCAL_OUTSIDE_FLOW_MESSAGE, statement);
+      note(node, report(diagnostics["local-outside-flow"]), statement);
       return;
     }
   }
   if (isLocal(node, read)) {
-    report(node, LOCAL_OUTSIDE_FLOW_MESSAGE, statement);
+    note(node, report(diagnostics["local-outside-flow"]), statement);
     return;
   }
   if (
@@ -167,7 +165,7 @@ function scanTopLevelMisplaced(
       inChoice = false;
     }
     if (!inChoice && holdsStatements(child.name)) {
-      scanTopLevelMisplaced(child, undefined, read, report);
+      scanTopLevelMisplaced(child, undefined, read, note);
     }
   }
 }
@@ -176,7 +174,7 @@ function scanFlowMisplaced(
   node: SyntaxNodeLike,
   marked: boolean,
   read: (from: number, to: number) => string,
-  report: ReportMisplaced,
+  note: NoteMisplaced,
 ): void {
   if (FUNCTIONS.has(node.name)) {
     const definition =
@@ -184,7 +182,7 @@ function scanFlowMisplaced(
         ? (findWithin(node, "LuauFunctionDefinition") ?? node)
         : node;
     if (findOwnDeclarationName(definition) && scopeOf(node, read) !== "local") {
-      report(node, hoistedInsideFlowMessage("function"), undefined);
+      note(node, hoistedInsideFlow("function"), undefined);
     }
     return;
   }
@@ -196,13 +194,13 @@ function scanFlowMisplaced(
         ? "external"
         : undefined);
   if (keyword) {
-    report(node, hoistedInsideFlowMessage(keyword), undefined);
+    note(node, hoistedInsideFlow(keyword), undefined);
     return;
   }
   if (VARIABLE_DEFINITION_NAMES.has(node.name)) {
     const scope = scopeOf(node, read);
     if (scope === "store") {
-      report(node, STORE_INSIDE_FLOW_MESSAGE, undefined, (to) =>
+      note(node, report(diagnostics["store-inside-flow"]), undefined, (to) =>
         asAssignment(
           node,
           to,
@@ -211,13 +209,13 @@ function scanFlowMisplaced(
         ),
       );
     } else if (scope === "const") {
-      report(node, hoistedInsideFlowMessage("const"), undefined);
+      note(node, hoistedInsideFlow("const"), undefined);
     }
   }
   const marks = marked || EXPLICIT.has(node.name);
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (holdsStatements(child.name)) {
-      scanFlowMisplaced(child, marks, read, report);
+      scanFlowMisplaced(child, marks, read, note);
     }
   }
 }
@@ -231,7 +229,7 @@ export function misplacedDeclarations(
   read: (from: number, to: number) => string,
 ): MisplacedDeclaration[] {
   const found: MisplacedDeclaration[] = [];
-  const report: ReportMisplaced = (node, message, statement, assignment) => {
+  const note: NoteMisplaced = (node, reported, statement, assignment) => {
     const text = read(node.from, node.to);
     const from = node.from + (text.length - text.trimStart().length);
     const lineEnd = text.indexOf("\n", from - node.from);
@@ -240,15 +238,15 @@ export function misplacedDeclarations(
     found.push({
       from,
       to,
-      message,
+      report: reported,
       ...(statement !== undefined ? { statement } : {}),
       ...(fix !== undefined ? { assignment: fix } : {}),
     });
   };
   for (const node of statements) {
     if (!holdsStatements(node.name)) continue;
-    if (node.inTree(flowBlockHolding)) scanFlowMisplaced(node, false, read, report);
-    else scanTopLevelMisplaced(node, node.from, read, report);
+    if (node.inTree(flowBlockHolding)) scanFlowMisplaced(node, false, read, note);
+    else scanTopLevelMisplaced(node, node.from, read, note);
   }
   return found;
 }

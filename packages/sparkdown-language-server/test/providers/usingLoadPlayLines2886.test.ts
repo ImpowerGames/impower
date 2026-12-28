@@ -54,7 +54,7 @@ const usingErrors = (text: string) => {
   });
   const compiled: SparkProgram = compiler.compile({ textDocument: { uri: MAIN } }).program;
   return (compiled.diagnostics?.[MAIN] ?? []).filter((d) =>
-    (typeof d.message === "string" ? d.message : d.message.value).includes("line names its transition with `using`"),
+    d.code === "using-line" || d.code === "using-line-form",
   );
 };
 

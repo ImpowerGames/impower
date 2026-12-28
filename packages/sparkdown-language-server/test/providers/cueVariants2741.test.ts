@@ -4,6 +4,8 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { beforeAll, describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { complete } from "./completionHarness";
+import type { BlankValues } from "@impower/sparkdown/src/compiler/types";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -32,7 +34,7 @@ const warnings = (text: string, code: string) =>
   (compile(text).diagnostics?.[MAIN] ?? [])
     .filter((d: any) => d.code === code)
     .map((d: any) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       text: text.split("\n")[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
     }));
 
@@ -45,16 +47,16 @@ end
 describe("a word in a cue's brackets is the line's variant (#2741)", () => {
   it("warns on a variant that is not one word of letters, digits and _", () => {
     expect(warnings(scene("BUNNY [two words]"), "cue-variant")).toEqual([
-      { message: "A variant uses letters, digits and `_`.", text: "two words" },
+      { message: coded("cue-variant"), text: "two words" },
     ]);
     expect(warnings(scene("BUNNY [a-b]"), "cue-variant")).toEqual([
-      { message: "A variant uses letters, digits and `_`.", text: "a-b" },
+      { message: coded("cue-variant"), text: "a-b" },
     ]);
   });
 
   it.each(["[]", "[   ]"])("warns on the empty brackets %s", (brackets) => {
     expect(warnings(scene(`BUNNY ${brackets}`), "cue-variant")).toEqual([
-      { message: "A variant uses letters, digits and `_`.", text: brackets },
+      { message: coded("cue-variant"), text: brackets },
     ]);
   });
 
@@ -83,19 +85,17 @@ end
     "accepts %s",
     (selector) => {
       const diagnostics = compile(styled(selector)).diagnostics?.[MAIN] ?? [];
-      expect(diagnostics.map((d: any) => (typeof d.message === "string" ? d.message : d.message.value))).toEqual([]);
+      expect(diagnostics.map((d: any) => (reportText(d)))).toEqual([]);
     },
   );
 
   it.each([
-    ["icon > @variant(shout)", "@variant(shout)", "in a compound after a combinator", "the newest line has another variant"],
-    ["@not(@speaker(bunny))", "@speaker(bunny)", "inside `@not(…)`", "someone else speaks the newest line"],
-  ])("warns on %s with the showing-position rule", (selector, condition, where, otherwise) => {
-    const state = condition.slice(1, condition.indexOf("("));
-    const example = state === "variant" ? "shout" : "bunny";
-    expect(warnings(styled(selector), "showing-position")).toEqual([
+    ["icon > @variant(shout)", "@variant(shout)", "variant-state-after-combinator", {}],
+    ["@not(@speaker(bunny))", "@speaker(bunny)", "speaker-state-in-function", { function: "@not" }],
+  ])("warns on %s, where the state is refused", (selector, condition, code, values) => {
+    expect(warnings(styled(selector), code)).toEqual([
       {
-        message: `\`@${state}\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@${state}(${example}) @hovered)\`; the style's own properties are its look while ${otherwise}`,
+        message: coded(code, values as BlankValues),
         text: condition,
       },
     ]);

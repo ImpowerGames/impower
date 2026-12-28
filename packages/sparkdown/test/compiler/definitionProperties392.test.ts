@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const STORY = "scene start\n  A coin.\nend\n\n";
@@ -25,7 +26,7 @@ const reported = (program: ReturnType<typeof compile>) =>
     .flat()
     .map((diagnostic: any) => ({
       ...diagnostic,
-      text: typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value,
+      text: reportText(diagnostic),
     }));
 
 const problems = (text: string): string[] => reported(compile(text)).map((diagnostic) => diagnostic.text);
@@ -457,7 +458,7 @@ describe("the built-in types", () => {
     }
   });
 
-  const HYPHENATED = "A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
+  const HYPHENATED = coded("hyphenated-name");
   const gadget = "define gadget {\n  parts = {}\n}\n\n";
 
   test.each([

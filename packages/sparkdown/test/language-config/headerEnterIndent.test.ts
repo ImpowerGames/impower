@@ -50,6 +50,8 @@ const TOP_LEVEL = [
   "branch name",
   "function f()",
   "local function f(a, b)",
+  "type function f(a, b)",
+  "export type function f(a, b)",
   "local greet = function()",
   "local greet = function(a, b)",
   "function f(callback: () -> ())",
