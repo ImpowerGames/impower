@@ -88,6 +88,9 @@
         "editor.occurrencesHighlight": "off",
         "files.trimTrailingWhitespace": false
       },
+      "[sparkdown-luau]": {
+        "editor.wordBasedSuggestions": "off"
+      },
       "editor.semanticHighlighting.enabled": true,
       "editor.semanticTokenColorCustomizations": {
         "enabled": true,
