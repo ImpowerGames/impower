@@ -1,4 +1,4 @@
-import { DiagnosticSeverity, type DiagnosticLevel, type DiagnosticRelatedInformation, type Location, type RelatedPlace, type Reported, type UnconvertedText, type Worded } from "../types/diagnosticTypes";
+import { DiagnosticSeverity, type DiagnosticLevel, type DiagnosticRelatedInformation, type Location, type MarkupContent, type RelatedPlace, type Reported, type UnconvertedText, type Worded } from "../types/diagnosticTypes";
 import { mapReportedLines } from "./defineDiagnostics.ts";
 import { withMessageLines } from "./upstreamLines.ts";
 
@@ -14,7 +14,7 @@ export const severityOfLevel = (level: DiagnosticLevel): DiagnosticSeverity => L
 export interface Wording {
   code: string;
   severity: DiagnosticSeverity;
-  message: UnconvertedText;
+  message: string | MarkupContent;
 }
 
 export const wordingOfReport = ({ code, severity, message }: Reported): Wording => ({

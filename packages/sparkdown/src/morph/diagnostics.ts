@@ -1,7 +1,7 @@
 import { getContextEntry } from "../compiler/syntax/contextEntries";
 import { layeredMorphArtwork } from "./layered";
-import { publishedDataField, wordedText } from "../compiler/diagnostics/wordedDiagnostics";
-import type { PlainText, Worded } from "../compiler/types/diagnosticTypes";
+import { publishedDataField, severityOfLevel, wordedText } from "../compiler/diagnostics/wordedDiagnostics";
+import type { DiagnosticSeverity, PlainText, Worded } from "../compiler/types/diagnosticTypes";
 import type { MorphDiagnosticPlace, MorphRef } from "./types";
 
 type Context = { [type: string]: { [name: string]: any } };
@@ -20,7 +20,7 @@ export interface MorphDiagnosticConsumer extends MorphArtworkFiles {
 
 export interface MorphEditorDiagnostic {
   range: { start: { line: number; character: number }; end: { line: number; character: number } };
-  severity: 1 | 2;
+  severity: DiagnosticSeverity;
   code: string;
   source: "sparkdown";
   message: string;
@@ -76,7 +76,7 @@ export function morphEditorDiagnostics(consumers: Iterable<MorphDiagnosticConsum
     const list = out.get(uri) ?? [];
     list.push({
       range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-      severity: (d.report ?? d).severity === "error" ? 1 : 2,
+      severity: severityOfLevel((d.report ?? d).severity),
       code: d.report ? d.report.code : `morph-${d.code}`,
       source: "sparkdown",
       message: `${d.morphs.length > 1 ? "Morphs" : "Morph"} ${d.morphs.map((m) => `\`${m}\``).join(" and ")} on ${shown}${more}${where}: ${wordedText(d)}`,
