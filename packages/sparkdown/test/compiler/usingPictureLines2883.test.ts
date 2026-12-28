@@ -6,6 +6,7 @@ import {
   directiveOwners,
   readDirective,
 } from "../../src/compiler/syntax/directives";
+import { coded, reportText } from "../reportText";
 
 const owners = (content: string) => {
   const reading = readDirective("image", content);
@@ -72,7 +73,7 @@ function issuesOn(line: string): string[] {
   return (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.range.start.line === 1)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const from = doc.offsetAt(d.range.start);
       return `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     })
@@ -92,12 +93,12 @@ describe("`using` is checked on the word or name it concerns (I-2883)", () => {
 
   test("a second `using` is an error on the second `using`", () => {
     expect(issuesOn("[[show portrait hero using fade with shake using screenfade]]")).toEqual([
-      "error using: A line takes one `using`\n> e.g. `[[show portrait hero using fade with shake]]`",
+      `error using: ${coded("second-using", { line: "show portrait hero" })}`,
     ]);
   });
 
   test("an animation after `using` is an error on its name", () => {
-    expect(issuesOn("[[show portrait hero using shake]]")).toEqual(["error shake: `shake` is an animation: write `with shake`"]);
+    expect(issuesOn("[[show portrait hero using shake]]")).toEqual([`error shake: ${coded("animation-in-using-clause", { name: "shake", word: "with" })}`]);
   });
 
   test("a name after `using` that is neither kind is not found, as a `with` name is", () => {
@@ -108,19 +109,19 @@ describe("`using` is checked on the word or name it concerns (I-2883)", () => {
 
   test("`using` with no name is an error on `using`", () => {
     expect(issuesOn("[[show portrait hero using]]")).toEqual([
-      "error using: `using` should be followed by the name of a transition\n> e.g. `using fade`",
+      `error using: ${coded("missing-transition-name")}`,
     ]);
   });
 
   test("`using` on an `animate` that names no picture is an error on `using`", () => {
     expect(issuesOn("[[animate backdrop using fade]]")).toEqual([
-      "error using: `using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`",
+      `error using: ${coded("using-on-animate-without-picture")}`,
     ]);
   });
 
   test("`using` on a sound line is an error on `using`", () => {
     expect(issuesOn("((play music theme using fade))")).toEqual([
-      "error using: `using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`",
+      `error using: ${coded("using-on-sound-line")}`,
     ]);
   });
 

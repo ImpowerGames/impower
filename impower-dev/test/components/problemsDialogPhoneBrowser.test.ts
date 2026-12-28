@@ -63,7 +63,7 @@ const markupFor = async (count: number, playing: boolean) => {
       ...diagnostic(
         10 + i,
         i % 3 === 0 ? 2 : 1,
-        `Main problem number ${i + 1}: statement must be inside a scene or branch; the top level holds declarations only, so move it into a scene`,
+        `Main problem number ${i + 1}: this line of the story is written before the first scene, so the game never reaches it; put it inside one`,
       ),
       data: [{ name: "Add scene start", done: "Added scene start.", changes: [{ from: 0, to: 1, insert: "a" }] }],
     })),

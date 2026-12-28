@@ -4,6 +4,7 @@ import { imageHolders, subjectHolds } from "../../src/compiler/syntax/layoutElem
 import { layoutStreams, templateKinds } from "../../src/compiler/syntax/layoutStreams";
 import { holdsElement, holdsLine, variantLayoutKinds } from "../../src/compiler/syntax/variantLayouts";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -29,9 +30,9 @@ const compile = (text: string) => programOf(started(text));
 
 const found = (program: SparkProgram, text: string): string[] => {
   const lines = text.split("\n");
-  return (program.diagnostics?.[URI] ?? []).map(({ range: { start, end }, message }) => {
+  return (program.diagnostics?.[URI] ?? []).map(({ range: { start, end }, code, data, message }) => {
     expect(start.line).toBe(end.line);
-    const words = typeof message === "string" ? message : message.value;
+    const words = reportText({ code, message, data });
     return `${start.line + 1} ${lines[start.line]!.slice(start.character, end.character)} | ${words}`;
   });
 };
@@ -41,10 +42,10 @@ const START = "\nscene start\n  Hello.\nend\n";
 const warned = (text: string) => found(compile(text + START), text + START);
 
 const SEVERAL = (written: string, name: string) =>
-  `\`${written}\` is not applied: \`${name}\` shows several elements or components side by side, and a prop or an event written on its use needs one to go to. Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`;
+  coded("prop-on-several-elements", { written, component: name });
 
 const NONE = (written: string, name: string) =>
-  `\`${written}\` is not applied: \`${name}\` has no outer element of its own for it to go to. Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`;
+  coded("prop-without-outer-element", { written, component: name });
 
 const used = (component: string, use: string) => `${component}
 layout phone {
@@ -90,7 +91,7 @@ component tile {
   end
 }
 `,
-      "while `pair` shows: `pair` shows several elements or components side by side, and a prop or an event written on its use needs one to go to. Wrap the body of `pair` in one element, such as `box { … }`.",
+      coded("prop-while-several-elements", { written: "#lang", component: "pair" }),
     ],
     [
       "a component without an element in one branch",
@@ -106,7 +107,7 @@ component tile {
   end
 }
 `,
-      "while `passing` shows: `passing` has no outer element of its own for it to go to. Wrap the body of `passing` in one element, such as `box { … }`.",
+      coded("prop-while-no-outer-element", { written: "#lang", component: "passing" }),
     ],
     [
       "its slot alone in one branch",
@@ -118,12 +119,12 @@ component tile {
   end
 }
 `,
-      "while `tile` shows only its slot. Wrap the body of `tile` in one element, such as `box { … }`.",
+      coded("prop-on-slot-only", { written: "#lang", component: "tile" }),
     ],
-  ])("a component that shows %s is marked for that branch only", (_, component, words) => {
+  ])("a component that shows %s is marked for that branch only", (_, component, report) => {
     const marks = warned(used(component, "tile.wide #lang=fr"));
     expect(marks.map((mark) => mark.slice(mark.indexOf(" ") + 1))).toEqual([
-      `#lang=fr | \`#lang\` is not applied ${words}`,
+      `#lang=fr | ${report}`,
     ]);
   });
 
@@ -179,17 +180,17 @@ layout phone {
 
   test("quoted text on a use names the parenthesised form", () => {
     expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note.big "Hello"'))).toEqual([
-      '6 "Hello" | Quoted text written on `note` is not shown. Pass it in parentheses straight after the name: `note("…").big`.',
+      `6 "Hello" | ${coded("quoted-component-text", { component: "note", call: "note(\"…\").big" })}`,
     ]);
     expect(warned(used("component note {\n  box\n}\n", 'note "Hello"'))).toEqual([
-      '6 "Hello" | Quoted text written on `note` is not shown. Give the component a parameter, as in `component note(label)`. Pass it in parentheses straight after the name: `note("…")`.',
+      `6 "Hello" | ${coded("quoted-text-without-parameter", { component: "note", call: "note(\"…\")" })}`,
     ]);
     expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note("Hello")'))).toEqual([]);
   });
 
   test("parentheses written after the class are told where they go", () => {
     expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note.big("Hello")'))).toContain(
-      '6 "Hello" | Quoted text written on `note` is not shown. Pass it in parentheses straight after the name: `note("…").big`.',
+      `6 "Hello" | ${coded("quoted-component-text", { component: "note", call: "note(\"…\").big" })}`,
     );
   });
 

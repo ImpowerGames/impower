@@ -4,6 +4,7 @@ import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
 } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 describe("Functions — clean-compile invariants", () => {
   test("function param shadowing a gather label in another scene is allowed", (context) => {
@@ -68,7 +69,7 @@ describe("Functions — clean-compile invariants", () => {
       "store global_var = 5\nlocal global_var = 1\nscene start\n  done\nend\n", context,
     );
     expect(ctx.errorMessages).toEqual([
-      "local declaration must be inside a scene, branch or function; use store or const at the top level",
+      coded("local-outside-flow"),
     ]);
   });
 });

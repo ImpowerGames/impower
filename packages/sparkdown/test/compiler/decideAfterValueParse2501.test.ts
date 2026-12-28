@@ -7,6 +7,7 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { readGrammarSource } from "./grammarSource";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { coded } from "../reportText";
 
 const SET = "LuauSparkdownConditionalAlternatorBlock";
 const NESTED_SET = "LuauSparkdownSingleLineConditionalAlternatorBlock";
@@ -187,7 +188,7 @@ describe("a story match or plural is one-line or multi-line by what follows its 
     const errors = play(scene(...lines), context).errors;
     expect(errors).toEqual([
       "This one-line `match` is missing its closing `end` keyword at the end of its line.",
-      "statement must be inside a scene or branch; the top level holds declarations only",
+      coded("top-level-statement"),
       "Expected <eof>, got 'end'",
     ]);
     expect(errors).toEqual(play(scene("match(mood) | happy => A.", "| other => B.", "end"), context).errors);
@@ -200,7 +201,7 @@ describe("a story match or plural is one-line or multi-line by what follows its 
     expect(play(scene(...lines), context).errors).toEqual([
       "On one line, put the value of `match` in brackets, as in `match(value) | ...`: without them it may only be a name, a dotted name or a number",
       "This one-line `match` is missing its closing `end` keyword at the end of its line.",
-      "statement must be inside a scene or branch; the top level holds declarations only",
+      coded("top-level-statement"),
       "Expected <eof>, got 'end'",
     ]);
   });

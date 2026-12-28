@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
+import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
 
@@ -44,7 +45,7 @@ const bindingOf = (text: string, name: string, svg: string) => {
 
 const morphWarnings = (text: string, svg: string) =>
   (compile(text, svg).diagnostics?.[URI] ?? [])
-    .filter((d) => d.code === "morph")
+    .filter((d) => isMorphReport(d))
     .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 
 const LIDDED = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">

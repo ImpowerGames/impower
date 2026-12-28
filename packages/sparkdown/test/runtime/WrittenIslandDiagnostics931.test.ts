@@ -4,9 +4,10 @@ import { parseOfficialTree } from "../compiler/officialAstTestUtils";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
+import { reportText } from "../reportText";
 
 const syntaxErrorCode = "SyntaxError";
-const message = (d: { message: unknown }) => typeof d.message === "string" ? d.message : (d.message as { value: string }).value;
+const message = reportText;
 function publishedErrors(text: string) {
   const uri = "inmemory:///written-island.sd";
   const compiler = testCompiler();
@@ -99,7 +100,7 @@ describe("written island syntax diagnostics own authored tokens", () => {
     const own = published.find(d => message(d) === native.message)!;
     expect(own.range.start).toEqual({ line: prefix.split("\n").length - 1, character: island.length });
     expect(published.every(d => d.range.end.line === prefix.split("\n").length && d.range.end.character === 0)).toBe(true);
-    expect(publishedErrors(source).filter(d => !message(d).startsWith("statement must be inside a scene or branch")).every(d => d.range.start.line <= prefix.split("\n").length - 1)).toBe(true);
+    expect(publishedErrors(source).filter(d => d.code !== "top-level-statement").every(d => d.range.start.line <= prefix.split("\n").length - 1)).toBe(true);
     expect(treeScopeStackAt(parseSource(source), source.indexOf("The village"))).toContain("string.display.text.chunk.sd");
   });
 

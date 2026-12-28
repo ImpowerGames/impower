@@ -27,7 +27,7 @@ const fast = (...rules: [SparkDiagnostic, FastTierRelation?][]): FastTierDiagnos
 
 describe("the language server relates its fast-tier rule diagnostics to the project's (I-3392)", () => {
   test("supersedes marks each project diagnostic with a listed code that starts where the rule's does", () => {
-    const local = diagnostic("declaration-placement", range(0, 13));
+    const local = diagnostic("local-outside-flow", range(0, 13));
     const same = diagnostic("top-level-statement", range(0, 20));
     const overlapping = diagnostic("top-level-statement", range(6, 20));
     const touching = diagnostic("top-level-statement", range(13, 20));
@@ -77,14 +77,14 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
     const toRule = diagnostic("store-syntax", range(4, 8, 1));
     const alone = diagnostic("store-syntax", range(4, 8, 2));
     const lowering = diagnostic("lowering", range(0, 11));
-    const rule = diagnostic("unclosed-block", range(0, 12, 1));
-    const yielding = { suppressedBy: ["lowering", "unclosed-block"] };
+    const rule = diagnostic("unclosed-loop", range(0, 12, 1));
+    const yielding = { suppressedBy: ["lowering", "unclosed-loop"] };
     const found = settled(PLAIN, fast([toLowering, yielding], [toRule, yielding], [alone, yielding], [rule]), [lowering]);
     expect(found.diagnostics).toEqual([lowering, alone, rule]);
   });
 
   test("a rule's diagnostic supersedes a lowering diagnostic with a listed code that starts where it does", () => {
-    const local = diagnostic("declaration-placement", range(0, 5));
+    const local = diagnostic("local-outside-flow", range(0, 5));
     const statement = diagnostic("top-level-statement", range(0, 11));
     const elsewhere = diagnostic("top-level-statement", range(0, 6, 1));
     expect(settled(PLAIN, fast([local, { supersedes: ["top-level-statement"] }]), [statement, elsewhere]).diagnostics).toEqual([elsewhere, local]);
@@ -131,7 +131,7 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
   });
 
   test("a rule's diagnostic that yielded in its own script supersedes no project diagnostic, as in the compile", () => {
-    const rule: SparkDiagnostic = { ...diagnostic("declaration-placement", range(2, 5, 1)), origin: FAST_TIER_ORIGIN };
+    const rule: SparkDiagnostic = { ...diagnostic("local-outside-flow", range(2, 5, 1)), origin: FAST_TIER_ORIGIN };
     const lowering: SparkDiagnostic = { ...diagnostic("lowering", range(0, 6, 1)), origin: FAST_TIER_ORIGIN };
     const project: SparkDiagnostic = { ...diagnostic("unknown-name", range(2, 5, 1)), origin: "references" };
     const found = settled(PLAIN, fast([rule, { suppressedBy: ["lowering"], supersedes: ["unknown-name"] }]), [lowering]);

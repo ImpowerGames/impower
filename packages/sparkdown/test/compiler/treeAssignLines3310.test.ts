@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
 const TREE_LINE_FORM =
-  "A line in a layout or component is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
+  coded("unread-layout-line");
 
 function compile(text: string) {
   const compiler = new SparkdownCompiler();
@@ -31,7 +32,7 @@ function compile(text: string) {
         line: start.line,
         endLine: end.line,
         text: lines[start.line]!.slice(start.character, start.line === end.line ? end.character : undefined),
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       };
     });
   return { program, errors };

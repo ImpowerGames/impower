@@ -1,8 +1,8 @@
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { cueVariant } from "../../syntax/dialogue";
 import type { LocalSyntaxRule } from "../contracts";
-
-export const CUE_VARIANT_CODE = "cue-variant";
+import diagnostics from "./cueVariants.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
 export const CUE_VARIANTS: LocalSyntaxRule = {
   name: "cueVariants",
@@ -16,15 +16,6 @@ export const CUE_VARIANTS: LocalSyntaxRule = {
     const word = inside.trim();
     const from = word ? node.from + open + 1 + inside.indexOf(word) : node.from + open;
     const to = word ? from + word.length : node.from + close + 1;
-    return [
-      {
-        kind: "diagnostic",
-        from,
-        to,
-        code: CUE_VARIANT_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: "A variant uses letters, digits and `_`." },
-      },
-    ];
+    return [validationDiagnostic(report(diagnostics["cue-variant"]), from, to)];
   },
 };

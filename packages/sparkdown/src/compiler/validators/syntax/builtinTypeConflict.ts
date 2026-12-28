@@ -1,28 +1,20 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { declaredVariableDefinition, parameterOwnerName } from "../../syntax/declarations";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
+import diagnostics from "./builtinTypeConflict.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
-export const BUILTIN_CONFLICT_CODE = "builtin-conflict";
+type Conflict = keyof typeof diagnostics;
 
-const conflict = (node: NodeView, declaration: string, name: string): Outcome[] => [
-  {
-    kind: "diagnostic",
-    from: node.from,
-    to: node.to,
-    code: BUILTIN_CONFLICT_CODE,
-    severity: DiagnosticSeverity.Error,
-    message: {
-      kind: "markdown",
-      value: `Cannot declare ${declaration} named \`${name}\`:\nConflicts with builtin type \`${name}\``,
-    },
-  },
+const conflict = (node: NodeView, code: Conflict, name: string): Outcome[] => [
+  validationDiagnostic(report(diagnostics[code], { name }), node.from, node.to),
 ];
 
-function declaredVariable(node: NodeView): string | undefined {
+function declaredVariable(node: NodeView): Conflict | undefined {
   const definition = declaredVariableDefinition(node);
   if (!definition) return undefined;
-  return getDescendent("LuauScopeModifier", definition)?.text().trim() === "const" ? "const" : "var";
+  return getDescendent("LuauScopeModifier", definition)?.text().trim() === "const" ? "constant-named-as-builtin-type" : "variable-named-as-builtin-type";
 }
 
 function parameterName(node: NodeView): string {
@@ -37,11 +29,11 @@ export const BUILTIN_TYPE_CONFLICT: LocalSyntaxRule = {
   check(node, script) {
     if (node.name === "LuauFunctionParameter") {
       const name = parameterName(node);
-      return script.builtinTypes.has(name) ? conflict(node, "param", name) : [];
+      return script.builtinTypes.has(name) ? conflict(node, "parameter-named-as-builtin-type", name) : [];
     }
     const name = node.text();
     if (!script.builtinTypes.has(name)) return [];
-    const declaration = declaredVariable(node);
-    return declaration ? conflict(node, declaration, name) : [];
+    const code = declaredVariable(node);
+    return code ? conflict(node, code, name) : [];
   },
 };
