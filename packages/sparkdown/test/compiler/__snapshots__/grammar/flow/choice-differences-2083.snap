@@ -766,7 +766,8 @@ sparkdown [0..417]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 372
  │   │   │   │   │   │       │   └─ ChoiceInnerText [372..373]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [372..373]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [372..373]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [372..373]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [372..373]: "]"
  │   │   │   │   │   │       │       └─ ChoiceInnerText_end 373
  │   │   │   │   │   │       └─ ChoiceSuppression_end 373
  │   │   │   │   │   └─ Choice_end 373

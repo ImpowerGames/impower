@@ -67,7 +67,8 @@ sparkdown [0..250]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 62
  │   │   │   │   │   │       │   └─ ChoiceInnerText [62..67]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [62..63]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [62..63]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [62..63]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [62..63]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [63..67]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [63..67]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [63..67]
@@ -146,7 +147,8 @@ sparkdown [0..250]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 141
  │   │   │   │   │   │       │   └─ ChoiceInnerText [141..146]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [141..142]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [141..142]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [141..142]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [141..142]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [142..146]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [142..146]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [142..146]

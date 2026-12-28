@@ -610,6 +610,23 @@ variants:
     expect(rules.LineMarks).toEqual(includes("LineBold", "LineQuote"));
   });
 
+  test("a copy can add `contentTag` to a rule that has none, and a copy of it can clear the field (I-4061)", () => {
+    const rules = rulesOf(`${SPANS}
+variants:
+  Inner:
+    of: [Bold, Quote]
+    contentTag: string
+  Plain:
+    from: Inner
+    of: Inner*
+    replace:
+      InnerBold: { contentTag: ~ }
+`);
+    expect(rules.InnerBold).toEqual({ ...rules.Bold, contentTag: "string", ...includes("InnerQuote", "Text") });
+    expect(rules.InnerQuote).toEqual(rules.Quote);
+    expect(rules.PlainBold).toEqual({ ...rules.Bold, ...includes("PlainQuote", "Text") });
+  });
+
   test("a copy reads its own `with` variables in a group that an old variable calls", async () => {
     const source = (match: string) => `
 variables:
@@ -658,6 +675,7 @@ variants:
     ["a replacement nothing includes", "{ of: [Bold], replace: { Marks: ~ } }", "names `Marks`, which none of its copies includes; remove it"],
     ["a replacement nothing declares", "{ of: [Bold], replace: { Text: Missing } }", "puts `Missing` in place of a rule, which no grammar file declares"],
     ["a field that fits no copy", "{ of: [Quote], stopBefore: a }", "has `stopBefore`, which fits none of its copies"],
+    ["a `contentTag` on a rule without a `begin` (I-4061)", "{ of: [Quote], contentTag: string }", "has `contentTag`, which fits none of its copies"],
     ["a copy whose name is taken", "{ from: Bold, of: [Bold], replace: { Text: ~ } }", "makes the copy `Copy`, a name a.yaml declares too; rename one of the two"],
   ])("the build refuses a set with %s", (_, set, message) => {
     const text = `${SPANS}  Copy: { match: a }\nvariants:\n  ${message.includes("the copy") ? "Copy" : "Set"}: ${set}\n`;
