@@ -15,10 +15,20 @@ export const agyReportName='report.md';
 export const byteOrderMark=new RegExp('^'+String.fromCharCode(0xfeff));
 const agyPermissionFields=['sandbox','approvalPolicy','networkAccess','artifactWrites','cwd'];
 
+export const versionProbeTimeoutMs=180000;
+
+function installedVersion(executable,env) {
+  try{return execFileSync(executable,['--version'],{encoding:'utf8',windowsHide:true,timeout:versionProbeTimeoutMs,env}).trim();}
+  catch(error){
+    if(error.code!=='ETIMEDOUT')throw error;
+    throw Object.assign(new Error(`Reviewer CLI ${executable} gave no answer to --version within ${versionProbeTimeoutMs/1000} seconds`,{cause:error}),{unansweredExecutable:executable});
+  }
+}
+
 export function verifyAgyExecutable(review,{platform=process.platform,env=process.env}={}) {
   if(platform==='linux')throw new Error(`A Gemini reviewer has no Linux route yet (${geminiLinuxFollowUp}); launch it on Windows`);
   if(platform!=='win32')throw new Error('A Gemini reviewer is verified on Windows only');
-  const version=execFileSync(review.executable,['--version'],{encoding:'utf8',windowsHide:true,timeout:15000,env}).trim();
+  const version=installedVersion(review.executable,env);
   if(!isSupportedCodexVersion(version,minimumAgyVersion))throw new Error(`The Antigravity CLI reports version ${JSON.stringify(version.slice(0,80))}; a Gemini reviewer needs release ${minimumAgyVersion} or later`);
 }
 
@@ -28,7 +38,7 @@ export function verifyReviewerExecutable(review,{platform=process.platform,env=p
   const fullAccess=codexReviewMode(review)==='full-access';
   if(platform==='linux'&&!fullAccess)throw new Error('The sandboxed native Codex reviewer is verified on Windows only, since it needs the elevated Windows sandbox; on Linux use the full-access grammar');
   if(!['win32','linux'].includes(platform))throw new Error('Automatic native Codex reviewer is verified on Windows and Linux only; use awaited mode');
-  const version=execFileSync(review.executable,['--version'],{encoding:'utf8',windowsHide:true,timeout:10000,env}).trim();
+  const version=installedVersion(review.executable,env);
   const minimum=fullAccess?minimumFullAccessCodexVersion:minimumCodexVersion;
   if(!isSupportedCodexVersion(/^codex-cli (\S+)$/.exec(version)?.[1],minimum))throw new Error(`Native Codex reviewer version is unverified (this route needs ${minimum} or later); use awaited mode`);
 }
