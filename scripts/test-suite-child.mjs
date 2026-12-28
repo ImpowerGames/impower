@@ -179,6 +179,10 @@ export function validatePreparedChild(prepared,{env=process.env,consumed=false}=
   return prepared;
 }
 
+const powershellLiteral=value=>"'"+value.replace(/['\u2018-\u201b]/g,'$&$&')+"'";
+const compilerHeldUntilIdentified=(helper,preparationFile)=>['-NoProfile','-NonInteractive','-InputFormat','None','-Command',
+  `$ErrorActionPreference='Stop'; try{& ${powershellLiteral(helper)} ${powershellLiteral(preparationFile)}; $code=$LASTEXITCODE}finally{$null=[Console]::In.ReadToEnd()}; exit $code`];
+
 export async function prepareOwnedRuntime({directory,cwd=directory,env=process.env,
   invocationId=randomUUID(),platform=process.platform,startupMs=60000,cleanupMs=10000,
   identify=processIdentity,helperScript,onPreparation=()=>{},onLifecycle=()=>{}}) {
@@ -205,10 +209,10 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
   const linuxProbeNonce=randomUUID();
   if(!remaining())return {...prepared,status:'not-run',exit:null,signal:null,exitConfirmed:true,
     launchAuthorized:false,preparationTimedOut:true,launchError:'Preparation deadline expired before process launch'};
-  const launchArgs=platform==='win32'?['-NoProfile','-NonInteractive','-File',helper,preparationFile]:[helper,'--check',linuxProbeNonce,String(remaining())];
+  const launchArgs=platform==='win32'?compilerHeldUntilIdentified(helper,preparationFile):[helper,'--check',linuxProbeNonce,String(remaining())];
   const preparationKind=platform==='win32'?'compiler':'linux-capability';
   synchronous(onLifecycle,{kind:preparationKind,phase:'launch-may-start',directory,invocationId});
-  const child=spawn(executable,launchArgs,{cwd,env,windowsHide:true,stdio:[platform==='win32'?'ignore':'pipe','pipe','pipe']});
+  const child=spawn(executable,launchArgs,{cwd,env,windowsHide:true,stdio:['pipe','pipe','pipe']});
   let diagnostics='',output='',launchError,preparationProcess=null;
   const actualClose=new Promise(resolve=>child.once('close',(exit,signal)=>resolve({exit,signal})));
   child.on('error',error=>{launchError=error.message;});
@@ -227,7 +231,7 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
       } catch(error) {launchError=error.message;child.stdin.end();}
     }
   });
-  child.stdin?.on('error',error=>{launchError??=error.message;});
+  child.stdin.on('error',error=>{launchError??=error.message;});
   child.stderr.on('data',chunk=>{diagnostics+=chunk;});
   child.stdout.on('error',error=>{diagnostics+=error.message;});
   child.stderr.on('error',error=>{diagnostics+=error.message;});
@@ -235,7 +239,10 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
     preparationProcess=child.pid?identify(child.pid):null;
     synchronous(onLifecycle,{kind:preparationKind,phase:'identity',process:preparationProcess});
     if(platform==='win32'&&child.pid&&!identity(preparationProcess))throw new Error('Preparation process identity unavailable');
-    if(platform==='win32')synchronous(onPreparation,{...prepared,preparationProcess});
+    if(platform==='win32') {
+      synchronous(onPreparation,{...prepared,preparationProcess});
+      child.stdin.end();
+    }
   } catch(error) {
     launchError=error.message;
     try {child.kill();} catch(killError) {diagnostics+=killError.message;}

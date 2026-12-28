@@ -56,10 +56,23 @@ export const silentConnection = new Proxy(
   { get: () => () => ({ dispose() {} }) },
 ) as never;
 
+const running = new Set<TestWorkspace>();
+
 export class TestWorkspace extends SparkdownLanguageServerWorkspace {
   declare worker: ReturnType<typeof installSparkdownWorker>;
   declare workers: ReturnType<typeof installSparkdownWorker>[];
   declare page: LoopbackConnection;
+
+  protected override keepMatchingRun() {
+    const kept = super.keepMatchingRun();
+    if (kept) running.add(this);
+    return kept;
+  }
+
+  endRun() {
+    this.dropKeptRun();
+    running.delete(this);
+  }
 
   protected get typeAnalysis(): TypeAnalysisOptions | undefined {
     return undefined;
@@ -78,8 +91,13 @@ export class TestWorkspace extends SparkdownLanguageServerWorkspace {
   }
 
   async disposeWorkers() {
+    this.endRun();
     await Promise.all(this.workers.map(({ typeChecks }) => typeChecks?.dispose()));
   }
+}
+
+export function endRuns() {
+  for (const workspace of [...running]) workspace.endRun();
 }
 
 export const quietly = async <T>(run: () => Promise<T>): Promise<T> => {

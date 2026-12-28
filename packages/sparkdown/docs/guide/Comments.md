@@ -5,7 +5,7 @@ A comment is a note to yourself that the game never shows. A script holds two la
 | Where the line sits | To comment out the line | After something on the line | Over a span |
 | --- | --- | --- | --- |
 | Story: the top level, a scene, a story `if` body, dialogue | `//` | `//` | `/* */` |
-| A story line that opens or closes a block, such as `if x then`, `else`, `for i = 1, 3 do`, `choose` or their `end` | `//` | `//` | `/* */` |
+| A story line that opens or closes a block, such as `if x then`, `else`, `for i = 1, 3 do`, `choose`, `cycle` or their `end` | `//` | `//` | `/* */` |
 | A statement on a story line, such as `& x = 1` or `store x = 1` | `//` | `--` | `/* */` around whole statements, `--[[ ]]` inside one |
 | The first line of a scene, a function or a `define` | `//` | `--` | `/* */` around the whole block |
 | Inside a function body, a `define` body or a table that runs over lines | `--` | `--` | `--[[ ]]` |
@@ -31,10 +31,12 @@ scene start
   */
   RAFFLES: Mind your head. // note: whispered
   The door /* note: oak */ is locked.
+  RAFFLES: // note: to himself
+    I have the key.
 end
 ```
 
-This shows "The stairs creak.", "Mind your head." from Raffles, and "The door is locked."
+This shows "The stairs creak.", "Mind your head." from Raffles, "The door is locked." and "I have the key." from Raffles. A comment after a cue, or after a mark such as `$:`, does not keep the lines under it from being that cue's lines.
 
 Leave a space after `//`, or end the line there. Without the space it is text, which is what lets a link such as `http://example.com` appear in a line.
 
@@ -73,7 +75,7 @@ This shows "You have 3 coins."
 
 ### Lines that open and close a block
 
-After `then`, `else`, `do` or `choose`, and after the `end` of such a block, the rest of the line is story text again, so the marker there is `//`:
+After a word that opens or closes a block of the story, such as `then`, `else`, `do`, `choose`, `cycle` or `end`, and after an arm's `|` or `=>`, the marker is `//`:
 
 ```sparkdown
 store coins = 5
@@ -94,7 +96,7 @@ This shows "You board the train." and "The whistle blows." A `--` after `then` i
 
 ### First lines of scenes, functions and defines
 
-After the first line of a scene, a function or a `define`, write `--`. The same goes for the `end` of a function and the `}` of a `define`. After the `end` of a scene, only `/* */` is a comment, so a longer note goes on the next line.
+After the first line of a scene, a function or a `define`, write `--`. The same goes for the `end` of a function and the `}` of a `define`. After the `end` of a scene, write `//`.
 
 ```sparkdown
 define character.raffles { -- note: the lead
@@ -107,7 +109,7 @@ end -- note: the same every day
 
 scene start -- note: act one
   The fare is {fare()} coins.
-end /* note: the train leaves */
+end // note: the train leaves
 
 // function old_fare()
 //   return 2
