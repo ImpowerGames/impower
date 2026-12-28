@@ -804,7 +804,8 @@ function makeWorld() {
         }
         if (t.blockedFirst) return fail(`error: failed to delete '${t.path}': Filename too long`, 255);
         if (t.leaves) {
-          Object.assign(onDisk(t.path), { size: 0, gutted: t.leaves === "held" });
+          Object.assign(onDisk(t.path), { size: 0, gutted: ["held", "unreadable"].includes(t.leaves) });
+          if (t.leaves === "unreadable") t.unreadable = [["node_modules", "EACCES"]];
           return ok();
         }
         w.disk.delete(t.path.toLowerCase());
@@ -1554,14 +1555,23 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     expectRows((await run(mainFn, pw, MAIN, "--apply", "--root", MAIN)).out, [["fix/107-links-left", "removed", "git worktree remove reported success but left the directory with 2 links in it; they were unlinked, targets untouched, and the directory was removed directly"]]);
     assert.ok(!pw.disk.has(at.toLowerCase()), "the directory a removed row names is still there");
     assert.ok(!pw.branches.has("fix/107-links-left"), "the branch is still there");
-    for (const [leaves, remains] of [["held", "(EPERM); 0 B remain there"], ["links held", "(EPERM); 0 B and 2 links (node_modules/a, .claude/skills) remain there"]]) {
+    for (const [leaves, freed, remains] of [["held", "12.0 GB", "(EPERM); 0 B remain there; once"], ["links held", "12.0 GB", "(EPERM); 0 B and 2 links (node_modules/a, .claude/skills) remain there; once"], ["unreadable", "11.0 GB", "(EPERM); 0 B remain there, and 1 directory or link inside it could not be read (node_modules: EACCES); once"]]) {
       const { pw: stuck, at: left } = leaving(leaves);
       const r = await run(mainFn, stuck, MAIN, "--apply", "--root", MAIN);
       assert.equal(r.status, 1, r.out);
+      assert.ok(r.out.includes(`, freeing ${freed};`), `${leaves}: the freed space is not ${freed}:\n${r.out}`);
       expectRows(r.out, [["fix/107-links-left", "failed", "git worktree remove reported success but left", remains.replaceAll("/", path.sep), "the branch stays until then"]]);
       assert.ok(stuck.disk.has(left.toLowerCase()), `${leaves}: the directory went`);
       assert.ok(stuck.branches.has("fix/107-links-left"), `${leaves}: the branch of a directory still there was deleted`);
       expectRows((await run(mainFn, stuck, MAIN)).out, [[rel(left), "keep", "(not a worktree)", "failed to remove it", "its branch fix/107-links-left is still local"]]);
+    }
+    for (const [leaves, status, said] of [["links", 0, "2 links unlinked first, targets untouched; git worktree remove reported success but left the directory, which was removed directly; its branch fix/107-links-left stays"], ["held", 1, "git worktree remove reported success but left"]]) {
+      const { pw: named, at: dir } = leaving(leaves);
+      const r = await run(mainFn, named, MAIN, "--apply", "--root", MAIN, "--remove", dir);
+      assert.equal(r.status, status, r.out);
+      assert.ok(new RegExp(`^${status ? "failed" : "removed"}\\s`, "m").test(r.out) && r.out.includes(said), r.out);
+      assert.equal(named.disk.has(dir.toLowerCase()), status === 1, `${leaves}: the row and the disk disagree`);
+      assert.ok(named.branches.has("fix/107-links-left"), `${leaves}: --remove deleted the branch`);
     }
   });
   await step("a leftover keeps its place in the log when the rename test could not rename it back, and gets none where the file system gives no creation time", async () => {
