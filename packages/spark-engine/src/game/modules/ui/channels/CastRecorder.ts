@@ -73,6 +73,8 @@ interface CastBeat {
   readonly writes: CastWrite[];
 }
 
+type CastNow = Pick<CastBeat, "key" | "cast" | "node">;
+
 const showsAsset = (event: ImageInstruction): boolean => event.control === "show" && Boolean(event.assets?.length);
 
 const keepLook = <T>(looks: Looks<T>, owner: string, target: string, value: T | undefined): void => {
@@ -531,7 +533,7 @@ export class CastRecorder {
     return saved ?? node.templates[this.chosen(node, entry.speaker, key)];
   }
 
-  protected templateFor({ key, cast, node }: CastBeat, owner: string): ElementNode | undefined {
+  protected templateFor({ key, cast, node }: CastNow, owner: string): ElementNode | undefined {
     return this.templateOf(node, cast.entries.find((e) => e.speaker === owner) ?? { speaker: owner }, key);
   }
 
@@ -596,7 +598,18 @@ export class CastRecorder {
     );
   }
 
-  protected holdsFor(beat: CastBeat, owner: string, target: string, content: CastContent): boolean {
+  holdsPicture(key: string, owner: string, target: string): boolean {
+    const node = this.castAt(key);
+    const cast = this.cast(key) ?? { entries: [], next: 0 };
+    return node !== undefined && this.holdsFor({ key, cast, node }, owner, target, "image");
+  }
+
+  protected castAt(key: string): StreamNode | undefined {
+    const { layout, index } = streamAt(key);
+    return layoutCasts(this._port.sparkle(), showingName(layout))[index];
+  }
+
+  protected holdsFor(beat: CastNow, owner: string, target: string, content: CastContent): boolean {
     return this.holds(this.templateFor(beat, owner), target, beat.key, content);
   }
 
@@ -615,10 +628,10 @@ export class CastRecorder {
   }
 
   protected takers(template: ElementNode | undefined, target: string, key: string, content: CastContent): CastElement[] {
-    const { layout, index } = streamAt(key);
-    const sparkle = this._port.sparkle();
-    const showing = showingName(layout);
-    const cast = layoutCasts(sparkle, showing)[index];
-    return castTakers(sparkle, showing, { cast, template }, target, content, (node) => this._scopes.drawnTimes(layout, node));
+    const { layout } = streamAt(key);
+    const among = { cast: this.castAt(key), template };
+    return castTakers(this._port.sparkle(), showingName(layout), among, target, content, (node) =>
+      this._scopes.drawnTimes(layout, node),
+    );
   }
 }

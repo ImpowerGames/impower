@@ -8,7 +8,7 @@ import { drawnInLayouts } from "./harness/drawnElements";
 import { clickToContinue, tick, typed } from "./harness/reactiveDrivers";
 import { atRest, destroyed, fades, finish, ids, letters, lineBatches, looks, NO_BOX, openStage, play, settle } from "./harness/swapStage";
 import { settle as settled, shownLine, storyWays } from "./harness/storyWays";
-import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { compileUI, createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
 const DEFS = `define character.MARA {
@@ -20,6 +20,17 @@ define character.TOM {
 }
 
 `;
+
+const HAPPY: File = {
+  uri: "file:///MARA@happy.png",
+  type: "image",
+  name: "MARA@happy",
+  ext: "png",
+  src: "https://example.com/MARA@happy.png",
+  text: "",
+  version: 1,
+  languageId: "image",
+};
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -314,23 +325,42 @@ ${troupe("template { slot }")}layout phone {
 `;
     const source = story(defs, "[[open phone]]\nMARA: One.\nTOM: Two.\n& drop_items()\nTOM: Three.\nAction.");
     const ways = storyWays();
+    const spoken = (h: Harness) => h.game.module.ui.casts.entries("phone").map(({ speaker }) => speaker);
     const speakers = async (h: Harness) => {
       for (let i = 0; i < 200 && shownLine(h) !== "Three."; i += 1) {
         await tick(h, 50);
       }
       expect(shownLine(h)).toBe("Three.");
-      return h.game.module.ui.casts.entries("phone").map(({ speaker }) => speaker);
+      return spoken(h);
     };
     const clicked = await ways.started(source);
     clicked.emitEvent("click", clicked.observedElementIds()[0]!);
     await settled(clicked);
     const loaded = await ways.resumed(source, "One.");
     await clickToContinue(loaded);
-    expect({ played: await speakers(await ways.started(source)), clicked: await speakers(clicked), loaded: await speakers(loaded) }).toEqual({
-      played: ["MARA", "TOM"],
-      clicked: ["MARA", "TOM"],
-      loaded: ["MARA", "TOM"],
-    });
+    const all = ["MARA", "TOM"];
+    expect({
+      played: await speakers(await ways.started(source)),
+      clicked: await speakers(clicked),
+      loaded: await speakers(loaded),
+      preview: spoken(await ways.previewed(source, "Three.")),
+    }).toEqual({ played: all, clicked: all, loaded: all, preview: all });
+  });
+
+  test.each([
+    ["a cast of the layout", "cast { template { portrait { image } } }"],
+    ["the cast of a component that is given the picture", "troupe.a { portrait { image } }"],
+  ])("the picture that %s shows is still found after an edit to the story", async (_name, cast) => {
+    const source = story(`${troupe("template { slot }")}layout phone {\n  ${cast}\n}\n`, "[[open phone]]\n[[MARA@happy]]\nMARA: One.\nTOM: Two.");
+    const h = await playTo(await started(source, undefined, [HAPPY]), "One.");
+    const places = () => h.game.module.ui.casts.standing("portrait", "MARA@sad").filter(({ key }) => key);
+    const standing = () => places().map(({ key, shown }) => [key, shown?.assets]);
+    const before = standing();
+    expect(before).toEqual([["phone/0", ["MARA@happy"]]]);
+    const { program, errors } = compileUI(source.replace("Two.", "Edited."), { assets: [HAPPY] });
+    expect(errors).toEqual([]);
+    h.game.updateProgram(program);
+    expect(standing()).toEqual(before);
   });
 
   test("a component drawn in a cast and outside it is a place of the layout only where it is outside", async () => {
@@ -342,10 +372,9 @@ ${troupe("template { slot }")}layout phone {
   });
 
   test("a picture that a line emptied and a later one wrote again is saved as written, also beside a marked element nothing draws", async () => {
-    const happy = { uri: "file:///MARA@happy.png", type: "image", name: "MARA@happy", ext: "png", src: "https://example.com/MARA@happy.png", text: "", version: 1, languageId: "image" };
     const defs = "component empty {\n  box { text }\n}\n\nlayout phone {\n  empty {\n    portrait #clear { image }\n  }\n  portrait.a #clear { image }\n  portrait.b { image }\n}\n";
     const source = story(defs, "[[open phone]]\n[[MARA@happy]]\nMARA: One.\nAction.\n[[MARA@happy]]\nTOM: Two.");
-    const h = await playTo(await started(source, undefined, [happy]), "Action.");
+    const h = await playTo(await started(source, undefined, [HAPPY]), "Action.");
     const cleared = () => (h.game.module.ui.state.pictureCleared ?? []).filter((path) => path.startsWith("layout:phone@"));
     expect(cleared()).not.toEqual([]);
     await playTo(h, "Two.");
