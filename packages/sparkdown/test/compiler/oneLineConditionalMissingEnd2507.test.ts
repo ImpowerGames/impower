@@ -31,11 +31,11 @@ describe("a one-line match or plural missing its closing end", () => {
     expect(run(scene("queue", "  | queue | A. | B.", "end"), context).diagnostics).toContain(SEQUENTIAL_MESSAGE);
   });
 
-  test.for([
-    ["cycle", "| plural(2) | one => A. | other => B. end", "| C.", "end"],
-    ["match(mood)", "| happy => A.", "| other => B.", "end"],
-    ["cycle", "| match(mood) | happy => A. | other => B. end", "| C.", "end"],
-  ])("`%s` reports nothing", (lines, context) => {
+  test.for<[string, string[]]>([
+    ["a closed one-line `plural` in an arm", ["cycle", "| plural(2) | one => A. | other => B. end", "| C.", "end"]],
+    ["a `match` over lines", ["match(mood)", "| happy => A.", "| other => B.", "end"]],
+    ["a closed one-line `match` in an arm", ["cycle", "| match(mood) | happy => A. | other => B. end", "| C.", "end"]],
+  ])("%s reports nothing", ([, lines], context) => {
     expect(run(scene(...lines), context).diagnostics).toEqual([]);
   });
 });
