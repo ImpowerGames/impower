@@ -32,6 +32,16 @@ describe("a `nil` for a property of the definition that a property holds (I-4299
     expect(playOn(story).beats).toEqual([shown]);
   });
 
+  test("removes an item for good, in a table that a `store` keeps", (context) => {
+    const definitions = lines("store kept = nil", "define weapon { marks = { [1] = 10, [3] = 30, [5] = 50 } }", "define weapon.axe { }", "define soldier { equipped = weapon.axe }", "define soldier.max { equipped = weapon.axe }", "override soldier.max { equipped { marks { [1] = nil } } }");
+    const story = memoryStory(definitions + lines("scene start", "  & kept = soldier.max.equipped.marks", "  One.", "  Two.", "  {#kept} {kept[1]} {kept[3]} {table.maxn(kept)} {next(kept)}; {#soldier.max.equipped.marks} {soldier.max.equipped.marks[1]} {soldier.max.equipped.marks[5]}.", "  & table.insert(kept, 7)", "  {#kept} {table.concat(kept, ',')}.", "end"), context);
+    expect([runText(story), runText(story)]).toEqual(["One.", "Two."]);
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "at-two" })).toEqual({ op: "toSave", ok: true });
+    const shown = ["0 nil 30 5 3; 0 nil 50.", "1 7."];
+    expect(story.perform({ op: "loadSave", save: "at-two" })).toMatchObject({ ok: true });
+    expect(playOn(story).beats).toEqual(shown);
+  });
+
   test("comes and goes with the line in a running story", (context) => {
     const story = memoryStory(WEAPONS + OWN + scene(), context);
     for (const [change, shown] of [[NIL, "nil 3 axe; 4; 4."], [TWICE, "nil nil axe; 4; 4."], ["", "4 3 axe; 4; 4."]] as const) {

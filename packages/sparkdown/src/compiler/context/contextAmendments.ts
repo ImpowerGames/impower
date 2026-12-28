@@ -67,8 +67,14 @@ export function unreadFields(contributed: readonly Definitions[], amendments: re
   return unread;
 }
 
+const isNumberKey = (key: string): boolean => /^-?\d+$/.test(key);
+
 const nilsIn = (cleared: ClearedKeys): Struct =>
-  Object.fromEntries(Object.entries(cleared).map(([key, inner]) => [key, inner === true ? null : nilsIn(inner)]));
+  Object.fromEntries(
+    Object.entries(cleared)
+      .filter(([key, inner]) => inner !== true || !isNumberKey(key))
+      .map(([key, inner]) => [key, inner === true ? null : nilsIn(inner)]),
+  );
 
 function withHeldNils(merged: Struct, before: Struct, cleared: ClearedKeys): Struct {
   const kept = { ...merged };

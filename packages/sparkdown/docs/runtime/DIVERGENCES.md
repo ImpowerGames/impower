@@ -647,7 +647,11 @@ takes out before it merges the table. In an `override KIND.NAME { … }`, `nil` 
 definition's own value, so the value of its parent or its kind shows again. In a
 `define KIND.NAME` or a `replace KIND.NAME` it has nothing to remove. Where the
 property holds a definition, `equipped { power = nil }` clears `power` in what that
-property holds, and the definition itself keeps its value.
+property holds, and the definition itself keeps its value. Where a definition only
+inherits the property that holds the other one, the context that the compiler makes does
+not show what is cleared; the context of the running story does. Where `nil` removes an
+item from a table with a gap in its numbers inside what the property holds, the
+compiler's context shows that table empty.
 
 Script code that assigns `nil` removes only the value of the table it names, as in
 Luau: after `& hero.ann.nickname = nil`, `hero.ann.nickname` reads the kind's value

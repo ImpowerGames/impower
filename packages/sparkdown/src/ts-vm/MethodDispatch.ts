@@ -86,6 +86,9 @@ export function checkNumberArg(
   return n;
 }
 
+const filledEntries = (t: ReadonlyMap<string, AbstractValue>): [string, AbstractValue][] =>
+  [...t].filter(([, value]) => !(value instanceof NullValue));
+
 function arrayPortion(t: Map<string, AbstractValue>): AbstractValue[] {
   const arr: AbstractValue[] = [];
   for (let i = 1; ; i++) {
@@ -112,7 +115,7 @@ function rebuildTable(
   for (let i = 0; i < arr.length; i++) {
     next.set(String(i + 1), arr[i]!);
   }
-  for (const [k, v] of original.entries()) {
+  for (const [k, v] of filledEntries(original)) {
     if (!/^\d+$/.test(k)) {
       next.set(k, v);
     }
@@ -380,7 +383,7 @@ function methodFind(params: InkObject[]): InkObject {
 function methodClone(params: InkObject[]): InkObject {
   const t = asTable(params[0], "clone", "receiver");
   const next = new Map<string, AbstractValue>();
-  for (const [k, v] of t.entries()) next.set(k, v);
+  for (const [k, v] of filledEntries(t)) next.set(k, v);
   return new ObjectValue(next);
 }
 
@@ -593,21 +596,21 @@ function methodDifference(params: InkObject[]): InkObject {
 function methodKeys(params: InkObject[]): InkObject {
   const t = asTable(params[0], "keys", "receiver");
   const out: AbstractValue[] = [];
-  for (const k of t.keys()) out.push(keyToValue(k));
+  for (const [k] of filledEntries(t)) out.push(keyToValue(k));
   return arrayToObject(out);
 }
 
 function methodValues(params: InkObject[]): InkObject {
   const t = asTable(params[0], "values", "receiver");
   const out: AbstractValue[] = [];
-  for (const v of t.values()) out.push(v);
+  for (const [, v] of filledEntries(t)) out.push(v);
   return arrayToObject(out);
 }
 
 function methodPairs(params: InkObject[]): InkObject {
   const t = asTable(params[0], "pairs", "receiver");
   const out: AbstractValue[] = [];
-  for (const [k, v] of t.entries()) {
+  for (const [k, v] of filledEntries(t)) {
     out.push(
       new ObjectValue(
         new Map<string, AbstractValue>([

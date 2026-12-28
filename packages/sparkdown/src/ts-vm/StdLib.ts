@@ -2279,7 +2279,7 @@ function isRecordTable(v: AbstractValue | null | undefined): v is ObjectValue {
   if (!map || isDefineTable(v)) return false;
   if (map.size === 0) return true;
   for (let i = 1; i <= map.size; i++) {
-    if (!map.has(String(i))) return true;
+    if (!holdsValue(map, String(i))) return true;
   }
   return false;
 }
@@ -2343,12 +2343,33 @@ const isPlainRecord = (value: AbstractValue): value is ObjectValue => isRecordTa
 const isChangedDefinition = (value: AbstractValue | undefined): boolean =>
   value instanceof ObjectValue && changedDefinitionOf(value) !== null;
 
-function dropNilsOfLists(changes: ObjectValue, levels: readonly AbstractValue[]): void {
+function takeNestedNils(changes: ObjectValue, levels: readonly AbstractValue[]): ClearedEntries {
+  const cleared: ClearedEntries = new Map();
   for (const [key, change] of changes.value!) {
-    if (!isPlainRecord(change)) continue;
     const held = entriesUnder(levels, key);
-    if (held.length === 0 || isMergeable(held[0])) dropNilsOfLists(change, held);
-    else for (const [item, value] of change.value!) if (value instanceof NullValue) change.value!.delete(item);
+    const isHeldDefinition = held[0] instanceof ObjectValue && definitionOf(held[0]) !== null;
+    if (!isPlainTable(change) || change.metatable || isHeldDefinition) continue;
+    const inner = takeNestedNils(change, held);
+    for (const [item, value] of change.value!) {
+      if (!(value instanceof NullValue)) continue;
+      change.value!.delete(item);
+      inner.set(item, null);
+    }
+    if (inner.size > 0) cleared.set(key, inner);
+  }
+  return cleared;
+}
+
+function clearEntry(table: ObjectValue, key: string, written: Written): void {
+  if (table.metatable) setOwnField(table, key, new NullValue(), written);
+  else table.value!.delete(key);
+}
+
+function clearNested(record: ObjectValue, cleared: ClearedEntries): void {
+  for (const [key, inner] of cleared) {
+    const held = record.value!.get(key);
+    if (!inner) clearEntry(record, key, () => {});
+    else if (isPlainTable(held)) clearNested(held, inner);
   }
 }
 
@@ -2362,14 +2383,16 @@ function changedDefinition(
   const changed = (): ObjectValue => {
     if (!isDefinition(definition)) return mergedRecord(definition, changes, written, active, definitions);
     const record = new ObjectValue(new Map());
+    const levels = defineChain(definition);
+    const applied = copyRecords(changes) as ObjectValue;
+    const cleared = takeNestedNils(applied, levels);
     for (const key of changes.value!.keys()) {
-      const held = definition.value!.get(key);
+      const held = definition.value!.get(key) ?? (cleared.has(key) ? entriesUnder(levels, key)[0] : undefined);
       if (held !== undefined) record.value!.set(key, held);
     }
     active.add(definition);
-    const applied = copyRecords(changes) as ObjectValue;
-    dropNilsOfLists(applied, defineChain(definition));
     mergeEntries(record, applied, written, active, definitions);
+    clearNested(record, cleared);
     active.delete(definition);
     copyStoreDefaults(defineChain(definition), record);
     record.metatable = changedDefinitionMeta(definition, changes);
@@ -2611,7 +2634,7 @@ function holdsCleared(target: ObjectValue, cleared: ClearedEntries): boolean {
 function clearEntries(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written, definitions: NamedDefinitions): void {
   for (const [key, inner] of cleared) {
     if (!inner) {
-      setOwnField(target, key, new NullValue(), written);
+      clearEntry(target, key, written);
       continue;
     }
     const held = inheritedEntry(target, key);
@@ -3884,6 +3907,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     readTable(story, t);
     let max = 0;
     for (const k of map.keys()) {
+      if (!holdsValue(map, k)) continue;
       const n = Number(k);
       if (Number.isFinite(n) && n > max) max = n;
     }
@@ -4011,6 +4035,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     readTable(story, t);
     const map = t.value as Map<string, AbstractValue>;
     for (const [k, v] of map) {
+      if (v instanceof NullValue) continue;
       const keyValue: AbstractValue = /^-?\d+$/.test(k)
         ? new IntValue(parseInt(k, 10))
         : new StringValue(k);
@@ -4034,7 +4059,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     readTable(story, t);
     const map = t.value as Map<string, AbstractValue>;
     let i = 1;
-    while (map.has(String(i))) {
+    while (holdsValue(map, String(i))) {
       const v = map.get(String(i))! as AbstractValue;
       const results = story.CallLuauFunction(fn, [new IntValue(i), v]);
       const top = oneValue(results[0] ?? null);

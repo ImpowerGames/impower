@@ -669,3 +669,85 @@ describe("`nil` for a property of the definition that a property holds (I-4299)"
     expect(told(names + WEAPONS + OWN + equipped("power = nil, weight = 6") + kind + scene, context)).toEqual(["weight; hp; hp."]);
   });
 });
+
+describe("what `nil` removes leaves nothing that a walk over the table meets (I-4299)", () => {
+  const WALK = `function listed(...)
+  local out = {}
+  for _, entry in ipairs({ ... }) do table.insert(out, entry) end
+  table.sort(out)
+  return table.concat(out, " ")
+end
+function pair(k, v)
+  return tostring(k) .. "=" .. tostring(v)
+end
+function walk(t)
+  local byPairs, byFor, byNext, byForeach = {}, {}, {}, {}
+  for k, v in pairs(t) do table.insert(byPairs, pair(k, v)) end
+  for k, v in t do table.insert(byFor, pair(k, v)) end
+  local k, v = next(t)
+  while k ~= nil do
+    table.insert(byNext, pair(k, v))
+    k, v = next(t, k)
+  end
+  table.foreach(t, function(k, v) table.insert(byForeach, pair(k, v)) end)
+  local keys, values = {}, {}
+  for _, key in ipairs(t:keys()) do table.insert(keys, tostring(key)) end
+  for _, value in ipairs(t:values()) do table.insert(values, tostring(value)) end
+  local copied = {}
+  for k, v in pairs(t:clone()) do table.insert(copied, pair(k, v)) end
+  return listed(table.unpack(byPairs)) .. "; " .. listed(table.unpack(byFor)) .. "; " .. listed(table.unpack(byNext)) .. "; " .. listed(table.unpack(byForeach)) .. "; " .. listed(table.unpack(keys)) .. "; " .. listed(table.unpack(values)) .. "; " .. listed(table.unpack(copied)) .. "; " .. #t:pairs()
+end
+function measure(t)
+  local items = {}
+  table.foreachi(t, function(i, v) table.insert(items, pair(i, v)) end)
+  return #t .. " " .. rawlen(t) .. " " .. table.getn(t) .. " " .. table.maxn(t) .. " " .. table.pack(table.unpack(t)).n .. " " .. #t:ipairs() .. " (" .. table.concat(t, ",") .. ") (" .. listed(table.unpack(items)) .. ")"
+end
+`;
+  const same = (names: string, values: string, pairs: string, count: number) => `${pairs}; ${pairs}; ${pairs}; ${pairs}; ${names}; ${values}; ${pairs}; ${count}`;
+  const WEAPON = (marks: string) => `define weapon {\n  power: any = 1\n  marks: any = { 1 }\n}\ndefine weapon.axe {\n  marks = ${marks}\n}\n`;
+  const PLACES = [
+    ["bag.one.marks", (marks: string) => `define bag {\n  marks: any = ${marks}\n}\ndefine bag.one { }\n`, (body: string) => block("override bag", `marks { ${body} }`)],
+    ["bag.one.marks", (marks: string) => `define bag {\n  marks: any = nil\n}\ndefine bag.one {\n  marks = ${marks}\n}\n`, (body: string) => block("override bag.one", `marks { ${body} }`)],
+    ["bag.one.item.marks", (marks: string) => `${WEAPON(marks)}define bag { item = weapon.axe }\ndefine bag.one { item = weapon.axe }\n`, (body: string) => block("override bag.one", `item { marks { ${body} } }`)],
+    ["bag.one.item.marks", (marks: string) => `${WEAPON(marks)}define bag { item = weapon.axe }\ndefine bag.one { }\n`, (body: string) => block("override bag", `item { marks { ${body} } }`)],
+  ] as const;
+  const GAP = "{ [1] = 10, [3] = 30, [5] = 50 }";
+  const MIXED = "{ 10, 20, 30, a = 5 }";
+
+  test.for([
+    ["the first item of a list, which is replaced whole", "{ 10, 20 }", ["[1] = nil"], same("", "", "", 0), "0 0 0 0 0 0 () ()"],
+    ["the first item before a gap", GAP, ["[1] = nil"], same("3 5", "30 50", "3=30 5=50", 2), "0 0 0 5 0 0 () ()"],
+    ["the items after a gap", GAP, ["[3] = nil, [5] = nil"], same("1", "10", "1=10", 1), "1 1 1 1 1 1 (10) (1=10)"],
+    ["an item between others, beside a name", MIXED, ["[2] = nil"], same("1 3 a", "10 30 5", "1=10 3=30 a=5", 3), "1 1 1 3 1 1 (10) (1=10)"],
+    ["the numbers beside a name", MIXED, ["[1] = nil, [2] = nil, [3] = nil"], same("a", "5", "a=5", 1), "0 0 0 0 0 0 () ()"],
+    ["the first item in one block and the last in another", GAP, ["[1] = nil", "[5] = nil"], same("3", "30", "3=30", 1), "0 0 0 3 0 0 () ()"],
+    ["an item that a second block gives back", MIXED, ["[2] = nil", "[2] = 99"], same("1 2 3 a", "10 30 5 99", "1=10 2=99 3=30 a=5", 4), "3 3 3 3 3 3 (10,99,30) (1=10 2=99 3=30)"],
+  ] as const)("%s", ([, marks, bodies, walked, measured], context) => {
+    for (const [at, define, change] of PLACES) {
+      const text = `${WALK}${define(marks)}${bodies.map(change).join("")}scene start\n  {walk(${at})} | {measure(${at})}\nend\n`;
+      expect([at, told(text, context)]).toEqual([at, [`${walked} | ${measured}`]]);
+    }
+  });
+
+  test("a name of a kind, and one of what a property holds", (context) => {
+    const text = `${WALK}define hero { title = 'A', hp = 5 }\n${block("override hero", "title = nil")}define weapon { power = 1, weight = 3 }\ndefine weapon.axe { power = 4 }\ndefine bag { item = weapon.axe }\ndefine bag.one { item = weapon.axe }\n${block("override bag.one", "item { power = nil, weight = 6 }")}`;
+    expect(told(`${text}scene start\n  {walk(hero)} | {walk(bag.one.item)}\nend\n`, context)).toEqual([`${same("hp", "5", "hp=5", 1)} | ${same("weight", "6", "weight=6", 1)}`]);
+  });
+
+  test("and what a scene writes there counts like any other value", (context) => {
+    const [, define, change] = PLACES[2];
+    const text = `${WALK}${define(MIXED)}${change("[1] = nil, [2] = nil, [3] = nil")}${block("override bag.one", "item { power = nil }")}`;
+    const scene = "scene start\n  & bag.one.item.power = 3\n  & table.insert(bag.one.item.marks, 5)\n  {bag.one.item.power} {weapon.axe.power} {measure(bag.one.item.marks)} {#weapon.axe.marks}\nend\n";
+    expect(told(text + scene, context)).toEqual(["3 1 1 1 1 1 1 1 (5) (1=5) 3"]);
+  });
+
+  test("while the story's context holds what is left of a table with a gap", () => {
+    const [, define, change] = PLACES[2];
+    const { program } = compileScript(`${define(GAP)}${change("[1] = nil")}scene start\n  Hi.\nend\n`);
+    expect(live(program)["bag"]!["one"]["item"]).toEqual({ $type: "weapon", $name: "axe", marks: { "3": 30, "5": 50 } });
+    expect(program.context?.["bag"]?.["one"]?.["item"]).toEqual({ $type: "weapon", $name: "axe", marks: {} });
+    const list = compileScript(`${define("{ 10, 20 }")}${change("[2] = nil")}scene start\n  Hi.\nend\n`).program;
+    expect(live(list)["bag"]!["one"]["item"]).toEqual({ $type: "weapon", $name: "axe", marks: {} });
+    expect(list.context?.["bag"]?.["one"]?.["item"]).toEqual({ $type: "weapon", $name: "axe", marks: {} });
+  });
+});

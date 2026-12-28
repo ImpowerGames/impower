@@ -78,15 +78,22 @@ const isRecord = (value: InkObject | undefined): value is ObjectValue =>
 const isCopyOf = (value: InkObject, source: InkObject | undefined): boolean =>
   isRecord(value) && (isRecord(source) || isDefinition(source)) && definitionOf(value) === definitionOf(source);
 
+const lacksItem = (table: ObjectValue, changes: ObjectValue | null): boolean =>
+  [...(changes?.value!.keys() ?? [])].some((key) => Number.isInteger(Number(key)) && !table.value!.has(key));
+
 const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectValue | null, within: Set<ObjectValue>): ValueMap => {
   const path = new Set(within).add(record);
   const fields: [string, Value][] = [];
   for (const [key, value] of changedFields(record, source, changes)) {
     const original = source.value!.get(key);
-    const field = isCopyOf(value, original) && !path.has(value as ObjectValue)
-      ? copyChanges(value as ObjectValue, original as ObjectValue, changesWithin(changes?.value!.get(key)), path)
+    const within = changesWithin(changes?.value!.get(key));
+    const field = isCopyOf(value, original) && !path.has(value as ObjectValue) && !lacksItem(value as ObjectValue, within)
+      ? copyChanges(value as ObjectValue, original as ObjectValue, within, path)
       : copyEntry(record, key, value, path);
     if (field !== undefined) fields.push([key, field]);
+  }
+  if (!record.metatable) {
+    for (const key of changes?.value!.keys() ?? []) if (!record.value!.has(key)) fields.push([key, null]);
   }
   return Object.fromEntries(fields);
 };
