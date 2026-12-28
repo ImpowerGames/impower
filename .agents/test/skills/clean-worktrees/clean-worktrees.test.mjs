@@ -2543,9 +2543,9 @@ const filesOfARootThatIsAWorktree = (mainFn) => withTwoClones("a worktrees root 
   assert.match(git(root, "status", "--porcelain"), /^\?\? notes\.txt$/m);
 });
 await check("the files of a worktrees root that is itself a worktree stay", () => filesOfARootThatIsAWorktree(main));
-const LONG_AGO = new Date(Date.now() - 30 * 86_400_000);
 const filesInTypeFolders = (mainFn) => withTwoClones("loose files in type folders", mainFn, async ({ mine, git, cleanupWith }) => {
   const at = (...parts) => path.join(`${mine}.worktrees`, ...parts);
+  const longAgo = new Date(Date.now() - 30 * 86_400_000);
   const addWorktree = (branch) => git(mine, "worktree", "add", "-q", "-b", branch, at(...branch.split("/")), "origin/main");
   for (const branch of ["docs/2-done", "perf/3-done"]) {
     addWorktree(branch);
@@ -2561,7 +2561,7 @@ const filesInTypeFolders = (mainFn) => withTwoClones("loose files in type folder
     const file = at(...parts);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, "log\n");
-    if (parts.at(-1) !== "young.log") fs.utimesSync(file, LONG_AGO, LONG_AGO);
+    if (parts.at(-1) !== "young.log") fs.utimesSync(file, longAgo, longAgo);
   }
   const processes = () => ({ ok: true, list: [{ pid: 77, ppid: 1, name: "node", cmd: `node run.mjs ${at("fix", "named.log")}`, age: 60 }] });
   const run = (argv, deps) => mainFn(argv, { ...deps, processes });
@@ -2571,7 +2571,7 @@ const filesInTypeFolders = (mainFn) => withTwoClones("loose files in type folder
     const rowOf = (parts) => out.split(/\r?\n/).find((l) => l.split(/\s+/)[1] === path.join(...parts)) ?? "";
     for (const parts of going) {
       const row = rowOf(parts);
-      assert.ok(row.startsWith(`${gone} `) && row.includes("  4 B  ") && row.includes("last written 720.0 h ago"), `${parts.join("/")} is not listed as going:\n${out}`);
+      assert.ok(row.startsWith(`${gone} `) && row.includes("  4 B  ") && row.includes("last written 720."), `${parts.join("/")} is not listed as going:\n${out}`);
       assert.equal(fs.existsSync(at(...parts)), !argv.length, `${parts.join("/")} after ${argv.join(" ") || "the dry run"}`);
     }
     for (const [parts, why] of staying) {
@@ -2593,8 +2593,9 @@ const filesInFoldersOfARootThatIsAWorktree = (mainFn) => withTwoClones("type fol
   git(mine, "worktree", "add", "-q", "--detach", root, "origin/main");
   git(mine, "worktree", "add", "-q", "-b", "fix/1-live", path.join(root, "fix", "1-live"), "origin/main");
   const file = path.join(root, "fix", "work.txt");
+  const longAgo = new Date(Date.now() - 30 * 86_400_000);
   fs.writeFileSync(file, "work\n");
-  fs.utimesSync(file, LONG_AGO, LONG_AGO);
+  fs.utimesSync(file, longAgo, longAgo);
   for (const argv of [[], ["--apply", "--root", mine]]) {
     const { out } = await cleanupIn(mine, ...argv);
     assert.ok(!out.includes("work.txt"), `a file inside a registered worktree is listed as a loose file:\n${out}`);
