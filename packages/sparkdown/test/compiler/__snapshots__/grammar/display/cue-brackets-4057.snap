@@ -39,14 +39,16 @@ sparkdown [0..401]
  │   │   │   │   │       │   └─ DialogueCharacterParenthetical [19..32]
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [19..20]
  │   │   │   │   │       │       │   └─ Whitespace [19..20]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [20..21]: "("
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [20..21]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenOpen [20..21]: "("
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 21
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [21..31]
  │   │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [21..31]
  │   │   │   │   │       │       │       └─ DialogueCharacterParentheticalContent_c1 [21..31]
  │   │   │   │   │       │       │           └─ Word [21..31]: "whispering"
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 31
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [31..32]: ")"
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [31..32]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenClose [31..32]: ")"
  │   │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 32
  │   │   │   │   │       ├─ DialogueCharacter_c11 32
  │   │   │   │   │       ├─ DialogueCharacter_c12 32
@@ -97,7 +99,8 @@ sparkdown [0..401]
  │   │   │   │   │       │   └─ DialogueCharacterParenthetical [58..68]
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [58..59]
  │   │   │   │   │       │       │   └─ Whitespace [58..59]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [59..60]: "("
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [59..60]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenOpen [59..60]: "("
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 60
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [60..67]
  │   │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [60..67]
@@ -106,7 +109,8 @@ sparkdown [0..401]
  │   │   │   │   │       │       │           ├─ Space [62..63]: " "
  │   │   │   │   │       │       │           └─ Word [63..67]: "HERO"
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 67
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [67..68]: ")"
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [67..68]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenClose [67..68]: ")"
  │   │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 68
  │   │   │   │   │       ├─ DialogueCharacter_c11 68
  │   │   │   │   │       ├─ DialogueCharacter_c12 68
@@ -203,7 +207,8 @@ sparkdown [0..401]
  │   │   │   │   │       │   └─ DialogueCharacterParenthetical [113..124]
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [113..114]
  │   │   │   │   │       │       │   └─ Whitespace [113..114]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [114..115]: "("
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [114..115]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenOpen [114..115]: "("
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 115
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [115..123]
  │   │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [115..123]
@@ -214,7 +219,8 @@ sparkdown [0..401]
  │   │   │   │   │       │       │           ├─ Punctuation [120..121]: ":"
  │   │   │   │   │       │       │           └─ Word [121..123]: "30"
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 123
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [123..124]: ")"
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [123..124]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenClose [123..124]: ")"
  │   │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 124
  │   │   │   │   │       ├─ DialogueCharacter_c11 124
  │   │   │   │   │       ├─ DialogueCharacter_c12 124

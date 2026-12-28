@@ -76,7 +76,8 @@ sparkdown [0..104]
  │   │   │   │       │       │   └─ Glue [43..46]
  │   │   │   │       │       │       ├─ Glue_c1 [43..44]
  │   │   │   │       │       │       │   └─ Whitespace [43..44]: " "
- │   │   │   │       │       │       └─ Glue_c2 [44..46]: ".."
+ │   │   │   │       │       │       └─ Glue_c2 [44..46]
+ │   │   │   │       │       │           └─ GlueMark [44..46]: ".."
  │   │   │   │       │       └─ TextChunk_end 46
  │   │   │   │       └─ ActionLineEnd_end 46
  │   │   │   └─ ImplicitAction_end 46
@@ -87,7 +88,8 @@ sparkdown [0..104]
  │   │   │   │   │   └─ OptionalWhitespace [47..49]: "  "
  │   │   │   │   ├─ InlineAction_begin_c2 [49..51]
  │   │   │   │   │   └─ LeadingGlue [49..51]
- │   │   │   │   │       └─ LeadingGlue_c1 [49..51]: ".."
+ │   │   │   │   │       └─ LeadingGlue_c1 [49..51]
+ │   │   │   │   │           └─ GlueMark [49..51]: ".."
  │   │   │   │   ├─ InlineAction_begin_c3 51
  │   │   │   │   └─ InlineAction_begin_c4 51
  │   │   │   ├─ InlineAction_content [51..65]
