@@ -4,11 +4,15 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import {
+  forcedOn,
+  pinsTakenOn,
+  playedLeftOn,
   routeChargeAt,
   stepsBeforeDeparture,
   stepsBeforePinMet,
   stepsBeforeTargetDecision,
   type PinnedOptions,
+  type RouteCost,
   type RoutePlan,
   type RouteResumePoint,
 } from "@impower/sparkdown/src/route";
@@ -67,10 +71,24 @@ const placeCheckpoint = (
   return at + 1 >= validSteps && !restsAfterStanding ? null : { snapshot, at };
 };
 
+const costHeldBy = (
+  route: RoutePlan,
+  choices: RoutePlan["choices"],
+  played: PinnedOptions,
+): RouteCost | undefined =>
+  pinsTakenOn(choices, played).size > 0 &&
+  choices.some((choice) => choice.options.length > 1)
+    ? {
+        forced: forcedOn(route.decisions),
+        playedLeft: playedLeftOn(route.choices, played),
+      }
+    : undefined;
+
 const resumePointAt = (
   route: RoutePlan,
   state: SnapshotId,
   at: number,
+  played: PinnedOptions,
 ): RouteResumePoint | null => {
   const charge = route.fallback ? undefined : routeChargeAt(route, at);
   if (!route.fallback && !charge) {
@@ -81,13 +99,16 @@ const resumePointAt = (
   const conditions = decisions.filter(
     (decision) => decision.kind === "condition",
   ).length;
+  const choices = route.choices.slice(0, decisions.length - conditions);
+  const resumedCost = costHeldBy(route, choices, played);
   return {
     state,
     steps: route.steps.slice(0, at),
     decisions,
     conditions: route.conditions.slice(0, conditions),
-    choices: route.choices.slice(0, decisions.length - conditions),
+    choices,
     ...(charge ? { charge } : {}),
+    ...(resumedCost ? { resumedCost } : {}),
   };
 };
 
@@ -120,11 +141,13 @@ const firstOfNewest = <T>(
 const findResumePoint = (
   placement: RoutePlacement,
   validSteps: number,
+  played: PinnedOptions,
 ): FoundResumePoint | undefined =>
   firstOfNewest(placement, validSteps, (index, cursor) => {
     const placed = placeCheckpoint(placement, index, cursor, validSteps);
     const point =
-      placed && resumePointAt(placement.route, placed.snapshot, placed.at);
+      placed &&
+      resumePointAt(placement.route, placed.snapshot, placed.at, played);
     return (
       point && { stepIndex: point.steps.length, checkpointIndex: index, point }
     );
@@ -142,6 +165,7 @@ const stepsBeforeSearch = (
   route: RoutePlan,
   to: ProgramAddress,
   pinned: PinnedOptions,
+  played: PinnedOptions,
   changes: SparkProgram["changes"],
   plannedChangeId: number | undefined,
 ): number => {
@@ -158,14 +182,15 @@ const stepsBeforeSearch = (
     return stepsBeforeTargetDecision(route, pinned);
   }
   return route.fallback
-    ? stepsBeforePinMet(route, pinned)
-    : stepsBeforeDeparture(route, pinned);
+    ? stepsBeforePinMet(route, pinned, played)
+    : stepsBeforeDeparture(route, pinned, played);
 };
 
 export const resumptionOf = (
   placement: RoutePlacement,
   to: ProgramAddress,
   pinned: PinnedOptions,
+  played: PinnedOptions,
   planned: { root: ProgramRoot | undefined; changeId: number | undefined },
   current: {
     root: ProgramRoot;
@@ -194,11 +219,18 @@ export const resumptionOf = (
     ? validSteps
     : Math.min(
         validSteps,
-        stepsBeforeSearch(route, to, pinned, changes, planned.changeId),
+        stepsBeforeSearch(
+          route,
+          to,
+          pinned,
+          played,
+          changes,
+          planned.changeId,
+        ),
       );
   const replayed =
     !route.fallback && searchSteps < validSteps ? replayedUpTo(validSteps) : {};
-  const resume = findResumePoint(placement, searchSteps);
+  const resume = findResumePoint(placement, searchSteps, played);
   if (!resume) {
     return { validSteps, ...replayed, replayOnly: false };
   }

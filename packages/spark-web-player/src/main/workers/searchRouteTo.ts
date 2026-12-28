@@ -62,6 +62,7 @@ const searchRouteFrom = (
       levelZeroStore: game.levelZeroStore,
       startPlans: game.startPlans,
       pins: game.pinnedOptions,
+      played: game.playedOptions,
     };
     const route = game.searchRoute(from, to, budget);
     profile("end", profilerId + " " + "game/planRoute");

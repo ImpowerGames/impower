@@ -53,6 +53,35 @@ import { TargetWatch } from "./TargetWatch";
 
 export type Simulation = "none" | "simulating" | "success" | "fail";
 
+interface OptionsAt {
+  readonly root: ProgramRoot;
+  readonly pins: readonly RoutePin[];
+  readonly value: PinnedOptions;
+}
+
+const optionsAt = (
+  held: OptionsAt | undefined,
+  root: ProgramRoot,
+  pins: readonly RoutePin[],
+  gatesOf?: Parameters<typeof pinnedOptionsOf>[2],
+): OptionsAt =>
+  held && held.root === root && held.pins === pins
+    ? held
+    : {
+        root,
+        pins,
+        value: pinnedOptionsOf(
+          pins,
+          (uri, line) => root.optionAt(uri, line),
+          gatesOf,
+        ),
+      };
+
+type ChoiceKeys = Pick<RoutePlan, "pins" | "played">;
+
+const sameChoiceKeys = (a: ChoiceKeys, b: ChoiceKeys): boolean =>
+  (a.pins ?? "") === (b.pins ?? "") && (a.played ?? "") === (b.played ?? "");
+
 interface RouteError {
   at: number;
   error: SimulationError;
@@ -179,11 +208,17 @@ export class RoutePlanner {
     this._routePins = pins;
   }
 
-  protected _pinnedOptions?: {
-    root: ProgramRoot;
-    pins: readonly RoutePin[];
-    value: PinnedOptions;
-  };
+  protected _pinnedOptions?: OptionsAt;
+
+  protected _playedChoices: readonly RoutePin[] = [];
+  get playedChoices(): readonly RoutePin[] {
+    return this._playedChoices;
+  }
+  set playedChoices(played: readonly RoutePin[]) {
+    this._playedChoices = played;
+  }
+
+  protected _playedOptions?: OptionsAt;
 
   protected _plannedRoute: RoutePlan | null = null;
   get plannedRoute(): RoutePlan | null {
@@ -319,17 +354,22 @@ export class RoutePlanner {
 
   get pinnedOptions(): PinnedOptions {
     const root = this._view.root;
-    const held = this._pinnedOptions;
-    if (held && held.root === root && held.pins === this._routePins) {
-      return held.value;
-    }
-    const value = pinnedOptionsOf(
+    this._pinnedOptions = optionsAt(
+      this._pinnedOptions,
+      root,
       this._routePins,
-      (uri, line) => root.optionAt(uri, line),
       (option) => optionGatesOf(root, option),
     );
-    this._pinnedOptions = { root, pins: this._routePins, value };
-    return value;
+    return this._pinnedOptions.value;
+  }
+
+  get playedOptions(): PinnedOptions {
+    this._playedOptions = optionsAt(
+      this._playedOptions,
+      this._view.root,
+      this._playedChoices,
+    );
+    return this._playedOptions.value;
   }
 
   get routeErrors(): SimulationError[] {
@@ -358,6 +398,7 @@ export class RoutePlanner {
       this.pinnedOptions,
       route.to === this._plannedRoute?.to && this._routeTargetTunnelEnds,
       source,
+      this.playedOptions,
     );
   }
 
@@ -391,6 +432,7 @@ export class RoutePlanner {
       callerResetsStory: true,
       startPlans: this._host.startPlans,
       pins: this.pinnedOptions,
+      played: this.playedOptions,
     };
     let route = null;
     for (const from of this._view.routeStartsOf(to)) {
@@ -679,7 +721,7 @@ export class RoutePlanner {
         this._view.program.changes,
         this._plannedRouteChangeId,
       ) &&
-      (planned.pins ?? "") === (route.pins ?? "") &&
+      sameChoiceKeys(planned, route) &&
       this.plannedRouteStartsAs(route.from)
     );
   }
@@ -868,7 +910,10 @@ export class RoutePlanner {
     if (
       !route ||
       !this.plannedRouteStartsAs(from) ||
-      (route.pins ?? "") !== this.pinnedOptions.key ||
+      !sameChoiceKeys(route, {
+        pins: this.pinnedOptions.key,
+        played: this.playedOptions.key,
+      }) ||
       !changes
     ) {
       return { replayOnly: false };
@@ -883,6 +928,7 @@ export class RoutePlanner {
       },
       to,
       this.pinnedOptions,
+      this.playedOptions,
       { root: this._plannedRouteRoot, changeId: this._plannedRouteChangeId },
       { root: this._view.root, changes },
     );
