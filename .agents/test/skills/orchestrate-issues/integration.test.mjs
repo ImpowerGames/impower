@@ -1001,8 +1001,12 @@ try {
     const op = run.readRecord(dstRecord).operations.filter((o) => o.kind === "close").at(-1);
     gh.closeIntentSeen = cp.fetchState(dst, "origin", REPO, ISSUE).checkpoint.operations.some((o) => o.id === op?.id && o.expectHead === op?.expectHead && o.state === "intent");
   };
+  const leftover = path.join(tmp, "compare-main");
+  fs.mkdirSync(leftover);
   const closed = ig.main(["close-issue", "--record", dstRecord, "--coordinator", "local_dst", "--expect-revision", String(run.readRecord(dstRecord).revision), "--verification", final.id], { clientFor: () => client, gitFor: () => gitOf(dst), github: statusGithub, snapshotFor: () => () => snapshotNow(dst), scopeFor: () => () => scopeNow(dst) });
   gh.beforeClose = null;
+  assert.ok(closed.leftInScratch.folders?.includes(leftover), `the closure names each unrecognised folder left in the run's scratch: ${JSON.stringify(closed.leftInScratch)}`);
+  assert.equal(closed.leftInScratch.folders.includes(dstPrivate), false, "the run's own folder is not one of them");
   assert.equal(gh.closeIntentSeen, true, "the public command saved the closure's intent on the state branch before the close call");
   assert.deepEqual([closed.closed, closed.state, closed.comment.reused, gh.issues.get(ISSUE).state, closed.checkpoint?.saved], [true, "confirmed", true, "closed", true]);
   assert.equal(gh.comments.get(ISSUE).filter((c) => c.body.includes(`final report: verification ${final.id}`)).length, 1, "every retried close reuses the posted report");
