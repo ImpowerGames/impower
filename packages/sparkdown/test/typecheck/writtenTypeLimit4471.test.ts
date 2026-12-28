@@ -111,6 +111,18 @@ describe("types that refer to each other many times over (I-4471)", { timeout: L
       }
     });
 
+    test.each([
+      ["Wide?", "nil", "look"],
+      ["Wide", "{}", "look"],
+      ["Wide", "{ f0 = 1 }", "look"],
+      ["{ Wide }", "{ { f0 = 1 } }", "look[1]"],
+      ["{ inner: Wide }", "{ inner = { f0 = 1 } }", "look.inner"],
+    ])("a type `%s` with the default `%s` beyond it takes any key, and the definition's own keys stay known", async (type, value, path) => {
+      const wide = `type Wide = { ${Array.from({ length: 3100 }, (_, i) => `f${i}: number?`).join(", ")} }`;
+      const text = lines(wide, "define item {", `  look: ${type} = ${value}`, "}", "define item.sword {}") + inScene("& print(item.sword.zz)", `& print(item.sword.${path}.zz)`, `& print(item.sword.${path}.f9)`);
+      expect(await reportsOf(text)).toEqual([unknownKey("zz")]);
+    });
+
     test("an edit across it answers as a new checker does", async () => {
       const session = livingSession({ [MAIN]: story(FITS - 10) });
       const last = `f${FITS - 11}: number?`;

@@ -283,18 +283,21 @@ struct TableBuilder {
         for (TypeId type : written) addNames(type, names, seen);
         return names;
     }
+    bool takesKeys(const WrittenNames& names) {
+        const std::size_t keys = 1 + names.keys.size() + names.methods.size();
+        if (keys > writtenKeysLeft) return false;
+        writtenKeysLeft -= keys;
+        return true;
+    }
     TypeId withNames(const ShapeLevel& level, const std::vector<TypeId>& written) {
         if (written.empty()) return tableOf(level, false);
         WrittenNames names = namesOf(written);
-        return names.unknown ? builtins.anyType : tableOf(level, false, &names);
+        return names.unknown || !takesKeys(names) ? builtins.anyType : tableOf(level, false, &names);
     }
     TypeId namesAlone(const std::string& key, const std::vector<TypeId>& written) {
         WrittenNames names = namesOf(written);
         const bool repeats = std::any_of(names.tables.begin(), names.tables.end(), [&](TypeId table) { return std::find(named.begin(), named.end(), table) != named.end(); });
-        if (names.unknown || names.tables.empty() || repeats || at.path.size() > kMostNestedNames) return builtins.anyType;
-        const std::size_t keys = 1 + names.keys.size() + names.methods.size();
-        if (keys > writtenKeysLeft) return builtins.anyType;
-        writtenKeysLeft -= keys;
+        if (names.unknown || names.tables.empty() || repeats || at.path.size() > kMostNestedNames || !takesKeys(names)) return builtins.anyType;
         TypeId type = tables.arena.addType(TableType{});
         std::vector<TypeId> inside = named;
         inside.insert(inside.end(), names.tables.begin(), names.tables.end());
