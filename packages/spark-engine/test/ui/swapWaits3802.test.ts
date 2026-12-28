@@ -110,7 +110,7 @@ const PLACES: Place[] = [
       return ids(h, "home");
     },
     line: {
-      layout: { menu: [{ control: "open", name: "menu", to: ["settings"] }] },
+      layout: [{ control: "open", name: "menu", to: ["settings"] }],
       text: { said: letters("In."), caption: letters("Out.") },
     },
     arriving: (h) => ids(h, "settings"),

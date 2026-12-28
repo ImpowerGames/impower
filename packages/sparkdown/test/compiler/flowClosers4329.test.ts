@@ -44,8 +44,8 @@ describe("a scene or branch without its `end`, and an `end` without a scene or b
     ["a scene whose last branch has no `end`", "scene a\n  A.\n  branch x\n    X.\nend\n", [`0:0-0:7 unclosed-scene ${SCENE}`]],
     ["a stray `end` after a closed scene", "scene a\n  A.\nend\nend\n", [`3:0-3:3 unexpected-end ${STRAY}`]],
     ["two stray `end`s in a row", "scene a\n  A.\nend\nend\nend\n", [`3:0-3:3 unexpected-end ${STRAY}`]],
-    ["an `end` after a one-line `if ... end`", "scene a\n  if true then end\n  A.\nend\n", []],
-    ["a stray `end` after a one-line `if ... end`", "scene a\n  if true then end\n  A.\nend\nend\n", [`4:0-4:3 unexpected-end ${STRAY}`]],
+    ["an `end` after a one-line `if ... end`", "scene a\n  & if true then end\n  A.\nend\n", []],
+    ["a stray `end` after a one-line `if ... end`", "scene a\n  & if true then end\n  A.\nend\nend\n", [`4:0-4:3 unexpected-end ${STRAY}`]],
     ["an unclosed last scene at the end of the file", "scene a\n  A.\nend\nscene b\n  B.\n", [`3:0-3:7 unclosed-scene ${SCENE}`]],
     ["an unclosed branch in an unclosed scene at the end of the file", "scene a\n  branch x\n    X.\n", [
       `0:0-0:7 unclosed-scene ${SCENE}`,

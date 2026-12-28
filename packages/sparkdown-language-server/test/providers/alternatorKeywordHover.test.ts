@@ -5,6 +5,7 @@ import {
   alternatorKeywordDocumentation,
 } from "../../src/utils/providers/alternatorKeywordHelp";
 import { getHover } from "../../src/utils/providers/getHover";
+import { MAIN_URI, programCompiler } from "@impower/sparkdown/test/program/programHarness";
 import { complete } from "./completionHarness";
 
 let version = 0;
@@ -32,10 +33,15 @@ const hoverAt = async (text: string, index: number) => {
   };
 };
 
+const compiledErrors = (text: string) =>
+  Object.values(programCompiler({ [MAIN_URI]: text }).compile().program.diagnostics ?? {})
+    .flat()
+    .filter(({ severity }) => severity === 1);
+
 const at = (text: string, needle: string, from = 0) => text.indexOf(needle, from);
 
 describe("alternator keyword hover", () => {
-  it("names the one-line and multi-line forms of each keyword", async () => {
+  it("names the form over lines and the form in braces of each keyword", async () => {
     const lines = [
       "queue | In A. | In B. end",
       "cycle\n| In A.\n| In B.\nend",
@@ -49,19 +55,18 @@ describe("alternator keyword hover", () => {
       const hover = await hoverAt(text, 1);
       expect(hover?.marked, text).toBe(keyword);
       expect(hover?.value, text).toContain(`\`${keyword}\` shows`);
-      expect(hover?.value, text).toContain("One line:");
-      expect(hover?.value, text).toContain("Several lines:");
+      expect(hover?.value, text).toContain("On lines of its own:");
+      expect(hover?.value, text).toContain("In braces:");
       expect(hover?.value, text).toContain("At the start of an option");
     }
   });
 
   it("shows an option named by a number for `match` and `plural`", async () => {
-    for (const [text, example] of [
-      ["match(score) | 10 => A. | other => B. end", "match(score) | 10 => Perfect. | other => Close. end"],
-      ["plural(coins) | 0 => A. | other => B. end", "plural(coins) | 0 => No coins. | one => A coin. | other => Some coins. end"],
+    for (const [head, arm] of [
+      ["match score", "| 10 => Perfect."],
+      ["plural coins", "| 0 => No coins."],
     ] as const) {
-      expect((await hoverAt(text, 1))?.value, text).toContain("`" + example + "`");
-      expect((await hoverAt(example, 1))?.marked, example).toBe(example.split("(")[0]);
+      expect((await hoverAt(`${head}\n${arm}\n| other => B.\nend`, 1))?.value, head).toContain("`" + arm + "`");
     }
   });
 
@@ -69,19 +74,22 @@ describe("alternator keyword hover", () => {
     for (const keyword of ALTERNATOR_KEYWORDS) {
       const documentation = alternatorKeywordDocumentation(keyword);
       const examples = [
-        /One line: `([^`]+)`/.exec(documentation)?.[1],
         /```sparkdown\n([\s\S]*?)\n```/.exec(documentation)?.[1],
         /Inside a line: `([^`]+)`/.exec(documentation)?.[1],
       ].filter((example): example is string => example !== undefined);
-      expect(examples.length, keyword).toBeGreaterThanOrEqual(2);
+      expect(examples.length, keyword).toBeGreaterThanOrEqual(1);
       for (const example of examples) {
         const hover = await hoverAt(example, example.indexOf(keyword) + 1);
         expect(hover?.marked, example).toBe(keyword);
       }
-      const nested = /`(cycle \| [^`]+ end \| C\. end)`/.exec(documentation)?.[1];
-      expect(nested, keyword).toBeDefined();
-      const inner = await hoverAt(nested!, nested!.indexOf(keyword, 1) + 1);
+      const arm = /`(\| [a-z]+ [^`]*\| [^`]+ end)`/.exec(documentation)?.[1];
+      expect(arm, keyword).toBeDefined();
+      const nested = `cycle\n${arm}\n| C.\nend`;
+      const inner = await hoverAt(nested, nested.indexOf(keyword, nested.indexOf("|")) + 1);
       expect(inner?.value, nested).toContain("starts an option of the `cycle` around it");
+      const inBraces = /In braces: `([^`]+)`/.exec(documentation)![1]!;
+      const script = ["store mood = \"happy\"", "store coins = 1", "scene start", ...[...examples, inBraces].map((example) => example.replace(/^/gm, "  ")), nested.replace(/^/gm, "  "), "end", ""].join("\n");
+      expect(compiledErrors(script), script).toEqual([]);
     }
   });
 
@@ -132,7 +140,7 @@ describe("alternator keyword hover", () => {
     for (const index of [at(escaped, "\\"), at(escaped, "queue")]) {
       expect((await hoverAt(escaped, index))?.value, String(index)).toContain("keeps it a word");
     }
-    const nested = "scene start\n  cycle\n  |\n    queue | A. | B. end\n  | Out.\n  end\nend";
+    const nested = "scene start\n  cycle\n  |\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend";
     expect((await hoverAt(nested, at(nested, "queue")))?.value).toContain("starts an option of the `cycle` around it");
   });
 
@@ -149,7 +157,7 @@ describe("alternator keyword hover", () => {
       expect(hover?.value, JSON.stringify(text)).toContain("keeps it a word");
       expect(hover?.marked).toBe("\\queue");
     }
-    const crlfNested = "scene start\r\n  cycle\r\n  |\r\n    queue | A. | B. end\r\n  | Out.\r\n  end\r\nend";
+    const crlfNested = "scene start\r\n  cycle\r\n  |\r\n    queue\r\n      | A.\r\n      | B.\r\n    end\r\n  | Out.\r\n  end\r\nend";
     const inner = await hoverAt(crlfNested, at(crlfNested.replace(/\r\n/g, "\n"), "queue"));
     expect(inner?.marked).toBe("queue");
     expect(inner?.value).toContain("starts an option of the `cycle` around it");
@@ -157,9 +165,9 @@ describe("alternator keyword hover", () => {
 
   it("reads past a comment before an option's content in a multi-line set, as the parser does", async () => {
     const nestedAfterComment = [
-      "scene start\n  cycle\n  | // note\n    queue | A. | B. end\n  | Out.\n  end\nend",
+      "scene start\n  cycle\n  | // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
       "scene start\n  cycle\n  | /* c */ queue | A. | B. end\n  | Out.\n  end\nend",
-      "scene start\n  cycle\n  |\n    // note\n    queue | A. | B. end\n  | Out.\n  end\nend",
+      "scene start\n  cycle\n  |\n    // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
     ];
     for (const text of nestedAfterComment) {
       expect((await hoverAt(text, at(text, "queue")))?.value, JSON.stringify(text)).toContain(

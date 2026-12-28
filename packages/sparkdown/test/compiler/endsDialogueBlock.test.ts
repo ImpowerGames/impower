@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { endsDialogueBlock } from "../../src/compiler/syntax/storyBlocks";
 
@@ -66,6 +67,13 @@ describe("endsDialogueBlock, built from the generated grammar's BlockDialogue en
       expect(parsedCueClaims(cueIndent, line)).toBe(!endsDialogueBlock(line, cueIndent));
     },
   );
+
+  it("reads BlockDialogue's end as a pattern whose one reference is the cue's indent", () => {
+    const { begin, beginCaptures, end } = GRAMMAR_DEFINITION.repository.BlockDialogue;
+    expect(begin.startsWith("^([^\\S\\n\\r]*)")).toBe(true);
+    expect(beginCaptures["1"].patterns).toEqual([{ include: "#OptionalWhitespace" }]);
+    expect(end.match(/\\(?:[1-9]|[gk][<'{])/g)).toEqual(["\\1"]);
+  });
 
   it("refuses an indent that is not whitespace", () => {
     expect(() => endsDialogueBlock("x", "a")).toThrow();

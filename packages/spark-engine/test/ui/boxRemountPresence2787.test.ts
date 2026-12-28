@@ -104,16 +104,14 @@ end
       { reactive: true, autoOpenAll: false, beforeConnect: playing },
     );
     await h.ready;
-    await play(h, { layout: { textbox: [{ control: "close", name: "textbox" }] } });
+    await play(h, { layout: [{ control: "close", name: "textbox" }] });
     h.reset();
     await play(h, {
       text: { action: [{ text: "Shown, typed." }] },
-      layout: {
-        textbox: [
-          { control: "close", name: "textbox" },
-          { control: "open", name: "textbox" },
-        ],
-      },
+      layout: [
+        { control: "close", name: "textbox" },
+        { control: "open", name: "textbox" },
+      ],
     });
     const [id] = h.game.module.ui.findIds("action");
     const writes = wire(h.messages).filter(

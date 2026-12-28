@@ -45,6 +45,7 @@ function screenLayoutsOf() {
           mount(path);
           return Promise.resolve(now.restores);
         },
+        releaseClosed: note("release closed"),
       },
       build: {
         watched: (work) => {
@@ -149,6 +150,7 @@ describe("ScreenLayouts", () => {
       ["hide unwritten", "note"],
       ["take changes"],
       ["reveal"],
+      ["release closed"],
       ["restore content"],
     ]);
   });
@@ -168,7 +170,7 @@ describe("ScreenLayouts", () => {
     ]);
     now.reactive = false;
     await screen.restore();
-    expect(taken()).toEqual([["restore content"]]);
+    expect(taken()).toEqual([["release closed"], ["restore content"]]);
   });
 
   test("a layout has moved when it is not mounted, when a redraw or a preview is due, or when a value changed", () => {

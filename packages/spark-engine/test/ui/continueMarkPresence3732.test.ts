@@ -147,7 +147,7 @@ describe("continuemark presence lifecycle (#3732)", () => {
       {
         end: 0,
         text: { dialogue: [{ text: "First line." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -184,7 +184,7 @@ describe("continuemark presence lifecycle (#3732)", () => {
       {
         end: 0,
         text: { dialogue: [{ text: "Settled line." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: true, stage: true, choose: () => {} },
     );
@@ -210,7 +210,7 @@ describe("continuemark presence lifecycle (#3732)", () => {
         end: 0,
         auto: true,
         text: { dialogue: [{ text: "Auto line." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -247,7 +247,7 @@ describe("continuemark presence lifecycle (#3732)", () => {
       {
         end: 0,
         text: { dialogue: [{ text: "First line." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -294,7 +294,7 @@ describe("continuemark presence lifecycle (#3732)", () => {
       {
         end: 0,
         text: { dialogue: [{ text: "First line." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -342,7 +342,7 @@ ${styleDecl}
         {
           end: 0,
           text: { dialogue: [{ text: "First." }] },
-          layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+          layout: [{ control: "open", name: "dialogue" }],
         } as any,
         { beat: 1, instant: false, stage: true, choose: () => {} },
       );
@@ -357,7 +357,7 @@ ${styleDecl}
         {
           end: 1,
           text: { dialogue: [{ text: "Second." }] },
-          layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+          layout: [{ control: "open", name: "dialogue" }],
         } as any,
         { beat: 2, instant: false, stage: true, choose: () => {} },
       );
@@ -575,7 +575,7 @@ ${styleDecl}
       {
         end: 0,
         text: { dialogue: [{ text: "Dialogue first." }] },
-        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        layout: [{ control: "open", name: "dialogue" }],
       } as any,
       { beat: 1, instant: false, stage: true, choose: () => {} },
     );
@@ -590,12 +590,10 @@ ${styleDecl}
       {
         end: 2,
         text: { action: [{ text: "Long action line." }] },
-        layout: {
-          action: [
-            { control: "close", name: "dialogue" },
-            { control: "open", name: "action" },
-          ],
-        },
+        layout: [
+          { control: "close", name: "dialogue" },
+          { control: "open", name: "action" },
+        ],
       } as any,
       { beat: 2, instant: false, stage: true, choose: () => {} },
     );

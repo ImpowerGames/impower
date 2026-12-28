@@ -383,7 +383,7 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
   ],
   [
     "single-line block alternator",
-    `  queue | A # t | B end\n  After.`,
+    `  cycle\n    | queue | A # t | B end\n  end\n  After.`,
     [{ text: { action: ["A"] } }, { text: { action: ["After."] } }],
   ],
   [

@@ -111,3 +111,8 @@ define style.tray { (@click="a b" > @last:first-child) { c = 1 } (@showing(hud) 
   queue | *b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n:: | -> load -- c end
   A .. cycle|*b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::|x .. z
 store s = @`*b _u_ ^c^ b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::`
+  [[show mia:sad]] ((play rain)) MIA (sad) (Score: 42) as mia >: .. Hi (write fast) > there /* c */ .. \ // n
+  queue | GUIDE (a (b)) [<]: /* c
+  c */ (softly {f(")")} now) .. Hi. \ # tag
+  end @ hud: // c
+    | (sighs) > <wait=1> Hi `)` .. > (b)
