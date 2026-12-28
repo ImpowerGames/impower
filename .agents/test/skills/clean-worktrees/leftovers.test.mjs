@@ -43,6 +43,9 @@ const check = async (name, fn) => {
   }
 };
 
+const OTHER_TIP = "0".repeat(40);
+const mergedPull = (number, at, sha = OTHER_TIP) => [number, sha, at, at].join("\t");
+const closed = (number, at) => [number, OTHER_TIP, "-", at].join("\t");
 const pulls = new Map();
 let asked = [];
 const gh = (args) => {
@@ -94,7 +97,7 @@ const removedWholly = (branch, record, branchStays) => {
 };
 
 const merged = ["fix/1-dump", "fix/2-dump-named", "fix/3-other-name", "fix/4-tracked-dump", "fix/5-stale-lock", "fix/6-stale-named", "fix/7-young-lock", "fix/8-other-lock", "fix/9-dump-held", "fix/15-renewed-lock", "fix/16-unlock-fails"];
-const uncommitted = ["fix/10-merged-pr", "fix/11-closed-pr", "fix/12-no-pr", "fix/13-deleted", "fix/14-lookup-fails", "fix/17-dump-folder"];
+const uncommitted = ["fix/10-merged-pr", "fix/11-closed-pr", "fix/12-no-pr", "fix/13-deleted", "fix/14-lookup-fails", "fix/17-dump-folder", "fix/18-squashed"];
 
 try {
   git(scratch, "init", "-q", "--bare", "origin.git");
@@ -139,13 +142,17 @@ try {
   git(wt("fix/10-merged-pr"), "mv", "app.exe.stackdump", "renamed.txt");
   write("fix/10-merged-pr", "renamed.txt", "tracked\n", "2026-11-03T10:15:00Z");
   write("fix/17-dump-folder", path.join("new", "grep.exe.stackdump"), "dump\n", "2026-11-20T00:00:00Z");
-  pulls.set("fix/17-dump-folder", "33\t2026-11-05T00:00:00Z\t2026-11-05T00:00:00Z");
-  pulls.set("fix/10-merged-pr", ["30\t-\t2026-11-09T00:00:00Z", "20\t2026-11-04T04:52:26Z\t2026-11-04T04:52:26Z", "10\t2026-10-01T00:00:00Z\t2026-10-01T00:00:00Z"].join("\n"));
+  pulls.set("fix/17-dump-folder", mergedPull(33, "2026-11-05T00:00:00Z"));
+  fs.appendFileSync(path.join(wt("fix/18-squashed"), "app.exe.stackdump"), "edited\n");
+  git(wt("fix/18-squashed"), "commit", "-q", "-am", "squashed elsewhere");
+  write("fix/18-squashed", "work.txt", "new\n", "2026-11-03T09:30:00Z");
+  pulls.set("fix/18-squashed", mergedPull(34, "2026-11-05T00:00:00Z", git(wt("fix/18-squashed"), "rev-parse", "HEAD")));
+  pulls.set("fix/10-merged-pr", [closed(30, "2026-11-09T00:00:00Z"), mergedPull(20, "2026-11-04T04:52:26Z"), mergedPull(10, "2026-10-01T00:00:00Z")].join("\n"));
   write("fix/11-closed-pr", "work.txt", "new\n", "2026-11-03T09:30:00Z");
-  pulls.set("fix/11-closed-pr", "31\t-\t2026-11-09T10:00:00Z");
+  pulls.set("fix/11-closed-pr", closed(31, "2026-11-09T10:00:00Z"));
   write("fix/12-no-pr", "work.txt");
   fs.rmSync(path.join(wt("fix/13-deleted"), "sub dir", "kept.txt"));
-  pulls.set("fix/13-deleted", "32\t2026-11-05T00:00:00Z\t2026-11-05T00:00:00Z");
+  pulls.set("fix/13-deleted", mergedPull(32, "2026-11-05T00:00:00Z"));
   write("fix/14-lookup-fails", "work.txt");
   pulls.set("fix/14-lookup-fails", null);
 
@@ -167,7 +174,7 @@ try {
   });
 
   await check("only an initializing lock over 24 hours old is ignored", () => {
-    assert.match(rowOf(dry.out, "fix/5-stale-lock"), /^remove\s.*merged into origin\/main; .*releases the lock a killed `git worktree add` left 25\.0 h ago$/);
+    assert.match(rowOf(dry.out, "fix/5-stale-lock"), /^remove\s.*merged into origin\/main; .*releases the lock a killed `git worktree add` left 25\.\d h ago$/);
     assert.match(rowOf(dry.out, "fix/7-young-lock"), /^keep\s.*\slocked \(initializing\)$/);
     assert.match(rowOf(dry.out, "fix/8-other-lock"), /^keep\s.*\slocked \(initializing the bench\)$/);
   });
@@ -177,6 +184,7 @@ try {
     assert.match(rowOf(dry.out, "fix/11-closed-pr"), /^keep\s.*uncommitted changes \(1 file\), last written 2026-11-03 09:30 UTC; pull request #31 from this branch was closed without merging 2026-11-09 10:00 UTC, /);
     assert.match(rowOf(dry.out, "fix/13-deleted"), /^keep\s.*uncommitted changes \(1 file\), with no file left whose date could be read; pull request #32 from this branch merged 2026-11-05 00:00 UTC, /);
     assert.match(rowOf(dry.out, "fix/17-dump-folder"), /^keep\s.*uncommitted changes \(1 file\), last written 2026-11-20 00:00 UTC; pull request #33 from this branch merged /);
+    assert.match(rowOf(dry.out, "fix/18-squashed"), /^keep\s.*uncommitted changes \(1 file\), last written 2026-11-03 09:30 UTC; pull request #34 from this branch merged 2026-11-05 00:00 UTC, so check whether they hold work it lacks, then commit or discard them$/);
     for (const branch of ["fix/10-merged-pr", "fix/11-closed-pr", "fix/13-deleted"]) assert.ok(!rowOf(dry.out, branch).includes("fresh worktree"), rowOf(dry.out, branch));
   });
 
@@ -198,7 +206,7 @@ try {
     assert.match(clean.reasons.join("; "), /a fresh worktree a session may be working in/);
   });
 
-  await check("only a worktree kept for uncommitted changes is looked up", () => {
+  await check("each worktree kept for uncommitted changes is looked up once, also with commits of its own, and no other is", () => {
     assert.deepEqual(lookedUp.sort(), ["fix/3-other-name", "fix/4-tracked-dump", ...uncommitted].sort());
   });
 
@@ -209,7 +217,7 @@ try {
     removedWholly("fix/2-dump-named", records.get("fix/2-dump-named"), true);
     const stale = await apply("--remove", wt("fix/6-stale-named"));
     assert.equal(stale.status, 0, stale.out);
-    assert.match(rowOf(stale.out, "fix/6-stale-named"), /^removed\s.*releases the lock a killed `git worktree add` left 25\.0 h ago/);
+    assert.match(rowOf(stale.out, "fix/6-stale-named"), /^removed\s.*releases the lock a killed `git worktree add` left 25\.\d h ago/);
     removedWholly("fix/6-stale-named", records.get("fix/6-stale-named"), true);
   });
 

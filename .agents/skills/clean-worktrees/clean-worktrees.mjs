@@ -730,70 +730,56 @@ function githubRepo(ctx, deps) {
   return ctx.github;
 }
 
-function parseMergedPrOutput(out, tip) {
-  for (const line of out.split(/\r?\n/)) {
-    const m = /^(\d+) ([0-9a-f]{40})$/.exec(line.trim());
-    if (m && m[2] === tip) return { number: Number(m[1]) };
-  }
-  return null;
-}
+const closedPullsArgs = (repo, branch) => ["api", `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`, "--jq", '.[] | [.number, .head.sha, .merged_at // "-", .closed_at] | @tsv'];
 
-export function mergedPullRequest(branch, tip, ctx, deps, { fresh = false } = {}) {
-  const repo = githubRepo(ctx, deps);
-  if (!repo || !tip) return null;
-  const key = `${branch}\0${tip}`;
-  ctx.mergedPrs ??= new Map();
-  if (!fresh && ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
-  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
-  const r = tryExec(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
-  const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
-  ctx.mergedPrs.set(key, result);
-  return result;
-}
-
-async function mergedPullRequestAsync(branch, tip, ctx, deps) {
-  const repo = githubRepo(ctx, deps);
-  if (!repo || !tip) return null;
-  const key = `${branch}\0${tip}`;
-  ctx.mergedPrs ??= new Map();
-  if (ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
-  ctx.mergedPrPromises ??= new Map();
-  if (ctx.mergedPrPromises.has(key)) return ctx.mergedPrPromises.get(key);
-  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
-  const promise = ghLimitOf(ctx)(async () => {
-    const r = await tryExecAsync(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
-    const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
-    ctx.mergedPrs.set(key, result);
-    return result;
-  });
-  ctx.mergedPrPromises.set(key, promise);
-  return promise;
-}
-
-const closedPullsArgs = (repo, branch) => ["api", `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`, "--jq", '.[] | [.number, .merged_at // "-", .closed_at] | @tsv'];
-
-function latestClosedPull(r) {
-  if (r.status !== 0) return null;
-  const closed = r.out
+function parseClosedPulls(r) {
+  if (r.status !== 0) return [];
+  return r.out
     .split(/\r?\n/)
     .filter(Boolean)
     .map((line) => {
-      const [number, mergedAt, closedAt] = line.split("\t");
-      return { number: Number(number), merged: mergedAt !== "-", at: Date.parse(mergedAt === "-" ? closedAt : mergedAt) };
+      const [number, sha, mergedAt, closedAt] = line.split("\t");
+      return { number: Number(number), sha, merged: mergedAt !== "-", at: Date.parse(mergedAt === "-" ? closedAt : mergedAt) };
     })
     .filter((pr) => Number.isInteger(pr.number) && Number.isFinite(pr.at));
-  return closed.sort((a, b) => Number(b.merged) - Number(a.merged) || b.at - a.at)[0] ?? null;
 }
 
-function closedPullRequest(branch, ctx, deps) {
+const mergedAtTip = (pulls, tip) => {
+  const pr = pulls.find((p) => p.merged && p.sha === tip);
+  return pr ? { number: pr.number } : null;
+};
+
+const latestClosed = (pulls) => [...pulls].sort((a, b) => Number(b.merged) - Number(a.merged) || b.at - a.at)[0] ?? null;
+
+function closedPulls(branch, ctx, deps, fresh = false) {
   const repo = githubRepo(ctx, deps);
-  return repo ? latestClosedPull(tryExec(deps, "gh", closedPullsArgs(repo, branch), ctx.mainRoot, 60_000)) : null;
+  if (!repo) return [];
+  ctx.closedPulls ??= new Map();
+  if (fresh || !ctx.closedPulls.has(branch)) ctx.closedPulls.set(branch, parseClosedPulls(tryExec(deps, "gh", closedPullsArgs(repo, branch), ctx.mainRoot, 60_000)));
+  return ctx.closedPulls.get(branch);
 }
 
-async function closedPullRequestAsync(branch, ctx, deps) {
+async function closedPullsAsync(branch, ctx, deps) {
   const repo = githubRepo(ctx, deps);
-  return repo ? latestClosedPull(await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", closedPullsArgs(repo, branch), ctx.mainRoot, 60_000))) : null;
+  if (!repo) return [];
+  ctx.closedPulls ??= new Map();
+  if (ctx.closedPulls.has(branch)) return ctx.closedPulls.get(branch);
+  ctx.closedPullPromises ??= new Map();
+  if (!ctx.closedPullPromises.has(branch)) {
+    ctx.closedPullPromises.set(branch, ghLimitOf(ctx)(async () => {
+      const pulls = parseClosedPulls(await tryExecAsync(deps, "gh", closedPullsArgs(repo, branch), ctx.mainRoot, 60_000));
+      ctx.closedPulls.set(branch, pulls);
+      return pulls;
+    }));
+  }
+  return ctx.closedPullPromises.get(branch);
 }
+
+export const mergedPullRequest = (branch, tip, ctx, deps, { fresh = false } = {}) => (tip ? mergedAtTip(closedPulls(branch, ctx, deps, fresh), tip) : null);
+
+const mergedPullRequestAsync = async (branch, tip, ctx, deps) => (tip ? mergedAtTip(await closedPullsAsync(branch, ctx, deps), tip) : null);
+
+const closedPullRequestAsync = async (branch, ctx, deps) => latestClosed(await closedPullsAsync(branch, ctx, deps));
 
 export function headIdle(abs, deps) {
   const log = tryExec(deps, "git", ["reflog", "show", "--date=unix", "--format=%gd", "-n", "1", "HEAD"], abs);
@@ -1157,7 +1143,7 @@ export function gatherFacts(entry, ctx, deps) {
   const reflog = deps.exec("git", ["reflog", "show", "--format=%H%x09%gs", ref], ctx.mainRoot);
   Object.assign(facts, readReflog(reflog.status === 0 ? reflog.out : ""));
   if (!facts.committed && facts.dirty === 0) facts.headIdleMs = headIdle(abs, deps);
-  if (facts.dirty > 0) facts.closedPr = closedPullRequest(entry.branch, ctx, deps);
+  if (facts.dirty > 0) facts.closedPr = latestClosed(closedPulls(entry.branch, ctx, deps));
   if (facts.closedPr) facts.changedAt = lastWritten(abs, gitOrDie(deps, CHANGES, abs), deps);
   facts.servers = probeServers(abs, deps);
   facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;

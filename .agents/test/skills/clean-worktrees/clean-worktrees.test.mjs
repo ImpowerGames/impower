@@ -4278,13 +4278,13 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       const tip = dgit(squashed, "rev-parse", "HEAD");
       const entry = { path: squashed, head: tip, branch: "fix/9-squashed", detached: false };
       const withGh = (reply) => ({ ...liveDeps, exec: (cmd, args, cwd, timeout) => cmd === "gh" ? { status: 0, out: reply, err: "" } : liveDeps.exec(cmd, args, cwd, timeout) });
-      const unmerged = await removeWorktree(entry, ctxS, withGh(`9 ${"0".repeat(40)}`), { mergedPr: { number: 9 } });
+      const unmerged = await removeWorktree(entry, ctxS, withGh(`9\t${"0".repeat(40)}\t2026-01-01T00:00:00Z\t2026-01-01T00:00:00Z`), { mergedPr: { number: 9 } });
       assert.equal(unmerged.outcome, "kept", unmerged.note);
       assert.match(unmerged.note, /1 commit not on origin\/main and the tip is no longer the head pull request #9 merged/);
       assert.ok(fs.existsSync(squashed));
-      const plain = await removeWorktree(entry, ctxS, withGh(`9 ${tip}`));
+      const plain = await removeWorktree(entry, ctxS, withGh(`9\t${tip}\t2026-01-01T00:00:00Z\t2026-01-01T00:00:00Z`));
       assert.equal(plain.outcome, "kept", "a squash-merged tree was removed without the classification's merged pull request");
-      const removed = await removeWorktree(entry, ctxS, withGh(`9 ${tip}`), { mergedPr: { number: 9 } });
+      const removed = await removeWorktree(entry, ctxS, withGh(`9\t${tip}\t2026-01-01T00:00:00Z\t2026-01-01T00:00:00Z`), { mergedPr: { number: 9 } });
       assert.equal(removed.outcome, "removed", removed.note);
       assert.equal(fs.existsSync(squashed), false);
       assert.equal(dgit(dmain, "for-each-ref", "refs/heads/fix/9-squashed"), "", "the squash-merged branch stayed");
