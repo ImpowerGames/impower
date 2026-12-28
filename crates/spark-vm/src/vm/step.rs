@@ -79,6 +79,8 @@ impl<H: Host> Vm<H> {
     /// Runs the story until it finishes a line or stops, and says which.
     ///
     /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending. After any run the story is no longer untouched.
+    ///
+    /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
     pub fn run(&mut self) -> RunResult {
         let executed = self.story.executed;
         let mut diagnostics = Vec::new();
@@ -92,9 +94,9 @@ impl<H: Host> Vm<H> {
                 tunnel_return: false,
             }
         } else {
-            self.story.line.clear();
             self.story.play(&mut self.host, &mut diagnostics)
         };
+        self.story.collect_when_wanted();
         RunResult {
             stop,
             standing: self.story.standing(),
@@ -108,7 +110,7 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Executes instructions until the line the story is writing ends, or the story does.
+    /// Executes instructions until the line the story is writing ends, or the story does. The line it hands back is no longer the story's, and neither are the tables the line showed.
     fn play(&mut self, host: &mut dyn Host, diagnostics: &mut Vec<Diagnostic>) -> Stop {
         loop {
             if let Some(ending) = self.step(host, diagnostics) {
@@ -118,13 +120,13 @@ impl Story {
                 };
                 return Stop::Ended {
                     ending: Some(ending),
-                    last: self.line.beat(&self.heap),
+                    last: self.line.take(&self.heap),
                     address,
                     tunnel_return: false,
                 };
             }
             if self.line.has_ended()
-                && let Some(beat) = self.line.beat(&self.heap)
+                && let Some(beat) = self.line.take(&self.heap)
             {
                 return Stop::Beat { beat };
             }

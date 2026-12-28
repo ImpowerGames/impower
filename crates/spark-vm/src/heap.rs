@@ -7,7 +7,6 @@
 //! - Only a heap makes an id, and an id names one object for good. Once that object is freed the id names nothing: every operation declines it, with `None`, `false` or an error, and none answers with an object that came later.
 //! - A string is held once, so two strings are the same bytes exactly when their ids are equal.
 //! - Story text, a closure, a tuple, an iterator and a userdata never change once made. A table and the cell of a captured variable do, and the story has one way to write each, [`Heap::table_mut`] and [`Heap::set_cell`], which note every write for whoever needs to hear of it.
-//! - A table is of one story. When the story's tables are replaced, every table made until then is of an earlier story: [`Heap::in_story`] tells them apart, and code outside the VM is answered for a table of the story alone.
 //!
 //! # What the version pool keeps
 //!
@@ -20,7 +19,7 @@
 //!
 //! # What the root set keeps
 //!
-//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks: a VM marks its stacks, its globals, the values its library functions hold, each version its snapshots retained, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. A table that is reached is traced through the version it holds now, and a version that a root marks keeps what it holds, and its table, whether or not the table still holds that version. A heap collects only when it is told to, between two instructions, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
+//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks, and two kinds the heap holds itself. A VM marks its stacks, its globals, the values its library functions hold, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. The heap's own are every version that [`Heap::retain_version`] holds, and every table that the write summary or the changed set is still to list. A table that is reached is traced through the version it holds now, and a retained version keeps what it holds, and its table, whether or not the table still holds that version, so no version outlives its table or anything it refers to. A heap collects only when it is told to, which a VM does between two instructions and before a run returns, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
 //!
 //! Nothing a script or a caller can tell depends on when a collection ran. A table keeps the string of a cleared key for as long as the key keeps its place, so the same bytes spelled again are the same key. A table that the write summary or the changed set is still to list is kept until the list is taken. And a table keeps the keys of the fields the host wrote in it.
 
@@ -185,7 +184,6 @@ pub struct Heap {
     userdata: Arena<Userdata>,
     cells: Arena<Cell>,
     changes: Changes,
-    story: u64,
     debt: usize,
     threshold: usize,
 }
@@ -203,7 +201,6 @@ impl Default for Heap {
             userdata: Arena::default(),
             cells: Arena::default(),
             changes: Changes::default(),
-            story: 0,
             debt: 0,
             threshold: FIRST_THRESHOLD,
         }

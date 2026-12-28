@@ -3,8 +3,6 @@
 //! A table of a heap is a slot that says which version of it is current, and a version in the pool is what the table held at one time. [`Heap::table_mut`] is the one accessor that hands a table out to be written as the story writes it. Before it does, it reads the frozen mark, gives the table a version of its own where someone retained the current one, and notes the write for the next snapshot, the write summary and the changed set. Code that writes a table for the story has to come through it, so no write is missed by any of them.
 //!
 //! The host's own fields are the one thing a table holds that is no part of the story: [`Heap::set_host_field`] writes one in every version of its table, so every version agrees on it and giving a table an earlier version back undoes nothing the host wrote.
-//!
-//! A table is also of one story. [`Refs::begin_story`](crate::refs::Refs::begin_story) begins another when the story's tables are replaced, and a table of an earlier story is then no table to code outside the VM, though a snapshot may keep it.
 
 use alloc::vec::Vec;
 use core::fmt;
@@ -56,12 +54,11 @@ impl fmt::Display for HostFieldError {
 
 impl core::error::Error for HostFieldError {}
 
-/// A table of a heap: the version it holds now, which lists its last write is on, which story it is of, and the keys of the fields the host wrote in it.
+/// A table of a heap: the version it holds now, which lists its last write is on, and the keys of the fields the host wrote in it.
 #[derive(Clone, Debug)]
 pub(super) struct TableSlot {
     pub(super) version: TableVersionId,
     pub(super) noted: Noted,
-    pub(super) story: u64,
     pub(super) host: Vec<Value>,
 }
 
@@ -114,7 +111,6 @@ impl Heap {
         let id = TableId(self.tables.insert(TableSlot {
             version: TableVersionId(Key::NONE),
             noted: Noted::default(),
-            story: self.story,
             host: Vec::new(),
         }));
         let version = TableVersionId(self.versions.insert(Version {
@@ -239,44 +235,6 @@ impl Heap {
         self.tables.get(table.0).map(|slot| slot.host.as_slice())
     }
 
-    /// Whether a table is one of the story the heap holds now: one made since [`Refs::begin_story`](crate::refs::Refs::begin_story) last replaced the story's tables, or taken back since by [`Heap::adopt`]. A table of an earlier story may still be held, for a snapshot that keeps it, and is no table to code outside the VM.
-    #[must_use]
-    pub fn in_story(&self, table: TableId) -> bool {
-        let slot = self.tables.get(table.0);
-        slot.is_some_and(|slot| slot.story == self.story)
-    }
-
-    /// Takes a table of an earlier story into the story the heap holds now, as restoring a snapshot that holds the table does. `false` when the id names no table the heap holds.
-    ///
-    /// ```
-    /// use spark_vm::heap::{Heap, Table};
-    /// use spark_vm::refs::Refs;
-    ///
-    /// let mut heap = Heap::new();
-    /// let mut refs = Refs::new();
-    /// let table = heap.new_table(Table::new());
-    /// assert!(heap.in_story(table));
-    ///
-    /// refs.begin_story(&mut heap);
-    /// assert!(!heap.in_story(table));
-    ///
-    /// assert!(heap.adopt(table));
-    /// assert!(heap.in_story(table));
-    /// ```
-    pub fn adopt(&mut self, table: TableId) -> bool {
-        let story = self.story;
-        let Some(slot) = self.tables.get_mut(table.0) else {
-            return false;
-        };
-        slot.story = story;
-        true
-    }
-
-    /// Begins another story: every table made so far is of an earlier one.
-    pub(crate) const fn begin_story(&mut self) {
-        self.story = self.story.wrapping_add(1);
-    }
-
     /// A table's length as `#` gives it, or `None` when the id names no table the heap holds.
     ///
     /// A table keeps the border the search found, as Luau's does, which is part of what the table is: where the search found another border than the one kept, the next snapshot holds the table, and no write is noted for the write summary or the changed set, since the story wrote nothing.
@@ -327,7 +285,7 @@ impl Heap {
 
     /// Holds a version for the caller, as a snapshot holds what each table held when it was captured: the version stays as it is, and is kept until [`Heap::release_version`] ends the hold. `false` when the id names no version the pool holds.
     ///
-    /// Each retain is ended by one release. A caller that retains a version also marks it in its [`Trace`](super::Trace), so that a collection keeps what the version refers to.
+    /// Each retain is ended by one release. A retained version is a root of the heap's own: a collection keeps it, everything it refers to and the table it is a version of, so that the table is there to be given the version back.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -363,6 +321,12 @@ impl Heap {
             held.retained = held.retained.saturating_sub(1);
             self.free_unheld(version);
         }
+    }
+
+    /// Every version that is retained, which a collection keeps as a root.
+    pub(super) fn retained_versions(&self) -> impl Iterator<Item = TableVersionId> + '_ {
+        let retained = self.versions.iter().filter(|(_, held)| held.retained > 0);
+        retained.map(|(key, _)| TableVersionId(key))
     }
 
     /// Ends a table's hold on the version it held, as when the table is freed.
@@ -406,7 +370,6 @@ impl Heap {
 mod tests {
     use super::{HostFieldError, WriteError};
     use crate::heap::{Heap, SetError, Table, TableId, TableVersionId, Tracking};
-    use crate::refs::Refs;
     use crate::value::Value;
 
     const KEY: Value = Value::Bool(true);
@@ -502,21 +465,27 @@ mod tests {
     }
 
     #[test]
-    fn a_retained_version_outlives_its_table_and_is_freed_on_release() {
+    fn a_retained_version_is_a_root_with_its_table_and_everything_it_refers_to() {
         let mut heap = Heap::new();
-        let table = table_holding(&mut heap, 1.0);
+        let score = Value::String(heap.intern(b"score"));
+        let child = table_holding(&mut heap, 2.0);
+        let mut state = Table::new();
+        state.set(score, Value::Table(child)).unwrap();
+        let table = heap.new_table(state);
         let captured = heap.version_of(table).unwrap();
         heap.retain_version(captured);
+        set(&mut heap, table, 3.0).unwrap();
 
-        heap.collect(&());
+        assert_eq!(heap.collect(&()), 0);
 
-        assert!(heap.table(table).is_none());
-        assert_eq!(
-            heap.version(captured).map(|table| table.get(KEY)),
-            Some(Value::Number(1.0))
-        );
+        assert_eq!(Value::String(heap.intern(b"score")), score);
+        let then = heap.version(captured).unwrap();
+        assert_eq!(then.get(score), Value::Table(child));
+        assert_eq!(held(&heap, child), Some(Value::Number(2.0)));
+        assert_eq!(held(&heap, table), Some(Value::Number(3.0)));
 
         heap.release_version(captured);
+        assert_eq!(heap.collect(&()), 3);
         assert_eq!(heap.counts().versions, 0);
     }
 
@@ -628,27 +597,6 @@ mod tests {
     }
 
     #[test]
-    fn a_table_is_of_the_story_it_was_made_in_until_it_is_taken_into_another() {
-        let mut heap = Heap::new();
-        let mut refs = Refs::new();
-        let before = table_holding(&mut heap, 1.0);
-        assert!(heap.in_story(before));
-
-        refs.begin_story(&mut heap);
-        let after = table_holding(&mut heap, 2.0);
-
-        assert!(!heap.in_story(before));
-        assert!(heap.in_story(after));
-        assert_eq!(held(&heap, before), Some(Value::Number(1.0)));
-        assert!(heap.adopt(before));
-        assert!(heap.in_story(before));
-
-        heap.collect(&());
-        assert!(!heap.in_story(before));
-        assert!(!heap.adopt(before));
-    }
-
-    #[test]
     fn a_stale_table_is_declined_by_every_accessor() {
         let mut heap = Heap::new();
         let table = table_holding(&mut heap, 1.0);
@@ -658,7 +606,6 @@ mod tests {
         assert_eq!(heap.table_mut(table).err(), Some(WriteError::Stale));
         assert_eq!(heap.length(table), None);
         assert_eq!(heap.version_of(table), None);
-        assert!(!heap.in_story(table));
     }
 
     #[test]

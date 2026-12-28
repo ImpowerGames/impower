@@ -2,11 +2,13 @@
 //!
 //! A table or a function crosses the VM's surface as a [`ValueRef`] when it has to stay the one it is: the table by its [`TableId`], the function by a [`FunctionId`]. [`Refs`] is what makes such an id good for as long as `docs/engine/vm-surface.md` promises, in each of three cases:
 //!
-//! - While the story reaches the table or function. A collection frees nothing a root reaches, and [`Refs`] forgets a function only once the heap has freed it.
+//! - While the story reaches the table or function. A collection frees nothing a root reaches, and [`Refs`] forgets a table or a function only once the heap has freed it.
 //! - From the operation that returned it until the script next runs. [`Refs::ref_of`] keeps every table and function it hands out, and [`Refs::begin_run`] lets them go. An operation that runs the script resolves its arguments first, so an id returned by one operation can be passed to the next.
 //! - While a caller holds it. [`Refs::hold`] counts a hold and [`Refs::release`] ends one.
 //!
-//! [`Refs`] is a root of its heap, through [`Trace`]: what it keeps for either of the last two reasons, a collection keeps. Every id goes stale when the story's tables are replaced, whoever holds it: the operation that replaces them calls [`Refs::begin_story`], which ends every hold, forgets every function id and begins a new story in the heap. A table made before that is then no table to [`Refs`], whether the heap has freed it yet or a snapshot still keeps it, until the restore of such a snapshot takes it into the story again.
+//! [`Refs`] is a root of its heap, through [`Trace`]: what it keeps for either of the last two reasons, a collection keeps.
+//!
+//! An id is good only once the VM has given it. [`Refs::ref_of`] is where a table or a function leaves the VM, and [`Refs`] answers for an id that left there and for no other, so every operation that takes an id from outside takes it here: [`Refs::resolve`], [`Refs::table`], [`Refs::function`], [`Refs::hold`], [`Refs::entries`] and [`Refs::set_entry`]. Every id goes stale when the story's tables are replaced, whoever holds it: the operation that replaces them calls [`Refs::begin_story`], which ends every hold and forgets every id that was given. A table or a function of the story before may live on, where a snapshot keeps it, and its id is the one it had: [`Refs`] answers for it again once an operation gives it again, as the first to read it does after a restore has put it back in the story.
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -116,10 +118,10 @@ pub struct TableEntry {
     pub value: ValueRef,
 }
 
-/// Why [`Heap::set_entry`] writes no entry.
+/// Why [`Refs::set_entry`] writes no entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetEntryError {
-    /// The id names no table the heap holds.
+    /// The id is stale: it names no table that the VM gave and still holds.
     StaleTable,
     /// The table is frozen.
     Frozen,
@@ -201,7 +203,7 @@ enum Kept {
     Function(FunctionId),
 }
 
-/// The tables and functions of one heap that code outside the VM holds or was just handed.
+/// The tables and functions of one heap that code outside the VM was given the ids of, and those among them that it holds or was just handed.
 ///
 /// ```
 /// use spark_vm::heap::{Heap, Table};
@@ -230,6 +232,7 @@ enum Kept {
 /// ```
 #[derive(Debug, Default)]
 pub struct Refs {
+    tables: BTreeSet<TableId>,
     functions: Arena<Function>,
     ids: BTreeMap<Function, FunctionId>,
     holds: BTreeMap<Kept, u32>,
@@ -245,7 +248,9 @@ impl Refs {
 
     /// `value` as it leaves the VM, where a table or a function leaves by its id and is kept until the script next runs.
     ///
-    /// Nil, a boolean, a number and a string leave as themselves, and story text as its parts. Several values held at once leave as the first. What has no form outside the VM leaves as nil: a userdata, a reference to a variable, a value the heap no longer holds and a table of an earlier story.
+    /// This is where the VM gives an id: the id of a table or a function that left here is good from now on, and no other is. Whatever tells code outside the VM of a table, such as the list of the tables that were written, tells it through here.
+    ///
+    /// Nil, a boolean, a number and a string leave as themselves, and story text as its parts. Several values held at once leave as the first. What has no form outside the VM leaves as nil: a userdata, a reference to a variable and a value the heap no longer holds.
     pub fn ref_of(&mut self, heap: &Heap, value: Value) -> ValueRef {
         let value = heap.single(value);
         if let Some(function) = Function::of(value).filter(|function| function.is_held(heap)) {
@@ -263,7 +268,8 @@ impl Refs {
                 let parts = heap.text(text).map(|parts| ValueRef::Text(parts.to_vec()));
                 return parts.unwrap_or(ValueRef::Scalar(Scalar::Nil));
             }
-            Value::Table(table) if heap.in_story(table) => {
+            Value::Table(table) if heap.table(table).is_some() => {
+                self.tables.insert(table);
                 self.handed.insert(Kept::Table(table));
                 return ValueRef::Table(table);
             }
@@ -308,9 +314,16 @@ impl Refs {
         match argument {
             Argument::Value(value) => Some(heap.copy_in(value)),
             Argument::Text(parts) => Some(Value::Text(heap.new_text(parts.clone()))),
-            Argument::Table(table) => heap.in_story(*table).then_some(Value::Table(*table)),
+            Argument::Table(table) => self.table(heap, *table).map(Value::Table),
             Argument::Function(function) => self.function(heap, *function),
         }
+    }
+
+    /// The table an id names, or `None` when the id is stale: the VM did not give it since the story's tables were last replaced, or the heap no longer holds the table.
+    #[must_use]
+    pub fn table(&self, heap: &Heap, table: TableId) -> Option<TableId> {
+        let given = self.tables.contains(&table);
+        (given && heap.table(table).is_some()).then_some(table)
     }
 
     /// The function value an id names, or `None` when the id is stale.
@@ -327,7 +340,7 @@ impl Refs {
     pub fn hold(&mut self, heap: &Heap, reference: &ValueRef) -> bool {
         let kept = match reference {
             ValueRef::Scalar(_) | ValueRef::Text(_) => return true,
-            ValueRef::Table(table) if heap.in_story(*table) => Kept::Table(*table),
+            ValueRef::Table(table) if self.table(heap, *table).is_some() => Kept::Table(*table),
             ValueRef::Function(function) if self.function(heap, *function).is_some() => {
                 Kept::Function(*function)
             }
@@ -374,18 +387,21 @@ impl Refs {
     /// outer.set(Value::Number(1.0), Value::Table(inner))?;
     /// outer.set(Value::Bool(true), Value::Number(2.0))?;
     /// let outer = heap.new_table(outer);
+    /// refs.ref_of(&heap, Value::Table(outer));
     ///
     /// let listed = refs.entries(&heap, outer);
     ///
     /// let entry = TableEntry { key: EntryKey::Number(1.0), value: ValueRef::Table(inner) };
     /// assert_eq!(listed, Some(vec![entry]));
+    /// assert_eq!(refs.entries(&heap, inner), Some(vec![]));
+    ///
+    /// refs.begin_run();
     /// heap.collect(&refs);
-    /// assert!(heap.table(inner).is_some());
     /// assert_eq!(refs.entries(&heap, outer), None);
     /// # Ok::<(), spark_vm::heap::SetError>(())
     /// ```
     pub fn entries(&mut self, heap: &Heap, table: TableId) -> Option<Vec<TableEntry>> {
-        let held = heap.table(table).filter(|_| heap.in_story(table))?;
+        let held = heap.table(self.table(heap, table)?)?;
         let mut entries = Vec::new();
         for (key, value) in held.entries() {
             let key = if let Value::Number(number) = key {
@@ -403,8 +419,62 @@ impl Refs {
         Some(entries)
     }
 
-    /// Forgets every function that `heap` freed, after a collection, so that its id is stale from now on.
+    /// Writes one entry of a table as the story could have: `value` under `key`, where a nil value removes the entry. The next snapshot, the write summary and the changed set all hear of the write.
+    ///
+    /// ```
+    /// use spark_vm::heap::{Heap, Table};
+    /// use spark_vm::refs::{EntryKey, Refs, SetEntryError};
+    /// use spark_vm::value::Value;
+    /// use spark_vm::Literal;
+    ///
+    /// let mut heap = Heap::new();
+    /// let mut refs = Refs::new();
+    /// let table = heap.new_table(Table::new());
+    /// refs.ref_of(&heap, Value::Table(table));
+    ///
+    /// refs.set_entry(&mut heap, table, &EntryKey::Number(1.0), &Literal::Bool(true))?;
+    /// assert_eq!(heap.table(table).map(|table| table.get(Value::Number(1.0))), Some(Value::Bool(true)));
+    ///
+    /// let no_key = refs.set_entry(&mut heap, table, &EntryKey::Number(f64::NAN), &Literal::Bool(true));
+    /// assert_eq!(no_key, Err(SetEntryError::NanKey));
+    /// # Ok::<(), SetEntryError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`SetEntryError::StaleTable`] when the id is stale, [`SetEntryError::Frozen`] when the table is frozen, [`SetEntryError::NanKey`] when the key is NaN, and [`SetEntryError::TooLarge`] and [`SetEntryError::OutOfMemory`] when the table cannot be given the part the entry needs. The table is then as it was.
+    pub fn set_entry(
+        &self,
+        heap: &mut Heap,
+        table: TableId,
+        key: &EntryKey,
+        value: &Literal,
+    ) -> Result<(), SetEntryError> {
+        let held = self.table(heap, table).and_then(|table| heap.table(table));
+        if held.ok_or(SetEntryError::StaleTable)?.is_frozen() {
+            return Err(SetEntryError::Frozen);
+        }
+        let key = match key {
+            EntryKey::Number(number) if number.is_nan() => return Err(SetEntryError::NanKey),
+            EntryKey::Number(number) => Value::Number(*number),
+            EntryKey::String(bytes) => Value::String(heap.intern(bytes)),
+        };
+        let value = heap.value_of_literal(value);
+        let written = heap.table_mut(table);
+        let mut written = written.map_err(|error| match error {
+            WriteError::Stale => SetEntryError::StaleTable,
+            WriteError::Frozen => SetEntryError::Frozen,
+        })?;
+        written.set(key, value).map_err(|error| match error {
+            SetError::NilKey | SetError::NanKey => SetEntryError::NanKey,
+            SetError::TooLarge => SetEntryError::TooLarge,
+            SetError::OutOfMemory => SetEntryError::OutOfMemory,
+        })
+    }
+
+    /// Forgets every table and function that `heap` freed, after a collection. A freed function's id is stale from then on, as a freed table's is at once.
     pub fn forget_freed(&mut self, heap: &Heap) {
+        self.tables.retain(|table| heap.table(*table).is_some());
         for key in self.functions.keys() {
             let freed = |function: &Function| !function.is_held(heap);
             if let Some(function) = self.functions.get(key).copied().filter(freed) {
@@ -414,9 +484,9 @@ impl Refs {
         }
     }
 
-    /// Begins another story, as the operation that replaces a story's tables does: every hold has ended, nothing is handed out, every function id is stale from now on, and so is the id of every table `heap` held until now.
+    /// Begins another story, as the operation that replaces a story's tables does: every hold has ended, nothing is handed out, and every id that was given is stale from now on.
     ///
-    /// A table of the story before may live on, where a snapshot keeps it or a list of written tables still names it, and [`Heap::in_story`] is how [`Refs`] and [`Heap::set_entry`] tell it from a table of the story: none of them answers for it. The restore of a snapshot that holds such a table takes it back with [`Heap::adopt`].
+    /// A table or a function of the story before may live on, where a snapshot keeps it, and no operation here answers for it until one gives it again, as the first to read it does after a restore has put it back in the story. A table then leaves under the id it had, which is the table's for as long as it lives, and a function under a new one.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -429,19 +499,19 @@ impl Refs {
     /// let held = refs.ref_of(&heap, Value::Table(before));
     /// assert!(refs.hold(&heap, &held));
     ///
-    /// refs.begin_story(&mut heap);
+    /// refs.begin_story();
     ///
     /// assert!(!refs.hold(&heap, &held));
     /// assert_eq!(refs.entries(&heap, before), None);
-    /// let after = heap.new_table(Table::new());
-    /// assert_eq!(refs.ref_of(&heap, Value::Table(after)), ValueRef::Table(after));
+    /// assert_eq!(refs.ref_of(&heap, Value::Table(before)), ValueRef::Table(before));
+    /// assert_eq!(refs.entries(&heap, before), Some(vec![]));
     /// ```
-    pub fn begin_story(&mut self, heap: &mut Heap) {
+    pub fn begin_story(&mut self) {
+        self.tables.clear();
         self.functions.clear();
         self.ids.clear();
         self.holds.clear();
         self.handed.clear();
-        heap.begin_story();
     }
 
     /// The id of `function`, which is the one it was given before while it has one.
@@ -470,58 +540,6 @@ impl Trace for Refs {
     }
 }
 
-impl Heap {
-    /// Writes one entry of a table as the story could have: `value` under `key`, where a nil value removes the entry. The next snapshot, the write summary and the changed set all hear of the write.
-    ///
-    /// ```
-    /// use spark_vm::heap::{Heap, Table};
-    /// use spark_vm::refs::{EntryKey, SetEntryError};
-    /// use spark_vm::value::Value;
-    /// use spark_vm::Literal;
-    ///
-    /// let mut heap = Heap::new();
-    /// let table = heap.new_table(Table::new());
-    ///
-    /// heap.set_entry(table, &EntryKey::Number(1.0), &Literal::Bool(true))?;
-    /// assert_eq!(heap.table(table).map(|table| table.get(Value::Number(1.0))), Some(Value::Bool(true)));
-    ///
-    /// let no_key = heap.set_entry(table, &EntryKey::Number(f64::NAN), &Literal::Bool(true));
-    /// assert_eq!(no_key, Err(SetEntryError::NanKey));
-    /// # Ok::<(), SetEntryError>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// [`SetEntryError::StaleTable`] when the id names no table the heap holds, [`SetEntryError::Frozen`] when the table is frozen, [`SetEntryError::NanKey`] when the key is NaN, and [`SetEntryError::TooLarge`] and [`SetEntryError::OutOfMemory`] when the table cannot be given the part the entry needs. The table is then as it was.
-    pub fn set_entry(
-        &mut self,
-        table: TableId,
-        key: &EntryKey,
-        value: &Literal,
-    ) -> Result<(), SetEntryError> {
-        let held = self.table(table).filter(|_| self.in_story(table));
-        if held.ok_or(SetEntryError::StaleTable)?.is_frozen() {
-            return Err(SetEntryError::Frozen);
-        }
-        let key = match key {
-            EntryKey::Number(number) if number.is_nan() => return Err(SetEntryError::NanKey),
-            EntryKey::Number(number) => Value::Number(*number),
-            EntryKey::String(bytes) => Value::String(self.intern(bytes)),
-        };
-        let value = self.value_of_literal(value);
-        let written = self.table_mut(table);
-        let mut written = written.map_err(|error| match error {
-            WriteError::Stale => SetEntryError::StaleTable,
-            WriteError::Frozen => SetEntryError::Frozen,
-        })?;
-        written.set(key, value).map_err(|error| match error {
-            SetError::NilKey | SetError::NanKey => SetEntryError::NanKey,
-            SetError::TooLarge => SetEntryError::TooLarge,
-            SetError::OutOfMemory => SetEntryError::OutOfMemory,
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use alloc::vec;
@@ -530,9 +548,7 @@ mod tests {
     use super::{
         Argument, EntryKey, FunctionId, Refs, Scalar, SetEntryError, TableEntry, ValueRef,
     };
-    use crate::heap::{
-        Closure, Heap, Marker, Table, TableId, TableVersionId, Trace, Tracking, Userdata,
-    };
+    use crate::heap::{Closure, Heap, Table, TableId, Tracking, Userdata};
     use crate::literal::{Literal, LiteralEntry, LiteralTable};
     use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
@@ -639,7 +655,8 @@ mod tests {
     fn a_held_table_stays_alive_until_its_last_hold_is_released() {
         let mut heap = Heap::new();
         let mut refs = Refs::new();
-        let held = ValueRef::Table(table(&mut heap));
+        let made = table(&mut heap);
+        let held = refs.ref_of(&heap, Value::Table(made));
         assert!(refs.hold(&heap, &held));
         assert!(refs.hold(&heap, &held));
         refs.begin_run();
@@ -761,6 +778,8 @@ mod tests {
         let Value::Table(outer) = heap.table_of(entries) else {
             panic!("a table was made")
         };
+        refs.ref_of(&heap, Value::Table(outer));
+        refs.begin_run();
 
         let listed = refs.entries(&heap, outer);
 
@@ -796,7 +815,7 @@ mod tests {
             panic!("a function leaves by its id")
         };
 
-        refs.begin_story(&mut heap);
+        refs.begin_story();
 
         assert_eq!(refs.function(&heap, id), None);
         assert!(held.iter().all(|reference| !refs.hold(&heap, reference)));
@@ -804,18 +823,12 @@ mod tests {
         let another = closure(&mut heap);
         assert!(!held.contains(&refs.ref_of(&heap, another)));
         let made = table(&mut heap);
-        assert!(refs.hold(&heap, &ValueRef::Table(made)));
+        let made = refs.ref_of(&heap, Value::Table(made));
+        assert!(refs.hold(&heap, &made));
     }
 
     #[test]
     fn a_table_of_the_story_before_is_stale_though_a_snapshot_still_keeps_it() {
-        struct Kept<'refs>(&'refs Refs, TableVersionId);
-        impl Trace for Kept<'_> {
-            fn trace(&self, marker: &mut Marker<'_>) {
-                self.0.trace(marker);
-                marker.version(self.1);
-            }
-        }
         let mut heap = Heap::new();
         let mut refs = Refs::new();
         let before = table(&mut heap);
@@ -823,26 +836,20 @@ mod tests {
         heap.retain_version(captured);
         let handed = refs.ref_of(&heap, Value::Table(before));
         assert!(refs.hold(&heap, &handed));
+        let one = EntryKey::Number(1.0);
 
-        refs.begin_story(&mut heap);
-        heap.collect(&Kept(&refs, captured));
+        refs.begin_story();
+        heap.collect(&refs);
 
         assert!(heap.table(before).is_some());
+        assert_eq!(refs.table(&heap, before), None);
         assert_eq!(refs.entries(&heap, before), None);
         assert!(!refs.hold(&heap, &handed));
         assert_eq!(refs.resolve(&mut heap, &Argument::Table(before)), None);
         assert_eq!(
-            refs.ref_of(&heap, Value::Table(before)),
-            ValueRef::Scalar(Scalar::Nil)
-        );
-        assert_eq!(
-            heap.set_entry(before, &EntryKey::Number(1.0), &Literal::Bool(true)),
+            refs.set_entry(&mut heap, before, &one, &Literal::Bool(true)),
             Err(SetEntryError::StaleTable)
         );
-
-        heap.adopt(before);
-        assert_eq!(refs.entries(&heap, before), Some(Vec::new()));
-        assert!(refs.hold(&heap, &handed));
     }
 
     #[test]
@@ -851,10 +858,16 @@ mod tests {
         let mut refs = Refs::new();
         heap.track_changes(Tracking::On);
         let before = table(&mut heap);
-        heap.set_entry(before, &EntryKey::Number(1.0), &Literal::Bool(true))
-            .unwrap();
+        refs.ref_of(&heap, Value::Table(before));
+        refs.set_entry(
+            &mut heap,
+            before,
+            &EntryKey::Number(1.0),
+            &Literal::Bool(true),
+        )
+        .unwrap();
 
-        refs.begin_story(&mut heap);
+        refs.begin_story();
         heap.collect(&refs);
 
         assert!(heap.table(before).is_some());
@@ -865,9 +878,101 @@ mod tests {
     }
 
     #[test]
+    fn a_table_that_comes_back_after_the_story_s_tables_were_replaced_is_handed_out_with_what_it_holds()
+     {
+        let mut heap = Heap::new();
+        let mut refs = Refs::new();
+        let inner = table(&mut heap);
+        let name = Value::String(heap.intern(b"name"));
+        let Value::Table(outer) = heap.table_of(vec![(name, Value::Table(inner))]) else {
+            panic!("a table was made")
+        };
+        let captured = heap.version_of(outer).unwrap();
+        heap.retain_version(captured);
+        refs.ref_of(&heap, Value::Table(outer));
+
+        refs.begin_story();
+        heap.collect(&refs);
+        assert_eq!(refs.entries(&heap, outer), None);
+
+        assert_eq!(
+            refs.ref_of(&heap, Value::Table(outer)),
+            ValueRef::Table(outer)
+        );
+        let entry = TableEntry {
+            key: EntryKey::String(b"name"[..].into()),
+            value: ValueRef::Table(inner),
+        };
+        assert_eq!(refs.entries(&heap, outer), Some(vec![entry]));
+        assert_eq!(refs.entries(&heap, inner), Some(Vec::new()));
+    }
+
+    #[test]
+    fn a_function_that_comes_back_after_the_story_s_tables_were_replaced_is_given_a_new_id() {
+        let mut heap = Heap::new();
+        let mut refs = Refs::new();
+        let function = closure(&mut heap);
+        let symbol = Value::Symbol(SymbolRef::new(4, 1));
+        let before = [function, symbol].map(|value| refs.ref_of(&heap, value));
+
+        refs.begin_story();
+
+        let after = [function, symbol].map(|value| refs.ref_of(&heap, value));
+        assert!(before.iter().all(|given| !after.contains(given)));
+        assert!(before.iter().all(|stale| !refs.hold(&heap, stale)));
+        assert!(after.iter().all(|given| refs.hold(&heap, given)));
+    }
+
+    #[test]
+    fn a_table_whose_id_was_never_handed_out_is_no_table_to_code_outside_the_vm() {
+        let mut heap = Heap::new();
+        let mut refs = Refs::new();
+        let made = table(&mut heap);
+        let named = ValueRef::Table(made);
+        let one = EntryKey::Number(1.0);
+
+        assert_eq!(refs.table(&heap, made), None);
+        assert_eq!(refs.resolve(&mut heap, &Argument::Table(made)), None);
+        assert!(!refs.hold(&heap, &named));
+        assert_eq!(refs.entries(&heap, made), None);
+        assert_eq!(
+            refs.set_entry(&mut heap, made, &one, &Literal::Bool(true)),
+            Err(SetEntryError::StaleTable)
+        );
+
+        assert_eq!(refs.ref_of(&heap, Value::Table(made)), named);
+        assert_eq!(refs.table(&heap, made), Some(made));
+        assert_eq!(
+            refs.resolve(&mut heap, &Argument::Table(made)),
+            Some(Value::Table(made))
+        );
+        assert!(refs.hold(&heap, &named));
+    }
+
+    #[test]
+    fn a_collection_forgets_the_tables_it_freed_and_keeps_the_ids_of_the_rest_good() {
+        let mut heap = Heap::new();
+        let mut refs = Refs::new();
+        let [kept, freed] = [(); 2].map(|()| table(&mut heap));
+        for given in [kept, freed] {
+            refs.ref_of(&heap, Value::Table(given));
+        }
+        refs.begin_run();
+
+        heap.collect(&Value::Table(kept));
+        refs.forget_freed(&heap);
+
+        assert_eq!(refs.tables.iter().copied().collect::<Vec<_>>(), [kept]);
+        assert_eq!(refs.table(&heap, kept), Some(kept));
+        assert_eq!(refs.table(&heap, freed), None);
+    }
+
+    #[test]
     fn set_entry_writes_as_the_story_does_and_nil_removes_the_entry() {
         let mut heap = Heap::new();
+        let mut refs = Refs::new();
         let written = table(&mut heap);
+        refs.ref_of(&heap, Value::Table(written));
         heap.take_dirty();
         heap.track_writes(Tracking::On);
         heap.track_changes(Tracking::On);
@@ -880,8 +985,9 @@ mod tests {
             partial: false,
         });
 
-        heap.set_entry(written, &name, &list).unwrap();
-        heap.set_entry(written, &EntryKey::Number(2.0), &Literal::Bool(true))
+        refs.set_entry(&mut heap, written, &name, &list).unwrap();
+        let two = EntryKey::Number(2.0);
+        refs.set_entry(&mut heap, written, &two, &Literal::Bool(true))
             .unwrap();
 
         let key = Value::String(heap.intern(b"name"));
@@ -893,33 +999,38 @@ mod tests {
         assert_eq!(heap.take_written().tables, [written]);
         assert_eq!(heap.take_changed(), [written]);
 
-        heap.set_entry(written, &name, &Literal::Nil).unwrap();
+        refs.set_entry(&mut heap, written, &name, &Literal::Nil)
+            .unwrap();
         assert_eq!(heap.table(written).unwrap().get(key), Value::Nil);
     }
 
     #[test]
     fn set_entry_declines_a_stale_table_a_frozen_table_and_a_nan_key() {
         let mut heap = Heap::new();
+        let mut refs = Refs::new();
         let mut frozen = Table::new();
         frozen.freeze();
         let frozen = heap.new_table(frozen);
         let open = table(&mut heap);
         let stale = table(&mut heap);
+        for given in [frozen, open, stale] {
+            refs.ref_of(&heap, Value::Table(given));
+        }
         heap.collect(&[Value::Table(frozen), Value::Table(open)][..]);
         heap.take_dirty();
         let one = EntryKey::Number(1.0);
         let nan = EntryKey::Number(f64::NAN);
 
         assert_eq!(
-            heap.set_entry(stale, &one, &Literal::Nil),
+            refs.set_entry(&mut heap, stale, &one, &Literal::Nil),
             Err(SetEntryError::StaleTable)
         );
         assert_eq!(
-            heap.set_entry(frozen, &one, &Literal::Nil),
+            refs.set_entry(&mut heap, frozen, &one, &Literal::Nil),
             Err(SetEntryError::Frozen)
         );
         assert_eq!(
-            heap.set_entry(open, &nan, &Literal::Bool(true)),
+            refs.set_entry(&mut heap, open, &nan, &Literal::Bool(true)),
             Err(SetEntryError::NanKey)
         );
 

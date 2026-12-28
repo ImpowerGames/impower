@@ -179,7 +179,7 @@ impl Heap {
 
     /// What the story wrote since this was last called or writes began to be tracked, which is nothing while they are not tracked.
     ///
-    /// The heap keeps every table on the list until the list is taken, so each id it gives names a table, and a captured variable is counted once however often it was written, whether or not anything still reaches it.
+    /// The heap keeps every table on the list until the list is taken, so each id it gives names a table, and a captured variable is counted once however often it was written, whether or not anything still reaches it. An operation that tells code outside the VM of the tables gives each through [`Refs::ref_of`](crate::refs::Refs::ref_of), as every id that leaves is given.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table, Tracking};
@@ -245,7 +245,7 @@ impl Heap {
         }
     }
 
-    /// The tables written since this was last called or changes began to be tracked, each once, and empties the set. The heap keeps every table in the set until the set is taken, so each id it gives names a table.
+    /// The tables written since this was last called or changes began to be tracked, each once, and empties the set. The heap keeps every table in the set until the set is taken, so each id it gives names a table. An operation that tells code outside the VM of the tables gives each through [`Refs::ref_of`](crate::refs::Refs::ref_of), as every id that leaves is given.
     pub fn take_changed(&mut self) -> Vec<TableId> {
         let mut tables = mem::take(&mut self.changes.changed_tables);
         tables.retain(|table| {
@@ -255,7 +255,7 @@ impl Heap {
         tables
     }
 
-    /// Puts `tables` back in the changed set, for a caller that took the set for a purpose of its own and leaves it for the caller who refreshes from it. A table that is stale, or in the set already, adds nothing, and so does every table while changes are not tracked.
+    /// Puts `tables` back in the changed set, for a caller that took the set for a purpose of its own and leaves it for the caller who refreshes from it. A table the heap no longer holds, or one in the set already, adds nothing, and so does every table while changes are not tracked. An operation that takes the ids from code outside the VM passes on those that [`Refs::table`](crate::refs::Refs::table) answers for.
     pub fn restore_changed(&mut self, tables: &[TableId]) {
         for table in tables {
             if let Some(slot) = self.tables.get_mut(table.0) {

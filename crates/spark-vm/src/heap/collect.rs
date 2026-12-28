@@ -160,8 +160,8 @@ impl<'heap> Marker<'heap> {
         }
     }
 
-    /// Marks a version that the caller retained, with what it holds and the table it is a version of, so that the table can be given the version back.
-    pub fn version(&mut self, version: TableVersionId) {
+    /// Marks a version that is retained, with what it holds and the table it is a version of, so that the table can be given the version back.
+    fn retained(&mut self, version: TableVersionId) {
         self.contents(version);
         if let Some(held) = self.heap.versions.get(version.0) {
             self.table(held.owner);
@@ -282,7 +282,7 @@ impl Heap {
 
     /// Frees every object that `roots` does not reach, and gives how many it freed.
     ///
-    /// The ids of the freed objects are stale from now on. A table that is freed lets go of its version, and a version that someone retained stays until they release it. A table that [`Heap::take_written`] or [`Heap::take_changed`] is still to list is kept as a root is, until the list is taken.
+    /// The ids of the freed objects are stale from now on. Two kinds of root are the heap's own, whatever `roots` marks. A version that [`Heap::retain_version`] holds is kept with everything it refers to and with the table it is a version of, so that the table is still there to be given the version back. A table that [`Heap::take_written`] or [`Heap::take_changed`] is still to list is kept until the list is taken.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -304,6 +304,9 @@ impl Heap {
         roots.trace(&mut marker);
         for table in self.changes.awaited() {
             marker.table(table);
+        }
+        for version in self.retained_versions() {
+            marker.retained(version);
         }
         marker.follow();
         let marks = marker.marks;
@@ -391,7 +394,6 @@ mod tests {
     use alloc::vec;
     use alloc::vec::Vec;
 
-    use super::{Marker, Trace};
     use crate::heap::{Closure, Counts, Heap, Table, TableId, Userdata};
     use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
@@ -534,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn a_marked_version_keeps_what_it_held_and_its_table() {
+    fn a_retained_version_keeps_what_it_held_and_its_table_until_it_is_released() {
         let mut heap = Heap::new();
         let inner = heap.new_table(Table::new());
         let outer = heap.new_table(Table::new());
@@ -543,18 +545,13 @@ mod tests {
         heap.retain_version(captured);
         link(&mut heap, outer, 1.0, Value::Nil);
 
-        struct Snapshot(crate::heap::TableVersionId);
-        impl Trace for Snapshot {
-            fn trace(&self, marker: &mut Marker<'_>) {
-                marker.version(self.0);
-            }
-        }
-        assert_eq!(heap.collect(&Snapshot(captured)), 0);
+        assert_eq!(heap.collect(&()), 0);
         held_by(&heap, &[inner, outer]);
 
+        heap.release_version(captured);
         assert_eq!(heap.collect(&Value::Table(outer)), 1);
         assert!(heap.table(inner).is_none());
-        assert!(heap.version(captured).is_some());
+        assert!(heap.version(captured).is_none());
     }
 
     #[test]

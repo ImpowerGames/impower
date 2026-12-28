@@ -1,6 +1,6 @@
 //! The VM that owns a story's state and runs its program.
 //!
-//! A [`Vm`] is made of a program, a library and a host, and everything else it holds is its own: no two VMs share state, and none is kept outside a VM. Making a VM links its program, which resolves each string and each library function the program names once, so the instructions look nothing up by name while they run. Between two instructions, everything the story uses is in one of its roots, and that is where it lets its heap collect. A VM moves to another thread whenever its host does, which this module holds at compile time.
+//! A [`Vm`] is made of a program, a library and a host, and everything else it holds is its own: no two VMs share state, and none is kept outside a VM. Making a VM links its program, which resolves each string and each library function the program names once, so the instructions look nothing up by name while they run. Between two instructions and at the end of a run, everything the story uses is in one of its roots, and those are the places where it lets its heap collect. A VM moves to another thread whenever its host does, which this module holds at compile time.
 
 mod call;
 mod choice;
@@ -154,7 +154,7 @@ impl Story {
         self.links.get(name.get())?.builtin
     }
 
-    /// Frees what the story no longer reaches, once its heap has allocated enough to ask for it. The story stands between two instructions, where everything it uses is in one of its roots.
+    /// Frees what the story no longer reaches, once its heap has allocated enough to ask for it. The story stands between two instructions or at the end of a run, where everything it uses is in one of its roots.
     fn collect_when_wanted(&mut self) {
         if self.heap.wants_collection() {
             let roots = Roots {
@@ -327,10 +327,10 @@ mod tests {
 
     use spark_program::{Address, Program};
 
-    use super::Vm;
-    use crate::heap::Table;
+    use super::{Ending, Stop, Vm};
+    use crate::heap::{Heap, Table};
     use crate::host::{Host, LogLevel};
-    use crate::native::{Library, NativeContext};
+    use crate::native::{Library, NativeContext, NativeFunction};
     use crate::value::Value;
 
     #[derive(Debug)]
@@ -361,7 +361,17 @@ mod tests {
         context.end_line();
     }
 
+    fn shows_and_leaves_the_line_open(context: &mut NativeContext<'_>) {
+        if let Some(table) = context.table(0) {
+            context.show(table);
+        }
+    }
+
     fn plain_line() -> Vm<Silent> {
+        plain_line_shown_by(display)
+    }
+
+    fn plain_line_shown_by(display: NativeFunction) -> Vm<Silent> {
         let program = spark_corpus::program(
             "smoke",
             "scenes-without-explicit-done-auto-terminate-cleanly",
@@ -371,6 +381,12 @@ mod tests {
         library.define("display", display);
         let program = Arc::new(Program::from_bytes(&program).unwrap());
         Vm::new(program, Arc::new(library), Silent).unwrap().0
+    }
+
+    fn allocate_until_a_collection_is_wanted(heap: &mut Heap) {
+        while !heap.wants_collection() {
+            heap.new_table(Table::with_capacity(4096, 0).unwrap());
+        }
     }
 
     #[test]
@@ -410,5 +426,81 @@ mod tests {
         vm.run();
 
         assert!(vm.story.heap.table(handed).is_none());
+    }
+
+    #[test]
+    fn a_run_that_stops_at_its_first_step_still_looks_for_a_collection() {
+        let mut vm = plain_line();
+        vm.run();
+        let story = &mut vm.story;
+        let handed = story.heap.new_table(Table::with_capacity(4096, 0).unwrap());
+        story.refs.ref_of(&story.heap, Value::Table(handed));
+        allocate_until_a_collection_is_wanted(&mut story.heap);
+
+        let ended = vm.run().stop;
+
+        let out = Some(Ending::Out);
+        assert!(matches!(ended, Stop::Ended { ending, .. } if ending == out));
+        assert!(vm.story.heap.table(handed).is_none());
+        assert_eq!(vm.story.heap.counts().tables, 0);
+    }
+
+    #[test]
+    fn a_run_of_a_story_that_has_stopped_still_looks_for_a_collection() {
+        let mut vm = plain_line();
+        vm.run();
+        vm.run();
+        allocate_until_a_collection_is_wanted(&mut vm.story.heap);
+
+        let stopped = vm.run().stop;
+
+        assert!(matches!(stopped, Stop::Ended { ending: None, .. }));
+        assert_eq!(vm.story.heap.counts().tables, 0);
+    }
+
+    #[test]
+    fn a_line_that_a_run_handed_out_keeps_none_of_its_tables() {
+        let mut vm = plain_line();
+        let line = vm.run().stop;
+        assert!(matches!(line, Stop::Beat { .. }));
+        assert_eq!(vm.story.heap.counts().tables, 1);
+
+        allocate_until_a_collection_is_wanted(&mut vm.story.heap);
+        vm.story.collect_when_wanted();
+
+        assert_eq!(vm.story.heap.counts().tables, 0);
+    }
+
+    #[test]
+    fn a_story_that_an_error_ended_holds_nothing_on_its_stack() {
+        let plain_line = spark_corpus::program(
+            "smoke",
+            "scenes-without-explicit-done-auto-terminate-cleanly",
+        )
+        .unwrap();
+        let faulting = spark_corpus::faulting(&plain_line).unwrap();
+        let mut library = Library::new();
+        library.define("display", display);
+        let program = Arc::new(Program::from_bytes(&faulting).unwrap());
+        let mut vm = Vm::new(program, Arc::new(library), Silent).unwrap().0;
+
+        let ended = vm.run().stop;
+
+        let error = Some(Ending::Error);
+        assert!(matches!(ended, Stop::Ended { ending, .. } if ending == error));
+        assert!(vm.story.stack.is_empty());
+    }
+
+    #[test]
+    fn the_line_a_story_ended_in_keeps_none_of_its_tables() {
+        let mut vm = plain_line_shown_by(shows_and_leaves_the_line_open);
+        let ended = vm.run().stop;
+        assert!(matches!(ended, Stop::Ended { last: Some(_), .. }));
+        assert_eq!(vm.story.heap.counts().tables, 1);
+
+        allocate_until_a_collection_is_wanted(&mut vm.story.heap);
+        vm.story.collect_when_wanted();
+
+        assert_eq!(vm.story.heap.counts().tables, 0);
     }
 }

@@ -85,9 +85,10 @@ impl Story {
         self.line.clear();
     }
 
-    /// Takes the story off its program: it stands nowhere, and nothing runs until it is placed.
+    /// Takes the story off its program: it stands nowhere, its stack holds nothing, and nothing runs until it is placed.
     pub(super) fn stop(&mut self) {
         self.position = None;
+        self.stack.clear();
     }
 
     /// Whether the story stands nowhere.

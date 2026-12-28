@@ -69,6 +69,13 @@ impl Line {
         *self = Self::default();
     }
 
+    /// What the line shows, or `None` when it shows nothing, as a run hands it to its caller: the line is then the next one, with nothing written and no table held.
+    pub(crate) fn take(&mut self, heap: &Heap) -> Option<Beat> {
+        let beat = self.beat(heap);
+        self.clear();
+        beat
+    }
+
     /// What the line shows, or `None` when it shows nothing.
     pub(crate) fn beat(&self, heap: &Heap) -> Option<Beat> {
         let display = self.display.iter();
