@@ -73,6 +73,7 @@ function fixture(base) {
   f.gh = gh;
   f.remove = async (target, over = {}) => {
     const lines = [];
+    let atRelease;
     const deps = {
       ...liveDeps,
       cwd: () => repo,
@@ -83,11 +84,15 @@ function fixture(base) {
       exec: (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.exec(cmd, args, ...rest)),
       execAsync: async (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.execAsync(cmd, args, ...rest)),
       log: (...a) => lines.push(a.join(" ")),
+      lockApply: async (...a) => {
+        const lock = await liveDeps.lockApply(...a);
+        return { ...lock, release: () => { atRelease = lines.at(-1); lock.release?.(); } };
+      },
       ...over,
     };
     try {
       const status = await main(["--apply", "--root", repo, "--remove", target], deps);
-      return { status, out: lines.join("\n"), last: lines.at(-1) };
+      return { status, out: lines.join("\n"), last: lines.at(-1), atRelease };
     } catch (err) {
       return { status: 1, out: `${lines.join("\n")}\nERROR: ${err.message}`, last: lines.at(-1) };
     }
@@ -127,6 +132,7 @@ await check("a merged worktree goes by name with its branch, driver directory an
   rowOf(r.out, "removed", path.basename(f.driver("fix/1-done")));
   rowOf(r.out, "removed", "pr-11  PR #11 is closed");
   assert.match(r.last, /is removed; no branch, driver directory or review job directory of it stays\.$/);
+  assert.equal(r.atRelease, r.last, "the --apply lock was released before the leftovers were settled");
   const rows = f.logged();
   for (const decision of ["removing", "removed"]) {
     assert.ok(rows.some((l) => l.decision === decision && l.branch === "fix/1-done"), `the branch has no '${decision}' log row`);
