@@ -13,7 +13,7 @@ scene start
 end
 `;
 
-describe("no name is offered after the colon of a dialogue line (I-4674)", () => {
+describe("names are offered only where a cue's name is written (I-4674)", () => {
   let program: SparkProgram;
 
   beforeAll(() => {
@@ -50,9 +50,34 @@ describe("no name is offered after the colon of a dialogue line (I-4674)", () =>
   });
 
   test.each([
+    "MIA_NIGHT (sad)@1: Hello",
+    "MIA_NIGHT (sad) @1: Hello",
+    "MIA_NIGHT (sad) @1:",
+    "MIA_NIGHT (sad) @1",
+    "MIA_NIGHT [left]@1: Hello",
+    "MIA_NIGHT [left] @1: Hello",
+    "MIA_NIGHT [left] @1:",
+    "MIA_NIGHT [left] @1",
+    "MIA_NIGHT (sad) [left] @1: Hello",
+    "MIA_NIGHT ~ @1: Hello",
+    "MIA_NIGHT ~ @1:",
+    "MIA_NIGHT ~ @1",
+    "MASKED MAN as mia_night [left] @1: Hello",
+    "queue\n| MIA_NIGHT (sad) @1: Hello\nend",
+    "choose\n* MIA_NIGHT [left]@1: Hello\nend",
+    "@textbox (sad) @1: Hello",
+    "@textbox [left] @1:",
+  ])("%j, after a finished parenthetical, position or `~`, offers nothing", (line) => {
+    expect(offered(line)).toEqual([]);
+    expect(offered(line, line[line.indexOf("@1") - 1])).toEqual([]);
+  });
+
+  test.each([
     ["MI@1", "MIA_NIGHT"],
     ["A@1", "ANNA"],
     ["MI@1: Hello", "MIA_NIGHT"],
+    ["MIA_NIGHT @1: Hello", "ANNA"],
+    ["((play theme)) @1: Hello", "ANNA"],
     ["MASKED MAN as @1: Hello", "mia_night"],
     ["@@1", "dialogue"],
     ["@textbox @1: Hello", "dialogue"],

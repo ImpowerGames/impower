@@ -2757,6 +2757,12 @@ const completionsAt = (
         read(dialogueCharacterNode.from, documentCursorOffset),
         read(documentCursorOffset, dialogueCharacterNode.to),
       );
+    const cueStart =
+      getDescendent("DialogueCharacterDirectives", dialogueCharacterNode)?.to ??
+      dialogueCharacterNode?.from;
+    const isAfterCueMark =
+      cueStart != null &&
+      /[)\]~]\s*$/.test(read(cueStart, documentCursorOffset));
     if (written) {
       addSpeakerCompletions(
         completions,
@@ -2766,7 +2772,7 @@ const completionsAt = (
           documentCursorOffset + written.rest.length,
         ),
       );
-    } else if (isCursorAfterNodeText(dialogueCharacterNode)) {
+    } else if (isCursorAfterNodeText(dialogueCharacterNode) && !isAfterCueMark) {
       addCharacterCompletions(
         completions,
         scripts,
