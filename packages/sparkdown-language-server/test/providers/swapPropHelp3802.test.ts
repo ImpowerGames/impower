@@ -10,6 +10,11 @@ const inLayout = (head: string) => `layout phone {
 }
 `;
 
+const inScene = (line: string) => `scene start
+  ${line}
+end
+`;
+
 let version = 0;
 
 const hoverAt = async (text: string, needle: string) => {
@@ -49,6 +54,23 @@ describe("`#swap` in the editor (#3802)", () => {
     "stream.log #swap=| { template.dialogue { text } }",
   ])("offers its two values after `=`, described: %s", (head) => {
     expect(documented(inLayout(head))).toEqual(SWAP_VALUES);
+  });
+
+  test("is not offered on a slot, whose element it goes on", () => {
+    const offered = documented(inLayout("page { slot #| { home | settings } }"), "#");
+    expect(Object.keys(offered)).not.toContain("swap");
+    expect(Object.keys(offered)).toContain("clear");
+  });
+
+  test.each([
+    ["on a slot", inLayout("page { slot #swap=| { home | settings } }")],
+    ["in the words of a line", inScene("Check #swap=|")],
+    ["in a character's words", inScene("MIA: Check #swap=|")],
+    ["in a statement", inScene("& x = #swap=|")],
+  ])("its values are not offered %s", (_place, source) => {
+    const offered = Object.keys(documented(source));
+    expect(offered).not.toContain("together");
+    expect(offered).not.toContain("wait");
   });
 
   test("a value typed in part is replaced whole", () => {

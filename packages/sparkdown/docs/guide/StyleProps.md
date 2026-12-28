@@ -358,7 +358,7 @@ layout status {
 
 When `alarm` turns true, "All quiet" fades out over 0.3 seconds, and "Alarm" then fades in over 0.3 seconds. Without `#swap=wait`, one fades out while the other fades in.
 
-Write `#swap` on an element whose contents trade places: a `cast`, a `stream`, or an element that directly holds a `slot`, an `if`, a `match`, a `for` or an element with `#clear`. Anywhere else it gets a warning, a `slot` included, and so does any value other than the two.
+Write `#swap` on an element whose contents trade places: a `cast`, a `stream`, or an element that directly holds a `slot`, an `if`, a `match`, a `for` or an element with `#clear`. Anywhere else it gets a warning, a `slot` included, and so does any value other than the two. On a `stream` it changes nothing yet: the entries of a stream take turns with either value.
 
 - An element's contents are one group. What arrives directly inside the element waits for everything that leaves directly inside it, whatever the two are made of. Two elements with `#swap=wait` each keep their own time.
 - Until the old one is gone, it keeps its room and `@showing` counts its name. Then, in one step, the space closes up and the new one arrives.
