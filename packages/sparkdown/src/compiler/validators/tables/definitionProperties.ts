@@ -144,11 +144,12 @@ const stepInto = (layers: readonly Layer[], segment: string): Layer[] => {
   const inner: Layer[] = [];
   let known = false;
   for (const layer of layers) {
-    const { keys, items } = layer.shape;
-    const isItem = segment === ITEM && items !== undefined;
-    const shape = !isItem && keys && Object.hasOwn(keys, segment) ? keys[segment] : undefined;
+    const keys = layer.shape.keys;
+    const shape = keys && Object.hasOwn(keys, segment) ? keys[segment] : undefined;
     if (!shape) {
-      if (items && isIndex(segment)) inner.push({ ...layer, shape: items });
+      if (layer.shape.items && isIndex(segment)) {
+        inner.push({ ...layer, shape: layer.shape.items });
+      }
       continue;
     }
     const declares = shape.declares === "own" || (shape.declares === "within" && layer.introduced);

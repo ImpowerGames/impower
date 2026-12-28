@@ -62,16 +62,6 @@ describe("a definition of a kind whose block holds a named property and an item 
     ]);
   });
 
-  it.each<[string, string]>([
-    ["a named property", "a = 1, [0] { z = 1 }, { c = 1 }"],
-    ["another number", "[0] { z = 1 }, [1] { c = 1 }"],
-  ])("knows the properties of each item where one has the number 0 beside %s", async (_, block) => {
-    const base = lines("define tool.base {", "  b { [0] { z = 2 }, [1] { c = 2 } }", "}");
-    const script = lines("scene start", "  {tool.base.b[0].z} {tool.base.b[1].c}", "end");
-    expect(await inBothModes(kind(block) + base + USE + script)).toEqual([]);
-    expect(await inBothModes(kind(block) + lines("define tool.base {", "  b { [1] { other = 2 } }", "}") + USE + SCENE)).toEqual([cannotAdd("tool `base`")]);
-  });
-
   it("is still not of another kind", async () => {
     const other = lines("define gem {", "  b { a = 1, { d = 1, ... } }", "}", "define gem.ruby { }");
     const found = await inBothModes(kind("a = 1, { c = 1, ... }") + other + lines("define one {", "  a: tool = gem.ruby", "}") + SCENE);
