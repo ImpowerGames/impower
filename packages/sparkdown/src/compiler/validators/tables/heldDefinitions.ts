@@ -74,9 +74,18 @@ const heldAt = (read: ProjectReadView, level: Level): Level[] => {
   return [...(held ? [held] : []), ...(level.known.written?.kinds ?? []).map((kind) => heldLevel(read, kind, KIND_DEFAULTS))];
 };
 
+const distinct = (levels: readonly Level[]): Level[] => {
+  const found = new Map<string, Level>();
+  for (const level of levels) {
+    const place = JSON.stringify([level.type, level.name, level.path]);
+    if (!found.has(place)) found.set(place, level);
+  }
+  return [...found.values()];
+};
+
 export const levelsInside = (read: ProjectReadView, levels: readonly Level[], segment: string): Level[] => {
   const stepped = levels.map((level) => inside(read, level, segment));
-  return [...stepped, ...stepped.flatMap((level) => heldAt(read, level))];
+  return distinct([...stepped, ...stepped.flatMap((level) => heldAt(read, level))]);
 };
 
 export const listedIn = (levels: readonly Level[], value: ConfigValue): ConfigValue =>
@@ -85,7 +94,7 @@ export const listedIn = (levels: readonly Level[], value: ConfigValue): ConfigVa
 export const isDescribed = ({ isOpen, known: { described, written } }: Level): boolean =>
   isOpen || described || (written !== undefined && (!written.kinds || written.listed || written.keys.length > 0));
 
-export const takesAnyKey = ({ isOpen, known }: Level): boolean => isOpen || (takesNewKeys(known) && !known.written?.kinds);
+export const takesAnyKey = ({ isOpen, known }: Level): boolean => isOpen || known.open || (takesNewKeys(known) && !known.written?.kinds);
 
 export const namesKey = ({ known, type }: Level, key: string): boolean => knownProperty(known, type, key) !== undefined || isNamedByType(known, key);
 

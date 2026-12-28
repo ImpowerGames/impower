@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { finishedProgramView } from "../../src/compiler/validators";
+import { levelsInside, ownLevel } from "../../src/compiler/validators/tables/heldDefinitions";
+import { compileTyped } from "./compiledTypes";
 import { inScene, livingSession, reports, STRICT } from "./typeReports";
-import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 const MODES = ["", STRICT];
@@ -57,6 +60,13 @@ describe("a misspelt name in a block written over a property that holds a defini
       await inBothModes(text + END, [unknown("powr", "weapon", "power")]);
     });
 
+    test("an open mark in the block, or in a block inside it, lets any name be added there and in what is built on it", async () => {
+      const bob = lines("define soldier.bob as kim {", "  equipped { custom = 2 }", "}");
+      await inBothModes(kinds + kim("equipped {", "  ...", "  custom = 1", "}") + bob + END, []);
+      await inBothModes(kinds + kim("equipped {", "  ...", "}") + inScene("& local made = new soldier.kim({ equipped = { custom = 1 } })", "Got {made.equipped}."), []);
+      await inBothModes(kinds + kim("equipped {", "  grip {", "    ...", "    custom = 1", "  }", "  powr = 2", "}") + END, [unknown("powr", "weapon", "power")]);
+    });
+
     test("`declare` adds a name, also for what is built on the definition, and is not needed for one that is there", async () => {
       const added = kim("equipped {", "  declare edge = 2", "}") + lines("define soldier.bob as kim {", "  equipped { edge = 3 }", "}");
       await inBothModes(kinds + added + END, []);
@@ -76,6 +86,18 @@ describe("a misspelt name in a block written over a property that holds a defini
   test("a kind that holds one of its own is followed as far as a block goes", async () => {
     const hero = lines("define hero {", "  health = 1", "  friend = hero.bob", "}", "define hero.bob {}", "define hero.ann {", "  friend { friend { friend { helth = 1; health = 2 } } }", "}");
     await inBothModes(hero + END, [unknown("helth", "hero", "health")]);
+  });
+
+  test.each(["friend: hero", "friend"])("`%s` = hero.bob is looked up once for each depth it can be held at", async (friend) => {
+    const text = lines("define hero {", "  health = 1", `  ${friend} = hero.bob`, "}", "define hero.bob {}", "define hero.ann {}") + END;
+    const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
+    const view = finishedProgramView(program, { definitions: {} });
+    const kinds = friend === "friend" ? 1 : 2;
+    let levels = [ownLevel(view, "hero", "ann", false)];
+    for (let depth = 1; depth <= 12; depth++) {
+      levels = levelsInside(view, levels, "friend");
+      expect(levels).toHaveLength(1 + kinds * depth);
+    }
   });
 
   test("the keyframes and the timing of a held animation", async () => {
