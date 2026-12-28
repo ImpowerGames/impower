@@ -3,7 +3,11 @@ scene start
 end
 scene main
   label again
-  chain | a | | b end
+  chain
+    | a
+    |
+    | b
+  end
   & i = i + 1
   if i < 5 then
     -> again

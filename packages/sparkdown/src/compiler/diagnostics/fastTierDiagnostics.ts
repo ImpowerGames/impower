@@ -1,4 +1,5 @@
 import type { RangeSet } from "@codemirror/state";
+import type { Tree } from "@lezer/common";
 import {
   BUILTIN_TYPE_NAME_CODE,
   COVERS_LUAU_SYNTAX,
@@ -31,6 +32,7 @@ import {
   rangesStartTogether,
 } from "./compilerDiagnostics";
 import { diagnosticMarkup } from "./defineDiagnostics.ts";
+import { isLineInFlow, KEYWORD_LINE_CODES, oneReportPerKeywordLine } from "./keywordLineDiagnostics";
 import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordedText, wordingOfReport } from "./wordedDiagnostics";
 
 const START_SCENE_CODES: ReadonlySet<string> = new Set([startSceneDiagnostics, startSceneParameterDiagnostics].flatMap((table) => Object.keys(table)));
@@ -197,11 +199,16 @@ export function validationDiagnostics(
   document: DiagnosticDocument,
   validations: RangeSet<AnnotatedRangeValue<ValidationMark>>,
   relations?: Map<SparkDiagnostic, FastTierRelation>,
+  tree?: Tree,
 ): SparkDiagnostic[] {
   const diagnostics: SparkDiagnostic[] = [];
   const cur = validations.iter();
   while (cur.value) {
     const mark = cur.value.type;
+    if (KEYWORD_LINE_CODES.has(mark.code) && tree && !isLineInFlow(cur.from, document, tree)) {
+      cur.next();
+      continue;
+    }
     const rule = mark.rule ?? (mark.report && { report: mark.report });
     if (rule) {
       const diagnostic = ruleDiagnostic(uri, document.range(cur.from, cur.to), mark.code ?? VALIDATION_CODE, rule);
@@ -266,6 +273,7 @@ function escapeOwnedByValidation(lowering: readonly SparkDiagnostic[], rules: re
 }
 
 export interface FastTierSources {
+  tree?: Tree;
   luauSyntax?: readonly LuauSyntaxDiagnostic[];
   rules?: RuleDiagnostics;
   lowering?: readonly SparkDiagnostic[];
@@ -283,7 +291,7 @@ export function fastTierDiagnostics(
   for (const diagnostic of lowering) {
     if (diagnostic.code === BUILTIN_TYPE_NAME_CODE) relations.set(diagnostic, { suppressedBy: [DUPLICATE_NAME_CODE] });
   }
-  const ofRules = [...validationDiagnostics(uri, document, validations, relations), ...(rules?.diagnostics ?? [])];
+  const ofRules = [...validationDiagnostics(uri, document, validations, relations, sources.tree), ...(rules?.diagnostics ?? [])];
   const marks = [...lowering, ...ofRules];
   const { replaced, luauSyntax } = settleLuauSyntax(uri, document, sources.luauSyntax, marks, relations);
   const syntaxErrors = luauSyntax.filter((entry) => !entry.held).map((entry) => entry.diagnostic);
@@ -293,7 +301,8 @@ export function fastTierDiagnostics(
   const escapeOwned = escapeOwnedByValidation(lowering, ofRules);
   const isReported = (d: SparkDiagnostic) => stands(d) && !yielded.has(d) && !superseded.has(d) && !escapeOwned.has(d);
   const once = new Set(oncePerPlace([...ofRules, ...lowering, ...syntaxErrors, ...lints].filter(isReported)));
-  return { diagnostics: [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d)), luauSyntax, relations };
+  const reported = [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d));
+  return { diagnostics: oneReportPerKeywordLine(reported, document, sources.tree), luauSyntax, relations };
 }
 
 function settleLuauSyntax(

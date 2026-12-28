@@ -144,7 +144,6 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     ["store x = 2", "scene start", ...body.map((line) => `  ${line}`), "end", ""].join("\n");
 
   test.each([
-    ["`--` after `then`", ["if x > 1 then -- note", "  One.", "end"], ["-- note", "One."]],
     ["`//` after `then`, `else` and `end`", ["if x > 5 then // note", "  One.", "else // note", "  Two.", "end // note"], ["Two."]],
     ["`//` after `choose`", ["One.", "choose // note", "  * Two // note", "    Three.", "end"], ["One."]],
     ["a block commented out line by line", ["// if x > 5 then", "One.", "// end", "Two."], ["One.", "Two."]],
@@ -156,5 +155,15 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     const { program, diagnostics } = compile(inScene(...body));
     expect(diagnostics).toEqual([]);
     expect(shownLines(program)).toEqual(shown);
+  });
+
+  test.each([
+    ["`--` after `then`", ["if x > 1 then -- note", "  One.", "end"], "3:"],
+    ["`/* */` after `end`", ["if x > 1 then", "  One.", "end /* note */"], "5:"],
+  ])("%s is an error, as the chapter says", (_, body, line) => {
+    const { diagnostics } = compile(inScene(...body));
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toContain(line);
+    expect(diagnostics[0]).toContain("Write it as `// note`.");
   });
 });

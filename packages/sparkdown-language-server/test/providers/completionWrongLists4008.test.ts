@@ -260,7 +260,7 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
     for (const body of [
       story('You {cycle | -> END | "b" end}.'),
       story('You {match 1 | 1 => -> END | "b" end}.'),
-      story('cycle | -> END | "b" end'),
+      story('cycle\n    | cycle | -> END | "b" end\n  end'),
       story('choose\n    * Pick\n      You {cycle | -> END | "b" end}.\n  end'),
     ]) {
       expect(refusals(body), body).toEqual([]);

@@ -569,7 +569,8 @@ sparkdown [0..540]
  │   │   │   │   │   └─ RequiredWhitespace [273..274]: " "
  │   │   │   │   └─ InlineDialogue_begin_c5 [274..276]
  │   │   │   │       └─ LeadingGlue [274..276]
- │   │   │   │           └─ LeadingGlue_c1 [274..276]: ".."
+ │   │   │   │           └─ LeadingGlue_c1 [274..276]
+ │   │   │   │               └─ GlueMark [274..276]: ".."
  │   │   │   ├─ InlineDialogue_content [276..301]
  │   │   │   │   └─ LineEnd [276..301]
  │   │   │   │       ├─ LineEnd_begin 276
@@ -608,7 +609,8 @@ sparkdown [0..540]
  │   │   │   │   │   └─ RequiredWhitespace [310..311]: " "
  │   │   │   │   └─ InlineWrite_begin_c7 [311..313]
  │   │   │   │       └─ LeadingGlue [311..313]
- │   │   │   │           └─ LeadingGlue_c1 [311..313]: ".."
+ │   │   │   │           └─ LeadingGlue_c1 [311..313]
+ │   │   │   │               └─ GlueMark [311..313]: ".."
  │   │   │   ├─ InlineWrite_content [313..319]
  │   │   │   │   └─ LineEnd [313..319]
  │   │   │   │       ├─ LineEnd_begin 313
@@ -635,7 +637,8 @@ sparkdown [0..540]
  │   │   │   │   │   └─ RequiredWhitespace [324..325]: " "
  │   │   │   │   └─ InlineHeading_begin_c5 [325..327]
  │   │   │   │       └─ LeadingGlue [325..327]
- │   │   │   │           └─ LeadingGlue_c1 [325..327]: ".."
+ │   │   │   │           └─ LeadingGlue_c1 [325..327]
+ │   │   │   │               └─ GlueMark [325..327]: ".."
  │   │   │   ├─ InlineHeading_content [327..333]
  │   │   │   │   └─ LineEnd [327..333]
  │   │   │   │       ├─ LineEnd_begin 327
@@ -662,7 +665,8 @@ sparkdown [0..540]
  │   │   │   │   │   └─ RequiredWhitespace [338..339]: " "
  │   │   │   │   └─ InlineTitle_begin_c5 [339..341]
  │   │   │   │       └─ LeadingGlue [339..341]
- │   │   │   │           └─ LeadingGlue_c1 [339..341]: ".."
+ │   │   │   │           └─ LeadingGlue_c1 [339..341]
+ │   │   │   │               └─ GlueMark [339..341]: ".."
  │   │   │   ├─ InlineTitle_content [341..347]
  │   │   │   │   └─ LineEnd [341..347]
  │   │   │   │       ├─ LineEnd_begin 341
@@ -689,7 +693,8 @@ sparkdown [0..540]
  │   │   │   │   │   └─ RequiredWhitespace [352..353]: " "
  │   │   │   │   └─ InlineTransitional_begin_c5 [353..355]
  │   │   │   │       └─ LeadingGlue [353..355]
- │   │   │   │           └─ LeadingGlue_c1 [353..355]: ".."
+ │   │   │   │           └─ LeadingGlue_c1 [353..355]
+ │   │   │   │               └─ GlueMark [353..355]: ".."
  │   │   │   ├─ InlineTransitional_content [355..361]
  │   │   │   │   └─ LineEnd [355..361]
  │   │   │   │       ├─ LineEnd_begin 355
@@ -732,7 +737,8 @@ sparkdown [0..540]
  │   │   │   │   │   └─ RequiredWhitespace [370..371]: " "
  │   │   │   │   └─ InlineDialogue_begin_c5 [371..373]
  │   │   │   │       └─ LeadingGlue [371..373]
- │   │   │   │           └─ LeadingGlue_c1 [371..373]: ".."
+ │   │   │   │           └─ LeadingGlue_c1 [371..373]
+ │   │   │   │               └─ GlueMark [371..373]: ".."
  │   │   │   ├─ InlineDialogue_content [373..402]
  │   │   │   │   └─ LineEnd [373..402]
  │   │   │   │       ├─ LineEnd_begin [373..374]
@@ -812,7 +818,8 @@ sparkdown [0..540]
  │   │   │   │       │   ├─ Chain [419..422]
  │   │   │   │       │   │   ├─ Chain_c1 [419..420]
  │   │   │   │       │   │   │   └─ Whitespace [419..420]: " "
- │   │   │   │       │   │   ├─ Chain_c2 [420..421]: "\\"
+ │   │   │   │       │   │   ├─ Chain_c2 [420..421]
+ │   │   │   │       │   │   │   └─ ChainMark [420..421]: "\\"
  │   │   │   │       │   │   ├─ Chain_c3 421
  │   │   │   │       │   │   └─ Chain_c4 [421..422]
  │   │   │   │       │   │       └─ RequiredWhitespace [421..422]: " "
@@ -885,13 +892,15 @@ sparkdown [0..540]
  │   │   │   │       │   ├─ Chain [454..457]
  │   │   │   │       │   │   ├─ Chain_c1 [454..455]
  │   │   │   │       │   │   │   └─ Whitespace [454..455]: " "
- │   │   │   │       │   │   ├─ Chain_c2 [455..456]: "\\"
+ │   │   │   │       │   │   ├─ Chain_c2 [455..456]
+ │   │   │   │       │   │   │   └─ ChainMark [455..456]: "\\"
  │   │   │   │       │   │   ├─ Chain_c3 456
  │   │   │   │       │   │   └─ Chain_c4 [456..457]
  │   │   │   │       │   │       └─ RequiredWhitespace [456..457]: " "
  │   │   │   │       │   └─ Glue [457..459]
  │   │   │   │       │       ├─ Glue_c1 457
- │   │   │   │       │       └─ Glue_c2 [457..459]: ".."
+ │   │   │   │       │       └─ Glue_c2 [457..459]
+ │   │   │   │       │           └─ GlueMark [457..459]: ".."
  │   │   │   │       └─ LineEnd_end 459
  │   │   │   └─ InlineDialogue_end 459
  │   │   ├─ Newline [459..460]: "\n"
@@ -901,7 +910,8 @@ sparkdown [0..540]
  │   │   │   │   │   └─ OptionalWhitespace [460..462]: "  "
  │   │   │   │   ├─ InlineAction_begin_c2 [462..464]
  │   │   │   │   │   └─ LeadingGlue [462..464]
- │   │   │   │   │       └─ LeadingGlue_c1 [462..464]: ".."
+ │   │   │   │   │       └─ LeadingGlue_c1 [462..464]
+ │   │   │   │   │           └─ GlueMark [462..464]: ".."
  │   │   │   │   ├─ InlineAction_begin_c3 464
  │   │   │   │   └─ InlineAction_begin_c4 464
  │   │   │   ├─ InlineAction_content [464..492]

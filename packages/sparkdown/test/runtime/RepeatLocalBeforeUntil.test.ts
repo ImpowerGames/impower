@@ -50,7 +50,7 @@ describe("a repeat loop whose body ends with a local declaration", () => {
 
   test("a scene shows the line after the loop", (context) => {
     const r = run(context,
-      "store n = 0\nscene start\n  repeat n = n + 1 local z = 1 until true\n  Count {n}.\nend\n",
+      "store n = 0\nscene start\n  repeat\n    n = n + 1 local z = 1\n  until true\n  Count {n}.\nend\n",
     );
     expect(r.errors).toEqual([]);
     expect(r.output).toBe("Count 1.\n");
@@ -58,12 +58,12 @@ describe("a repeat loop whose body ends with a local declaration", () => {
 
   test("the until clause is the top-level loop's own, and its condition the loop's sibling", () => {
     const tree = stripAnsi(
-      dumpTree("store n = 0\nrepeat n = n + 1 local z = 1 until true\nCount {n}.\n"),
+      dumpTree("store n = 0\nrepeat\n  n = n + 1 local z = 1\nuntil true\nCount {n}.\n"),
     );
     expect(tree).not.toContain("ERROR_INCOMPLETE");
-    expect(tree).toMatch(/^ [├└]─ LuauSparkdownRepeatLoop \[12\.\.46\]$/m);
-    expect(tree).toMatch(/─ LuauSparkdownRepeatLoop_end_c2 \[41\.\.46\]\n.*─ LuauUntilKeyword \[41\.\.46\]: "until"$/m);
-    expect(tree).toMatch(/^ [├└]─ LuauSparkdownExplicitUntilCondition \[46\.\.51\]$/m);
+    expect(tree).toMatch(/^ [├└]─ LuauSparkdownRepeatLoop \[12\.\.48\]$/m);
+    expect(tree).toMatch(/─ LuauSparkdownRepeatLoop_end_c2 \[43\.\.48\]\n.*─ LuauUntilKeyword \[43\.\.48\]: "until"$/m);
+    expect(tree).toMatch(/^ [├└]─ LuauSparkdownExplicitUntilCondition \[48\.\.53\]$/m);
   });
 });
 
@@ -79,7 +79,7 @@ describe("a repeat loop whose until follows a statement on its line", () => {
   });
 
   test("in a scene, runs the loop", (context) => {
-    const r = run(context, "store n = 0\nscene start\n  repeat & n = n + 1 until n >= 3\n  Count {n}.\nend\n");
+    const r = run(context, "store n = 0\nscene start\n  repeat\n    & n = n + 1\n  until n >= 3\n  Count {n}.\nend\n");
     expect(r.errors).toEqual([]);
     expect(r.output).toBe("Count 3.\n");
   });

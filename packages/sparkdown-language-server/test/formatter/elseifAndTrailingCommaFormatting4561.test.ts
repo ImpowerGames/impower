@@ -134,13 +134,6 @@ describe("a fold to elseif keeps the level of what holds the if (I-4473)", () =>
   test("in a branch", () => folded("    ", ["scene a", "  branch b"], ["  end", "end"]));
   test("in an option", () => folded("    ", ["scene a", "  * [Go]"], ["end"]));
 
-  test("both ends are on one line after story text", () => {
-    expectFormat(
-      lines("scene a", "  if x then", "    One.", "  else", "    if y then", "      Two.", "    end end", "end"),
-      lines("scene a", "  if x then", "    One.", "  elseif y then", "    Two.", "  end", "end"),
-    );
-  });
-
   test("two folds in a chain", () => {
     expectFormat(
       lines(

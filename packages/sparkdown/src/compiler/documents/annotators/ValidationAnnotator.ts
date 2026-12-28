@@ -265,8 +265,10 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const place: ScriptPlace = {
       node: () => TreeNodeView.placed(node, depth, (from, to) => this.read(from, to)),
       documentText: () => this.statementDocumentText(),
+      noteRead: (from, to) => this.noteReadAhead(from, to),
       luauCache: this.luauCache,
     };
+    this.entered = nodeRef;
     for (const rule of rules) {
       for (const outcome of rule.check(view, facts, place)) {
         if (outcome.kind !== "diagnostic") {

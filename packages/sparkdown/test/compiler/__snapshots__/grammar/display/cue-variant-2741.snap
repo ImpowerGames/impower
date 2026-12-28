@@ -41,12 +41,14 @@ sparkdown [0..185]
  │   │   │   │   │       │   └─ DialogueCharacterPosition [21..25]
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c1 [21..22]
  │   │   │   │   │       │       │   └─ Whitespace [21..22]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [22..23]: "["
+ │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [22..23]
+ │   │   │   │   │       │       │   └─ DialogueCharacterPositionMark [22..23]: "["
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c3 23
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c4 [23..24]
  │   │   │   │   │       │       │   └─ DialogueCharacterPositionContent [23..24]: "<"
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c5 24
- │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [24..25]: "]"
+ │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [24..25]
+ │   │   │   │   │       │           └─ DialogueCharacterPositionMark [24..25]: "]"
  │   │   │   │   │       └─ DialogueCharacter_c13 25
  │   │   │   │   ├─ InlineDialogue_begin_c3 [25..26]
  │   │   │   │   │   └─ ColonSeparator [25..26]: ":"
@@ -99,12 +101,14 @@ sparkdown [0..185]
  │   │   │   │   │       │   └─ DialogueCharacterPosition [50..58]
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c1 [50..51]
  │   │   │   │   │       │       │   └─ Whitespace [50..51]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [51..52]: "["
+ │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [51..52]
+ │   │   │   │   │       │       │   └─ DialogueCharacterPositionMark [51..52]: "["
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c3 52
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c4 [52..57]
  │   │   │   │   │       │       │   └─ DialogueCharacterPositionContent [52..57]: "right"
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c5 57
- │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [57..58]: "]"
+ │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [57..58]
+ │   │   │   │   │       │           └─ DialogueCharacterPositionMark [57..58]: "]"
  │   │   │   │   │       └─ DialogueCharacter_c13 58
  │   │   │   │   ├─ InlineDialogue_begin_c3 [58..59]
  │   │   │   │   │   └─ ColonSeparator [58..59]: ":"
@@ -152,14 +156,16 @@ sparkdown [0..185]
  │   │   │   │   │       │   └─ DialogueCharacterPosition [80..90]
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c1 [80..81]
  │   │   │   │   │       │       │   └─ Whitespace [80..81]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [81..82]: "["
+ │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [81..82]
+ │   │   │   │   │       │       │   └─ DialogueCharacterPositionMark [81..82]: "["
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c3 [82..83]
  │   │   │   │   │       │       │   └─ ExtraWhitespace [82..83]: " "
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c4 [83..88]
  │   │   │   │   │       │       │   └─ DialogueCharacterPositionContent [83..88]: "shout"
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c5 [88..89]
  │   │   │   │   │       │       │   └─ ExtraWhitespace [88..89]: " "
- │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [89..90]: "]"
+ │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [89..90]
+ │   │   │   │   │       │           └─ DialogueCharacterPositionMark [89..90]: "]"
  │   │   │   │   │       └─ DialogueCharacter_c13 90
  │   │   │   │   ├─ BlockDialogue_begin_c3 [90..91]
  │   │   │   │   │   └─ ColonSeparator [90..91]: ":"
@@ -208,7 +214,8 @@ sparkdown [0..185]
  │   │   │   │   │       │   └─ DialogueCharacterParenthetical [115..122]
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [115..116]
  │   │   │   │   │       │       │   └─ Whitespace [115..116]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [116..117]: "("
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [116..117]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenOpen [116..117]: "("
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 117
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [117..121]
  │   │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [117..121]
@@ -218,19 +225,22 @@ sparkdown [0..185]
  │   │   │   │   │       │       │           ├─ Word [119..120]: "O"
  │   │   │   │   │       │       │           └─ Punctuation [120..121]: "."
  │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 121
- │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [121..122]: ")"
+ │   │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [121..122]
+ │   │   │   │   │       │       │   └─ DialogueCharacterParenClose [121..122]: ")"
  │   │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 122
  │   │   │   │   │       ├─ DialogueCharacter_c11 122
  │   │   │   │   │       ├─ DialogueCharacter_c12 [122..132]
  │   │   │   │   │       │   └─ DialogueCharacterPosition [122..132]
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c1 [122..123]
  │   │   │   │   │       │       │   └─ Whitespace [122..123]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [123..124]: "["
+ │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [123..124]
+ │   │   │   │   │       │       │   └─ DialogueCharacterPositionMark [123..124]: "["
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c3 124
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c4 [124..131]
  │   │   │   │   │       │       │   └─ DialogueCharacterPositionContent [124..131]: "receive"
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c5 131
- │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [131..132]: "]"
+ │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [131..132]
+ │   │   │   │   │       │           └─ DialogueCharacterPositionMark [131..132]: "]"
  │   │   │   │   │       └─ DialogueCharacter_c13 132
  │   │   │   │   ├─ InlineDialogue_begin_c3 [132..133]
  │   │   │   │   │   └─ ColonSeparator [132..133]: ":"
@@ -283,12 +293,14 @@ sparkdown [0..185]
  │   │   │   │   │       │   └─ DialogueCharacterPosition [163..175]
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c1 [163..164]
  │   │   │   │   │       │       │   └─ Whitespace [163..164]: " "
- │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [164..165]: "["
+ │   │   │   │   │       │       ├─ DialogueCharacterPosition_c2 [164..165]
+ │   │   │   │   │       │       │   └─ DialogueCharacterPositionMark [164..165]: "["
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c3 165
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c4 [165..174]
  │   │   │   │   │       │       │   └─ DialogueCharacterPositionContent [165..174]: "two words"
  │   │   │   │   │       │       ├─ DialogueCharacterPosition_c5 174
- │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [174..175]: "]"
+ │   │   │   │   │       │       └─ DialogueCharacterPosition_c6 [174..175]
+ │   │   │   │   │       │           └─ DialogueCharacterPositionMark [174..175]: "]"
  │   │   │   │   │       └─ DialogueCharacter_c13 175
  │   │   │   │   ├─ InlineDialogue_begin_c3 [175..176]
  │   │   │   │   │   └─ ColonSeparator [175..176]: ":"

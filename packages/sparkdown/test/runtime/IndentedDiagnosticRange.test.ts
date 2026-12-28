@@ -48,7 +48,7 @@ describe("diagnostic ranges on indented statements", () => {
   });
 
   test.each([
-    ["an empty divert in a single-line queue arm", "  queue | A | -> | C end", EMPTY_DIVERT, [3, 14, 17]],
+    ["an empty divert in a queue's arm", "  queue\n    | A\n    | ->\n    | C\n  end", EMPTY_DIVERT, [5, 6, 8]],
     ["an unknown name", "  & zzz = qqq", UNKNOWN_NAME, [3, 10, 13]],
   ])("%s keeps its own range", (_, body, fragment, range) => {
     expect(diagnosticRanges(scene(body), fragment)).toEqual([range]);

@@ -251,6 +251,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.timeline.reset();
     this.elementTree.forgetListeners();
     this._mountedLayouts.clear();
+    this.navigator.releaseClosed();
     this.scopes.reset();
     this.morphs.advance();
     this.image.forgetCleared();

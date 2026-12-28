@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { OWN_KEYWORD_KINDS } from "../../src/compiler/syntax/defineSyntax";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
-import { refusedPath, unresolvedPath } from "../missingNames";
+import { unresolvedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
 

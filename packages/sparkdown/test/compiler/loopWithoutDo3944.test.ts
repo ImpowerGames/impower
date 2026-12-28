@@ -373,15 +373,15 @@ describe("a header whose variables I-4003 reads, with no `do`", () => {
       }
     });
 
-    test("in a scene, ends with its line, so the lines below bind nothing", () => {
+    test(inBody === null ? "in a scene, is no loop's header, so the lines below bind nothing" : "in a scene, ends with its line, so the lines below bind nothing", () => {
       const text = script("scene start", header, "local x = table");
       const errors = syntaxErrors(text);
       expect(usesOfTable(text)).toEqual([...inHeader, null, null]);
       expect(bodyStart(text)).toBeNull();
       expect(errors).toContain("5:0-5:3 Expected <eof>, got 'end'");
-      expect(errors.filter((error) => error.includes("Expected 'do' when parsing for loop"))).toHaveLength(1);
-      expect(errors.filter((error) => error.includes("Expected 'in' when parsing for loop, got 'table'"))).toHaveLength(inBody === null ? 1 : 0);
-      expect(errors).toHaveLength(inBody === null ? 3 : 2);
+      const expected = inBody === null ? `write \`\\${header}\`.` : "Expected 'do' when parsing for loop";
+      expect(errors.filter((error) => error.includes(expected))).toHaveLength(1);
+      expect(errors).toHaveLength(2);
     });
   });
 
@@ -517,7 +517,7 @@ describe("a loop with no `do` is never without an error, whatever its body begin
   });
 
   test("inside a closure and a scene", () => {
-    const loop = ["  for k in t", "    cycle | x = k | y = k end", "  end"].join("\n");
+    const loop = ["  for k in t", "    cycle", "      | x = k", "      | y = k", "    end", "  end"].join("\n");
     expect(syntaxErrors(`local g = function()\n${loop}\nend\n`)).toContain("2:4-2:9 Expected 'do' when parsing for loop, got 'cycle'");
     expect(syntaxErrors(`scene start\n${loop}\nend\n`).join()).toContain("Expected 'do' when parsing for loop, got <eof>");
   });
