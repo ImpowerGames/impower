@@ -108,11 +108,16 @@ export default class WorkspaceOutline {
       if (request !== this._request) {
         return;
       }
+      const shown = workspace.outline.peek();
       workspace.outline.value = {
         uri,
         symbols,
         diagnostics: this._diagnostics.get(uri) ?? [],
-        firstContentLine: firstContentLine(text),
+        firstContentLine: text
+          ? firstContentLine(text)
+          : shown?.uri === uri
+            ? shown.firstContentLine
+            : undefined,
       };
     } catch (err) {
       console.error(err);

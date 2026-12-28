@@ -4,6 +4,7 @@ import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { ErrorType } from "../compiler/types/Error";
 import type { RaisedError } from "./RaisedError";
 import type { BuiltinValues } from "./BuiltinValues";
+import { blockFields, isBlock, markWritten } from "./definitionBlocks";
 import { NamedDefinitions } from "./NamedDefinitions";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
@@ -108,6 +109,7 @@ import {
   SET_INITIALIZE,
   SET_VARARGS,
   TABLE_SPREAD,
+  TABLE_WRITTEN,
   auxOf,
   flagsOf,
   opOf,
@@ -2047,7 +2049,7 @@ export class ProgramStory {
         this.pausedConditionValue = ProgramStory.decidesLuau(w0)
           ? isLuauTruthy(oneValue(condition))
           : condition instanceof Value && !(condition instanceof SymbolValue)
-            ? condition.isTruthy
+            ? this.isTruthy(condition)
             : null;
         return;
       }
@@ -2392,6 +2394,7 @@ export class ProgramStory {
         const stack = state.evaluationStack;
         const between = stack.splice(stack.length - arg * 2, arg * 2);
         const table = tableFromPairs(this.context, between, 0, (flags & TABLE_SPREAD) !== 0);
+        if (flags & TABLE_WRITTEN && table instanceof ObjectValue) markWritten(table);
         if (this._snapshotsOn && table instanceof ObjectValue) {
           this._tracker.made(table);
         }
@@ -2726,7 +2729,7 @@ export class ProgramStory {
             ") as a conditional value. Did you intend a function call 'likeThis()' or a read count check 'likeThis'? (no arrows)",
         );
       }
-      return obj.isTruthy;
+      return isBlock(obj) ? blockFields(obj).size > 0 : obj.isTruthy;
     }
     return false;
   }

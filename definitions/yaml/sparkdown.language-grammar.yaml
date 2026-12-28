@@ -84,13 +84,6 @@ variables:
   # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
   FLOW_MODULE_KEYWORDS: ["include", "run"]
 
-  SELECTOR_FUNCTION_NAMES: ["has", "not", "is", "where", "host", "host_context"]
-  NTH_SELECTOR_FUNCTION_NAMES: ["nth_child", "nth_last_child"]
-  SELECTOR_AT_RULE_NAMES: ["container", "layer", "media", "starting_style"]
-  SELECTOR_WORD_CHAR: '\p{L}\p{N}_-'
-  SELECTOR_WORD_PART_START: '[@][\p{L}\p{N}_]'
-  SELECTOR_WORD: (?:[{{SELECTOR_WORD_CHAR}}]+(?:{{SELECTOR_WORD_PART_START}}[{{SELECTOR_WORD_CHAR}}]*)*)
-  SELECTOR_WORD_GOES_ON: (?:[{{SELECTOR_WORD_CHAR}}]|{{SELECTOR_WORD_PART_START}})
   IDENTIFIER_START_CHAR: '_\p{L}'
   IDENTIFIER_END_CHAR: '0-9_\p{L}-'
   IDENTIFIER_START: "[{{IDENTIFIER_START_CHAR}}]"
@@ -564,14 +557,6 @@ variables:
   SKIP_QUOTED: (?:{{CHOICE_PLAIN_STRING}}|{{SKIP_BACKTICK_STRING}})
   # lookaround: LuauMultilineString and LuauBlockComment read from a `[[`, a `[=[` or a higher level's opener to the closer of the same level, whose quotes and braces are text, so a closed one of level 0 to 3 is one step (SCAN_LONG_BRACKETS). One with no closer on the line takes the `}` too, and a level above 3 has no step, so nothing reads the `[` of either and the braces are not skipped. LuauRegexLiteral reads `@/…/` whole (SKIP_REGEX), so an `@/` that no `/` closes is no character either.
   SKIP_BRACES_CHARACTER: (?:{{SKIP_QUOTED}}|{{SKIP_REGEX}}|{{SCAN_LONG_BRACKETS}}|{{SKIP_PLAIN_CODE}})
-  SKIP_BRACES_1: (?:[{]{{SKIP_BRACES_CHARACTER}}*[}])
-  SKIP_BRACES_2: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_1}})*[}])
-  SKIP_BRACES_3: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_2}})*[}])
-  SKIP_BRACES_4: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_3}})*[}])
-  SKIP_BRACES_5: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_4}})*[}])
-  SKIP_BRACES_6: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_5}})*[}])
-  SKIP_BRACES_7: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_6}})*[}])
-  SKIP_BRACES: (?:[{](?:{{SKIP_BRACES_CHARACTER}}|{{SKIP_BRACES_7}})*[}])
   # lookaround: LuauInterpolatedStringExpression opens at no `{}`, which is text.
   SCAN_INTERPOLATION: (?:(?![{][}]){{SKIP_BRACES}})
   # lookaround: an escape (Escape, CHOICE_START_TEXT_ESCAPE and its siblings) is
@@ -1181,7 +1166,7 @@ variables:
   SPARKLE_ENTRY_COMMA: (?:[,](?:{{WS}}|$|[;}]))
   SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}=]|{{SPARKLE_ENTRY_COMMA}}|$)
   # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign, LuauSparkleElementStrayEqual and the element's end own the whitespace before a block, a stray `=` or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
-  _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
+  _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;{}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
   SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
   SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}}|{{SPARKLE_LINE_CALL}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
@@ -1691,7 +1676,7 @@ repository:
       - { include: "#Newline" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
-      - { include: "#ChoiceCue" }
+      - { include: "#ChoiceSpokenText" }
       - { include: "#ChoiceStartText" }
       - { include: "#ChoiceSuppression" }
       - { include: "#ExtraWhitespace" }
@@ -1700,8 +1685,32 @@ repository:
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
 
+  ChoiceSpokenText:
+    begin: \G({{WS}}*{{CHOICE_CUE_HEAD}}[:]{{WS}}+)
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#ChoiceCue" }
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#ChoiceDivertWhitespace" }
+      - { include: "#Divert" }
+      - { include: "#ChoiceStartText" }
+      - { include: "#ChoiceSpokenSuppression" }
+      - { include: "#ExtraWhitespace" }
+    end: (?=$)
+
+  ChoiceSpokenSuppression:
+    variantOf: ChoiceSuppression
+    replace:
+      ChoiceInnerText: ChoiceSpokenInnerText
+
+  ChoiceSpokenInnerText:
+    variantOf: ChoiceInnerText
+    contentName: string.display.dialogue.inline.sd string.display.text.chunk.sd
+
   ChoiceCue:
-    match: \G({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
+    match: ({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
     captures:
       1:
         patterns:
@@ -1774,6 +1783,8 @@ repository:
       1:
         tag: keyword
         name: punctuation.definition.template-expression.end.choice.suppression.sd
+    contentTag: special(string)
+    contentName: string.display.text.chunk.sd
     patterns:
       - { include: "#Carry" }
       - { include: "#ChoiceInnerTextContent" }
@@ -3392,11 +3403,6 @@ repository:
     name: punctuation.whitespace.newline.sd
     match: ({{NL}})
 
-  ExtraWhitespace:
-    tag: content
-    name: punctuation.whitespace.extra.sd
-    match: ({{WS}}+)
-
   Whitespace:
     tag: content
     name: punctuation.whitespace.sd
@@ -3481,16 +3487,6 @@ repository:
     tag: definition(string)
     name: punctuation.definition.string.equal.end.sd
     match: ([=]+)
-
-  PunctuationParenOpen:
-    tag: keyword
-    name: punctuation.definition.template-expression.begin.sd
-    match: ([(])
-
-  PunctuationParenClose:
-    tag: keyword
-    name: punctuation.definition.template-expression.end.sd
-    match: ([)])
 
   PunctuationBracketOpen:
     tag: keyword
@@ -6672,203 +6668,6 @@ repository:
     name: invalid.illegal.unknown-statement.sd
     match: (.+$)
 
-  SelectorPropertyNamePart:
-    patterns:
-      - { include: "#ParenPropertyIdentifierString" }
-      - { include: "#BracketPropertyIdentifierString" }
-      - { include: "#BracePropertyIdentifierString" }
-      - { include: "#UnitValue" }
-      - { include: "#NumericLiteral" }
-      - { include: "#BooleanLiteral" }
-      - { include: "#StringLiteral" }
-      - { include: "#SelectorOperator" }
-      - { include: "#SelectorScopeAtRule" }
-      - { include: "#SelectorSupportsAtRule" }
-      - { include: "#SelectorAtRule" }
-      - { include: "#RecursiveSelectorFunction" }
-      - { include: "#NthSelectorFunction" }
-      - { include: "#SimpleSelectorFunction" }
-      - { include: "#StyleAttribute" }
-      - { include: "#SelectorAttribute" }
-      - { include: "#LabelAttribute" }
-      - { include: "#SelectorPseudoClass" }
-      - { include: "#Separator" }
-
-  SelectorScopeAtRule:
-    # lookaround: a longer state name that starts with the at-rule's name
-    # (`@scope_x`, `@scope_x(a)`, `@scope²(a)`) stays `SimpleSelectorFunction`'s or
-    # `UnassignedSelectorAttribute`'s, which must come after this rule since
-    # they also read `@scope(`. The `end:` closes the prelude before an `@`
-    # that `SelectorAtRulePreludeText` leaves, so the key reads the state
-    # that follows.
-    begin: ([@])(scope)(?!{{SELECTOR_WORD_GOES_ON}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#SelectorStateName" }
-    patterns:
-      - { include: "#RecursiveSelectorFunctionParameters" }
-      - { include: "#SelectorAtRulePreludeText" }
-    applyEndPatternLast: true
-    end: (?=[)@])|$
-
-  SelectorSupportsAtRule:
-    # lookaround: as for `SelectorScopeAtRule`, a longer state name
-    # (`@supports_x`) stays `SimpleSelectorFunction`'s or
-    # `UnassignedSelectorAttribute`'s, and the prelude ends where
-    # `SelectorScopeAtRule`'s does.
-    begin: ([@])(supports)(?!{{SELECTOR_WORD_GOES_ON}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#SelectorStateName" }
-    patterns:
-      - { include: "#SelectorSupportsAtRuleGroup" }
-      - { include: "#SelectorSupportsSelectorFunction" }
-      - { include: "#SelectorAtRulePreludeText" }
-    applyEndPatternLast: true
-    end: (?=[)@])|$
-
-  SelectorSupportsAtRuleGroup:
-    brackets: true
-    begin: ([(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-    patterns:
-      - { include: "#SelectorSupportsAtRuleGroup" }
-      - { include: "#SelectorSupportsSelectorFunction" }
-      - { include: "#SelectorAtRuleDeclarationValue" }
-      - { include: "#SelectorCssText" }
-    end: $|([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  SelectorSupportsSelectorFunction:
-    # lookaround: `SelectorCssWord`, tried after this rule, reads a longer word
-    # holding `selector` (`selectorselector(card)`, `selectors(card)`) whole
-    # only when this rule declines at the word's start. The writer's
-    # `SELECTOR_FUNCTION_BEFORE` also counts an `@` as the edge of the
-    # function name, so a joined word ending in `@selector` opens it too
-    # (`foo@selector(card)`). Trying the word first would take every
-    # `selector(`, and taking the `(` here would copy the patterns of
-    # `RecursiveSelectorFunctionParameters`, which reads it.
-    begin: (?:({{SELECTOR_WORD}})([@]))?(selector)(?=[(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorCssWord" }
-      2:
-        patterns:
-          - { include: "#SelectorCssPunctuation" }
-      3:
-        patterns:
-          - { include: "#SelectorCssWord" }
-    patterns:
-      - { include: "#RecursiveSelectorFunctionParameters" }
-    applyEndPatternLast: true
-    end: (?=$|.)
-
-  SelectorAtRule:
-    # lookaround: as for `SelectorScopeAtRule`, a longer state name
-    # (`@container_size(sm)`, `@media_x`) stays `SimpleSelectorFunction`'s or
-    # `UnassignedSelectorAttribute`'s. The prelude ends where
-    # `SelectorScopeAtRule`'s does.
-    begin: ([@])({{SELECTOR_AT_RULE_NAMES}})(?!{{SELECTOR_WORD_GOES_ON}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#SelectorStateName" }
-    patterns:
-      - { include: "#SelectorAtRuleGroup" }
-      - { include: "#SelectorAtRulePreludeText" }
-    applyEndPatternLast: true
-    end: (?=[)@])|$
-
-  SelectorAtRuleGroup:
-    brackets: true
-    begin: ([(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-    patterns:
-      - { include: "#SelectorAtRuleGroup" }
-      - { include: "#SelectorAtRuleDeclarationValue" }
-      - { include: "#SelectorCssText" }
-    end: $|([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  SelectorAtRuleDeclarationValue:
-    begin: ([:])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorCssPunctuation" }
-    patterns:
-      - { include: "#SelectorAtRuleGroup" }
-      - { include: "#SelectorCssText" }
-    applyEndPatternLast: true
-    end: (?=[)])|$
-
-  SelectorCssText:
-    patterns:
-      - { include: "#SelectorCssEscape" }
-      - { include: "#LuauStructBlockKeyString" }
-      - { include: "#StringLiteral" }
-      - { include: "#Separator" }
-      - { include: "#PunctuationComma" }
-      - { include: "#SelectorCssWord" }
-      - { include: "#SelectorCssPunctuation" }
-
-  SelectorAtRulePreludeText:
-    patterns:
-      - { include: "#SelectorCssEscape" }
-      - { include: "#LuauStructBlockKeyString" }
-      - { include: "#StringLiteral" }
-      - { include: "#Separator" }
-      - { include: "#PunctuationComma" }
-      - { include: "#SelectorCssWord" }
-      - { include: "#SelectorAtRulePunctuation" }
-
-  SelectorAtRulePunctuation:
-    # lookaround: an `@` before a name starts a state, which ends the prelude
-    # as in the writer, so the key's `SelectorAttribute` or
-    # `SimpleSelectorFunction` reads it; any other `@` is prelude text.
-    tag: operator
-    name: keyword.operator.css.sd
-    match: ([^\s(),@{{SELECTOR_WORD_CHAR}}]|[@](?![_\p{L}]))
-
-  SelectorCssEscape:
-    tag: escape
-    name: constant.character.escape.css.sd
-    match: ([\\][^\s{};"=\[])
-
-  SelectorCssWord:
-    tag: string
-    name: string.unquoted.css.sd
-    match: ({{SELECTOR_WORD}})
-
-  SelectorCssPunctuation:
-    tag: operator
-    name: keyword.operator.css.sd
-    match: ([^\s(){{SELECTOR_WORD_CHAR}}])
-
   ComponentName:
     patterns:
       - { include: "#BuiltinComponentName" }
@@ -6916,26 +6715,6 @@ repository:
       2:
         patterns:
           - { include: "#PunctuationParenClose" }
-
-  SelectorPseudoClass:
-    match: ([:]{1,2})([{{SELECTOR_WORD_CHAR}}]+)
-    captures:
-      1:
-        patterns:
-          - { include: "#SelectorPseudoClassOperator" }
-      2:
-        patterns:
-          - { include: "#SelectorPseudoClassName" }
-
-  SelectorPseudoClassOperator:
-    tag: function(name)
-    name: entity.name.function.attribute.name.view.sd
-    match: (.+)
-
-  SelectorPseudoClassName:
-    tag: function(name)
-    name: entity.name.function.attribute.name.view.sd
-    match: (.+)
 
   BracketPropertyIdentifierString:
     brackets: true
@@ -7112,99 +6891,6 @@ repository:
     name: string.unquoted.sd
     match: (.+)
 
-  SelectorOperator:
-    tag: keyword
-    name: keyword.other.selector.operator.sd
-    match: ([>]|[+]|[~]|[*]|[&]|[\^])
-
-  RecursiveSelectorFunction:
-    begin: ([@])({{SELECTOR_FUNCTION_NAMES}})(?=[(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#SelectorStateName" }
-    patterns:
-      - { include: "#RecursiveSelectorFunctionParameters" }
-    applyEndPatternLast: true
-    end: (?=$|.)
-
-  SimpleSelectorFunction:
-    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?(?=[(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#LuauSparkleHyphenatedName" }
-          - { include: "#SelectorStateName" }
-    patterns:
-      - { include: "#SimpleSelectorFunctionParameters" }
-    applyEndPatternLast: true
-    end: (?=$|.)
-
-  NthSelectorFunction:
-    brackets: true
-    begin: ([@])({{NTH_SELECTOR_FUNCTION_NAMES}})([(])({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#SelectorStateName" }
-      3:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-      4:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#NthSelectorOfList" }
-      - { include: "#SelectorPropertyNamePart" }
-      - { include: "#ParameterStringIdentifier" }
-      - { include: "#IllegalChar" }
-    end: $|({{WS}}*)([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  NthSelectorOfList:
-    begin: ({{WS}}+)(of)({{WS}}+)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#Separator" }
-      2:
-        patterns:
-          - { include: "#NthSelectorOfKeyword" }
-      3:
-        patterns:
-          - { include: "#Separator" }
-    patterns:
-      - { include: "#LuauSparkleElementClass" }
-      - { include: "#SelectorPropertyNamePart" }
-      - { include: "#ComponentName" }
-      - { include: "#SelectorNameHyphen" }
-      - { include: "#PunctuationComma" }
-    applyEndPatternLast: true
-    end: (?=$|.)
-
-  SelectorNameHyphen:
-    match: ([-]+)
-
-  NthSelectorOfKeyword:
-    tag: keyword
-    name: keyword.other.selector.operator.sd
-
   StyleAttribute:
     emit: true
     patterns:
@@ -7213,23 +6899,10 @@ repository:
       - { include: "#AssignedUnquotedStyleAttribute" }
       - { include: "#UnassignedStyleAttribute" }
 
-  SelectorAttribute:
-    emit: true
-    patterns:
-      - { include: "#AssignedBracedSelectorAttribute" }
-      - { include: "#AssignedQuotedSelectorAttribute" }
-      - { include: "#AssignedUnquotedSelectorAttribute" }
-      - { include: "#UnassignedSelectorAttribute" }
-
   LabelAttribute:
     emit: true
     patterns:
       - { include: "#StringLiteral" }
-
-  Separator:
-    tag: definition(content)
-    name: markup.raw.whitespace.separator.sd
-    match: ({{WS}}+)
 
   FunctionCallParameters:
     brackets: true
@@ -7314,66 +6987,6 @@ repository:
     tag: function(name)
     name: entity.name.function.attribute.name.view.sd
     match: (.+)
-
-  SelectorStateOperator:
-    tag: function(name)
-    name: entity.name.function.attribute.name.view.sd
-    match: ([@])
-
-  SelectorStateName:
-    tag: function(name)
-    name: entity.name.function.attribute.name.view.sd
-    match: (.+)
-
-  RecursiveSelectorFunctionParameters:
-    brackets: true
-    begin: ([(])({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauSparkleElementClass" }
-      - { include: "#SelectorPropertyNamePart" }
-      - { include: "#ComponentName" }
-      - { include: "#PunctuationComma" }
-      - { include: "#IllegalChar" }
-    end: $|({{WS}}*)([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  SimpleSelectorFunctionParameters:
-    brackets: true
-    begin: ([(])({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauStructBlockKeyString" }
-      - { include: "#ParameterStringIdentifier" }
-      - { include: "#SelectorCssWord" }
-      - { include: "#SelectorPropertyNamePart" }
-      - { include: "#IllegalChar" }
-    end: $|({{WS}}*)([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationParenClose" }
 
   AssignedBracedStyleAttribute:
     begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])

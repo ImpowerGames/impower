@@ -3,6 +3,7 @@ import { Text } from "@codemirror/state";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { lexAheadOnce } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
 import { lexLuauDocumentForTesting, LuauDocumentCache, nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/bridge/readLuauAst";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 test.each([
   ["a comment", "local x =\n  -- note\n  --[[ a long\n  comment ]]\n  value\n", "value"],
@@ -141,7 +142,7 @@ function validations(registry: SparkdownDocumentRegistry, uri: string) {
   const found: { from: number; to: number; message: string }[] = [];
   const iter = registry.annotations(uri)!.validations.iter(0);
   while (iter.value) {
-    found.push({ from: iter.from, to: iter.to, message: iter.value.type.message ?? "" });
+    found.push({ from: iter.from, to: iter.to, message: wordedText(iter.value.type) ?? "" });
     iter.next();
   }
   return found;

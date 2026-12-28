@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { compileSource } from "./compileSnapshot";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const inStart = (body: string) =>
   `scene start\n${body
@@ -26,7 +27,7 @@ describe("lowerer grammar distinctions", () => {
     });
     const unquotedPath = compileSource("run scripts/start\n");
     expect(unquotedPath.find((e) => e.block?.run)).toBeUndefined();
-    expect(unquotedPath.flatMap((e) => e.block?.diagnostics ?? []).map((d) => d.message)).toEqual([
+    expect(unquotedPath.flatMap((e) => e.block?.diagnostics ?? []).map((d) => wordedText(d))).toEqual([
       'Quote a path: run "scripts/start"',
     ]);
   });

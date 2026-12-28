@@ -1,3 +1,5 @@
+import type { PlainText, Worded } from "../compiler/types/diagnosticTypes";
+
 export const MORPH_BAKE_FORMAT = 30;
 
 export const MORPH_DEFAULT_FRAME_RATE = 60;
@@ -117,16 +119,18 @@ export type MorphDiagnosticCode =
   | "partner-missing"
   | "motion-ignored";
 
-export interface MorphBakeDiagnostic {
-  code: MorphDiagnosticCode;
-  severity: "warning" | "error";
-  message: string;
+export interface MorphDiagnosticPlace {
   uri?: string;
   morphs: string[];
-  variant?: string;
   layer?: string;
   path?: string;
 }
+
+export type MorphBakeDiagnostic = MorphDiagnosticPlace & { variant?: string } & Worded<{
+    code: MorphDiagnosticCode;
+    severity: "warning" | "error";
+    message: PlainText;
+  }>;
 
 export interface MorphPart {
   kind: "static" | "live";

@@ -5,6 +5,7 @@ import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
 import type { SparkProgram } from "../types/programTypes";
 import { applyBuiltinDefaults, inheritDefaults } from "../builtins/builtinStructs";
 import { normalizeKeyframes } from "../syntax/contextEntries";
+import { mergedBlock } from "../types/mergedBlock";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
@@ -30,16 +31,13 @@ function isPlainMap(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
 }
 
-function deepMerge(base: unknown, override: unknown): unknown {
-  if (!isPlainMap(base) || !isPlainMap(override)) {
-    return override;
-  }
+function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
     const bv = Object.hasOwn(base, k) ? base[k] : undefined;
     if (isPlainMap(bv) && isPlainMap(v)) {
       delete result[k];
-      setField(result, k, deepMerge(bv, v));
+      setField(result, k, mergedBlock(bv, v, () => deepMerge(bv, v)));
     } else {
       setField(result, k, v);
     }
@@ -91,7 +89,7 @@ export function convertDefine(
     if (i > 0) {
       for (const field of ownFields ?? []) delete props[field];
     }
-    merged = deepMerge(merged, props) as Record<string, unknown>;
+    merged = deepMerge(merged, props);
   }
   merged["$type"] = define.type ?? "";
   merged["$name"] = define.name;
@@ -141,7 +139,7 @@ export function overlayStructs(
   const merged: Record<string, unknown> = { ...compiled };
   for (const [name, struct] of Object.entries(declared)) {
     const base = compiled && Object.hasOwn(compiled, name) ? compiled[name] : undefined;
-    setField(merged, name, base === undefined ? struct : deepMerge(base, struct));
+    setField(merged, name, isPlainMap(base) && isPlainMap(struct) ? deepMerge(base, struct) : struct);
   }
   return merged;
 }
@@ -168,7 +166,8 @@ export function buildDefinesContext(
       setField(structs, define.name, convertDefine(define, own(OWN_FIELDS, lister), OWN_LEVEL_TYPES.has(lister)));
     }
   }
-  applyBuiltinDefaults(context);
+  const withoutKindLevels = Object.entries(context).filter(([type]) => OWN_LEVEL_TYPES.has(type) || own(OWN_FIELDS, type));
+  applyBuiltinDefaults(Object.fromEntries(withoutKindLevels));
   listAnimationKeyframes(context);
   return context;
 }

@@ -11,8 +11,10 @@ import {
 } from "./Value";
 import { Void } from "./Void";
 import { StoryException } from "./StoryException";
-import { entriesOf, keysOf, numberedItems, sizeOf, valueIn } from "./tableEntries";
+import { entriesOf, keysOf, numberedItems, sizeOf } from "./tableEntries";
 import { oneValue, spreadCallArgs } from "./CallArgs";
+import { blockFields, heldIn } from "./definitionBlocks";
+import { shownText } from "./shownText";
 import { coerceNumber, luauNumberToString, luauTypeOf } from "./StdLib";
 import { PartsValue } from "./PartsValue";
 import { joinedStoryTextList } from "./storyTextValues";
@@ -39,17 +41,19 @@ function asString(
   return v.value ?? "";
 }
 
+type Fields = ReadonlyMap<string, AbstractValue>;
+
 function asTable(
   v: InkObject | undefined,
   method: string,
   position: string,
-): Map<string, AbstractValue> {
+): Fields {
   if (!(v instanceof ObjectValue)) {
     throw new StoryException(
       `:${method} expected ${position} to be a table`,
     );
   }
-  return v.value ?? new Map();
+  return blockFields(v);
 }
 
 export function checkNumberArg(
@@ -97,7 +101,7 @@ function arrayToObject(arr: AbstractValue[]): ObjectValue {
 
 function rebuildTable(
   arr: AbstractValue[],
-  original: Map<string, AbstractValue>,
+  original: Fields,
 ): ObjectValue {
   const next = new Map<string, AbstractValue>();
   for (let i = 0; i < arr.length; i++) {
@@ -257,7 +261,7 @@ function methodSplit(params: InkObject[]): InkObject {
 function methodLen(params: InkObject[]): InkObject {
   const r = params[0];
   if (r instanceof StringValue) return new IntValue((r.value ?? "").length);
-  if (r instanceof ObjectValue) return new IntValue(sizeOf(r.value ?? new Map()));
+  if (r instanceof ObjectValue) return new IntValue(sizeOf(blockFields(r)));
   throw new StoryException(":len called on non-string non-table");
 }
 
@@ -267,9 +271,9 @@ function methodReverse(params: InkObject[]): InkObject {
     return new StringValue((r.value ?? "").split("").reverse().join(""));
   }
   if (r instanceof ObjectValue) {
-    const arr = numberedItems(r.value ?? new Map());
+    const arr = numberedItems(blockFields(r));
     arr.reverse();
-    return rebuildTable(arr, r.value ?? new Map());
+    return rebuildTable(arr, blockFields(r));
   }
   throw new StoryException(":reverse called on non-string non-table");
 }
@@ -284,7 +288,7 @@ function methodAt(params: InkObject[]): InkObject {
     return new StringValue(s[idx]!);
   }
   if (r instanceof ObjectValue) {
-    const arr = numberedItems(r.value ?? new Map());
+    const arr = numberedItems(blockFields(r));
     const idx = i < 0 ? arr.length + i : i - 1;
     if (idx < 0 || idx >= arr.length) return NIL();
     return arr[idx]!;
@@ -302,7 +306,7 @@ function methodSub(params: InkObject[]): InkObject {
     return new StringValue(s.substring(start, end));
   }
   if (r instanceof ObjectValue) {
-    const arr = numberedItems(r.value ?? new Map());
+    const arr = numberedItems(blockFields(r));
     const [start, end] = normalizeRange(i, j, arr.length);
     return arrayToObject(arr.slice(start, end));
   }
@@ -358,7 +362,7 @@ function methodFind(params: InkObject[]): InkObject {
     ]);
   }
   if (r instanceof ObjectValue) {
-    const arr = numberedItems(r.value ?? new Map());
+    const arr = numberedItems(blockFields(r));
     const needle = params[1] as AbstractValue;
     for (let i = 0; i < arr.length; i++) {
       if (valuesEqual(arr[i]!, needle)) return new IntValue(i + 1);
@@ -430,7 +434,7 @@ function methodConcat(params: InkObject[]): InkObject {
     return joined;
   }
   return new StringValue(
-    slice.map((v) => (v == null ? "" : v.toString())).join(sep),
+    slice.map((v) => (v == null ? "" : shownText(v))).join(sep),
   );
 }
 
@@ -449,9 +453,9 @@ function methodSortby(params: InkObject[]): InkObject {
     if (!(a instanceof ObjectValue) || !(b instanceof ObjectValue)) {
       throw new StoryException(":sortby requires an array of records");
     }
-    const av = a.value && valueIn(a.value, key);
-    const bv = b.value && valueIn(b.value, key);
-    if (av == null || bv == null) {
+    const av = heldIn(a, key);
+    const bv = heldIn(b, key);
+    if (av == null || bv == null || av instanceof NullValue || bv instanceof NullValue) {
       throw new StoryException(`:sortby missing key '${key}' on a record`);
     }
     return compareValues(av, bv, "sortby");
@@ -684,7 +688,7 @@ function tablesReadBy(methodName: string, params: InkObject[]): ObjectValue[] {
     tables.push(other);
   }
   if (methodName === "sortby") {
-    for (const row of numberedItems(receiver.value ?? new Map())) {
+    for (const row of numberedItems(blockFields(receiver))) {
       if (row instanceof ObjectValue) tables.push(row);
     }
   }

@@ -314,12 +314,33 @@ describe("`nil` in an `override` of one definition shows what it inherits (I-429
     expect(contextOf(nilled)).toEqual(contextOf(own()));
   });
 
-  test("while an empty table stays, from which `nil` removes nothing", (context) => {
+  test.for([
+    ["a definition's own value", "override item.axe", "strength = nil", "3 5 9 2"],
+    ["a definition's own value in an inner block", "override item.axe", "deep { one = nil }", "4 5 1 2"],
+    ["the kind's value", "override item", "luck = nil", "4 nil 9 2"],
+    ["the kind's value in an inner block", "override item", "deep { two = nil }", "4 5 9 nil"],
+  ] as const)("in a block that a definition writes in part, for %s", ([, head, line, read], context) => {
+    const kind = block("define item", "stats {", "  strength: any = 3", "  luck: any = 5", "  deep {", "    one: any = 1", "    two: any = 2", "  }", "}");
+    const items = kind + block("define item.axe", "stats {", "  strength = 4", "  deep { one = 9 }", "}");
+    const change = block(head, "stats {", `  ${line}`, "}");
+    const scene = "scene start\n  {item.axe.stats.strength} {item.axe.stats.luck} {item.axe.stats.deep.one} {item.axe.stats.deep.two}\nend\n";
+    for (const text of [items + change, change + items]) expect(told(text + scene, context)).toEqual([read]);
+  });
+
+  test("in what a property holds, together with what the kind changes there", (context) => {
+    const items = "define weapon { power = 1, weight = 3, reach = 2 }\ndefine weapon.axe { power = 4 }\ndefine bag { item = weapon.axe }\ndefine bag.one { }\n";
+    const ofKind = block("override bag", "item { weight = 7, power = 8 }");
+    const ofOne = block("override bag.one", "item { power = nil }");
+    const scene = "scene start\n  {bag.one.item.power} {bag.one.item.weight} {bag.one.item.reach}; {bag.item.power} {bag.item.weight}; {weapon.axe.power}.\nend\n";
+    for (const text of [items + ofKind + ofOne, ofOne + ofKind + items]) expect(told(text + scene, context)).toEqual(["nil 7 2; 8 7; 4."]);
+  });
+
+  test("while an empty table shows what it inherits, from which `nil` removes nothing", (context) => {
     const empty = HERO.replace("define hero.bob {\n", "define hero.bob {\n  stats = {}\n");
     const scene = "scene start\n  {hero.bob.stats.size}, {hero.bob.stats.deep == nil}.\nend\n";
-    expect(told(empty + scene, context)).toEqual(["nil, true."]);
+    expect(told(empty + scene, context)).toEqual(["1, false."]);
     for (const inner of ["stats { size = nil }", "stats { deep { more = nil } }"]) {
-      expect(told(empty + block("override hero.bob", inner) + scene, context)).toEqual(["nil, true."]);
+      expect(told(empty + block("override hero.bob", inner) + scene, context)).toEqual(["1, false."]);
     }
     const inside = empty.replace("stats = {}", 'stats { label = "b", deep = {} }');
     const cleared = block("override hero.bob", "stats { label = nil, deep = { more = nil } }");
@@ -517,10 +538,10 @@ end
   const SCENE = `scene start\n  ${stats("hero")}; ${stats("hero.bob")}; {calls}.\nend\n`;
 
   test.for([
-    ["the outer block", "[block] = { label = nil, size = 5 }", "nil, 5, n, 2; b, 7, own, 8; 0.", "x, 1, n, 2; nil, 5, own, 8; 0."],
-    ["the inner block", "stats = { size = 5, [sub] = { note = nil, more = 6 } }", "x, 5, nil, 6; b, 7, own, 8; 0.", "x, 1, n, 2; b, 5, nil, 6; 0."],
-    ["both blocks", "[block] = { label = nil, [sub] = { note = nil } }", "nil, 1, nil, 2; b, 7, own, 8; 0.", "x, 1, n, 2; nil, 7, nil, 8; 0."],
-    ["a block, by a call that runs once", "[block_name()] = { label = nil, size = 5 }", "nil, 5, n, 2; b, 7, own, 8; 1.", "x, 1, n, 2; nil, 5, own, 8; 1."],
+    ["the outer block", "[block] = { label = nil, size = 5 }", "nil, 5, n, 2; b, 7, own, 8; 0.", "x, 1, n, 2; x, 5, own, 8; 0."],
+    ["the inner block", "stats = { size = 5, [sub] = { note = nil, more = 6 } }", "x, 5, nil, 6; b, 7, own, 8; 0.", "x, 1, n, 2; b, 5, n, 6; 0."],
+    ["both blocks", "[block] = { label = nil, [sub] = { note = nil } }", "nil, 1, nil, 2; b, 7, own, 8; 0.", "x, 1, n, 2; x, 7, n, 8; 0."],
+    ["a block, by a call that runs once", "[block_name()] = { label = nil, size = 5 }", "nil, 5, n, 2; b, 7, own, 8; 1.", "x, 1, n, 2; x, 5, own, 8; 1."],
   ] as const)("for %s", ([, line, ofKind, ofBob], context) => {
     expect(told(COMPUTED + OWN + block("override hero", line) + SCENE, context)).toEqual([ofKind]);
     expect(told(COMPUTED + OWN + block("override hero.bob", line) + SCENE, context)).toEqual([ofBob]);
@@ -547,7 +568,7 @@ end
     ["replaces the definition's own list", "{ 1, 2 }", "box { items = { 10, 20 } }", "[2] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
     ["replaces that list by a name too", "{ 1, 2 }", "box { items = { 10, 20 } }", "a = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
     ["replaces the list of the kind", "{ 1, 2 }", "tag = 7", "a = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
-    ["replaces an own list where the kind has names", "{ z = 1 }", "box { items = { 10, 20 } }", "[2] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items.z}", "nil, nil", { z: 1 }],
+    ["replaces an own list where the kind has names", "{ z = 1 }", "box { items = { 10, 20 } }", "[2] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items.z}", "nil, 1", { z: 1 }],
     ["leaves a list, which stands instead of the kind's names", "{ z = 1 }", "box { items = { [1] = 10, [3] = 30 } }", "[3] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items.z}", "10, nil", [10]],
     ["leaves nothing where the kind has a list", "{ 1, 2 }", "box { items = { [2] = 20 } }", "[2] = nil", "{bag.probe.box.items[1]}, {bag.probe.box.items[2]}", "nil, nil", {}],
   ] as const)("and an inner block that holds only `nil` %s", ([, ofKind, own, item, line, read, held], context) => {

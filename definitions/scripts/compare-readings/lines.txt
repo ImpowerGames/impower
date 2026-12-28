@@ -1,0 +1,112 @@
+  A {cycle | -> | n = n + 1 | t:name() end} {match n | 'a' => -> | 0x10 => 2 end}.
+layout letter in menu as home { row {text "Hi"} }
+  local b = cycle | repeat n = n + 1 until (n :: number | nil) == 2 | 3 end
+  HERO: {a > b} [[cg > 1]] ((sfx > 2)) # tag > x
+    + Go {if true then "/*" else tostring({})} home
+@[deprecated{reason = [====[x]y]====]}] function s() return 6 end
+    * (firstChoice) [Hi] -> Foo
+store badge = @`<color=amber_60>*WANTED*</color>`
+  local r6: { a: {}, b: (n: number) -> number? }r4 = {}
+  if if c then nil elseif not n then 3 else nil then
+  & while c) x@end define style.card {}
+  [[show portrait mia:happy:hat with spin]]
+  export type function --[[ c ]] Keys<T>(t) return t end
+  for k, v in plural(1).pairs do
+  statement = @/(?:^|\b)([.])[ "']*$/
+override gadget { declare (tone) = "soft"; power = 2 }
+  ??? as raffles (O.S.) [<]:
+  $: EXT. ROOFTOPS - (MINIGAME 5B)
+store marks = @`a {@`*b*`} c /d/ _e_ -f- ~~g~~ ::h:: ^i^ *unclosed`
+& type G = () -> ...number
+  Before .. > .. load forest
+  x .. queue|-> A # tag|b .. z
+scene S
+branch tea
+@x@end -- comment
+  type U = typeof(
+  \    *_To-Do:_*   \
+  plural(n) | one => apple | other => apples end
+run x
+  -> load later > After
+layout phone{slot{home}}
+    <- outer.aside(a + 2)
+  Go _far /*n*/ away_ home
+override gadget.phone.size.deep {
+    ((play music mus_f_drums unmute to 3))
+  & do if false then & x = 1 else & x = 2 end end
+  {"5" == ("" .. five) and "same" or "different"}
+  else %:
+  ::done::
+  @ target:
+screen menu{
+include foo.sd
+    + Go *a*/ b
+component box {}
+  if a:do() then
+function f9(): T<
+store bird=new Bird()
+  [[nonexistent + none]]
+    + Go .. {#{{{{1}}}}}
+  ^: */5 YEARS LATER.../*
+  queue | -> a -> b > y | c end
+  local g: a.b.c.Foo<number>? = nil
+  local r: { read types.Button } = {}
+  repeat n = n + 1 until n :: number | nil
+  row { button @click={ print(`{"`"}`) }; text "after" }
+done
+  fin
+  choose
+    break
+  label x
+  b = #arr
+  & return x名
+  while n and
+    & -> done
+  a:b()[1] = 1
+  Six \ // note
+  color = "#fff"
+  elseif b } then
+      /An *actór*~/
+  local q = a .. -b
+external message(x)
+    + [Go -> next] x
+  local r::number = 1
+    <p=2>::C'moooon...::
+  {count.turns(-> test)}
+  type G = --[[c]] <T>(T) -> T
+  & do local identity = function(
+override gadget { cost(); return 2 end }
+  n = 1; if n == 1 then n = 3 end He left.
+override animation { timing { duration = 2 } }
+    * BUNNY (O.S.) [send]: Hello[ there]! # quiet
+define style.blue {text_color = "white",corner = "8px"}
+  Shown {cycle | repeat n = n + 1 until n == 2 | 3 end}.
+//
+---
+  :
+: {
+  ^:
+  $:
+chain
+  ->->
+  end  
+  %: G>H
+  until ]
+  A plain line of text.
+  >> A line with {a {b {c} d} e} glued. <<
+  end
+}
+  }
+define style.menu.row:hover > .title, button[kind="big"]:not(.off) {
+  ["choice[state=on] > text"] = { color = "red" }
+  if a and (b or not c) then
+  -- a comment
+  (@not(@is(tray, #variant=right), -my)) { (@nth_child(-n + 3 of .my_el --b)) { opacity = 0.5 } }
+  (@media (min-width: \+x) and ("y")) { (@supports selector(a > b) and (display: grid)) { a = 1 } }
+define style.card { (@container style(--shape:fn(@has(> icon)))) { a = 1 } (@scope(.a) to (.b)) { b = 1 } }
+define style.tray { (@click="a b" > @last:first-child) { c = 1 } (@showing(hud) + @theme(dark) ~ #x={y}) { d = 1 } }
+*b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n:: {x {y}}.
+    + *b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n:: [*b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::] *b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::
+  queue | *b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n:: | -> load -- c end
+  A .. cycle|*b _u_ ^c^ `r` b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::|x .. z
+store s = @`*b _u_ ^c^ b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s- ~~t /i/ t~~ ::n -s- n::`

@@ -15,7 +15,8 @@ import {
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import { TOP_LEVEL_STATEMENT_MESSAGE } from "../syntax/declarations";
 import { isConfigDefineKind } from "../syntax/defineSyntax";
-import { diagnosticMarkup, withMessageLines } from "./compilerDiagnostics";
+import { diagnosticMarkup } from "./defineDiagnostics.ts";
+import { publishedDataField, publishedPlaces, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
 
 export interface LoweredStatements<Block extends LoweredBlockLike = LoweredBlockLike> {
   compilations: RangeSet<AnnotatedRangeValue<Block>>;
@@ -66,14 +67,16 @@ function loweredDiagnostic(uri: string, diagnostic: InkDiagnostic, line: number)
     end: { line: source.endLineNumber - 1 + line, character: source.endCharacterNumber - 1 },
   };
   if (!isPlaced(range)) return undefined;
-  const message = diagnostic.messageLinesInChunk ? withMessageLines(diagnostic.message, (n) => n + line) : diagnostic.message;
+  const placed = diagnostic.messageLinesInChunk ? withWordedLines(diagnostic, (n) => n + line) : diagnostic;
+  const worded = placed.report
+    ? wordingOfReport(placed.report)
+    : { severity: severityOf(placed.severity), code: placed.code ?? LOWERING_CODE, message: diagnosticMarkup(placed.message) };
   return {
     range,
-    severity: severityOf(diagnostic.severity),
-    code: diagnostic.code ?? LOWERING_CODE,
-    message: diagnosticMarkup(message),
+    ...worded,
+    ...publishedDataField(undefined, placed.report),
     ...(tags?.length ? { tags } : {}),
-    relatedInformation: [{ location: { uri, range }, message: "" }],
+    relatedInformation: publishedPlaces(undefined, { uri, range }, placed.report),
     source: LANGUAGE_NAME,
   };
 }

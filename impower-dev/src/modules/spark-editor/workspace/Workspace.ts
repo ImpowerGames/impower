@@ -62,7 +62,7 @@ export namespace Workspace {
     },
     hasFile: (uri) => fs.hasFile(uri),
     getDocumentSymbols: (uri) => ls.getDocumentSymbols(uri),
-    getFileText: (uri) => fs.getFileText(uri),
+    getFileText: (uri) => window.readText(uri),
     onPublishedDiagnostics: (listener) => ls.onPublishedDiagnostics(listener),
   });
   export const previewLine = new WorkspacePreviewLine({

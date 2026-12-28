@@ -5,13 +5,13 @@ type Written = (table: ObjectValue) => void;
 
 export const DEFINE_MARKER = "__define";
 export const DEFINE_PARENT_MARKER = "__defineParent";
-const INDEX_MARKER = "__index";
+export const INDEX_MARKER = "__index";
 const CHANGES_MARKER = "__changes";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
 const RESTATED_FIELDS = "__restatedFields";
 
-const metaEntry = (table: ObjectValue, key: string): AbstractValue | undefined =>
+export const metaEntry = (table: ObjectValue, key: string): AbstractValue | undefined =>
   (table.metatable?.value as Entries | null | undefined)?.get(key);
 
 export const metaText = (table: ObjectValue, key: string): string | null => {
@@ -130,16 +130,13 @@ export const changesAt = (paths: readonly FieldPath[]): ObjectValue => {
   return changes;
 };
 
-const isSameValue = (value: AbstractValue, other: AbstractValue | undefined): boolean => {
+export const isSameValue = (value: AbstractValue, other: AbstractValue | undefined): boolean => {
   if (value === other) return true;
   if (!(value instanceof Value) || !(other instanceof Value) || value instanceof ObjectValue) return false;
   const [held, original]: unknown[] = [value.value, other.value];
   if (value.valueType !== other.valueType) return false;
   return Object.is(held, original) || (typeof held === "object" && JSON.stringify(held) === JSON.stringify(original));
 };
-
-export const changedFields = (table: ObjectValue, source: ObjectValue, changes: ObjectValue | null): [string, AbstractValue][] =>
-  [...(table.value as Entries)].filter(([key, value]) => changes?.value!.has(key) || !isSameValue(value, source.value!.get(key)));
 
 export const definitionNameField = (table: ObjectValue, field: string): AbstractValue | undefined => {
   if (field !== "$type" && field !== "$name") return undefined;
@@ -204,18 +201,6 @@ export const inheritedEntry = (level: ObjectValue, key: string): AbstractValue |
   const held = level.value?.get(key);
   const field = isMemberNamed(level, held, key) ? shadowedField(level, key) : undefined;
   return field === undefined ? held : field instanceof NullValue ? undefined : field;
-};
-
-export const entryThrough = (table: ObjectValue, key: string): AbstractValue | undefined => {
-  const seen = new Set<ObjectValue>();
-  let level: AbstractValue | undefined = table;
-  while (level instanceof ObjectValue && !seen.has(level)) {
-    const entry = inheritedEntry(level, key);
-    if (entry !== undefined) return entry;
-    seen.add(level);
-    level = metaEntry(level, INDEX_MARKER);
-  }
-  return undefined;
 };
 
 export const inheritedEntries = (level: ObjectValue): ReadonlyMap<string, AbstractValue> => {

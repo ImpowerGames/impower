@@ -83,8 +83,9 @@ text.source.sparkdown [0..402]
  │   │   ├─ markup.raw.space.sd [214..215]: " "
  │   │   └─ markup.raw.text.sd [215..219]: "here"
  │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [219..220]: "]"
- │   ├─ markup.raw.space.sd [220..221]: " "
- │   └─ markup.raw.text.sd [221..224]: "now"
+ │   └─ string.display.text.chunk.sd [220..224]
+ │       ├─ markup.raw.space.sd [220..221]: " "
+ │       └─ markup.raw.text.sd [221..224]: "now"
  ├─ Newline [224..225]: "\n"
  ├─ punctuation.whitespace.optional.sd [225..231]: "      "
  ├─ keyword.control.divert.done.sd [231..235]: "done"

@@ -52,14 +52,7 @@ export class RuntimeDiagnosticsRun {
       ...(ref.layered ? { layered: true as const } : {}),
       ...(ref.source === undefined ? {} : { source: ref.source }),
       variant: changeLookName(ref),
-      diagnostics: artifact.diagnostics.map(({ code, severity, message, morphs, layer, path }) => ({
-        code,
-        severity,
-        message,
-        morphs,
-        ...(layer === undefined ? {} : { layer }),
-        ...(path === undefined ? {} : { path }),
-      })),
+      diagnostics: artifact.diagnostics.map(({ uri: _uri, variant: _variant, ...shown }) => shown),
     };
     const key = JSON.stringify([ref.image, ref.key]);
     const previous = this._changeBakes.get(key);

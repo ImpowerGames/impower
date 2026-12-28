@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { BeatSpeech } from "../../src/game/core/types/Instructions";
 import { BeatPlayback } from "../../src/game/modules/ui/channels/BeatPlayback";
+import { NO_SWAPS } from "./harness/noSwaps";
 
 function playbackOf() {
   const log: unknown[][] = [];
@@ -18,6 +19,7 @@ function playbackOf() {
     },
     { wordsTime: ((time: number) => time + 100) as never },
     {
+      swaps: () => NO_SWAPS,
       context: () => (now.context ? ({ system: now.system } as never) : undefined),
       emit: ({ method, params }) => {
         log.push([method, params]);

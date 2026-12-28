@@ -640,6 +640,12 @@ a definition written below it. A `store` or `const` whose value reads a changed
 definition starts from the changed value, unless a `define` or a block needs the
 value of that `store` first or calls a function of the script.
 
+A block inside a definition, such as `stats { strength = 4 }` or
+`stats = { strength = 4 }`, has the fields that it writes and every other field from
+the same block of its parent and its kind, in a `define`, an `override`, a `replace`
+and in what `new` is given. A list and a table from a variable take the place of
+what was there. See [Tables](./RUNTIME.md#8-tables).
+
 `nil` in an `override KIND { … }`, in a block of it too, removes the property from
 the kind's defaults, so a definition that has no value of its own reads `nil`. The
 table that the block becomes has a mark in the place of each `nil`, which the story
@@ -649,11 +655,9 @@ definition's own value, so the value of its parent or its kind shows again. In a
 `nil` gives what leaving its line out gives, so `marks { [1] = 99, [3] = nil }` replaces a
 table as `marks { [1] = 99 }` does. Where the
 property holds a definition, `equipped { power = nil }` clears `power` in what that
-property holds, and the definition itself keeps its value. Where a definition only
-inherits the property that holds the other one, the context that the compiler makes does
-not show what is cleared; the context of the running story does. Where `nil` removes an
-item from a table with a gap in its numbers inside what the property holds, the
-compiler's context shows that table empty.
+property holds, and the definition itself keeps its value. The context that the compiler
+makes does not show what is cleared there where a definition only inherits the property,
+or where `nil` removes a numbered item; the context of the running story does.
 
 Script code that assigns `nil` removes only the value of the table it names, as in
 Luau: after `& hero.ann.nickname = nil`, `hero.ann.nickname` reads the kind's value

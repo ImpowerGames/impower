@@ -5,7 +5,7 @@ import { Text } from "../Text";
 import { StringExpression } from "./StringExpression";
 import type { ValueCheck } from "./ValueCheck";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { Op, TABLE_SPREAD } from "../../../../../program/ProgramInstructions";
+import { Op, TABLE_SPREAD, TABLE_WRITTEN } from "../../../../../program/ProgramInstructions";
 
 export type ObjectExpressionKey = string | number | Expression;
 
@@ -32,6 +32,7 @@ export class ObjectExpression extends Expression {
   private _checks: ValueCheck[] = [];
 
   private _holdsProperties = false;
+  private _isWrittenInPlace = false;
 
   constructor(
     entries?: ObjectExpressionEntry[],
@@ -48,7 +49,19 @@ export class ObjectExpression extends Expression {
   }
 
   static ofProperties(entries: ObjectExpressionEntry[]): ObjectExpression {
-    return new ObjectExpression(entries).asProperties();
+    return new ObjectExpression(entries).withTablesInPlace().asProperties();
+  }
+
+  withTablesInPlace(): this {
+    for (const { value } of this._entries) {
+      if (value instanceof ObjectExpression) value.asWrittenInPlace();
+    }
+    return this;
+  }
+
+  asWrittenInPlace(): this {
+    this._isWrittenInPlace = true;
+    return this.withTablesInPlace();
   }
 
   private asProperties(): this {
@@ -148,7 +161,7 @@ export class ObjectExpression extends Expression {
       Op.MakeTable,
       emitted,
       0,
-      this.spreadsLast ? TABLE_SPREAD : 0,
+      (this.spreadsLast ? TABLE_SPREAD : 0) | (this._isWrittenInPlace ? TABLE_WRITTEN : 0),
     );
   }
 

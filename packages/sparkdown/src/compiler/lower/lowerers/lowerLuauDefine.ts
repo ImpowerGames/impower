@@ -511,7 +511,8 @@ export function lowerLuauDefine(
     isDefineDeclaration: true,
   });
   const stores = onLine.map(({ key, value, keptNames, node }) => {
-    const store = storeDefineProperty(declaration, key, value, keptNames, node, ctx);
+    const written = value instanceof ObjectExpression ? value.asWrittenInPlace() : value;
+    const store = storeDefineProperty(declaration, key, written, keptNames, node, ctx);
     stampDebugMetadata([store], node.from, node.to, ctx);
     return store;
   });
