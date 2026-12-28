@@ -1,0 +1,537 @@
+variables:
+  # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
+  FLOW_MODULE_KEYWORDS:
+    words: [include, run]
+
+  RUN_QUOTED_PATH:
+    - '".*?"'
+    - '''.*?'''
+
+  SCENE_HEADER: ^{{WS}}*scene{{EOK}}
+
+  BRANCH_HEADER: ^{{WS}}*branch{{EOK}}
+
+  BRANCH_END_HEADER:
+    - '{{SCENE_HEADER}}'
+    - '{{BRANCH_HEADER}}'
+
+  DIVERT_OPEN_MARK:
+    - '[-][>][-][>]'
+    - '[-][>]'
+
+  DIVERT_PATH_START:
+    - '{{IDENTIFIER}}'
+    - '[.^]'
+
+  # lookaround: SparkdownBlockComment and SparkdownInlineComment read a comment
+  # as one unit, so the stray text after a divert's target stops at a comment
+  # opener. DivertUnknown and DivertBracketEnd each read that text in one match,
+  # and no order of the rules lets a comment begin inside one.
+  STORY_TEXT_OUTSIDE_COMMENT: (?!{{STORY_COMMENT_START}})[^\r\n]
+
+  STORY_TEXT_UNIT:
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{STORY_TEXT_OUTSIDE_COMMENT}}'
+
+  DIVERT_STRAY_TEXT_END:
+    - '{{TAG_START}}'
+    - '{{COMMENT_START}}'
+
+  # lookaround: Annotation and LuauLineComment read the tag or the `--` comment
+  # that ends a divert's line, so the stray text DivertUnknown and
+  # DivertBracketEnd read before one stops at its opener. Ordering cannot do
+  # this: stray text read one character at a time would let Divert's own
+  # DivertTarget and Tunnel read a word or an arrow inside it as a target.
+  DIVERT_STRAY_CHARACTER: (?!{{DIVERT_STRAY_TEXT_END}}){{STORY_TEXT_UNIT}}
+
+  FRONT_MATTER_KEY: '[^{}:\r\n]+'
+
+  # lookaround: FrontMatterStringBlock reads an indented line, which goes on with
+  # the value above it, so a field's key opens only where no whitespace starts
+  # the line. FrontMatterField reads its key before its own patterns are tried,
+  # so their order cannot leave the line to FrontMatterStringBlock.
+  FRONT_MATTER_KEY_AT_LINE_START: ^(?!{{WS}}+)
+
+  FRONT_MATTER_KEY_END:
+    - $
+    - '[:]'
+
+  FRONT_MATTER_LINE_REST:
+    - $
+    - .*${{NL}}?
+
+  FRONT_MATTER_TEXT:
+    - $
+    - .+${{NL}}?
+
+  # lookaround: where a styled span's text ends in a story-text literal
+  # (LuauStoryTextLiteral): at the backtick that closes the literal, or the end
+  # of its line. A literal is one beat's text, so a break, a chain, an arrow and
+  # a comment mark are text inside it.
+  STORY_TEXT_SPAN_END:
+    - $
+    - '[`]'
+
+  # lookaround: as SCAN_COMMAND_CHARACTER, in a story-text literal, whose
+  # closing backtick no command reads past (StoryTextUnclosedOpener).
+  STORY_TEXT_SCAN_COMMAND_CHARACTER: '[^<>()\[\]\\/`\r\n]'
+
+  # lookaround: as SCAN_COMMAND_TEXT, in a story-text literal.
+  STORY_TEXT_SCAN_COMMAND_TEXT:
+    - '{{STORY_TEXT_SCAN_COMMAND_CHARACTER}}'
+    - '[/](?![*])'
+
+  # lookaround: as SCAN_TEXT_COMMAND, SCAN_IMAGE_COMMAND and
+  # SCAN_AUDIO_COMMAND, in a story-text literal.
+  STORY_TEXT_SCAN_TEXT_COMMAND: '[<](?!{{WS}}){{STORY_TEXT_SCAN_COMMAND_TEXT}}*(?<![-])[>]'
+
+  STORY_TEXT_SCAN_IMAGE_COMMAND: \[\[{{STORY_TEXT_SCAN_COMMAND_TEXT}}*\]\]
+
+  STORY_TEXT_SCAN_AUDIO_COMMAND: '[(][(]{{STORY_TEXT_SCAN_COMMAND_TEXT}}*[)][)]'
+
+  # lookaround: a command's text in a story-text literal stops before a
+  # backtick, which closes the literal, so a command opens there only where
+  # its closer comes before one (StoryTextUnclosedOpener).
+  STORY_TEXT_COMMAND_UNIT:
+    - '[\\][^\r\n]'
+    - '[^>\\`\r\n]'
+
+  STORY_TEXT_COMMAND_CONTENT:
+    - '{{STORY_TEXT_COMMAND_UNIT}}*?{{TEXT_COMMAND_NOT_ARROW}}'
+    - '{{STORY_TEXT_COMMAND_UNIT}}*[\\]'
+
+  # lookaround: as TEXT_COMMAND_AFTER_OPEN (Punctuation takes a `<` before
+  # whitespace), with the text stopping before the literal's backtick.
+  STORY_TEXT_COMMAND_AFTER_OPEN: (?!{{WS}}){{STORY_TEXT_COMMAND_CONTENT}}[>]
+
+  # lookaround: as SPAN_DOUBLE_BRACKET_TEXT (ImageCommand ends at the first
+  # `]]`), with the text stopping before the literal's backtick.
+  STORY_TEXT_DOUBLE_BRACKET_TEXT:
+    - '[^\]`\r\n]'
+    - \](?!\])
+
+  # lookaround: as SPAN_DOUBLE_PAREN_TEXT (AudioCommand ends at the first `))`),
+  # with the text stopping before the literal's backtick.
+  STORY_TEXT_DOUBLE_PAREN_TEXT:
+    - '[^)`\r\n]'
+    - '[)](?![)])'
+
+  # lookaround: as SCAN_NOT_A_COMMAND, in a story-text literal.
+  STORY_TEXT_SCAN_NOT_A_COMMAND:
+    - '[<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}})'
+    - \[(?!\[{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])
+    - '[(](?![(]{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)])'
+
+  # lookaround: as SPAN_SCAN_PIECE, in a story-text literal, which reads
+  # no comment, so a block comment's marks are text its spans read unit by unit.
+  STORY_TEXT_SCAN_PIECE:
+    - '{{SCAN_WORD}}'
+    - '{{WS}}+'
+    - '[\\][^\s]'
+    - '{{SCAN_INTERPOLATION}}'
+    - '{{STORY_TEXT_SCAN_TEXT_COMMAND}}'
+    - '{{STORY_TEXT_SCAN_IMAGE_COMMAND}}'
+    - '{{STORY_TEXT_SCAN_AUDIO_COMMAND}}'
+    - '{{STORY_TEXT_SCAN_NOT_A_COMMAND}}'
+
+  # lookaround: StoryTextUnclosedOpener reads a `[[` or `((` only where
+  # ImageCommand and AudioCommand find no closer before the literal's backtick.
+  STORY_TEXT_UNCLOSED_DIRECTIVE:
+    - \[\[(?!{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])
+    - '[(][(](?!{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)])'
+
+repository:
+  FlowStatements:
+    patterns: [DoneStatement, FinStatement, Divert, Thread, LabelAnchor]
+
+  Include:
+    tag: meta
+    name: meta.import.include.sd
+    begin: ^{{#OptionalWhitespace}}{{#IncludeKeyword}}(?<#RequiredWhitespace>{{EOK}})
+    patterns: [Annotation, IncludeContent]
+    stopBefore: $
+
+  IncludeKeyword:
+    tag: controlKeyword
+    name: keyword.control.definition.include.sd
+    match: include
+
+  IncludeContent:
+    tag: invalid
+    name: invalid.deprecated.include.sd
+    match: .+?(?={{EOL}})
+
+  Run:
+    tag: meta
+    name: meta.import.run.sd
+    begin: ^{{#OptionalWhitespace}}{{#RunKeyword}}(?<#RequiredWhitespace>{{EOK}})
+    patterns: [Annotation, RunContent]
+    stopBefore: $
+
+  RunKeyword:
+    tag: controlKeyword
+    name: keyword.control.definition.run.sd
+    match: run
+
+  RunContent:
+    tag: string
+    name: string.run.luau.sd
+    # lookaround: Annotation owns the EOL tail. Reordering cannot stop a
+    # path already being matched; splitting quoted/unquoted paths still
+    # needs that boundary, and Run's end must leave annotations in its body.
+    match:
+      - (?<#RunQuotedPath>{{RUN_QUOTED_PATH}}){{#ExtraWhitespace}}?(?={{EOL}})
+      - (?<#RunUnquotedPath>.+?)(?={{EOL}})
+
+  RunQuotedPath:
+    tag: string
+    name: string.quoted.run.luau.sd
+    match:
+      - '".*"'
+      - '''.*'''
+
+  RunUnquotedPath:
+    tag: string
+    name: string.unquoted.run.luau.sd
+    match: .+
+
+  LabelAnchor:
+    match: ^{{#OptionalWhitespace}}{{#LuauLabelKeyword}}{{#OptionalWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?
+
+  Label:
+    match: '{{#LabelBeginMark}}{{#ExtraWhitespace}}?{{#LabelDeclarationName}}{{#ExtraWhitespace}}?{{#LabelEndMark}}{{#OptionalWhitespace}}'
+
+  LabelBeginMark:
+    tag: keyword
+    name: keyword.flow.label.sd
+    match: '[(]'
+
+  LabelEndMark:
+    tag: keyword
+    name: keyword.flow.label.sd
+    match: '[)]'
+
+  LabelDeclarationName:
+    tag: definition(heading)
+    name: keyword.control.section.sd
+    match: '{{IDENTIFIER}}'
+
+  # lookaround: `Scene` reads the header, whose parameter list can take
+  # several lines, so the block opens before it and takes nothing. The
+  # `scene` that ends the block opens the next one. `\G` holds only where the
+  # block opened, at its own header.
+  SceneBlock:
+    begin: (?={{SCENE_HEADER}})
+    patterns: [Scene, $self]
+    end: '{{#LuauEndKeyword}}'
+    stopBefore: (?!\G){{SCENE_HEADER}}
+
+  Scene:
+    begin: ^{{#OptionalWhitespace}}{{#SceneKeyword}}(?<#RequiredWhitespace>{{EOK}})
+    patterns: [
+      SceneWithParametersDeclaration, SceneWithoutParametersDeclaration, SparkdownLineComment, Annotation,
+      LuauLineComment, Unknown
+    ]
+    stopBefore: $
+
+  # lookaround: the lookbehind keeps the name to the word right after the
+  # line's own `scene` keyword, from the line's start, so a word later on
+  # the header line is `Unknown`'s rather than a second name, even after a
+  # name that is itself `scene` (`scene scene oops`); the begin's `(` lookahead and the end's leave the parameter
+  # list to `LuauFunctionParameters` and the rest of the line to `Unknown`
+  # or `LuauLineComment`.
+  SceneWithParametersDeclaration:
+    begin: (?<=^{{WS}}*scene{{WS}}+){{#SceneDeclarationName}}{{#ExtraWhitespace}}?(?=[(])
+    patterns: [LuauFunctionParameters]
+    stopBefore:
+      - $
+      - '{{COMMENT_START}}'
+      - '{{WS}}*(?![(])'
+
+  # lookaround: as `SceneWithParametersDeclaration`'s, so a word after the
+  # name is `Unknown`'s rather than a second name.
+  SceneWithoutParametersDeclaration:
+    match: (?<=^{{WS}}*scene{{WS}}+){{#SceneDeclarationName}}{{#ExtraWhitespace}}?
+
+  SceneKeyword:
+    tag: controlKeyword
+    name: keyword.control.scene.sd
+    match: scene
+
+  SceneDeclarationName:
+    tag: definition(heading)
+    name: keyword.control.section.sd
+    match: '{{IDENTIFIER}}'
+
+  # lookaround: as `SceneBlock`'s, with `Branch` for the header; the `scene`
+  # or `branch` that ends the block opens the next one.
+  BranchBlock:
+    begin: (?={{BRANCH_HEADER}})
+    patterns: [Branch, $self]
+    end: '{{#LuauEndKeyword}}'
+    stopBefore: (?!\G){{BRANCH_END_HEADER}}
+
+  Branch:
+    begin: ^{{#OptionalWhitespace}}{{#BranchKeyword}}(?<#RequiredWhitespace>{{EOK}})
+    patterns: [
+      SparkdownLineComment, Annotation, BranchWithParametersDeclaration, BranchWithoutParametersDeclaration,
+      LuauLineComment, Unknown
+    ]
+    stopBefore: $
+
+  # lookaround: as `SceneWithParametersDeclaration`'s, after `branch`, so a
+  # word later on the line is `Unknown`'s; `LuauFunctionParameters` reads the
+  # list the `(` lookahead leaves it.
+  BranchWithParametersDeclaration:
+    begin: (?<=^{{WS}}*branch{{WS}}+){{#BranchDeclarationName}}{{#ExtraWhitespace}}?(?=[(])
+    patterns: [LuauFunctionParameters]
+    stopBefore:
+      - $
+      - '{{COMMENT_START}}'
+      - '{{WS}}*(?![(])'
+
+  # lookaround: as `SceneWithParametersDeclaration`'s, after `branch`, so a
+  # word after the name is `Unknown`'s rather than a second name.
+  BranchWithoutParametersDeclaration:
+    match: (?<=^{{WS}}*branch{{WS}}+){{#BranchDeclarationName}}{{#ExtraWhitespace}}?
+
+  BranchKeyword:
+    tag: controlKeyword
+    name: keyword.control.branch.sd
+    match: branch
+
+  BranchDeclarationName:
+    tag: definition(heading)
+    name: keyword.control.section.sd
+    match: '{{IDENTIFIER}}'
+
+  Divert:
+    begin: '{{#OptionalWhitespace}}(?<#TunnelMark|#DivertMark>{{DIVERT_OPEN_MARK}})'
+    patterns: [
+      Annotation, DivertLoad, Tunnel, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauLineComment,
+      DivertBracketEnd, DivertStrayTextSpace, ExtraWhitespace, DivertUnknown
+    ]
+    stopBefore: $
+
+  DivertUnknown:
+    tag: invalid
+    name: invalid.illegal.unknown-statement.sd
+    match: '{{DIVERT_STRAY_CHARACTER}}+'
+
+  DivertBracketEnd:
+    match: '{{#DivertBracketClose}}{{#Whitespace}}?{{#DivertUnknown}}?'
+
+  DivertBracketClose:
+    tag: invalid
+    name: invalid.illegal.unknown-statement.sd
+    match: \]
+
+  # lookaround: ExtraWhitespace reads whitespace that ends the line, and this
+  # rule the whitespace before stray text. Both begin at the same character, so
+  # only what follows the whitespace tells them apart.
+  DivertStrayTextSpace:
+    match: '{{#Whitespace}}(?=\S)'
+
+  # lookaround: DivertTarget reads a scene or branch named `load` (`-> load`),
+  # so `load` is the keyword only before a target of its own, which DivertTarget
+  # reads next. Either rule could take the word, so order cannot tell them apart.
+  DivertLoad:
+    match: '{{#OptionalWhitespace}}{{#DivertLoadKeyword}}{{#RequiredWhitespace}}(?={{DIVERT_PATH_START}})'
+
+  DivertLoadKeyword:
+    tag: controlKeyword
+    name: keyword.control.divert.load.sd
+    match: '{{LOAD_CONTROL_KEYWORDS}}'
+
+  Tunnel:
+    begin: '{{#OptionalWhitespace}}{{#DivertMark}}'
+    patterns: [
+      Annotation, Tunnel, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauLineComment,
+      DivertBracketEnd, ExtraWhitespace, DivertUnknown
+    ]
+    stopBefore: $
+
+  Thread:
+    begin: ^{{#OptionalWhitespace}}{{#ThreadMark}}
+    patterns: [
+      Annotation, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauLineComment,
+      DivertBracketEnd, ExtraWhitespace, DivertUnknown
+    ]
+    stopBefore: $
+
+  DivertMark:
+    tag: controlKeyword
+    name: keyword.control.divert.mark.sd
+    match: '[-][>]'
+
+  TunnelMark:
+    tag: controlKeyword
+    name: keyword.control.divert.mark.sd
+    match: '[-][>][-][>]'
+
+  ThreadMark:
+    tag: controlKeyword
+    name: keyword.control.thread.mark.sd
+    match: '[<][-]'
+
+  DoneStatement:
+    match: ^{{#OptionalWhitespace}}{{#DoneKeyword}}(?<#OptionalWhitespace>{{EOK}})
+
+  FinStatement:
+    match: ^{{#OptionalWhitespace}}{{#FinKeyword}}(?<#OptionalWhitespace>{{EOK}})
+
+  DoneKeyword:
+    tag: controlKeyword
+    name: keyword.control.divert.done.sd
+    match: done
+
+  FinKeyword:
+    tag: controlKeyword
+    name: keyword.control.divert.fin.sd
+    match: fin
+
+  # lookaround: LuauFunctionCall and DivertPath read the target from its first
+  # character, so the begin takes only the whitespace before it, and the end
+  # stops where no part of a path follows, before what Divert's other rules read.
+  # `applyEndPatternLast` lets DivertArguments open first at a `(`.
+  DivertTarget:
+    tag: heading
+    name: keyword.control.divert.path.sd
+    begin: '{{#OptionalWhitespace}}(?={{DIVERT_PATH_START}})'
+    patterns: [LuauFunctionCall, DivertPath, DivertArguments]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - (?!{{DIVERT_PATH_START}})
+
+  DivertArguments:
+    tag: meta
+    name: meta.parameter.luau
+    brackets: true
+    begin: '{{#ExtraWhitespace}}?{{#PunctuationParenOpen}}'
+    patterns: [
+      LuauLineContinuation, LuauIndexerLineContinuation, LuauComment, LuauExpression, LuauCommaSeparator,
+      ExtraWhitespace, Newline, DivertArgumentsUnknown
+    ]
+    end: '{{#PunctuationParenClose}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{WS}}*{{LUAU_CLOSER}}'
+
+  DivertArgumentsUnknown:
+    tag: invalid
+    name: invalid.illegal.unknown-statement.sd
+    match: '[^\s\w)]'
+
+  # lookaround: DivertPart reads the path from its first character, so the begin
+  # takes none, and the end stops where no part of a path follows, before what
+  # DivertArguments and Divert's other rules read.
+  DivertPath:
+    tag: heading
+    name: keyword.control.divert.path.sd
+    begin: (?={{DIVERT_PATH_START}})
+    patterns: [Annotation, DivertPart]
+    stopBefore:
+      - $
+      - (?!{{DIVERT_PATH_START}})
+
+  DivertPart:
+    emit: true
+    patterns: [PunctuationAccessor, DivertPartNumber, DivertPartOperator, DivertPartName]
+
+  DivertPartNumber:
+    tag: heading
+    name: keyword.control.divert.path.sd
+    match: '[0-9]+'
+
+  DivertPartOperator:
+    tag: heading
+    name: keyword.control.divert.path.sd
+    match: '[.^]'
+
+  DivertPartName:
+    tag: heading
+    name: keyword.control.divert.path.sd
+    match: '{{IDENTIFIER}}'
+
+  FrontMatter:
+    tag: meta
+    name: meta.front-matter.sd
+    begin: ^{{#FrontMatterOpen}}{{#ExtraWhitespace}}?$
+    patterns: [LuauComment, FrontMatterField, Newline, Unknown]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: ^{{#FrontMatterClose}}(?<#ExtraWhitespace>{{WS}}*$)?
+
+  FrontMatterOpen:
+    tag: keyword
+    name: keyword.other.front-matter.dashes.start.sd
+    match: '[-]{3,}'
+
+  FrontMatterClose:
+    tag: keyword
+    name: keyword.other.front-matter.dashes.end.sd
+    match: '[-]{3,}'
+
+  FrontMatterField:
+    tag: meta
+    name: meta.front-matter.field.sd
+    begin: '{{FRONT_MATTER_KEY_AT_LINE_START}}{{#FrontMatterFieldKeyword}}{{#ExtraWhitespace}}?(?<#ColonOperator>{{FRONT_MATTER_KEY_END}})(?<#FrontMatterStringInline>{{FRONT_MATTER_LINE_REST}})'
+    patterns: [LuauComment, FrontMatterStringBlock, Newline, Unknown]
+    stopBefore:
+      - '{{FRONT_MATTER_KEY_AT_LINE_START}}{{FRONT_MATTER_KEY}}{{WS}}*{{FRONT_MATTER_KEY_END}}'
+      - '[-]{3,}'
+
+  FrontMatterFieldKeyword:
+    tag: keyword
+    name: keyword.other.front-matter.field.sd
+    match: '{{FRONT_MATTER_KEY}}'
+
+  FrontMatterStringInline:
+    match: '{{#RequiredWhitespace}}?(?<#FrontMatterString>{{FRONT_MATTER_TEXT}})'
+
+  FrontMatterStringBlock:
+    match: ^(?<#OptionalWhitespace>{{WS}}+)(?<#FrontMatterString>.*${{NL}}?)
+
+  # lookaround: LuauComment and InlineText read the text from its first
+  # character, so the begin takes none. It holds at every position, as the text
+  # is all this rule is given to read.
+  FrontMatterString:
+    tag: string
+    name: string.front-matter.string.sd
+    begin: (?=.*$)
+    patterns: [LuauComment, InlineText]
+    end: (?<#Newline>${{NL}}?)
+
+  # lookaround: TextCommand, ImageCommand and AudioCommand open where their
+  # closer follows on the line, so in a story-text literal one whose closer
+  # comes only after the literal's closing backtick would read that backtick
+  # and the code after it. This rule comes before them in StoryText and
+  # StoryTextSpanContent and takes such an opener as text: a `<` as Punctuation
+  # does one with no closer, a `[[` or `((` as LiteralDirectiveOpener does on a
+  # story line, which warns that it opens no directive. A copy of each command
+  # (`variants:`) whose begin stops at a backtick would keep its node names, but
+  # an unclosed opener would still need this rule, so the copies would add three
+  # rules and remove none.
+  StoryTextUnclosedOpener:
+    match:
+      - (?<#Punctuation>[<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}}))
+      - (?<#LiteralDirectiveOpener>{{STORY_TEXT_UNCLOSED_DIRECTIVE}})
+
+  StoryText:
+    patterns: [
+      Escape, StoryTextUnclosedOpener, ImageCommand, AudioCommand, LuauStoryTextInterpolation, TextCommand,
+      StoryTextMarks, PlainText
+    ]
+
+  StoryTextSpanContent:
+    patterns: [Escape, StoryTextUnclosedOpener, ImageCommand, AudioCommand, LuauStoryTextInterpolation, TextCommand]
+
+variants:
+  StoryText:
+    of: [...Marks, Nested*]
+    with:
+      SPAN_END: '{{STORY_TEXT_SPAN_END}}'
+      SPAN_SCAN_PIECE: '{{STORY_TEXT_SCAN_PIECE}}'
+    replace:
+      SpanContent: StoryTextSpanContent
+      Raw: ~
