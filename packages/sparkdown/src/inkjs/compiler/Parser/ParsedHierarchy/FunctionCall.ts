@@ -478,17 +478,12 @@ export class FunctionCall extends Expression {
     const path = this.libraryPath ?? [this.name];
     const counts = this.isTurnsSince || this.isReadCount;
     if (this.isColonCall) {
-      if (this.mayReadLocal) {
-        this.emitArguments(emitter);
-      }
       const { library, value } = this.keepScriptValue(
         emitter,
         path.slice(0, -1),
         counts ? null : this.name,
       );
-      if (!this.mayReadLocal) {
-        this.emitArguments(emitter);
-      }
+      this.emitArguments(emitter);
       emitUnlessReplaced(
         emitter,
         library,

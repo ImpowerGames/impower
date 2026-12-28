@@ -258,6 +258,23 @@ describe("a colon call through a library's name whose argument replaces the libr
       [],
       ["Got 1."],
     ],
+    ...[
+      ["when another choice than the one that declares a local of the name is picked", 1, ["B.", "Got 1 new."]],
+      ["unless the picked choice declares a local of the name", 0, ["Got local local."]],
+    ].map(
+      ([name, pick, shown]): Row => [
+        `calls the library's function ${name}`,
+        [
+          "function swap()",
+          '  math = { floor = function() return "new" end }',
+          "  return 1.5",
+          "end",
+          ...sceneChoosing('& local math = { floor = function() return "local" end }', "B.", ["Got {math:floor(swap())} {math:floor(1.5)}."]),
+        ],
+        [pick as number],
+        shown as string[],
+      ],
+    ),
     [
       "counts with the library's function",
       [
