@@ -41,8 +41,8 @@ function collectPatterns(): { where: string; source: string }[] {
 
 describe("grammar regex safety (#280)", () => {
   test("no pattern quantifies a group containing a nullable whitespace-star alternative", () => {
-    const bombArm = String.raw`|(?:[^\S\n\r])*)`;
-    const bombArmFirst = String.raw`((?:[^\S\n\r])*|`;
+    const bombArm = String.raw`|[^\S\n\r]*)`;
+    const bombArmFirst = String.raw`([^\S\n\r]*|`;
     const offenders = collectPatterns().filter(
       ({ source }) =>
         source.includes(bombArm + "*") ||
