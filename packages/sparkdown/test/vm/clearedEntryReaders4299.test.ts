@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { METHOD_DISPATCH } from "../../src/ts-vm/MethodDispatch";
 import { STDLIB } from "../../src/ts-vm/StdLib";
 import { continueBeats, makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { script, vmOf } from "./storyVmHarness";
 
 const NO_TABLE_GROUPS = ["bit32", "buffer", "coroutine", "count", "debug", "math", "os", "plural", "string", "task", "utf8", "vector"];
 const NO_TABLE = new Set("assert collectgarbage copyOf display error gcinfo getfenv getmetatable loadstring newproxy pcall print read require setfenv tonumber tostring type typeof warn xpcall".split(" "));
@@ -77,6 +78,14 @@ describe("a name that `nil` cleared is absent for every function of the library 
     const operators = ["#t", "rawget(t, 1) == nil", "rawget(t, 3) == nil"];
     const answers = answersOf([...operators, ...functions, ...methods], cleared, never);
     expect(answers.filter(([, held, plain]) => held !== plain)).toEqual([]);
+  });
+
+  test("and for a host that lists the entries of the table", () => {
+    const { vm } = vmOf(script(`${DEFINITIONS}define bag.b { item = weapon.axe }`, "override bag.b { item { power = nil, weight = 6 } }", "function held()", "  return bag.b.item", "end", "scene start", "  One.", "end"));
+    const called = vm.callTracked("held", []);
+    const value = called.ok ? called.values[0] : null;
+    if (value?.kind !== "table") throw new Error("no table");
+    expect(vm.entries(value.table)).toEqual([{ key: "weight", value: { kind: "value", value: 6 } }]);
   });
 
   test("while `props` shows what the definition has, without the cleared name", () => {
