@@ -1,10 +1,12 @@
-//! The reasons a packed program or an update is refused.
+//! The rules of the format that a packed program or an update can break.
 //!
-//! Each variant of [`ProgramError`] is one rule of the format, with what the bytes held where they broke it, and its `Display` text is the sentence a caller is shown. A reader returns the first rule the bytes break, among the rules it checks, and builds nothing from bytes it refused.
+//! Each variant of [`ProgramError`] is one rule of the format, with what the bytes held where they broke it, and its `Display` text is the sentence a caller is shown. A reader returns the first rule the bytes break, and builds nothing from bytes it refused.
 
 use core::fmt;
 
 use crate::address::ChunkId;
+use crate::sequence::SequenceId;
+use crate::symbol::SymbolId;
 
 /// A part of a packed program's bytes, which an error names to say where the bytes were refused: the header, or one of the seventeen sections.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,7 +97,7 @@ impl fmt::Display for Part {
     }
 }
 
-/// Why [`Program::from_bytes`](crate::Program::from_bytes) refuses bytes.
+/// Why [`Program::from_bytes`](crate::Program::from_bytes) refuses bytes, or [`Program::with_update`](crate::Program::with_update) refuses an update of the right program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProgramError {
     /// The bytes do not begin with the packed program's signature.
@@ -136,6 +138,13 @@ pub enum ProgramError {
     MissingSection {
         /// The section the file leaves out.
         part: Part,
+    },
+    /// An update leaves out a section and still places it.
+    AbsentPlaced {
+        /// The section.
+        part: Part,
+        /// The byte at which the directory places it.
+        offset: usize,
     },
     /// A section starts anywhere but at the first multiple of 8 bytes at or after the end of what precedes it.
     Misplaced {
@@ -190,26 +199,49 @@ pub enum ProgramError {
         /// The byte of the file at which the string's length is written.
         at: usize,
     },
-    /// A list holds an entry twice, and a table holds an entry once.
+    /// A NaN is written in another form than the quiet NaN.
+    Nan {
+        /// The part that holds the NaN.
+        part: Part,
+        /// The byte of the file at which it is written.
+        at: usize,
+    },
+    /// A tag or a directive is not the JSON text the compiler writes for one.
+    NotCanonical {
+        /// The section that holds it.
+        part: Part,
+        /// The place of its entry, counted from 0.
+        entry: usize,
+    },
+    /// A table holds an entry twice, and it holds an entry once.
     EntryTwice {
-        /// The section that is the list.
+        /// The section that is the table.
         part: Part,
         /// The place of the later of the two entries, counted from 0.
         entry: usize,
     },
-    /// A list starts at another entry than its first, as only a list of an update does.
+    /// A list starts at another entry than the one after those its table holds, which are none in a program.
     ListBase {
         /// The section that is the list.
         part: Part,
         /// The entry the list says it starts at.
         base: u32,
+        /// How many entries the table holds.
+        held: usize,
     },
-    /// A section removes keys, as only a section of an update does.
-    Removed {
+    /// A section removes a key that has no record, as no key has in a program.
+    RemovedUnknown {
         /// The section.
         part: Part,
-        /// How many keys it removes.
-        count: usize,
+        /// The key.
+        key: u32,
+    },
+    /// A section removes a key and gives a record of it.
+    RemovedAndGiven {
+        /// The section.
+        part: Part,
+        /// The key.
+        key: u32,
     },
     /// A section lists a key at or below the key before it, and its keys ascend.
     KeysOutOfOrder {
@@ -232,7 +264,7 @@ pub enum ProgramError {
         /// How many words of code it holds.
         words: u32,
     },
-    /// A chunk holds an instruction, or a form of one, that this reader does not know yet.
+    /// A chunk holds an instruction, or flags on one, that the format does not define.
     UnknownInstruction {
         /// The chunk that holds the instruction.
         chunk: ChunkId,
@@ -243,12 +275,53 @@ pub enum ProgramError {
         /// The instruction's flags.
         flags: u8,
     },
-    /// An instruction's operand names nothing the program holds, or is no count.
+    /// An instruction's operand names nothing the program holds, jumps outside its chunk's code or into the middle of an instruction, is no count, or stands where the instruction takes none.
     Operand {
         /// The chunk that holds the instruction.
         chunk: ChunkId,
         /// The offset of the instruction in the chunk's code, in words.
         offset: u32,
+    },
+    /// A chunk's table gives an offset into the code at which no instruction starts and the code does not end.
+    Boundary {
+        /// The chunk.
+        chunk: ChunkId,
+        /// The offset, in words.
+        offset: i32,
+    },
+    /// A chunk's line rows are not in the order of their offsets.
+    LineRowOrder {
+        /// The chunk.
+        chunk: ChunkId,
+        /// The offset of the row that is out of order, in words.
+        offset: u32,
+        /// The offset of the row before it.
+        after: u32,
+    },
+    /// A section names a symbol past the program's last, or below -1.
+    UnknownSymbol {
+        /// The section that names the symbol.
+        part: Part,
+        /// The key of the record that names it.
+        key: u32,
+        /// The symbol, as it is written.
+        symbol: i32,
+    },
+    /// A section names a block that a chunk does not have, or none where a body is placed, or one where a sequence is no body.
+    UnknownBlock {
+        /// The section that names the block.
+        part: Part,
+        /// The key of the record that names it.
+        key: u32,
+        /// The block, as it is written.
+        block: i32,
+    },
+    /// A section names a sequence the program does not hold.
+    UnknownSequence {
+        /// The section that names the sequence.
+        part: Part,
+        /// The sequence, as it is written.
+        sequence: i32,
     },
     /// A section names a chunk the program does not hold.
     UnknownChunk {
@@ -256,6 +329,85 @@ pub enum ProgramError {
         part: Part,
         /// The chunk it names.
         chunk: ChunkId,
+    },
+    /// A section gives a kind that its place does not allow.
+    Kind {
+        /// The section.
+        part: Part,
+        /// The key of the record that gives it.
+        key: u32,
+        /// The kind, as it is written.
+        kind: i32,
+    },
+    /// The program holds another number of count ids than of symbols.
+    CountIds {
+        /// How many symbols it holds.
+        symbols: usize,
+        /// How many count ids it holds.
+        count_ids: usize,
+    },
+    /// A symbol's count id is not the next one.
+    CountId {
+        /// The symbol.
+        symbol: usize,
+        /// The count id, as it is written.
+        count_id: i32,
+        /// The next one.
+        next: u32,
+    },
+    /// The header counts another number of count ids than the symbols have.
+    Counted {
+        /// How many the header counts.
+        counted: u32,
+        /// How many the symbols have.
+        held: u32,
+    },
+    /// The program holds another number of symbol remaps than there are generations before its own.
+    Remaps {
+        /// The program's generation.
+        generation: u32,
+        /// How many remaps it holds.
+        remaps: usize,
+    },
+    /// A remap gives a symbol an id that the generation after it does not hold.
+    Remap {
+        /// The generation the remap is of.
+        generation: usize,
+        /// The id, as it is written.
+        symbol: i32,
+        /// How many symbols the generation after it holds.
+        held: usize,
+    },
+    /// A label is its symbol's name, and a label is written where it differs.
+    LabelIsName {
+        /// The symbol.
+        symbol: SymbolId,
+    },
+    /// A struct definition holds a value of a kind the format does not define.
+    ValueKind {
+        /// The byte of the file at which the kind is written.
+        at: usize,
+        /// The kind.
+        kind: u32,
+    },
+    /// A map names a key twice.
+    MapKeyTwice {
+        /// The section that holds the map.
+        part: Part,
+        /// The byte of the file at which the later key is written.
+        at: usize,
+    },
+    /// A map's whole-number keys do not come first, in ascending order.
+    MapKeyOrder {
+        /// The section that holds the map.
+        part: Part,
+        /// The byte of the file at which the key that is out of order is written.
+        at: usize,
+    },
+    /// The program holds constant names or struct definitions, and its header says it has no story tables.
+    NoStoryTables {
+        /// The section that holds them.
+        part: Part,
     },
     /// Two sequences list one chunk, or one sequence lists it twice.
     ChunkListedTwice {
@@ -267,10 +419,100 @@ pub enum ProgramError {
         /// The chunk.
         chunk: ChunkId,
     },
-    /// The program holds declarations, which this reader does not read yet.
-    Declarations {
-        /// How many declarations the program runs when a story is made of it.
-        count: usize,
+    /// The body of a block says which line it starts on, which its owner says.
+    BodyFirstLine {
+        /// The body.
+        sequence: SequenceId,
+        /// The line.
+        line: i32,
+    },
+    /// A block names as its body a sequence that is placed elsewhere.
+    BodyElsewhere {
+        /// The sequence.
+        sequence: SequenceId,
+        /// The chunk whose block names it.
+        chunk: ChunkId,
+        /// The block.
+        block: u32,
+    },
+    /// No block that a flow or a script's declarations reach names a body.
+    BodyUnreached {
+        /// The body.
+        sequence: SequenceId,
+    },
+    /// The order of the flows lists a sequence that is no flow's own.
+    NotAFlow {
+        /// The sequence.
+        sequence: SequenceId,
+    },
+    /// The order of the flows leaves out the sequence of a flow.
+    FlowUnlisted {
+        /// The sequence.
+        sequence: SequenceId,
+    },
+    /// Two sequences are one flow's own, or the order of the flows lists its sequence twice.
+    FlowTwice {
+        /// The flow.
+        symbol: SymbolId,
+    },
+    /// Two sequences are the declarations of one script.
+    DeclarationsTwice {
+        /// The later of them.
+        sequence: SequenceId,
+    },
+    /// The initialization runs a chunk that is no declaration.
+    NotADeclaration {
+        /// The chunk.
+        chunk: ChunkId,
+    },
+    /// The initialization runs a declaration twice.
+    InitializedTwice {
+        /// The declaration's chunk.
+        chunk: ChunkId,
+    },
+    /// The initialization leaves out a declaration.
+    NotInitialized {
+        /// The declaration's chunk.
+        chunk: ChunkId,
+    },
+    /// Two chunks export one symbol.
+    ExportedTwice {
+        /// The symbol.
+        symbol: SymbolId,
+        /// The later of the two chunks.
+        chunk: ChunkId,
+    },
+    /// The program gives a flow a kind beside the one its sequence gives it.
+    FlowGivenKind {
+        /// The flow.
+        symbol: SymbolId,
+    },
+    /// A chunk exports a symbol that is neither a function nor a label.
+    ExportKind {
+        /// The symbol.
+        symbol: SymbolId,
+        /// The chunk.
+        chunk: ChunkId,
+    },
+    /// No chunk exports a symbol that is a function or a label.
+    Unexported {
+        /// The symbol.
+        symbol: SymbolId,
+    },
+    /// The file changes the parts of a chunk and not the chunk.
+    PartsWithoutChunk {
+        /// The chunk.
+        chunk: ChunkId,
+    },
+    /// An update removes a chunk and leaves its parts.
+    PartsLeft {
+        /// The chunk.
+        chunk: ChunkId,
+    },
+    /// A record of a chunk's parts names none.
+    NoParts {
+        /// The chunk.
+        chunk: ChunkId,
     },
 }
 
@@ -287,7 +529,7 @@ impl fmt::Display for ProgramError {
             Self::UnknownVersion { found } => write!(
                 f,
                 "The packed program is written in version {found} of the format, and this reader reads version {}.",
-                crate::program::VERSION
+                crate::file::VERSION
             ),
             Self::Update => {
                 f.write_str("The bytes are a program update, and a program is read here.")
@@ -313,6 +555,10 @@ impl fmt::Display for ProgramError {
             Self::MissingSection { part } => write!(
                 f,
                 "The packed program holds no {part}, and a program holds every section."
+            ),
+            Self::AbsentPlaced { part, offset } => write!(
+                f,
+                "The program update holds no {part} and places it at byte {offset}, and an absent section is placed at byte 0."
             ),
             Self::Misplaced {
                 part,
@@ -346,17 +592,29 @@ impl fmt::Display for ProgramError {
                 f,
                 "The packed program's {part} holds a byte string at byte {at}, where a text is read."
             ),
+            Self::Nan { part, at } => write!(
+                f,
+                "The packed program's {part} holds, at byte {at}, a NaN in another form than the quiet NaN."
+            ),
+            Self::NotCanonical { part, entry } => write!(
+                f,
+                "The packed program's {part} holds at entry {entry} a text that is not the JSON the compiler writes."
+            ),
             Self::EntryTwice { part, entry } => write!(
                 f,
                 "The packed program's {part} holds at entry {entry} what an earlier entry holds, and a table holds an entry once."
             ),
-            Self::ListBase { part, base } => write!(
+            Self::ListBase { part, base, held } => write!(
                 f,
-                "The packed program's {part} starts at entry {base}, and a program's list starts at entry 0."
+                "The packed program's {part} starts at entry {base}, and its table holds {held} entries before it."
             ),
-            Self::Removed { part, count } => write!(
+            Self::RemovedUnknown { part, key } => write!(
                 f,
-                "The packed program's {part} counts {count} removed keys, and in a program no key is removed."
+                "The packed program's {part} removes the key {key}, which has no record."
+            ),
+            Self::RemovedAndGiven { part, key } => write!(
+                f,
+                "The packed program's {part} removes the key {key} and holds a record of it."
             ),
             Self::KeysOutOfOrder { part, key, after } => write!(
                 f,
@@ -378,31 +636,170 @@ impl fmt::Display for ProgramError {
                 flags,
             } => write!(
                 f,
-                "Chunk {chunk} holds, at offset {offset}, an instruction with the opcode {opcode} and the flags {flags}, which this reader does not know yet."
+                "Chunk {chunk} holds, at offset {offset}, an instruction with the opcode {opcode} and the flags {flags}, which the format does not define."
             ),
             Self::Operand { chunk, offset } => write!(
                 f,
-                "Chunk {chunk} holds, at offset {offset}, an instruction whose operand is no count, or names nothing the program holds."
+                "Chunk {chunk} holds, at offset {offset}, an instruction whose operand is out of range or is one it does not take."
+            ),
+            Self::Boundary { chunk, offset } => write!(
+                f,
+                "A table of chunk {chunk} gives the offset {offset} of its code, where no instruction starts."
+            ),
+            Self::LineRowOrder {
+                chunk,
+                offset,
+                after,
+            } => write!(
+                f,
+                "Chunk {chunk} holds a line row of offset {offset} after one of offset {after}, and its line rows ascend."
+            ),
+            Self::UnknownSymbol { part, key, symbol } => write!(
+                f,
+                "The record {key} of the packed program's {part} names symbol {symbol}, which the program does not hold."
+            ),
+            Self::UnknownBlock { part, key, block } => write!(
+                f,
+                "The record {key} of the packed program's {part} names block {block}, which its chunk does not have or a sequence placed there cannot."
+            ),
+            Self::UnknownSequence { part, sequence } => write!(
+                f,
+                "The packed program's {part} names sequence {sequence}, which the program does not hold."
             ),
             Self::UnknownChunk { part, chunk } => write!(
                 f,
                 "The packed program's {part} names chunk {chunk}, which the program does not hold."
             ),
-            Self::ChunkListedTwice { chunk } => {
-                write!(
-                    f,
-                    "Chunk {chunk} is listed twice, and one sequence holds a chunk once."
-                )
-            }
-            Self::ChunkUnlisted { chunk } => {
-                write!(
-                    f,
-                    "Chunk {chunk} is listed by no sequence, and a sequence holds every chunk."
-                )
-            }
-            Self::Declarations { count } => write!(
+            Self::Kind { part, key, kind } => write!(
                 f,
-                "The packed program's initialization section counts {count} declarations, and this reader does not read a declaration yet."
+                "The record {key} of the packed program's {part} gives the kind {kind}, which its place does not allow."
+            ),
+            Self::CountIds { symbols, count_ids } => write!(
+                f,
+                "The packed program holds {symbols} symbols and {count_ids} count ids, and each symbol has one."
+            ),
+            Self::CountId {
+                symbol,
+                count_id,
+                next,
+            } => write!(
+                f,
+                "The packed program gives symbol {symbol} the count id {count_id}, and the next one is {next}."
+            ),
+            Self::Counted { counted, held } => write!(
+                f,
+                "The packed program's header counts {counted} count ids, and its symbols have {held}."
+            ),
+            Self::Remaps { generation, remaps } => write!(
+                f,
+                "The packed program is of generation {generation} and holds {remaps} symbol remaps, and it holds one for each generation before its own."
+            ),
+            Self::Remap {
+                generation,
+                symbol,
+                held,
+            } => write!(
+                f,
+                "The packed program maps a symbol of generation {generation} to {symbol}, and the generation after it holds {held} symbols."
+            ),
+            Self::LabelIsName { symbol } => write!(
+                f,
+                "The packed program gives symbol {symbol} its own name as its label, and a label is written where it differs."
+            ),
+            Self::ValueKind { at, kind } => write!(
+                f,
+                "The packed program's structDefinitions section holds a value of kind {kind} at byte {at}, and the kinds are 0 to 6."
+            ),
+            Self::MapKeyTwice { part, at } => write!(
+                f,
+                "The packed program's {part} names at byte {at} a key that its map already names."
+            ),
+            Self::MapKeyOrder { part, at } => write!(
+                f,
+                "The packed program's {part} names at byte {at} a whole-number key out of order, and a map's whole-number keys come first, ascending."
+            ),
+            Self::NoStoryTables { part } => write!(
+                f,
+                "The packed program holds entries in its {part}, and its header says it has no story tables."
+            ),
+            Self::ChunkListedTwice { chunk } => write!(
+                f,
+                "Chunk {chunk} is listed twice, and one sequence holds a chunk once."
+            ),
+            Self::ChunkUnlisted { chunk } => write!(
+                f,
+                "Chunk {chunk} is listed by no sequence, and a sequence holds every chunk."
+            ),
+            Self::BodyFirstLine { sequence, line } => write!(
+                f,
+                "Sequence {sequence} is the body of a block and starts on line {line}, and its owner says where a body starts."
+            ),
+            Self::BodyElsewhere {
+                sequence,
+                chunk,
+                block,
+            } => write!(
+                f,
+                "Block {block} of chunk {chunk} names sequence {sequence} as its body, and that sequence is placed elsewhere."
+            ),
+            Self::BodyUnreached { sequence } => write!(
+                f,
+                "Sequence {sequence} is the body of a block, and no block that a flow or a script's declarations reach names it."
+            ),
+            Self::NotAFlow { sequence } => write!(
+                f,
+                "The packed program lists sequence {sequence} among its flows, and it is no flow's own sequence."
+            ),
+            Self::FlowUnlisted { sequence } => write!(
+                f,
+                "Sequence {sequence} is a flow's own, and the packed program does not list it among its flows."
+            ),
+            Self::FlowTwice { symbol } => write!(
+                f,
+                "The packed program holds two sequences of flow {symbol} or lists its sequence twice, and a flow has one."
+            ),
+            Self::DeclarationsTwice { sequence } => write!(
+                f,
+                "Sequence {sequence} holds the declarations of a script that another sequence holds, and a script has one."
+            ),
+            Self::NotADeclaration { chunk } => write!(
+                f,
+                "The packed program initializes with chunk {chunk}, which no script's declarations hold."
+            ),
+            Self::InitializedTwice { chunk } => write!(
+                f,
+                "The packed program initializes with chunk {chunk} twice."
+            ),
+            Self::NotInitialized { chunk } => write!(
+                f,
+                "Chunk {chunk} is a declaration, and the packed program does not initialize with it."
+            ),
+            Self::ExportedTwice { symbol, chunk } => write!(
+                f,
+                "Chunk {chunk} exports symbol {symbol}, which another chunk exports, and one chunk defines a symbol."
+            ),
+            Self::FlowGivenKind { symbol } => write!(
+                f,
+                "The packed program gives symbol {symbol} a kind, and it is a flow, whose sequence gives its kind."
+            ),
+            Self::ExportKind { symbol, chunk } => write!(
+                f,
+                "Chunk {chunk} exports symbol {symbol}, which is neither a function nor a label."
+            ),
+            Self::Unexported { symbol } => write!(
+                f,
+                "Symbol {symbol} is a function or a label, and no chunk exports it."
+            ),
+            Self::PartsWithoutChunk { chunk } => write!(
+                f,
+                "The file changes the parts of chunk {chunk} and does not hold the chunk, and a chunk's parts travel with it."
+            ),
+            Self::PartsLeft { chunk } => {
+                write!(f, "The update removes chunk {chunk} and leaves its parts.")
+            }
+            Self::NoParts { chunk } => write!(
+                f,
+                "The record of the parts of chunk {chunk} names none, and a chunk with no part has no record."
             ),
         }
     }

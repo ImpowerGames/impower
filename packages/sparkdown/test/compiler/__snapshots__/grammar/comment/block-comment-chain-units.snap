@@ -149,8 +149,10 @@ sparkdown [0..208]
  │   │   │   │   │   │       │   └─ SparkdownInlineComment [77..85]
  │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c1 [77..78]
  │   │   │   │   │   │       │       │   └─ OptionalWhitespace [77..78]: " "
- │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c2 [78..80]: "//"
- │   │   │   │   │   │       │       └─ SparkdownInlineComment_c3 [80..85]: " note"
+ │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c2 [78..80]
+ │   │   │   │   │   │       │       │   └─ LineCommentMark [78..80]: "//"
+ │   │   │   │   │   │       │       └─ SparkdownInlineComment_c3 [80..85]
+ │   │   │   │   │   │       │           └─ LineCommentText [80..85]: " note"
  │   │   │   │   │   │       ├─ ActionLineChainTail_c4 85
  │   │   │   │   │   │       └─ ActionLineChainTail_c5 [85..86]
  │   │   │   │   │   │           └─ Newline [85..86]: "\n"

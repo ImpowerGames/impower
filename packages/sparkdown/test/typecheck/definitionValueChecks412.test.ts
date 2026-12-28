@@ -298,11 +298,15 @@ describe("a table where the type takes none (I-412)", { timeout: LIMIT }, () => 
     expect(await hero('mood = "angry"')).toEqual([]);
   });
 
-  test("a type that may be a table, or names a kind, says nothing, and neither does a field left out", async () => {
+  test("a table for a type that may be one, or that names a kind, is no mismatch, and neither is a field left out", async () => {
     expect(await hero("either = { duration = 1 }")).toEqual([]);
     expect(await hero("either = { delay = 1 }")).toEqual([]);
     expect(await hero("either = {}")).toEqual([]);
-    expect(await reports(lines("define filteredimage.a {", "  image = { x = 1 }", "}") + SCENE)).toEqual([]);
+    const filtered = (value: string) => reports(lines("define filteredimage.a {", `  image = ${value}`, "}") + SCENE);
+    expect(await filtered('{ src = "a.png" }')).toEqual([]);
+    expect(await filtered("{ x = 1 }")).toEqual([
+      "x: Cannot add property `x` to image | layeredimage | filteredimage. To add it on purpose, write it in a block instead of a table: `image { declare x = … }`.",
+    ]);
   });
 
   test("a list of plain values takes no table of names", async () => {

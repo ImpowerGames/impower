@@ -34,7 +34,7 @@ const LITERALS = new Set([
   "LuauElementContentStringInterpolated",
   "LuauElementContentStringPlain",
   "LuauElementContentStringSingleQuoted",
-  "StringLiteral",
+  "LuauStructBlockKeyString",
   "LuauRegexLiteral",
   "RunQuotedPath",
   "RunUnquotedPath",

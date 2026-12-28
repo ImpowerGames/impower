@@ -12,6 +12,8 @@ const CODES = ["UnknownProperty", "CannotExtendTable"];
 
 export const lines = (...text: string[]) => text.join("\n") + "\n";
 
+const ASSET_TYPES: Readonly<Record<string, string>> = { mp3: "audio", mp4: "video", ttf: "font" };
+
 const asset = (uri: string, type: string) => ({
   uri,
   type,
@@ -28,15 +30,10 @@ export const compilerOf = (files: Readonly<Record<string, string>>): SparkdownCo
     useBuiltinsPrelude: true,
     definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS },
     files: [
-      ...Object.entries(files).map(([uri, text]) => ({
-        uri,
-        type: "script",
-        name: uri.replace(/^.*\/|\.\w+$/g, ""),
-        ext: "sd",
-        text,
-        version: 1,
-        languageId: "sparkdown",
-      })),
+      ...Object.entries(files).map(([uri, text]) => {
+        const type = ASSET_TYPES[uri.replace(/^.*\./, "")];
+        return type ? asset(uri, type) : { ...asset(uri, "script"), src: undefined, text, languageId: "sparkdown" };
+      }),
       asset("inmemory:///portrait.png", "image"),
     ],
   } as never);

@@ -107,6 +107,10 @@ export class CaseProgram implements CaseSource {
     return this._packed;
   }
 
+  get whole(): PackedProgram {
+    return packProgram(this._compiled);
+  }
+
   update(_step: number, edit: string): ProgramUpdate {
     const files = this._edits.get(edit);
     if (!files) {

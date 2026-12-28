@@ -6,7 +6,7 @@
   "nativeSha256": {
     "bridge.cpp": "cd94919037c898e359e9b7c64ff0794986d1006e2da8a5e5121ceddc0dea5b51",
     "completions.cpp": "79700cd5dcac495425062d09d5262a70e5694544ffa3eb282da4a10d1fd73315",
-    "definition-types.cpp": "7f26d87f9ccfbb8e45e29c1c5e7614ee48843b2a30055c082e0ef5a0f2fb8127",
+    "definition-types.cpp": "e5849c871dcf28e0351da958bfcf87f03013098954dfd4f81de0117c189cba02",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "453d2d3eaf5ea96163c47b37e90226bdf1a1bd1152a06f54c52428ce25b3f74b",
     "sparkdown-types.cpp": "400f9a60aa8217e968ff583ecc1bc6db430309ef4879dd40993ba8a6e5f2cc85",
@@ -29,6 +29,7 @@
     "patches/sparkdown-tested-any-call.patch": "6acda16d42a608e484a5cf6443dc37efb723062a2bdbc80d78bd04e495de195e",
     "patches/sparkdown-tested-missing-key.patch": "43e0c3ed08a55d4e39ab2c78bea5a0a032b897a5e3a4c594dd6cfe131473c8cd",
     "patches/sparkdown-tested-key-mark.patch": "f97d4ed47b10a6400b57e88d2566fbb9192670a3010b9b4a9db81f9bb4333216",
+    "patches/sparkdown-definition-of-kind.patch": "c764c99eeed928dd2c20d6d9cc7d023109b0fc941340cdf99f67c5d88f82466e",
     "patches/sparkdown-last-declaration.patch": "a6f0b35e81e61104013365afc7a0fc48030dedf012f177183272fafd08f0d1da"
   },
   "sourceManifestSha256": "25f18a413eb6ed1f618e5a7ad99e92548d3e40b41c97a2b0709effae9bc22514",
@@ -67,8 +68,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "2df486f5a1483e643de0b6d42283e588ce86170c0a119cd4cd30f726d625a1c5",
-      "bytes": 3588277
+      "sha256": "af7b4943e73a082a184877cdc0d0f5f80a2c7619d347a64d4f380a0d5af0179b",
+      "bytes": 3590930
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

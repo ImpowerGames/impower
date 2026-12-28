@@ -23,6 +23,7 @@ export function lintRules(
   const files = { ...GRAMMAR_SOURCES, topic: TOPIC };
   const file = as === undefined ? FILE : typeof as === "string" ? files[as] : as.file;
   const sources = as === "topic" ? { topics: dirname(TOPIC) } : GRAMMAR_SOURCES;
+  const recommended = (plugin.configs["recommended"] as { rules: Linter.RulesRecord }).rules;
   const linter = new Linter({
     configType: "flat",
     ...(as === undefined ? {} : { cwd: dirname(file) }),
@@ -35,6 +36,9 @@ export function lintRules(
         files: [basename(file)],
         plugins: { "sparkdown-grammar": plugin as never },
         settings: as === undefined ? {} : { [SETTINGS_KEY]: sources },
+        linterOptions: {
+          reportUnusedDisableDirectives: Object.keys(recommended).every((rule) => rule in rules),
+        },
         rules,
       },
     ],

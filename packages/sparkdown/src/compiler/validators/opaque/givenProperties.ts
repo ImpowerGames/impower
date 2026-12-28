@@ -3,7 +3,6 @@ import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { constantNumber } from "../../lower/define/configDefineEval";
-import { listedKeyframes } from "../../lower/define/definitionShape";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { innermostNodeAt } from "../../syntax/cstTraversal";
@@ -55,7 +54,8 @@ import { DiagnosticSeverity, LIST_GAP_CODE, OUT_OF_RANGE_CODE, type Range, type 
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import { closeMatchOf } from "../../diagnostics/messageFormatting";
 import { isLuauName } from "../../syntax/ruleNames";
-import { isNamedByType, isRecursiveType, ITEM, knownDefinitionProperties, knownProperty, takesNewKeys, writesProperty } from "../tables/definitionProperties";
+import { isRecursiveType, ITEM, knownDefinitionProperties, writesProperty } from "../tables/definitionProperties";
+import { isDescribed, type Level, levelsInside, listedIn, namesKey, ownLevel, takesAnyKey, undeclaredIn } from "../tables/heldDefinitions";
 import { literalType } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
@@ -403,7 +403,7 @@ class GivenToNew {
     const keys = new Map<ConfigField, Location>();
     const fields = this.fieldsOf(given, part, locations, keys);
     this.unnamed(target, given, part);
-    this.names(target, fields, [], (field) => rangeIn(part, keys.get(field)!));
+    this.names([ownLevel(this.definitions.view, target.type, target.name, true)], fields, (field) => rangeIn(part, keys.get(field)!));
     for (const found of numbersOutOfRange(fields, target, this.schemas)) {
       this.warn(rangeIn(part, locations.get(found.field.value.span)!), OUT_OF_RANGE_CODE, outOfRangeMessage(found));
     }
@@ -468,26 +468,26 @@ class GivenToNew {
     return type === undefined ? undefined : valueOfType(location, typeNamed(type));
   }
 
-  private names(target: DefinedTarget, fields: readonly ConfigField[], path: readonly string[], rangeOf: (field: ConfigField) => Range): void {
-    const { type, name } = target;
-    const known = knownDefinitionProperties(this.definitions.view, type, name, path, true);
-    if (!known.described && !known.written) return;
+  private names(levels: readonly Level[], fields: readonly ConfigField[], rangeOf: (field: ConfigField) => Range): void {
+    if (!levels.some(isDescribed)) return;
     for (const field of fields) {
       if (field.kind === "pending") continue;
-      const at = [...path, field.kind === "field" ? field.key : ITEM];
-      if (field.kind === "field" && !knownProperty(known, type, field.key) && !isNamedByType(known, field.key)) {
-        if (!takesNewKeys(known)) this.unknownName(target, path, field.key, rangeOf(field));
+      if (field.kind === "field" && !levels.some((level) => namesKey(level, field.key))) {
+        if (!levels.some(takesAnyKey)) this.unknownName(levels, field.key, rangeOf(field));
         continue;
       }
-      const value = listedKeyframes(type, at, field.value);
-      if (value.kind === "table") this.names(target, value.fields, at, rangeOf);
+      if (field.value.kind !== "table") continue;
+      const inner = levelsInside(this.definitions.view, levels, field.kind === "field" ? field.key : ITEM);
+      const value = listedIn(inner, field.value);
+      if (value.kind === "table") this.names(inner, value.fields, rangeOf);
     }
   }
 
-  private unknownName({ type, name }: DefinedTarget, path: readonly string[], key: string, range: Range): void {
+  private unknownName(levels: readonly Level[], key: string, range: Range): void {
     const { starts } = this.document.cache.lineIndex(this.document.text);
     const text = this.document.text.slice(starts[range.start.line]! + range.start.character, starts[range.end.line]! + range.end.character);
-    const told = undeclaredProperty(this.definitions, { type, path: [name, ...path], key }, UNKNOWN_NAME_CODE, text);
+    const found = undeclaredIn(levels, key).flatMap((undeclared) => undeclaredProperty(this.definitions, undeclared, UNKNOWN_NAME_CODE, text) ?? []);
+    const told = found.find(({ data }) => data) ?? found[0];
     if (!told) return;
     const match = closeMatchOf(told.data)?.match;
     const isKey = match !== undefined && (text !== key || isLuauName(match));
