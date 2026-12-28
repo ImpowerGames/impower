@@ -136,22 +136,21 @@ function lowerChooseChildStatement(
   }
 }
 
-function lineStartBefore(node: SyntaxNode, ctx: LowerContext): string {
+function indentOf(node: SyntaxNode, ctx: LowerContext): string | null {
   const text = ctx.read(node.from, node.to);
   const at = node.from + text.length - text.trimStart().length;
-  return ctx.read(at - ctx.characterNumber(at), at);
+  const before = ctx.read(at - ctx.characterNumber(at), at);
+  return before.trim() ? null : before;
 }
 
 function standsAtOptionLevel(
   label: SyntaxNode,
-  option: SyntaxNode,
+  levelIndent: string | null,
   ctx: LowerContext,
 ): boolean {
-  const indent = lineStartBefore(label, ctx);
-  // value-level: the isolated text before an option on its line, where an arm's `|` takes a column
-  const optionIndent = lineStartBefore(option, ctx).replace(/\S/g, " ");
-  // value-level: the label's isolated indent begins the option's; one that mixes tabs and spaces otherwise can't be compared and is let pass
-  return !indent.trim() && optionIndent.startsWith(indent);
+  const indent = indentOf(label, ctx);
+  // value-level: the label's isolated indent begins the options'; one that mixes tabs and spaces otherwise can't be compared and is let pass
+  return indent !== null && !!levelIndent?.startsWith(indent);
 }
 
 function reportLabelsBetweenOptions(
@@ -159,11 +158,12 @@ function reportLabelsBetweenOptions(
   ctx: LowerContext,
 ): InkDiagnostic[] {
   return options
-    .flatMap((option) =>
-      labelsBeforeNextBlockOption(option).filter((label) =>
-        standsAtOptionLevel(label, option, ctx),
-      ),
-    )
+    .flatMap((option) => {
+      const found = labelsBeforeNextBlockOption(option);
+      if (!found || found.labels.length === 0) return [];
+      const levelIndent = indentOf(option, ctx) ?? indentOf(found.next, ctx);
+      return found.labels.filter((label) => standsAtOptionLevel(label, levelIndent, ctx));
+    })
     .map((label) => {
       const name = getDescendent("LabelDeclarationName", label);
       return {

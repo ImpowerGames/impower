@@ -261,20 +261,23 @@ export const holdsOption = (
   return first !== undefined && first.to <= node.to;
 };
 
-export const labelsBeforeNextBlockOption = (option: SyntaxNode): SyntaxNode[] => {
+export const labelsBeforeNextBlockOption = (
+  option: SyntaxNode,
+): { labels: SyntaxNode[]; next: SyntaxNode } | null => {
   if (option.parent?.name === CHOOSE_CONTENT) {
-    return [];
+    return null;
   }
   const labels: SyntaxNode[] = [];
   for (let next = option.nextSibling; next; next = next.nextSibling) {
     if (endsOptionBody(next)) {
-      return next.name === CHOICE || holdsMenuOption(next) ? labels : [];
+      const offersOption = !BRANCHES.has(next.name) && (next.name === CHOICE || holdsMenuOption(next));
+      return offersOption ? { labels, next } : null;
     }
     if (next.name === LABEL) {
       labels.push(next);
     }
   }
-  return [];
+  return null;
 };
 
 export const optionBodyEnd = (choice: SyntaxNode): number => {

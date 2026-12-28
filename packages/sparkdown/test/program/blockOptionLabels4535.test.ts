@@ -199,6 +199,7 @@ describe("a `label` at the options' own level inside a block of a `choose`", () 
     ["before a block that holds the next option", ["if yes then", "  * Ask", "  label sore", "  if yes then", "    * Wait", "  end", "end"]],
     ["in an arm", ["cycle", "  |", "    * Ask", "    label sore", "    * Wait", "end"]],
     ["in an arm whose option follows its `|`", ["cycle", "  | * Ask", "    label sore", "    * Wait", "end"]],
+    ["in an arm whose option follows its key", ["match one", "  | 1 => * Ask", "      label sore", "      * Wait", "end"]],
     ["in a menu written before the options", ["choose", "  if yes then", "    * Ask", "    label sore", "    * Wait", "  end", "end"]],
   ];
 
@@ -211,6 +212,15 @@ describe("a `label` at the options' own level inside a block of a `choose`", () 
     expect(placedErrorsOf(program)).toEqual([
       [`${line}:${from}-${line}:${from + "label sore".length}`, labelBetweenOptionsMessage("sore")],
     ]);
+  });
+
+  it.each([
+    ["the last option of an `if`, before an `else` with options", ["if yes then", "  * Ask", "  label sore", "else", "  * Wait", "end"]],
+    ["the last option of an `if`, before an `elseif` with options", ["if yes then", "  * Ask", "  label sore", "elseif no then", "  * Wait", "end"]],
+    ["the last option of an arm, before an arm with options", ["cycle", "  | * Ask", "    label sore", "  | * Wait", "end"]],
+    ["an option that follows its arm's key, laid out by Format Document", ["match one", "  | 1 => * Ask", "        label sore", "      * Wait", "end"]],
+  ])("is no error under %s", (_, menu) => {
+    expect(messagesOf(script(menu))).toEqual([]);
   });
 
   it("is no error once the label is indented with tabs under its option", () => {
