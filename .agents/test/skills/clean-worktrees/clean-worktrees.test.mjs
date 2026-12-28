@@ -3926,6 +3926,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.ok(!fs.existsSync(gone) && !fs.existsSync(nested) && !fs.existsSync(closed), "a removable directory survived apply");
       assert.ok(fs.existsSync(present) && fs.existsSync(unowned) && fs.existsSync(busy) && fs.existsSync(unknown), "a kept directory was removed");
       assert.ok(recorded.some((r) => r.decision === "removing" && r.path === gone) && recorded.some((r) => r.decision === "removed" && r.path === gone));
+      fs.rmdirSync(path.dirname(nested));
       const late = artifact("", "writer-8-h", { issue: 6, worktree: mainRoot });
       let lists = 0;
       const adding = { ...deps, exec: (cmd, args, cwd, timeout) => {

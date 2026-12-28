@@ -2637,10 +2637,10 @@ export function unrecognisedDirs(scratch, deps, failed) {
   return found;
 }
 
-function unrecognisedReason(dir, scan, foreign, ctx, deps, fresh) {
+function unrecognisedReason(dir, scan, foreign, ctx, deps) {
   const reasons = ["not a folder this tool knows (writer-<N>-, launch-<N>- or resume-<N>-), so whose it is cannot be told; left for a person"];
   if (foreign) reasons.push(`its session also holds an owner.json naming ${foreign}, outside this checkout`);
-  const holding = holdingReason(dir, scan, ctx, deps, fresh);
+  const holding = holdingReason(dir, scan, ctx, deps, false);
   if (holding) reasons.push(holding);
   const using = commandLineReason(dir, deps, ctx);
   if (using) reasons.push(using);
@@ -2837,7 +2837,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
     for (const dir of item.others) {
       const scan = await deps.scan(dir).catch(() => null);
       const size = scan?.bytes ?? null;
-      const { decision, why } = await settle(dir, { remove: false, reason: unrecognisedReason(dir, scan, foreign, ctx, deps, apply) }, size, null);
+      const { decision, why } = await settle(dir, { remove: false, reason: unrecognisedReason(dir, scan, foreign, ctx, deps) }, size, null);
       rows.push({ path: dir, decision, why, size });
       log(`${decision.padEnd(DECISION_WIDTH)}  ${path.relative(item.root, dir)}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
     }
