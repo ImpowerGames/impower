@@ -117,6 +117,25 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     });
   });
 
+  test("a text keeps the byte order mark it begins with, and a NUL", () => {
+    const marked = "﻿Hi.\u0000";
+    const written = [7, 0, 0, 0, ...text(marked)];
+    const parts = [1, 0, 0, 0, 0, ...written];
+    const tags = [1, 0, 0, 0, ...written];
+    const display = [1, 0, 0, 0, 6, 1, 0, 0, 0, ...written, 4, ...written];
+    const rest = [...READY_BYTES, ...new Array<number>(24).fill(0)];
+
+    expect(text(marked)).toHaveLength(7);
+    expect(decodeRun(bytes(0, parts, tags, display, rest)).stop).toEqual({
+      kind: "beat",
+      beat: { parts: [{ kind: "text", text: marked }], tags: [marked], display: [{ [marked]: marked }] },
+    });
+    expect(decodeMade(bytes(0, 1, written, written))).toEqual({
+      ok: false,
+      failure: { kind: "unknownFunction", name: marked, message: marked },
+    });
+  });
+
   test("an answer with a kind this reader does not know, or with bytes left over, is refused by name", () => {
     expect(() => decodeStanding(bytes(7, READY_BYTES.slice(1)))).toThrow("a status of kind 7");
     expect(() => decodeRun(bytes(9))).toThrow("a stop of kind 9");

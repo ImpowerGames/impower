@@ -8,9 +8,9 @@
 //! | --- | --- |
 //! | The file begins with the signature, in the version this reader reads | [`ProgramError::NotAPackedProgram`], [`ProgramError::UnknownVersion`] |
 //! | The header's ids are in range, its base says the file is no update, and its flags are ones the version defines | [`ProgramError::IdOutOfRange`], [`ProgramError::Update`], [`ProgramError::UnknownFlags`] |
-//! | All seventeen sections are there, each at the first multiple of 8 bytes after what precedes it, past bytes that are zero, and inside the file, which ends with the last of them | [`ProgramError::MissingSection`], [`ProgramError::Misplaced`], [`ProgramError::Padding`], [`ProgramError::Truncated`], [`ProgramError::AfterLastSection`] |
+//! | All seventeen sections are there, each at the first multiple of 8 bytes at or after the end of what precedes it, past bytes that are zero, and inside the file, which ends with the last of them | [`ProgramError::MissingSection`], [`ProgramError::Misplaced`], [`ProgramError::Padding`], [`ProgramError::Truncated`], [`ProgramError::AfterLastSection`] |
 //! | A section, a record, a string and a count take exactly the bytes their sizes give them, and the padding after a string or a record is zero | [`ProgramError::Truncated`], [`ProgramError::TrailingBytes`], [`ProgramError::Padding`] |
-//! | A text is UTF-8, a byte string holds a byte above `7f`, and a table holds a string or a symbol's name once | [`ProgramError::Text`], [`ProgramError::ByteString`], [`ProgramError::EntryTwice`] |
+//! | A text is UTF-8, a byte string holds a byte above `7f`, a symbol's name and a script's uri are texts, and a table holds a string or a symbol's name once | [`ProgramError::Text`], [`ProgramError::ByteString`], [`ProgramError::ByteStringForText`], [`ProgramError::EntryTwice`] |
 //! | A list starts at its first entry, and a keyed section removes no key and lists its keys, each an id, in ascending order | [`ProgramError::ListBase`], [`ProgramError::Removed`], [`ProgramError::IdOutOfRange`], [`ProgramError::KeysOutOfOrder`] |
 //! | A chunk's words agree with its header, its code has an address for each word, and each instruction is one this reader knows, whose operand is a count or a string the program holds | [`ProgramError::ChunkHeader`], [`ProgramError::ChunkTooLong`], [`ProgramError::UnknownInstruction`], [`ProgramError::Operand`] |
 //! | Each chunk is listed once, by a sequence, and a sequence lists only chunks the program holds | [`ProgramError::ChunkListedTwice`], [`ProgramError::ChunkUnlisted`], [`ProgramError::UnknownChunk`] |
@@ -67,7 +67,7 @@ impl Program {
     ///
     /// # Errors
     ///
-    /// The first rule of the format that `bytes` break, as [`ProgramError`] lists them. An instruction this reader does not know yet is [`ProgramError::UnknownInstruction`], and a program that runs declarations is [`ProgramError::Declarations`].
+    /// The first of the rules this module's documentation lists that `bytes` break. An instruction this reader does not know yet is [`ProgramError::UnknownInstruction`], and a program that runs declarations is [`ProgramError::Declarations`].
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, ProgramError> {
         let header = Header::read(bytes)?;
         let strings = StringTable::read(header.section(bytes, Part::Strings)?)?;
@@ -236,7 +236,7 @@ fn places(bytes: &[u8], mut end: usize, directory: Vec<Place>) -> Result<Vec<Pla
             return Err(ProgramError::Misplaced {
                 part,
                 offset,
-                after: end,
+                place: start,
             });
         }
         let stop = start.checked_add(size).filter(|stop| *stop <= bytes.len());
@@ -256,6 +256,7 @@ fn places(bytes: &[u8], mut end: usize, directory: Vec<Place>) -> Result<Vec<Pla
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::ToString;
     use alloc::vec::Vec;
 
     use super::Program;
@@ -402,25 +403,48 @@ mod tests {
             Err(ProgramError::Misplaced {
                 part: Part::Numbers,
                 offset: numbers + 8,
-                after: numbers - 4
+                place: numbers
             })
+        );
+    }
+
+    #[test]
+    fn a_section_that_starts_off_a_multiple_of_8_is_told_where_it_belongs() {
+        let mut bytes = File::story().bytes();
+        let unaligned = u32::try_from(DIRECTORY + 17 * 8).unwrap();
+        bytes[DIRECTORY..DIRECTORY + 4].copy_from_slice(&unaligned.to_le_bytes());
+
+        let refused = Program::from_bytes(&bytes).unwrap_err();
+
+        assert_eq!(
+            refused,
+            ProgramError::Misplaced {
+                part: Part::Strings,
+                offset: 172,
+                place: 176
+            }
+        );
+        assert_eq!(
+            refused.to_string(),
+            "The packed program's strings section is placed at byte 172, and it belongs at byte 176, the first multiple of 8 at or after the end of what precedes it."
         );
     }
 
     #[test]
     fn a_section_that_lies_over_the_header_is_misplaced() {
         let mut bytes = File::story().bytes();
+        let initialization = File::offset_of(&bytes, 11);
         let entry = DIRECTORY + 11 * 8;
         bytes[entry..entry + 4].copy_from_slice(&12_u32.to_le_bytes());
 
-        assert!(matches!(
+        assert_eq!(
             Program::from_bytes(&bytes),
             Err(ProgramError::Misplaced {
                 part: Part::Initialization,
                 offset: 12,
-                ..
+                place: initialization
             })
-        ));
+        );
     }
 
     #[test]

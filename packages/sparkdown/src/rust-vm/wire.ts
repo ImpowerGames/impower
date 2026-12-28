@@ -40,7 +40,7 @@ export type RunFields = Pick<
 
 class WireReader {
   protected readonly _view: DataView;
-  protected readonly _decoder = new TextDecoder();
+  protected readonly _decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   protected _at = 0;
 
   constructor(protected readonly _bytes: Uint8Array) {

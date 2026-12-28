@@ -5,12 +5,17 @@ on:
     paths: &paths
       - crates/**
       - corpus/**
+      - packages/sparkdown/src/program/**
       - packages/sparkdown/src/rust-vm/**
       - packages/sparkdown/src/vm/**
       - packages/sparkdown/test/rust-vm/**
       - packages/sparkdown/test/corpus/**
+      - packages/sparkdown/test/vmUnderTest.ts
       - packages/sparkdown/scripts/packCorpus.mjs
       - packages/sparkdown/scripts/corpusBuild.ts
+      - packages/sparkdown/vitest.config.ts
+      - scripts/bench/benchLauncher.mjs
+      - .github/scripts/vitest-packages.sh
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml

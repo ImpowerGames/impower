@@ -117,8 +117,9 @@ int main(int argc, char **argv) {
   SparkVm *vm = NULL;
   SparkBytes declared = {NULL, 0};
   if (spark_vm_new(program, program_len, &host, &vm, &declared, &error) != SPARK_STATUS_OK) {
-    int shown = (int)(error.len < sizeof message ? error.len : sizeof message);
-    fprintf(stderr, "play_case: no VM was made of the program: %.*s\n", shown, (const char *)message);
+    fputs("play_case: no VM was made of the program: ", stderr);
+    write_bytes(message, error.len < sizeof message ? error.len : sizeof message, stderr);
+    fputc('\n', stderr);
     return 1;
   }
   free(program);

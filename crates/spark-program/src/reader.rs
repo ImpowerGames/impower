@@ -168,9 +168,16 @@ impl<'bytes> Reader<'bytes> {
     ///
     /// # Errors
     ///
-    /// [`ProgramError::Text`] when the bytes are no text, [`ProgramError::Padding`] when a byte of the padding is not zero, and [`ProgramError::Truncated`] when the part ends inside the text or its padding, as it does for a length whose top bit is set, which only a byte string has.
+    /// [`ProgramError::ByteStringForText`] when the length carries the mark of a byte string, [`ProgramError::Text`] when the bytes are no text, [`ProgramError::Padding`] when a byte of the padding is not zero, and [`ProgramError::Truncated`] when the part ends inside the text or its padding.
     pub(crate) fn text(&mut self) -> Result<&'bytes [u8], ProgramError> {
+        let at = self.at;
         let len = self.u32()?;
+        if len & BYTE_STRING != 0 {
+            return Err(ProgramError::ByteStringForText {
+                part: self.part,
+                at,
+            });
+        }
         self.text_of(len as usize)
     }
 
@@ -525,11 +532,9 @@ mod tests {
         );
         assert_eq!(
             Reader::new(&[1, 0, 0, 0x80, 0xff, 0, 0, 0], Part::Symbols).text(),
-            Err(ProgramError::Truncated {
+            Err(ProgramError::ByteStringForText {
                 part: Part::Symbols,
-                at: 4,
-                needed: 0x8000_0001,
-                left: 4
+                at: 0
             })
         );
     }

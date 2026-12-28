@@ -162,12 +162,12 @@ mod tests {
             })
         );
         let named_in_bytes = entries(&[byte_string(b"\xff")]);
-        assert!(matches!(
+        assert_eq!(
             symbol_named(Reader::new(&named_in_bytes, Part::Symbols), b"start"),
-            Err(ProgramError::Truncated {
+            Err(ProgramError::ByteStringForText {
                 part: Part::Symbols,
-                ..
+                at: 8
             })
-        ));
+        );
     }
 }

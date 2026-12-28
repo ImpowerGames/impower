@@ -137,14 +137,14 @@ pub enum ProgramError {
         /// The section the file leaves out.
         part: Part,
     },
-    /// A section starts anywhere but at the first multiple of 8 bytes after the end of what precedes it.
+    /// A section starts anywhere but at the first multiple of 8 bytes at or after the end of what precedes it.
     Misplaced {
         /// The section.
         part: Part,
         /// The byte at which the directory places it.
         offset: usize,
-        /// The byte at which what precedes it ends.
-        after: usize,
+        /// The byte at which it belongs.
+        place: usize,
     },
     /// A byte of padding is not zero: after a string or a record of a section, or before a section, which is then the part named.
     Padding {
@@ -181,6 +181,13 @@ pub enum ProgramError {
         /// The part that holds the byte string.
         part: Part,
         /// The byte of the file at which the string's bytes begin.
+        at: usize,
+    },
+    /// A string that is read as a text, as a symbol's name is, carries the mark of a byte string in its length.
+    ByteStringForText {
+        /// The part that holds the string.
+        part: Part,
+        /// The byte of the file at which the string's length is written.
         at: usize,
     },
     /// A list holds an entry twice, and a table holds an entry once.
@@ -310,14 +317,14 @@ impl fmt::Display for ProgramError {
             Self::Misplaced {
                 part,
                 offset,
-                after,
+                place,
             } => write!(
                 f,
-                "The packed program's {part} is placed at byte {offset}, and what precedes it ends at byte {after}."
+                "The packed program's {part} is placed at byte {offset}, and it belongs at byte {place}, the first multiple of 8 at or after the end of what precedes it."
             ),
             Self::Padding { part, at } => write!(
                 f,
-                "The packed program holds a byte that is not zero at byte {at}, in the padding of its {part}."
+                "The packed program holds a byte that is not zero at byte {at}, in the padding inside or before its {part}."
             ),
             Self::TrailingBytes { part, at, left } => write!(
                 f,
@@ -335,6 +342,10 @@ impl fmt::Display for ProgramError {
                 f,
                 "The packed program's {part} holds a byte string at byte {at} with no byte above 0x7F, and such a string is written as a text."
             ),
+            Self::ByteStringForText { part, at } => write!(
+                f,
+                "The packed program's {part} holds a byte string at byte {at}, where a text is read."
+            ),
             Self::EntryTwice { part, entry } => write!(
                 f,
                 "The packed program's {part} holds at entry {entry} what an earlier entry holds, and a table holds an entry once."
@@ -345,7 +356,7 @@ impl fmt::Display for ProgramError {
             ),
             Self::Removed { part, count } => write!(
                 f,
-                "The packed program's {part} removes {count} keys, and in a program no key is removed."
+                "The packed program's {part} counts {count} removed keys, and in a program no key is removed."
             ),
             Self::KeysOutOfOrder { part, key, after } => write!(
                 f,
@@ -391,7 +402,7 @@ impl fmt::Display for ProgramError {
             }
             Self::Declarations { count } => write!(
                 f,
-                "The packed program holds {count} declarations, which this reader does not read yet."
+                "The packed program's initialization section counts {count} declarations, and this reader does not read a declaration yet."
             ),
         }
     }
