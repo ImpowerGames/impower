@@ -10,6 +10,7 @@ import { ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
+import { lockApply, runningApply } from "./apply-lock.mjs";
 
 const norm = (p) => {
   const r = path.resolve(p);
@@ -281,6 +282,8 @@ export const liveDeps = {
       return seen.get(pid);
     };
   })(),
+  lockApply,
+  runningApply,
   driverHome: () => driverHome(),
   tmpdir: () => systemTemp(),
   readEntries: (p) => fs.readdirSync(p, { withFileTypes: true }),
@@ -1179,11 +1182,12 @@ function ownWorktreesOf(entries, log) {
   return [...paths.values()];
 }
 
-const unfinishedWhat = (r, object = " it") => `the --apply run at ${r.at} ${r.decision === "removing" ? `was removing${object} when that run stopped (${r.why})` : `failed to remove${object} (${r.why})`}`;
+const goingOn = (r, ctx) => Boolean(r.decision === "removing" && ctx?.running && r.at >= ctx.running.at);
+const unfinishedWhat = (r, ctx, object = " it") => goingOn(r, ctx) ? `the --apply run of pid ${ctx.running.pid} is removing${object} now (${r.why}); leave it to that run` : `the --apply run at ${r.at} ${r.decision === "removing" ? `was removing${object} when that run stopped (${r.why})` : `failed to remove${object} (${r.why})`}`;
 const unfinishedNote = (r, log, deps, ctx, object) => {
   const branch = r.branch ?? strandedBranches(log).find((s) => samePath(s.path, r.path))?.branch;
   const branchStays = branch && deps.exec("git", ["rev-parse", "--verify", "-q", `refs/heads/${branch}`], ctx.mainRoot).status === 0;
-  return `${unfinishedWhat(r, object)}${branchStays ? `; its branch ${branch} is still local` : ""}`;
+  return `${unfinishedWhat(r, ctx, object)}${branchStays && !goingOn(r, ctx) ? `; its branch ${branch} is still local` : ""}`;
 };
 
 export function strayReason(p, entries, log, deps, ctx) {
@@ -1264,11 +1268,31 @@ async function removeDirect(abs, deps) {
   return deps.exists(abs) ? bytesUnder(abs, deps) : null;
 }
 
+async function clearLeft(abs, deps, notes, afterHand) {
+  if (!deps.exists(abs)) return null;
+  let unlinked = 0;
+  let stopped = "";
+  try {
+    unlinked = deps.unlinkLinks(abs);
+    deps.removeDir(abs);
+  } catch (err) {
+    stopped = ` (${err.code ?? err.message})`;
+  }
+  if (!deps.exists(abs)) {
+    notes.push(`git worktree remove reported success but left the directory${unlinked ? ` with ${n(unlinked, "link")} in it; ${unlinked === 1 ? "it was" : "they were"} unlinked, targets untouched, and the directory` : ", which"} was removed directly`);
+    return null;
+  }
+  const scan = await deps.scan(abs);
+  const { bytes, links } = scan;
+  const linksLeft = links.length ? ` and ${n(links.length, "link")} (${listSome(links.map((l) => path.relative(abs, l.link)), 3)})` : "";
+  return { outcome: "failed", note: `git worktree remove reported success but left ${abs}, which is no longer a worktree, and removing the rest stopped${stopped}; ${formatBytes(bytes)}${linksLeft} remain there${scan.unreadable.length ? `, and ${unreadIn(scan, abs)}` : ""}; once nothing holds it, \`--apply --root <main> --remove <path>\` deletes it${afterHand}`, remaining: scan.unreadable.length ? null : bytes };
+}
+
 async function gitRemoveTree(abs, ctx, deps, notes, afterHand) {
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
   const rm = deps.exec("git", ["worktree", "remove", abs], ctx.mainRoot);
-  if (rm.status === 0) return null;
+  if (rm.status === 0) return clearLeft(abs, deps, notes, afterHand);
   const gitErr = rm.err || rm.out;
   if (!deps.exists(abs)) notes.push(`git worktree remove reported an error but the directory is gone (${gitErr})`);
   else {
@@ -1994,6 +2018,7 @@ function unlinkLinksIn(dir, guard = () => {}, removedLink = () => {}) {
   removeTreeEntries(dir, {
     ...jobRemovalRetry,
     linksOnly: true,
+    force: true,
     beforeUnlink: guard,
     onRemoved: () => {
       found++;
@@ -2755,8 +2780,8 @@ export async function main(argv, deps = liveDeps) {
   const cwd = deps.cwd();
   const top = deps.exec("git", ["rev-parse", "--show-toplevel"], cwd);
   if (top.status !== 0) die("not inside a git repository; run from the main checkout");
-  let entries = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd));
-  let mainEntry = entries[0];
+  const entries = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd));
+  const mainEntry = entries[0];
   if (!mainEntry) die("git worktree list printed nothing; run from the main checkout");
   if (mainEntry.bare) die("the first worktree is bare; run from the main checkout");
   if (!samePath(top.out, mainEntry.path)) die(`run from the main checkout, ${mainEntry.path}; this is the worktree ${top.out}`);
@@ -2773,6 +2798,24 @@ export async function main(argv, deps = liveDeps) {
   if (originHead.status === 0 && originHead.out.startsWith("refs/remotes/origin/")) ctx.defaultBranches.add(originHead.out.slice("refs/remotes/origin/".length));
   else if (apply) die(`origin/HEAD is not recorded in ${mainRoot}, so which branch is the default cannot be told beyond main; \`git remote set-head origin --auto\` records it; nothing was touched`);
   else log(`origin/HEAD is not recorded in ${mainRoot}, so main alone counts as the default branch; \`git remote set-head origin --auto\` records it`);
+  if (!apply) {
+    ctx.running = deps.runningApply(mainRoot);
+    if (ctx.running) log(`the --apply run of pid ${ctx.running.pid}, started ${ctx.running.at}, is removing things now, so rows may be out of date; run this again once it ends`);
+    return cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
+  }
+  const lock = await deps.lockApply(mainRoot, argv.join(" "), log);
+  if (lock.refused) die(lock.refused);
+  try {
+    return await cleanAll(argv, { apply, remove }, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
+  } finally {
+    lock.release();
+  }
+}
+
+async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
+  const log = deps.log;
+  const { mainRoot } = ctx;
+  let mainEntry = entries[0];
   const logPath = path.join(mainRoot, ".git", LOG_NAME);
   const record = (obj) => {
     if (!apply) return;
@@ -2834,7 +2877,7 @@ export async function main(argv, deps = liveDeps) {
     if (deps.exec("git", ["rev-parse", "--verify", "-q", `refs/heads/${r.branch}`], mainRoot).status !== 0) continue;
     const own = deps.exec("git", ["rev-list", "--count", `refs/heads/${r.branch}`, "^refs/remotes/origin/main"], mainRoot);
     const finish = own.status !== 0 ? `whether its commits are on origin/main could not be read (${own.err || own.out}); left for a person` : Number(own.out) > 0 ? `it holds ${n(Number(own.out), "commit")} not on origin/main; left for a person` : `every commit on it is on origin/main, so \`git branch -D ${r.branch}\` finishes that removal`;
-    rows.push({ entry: { path: r.path, branch: r.branch, detached: false }, verdict: { remove: false }, stray: true, stranded: true, sized: false, size: null, decision: "keep", why: `its branch ${r.branch} is still local and no worktree holds it: ${unfinishedWhat(r)}; ${finish}` });
+    rows.push({ entry: { path: r.path, branch: r.branch, detached: false }, verdict: { remove: false }, stray: true, stranded: true, sized: false, size: null, decision: "keep", why: `its branch ${r.branch} is still local and no worktree holds it: ${unfinishedWhat(r, ctx)}${goingOn(r, ctx) ? "" : `; ${finish}`}` });
   }
 
   const print = rowPrinter(rows, ctx, log);

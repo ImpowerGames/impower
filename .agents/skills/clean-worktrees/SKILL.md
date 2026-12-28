@@ -14,6 +14,8 @@ node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute
 
 The dry run fetches origin with prune and prints remove/keep reasons and sizes. Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`); there is no folder to configure. Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
 
+One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
+
 Routine resolve-issue preflight uses the dry run only. For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
 
 ## Dead records and one named directory
@@ -40,7 +42,7 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 
 ## Apply and verify
 
-Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
+Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers; a `removed` row is printed only once the directory is gone. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
 
 Resolve-issue preflight inspects candidates before creating its worktree. Cleanup is never an automatic post-resolution or archive step; unmerged work and other sessions remain protected.
 

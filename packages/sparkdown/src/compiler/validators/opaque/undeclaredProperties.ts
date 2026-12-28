@@ -12,6 +12,7 @@ import { finishedProgramView, type LiveInputs } from "../programView";
 import type { StoreValue } from "./definitionAnnotationTypes";
 import { oneOf, ownerText } from "../statement/definitionProperties";
 import { mayBeUnlisted } from "../statement/definitionValues";
+import { type HeldFields, NOTHING_HELD } from "./heldFields";
 import {
   definitionTypeShape,
   type ExpectedType,
@@ -37,6 +38,7 @@ export interface ProgramDefinitions extends DefinitionShapes {
   ownerOf(type: string, name: string, path: readonly string[]): NamedIn | undefined;
   assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
   storeValue(name: string): StoreValue | undefined;
+  held: HeldFields;
 }
 
 const WRITE = "CannotExtendTable";
@@ -47,9 +49,11 @@ export function programDefinitions(
   assignedGlobals: readonly string[],
   written: WrittenTypes & WrittenSignatures,
   storeValue: (name: string) => StoreValue | undefined,
+  heldIn: (view: ProjectReadView) => HeldFields = () => NOTHING_HELD,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
-  const types = { read: view, ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
+  const held = heldIn(view);
+  const types = { read: view, heldLines: held.linesOf.bind(held), holdsValue: held.holdsValue.bind(held), ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>
@@ -65,6 +69,7 @@ export function programDefinitions(
     ownerOf: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? propertyOwner(view, type, name, path) : undefined),
     assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
     storeValue,
+    held,
   };
 }
 
