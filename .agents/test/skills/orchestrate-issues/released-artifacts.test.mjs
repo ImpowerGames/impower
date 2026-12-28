@@ -54,7 +54,8 @@ try {
       assert.ok(fs.existsSync(dir), `${what}: the directory was removed`);
     }
     const reported = recordOf({ 101: slot({ history: [released({ resumes: [{ id: "r", time: later }] })], results: [{ time: last, report: {} }] }) });
-    assert.deepEqual(clean(reported), { removed: [ran, dir], kept: [] });
+    const cleaned = clean(reported);
+    assert.deepEqual([cleaned.removed.sort(), cleaned.kept], [[ran, dir].sort(), []]);
     assert.equal(reported.log.at(-1).unreported, undefined);
   }
 
@@ -116,10 +117,10 @@ try {
       103: slot({ history: [released({ artifactParent: path.join(tmp, "gone") }), released({ artifactParent: file })] }),
     });
     const ticket = (number) => ({ number, title: `T${number}`, state: "open", effort: "Medium", blockers: [], prs: [], worktrees: [], children: [], labels: [] });
-    const plan = (freeBytes) => run.planDispatch({
+    const plan = (freeBytes, options = {}) => run.planDispatch({
       record, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, tickets: [ticket(102), ticket(104)] },
       preflights: [{ route: "claude-cli", model: "claude-opus-5-6", verdicts: [{ ticket: 104, effort: "medium", verdict: "available" }] }],
-      observations: { sessions: { local_w: { state: "running" } } }, freeBytes, defaults,
+      observations: { sessions: { local_w: { state: "running" } } }, freeBytes, defaults, ...options,
     });
     const full = plan(7 * GB);
     const waiting = full.tickets.find((t) => t.number === 104);
@@ -130,6 +131,9 @@ try {
     assert.equal(grown.disk.artifacts[0].bytes, 5150);
     assert.equal(watchFingerprint(grown), watchFingerprint(full), "a size change alone wakes no watch");
     assert.deepEqual({ ...observedFrom(grown), at: null }, { ...observedFrom(full), at: null }, "a size change alone saves no checkpoint");
+    const cut = plan(7 * GB, { artifactScanMs: 0 });
+    assert.deepEqual([cut.disk.artifacts[0].bytes, cut.disk.artifacts[0].partial], [0, true], "a measuring cut short says so");
+    assert.equal(watchFingerprint(cut), watchFingerprint(full));
     const roomy = plan(100 * GB);
     assert.equal(roomy.tickets.find((t) => t.number === 104).action, "dispatch");
     assert.equal(roomy.disk, undefined, "nothing is measured while disk admits a writer");

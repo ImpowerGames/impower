@@ -1405,7 +1405,7 @@ function externalFlakeOwner(record, number, machine) {
 
 export const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
-export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), env = process.env, machine }) {
+export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), env = process.env, machine, artifactScanMs = ARTIFACT_SCAN_MS }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
   snapshot = withDeliveries(record, snapshot);
   const routes = routeOptions(record.writer.model, defaults);
@@ -1806,7 +1806,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   return {
     ...(main && { main }),
     repository: record.repository, issue: record.issue, parent: { type: snapshot.issue.type ?? null, title: snapshot.issue.title ?? null }, runId: record.runId, revision: record.revision, coordinator: record.coordinator.session,
-    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) }, ...(diskFull && { disk: { free, artifacts: artifactUsage(record) } }),
+    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) }, ...(diskFull && { disk: { free, artifacts: artifactUsage(record, artifactScanMs) } }),
     routes, tickets, ...(flakes.length ? { flakes } : {}), filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
   };
 }
@@ -2324,10 +2324,14 @@ const ARTIFACT_DIR = /^(writer|launch|resume)-(\d+)-/;
 const artifactParentsOf = (owns) => owns.flatMap((own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)]).map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p)).reduce((seen, p) => (seen.some((q) => samePath(q, p)) ? seen : [...seen, p]), []);
 const isArtifactDir = (entry) => entry.isDirectory() && !entry.isSymbolicLink() && ARTIFACT_DIR.test(entry.name);
 
-function treeSize(root) {
+const ARTIFACT_SCAN_MS = 60000;
+const sizeNotes = ({ unread, partial }) => ({ ...(unread && { unread }), ...(partial && { partial }) });
+
+function treeSize(root, until) {
   let bytes = 0, unread = 0;
   const queue = [root];
   while (queue.length) {
+    if (Date.now() >= until) return { bytes, unread, partial: true };
     const at = queue.pop();
     try {
       const stat = fs.lstatSync(at);
@@ -2335,26 +2339,28 @@ function treeSize(root) {
       else if (stat.isFile()) bytes += stat.size;
     } catch (error) { if (error.code !== "ENOENT") unread++; }
   }
-  return { bytes, unread };
+  return { bytes, unread, partial: false };
 }
 
-export function artifactUsage(record) {
+function artifactUsage(record, scanMs) {
+  const until = Date.now() + scanMs;
   const usage = [];
   for (const parent of artifactParentsOf(Object.values(record.tickets ?? {}))) {
     let entries;
     try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
     catch (error) { if (error.code !== "ENOENT") usage.push({ parent, unlisted: error.code ?? error.message }); continue; }
-    let bytes = 0, unread = 0;
+    let bytes = 0, unread = 0, partial = false;
     const perTicket = new Map();
     for (const entry of entries) {
-      const size = treeSize(path.join(parent, entry.name));
+      const size = treeSize(path.join(parent, entry.name), until);
+      partial ||= size.partial;
       bytes += size.bytes;
       unread += size.unread;
       const number = isArtifactDir(entry) ? Number(ARTIFACT_DIR.exec(entry.name)[2]) : null;
       if (record.tickets[number]) perTicket.set(number, (perTicket.get(number) ?? 0) + size.bytes);
     }
     const tickets = [...perTicket].map(([number, size]) => ({ ticket: number, bytes: size, held: Boolean(record.tickets[number].owner || record.tickets[number].pending) })).sort((a, b) => b.bytes - a.bytes);
-    usage.push({ parent, bytes, ...(unread && { unread }), tickets });
+    usage.push({ parent, bytes, ...sizeNotes({ unread, partial }), tickets });
   }
   return usage;
 }
@@ -2403,7 +2409,8 @@ export function cleanArtifacts(record, { ticket: number, evidence, processes = l
       catch (error) { kept.push({ dir, reason: `removal failed (${error.code ?? error.message}); the directory is ${fs.existsSync(dir) ? "still there" : "gone"}` }); }
     }
   }
-  for (const k of kept) if (fs.existsSync(k.dir)) { const { bytes, unread } = treeSize(k.dir); Object.assign(k, { bytes, ...(unread && { unread }) }); }
+  const until = Date.now() + ARTIFACT_SCAN_MS;
+  for (const k of kept) if (fs.existsSync(k.dir)) { const size = treeSize(k.dir, until); Object.assign(k, { bytes: size.bytes, ...sizeNotes(size) }); }
   log(record, "artifacts-cleaned", { ticket: number, removed, kept, ...(unreported && { unreported, evidence }) });
   return { removed, kept };
 }
