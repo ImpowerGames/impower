@@ -1,7 +1,7 @@
 import { Choice } from "./Choice";
 import { FlowBase } from "./Flow/FlowBase";
 import { Gather } from "./Gather/Gather";
-import { reportDuplicateIdentifier } from "./DuplicateIdentifier";
+import { refusedLibraryFunctionName, reportDuplicateIdentifier } from "./DuplicateIdentifier";
 import type { IWeavePoint } from "./IWeavePoint";
 import { ParsedObject } from "./Object";
 import { Story } from "./Story";
@@ -114,7 +114,10 @@ export class Weave extends ParsedObject {
       const existingWeavePoint: IWeavePoint | null | undefined =
         this.namedWeavePoints.get(weavePoint.identifier?.name || "");
 
-      if (existingWeavePoint) {
+      if (
+        existingWeavePoint &&
+        refusedLibraryFunctionName(weavePoint) === undefined
+      ) {
         const existingObj: ParsedObject = existingWeavePoint;
 
         this.Error(

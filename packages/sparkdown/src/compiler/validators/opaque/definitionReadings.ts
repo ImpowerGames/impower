@@ -71,7 +71,7 @@ function readingsFor(tree: Tree, cache: LuauDocumentCache): KeptReadings {
   return kept;
 }
 
-function definedTarget(define: SyntaxNode, read: Read): DefinedTarget | undefined {
+export function definedTarget(define: SyntaxNode, read: Read): DefinedTarget | undefined {
   const header = defineHeader(define);
   const written = header && getDescendent("LuauDefineName", header);
   if (!written) return undefined;
