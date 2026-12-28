@@ -1,4 +1,4 @@
-import type { SyntaxNode, Tree } from "@lezer/common";
+import type { Tree } from "@lezer/common";
 import { flowBlocksAt } from "../syntax/cstTraversal";
 import {
   DiagnosticSeverity,
@@ -40,13 +40,11 @@ function firstTokenAfter(line: number, document: DiagnosticDocument): Position |
   return undefined;
 }
 
-interface Lines {
+interface Scene {
   from: number;
   to: number;
 }
 
-const LEADING_COMMENTS = /^(?:(?:(?!\/\*).)*\*\/)?(?:\s*\/\*.*?\*\/)*\s*/;
-const SCENE_WORD = /^scene(?![\p{L}\p{N}_])/u;
 const GOES_ON_FROM_ABOVE = /^Expected (?!<eof>)/;
 
 const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([UNCLOSED_BLOCK_CODE, UNCLOSED_SCENE_CODE, UNCLOSED_BRANCH_CODE]);
@@ -54,29 +52,12 @@ const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([UNCLOSED_BLOCK_CODE, UNCLO
 const goesOnFromAbove = ({ code, message }: SparkDiagnostic): boolean =>
   READING_CODES.has(code) && GOES_ON_FROM_ABOVE.test(typeof message === "string" ? message : message.value);
 
-function isSceneHeader(line: number, document: DiagnosticDocument, tree: Tree | undefined): boolean {
-  const text = document.getLineText(line);
-  const character = LEADING_COMMENTS.exec(text)![0].length;
-  if (!SCENE_WORD.test(text.slice(character))) return false;
-  if (!tree) return true;
-  for (let node: SyntaxNode | null = tree.resolveInner(document.offsetAt({ line, character }), 1); node; node = node.parent) {
-    if (node.name === "SceneKeyword") return true;
-  }
-  return false;
-}
-
-function scenesWithOpenedBlock(diagnostics: readonly SparkDiagnostic[], document: DiagnosticDocument, tree: Tree | undefined): Lines[] {
-  const lines = diagnostics.flatMap((d) => (d.code === KEYWORD_LINE_CODE && dataOf(d).opensBlock ? [d.range.start.line] : []));
-  const scenes: Lines[] = [];
-  for (const line of lines.sort((a, b) => a - b)) {
-    if (line < (scenes.at(-1)?.to ?? 0)) continue;
-    let from = line;
-    while (from > 0 && !isSceneHeader(from, document, tree)) from--;
-    let to = line + 1;
-    while (to < document.lineCount && !isSceneHeader(to, document, tree)) to++;
-    scenes.push({ from, to });
-  }
-  return scenes;
+function scenesWithOpenedBlock(diagnostics: readonly SparkDiagnostic[], document: DiagnosticDocument, tree: Tree): Scene[] {
+  return diagnostics.flatMap((d) => {
+    if (d.code !== KEYWORD_LINE_CODE || !dataOf(d).opensBlock) return [];
+    const blocks = flowBlocksAt(tree, document.offsetAt(d.range.start));
+    return blocks.length > 0 ? [{ from: Math.min(...blocks.map(({ from }) => from)), to: Math.max(...blocks.map(({ to }) => to)) }] : [];
+  });
 }
 
 export function oneReportPerKeywordLine(
@@ -87,7 +68,7 @@ export function oneReportPerKeywordLine(
   const lines = keywordLinesIn(diagnostics);
   if (lines.size === 0 || !document) return diagnostics;
   const tokensAfter = new Map([...lines].flatMap((line) => firstTokenAfter(line, document) ?? []).map(({ line, character }) => [line, character]));
-  const scenes = scenesWithOpenedBlock(diagnostics, document, tree);
+  const scenes = tree ? scenesWithOpenedBlock(diagnostics, document, tree) : [];
   return diagnostics.filter((diagnostic) => {
     const { code, severity, range } = diagnostic;
     const { line, character } = range.start;
@@ -95,6 +76,8 @@ export function oneReportPerKeywordLine(
     if (lines.has(line)) return false;
     if (severity !== DiagnosticSeverity.Error) return true;
     if (tokensAfter.get(line) === character && goesOnFromAbove(diagnostic)) return false;
-    return !(UNCLOSED_CODES.has(code) && scenes.some(({ from, to }) => line >= from && line < to));
+    if (!UNCLOSED_CODES.has(code)) return true;
+    const at = document.offsetAt(range.start);
+    return !scenes.some(({ from, to }) => at >= from && at < to);
   });
 }

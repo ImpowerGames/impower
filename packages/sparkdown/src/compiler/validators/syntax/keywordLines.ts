@@ -61,6 +61,7 @@ function place({ keyword, part }: KeywordLine): string {
 const CLOSED_COMMENT = /--\[(=*)\[(?<luau>.*?)\]\1\]|\/\*(?<story>.*?)\*\//g;
 
 function commentRemedy(text: string): string {
+  if (/^--(?!\[=*\[)/.test(text)) return `Write it as ${quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd())}.`;
   const notes = [...text.matchAll(CLOSED_COMMENT)].map(({ groups }) => (groups!["luau"] ?? groups!["story"] ?? "").trim());
   const after = text.replace(CLOSED_COMMENT, "").trim();
   if (/^(?:--\[=*\[|\/\*)/.test(after)) return "Write it on a line of its own.";

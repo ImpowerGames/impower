@@ -80,16 +80,6 @@ const HEADER_KEYWORDS = nodeNameSet([
 
 const CLOSER_WORDS = nodeNameSet(["LuauEndKeyword", "LuauUntilKeyword"]);
 
-const OPENER_WORDS = nodeNameSet([
-  "LuauIfKeyword",
-  "LuauForKeyword",
-  "LuauWhileKeyword",
-  "LuauRepeatKeyword",
-  "LuauDoKeyword",
-  "LuauChooseKeyword",
-  "LuauControlKeyword",
-]);
-
 const LOOP_BODIES = nodeNameSet(["LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"]);
 
 const STORY_CLOSERS = /^(?:LuauSparkdown(?!Explicit)|(?:Scene|Branch)Block)/;
@@ -168,15 +158,15 @@ function enclosing(node: SyntaxNodeLike, isWanted: (name: string) => boolean): S
 }
 
 function beginsLine(at: number, node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): boolean {
-  const before = read(lineStartOf(at, read), at)
-    .replace(/\/\*.*?\*\//g, asSpaces)
-    .trimEnd();
-  if (!before.endsWith("*/")) return before.trim() === "";
-  const comment = enclosing(treeOf(node as SyntaxNode).resolveInner(lineStartOf(at, read) + before.length, -1), (name) => BLOCK_COMMENT.test(name));
-  if (!comment) return false;
-  const opened = comment.from + read(comment.from, comment.to).indexOf("/*");
-  noteRead(opened, at);
-  return beginsLine(opened, node, read, noteRead);
+  for (let start = at; ; ) {
+    const lineStart = lineStartOf(start, read);
+    const before = read(lineStart, start).trimEnd();
+    if (before === "") return true;
+    const comment = enclosing(treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1), (name) => BLOCK_COMMENT.test(name));
+    if (!comment) return false;
+    start = comment.from + read(comment.from, comment.to).indexOf("/*");
+    noteRead(start, at);
+  }
 }
 
 const SHOWN_AS_WRITTEN = /^(?:Luau\w*String|TextChunk|SparkdownBlockComment(?:OnLine)?|Luau(?:Block|Line|DocLine)Comment)$/;
@@ -449,9 +439,12 @@ function closesOwnBlock(node: SyntaxNodeLike, read: ReadText): boolean {
   const block = enclosing(node, (name) => BLOCK_OPENERS.has(name));
   const closer = block && closerOf(block);
   if (!block || !closer) return false;
-  const indent = indentOfNode(block, read);
-  const flow = enclosing(block, (name) => FLOW_BLOCK.test(name));
-  return indentOfNode(closer, read) >= indent && (flow === null || indent > indentOfNode(flow, read));
+  return indentOfNode(closer, read) >= indentOfNode(block, read);
+}
+
+function isIndented(node: SyntaxNodeLike, read: ReadText): boolean {
+  const flow = enclosing(node, (name) => FLOW_BLOCK.test(name));
+  return flow !== null && indentOfNode(node, read) > indentOfNode(flow, read);
 }
 
 function readsAsProse(name: string, header: Header, rest: string, text: string, isWhole: boolean): boolean {
@@ -463,10 +456,23 @@ function readsAsProse(name: string, header: Header, rest: string, text: string, 
   return CONTINUES_SENTENCE.test(text) && !CODE_AFTER.test(text);
 }
 
-function holdsWord(from: number, to: number, node: SyntaxNodeLike, words: ReadonlySet<string>): boolean {
-  let holds = false;
-  treeOf(node as SyntaxNode).iterate({ from, to, enter: (inner) => !holds && !(holds = inner.from >= from && inner.to <= to && words.has(inner.name)) });
-  return holds;
+function opensStoryBlock(from: number, to: number, node: SyntaxNodeLike): boolean {
+  let opens = false;
+  treeOf(node as SyntaxNode).iterate({ from, to, enter: (inner) => !opens && !(opens = inner.from >= from && BLOCK_OPENERS.has(inner.name)) });
+  return opens;
+}
+
+function closesStoryBlock(from: number, to: number, node: SyntaxNodeLike): boolean {
+  let closes = false;
+  treeOf(node as SyntaxNode).iterate({
+    from,
+    to,
+    enter: (inner) => {
+      if (!closes && CLOSER_WORDS.has(inner.name) && inner.from >= from) closes = isStoryCloser(inner.node);
+      return !closes;
+    },
+  });
+  return closes;
 }
 
 function readText(node: SyntaxNodeLike, read: ReadText): KeywordLine | null {
@@ -532,13 +538,13 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
     to,
     rest: { from: to - text.length, to, text },
   };
-  if (name === "else" && ELSE_IF.test(text)) return { ...line, is: "elseif", opensBlock: !closesOwnBlock(node, read) };
+  if (name === "else" && ELSE_IF.test(text)) return { ...line, is: "elseif", opensBlock: !isIndented(node, read) || !closesOwnBlock(node, read) };
   if (FOREIGN_COMMENT.test(text)) return closesFunction(keyword) && text.startsWith("--") ? null : { ...line, is: "comment", opensBlock: false };
-  if (isSentence) return { ...line, is: "prose", opensBlock: holdsWord(keyword.from, to, node, OPENER_WORDS) };
+  if (isSentence) return { ...line, is: "prose", opensBlock: opensStoryBlock(lineStartOf(keyword.from, read), to, node) };
   const isBlock = BLOCK_OPENERS.has(node.name);
   return {
     ...line,
-    is: isBlock && (text.startsWith("|") || holdsWord(line.rest.from, to, node, CLOSER_WORDS)) ? "block" : "text",
+    is: isBlock && (text.startsWith("|") || closesStoryBlock(line.rest.from, to, node)) ? "block" : "text",
     opensBlock: isBlock && !isWhole && !closesOwnBlock(node, read),
   };
 }

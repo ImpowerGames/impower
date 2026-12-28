@@ -206,6 +206,22 @@ describe("one report for the line (I-4534)", () => {
     expect(errorsIn(inScene(...lines.map((line, i) => (i === at ? line.replace(/\S/, "\\$&") : line.replace("done.", "\\done.")))))).toEqual([]);
   });
 
+  test.each([
+    ["label spot Hello."],
+    ["if x then", "Yes.", "else No.", "end"],
+    ["choose Pick one.", "* Stay", "end"],
+    ["done with that."],
+    ["fin for now."],
+    ["do not go."],
+    ["choose wisely."],
+    ["if you dare, come in."],
+  ])("one report with and without indentation: `%s`", (...lines) => {
+    for (const indent of ["  ", ""]) {
+      const text = [...PRELUDE, "scene start", ...["Before.", ...lines, "After."].map((line) => indent + line), "end", ""].join("\n");
+      expect(errorsOf(text), JSON.stringify(indent)).toEqual([KEYWORD_LINE_CODE]);
+    }
+  });
+
   test("an `else if` written without indentation is the only error", () => {
     const text = [...PRELUDE, "scene start", "if x then", "Yes.", "else if n == 1 then", "One.", "end", "end", ""].join("\n");
     expect(errorsIn(text)).toEqual([expect.objectContaining({ text: "if n == 1 then" })]);
@@ -242,6 +258,14 @@ describe("one report for the line (I-4534)", () => {
     ["a scene below an `else if` with its own `end`", ["scene start", "  if x then", "    Yes.", "  else if n == 1 then", "    One.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["a scene that a sentence with `done` neither opens nor closes", ["scene start", "  done with that.", "  Hi."], ["unclosed-scene", "scene start"]],
     ["a scene that a sentence with `done` and `end` neither opens nor closes", ["scene start", "  done at the end.", "  Hi."], ["unclosed-scene", "scene start"]],
+    ["a scene that a sentence with a value in braces neither opens nor closes", ["scene start", '  done with {if x then "a" else "b"}.', "  Hi."], ["unclosed-scene", "scene start"]],
+    ["a scene that a sentence with a set in braces neither opens nor closes", ["scene start", '  done with {cycle | "a" | "b" end}.', "  Hi."], ["unclosed-scene", "scene start"]],
+    ["a scene that a sentence with a set beside it neither opens nor closes", ["scene start", "  done with .. cycle|a|b .. now.", "  Hi."], ["unclosed-scene", "scene start"]],
+    ["an `if` below a sentence with a value in braces", ["scene start", '  done with {if x then "a" else "b"}.', "  if x then", "    Yes.", "end"], ["unclosed-scene", "scene start"]],
+    ["a branch below the scene of a sentence that opens a block", ["scene one", "  do not go.", "  Hi.", "end", "end", "", "branch orphan", "  Hi."], ["unclosed-branch", "branch orphan"]],
+    ["a block below the scene of a sentence that opens a block", ["scene one", "  do not go.", "  Hi.", "end", "end", "", "if x then", "  Hi."], ["unclosed-block", "if x then"]],
+    ["a block above the branch of a sentence that opens a block", ["if x then", "  Hi.", "", "branch orphan", "  do not go.", "  Bye.", "end"], ["unclosed-block", "if x then"]],
+    ["a scene without indentation below a closed `if`", ["scene start", "if x then Hello.", "Yes.", "end", "if x then", "Open.", "end"], ["unclosed-scene", "scene start"]],
     ["a scene around a closed branch", ["scene start", "  branch b", "    if x then Hello.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["an `if` around a closed menu", ["scene start", "  if x then", "    choose Pick one.", "      * One", "    end", "    Hi.", "end"], ["unclosed-scene", "scene start"]],
     ["an empty `match` in the option above a `then`", ["scene start", "  choose", "    * One", "      match n", "      end", "  then Hello.", "  end", "end"], ["lowering", "      match n"]],
@@ -309,6 +333,8 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a division in a block on one line", ["do n = 10 // 3 end"], "n = 10 // 3 end", "Put each part of the block on a line of its own."],
     ["a `//` in a comment", ["if x then /* a // b */", ...YES], "/* a // b */", "Write it as `// a // b`."],
     ["a `//` in a Luau comment", ["if x then -- a. // b", ...YES], "-- a. // b", "Write it as `// a. // b`."],
+    ["a comment in a Luau comment", ["if x then -- a /* b */ c", ...YES], "-- a /* b */ c", "Write it as `// a /* b */ c`."],
+    ["a set in braces in the text", ['if x then Hello {cycle | "a" | "b" end}.', ...YES], 'Hello {cycle | "a" | "b" end}.', "on the next line."],
     ["two Luau comments", ["if x then --[[ a ]] --[[ b ]]", ...YES], "--[[ a ]] --[[ b ]]", "Write it as `// a b`."],
     ["a comment over lines", ["if x then /*", "  note", "*/", ...YES], "/*", "Write it on a line of its own."],
     ["a Luau comment over lines", ["if x then --[[", "  note", "]]", ...YES], "--[[", "Write it on a line of its own."],
@@ -385,6 +411,8 @@ describe("the text the report marks and shows (I-4534)", () => {
   test("a comment above an arm's block is no start of a line, and one above a scene's block is", () => {
     expect(errorsIn(inScene("queue", "  | /* note", "  */ if x then n = 0 end", "end"))).toEqual([]);
     expect(errorsIn(inScene("queue", "  | /* note", "  /* more", "  */ if x then n = 0 end", "end"))).toEqual([]);
+    expect(errorsIn(inScene("queue", "  | /* note", "  /* more */ if x then n = 0 end", "end"))).toEqual([]);
+    expect(errorsIn(inScene("/* note", "word /* more */ if x then n = 0 end"))).toEqual([expect.objectContaining({ text: "n = 0 end" })]);
     expect(errorsIn(inScene("/* note", '  say "/*"', "*/ if x then n = 0 end"))).toEqual([expect.objectContaining({ text: "n = 0 end" })]);
   });
 

@@ -423,7 +423,7 @@ describe("a statement later on the line keeps its own continuation", () => {
     ["an `&` after an if expression", inScene("local a = if true then 1 else 2 & a = a + 1\nValue {a}.\n"), "Value 2.\n"],
     [
       "an `&` after an `until` condition",
-      inScene("local n = 0\nlocal done = false\nrepeat\n  & n = n + 1\nuntil n > 2\n& done = true\nValue {n} {done}.\n"),
+      inScene("local n = 0\nlocal done = false\n& repeat n = n + 1 until n > 2 & done = true\nValue {n} {done}.\n"),
       "Value 3 true.\n",
     ],
     ["a story `if`", inScene("local a = 0 if true then\n  Yes.\nend\n"), "Yes.\n"],
