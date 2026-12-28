@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const URI = "inmemory:///missing-then.sd";
 const MISSING_THEN = "Expected 'then' when parsing if statement, got <eof>";
@@ -14,7 +15,7 @@ function validations(registry: SparkdownDocumentRegistry): string[] {
   const found: string[] = [];
   const iter = registry.annotations(URI)!.validations.iter(0);
   while (iter.value) {
-    found.push(`${iter.from}-${iter.to} ${iter.value.type.message ?? ""}`);
+    found.push(`${iter.from}-${iter.to} ${wordedText(iter.value.type) ?? ""}`);
     iter.next();
   }
   return found;

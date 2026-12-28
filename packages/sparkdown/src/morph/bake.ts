@@ -65,6 +65,7 @@ import {
   MORPH_BAKE_FORMAT,
   type MorphArtifact,
   type MorphBakeDiagnostic,
+  type MorphDiagnosticCode,
   type MorphBlend,
   type MorphClipFrames,
   type MorphClipTarget,
@@ -369,8 +370,8 @@ export function* bakeSteps(
   const morphNames = recipes.map((recipe) => recipe.name);
   const diagnostics: MorphBakeDiagnostic[] = [];
   const report = (
-    code: MorphBakeDiagnostic["code"],
-    severity: MorphBakeDiagnostic["severity"],
+    code: MorphDiagnosticCode,
+    severity: "warning" | "error",
     message: string,
     where: { layer?: string; path?: string; morphs?: string[] } = {},
   ) => {

@@ -49,8 +49,12 @@ async function project(texts: Record<string, string>) {
 
   const request = target._compilerChannelConnection.sendRequest.bind(target._compilerChannelConnection);
   let compiles = 0;
+  let onCompileSent = () => {};
   target._compilerChannelConnection.sendRequest = (type: unknown, params: { textDocument?: { uri: string } }) => {
-    if (type === CompileProgramMessage.type && params.textDocument?.uri === TOOLS) compiles += 1;
+    if (type === CompileProgramMessage.type && params.textDocument?.uri === TOOLS) {
+      compiles += 1;
+      onCompileSent();
+    }
     return request(type, params);
   };
   const versions = new Map<string, number>();
@@ -96,6 +100,7 @@ async function project(texts: Record<string, string>) {
       return quietly(() => workspace.createFile(uri));
     },
     remove: (uri: string) => quietly(() => workspace.deleteFile(uri)),
+    nextCompileSent: () => new Promise<void>((resolve) => (onCompileSent = resolve)),
     async compilesDuring(act: () => Promise<unknown>) {
       const before = compiles;
       await act();
@@ -202,16 +207,18 @@ describe("the messages of an open .luau file when another script changes (I-4507
   }, LIMIT);
 
   it("do not come from a compile that the file was closed or edited during", async () => {
-    const { workspace, published, type, settle, open } = await project({ [OTHER]: GREET });
+    const { workspace, published, type, settle, open, nextCompileSent } = await project({ [OTHER]: GREET });
     const { page } = workspace;
     const hold = async (act: () => Promise<unknown>) => {
+      const sent = nextCompileSent();
       await type(OTHER, [0, 9], "x");
-      await vi.waitFor(() => expect(workspace._luauDocumentRuns?.size).toBe(1), WAIT);
+      await sent;
+      const run = workspace._luauDocumentRuns.get(TOOLS);
       page.peer.hold();
       const count = published().length;
       await act();
       page.peer.release();
-      await vi.waitFor(() => expect(workspace._luauDocumentRuns?.size).toBe(0), WAIT);
+      await run;
       return published().slice(count);
     };
     expect(await hold(() => type(TOOLS, [0, 0], "\n"))).toEqual([]);

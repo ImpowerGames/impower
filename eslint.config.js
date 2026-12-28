@@ -2,6 +2,7 @@ import { builtinModules } from "node:module";
 import tsParser from "@typescript-eslint/parser";
 import yml from "eslint-plugin-yml";
 import sparkdownGrammar from "./packages/eslint-plugin-sparkdown-grammar/src/index.ts";
+import { diagnosticTableConfigs } from "./scripts/diagnostic-lint-rules.mjs";
 import { readBaseline, sizeLimitConfigs } from "./scripts/size-limits.mjs";
 
 const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
@@ -9,6 +10,7 @@ const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 const GRAMMAR_SOURCES = {
   story: "definitions/yaml/sparkdown.language-grammar.yaml",
   luau: "definitions/yaml/sparkdown-luau.language-grammar.yaml",
+  topics: "definitions/yaml/grammar",
 };
 
 const importFormSyntax = (source, message) =>
@@ -832,7 +834,7 @@ export default withStatementListRules(withVitestRetryRules([
   },
   ...yml.configs["flat/base"],
   {
-    files: Object.values(GRAMMAR_SOURCES),
+    files: [GRAMMAR_SOURCES.story, GRAMMAR_SOURCES.luau, `${GRAMMAR_SOURCES.topics}/*.yaml`],
     plugins: {
       "sparkdown-grammar": sparkdownGrammar,
     },
@@ -844,6 +846,7 @@ export default withStatementListRules(withVitestRetryRules([
     languageOptions: { parser: tsParser },
   },
   ...sizeLimitConfigs(readBaseline()),
+  ...diagnosticTableConfigs(SCRIPT_FILES),
   {
     files: SCRIPT_FILES,
     ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],

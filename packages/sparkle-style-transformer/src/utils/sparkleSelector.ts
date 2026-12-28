@@ -1,3 +1,4 @@
+import { classesReadAsOniguruma } from "../../../textmate-grammar-tree/src/grammar/utils/onigurumaProperties";
 import { underCondition } from "./leavingCondition";
 import { hyphenateName } from "./hyphenateName.js";
 
@@ -27,13 +28,13 @@ export const LINE_VARIANT_ATTRIBUTE = "data-line-variant";
 
 export const LINE_SPEAKER_ATTRIBUTE = "data-line-speaker";
 
-export const LINE_LABEL = /^[\p{L}\p{N}_]+$/u;
+const LINE_LABEL = classesReadAsOniguruma(/^[\p{L}\p{N}_]+$/u);
 
-const DEFINE_NAME = /^[_\p{L}][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*$/u;
+const DEFINE_NAME = classesReadAsOniguruma(/^[_\p{L}][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*$/u);
 
-const SHOWING_NAME = /^[_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*$/u;
+const SHOWING_NAME = classesReadAsOniguruma(/^[_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*$/u);
 
-export const GAME_WIDE_STATES: ReadonlyMap<string, { name: RegExp; root: (name: string) => string }> = new Map([
+export const GAME_WIDE_STATES: ReadonlyMap<string, { name: (text: string) => RegExp; root: (name: string) => string }> = new Map([
   [SHOWING_STATE, { name: SHOWING_NAME, root: (name: string) => `[${SHOWING_ATTRIBUTE}~="${name}"]` }],
   [VARIANT_STATE, { name: LINE_LABEL, root: (name: string) => `[${LINE_VARIANT_ATTRIBUTE}="${name}"]` }],
   [SPEAKER_STATE, { name: DEFINE_NAME, root: (name: string) => `[${LINE_SPEAKER_ATTRIBUTE}="${name}"]` }],
@@ -258,25 +259,26 @@ const HEADER_READ = /[\s{};"=,[]/;
 const LONE_BACKSLASH_AT_END = /(?:^|[^\\])(?:\\\\)*\\$/;
 const escapeAt = (src: string, i: number): boolean =>
   src[i] === "\\" && i + 1 < src.length && !UNESCAPED_AFTER_BACKSLASH.test(src[i + 1]!);
-const WORD =/[\p{L}\p{N}_-]+(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*/uy;
-const NAME_START = /^[_\p{L}]/u;
-const STATE = /@([_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)/uy;
-const PSEUDO = /::?[\p{L}\p{N}_-]*/uy;
+const WORD = classesReadAsOniguruma(/[\p{L}\p{N}_-]+(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*/uy);
+const NAME_START = classesReadAsOniguruma(/^[_\p{L}]/u);
+const STATE = classesReadAsOniguruma(/@([_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)/uy);
+const PSEUDO = classesReadAsOniguruma(/::?[\p{L}\p{N}_-]*/uy);
 const QUOTED = /"(?:\\[^]|[^"\\])*"?|'(?:\\[^]|[^'\\])*'?/y;
-const ATTRIBUTE =
-  /#([_\p{L}][_\p{L}0-9-]*)?(?:([~|^$*]?=)("(?:\\[^]|[^"\\])*"?|'(?:\\[^]|[^'\\])*'?|(?:\\[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|\\[^]|[^\s"'`<>=:(){}[\],\\])*))?/uy;
+const ATTRIBUTE = classesReadAsOniguruma(
+  /#([_\p{L}][_\p{L}0-9-]*)?(?:([~|^$*]?=)("(?:\\[^]|[^"\\])*"?|'(?:\\[^]|[^'\\])*'?|(?:\\[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|\\[^]|[^\s"'`<>=:(){}[\],\\])*))?/uy,
+);
 const NTH_OF = /[ \t\r\n\f]+of(?=[ \t\r\n\f])/y;
 const CLOSE_AHEAD = /[ \t\r\n\f]*[)]/y;
-const SELECTOR_FUNCTION_BEFORE = /(?:^|[^\p{L}\p{N}_-])selector$/u;
-const WIDTH_FEATURE_BEFORE = /(?:^|[^\p{L}\p{N}_-])(?:min-|max-)?width:$/u;
+const SELECTOR_FUNCTION_BEFORE = classesReadAsOniguruma(/(?<![\p{L}\p{N}_-])selector$/u);
+const WIDTH_FEATURE_BEFORE = classesReadAsOniguruma(/(?<![\p{L}\p{N}_-])(?:min-|max-)?width:$/u);
 const ESCAPE_OR_AT = /\\[^]|@/g;
 const PRELUDE_GLUE_BEFORE = new Set(["(", ":", ",", "<", ">", "=", " "]);
 const PRELUDE_GLUE_AFTER = new Set([")", ":", ",", "<", ">", "="]);
-const NEXT_STATE = /[ \t\r\n\f]*@[_\p{L}]/uy;
+const NEXT_STATE = classesReadAsOniguruma(/[ \t\r\n\f]*@[_\p{L}]/uy);
 const NESTED_AT_RULES: ReadonlySet<string> = new Set(["@layer", "@scope"]);
 const HELD_SELECTOR = /[^,\s]/;
 
-const LEADING_DIGIT = /^-?[0-9][\p{L}\p{N}_-]*$/u;
+const LEADING_DIGIT = classesReadAsOniguruma(/^-?[0-9][\p{L}\p{N}_-]*$/u);
 
 const escapeAts = (text: string) => text.replace(ESCAPE_OR_AT, (match) => (match === "@" ? "\\@" : match));
 
@@ -416,7 +418,7 @@ class SparkleSelectorWriter {
       return written;
     }
     const name = text.trim();
-    if (!close || !rule.name.test(name)) {
+    if (!close || !rule.name(name).test(name)) {
       return written;
     }
     this.roots[this.item] = (this.roots[this.item] ?? "") + rule.root(name);
@@ -483,17 +485,17 @@ class SparkleSelectorWriter {
         continue;
       }
       itemStart = false;
-      const word = this.match(WORD);
+      const word = this.match(WORD(this.src));
       if (word) {
         const name = word[0];
-        out += (classNext && NAME_START.test(name) ? "." : "") + escapeAts(name);
+        out += (classNext && NAME_START(name).test(name) ? "." : "") + escapeAts(name);
         classNext = false;
         continue;
       }
       classNext = false;
       if (char === "@") {
         const start = this.i;
-        const state = this.match(STATE);
+        const state = this.match(STATE(this.src));
         if (state) {
           const name = state[1]!;
           if (GAME_WIDE_STATES.has(name) && this.src[this.i] === "(") {
@@ -541,7 +543,7 @@ class SparkleSelectorWriter {
       return this.attribute();
     }
     if (char === ":") {
-      const pseudo = this.match(PSEUDO)![0];
+      const pseudo = this.match(PSEUDO(this.src))![0];
       return this.src[this.i] === "(" ? pseudo + this.within(`inside \`${pseudo}(…)\``, () => this.raw()) : pseudo;
     }
     if (char === "(") {
@@ -626,11 +628,11 @@ class SparkleSelectorWriter {
   }
 
   private attribute(): string {
-    const [, name = "", operator = "", value = ""] = this.match(ATTRIBUTE)!;
+    const [, name = "", operator = "", value = ""] = this.match(ATTRIBUTE(this.src))!;
     const hyphenated = hyphenateName(name);
     const attribute = hyphenated ? (this.options.attributeName?.(hyphenated) ?? hyphenated) : "";
     const quoted = value.startsWith('"') || value.startsWith("'");
-    const written = quoted ? value : LEADING_DIGIT.test(value) ? JSON.stringify(value) : escapeAts(value);
+    const written = quoted ? value : LEADING_DIGIT(value).test(value) ? JSON.stringify(value) : escapeAts(value);
     return `[${attribute}${operator}${written}]`;
   }
 
@@ -705,8 +707,9 @@ class SparkleSelectorWriter {
         break;
       }
       if (char === "@" && listed && declarations.length === 1) {
-        STATE.lastIndex = this.i;
-        const name = STATE.exec(this.src)?.[1];
+        const state = STATE(this.src);
+        state.lastIndex = this.i;
+        const name = state.exec(this.src)?.[1];
         if (name && (name === COLOR_SCHEME_STATE || !isAtRuleState(name))) {
           stateAfter = true;
         }
@@ -730,7 +733,7 @@ class SparkleSelectorWriter {
       if (char === "(") {
         const scope = declarations.length === 1 && atRule === "@scope";
         const condition =
-          atRule === "@supports" && !declarations[declarations.length - 1] && SELECTOR_FUNCTION_BEFORE.test(out);
+          atRule === "@supports" && !declarations[declarations.length - 1] && SELECTOR_FUNCTION_BEFORE(out).test(out);
         if (scope || condition) {
           out += this.enclosed(() => this.list("selectors", false));
           continue;
@@ -756,9 +759,9 @@ class SparkleSelectorWriter {
         listed = true;
         continue;
       }
-      const word = this.match(WORD);
+      const word = this.match(WORD(this.src));
       if (word) {
-        out += WIDTH_FEATURE_BEFORE.test(out) && this.closesNext() ? this.breakpoint(word[0]) : word[0];
+        out += WIDTH_FEATURE_BEFORE(out).test(out) && this.closesNext() ? this.breakpoint(word[0]) : word[0];
         continue;
       }
       out += this.token(char);
@@ -767,8 +770,9 @@ class SparkleSelectorWriter {
   }
 
   private stateAfter(skip: number): boolean {
-    NEXT_STATE.lastIndex = this.i + skip;
-    return NEXT_STATE.test(this.src);
+    const nextState = NEXT_STATE(this.src);
+    nextState.lastIndex = this.i + skip;
+    return nextState.test(this.src);
   }
 
   private closesNext(): boolean {

@@ -91,6 +91,7 @@ import {
   type EditorView,
   type KeyBinding,
 } from "@codemirror/view";
+import { chooseCompletion } from "./completion";
 import { jumpToDefinition } from "./definition";
 import { formatDocument } from "./formatting";
 import { renameSymbol } from "./rename";
@@ -193,7 +194,7 @@ export const EDITOR_SHORTCUT_COMMANDS: ShortcutCommands = {
   previousSuggestion: moveCompletionSelection(false),
   nextSuggestionPage: moveCompletionSelection(true, "page"),
   previousSuggestionPage: moveCompletionSelection(false, "page"),
-  chooseSuggestion: acceptCompletion,
+  chooseSuggestion: chooseCompletion,
   closeSearch: closeSearchPanel,
   deleteBracketPair,
   indentWithTab: shifted(indentMore, indentLess),
