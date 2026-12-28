@@ -120,14 +120,15 @@ export function undeclaredProperty(
   code: string,
   written: string,
 ): Pick<SparkDiagnostic, "message" | "data"> | undefined {
-  const { type, path, key } = undeclared;
+  const { type, path, key, kinds } = undeclared;
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
   if (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known))) return undefined;
+  const held = kinds?.join(" | ");
   const problem =
     code === WRITE
-      ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`
-      : `Key \`${key}\` not found in table \`${name === KIND_DEFAULTS ? type : name}\``;
+      ? `Cannot add property \`${key}\` to ${held ?? ownerText({ type, name })}`
+      : `Key \`${key}\` not found in table \`${held ?? (name === KIND_DEFAULTS ? type : name)}\``;
   return reported(problem, key, suggestedKeys(view, undeclared, written !== key, known.written?.keys), written);
 }

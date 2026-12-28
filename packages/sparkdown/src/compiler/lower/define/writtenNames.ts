@@ -83,7 +83,10 @@ export class WrittenNamesReader {
     const argument = given.get(name);
     if (argument) return argument;
     const declaration = this.find(name);
-    if (!declaration) return TYPES_WITHOUT_NAMES.has(name) ? { names: NO_NAMES, isNumber: name === "number" } : ANY;
+    if (!declaration) {
+      if (TYPES_WITHOUT_NAMES.has(name)) return { names: NO_NAMES, isNumber: name === "number" };
+      return parameters.length > 0 ? ANY : { names: { unknown: true, kinds: [name] }, isNumber: false };
+    }
     const alias = declaration.statement();
     if (!(alias instanceof AstStatTypeAlias) || this._within.filter((outer) => outer === alias).length > 1) return ANY;
     const passed = this.argumentsOf(alias.generics, parameters, given);

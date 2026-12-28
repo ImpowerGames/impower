@@ -85,7 +85,7 @@ A crate inherits the whole set, so the lints that hold the core crates to a rule
 
 Tests may unwrap, panic and index. Clippy knows a test by `#[test]` or `#[cfg(test)]`, so a helper that several functions of a file under `tests/` share goes in a `#[cfg(test)]` module.
 
-The Rust workflow (`.github/workflows/rust.yml`) runs these on each pull request that touches the workspace, the corpus, the TypeScript reader and writer of the packed program (`packages/sparkdown/src/program/`), the pack step, or the TypeScript side of the wasm layer and its test, and they run the same from the repository root. A change to the compiler or to the TypeScript VM that touches none of those paths does not run it, so what such a change does to the cases the Rust VM passes shows in the workflow's next run.
+The Rust workflow (`.github/workflows/rust.yml`) runs these on each pull request and each push to main that touches the workspace, the corpus, anything the corpus programs are packed from, or the TypeScript side of the wasm layer and its test, and they run the same from the repository root. The programs are packed by a bundle of the pack step, the compiler, the language definitions in `packages/sparkdown/language`, the TypeScript VM, and the source folders and workspace packages those import, with the npm packages at the versions `package-lock.json` sets. A change to any of them can alter a packed program, so it is held to the ratchet lists on its own pull request. The workflow's `paths` name all of them, and `test/scripts/pack-corpus-paths.test.mjs`, which the workflow runs before the pack step, reads the inputs of the pack step's bundle and fails when one of them matches no path.
 
 ```sh
 cargo fmt --check
