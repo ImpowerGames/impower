@@ -24,6 +24,7 @@ constexpr const char* kOpen = "...";
 constexpr const char* kTableGiven = "\x01table";
 constexpr char kNextType = '\x01';
 constexpr char kNextPart = '\x02';
+const std::string kLevelMark = "\x01level ";
 const std::set<std::string> kTableMethods = {"at", "clone", "concat", "difference", "every", "find", "insert", "intersection", "ipairs", "keys", "len", "max", "min", "pairs", "random", "remove", "reverse", "some", "sort", "sortby", "sub", "union", "values"};
 
 std::vector<std::string> split(const std::string& text, char separator) {
@@ -132,6 +133,10 @@ struct TableBuilder {
         return text;
     }
 
+    void mark(TableType& table, DefinitionLevel level) {
+        table.tags.push_back(kLevelMark + std::to_string(tables.serial) + ' ' + std::to_string(tables.levels.size()));
+        tables.levels.push_back(std::move(level));
+    }
     TypeId add(TableType table, const std::string& name) {
         table.state = TableState::Sealed;
         if (!name.empty()) table.name = name;
@@ -355,8 +360,8 @@ struct TableBuilder {
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
         if (isTyped) table.name = name();
+        mark(table, std::move(place));
         *getMutable<TableType>(type) = std::move(table);
-        tables.levels.emplace(type, std::move(place));
     }
 
     void withoutTypes(const ShapeLevel& root) {
@@ -371,8 +376,8 @@ struct TableBuilder {
         TableType table;
         if (root.made) tables.made = made(kDefaultsName, *root.made);
         for (const auto& [key, inner] : root.inner) table.props[key] = Property::rw(made(key, inner), builtins.anyType);
+        mark(table, DefinitionLevel{at.type, {}, {}, true});
         finish(root, std::move(table));
-        tables.levels.emplace(tables.table, DefinitionLevel{at.type, {}, {}, true});
     }
     void storeFields(const ShapeLevel& root) {
         tables.table = tableOf(root, false);
@@ -672,7 +677,7 @@ void DefinitionTypes::keepTablesOf(const std::vector<AnnotationTypes>& passes) {
 }
 
 void DefinitionTypes::forgetTypes() {
-    arenas.clear();
+    made.clear();
     for (auto& [type, kind] : kinds) {
         kind.untyped.clear();
         kind.typed.clear();
@@ -684,6 +689,7 @@ std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& n
     std::shared_ptr<DefinitionTables>& tables = (typed ? kind.typed : kind.untyped)[given];
     if (tables) return tables;
     tables = std::make_shared<DefinitionTables>();
+    tables->serial = nextSerial++;
     tables->annotations = std::move(given);
     auto annotation = [&](const std::string& document, const std::string& text) -> std::optional<TypeId> {
         auto found = written.find(document);
@@ -698,8 +704,8 @@ std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& n
         tables->typed = true;
         builder.withTypes(kind.shape);
     }
-    for (auto arena = arenas.begin(); arena != arenas.end();) arena = arena->second.expired() ? arenas.erase(arena) : std::next(arena);
-    arenas[&tables->arena] = tables;
+    for (auto known = made.begin(); known != made.end();) known = known->second.expired() ? made.erase(known) : std::next(known);
+    made[tables->serial] = tables;
     return tables;
 }
 
@@ -783,7 +789,7 @@ void DefinitionTypes::dropRepeated(Module& module, const std::vector<UndeclaredP
 }
 
 bool DefinitionTypes::isDefinitionFunction(TypeId type) const {
-    return std::any_of(arenas.begin(), arenas.end(), [&](const auto& entry) {
+    return std::any_of(made.begin(), made.end(), [&](const auto& entry) {
         auto tables = entry.second.lock();
         return tables && tables->functions.count(follow(type));
     });
@@ -796,11 +802,16 @@ const DefinitionLevel* DefinitionTypes::levelOf(TypeId type, bool typed) const {
             if (auto level = levelOf(part, typed)) return level;
         return nullptr;
     }
-    auto arena = arenas.find(type->owningArena);
-    auto tables = arena == arenas.end() ? nullptr : arena->second.lock();
-    if (!tables || tables->typed != typed) return nullptr;
-    auto found = tables->levels.find(type);
-    return found == tables->levels.end() ? nullptr : &found->second;
+    auto table = get<TableType>(type);
+    if (!table) return nullptr;
+    auto tag = std::find_if(table->tags.begin(), table->tags.end(), [](const std::string& tag) { return tag.compare(0, kLevelMark.size(), kLevelMark) == 0; });
+    if (tag == table->tags.end()) return nullptr;
+    std::istringstream mark(tag->substr(kLevelMark.size()));
+    std::size_t serial, index;
+    mark >> serial >> index;
+    auto found = made.find(serial);
+    auto tables = found == made.end() ? nullptr : found->second.lock();
+    return tables && tables->typed == typed ? &tables->levels[index] : nullptr;
 }
 
 TypeId DefinitionTypes::kindLacking(TypeId type, const std::string& key) const {

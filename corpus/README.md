@@ -324,6 +324,8 @@ A case is added by writing a test and recording it. The records are never typed.
    SPARKDOWN_CORPUS_AREA=math-rounding node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts test/corpus/corpusReplay01.test.ts --wait 600
    ```
 
+8. Where the Rust VM passes the new case, add the case's name to `crates/spark-corpus/ratchet/<area>.txt`, as [The Rust runner](#the-rust-runner) describes. The Rust workflow fails on the pull request and names the case until it is there.
+
 To change what a case expects, delete its lines and record it again.
 
 ## Recording a case
@@ -414,7 +416,7 @@ What the TypeScript tools do not prove:
 - The harness writes an area's file by reading it, adding the case and writing it whole. Two processes recording cases of one area at once can each write the file without the other's case, so one recording run writes an area at a time.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
-- The pack tests read the build folder with the TypeScript loader. No runner in another language has read it yet.
+- The pack tests read the build folder with the TypeScript loader, and the Rust runner reads each case's program and its positions from it. No runner in another language has read an update yet.
 
 ## The TypeScript runner
 
@@ -425,3 +427,9 @@ node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test
 ```
 
 `packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would. It reads each case's steps and expected records from its area's file, and its programs, updates and positions from the files the pack step writes into a build folder and from nothing else. It checks that each positions file holds exactly the addresses of the program it belongs to. It also runs the pack step's command itself on a scratch repository, from a directory outside it, and replays a case from what it wrote.
+
+## The Rust runner
+
+`crates/spark-corpus` replays the cases on the Rust VM, from the areas' files and the build folder and from nothing else. `cargo test -p spark-corpus` plays every case, so the pack step runs before it. It reads a case as the TypeScript tools wrote it and checks none of what a reader refuses in a case's own text, such as a bare negative zero or a map key with a single leading `$`.
+
+The Rust VM passes some of the cases and not yet the rest, and a list for each area says which: `crates/spark-corpus/ratchet/<area>.txt` names the cases of the area that the Rust VM passes, one name on each line, in order. The runner fails when a listed case fails, and when a case passes that no list names. A new case that the Rust VM already passes therefore joins its area's list in the pull request that records it. `docs/engine/rust-vm.md` describes the runner and the workflow that runs it.

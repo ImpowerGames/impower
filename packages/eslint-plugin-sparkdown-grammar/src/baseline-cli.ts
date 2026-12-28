@@ -32,6 +32,7 @@ export function collectFindings(
   sources: GrammarSources = {},
 ): Record<string, Finding[]> {
   const collected: Record<string, Finding[]> = {};
+  const found: Finding[] = [];
   const rules: Record<string, Rule.RuleModule> = {};
   for (const name of BASELINED_RULES) {
     collected[name] = [];
@@ -39,7 +40,9 @@ export function collectFindings(
       create(context) {
         return {
           "Program:exit"() {
-            collected[name]!.push(...FINDERS[name](context));
+            for (const finding of FINDERS[name](context)) {
+              context.report({ loc: finding.loc, message: String(found.push(finding) - 1) });
+            }
           },
         };
       },
@@ -52,10 +55,10 @@ export function collectFindings(
       ...(yml.configs["flat/base"] as Linter.Config[]),
       {
         files: [basename(filename)],
-        plugins: { collect: { rules } },
+        plugins: { "sparkdown-grammar": { rules } },
         settings: { [SETTINGS_KEY]: sources },
         rules: Object.fromEntries(
-          BASELINED_RULES.map((name) => [`collect/${name}`, "error"]),
+          BASELINED_RULES.map((name) => [`sparkdown-grammar/${name}`, "error"]),
         ),
       },
     ],
@@ -63,6 +66,10 @@ export function collectFindings(
   );
   const fatal = messages.find((m) => m.fatal);
   if (fatal) throw new Error(`could not parse the grammar: ${fatal.message}`);
+  for (const { ruleId, message } of messages) {
+    const name = ruleId?.split("/")[1];
+    if (name) collected[name]?.push(found[Number(message)]!);
+  }
   return collected;
 }
 

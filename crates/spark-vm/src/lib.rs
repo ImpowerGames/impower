@@ -19,3 +19,9 @@ mod search;
 mod snapshot;
 mod value;
 mod vm;
+
+pub use error::{DeclarationDiagnostic, Diagnostic, LinkError, Severity};
+pub use heap::TableId;
+pub use host::{Host, LogLevel};
+pub use value::{StoryPart, SurfaceValue};
+pub use vm::{Beat, ConditionTaken, Declared, Ending, RunResult, Standing, Status, Stop, Vm};
