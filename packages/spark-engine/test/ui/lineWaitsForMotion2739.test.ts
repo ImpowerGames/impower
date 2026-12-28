@@ -653,7 +653,7 @@ define style.bubble {
     ...extra,
   });
 
-  test("types from the moment the entry arrives, once the thread has made room for it", async () => {
+  test("starts with its line and types from then on, while the thread makes room for it", async () => {
     const h = createHarness(PHONE, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -682,11 +682,8 @@ define style.bubble {
     const bubbles = () => motions(h).filter((m: any) => m.presence === "show" && m.element.includes("bubble"));
     const typing = () => h.startedTexts().filter(({ target }) => target.includes("bubble"));
     await play(h, said("doors locked"));
-    expect(bubbles()).toEqual([]);
-    expect(typing()).toEqual([]);
-    h.releaseLayout();
-    await flushMicrotasks(40);
     expect(bubbles()).toHaveLength(1);
+    expect(typing()).toEqual([]);
     h.releaseWords();
     expect(typing().map(({ text }) => text)).toEqual(["doors locked"]);
   });

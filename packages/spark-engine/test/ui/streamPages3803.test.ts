@@ -1,0 +1,500 @@
+import { describe, expect, test } from "vitest";
+import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
+import { coordinator, tick } from "./harness/reactiveDrivers";
+import {
+  answer,
+  askedIn,
+  beatBatches,
+  clickOn,
+  effectsIn,
+  entryIds,
+  entryTexts,
+  mountOf,
+  openPhone,
+  phone,
+  playing,
+  playUntil,
+  settleAll,
+  shown,
+  swapsSent,
+  writesOf,
+} from "./harness/streamPages";
+import { atRest, destroyed, moves, wire } from "./harness/swapStage";
+import { flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+
+const TURN = `
+MIA [receive]: one
+MIA [receive]: two >
+SAM [receive]: [[show portrait SAM]] three
+MIA [receive]: four
+`;
+
+const REPLY = `
+MIA [receive]: one
+SAM [send]: reply >
+MIA [receive]: [[show portrait MIA]] three >
+`;
+
+const portraitShows = (messages: any[]): string[] => playing(messages, "show").filter((id) => /portrait|actor/.test(id));
+
+const echoAsked = (messages: any[]): boolean =>
+  askedIn(messages).some((id) => id.includes("echo")) ||
+  writesOf(messages, "three").some((m) => !m.params.held && m.params.time !== undefined && m.params.elements.some((id: string) => id.includes("echo")));
+
+const notices = (h: UIHarness): any[] =>
+  h.messages.filter((message) => message.method === "game/runtimeError").map((message) => message.params);
+
+const nothingLeft = async (h: UIHarness, entries: string[]) => {
+  await settleAll(h);
+  expect(atRest(h)).toEqual([]);
+  expect(entryTexts(h)).toEqual(entries);
+};
+
+describe("a page turn of a stream with no `#swap` starts in the line's first frame (#3803)", () => {
+  test("one batch holds what leaves, the carried entry's move, the next line's entry, its words and the portrait", async () => {
+    const h = await playUntil(phone({ stream: "#replace=run #carry=1" }, TURN), "two");
+    const [leaving] = entryIds(h, "one");
+    const [carried] = entryIds(h, "two");
+    await clickOn(h);
+    expect(shown(h)).toBe("three");
+    const batches = beatBatches(h);
+    expect(batches).toHaveLength(1);
+    const [batch] = batches;
+    const [next] = entryIds(h, "three");
+    expect(effectsIn([batch])).toContainEqual({ element: leaving, presence: "hide", lifts: true, removed: true });
+    expect(playing([batch], "show")).toContain(next);
+    expect(portraitShows([batch]).length).toBeGreaterThan(0);
+    expect(moves([batch])).toHaveLength(1);
+    expect(askedIn([batch])).toContain(next);
+    expect(destroyed([batch])).toEqual([]);
+    expect([batch.params.waitsForSwap, batch.params.swap, batch.params.after]).toEqual([undefined, undefined, undefined]);
+    const marks = (id: string | undefined) =>
+      wire([batch]).filter((m) => m?.method === "ui/update" && m.params.element === id).map((m) => m.params.attributes ?? {});
+    expect(marks(carried)).toContainEqual({ "data-carried": "" });
+    expect(marks(next)).toContainEqual({ "data-latest": "" });
+    expect(marks(leaving)).toEqual([]);
+    await nothingLeft(h, ["two", "three", "four"]);
+  });
+
+  test("each old entry goes when its own motion ends, while the new one still arrives", async () => {
+    const h = await playUntil(phone({}, TURN), "two");
+    const [one] = entryIds(h, "one");
+    const [two] = entryIds(h, "two");
+    await clickOn(h);
+    h.reset();
+    expect(await answer(h, "hide", one)).toBe(1);
+    expect(destroyed(h.messages)).toEqual([one]);
+    expect(await answer(h, "hide", two)).toBe(1);
+    expect(destroyed(h.messages)).toEqual([one, two]);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test("`[[clear phone]]` turns the page the same way", async () => {
+    const h = await playUntil(phone({ stream: "" }, "MIA [receive]: one >\n[[clear phone]]\nSAM [receive]: three"), "one");
+    const [one] = entryIds(h, "one");
+    await clickOn(h);
+    const batches = beatBatches(h);
+    expect(batches).toHaveLength(1);
+    expect(playing(batches, "hide")).toContain(one);
+    expect(playing(batches, "show")).toEqual(expect.arrayContaining(entryIds(h, "three")));
+    await nothingLeft(h, ["three"]);
+  });
+
+  test("a click finishes the turn and shows the page the run ends on", async () => {
+    const h = await playUntil(phone({}, TURN), "two");
+    await clickOn(h);
+    await clickOn(h);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(shown(h)).toBe("four");
+    await nothingLeft(h, ["three", "four"]);
+  });
+});
+
+describe("an entry on a line that turns no page (#3803)", () => {
+  test("arrives in the batch that moves the entries above it", async () => {
+    const h = await playUntil(phone({ stream: "#stack=bottom" }, TURN), "two");
+    await clickOn(h);
+    const [batch] = beatBatches(h);
+    const next = entryIds(h, "three");
+    expect(moves([batch])).toHaveLength(1);
+    expect(playing([batch], "show")).toEqual(expect.arrayContaining(next));
+    expect(askedIn([batch])).toEqual(expect.arrayContaining(next));
+    await nothingLeft(h, ["one", "two", "three", "four"]);
+  });
+});
+
+describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
+  const WAIT = "#replace=run #swap=wait";
+
+  test("only the page waits: the portrait and the words outside the stream start with the line", async () => {
+    const h = await playUntil(phone({ stream: WAIT }, TURN), "two");
+    const leaving = [...entryIds(h, "one"), ...entryIds(h, "two")];
+    await clickOn(h);
+    expect(shown(h)).toBe("three");
+    const batches = beatBatches(h);
+    expect(batches).toHaveLength(2);
+    const [line, page] = batches;
+    const next = entryIds(h, "three");
+    expect([line.params.waitsForSwap, page.params.swap]).toEqual([true, true]);
+    expect([...page.params.after].sort()).toEqual([...leaving].sort());
+    expect(effectsIn([line]).filter((effect) => leaving.includes(effect.element))).toEqual(
+      expect.arrayContaining(leaving.map((element) => ({ element, presence: "hide", lifts: true, removed: true, stays: true }))),
+    );
+    expect(portraitShows([line]).length).toBeGreaterThan(0);
+    expect(echoAsked([line])).toBe(true);
+    expect(playing([line], "show")).not.toContain(next[0]);
+    expect(moves([line])).toHaveLength(1);
+
+    expect(destroyed([page]).sort()).toEqual([...leaving].sort());
+    expect(playing([page], "show")).toEqual(next);
+    expect(askedIn([page])).toEqual(next);
+    expect(moves([page])).toHaveLength(1);
+    expect(writesOf([page], "three").every((m) => m.params.held)).toBe(true);
+
+    await settleAll(h);
+    const starts = h.startedTexts().filter(({ text }) => text === "three");
+    expect(starts.filter(({ elements }) => elements?.includes(next[0]!))).toHaveLength(1);
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test("the words of the next entry start once it is on the page, and the line's own words do not wait for them", async () => {
+    const h = await playUntil(phone({ stream: WAIT }, TURN), "two");
+    await clickOn(h);
+    const asked = h.heldWords();
+    const page = asked.filter((request) => request.params.texts.some((text: any) => text.elements.includes(entryIds(h, "three")[0])));
+    expect(page).toHaveLength(1);
+    expect(page[0].params.line).toBeDefined();
+    const outside = writesOf(h.messages, "three").filter((m) => m.params.elements.some((id: string) => id.includes("echo")));
+    expect(outside.length + asked.length - page.length).toBeGreaterThan(0);
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test("a line whose words are not in the stream starts them with the line", async () => {
+    const h = await playUntil(
+      phone({ stream: "#swap=wait" }, "MIA [receive]: one >\nSAM: [[clear phone]] [[show portrait SAM]] outside words"),
+      "one",
+    );
+    await clickOn(h);
+    const [line, page] = beatBatches(h);
+    expect([line.params.waitsForSwap, page.params.swap]).toEqual([true, true]);
+    expect(portraitShows([line]).length).toBeGreaterThan(0);
+    await nothingLeft(h, []);
+  });
+
+  test("old entries with no motion of their own make the page arrive in the first frame", async () => {
+    const still = `  (@initial) { opacity = 0 }`;
+    const h = await playUntil(phone({ stream: WAIT, bubble: still }, TURN), "two");
+    const leaving = [...entryIds(h, "one"), ...entryIds(h, "two")];
+    await clickOn(h);
+    const batches = beatBatches(h);
+    expect(batches).toHaveLength(1);
+    expect(destroyed(batches).sort()).toEqual([...leaving].sort());
+    expect(playing(batches, "show")).toEqual(expect.arrayContaining(entryIds(h, "three")));
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test("a motion that never ends is not waited for", async () => {
+    const endless = `  (@hide) { animation = "swaying 1s infinite" }`;
+    const h = await playUntil(
+      phone({ stream: WAIT, bubble: endless, extra: "define animation.swaying {\n  keyframes = { { rotate = \"0deg\" }, { rotate = \"9deg\" } }\n}" }, TURN),
+      "two",
+    );
+    await clickOn(h);
+    expect(swapsSent(h)).toEqual([]);
+    expect(entryTexts(h)).toEqual(["three", "four"]);
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test("a click finishes the turn and shows the page the run ends on", async () => {
+    const h = await playUntil(phone({ stream: WAIT }, TURN), "two");
+    await clickOn(h);
+    await clickOn(h);
+    expect(wire(h.messages).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(shown(h)).toBe("four");
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test("a line whose words are there at once waits for its page before its pause counts", async () => {
+    const h = await playUntil(phone({ stream: WAIT }, TURN.replace("three", "<speed=0>three")), "two");
+    await clickOn(h);
+    for (let i = 0; i < 20; i += 1) {
+      await tick(h, 100, 20);
+    }
+    expect(shown(h)).toBe("three");
+    expect(beatBatches(h)).toHaveLength(2);
+    expect(await answer(h, "hide")).toBeGreaterThan(0);
+    await tick(h, 100, 20);
+    expect(shown(h)).toBe("three");
+    await tick(h, 200, 20);
+    expect(shown(h)).toBe("four");
+    await nothingLeft(h, ["three", "four"]);
+  });
+
+  test("a click on a line that is done while the old page still leaves finishes the turn and goes on", async () => {
+    const h = await playUntil(
+      phone({ stream: "#swap=wait" }, "MIA [receive]: one >\nSAM: [[clear phone]] outside words >\nSAM: later words"),
+      "one",
+    );
+    await clickOn(h);
+    for (let i = 0; i < 60 && !coordinator(h)._finishedExecution; i += 1) {
+      h.releaseWords();
+      await tick(h, 100, 20);
+    }
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    h.reset();
+    await clickOn(h);
+    expect(wire(h.messages).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    expect(shown(h)).toBe("later words");
+    await nothingLeft(h, []);
+  });
+
+  test("a live value is read when the page turns, and a wrong one is reported once and reads as `together`", async () => {
+    const lines = `
+      MIA [receive]: one >
+      & mode = "wait"
+      MIA [receive]: two >
+      & mode = "later"
+      MIA [receive]: three >
+      MIA [receive]: four >`;
+    const source = phone({ stream: "#replace=run #swap={mode}", extra: "store mode = nil" }, lines);
+    const h = await playUntil(source, "one");
+    const told: string[] = [];
+    const turns: number[] = [];
+    for (const line of ["two", "three", "four"]) {
+      h.reset();
+      await clickOn(h);
+      expect(shown(h)).toBe(line);
+      turns.push(swapsSent(h).length);
+      await settleAll(h);
+      told.push(...notices(h).map((notice) => JSON.stringify(notice)));
+      for (let i = 0; i < 60 && !coordinator(h)._finishedExecution; i += 1) {
+        await tick(h, 100, 20);
+      }
+    }
+    expect(turns).toEqual([1, 0, 0]);
+    expect(told).toHaveLength(1);
+    for (const word of ["#swap", "later", "together", "wait"]) {
+      expect(told[0]).toContain(`\`${word}\``);
+    }
+    expect(entryTexts(h)).toEqual(["four"]);
+  });
+});
+
+describe("a reply with `#add=after` is in its place before the next line's entry arrives (#3803)", () => {
+  test.each([
+    ["with a turn", "#replace=run", ["reply", "three"]],
+    ["without one", "", ["one", "reply", "three"]],
+  ])("%s: the reply and the portrait start at the click, the entry and its words once the reply is in place", async (_, stream, entries) => {
+    const h = await playUntil(phone({ stream }, REPLY), "reply");
+    await clickOn(h);
+    expect(shown(h)).toBe("three");
+    const batches = beatBatches(h);
+    expect(batches).toHaveLength(1);
+    const [reply] = entryIds(h, "reply");
+    const [next] = entryIds(h, "three");
+    expect(playing(batches, "show")).toContain(reply);
+    expect(playing(batches, "show")).not.toContain(next);
+    expect(portraitShows(batches).length).toBeGreaterThan(0);
+    expect(askedIn(batches)).not.toContain(next);
+    expect(echoAsked(batches)).toBe(true);
+    h.reset();
+    h.releaseLayout();
+    await answer(h, "show", "outgoing");
+    expect(playing(h.messages, "show")).toEqual([next]);
+    expect(askedIn(h.messages)).toEqual([next]);
+    await nothingLeft(h, entries);
+  });
+
+  test("with `#swap=wait` the page holds the reply, and the entry follows it", async () => {
+    const h = await playUntil(phone({ stream: "#replace=run #swap=wait" }, REPLY), "reply");
+    await clickOn(h);
+    const [line, page] = beatBatches(h);
+    const [reply] = entryIds(h, "reply");
+    const [next] = entryIds(h, "three");
+    expect(portraitShows([line]).length).toBeGreaterThan(0);
+    expect(playing([page], "show")).toEqual([reply]);
+    expect(askedIn([page])).toEqual([]);
+    await answer(h, "hide");
+    h.releaseLayout();
+    h.reset();
+    await answer(h, "show", "outgoing");
+    expect(playing(h.messages, "show")).toEqual([next]);
+    expect(askedIn(h.messages)).toEqual([next]);
+    await nothingLeft(h, ["reply", "three"]);
+  });
+
+  test("a bend elsewhere on the page does not hold the next entry back", async () => {
+    const h = await playUntil(phone({ stream: "" }, REPLY), "reply");
+    await clickOn(h);
+    h.reset();
+    h.releaseLayout();
+    await answer(h, "show", "outgoing");
+    expect(h.heldPresence().some((request) => /portrait|actor/.test(request.params.effects[0].element))).toBe(true);
+    expect(playing(h.messages, "show")).toEqual(entryIds(h, "three"));
+    await flushMicrotasks(20);
+    await nothingLeft(h, ["one", "reply", "three"]);
+  });
+});
+
+describe("two streams in one layout (#3803)", () => {
+  const beside = `stream.log #advance=auto #pause=0.2s #replace=run #swap=wait {
+      template.dialogue.note { text }
+    }`;
+
+  test("only the one with `#swap=wait` waits", async () => {
+    const h = await playUntil(phone({ beside, extra: "define style.note {\n  transition = \"opacity 0.2s\"\n  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }\n}" }, TURN), "two");
+    await clickOn(h);
+    const [line, page] = beatBatches(h);
+    expect(playing([line], "show")).toEqual(expect.arrayContaining(entryIds(h, "three", 0)));
+    expect(playing([page], "show")).toEqual(entryIds(h, "three", 1));
+    expect(page.params.after.every((id: string) => id.includes("note"))).toBe(true);
+    await settleAll(h);
+    expect(entryTexts(h, 0)).toEqual(["three", "four"]);
+    expect(entryTexts(h, 1)).toEqual(["three", "four"]);
+    expect(atRest(h)).toEqual([]);
+  });
+});
+
+const timed = (h: UIHarness) => {
+  const clock = { now: 0 };
+  h.game.context.system.now = () => clock.now;
+  const sounds: number[] = [];
+  const audio = h.game.module.audio as any;
+  let next = 0;
+  audio.schedule = () => (next += 1);
+  audio.isReady = () => true;
+  audio.triggerAll = (ids: number[], at: number) => {
+    if (ids.length > 0) {
+      sounds.push(at);
+    }
+  };
+  const until = async (line: string) => {
+    for (let i = 0; i < 300 && shown(h) !== line; i += 1) {
+      await tick(h, 100, 20);
+    }
+    expect(shown(h)).toBe(line);
+    await tick(h, 0, 60);
+  };
+  return { clock, sounds, until };
+};
+
+describe("a line's words and its sounds start together (#3803)", () => {
+  test("on a later line of a run, after the story was paused", async () => {
+    const h = await playUntil(phone({}, "MIA [receive]: one >\nMIA [receive]: two\nMIA [receive]: three >"), "one");
+    const { clock, sounds, until } = timed(h);
+    h.game.pause();
+    clock.now += 700;
+    h.game.unpause();
+    await clickOn(h);
+    await settleAll(h);
+    h.reset();
+    sounds.length = 0;
+    await until("three");
+    const times = writesOf(h.messages, "three").flatMap((m) => m.params.time ?? []);
+    expect(new Set(times)).toEqual(new Set([clock.now + BEAT_LEAD_MS]));
+    h.releaseWords();
+    await flushMicrotasks(60);
+    expect(sounds).toEqual([clock.now + BEAT_LEAD_MS]);
+    await nothingLeft(h, ["two", "three"]);
+  });
+
+  test("on a line beside a page that waits and holds only the room of a later line", async () => {
+    const beside = `stream.log #advance=auto #pause=0.2s {
+      template.dialogue.note #variant=aside { text }
+    }`;
+    const h = await playUntil(
+      phone({ stream: "#replace=run #swap=wait", beside }, "MIA [receive]: one >\nMIA [aside]: two\nMIA [receive]: three >"),
+      "one",
+    );
+    const { clock, sounds } = timed(h);
+    await clickOn(h);
+    expect(shown(h)).toBe("two");
+    expect(swapsSent(h)).toHaveLength(1);
+    const line = clock.now + BEAT_LEAD_MS;
+    clock.now += 90;
+    h.releaseWords();
+    await answer(h, "hide");
+    await answer(h, "show");
+    expect(sounds).toEqual([line]);
+    await nothingLeft(h, ["three"]);
+  });
+});
+
+describe.each(["", " #swap=wait"])("in the middle of a page turn with `#replace=run%s` (#3803)", (swap) => {
+  const stream = `#replace=run${swap}`;
+
+  test("a save loads as the settled page", async () => {
+    const source = phone({ stream }, TURN);
+    const h = await playUntil(source, "two");
+    await clickOn(h);
+    const next = entryTexts(h);
+    const loaded = await openPhone(source, { loadCheckpoint: h.game.save(), holdPresence: false, holdLayout: false, holdWords: false });
+    await flushMicrotasks(80);
+    expect(entryTexts(loaded)).toEqual(next);
+    expect(mountOf(loaded).entries).toHaveLength(next.length);
+    expect(playing(loaded.messages, "hide")).toEqual([]);
+    expect(swapsSent(loaded)).toEqual([]);
+    expect(atRest(loaded)).toEqual([]);
+  });
+
+  test("another turn leaves no old entry behind, and shows the later page once", async () => {
+    const h = await playUntil(phone({ stream }, "MIA [receive]: one >\nMIA [receive]: two >\nMIA [receive]: three >"), "one");
+    const [one] = entryIds(h, "one");
+    await clickOn(h);
+    expect(shown(h)).toBe("two");
+    h.game.clickedToContinue();
+    await tick(h, 0, 60);
+    expect(shown(h)).toBe("three");
+    expect(entryTexts(h)).toEqual(["three"]);
+    const [three] = entryIds(h, "three");
+    await settleAll(h);
+    expect(playing(h.messages, "show").filter((id) => id === three)).toHaveLength(1);
+    expect(destroyed(h.messages)).toContain(one);
+    expect(mountOf(h).entries).toHaveLength(1);
+    await nothingLeft(h, ["three"]);
+  });
+
+  test("a page that connects again shows the settled page", async () => {
+    const h = await playUntil(phone({ stream }, TURN), "two");
+    await clickOn(h);
+    h.reset();
+    await h.reconnect();
+    await flushMicrotasks(80);
+    expect(playing(h.messages, "hide")).toEqual([]);
+    expect(mountOf(h).entries).toHaveLength(2);
+    await nothingLeft(h, ["three", "four"]);
+  });
+});
+
+test("a waiting stream inside an element that waits as well turns its page and leaves nothing behind (#3803)", async () => {
+  const beside = `panel #swap=wait {
+      if open then
+        stream.log #advance=auto #pause=0.2s #replace=run #swap=wait {
+          template.dialogue.note #variant=aside { text }
+        }
+      else
+        blank { text "-" }
+      end
+    }`;
+  const h = await playUntil(
+    phone(
+      { beside, extra: `store open = true\n\ndefine style.note {\n  transition = "opacity 0.2s"\n  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }\n}` },
+      "MIA [aside]: one >\nMIA [aside]: two >\n& open = false\nMIA [receive]: three >\n& open = true\nMIA [aside]: four >",
+    ),
+    "one",
+  );
+  for (const line of ["two", "three", "four"]) {
+    await clickOn(h);
+    expect(shown(h)).toBe(line);
+    await settleAll(h);
+    expect(atRest(h)).toEqual([]);
+    for (let i = 0; i < 60 && !coordinator(h)._finishedExecution; i += 1) {
+      await tick(h, 100, 20);
+    }
+  }
+  expect(entryTexts(h, 1)).toEqual(["four"]);
+  expect(mountOf(h, 1).entries).toHaveLength(1);
+});

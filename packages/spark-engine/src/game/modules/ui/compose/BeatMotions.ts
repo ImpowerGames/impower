@@ -8,9 +8,9 @@ import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
 import { WriteImageMessage, type WriteImageParams } from "../classes/messages/WriteImageMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ElementTree } from "../tree/ElementTree";
-import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
+import type { OwnedMotion, PageTurn } from "../types/OwnedMotion";
 import { clockOf, entryClock, laterBy, latestStarts, placeAfterWords, placeText, startsLate, writesOnReached, type LineClock } from "../utils/lineClock";
-import { begin, endingAlone, leavesInTurn, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
+import { arrivesInTurn, begin, dropsPage, endingAlone, sparing, startsWithLine } from "../utils/togetherMotions";
 import type { BeatMotionComposer, BeatMotionPort } from "./BeatMotionPort";
 import type { AnsweredStarts, BeatWait } from "./Composition";
 
@@ -121,10 +121,7 @@ export class BeatMotions {
 
   startMotions(beat: BeatWait): void {
     if (this._port.transitionsLayout()) {
-      this.ownLayoutMotion(beat, "leave");
-    }
-    if (!beat.motions.some(leavesInTurn)) {
-      this.startPhase(beat, beat.motions.some((m) => m.phase === "move") ? "move" : "arrive");
+      this.ownLayoutMotion(beat);
     }
   }
 
@@ -136,10 +133,12 @@ export class BeatMotions {
     }
   }
 
-  leaveHidden(beat: BeatWait, together = false): Element[] {
-    return [
-      ...new Set(beat.motions.flatMap((m) => (leavesInTurn(m) || (together && m.together) ? (m.hides ?? []) : []))),
-    ];
+  leaveHidden(beat: BeatWait): Element[] {
+    return [...new Set(beat.motions.flatMap((m) => (!m.late || m.together ? (m.hides ?? []) : [])))];
+  }
+
+  onTurn(beat: BeatWait, turn: PageTurn): void {
+    (beat.pages ??= []).push(turn);
   }
 
   stage(elements: Element[]): void {
@@ -150,8 +149,9 @@ export class BeatMotions {
   }
 
   own(beat: BeatWait, motion: OwnedMotion): void {
-    const alone = motion.phase === "leave" && (motion.together || beat.leavePlayed || beat.swapping);
-    const owned = alone ? endingAlone(motion) : motion;
+    const { turning } = this._composer;
+    const alone = motion.phase === "leave" && (motion.together || (beat.swapping && !turning));
+    const owned = { ...(alone ? endingAlone(motion) : motion), ...(turning ? { turn: true } : {}) };
     beat.motions.push(owned);
     if (!this._composer.startWithLine(beat, owned) && (owned.together || owned.phase === "leave")) {
       begin(owned);
@@ -163,34 +163,6 @@ export class BeatMotions {
     return this._port.emitSettled(LayoutMotionMessage.type.request({}));
   }
 
-  leavesEnded(beat: BeatWait, waited = new Set<OwnedMotion>(), late = true): Promise<void> | undefined {
-    const pending = () => {
-      const found = beat.motions.filter(
-        (motion) =>
-          motion.phase === "leave" && !motion.resumes && !motion.together && (late || !motion.late) && motion.started && !waited.has(motion),
-      );
-      for (const motion of found) {
-        waited.add(motion);
-      }
-      return found;
-    };
-    const first = pending();
-    if (first.length === 0) {
-      return undefined;
-    }
-    return (async () => {
-      for (let leaving = first; leaving.length > 0; leaving = pending()) {
-        const settled = await Promise.race([
-          Promise.allSettled(leaving.map((motion) => motion.started)).then(() => false),
-          beat.settling.then(() => true),
-        ]);
-        if (settled) {
-          return;
-        }
-      }
-    })();
-  }
-
   afterLeave(work: () => void): void {
     const beat = this._beat;
     if (beat?.swapping && !beat.leavePlayed) {
@@ -198,22 +170,6 @@ export class BeatMotions {
     } else {
       work();
     }
-  }
-
-  endLeave(beat = this._beat): boolean {
-    if (!beat?.swapping || beat.leavePlayed) {
-      return false;
-    }
-    if (beat.cut) {
-      return true;
-    }
-    beat.cut = true;
-    if (beat.swapSent) {
-      this._port.wire.send(EndLeaveMessage.type.notification({}));
-    } else {
-      beat.cutPending = true;
-    }
-    return true;
   }
 
   settleBeat(beat = this._beat): void {
@@ -224,9 +180,16 @@ export class BeatMotions {
         for (const motion of beat.motions) {
           motion.settle();
         }
+        this.turnPages(beat, true);
         this.endLeave(beat);
         this.runAfterLeave(beat);
       });
+    }
+  }
+
+  finishTurn(): void {
+    if (this._beat?.swapping && !this._beat.leavePlayed) {
+      this.settleBeat();
     }
   }
 
@@ -293,9 +256,9 @@ export class BeatMotions {
     beat.resolve(null);
   }
 
-  protected ownLayoutMotion(beat: BeatWait, phase: MotionPhase): void {
+  protected ownLayoutMotion(beat: BeatWait): void {
     this.own(beat, {
-      phase,
+      phase: "leave",
       ahead: true,
       start: () => this.moveLayout(),
       finish: () => {},
@@ -306,15 +269,22 @@ export class BeatMotions {
     });
   }
 
-  protected startPhase(beat: BeatWait, phase: MotionPhase): OwnedMotion[] {
-    if (phase === "arrive") {
-      beat.arriving = true;
+  protected endLeave(beat: BeatWait): void {
+    if (!beat.swapping || beat.leavePlayed || beat.cut) {
+      return;
     }
-    const due = beat.motions.filter((m) => (phase === "leave" ? leavesInTurn(m) : m.phase === phase));
-    for (const motion of due) {
-      motion.started ??= motion.start();
+    beat.cut = true;
+    if (beat.swapSent) {
+      this._port.wire.send(EndLeaveMessage.type.notification({}));
+    } else {
+      beat.cutPending = true;
     }
-    return due;
+  }
+
+  protected turnPages(beat: BeatWait, settled: boolean): void {
+    for (const turn of beat.pages?.splice(0) ?? []) {
+      turn(settled);
+    }
   }
 
   protected closingHeldFor(beat: BeatWait): Promise<unknown>[] {
@@ -340,10 +310,11 @@ export class BeatMotions {
           motion.settle();
         }
       }
-      if (beat.afterLeave?.length) {
-        void Promise.allSettled(
-          beat.motions.filter((m) => m.phase === "leave" && m.started && !m.together).map((m) => m.started),
-        ).then(() => this.runAfterLeave(beat));
+      if (beat.pages?.length || beat.afterLeave?.length) {
+        void Promise.allSettled(beat.motions.filter(dropsPage).map((m) => m.started)).then(() => {
+          this.turnPages(beat, false);
+          this.runAfterLeave(beat);
+        });
       }
     }
   }
@@ -375,77 +346,18 @@ export class BeatMotions {
   }
 
   protected async playOut(beat: BeatWait): Promise<void> {
-    let anyMoved = false;
     let enter = () => {};
     const entered = new Promise<void>((resolve) => {
       enter = resolve;
     });
-    let words = beat.waitsForMotion || beat.turns ? undefined : this.openWords(beat, entered);
-    const left = new Set<OwnedMotion>();
-    const play = async (phase: MotionPhase) => {
-      const due = this.startPhase(beat, phase);
-      if (phase === "arrive") {
-        enter();
-      }
-      if (phase === "leave") {
-        for (const motion of due) {
-          left.add(motion);
-        }
-      }
-      const results = await Promise.all(due.map((m) => m.started));
-      if (this._beat !== beat) {
-        this.releaseExits(beat);
-        return false;
-      }
-      anyMoved = anyMoved || results.some(moved);
-      if (phase !== "leave") {
-        for (const motion of due) {
-          motion.finish();
-        }
-      }
-      return true;
-    };
-    const removes = beat.motions.some(removesInTurn);
-    const swaps = swapsAfterLeave(beat.motions);
-    const compose = (swap: boolean) => {
-      const turned = this.composeRemovals(beat, swap);
-      if (beat.turns) {
-        words = this.openWords(beat, entered, turned);
-      }
-    };
-    if (swaps) {
-      beat.swapping = true;
-      compose(true);
-    }
-    if (!(await play("leave"))) {
+    const page = beat.motions.some(dropsPage) ? this.composeTurn(beat) : undefined;
+    const words = beat.waitsForMotion ? undefined : this.openWords(beat, entered, beat.turns ? page : undefined);
+    const played = await Promise.all([this.playStep(beat, false, enter), page && this.playTurn(beat, page, enter)]);
+    if (this._beat !== beat) {
+      this.releaseExits(beat);
       return;
     }
-    beat.leavePlayed = true;
-    this.runAfterLeave(beat);
-    if (removes && !swaps) {
-      compose(false);
-    }
-    if ((removes || beat.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
-      return;
-    }
-    const leaving = this.leavesEnded(beat, left);
-    if (leaving) {
-      await leaving;
-      if (this._beat !== beat) {
-        this.releaseExits(beat);
-        return;
-      }
-    }
-    for (let joins = beat.joins?.splice(0) ?? []; joins.length > 0; joins = beat.joins?.splice(0) ?? []) {
-      await Promise.race([Promise.all(joins), beat.settling]);
-      if (this._beat !== beat) {
-        this.releaseExits(beat);
-        return;
-      }
-    }
-    if (!(await play("arrive"))) {
-      return;
-    }
+    let anyMoved = played.some(Boolean);
     const closing = this.closingHeldFor(beat);
     if (closing.length > 0) {
       const results = await Promise.race([Promise.all(closing), beat.settling]);
@@ -460,6 +372,62 @@ export class BeatMotions {
     }
     await words;
     this.closeWait(beat);
+  }
+
+  protected async playTurn(beat: BeatWait, page: Promise<void>, enter: () => void): Promise<boolean | undefined> {
+    await page;
+    if ((await this.ended(beat, () => beat.motions.filter(dropsPage))) === undefined) {
+      return undefined;
+    }
+    beat.leavePlayed = true;
+    this.runAfterLeave(beat);
+    return this.playStep(beat, true, enter);
+  }
+
+  protected async playStep(beat: BeatWait, turn: boolean, enter: () => void): Promise<boolean | undefined> {
+    const step = () => beat.motions.filter((m) => !m.drops && !m.late && Boolean(m.turn) === turn);
+    const joined = await this.ended(beat, () => step().filter((m) => startsWithLine(m) && m.ahead));
+    if (joined === undefined || !(turn || (await this.joinsEnded(beat)))) {
+      return undefined;
+    }
+    for (const motion of step().filter(({ phase }) => phase === "arrive")) {
+      motion.started ??= motion.start();
+    }
+    beat.arriving ||= !turn;
+    if (!beat.motions.some(arrivesInTurn)) {
+      enter();
+    }
+    const arrived = await this.ended(beat, step);
+    if (arrived === undefined) {
+      return undefined;
+    }
+    step().forEach((motion) => motion.finish());
+    return joined || arrived;
+  }
+
+  protected async joinsEnded(beat: BeatWait): Promise<boolean> {
+    for (let joins = beat.joins?.splice(0) ?? []; joins.length > 0; joins = beat.joins?.splice(0) ?? []) {
+      await Promise.race([Promise.all(joins), beat.settling]);
+      if (this._beat !== beat) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  protected async ended(beat: BeatWait, due: () => readonly OwnedMotion[]): Promise<boolean | undefined> {
+    const waited = new Set<OwnedMotion>();
+    const pending = () => due().filter((motion) => motion.started && !waited.has(motion));
+    let anyMoved = false;
+    for (let motions = pending(); motions.length > 0; motions = pending()) {
+      motions.forEach((motion) => waited.add(motion));
+      const results = await Promise.race([Promise.allSettled(motions.map(({ started }) => started)), beat.settling]);
+      if (this._beat !== beat) {
+        return undefined;
+      }
+      anyMoved = anyMoved || (results ?? []).some((result) => result.status === "fulfilled" && moved(result.value));
+    }
+    return anyMoved;
   }
 
   protected async releaseAfterGroups(beat: BeatWait, anyMoved: boolean): Promise<boolean> {
@@ -481,6 +449,13 @@ export class BeatMotions {
       return;
     }
     await turned;
+    if (beat.turns && !beat.asks.some(({ entry }) => entry)) {
+      await new Promise<void>((shown) => this.afterLeave(shown));
+      if (this._beat !== beat || beat.started) {
+        this.releaseExits(beat);
+        return;
+      }
+    }
     if (beat.entersInTurn) {
       await entered;
       if (this._beat !== beat || beat.started) {
@@ -557,39 +532,22 @@ export class BeatMotions {
     return this._port.context()!.system.now() + BEAT_LEAD_MS;
   }
 
-  protected composeRemovals(beat: BeatWait, swap: boolean): Promise<void> | undefined {
-    const after = this.leaveHidden(beat).map((el) => el.id);
-    const composed = this._composer.begin("beat", beat.number);
+  protected composeTurn(beat: BeatWait): Promise<void> {
+    beat.swapping = true;
+    const drops = beat.motions.filter(dropsPage);
+    const after = [...new Set(drops.flatMap(({ hides = [] }) => hides.map(({ id }) => id)))];
+    const composed = this._composer.beginTurn(beat);
     this._composer.whileRemoving(() => {
-      for (const motion of beat.motions) {
-        if (motion.phase === "leave" && !motion.late) {
-          motion.finish();
-        }
+      drops.forEach((motion) => motion.finish());
+      this.turnPages(beat, false);
+    });
+    this._composer.afterSent(() => {
+      beat.swapSent = true;
+      if (beat.cutPending) {
+        beat.cutPending = false;
+        this._port.wire.send(EndLeaveMessage.type.notification({}));
       }
     });
-    if (this._port.transitionsLayout()) {
-      this.ownLayoutMotion(beat, "move");
-    }
-    if (swap || this._port.transitionsLayout()) {
-      this.startPhase(beat, "move");
-    }
-    if (this._composer.registerBends(beat, "move", composed)) {
-      this.startPhase(beat, "move");
-    }
-    if (swap) {
-      this._composer.afterSent(() => {
-        beat.swapSent = true;
-        if (beat.cutPending) {
-          beat.cutPending = false;
-          this._port.wire.send(EndLeaveMessage.type.notification({}));
-        }
-      });
-    }
-    return composed
-      ? this._composer.end({
-          time: this.leadTime(),
-          ...(swap ? { swap, after } : {}),
-        })
-      : undefined;
+    return composed ? this._composer.end({ time: this.leadTime(), swap: true, after }) : Promise.resolve();
   }
 }

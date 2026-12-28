@@ -8,6 +8,7 @@ import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
 import type { BeatWait } from "../compose/Composition";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
+import type { SwapGroups } from "../compose/SwapGroups";
 import type { MountedLayouts } from "../navigation/MountedLayouts";
 import { collectNodes, type MountedStream, type ReactiveScope, type StreamEntryView } from "../reactive/reactiveRegions";
 import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
@@ -21,7 +22,7 @@ import type { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { StreamAt } from "../utils/streamTemplate";
 import type { ScopeEnv } from "../utils/templatedScopes";
 import type { HeldRooms } from "./HeldRooms";
-import type { StreamEntryViews } from "./StreamEntryViews";
+import type { EntryPlace, StreamEntryViews } from "./StreamEntryViews";
 import type { SavedEntryField, StreamRecorder } from "./StreamRecorder";
 import type { TextChannel } from "./TextChannel";
 
@@ -33,8 +34,9 @@ export interface StreamParts {
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "insideStream">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "removeGroup">;
   readonly timeline: Pick<PresenceTimeline, "contentsOf" | "finishLeaves" | "moving" | "styled">;
-  readonly motions: Pick<BeatMotions, "leavesEnded" | "moveLayout" | "own" | "resumeTime">;
-  readonly composer: Pick<BeatComposer, "adopt" | "composeDisplay" | "composingBeat">;
+  readonly motions: Pick<BeatMotions, "moveLayout" | "onTurn" | "resumeTime">;
+  readonly composer: Pick<BeatComposer, "composeDisplay" | "composingBeat">;
+  readonly swaps: Pick<SwapGroups, "pagesWait">;
   readonly clears: Pick<LiveClears, "end" | "targets">;
   readonly settings: Pick<LiveStreamSettings, "stackAtMount">;
   readonly text: Pick<TextChannel, "change" | "empty" | "writeElements">;
@@ -66,6 +68,7 @@ interface StreamPass {
   readonly entries: readonly StreamEntry[];
   readonly started: number;
   readonly signatures: readonly string[];
+  joining?: boolean;
 }
 
 const signatureOf = (stream: StreamState | undefined, entry: StreamEntry): string => {
@@ -332,7 +335,7 @@ export class StreamChannel {
       const beat = this._parts.composer.composingBeat();
       const carried = this.carryOver(mount, entries, signatures, beat);
       if (beat && carried.waits) {
-        this.renderAfterLeave(pass, beat);
+        this.renderOnTurn(pass, beat);
         return undefined;
       }
       if (carried.continues !== undefined) {
@@ -351,14 +354,14 @@ export class StreamChannel {
     return { kept, shown };
   }
 
-  protected renderAfterLeave(pass: StreamPass, beat: BeatWait): void {
+  protected renderOnTurn(pass: StreamPass, beat: BeatWait): void {
     const { mount, presented, instant, rewriteFrom, arriving, fresh, entries, started } = pass;
     const { views, timeline } = this._parts;
     const origins =
       arriving && !instant && timeline.moving()
         ? views.holdOrigins(mount, entries.slice(0, started))
         : new Set<Element>();
-    this.enterAfterLeave(beat, mount, (settled) => {
+    this.enterOnTurn(beat, mount, (settled) => {
       const shownNow = settled ? { instant: true } : (this._presented ?? presented);
       const growing = mount.growing?.reused ? mount.growing.index : undefined;
       mount.growing = undefined;
@@ -375,9 +378,18 @@ export class StreamChannel {
     return arriving && timeline.moving() && timeline.styled("show", [mount.element]);
   }
 
-  protected joins(pass: StreamPass, index: number): boolean {
-    const joined = pass.stream?.joined?.id;
-    return joined !== undefined && pass.entries[index]?.id === joined && !pass.instant && this.animates(pass);
+  protected enter(pass: StreamPass, index: number, view: StreamEntryView, starts: boolean, hidden = false): void {
+    const { views, timeline } = this._parts;
+    const entry = pass.entries[index]!;
+    const joins = !pass.instant && entry.id === pass.stream?.joined?.id;
+    const arrives = joins || starts;
+    const travels = arrives && pass.arriving && timeline.moving() && views.travel(pass.mount, view, entry);
+    const animates = arrives && this.animates(pass);
+    const place: EntryPlace = joins && (travels || animates) ? "joins" : starts && pass.joining ? "follows" : "starts";
+    pass.joining ||= place === "joins";
+    if (animates || hidden || place === "follows") {
+      views.arrive(view, place, animates, hidden);
+    }
   }
 
   protected showReserved(pass: StreamPass, kept: number): void {
@@ -397,32 +409,14 @@ export class StreamChannel {
   }
 
   protected showKept(pass: StreamPass, index: number, view: StreamEntryView): void {
-    const { views, timeline } = this._parts;
-    const { mount, stream, presented, instant, rewriteFrom, arriving, current } = pass;
-    const entry = pass.entries[index]!;
-    const travels =
-      !instant &&
-      arriving &&
-      timeline.moving() &&
-      (entry.id === stream?.joined?.id || index >= current) &&
-      views.travel(mount, view, entry);
-    if (this.joins(pass, index)) {
-      this.write(mount, index, entry, { complete: true });
-      views.arrive(view, travels ? "leave" : "move");
-      return;
+    const { mount, presented, instant, rewriteFrom, current } = pass;
+    const starts = !instant && index >= current;
+    if (starts) {
+      this.write(mount, index, pass.entries[index]!, { complete: false, time: presented?.time, clock: presented?.clock, lag: presented?.lag });
+    } else if (!instant || index < (rewriteFrom ?? current)) {
+      this.write(mount, index, pass.entries[index]!, { complete: true });
     }
-    views.showReserved(view);
-    if (instant) {
-      if (index < (rewriteFrom ?? current)) {
-        this.write(mount, index, entry, { complete: true });
-      }
-      return;
-    }
-    const atOnce = index < current;
-    this.write(mount, index, entry, atOnce ? { complete: true } : { complete: false, time: presented?.time });
-    if (!atOnce && this.animates(pass)) {
-      views.arrive(view, travels ? "leave" : "arrive");
-    }
+    this.enter(pass, index, view, starts, true);
   }
 
   protected rewriteShown({ mount, instant, rewriteFrom, current, entries, started }: StreamPass, kept: number): void {
@@ -457,7 +451,7 @@ export class StreamChannel {
     }
     const atOnce = this.revealAdded(pass, index, entry);
     if (index >= shown) {
-      this.enterAdded(pass, index, view, atOnce);
+      this.enter(pass, index, view, !atOnce);
     }
   }
 
@@ -475,22 +469,6 @@ export class StreamChannel {
       fresh && (!reveal || (reveal.time === time && reveal.lag === lag)),
     );
     return atOnce;
-  }
-
-  protected enterAdded(pass: StreamPass, index: number, view: StreamEntryView, atOnce: boolean): void {
-    const { views, timeline } = this._parts;
-    const { mount, stream, instant, arriving } = pass;
-    const entry = pass.entries[index]!;
-    const travels =
-      arriving &&
-      timeline.moving() &&
-      ((!instant && entry.id === stream?.joined?.id) || !atOnce) &&
-      views.travel(mount, view, entry);
-    if (this.joins(pass, index)) {
-      views.arrive(view, travels ? "leave" : "move");
-    } else if (!atOnce && this.animates(pass)) {
-      views.arrive(view, travels ? "leave" : "arrive");
-    }
   }
 
   protected dropReveals(mount: MountedStream): void {
@@ -543,13 +521,13 @@ export class StreamChannel {
     );
     const views = [...keeps].map((index) => mount.entries[index]!);
     const previous = [...keeps].map((index) => mount.rendered[index]!);
-    let leaving = false;
+    const inTurn = beat !== undefined && keeps.size < mount.entries.length && this._parts.swaps.pagesWait(mount.element);
+    let waits = false;
     for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-      if (!keeps.has(i) && reconciler.removeGroup(mount.entries[i]!.group, true).length > 0) {
-        leaving = true;
+      if (!keeps.has(i) && reconciler.removeGroup(mount.entries[i]!.group, inTurn).length > 0) {
+        waits = inTurn;
       }
     }
-    const waits = leaving && beat !== undefined;
     mount.entries.splice(0, mount.entries.length, ...views);
     mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
     const extended = views.length - 1;
@@ -606,25 +584,13 @@ export class StreamChannel {
     this._parts.views.applySaved(mount, view, index);
   }
 
-  protected enterAfterLeave(
-    beat: BeatWait,
-    mount: MountedStream,
-    resume: (settled: boolean) => void,
-  ): void {
-    const { recorder, views, tree, motions, composer } = this._parts;
+  protected enterOnTurn(beat: BeatWait, mount: MountedStream, resume: (settled: boolean) => void): void {
+    const { recorder, views, tree, motions } = this._parts;
     mount.awaitingLeave = true;
-    let entered = false;
-    const enter = (settled: boolean) => {
-      if (entered) {
-        return;
-      }
-      entered = true;
+    motions.onTurn(beat, (settled) => {
       mount.awaitingLeave = false;
       if (!tree.attached(mount.element)) {
         return;
-      }
-      if (!settled) {
-        composer.adopt(beat);
       }
       const entries = recorder.stream(mount.key)?.entries ?? [];
       mount.entries.forEach((view, index) => {
@@ -633,15 +599,6 @@ export class StreamChannel {
         }
       });
       resume(settled);
-    };
-    motions.own(beat, {
-      phase: "leave",
-      removes: true,
-      resumes: true,
-      ahead: true,
-      start: () => (motions.leavesEnded(beat, new Set(), false) ?? Promise.resolve()).then(() => new Set<Element>()),
-      finish: () => enter(false),
-      settle: () => enter(true),
     });
   }
 

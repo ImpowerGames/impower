@@ -130,7 +130,7 @@ test("every sample in the guide that writes `#swap` compiles without a message (
   const samples = guideChapters()
     .flatMap(guideExamples)
     .filter(({ code }) => code.includes("#swap"));
-  expect(samples.map(({ chapter }) => chapter)).toEqual(["Layouts.md", "Streams.md", "StyleProps.md"]);
+  expect(samples.map(({ chapter }) => chapter)).toEqual(["Layouts.md", "Streams.md", "Streams.md", "StyleProps.md", "TextBoxes.md"]);
   for (const { chapter, line, code } of samples) {
     const script = asScript(code);
     expect(reports(script.includes("scene start") ? script : `${script}

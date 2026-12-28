@@ -13,7 +13,6 @@ import { collectNodes, makeScope, type MountedStream, type StreamEntryView } fro
 import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
-import type { MotionPhase } from "../types/OwnedMotion";
 import type { StreamEntry } from "../types/StreamState";
 import { firstNamed, lineLabelled } from "../utils/streamTemplate";
 import type { ImageChannel } from "./ImageChannel";
@@ -27,6 +26,8 @@ export type EntryMark =
   | "data-typing"
   | "data-speaker-repeated"
   | typeof STREAM_RESERVED_ATTRIBUTE;
+
+export type EntryPlace = "joins" | "follows" | "starts";
 
 export interface StreamEntryParts {
   readonly recorder: Pick<StreamRecorder, "avatarOf" | "originWord" | "resolvedTemplate" | "stream">;
@@ -83,66 +84,49 @@ export class StreamEntryViews {
     }
   }
 
-  protected unhide(view: StreamEntryView): void {
-    for (const root of collectNodes(view.group)) {
-      this._port.updateElement(root, { style: { visibility: null } });
-    }
-  }
-
-  showReserved(view: StreamEntryView): void {
-    const { composer, motions } = this._parts;
-    const show = () => this.unhide(view);
-    const beat = composer.composingBeat();
-    if (!beat) {
-      show();
-      return;
-    }
-    motions.own(beat, {
-      phase: "arrive",
-      start: () => {
-        show();
-        return Promise.resolve();
-      },
-      finish: () => {},
-      settle: show,
-    });
-  }
-
-  arrive(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
+  arrive(view: StreamEntryView, place: EntryPlace, animates: boolean, hidden: boolean): void {
     const { composer, motions, timeline } = this._parts;
     const roots = collectNodes(view.group);
-    for (const root of roots) {
-      this._port.updateElement(root, { attributes: timeline.presenceMark(root, true) });
-    }
-    const joins = phase === "move";
-    motions.stage(roots);
     const beat = composer.composingBeat();
-    if (!beat) {
-      if (joins) {
-        this.unhide(view);
+    const waits = beat !== undefined && place === "follows";
+    if (animates) {
+      this.updateAll(view, (root) => ({ attributes: timeline.presenceMark(root, true) }));
+    }
+    if (waits) {
+      motions.stage(roots);
+      this.updateAll(view, () => ({ style: { visibility: "hidden" } }));
+    }
+    const show = () => {
+      if (hidden || waits) {
+        this.updateAll(view, () => ({ style: { visibility: null } }));
       }
-      void timeline.present(roots, "show", undefined, null);
+    };
+    const enter = () => {
+      show();
+      return animates ? timeline.present(collectNodes(view.group), "show", undefined, null, beat) : Promise.resolve();
+    };
+    if (!beat) {
+      void enter();
       return;
     }
     motions.own(beat, {
-      phase,
-      ahead: true,
-      start: () => {
-        if (joins) {
-          this.unhide(view);
-        }
-        return timeline.present(collectNodes(view.group), "show", undefined, null, beat);
-      },
+      phase: place === "joins" ? "leave" : "arrive",
+      ...(place === "starts" ? { together: true } : { ahead: true }),
+      start: enter,
       finish: () => {},
       settle: () => {
-        if (joins) {
-          this.unhide(view);
-        }
-        for (const root of collectNodes(view.group)) {
-          this._port.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+        show();
+        if (animates) {
+          this.updateAll(view, () => ({ attributes: { [PRESENCE_ATTRIBUTE]: null } }));
         }
       },
     });
+  }
+
+  protected updateAll(view: StreamEntryView, state: (root: Element) => ElementState): void {
+    for (const root of collectNodes(view.group)) {
+      this._port.updateElement(root, state(root));
+    }
   }
 
   travel(mount: MountedStream, view: StreamEntryView, entry: StreamEntry): boolean {

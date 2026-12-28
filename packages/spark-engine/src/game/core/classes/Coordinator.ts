@@ -393,9 +393,8 @@ export class Coordinator<G extends Game> {
       this._whole = false;
       this.showWhole();
     }
-    if (this._interacted && this._beatStartedMS == null && game.module.ui.endLeave()) {
-      this._interacted = false;
-      return 0;
+    if (this._interacted && this._finishedExecution) {
+      game.module.ui.finishTurn();
     }
     if (
       instructions.auto &&

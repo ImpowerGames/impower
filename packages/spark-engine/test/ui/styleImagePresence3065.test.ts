@@ -788,7 +788,6 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const element = ui.findElementById(tag);
     const beat = ui.motions.beginBeat();
     ui.composer.begin("beat", beat.number);
-    ui.composer.adopt(beat);
     void ui.timeline.present([element], "show");
     void ui.timeline.present([element], "hide");
     await ui.composer.end();

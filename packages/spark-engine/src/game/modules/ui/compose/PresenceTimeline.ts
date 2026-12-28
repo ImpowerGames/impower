@@ -310,7 +310,7 @@ export class PresenceTimeline {
   }
 
   hiddenOnceSettled(beat: BeatWait): (element: Element) => boolean {
-    const hidden = new WeakSet(this._motions.leaveHidden(beat, true));
+    const hidden = new WeakSet(this._motions.leaveHidden(beat));
     return (element) => this.settledHidden(element, hidden);
   }
 
@@ -329,7 +329,7 @@ export class PresenceTimeline {
     const retired = [...this._retiring].filter((retiring) => retiring.root === this._tree.root).map((retiring) => retiring.element);
     const gone = [...retired, ...leaving];
     const goneRoots = new WeakSet(gone);
-    const hidden = this._motions.leaveHidden(beat, true).filter(
+    const hidden = this._motions.leaveHidden(beat).filter(
       (element) => this._tree.attached(element) && !goneRoots.has(element) && !this._tree.inside(element, goneRoots),
     );
     return { gone, hidden };
@@ -532,7 +532,7 @@ export class PresenceTimeline {
   beginRetirement(element: Element, { pins = [], beside, swaps, closes, moves = true }: RetirementOptions = {}): Retirement {
     const turn = moves && !swaps ? this._swaps.leave(element) : undefined;
     const retiring: Retirement = {
-      ...(swaps ? { swaps } : {}),
+      ...(swaps ? { swaps, stays: true } : {}),
       ...(closes ? { closes } : {}),
       ...(turn ? { turn, stays: true } : {}),
       held: this._port.namesIn(element),
@@ -699,7 +699,7 @@ export class PresenceTimeline {
   }
 
   protected ownClosing(beat: BeatWait, start: () => Promise<unknown>, end: () => void): void {
-    this._motions.own(beat, { phase: "leave", removes: true, together: true, closes: true, start, finish: end, settle: end });
+    this._motions.own(beat, { phase: "leave", together: true, closes: true, start, finish: end, settle: end });
   }
 
   protected superseded(epoch: number): boolean {
@@ -896,9 +896,7 @@ export class PresenceTimeline {
     const together = [...motions.values()].every(departsTogether);
     this._motions.own(beat, {
       phase: "leave",
-      removes: true,
       ...(together ? { together } : {}),
-      ahead: true,
       ...([...motions.values()].some((motion) => motion.retiring?.closes) ? { closes: true } : {}),
       ...([...motions.values()].some((motion) => motion.retiring?.swaps) ? { drops: true } : {}),
       hides: elements,

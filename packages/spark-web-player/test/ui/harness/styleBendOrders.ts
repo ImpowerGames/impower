@@ -122,7 +122,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const composer: BeatComposer = new BeatComposer(
     store,
     { lineWatched: () => new Set(), showingWatched: () => new Set() },
-    { registerStyleBends: (beat, c, phase) => styles.registerStyleBends(beat, c, phase), styleImageElements: () => styles.styleImageElements() },
+    { registerStyleBends: (beat, c) => styles.registerStyleBends(beat, c), styleImageElements: () => styles.styleImageElements() },
     { afterBeat: () => [], now: () => [] },
     {
       wire,

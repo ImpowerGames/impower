@@ -24,10 +24,10 @@ import { WriteTextMessage, type WriteTextParams } from "../classes/messages/Writ
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { StyleImageController } from "../media/StyleImageController";
 import type { LineLabels, UIStateStore } from "../state/UIStateStore";
-import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
+import type { OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import { openingOnly } from "../utils/lineClock";
-import { leavingIds, LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
+import { dropsPage, leavingIds, LineStart } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import type { SettledPictures } from "./SettledPictures";
@@ -105,6 +105,10 @@ export class BeatComposer {
 
   get kind(): CompositionKind | undefined {
     return this._compose?.kind;
+  }
+
+  get turning(): boolean {
+    return this._compose?.turning === true;
   }
 
   get heldForBeat(): boolean {
@@ -379,6 +383,14 @@ export class BeatComposer {
     return true;
   }
 
+  beginTurn(beat: BeatWait): boolean {
+    const begun = this.begin("beat", beat.number);
+    if (begun) {
+      Object.assign(this._compose!, { adopted: beat, turning: true });
+    }
+    return begun;
+  }
+
   hold(standing: StandingScreen | undefined): void {
     const c = this._compose;
     if (c) {
@@ -455,9 +467,9 @@ export class BeatComposer {
     if (this._compose !== c) {
       return;
     }
-    const beat = this.beatOf(c);
+    const beat = this.beatOf(c) ?? (c.turning ? this.adoptedBeat(c) : undefined);
     this.startTogether(c);
-    this._styleImages.registerStyleBends(beat, c, beat?.motions.some(removesInTurn) ? "move" : "leave");
+    this._styleImages.registerStyleBends(beat, c);
     if (beat) {
       this._port.startMotions(beat);
     }
@@ -518,13 +530,6 @@ export class BeatComposer {
     );
   }
 
-  adopt(beat: BeatWait): void {
-    const c = this._compose;
-    if (c && !c.beat) {
-      c.adopted = beat;
-    }
-  }
-
   composingBeat(): BeatWait | undefined {
     const c = this._compose;
     return c ? (this.beatOf(c) ?? this.adoptedBeat(c)) : undefined;
@@ -536,10 +541,6 @@ export class BeatComposer {
     }
     this._compose.starts.add(motion);
     return true;
-  }
-
-  registerBends(beat: BeatWait, phase: MotionPhase, composed: boolean): boolean {
-    return this._styleImages.registerStyleBends(beat, composed ? this._compose : undefined, phase);
   }
 
   noteBending(elements: readonly Element[]): void {
@@ -625,7 +626,7 @@ export class BeatComposer {
     this._port.markDisplayTargets();
     this._port.swaps().hold();
     this.noteShowing();
-    if (lineMarks && (composing || (!this._compose && !this.deferringLineMarks()))) {
+    if (lineMarks && (composing || !this._compose)) {
       this.noteLine();
     }
   }
@@ -679,14 +680,6 @@ export class BeatComposer {
     );
   }
 
-  protected deferringLineMarks(c?: Composition): boolean {
-    const beat = this._port.beat();
-    if (!beat || beat.leavePlayed || this._beatRemovals || beat.swapSent || c?.swap) {
-      return false;
-    }
-    return beat.motions.some(removesInTurn);
-  }
-
   protected keepsOpen(open: Composition, number?: number): boolean {
     if ((open.kind === "display" && !(open.ending && this._port.beatPlaying())) || !open.ending) {
       return true;
@@ -733,7 +726,7 @@ export class BeatComposer {
       return;
     }
     const staged = this.composingBeat()?.staged;
-    this.flush(lineMarks && !this.deferringLineMarks(c), true);
+    this.flush(lineMarks, true);
     c.starts.start(({ shows }) =>
       Boolean(shows?.some((el) => staged && (staged.has(el) || this._port.inside(el, staged)))),
     );
@@ -741,9 +734,8 @@ export class BeatComposer {
 
   protected sendCompose(c: Composition, lineMarks = true): void {
     this.startTogether(c, lineMarks);
-    const defersLine = this.deferringLineMarks(c);
     if (this._compose === c) {
-      this.flush(lineMarks && !defersLine, true);
+      this.flush(lineMarks, true);
       this._compose = undefined;
     }
     c.messages.unshift(...this._left.take(c.messages, new Set([...this._port.removedIds(), ...leavingIds(c.beat?.motions ?? [])])));
@@ -769,7 +761,7 @@ export class BeatComposer {
     holder: BeatWait | undefined,
   ): Omit<BatchElementsParams, "beat"> {
     const waiting = holder && beat;
-    const swaps = waiting != null && swapsAfterLeave(waiting.motions);
+    const swaps = waiting != null && waiting.motions.some(dropsPage);
     const waitsForPictures = holder
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
       : [];
