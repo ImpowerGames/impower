@@ -9,11 +9,11 @@ export interface StoryPlace {
 
 function locationOf(statement: StoryStatement): { location: Location; firstLine: number } | undefined {
   if ("expr" in statement && statement.displayed) return { location: statement.expr.location, firstLine: statement.firstLine };
-  if ("member" in statement) return { location: statement.member.location, firstLine: statement.firstLine };
+  if ("unfinished" in statement) return { location: statement.unfinished.location, firstLine: statement.firstLine };
   return undefined;
 }
 
-const isUnfinished = (statement: StoryStatement): boolean => "member" in statement;
+const isUnfinished = (statement: StoryStatement): boolean => "unfinished" in statement;
 
 export function storyPlace(
   units: readonly LuauUnit[],

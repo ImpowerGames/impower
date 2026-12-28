@@ -24,7 +24,13 @@ struct NewValue {
     Luau::AstExpr* any;
     Luau::AstExpr* made;
     Luau::AstExpr* typed;
+    Luau::AstExpr* definition;
     const char* kind;
+};
+
+struct UnfinishedMember {
+    Luau::AstExprError* hole;
+    Luau::AstExprIndexName* member;
 };
 
 struct StoryBlock {
@@ -32,7 +38,7 @@ struct StoryBlock {
     Luau::AstArray<Luau::AstStat*> own;
     Luau::AstArray<Luau::AstStat*> withStory;
     Luau::AstArray<Luau::AstStat*> withReads;
-    std::vector<Luau::AstExprIndexName*> unfinished;
+    std::vector<UnfinishedMember> unfinished;
 };
 
 struct ReturnsAny {

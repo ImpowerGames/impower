@@ -93,6 +93,17 @@ describe("the type at a place (I-4230)", () => {
     });
   }, LIMIT);
 
+  it("reaches the parameters of a scene and a branch", async () => {
+    const flows = lines(ITEM, "scene start(p: item)", "  & print(p)", "  branch inner(k: number, z: string)", "    & print(k)", "  end", "  branch open(v: number, ...)", "    & print(v)", "  end", "end");
+    const at = (name: string) => flows.replace(`${name}:`, `¦${name}:`);
+    expect(await typesAt({ scene: at("p"), branch: at("k"), "branch, second": at("z"), "branch, before `...`": at("v") })).toEqual({
+      scene: "item",
+      branch: "number",
+      "branch, second": "string",
+      "branch, before `...`": "number",
+    });
+  }, LIMIT);
+
   it.each([STRICT, ""])("reaches the expressions of a story line, after `%s`", async (mode) => {
     const scene = (...body: string[]) => lines(mode, ITEM, "store gold = 5", inScene("local sword = new item()", ...body));
     expect(
@@ -133,16 +144,11 @@ describe("the type at a place (I-4230)", () => {
     expect(answer).toMatchObject({ status: "ok", range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } } });
   }, LIMIT);
 
-  it("names no type on a misspelt definition name, whose warning stays", async () => {
+  it("is `any` on a misspelt definition name, whose warning stays", async () => {
     const misspelt = (line: string) => lines(ITEM, inScene(line));
     const swrd = "swrd: Key `swrd` not found in table `item`. Did you mean `sword`?";
-    for (const [line, type] of [
-      ["Got {item.¦swrd}.", "any"],
-      ["Got {item.¦swrd.sharpness}.", "any"],
-      ["Got {new item.¦swrd()}.", "none"],
-      ["Got {item.¦swrd}, {item.sword.}.", "any"],
-    ] as const) {
-      expect(await typeAt(misspelt(line)), line).toBe(type);
+    for (const line of ["Got {item.¦swrd}.", "Got {item.¦swrd.sharpness}.", "Got {new item.¦swrd()}.", "Got {item.¦swrd}, {item.sword.}."]) {
+      expect(await typeAt(misspelt(line)), line).toBe("any");
       expect(await reports(misspelt(line.replace("¦", ""))), line).toContain(swrd);
     }
     expect((await reports(misspelt("Got {item.swrd}."))).length).toBe(1);

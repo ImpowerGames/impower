@@ -2,13 +2,18 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/document
 import type { TypeAtResult } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { MarkupContent, MarkupKind, type Hover, type Position } from "vscode-languageserver";
+import { isKindAfterNew } from "./newDefinitions";
 import { ERROR_TYPE, readableType } from "./typeText";
 
-type Hovered = "name" | "type" | "operator";
+interface Hovered {
+  as: "name" | "kind" | "type" | "operator";
+  made?: SyntaxNode;
+}
 
 const HOVER_TYPE_LENGTH = 600;
 const NODE_PART = /(?:_(?:begin|content|end|c\d+))+$/;
-const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|FunctionParameter|SelfKeyword|StdLib\w+|New(?:Kind|Class)Name)$/;
+const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|FunctionParameter|SelfKeyword|StdLib\w+)$/;
+const NEW_NAME_NODE = /^LuauNew(?:Kind|Class)Name$/;
 const TYPE_NODE = /^LuauTypeName$/;
 const OPERATOR_NODE = /^Luau(?:SparkdownExplicit)?(?:Arithmetic|Compare|Concat|Logical|Unary)Operator$/;
 const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -17,9 +22,10 @@ const hoveredAt = (document: SparkdownDocument, tree: Tree, offset: number): Hov
   if (!/\S/.test(document.read(offset, offset + 1))) return undefined;
   for (let node: SyntaxNode | null = tree.resolveInner(offset, 1); node; node = node.parent) {
     const name = node.name.replace(NODE_PART, "");
-    if (NAME_NODE.test(name)) return "name";
-    if (TYPE_NODE.test(name)) return "type";
-    if (OPERATOR_NODE.test(name)) return "operator";
+    if (NEW_NAME_NODE.test(name)) return { as: isKindAfterNew(node) ? "kind" : "name", made: node };
+    if (NAME_NODE.test(name)) return { as: "name" };
+    if (TYPE_NODE.test(name)) return { as: "type" };
+    if (OPERATOR_NODE.test(name)) return { as: "operator" };
     if (name === node.name) return undefined;
   }
   return undefined;
@@ -48,12 +54,13 @@ export const hoverWithType = async (
   if (!hovered) return others;
   const [hover, answer] = await Promise.all([others, ask(HOVER_TYPE_LENGTH)]);
   if (answer.status !== "ok" || answer.type === ERROR_TYPE) return hover;
-  const { range } = answer;
+  const { as, made } = hovered;
+  const range = made ? { start: document.positionAt(made.from), end: document.positionAt(made.to) } : answer.range;
   const type = readableType(answer.type, answer.truncated);
   const name = document.getText(range);
-  const isNamed = hovered !== "operator" && NAME.test(name);
+  const isNamed = as !== "operator" && NAME.test(name);
   const value =
-    isNamed && hovered === "type"
+    isNamed && (as === "type" || (as === "kind" && type === name))
       ? codeBlock(type === name ? `type ${name}` : `type ${name} = ${type}`, "sparkdown")
       : codeBlock(isNamed ? `${name}: ${type}` : type, "text");
   return withType(hover, { contents: { kind: MarkupKind.Markdown, value }, range });

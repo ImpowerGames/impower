@@ -74,7 +74,8 @@ export interface DisplayedExpression extends NameRange {
 }
 
 export interface UnfinishedDisplay extends NameRange {
-  member: AstExprIndexName;
+  unfinished: AstExpr;
+  members: readonly AstExprIndexName[];
   line: number;
 }
 
@@ -360,18 +361,18 @@ const isStoryText = (node: SyntaxNode): boolean => node.name === DISPLAYED && !i
 function readDisplayed(content: SyntaxNode, text: string, cache: LuauDocumentCache, starts: number[]): DisplayedReading {
   const parts: SyntaxNode[] = [];
   for (let child = content.firstChild; child; child = child.nextSibling) parts.push(child);
-  if (parts.length === 0) return { unfinished: [] };
+  if (parts.length === 0) return {};
   const { expr, errors } = readLuauExpression(parts, text, cache, {}, new LineIndex(text, starts));
-  if (errors.length === 0) return { expr, unfinished: [] };
-  const unfinished: AstExprIndexName[] = [];
+  if (errors.length === 0) return { expr };
+  const members: AstExprIndexName[] = [];
   visitAst(expr, {
     visit(node) {
       if (node instanceof AstExprFunction) return false;
-      if (node instanceof AstExprIndexName && (node.index === ERROR_NAME || node.indexLocation.begin.line > node.opPosition.line)) unfinished.push(node);
+      if (node instanceof AstExprIndexName && (node.index === ERROR_NAME || (members.length === 0 && node.indexLocation.begin.line > node.opPosition.line))) members.push(node);
       return true;
     },
   });
-  return { unfinished };
+  return members.length > 0 ? { unfinished: expr, members } : {};
 }
 
 function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): Pick<DocumentLintFacts, "displayed" | "unfinished"> {
@@ -391,7 +392,7 @@ function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocu
     same.push(reading);
     const offsets = new Offsets(starts, undefined);
     if (reading.expr) displayed.push({ expr: reading.expr, line, ...offsets.range(reading.expr.location) });
-    for (const member of reading.unfinished) unfinished.push({ member, line, ...offsets.range(member.location) });
+    if (reading.unfinished) unfinished.push({ unfinished: reading.unfinished, members: reading.members, line, ...offsets.range(reading.unfinished.location) });
   }
   cache.displayed = kept;
   return { displayed, unfinished };

@@ -26,7 +26,7 @@ import {
 } from "../typecheck/luau/Ast";
 import { armFlowOf } from "../typecheck/luau/DataFlowGraph";
 import { Position } from "../typecheck/luau/Location";
-import type { DocumentLintFacts } from "./luauLintFacts";
+import type { DocumentLintFacts, UnfinishedDisplay } from "./luauLintFacts";
 import type { NameRange } from "./luauNames";
 import { Offsets } from "./luauLintSupport";
 
@@ -36,7 +36,9 @@ interface Place {
   locals: ReadonlyMap<string, AstLocal>;
 }
 
-export type PlacedStatement = Place & ({ expr: AstExpr; line: number; displayed: boolean } | { member: AstExprIndexName; line: number } | { forgotten: AstLocal[] });
+type Unfinished = Pick<UnfinishedDisplay, "unfinished" | "members">;
+
+export type PlacedStatement = Place & ({ expr: AstExpr; line: number; displayed: boolean } | (Unfinished & { line: number }) | { forgotten: AstLocal[] });
 
 interface AssignedLocal {
   local: AstLocal;
@@ -117,9 +119,9 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
   const flowsByStart = new Map([...flows, ...emptyFlows].map((flow) => [flow.header?.from, flow.withArms ?? flow]));
   const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit.withArms ?? unit] as const] : [])));
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
-  const points: { offset: number; expr?: AstExpr; line?: number; shown?: NameRange; member?: AstExprIndexName; choice?: NameRange }[] = [
+  const points: { offset: number; expr?: AstExpr; line?: number; shown?: NameRange; unread?: Unfinished; choice?: NameRange }[] = [
     ...displayed.map(({ expr, line, from, to }) => ({ offset: from, expr, line, shown: { from, to } })),
-    ...unfinished.map(({ member, line, from }) => ({ offset: from, member, line })),
+    ...unfinished.map(({ unfinished, members, line, from }) => ({ offset: from, unread: { unfinished, members }, line })),
     ...choices.map((choice) => ({ offset: choice.to, choice })),
     ...outside.flatMap(({ expr, statements, method, ignored }) =>
       statements || method || ignored || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }],
@@ -141,7 +143,7 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
   };
   const read: NameRange[] = [];
   let begun = 0;
-  for (const { offset, expr, line = 0, shown, member, choice } of points) {
+  for (const { offset, expr, line = 0, shown, unread, choice } of points) {
     while (begun < flowRanges.length && flowRanges[begun]!.from <= offset) begun++;
     let around = begun - 1;
     while (around >= 0 && flowRanges[around]!.to <= offset) around--;
@@ -153,9 +155,9 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
       if (!place || !(shown || globalsIn(expr).some(({ name }) => place.locals.has(name)))) continue;
       if (shown) read.push(shown);
       add(flow, { ...place, expr, line, displayed: !!shown });
-    } else if (member) {
+    } else if (unread) {
       const place = placeIn(flow, offset, new Offsets(starts, flow.lines));
-      if (place) add(flow, { ...place, member, line });
+      if (place) add(flow, { ...place, ...unread, line });
     } else if (choice) {
       forgetAfter(choice, flow);
       const typed = typedFlowsByStart.get(flow.header!.from);
@@ -192,13 +194,13 @@ export function unitStory(placed: readonly PlacedStatement[], text: string, offs
       continue;
     }
     const { line: before } = statement;
-    const { begin, end } = ("member" in statement ? statement.member : statement.expr).location;
+    const { begin, end } = ("unfinished" in statement ? statement.unfinished : statement.expr).location;
     const from = offsets.of(new Position(before + begin.line, begin.column));
     const to = offsets.of(new Position(before + end.line, end.column));
     const firstLine = begin.line - STORY_LINES - lines.length;
     let use = "list";
-    if ("member" in statement) {
-      others.push({ at, member: statement.member, locals, firstLine });
+    if ("unfinished" in statement) {
+      others.push({ at, unfinished: statement.unfinished, members: statement.members, locals, firstLine });
       for (let line = begin.line; line <= end.line; line++) unfinished.add(line - firstLine);
     } else {
       const { expr, displayed } = statement;

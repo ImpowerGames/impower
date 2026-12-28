@@ -32,9 +32,9 @@ export interface AnalysisDocument { module: string; version: number; source: str
 export interface AnalysisDefinition { name: string; version: number; source: string }
 export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string; onlyDefinitions?: boolean }
 export interface StoryRead { at: number; expr: AstExpr; displayed: boolean; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
-export interface UnfinishedMember { at: number; member: AstExprIndexName; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
+export interface UnfinishedStoryRead { at: number; unfinished: AstExpr; members: readonly AstExprIndexName[]; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
 export interface ForgottenLocals { at: number; forgotten: readonly AstLocal[] }
-export type StoryStatement = StoryRead | UnfinishedMember | ForgottenLocals;
+export type StoryStatement = StoryRead | UnfinishedStoryRead | ForgottenLocals;
 export type StoryStatements = ReadonlyMap<AstStatBlock, readonly StoryStatement[]>;
 export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; story?: StoryStatements }
 export interface AnalysisProgramNames { values: readonly string[]; onlyTypes: readonly string[] }

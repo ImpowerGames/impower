@@ -32,7 +32,7 @@ export function readDefinitionReads(
   for (const [{ root }, statements] of placed) {
     const shown = statements.filter((statement) => "expr" in statement && statement.displayed);
     const readsAll = readsType(root) || shown.some((statement) => "expr" in statement && readsType(statement.expr));
-    const read = readsAll ? statements : statements.filter((statement) => "member" in statement || shown.includes(statement));
+    const read = readsAll ? statements : statements.filter((statement) => "unfinished" in statement || shown.includes(statement));
     if (read.length === 0) continue;
     story.set(root.body.at(-1)!, unitStory(read, text, offsets));
     for (const statement of read) if ("expr" in statement) inFlows.add(statement.expr);

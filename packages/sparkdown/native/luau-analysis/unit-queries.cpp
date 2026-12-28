@@ -14,7 +14,6 @@ struct NodeAt : AstVisitor {
     using AstVisitor::visit;
     const Position at;
     AstNode* node = nullptr;
-    AstLocal* local = nullptr;
     AstExpr* keyed = nullptr;
 
     explicit NodeAt(Position at)
@@ -23,22 +22,10 @@ struct NodeAt : AstVisitor {
     bool visit(AstNode* entered) override {
         if (!entered->location.contains(at)) return false;
         node = entered;
-        local = nullptr;
         return true;
     }
     bool visit(AstType* type) override { return visit(static_cast<AstNode*>(type)); }
     bool visit(AstTypePack*) override { return true; }
-    bool visit(AstStatLocal* stat) override { return visitDeclaring(stat, stat->vars); }
-    bool visit(AstStatForIn* stat) override { return visitDeclaring(stat, stat->vars); }
-    bool visit(AstStatFor* stat) override { return visitDeclaring(stat, {&stat->var, 1}); }
-    bool visit(AstExprFunction* function) override {
-        const bool entered = visitDeclaring(function, function->args);
-        if (function->self) declare(function->self);
-        return entered;
-    }
-    bool visit(AstStatLocalFunction* stat) override {
-        return visitDeclaring(stat, {&stat->name, 1}) && !local;
-    }
     bool visit(AstStatFunction* stat) override {
         if (!visit(static_cast<AstNode*>(stat))) return false;
         if (stat->name->location.contains(at)) stat->name->visit(this);
@@ -54,21 +41,33 @@ struct NodeAt : AstVisitor {
             }
         return true;
     }
+};
+
+struct DeclaredAt : AstVisitor {
+    using AstVisitor::visit;
+    const Position at;
+    AstLocal* local = nullptr;
+
+    explicit DeclaredAt(Position at)
+        : at(at) {}
+
+    bool visit(AstStatLocal* stat) override { return find(stat->vars); }
+    bool visit(AstStatForIn* stat) override { return find(stat->vars); }
+    bool visit(AstStatFor* stat) override { return find({&stat->var, 1}); }
+    bool visit(AstExprFunction* function) override { return find(function->args); }
+    bool visit(AstStatLocalFunction* stat) override { return find({&stat->name, 1}); }
 
 private:
-    void declare(AstLocal* declared) {
-        if (declared->location.contains(at)) local = declared;
-    }
-    bool visitDeclaring(AstNode* entered, const AstArray<AstLocal*>& locals) {
-        if (!visit(entered)) return false;
-        for (AstLocal* declared : locals) declare(declared);
-        return true;
+    bool find(const AstArray<AstLocal*>& locals) {
+        for (AstLocal* declared : locals)
+            if (!local && declared->location.contains(at)) local = declared;
+        return !local;
     }
 };
 
-const AstExprIndexName* unfinishedAt(const StoryBlock& story, Position position) {
-    for (const AstExprIndexName* member : story.unfinished)
-        if (member->expr->location.end < position && member->location.containsClosed(position)) return member;
+const UnfinishedMember* unfinishedAt(const StoryBlock& story, Position position) {
+    for (const UnfinishedMember& unfinished : story.unfinished)
+        if (unfinished.member->expr->location.end < position && unfinished.member->location.containsClosed(position)) return &unfinished;
     return nullptr;
 }
 
@@ -78,13 +77,10 @@ AstStat* statementAt(const StoryBlock& story, Position position, bool takesEnd) 
     return nullptr;
 }
 
-void findNode(const Unit& unit, NodeAt& found) {
+AstNode* readAt(const Unit& unit, Position position) {
     for (const StoryBlock& story : unit.reading.storyBlocks)
-        if (AstStat* stat = statementAt(story, found.at, false)) {
-            stat->visit(&found);
-            return;
-        }
-    unit.source->root->visit(&found);
+        if (AstStat* stat = statementAt(story, position, false)) return stat;
+    return unit.source->root;
 }
 
 std::optional<TypeId> writtenType(const Module& module, const Scope* kinds, TypeArena& arena, AstType* type) {
@@ -115,9 +111,19 @@ std::optional<TypeId> expressionType(const Module& module, const AstExpr* expres
     return std::nullopt;
 }
 
-std::optional<TypeId> typeOf(const NodeAt& found, const Module& module, const Scope* kinds, TypeArena& arena) {
+const NewValue* newValueNamedAt(const Unit& unit, Position position) {
+    for (const NewValue& value : unit.reading.newValues)
+        if (value.definition->location.contains(position)) return &value;
+    return nullptr;
+}
+
+std::optional<TypeId> typeIn(AstNode* root, const Module& module, const Scope* kinds, TypeArena& arena, Position position) {
+    DeclaredAt declared(position);
+    root->visit(&declared);
+    if (declared.local) return bindingType(module, declared.local);
+    NodeAt found(position);
+    root->visit(&found);
     if (found.keyed) return expressionType(module, found.keyed);
-    if (found.local) return bindingType(module, found.local);
     if (!found.node) return std::nullopt;
     if (auto type = found.node->asType()) return writtenType(module, kinds, arena, type);
     AstExpr* expression = found.node->asExpr();
@@ -128,31 +134,28 @@ std::optional<TypeId> typeOf(const NodeAt& found, const Module& module, const Sc
 }
 
 std::optional<TypeId> typeAt(const Unit& unit, TypeArena& arena, Position position) {
-    NodeAt found(position);
-    findNode(unit, found);
-    return typeOf(found, *unit.module, unit.kinds.get(), arena);
+    if (auto value = newValueNamedAt(unit, position)) return expressionType(*unit.module, value->typed);
+    return typeIn(readAt(unit, position), *unit.module, unit.kinds.get(), arena, position);
 }
 
 std::optional<TypeId> typeAt(const Module& module, const SourceModule& source, TypeArena& arena, Position position) {
-    NodeAt found(position);
-    source.root->visit(&found);
-    return typeOf(found, module, nullptr, arena);
+    return typeIn(source.root, module, nullptr, arena, position);
 }
 
 std::optional<StoryAncestry> storyAncestryAt(const Unit& unit, Position position) {
     for (const StoryBlock& story : unit.reading.storyBlocks) {
         auto scope = unit.module->astScopes.find(story.block);
         StoryAncestry ancestry{{unit.source->root, story.block}, scope ? *scope : nullptr};
-        if (auto member = unfinishedAt(story, position)) {
-            ancestry.nodes.push_back(const_cast<AstExprIndexName*>(member));
-            return ancestry;
-        }
-        if (AstStat* stat = statementAt(story, position, true)) {
-            AstStatBlock alone(stat->location, {&stat, 1});
-            auto inside = findAncestryAtPositionForAutocomplete(&alone, position);
-            ancestry.nodes.insert(ancestry.nodes.end(), inside.begin() + std::min<size_t>(2, inside.size()), inside.end());
-            return ancestry;
-        }
+        auto unfinished = unfinishedAt(story, position);
+        const Position read = unfinished ? unfinished->hole->location.begin : position;
+        AstStat* stat = statementAt(story, read, true);
+        if (!stat) continue;
+        AstStatBlock alone(stat->location, {&stat, 1});
+        auto inside = findAncestryAtPositionForAutocomplete(&alone, read);
+        auto end = unfinished ? std::find(inside.begin(), inside.end(), unfinished->hole) : inside.end();
+        ancestry.nodes.insert(ancestry.nodes.end(), inside.begin() + std::min<size_t>(2, inside.size()), end);
+        if (unfinished) ancestry.nodes.push_back(unfinished->member);
+        return ancestry;
     }
     return std::nullopt;
 }

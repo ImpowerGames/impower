@@ -154,10 +154,10 @@ export interface KeptArm {
   from: number;
 }
 
-export interface DisplayedReading {
-  expr?: AstExpr;
-  unfinished: readonly AstExprIndexName[];
-}
+export type DisplayedReading =
+  | { expr: AstExpr; unfinished?: undefined }
+  | { expr?: undefined; unfinished: AstExpr; members: readonly AstExprIndexName[] }
+  | { expr?: undefined; unfinished?: undefined };
 
 export class LuauDocumentCache {
   definitions: ReadonlyMap<string, KeptDefinition> = new Map();

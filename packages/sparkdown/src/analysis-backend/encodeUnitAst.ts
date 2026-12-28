@@ -5,11 +5,11 @@ import {
   type AstArgumentName,
   type AstAttr,
   type AstExprBinary,
-  type AstExprCall,
+  AstExprCall,
   type AstExprConstantBool,
   type AstExprConstantNumber,
   type AstExprConstantString,
-  type AstExprError,
+  AstExprError,
   type AstExprFunction,
   AstExprGlobal,
   AstExprGroup,
@@ -62,7 +62,7 @@ import {
   type AstTypeTypeof,
   type AstTypeUnion,
 } from "../compiler/typecheck/luau/Ast";
-import type { StoryRead, StoryStatement, StoryStatements, UnfinishedMember } from "./contract";
+import type { StoryRead, StoryStatement, StoryStatements, UnfinishedStoryRead } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
 import { isHiddenLine } from "../compiler/typecheck/bridge/LuauDocumentChecker";
 import { armFlowOf } from "../compiler/typecheck/luau/DataFlowGraph";
@@ -207,7 +207,8 @@ class UnitAstEncoder {
   private readonly strings: Uint8Array[] = [];
   private readonly localIds = new Map<AstLocal, number>();
 
-  private storyRead: StoryRead | UnfinishedMember | undefined;
+  private storyRead: StoryRead | UnfinishedStoryRead | undefined;
+  private readonly holes = new Set<AstNode>();
 
   constructor(
     private readonly firstLine: number,
@@ -270,8 +271,9 @@ class UnitAstEncoder {
       return;
     }
     this.storyRead = statement;
-    const isUnfinished = "member" in statement;
-    this.node(isUnfinished ? statement.member : statement.expr);
+    const isUnfinished = "unfinished" in statement;
+    if (isUnfinished) for (const member of statement.members) this.holes.add(member);
+    this.node(isUnfinished ? statement.unfinished : statement.expr);
     this.storyRead = undefined;
     this.body.number(isUnfinished ? StoryUse.ForLists : statement.displayed ? StoryUse.ForTypes : StoryUse.ForDefinitions);
   };
@@ -358,6 +360,11 @@ class UnitAstEncoder {
     const flow = node instanceof AstStatExpr ? luauFlowOfArms(node) : undefined;
     if (flow) {
       this.node(flow);
+      return;
+    }
+    const member = node instanceof AstExprCall && node.self ? node.func : node;
+    if (this.holes.delete(member)) {
+      this.node(new AstExprError(node.location, [member as AstExprIndexName], 0));
       return;
     }
     const tag = TAG_NUMBERS.get(node.kind);

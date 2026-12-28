@@ -53,6 +53,20 @@ describe("hover shows the inferred type (I-4230)", () => {
     expect((await hover("2"))?.value).toBe(typeCode("type item"));
   });
 
+  test("of what `new` makes, on the kind and on the definition", async () => {
+    const { hover } = await typedDocument(`${DEFINITIONS}\nscene start\n  local a = new @1item()\n  local b = new @2item.@3sword { sharpness = 3 }\n  A {new @4item.@5sword()}, {new item.@6swrd()}.\nend\n`);
+    const shown: Record<string, string | undefined> = {};
+    for (const marker of "123456") shown[marker] = (await hover(marker))?.value;
+    expect(shown).toEqual({
+      1: typeCode("type item"),
+      2: typeCode("type item"),
+      3: code("sword: item"),
+      4: typeCode("type item"),
+      5: code("sword: item"),
+      6: code("swrd: any"),
+    });
+  });
+
   test("and nothing for an undeclared name, a literal, a keyword or a comment", async () => {
     const { hover } = await typedDocument('function run()\n  local a = @1missing\n  local b = @25\n  @3return @4"word" -- @5a\nend\n');
     for (const marker of "12345") expect(await hover(marker), marker).toBeNull();

@@ -34,3 +34,20 @@ test.each(["The blade {sword.@1} shines.", "The blade {sword.@1", "The blade {1 
     expect([list.item("sharpness")?.detail, list.item("label")?.detail]).toEqual(["number", "string"]);
   },
 );
+
+const GREET = "function greet(s: string): string\n  return s\nend\nfunction pair(n: number, s: string): string\n  return s\nend\n";
+
+test.each([
+  ["in code", "local text = greet(sword.@1)"],
+  ["in a story line", "Hello {greet(sword.@1)}."],
+  ["with a part of the name", "Hello {greet(sword.la@1)}."],
+  ["with a second argument", "Hello {pair(1, sword.@1)}."],
+  ["inside another call", "Hello {tostring(greet(sword.@1))}."],
+  ["in an operation", 'Hello {"a" .. greet(sword.@1)}.'],
+  ["with no closing brace", "Hello {greet(sword.@1"],
+  ["in dialogue", "HERO: Hello {greet(sword.@1)}."],
+  ["after another unfinished member", "Hello {pair(sword., sword.@1)}."],
+])("the member that fits a parameter's type comes first, %s (I-4230)", async (_place, line) => {
+  const list = await (await typedDocument(GREET + inScene("local sword = new item()", line))).at("1");
+  expect(list.ranks("label", "sharpness")).toEqual({ label: "matches", sharpness: "ordinary" });
+});

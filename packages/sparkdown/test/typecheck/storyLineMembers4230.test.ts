@@ -63,6 +63,10 @@ describe("an unfinished member brings no message and removes none (I-4230)", () 
     ["The blade {missing.} shines.", [[ofCompiler("missing")], [ofCompiler("missing")], [ofCompiler("missing")]]],
     ["The blade {item.missing.} shines.", [[], [], ["item.missing: Cannot find item or path named `item.missing`"]]],
     ["The blade {p.} shines.", [[ofCompiler("p")], [ofCompiler("p")], []]],
+    ["The blade {sword:} shines.", [[], [], []]],
+    ["The blade {tostring(sword:())} shines.", [[], [], [ofCompiler("sword")]]],
+    ["The blade {math.floor(p.)} shines.", [[ofCompiler("p")], [ofCompiler("p")], []]],
+    ["The blade {tostring(sword.) .. sword.sharp} shines.", [["sharp: Key `sharp` not found in table `item`"], ["sharp: Key `sharp` not found in table `item`"], [ofCompiler("sword"), "sword.sharp: Cannot find item or path named `sword.sharp`"]]],
   ])("%s", async (line, ofLine) => {
     const without = texts("The blade shines.");
     for (const [index, text] of texts(line).entries()) {
