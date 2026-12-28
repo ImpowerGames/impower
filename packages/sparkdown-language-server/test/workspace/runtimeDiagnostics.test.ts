@@ -1,5 +1,5 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
@@ -87,10 +87,15 @@ function setup() {
   return { workspace, requests, compiled, report, published };
 }
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => vi.useFakeTimers());
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("runtime diagnostics", () => {
-  it("are published beside the compile's, and cleared by the compile of an edit", () => {
+  it("are published beside the compile's, and cleared two seconds after the compile of an edit that no run follows", () => {
     const { workspace, compiled, report, published } = setup();
     compiled({
       uri: main,
@@ -110,8 +115,52 @@ describe("runtime diagnostics", () => {
       scripts: { [main]: 1, [story]: 2 },
       diagnostics: { [main]: [compileWarning] },
     });
+    vi.advanceTimersByTime(1999);
+    expect(published(main).at(-1)).toEqual([compileWarning, runtimeWarning]);
+    expect(published(story).at(-1)).toEqual([runtimeError]);
+    vi.advanceTimersByTime(1);
     expect(published(main).at(-1)).toEqual([compileWarning]);
     expect(published(story).at(-1)).toEqual([]);
+  });
+
+  it("are cleared two seconds after the first compile that no run follows, however many edits come after it", () => {
+    const { compiled, report, published } = setup();
+    compiled({ uri: main, scripts: { [main]: 1 }, diagnostics: {} });
+    report({ program: { uri: main, scripts: { [main]: 1 } }, diagnostics: { [main]: [runtimeWarning] } });
+    for (const version of [2, 3, 4]) {
+      compiled({ uri: main, scripts: { [main]: version }, diagnostics: {} });
+      vi.advanceTimersByTime(600);
+      expect(published(main).at(-1)).toEqual([runtimeWarning]);
+    }
+    vi.advanceTimersByTime(200);
+    expect(published(main).at(-1)).toEqual([]);
+    compiled({ uri: main, scripts: { [main]: 5 }, diagnostics: {} });
+    expect(published(main).at(-1)).toEqual([]);
+  });
+
+  it("stay when the run of an edit reports them again after its compile", () => {
+    const { compiled, report, published } = setup();
+    compiled({ uri: main, scripts: { [main]: 1 }, diagnostics: {} });
+    for (const version of [1, 2, 3]) {
+      report({ program: { uri: main, scripts: { [main]: version } }, diagnostics: { [main]: [runtimeWarning] } });
+      vi.advanceTimersByTime(1500);
+      compiled({ uri: main, scripts: { [main]: version + 1 }, diagnostics: {} });
+      vi.advanceTimersByTime(1500);
+      expect(published(main).at(-1)).toEqual([runtimeWarning]);
+    }
+    report({ program: { uri: main, scripts: { [main]: 4 } }, diagnostics: { [main]: [runtimeWarning] } });
+    vi.advanceTimersByTime(10_000);
+    expect(published(main).at(-1)).toEqual([runtimeWarning]);
+  });
+
+  it("from the last run stay in place of a newer run's until the compile of its edit", () => {
+    const { compiled, report, published } = setup();
+    compiled({ uri: main, scripts: { [main]: 1 }, diagnostics: {} });
+    report({ program: { uri: main, scripts: { [main]: 1 } }, diagnostics: { [main]: [runtimeWarning] } });
+    report({ program: { uri: main, scripts: { [main]: 2 } }, diagnostics: { [main]: [runtimeError] } });
+    expect(published(main).at(-1)).toEqual([runtimeWarning]);
+    compiled({ uri: main, scripts: { [main]: 2 }, diagnostics: {} });
+    expect(published(main).at(-1)).toEqual([runtimeError]);
   });
 
   it("from a run of a newer edit wait for the compile of that edit", () => {
