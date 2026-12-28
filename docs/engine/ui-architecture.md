@@ -138,14 +138,14 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | File | Owned state and responsibilities |
 | --- | --- |
 | `packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts` | `state`, `_passing`, `_imageRecordsBeforeWrite`. The `UIState` that saves and checkpoints hold, and the records of passing style pictures, which they leave out. |
-| `packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts` | `_contentSlots`, `_clearOnContinue`, `_mayClear`, `_slotPaths`, `_ownPaths`, `_clearPaths`, `_unmarkedKeys`, `_nodePaths`, `_roots`, `_showingStyles`, `_showingWatched`, `_lineWatched`, `_markedPathsOf`, `_fullyMarkedOf`, `_allMarkedPaths`, `_clearKeysByWord`, `_unmarkedKeysByWord`, `_placeTrees`, `_placesOf`, `tree`. What the compiled layouts say before anything is mounted: their tree, where a target is drawn, which targets a line clears, which fonts a layout uses. |
+| `packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts` | `_contentSlots`, `_clearOnContinue`, `_mayClear`, `_mayClearKinds`, `_slotPaths`, `_ownPaths`, `_clearPaths`, `_unmarkedKeys`, `_nodePaths`, `_roots`, `_showingStyles`, `_showingWatched`, `_lineWatched`, `_markedPathsOf`, `_fullyMarkedOf`, `_allMarkedPaths`, `_clearKeysByWord`, `_unmarkedKeysByWord`, `_placeTrees`, `_placesOf`, `tree`. What the compiled layouts say before anything is mounted: their tree, where a target is drawn, which targets a line clears, which fonts a layout uses. |
 | `packages/spark-engine/src/game/modules/ui/inspect/UndeclaredTargets.ts` | `_warned`. Warns once for a write to a target that no layout declares. |
 
 ### Layer 1: the element tree and the composed beat
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/tree/ElementTree.ts` | `screenEdits`, `_root`, `_byId`, `_revision`, `_searchesRevision`, `_searches`, `_elementPaths`, `_writtenNames`, `_limits`, `_streamElements`, `_castElements`, `_slots`, `_displayTargetMarks`, `_entryUpdates`, `_events`, `_changes`. The mounted elements, the listeners on them, and every search for the elements of a target. |
+| `packages/spark-engine/src/game/modules/ui/tree/ElementTree.ts` | `screenEdits`, `_root`, `_byId`, `_revision`, `_searchesRevision`, `_searches`, `_elementPaths`, `_writtenNames`, `_contentKinds`, `_layoutRoots`, `_templateKinds`, `_limits`, `_streamElements`, `_castElements`, `_slots`, `_displayTargetMarks`, `_entryUpdates`, `_events`, `_changes`. The mounted elements, the listeners on them, and every search for the elements of a target. |
 | `packages/spark-engine/src/game/modules/ui/tree/ScreenElements.ts` | No state. Creates, updates, moves and destroys an element: changes the tree and sends the message. |
 | `packages/spark-engine/src/game/modules/ui/tree/RootElements.ts` | No state. The root element, the element that holds the layouts, and the style sheets. |
 | `packages/spark-engine/src/game/modules/ui/tree/DisplayTargetMarks.ts` | `_changed`. Marks the elements that style rules on what is showing depend on. |

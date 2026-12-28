@@ -152,7 +152,8 @@ const sharedPicture = (folder: string) => {
   return { uri, type: "image", name: "shared3386", ext: "png", src: uri, version: 1 };
 };
 
-const PAGES = "layout pages {\n  slot { cover }\n}\nlayout cover {\n  text \"Cover\"\n}";
+const PAGES =
+  "layout pages {\n  slot { cover }\n  dialogue #variant=near { text }\n}\nlayout cover {\n  text \"Cover\"\n  dialogue #variant=near { text }\n}";
 
 const fixtureFiles = () => [
   ...[...buildPreviewFixture().files].map(([path, text]) => {
