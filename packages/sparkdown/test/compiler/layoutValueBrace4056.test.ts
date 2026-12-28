@@ -97,6 +97,53 @@ describe("a `{` right after an unquoted value opens the element's block (I-4056)
   });
 });
 
+describe("a `{` right after a value with parentheses opens the element's block (I-4455)", () => {
+  test.each([
+    ["button @click=go(1)", { events: [{ event: "click", handler: { kind: "call", binding: { source: "go(1)", params: ["event"] } } }] }],
+    ["button @click=go({ id = 3 })", { events: [{ event: "click", handler: { kind: "call", binding: { source: "go({ id = 3 })", params: ["event"] } } }] }],
+    ["button @click=go({ id = 3 }, f(2))", { events: [{ event: "click", handler: { kind: "call", binding: { source: "go({ id = 3 }, f(2))", params: ["event"] } } }] }],
+    ["button @click=go({\n      id = 3\n    }, 2)", { events: [{ event: "click", handler: { kind: "call", binding: { source: "go({\n      id = 3\n    }, 2)", params: ["event"] } } }] }],
+    ["button @click=a:b(1)(2)", { events: [{ event: "click", handler: { kind: "call", binding: { source: "a:b(1)(2)", params: ["event"] } } }] }],
+    ["button @click=go(1).x", { events: [{ event: "click", handler: { kind: "call", binding: { source: "go(1).x", params: ["event"] } } }] }],
+    ["button @click=go<<number>>(1)", { events: [{ event: "click", handler: { kind: "call", binding: { source: "go<<number>>(1)", params: ["event"] } } }] }],
+    ["row #color=rgb(1,2,3)", { props: { color: { kind: "literal", value: "rgb(1,2,3)" } } }],
+    ["row #width=(100)", { props: { width: { kind: "literal", value: "(100)" } } }],
+    ["row #width=(1{2}3)", { props: { width: { kind: "literal", value: "(1{2}3)" } } }],
+    ["row #width=calc(1)+2", { props: { width: { kind: "literal", value: "calc(1)+2" } } }],
+  ])("`%s{` compiles as it does with a space", (head, expected) => {
+    for (const block of ['{ text "in" }', '{text "in"}', '{\n      text "in"\n    }', '{ card(gap) }']) {
+      const glued = compile(`${head}${block}`);
+      expect([block, glued]).toEqual([block, compile(`${head} ${block}`)]);
+      expect(glued.messages).not.toContain("Invalid syntax");
+      const [element, after] = glued.layout.children[0].children;
+      expect(element).toMatchObject(expected);
+      expect(element.children).toHaveLength(1);
+      expect(textOf(after)).toBe("after");
+    }
+  });
+
+  test("a table right after a call's arguments is a block, with and without a space", () => {
+    const glued = compile("button @click=go(1){ id = 3 }");
+    expect(glued.layout).toEqual(compile("button @click=go(1) { id = 3 }").layout);
+    expect(glued.messages).toEqual(compile("button @click=go(1) { id = 3 }").messages);
+    expect(entries("button @click=go(1){ id = 3 }")[0].events[0].handler.binding.source).toBe("go(1)");
+  });
+
+  test("the block opens on a line that continues the element, in a nested block and in a slot's list", () => {
+    for (const [glued, spaced] of [
+      ["row\n      @click=go(1){ text }", "row\n      @click=go(1) { text }"],
+      ["row #width=(1){ text #width=(2){ stroke } }", "row #width=(1) { text #width=(2) { stroke } }"],
+      ["row { button @click=go(1){ text }; text }", "row { button @click=go(1) { text }; text }"],
+      ["row #gap={gap} #width=(1){ text }", "row #gap={gap} #width=(1) { text }"],
+      ["slot #gap=(3){ two }", "slot #gap=(3) { two }"],
+    ] as const) {
+      expect([glued, compile(glued).layout]).toEqual([glued, compile(spaced).layout]);
+      expect(compile(glued).messages).toEqual(compile(spaced).messages);
+    }
+    expect(entries("slot #gap=(3){ two }")[0].entries).toEqual(["two"]);
+  });
+});
+
 describe("one rule reads every `{…}` value (I-4056)", () => {
   test("a value twelve levels deep is read, and so is the text after it", () => {
     const deep = `${"{ ".repeat(12)}1${" }".repeat(12)}`;
