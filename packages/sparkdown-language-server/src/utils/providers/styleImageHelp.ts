@@ -55,6 +55,12 @@ const DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION = styleImageSliceDocumentation('"13
 
 export const DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION = { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION };
 
+export const defineStyleImageText = (key: string): string | undefined => {
+  const property = getSparklePropertyName(key);
+  if (property === "image") return DEFINE_STYLE_IMAGE_DOCUMENTATION;
+  return property === "image-slice" ? DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION : undefined;
+};
+
 const KEY_NODES = new Set(["BuiltinComponentName", "StyleAttributeName"]);
 
 const HOSTS = STYLE_PICTURE_HOSTS;
@@ -73,20 +79,8 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
     if (!key) {
       return null;
     }
-    const propName = getSparklePropertyName(key.field.key);
-    if (propName === "image") {
-      return {
-        contents: { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION },
-        range: document.range(key.from, key.to),
-      };
-    }
-    if (propName === "image-slice") {
-      return {
-        contents: { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION },
-        range: document.range(key.from, key.to),
-      };
-    }
-    return null;
+    const value = defineStyleImageText(key.field.key);
+    return value ? { contents: { kind: MarkupKind.Markdown, value }, range: document.range(key.from, key.to) } : null;
   }
   const keyNode = stack.find((node) => KEY_NODES.has(node.name));
   if (keyNode && STYLE_IMAGE_SLICE_HOSTS.has(host.name)) {
