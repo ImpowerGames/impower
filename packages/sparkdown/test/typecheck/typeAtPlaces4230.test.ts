@@ -133,11 +133,16 @@ describe("the type at a place (I-4230)", () => {
     expect(answer).toMatchObject({ status: "ok", range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } } });
   }, LIMIT);
 
-  it("has none on a misspelt definition name, whose warning stays", async () => {
+  it("names no type on a misspelt definition name, whose warning stays", async () => {
     const misspelt = (line: string) => lines(ITEM, inScene(line));
     const swrd = "swrd: Key `swrd` not found in table `item`. Did you mean `sword`?";
-    for (const line of ["Got {item.¦swrd}.", "Got {item.¦swrd.sharpness}.", "Got {new item.¦swrd()}.", "Got {item.¦swrd}, {item.sword.}."]) {
-      expect(["none", "*error-type*"], line).toContain(await typeAt(misspelt(line)));
+    for (const [line, type] of [
+      ["Got {item.¦swrd}.", "any"],
+      ["Got {item.¦swrd.sharpness}.", "any"],
+      ["Got {new item.¦swrd()}.", "none"],
+      ["Got {item.¦swrd}, {item.sword.}.", "any"],
+    ] as const) {
+      expect(await typeAt(misspelt(line)), line).toBe(type);
       expect(await reports(misspelt(line.replace("¦", ""))), line).toContain(swrd);
     }
     expect((await reports(misspelt("Got {item.swrd}."))).length).toBe(1);
