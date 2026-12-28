@@ -46,7 +46,8 @@ sparkdown [0..67]
                      │       │       ├─ SparkdownBlockComment_begin [29..32]
                      │       │       │   ├─ SparkdownBlockComment_begin_c1 [29..30]
                      │       │       │   │   └─ OptionalWhitespace [29..30]: " "
-                     │       │       │   └─ SparkdownBlockComment_begin_c2 [30..32]: "/*"
+                     │       │       │   └─ SparkdownBlockComment_begin_c2 [30..32]
+                     │       │       │       └─ BlockCommentOpen [30..32]: "/*"
                      │       │       └─ SparkdownBlockComment_content [32..67]
                      │       │           ├─ SparkdownBlockCommentContent [32..45]: " never closed"
                      │       │           ├─ Newline [45..46]: "\n"
