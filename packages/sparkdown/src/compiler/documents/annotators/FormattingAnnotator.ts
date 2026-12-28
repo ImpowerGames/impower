@@ -117,6 +117,14 @@ const SPACING_WHITESPACE = nodeNameSet(["ExtraWhitespace", "OptionalWhitespace",
 
 const WHITESPACE = new Set([...SPACING_WHITESPACE, "Whitespace", "TrailingWhitespace"]);
 
+function isInOverflow(node: SyntaxNode): boolean {
+  return (
+    ancestorNamed(node, "LuauSparkleValueOverflow") !== null ||
+    ancestorNamed(node, "LuauSparklePropParenOverflow") !== null ||
+    ancestorNamed(node, "LuauSparklePropRunOverflow") !== null
+  );
+}
+
 function isInsignificant(n: { name: string }): boolean {
   return n.name === "Newline" || WHITESPACE.has(n.name);
 }
@@ -176,6 +184,7 @@ const NOT_AN_LHS = nodeNameSet([
   "LuauCommaLineBreak",
   "LuauThenOperator",
   "LuauElseOperator",
+  "LuauAlternatorAssignmentOperator",
 ]);
 
 function followsLeadingGlue(node: SyntaxNode): boolean {
@@ -291,8 +300,18 @@ export class FormattingAnnotator extends SparkdownAnnotator<
   }
 
   private keepsAsWritten(gap: SparkdownSyntaxNodeRef): boolean {
+    if (isInsideInlineAlternator(gap, this.readText) || isInDefineParenKey(gap.node) || this.besideUnreadText(gap)) {
+      return true;
+    }
+    if (gap.name === "ExtraWhitespace") return isInOverflow(gap.node);
+    if (followsLeadingGlue(gap.node)) return true;
+    return gap.name === "OptionalWhitespace" && (inEventValueTop(gap.node) || this.followsWriteMark(gap));
+  }
+
+  private followsWriteMark(gap: SparkdownSyntaxNodeRef): boolean {
     return (
-      isInsideInlineAlternator(gap, this.readText) || isInDefineParenKey(gap.node) || this.besideUnreadText(gap)
+      this.read(gap.from - 1, gap.from) === "@" &&
+      (ancestorNamed(gap.node, "InlineWrite") !== null || ancestorNamed(gap.node, "BlockWrite") !== null)
     );
   }
 
@@ -441,15 +460,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     annotations: Range<SparkdownAnnotation<FormatType>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): void {
-    if (this.keepsAsWritten(nodeRef) || followsLeadingGlue(nodeRef.node)) return;
-    if (nodeRef.name === "OptionalWhitespace" && inEventValueTop(nodeRef.node)) return;
-    if (
-      nodeRef.name === "OptionalWhitespace" &&
-      this.read(nodeRef.from - 1, nodeRef.from) === "@" &&
-      (ancestorNamed(nodeRef.node, "InlineWrite") || ancestorNamed(nodeRef.node, "BlockWrite"))
-    ) {
-      return;
-    }
+    if (this.keepsAsWritten(nodeRef)) return;
     if (
       (this.read(nodeRef.from - 1, nodeRef.from) === ":" &&
         (precedesLeadingGlue(nodeRef.node) || endsCue(nodeRef.node))) ||
@@ -474,13 +485,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     nodeRef: SparkdownSyntaxNodeRef,
   ): void {
     if (this.keepsAsWritten(nodeRef)) return;
-    if (
-      ancestorNamed(nodeRef.node, "LuauSparkleValueOverflow") ||
-      ancestorNamed(nodeRef.node, "LuauSparklePropParenOverflow") ||
-      ancestorNamed(nodeRef.node, "LuauSparklePropRunOverflow")
-    ) {
-      return;
-    }
     const next = this.nodeAt(nodeRef.to);
     const opensArm = next !== null && spacesArm(nodeRef.node, next, this.readText);
     const kind: FormatType =

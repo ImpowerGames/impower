@@ -127,6 +127,21 @@ test("a minus that opens any continued value stays tight, also after a comment (
     -b`);
 });
 
+test("a minus that opens an arm's value stays tight (I-3376)", () => {
+  expectBody(
+    `  local v = match a | 1 => - b
+    | 2 =>
+      - b
+    | other => a - b
+  end`,
+    `  local v = match a | 1 => -b
+    | 2 =>
+          -b
+    | other => a - b
+  end`,
+  );
+});
+
 test("a minus that continues the previous line's value keeps a space (I-3376)", () => {
   expectBody(`  local p = a
     - b
