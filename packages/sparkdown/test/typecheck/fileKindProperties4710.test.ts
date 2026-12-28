@@ -47,9 +47,9 @@ describe("a property that a file gives the definitions of its kind", () => {
     expect(await inBothModes(text)).toEqual(["volume: Key `volume` not found in table `image`"]);
   });
 
-  test("is known on a parameter", async () => {
-    const text = lines("function show(picture: image)", "  print(picture.ext)", "end") + inScene("& show(image.portrait)");
-    expect(await inBothModes(text)).toEqual([]);
+  test("is known on a parameter, where a misspelt name is still reported", async () => {
+    const text = lines("function show(picture: image)", "  print(picture.ext, picture.extt, image.portrait.ext)", "end") + inScene("& show(image.portrait)");
+    expect(await inBothModes(text)).toEqual(["extt: Key `extt` not found in table `image`"]);
   });
 
   test("does not keep a definition that has no file from being given where the kind is asked for", async () => {
