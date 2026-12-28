@@ -71,7 +71,7 @@ import {
   VariablePointerValue,
   functionText,
 } from "./Value";
-import { inheritDefaults } from "../compiler/syntax/inheritDefaults";
+import { inheritDefaults, styleSpelling } from "../compiler/syntax/inheritDefaults";
 import { luaPatternToJs, LuaPatternError } from "../program/stdlib/LuaPatterns";
 import { executeLuaPattern, type PatternMatchResult } from "./executeLuaPattern";
 import {
@@ -1258,13 +1258,18 @@ function gsubTableLookup(
   let base: any = tbl;
   for (let depth = 0; depth < 32; depth++) {
     const read = (level: ObjectValue) => readMetatable(story, level);
-    if (isBlock(base)) return fieldOf(base, key, read) ?? nameFieldOf(base, key, read) ?? null;
     readTable(story, base);
     const direct =
       depth > 0
         ? readInheritedEntry(story, base, key)
-        : ((base.value as Map<string, AbstractValue>)?.get(key) ?? nameFieldOf(base, key));
+        : ((base.value as Map<string, AbstractValue>)?.get(key) ?? nameFieldOf(base, key, read));
     if (direct != null) return direct;
+    if (isBlock(base)) {
+      read(base);
+      base = inheritedFrom(base, read);
+      if (!base) return null;
+      continue;
+    }
     const mt = base?.metatable;
     if (!(mt instanceof ObjectValue)) return null;
     readTable(story, mt);
@@ -2109,6 +2114,11 @@ const writtenFields = (block: ObjectValue): Map<string, AbstractValue> => {
 
 const inPlace = (fields: Map<string, AbstractValue>): ObjectValue => markWritten(new ObjectValue(fields));
 
+function allInPlace(table: ObjectValue): ObjectValue {
+  for (const field of table.value!.values()) if (isPlainRecord(field)) allInPlace(field);
+  return markWritten(table);
+}
+
 function copyInPlace(table: ObjectValue): ObjectValue {
   const fields = new Map(table.value!);
   for (const [key, field] of fields) {
@@ -2250,9 +2260,10 @@ function inheritBlocks(
     const held = isMergeable(field) && field !== stated ? field : null;
     if (change && change.held === held && isDefinition(held)) continue;
     const isOwn = isWrittenInPlace(stated) || isPlacedAt(stated, holder, key);
-    const own = isOwn ? stated : mergesGiven && held ? unlinked(stated) : null;
+    const isMerged = mergesGiven && held !== null && writtenFields(above!).has(key);
+    const own = isOwn ? stated : isMerged ? unlinked(stated) : null;
     if (!(own instanceof ObjectValue) || (own.metatable && !isOwn)) continue;
-    const inherited = inheritedBlock(holder, key, own, held, isStored(key), from);
+    const inherited = inheritedBlock(holder, key, own, held, isStored(key), { ...from, mergesGiven: isMerged });
     if (inherited === value) continue;
     written(holder);
     holder.value!.set(key, inherited);
@@ -2561,7 +2572,7 @@ function changedDefinition(
 }
 
 export const definitionWithChanges = (definition: ObjectValue, changes: ObjectValue): ObjectValue =>
-  changedDefinition(definition, changes, inheritance(new NamedDefinitions(), undefined, true));
+  changedDefinition(definition, allInPlace(changes), inheritance(new NamedDefinitions()));
 
 export function completeOldChanges(
   record: ObjectValue,
@@ -2808,10 +2819,22 @@ type StyleKeys = { [key: string]: StyleKeys | number | true };
 
 function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKeys {
   const keys: StyleKeys = {};
-  for (const [key, value] of table?.value ?? []) {
+  for (const [key, field] of table?.value ?? []) {
+    const value = isBlock(field) && !isPlacedAt(field, table!, key) ? new ObjectValue(new Map(blockFields(field))) : field;
     setStructField(keys, key, isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1);
   }
   return keys;
+}
+
+function styleName(table: ObjectValue | null, key: string): string {
+  const spelling = styleSpelling(key);
+  if (!table || spelling === null || table.value!.has(key)) return key;
+  return [...table.value!.keys()].find((other) => styleSpelling(other) === spelling) ?? key;
+}
+
+function styleBlock(table: ObjectValue | null, name: string): ObjectValue | null {
+  const value = table?.value!.get(name);
+  return isRecordTable(value) ? value : null;
 }
 
 function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
@@ -2832,14 +2855,33 @@ function withLiteralKeys(keys: StyleKeys, literals: StyleKeys): StyleKeys {
   return all;
 }
 
-function styleTable(keys: StyleKeys, values: readonly AbstractValue[]): ObjectValue {
+function holdsStyle(table: ObjectValue, keys: StyleKeys, values: readonly AbstractValue[]): boolean {
+  const [fields, entries] = [blockFields(table), Object.entries(keys)];
+  return fields.size === entries.length && entries.every(([key, entry]) => {
+    const field = fields.get(key);
+    if (typeof entry === "number") return values[entry] === field;
+    return entry !== true && isRecordTable(field) && holdsStyle(field, entry, values);
+  });
+}
+
+function styleTable(keys: StyleKeys, values: readonly AbstractValue[], held: ObjectValue | null, given: ObjectValue | null, ofKind: boolean): ObjectValue {
   const map = new Map<string, AbstractValue>();
   for (const [key, entry] of Object.entries(keys)) {
     if (typeof entry === "number") {
       map.set(key, values[entry]!);
     } else if (entry !== true) {
-      const inner = styleTable(entry, values);
-      if (inner.value!.size > 0) map.set(key, inPlace(inner.value!));
+      const name = styleName(held, key);
+      const [above, own] = [styleBlock(held, name), styleBlock(given, key)];
+      const source = above ?? own;
+      const isFilled = source === null || isWrittenInPlace(source) || (held !== null && isPlacedAt(above, held, name));
+      if (!isFilled && holdsStyle(source, entry, values)) {
+        map.set(key, source);
+        continue;
+      }
+      const inner = styleTable(entry, values, above, own, ofKind);
+      if (isFilled) markWritten(inner);
+      else settleWritten(inner);
+      if (source || !ofKind || inner.value!.size > 0) map.set(key, inner);
     }
   }
   return new ObjectValue(map);
@@ -2849,11 +2891,12 @@ function mergedStyle(
   held: ObjectValue | null,
   table: ObjectValue,
   literals: AbstractValue | null | undefined,
+  ofKind = false,
 ): ObjectValue {
   const values: AbstractValue[] = [];
   const base = styleKeys(held, values);
   const changed = withLiteralKeys(styleKeys(table, values), literalStyleKeys(literals));
-  return styleTable(inheritDefaults(base, changed, true), values);
+  return styleTable(inheritDefaults(base, changed, true), values, held, table, ofKind);
 }
 
 function mergeStyleDefaults(
@@ -2864,7 +2907,7 @@ function mergeStyleDefaults(
 ): void {
   const members = new Map([...root.value!].filter(([key, value]) => isMemberNamed(root, value, key)));
   const defaults = new Map([...inheritedEntries(root)].filter(([key, value]) => members.get(key) !== value));
-  const merged = mergedStyle(new ObjectValue(defaults), table, literals).value!;
+  const merged = mergedStyle(new ObjectValue(defaults), table, literals, true).value!;
   written(root);
   root.value!.clear();
   for (const [key, value] of [...merged, ...members]) root.value!.set(key, value);
@@ -4654,7 +4697,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (kindName === "style") {
       const table = replaces ? tableArg : mergedStyle(target, tableArg, literalsArg as AbstractValue | null);
       if (target) rewriteDefinition(target, table, written, story.namedDefinitions);
-      else if (table.value!.size > 0) defineStyle(story, name, table);
+      else if (tableArg.value!.size > 0) defineStyle(story, name, table);
     } else if (target) {
       if (replaces) rewriteDefinition(target, tableArg, written, story.namedDefinitions);
       else mergeDefinition(target, tableArg, written, story.namedDefinitions);

@@ -55,7 +55,7 @@ import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
-import { fieldOf, isBlock, isWrittenInPlace, nameFieldOf } from "./definitionBlocks";
+import { inheritedFrom, isBlock, isWrittenInPlace, nameFieldOf } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { StringBuilder } from "./StringBuilder";
 import { asOrNull } from "../compiler/types/TypeAssertion";
@@ -189,7 +189,10 @@ function indexThroughMetatable(
   const read = (table: ObjectValue) => readMetatable(story, table);
   const named = depth > 0 ? undefined : nameFieldOf(base, keyStr, read);
   if (named) return named;
-  if (isBlock(base)) return fieldOf(base, keyStr, read) ?? null;
+  if (isBlock(base)) {
+    read(base);
+    return indexThroughMetatable(story, inheritedFrom(base, read), keyStr, key, depth + 1);
+  }
   const indexFn = readMetamethod(story, base, "__index");
   if (indexFn == null) return null;
   if (isMetamethodFunction(indexFn)) {

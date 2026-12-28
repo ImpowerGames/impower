@@ -227,7 +227,7 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
         if (listedName === undefined) {
           continue;
         }
-        if (value instanceof ObjectValue && value.metatable) {
+        if (value instanceof ObjectValue && value.metatable && (!isBlock(value) || definitionNamedBy(value))) {
           if (!name.startsWith("$") && definitionNamedBy(value)) {
             targets.set(storeKey(name), [name]);
           }

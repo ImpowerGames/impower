@@ -1,4 +1,4 @@
-import { continues, fieldChanges, fieldOf, inheritedFrom } from "../definitionBlocks";
+import { continues, definitionNamedBy, fieldChanges, fieldOf, inheritedFrom } from "../definitionBlocks";
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
 import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, isDefinitionField, metaText, type FieldPath } from "../typeFields";
 import { ObjectValue, VariablePointerValue } from "../Value";
@@ -85,7 +85,7 @@ export const defineOfValue = (value: unknown): { type: string | null; name: stri
 };
 
 export const readableStoredFieldsOf = (value: ObjectValue): string[] =>
-  defineTableOf(value) ? storedFieldNames(value, INDEX_DEPTH_LIMIT + 1) : [];
+  defineTableOf(value) ? storedFieldNames(definitionNamedBy(value) ?? value, INDEX_DEPTH_LIMIT + 1) : [];
 
 export const definesOf = (story: ProgramStory): Define[] => {
   const variables = story.state.variablesState;

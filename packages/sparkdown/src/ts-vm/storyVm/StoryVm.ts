@@ -646,7 +646,7 @@ export class StoryVm implements Vm {
         return null;
       }
       const entries: TableEntry[] = [];
-      const known = this._refs.table(table);
+      const known = this.tableOf(table);
       for (const [key, value] of known ? blockFields(known) : map) {
         if (!isKeyedByReference(key)) {
           entries.push({

@@ -93,6 +93,16 @@ describe("a block that a definition writes in part", () => {
     expect(play([...place, kind, axe("stats { deep { one = 1, far { by { size = 7 } } } }")], body, context)).toEqual(["5 1 2 3 7 8 town nil", "5 1 2 3 7 8 town 6", "5 1 2 3 7 8 town nil", "nil"]);
   });
 
+  test("asks the function that setmetatable gave the kind's block for a field that neither has", (context) => {
+    const body = [
+      "& setmetatable(item.stats, { __index = function(t, key) return t.strength .. key end })",
+      "{item.axe.stats.extra} {item.axe.stats.luck}",
+      "& local given = item.axe.stats",
+      "{given.extra} {rawget(given, 'extra')} {string.gsub('extra luck', '%a+', given)}",
+    ];
+    expect(play([ITEM, axe("stats { strength = 4 }")], body, context)).toEqual(["3extra 5", "3extra nil 3extra 5"]);
+  });
+
   test("stays the definition's block when setmetatable is given nil", (context) => {
     expect(play([ITEM, axe("stats { strength = 4 }")], ["& setmetatable(item.axe.stats, nil)", "& item.stats.luck = 50", AXE], context)).toEqual(["4 50 1 2 2"]);
   });
@@ -260,5 +270,59 @@ describe("a block for a property that holds a definition", () => {
     ],
   ])("reads %s", ([, definitions, read, shown], context) => {
     for (const order of [definitions, [...definitions].reverse()]) expect(play(order, [read], context)).toEqual([shown]);
+  });
+});
+
+describe("a table from a variable that an override gives to a block of a held definition", () => {
+  const MINE = "store mine = { width = 99 }";
+  const EDGE = "{soldier.kim.held.edge == mine} {soldier.kim.held.edge.width} {soldier.kim.held.edge.length} {soldier.kim.held['$name']}";
+  const OF_KIM = "override soldier.kim { held { edge = mine } }";
+  const OF_KIND = "override soldier { held { edge = mine } }";
+
+  test.for<[string, string[], string]>([
+    ["is merged in a copy when that definition has the block", ["define soldier { held = weapon.bow }", "define soldier.kim { held = weapon.axe }", OF_KIM], "false 99 8 axe"],
+    ["is merged in a copy when the kind's has the block", ["define soldier { held = weapon.axe }", "define soldier.kim { }", OF_KIND], "false 99 8 axe"],
+    ["is merged in a copy when another override changed that definition", ["define soldier { held = weapon.bow }", "define soldier.kim { held = weapon.axe }", "override soldier.kim { held { power = 9 } }", OF_KIM], "false 99 8 axe"],
+    ["is that table when only the kind of that definition has the block", ["define soldier { held = weapon.axe }", "define soldier.kim { held = weapon.bow }", OF_KIM], "true 99 nil bow"],
+    ["is that table when the kind's has no block", ["define soldier { held = weapon.bow }", "define soldier.kim { }", OF_KIND], "true 99 nil bow"],
+    ["is that table when another override changed a definition with no block", ["define soldier { held = weapon.bow }", "define soldier.kim { }", "override soldier { held { power = 9 } }", OF_KIND], "true 99 nil bow"],
+    ["is copied without the kind's fields when a later override writes the block", ["define soldier { held = weapon.bow }", "define soldier.kim { }", OF_KIND, "override soldier { held { edge { height = 7 } } }"], "false 99 nil bow"],
+  ])("%s", ([, definitions, shown], context) => {
+    expect(play([MINE, WEAPONS, ...definitions], [EDGE, "{weapon.edge.width} {mine.length}"], context)).toEqual([shown, "1 nil"]);
+  });
+});
+
+describe("a block of a style", () => {
+  const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "define style { hover { color = blue, opacity = 1, focus { color = thin } } }");
+  const HOVER = "{style.card_like.hover == mine} {style.card_like.hover == style.hover} {style.card_like.hover.color} {style.card_like.hover.opacity}";
+  const card = (block: string) => `define style.card_like { ${block} }`;
+  const change = (block: string) => `override style.card_like { ${block} }`;
+
+  test.for<[string, string[], string]>([
+    ["is the table that a definition gives", [card("hover = mine")], "true false green nil"],
+    ["is the table that an override gives to a definition with no block", [card("size = blue"), change("hover = mine")], "true false green nil"],
+    ["is that table after an override of another property", [card("hover = mine"), change("size = blue")], "true false green nil"],
+    ["is a copy without the kind's fields when an override writes into that table", [card("hover = mine"), change("hover { border = thin }")], "false false green nil"],
+    ["is a copy without the kind's fields when an override writes constants into that table", [card("hover = mine"), change("hover { focus { size = 2 } }")], "false false green nil"],
+    ["is a copy with the kind's fields over a block that the definition writes", [card("hover { border = thin }"), change("hover = mine")], "false false green 1"],
+    ["reads the kind's fields when an override writes another part", [card("hover { border = thin }"), change("hover { color = thin }")], "false false 1px 1"],
+    ["is the definition's own when an override writes it empty", [card("size = blue"), change("hover { }")], "false false blue 1"],
+    ["is the definition's own when an override writes constants", [card("size = blue"), change("hover { color = 'red' }")], "false false blue 1"],
+  ])("%s", ([, definitions, shown], context) => {
+    expect(play([STYLE, ...definitions], [HOVER, "& style.card_like.hover.color = 'new'", "{style.hover.color}"], context)).toEqual([shown, "blue"]);
+  });
+
+  test("from another style stays that style's block after an override of another property", (context) => {
+    const definitions = ["define style.other { hover { border = thin } }", card("hover = style.other.hover"), change("size = blue")];
+    expect(play([STYLE, ...definitions], ["{style.card_like.hover == style.other.hover} {style.card_like.hover.border} {style.card_like.hover.color}"], context)).toEqual(["true 1px blue"]);
+  });
+
+  test("in a block that an override writes empty is the definition's own", (context) => {
+    const body = ["& style.card_like.hover.focus.color = 'new'", "{style.hover.focus.color} {style.card_like.hover.focus.color} {style.card_like.hover.color}"];
+    expect(play([STYLE, card("size = blue"), change("hover { focus { } }")], body, context)).toEqual(["1px new blue"]);
+  });
+
+  test("that an override writes with constants alone puts no style into the story", (context) => {
+    expect(play([STYLE, card("opacity = 3"), change("hover { color = 'red' }")], ["{style.card_like == nil}"], context)).toEqual(["true"]);
   });
 });

@@ -73,7 +73,7 @@ describe("a save of a block that setmetatable gave a metatable", () => {
     lines(
       "define weapon { power = 1, speed = 5 }",
       "define weapon.axe { power = 4 }",
-      "define item { stats { strength = 3, luck = 5, deep { one = 1, two = 2, held = weapon.axe } } }",
+      "define item { store stats { strength = 3, luck = 5, deep { one = 1, two = 2, held = weapon.axe } } }",
       "define item.axe { stats { strength = 4, deep { one = 8, held { power = 9 } } } }",
       "scene start",
       "  One.",
