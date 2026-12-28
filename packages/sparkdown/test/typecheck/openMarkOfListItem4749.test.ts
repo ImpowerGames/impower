@@ -46,6 +46,13 @@ describe("a definition of a kind whose block holds a named property and an item 
     expect(await inBothModes(kind("a = 1, { c = 1 }") + base + USE + SCENE)).toEqual(shut);
   });
 
+  it.each<[string, string, string]>([
+    ["the block where only the item has the mark", "a = 1, { c = 1, ... }", "a = 2, other = 3, { c = 2, extra = 3 }"],
+    ["the item where only the block has the mark", "a = 1, ..., { c = 1 }", "a = 2, extra = 3, { c = 2, other = 3 }"],
+  ])("takes no new property in %s", async (_, block, own) => {
+    expect(await inBothModes(kind(block) + lines("define tool.base {", `  b { ${own} }`, "}") + USE + SCENE)).toEqual([cannotAdd("tool `base`")]);
+  });
+
   it("lets a script use a property that only the item's open mark allows", async () => {
     const script = EMPTY + lines("scene start", "  & local t: tool = tool.base", "  & tool.base.b[1].other = 2", "  & local o = tool.b[1].other", "  {t.b[1].other} {o}", "end");
     expect(await inBothModes(kind("a = 1, { c = 1, ... }") + script)).toEqual([]);
