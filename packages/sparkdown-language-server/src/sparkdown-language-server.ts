@@ -289,7 +289,7 @@ try {
     }
     const site =
       document && tree && typedCompletionSiteAt(document, tree, document.offsetAt(params.position), params.context);
-    return completionsWithTypes(result, site, () => workspace.completionsAt(uri, params.position));
+    return completionsWithTypes(result, site, () => workspace.completionsAt(uri, params.position), () => workspace.typeNames(uri));
   });
 
   connection.onCompletionResolve(async (item) => {
