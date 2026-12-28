@@ -6,15 +6,14 @@ import { isKindAfterNew } from "./newDefinitions";
 import { ERROR_TYPE, readableType } from "./typeText";
 
 interface Hovered {
-  as: "name" | "kind" | "type" | "operator";
+  as: "name" | "kind" | "operator";
   made?: SyntaxNode;
 }
 
 const HOVER_TYPE_LENGTH = 600;
 const NODE_PART = /(?:_(?:begin|content|end|c\d+))+$/;
-const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|KeywordMethodName|FunctionParameter|SelfKeyword|StdLib\w+)$/;
+const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|KeywordMethodName|FunctionParameter|SelfKeyword|TypeName|StdLib\w+)$/;
 const NEW_NAME_NODE = /^LuauNew(?:Kind|Class)Name$/;
-const TYPE_NODE = /^LuauTypeName$/;
 const OPERATOR_NODE = /^Luau(?:SparkdownExplicit)?(?:Arithmetic|Compare|Concat|Length|Logical|TypeCast)Operator$/;
 const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
@@ -24,7 +23,6 @@ const hoveredAt = (document: SparkdownDocument, tree: Tree, offset: number): Hov
     const name = node.name.replace(NODE_PART, "");
     if (NEW_NAME_NODE.test(name)) return { as: isKindAfterNew(node) ? "kind" : "name", made: node };
     if (NAME_NODE.test(name)) return { as: "name" };
-    if (TYPE_NODE.test(name)) return { as: "type" };
     if (OPERATOR_NODE.test(name)) return { as: "operator" };
     if (name === node.name) return undefined;
   }
@@ -60,7 +58,7 @@ export const hoverWithType = async (
   const name = document.getText(range);
   const isNamed = as !== "operator" && NAME.test(name);
   const value =
-    isNamed && (as === "type" || (as === "kind" && type === name))
+    isNamed && (answer.written || (as === "kind" && type === name))
       ? codeBlock(type === name ? `type ${name}` : `type ${name} = ${type}`, "sparkdown")
       : codeBlock(isNamed ? `${name}: ${type}` : type, "text");
   return withType(hover, { contents: { kind: MarkupKind.Markdown, value }, range });

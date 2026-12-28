@@ -63,6 +63,20 @@ describe("hover shows the inferred type (I-4230)", () => {
     }
   });
 
+  test("of a name after a wrong separator, as a name and not as a type", async () => {
+    const forms = ["local a = new item:@1sword", "local a = item:@1sword", "& held:@1sharpness = 2", "local a = (held:@1sharpness)"];
+    for (const form of forms)
+      for (const [open, close] of [["scene start\n", "end\n"], ["function run()\n", "end\n"]]) {
+        const { hover } = await typedDocument(`${DEFINITIONS}${open}  local held = new item()\n  ${form}\n${close}`);
+        expect((await hover("1"))?.value, form).toMatch(/^```text\n(?:sword|sharpness): \w+\n```$/);
+      }
+  });
+
+  test("of a method whose name is a keyword", async () => {
+    const { hover } = await typedDocument("define gadget {\n  function store(): number\n    return 1\n  end\n}\nfunction run(g: gadget)\n  return g:@1store()\nend\nscene start\n  local g = new gadget()\n  A {g:@2store()}.\nend\n");
+    for (const marker of "12") expect((await hover(marker))?.value, marker).toMatch(/^```text\nstore: .*-> number\n```$/);
+  });
+
   test("and nothing for a type name that nothing declares", async () => {
     const { hover } = await typedDocument(
       "function run(p: @1Missing, q: tools.@2Point, r: { @3Missing })\n  return p.x + q.y\nend\ntype Known<T> = { value: T }\nfunction read<T>(k: @4Known<T>, v: @5T)\nend\n",
@@ -114,7 +128,7 @@ describe("hover beside the type checker's answer (I-4230)", () => {
     const hover = await hoverWithType(Promise.resolve(others), document, tree, document.positionAt(offsetOf("1")), async () => answer);
     return hover && (hover.contents as MarkupContent).value;
   };
-  const found = (type: string): TypeAtResult => ({ status: "ok", type, truncated: false, range: { start: { line: 1, character: 9 }, end: { line: 1, character: 13 } } });
+  const found = (type: string): TypeAtResult => ({ status: "ok", type, truncated: false, written: false, range: { start: { line: 1, character: 9 }, end: { line: 1, character: 13 } } });
 
   test("keeps the hover without types when there is no answer", async () => {
     for (const status of ["none", "outdated"] as const) {

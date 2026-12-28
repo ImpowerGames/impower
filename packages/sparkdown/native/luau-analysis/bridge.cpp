@@ -153,10 +153,10 @@ TypeText typeText(Luau::TypeId type, size_t maxLength) {
     }
     return {std::move(text), truncated};
 }
-std::string selectedTypeText(std::optional<Luau::TypeId> type, int maxLength) {
-    if (!type) return "{\"status\":\"ok\",\"type\":null}";
-    auto [text, truncated] = typeText(*type, size_t(maxLength));
-    return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true}" : "false}");
+std::string selectedTypeText(std::optional<SparkdownAnalysis::TypeAt> found, int maxLength) {
+    if (!found) return "{\"status\":\"ok\",\"type\":null}";
+    auto [text, truncated] = typeText(found->type, size_t(maxLength));
+    return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true" : "false") + ",\"written\":" + (found->written ? "true}" : "false}");
 }
 #pragma clang diagnostic push
 #pragma clang diagnostic error "-Wswitch"

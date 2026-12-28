@@ -92,7 +92,7 @@ export interface AnalysisUnitsResult extends AnalysisOutcome {
   reusedUnits: number;
   parsedModules: number;
 }
-export interface AnalysisQueryResult extends AnalysisOutcome { type: string | null; truncated: boolean }
+export interface AnalysisQueryResult extends AnalysisOutcome { type: string | null; truncated: boolean; written: boolean }
 export interface AnalysisCursor extends AnalysisPosition { tokenBefore: AnalysisPosition; tokenAfter?: AnalysisPosition }
 export type AnalysisCompletionContext = "unknown" | "expression" | "statement" | "property" | "type" | "keyword" | "string" | "hotComment";
 export interface AnalysisCompletion {

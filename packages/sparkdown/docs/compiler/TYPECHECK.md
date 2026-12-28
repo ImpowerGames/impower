@@ -199,7 +199,7 @@ A check starts once the compile's answer is posted and the messages already wait
 - A local, a parameter, a function's name, a field and an operator have the type of what they stand for. A field of a definition's path (`item.sword.sharpness`) has the type the checker reads for it.
 - A key in a table has its value's type.
 - The names after `new` have the type of what `new` makes.
-- A name in an annotation has the type it stands for: an alias shows what it holds, and a kind shows its own name. A name that no type has shows none, and so does a type of another file (`tools.Point`), since a `require` resolves nothing.
+- A name in an annotation has the type it stands for: an alias shows what it holds, and a kind shows its own name. A name that no type has shows none, and so does a type of another file (`tools.Point`), since a `require` resolves nothing. The answer says whether the name was read as a written type (`written`), which the grammar cannot tell after a wrong separator (`new item:sword`).
 - Keywords, brackets and the text of a story line have none.
 
 A story line's braces are read as in the unit that holds them. Text outside every scene, branch, knot and function has no unit, so its braces have no type.

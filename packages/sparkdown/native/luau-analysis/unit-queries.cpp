@@ -125,28 +125,32 @@ const NewValue* newValueNamedAt(const Unit& unit, Position position) {
     return nullptr;
 }
 
-std::optional<TypeId> typeIn(AstNode* root, const Module& module, const Scope* kinds, TypeArena& arena, Position position) {
+std::optional<TypeAt> found(std::optional<TypeId> type, bool written = false) {
+    return type ? std::optional<TypeAt>({*type, written}) : std::nullopt;
+}
+
+std::optional<TypeAt> typeIn(AstNode* root, const Module& module, const Scope* kinds, TypeArena& arena, Position position) {
     DeclaredAt declared(position);
     root->visit(&declared);
-    if (declared.local) return bindingType(module, declared.local);
-    NodeAt found(position);
-    root->visit(&found);
-    if (found.keyed) return expressionType(module, found.keyed);
-    if (!found.node) return std::nullopt;
-    if (auto type = found.node->asType()) return writtenType(module, kinds, arena, type);
-    AstExpr* expression = found.node->asExpr();
+    if (declared.local) return found(bindingType(module, declared.local));
+    NodeAt at(position);
+    root->visit(&at);
+    if (at.keyed) return found(expressionType(module, at.keyed));
+    if (!at.node) return std::nullopt;
+    if (auto type = at.node->asType()) return found(writtenType(module, kinds, arena, type), true);
+    AstExpr* expression = at.node->asExpr();
     if (!expression || expression->is<AstExprFunction>() || expression->is<AstExprTable>()) return std::nullopt;
-    return expressionType(module, expression);
+    return found(expressionType(module, expression));
 }
 
 }
 
-std::optional<TypeId> typeAt(const Unit& unit, TypeArena& arena, Position position) {
-    if (auto value = newValueNamedAt(unit, position)) return expressionType(*unit.module, value->typed);
+std::optional<TypeAt> typeAt(const Unit& unit, TypeArena& arena, Position position) {
+    if (auto value = newValueNamedAt(unit, position)) return found(expressionType(*unit.module, value->typed));
     return typeIn(readAt(unit, position), *unit.module, unit.kinds.get(), arena, position);
 }
 
-std::optional<TypeId> typeAt(const Module& module, const SourceModule& source, TypeArena& arena, Position position) {
+std::optional<TypeAt> typeAt(const Module& module, const SourceModule& source, TypeArena& arena, Position position) {
     return typeIn(source.root, module, nullptr, arena, position);
 }
 
