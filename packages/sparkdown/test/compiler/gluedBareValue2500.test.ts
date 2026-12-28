@@ -2,18 +2,19 @@ import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
-const BRACKETS = /^This line looks like a `(match|plural)` set between `\.\.` marks/;
+const BRACKETS = /^bare-glued-value\b/;
 const warning = (keyword: string, value: string) =>
-  `This line looks like a \`${keyword}\` set between \`..\` marks, but it is printed as text because its value has no brackets. If a set was meant, write \`.. ${keyword}(${value}) | ...\``;
+  coded("bare-glued-value", { keyword, value });
 
 const scene = (...lines: string[]) =>
   ["store n = 2", 'store mood = "happy"', "store player = { mood = \"happy\" }", "", "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
 
 const play = (text: string, context: RecordingContext) => {
   const ctx = makeRuntimeStoryFromSource(text, context);
-  const warnings = ctx.warningMessages.filter((m: string) => !m.includes("`@Bob:`"));
+  const warnings = ctx.warningMessages.filter((m: string) => !isCoded(m, "undeclared-line-target"));
   return { errors: ctx.errorMessages, warnings, out: ctx.story.ContinueMaximally() };
 };
 
@@ -24,7 +25,7 @@ const bracketDiagnostics = (text: string) => {
   const lines = text.split("\n");
   return (program.diagnostics?.[URI] ?? [])
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       marked: lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
     }))

@@ -2,7 +2,6 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   liveStreamProps,
   readStreamProp,
-  refusedStreamProp,
   streamPropOf,
   streamSettingOf,
   layoutStreams,
@@ -23,6 +22,7 @@ import type { Instructions } from "../../../core/types/Instructions";
 import type { StreamRunState } from "../types/StreamState";
 import { showingName } from "../navigation/layoutPaths";
 import { LiveEntryProps } from "./liveEntryProps";
+import { refusedStreamProp } from "./refusedPropMessages";
 import { RefusedProps } from "./refusedProps";
 import { streamKey, type StreamAt } from "./streamTemplate";
 import type { ScopeEnv, TemplatedScopes } from "./templatedScopes";

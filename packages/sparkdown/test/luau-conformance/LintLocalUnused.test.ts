@@ -407,7 +407,7 @@ describe("a local read only by a property of a define in its function", () => {
     ["through a field", "n = a.x"],
     ["in parentheses", "n = (a)"],
     ["in a table", "n = { a }"],
-    ["in a block", "n { k = a }"],
+    ["in a nested block", "n { k = a }"],
     ["in a block's list", "n { 1, a }"],
     ["in a nested block", "n { k { j = a } }"],
     ["in a computed key", "[a] = 1"],

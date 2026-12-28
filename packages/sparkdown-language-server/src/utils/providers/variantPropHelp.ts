@@ -1,7 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { notOnCastTemplate, onlyOnTemplateItself } from "@impower/sparkdown/src/compiler/syntax";
+import { limitInsideTemplate, propOnCastTemplate } from "@impower/sparkdown/src/compiler/syntax";
 import { TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { BUILT_IN_LAYOUTS, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -62,10 +62,10 @@ export const getVariantPropHover = (
   const range = document.range(attribute.from, attribute.to);
   const [own, owner, ...outer] = enclosingElementNames(stack, (from, to) => document.read(from, to));
   if (own === TEMPLATE_TAG && owner === "cast") {
-    return { contents: { kind: MarkupKind.Markdown, value: notOnCastTemplate("variant") }, range };
+    return { contents: propOnCastTemplate("variant").message, range };
   }
   if (own !== TEMPLATE_TAG && [owner, ...outer].includes(TEMPLATE_TAG)) {
-    return { contents: { kind: MarkupKind.Markdown, value: onlyOnTemplateItself("variant") }, range };
+    return { contents: limitInsideTemplate("variant").message, range };
   }
   const place: VariantPropPlace = own === TEMPLATE_TAG && owner === "stream" ? "stream-template" : "element";
   const nameNode = getDescendent("LuauDefineName", layoutNode);

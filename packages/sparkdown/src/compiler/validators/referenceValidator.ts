@@ -7,16 +7,12 @@ import {
   type MissingAssetData,
 } from "../diagnostics/messageFormatting";
 import { CHARACTER_ALIAS_ID, nameText } from "../syntax/dialogue";
-import {
-  clauseWordKindMessage,
-  transitionBesideUsingMessage,
-  transitionWithoutUsingMessage,
-} from "../syntax/directives";
+import { otherClauseKindReport } from "../syntax/directives";
 import { OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
 import { typedImageTypes } from "../syntax/imageResolution";
 import { ASSET_TYPES } from "../syntax/styleConstants";
 import { isStdLibFunctionName } from "../../program/stdlib/StdLibSignatures";
-import { DiagnosticSeverity, UNRESOLVED_VARIABLE_CODE, type AssetCollision } from "../types/diagnosticTypes";
+import { DiagnosticSeverity, UNRESOLVED_VARIABLE_CODE, type AssetCollision, type Reported } from "../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
@@ -25,6 +21,7 @@ import type {
   ProjectReadView,
   StatementValidator,
 } from "./contracts";
+import { validationDiagnostic } from "./syntax/validationOutcome";
 import { ASSET_COLLISIONS, DECLARED_PARENT_TYPE } from "./inputTables";
 import {
   CHARACTER_ALIAS_TABLE,
@@ -61,16 +58,13 @@ export const REFERENCE_CODES = {
   imageAndVideo: "image-and-video",
   ambiguousAlias: "ambiguous-alias",
   layerAndCharacter: "layer-and-character",
-  otherKind: "other-kind",
   propertyType: "property-type",
 } as const;
 
-type ReportOutcome = (
-  code: string,
-  severity: DiagnosticSeverity,
-  message: string,
-  data?: Partial<CloseMatchData & MissingAssetData>,
-) => void;
+interface ReportOutcome {
+  (reported: Reported): void;
+  (code: string, severity: DiagnosticSeverity, message: string, data?: Partial<CloseMatchData & MissingAssetData>): void;
+}
 
 const layoutElementName = (selector: SparkSelector | undefined) => {
   if (selector?.displayType !== "layer" || !selector.name) {
@@ -234,19 +228,6 @@ function isSuppressedUnresolved(
   return !!reference.colorKeyword;
 }
 
-function otherKindMessage(
-  name: string,
-  otherKind: NonNullable<Reference["otherKind"]>,
-): string {
-  if (otherKind.refusal) {
-    return transitionWithoutUsingMessage(name, otherKind.refusal);
-  }
-  if (otherKind.beside !== undefined) {
-    return transitionBesideUsingMessage(name, otherKind.beside);
-  }
-  return clauseWordKindMessage(name, otherKind.kind, otherKind.word);
-}
-
 function reportUnresolvedSelector(
   reference: Reference,
   selector: SparkSelector | undefined,
@@ -262,11 +243,7 @@ function reportUnresolvedSelector(
     selector?.name &&
     read.has(reference.otherKind.kind, selector.name)
   ) {
-    report(
-      REFERENCE_CODES.otherKind,
-      DiagnosticSeverity.Error,
-      otherKindMessage(selector.name, reference.otherKind),
-    );
+    report(otherClauseKindReport(selector.name, reference.otherKind));
     return;
   }
   const type =
@@ -401,16 +378,20 @@ const checkReference = (
   const reference = item.value;
   const outcomes: Outcome[] = [];
   const { from, to } = item;
-  const report: ReportOutcome = (code, severity, message, data) => {
-    outcomes.push({
-      kind: "diagnostic",
-      from,
-      to,
-      code,
-      severity,
-      message: { value: message, kind: "markdown" },
-      ...(data ? { data } : {}),
-    });
+  const report: ReportOutcome = (worded: Reported | string, severity: DiagnosticSeverity = DiagnosticSeverity.Error, message: string = "", data?: object) => {
+    outcomes.push(
+      typeof worded === "string"
+        ? {
+            kind: "diagnostic",
+            from,
+            to,
+            code: worded,
+            severity,
+            message: { value: message, kind: "markdown" },
+            ...(data ? { data } : {}),
+          }
+        : validationDiagnostic(worded, from, to),
+    );
   };
   const collision = collisionOf(item, read);
   if (collision) {

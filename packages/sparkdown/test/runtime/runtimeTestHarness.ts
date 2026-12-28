@@ -11,6 +11,7 @@ import {
 } from "../../src/display/storyParts";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
+import { reportText } from "../reportText";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_ROOT = join(__dirname, "fixtures");
@@ -105,23 +106,8 @@ export function compileMessages(program: SparkProgram): {
   const warningMessages: string[] = [];
   for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
     for (const diag of docDiagnostics) {
-      let message: string;
-      if (typeof diag === "string") {
-        message = diag;
-      } else {
-        const raw = (diag as { message?: unknown }).message;
-        if (typeof raw === "string") {
-          message = raw;
-        } else if (
-          raw &&
-          typeof (raw as { value?: unknown }).value === "string"
-        ) {
-          message = (raw as { value: string }).value;
-        } else {
-          message = JSON.stringify(diag);
-        }
-      }
-      const severity = (diag as { severity?: number }).severity;
+      const message = reportText(diag);
+      const { severity } = diag;
       if (severity === 1) errorMessages.push(message);
       else if (severity === 2) warningMessages.push(message);
       else if (severity === 3 || severity === 4) {

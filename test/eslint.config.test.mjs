@@ -1880,6 +1880,7 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
       forbidden: [
         "../messages/compilationMessages",
         "../builtins/builtinsPrelude",
+        "../diagnostics",
         "../diagnostics/compilerDiagnostics",
         "../documents/SparkdownDocument",
         "../lower/LoweredScript",
@@ -1905,6 +1906,7 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
       ],
       allowed: [
         'import type { SparkProgram } from "../types/programTypes";\nimport { hashText } from "../../morph/hash";\nimport type { PictureLook } from "../../morph/look";\nexport const h = hashText;\nexport type P = [SparkProgram, PictureLook];\n',
+        'import { report } from "../diagnostics/defineDiagnostics.ts";\nexport const r = report;\n',
       ],
     },
     {

@@ -5,6 +5,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -17,7 +18,7 @@ const errorsOf = (text: string): string[] => {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === DiagnosticSeverity.Error)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     });
 };
@@ -103,10 +104,10 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
     ["layout l 2s {\n}\n", "0:0-0:8", "`layout l`"],
     ["component c(t) junk {\n}\n", "0:0-0:14", "`component c(t)`"],
   ])("a struct header %j is reported on its readable part", (text, range, readable) => {
-    const header = errorsOf(text).filter((e) => e.includes("cannot be read past"));
+    const header = errorsOf(text).filter((e) => /This (?:layout|component) header cannot be read past/.test(e));
     expect(header).toHaveLength(1);
     expect(header[0]).toContain(`${range} This`);
-    expect(header[0]).toContain(`cannot be read past ${readable}`);
+    expect(header[0]).toContain(` past ${readable}`);
   });
 
   test.each([

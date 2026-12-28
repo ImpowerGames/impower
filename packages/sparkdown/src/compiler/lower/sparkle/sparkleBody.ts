@@ -10,7 +10,7 @@ import { isTemplated, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isSparkleClosureAttribute, sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
-import { SWAP, SWAP_PLACE } from "../../syntax/swapProp";
+import { misplacedSwap, SWAP } from "../../syntax/swapProp";
 import type {
   Binding,
   BodyNode,
@@ -189,7 +189,9 @@ function reportSlotHeadParts(
     const from = part.from + written.length - written.trimStart().length;
     const name = label === "prop" ? sparkleAttributeName(part) : null;
     const swaps = tag === "slot" && !!name && ctx.read(name.from, name.to).trim() === SWAP;
-    warnAt(from, from + written.trim().length, swaps ? SWAP_PLACE : `${takes}, so this ${label} is ignored.`, ctx);
+    const end = from + written.trim().length;
+    if (swaps) ctx.diagnostics?.push({ report: misplacedSwap(), source: makeSource(from, end, ctx) });
+    else warnAt(from, end, `${takes}, so this ${label} is ignored.`, ctx);
   };
   const walk = (part: SyntaxNode) => {
     const label = HEAD_PART_LABELS[part.name];

@@ -4,6 +4,7 @@ import { checkLuau, describeDiagnostic } from "./typecheckTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 function annotationsOf(text: string, word: string) {
   const uri = "inmemory:///main.sd";
@@ -250,7 +251,7 @@ async function scriptDiagnostics(text: string): Promise<string[]> {
   compiler.configure({ files: [{ uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
   const { program } = await compileTyped(compiler, uri);
   return (program.diagnostics?.[uri] ?? []).map((d) => {
-    const message = typeof d.message === "string" ? d.message : d.message.value;
+    const message = reportText(d);
     return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
   });
 }
@@ -549,7 +550,7 @@ end
       "type function F(t)\n  return t\n\n",
       `  local _x: F<string> = 5\n  local _y: number = "text"\n`,
       [
-        "3:0-3:18 This type function is missing its closing `end` keyword. Without it, the lines below it are read as part of this type function, up to the next `scene`, `branch` or the end of the file.",
+        `3:0-3:18 ${coded("unclosed-function", { keyword: "type function" })}`,
         "8:21-8:27 Expected this to be 'number', but got 'string'",
       ],
     ],
