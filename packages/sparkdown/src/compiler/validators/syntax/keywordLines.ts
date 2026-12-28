@@ -1,5 +1,5 @@
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { DiagnosticSeverity, KEYWORD_LINE_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, KEYWORD_LINE_CODE, type KeywordLineData } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
 import { KEYWORD_LINES, readKeywordLine, type KeywordLine } from "../../typecheck/bridge/keywordLineReading";
 
@@ -58,11 +58,17 @@ function place({ keyword, part }: KeywordLine): string {
   return part === "then" || part === "do" ? `the \`${part}\` of this \`${keyword}\`` : `\`${part ?? keyword}\``;
 }
 
+const CLOSED_COMMENT = /--\[(=*)\[(?<luau>.*?)\]\1\]|\/\*(?<story>.*?)\*\//g;
+
+function commentRemedy(text: string): string {
+  const notes = [...text.matchAll(CLOSED_COMMENT)].map(({ groups }) => (groups!["luau"] ?? groups!["story"] ?? "").trim());
+  const after = text.replace(CLOSED_COMMENT, "").trim();
+  if (/^(?:--\[=*\[|\/\*)/.test(after)) return "Write it on a line of its own.";
+  return `Write it as ${quote(`// ${[...notes, after.replace(/^-+/, "").trim()].filter(Boolean).join(" ")}`.trimEnd())}.`;
+}
+
 function remedy({ keyword, is, rest }: KeywordLine): string {
-  if (is === "comment") {
-    const note = rest.text.startsWith("/*") ? rest.text.replace(/\/\*|\*\//g, "").replace(/\s+/g, " ") : rest.text.replace(/^--\[(=*)\[(.*)\]\1\].*$/, "$2").replace(/^-+/, "");
-    return `Write it as ${quote(`// ${note.trim()}`)}.`;
-  }
+  if (is === "comment") return commentRemedy(rest.text);
   if (is === "elseif") return "Write `elseif`, as one word, to test another condition.";
   if (is === "block") return "Put each part of the block on a line of its own.";
   if (!/[\p{L}\p{N}]/u.test(rest.text)) return `Remove ${quote(rest.text)}.`;
@@ -81,6 +87,11 @@ function messageOf(line: KeywordLine, written: string): string {
 
 const linesIn = (text: string): number => text.split("\n").length - 1;
 
+function dataOf({ misreads }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
+  if (!misreads && headerLinesAbove === 0) return {};
+  return { data: { ...(misreads ? { misreads } : {}), ...(headerLinesAbove > 0 ? { headerLinesAbove } : {}) } };
+}
+
 export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
   name: "textAfterKeyword",
   nodes: [...KEYWORD_LINES],
@@ -98,7 +109,7 @@ export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
           code: KEYWORD_LINE_CODE,
           severity: DiagnosticSeverity.Error,
           message: diagnosticMarkup(messageOf(line, read(line.from, line.to))),
-          ...(line.is !== "prose" && linesIn(read(line.from, from)) > 0 ? { data: { headerLinesAbove: linesIn(read(line.from, from)) } } : {}),
+          ...dataOf(line, linesIn(read(line.from, from))),
         },
       ];
     });

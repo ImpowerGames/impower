@@ -58,6 +58,11 @@ export const unknownPropertyOf = (data: unknown): UnknownPropertyData["unknownPr
   return typeof found?.name === "string" ? found : undefined;
 };
 
+export interface KeywordLineData {
+  headerLinesAbove?: number;
+  misreads?: "the scene" | "lines outside it";
+}
+
 export interface OpenMarkInTableData {
   openMarkInTable: { name: string };
   expect: string;

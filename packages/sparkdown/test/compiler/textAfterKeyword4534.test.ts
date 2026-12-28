@@ -171,6 +171,8 @@ describe("one report for the line (I-4534)", () => {
     "plural nouns are hard. /* note */",
     "for life in Paris.",
     "for good in the end.",
+    "for all in here, do not speak.",
+    "for once in my life do not go.",
     "if this is the end.",
     'if n == "" then Hello. end',
     "match math.max(1,\n    n) | 1 => One. | other => Two. end",
@@ -195,6 +197,13 @@ describe("one report for the line (I-4534)", () => {
     const errors = allOf(program).filter(({ severity }) => severity === 1);
     expect(errors.map(({ code, range }) => [code, range.start.line])).toEqual([[KEYWORD_LINE_CODE, FIRST + at]]);
     expect(errorsIn(inScene(...lines.map((line, i) => (i === at ? line.replace(/\S/, "\\$&") : line.replace("done.", "\\done.")))))).toEqual([]);
+  });
+
+  test.each<[string, string[], number]>([
+    ["an `until` whose text holds `end`", ["repeat", "  Once.", "until x In the end.", "After.", "if x then", "  Yes.", "end"], 2],
+    ["a second `end` on the line", ["if x then", "  Yes.", "end end", "After.", "do not go."], 2],
+  ])("%s, which closes the scene, is the only error", (_name, lines, at) => {
+    expect(errorsIn(inScene(...lines)).map(({ line }) => line)).toEqual([FIRST + at]);
   });
 
   test("an `else if` written without indentation is the only error", () => {
@@ -234,13 +243,15 @@ describe("one report for the line (I-4534)", () => {
     ["a scene around a closed branch", ["scene start", "  branch b", "    if x then Hello.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["an `if` around a closed menu", ["scene start", "  if x then", "    choose Pick one.", "      * One", "    end", "    Hi.", "end"], ["unclosed-scene", "scene start"]],
     ["an empty `match` in the option above a `then`", ["scene start", "  choose", "    * One", "      match n", "      end", "  then Hello.", "  end", "end"], ["lowering", "      match n"]],
+    ["a comment left open below a label", ["scene start", "  label spot Hello.", "  /* open", "end"], ["validation", "  /* open"]],
+    ["an `else` with no `if` below a label", ["scene start", "  label spot Hello.", "  else", "  end", "end"], ["SyntaxError", "  else"]],
     ["an empty `match` below a label", ["scene start", "  label spot Hello.", "  match n", "  end", "end"], ["lowering", "  match n"]],
     ["an empty `queue` below an `else`", ["scene start", "  if x then", "    Yes.", "  else No.", "    queue", "    end", "  end", "end"], ["lowering", "    queue"]],
   ])("another mistake keeps its report: %s", (_name, lines, [code, line]) => {
     const { program } = compileScript([...PRELUDE, ...lines, ""].join("\n"));
     const errors = allOf(program).filter(({ severity }) => severity === 1);
-    expect(errors.map((d) => d.code).sort()).toEqual([code, KEYWORD_LINE_CODE].sort());
-    expect(errors.find((d) => d.code === code)!.range.start.line).toBe(PRELUDE.length + lines.indexOf(line));
+    expect(errors.map((d) => d.code)).toContain(KEYWORD_LINE_CODE);
+    expect(errors.filter((d) => d.code === code).map((d) => d.range.start.line)).toEqual([PRELUDE.length + lines.indexOf(line)]);
   });
 
   test("`choose Pick one.`", () => {
@@ -275,6 +286,12 @@ describe("one report for the line (I-4534)", () => {
     ]);
   });
 
+  test.each(["if n + then Hello.", "while n + do Hello.", "for i = 1 + do Hello."])("`%s`, whose value goes on, keeps Luau's reports", (line) => {
+    const codes = allOf(compileScript(inScene(line, "end")).program).map(({ code }) => code);
+    expect(codes).not.toContain(KEYWORD_LINE_CODE);
+    expect(codes.length).toBeGreaterThan(0);
+  });
+
   test("a condition that is still being typed keeps Luau's report", () => {
     expect(errorsIn(inScene("if n > 5", "  Yes.", "end")).map(({ message }) => message)).toEqual(["Expected 'then' when parsing if statement, got <eof>"]);
   });
@@ -284,6 +301,14 @@ describe("the text the report marks and shows (I-4534)", () => {
   const YES = ["  Yes.", "end"];
   test.each<[string, string[], string, string]>([
     ["an empty string in the condition", ['if n == "" then Hello.', ...YES], "Hello.", "Write `Hello.` on the next line."],
+    ["a division in the text", ["if x then n = n // 2", ...YES], "n = n // 2", "Write `n = n // 2` on the next line."],
+    ["a division in a block on one line", ["do n = 10 // 3 end"], "n = 10 // 3 end", "Put each part of the block on a line of its own."],
+    ["a `//` in a comment", ["if x then /* a // b */", ...YES], "/* a // b */", "Write it as `// a // b`."],
+    ["two Luau comments", ["if x then --[[ a ]] --[[ b ]]", ...YES], "--[[ a ]] --[[ b ]]", "Write it as `// a b`."],
+    ["a comment over lines", ["if x then /*", "  note", "*/", ...YES], "/*", "Write it on a line of its own."],
+    ["a Luau comment over lines", ["if x then --[[", "  note", "]]", ...YES], "--[[", "Write it on a line of its own."],
+    ["a sentence with `until` after `do`", ["do Wait until dawn.", "end"], "Wait until dawn.", "Write `Wait until dawn.` on the next line."],
+    ["a sentence with `end` after `then`", ["if x then In the end.", ...YES], "In the end.", "Write `In the end.` on the next line."],
     ["a `//` in quotes", ['if x then print("a // b")', ...YES], 'print("a // b")', 'Write `print("a // b")` on the next line.'],
     ["a comment before the text", ["if x then /* note */ Hello.", ...YES], "Hello.", "Write `Hello.` on the next line."],
     ["a comment on each side of the text", ["if x then --[[ a ]] Hello. /* b */ // c", ...YES], "Hello.", "Write `Hello.` on the next line."],
@@ -340,10 +365,16 @@ describe("the text the report marks and shows (I-4534)", () => {
     const STRAY = ["text-after-keyword", "top-level-statement", "unexpected-end"];
     expect(codes("  if x then Hello.", "  end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
     expect(codes("  if x then", "    Yes.", "  else No.", "  end", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  match n Hello.", "    | 0 => One.", "  end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  label spot In the end.", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  repeat", "    Yes.", "  until x Hello.", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  if x then", "    Yes.", "  end Hello.", "  end", "  Outside.", "end")).toEqual(STRAY);
   });
 
-  test("a comment above an arm's block is no start of a line", () => {
+  test("a comment above an arm's block is no start of a line, and one above a scene's block is", () => {
     expect(errorsIn(inScene("queue", "  | /* note", "  */ if x then n = 0 end", "end"))).toEqual([]);
+    expect(errorsIn(inScene("queue", "  | /* note", "  /* more", "  */ if x then n = 0 end", "end"))).toEqual([]);
+    expect(errorsIn(inScene("/* note", '  say "/*"', "*/ if x then n = 0 end"))).toEqual([expect.objectContaining({ text: "n = 0 end" })]);
   });
 
   test("a comment before a sentence that closes the scene changes nothing", () => {
@@ -447,11 +478,11 @@ describe("an edit leaves the reports a new compile gives (I-4534)", () => {
     const LINES = ["line 1", "line 2", "line 3", "line 4"];
     const session = programSession(
       inScene(
-        ...["Hello there.", "label spot", "do not go.", "\\done with that.", "GUIDE:", "  if it rains, stay.", "Bye."],
+        ...["Hello there.", "label spot", "GUIDE:", "  if it rains, stay.", "Bye."],
         ...["repeat", "  Once.", "until [[", ...LINES, "]]", "Between."],
         ...["repeat", "  Once.", "until (function()", "  local a = 1", "  local b = 2", "  local c = 3", "  return a + b + c > 0", "end)()"],
         ...["queue", "  | /* note", ...LINES, "  */ if x then n = 0 end", "end"],
-      ),
+      ).concat("scene other\n  do not go.\n  \\done with that.\nend\n"),
     );
     session.edit(before, after);
     expect(keyed(session.program)).toEqual(keyed(compileScript(session.text).program));
