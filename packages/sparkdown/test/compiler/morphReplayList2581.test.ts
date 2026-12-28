@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
 
@@ -54,7 +55,7 @@ function reported(text: string) {
   const program = compile(text);
   const lines = withStart(text).split("\n");
   return (program.diagnostics?.[URI] ?? [])
-    .filter((d) => d.code === "morph")
+    .filter((d) => isMorphReport(d))
     .map((d) => {
       const { start, end } = d.range;
       return {
