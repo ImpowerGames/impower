@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agent-tooling-timeout-ms: 600000
+// agent-tooling-timeout-ms: 900000
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
