@@ -2,7 +2,7 @@ import { afterAll } from "vitest";
 import type { AnalysisProject } from "../../src/analysis-backend/contract";
 import { createNodeAnalysisBackend } from "../../src/analysis-backend/node-loader";
 import { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
-import type { CompletionsAtResult, TypedCompletion } from "../../src/typecheck/typeQueries";
+import type { CompletionsAtResult, TypeAtResult, TypedCompletion } from "../../src/typecheck/typeQueries";
 import { newCompiler, URI } from "../analysis-backend/analysisSession";
 
 const DEADLINE = { deadlineMs: 60_000 };
@@ -46,6 +46,12 @@ export async function askSparkdown(marked: string, uri = URI): Promise<Completio
   checks ??= newChecks();
   const { place } = await checkedAt(checks, marked, uri);
   return checks.completionsAt(place);
+}
+
+export async function askType(marked: string, uri = URI): Promise<TypeAtResult> {
+  checks ??= newChecks();
+  const { place } = await checkedAt(checks, marked, uri);
+  return checks.typeAt(place);
 }
 
 async function readBy(by: ProgramTypeChecks, marked: string) {

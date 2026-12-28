@@ -353,21 +353,23 @@ export const takeRequestedDefinitionPreviews = () => {
   return currentQueuedDefinitionPoints(requested, definitionSourceGenerations);
 };
 
-const openDefinitionSources = new Set<string>();
+const openDocuments = new Set<string>();
+
+export const isDocumentOpen = (uri: string) => openDocuments.has(uri);
 
 const deletedChange: number = 3 satisfies typeof FileChangeType.Deleted;
 
 export const advanceRequestedDefinitionPreviews = (message: unknown) => {
   if (DidOpenTextDocumentMessage.type.isNotification(message)) {
-    openDefinitionSources.add(message.params.textDocument.uri);
+    openDocuments.add(message.params.textDocument.uri);
     return;
   }
   if (DidCloseTextDocumentMessage.type.isNotification(message)) {
-    openDefinitionSources.delete(message.params.textDocument.uri);
+    openDocuments.delete(message.params.textDocument.uri);
     definitionSourceGenerations.replace(message.params.textDocument.uri);
     return;
   }
-  const closed = (uri: string) => !openDefinitionSources.has(uri);
+  const closed = (uri: string) => !openDocuments.has(uri);
   const replaced = DidDeleteFilesMessage.type.isNotification(message)
     ? message.params.files.map(({ uri }) => uri)
     : DidCreateFilesMessage.type.isNotification(message)
