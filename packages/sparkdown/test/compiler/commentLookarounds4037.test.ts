@@ -1,0 +1,277 @@
+import type { SyntaxNodeRef } from "@lezer/common";
+import { describe, expect, test } from "vitest";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { parseSource } from "./grammarSnapshot";
+import { Editor, expectParity, openRegistry } from "./incrementalParity";
+import { LuauUnitCompile, NOT_SYNTAX_IN_STORY } from "./luauUnitCompile";
+import { officialSyntaxErrors } from "./officialSyntax";
+import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+
+const URI = "inmemory:///main.sd";
+
+const errorsOf = (text: string) => new LuauUnitCompile(text, NOT_SYNTAX_IN_STORY).cold.map((report) => report.text);
+
+const COMMENT = /^Luau\w*(?:Block|Line)Comment$/;
+const SPACE = /Whitespace$|^Newline$/;
+const PART = /_(?:begin|content|end|c\d+)$/;
+
+function shapeOf(text: string): string {
+  const parts: string[] = [];
+  parseSource(text).iterate({
+    enter: ({ name }: SyntaxNodeRef) => {
+      if (COMMENT.test(name)) return false;
+      if (!SPACE.test(name) && !PART.test(name)) parts.push(`(${name}`);
+      return undefined;
+    },
+    leave: ({ name }: SyntaxNodeRef) => {
+      if (!COMMENT.test(name) && !SPACE.test(name) && !PART.test(name)) parts.push(")");
+    },
+  });
+  return parts.join(" ");
+}
+
+const HEAD = `store a = true
+store b = true
+store z = false
+store t = { 1, k = { k = 7 } }
+function id(v)
+  return v
+end
+function pick(v)
+  return t
+end
+`;
+
+const functions = (bodies: string[]) => bodies.map((body, i) => `function f${i}(c)\n${body}\nend\n`).join("");
+const withoutComments = (text: string) => text.replace(/ *--\[(=*)\[.*?\]\1\] */g, "");
+const story = (bodies: string[]) =>
+  `${HEAD}${functions(bodies)}scene start\n${bodies.map((_, i) => `  ${i} is {f${i}(true)}.`).join("\n")}\nend\n`;
+
+function play(text: string, context: RecordingContext) {
+  const { story: played, errorMessages } = makeRuntimeStoryFromSource(text, context);
+  return { errors: errorMessages, output: played.ContinueMaximally() };
+}
+
+const shown = (values: (string | number)[]) => ({ errors: [], output: values.map((value, i) => `${i} is ${value}.\n`).join("") });
+
+function expectValid(bodies: string[]) {
+  expect(officialSyntaxErrors(functions(bodies)).map((error) => error.message)).toEqual([]);
+  expect(errorsOf(story(bodies))).toEqual([]);
+}
+
+async function expectSameScopes(bodies: string[]) {
+  const result = await compareEnginesFull(functions(bodies));
+  expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
+}
+
+const GAPS: [name: string, gap: string][] = [
+  ["a line comment", " -- c\n    "],
+  ["a block comment", " --[[c]]\n    "],
+  ["a block comment and a line comment", " --[[c]] -- d\n    "],
+  ["two block comments", " --[[c]] --[=[d]=]\n    "],
+  ["a comment over two lines", " --[[ c\n  d ]]\n    "],
+  ["a comment line", " -- c\n    -- d\n    "],
+  ["a comment before column 0", " -- c\n"],
+  ["a comment that ends in `then`", " -- (c)then\n    "],
+];
+
+const CONDITIONS: [condition: (gap: string) => string, holds: boolean][] = [
+  [(gap) => `c and${gap}b`, true],
+  [(gap) => `z or${gap}b`, true],
+  ...["1 + 1 == 2", "2 - 1 == 1", "2 * 1 == 2", "2 / 1 == 2", "2 // 1 == 2", "3 % 2 == 1", "2 ^ 2 == 4", "1 == 1", "1 ~= 1", "1 < 2", "2 <= 1", "2 > 1", "2 >= 1"].map(
+    (text): [(gap: string) => string, boolean] => [(gap) => text.replace(/^(\d \S+) /, `$1${gap}`), !/~=|<= 1/.test(text)],
+  ),
+  [(gap) => `"x" ..${gap}"y" == "xy"`, true],
+  [(gap) => `not${gap}z`, true],
+  [(gap) => `-${gap}1 < 0`, true],
+  [(gap) => `#${gap}t == 1`, true],
+  [(gap) => `c and${gap}not${gap}z`, true],
+  [(gap) => `c and${gap}id(b)`, true],
+  [(gap) => `c and${gap}"x"`, true],
+  [(gap) => `c and${gap}{ 1 }`, true],
+  [(gap) => `c and${gap}(b)`, true],
+  [(gap) => `c and${gap}if b then true else false`, true],
+  [(gap) => `c and${gap}t.k.k == 7`, true],
+  [(gap) => `pick${gap}{ 1 }`, true],
+  [(gap) => `pick${gap}"x"`, true],
+  [(gap) => `pick${gap}'x'`, true],
+  [(gap) => `pick${gap}[[x]]`, true],
+  [(gap) => `not pick${gap}{ 1 }`, false],
+  [(gap) => `pick(1) and pick${gap}[=[x]=]`, true],
+];
+
+const HEADERS: [name: string, write: (condition: string) => string][] = [
+  ["an `if`", (condition) => `  if ${condition} then\n    return 1\n  end\n  return 2`],
+  ["an `elseif`", (condition) => `  if z then\n    return 3\n  elseif ${condition} then\n    return 1\n  else\n    return 2\n  end`],
+];
+
+describe("a condition goes on where a comment ends the line of an operator or a callee (I-4425)", () => {
+  describe.each(HEADERS)("in %s", (_, write) => {
+    test.each(GAPS)("after %s", async (_, gap) => {
+      const bodies = CONDITIONS.map(([condition]) => write(condition(gap)));
+      expectValid(bodies);
+      await expectSameScopes(bodies);
+      for (const [i, body] of bodies.entries()) {
+        expect(shapeOf(functions([body])), body).toBe(shapeOf(functions([write(CONDITIONS[i]![0]("\n    "))])));
+      }
+    });
+
+    test("with no comment, before the argument of a call", () => {
+      expectValid(["{ 1 }", '"x"', "'x'", "[[x]]", "[=[x]=]"].map((argument) => write(`pick\n    ${argument}`)));
+    });
+
+    test("and it has the value of the same condition on one line", (context) => {
+      const bodies = CONDITIONS.map(([condition]) => write(condition(" -- c\n    ")));
+      expect(play(story(bodies), context)).toEqual(shown(CONDITIONS.map(([, holds]) => (holds ? 1 : 2))));
+    });
+  });
+
+  test("a line that begins a statement still ends a condition with no `then`", () => {
+    for (const statement of ["b = 1", "id(1)", "local n = 1", "return 1"]) {
+      const text = story([`  if c\n    ${statement}\n  end`]);
+      expect(errorsOf(text), statement).toEqual([expect.stringContaining(`Expected 'then' when parsing if statement, got '${statement.match(/^\w+/)![0]}'`)]);
+    }
+  });
+});
+
+describe("an index or a member after a comment after a parenthesized value stays in the value (I-4037)", () => {
+  const VALUES = ['(t)--[[c]]["k"].k', '(t) --[[c]] ["k"]--[=[d]=]["k"]', '7 == (t)--[[c]].k["k"]', '(t).k--[[c]]["k"]', "(t) --[=========[c]=========] .k .k"];
+  const TABLES = ['{ (t)--[[c]]["k"].k, 2 }', '{ "x" --[[c]], [2] = 7 }', '{ 1, --[[c]] [2] = 7 }'];
+
+  test("in a condition, a returned value and a table", async () => {
+    const bodies = [...VALUES.map((value) => `  if ${value} then return 1 end`), ...VALUES.map((value) => `  return ${value}`), ...TABLES.map((table) => `  return ${table}`)];
+    expectValid(bodies);
+    await expectSameScopes(bodies);
+    for (const body of bodies.filter((text) => !text.includes("{"))) expect(shapeOf(functions([body])), body).toBe(shapeOf(functions([withoutComments(body)])));
+  });
+
+  test("and it is read from the value", (context) => {
+    expect(play(story(VALUES.map((value) => `  if ${value} then return 1 end\n  return 2`)), context)).toEqual(shown(VALUES.map(() => 1)));
+  });
+});
+
+const GLUED: [before: string, condition: string][] = [
+  ["", '("--")'],
+  ["", "(--[[ note ]] c)"],
+  ["", '("\\"--")'],
+  ["", "([[ -- ]])"],
+  ["", 'id"--"'],
+  ['local s = "--"; ', "(c)"],
+  ["--[[ -- ]] ", "(c)"],
+  ["--[=========[ x ]=========] ", "(c)"],
+];
+
+describe("a `then` glued to its condition opens its arm whatever stands before it on the line (I-1541)", () => {
+  test("a value at column 0 is the arm's", async () => {
+    const write = (before: string, condition: string, after: string) => `${before}local x = if ${condition}then${after}\n1\nelse 2\nreturn x`;
+    for (const after of ["", " -- c", "--c", " --[[c]]", " -- (c)then"]) {
+      const bodies = GLUED.map(([before, condition]) => write(before, condition, after));
+      expectValid(bodies);
+      await expectSameScopes(bodies);
+      for (const body of bodies) expect(shapeOf(functions([body])), body).toMatch(/\(LuauThenNextLineArm \(LuauThenOperator \) \(LuauNumericDecimal/);
+    }
+  });
+
+  test("a comment that ends in `)then` opens no arm", () => {
+    const write = (comment: string) => `  local x = if c then 1 ${comment}\n  else 2\n  return x`;
+    const plain = shapeOf(functions([write("-- c")]));
+    for (const comment of ["-- (c)then", "--(c)then", "--- (c)then", '-- "(c)then', "-- it's (c)then", "--[[ x ]] -- (c)then", "--[ (c)then"]) {
+      expect(shapeOf(functions([write(comment)])), comment).toBe(plain);
+    }
+  });
+});
+
+const TRAILING = ["-- and then", "-- (and)then", "-- it's then", '-- "then', "--- then", "--[ then", "--[=x then", "--[[ x ]] -- then", "-- ]] then"];
+const LAST = ["2", "3-1", "t[1] + 1", 'if id"--" then 2 else 1', "(if id([[ -- ]]) then 2 else 1)", "#'a\\'' "];
+
+describe("a comment that ends in `then` leaves the line after an if expression to the block around it (I-4037)", () => {
+  const write = (value: string, comment: string, clause: string) =>
+    `  local x = 0\n  if c then\n    x = if z then 1 else ${value} ${comment}\n  ${clause}\n    x = 5\n  end\n  return x`;
+
+  test.each(["else", "elseif b then"])("an `%s`", async (clause) => {
+    for (const value of LAST) {
+      const plain = shapeOf(functions([write(value, "-- c", clause)]));
+      const bodies = TRAILING.map((comment) => write(value, comment, clause));
+      expectValid(bodies);
+      await expectSameScopes(bodies);
+      for (const body of bodies) expect(shapeOf(functions([body])), body).toBe(plain);
+    }
+  });
+
+  test("the block's own arm runs", (context) => {
+    const bodies = TRAILING.flatMap((comment) => ["else", "elseif b then"].map((clause) => write("2", comment, clause)));
+    expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 2)));
+  });
+});
+
+describe("a comment between `local` and `function` keeps the function with its attribute (I-1755)", () => {
+  const MODIFIERS = ["local --[[c]] function", "local--[[c]]function", "local --[[c]] --[=[d]=] function", "local --[=========[c]=========] function"];
+  const ATTRIBUTES = ["@native ", "@native\n  ", "@[native] ", "@[native]\n  ", "@native -- c\n  ", "@native @checked "];
+  const define = (attribute: string, modifier: string) => `  ${attribute}${modifier} k(x: number)\n    return x\n  end`;
+  const PLACES: [name: string, write: (definition: string) => string][] = [
+    ["a function's body", (definition) => `function f()\n${definition}\n  return k(1)\nend\nscene start\n  Value {f()}.\nend\n`],
+    ["a scene's body", (definition) => `scene start\n${definition}\n  Value {k(1)}.\nend\n`],
+    ["a branch's body", (definition) => `scene start\n  -> b\n  branch b\n${definition}\n  Value {k(1)}.\n  end\nend\n`],
+  ];
+
+  test.each(PLACES)("in %s", async (_, write) => {
+    for (const attribute of ATTRIBUTES) {
+      const plain = shapeOf(write(define(attribute, "local function")));
+      for (const modifier of MODIFIERS) {
+        const text = write(define(attribute, modifier));
+        expect(errorsOf(text), text).toEqual([]);
+        expect(shapeOf(text), text).toBe(plain);
+        const result = await compareEnginesFull(text);
+        expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
+      }
+    }
+  });
+
+  test("the function is declared", (context) => {
+    const [, write] = PLACES[1]!;
+    expect(play(write(define("@native ", "local --[[c]] function")), context)).toEqual({ errors: [], output: "Value 1.\n" });
+  });
+});
+
+describe("a comment of any level stays inside a dotted path (I-1613)", () => {
+  const COMMENTS = ["--[[note]]", "--[==[note]==]", "--[=========[note]=========]", "--[============[ ]] note ]============]", "--[[note]] --[=========[x]=========]"];
+
+  test("in a `define`'s body", async () => {
+    const write = (comment: string) => `define filteredimage.a1 {\n  image = filteredimage ${comment} . missing\n}\n`;
+    for (const comment of COMMENTS) {
+      expect(shapeOf(write(comment)), comment).toBe(shapeOf(write("")));
+      const result = await compareEnginesFull(write(comment));
+      expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
+    }
+  });
+
+  test("in a function's body", (context) => {
+    const bodies = COMMENTS.flatMap((comment) => [`  return t ${comment} . k ${comment} .k`, `  return t ${comment} ["k"]${comment}.k`]);
+    expectValid(bodies);
+    for (const body of bodies) expect(shapeOf(functions([body])), body).toBe(shapeOf(functions([withoutComments(body)])));
+    expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 7)));
+  });
+});
+
+describe("the editors read the comments as a new parse does (I-4037)", () => {
+  test.each([
+    ["  if c and", " -- (c)then", "\n    b then\n    return 1\n  end\n  return 2"],
+    ["  if pick", " --[[c]]\n{ 1 }", " then\n    return 1\n  end\n  return 2"],
+    ["  local x = if (c)then", " --c", "\n1\nelse 2\n  return x"],
+    ["  if c then\n    z = if a then 1 else 2", " -- and then", "\n  else\n    z = 5\n  end\n  return z"],
+    ["  return (t)", '--[[c]]["k"]', ".k"],
+    ["  return t", " --[=========[c]=========] .k", ".k"],
+    ["  @native local", " --[[c]] ", "function k(x: number)\n    return x\n  end\n  return k(1)"],
+  ])("typing after %j", (before, typed, after) => {
+    const [head, tail] = [`${HEAD}function f(c)\n${before}`, `${after}\nend\nscene start\n  Got {f(true)}.\nend\n`];
+    const editor = new Editor(openRegistry(URI, head + tail), URI, head + tail);
+    [...typed].forEach((char, i) => {
+      editor.replace(head.length + i, head.length + i, char);
+      expectParity(editor.registry, URI, editor.text, `typed ${typed.slice(0, i + 1)}`);
+    });
+    expect(editor.text).toBe(head + typed + tail);
+    editor.replace(head.length, head.length + 2, "");
+    expectParity(editor.registry, URI, editor.text, "the first two characters removed");
+  });
+});
