@@ -91,13 +91,16 @@ describe("a page turn of a stream with no `#swap` starts in the line's first fra
   });
 
   test("`[[clear phone]]` turns the page the same way", async () => {
-    const h = await playUntil(phone({ stream: "" }, "MIA [receive]: one >\n[[clear phone]]\nSAM [receive]: three"), "one");
+    const h = await playUntil(phone({ stream: "" }, "MIA [receive]: one >\n[[clear phone]] SAM [receive]: three"), "one");
     const [one] = entryIds(h, "one");
     await clickOn(h);
+    expect(shown(h)).toBe("three");
     const batches = beatBatches(h);
     expect(batches).toHaveLength(1);
+    const [next] = entryIds(h, "three");
     expect(playing(batches, "hide")).toContain(one);
-    expect(playing(batches, "show")).toEqual(expect.arrayContaining(entryIds(h, "three")));
+    expect(playing(batches, "show")).toContain(next);
+    expect(askedIn(batches)).toContain(next);
     await nothingLeft(h, ["three"]);
   });
 
@@ -116,10 +119,10 @@ describe("an entry on a line that turns no page (#3803)", () => {
     const h = await playUntil(phone({ stream: "#stack=bottom" }, TURN), "two");
     await clickOn(h);
     const [batch] = beatBatches(h);
-    const next = entryIds(h, "three");
+    const [next] = entryIds(h, "three");
     expect(moves([batch])).toHaveLength(1);
-    expect(playing([batch], "show")).toEqual(expect.arrayContaining(next));
-    expect(askedIn([batch])).toEqual(expect.arrayContaining(next));
+    expect(playing([batch], "show")).toContain(next);
+    expect(askedIn([batch])).toContain(next);
     await nothingLeft(h, ["one", "two", "three", "four"]);
   });
 });
@@ -190,7 +193,7 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
     const batches = beatBatches(h);
     expect(batches).toHaveLength(1);
     expect(destroyed(batches).sort()).toEqual([...leaving].sort());
-    expect(playing(batches, "show")).toEqual(expect.arrayContaining(entryIds(h, "three")));
+    expect(playing(batches, "show")).toContain(entryIds(h, "three")[0]);
     await nothingLeft(h, ["three", "four"]);
   });
 
@@ -374,7 +377,7 @@ describe("two streams in one layout (#3803)", () => {
     const h = await playUntil(phone({ beside, extra: "define style.note {\n  transition = \"opacity 0.2s\"\n  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }\n}" }, TURN), "two");
     await clickOn(h);
     const [line, page] = beatBatches(h);
-    expect(playing([line], "show")).toEqual(expect.arrayContaining(entryIds(h, "three", 0)));
+    expect(playing([line], "show")).toContain(entryIds(h, "three", 0)[0]);
     expect(playing([page], "show")).toEqual(entryIds(h, "three", 1));
     expect(page.params.after.every((id: string) => id.includes("note"))).toBe(true);
     await settleAll(h);

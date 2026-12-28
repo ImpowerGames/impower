@@ -22,8 +22,7 @@ scene start
   RAFFLES: slight problem
   RAFFLES: doors locked
   BUNNY: Anything you can do about it?
-  [[clear phone]]
-  RAFFLES: maybe
+  [[clear phone]] RAFFLES: maybe
   [[close phone]]
 end
 ```
@@ -196,7 +195,7 @@ end
 
 When `RAFFLES: maybe` starts, three things happen at once: the first two messages fade over 220ms, BUNNY's question rises to the top over 380ms with the look of a carried entry, and "maybe" arrives under it. The next message follows 0.6s after "maybe" is typed. The fades need `opacity` in the transition's properties: a transition that names only `layout` moves the entries but lets their `@initial` and `@hide` looks change at once.
 
-Everything in a page turn starts together, in the frame the line starts, and `[[clear NAME]]` turns the page the same way. The leaving entries play their `@hide` where they stand, drawn under the new page. The carried entries move to their new place by their `layout` transition (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)), and the line's own entry arrives. No separate transition exists for a replace or a clear: `@hide` on the entries is it.
+Everything in a page turn starts together, in the frame the line starts, and `[[clear NAME]]` written on that line turns the page the same way. On a line of its own, `[[clear NAME]]` empties the stream first, and the line after it starts on the emptied page. The leaving entries play their `@hide` where they stand, drawn under the new page. The carried entries move to their new place by their `layout` transition (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)), and the line's own entry arrives. No separate transition exists for a replace or a clear: `@hide` on the entries is it.
 
 With `#swap=wait` on the stream, the new page comes once the old one is gone. In this thread the old messages are gone before the next page starts:
 

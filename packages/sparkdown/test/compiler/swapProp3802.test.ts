@@ -75,6 +75,10 @@ describe("what `#swap` takes and where it applies (I-3802)", () => {
     }
   });
 
+  test("a stream whose `#swap=` ends its line is told what the prop takes", () => {
+    expect(reports(phone("  stream #swap="))).toContain(`#swap= | ${VALUE}`);
+  });
+
   test.each([
     ["plain contents", "  box #swap=wait {\n    row\n  }"],
     ["no contents", "  box #swap=wait"],
