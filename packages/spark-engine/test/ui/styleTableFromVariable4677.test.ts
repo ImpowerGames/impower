@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildDefinesContext, declaredStylesOf, shownStyleOrigins } from "@impower/sparkdown/src/compiler/context";
+import { buildDefinesContext, compiledStylesOf, declaredStylesOf, shownStyleOrigins } from "@impower/sparkdown/src/compiler/context";
 import { compileUI, createHarness } from "./harness/uiTestHarness";
 
 type Struct = Record<string, any>;
@@ -40,7 +40,8 @@ async function gameOf(source: string, connect = true) {
     looked: (name = "card_like"): Struct => (game.context as Struct)["style"][name],
     drawn: (name = "card_like"): Struct => drawnSheet("style-styles")[name],
     drawnBuiltin: (name: string): Struct => drawnSheet("style-builtins")[name],
-    toDraw: (name = "card_like"): Struct => shownStyleOrigins(game.program, declaredStylesOf(game.vm.defines())).authored[name]!,
+    sent: (name = "card_like"): Struct => game.styleOrigins.authored[name]!,
+    toDraw: (name = "card_like"): Struct => shownStyleOrigins(compiledStylesOf(game.program), declaredStylesOf(game.vm.defines())).authored[name]!,
     readIn: (...path: string[]): unknown => {
       const called = game.vm.callTracked("read", path.map((value) => ({ kind: "value", value })));
       if (!called.ok) throw new Error(`The story could not read ${path.join(".")}: ${JSON.stringify(called)}`);
@@ -159,8 +160,36 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     expect(keys).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
   });
 
-  test("the kind's value does not cover the value that a built-in style sets itself", async () => {
-    const style = await gameWith(TINT, "define style { text_weight = 700, opacity = 0.5 }", "override style.button { text_color = tint }");
+  test("the style's own blocks stay last when its constants and its values from the story are mixed", async () => {
+    const screens = await gameWith(
+      "store size = '40px'",
+      "define style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }",
+      "define style.card_like { text_size = size, (@screen_size(md)) { gap = '8px' } }",
+    );
+    expect(Object.keys(fieldsOf(screens.drawn()))).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
+    const states = await gameWith(TINT, "define style { (@hovered) { color = 'blue' } }", "define style.card_like { border_color = tint, (@focused) { color = 'green' } }");
+    expect(Object.keys(fieldsOf(states.drawn()))).toEqual(["border_color", "@hovered", "@focused"]);
+    const nested = await gameWith(
+      TINT,
+      "define style { (@hovered) { (@focused) { color = 'blue' } } }",
+      "define style.card_like { (@hovered) { border_color = tint, (@pressed) { color = 'green' } } }",
+    );
+    expect(Object.keys(nested.drawn()["@hovered"])).toEqual(["border_color", "@focused", "@pressed"]);
+  });
+
+  test("a property that the kind and the style spell in two ways is drawn once, with the style's value", async () => {
+    const style = await gameWith(
+      TINT,
+      "define style { ['background-color'] = 'seagreen', ['--edge'] = 'blue', (@hovered) { ['background-color'] = 'navy' } }",
+      "define style.card_like { background_color = 'purple', __edge = 'red', (@hovered) { background_color = tint } }",
+    );
+    for (const read of [style.looked, style.drawn]) {
+      expect(fieldsOf(read())).toEqual({ background_color: "purple", __edge: "red", "@hovered": { background_color: "red" } });
+    }
+  });
+
+  test.each(["text_weight", "['text-weight']"])("the kind's %s does not cover the value that a built-in style sets itself", async (weight) => {
+    const style = await gameWith(TINT, `define style { ${weight} = 700, opacity = 0.5 }`, "override style.button { text_color = tint }");
     expect(style.looked("button")).toMatchObject({ text_weight: "400", opacity: 0.5, text_color: "red" });
     expect(fieldsOf(style.drawn("button"))).toEqual({ opacity: 0.5, text_color: "red" });
     expect(style.drawnBuiltin("button")["text_weight"]).toBe("400");
@@ -222,10 +251,10 @@ describe("the style follows the story while the game runs", () => {
       style.game.updateProgram(program as never);
     };
     edit("  Two.", "  Three.");
-    for (const read of [style.published, style.looked, style.toDraw]) expect(read()["hover"]).toEqual(RED);
+    for (const read of [style.published, style.looked, style.sent]) expect(read()["hover"]).toEqual(RED);
     edit("{ hover = mine }", "{ hover { color = 'red', border = mine.color } }");
-    for (const read of [style.looked, style.toDraw]) expect(read()["hover"]).toEqual({ color: "red", border: "red", opacity: 1 });
+    for (const read of [style.looked, style.sent]) expect(read()["hover"]).toEqual({ color: "red", border: "red", opacity: 1 });
     edit("  Two.", "  Three.");
-    for (const read of [style.published, style.looked, style.toDraw]) expect(read()["hover"]).toEqual(RED);
+    for (const read of [style.published, style.looked, style.sent]) expect(read()["hover"]).toEqual(RED);
   });
 });

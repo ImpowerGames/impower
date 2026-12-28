@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ChunkStore } from "../../src/program/ChunkStore";
-import { buildDefinesContext, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
+import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, programSession, warningsOf } from "../program/programHarness";
 
@@ -25,7 +25,7 @@ function tablesOf(program: SparkProgram): { compiled: Tables; live: Tables } {
   const compiled = (program.context ?? {}) as Tables;
   const defines = new ChunkStore().runtimeDefines(program.chunks!);
   const live = buildDefinesContext(defines) as Tables;
-  live["style"] = mergedStyles(program, declaredStylesOf(defines) ?? {});
+  live["style"] = mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {});
   return { compiled, live };
 }
 

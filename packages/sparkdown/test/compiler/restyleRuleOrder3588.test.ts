@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { inheritDefaults } from "../../src/compiler/syntax/inheritDefaults";
-import { mergedStyles } from "../../src/compiler/context";
+import { compiledStylesOf, mergedStyles } from "../../src/compiler/context";
 
 const compileContext = (text: string): Record<string, any> => {
   const uri = "file://proj/main.sd";
@@ -77,14 +77,14 @@ describe("restyling a builtin style keeps the author's rule order", () => {
 
   it("overlays a declared style over the compiled one in the declared order at every depth", () => {
     const styles = mergedStyles(
-      {
+      compiledStylesOf({
         styles: {
           speakerinfo: {
             font_size: "1.875rem",
             "@screen_size(sm)": { ":hover": { top: "1%" }, font_size: "1.5rem" },
           },
         },
-      },
+      }),
       {
         speakerinfo: {
           inherited: {},

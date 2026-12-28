@@ -4,4 +4,4 @@ export {
   readProgramDefine,
   readRuntimeDefine,
 } from "./buildContextFromStory";
-export { declaredStylesOf, mergedStyles, shownStyleOrigins, type DeclaredStyles } from "./declaredStyles";
+export { compiledStylesOf, declaredStylesOf, mergedStyles, shownStyleOrigins, type DeclaredStyles } from "./declaredStyles";

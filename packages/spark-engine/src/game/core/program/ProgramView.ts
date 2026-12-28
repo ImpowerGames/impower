@@ -1,6 +1,7 @@
 import { ownEntry, setOwnEntry } from "../utils/ownEntry";
 import {
   buildDefinesContext,
+  compiledStylesOf,
   declaredStylesOf,
   mergedStyles,
   shownStyleOrigins,
@@ -265,13 +266,13 @@ export class ProgramView {
     if (cached && cached.compiled === compiled && cached.origins === origins && cached.declared === declared) {
       return cached.styles;
     }
-    const styles = mergedStyles(this._program, declared);
+    const styles = mergedStyles(compiledStylesOf(this._program), declared);
     this._overlaidStyles = { compiled, origins, declared, styles };
     return styles;
   }
 
   styleOrigins(): StyleOrigins {
-    return shownStyleOrigins(this._program, this._declaredStyles);
+    return shownStyleOrigins(compiledStylesOf(this._program), this._declaredStyles);
   }
 
   protected assignRuntimeDefines(

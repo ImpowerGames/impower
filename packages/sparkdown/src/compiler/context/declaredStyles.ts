@@ -2,7 +2,7 @@ import { own } from "../../morph/own";
 import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { isStructMap } from "../syntax/inheritDefaults";
+import { isStructMap, styleSpelling } from "../syntax/inheritDefaults";
 import { mergedBlock } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
@@ -17,7 +17,7 @@ export interface DeclaredStyle {
 
 export type DeclaredStyles = Readonly<Record<string, DeclaredStyle>>;
 
-type CompiledStyles = Pick<SparkProgram, "styles" | "styleOrigins">;
+type CompiledStyles = Required<Pick<SparkProgram, "styles" | "styleOrigins">>;
 
 const STYLE = "style";
 
@@ -27,6 +27,11 @@ const blockIn = (fields: Struct, key: string): Struct | undefined => {
 };
 
 const plainFields = (fields: Struct): Struct => Object.fromEntries(Object.entries(fields).filter(([key]) => !key.startsWith("$")));
+
+export const compiledStylesOf = ({
+  styles = {},
+  styleOrigins = { builtin: {}, authored: styles },
+}: Pick<SparkProgram, "styles" | "styleOrigins">): CompiledStyles => ({ styles, styleOrigins });
 
 export function declaredStylesOf(defines: readonly Define[]): DeclaredStyles | undefined {
   const declared: Record<string, DeclaredStyle> = {};
@@ -74,37 +79,46 @@ function withoutReplacedBlocks(compiledKind: Struct, kind: Struct, declared: Dec
 
 const isRule = (field: unknown): boolean => isStructMap(field) && !Object.hasOwn(field, "$name");
 
-function overInherited(inherited: Struct, written: Struct): Struct {
-  const besideWritten = Object.entries(inherited).filter(([key]) => !Object.hasOwn(written, key));
-  const fields = Object.entries(written).map(([key, field]): [string, unknown] => {
-    const [block, above] = [blockIn(written, key), blockIn(inherited, key)];
-    return [key, block && above ? mergedBlock(above, block, () => overInherited(above, block)) : field];
-  });
-  const rulesAt = fields.findLastIndex(([key, field]) => !key.startsWith("$") && !isRule(field)) + 1;
-  const ordered = [
-    ...besideWritten.filter(([, field]) => !isRule(field)),
-    ...fields.slice(0, rulesAt),
-    ...besideWritten.filter(([, field]) => isRule(field)),
-    ...fields.slice(rulesAt),
-  ];
-  const style: Struct = {};
-  for (const [key, field] of ordered) setStructField(style, key, field);
-  return style;
+const plainSpellings = (fields: Struct): Set<string> =>
+  new Set(Object.entries(fields).flatMap(([key, field]) => (isRule(field) ? [] : [styleSpelling(key) ?? key])));
+
+const withoutSpellingsOf = (fields: Struct, taken: Struct): Struct => {
+  const spellings = plainSpellings(taken);
+  return Object.fromEntries(Object.entries(fields).filter(([key, field]) => isRule(field) || !spellings.has(styleSpelling(key) ?? key)));
+};
+
+function withoutSpelled(fields: Struct, taken: Struct): Struct {
+  const left = withoutSpellingsOf(without(fields, taken), taken);
+  for (const key of Object.keys(left)) {
+    const [block, takenBlock] = [blockIn(left, key), blockIn(taken, key)];
+    if (block && takenBlock) setStructField(left, key, withoutSpelled(block, takenBlock));
+  }
+  return left;
 }
 
-const layered = ({ inherited, own: given }: DeclaredStyle, written: Struct): Struct => overInherited(inherited, deepMerge(written, given));
+function laidOver(lower: Struct, upper: Struct): Struct {
+  const beneath = Object.entries(withoutSpellingsOf(lower, upper)).filter(([key]) => !Object.hasOwn(upper, key));
+  const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
+    const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
+    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block)) : field];
+  });
+  const laid = [...beneath, ...above];
+  const fields: Struct = {};
+  for (const [key, field] of [...laid.filter(([, value]) => !isRule(value)), ...laid.filter(([, value]) => isRule(value))]) {
+    setStructField(fields, key, field);
+  }
+  return fields;
+}
 
-const withDeclared = (compiled: StyleTable | undefined, declared: DeclaredStyles, layer: (name: string, style: DeclaredStyle) => Struct): StyleTable => {
+const layered = ({ inherited, own: given }: DeclaredStyle, written: Struct): Struct => laidOver(inherited, laidOver(written, given));
+
+const withDeclared = (compiled: StyleTable, declared: DeclaredStyles, layer: (name: string, style: DeclaredStyle) => Struct): StyleTable => {
   const styles: StyleTable = { ...compiled };
   for (const [name, style] of Object.entries(declared)) setStructField(styles, name, layer(name, style));
   return styles;
 };
 
-const originsOf = ({ styles = {}, styleOrigins }: CompiledStyles): StyleOrigins => styleOrigins ?? { builtin: {}, authored: styles };
-
-export function mergedStyles(compiled: CompiledStyles, declared: DeclaredStyles): StyleTable {
-  const { builtin, authored } = originsOf(compiled);
-  const { styles = {} } = compiled;
+export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles): StyleTable {
   const compiledKind = plainFields(blockIn(styles, KIND_DEFAULTS) ?? {});
   const kind = own(declared, KIND_DEFAULTS)?.own ?? {};
   return withDeclared(styles, declared, (name, style) => {
@@ -116,14 +130,13 @@ export function mergedStyles(compiled: CompiledStyles, declared: DeclaredStyles)
   });
 }
 
-export function shownStyleOrigins(program: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
-  const compiled = originsOf(program);
+export function shownStyleOrigins({ styles, styleOrigins: compiled }: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
   if (!declared) return compiled;
   const authored = withDeclared(compiled.authored, declared, (name, style) => {
-    const inherited = without(style.inherited, blockIn(compiled.builtin, name) ?? {});
+    const inherited = withoutSpelled(style.inherited, blockIn(compiled.builtin, name) ?? {});
     return layered({ ...style, inherited }, blockIn(compiled.authored, name) ?? {});
   });
-  const names = new Set([...Object.keys(program.styles ?? {}), ...Object.keys(declared)]);
+  const names = new Set([...Object.keys(styles), ...Object.keys(declared)]);
   return {
     builtin: builtinBeneath(compiled.builtin, authored),
     authored: Object.fromEntries([...names].filter((name) => Object.hasOwn(authored, name)).map((name) => [name, authored[name]])),
