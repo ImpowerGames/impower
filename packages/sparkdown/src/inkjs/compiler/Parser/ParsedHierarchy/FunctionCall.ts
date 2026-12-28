@@ -429,12 +429,14 @@ export class FunctionCall extends Expression {
     }
   }
 
-  private emitLibraryCall(emitter: ProgramEmitter): void {
+  private emitCallOfKept(emitter: ProgramEmitter, callee: number): void {
+    emitter.emit(Op.GetVar, callee);
+    this.emitCallOfValue(emitter, CALL_CALLEE_LAST);
+  }
+
+  private emitUnkeptBuiltinCall(emitter: ProgramEmitter): void {
     if (this.isTurnsSince || this.isReadCount) {
       this.emitCountOfPassedArguments(emitter);
-    } else if (this.libraryPath) {
-      emitter.emit(Op.GetVar, emitter.variable(this.name));
-      this.emitCallOfValue(emitter, CALL_CALLEE_LAST);
     } else {
       this.emitBuiltinCall(emitter);
     }
@@ -450,18 +452,22 @@ export class FunctionCall extends Expression {
   private keepScriptValue(
     emitter: ProgramEmitter,
     [library, ...members]: readonly string[],
+    builtin: string | null = null,
   ): { library: number; value: number } {
     const kept = this.keepValue(emitter, () =>
       emitter.emit(Op.GetVar, emitter.variable(library!)),
     );
     const value =
-      members.length === 0
+      members.length === 0 && builtin === null
         ? kept
         : this.keepValue(emitter, () =>
             emitUnlessReplaced(
               emitter,
               kept,
-              () => emitter.emit(Op.Const, 0, ConstValue.Nil),
+              () =>
+                builtin === null
+                  ? emitter.emit(Op.Const, 0, ConstValue.Nil)
+                  : emitter.emit(Op.GetVar, emitter.variable(builtin)),
               () => emitMembers(emitter, kept, members),
             ),
           );
@@ -470,24 +476,31 @@ export class FunctionCall extends Expression {
 
   private emitScriptCall(emitter: ProgramEmitter): void {
     const path = this.libraryPath ?? [this.name];
+    const counts = this.isTurnsSince || this.isReadCount;
     if (this.isColonCall) {
-      const receiver = path.slice(0, -1);
       if (this.mayReadLocal) {
         this.emitArguments(emitter);
       }
-      const { library, value } = this.keepScriptValue(emitter, receiver);
+      const { library, value } = this.keepScriptValue(
+        emitter,
+        path.slice(0, -1),
+        counts ? null : this.name,
+      );
       if (!this.mayReadLocal) {
         this.emitArguments(emitter);
       }
       emitUnlessReplaced(
         emitter,
         library,
-        () => this.emitLibraryCall(emitter),
+        () =>
+          counts
+            ? this.emitUnkeptBuiltinCall(emitter)
+            : this.emitCallOfKept(emitter, value),
         () => this.emitMethodCall(emitter, value),
       );
       return;
     }
-    if (this.libraryPath && !this.isTurnsSince && !this.isReadCount) {
+    if (this.libraryPath && !counts) {
       emitLibraryMember(emitter, path, () =>
         emitter.emit(Op.GetVar, emitter.variable(this.name)),
       );
@@ -500,11 +513,8 @@ export class FunctionCall extends Expression {
     emitUnlessReplaced(
       emitter,
       library,
-      () => this.emitLibraryCall(emitter),
-      () => {
-        emitter.emit(Op.GetVar, value);
-        this.emitCallOfValue(emitter, CALL_CALLEE_LAST);
-      },
+      () => this.emitUnkeptBuiltinCall(emitter),
+      () => this.emitCallOfKept(emitter, value),
     );
   }
 

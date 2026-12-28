@@ -59,6 +59,8 @@ const CALLED = lines(
   "function replace()",
   '  f = function(x) return "new" .. x end',
   "  t = { f = f }",
+  "  type = f",
+  "  math = { floor = f }",
   '  display("Replaced.")',
   "  return 1",
   "end",
@@ -72,6 +74,16 @@ const CALLED = lines(
   '  & t = { f = function(x) return "held" .. x end }',
   "  & got = t.f(replace()) .. f(2)",
   "  Got {got}.",
+  "  & type = nil",
+  "  & math = nil",
+  "  & got = type(replace())",
+  "  Got {got}.",
+  "  & math = nil",
+  "  & got = math.floor(replace())",
+  "  Got {got}.",
+  "  & math = nil",
+  "  & got = math:floor(replace())",
+  "  Got {got} {type(1)} {math.floor(1)}.",
   "end",
 );
 
@@ -84,7 +96,18 @@ describe("a save written and loaded into the same program", () => {
     expect([runText(story), runText(story)]).toEqual(["Got old1new2.", "Replaced."]);
     story.perform({ op: "toSave", gameVersion: "", as: "in-field-call" });
     expect(story.perform({ op: "loadSave", save: "in-field-call" })).toMatchObject({ ok: true, report: { exact: true, warnings: [] } });
-    expect(playOn(story).beats).toEqual(["Got held1new2."]);
+    expect(runText(story)).toBe("Got held1new2.");
+    for (const [call, shown] of [
+      ["builtin", "Got number."],
+      ["library", "Got 1."],
+      ["colon", "Got 1 new1 new1."],
+    ]) {
+      const save = `in-${call}-call`;
+      expect(runText(story)).toBe("Replaced.");
+      story.perform({ op: "toSave", gameVersion: "", as: save });
+      expect(story.perform({ op: "loadSave", save })).toMatchObject({ ok: true, report: { exact: true, warnings: [] } });
+      expect(runText(story)).toBe(shown);
+    }
   });
 
   test("continues to the beats and state the story had when it was written", (context) => {
