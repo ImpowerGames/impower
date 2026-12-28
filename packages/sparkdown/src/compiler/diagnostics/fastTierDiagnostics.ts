@@ -205,7 +205,7 @@ export function validationDiagnostics(
   const cur = validations.iter();
   while (cur.value) {
     const mark = cur.value.type;
-    if (KEYWORD_LINE_CODES.has(mark.code) && tree && !isLineInFlow(cur.from, document, tree)) {
+    if (KEYWORD_LINE_CODES.has(mark.report?.code) && tree && !isLineInFlow(cur.from, document, tree)) {
       cur.next();
       continue;
     }

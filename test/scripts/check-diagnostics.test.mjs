@@ -124,9 +124,11 @@ test("a fixture that quotes a table's text is refused, inside nested JSON too", 
   }
 });
 
-test("a short piece of a text is a quote only beside the text's other pieces", async () => {
+test("a piece of a text inside another message is no quote, and beside a value alone it is one", async () => {
   const files = { [TABLE]: table({ "text-after-end": { severity: "error", text: "Nobody may follow `{{keyword}}` on this street. Send {{text}} home by a quieter road." } }) };
-  await passes({ ...files, [TEST]: 'expect(message).toBe("`shop` is far. Send `Bye.` home by a quieter road.");\n' });
+  await passes({ ...files, [TEST]: 'expect(message).toBe("`shop` is a very noisy place: call `Bye.` home by a quieter road.");\n' });
+  await refuses({ ...files, [TEST]: 'expect(message).toContain("Send `Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
+  await refuses({ ...files, [TEST]: 'expect(message).toContain("`Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
   await refuses({ ...files, [TEST]: 'expect(message).toBe("Nobody may follow `fin` on this street. Send `Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
 });
 

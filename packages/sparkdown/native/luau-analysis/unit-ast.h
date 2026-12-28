@@ -2,6 +2,7 @@
 #include "Luau/Ast.h"
 #include "Luau/Module.h"
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -96,6 +97,7 @@ private:
 
 bool isMadeName(const std::string& name);
 void hideMadeNames(Luau::Module& module);
+std::string withoutReasons(const std::string& reason, const std::function<bool(const std::string&)>& isDropped);
 
 UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName);
 

@@ -46,6 +46,7 @@ import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writte
 import { writtenSignatures } from "./definitionSignatures";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { initsWrittenIn, readGivenProperties } from "./givenProperties";
+import { readHeldFields } from "./heldFields";
 import { readStoreFields, type StoreFields } from "./storeFields";
 import { isFilePropertyOfKind, programDefinitions, undeclaredName, undeclaredProperty, type ProgramDefinitions, type PropertyUse } from "./undeclaredProperties";
 
@@ -304,18 +305,14 @@ export function placeTypeDiagnostics(
 const reportedIn = ({ diagnostics }: SparkProgram, uri: string): Range[] =>
   (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === modeDiagnostics.UnknownTypecheckMode.code ? [range] : []));
 
-export function checkTypes(
-  host: TypeCheckHost,
-  program: SparkProgram,
-): TypeCheckRequest {
-  const uri = program.uri;
-  profile("start", host.profilerId, "validateTypes", uri);
-  const push: TypeCheckReporter = (
-    scriptUri,
-    range,
-    reported,
-    origin = "typecheck-mode",
-  ) => {
+const otherNamesOf = ({ context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} }: SparkProgram) => {
+  const holders = [context, functionLocations, sceneLocations, knotLocations];
+  return (name: string): boolean => holders.some((names) => Object.hasOwn(names, name));
+};
+
+const warningsTo =
+  (program: SparkProgram): TypeCheckReporter =>
+  (scriptUri, range, reported, origin = "typecheck-mode") => {
     ((program.diagnostics ??= {})[scriptUri] ??= []).push({
       range,
       ...wordingOfReport(reported),
@@ -324,6 +321,14 @@ export function checkTypes(
       origin,
     });
   };
+
+export function checkTypes(
+  host: TypeCheckHost,
+  program: SparkProgram,
+): TypeCheckRequest {
+  const uri = program.uri;
+  profile("start", host.profilerId, "validateTypes", uri);
+  const push = warningsTo(program);
   const userScripts = Object.keys(program.scripts).filter(
     (scriptUri) => scriptUri !== host.preludeUri,
   );
@@ -341,8 +346,8 @@ export function checkTypes(
     const tree = host.documents.tree(scriptUri);
     return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
   });
-  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
-  const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
+  const isOtherName = otherNamesOf(program);
+  const stores = readStoreFields(scripts, isOtherName);
   const definitions = programDefinitions(
     program,
     {
@@ -360,6 +365,7 @@ export function checkTypes(
       ...writtenSignatures(scripts, stores.isAssigned, (type) => setsInit(type)),
     },
     storeValues(scripts),
+    (view) => readHeldFields(scripts, isOtherName, view),
   );
   const shapes: DefinitionShapes = {
     isType: (name) => stores.isChecked(name) || definitions.isType(name),
