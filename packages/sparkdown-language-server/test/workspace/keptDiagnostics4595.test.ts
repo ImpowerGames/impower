@@ -55,12 +55,12 @@ class HeldWorkspace extends TestWorkspace {
   }
 }
 
-async function start() {
+async function start(text = TEXT) {
   vi.stubGlobal("self", globalThis);
   const workspace = new HeldWorkspace(silentConnection);
   const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
   vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
-  const files = [{ uri: MAIN, type: "script", name: "main", ext: "sd", text: TEXT, version: 1, languageId: "sparkdown" }];
+  const files = [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }];
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
   Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });
   (workspace as any)._watchedFiles.set(MAIN, files[0]);
@@ -72,9 +72,9 @@ async function start() {
   const publishedVersion = (version: number) => vi.waitFor(() => expect(published().at(-1)?.version).toBe(version), { timeout: 20_000 });
   const edit = (version: number, ...contentChanges: Change[]) =>
     quietly(() => workspace.changeTextDocument({ textDocument: { uri: MAIN, version }, contentChanges }));
-  await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: TEXT } }));
+  await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text } }));
   await publishedVersion(1);
-  expect(shown()).toEqual([missing(2, "a"), missing(4, "b")]);
+  if (text === TEXT) expect(shown()).toEqual([missing(2, "a"), missing(4, "b")]);
   return { workspace, published, shown, publishedVersion, edit };
 }
 
@@ -110,8 +110,8 @@ describe("the last project diagnostics stay published while the compile of an ed
     expect(await shownWhileCompiling({ text: TEXT.replace("  Hello.\n", "") })).toEqual([missing(1, "a"), missing(3, "b")]);
   }, 60_000);
 
-  it("except on the lines that the whole document rewrote", async () => {
-    expect(await shownWhileCompiling({ text: TEXT.replace("missing_a", "missing_c") })).toEqual([missing(4, "b")]);
+  it("on a line that the whole document rewrote in part", async () => {
+    expect(await shownWhileCompiling({ text: TEXT.replace("missing_a", "missing_c") })).toEqual([missing(2, "a"), missing(4, "b")]);
   }, 60_000);
 
   it("except on every line when the whole document is unrelated text", async () => {
@@ -142,11 +142,11 @@ describe("the last project diagnostics stay published while the compile of an ed
 });
 
 describe("a runtime diagnostic the next run still reports stays published while an edit two lines below it compiles and runs (I-4558)", () => {
-  async function startRun() {
-    const started = await start();
+  async function startRun(text = TEXT, warning = WARNING) {
+    const started = await start(text);
     const { workspace, published, edit } = started;
     const runtimeIn = (sent: Published) => sent.diagnostics.filter((d) => d.source === "runtime").length;
-    const run = (version: number, diagnostics: object[] = [WARNING]) =>
+    const run = (version: number, diagnostics: object[] = [warning]) =>
       workspace.reportRuntimeDiagnostics({
         program: { uri: MAIN, scripts: { ...(workspace.program(MAIN) as SparkProgram).scripts, [MAIN]: version } },
         diagnostics: { [MAIN]: diagnostics },
@@ -230,10 +230,85 @@ describe("a runtime diagnostic the next run still reports stays published while 
     expect(runtimeInStory()).toBe(0);
   }, 60_000);
 
-  it("except when its own line is edited", async () => {
-    const { shown, edit, compiled } = await startRun();
+  it("when its own line is edited (I-4557)", async () => {
+    const { shown, edit, run, compiled } = await startRun();
     await edit(2, { range: at(1, 8), text: " Again" });
     await compiled(2);
+    expect(shown()).toEqual([missing(2, "a"), missing(4, "b"), `1:2-1:8 ${WARNING.message}`]);
+    run(2, []);
     expect(shown()).toEqual([missing(2, "a"), missing(4, "b")]);
+  }, 60_000);
+
+  it("except when its text is deleted (I-4557)", async () => {
+    const { shown, edit, publishedVersion } = await startRun();
+    await edit(2, { range: { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } }, text: "" });
+    await publishedVersion(2);
+    expect(shown()).toEqual([missing(1, "a"), missing(3, "b")]);
+  }, 60_000);
+
+  const lastLine = (last: string): Range => ({ start: { line: 0, character: 6 }, end: { line: 1, character: last.length } });
+  it.each<[string, string, number, Change]>([
+    ["partway through it, as a ranged change", "Goodbye.", 3, { range: lastLine("Goodbye."), text: "" }],
+    ["partway through it, as the whole document", "Goodbye.", 3, { text: "Hello." }],
+    ["at its start, as a ranged change", "", 0, { range: lastLine(""), text: "" }],
+    ["at its start, as the whole document", "", 0, { text: "Hello." }],
+  ])("up to the end of the text left when the last line is deleted and it ended %s (I-4557)", async (_, last, character, change) => {
+    const range = { start: { line: 0, character: 2 }, end: { line: 1, character } };
+    const { shown, edit, publishedVersion } = await startRun("Hello.\n" + last, { ...WARNING, range });
+    await edit(2, change);
+    await publishedVersion(2);
+    expect(shown().filter((d) => d.endsWith(WARNING.message))).toEqual([`0:2-0:6 ${WARNING.message}`]);
+  }, 60_000);
+});
+
+describe("a project diagnostic on the line being typed stays published until the compile of that text answers (I-4557)", () => {
+  type Typed = { range: Range; text: string };
+  const typed = (line: number, from: number, to: number, text: string): Typed => ({ range: { start: { line, character: from }, end: { line, character: to } }, text });
+  const named = (line: number, from: number, to: number, name: string) => expect.stringMatching(new RegExp(`^${line}:${from}-${line}:${to} .*missing_${name}`));
+  const whole = ({ range: { start, end }, text }: Typed) => {
+    const lines = TEXT.split("\n");
+    const before = [...lines.slice(0, start.line), lines[start.line]!.slice(0, start.character)].join("\n");
+    const after = [lines[end.line]!.slice(end.character), ...lines.slice(end.line + 1)].join("\n");
+    return { text: before + text + after };
+  };
+
+  it.each<[string, Typed, string[]]>([
+    ["grown by a letter at the end of its name", typed(2, 18, 18, "b"), [named(2, 9, 19, "a"), missing(4, "b")]],
+    ["grown by a letter inside its name", typed(2, 12, 12, "x"), [named(2, 9, 19, "a"), missing(4, "b")]],
+    ["grown by a letter before its name", typed(2, 9, 9, "x"), [named(2, 9, 19, "a"), missing(4, "b")]],
+    ["shorter by a letter deleted from its name", typed(2, 17, 18, ""), [named(2, 9, 17, "a"), missing(4, "b")]],
+    ["in place beside a space typed after its name", typed(2, 18, 18, " "), [missing(2, "a"), missing(4, "b")]],
+    ["moved by a space typed before its name", typed(2, 9, 9, " "), [named(2, 10, 19, "a"), missing(4, "b")]],
+    ["moved by a line break typed before its line", typed(2, 2, 2, "\n  "), [missing(3, "a"), missing(5, "b")]],
+    ["in place above a line typed below it", typed(2, 20, 20, "\n  Added."), [missing(2, "a"), missing(5, "b")]],
+    ["not at all once its whole name is deleted", typed(2, 9, 18, ""), [missing(4, "b")]],
+    ["not at all once its line is deleted", { range: { start: { line: 2, character: 0 }, end: { line: 3, character: 0 } }, text: "" }, [missing(3, "b")]],
+  ])("%s, as a ranged change and as the whole document", async (_, change, expected) => {
+    expect(await shownWhileCompiling(change)).toEqual(expected);
+    expect(await shownWhileCompiling(whole(change))).toEqual(expected);
+  }, 60_000);
+
+  it("and is not sent again when that compile reports the same", async () => {
+    const { workspace, published, edit } = await start();
+    const compiles = vi.spyOn(workspace, "onCompiledTextDocument");
+    await edit(2, typed(1, 8, 8, " Again"));
+    await vi.waitFor(() => expect(compiles.mock.calls.some(([params]) => params.program.scripts?.[MAIN] === 2)).toBe(true), { timeout: 20_000 });
+    expect(published().filter((sent) => sent.version === 2)).toHaveLength(1);
+  }, 60_000);
+
+  it("on each line of an edit at several cursors", async () => {
+    const expected = [named(2, 9, 19, "a"), named(4, 9, 19, "b")];
+    expect(await shownWhileCompiling(typed(4, 18, 18, "x"), typed(2, 18, 18, "x"))).toEqual(expected);
+    expect(await shownWhileCompiling({ text: TEXT.replace("missing_a", "missing_ax").replace("missing_b", "missing_bx") })).toEqual(expected);
+  }, 60_000);
+
+  it("and is replaced by what that compile reports", async () => {
+    const { workspace, shown, publishedVersion, edit } = await start();
+    workspace.hold();
+    await edit(2, typed(2, 18, 18, "b"));
+    await publishedVersion(2);
+    expect(shown()).toEqual([named(2, 9, 19, "a"), missing(4, "b")]);
+    workspace.open();
+    await vi.waitFor(() => expect(shown()).toEqual([named(2, 9, 19, "ab"), missing(4, "b")]), { timeout: 20_000 });
   }, 60_000);
 });

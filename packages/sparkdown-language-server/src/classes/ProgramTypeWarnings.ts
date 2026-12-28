@@ -1,7 +1,7 @@
 import { type SparkDiagnostic, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { CheckedTypesParams } from "@impower/sparkdown/src/typecheck/typecheckMessages";
 import { typeDiagnosticsIn, withTypeDiagnostics } from "@impower/sparkdown/src/typecheck/typeDiagnostics";
-import type { LineEdit } from "../utils/lineEdits";
+import type { ReplacedText } from "../utils/replacedText";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
 import { DocumentEdits } from "./DocumentEdits";
 
@@ -15,8 +15,8 @@ export class ProgramTypeWarnings {
     this.logs.set(uri, new DocumentEdits(version));
   }
 
-  edited(uri: string, version: number, lines: LineEdit[]): void {
-    this.logs.get(uri)?.add(version, lines);
+  edited(uri: string, version: number, replaced: ReplacedText[]): void {
+    this.logs.get(uri)?.add(version, replaced);
   }
 
   closed(uri: string): void {
@@ -34,7 +34,7 @@ export class ProgramTypeWarnings {
     return log
       .since(from)
       .filter(({ version }) => version <= to)
-      .reduce((moved, { lines }) => moveDiagnostics(moved, uri, lines), warnings);
+      .reduce((moved, { replaced }) => moveDiagnostics(moved, uri, replaced), warnings);
   }
 
   expect(program: SparkProgram | undefined, typeCheck: number | undefined, since: number): void {
