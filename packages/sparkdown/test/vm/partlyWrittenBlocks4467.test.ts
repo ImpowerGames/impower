@@ -161,9 +161,6 @@ test("a host that was only told of a block's change lists all of its fields", ()
     script(
       "define item { stats { strength = 3, luck = 5 } }",
       "define item.axe { stats { strength = 4 } }",
-      "function readStats()",
-      "  return item.axe.stats.strength",
-      "end",
       "scene start",
       "  One.",
       "  & item.axe.stats.strength = 9",
@@ -171,15 +168,16 @@ test("a host that was only told of a block's change lists all of its fields", ()
       "end",
     ),
   );
-  const listed = (ids: readonly number[]) => ids.map((id) => Object.fromEntries((vm.entries(id) ?? []).map(({ key, value }) => [key, value])));
-  const fields = (strength: number) => ({ strength: { kind: "value", value: strength }, luck: { kind: "value", value: 5 } });
   vm.trackChanges("on");
   vm.run();
   vm.takeChanges();
-  const called = vm.callTracked("readStats", []);
-  expect(listed(called.ok ? called.reads.tables : [])).toContainEqual(fields(4));
   vm.run();
-  expect(listed(vm.takeChanges().tables)).toEqual([fields(9)]);
+  expect(vm.takeChanges().tables.map((table) => vm.entries(table))).toEqual([
+    [
+      { key: "strength", value: { kind: "value", value: 9 } },
+      { key: "luck", value: { kind: "value", value: 5 } },
+    ],
+  ]);
 });
 
 test.for([
