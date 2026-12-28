@@ -208,6 +208,44 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     expect(other["Two."]!.words["phone"]).toEqual(["One.", "Two."]);
   });
 
+  test.each([
+    ["#clear", "content"],
+    ["#clear={wipe}", "content"],
+    ["#clear", "said"],
+  ])("a `%s` on a %s drops the last speaker's entry whichever element of the cast's template names the kind", async (clear, element) => {
+    const entriesOf = async (template: string) => {
+      const defs = `store wipe = true\n\ncomponent said {\n  content { text }\n}\n\nlayout phone {\n  cast {\n    ${template}\n  }\n}\n`;
+      const h = await playTo(await started(story(defs, "[[open phone]]\nMARA: One.\nTOM: Two.")), "Two.");
+      const { casts, elementTree } = h.game.module.ui;
+      return {
+        speakers: casts.entries("phone").map(({ speaker }) => speaker),
+        drawn: elementTree.searchForAll(elementTree.root!, "actor").length,
+        words: stepOf(h).words["phone"],
+      };
+    };
+    const body = element === "content" ? " { text }" : "";
+    const alone = { speakers: ["TOM"], drawn: 1, words: ["Two."] };
+    expect(await entriesOf(`template.actor { ${element} #kind=dialogue ${clear}${body} }`)).toEqual(alone);
+    expect(await entriesOf(`template.actor #kind=dialogue { ${element} ${clear}${body} }`)).toEqual(alone);
+    expect(await entriesOf(`template.actor #kind=dialogue ${clear} { ${element}${body} }`)).toEqual({
+      speakers: ["MARA", "TOM"],
+      drawn: 2,
+      words: ["One.", "Two."],
+    });
+  });
+
+  test("a class on a content in a cast does not mark it as showing another kind", async () => {
+    const source = story("layout phone {\n  cast {\n    template { speakername { text } content.dialogue #kind=action { text } }\n  }\n}\n", "[[open phone]]\nMARA: One.");
+    const h = await playTo(await started(source), "One.");
+    const { elementTree } = h.game.module.ui;
+    const phone = elementTree.searchForAll(elementTree.root!, "phone")[0]!;
+    const { id } = elementTree.searchForAll(phone, "content")[0]!;
+    const marks = wire(h.messages).filter(
+      ({ method, params }) => method === "ui/update" && params.element === id && params.attributes?.["data-display-target"],
+    );
+    expect(marks.map(({ params }) => params.attributes["data-display-target"])).toEqual(["action"]);
+  });
+
   test("the function that writes to a kind reaches the content", async () => {
     const h = await started(story("layout note {\n  content { text }\n}\n", "[[open note]]\n(write note Written.)\nMARA: Speech."));
     await playTo(h, "Speech.");

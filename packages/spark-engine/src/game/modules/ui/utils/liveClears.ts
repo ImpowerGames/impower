@@ -115,7 +115,7 @@ const withoutElement = (cleared: readonly string[], filled: DrawnElement, alike:
 const contentAsWritten = (prop: Extract<PropValue, { kind: "content" }>): string =>
   prop.content.map((part) => (part.kind === "literal" ? part.text : part.binding.source)).join("");
 
-const covers = (name: string, target: string): boolean => {
+export const covers = (name: string, target: string): boolean => {
   const words = name.split(" ");
   return target.split(" ").every((word) => words.includes(word));
 };
@@ -322,7 +322,7 @@ export class LiveClears {
     return places.some((place) => this.onKeys(place).length > 0);
   }
 
-  castPlaces(key: string, template: ElementNode | undefined, target: string): ClearPlace[] {
+  castPlaces(key: string, template: ElementNode | undefined, target: string, named: boolean): ClearPlace[] {
     if (!this.any || !template) {
       return [];
     }
@@ -332,7 +332,7 @@ export class LiveClears {
         place.owner === key &&
         place.template !== undefined &&
         templateSignature(place.template) === signature &&
-        covers(place.fullName, target),
+        (named ? place.names.includes(target) : covers(place.names.join(" "), target)),
     );
   }
 

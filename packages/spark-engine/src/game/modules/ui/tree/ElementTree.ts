@@ -413,7 +413,7 @@ export class ElementTree {
       return [
         ...this.findElements(target, true),
         ...this.writeTargets(
-          this.searchForAll(root, target).filter((el) => this.insideCast(el)),
+          this.named(this.searchForAll(root, target), target, "line").filter((el) => this.insideCast(el)),
           target,
           true,
         ),

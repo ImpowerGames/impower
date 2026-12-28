@@ -5,8 +5,6 @@ import {
   findTemplate,
   getContextEntry,
   getImageOwner,
-  isContent,
-  kindOf,
   kindWithin,
   layoutCasts,
   templateSignature,
@@ -26,7 +24,8 @@ import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import { PAGE_SCROLLER, type PageEntry } from "../types/PageState";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { heldPose, withEntries, type AnimationContext } from "../utils/lineAnimations";
-import { refillCast, type CastMarks, type LiveClears } from "../utils/liveClears";
+import { castNames } from "../utils/liveClearPlaces";
+import { covers, refillCast, type CastMarks, type LiveClears } from "../utils/liveClears";
 import { pictureShown, type PictureView } from "../utils/pictureSequence";
 import { holdsWords, lineEntry, streamAt, streamKey } from "../utils/streamTemplate";
 import type { ScopeEnv, TemplatedScopes } from "../utils/templatedScopes";
@@ -53,6 +52,11 @@ export interface CastRecorderPort {
   showingAt(layout: string): string;
   showingsAfter(events: readonly LayoutInstruction[]): readonly string[];
   showingsClosedBy(events: readonly LayoutInstruction[]): ReadonlySet<string>;
+}
+
+interface CastTaker {
+  node: ElementNode;
+  named: boolean;
 }
 
 type Looks<T> = Record<string, Record<string, T>>;
@@ -599,42 +603,46 @@ export class CastRecorder {
   }
 
   holds(template: BodyNode | undefined, target: string, key = ""): boolean {
-    return this.find(template, target, () => true, showingName(streamAt(key).layout));
+    return this.takers(template, target, showingName(streamAt(key).layout)).length > 0;
   }
 
   protected marks(template: ElementNode | undefined, key: string, target: string): CastMarks {
-    const layout = showingName(streamAt(key).layout);
+    const takers = this.takers(template, target, showingName(streamAt(key).layout));
+    const named = takers.filter((taker) => taker.named);
+    const marks = (named.length > 0 ? named : takers).map(({ node }) => clearMarkOf(node));
     return {
-      written: this.find(template, target, (node) => clearMarkOf(node) === true, layout),
-      unmarked: this.find(template, target, (node) => clearMarkOf(node) === false, layout),
-      live: this._clears.castPlaces(key, template, target),
+      written: marks.includes(true),
+      unmarked: marks.includes(false),
+      live: this._clears.castPlaces(key, template, target, named.length > 0),
     };
   }
 
-  protected find(
+  protected takers(
     node: BodyNode | undefined,
     target: string,
-    accept: (node: ElementNode) => boolean,
     around: string,
     calls: readonly string[] = [],
-  ): boolean {
+  ): CastTaker[] {
     if (!node) {
-      return false;
+      return [];
     }
+    const found: CastTaker[] = [];
     if (node.kind === "element") {
       const component = ownEntry(this._port.sparkle()?.components, node.tag);
-      const kind = kindOf(node, around);
-      const names = isContent(node) ? [kind] : [node.tag, ...node.classes, kind];
-      const inside = component && !calls.includes(component.name) ? componentBody(component, node) : [];
-      if (
-        (!component && target.split(" ").every((word) => names.includes(word)) && accept(node)) ||
-        inside.some((child) => this.find(child, target, accept, around, [...calls, node.tag]))
-      ) {
-        return true;
+      const names = castNames(node, around);
+      if (component) {
+        const inside = calls.includes(component.name) ? [] : componentBody(component, node);
+        found.push(...inside.flatMap((child) => this.takers(child, target, around, [...calls, node.tag])));
+      } else if (covers(names.join(" "), target)) {
+        found.push({ node, named: names.includes(target) });
       }
     }
-    return bodyChildLists(node).some(([, children]) =>
-      (children ?? []).some((child) => this.find(child, target, accept, kindWithin(node, around), calls)),
-    );
+    const within = kindWithin(node, around);
+    return [
+      ...found,
+      ...bodyChildLists(node).flatMap(([, children]) =>
+        (children ?? []).flatMap((child) => this.takers(child, target, within, calls)),
+      ),
+    ];
   }
 }
