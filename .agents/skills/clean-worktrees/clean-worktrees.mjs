@@ -1152,6 +1152,11 @@ export function strayDirs(entries, root, listDirs) {
   return strays;
 }
 
+function typeFolders(entries, root, listDirs) {
+  const registered = entries.map((e) => path.resolve(e.path));
+  return listDirs(root).map((name) => path.join(root, name)).filter((p) => !registered.some((r) => samePath(r, p)) && registered.some((r) => isUnder(r, p)));
+}
+
 const PROBE_SUFFIX = ".removing";
 
 const parseLog = (log) => {
@@ -2389,9 +2394,18 @@ export function classifyRootFile(file, deps, ctx) {
   return { remove: true, reason: `a file under the worktrees root, where only worktrees live, last written ${hours(age)} ago` };
 }
 
-export function cleanRootFiles(ctx, deps, apply, record) {
-  const names = deps.listFiles?.(ctx.root) ?? [];
-  if (!names.length) return { failed: 0, rows: [] };
+export function cleanRootFiles(ctx, deps, apply, record, entries) {
+  const files = [ctx.root, ...typeFolders(entries, ctx.root, deps.listDirs)].flatMap((folder) => {
+    const names = deps.listFiles?.(folder) ?? [];
+    if (!names.length) return [];
+    const atRoot = folder === ctx.root;
+    const nesting = nestingIn(folder, ctx, deps, apply);
+    if (!atRoot && nesting.around) return [];
+    const itself = itselfReason(folder, ctx, deps, apply, nesting);
+    const blocked = itself && `${atRoot ? "the worktrees root" : folder} cannot be cleaned: ${itself}`;
+    return names.map((name) => ({ file: path.join(folder, name), blocked }));
+  });
+  if (!files.length) return { failed: 0, rows: [] };
   const log = deps.log;
   log("");
   log(`files under ${ctx.root}:`);
@@ -2399,10 +2413,9 @@ export function cleanRootFiles(ctx, deps, apply, record) {
   let failed = 0;
   let removable = 0;
   let bytes = 0;
-  const itself = itselfReason(ctx.root, ctx, deps, apply);
-  for (const name of names) {
-    const file = path.join(ctx.root, name);
-    const verdict = unless(classifyRootFile(file, deps, ctx), () => itself && `the worktrees root cannot be cleaned: ${itself}`);
+  for (const { file, blocked } of files) {
+    const name = path.relative(ctx.root, file);
+    const verdict = unless(classifyRootFile(file, deps, ctx), () => blocked);
     let size = null;
     try { size = deps.lstat(file).size; } catch { size = null; }
     let decision = verdict.remove ? "remove" : "keep";
@@ -2418,6 +2431,9 @@ export function cleanRootFiles(ctx, deps, apply, record) {
         try {
           deps.removeFile(file);
           decision = "removed";
+          const notes = [];
+          removeEmptyParent(file, ctx.root, ctx, deps, notes);
+          why = [why, ...notes].join("; ");
         } catch (err) {
           failed++;
           decision = "failed";
@@ -2429,7 +2445,7 @@ export function cleanRootFiles(ctx, deps, apply, record) {
     rows.push({ name, decision, why, size });
     log(`${decision.padEnd(DECISION_WIDTH)}  ${name}  ${formatBytes(size).padEnd(SIZE_WIDTH)}  ${why}`);
   }
-  log(`${n(names.length, "file")} under the worktrees root: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${names.length - removable} kept.`);
+  log(`${n(files.length, "file")} under the worktrees root: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${files.length - removable} kept.`);
   return { failed, rows };
 }
 
@@ -2786,6 +2802,7 @@ export async function main(argv, deps = liveDeps) {
 
   log("fetching origin with --prune ...");
   gitOrDie(deps, ["fetch", "--prune", "origin"], mainRoot);
+  const listedAtStart = entries;
   if (apply) {
     const dropped = pruneDeadRecords(entries, ctx, deps);
     if (dropped.pruned.length) {
@@ -2894,7 +2911,7 @@ export async function main(argv, deps = liveDeps) {
   const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
   const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;
   const branches = await cleanBranchesAsync(ctx, deps, apply, record, branchEntries, [...unfinishedRemovals(postLog), ...strandedBranches(postLog)].map((r) => r.branch));
-  const rootFiles = cleanRootFiles(ctx, deps, apply, record);
+  const rootFiles = cleanRootFiles(ctx, deps, apply, record, listedAtStart);
   ctx.worktreeInventory = worktreeInventory(ctx, deps);
   const going = apply ? [] : [...leaving, ...removable.map((r) => r.entry)];
   ctx.nestingInventory = without(ctx.worktreeInventory, going);

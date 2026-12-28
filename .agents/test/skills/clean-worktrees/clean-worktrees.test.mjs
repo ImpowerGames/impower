@@ -2543,6 +2543,65 @@ const filesOfARootThatIsAWorktree = (mainFn) => withTwoClones("a worktrees root 
   assert.match(git(root, "status", "--porcelain"), /^\?\? notes\.txt$/m);
 });
 await check("the files of a worktrees root that is itself a worktree stay", () => filesOfARootThatIsAWorktree(main));
+const LONG_AGO = new Date(Date.now() - 30 * 86_400_000);
+const filesInTypeFolders = (mainFn) => withTwoClones("loose files in type folders", mainFn, async ({ mine, git, cleanupWith }) => {
+  const at = (...parts) => path.join(`${mine}.worktrees`, ...parts);
+  const addWorktree = (branch) => git(mine, "worktree", "add", "-q", "-b", branch, at(...branch.split("/")), "origin/main");
+  for (const branch of ["docs/2-done", "perf/3-done"]) {
+    addWorktree(branch);
+    git(at(...branch.split("/")), "commit", "-q", "--allow-empty", "-m", branch);
+    git(at(...branch.split("/")), "push", "-q", "origin", "HEAD:main");
+    git(mine, "fetch", "-q", "origin");
+  }
+  for (const branch of ["fix/1-live", "test/4-live"]) addWorktree(branch);
+  const going = [["fix", "old.log"], ["docs", "old.log"], ["perf", "old.log"], ["test", "old.log"], ["top.log"]];
+  const staying = [[["fix", "young.log"], "under the 24.0 h threshold"], [["fix", "named.log"], "on the command line of pid 77 (node)"]];
+  const unlisted = [["fix", "1-live", "inside.log"], ["fix", "husk", "inside.log"], ["perf", "husk", "inside.log"], ["leftover", "inside.log"]];
+  for (const parts of [...going, ...staying.map(([parts]) => parts), ...unlisted]) {
+    const file = at(...parts);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "log\n");
+    if (parts.at(-1) !== "young.log") fs.utimesSync(file, LONG_AGO, LONG_AGO);
+  }
+  const processes = () => ({ ok: true, list: [{ pid: 77, ppid: 1, name: "node", cmd: `node run.mjs ${at("fix", "named.log")}`, age: 60 }] });
+  const run = (argv, deps) => mainFn(argv, { ...deps, processes });
+  for (const [argv, gone, kept] of [[[], "remove", "keep"], [["--apply", "--root", mine], "removed", "kept"]]) {
+    const { status, out } = await cleanupWith(run, mine, ...argv);
+    assert.equal(status, 0, out);
+    const rowOf = (parts) => out.split(/\r?\n/).find((l) => l.split(/\s+/)[1] === path.join(...parts)) ?? "";
+    for (const parts of going) {
+      const row = rowOf(parts);
+      assert.ok(row.startsWith(`${gone} `) && row.includes("  4 B  ") && row.includes("last written 720.0 h ago"), `${parts.join("/")} is not listed as going:\n${out}`);
+      assert.equal(fs.existsSync(at(...parts)), !argv.length, `${parts.join("/")} after ${argv.join(" ") || "the dry run"}`);
+    }
+    for (const [parts, why] of staying) {
+      const row = rowOf(parts);
+      assert.ok(row.startsWith(`${kept} `) && row.includes("  4 B  ") && row.includes(why), `${parts.join("/")} is not listed as staying:\n${out}`);
+      assert.ok(fs.existsSync(at(...parts)), `${parts.join("/")} is gone`);
+    }
+    assert.ok(!out.includes("inside.log"), `a file inside a worktree or another directory is listed as a loose file:\n${out}`);
+    for (const parts of unlisted) assert.ok(fs.existsSync(at(...parts)), `${parts.join("/")} is gone`);
+    if (argv.length) assert.ok(rowOf(["docs", "old.log"]).includes(`removed the empty docs${path.sep}`), `the row does not say its folder went:\n${out}`);
+  }
+  assert.ok(!fs.existsSync(at("docs")), "the type folder the removal left empty is still there");
+  assert.ok(!fs.existsSync(at("perf", "3-done")), "the fixture was not built: perf/3-done is still there");
+  assert.ok(fs.existsSync(at("test", "4-live")), "the worktree beside the removed file is gone");
+});
+await check("loose files in the type folders go by the worktrees root's rule, and a folder that leaves empty goes too", () => filesInTypeFolders(main));
+const filesInFoldersOfARootThatIsAWorktree = (mainFn) => withTwoClones("type folders of a worktrees root that is a worktree", mainFn, async ({ mine, git, cleanupIn }) => {
+  const root = `${mine}.worktrees`;
+  git(mine, "worktree", "add", "-q", "--detach", root, "origin/main");
+  git(mine, "worktree", "add", "-q", "-b", "fix/1-live", path.join(root, "fix", "1-live"), "origin/main");
+  const file = path.join(root, "fix", "work.txt");
+  fs.writeFileSync(file, "work\n");
+  fs.utimesSync(file, LONG_AGO, LONG_AGO);
+  for (const argv of [[], ["--apply", "--root", mine]]) {
+    const { out } = await cleanupIn(mine, ...argv);
+    assert.ok(!out.includes("work.txt"), `a file inside a registered worktree is listed as a loose file:\n${out}`);
+    assert.ok(fs.existsSync(file), "a file inside a registered worktree is gone");
+  }
+});
+await check("a type folder inside a registered worktree holds no loose files", () => filesInFoldersOfARootThatIsAWorktree(main));
 const sessionControl = (label, cuts, name) => check(`control: ${label}`, async () => {
   await assert.rejects(sessionsOfOwnWorktrees(await brokenCopy(label, cuts)), (err) => {
     assert.ok(err.message.includes(name), `the failure does not name ${name}:\n${err.message}`);
@@ -2580,9 +2639,16 @@ try {
   await sessionControl("the records a run pruned are not counted", [["r.pruned ?? (r.worktree ? [r.path] : [])", "r.worktree ? [r.path] : []"]], "writer-33-x, whose worktree is or was this repository's");
   await sessionControl("a run keeps a finished session's folder for a worktree it just removed", [["  ctx.nestingInventory = without(ctx.worktreeInventory, going);\n", "  if (!apply) ctx.nestingInventory = without(ctx.worktreeInventory, going);\n"]], "writer-50-x, whose worktree is or was this repository's");
   await check("control: the files of a worktrees root that is itself a worktree are strays", async () => {
-    const broken = await brokenCopy("root-files", [["unless(classifyRootFile(file, deps, ctx), () => itself && ", "unless(classifyRootFile(file, deps, ctx), () => false && "]]);
+    const broken = await brokenCopy("root-files", [["unless(classifyRootFile(file, deps, ctx), () => blocked)", "classifyRootFile(file, deps, ctx)"]]);
     await assert.rejects(filesOfARootThatIsAWorktree(broken), /\.git of a worktrees root that is a worktree:/);
   });
+  for (const [label, cuts, test, message] of [
+    ["the type folders are not looked in", [["...typeFolders(entries, ctx.root, deps.listDirs)", ""]], filesInTypeFolders, /fix\/old\.log is not listed as going/],
+    ["the type folders are those left once the worktrees went", [["record, listedAtStart)", "record, branchEntries)"]], filesInTypeFolders, /docs\/old\.log is not listed as going/],
+    ["every directory under the root is a type folder", [["&& registered.some((r) => isUnder(r, p)));", ");"]], filesInTypeFolders, /a file inside a worktree or another directory is listed as a loose file/],
+    ["a type folder left empty stays", [["removeEmptyParent(file, ctx.root, ctx, deps, notes);", ""]], filesInTypeFolders, /the row does not say its folder went/],
+    ["a type folder inside a registered worktree is looked in", [["if (!atRoot && nesting.around) return [];", ""]], filesInFoldersOfARootThatIsAWorktree, /a file inside a registered worktree is listed as a loose file/],
+  ]) await check(`control: ${label}`, async () => assert.rejects(test(await brokenCopy(label, cuts)), message));
   await sessionDryControls([
     ["the run does not say which worktrees are its own", [["ctx.ownWorktrees = ownWorktreesOf(entries, earlier);", ""]], "writer-31-x, whose worktree is or was this repository's"],
     ["the worktrees the log names are not counted", [["for (const p of r.pruned ?? (r.worktree ? [r.path] : []))", "for (const p of [])"]], "writer-32-x, whose worktree is or was this repository's"],
