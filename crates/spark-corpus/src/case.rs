@@ -31,6 +31,52 @@ pub fn program(area: &str, name: &str) -> Result<Vec<u8>, CorpusError> {
     built(&build(area, name).join("program.bin"))
 }
 
+/// One update of a case: what a `setProgram` step gives the VM, and the program the step leaves it with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackedUpdate {
+    /// The number of the step, counted from 1.
+    pub step: usize,
+    /// The packed update.
+    pub update: Vec<u8>,
+    /// The packed program after the step, whole.
+    pub program: Vec<u8>,
+}
+
+/// Reads the packed updates of the case `name` of the area `area` from the build folder, in the order of their steps.
+///
+/// # Errors
+///
+/// [`CorpusError::NotPacked`] when the build folder does not hold the case, or the program that one of its updates makes, and [`CorpusError::Read`] when it cannot be listed.
+pub fn updates(area: &str, name: &str) -> Result<Vec<PackedUpdate>, CorpusError> {
+    let folder = build(area, name);
+    let unread = |error: std::io::Error| {
+        let path = folder.clone();
+        if error.kind() == ErrorKind::NotFound {
+            CorpusError::NotPacked { path }
+        } else {
+            CorpusError::Read { path, error }
+        }
+    };
+    let mut steps: Vec<usize> = Vec::new();
+    for entry in fs::read_dir(&folder).map_err(unread)? {
+        let file = entry.map_err(unread)?.file_name();
+        let step = file.to_str().and_then(|file| {
+            let step = file.strip_prefix("update-")?.strip_suffix(".bin")?;
+            step.parse::<usize>().ok()
+        });
+        steps.extend(step);
+    }
+    steps.sort_unstable();
+    let updates = steps.into_iter().map(|step| {
+        Ok(PackedUpdate {
+            step,
+            update: built(&folder.join(format!("update-{step}.bin")))?,
+            program: built(&folder.join(format!("program-{step}.bin")))?,
+        })
+    });
+    updates.collect()
+}
+
 /// The folder the pack step writes the case `name` of the area `area` into.
 fn build(area: &str, name: &str) -> PathBuf {
     corpus_root().join("build").join(area).join(name)

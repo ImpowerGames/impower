@@ -78,9 +78,9 @@ export function beatOf(instructions: Instructions): LineBeat {
   const audio = Object.values(instructions.audio ?? {})
     .flat()
     .flatMap(({ control, assets }) => (control === "play" || control === "start" || control === "queue" ? namesIn(assets) : []));
-  const layouts = Object.values(instructions.layout ?? {})
-    .flat()
-    .flatMap(({ control, name, to }) => (control === LayoutVerb.open ? (to ?? [name]) : []));
+  const layouts = (instructions.layout ?? []).flatMap(({ control, name, to }) =>
+    control === LayoutVerb.open ? (to ?? [name]) : [],
+  );
   return {
     ...(Object.keys(instructions.text ?? {}).length > 0 ? { text: true } : {}),
     ...(image.length > 0 ? { image } : {}),

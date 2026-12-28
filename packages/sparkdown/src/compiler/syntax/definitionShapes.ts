@@ -4,8 +4,10 @@ const isTyped = ({ open }: DefinitionShape): boolean => open === "typed";
 
 const joined = <T>(a: T | undefined, b: T | undefined, join: (a: T, b: T) => T): T | undefined => (a && b ? join(a, b) : (a ?? b));
 
+export const takesAnyName = ({ unknown, kinds }: WrittenNames): boolean => unknown === true && !kinds;
+
 export function mergeNames(a: WrittenNames, b: WrittenNames): WrittenNames {
-  if (a.unknown || b.unknown) return { unknown: true };
+  if (takesAnyName(a) || takesAnyName(b)) return { unknown: true };
   const keys = joined(a.keys, b.keys, (a, b) => {
     const merged = new Map(Object.entries(a));
     for (const [key, names] of Object.entries(b)) merged.set(key, joined(merged.get(key), names, mergeNames)!);
@@ -13,7 +15,8 @@ export function mergeNames(a: WrittenNames, b: WrittenNames): WrittenNames {
   });
   const items = joined(a.items, b.items, mergeNames);
   const open = joined(a.open, b.open, mergeNames);
-  return { ...(keys ? { keys } : {}), ...(items ? { items } : {}), ...(open ? { open } : {}) };
+  const kinds = joined(a.kinds, b.kinds, (a, b) => [...new Set([...a, ...b])]);
+  return { ...(kinds ? { unknown: true, kinds } : {}), ...(keys ? { keys } : {}), ...(items ? { items } : {}), ...(open ? { open } : {}) };
 }
 
 export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape | undefined): DefinitionShape {

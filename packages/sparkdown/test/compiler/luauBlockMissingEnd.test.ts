@@ -81,12 +81,6 @@ const lineStarts = (diags: Diag[]) =>
     .map((d) => [d.startLine, d.message.split(" ")[0]!] as [number, string])
     .sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
 
-const proseWarnings = (diags: Diag[]) =>
-  diags.filter(
-    (d) =>
-      d.severity === 2 && d.message.startsWith("The text after this `end`"),
-  );
-
 const missingEndErrors = (diags: Diag[]) =>
   diags.filter(
     (d) =>
@@ -171,7 +165,7 @@ describe("Luau block without `end`", () => {
     expect(missingEndErrors(diags)).toHaveLength(0);
   });
 
-  test("a narrative `end` that closes the function is a warning on its line", (context) => {
+  test("a narrative `end` that closes the function has its errors on its line", (context) => {
     const { diags } = compile(
       [
         "function f()",
@@ -184,9 +178,7 @@ describe("Luau block without `end`", () => {
       context,
     );
     expect(missingEndErrors(diags)).toEqual([]);
-    const warnings = proseWarnings(diags);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ startLine: 3, endLine: 3 });
+    expect(diags.filter((d) => d.severity === 1)).toContainEqual(expect.objectContaining({ startLine: 3, endLine: 3 }));
   });
 
   test("an unclosed function before a scene is Luau's error at the end of its Luau", (context) => {
@@ -377,18 +369,7 @@ describe("Luau block without `end`", () => {
     );
   });
 
-  test("the text after a narrative `end` is quoted in the warning", (context) => {
-    const { diags } = compile(
-      ["function f()", "  local a = 1", "The end of it.", ""].join("\n"),
-      context,
-    );
-    const warnings = proseWarnings(diags);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]!.message).toContain("`of it.`");
-    expect(warnings[0]!.message).toContain("the function above it");
-  });
-
-  test("a call after a block's own `end` is a warning, not an error", (context) => {
+  test("a call after a block's own `end` is an error in a scene", (context) => {
     const { diags } = compile(
       [
         "store total = 0",
@@ -404,10 +385,9 @@ describe("Luau block without `end`", () => {
       ].join("\n"),
       context,
     );
-    expect(diags.filter((d) => d.severity === 1)).toEqual([]);
-    const warnings = proseWarnings(diags);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]!.message).toContain("`bump()`");
+    expect(diags.filter((d) => d.severity === 1).map((d) => [d.startLine, d.message])).toEqual([
+      [5, "Nothing can follow `end` on its line. Write `bump()` on the next line."],
+    ]);
   });
 
   test("a bare call before a same-line `end` closes the block", (context) => {
@@ -663,17 +643,15 @@ describe("Luau block without `end`", () => {
     ["`for` loop", "for i = 1, 2 do"],
     ["`for` loop", "for k, v in pairs({}) do"],
   ])(
-    "text after a %s's `end` in a scene is a warning, not an error: %s",
-    ([kind, header], context) => {
-      const { diags } = compile(
+    "text after a %s's `end` in a scene is one error, on the line of the `end`: %s",
+    ([_kind, header], context) => {
+      const errs = compile(
         ["scene start", `  ${header}`, "    x = 1", "  end of story.", "end", ""].join("\n"),
         context,
-      );
-      expect(diags.filter((d) => d.severity === 1)).toEqual([]);
-      const warnings = proseWarnings(diags);
-      expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toMatchObject({ startLine: 3, endLine: 3 });
-      expect(warnings[0]!.message).toContain(`the ${kind} above it`);
+      ).diags.filter((d) => d.severity === 1);
+      expect(errs).toHaveLength(1);
+      expect(errs[0]).toMatchObject({ startLine: 3, endLine: 3 });
+      expect(errs[0]!.message).toContain("write `\\end of story.`");
     },
   );
 
@@ -693,7 +671,7 @@ describe("Luau block without `end`", () => {
     expect(errs[0]).toMatchObject({ startLine: 1, endLine: 1 });
   });
 
-  test("a closed block whose `end` begins a line of text in a scene is a warning", (context) => {
+  test("a closed block whose `end` begins a line of text in a scene is one error", (context) => {
     const { diags } = compile(
       [
         "scene start",
@@ -707,11 +685,10 @@ describe("Luau block without `end`", () => {
       ].join("\n"),
       context,
     );
-    expect(diags.filter((d) => d.severity === 1)).toEqual([]);
-    const warnings = proseWarnings(diags);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ startLine: 3, endLine: 3 });
-    expect(warnings[0]!.message).toContain("`of story.`");
+    const errs = diags.filter((d) => d.severity === 1);
+    expect(errs).toHaveLength(1);
+    expect(errs[0]).toMatchObject({ startLine: 3, endLine: 3 });
+    expect(errs[0]!.message).toContain("write `\\end of story.`");
   });
 
   test("a function that takes a branch's `end` inside a scene leaves the scene without one", (context) => {
@@ -769,7 +746,7 @@ describe("Luau block without `end`", () => {
     expect(officialErrors(story)).toEqual(expect.arrayContaining(errors(story)));
   });
 
-  test("a line of text beginning with `end` closes the function with a warning", (context) => {
+  test("a line of text beginning with `end` closes the function and has an error on its line", (context) => {
     const { diags } = compile(
       [
         "function f()",
@@ -782,9 +759,7 @@ describe("Luau block without `end`", () => {
       context,
     );
     expect(missingEndErrors(diags)).toEqual([]);
-    const warnings = proseWarnings(diags);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]!.message).toContain("`of the day.`");
+    expect(diags.filter((d) => d.severity === 1)).toContainEqual(expect.objectContaining({ startLine: 2, endLine: 2 }));
   });
 
   test("one-line blocks report nothing", (context) => {

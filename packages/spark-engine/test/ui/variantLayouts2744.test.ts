@@ -445,7 +445,7 @@ end
         variant: "receive",
         speaker: { character: "bunny" },
         text: { dialogue: [{ text: "projected" }] },
-        layout: { phone: [{ control: "open", name: "phone" }] },
+        layout: [{ control: "open", name: "phone" }],
       } as never,
       { settled: "presented" } as never,
     );
@@ -509,7 +509,7 @@ end
       {
         end: 0,
         text: { dialogue: [{ text: "hello" }] },
-        layout: { phone: [{ control: "open", name: "phone" }] },
+        layout: [{ control: "open", name: "phone" }],
       } as never,
       { settled: "presented" } as never,
     );

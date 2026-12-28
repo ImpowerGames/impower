@@ -1301,6 +1301,18 @@ export async function runHandoff(configFile, options = {}) {
   finally { withheld.restore(); }
 }
 
+function journalUnansweredReviewer(journal, thread, step, error) {
+  let fd;
+  try {
+    fs.mkdirSync(path.dirname(journal), { recursive: true });
+    fd = fs.openSync(journal, "wx");
+    appendJournalRow(fd, { event: "coordinator", pid: process.pid, processIdentity: processIdentity(process.pid), thread });
+    appendJournalRow(fd, { event: "not-started", index: 0, step, executable: error.unansweredExecutable, reason: error.message, slotReleased: null, executionDrained: null });
+    appendJournalRow(fd, { event: "blocked", ...failureDetails(error) });
+  } catch (journalError) { error.message += `; not-started row not journalled: ${journalError.message}`; }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
 async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, readCoordination = (thread, dir) => threadCoordination(thread, dir), readPrJournals = readJournals, readPull = (pr, dir) => readPullState(repos, pr, dir), probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
   if (config.continuation) throw new Error('Automatic continuation requires review-supervisor capability preflight');
   applyLensEditorGrant(config);
@@ -1365,9 +1377,14 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
     } else throw new Error("Launch must explicitly select its model or a checked pinned agent definition");
     if (!Array.isArray(step.next) || !step.next.length || !step.next.every((name) => name === null || Object.hasOwn(config.steps, name))) throw new Error("Each step needs declared next transitions");
   }
-  for (const step of Object.values(config.steps)) {
-    if (step.nativeResult === "agy-stream-json") verifyReviewerExecutable({ ...step, transport: "native-agy-stream-json" }, { env: agyProfileEnvironment(probeEnv) });
-    if (step.nativeResult === "codex-jsonl") verifyReviewerExecutable({ ...step, transport: "native-codex-jsonl" }, { env: probeEnv });
+  for (const [name, step] of Object.entries(config.steps)) {
+    try {
+      if (step.nativeResult === "agy-stream-json") verifyReviewerExecutable({ ...step, transport: "native-agy-stream-json" }, { env: agyProfileEnvironment(probeEnv) });
+      if (step.nativeResult === "codex-jsonl") verifyReviewerExecutable({ ...step, transport: "native-codex-jsonl" }, { env: probeEnv });
+    } catch (error) {
+      if (error.unansweredExecutable) journalUnansweredReviewer(journal, thread, name, error);
+      throw error;
+    }
   }
   if (Object.values(config.steps).some((step) => step.execution?.some((op) => op.kind === "editor"))) {
     const preflight = await editorPreflight({ cwd, env: probeEnv });
@@ -1409,6 +1426,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
       const recoveryCommand = `node .agents/scripts/reviewer-probe-cleanup.mjs ${JSON.stringify(journal.split(path.sep).join('/'))}`;
       append({ event: "probe-cleanup-failed", index, step, directory, reason: error.message, recoveryCommand });
       console.error(`Probe cleanup incomplete: ${error.message}. Recovery: ${recoveryCommand}`);
+      console.log(`Reviewer scratch remains at ${directory}. From the repository root, remove it with: ${recoveryCommand}`);
     }
   };
   const usedReports=new Set();

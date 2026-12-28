@@ -120,25 +120,25 @@ sparkdown [0..202]
  │   │       │   │   │       │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [77..91]
  │   │       │   │   │       │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [77..91]
  │   │       │   │   │       │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [77..91]
- │   │       │   │   │       │       │   │   │       │   │       │           └─ SimpleSelectorFunction [77..91]
- │   │       │   │   │       │       │   │   │       │   │       │               ├─ SimpleSelectorFunction_begin [77..85]
- │   │       │   │   │       │       │   │   │       │   │       │               │   ├─ SimpleSelectorFunction_begin_c1 [77..78]
+ │   │       │   │   │       │       │   │   │       │   │       │           └─ SelectorValueFunction [77..91]
+ │   │       │   │   │       │       │   │   │       │   │       │               ├─ SelectorValueFunction_begin [77..85]
+ │   │       │   │   │       │       │   │   │       │   │       │               │   ├─ SelectorValueFunction_begin_c1 [77..78]
  │   │       │   │   │       │       │   │   │       │   │       │               │   │   └─ SelectorStateOperator [77..78]: "@"
- │   │       │   │   │       │       │   │   │       │   │       │               │   └─ SimpleSelectorFunction_begin_c2 [78..85]
+ │   │       │   │   │       │       │   │   │       │   │       │               │   └─ SelectorValueFunction_begin_c2 [78..85]
  │   │       │   │   │       │       │   │   │       │   │       │               │       └─ SelectorStateName [78..85]: "variant"
- │   │       │   │   │       │       │   │   │       │   │       │               ├─ SimpleSelectorFunction_content [85..91]
- │   │       │   │   │       │       │   │   │       │   │       │               │   └─ SimpleSelectorFunctionParameters [85..91]
- │   │       │   │   │       │       │   │   │       │   │       │               │       ├─ SimpleSelectorFunctionParameters_begin [85..86]
- │   │       │   │   │       │       │   │   │       │   │       │               │       │   ├─ SimpleSelectorFunctionParameters_begin_c1 [85..86]
+ │   │       │   │   │       │       │   │   │       │   │       │               ├─ SelectorValueFunction_content [85..91]
+ │   │       │   │   │       │       │   │   │       │   │       │               │   └─ SelectorValueParameters [85..91]
+ │   │       │   │   │       │       │   │   │       │   │       │               │       ├─ SelectorValueParameters_begin [85..86]
+ │   │       │   │   │       │       │   │   │       │   │       │               │       │   ├─ SelectorValueParameters_begin_c1 [85..86]
  │   │       │   │   │       │       │   │   │       │   │       │               │       │   │   └─ PunctuationParenOpen [85..86]: "("
- │   │       │   │   │       │       │   │   │       │   │       │               │       │   └─ SimpleSelectorFunctionParameters_begin_c2 86
- │   │       │   │   │       │       │   │   │       │   │       │               │       ├─ SimpleSelectorFunctionParameters_content [86..90]
+ │   │       │   │   │       │       │   │   │       │   │       │               │       │   └─ SelectorValueParameters_begin_c2 86
+ │   │       │   │   │       │       │   │   │       │   │       │               │       ├─ SelectorValueParameters_content [86..90]
  │   │       │   │   │       │       │   │   │       │   │       │               │       │   └─ ParameterStringIdentifier [86..90]: "left"
- │   │       │   │   │       │       │   │   │       │   │       │               │       └─ SimpleSelectorFunctionParameters_end [90..91]
- │   │       │   │   │       │       │   │   │       │   │       │               │           ├─ SimpleSelectorFunctionParameters_end_c1 90
- │   │       │   │   │       │       │   │   │       │   │       │               │           └─ SimpleSelectorFunctionParameters_end_c2 [90..91]
+ │   │       │   │   │       │       │   │   │       │   │       │               │       └─ SelectorValueParameters_end [90..91]
+ │   │       │   │   │       │       │   │   │       │   │       │               │           ├─ SelectorValueParameters_end_c1 90
+ │   │       │   │   │       │       │   │   │       │   │       │               │           └─ SelectorValueParameters_end_c2 [90..91]
  │   │       │   │   │       │       │   │   │       │   │       │               │               └─ PunctuationParenClose [90..91]: ")"
- │   │       │   │   │       │       │   │   │       │   │       │               └─ SimpleSelectorFunction_end 91
+ │   │       │   │   │       │       │   │   │       │   │       │               └─ SelectorValueFunction_end 91
  │   │       │   │   │       │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [91..92]
  │   │       │   │   │       │       │   │   │       │   │           └─ PunctuationParenClose [91..92]: ")"
  │   │       │   │   │       │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [92..93]

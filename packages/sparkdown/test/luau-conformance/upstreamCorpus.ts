@@ -21,7 +21,6 @@ export const UPSTREAM_SKIPS: Readonly<Record<string, string>> = {
   "gc.luau": "Sparkdown has no garbage collector interface.",
   "integers.luau": "Sparkdown has no 64-bit integer type.",
   "integers_regspill.luau": "Sparkdown has no 64-bit integer type.",
-  "iter_fenv.luau": "Sparkdown has no function environments.",
   "literals.luau": "Sparkdown has no runtime compiler (loadstring), which the scanner tests drive.",
   "locals.luau": "Sparkdown has no function environments or runtime compiler.",
   "native.luau": "Sparkdown has no native code generation.",

@@ -77,6 +77,24 @@ try {
   }
 
   {
+    let answersAfterMs;
+    childProcess.execFileSync=(exe,args,options)=>{
+      if(exe!=='/fixture/codex')return originalExec(exe,args,options);
+      if(!(options.timeout>=answersAfterMs))throw Object.assign(new Error(`spawnSync ${exe} ETIMEDOUT`),{code:'ETIMEDOUT'});
+      return `codex-cli ${minimumFullAccessCodexVersion}\n`;
+    };
+    syncBuiltinESMExports();
+    try {
+      const check=()=>verifyReviewerExecutable({transport:'native-codex-jsonl',executable:'/fixture/codex',args:fullArgs},{platform:'linux'});
+      answersAfterMs=63000;
+      assert.doesNotThrow(check,'a Codex CLI that answers after 63 seconds is waited for');
+      answersAfterMs=Infinity;
+      assert.throws(check,/Reviewer CLI \/fixture\/codex gave no answer to --version within 180 seconds/,'a Codex CLI that never answers is named with the timeout');
+    } finally {restore();}
+    console.log('PASS: the Codex version check waits for a slow CLI and names one that never answers');
+  }
+
+  {
     const validate=(changes={},args=fullArgs)=>validateCodexReviewer({args,effort:'high',permissions:{...permissions,...changes}},codexPlan);
     assert.doesNotThrow(()=>validate(),'the full-access grammar accepts an authentication secret');
     assert.throws(()=>validate({codexAuthEnv:'IMPOWER_TEST_ABSENT_SECRET'}),/IMPOWER_TEST_ABSENT_SECRET is not set/);
@@ -341,7 +359,7 @@ try {
     assert.equal(fs.existsSync(path.join(cleanupReservationRoot,'guard.json')),false,'Exact cleanup guard was released');
     refill();
     fs.writeFileSync(path.join(cleanupReservationRoot,'guard.json'),'abandoned-or-unknown');
-    assert.throws(()=>removeProbeCheckouts(directory),/transaction unavailable/);
+    assert.throws(()=>removeProbeCheckouts(directory,{guardDelays:[]}),/transaction unavailable/);
     assert.equal(fs.readFileSync(sentinel,'utf8'),'untouched');
     assert.equal(fs.readFileSync(path.join(cleanupReservationRoot,'guard.json'),'utf8'),'abandoned-or-unknown','Cleanup never recovers a guard');
     fs.unlinkSync(path.join(cleanupReservationRoot,'guard.json'));

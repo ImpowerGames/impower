@@ -206,6 +206,10 @@ export class AssetModule extends Module<
     this._pins.releaseLayout(showing);
   }
 
+  releaseLayoutsExcept(kept: ReadonlySet<string>): void {
+    this._pins.releaseLayoutsExcept(kept);
+  }
+
   retireLayout(name: string, showing?: string): string | undefined {
     return this._pins.retireLayout(name, showing);
   }
