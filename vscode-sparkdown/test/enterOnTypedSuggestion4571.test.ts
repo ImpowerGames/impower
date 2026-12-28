@@ -39,6 +39,7 @@ describe("Enter on an open suggestion list in VS Code (I-4571)", () => {
     ["on a suggestion that changes the text", true, true, "smart", false],
     ["on the word already typed", true, false, "smart", true],
     ["on any suggestion when Enter never accepts", true, true, "off", true],
+    ["on any suggestion when Enter always accepts", true, true, "on", false],
   ])("the extension's own Enter runs %s: %s, %s, %s", (_name, visible, makesEdit, setting, expected) => {
     expect(takesEnter(visible, makesEdit, setting)).toBe(expected);
   });

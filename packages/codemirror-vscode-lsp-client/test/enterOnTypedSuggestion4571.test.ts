@@ -28,7 +28,7 @@ afterEach(() => {
 
 const settle = () => vi.advanceTimersByTimeAsync(1_000);
 
-function editing(doc: string, answer: (line: string) => Answer) {
+function editing(doc: string, answer: (line: string) => Answer, after = "") {
   let handler: ((value: object) => void) | undefined;
   let view: EditorView;
   const client = new LSPClient({ extensions: [serverCompletions({ override: true })] }).connect(
@@ -51,7 +51,7 @@ function editing(doc: string, answer: (line: string) => Answer) {
   );
   view = new EditorView({
     state: EditorState.create({
-      doc,
+      doc: doc + after,
       selection: { anchor: doc.length },
       extensions: [editorShortcuts(), client.plugin({ uri: "file:///main.sd", version: 0 })],
     }),
@@ -141,6 +141,24 @@ describe("Enter on an open suggestion list (I-4571)", () => {
     expect(editor.saysNewLine()).toBe(false);
     await editor.press("ArrowUp", { keyCode: 38 });
     expect(editor.saysNewLine()).toBe(true);
+  });
+
+  test.each([
+    ["Enter", "pi\nx"],
+    ["Tab", "pi"],
+  ])("compares the text up to the caret, as VS Code does, when the entry also replaces the letter after it: %s", async (key, expected) => {
+    const editor = editing(
+      "",
+      (line) => [
+        { label: "pi", textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: line.length + 1 } }, newText: "pi" } },
+      ],
+      "x",
+    );
+    await editor.type("pi");
+    expect(editor.text()).toBe("pix");
+    expect(editor.highlighted()).toBe("pi");
+    await editor.press(key);
+    expect(editor.text()).toBe(expected);
   });
 
   test.each<[string, lsp.CompletionItem]>([
