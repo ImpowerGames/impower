@@ -198,7 +198,8 @@ export const resumptionOf = (
     changes,
     planned.changeId,
   );
-  const settled = played.offers.size === 0 || costsNothing(route, played);
+  const settled =
+    played.offers.size === 0 || costsNothing(route, played, pinned);
   const replayOnly =
     settled && route.to === to && validSteps === route.steps.length;
   const searchSteps = replayOnly

@@ -257,6 +257,17 @@ export const pinsTakenOn = (
   return taken;
 };
 
+export const takesEveryPin = (
+  menus: readonly RouteChoice[],
+  pinned: PinnedOptions,
+): boolean => {
+  let pins = 0;
+  for (const offers of pinned.offers.values()) {
+    pins += offers.size;
+  }
+  return pins === 0 || pinsTakenOn(menus, pinned).size === pins;
+};
+
 export const pinnedNotOffered = (
   pinned: PinnedOptions,
   sources: readonly string[],

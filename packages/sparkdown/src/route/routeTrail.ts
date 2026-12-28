@@ -4,6 +4,7 @@ import {
   pinnedAtMenu,
   pinsNextOffer,
   playedLeftOn,
+  takesEveryPin,
   type PinnedOptions,
 } from "./routePins";
 import type {
@@ -133,8 +134,11 @@ export const forcedOn = (decisions: readonly RouteOverride[]): number =>
 export const costsNothing = (
   { decisions, choices }: RoutePlan,
   played: PinnedOptions = NO_PINS,
+  pinned: PinnedOptions = NO_PINS,
 ): boolean =>
-  forcedOn(decisions) === 0 && playedLeftOn(choices, played) === 0;
+  forcedOn(decisions) === 0 &&
+  playedLeftOn(choices, played) === 0 &&
+  takesEveryPin(choices, pinned);
 
 const stepsBeforeDecision = (route: RoutePlan, first: number): number => {
   if (first < 0) {

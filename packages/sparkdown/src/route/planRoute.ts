@@ -52,7 +52,10 @@ export const planRoute = (
   if (!route || !options) {
     return route;
   }
-  if (options.resumeFrom?.costless && !costsNothing(route, options.played)) {
+  if (
+    options.resumeFrom?.costless &&
+    !costsNothing(route, options.played, options.pins)
+  ) {
     resetStory(vm);
     return null;
   }

@@ -116,6 +116,29 @@ const MENUS = `scene start
 end
 `;
 
+const GUARDED = `store flag = false
+store barred = false
+
+scene start
+  choose
+    * [First.]
+      Chose first.
+    * [Second.]
+      & flag = true
+      Chose second.
+  end
+  if not barred then
+    choose
+      * [Stay.]
+        Stayed.
+      * [Leave.]
+        Left.
+    end
+  end
+  Target.
+end
+`;
+
 const UNDECIDED = `store flag = false
 store barred = false
 store shut = false
@@ -174,6 +197,7 @@ class Session {
   constructor(
     readonly played: RoutePin[],
     public text = SOURCE,
+    readonly pins: RoutePin[] = [],
   ) {
     this.compiler.configure({
       useBuiltinsPrelude: true,
@@ -204,6 +228,7 @@ class Session {
         return search(from, to, options);
       };
       game.setPlayedChoices(this.played);
+      game.setRoutePins(this.pins);
       if (this.undecided) {
         this.leaveFirstConditionUndecided(game);
       }
@@ -284,13 +309,14 @@ const afterEdit = (
   find: string,
   replace: string,
   before = SOURCE,
+  pins: RoutePin[] = [],
 ) => {
-  const session = new Session(played, before);
+  const session = new Session(played, before, pins);
   const first = session.compile().choices;
   session.edit(find, replace);
   const resumed = session.compile();
   const searches = [...session.resumedAfter];
-  const fresh = new Session(played, session.text).compile();
+  const fresh = new Session(played, session.text, pins).compile();
   return { first, resumed, fresh, searches };
 };
 
@@ -399,6 +425,42 @@ describe("a resumed search and the choices last played", () => {
       expect(resumed).toEqual(fresh);
     }, 120_000);
   }
+
+  const PIN_TAKEN = [
+    ["auto", "First.", "route"],
+    ["pinned", "Leave.", undefined],
+  ];
+
+  test("leaves a kept played choice where an edit makes it pass a pinned one by", () => {
+    const { first, resumed, fresh, searches } = afterEdit(
+      [pinOf("[Second.]", GUARDED)],
+      "if not barred then",
+      "if not flag then",
+      GUARDED,
+      [pinOf("[Leave.]", GUARDED)],
+    );
+    expect(first).toEqual([
+      ["played", "Second.", undefined],
+      ["pinned", "Leave.", undefined],
+    ]);
+    expect(searches).toEqual([1, undefined]);
+    expect(resumed.choices).toEqual(PIN_TAKEN);
+    expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  test("leaves a kept played choice where an edit lets another option reach a pinned one the route had not met", () => {
+    const { first, resumed, fresh, searches } = afterEdit(
+      [pinOf("[Second.]", GUARDED)],
+      "if barred then",
+      "if not flag then",
+      GUARDED.replace("if not barred then", "if barred then"),
+      [pinOf("[Leave.]", GUARDED)],
+    );
+    expect(first).toEqual([["played", "Second.", undefined]]);
+    expect(searches).toEqual([undefined]);
+    expect(resumed.choices).toEqual(PIN_TAKEN);
+    expect(resumed).toEqual(fresh);
+  }, 120_000);
 
   test("takes another option at an earlier menu where an edit lets it reach the line without the condition the route forced", () => {
     const { first, resumed, fresh } = afterEdit(
