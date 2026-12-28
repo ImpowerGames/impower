@@ -144,12 +144,11 @@ const stepInto = (layers: readonly Layer[], segment: string): Layer[] => {
   const inner: Layer[] = [];
   let known = false;
   for (const layer of layers) {
-    const keys = layer.shape.keys;
-    const shape = keys && Object.hasOwn(keys, segment) ? keys[segment] : undefined;
+    const { keys, items } = layer.shape;
+    const isItem = segment === ITEM && items !== undefined;
+    const shape = !isItem && keys && Object.hasOwn(keys, segment) ? keys[segment] : undefined;
     if (!shape) {
-      if (layer.shape.items && isIndex(segment)) {
-        inner.push({ ...layer, shape: layer.shape.items });
-      }
+      if (items && isIndex(segment)) inner.push({ ...layer, shape: items });
       continue;
     }
     const declares = shape.declares === "own" || (shape.declares === "within" && layer.introduced);
@@ -218,7 +217,7 @@ const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefi
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
   const base = typeLayers(read, type, name);
   const layers =
-    base.length > 0
+    base.length > 0 && name !== KIND_DEFAULTS
       ? [...base, ...namesInChain(read, type, name).flatMap((link) => definitionLayers(read, type, link, link === name))]
       : base;
   return amends ? layers : layers.filter(({ own, amended }) => !(own && amended));
