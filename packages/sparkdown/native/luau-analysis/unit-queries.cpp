@@ -51,6 +51,8 @@ struct DeclaredAt : AstVisitor {
     bool visit(AstStatFor* stat) override { return find({&stat->var, 1}); }
     bool visit(AstExprFunction* function) override { return find(function->args); }
     bool visit(AstStatLocalFunction* stat) override { return find({&stat->name, 1}); }
+    bool visit(AstType*) override { return true; }
+    bool visit(AstTypePack*) override { return true; }
 
 private:
     bool find(const AstArray<AstLocal*>& locals) {
@@ -58,7 +60,7 @@ private:
             if (declared->location.contains(at)) local = declared;
             else if (declared->annotation && declared->annotation->location.contains(at)) annotated = declared;
         }
-        return !local && !annotated;
+        return !local;
     }
 };
 
@@ -94,11 +96,11 @@ const Scope* bindingScope(const Module& module, const Symbol& name) {
     return nullptr;
 }
 
-const Scope* scopeAround(const Module& module, Position position, const Scope* outer) {
+const Scope* scopeAround(const Module& module, Position position, const Scope* outer, const Location* within = nullptr) {
     const Location* smallest = nullptr;
     const Scope* found = outer;
     for (const auto& [range, scope] : module.scopes)
-        if (scope != module.getModuleScope() && range.contains(position) && (!smallest || smallest->encloses(range))) {
+        if (scope != module.getModuleScope() && range.contains(position) && (!within || within->encloses(range)) && (!smallest || smallest->encloses(range))) {
             smallest = &range;
             found = scope.get();
         }
@@ -115,7 +117,8 @@ std::optional<TypeId> writtenType(const Module& module, const Scope& scope, cons
     auto resolved = reference ? module.astResolvedTypes.find(type) : nullptr;
     if (!resolved || !isDeclared(scope, *reference)) return std::nullopt;
     auto table = get<TableType>(follow(*resolved));
-    if (!table || (kinds && kinds->privateTypeBindings.count(reference->name.value))) return *resolved;
+    auto kind = kinds ? kinds->lookupType(reference->name.value) : std::nullopt;
+    if (!table || (kind && follow(kind->type) == follow(*resolved))) return *resolved;
     TableType shown = *table;
     shown.name.reset();
     shown.syntheticName.reset();
@@ -159,8 +162,8 @@ std::optional<TypeAt> typeIn(const ReadPart& part, const Module& module, const S
     part.root->visit(&declared);
     if (declared.local) return found(bindingType(module, declared.local));
     NodeAt at(position);
-    const Scope* scope = declared.annotated ? bindingScope(module, declared.annotated) : nullptr;
-    if (!scope) scope = scopeAround(module, position, part.scope);
+    const Scope* binding = declared.annotated ? bindingScope(module, declared.annotated) : nullptr;
+    const Scope* scope = binding ? scopeAround(module, position, binding, &declared.annotated->annotation->location) : scopeAround(module, position, part.scope);
     if (declared.annotated) declared.annotated->annotation->visit(&at);
     else part.root->visit(&at);
     if (at.named) return found(expressionType(module, at.named));
