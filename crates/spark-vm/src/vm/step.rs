@@ -11,6 +11,7 @@ use super::flow::Standing;
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Diagnostic, Fault, Severity};
+use crate::heap::Table;
 use crate::host::{Host, PROGRESS_STEPS};
 use crate::value::Value;
 
@@ -24,7 +25,7 @@ pub enum Ending {
 }
 
 /// Why a run stopped.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Stop {
     /// The story finished a line and is ready for the next.
     Beat {
@@ -54,7 +55,7 @@ pub struct ConditionTaken {
 }
 
 /// What a run did.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RunResult {
     /// Why the run stopped.
     pub stop: Stop,
@@ -80,6 +81,7 @@ impl<H: Host> Vm<H> {
         let executed = self.story.executed;
         let mut diagnostics = Vec::new();
         self.story.untouched = false;
+        self.story.refs.begin_run();
         let stop = if self.story.has_stopped() {
             Stop::Ended {
                 ending: None,
@@ -124,6 +126,7 @@ impl Story {
             {
                 return Stop::Beat { beat };
             }
+            self.collect_when_wanted();
         }
     }
 
@@ -175,14 +178,15 @@ impl Story {
         Ok(())
     }
 
-    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them.
+    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value.
     fn make_table(&mut self, pairs: u32) -> Result<(), Fault> {
         let values = self.pop((pairs as usize).saturating_mul(2))?;
         let (pairs, _) = values.as_chunks::<2>();
-        let table = self
-            .heap
-            .table(pairs.iter().map(|[key, value]| (*key, *value)));
-        self.stack.push(Value::Table(table));
+        let mut table = Table::new();
+        for [key, value] in pairs {
+            table.set(*key, *value).map_err(Fault::Table)?;
+        }
+        self.stack.push(Value::Table(self.heap.new_table(table)));
         Ok(())
     }
 

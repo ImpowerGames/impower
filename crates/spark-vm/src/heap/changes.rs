@@ -1,0 +1,469 @@
+//! What was written in a heap since each of its three listeners last asked.
+//!
+//! A write to a table or to a captured variable's cell is noted in up to three lists, each read by one listener. The dirty list is the next snapshot's: it holds every table and cell made or written since the snapshot before. The written list is the write summary's, and the changed list is the reactive changed set's; each is kept only while its listener has asked for it. A list holds a table or a cell once however often it was written, because the table or cell itself keeps a mark for each list it is on.
+//!
+//! What a listener is told never depends on when the heap collected. A table on the written list or the changed list is kept by the heap until its listener takes the list, and a captured variable that was written is counted whether or not its cell is still held. The dirty list is the heap's own business: a snapshot has no use for what nothing reaches, so a collection takes what it freed off that list.
+
+use alloc::vec::Vec;
+use core::mem;
+
+use super::{CellId, Heap, TableId};
+
+/// Whether a listener wants what is written kept for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tracking {
+    /// Keep what is written from now on.
+    On,
+    /// Keep nothing, and drop what was kept.
+    Off,
+}
+
+/// The tables and cells that were made or written since [`Heap::take_dirty`] last listed them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Dirty {
+    /// The tables, in the order they were first made or written.
+    pub tables: Vec<TableId>,
+    /// The cells, in the order they were first made or written.
+    pub cells: Vec<CellId>,
+}
+
+/// What the story wrote while writes were tracked, since [`Heap::take_written`] last listed it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Written {
+    /// The tables written, each once.
+    pub tables: Vec<TableId>,
+    /// How many captured variables were written.
+    pub captures: u32,
+}
+
+/// Which lists a table or a cell is on.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Noted {
+    dirty: bool,
+    written: bool,
+    changed: bool,
+}
+
+/// The three lists of one heap.
+#[derive(Debug, Default)]
+pub(super) struct Changes {
+    dirty_tables: Vec<TableId>,
+    dirty_cells: Vec<CellId>,
+    written_tables: Vec<TableId>,
+    written_cells: Vec<CellId>,
+    changed_tables: Vec<TableId>,
+    tracks_writes: bool,
+    tracks_changes: bool,
+}
+
+impl Changes {
+    /// Notes a table that was just made, or whose state the heap replaced or adjusted for itself: the next snapshot holds it, and it is no write of the story's.
+    pub(super) fn touched_table(&mut self, table: TableId, noted: &mut Noted) {
+        if !mem::replace(&mut noted.dirty, true) {
+            self.dirty_tables.push(table);
+        }
+    }
+
+    /// Notes a write of the story's to a table.
+    pub(super) fn story_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
+        self.touched_table(table, noted);
+        if self.tracks_writes && !mem::replace(&mut noted.written, true) {
+            self.written_tables.push(table);
+        }
+        self.host_wrote_table(table, noted);
+    }
+
+    /// Notes a write of the host's to a table, which only the changed set hears of.
+    pub(super) fn host_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
+        if self.tracks_changes && !mem::replace(&mut noted.changed, true) {
+            self.changed_tables.push(table);
+        }
+    }
+
+    /// Notes a cell that was just made.
+    pub(super) fn made_cell(&mut self, cell: CellId, noted: &mut Noted) {
+        if !mem::replace(&mut noted.dirty, true) {
+            self.dirty_cells.push(cell);
+        }
+    }
+
+    /// Notes a write to a cell.
+    pub(super) fn wrote_cell(&mut self, cell: CellId, noted: &mut Noted) {
+        self.made_cell(cell, noted);
+        if self.tracks_writes && !mem::replace(&mut noted.written, true) {
+            self.written_cells.push(cell);
+        }
+    }
+
+    /// The tables a listener is still to be told of, which a collection keeps: those on the written list and those on the changed list.
+    pub(super) fn awaited(&self) -> impl Iterator<Item = TableId> + '_ {
+        let awaited = self.written_tables.iter().chain(&self.changed_tables);
+        awaited.copied()
+    }
+
+    /// Takes off the dirty list every table that `holds_table` and every cell that `holds_cell` says the heap no longer holds, after a collection.
+    pub(super) fn forget_freed(
+        &mut self,
+        holds_table: impl Fn(TableId) -> bool,
+        holds_cell: impl Fn(CellId) -> bool,
+    ) {
+        self.dirty_tables.retain(|table| holds_table(*table));
+        self.dirty_cells.retain(|cell| holds_cell(*cell));
+    }
+}
+
+impl Heap {
+    /// The tables and cells made or written since this was last called, for the snapshot that is about to be taken.
+    ///
+    /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`] with [`Write::Story`](super::Write::Story), and when [`Heap::length`] kept a new border for it. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.
+    ///
+    /// ```
+    /// use spark_vm::heap::{Heap, Table, Write};
+    /// use spark_vm::value::Value;
+    ///
+    /// let mut heap = Heap::new();
+    /// let table = heap.new_table(Table::new());
+    /// assert_eq!(heap.take_dirty().tables, [table]);
+    /// assert!(heap.take_dirty().tables.is_empty());
+    ///
+    /// heap.table_mut(table, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// heap.table_mut(table, Write::Story)?.set(Value::Number(2.0), Value::Bool(true))?;
+    /// assert_eq!(heap.take_dirty().tables, [table]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn take_dirty(&mut self) -> Dirty {
+        let mut dirty = Dirty {
+            tables: mem::take(&mut self.changes.dirty_tables),
+            cells: mem::take(&mut self.changes.dirty_cells),
+        };
+        dirty.tables.retain(|table| {
+            let noted = self.tables.get_mut(table.0).map(|slot| &mut slot.noted);
+            unmark(noted, |noted| noted.dirty = false)
+        });
+        dirty.cells.retain(|cell| {
+            let noted = self.cells.get_mut(cell.0).map(|held| &mut held.noted);
+            unmark(noted, |noted| noted.dirty = false)
+        });
+        dirty
+    }
+
+    /// Begins or stops keeping what the story writes for the write summary. Beginning while it is kept changes nothing, and stopping drops what was kept.
+    ///
+    /// ```
+    /// use spark_vm::heap::{Heap, Table, Tracking, Write};
+    /// use spark_vm::value::Value;
+    ///
+    /// let mut heap = Heap::new();
+    /// let table = heap.new_table(Table::new());
+    /// let captured = heap.new_cell(Value::Nil);
+    /// heap.table_mut(table, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// assert!(heap.take_written().tables.is_empty());
+    ///
+    /// heap.track_writes(Tracking::On);
+    /// heap.table_mut(table, Write::Story)?.set(Value::Number(2.0), Value::Bool(true))?;
+    /// heap.set_cell(captured, Value::Bool(true));
+    /// let written = heap.take_written();
+    /// assert_eq!((written.tables, written.captures), (vec![table], 1));
+    /// assert!(heap.take_written().tables.is_empty());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn track_writes(&mut self, tracking: Tracking) {
+        match tracking {
+            Tracking::On => self.changes.tracks_writes = true,
+            Tracking::Off => {
+                self.take_written();
+                self.changes.tracks_writes = false;
+            }
+        }
+    }
+
+    /// What the story wrote since this was last called or writes began to be tracked, which is nothing while they are not tracked.
+    ///
+    /// The heap keeps every table on the list until the list is taken, so each id it gives names a table, and a captured variable is counted once however often it was written, whether or not anything still reaches it.
+    ///
+    /// ```
+    /// use spark_vm::heap::{Heap, Table, Tracking, Write};
+    /// use spark_vm::value::Value;
+    ///
+    /// let mut heap = Heap::new();
+    /// heap.track_writes(Tracking::On);
+    /// let unreached = heap.new_table(Table::new());
+    /// heap.table_mut(unreached, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
+    ///
+    /// heap.collect(&());
+    /// assert_eq!(heap.take_written().tables, [unreached]);
+    /// assert!(heap.table(unreached).is_some());
+    ///
+    /// heap.collect(&());
+    /// assert!(heap.table(unreached).is_none());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn take_written(&mut self) -> Written {
+        let mut tables = mem::take(&mut self.changes.written_tables);
+        tables.retain(|table| {
+            let noted = self.tables.get_mut(table.0).map(|slot| &mut slot.noted);
+            unmark(noted, |noted| noted.written = false)
+        });
+        let cells = mem::take(&mut self.changes.written_cells);
+        for cell in &cells {
+            let noted = self.cells.get_mut(cell.0).map(|held| &mut held.noted);
+            unmark(noted, |noted| noted.written = false);
+        }
+        Written {
+            tables,
+            captures: u32::try_from(cells.len()).unwrap_or(u32::MAX),
+        }
+    }
+
+    /// Begins or stops keeping the tables that are written, by the story or by the host, for the reactive changed set. Stopping empties the set.
+    ///
+    /// ```
+    /// use spark_vm::heap::{Heap, Table, Tracking, Write};
+    /// use spark_vm::value::Value;
+    ///
+    /// let mut heap = Heap::new();
+    /// let [story, host] = [(); 2].map(|()| heap.new_table(Table::new()));
+    ///
+    /// heap.track_changes(Tracking::On);
+    /// heap.table_mut(story, Write::Story)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// heap.table_mut(host, Write::Host)?.set(Value::Number(1.0), Value::Bool(true))?;
+    /// let changed = heap.take_changed();
+    /// assert_eq!(changed, [story, host]);
+    /// assert!(heap.take_changed().is_empty());
+    ///
+    /// heap.restore_changed(&changed);
+    /// assert_eq!(heap.take_changed(), [story, host]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn track_changes(&mut self, tracking: Tracking) {
+        match tracking {
+            Tracking::On => self.changes.tracks_changes = true,
+            Tracking::Off => {
+                self.take_changed();
+                self.changes.tracks_changes = false;
+            }
+        }
+    }
+
+    /// The tables written since this was last called or changes began to be tracked, each once, and empties the set. The heap keeps every table in the set until the set is taken, so each id it gives names a table.
+    pub fn take_changed(&mut self) -> Vec<TableId> {
+        let mut tables = mem::take(&mut self.changes.changed_tables);
+        tables.retain(|table| {
+            let noted = self.tables.get_mut(table.0).map(|slot| &mut slot.noted);
+            unmark(noted, |noted| noted.changed = false)
+        });
+        tables
+    }
+
+    /// Puts `tables` back in the changed set, for a caller that took the set for a purpose of its own and leaves it for the caller who refreshes from it. A table that is stale, or in the set already, adds nothing, and so does every table while changes are not tracked.
+    pub fn restore_changed(&mut self, tables: &[TableId]) {
+        for table in tables {
+            if let Some(slot) = self.tables.get_mut(table.0) {
+                self.changes.host_wrote_table(*table, &mut slot.noted);
+            }
+        }
+    }
+}
+
+/// Takes a table or a cell off a list, with `clear`, and says whether the heap still holds it.
+fn unmark(noted: Option<&mut Noted>, clear: impl FnOnce(&mut Noted)) -> bool {
+    let Some(noted) = noted else {
+        return false;
+    };
+    clear(noted);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::{Dirty, Tracking, Written};
+    use crate::heap::{Heap, Table, Write};
+    use crate::value::Value;
+
+    fn write(heap: &mut Heap, table: crate::heap::TableId, write: Write) {
+        let mut table = heap.table_mut(table, write).unwrap();
+        table.set(Value::Bool(true), Value::Bool(true)).unwrap();
+    }
+
+    #[test]
+    fn the_dirty_list_holds_what_was_made_or_written_once_and_is_emptied_by_taking_it() {
+        let mut heap = Heap::new();
+        let first = heap.new_table(Table::new());
+        let cell = heap.new_cell(Value::Nil);
+        let second = heap.new_table(Table::new());
+        write(&mut heap, first, Write::Story);
+        heap.set_cell(cell, Value::Bool(true));
+
+        let dirty = heap.take_dirty();
+
+        assert_eq!(dirty.tables, [first, second]);
+        assert_eq!(dirty.cells, [cell]);
+        assert_eq!(heap.take_dirty(), Dirty::default());
+
+        write(&mut heap, second, Write::Story);
+        heap.set_cell(cell, Value::Nil);
+        assert_eq!(heap.take_dirty().tables, [second]);
+    }
+
+    #[test]
+    fn the_dirty_list_leaves_out_what_was_freed() {
+        let mut heap = Heap::new();
+        let kept = heap.new_table(Table::new());
+        heap.new_table(Table::new());
+        heap.new_cell(Value::Nil);
+
+        heap.collect(&Value::Table(kept));
+
+        assert_eq!(
+            heap.take_dirty(),
+            Dirty {
+                tables: Vec::from([kept]),
+                cells: Vec::new()
+            }
+        );
+    }
+
+    #[test]
+    fn a_write_of_the_host_s_is_no_change_for_the_next_snapshot_or_the_write_summary() {
+        let mut heap = Heap::new();
+        let table = heap.new_table(Table::new());
+        heap.take_dirty();
+        heap.track_writes(Tracking::On);
+        heap.track_changes(Tracking::On);
+
+        write(&mut heap, table, Write::Host);
+
+        assert_eq!(heap.take_dirty(), Dirty::default());
+        assert_eq!(heap.take_written(), Written::default());
+        assert_eq!(heap.take_changed(), [table]);
+    }
+
+    #[test]
+    fn the_write_summary_holds_the_tables_and_counts_the_cells_the_story_wrote_while_tracked() {
+        let mut heap = Heap::new();
+        let table = heap.new_table(Table::new());
+        let cells = [heap.new_cell(Value::Nil), heap.new_cell(Value::Nil)];
+        write(&mut heap, table, Write::Story);
+        assert_eq!(heap.take_written(), Written::default());
+
+        heap.track_writes(Tracking::On);
+        write(&mut heap, table, Write::Story);
+        write(&mut heap, table, Write::Story);
+        for cell in [cells[0], cells[1], cells[0]] {
+            heap.set_cell(cell, Value::Bool(true));
+        }
+
+        let written = heap.take_written();
+        assert_eq!(written.tables, [table]);
+        assert_eq!(written.captures, 2);
+        assert_eq!(heap.take_written(), Written::default());
+    }
+
+    #[test]
+    fn stopping_write_tracking_drops_what_was_kept() {
+        let mut heap = Heap::new();
+        let table = heap.new_table(Table::new());
+        heap.track_writes(Tracking::On);
+        write(&mut heap, table, Write::Story);
+
+        heap.track_writes(Tracking::Off);
+        heap.track_writes(Tracking::On);
+
+        assert_eq!(heap.take_written(), Written::default());
+        write(&mut heap, table, Write::Story);
+        assert_eq!(heap.take_written().tables, [table]);
+    }
+
+    #[test]
+    fn the_changed_set_holds_each_table_written_while_tracked_and_takes_a_set_back() {
+        let mut heap = Heap::new();
+        let [first, second] = [(); 2].map(|()| heap.new_table(Table::new()));
+        write(&mut heap, first, Write::Story);
+        assert!(heap.take_changed().is_empty());
+
+        heap.track_changes(Tracking::On);
+        write(&mut heap, first, Write::Story);
+        write(&mut heap, first, Write::Host);
+        write(&mut heap, second, Write::Story);
+        let taken = heap.take_changed();
+        assert_eq!(taken, [first, second]);
+        assert!(heap.take_changed().is_empty());
+
+        write(&mut heap, second, Write::Story);
+        heap.restore_changed(&taken);
+        assert_eq!(heap.take_changed(), [second, first]);
+
+        heap.track_changes(Tracking::Off);
+        heap.restore_changed(&taken);
+        heap.track_changes(Tracking::On);
+        assert!(heap.take_changed().is_empty());
+    }
+
+    #[test]
+    fn a_table_the_story_wrote_is_kept_until_the_write_summary_is_taken() {
+        let mut heap = Heap::new();
+        heap.track_writes(Tracking::On);
+        let unreached = heap.new_table(Table::new());
+        write(&mut heap, unreached, Write::Story);
+
+        assert_eq!(heap.collect(&()), 0);
+        assert_eq!(heap.take_written().tables, [unreached]);
+
+        assert_eq!(heap.collect(&()), 1);
+        assert!(heap.table(unreached).is_none());
+    }
+
+    #[test]
+    fn a_table_in_the_changed_set_is_kept_until_the_set_is_taken_or_dropped() {
+        let mut heap = Heap::new();
+        heap.track_changes(Tracking::On);
+        let [taken, dropped] = [(); 2].map(|()| heap.new_table(Table::new()));
+        write(&mut heap, taken, Write::Host);
+
+        assert_eq!(heap.collect(&()), 1);
+        assert_eq!(heap.take_changed(), [taken]);
+        assert_eq!(heap.collect(&()), 1);
+
+        let dropped_later = heap.new_table(Table::new());
+        write(&mut heap, dropped_later, Write::Story);
+        assert_eq!(heap.collect(&()), 0);
+        heap.track_changes(Tracking::Off);
+        assert_eq!(heap.collect(&()), 1);
+        assert!(heap.table(dropped).is_none() && heap.table(dropped_later).is_none());
+    }
+
+    #[test]
+    fn a_captured_variable_that_was_written_is_counted_though_nothing_reaches_it_any_more() {
+        let mut heap = Heap::new();
+        heap.track_writes(Tracking::On);
+        let cell = heap.new_cell(Value::Nil);
+        heap.set_cell(cell, Value::Bool(true));
+        heap.set_cell(cell, Value::Bool(false));
+
+        heap.collect(&());
+        let after = heap.new_cell(Value::Nil);
+        heap.set_cell(after, Value::Bool(true));
+
+        assert_eq!(heap.cell(cell), None);
+        assert_eq!(heap.take_written().captures, 2);
+        heap.set_cell(after, Value::Nil);
+        assert_eq!(heap.take_written().captures, 1);
+    }
+
+    #[test]
+    fn a_collection_takes_what_it_freed_off_the_dirty_list() {
+        let mut heap = Heap::new();
+        let kept = heap.new_table(Table::new());
+        for _ in 0..3 {
+            heap.new_table(Table::new());
+            heap.new_cell(Value::Nil);
+        }
+
+        heap.collect(&Value::Table(kept));
+
+        assert_eq!(heap.changes.dirty_tables, [kept]);
+        assert!(heap.changes.dirty_cells.is_empty());
+    }
+}

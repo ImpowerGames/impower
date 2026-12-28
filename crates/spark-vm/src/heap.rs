@@ -1,160 +1,380 @@
-//! Storage for strings, tables and the other objects of a story.
+//! Storage for the strings, tables and other objects of a story, and their reclamation.
 //!
-//! A [`Heap`] owns every string, story text and table of one VM, and a [`Value`] names one by its id. The heap keeps three promises. A string is held once, so two strings are equal exactly when their ids are. Story text and a table never change once made. And only a heap makes an id, as the place of an object it holds and never takes out, so an id finds its object for as long as its heap lives.
+//! A [`Heap`] owns every object of one VM, each kind in an arena of its own, and a [`Value`] names an object by its id. A heap refers to nothing outside itself and shares nothing with another heap, so it moves between threads with the VM that owns it.
+//!
+//! # What a heap keeps
+//!
+//! - Only a heap makes an id, and an id names one object for good. Once that object is freed the id names nothing: every operation declines it, with `None`, `false` or an error, and none answers with an object that came later.
+//! - A string is held once, so two strings are the same bytes exactly when their ids are equal.
+//! - Story text, a closure, a tuple, an iterator and a userdata never change once made. A table and the cell of a captured variable do, and each has one way to be written, [`Heap::table_mut`] and [`Heap::set_cell`], which note every write for whoever needs to hear of it.
+//!
+//! # What the version pool keeps
+//!
+//! Which table a table is and what it holds are two things. A [`TableId`] is the first, and a table keeps it for as long as it lives. What the table holds is a version in the pool, named by a [`TableVersionId`], and a version counts its holders: the table whose state it is now, and each [`Heap::retain_version`], which is how a snapshot keeps what a table held.
+//!
+//! - A write of the story's never changes a version that anyone retained. [`Heap::table_mut`] first gives the table a copy of its own, so whoever retained the version goes on reading what it held, and the table is still the same table.
+//! - A version is freed when its last holder lets go of it, and not before.
+//! - [`Heap::take_dirty`] lists every table and cell that was made or written since it last listed them, so a snapshot that holds those holds everything that differs from the snapshot before it.
+//!
+//! # What the root set keeps
+//!
+//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks: a VM marks its stacks, its globals, the values its library functions hold, each version its snapshots retained, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. A table that is reached is traced through the version it holds now, and a version that a root marks keeps what it holds, and its table, whether or not the table still holds that version. A table that the write summary or the changed set is still to list is kept too, so what either lists does not depend on when the heap collected. A heap collects only when it is told to, between two instructions, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
+
+mod arena;
+mod changes;
+mod collect;
+mod copy;
+mod index;
+mod objects;
+mod strings;
+mod table;
+mod versions;
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use crate::value::{StoryPart, SurfaceValue, Value};
+use changes::{Changes, Noted};
+use strings::Strings;
+use versions::{TableSlot, Version};
 
-/// How many tables inside each other a copy reads. A table nested deeper has no plain form, and a copy leaves it out.
-const COPY_DEPTH: usize = 64;
+use crate::value::{StoryPart, Value};
 
-/// The key under which a story-text part's copy holds what kind of part it is.
-const PART_KIND: &[u8] = b"kind";
+pub(crate) use arena::{Arena, Key};
 
-/// The kind of a text part, and the key under which its copy holds the text.
-const PART_TEXT: &[u8] = b"text";
+pub use changes::{Dirty, Tracking, Written};
+pub use collect::{Marker, Trace};
+pub use objects::{Closure, NativeIterator, Userdata};
+pub use table::{GrowError, NextError, SetError, Table};
+pub use versions::{TableMut, Write, WriteError};
+
+/// What an object costs beside what it holds, counted towards a heap's debt: its slot in the arena.
+const SLOT_BYTES: usize = 16;
+
+/// How many bytes a heap allocates before it first asks for a collection.
+const FIRST_THRESHOLD: usize = 1 << 16;
 
 /// A string of a story. Two strings with the same bytes have the same id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct StringId(usize);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct StringId(Key);
 
 /// Story text of a story.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct TextId(usize);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TextId(Key);
 
-/// A table of a story.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct TableId(usize);
+/// A table of a story: which table it is, whatever it holds.
+///
+/// An id crosses a boundary as one whole number from 1 to 2^52 - 1, which a 64-bit float holds exactly, so 0 is the id of no table.
+///
+/// ```
+/// use spark_vm::heap::{Heap, Table, TableId};
+///
+/// let mut heap = Heap::new();
+/// let table = heap.new_table(Table::new());
+///
+/// assert_eq!(TableId::from_bits(table.to_bits()), Some(table));
+/// assert_eq!(TableId::from_bits(0), None);
+/// assert_eq!(TableId::from_bits(1 << 52), None);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TableId(Key);
 
-/// The strings, story texts and tables of one VM.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Heap {
-    strings: Vec<Box<[u8]>>,
-    sorted: Vec<StringId>,
-    texts: Vec<Box<[StoryPart]>>,
-    tables: Vec<Vec<(Value, Value)>>,
+impl TableId {
+    /// The id as a whole number from 1 to 2^52 - 1.
+    #[must_use]
+    pub const fn to_bits(self) -> u64 {
+        self.0.to_bits()
+    }
+
+    /// The id that [`TableId::to_bits`] wrote as `bits`, or `None` when no id is written so. An id read back names a table only in the heap that gave it.
+    #[must_use]
+    pub const fn from_bits(bits: u64) -> Option<Self> {
+        match Key::from_bits(bits) {
+            Some(key) => Some(Self(key)),
+            None => None,
+        }
+    }
+}
+
+/// What a table held at one time: one state of one table, in the version pool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TableVersionId(Key);
+
+/// A closure of a story.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ClosureId(Key);
+
+/// Several values held at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TupleId(Key);
+
+/// An iterator that a library function made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct IteratorId(Key);
+
+/// A userdata of a story.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct UserdataId(Key);
+
+/// The cell of a variable that a closure captured or a call passed by reference.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct CellId(Key);
+
+/// The cell of a captured variable: its value, and which listeners have its last write noted.
+#[derive(Clone, Copy, Debug)]
+struct Cell {
+    value: Value,
+    noted: Noted,
+}
+
+/// How many objects of each kind a heap holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// Strings.
+    pub strings: usize,
+    /// Story texts.
+    pub texts: usize,
+    /// Tables.
+    pub tables: usize,
+    /// Versions of tables: one for each table, and one more for each earlier state that is still retained.
+    pub versions: usize,
+    /// Closures.
+    pub closures: usize,
+    /// Tuples.
+    pub tuples: usize,
+    /// Iterators.
+    pub iterators: usize,
+    /// Userdata.
+    pub userdata: usize,
+    /// Cells of captured variables.
+    pub cells: usize,
+}
+
+/// The strings, tables and other objects of one VM.
+///
+/// ```
+/// use spark_vm::heap::{Heap, Table, Write};
+/// use spark_vm::value::Value;
+///
+/// let mut heap = Heap::new();
+/// let name = Value::String(heap.intern(b"name"));
+/// let table = heap.new_table(Table::new());
+/// heap.table_mut(table, Write::Story)?.set(name, Value::Number(1.0))?;
+///
+/// let held = heap.table(table).map(|table| table.get(name));
+/// assert_eq!(held, Some(Value::Number(1.0)));
+/// assert_eq!(heap.counts().tables, 1);
+///
+/// heap.collect(&());
+/// assert_eq!(heap.table(table).map(|table| table.get(name)), None);
+/// assert_eq!(heap.counts().tables, 0);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[derive(Debug)]
+pub struct Heap {
+    strings: Strings,
+    texts: Arena<Box<[StoryPart]>>,
+    tables: Arena<TableSlot>,
+    versions: Arena<Version>,
+    closures: Arena<Closure>,
+    tuples: Arena<Box<[Value]>>,
+    iterators: Arena<NativeIterator>,
+    userdata: Arena<Userdata>,
+    cells: Arena<Cell>,
+    changes: Changes,
+    debt: usize,
+    threshold: usize,
+}
+
+impl Default for Heap {
+    fn default() -> Self {
+        Self {
+            strings: Strings::default(),
+            texts: Arena::default(),
+            tables: Arena::default(),
+            versions: Arena::default(),
+            closures: Arena::default(),
+            tuples: Arena::default(),
+            iterators: Arena::default(),
+            userdata: Arena::default(),
+            cells: Arena::default(),
+            changes: Changes::default(),
+            debt: 0,
+            threshold: FIRST_THRESHOLD,
+        }
+    }
 }
 
 impl Heap {
+    /// A heap that holds nothing.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
     /// The id of the string with the bytes `bytes`, which the heap holds from now on.
-    pub(crate) fn intern(&mut self, bytes: &[u8]) -> StringId {
-        self.search(bytes).unwrap_or_else(|place| {
-            let id = StringId(self.strings.len());
-            self.strings.push(bytes.into());
-            self.sorted.insert(place, id);
-            id
-        })
+    pub fn intern(&mut self, bytes: &[u8]) -> StringId {
+        let interned = self.strings.intern(bytes);
+        self.owe(interned.grown);
+        StringId(interned.key)
     }
 
     /// The id of the string with the bytes `bytes`, or `None` when the heap holds no such string.
-    pub(crate) fn find(&self, bytes: &[u8]) -> Option<StringId> {
-        self.search(bytes).ok()
+    #[must_use]
+    pub fn find(&self, bytes: &[u8]) -> Option<StringId> {
+        self.strings.find(bytes).map(StringId)
     }
 
-    /// The bytes of a string.
-    pub(crate) fn string(&self, id: StringId) -> &[u8] {
-        self.strings.get(id.0).map_or(&[], AsRef::as_ref)
+    /// The bytes of a string, or `None` when the id names none the heap holds.
+    #[must_use]
+    pub fn string(&self, string: StringId) -> Option<&[u8]> {
+        self.strings.get(string.0)
     }
 
     /// Makes story text of `parts`.
-    pub(crate) fn text(&mut self, parts: Vec<StoryPart>) -> TextId {
-        self.texts.push(parts.into_boxed_slice());
-        TextId(self.texts.len() - 1)
+    pub fn new_text(&mut self, parts: Vec<StoryPart>) -> TextId {
+        self.owe(text_bytes(&parts));
+        TextId(self.texts.insert(parts.into_boxed_slice()))
     }
 
-    /// The parts of story text.
-    pub(crate) fn parts(&self, id: TextId) -> &[StoryPart] {
-        self.texts.get(id.0).map_or(&[], AsRef::as_ref)
+    /// The parts of story text, or `None` when the id names none the heap holds.
+    #[must_use]
+    pub fn text(&self, text: TextId) -> Option<&[StoryPart]> {
+        self.texts.get(text.0).map(|parts| &**parts)
     }
 
-    /// Makes a table of `pairs`, each a key and its value. A key given twice keeps its first place and its last value.
-    pub(crate) fn table(&mut self, pairs: impl IntoIterator<Item = (Value, Value)>) -> TableId {
-        let mut entries: Vec<(Value, Value)> = Vec::new();
-        for (key, value) in pairs {
-            match entries.iter_mut().find(|(held, _)| *held == key) {
-                Some(entry) => entry.1 = value,
-                None => entries.push((key, value)),
-            }
+    /// Keeps `closure` as a closure of the story.
+    pub fn new_closure(&mut self, closure: Closure) -> ClosureId {
+        self.owe(closure_bytes(&closure));
+        ClosureId(self.closures.insert(closure))
+    }
+
+    /// A closure, or `None` when the id names none the heap holds.
+    #[must_use]
+    pub fn closure(&self, closure: ClosureId) -> Option<&Closure> {
+        self.closures.get(closure.0)
+    }
+
+    /// Holds `values` at once, as a tuple.
+    pub fn new_tuple(&mut self, values: Vec<Value>) -> TupleId {
+        self.owe(values_bytes(&values));
+        TupleId(self.tuples.insert(values.into_boxed_slice()))
+    }
+
+    /// The values of a tuple, or `None` when the id names none the heap holds.
+    #[must_use]
+    pub fn tuple(&self, tuple: TupleId) -> Option<&[Value]> {
+        self.tuples.get(tuple.0).map(|values| &**values)
+    }
+
+    /// Keeps `iterator` as an iterator of the story.
+    pub fn new_iterator(&mut self, iterator: NativeIterator) -> IteratorId {
+        self.owe(iterator_bytes(&iterator));
+        IteratorId(self.iterators.insert(iterator))
+    }
+
+    /// An iterator, or `None` when the id names none the heap holds.
+    #[must_use]
+    pub fn iterator(&self, iterator: IteratorId) -> Option<&NativeIterator> {
+        self.iterators.get(iterator.0)
+    }
+
+    /// Keeps `userdata` as a userdata of the story.
+    pub fn new_userdata(&mut self, userdata: Userdata) -> UserdataId {
+        self.owe(SLOT_BYTES + size_of::<Userdata>());
+        UserdataId(self.userdata.insert(userdata))
+    }
+
+    /// A userdata, or `None` when the id names none the heap holds.
+    #[must_use]
+    pub fn userdata(&self, userdata: UserdataId) -> Option<&Userdata> {
+        self.userdata.get(userdata.0)
+    }
+
+    /// Makes the cell of a captured variable, holding `value`.
+    pub fn new_cell(&mut self, value: Value) -> CellId {
+        self.owe(SLOT_BYTES + size_of::<Cell>());
+        let cell = CellId(self.cells.insert(Cell {
+            value,
+            noted: Noted::default(),
+        }));
+        if let Some(held) = self.cells.get_mut(cell.0) {
+            self.changes.made_cell(cell, &mut held.noted);
         }
-        self.tables.push(entries);
-        TableId(self.tables.len() - 1)
+        cell
     }
 
-    /// The value a table holds under the string key `key`, or `None` when it holds none.
-    pub(crate) fn field(&self, table: TableId, key: &[u8]) -> Option<Value> {
-        let key = Value::String(self.find(key)?);
-        self.entries(table)
-            .iter()
-            .find(|(held, _)| *held == key)
-            .map(|(_, value)| *value)
+    /// The value a cell holds, or `None` when the id names no cell the heap holds.
+    #[must_use]
+    pub fn cell(&self, cell: CellId) -> Option<Value> {
+        self.cells.get(cell.0).map(|cell| cell.value)
     }
 
-    /// A copy of `value` as plain data, or `None` when it has no plain form.
-    pub(crate) fn copy_out(&self, value: Value) -> Option<SurfaceValue> {
-        self.copy(value, COPY_DEPTH)
+    /// Writes `value` to a cell, which every closure that captured its variable then reads, and notes the write for the next snapshot and for the write summary. `false` when the id names no cell the heap holds.
+    pub fn set_cell(&mut self, cell: CellId, value: Value) -> bool {
+        let Some(held) = self.cells.get_mut(cell.0) else {
+            return false;
+        };
+        held.value = value;
+        self.changes.wrote_cell(cell, &mut held.noted);
+        true
     }
 
-    fn copy(&self, value: Value, depth: usize) -> Option<SurfaceValue> {
-        match value {
-            Value::String(id) => Some(SurfaceValue::String(self.string(id).into())),
-            Value::Text(id) => Some(SurfaceValue::List(
-                self.parts(id).iter().map(copy_part).collect(),
-            )),
-            Value::Table(id) => {
-                let inside = depth.checked_sub(1)?;
-                let entries = self
-                    .entries(id)
-                    .iter()
-                    .filter_map(|(key, value)| match key {
-                        Value::String(key) => {
-                            Some((self.string(*key).into(), self.copy(*value, inside)?))
-                        }
-                        Value::Text(_) | Value::Table(_) => None,
-                    });
-                Some(SurfaceValue::Map(entries.collect()))
-            }
+    /// How many objects of each kind the heap holds.
+    #[must_use]
+    pub const fn counts(&self) -> Counts {
+        Counts {
+            strings: self.strings.len(),
+            texts: self.texts.len(),
+            tables: self.tables.len(),
+            versions: self.versions.len(),
+            closures: self.closures.len(),
+            tuples: self.tuples.len(),
+            iterators: self.iterators.len(),
+            userdata: self.userdata.len(),
+            cells: self.cells.len(),
         }
     }
 
-    fn entries(&self, table: TableId) -> &[(Value, Value)] {
-        self.tables.get(table.0).map_or(&[], AsRef::as_ref)
-    }
-
-    /// The id of the string with the bytes `bytes`, or the place among the sorted ids where it belongs.
-    fn search(&self, bytes: &[u8]) -> Result<StringId, usize> {
-        let found = self
-            .sorted
-            .binary_search_by(|id| self.string(*id).cmp(bytes))?;
-        self.sorted.get(found).copied().ok_or(found)
+    /// Counts `bytes` towards the heap's debt.
+    const fn owe(&mut self, bytes: usize) {
+        self.debt = self.debt.saturating_add(bytes);
     }
 }
 
-/// A copy of a story-text part: a map of its kind and what the kind holds.
-fn copy_part(part: &StoryPart) -> SurfaceValue {
-    let StoryPart::Text { text } = part;
-    SurfaceValue::Map(Vec::from([
-        (PART_KIND.into(), SurfaceValue::String(PART_TEXT.into())),
-        (PART_TEXT.into(), SurfaceValue::String(text.clone())),
-    ]))
+/// How many bytes story text of `parts` holds.
+fn text_bytes(parts: &[StoryPart]) -> usize {
+    let held = parts.iter().map(|part| {
+        let StoryPart::Text { text } = part;
+        size_of::<StoryPart>() + text.len()
+    });
+    SLOT_BYTES + held.sum::<usize>()
+}
+
+/// How many bytes a closure holds.
+fn closure_bytes(closure: &Closure) -> usize {
+    SLOT_BYTES + size_of::<Closure>() + size_of_val(closure.captures())
+}
+
+/// How many bytes a tuple of `values` holds.
+fn values_bytes(values: &[Value]) -> usize {
+    SLOT_BYTES + size_of_val(values)
+}
+
+/// How many bytes an iterator holds.
+fn iterator_bytes(iterator: &NativeIterator) -> usize {
+    SLOT_BYTES + size_of::<NativeIterator>() + size_of_val(iterator.state())
 }
 
 #[cfg(test)]
 mod tests {
     use alloc::vec;
-    use alloc::vec::Vec;
 
-    use super::{COPY_DEPTH, Heap};
-    use crate::value::{StoryPart, SurfaceValue, Value};
-
-    fn string(bytes: &[u8]) -> SurfaceValue {
-        SurfaceValue::String(bytes.into())
-    }
+    use super::{Closure, Counts, Heap, Table, TableId, Userdata};
+    use crate::value::{StoryPart, SymbolRef, Value};
 
     #[test]
-    fn a_string_is_held_once() {
-        let mut heap = Heap::default();
+    fn a_string_is_held_once_and_found_by_its_bytes() {
+        let mut heap = Heap::new();
 
         let first = heap.intern(b"text");
         let other = heap.intern(b"target");
@@ -163,80 +383,102 @@ mod tests {
         assert_ne!(other, first);
         assert_eq!(heap.find(b"target"), Some(other));
         assert_eq!(heap.find(b"cue"), None);
-        assert_eq!(heap.string(other), b"target");
+        assert_eq!(heap.string(other), Some(&b"target"[..]));
+        assert_eq!(heap.counts().strings, 2);
     }
 
     #[test]
-    fn a_table_keeps_a_key_s_first_place_and_last_value() {
-        let mut heap = Heap::default();
-        let [target, text, first, last] = [&b"target"[..], b"text", b"first", b"last"]
-            .map(|bytes| Value::String(heap.intern(bytes)));
+    fn each_kind_of_object_is_read_back_by_its_id() {
+        let mut heap = Heap::new();
+        let part = StoryPart::Text {
+            text: b"Hi."[..].into(),
+        };
+        let cell = heap.new_cell(Value::Nil);
 
-        let table = heap.table([(target, first), (text, first), (target, last)]);
+        let text = heap.new_text(vec![part.clone()]);
+        let tuple = heap.new_tuple(vec![Value::Bool(true), Value::Nil]);
+        let closure = heap.new_closure(Closure::new(SymbolRef::new(1, 0), 2, vec![cell]));
+        let userdata = heap.new_userdata(Userdata::new(None));
 
-        assert_eq!(heap.field(table, b"target"), Some(last));
+        assert_eq!(heap.text(text), Some(&[part][..]));
         assert_eq!(
-            heap.copy_out(Value::Table(table)),
-            Some(SurfaceValue::Map(vec![
-                (b"target"[..].into(), string(b"last")),
-                (b"text"[..].into(), string(b"first")),
-            ]))
+            heap.tuple(tuple),
+            Some(&[Value::Bool(true), Value::Nil][..])
         );
+        assert_eq!(heap.closure(closure).map(Closure::arity), Some(2));
+        assert_eq!(heap.userdata(userdata), Some(&Userdata::new(None)));
+        assert_eq!(heap.cell(cell), Some(Value::Nil));
+        let held = Counts {
+            texts: 1,
+            tuples: 1,
+            closures: 1,
+            userdata: 1,
+            cells: 1,
+            ..Counts::default()
+        };
+        assert_eq!(heap.counts(), held);
     }
 
     #[test]
-    fn story_text_copies_out_as_the_list_of_its_parts() {
-        let mut heap = Heap::default();
-        let text = heap.text(vec![StoryPart::Text {
-            text: b"Hello world."[..].into(),
-        }]);
+    fn a_cell_holds_the_value_it_was_last_given() {
+        let mut heap = Heap::new();
+        let cell = heap.new_cell(Value::Number(1.0));
 
-        let part = SurfaceValue::Map(vec![
-            (b"kind"[..].into(), string(b"text")),
-            (b"text"[..].into(), string(b"Hello world.")),
-        ]);
-        assert_eq!(
-            heap.copy_out(Value::Text(text)),
-            Some(SurfaceValue::List(vec![part]))
-        );
+        assert!(heap.set_cell(cell, Value::Number(2.0)));
+
+        assert_eq!(heap.cell(cell), Some(Value::Number(2.0)));
     }
 
     #[test]
-    fn an_entry_whose_key_is_no_string_is_left_out_of_a_copy() {
-        let mut heap = Heap::default();
-        let name = Value::String(heap.intern(b"name"));
-        let inner = Value::Table(heap.table([]));
+    fn a_stale_id_of_any_kind_is_declined() {
+        let mut heap = Heap::new();
+        let string = heap.intern(b"gone");
+        let text = heap.new_text(vec![]);
+        let table = heap.new_table(Table::new());
+        let tuple = heap.new_tuple(vec![]);
+        let cell = heap.new_cell(Value::Nil);
+        let closure = heap.new_closure(Closure::new(SymbolRef::new(1, 0), 0, vec![]));
+        let userdata = heap.new_userdata(Userdata::new(None));
 
-        let table = heap.table([(inner, name), (name, name)]);
+        heap.collect(&());
 
-        assert_eq!(
-            heap.copy_out(Value::Table(table)),
-            Some(SurfaceValue::Map(vec![(
-                b"name"[..].into(),
-                string(b"name")
-            )]))
-        );
+        assert_eq!(heap.string(string), None);
+        assert_eq!(heap.text(text), None);
+        assert!(heap.table(table).is_none());
+        assert_eq!(heap.tuple(tuple), None);
+        assert_eq!(heap.cell(cell), None);
+        assert!(!heap.set_cell(cell, Value::Nil));
+        assert_eq!(heap.closure(closure), None);
+        assert_eq!(heap.userdata(userdata), None);
+        assert_eq!(heap.counts(), Counts::default());
     }
 
     #[test]
-    fn a_copy_reads_no_deeper_than_its_limit() {
-        let mut heap = Heap::default();
-        let key = Value::String(heap.intern(b"in"));
-        let mut table = heap.table([]);
-        for _ in 0..COPY_DEPTH {
-            table = heap.table([(key, Value::Table(table))]);
-        }
+    fn an_object_that_takes_a_freed_place_is_not_named_by_the_stale_id() {
+        let mut heap = Heap::new();
+        let stale = heap.new_table(Table::new());
+        heap.collect(&());
 
-        let mut copy = heap.copy_out(Value::Table(table)).unwrap();
-        let mut depth = 1;
-        while let SurfaceValue::Map(entries) = &copy
-            && let Some((_, inner)) = entries.first()
-        {
-            copy = inner.clone();
-            depth += 1;
-        }
+        let fresh = heap.new_table(Table::new());
 
-        assert_eq!(depth, COPY_DEPTH);
-        assert_eq!(copy, SurfaceValue::Map(Vec::new()));
+        assert_ne!(fresh, stale);
+        assert!(heap.table(stale).is_none());
+        assert!(heap.table(fresh).is_some());
+        assert_eq!(heap.length(stale), None);
+    }
+
+    #[test]
+    fn a_table_id_crosses_as_a_whole_number_a_float_holds() {
+        let mut heap = Heap::new();
+        let first = heap.new_table(Table::new());
+        heap.collect(&());
+        let second = heap.new_table(Table::new());
+
+        assert_eq!(first.to_bits(), 1);
+        assert_eq!(second.to_bits(), (1 << 32) + 1);
+        assert_eq!(TableId::from_bits(second.to_bits()), Some(second));
+        assert_eq!(second.to_bits() as f64 as u64, second.to_bits());
+        assert_eq!(TableId::from_bits(0), None);
+        assert_eq!(TableId::from_bits(u64::MAX), None);
     }
 }
