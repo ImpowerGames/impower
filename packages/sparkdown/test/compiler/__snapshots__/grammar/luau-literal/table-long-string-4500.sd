@@ -1,0 +1,16 @@
+function f(a)
+  local t = { [[one]], [=[two]=]; a.b[[three]] }
+  t = { [ [[k]] ] = [[v]], [""] =
+[[w]] }
+  return { --[[c]] [[
+    lines
+  ]] }
+end
+store u = { [[one]] }
+define ware {
+  items = { [[one]], [ [[k]] ] = 1 }
+}
+scene start
+  & t = { [[one]] }
+  Got {({ [[one]] })[1]}.
+end

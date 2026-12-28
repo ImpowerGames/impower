@@ -54,8 +54,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [30..32]
  │   │   │   │           │   └─ ImageEndMark [30..32]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 32
- │   │   │   │               └─ ImageCommand_end_c3 32
- │   │   │   │                   └─ OptionalWhitespace 32
+ │   │   │   │               └─ OptionalWhitespace 32
  │   │   │   └─ ImageLine_c3 32
  │   │   ├─ Newline [32..33]: "\n"
  │   │   ├─ ImageLine [33..60]
@@ -109,8 +108,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [58..60]
  │   │   │   │           │   └─ ImageEndMark [58..60]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 60
- │   │   │   │               └─ ImageCommand_end_c3 60
- │   │   │   │                   └─ OptionalWhitespace 60
+ │   │   │   │               └─ OptionalWhitespace 60
  │   │   │   └─ ImageLine_c3 60
  │   │   ├─ Newline [60..61]: "\n"
  │   │   ├─ ImageLine [61..80]
@@ -150,8 +148,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [78..80]
  │   │   │   │           │   └─ ImageEndMark [78..80]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 80
- │   │   │   │               └─ ImageCommand_end_c3 80
- │   │   │   │                   └─ OptionalWhitespace 80
+ │   │   │   │               └─ OptionalWhitespace 80
  │   │   │   └─ ImageLine_c3 80
  │   │   ├─ Newline [80..81]: "\n"
  │   │   ├─ ImageLine [81..96]
@@ -186,8 +183,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [94..96]
  │   │   │   │           │   └─ ImageEndMark [94..96]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 96
- │   │   │   │               └─ ImageCommand_end_c3 96
- │   │   │   │                   └─ OptionalWhitespace 96
+ │   │   │   │               └─ OptionalWhitespace 96
  │   │   │   └─ ImageLine_c3 96
  │   │   ├─ Newline [96..97]: "\n"
  │   │   ├─ ImageLine [97..130]
@@ -238,8 +234,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [128..130]
  │   │   │   │           │   └─ ImageEndMark [128..130]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 130
- │   │   │   │               └─ ImageCommand_end_c3 130
- │   │   │   │                   └─ OptionalWhitespace 130
+ │   │   │   │               └─ OptionalWhitespace 130
  │   │   │   └─ ImageLine_c3 130
  │   │   ├─ Newline [130..131]: "\n"
  │   │   ├─ ImageLine [131..158]
@@ -294,8 +289,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [156..158]
  │   │   │   │           │   └─ ImageEndMark [156..158]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 158
- │   │   │   │               └─ ImageCommand_end_c3 158
- │   │   │   │                   └─ OptionalWhitespace 158
+ │   │   │   │               └─ OptionalWhitespace 158
  │   │   │   └─ ImageLine_c3 158
  │   │   ├─ Newline [158..159]: "\n"
  │   │   ├─ ImageLine [159..181]
@@ -341,8 +335,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [179..181]
  │   │   │   │           │   └─ ImageEndMark [179..181]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 181
- │   │   │   │               └─ ImageCommand_end_c3 181
- │   │   │   │                   └─ OptionalWhitespace 181
+ │   │   │   │               └─ OptionalWhitespace 181
  │   │   │   └─ ImageLine_c3 181
  │   │   ├─ Newline [181..182]: "\n"
  │   │   ├─ AudioLine [182..221]
@@ -403,8 +396,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ AudioCommand_end_c2 [219..221]
  │   │   │   │           │   └─ AudioEndMark [219..221]: "))"
  │   │   │   │           └─ AudioCommand_end_c3 221
- │   │   │   │               └─ AudioCommand_end_c3 221
- │   │   │   │                   └─ OptionalWhitespace 221
+ │   │   │   │               └─ OptionalWhitespace 221
  │   │   │   └─ AudioLine_c3 221
  │   │   ├─ Newline [221..222]: "\n"
  │   │   ├─ AudioLine [222..259]
@@ -458,8 +450,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ AudioCommand_end_c2 [257..259]
  │   │   │   │           │   └─ AudioEndMark [257..259]: "))"
  │   │   │   │           └─ AudioCommand_end_c3 259
- │   │   │   │               └─ AudioCommand_end_c3 259
- │   │   │   │                   └─ OptionalWhitespace 259
+ │   │   │   │               └─ OptionalWhitespace 259
  │   │   │   └─ AudioLine_c3 259
  │   │   ├─ Newline [259..260]: "\n"
  │   │   ├─ ImageLine [260..275]
@@ -487,8 +478,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [273..275]
  │   │   │   │           │   └─ ImageEndMark [273..275]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 275
- │   │   │   │               └─ ImageCommand_end_c3 275
- │   │   │   │                   └─ OptionalWhitespace 275
+ │   │   │   │               └─ OptionalWhitespace 275
  │   │   │   └─ ImageLine_c3 275
  │   │   ├─ Newline [275..276]: "\n"
  │   │   ├─ ImageLine [276..301]
@@ -528,8 +518,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [299..301]
  │   │   │   │           │   └─ ImageEndMark [299..301]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 301
- │   │   │   │               └─ ImageCommand_end_c3 301
- │   │   │   │                   └─ OptionalWhitespace 301
+ │   │   │   │               └─ OptionalWhitespace 301
  │   │   │   └─ ImageLine_c3 301
  │   │   ├─ Newline [301..302]: "\n"
  │   │   ├─ ImageLine [302..329]
@@ -572,8 +561,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [327..329]
  │   │   │   │           │   └─ ImageEndMark [327..329]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 329
- │   │   │   │               └─ ImageCommand_end_c3 329
- │   │   │   │                   └─ OptionalWhitespace 329
+ │   │   │   │               └─ OptionalWhitespace 329
  │   │   │   └─ ImageLine_c3 329
  │   │   ├─ Newline [329..330]: "\n"
  │   │   ├─ AudioLine [330..354]
@@ -612,8 +600,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ AudioCommand_end_c2 [352..354]
  │   │   │   │           │   └─ AudioEndMark [352..354]: "))"
  │   │   │   │           └─ AudioCommand_end_c3 354
- │   │   │   │               └─ AudioCommand_end_c3 354
- │   │   │   │                   └─ OptionalWhitespace 354
+ │   │   │   │               └─ OptionalWhitespace 354
  │   │   │   └─ AudioLine_c3 354
  │   │   ├─ Newline [354..355]: "\n"
  │   │   ├─ ImageLine [355..386]
@@ -661,8 +648,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [384..386]
  │   │   │   │           │   └─ ImageEndMark [384..386]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 386
- │   │   │   │               └─ ImageCommand_end_c3 386
- │   │   │   │                   └─ OptionalWhitespace 386
+ │   │   │   │               └─ OptionalWhitespace 386
  │   │   │   └─ ImageLine_c3 386
  │   │   ├─ Newline [386..387]: "\n"
  │   │   ├─ ImageLine [387..408]
@@ -698,8 +684,7 @@ sparkdown [0..413]
  │   │   │   │           ├─ ImageCommand_end_c2 [406..408]
  │   │   │   │           │   └─ ImageEndMark [406..408]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 408
- │   │   │   │               └─ ImageCommand_end_c3 408
- │   │   │   │                   └─ OptionalWhitespace 408
+ │   │   │   │               └─ OptionalWhitespace 408
  │   │   │   └─ ImageLine_c3 408
  │   │   └─ Newline [408..409]: "\n"
  │   └─ SceneBlock_end [409..412]

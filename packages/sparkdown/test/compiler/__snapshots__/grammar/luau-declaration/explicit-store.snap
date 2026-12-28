@@ -15,8 +15,7 @@ sparkdown [0..14]
  │   │       │   ├─ LuauSparkdownVariableDefinition_begin_c2 [2..7]
  │   │       │   │   └─ LuauScopeModifier [2..7]: "store"
  │   │       │   └─ LuauSparkdownVariableDefinition_begin_c3 [7..8]
- │   │       │       └─ LuauSparkdownVariableDefinition_begin_c3 [7..8]
- │   │       │           └─ OptionalWhitespace [7..8]: " "
+ │   │       │       └─ OptionalWhitespace [7..8]: " "
  │   │       ├─ LuauSparkdownVariableDefinition_content [8..13]
  │   │       │   └─ LuauSparkdownVariableAssignment [8..13]
  │   │       │       ├─ LuauSparkdownVariableAssignment_begin [8..10]
@@ -34,8 +33,7 @@ sparkdown [0..14]
  │   │       │       │       │   │   ├─ LuauAssignmentOperator_begin [10..12]
  │   │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [10..11]: "="
  │   │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [11..12]
- │   │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [11..12]
- │   │       │       │       │   │   │           └─ OptionalWhitespace [11..12]: " "
+ │   │       │       │       │   │   │       └─ OptionalWhitespace [11..12]: " "
  │   │       │       │       │   │   └─ LuauAssignmentOperator_end 12
  │   │       │       │       │   └─ LuauNumericDecimal [12..13]
  │   │       │       │       │       ├─ LuauNumericDecimal_c1 [12..13]: "5"

@@ -45,8 +45,7 @@ sparkdown [0..157]
  │   │   │   │           ├─ ImageCommand_end_c2 [26..28]
  │   │   │   │           │   └─ ImageEndMark [26..28]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 28
- │   │   │   │               └─ ImageCommand_end_c3 28
- │   │   │   │                   └─ OptionalWhitespace 28
+ │   │   │   │               └─ OptionalWhitespace 28
  │   │   │   └─ ImageLine_c3 28
  │   │   ├─ Newline [28..29]: "\n"
  │   │   ├─ ImageLine [29..50]
@@ -84,8 +83,7 @@ sparkdown [0..157]
  │   │   │   │           ├─ ImageCommand_end_c2 [48..50]
  │   │   │   │           │   └─ ImageEndMark [48..50]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 50
- │   │   │   │               └─ ImageCommand_end_c3 50
- │   │   │   │                   └─ OptionalWhitespace 50
+ │   │   │   │               └─ OptionalWhitespace 50
  │   │   │   └─ ImageLine_c3 50
  │   │   ├─ Newline [50..51]: "\n"
  │   │   ├─ ImageLine [51..78]
@@ -128,8 +126,7 @@ sparkdown [0..157]
  │   │   │   │           ├─ ImageCommand_end_c2 [76..78]
  │   │   │   │           │   └─ ImageEndMark [76..78]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 78
- │   │   │   │               └─ ImageCommand_end_c3 78
- │   │   │   │                   └─ OptionalWhitespace 78
+ │   │   │   │               └─ OptionalWhitespace 78
  │   │   │   └─ ImageLine_c3 78
  │   │   ├─ Newline [78..79]: "\n"
  │   │   ├─ ImageLine [79..124]
@@ -196,8 +193,7 @@ sparkdown [0..157]
  │   │   │   │           ├─ ImageCommand_end_c2 [122..124]
  │   │   │   │           │   └─ ImageEndMark [122..124]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 124
- │   │   │   │               └─ ImageCommand_end_c3 124
- │   │   │   │                   └─ OptionalWhitespace 124
+ │   │   │   │               └─ OptionalWhitespace 124
  │   │   │   └─ ImageLine_c3 124
  │   │   ├─ Newline [124..125]: "\n"
  │   │   ├─ AudioLine [125..152]
@@ -241,8 +237,7 @@ sparkdown [0..157]
  │   │   │   │           ├─ AudioCommand_end_c2 [150..152]
  │   │   │   │           │   └─ AudioEndMark [150..152]: "))"
  │   │   │   │           └─ AudioCommand_end_c3 152
- │   │   │   │               └─ AudioCommand_end_c3 152
- │   │   │   │                   └─ OptionalWhitespace 152
+ │   │   │   │               └─ OptionalWhitespace 152
  │   │   │   └─ AudioLine_c3 152
  │   │   └─ Newline [152..153]: "\n"
  │   └─ SceneBlock_end [153..156]

@@ -6,8 +6,7 @@ sparkdown [0..370]
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
  │   │   ├─ LuauDefine_begin_c3 [6..7]
- │   │   │   └─ LuauDefine_begin_c3 [6..7]
- │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
  │   │   ├─ LuauDefine_begin_c7 [7..21]
  │   │   │   └─ LuauDefineNameAndInheritance [7..21]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..20]
@@ -166,8 +165,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [124..126]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [124..125]: "="
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [125..126]
- │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [125..126]
- │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │           └─ OptionalWhitespace [125..126]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [125..126]: " "
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 126
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [126..132]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [126..127]
@@ -283,8 +281,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [202..204]
  │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [202..203]: "="
  │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [203..204]
- │   │       │   │   │       │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [203..204]
- │   │       │   │   │       │       │   │   │       │       │   │   │           └─ OptionalWhitespace [203..204]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [203..204]: " "
  │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 204
  │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [204..210]
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [204..205]
@@ -320,8 +317,7 @@ sparkdown [0..370]
  │   │   ├─ LuauDefine_begin_c2 [217..223]
  │   │   │   └─ LuauDefineKeyword [217..223]: "define"
  │   │   ├─ LuauDefine_begin_c3 [223..224]
- │   │   │   └─ LuauDefine_begin_c3 [223..224]
- │   │   │       └─ OptionalWhitespace [223..224]: " "
+ │   │   │   └─ OptionalWhitespace [223..224]: " "
  │   │   ├─ LuauDefine_begin_c7 [224..239]
  │   │   │   └─ LuauDefineNameAndInheritance [224..239]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [224..238]
@@ -408,8 +404,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [273..275]
  │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [273..274]: "="
  │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [274..275]
- │   │       │   │   │       │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [274..275]
- │   │       │   │   │       │       │   │   │       │       │   │   │           └─ OptionalWhitespace [274..275]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [274..275]: " "
  │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 275
  │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [275..284]
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [275..276]
@@ -535,8 +530,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [355..357]
  │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [355..356]: "="
  │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [356..357]
- │   │       │   │   │       │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [356..357]
- │   │       │   │   │       │       │   │   │       │       │   │   │           └─ OptionalWhitespace [356..357]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [356..357]: " "
  │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 357
  │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [357..363]
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [357..358]
