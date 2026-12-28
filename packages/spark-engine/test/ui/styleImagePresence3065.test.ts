@@ -426,7 +426,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const typed = [..."Hi there."].map((letter, i) => ({ text: letter, after: i * 0.05 }));
     const coordinator = new Coordinator(p.h.game, {
       end: 5,
-      layout: { menu: [{ control: "open", name: "menu" }] },
+      layout: [{ control: "open", name: "menu" }],
       text: { dialogue: typed },
     } as any);
     const tick = async () => {
@@ -460,7 +460,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     p.holdBends();
     const coordinator = new Coordinator(p.h.game, {
       end: 0,
-      layout: { menu: [{ control: "close", name: "menu" }] },
+      layout: [{ control: "close", name: "menu" }],
       text: { dialogue: [..."Bye."].map((letter, i) => ({ text: letter, after: i * 0.05 })) },
     } as any);
     const tick = async () => {
@@ -595,7 +595,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
     p.holdBends();
-    const coordinator = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: [{ control: "open", name: "menu" }] } as any);
     for (let i = 0; i < 10; i += 1) {
       await p.pump(1);
       (coordinator as any)._onTick?.(100);
@@ -617,7 +617,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
   test("a save taken while an `@show` picture holds leaves it out, and the loaded game draws the settled picture first", async () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
-    const coordinator = new Coordinator(p.h.game, { end: 0, layout: { badge: [{ control: "open", name: "badge" }] } } as any);
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: [{ control: "open", name: "badge" }] } as any);
     for (let i = 0; i < 10; i += 1) {
       await p.pump(1);
       (coordinator as any)._onTick?.(100);
@@ -726,7 +726,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
     p.holdReports();
-    const coordinator = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: [{ control: "open", name: "menu" }] } as any);
     for (let i = 0; i < 10; i += 1) {
       await p.pump(1);
       (coordinator as any)._onTick?.(100);
@@ -806,7 +806,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     ui.setMotion(true);
     const coordinator = new Coordinator(p.h.game, {
       end: 0,
-      layout: { menu: [{ control: "open", name: "menu" }, { control: "close", name: "menu" }] },
+      layout: [{ control: "open", name: "menu" }, { control: "close", name: "menu" }],
     } as any);
     for (let i = 0; i < 6; i += 1) {
       await p.pump(1);
@@ -881,7 +881,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
     p.holdReports();
-    const coordinator = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: [{ control: "open", name: "menu" }] } as any);
     for (let i = 0; i < 10; i += 1) {
       await p.pump(1);
       (coordinator as any)._onTick?.(100);
@@ -939,7 +939,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     p.holdBends();
     const coordinator = new Coordinator(p.h.game, {
       end: 0,
-      layout: { menu: [{ control: "open", name: "menu" }] },
+      layout: [{ control: "open", name: "menu" }],
       text: { dialogue: [..."Hi."].map((letter, i) => ({ text: letter, after: i * 0.05 })) },
     } as any);
     const tick = async () => {

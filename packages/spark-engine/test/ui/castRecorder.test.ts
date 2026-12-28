@@ -407,7 +407,7 @@ layout side {
     t.beat({ image: { portrait: [show("mia@happy")] } });
     expect(Object.keys(t.store.state.casts!)).toEqual(["main/0", "side/0"]);
     expect(t.recorder.pictureNames()).toEqual(["mia@happy", "mia@happy"]);
-    const close = { layout: { side: [{ name: "side", control: "close" } as unknown as LayoutInstruction] } };
+    const close = { layout: [{ name: "side", control: "close" } as unknown as LayoutInstruction] };
     t.beat({ ...close, image: { portrait: [show("sam@calm")] } });
     expect(t.recorder.entries("side").map(({ speaker }) => speaker)).toEqual(["sam"]);
     expect(t.recorder.entries("main")).toHaveLength(2);
@@ -428,7 +428,7 @@ layout side {
     t.now.open = ["phone", "phone/chat", "desk", "desk/chat"];
     t.beat({ image: { portrait: [show("mia@happy")] } });
     expect(Object.keys(t.store.state.casts!)).toEqual(["phone/chat/0", "desk/chat/0"]);
-    const close = { layout: { desk: [{ name: "desk/chat", control: "close" } as unknown as LayoutInstruction] } };
+    const close = { layout: [{ name: "desk/chat", control: "close" } as unknown as LayoutInstruction] };
     t.beat({ ...close, image: { portrait: [show("sam@calm")] } });
     expect([speakers("phone/chat"), speakers("desk/chat")]).toEqual([["mia", "sam"], ["sam"]]);
     t.now.open = ["phone", "phone/chat"];

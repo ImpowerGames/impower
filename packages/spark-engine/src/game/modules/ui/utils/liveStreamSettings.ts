@@ -139,7 +139,7 @@ export class LiveStreamSettings {
     const game = this._reads.game();
     const scopes = this._reads.scopes();
     const layouts = liveSettingLayouts(game);
-    const events = layouts.length > 0 ? beats.flatMap((beat) => Object.values(beat.layout ?? {}).flat()) : [];
+    const events = layouts.length > 0 ? beats.flatMap((beat) => beat.layout ?? []) : [];
     for (const event of events) {
       if (event.control !== LayoutVerb.clear || event.carry || !layouts.includes(event.name)) {
         continue;

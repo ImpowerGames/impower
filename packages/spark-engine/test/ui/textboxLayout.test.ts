@@ -178,14 +178,14 @@ end
     new Coordinator(h.game, {
       end: 0,
       text: { action: [{ text: "Hidden." }] },
-      layout: { textbox: [{ control: "close", name: "textbox" }] },
+      layout: [{ control: "close", name: "textbox" }],
     } as any);
     await flushMicrotasks(30);
     expect(h.game.module.ui.findIds("dialogue")).toEqual([]);
     h.jumpToFlow("start");
     h.reset();
     const beat = h.nextBeat();
-    expect(beat?.layout?.["textbox"]?.[0]?.control).toBe("open");
+    expect(beat?.layout?.[0]?.control).toBe("open");
     const coordinator = new Coordinator(h.game, beat!);
     for (let i = 0; i < 10; i += 1) {
       await flushMicrotasks(10);
@@ -391,7 +391,7 @@ end
     await displayLive(h, {
       end: 0,
       ...content,
-      layout: { panel: [{ control: "open", name: "panel" }] },
+      layout: [{ control: "open", name: "panel" }],
     });
     expect(h.game.module.ui.findIds(target)).toHaveLength(2);
     expect(displayOf(h, id!)).toBe(null);
@@ -425,7 +425,7 @@ end
     ],
     [
       "closing and reopening the textbox",
-      { end: 0, layout: { textbox: [{ control: "close", name: "textbox" }] } },
+      { end: 0, layout: [{ control: "close", name: "textbox" }] },
       {
         textbox: [
           { control: "close", name: "textbox" },
@@ -491,19 +491,17 @@ end
     const ui = h.game.module.ui;
     await displayLive(h, {
       end: 0,
-      layout: { action: [{ control: "open", name: "action" }] },
+      layout: [{ control: "open", name: "action" }],
     });
     expect(ui.findIds("action")).toHaveLength(2);
     h.reset();
     await displayLive(h, {
       end: 0,
       text: { action: [{ text: "After replacement." }] },
-      layout: {
-        action: [
-          { control: "close", name: "action" },
-          { control: "open", name: "action" },
-        ],
-      },
+      layout: [
+        { control: "close", name: "action" },
+        { control: "open", name: "action" },
+      ],
     });
     const ids = ui.findIds("action");
     expect(ids).toHaveLength(2);
@@ -552,10 +550,10 @@ end
     await displayLive(h, {
       end: 0,
       text: { action: [{ text: "Panel is ready." }] },
-      layout: {
-        textbox: [{ control: "close", name: "textbox" }],
-        panel: [{ control: "open", name: "panel" }],
-      },
+      layout: [
+        { control: "close", name: "textbox" },
+        { control: "open", name: "panel" },
+      ],
     });
     expect(h.heldAssetLoadCount()).toBeGreaterThan(0);
     expect(mounted(h)).toEqual(["main", "panel"]);
@@ -595,12 +593,10 @@ end
     await displayLive(h, {
       end: 0,
       text: { action: [{ text: "Second." }], banner: [{ text: "1" }] },
-      layout: {
-        textbox: [
-          { control: "close", name: "textbox" },
-          { control: "open", name: "textbox" },
-        ],
-      },
+      layout: [
+        { control: "close", name: "textbox" },
+        { control: "open", name: "textbox" },
+      ],
     });
     const state = (h.game.module.ui as any)._state.text;
     expect(state.banner).toEqual([{ text: "1" }]);
@@ -722,7 +718,7 @@ end
     new Coordinator(h.game, {
       end: 0,
       text: { action: [{ text: "Second." }] },
-      layout: { panel: [{ control: "open", name: "menu", to: ["panel"] }] },
+      layout: [{ control: "open", name: "menu", to: ["panel"] }],
     } as any);
     await flushMicrotasks(30);
     expect(mounted(h).sort()).toEqual(["action", "main", "menu", "panel", "textbox"]);

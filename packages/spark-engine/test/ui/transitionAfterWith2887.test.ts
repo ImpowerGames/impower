@@ -26,7 +26,7 @@ async function layoutPlays(line: string, openFirst: boolean): Promise<string[]> 
   }
   const beat = h.game.module.interpreter.parse(partsOf(`[[${line}]] Hello`), "main", {} as any);
   h.reset();
-  await ui.applyLayoutInstructions(beat.layout!["menu"]!, false);
+  await ui.applyLayoutInstructions(beat.layout!, false);
   await flushMicrotasks(50);
   return flatten(h.messages)
     .filter((message) => message.method === "ui/animate")

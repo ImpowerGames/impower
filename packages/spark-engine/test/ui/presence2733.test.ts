@@ -877,7 +877,7 @@ layout scene_layout {
       await h.ready;
       const ui = h.game.module.ui;
       await play(h, {
-        layout: { stage: [{ control: "open", name: "stage" }] },
+        layout: [{ control: "open", name: "stage" }],
       });
       await settle(h);
       const [dialogue] = ui.findIds("dialogue");

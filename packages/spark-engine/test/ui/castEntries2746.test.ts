@@ -735,7 +735,7 @@ end
     const { ui, show } = await harness(STORY);
     await show({
       ...line("mia", "Hello.", "mia@happy"),
-      layout: { textstream: [{ name: "textstream", control: "open" }] },
+      layout: [{ name: "textstream", control: "open" }],
     });
     await show(line("sam", "Two.", "sam@calm"));
     expect(
