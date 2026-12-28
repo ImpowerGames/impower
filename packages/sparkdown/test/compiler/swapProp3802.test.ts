@@ -110,9 +110,7 @@ describe("what `#swap` takes and where it applies (I-3802)", () => {
   });
 
   test("a use whose component has no outer element is reported once, as any prop is", () => {
-    const found = reports(phone("  panel #swap=wait", SEVERAL));
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain("`#swap` is not applied");
+    expect(reports(phone("  panel #swap=wait", SEVERAL))).toEqual([`#swap=wait | ${coded("prop-on-several-elements", { written: "#swap", component: "panel" })}`]);
   });
 
   test("the element around a use counts what the component's body trades", () => {

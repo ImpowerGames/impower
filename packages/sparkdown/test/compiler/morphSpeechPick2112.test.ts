@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { channelRefs } from "../../src/morph/channel";
-import { coded, reportText } from "../reportText";
+import directiveSyntax from "../../src/compiler/validators/syntax/directiveSyntax.diagnostics";
+import strayClauses from "../../src/compiler/validators/syntax/strayClauses.diagnostics";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -232,7 +234,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const text = story(TALK, lines.join("\n"));
     const all = text.split("\n");
     const scene = all.indexOf("scene start");
-    const tail = diagnosticsOf(text).filter((d) => d.line > scene && /is not a clause|not part of a clause/.test(d.message));
+    const tail = diagnosticsOf(text).filter((d) => d.line > scene && isCoded(d.message, ...Object.keys(strayClauses)));
     expect(tail).toEqual([
       expect.objectContaining({ severity: 1, line: all.indexOf(lines[0]!), text: "garbage", message: coded("value-after-bare-clause", { word: "garbage", clause: "wait" }) }),
       expect.objectContaining({ severity: 1, line: all.indexOf(lines[1]!), text: "garbage", message: coded("second-clause-value", { word: "garbage", clause: "with" }) }),
@@ -243,7 +245,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const text = story(TALK, "  [[bunny with wait]]\n  [[bunny ease ease over 1s]]\n  [[bunny with over]]");
     const scene = text.split("\n").indexOf("scene start");
     const after = diagnosticsOf(text).filter((d) => d.line > scene);
-    expect(after.filter((d) => /should be followed by|is not a clause|is a flag/.test(d.message))).toEqual([]);
+    expect(after.filter((d) => isCoded(d.message, ...Object.keys(strayClauses), ...Object.keys(directiveSyntax)))).toEqual([]);
   });
 
   test("a clause naming a morph that is not a speech morph is an error on the clause", () => {

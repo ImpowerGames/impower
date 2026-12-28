@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -114,16 +114,16 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     });
   }
 
-  for (const [header, form] of [
-    ["theme old_theme as base {\n}\n", "define theme.old_theme as base { … }"],
-    ["style {\n  opacity = 0.5\n}\n", "define style { … }"],
-    ["style.card {\n  opacity = 0.5\n}\n", "define style.card { … }"],
+  for (const [header, named] of [
+    ["theme old_theme as base {\n}\n", "theme.old_theme as base"],
+    ["style {\n  opacity = 0.5\n}\n", "style"],
+    ["style.card {\n  opacity = 0.5\n}\n", "style.card"],
   ] as [string, string][]) {
     test(`an old \`${header.split(" {")[0]} { … }\` header at the top level names the define form`, () => {
       const { program } = compile(header);
-      const firstLine = messagesOf(program, (d) => d.range.start.line === 0).join("\n");
-      expect(firstLine).toContain(form);
-      expect(firstLine).not.toBe("top-level-statement");
+      const firstLine = messagesOf(program, (d) => d.range.start.line === 0);
+      expect(firstLine).toContain(coded("definition-without-define", { header: named }));
+      expect(firstLine).not.toContain("top-level-statement");
     });
   }
 
@@ -167,12 +167,12 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     const { program } = compile(
       'define morph.blink {\n  method = "bend"\n  layers {\n    (eyeball-shadow-left) {\n      spread = "-1px"\n    }\n  }\n  keyframes {\n    (from) { (eye-lids) { state = "open" } }\n    (to) { (eye-lids) { state = "closed" } }\n  }\n}\ndefine theme.t {\n  (my-el) {\n    opacity = 0.5\n  }\n}\n',
     );
-    expect(messagesOf(program).filter((message) => message.includes("not hyphens"))).toEqual([]);
+    expect(messagesOf(program).filter((message) => isCoded(message, "hyphenated-name"))).toEqual([]);
   });
 
   test("`--` right after a name in a Luau table or a layout begins a comment", () => {
     const table = compile("scene s\n  local a = 1\n  local t = {\n    a--note=1\n  }\nend\n");
-    expect(messagesOf(table.program).filter((message) => message.includes("not hyphens"))).toEqual([]);
+    expect(messagesOf(table.program).filter((message) => isCoded(message, "hyphenated-name"))).toEqual([]);
     const layout = compile("layout hud {\n  column--comment\n}\n");
     expect(layout.errors).toEqual([]);
     expect(((layout.program.sparkle as any)?.layouts?.["hud"]?.children ?? []).map((child: any) => child.tag)).toEqual(["column"]);

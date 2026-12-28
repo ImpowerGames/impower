@@ -17,7 +17,7 @@ const literalErrors = (text: string): string[] => {
       const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     })
-    .filter((line) => /Malformed|integer literals/.test(line));
+    .filter((line) => /Malformed|unsupported-integer/.test(line));
 };
 
 describe("a malformed literal is reported once (#3478)", () => {

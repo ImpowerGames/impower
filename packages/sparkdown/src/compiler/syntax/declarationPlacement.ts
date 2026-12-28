@@ -15,7 +15,7 @@ import statementDiagnostics from "./declarations.diagnostics.ts";
 
 export const DECLARATION_PLACEMENT_CODES: readonly string[] = Object.keys(diagnostics);
 
-export const PLACEMENT_CODES: ReadonlySet<string> = new Set([statementDiagnostics["top-level-statement"].code, ...DECLARATION_PLACEMENT_CODES]);
+export const PLACEMENT_CODES: ReadonlySet<string> = new Set([...Object.keys(statementDiagnostics), ...DECLARATION_PLACEMENT_CODES]);
 
 export const STORE_INSIDE_FLOW_MESSAGE = diagnostics["store-inside-flow"].text;
 

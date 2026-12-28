@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -162,7 +162,7 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
     const deep = `${"{ ".repeat(12)}1${" }".repeat(12)}`;
     const { layout, messages } = compile(`row #items={ ${deep} } .wide "over"`);
     const [row, after] = layout.children[0].children;
-    expect(messages.filter((message) => !message.includes("Unrecognized prop"))).toEqual([]);
+    expect(messages.filter((message) => !isCoded(message, "unknown-prop"))).toEqual([]);
     expect(row.props.items.binding.source).toBe(`{ ${deep} }`);
     expect(row.classes).toEqual(["wide"]);
     expect(textOf(row)).toBe("over");

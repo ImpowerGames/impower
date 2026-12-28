@@ -290,7 +290,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       return messages;
     };
     expect(collectMessages()).toHaveLength(1);
-    expect(collectMessages()[0]?.message).toContain("`@bogus` is not a known state");
+    expect(collectMessages()[0]?.message).toBe(coded("unknown-selector-state", { state: "bogus" }));
 
     registry.update({
       textDocument: { uri, version: 2 },

@@ -65,12 +65,12 @@ describe("layout lifecycle directive validation ([[open/close LAYOUT]])", () => 
   test("opening an undefined layout warns about the layout", () => {
     const diags = diagnosticsFor(LAYOUT + inStart("[[open ghost]]"));
     expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
-    expect(diags.some((m) => m.includes("Unrecognized"))).toBe(false);
+    expect(diags.some((m) => isCoded(m, "unknown-command"))).toBe(false);
   });
 
   test("a control verb used in the wrong bracket still warns", () => {
     const diags = diagnosticsFor(LAYOUT + inStart("[[stop hud]]"));
-    expect(diags.some((m) => m.includes("Unrecognized"))).toBe(true);
+    expect(diags.some((m) => isCoded(m, "unknown-command"))).toBe(true);
   });
 });
 

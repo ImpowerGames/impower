@@ -14,8 +14,8 @@ import {
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import declarationDiagnostics from "../syntax/declarations.diagnostics.ts";
 import { isConfigDefineKind } from "../syntax/defineSyntax";
-import { diagnosticMarkup, report } from "./defineDiagnostics.ts";
-import { publishedDataField, publishedPlaces, withWordedLines, wordingOfReport, type Wording } from "./wordedDiagnostics";
+import { diagnosticMarkup, report, type Reported } from "./defineDiagnostics.ts";
+import { publishedDataField, publishedPlaces, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
 
 export interface LoweredStatements<Block extends LoweredBlockLike = LoweredBlockLike> {
   compilations: RangeSet<AnnotatedRangeValue<Block>>;
@@ -51,13 +51,11 @@ export function firstLineRange(document: Pick<DiagnosticDocument, "getText" | "p
 
 const KIND_FIRST_HEADER = /^[ \t]*([_\p{L}][0-9_\p{L}]*)(?:(?:[ \t]+|[.])([_\p{L}][0-9_\p{L}]*))?((?:[ \t]+as[ \t]+[_\p{L}][0-9_\p{L}.]*)?)[ \t]*[{]/u;
 
-function topLevelStatement(line: string): Wording {
-  const reported = report(declarationDiagnostics["top-level-statement"]);
+function topLevelStatement(line: string): Reported {
   const header = KIND_FIRST_HEADER.exec(line);
-  if (!header || !isConfigDefineKind(header[1]!)) return wordingOfReport(reported);
+  if (!header || !isConfigDefineKind(header[1]!)) return report(declarationDiagnostics["top-level-statement"]);
   const name = header[2] ? `.${header[2]}` : "";
-  const message = `a definition starts with \`define\`: write \`define ${header[1]}${name}${header[3]} { … }\``;
-  return { code: reported.code, severity: DiagnosticSeverity.Error, message: diagnosticMarkup(message) };
+  return report(declarationDiagnostics["definition-without-define"], { header: `${header[1]}${name}${header[3]}` });
 }
 
 function loweredDiagnostic(uri: string, diagnostic: InkDiagnostic, line: number): SparkDiagnostic | undefined {
@@ -92,9 +90,11 @@ export function statementDiagnostics(
   const found: SparkDiagnostic[] = [];
   if (refused) {
     const range = firstLineRange(document, from);
+    const reported = topLevelStatement(firstLineText(document, from));
     found.push({
       range,
-      ...topLevelStatement(firstLineText(document, from)),
+      ...wordingOfReport(reported),
+      ...publishedDataField(undefined, reported),
       relatedInformation: [{ location: { uri, range }, message: "" }],
       source: LANGUAGE_NAME,
     });

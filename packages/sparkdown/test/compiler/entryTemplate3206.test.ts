@@ -212,7 +212,7 @@ layout phone {
     framed { dialogue { text } }
   }
 }
-`).filter((w) => w.includes("makes none")),
+`).filter((w) => / (?:element|component)-without-template /.test(w)),
     ).toEqual([
       `7: ${coded("component-without-template", { owner: "stream", head: "framed" })}`,
     ]);
@@ -304,7 +304,7 @@ end
 
 describe("template-only properties are checked in layouts (#3206)", () => {
   const propWarnings = (source: string) =>
-    warnings(source).filter((w) => /`#(add|from|variant|speaker)` (only applies|limits)/.test(w));
+    warnings(source).filter((w) => /: (?:prop-outside-stream-template|variant-on-cast-template|stream-prop-on-cast-template|limit-inside-template)\b/.test(w));
 
   test("#add and #from apply only on a stream template", () => {
     expect(
@@ -475,7 +475,7 @@ describe("the guide's stream and cast examples use template and compile clean (#
     (file) => {
       for (const block of blocks(file).filter((b) => /\b(stream|cast)[.#\w=-]* *\{/.test(b))) {
         const found = warnings(`${CHARACTERS}${block}`).filter(
-          (w) => w.includes("`template") || /`#(add|from|variant|speaker)`/.test(w),
+          (w) => Object.keys(entryTemplates).some((code) => w.includes(`: ${code}`)),
         );
         expect(found, block).toEqual([]);
       }

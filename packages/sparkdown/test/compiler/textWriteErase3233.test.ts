@@ -118,7 +118,7 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
     expect(eraseAssetCommands).not.toContain("AssetCommandControl");
     expect(eraseAssetCommands).not.toContain("TextDirective");
     const eraseAssetDiags = diagnosticsOf(compile("scene start\n  [[erase foo]]\n  ((erase foo))\nend\n"));
-    expect(eraseAssetDiags.some((d) => d.message.includes("Unrecognized"))).toBe(false);
+    expect(eraseAssetDiags.some((d) => d.code === "unknown-command")).toBe(false);
 
     const doubleBacktickRaw = stripAnsi(dumpTree("scene s\n  (write location ``a)b``)\nend\n"));
     expect(doubleBacktickRaw).toContain("TextDirective [10..34]");
