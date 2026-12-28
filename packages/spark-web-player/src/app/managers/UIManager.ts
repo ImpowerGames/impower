@@ -2832,6 +2832,7 @@ export default class UIManager extends Manager {
               applyAttributes,
               updateStyle: (el, style) => this.updateStyle(el, style),
               markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
+              schemeOf: (setting) => ColorSchemeHost.for(overlay).schemeOf(setting),
               applyScale: (root, params) =>
                 this.applyScaleStyles(root, overlay.parentElement, this.scalingConfigOf(params)),
               writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),
