@@ -48,10 +48,10 @@ export function copyOperation(program, tokens, read) {
     const end = tokens.findIndex((token) => token.text === "--");
     const { operands } = readOptions(tokens.slice(2, end < 0 ? undefined : end), read, GH_CLONE);
     if (!operands.length) return null;
-    const passed = end < 0 ? [] : tokens.slice(end + 1), forwarded = readOptions(passed, read, CLONE).values;
-    const target = operands[1] ?? (passed[0]?.text.startsWith("-") ? undefined : passed[0]);
-    const destinations = [target ? read(target) : undefined];
-    if ("--separate-git-dir" in forwarded) destinations.push(forwarded["--separate-git-dir"]);
+    const passed = end < 0 ? [] : tokens.slice(end + 1), forwarded = readOptions(passed, read, CLONE);
+    const destinations = [operands[1], ...forwarded.operands].filter(Boolean).map((token) => read(token));
+    if (!destinations.length) destinations.push(undefined);
+    if ("--separate-git-dir" in forwarded.values) destinations.push(forwarded.values["--separate-git-dir"]);
     return { form: "clone", gh: true, bases: [], source: read(operands[0], 0, false), destinations };
   }
   const bases = [];

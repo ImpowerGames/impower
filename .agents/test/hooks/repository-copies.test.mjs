@@ -92,6 +92,26 @@ try {
     assert.match(decide(`gh repo clone ${code} '${writer}/copy' -- --separate-git-dir='${pad}/gitdir'`, shell, main) ?? "", /is refused/, `${shell}: gh forwarding a Git directory in a scratchpad`);
     assert.equal(decide(`gh repo clone ${code} '${writer}/copy' -- --depth 1`, shell, main), null, `${shell}: gh forwarding other options`);
   }
+  for (const [command, from] of [
+    [`(cd '${writer}' && true); git clone ${url}`, pad],
+    [`false && cd '${writer}'; git clone ${url}`, pad],
+    [`true || cd '${writer}' && git clone ${url}`, pad],
+    [`cd '${writer}' | true; git clone ${url}`, pad],
+    [`cd '${writer}' & git clone ${url}`, pad],
+    [`if false; then cd '${writer}'; fi; git clone ${url}`, pad],
+    [`cd '${writer}' && cd '${pad}' && git clone ${url}`, main],
+    [`cd '${writer}'; bash -c "cd '${pad}'; git clone ${url}"`, main],
+    [`gh repo clone ${code} -- '${pad}/copy'`, writer],
+    [`gh repo clone ${code} -- --depth 1 '${pad}/copy'`, writer],
+  ]) assert.match(decide(command, "bash", from) ?? "", /is refused/, `from ${from}: ${command}`);
+  for (const [command, from] of [
+    [`mkdir -p '${writer}/a' && cd '${writer}' && git clone ${url}`, pad],
+    [`cd '${writer}'; git clone ${url}`, pad],
+    [`(cd '${writer}' && git clone ${url})`, pad],
+    [`cd '${pad}'; cd '${writer}'; git clone ${url}`, main],
+  ]) assert.equal(decide(command, "bash", from), null, `from ${from}: ${command}`);
+  assert.match(decide(`if ($false) { Set-Location '${writer}' }; git clone ${url}`, "powershell", pad) ?? "", /is refused/, "a move in a PowerShell branch that may not run");
+  assert.equal(decide(`Set-Location '${writer}'; git clone ${url}`, "powershell", pad), null, "a clone after moving to a writer directory in PowerShell");
   assert.match(decide(`GIT_DIR='${main}/.git' git worktree add --detach '${pad}/copy' origin/main`, "bash", pad) ?? "", /refused/, "a worktree of the repository GIT_DIR names");
   assert.equal(decide(`git -C '${other}' worktree add --detach '${pad}/copy' HEAD`, "bash", pad), null, "a worktree of another repository");
   assert.equal(decide(`echo git clone ${url}`, "bash", main), null, "a command that only prints the words");

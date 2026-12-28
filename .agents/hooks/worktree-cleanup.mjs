@@ -414,21 +414,38 @@ function linkPaths(spec, cwd) {
   }
   return paths;
 }
+const controlWord = /^(?:[{}!]|if|then|elif|else|fi|while|until|for|do|done|case|esac|select|function|foreach|switch|try|catch|finally)$/i;
+function runsAfterMove(command, tokens, move, start) {
+  const flow = (from, to) => {
+    let text = command.slice(from, to);
+    for (const token of tokens) if (token.start >= from && token.end <= to) {
+      if (!token.quoted && controlWord.test(token.text)) return null;
+      text = text.slice(0, token.start - from) + " ".repeat(token.end - token.start) + text.slice(token.end - from);
+    }
+    return text;
+  };
+  const before = flow(0, move.start), between = flow(move.end, start);
+  if (before === null || between === null) return false;
+  if (!between.replaceAll("&&", "").trim() && !/[\r\n]/.test(between)) return !before.includes("||");
+  return !between.replaceAll("&&", "").replaceAll(";", "").trim() && !before.replaceAll(";", "").trim();
+}
 function operations(command, shell, cwd, depth = 0, locationState = null) {
   if (depth > 3) return [{ kind: "analysis-limit", cwd, cwds: locationState?.cwds ?? [cwd], targets: Object.assign([], { error: "Supported cleanup/setup analysis nesting exceeded" }) }];
   const { segments, subs } = readCommand(command, shell), found = [];
   const possibleCwds = new Set(locationState?.cwds ?? [cwd]), substitutionOps = [];
   let locationError = locationState?.error ?? null, childLocationError = null, hasLocation = false;
-  let latestCwds = locationState?.latest ?? [...possibleCwds];
+  const startCwds = locationState?.latest ?? [...possibleCwds], allTokens = segments.flatMap(segment => segment.tokens);
+  let move = null;
+  const cwdsAt = start => !move ? startCwds : runsAfterMove(command, allTokens, move, start) ? move.to : [...new Set([...startCwds, ...possibleCwds])];
   const addCwd = next => {
     if (possibleCwds.size >= 8 && !possibleCwds.has(next)) locationError = "Possible location states exceed the supported bound";
     else possibleCwds.add(next);
   };
   const emit = op => {
-    found.push({ ...op, cwd, cwds: [...possibleCwds], latestCwds, locationError: locationError ?? childLocationError });
+    found.push({ ...op, cwd, cwds: [...possibleCwds], locationError: locationError ?? childLocationError });
   };
   for (const sub of subs) {
-    const nested = operations(sub, shell, cwd, depth + 1, { cwds: [...possibleCwds], latest: latestCwds, error: locationError });
+    const nested = operations(sub, shell, cwd, depth + 1, { cwds: [...possibleCwds], latest: startCwds, error: locationError });
     found.push(...nested);
     substitutionOps.push(...nested);
     if (nested.hasLocation) { hasLocation = true; locationError = "Nested location flow cannot be verified"; }
@@ -446,7 +463,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         const childProgram = before >= 0 ? baseName(tokens[before]) : "";
         if (childProgram === "cmd") { emit({ kind: "cmd-boundary", targets: [] }); continue; }
         const innerShell = /^(pwsh|powershell)$/.test(childProgram) ? "powershell" : "bash";
-        found.push(...operations(token.text, innerShell, cwd, depth + 1, { cwds: [...possibleCwds], latest: latestCwds, error: locationError ?? childLocationError }));
+        found.push(...operations(token.text, innerShell, cwd, depth + 1, { cwds: [...possibleCwds], latest: cwdsAt(token.start), error: locationError ?? childLocationError }));
       }
       const method = !token.quoted && /(?:\.|::)Delete$/i.test(token.text) && command.slice(token.end).trimStart().startsWith("(");
       if (method) {
@@ -507,7 +524,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         if (target && !locationError) {
           const prior = [...possibleCwds];
           if (["pushd", "push-location"].includes(name)) locationStack.push(prior);
-          latestCwds = [...new Set(latestCwds.map(from => path.resolve(from, target)))];
+          move = { start: token.start, end: tokens.at(-1).end, to: [...new Set(cwdsAt(token.start).map(from => path.resolve(from, target)))] };
           for (const possible of prior) {
             const next = absoluteLiteral(possible, target);
             try {
@@ -525,7 +542,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
       if (["rm", "rmdir", "rd", "remove-item", "del", "erase"].includes(name)) emit({ kind: "delete", targets: pathArguments(args, argumentShell, command) });
       if (name === "git" || name === "gh") {
         const copy = copyOperation(name, setupArguments(args, argumentShell, command).operands, literalReader(argumentShell, command));
-        if (copy) emit({ kind: "copy", targets: [], copy: /\bGIT_(?:COMMON_)?DIR\b/i.test(command) ? { ...copy, gitDir: null } : copy });
+        if (copy) emit({ kind: "copy", targets: [], latestCwds: cwdsAt(token.start), copy: /\bGIT_(?:COMMON_)?DIR\b/i.test(command) ? { ...copy, gitDir: null } : copy });
       }
       if (name === "git") {
         let k = 0;

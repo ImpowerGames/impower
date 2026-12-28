@@ -1003,6 +1003,11 @@ try {
   };
   const leftover = path.join(tmp, "compare-main");
   fs.mkdirSync(leftover);
+  const evidenceFile = path.join(tmp, "done-evidence.json");
+  fs.writeFileSync(evidenceFile, JSON.stringify(doneEvidence));
+  const verified = ig.main(["verify-issue", "--record", dstRecord, "--coordinator", "local_dst", "--expect-revision", String(run.readRecord(dstRecord).revision), "--evidence", evidenceFile], { clientFor: () => client, gitFor: () => gitOf(dst), github: statusGithub, snapshotFor: () => () => snapshotNow(dst), scopeFor: () => () => scopeNow(dst) });
+  assert.ok(verified.leftInScratch.folders?.includes(leftover), `the verification names each unrecognised folder left in the run's scratch: ${JSON.stringify(verified.leftInScratch)}`);
+  final = { ...final, id: verified.id };
   const closed = ig.main(["close-issue", "--record", dstRecord, "--coordinator", "local_dst", "--expect-revision", String(run.readRecord(dstRecord).revision), "--verification", final.id], { clientFor: () => client, gitFor: () => gitOf(dst), github: statusGithub, snapshotFor: () => () => snapshotNow(dst), scopeFor: () => () => scopeNow(dst) });
   gh.beforeClose = null;
   assert.ok(closed.leftInScratch.folders?.includes(leftover), `the closure names each unrecognised folder left in the run's scratch: ${JSON.stringify(closed.leftInScratch)}`);
