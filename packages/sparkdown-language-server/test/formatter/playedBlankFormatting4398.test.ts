@@ -1,6 +1,5 @@
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
-import { MAIN_URI, programCompiler, storyRun } from "@impower/sparkdown/test/program/programHarness";
-import { describe, expect, test } from "vitest";
+import { recordedScript, storyRun, type RecordingContext } from "@impower/sparkdown/test/program/programHarness";
+import { describe, expect, test, type TestContext } from "vitest";
 import { formatSource } from "./formatSource";
 
 const BLANKS = ["\u00A0", "\u2003", "\u3000", "\u000B", "\u000C"].map((blank) => ({
@@ -8,10 +7,8 @@ const BLANKS = ["\u00A0", "\u2003", "\u3000", "\u000B", "\u000C"].map((blank) =>
   name: `U+${blank.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase()}`,
 }));
 
-const played = (text: string) => {
-  const { program } = programCompiler({ [MAIN_URI]: text }).compile(MAIN_URI);
-  return storyRun(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text);
-};
+const played = (text: string, context: TestContext) =>
+  storyRun(recordedScript(text, context as unknown as RecordingContext)).beats.map((beat) => beat.text);
 
 const inScene = (body: string) => `scene start\n${body}\nend\n`;
 
@@ -27,14 +24,14 @@ interface Script {
   formatted?: string;
 }
 
-const expectSamePlay = ({ written, formatted = written }: Script) => {
+const expectSamePlay = ({ written, formatted = written }: Script, context: TestContext) => {
   for (const { blank, name } of BLANKS) {
     const fill = (text: string) => text.replaceAll("~", blank);
     const source = fill(written);
     const once = formatSource(source);
     expect(once, name).toBe(fill(formatted));
     expect(formatSource(once), name).toBe(once);
-    expect(played(once), name).toEqual(played(source));
+    expect(played(once, context), name).toEqual(played(source, context));
   }
 };
 
@@ -148,20 +145,20 @@ const BLANKS_WITHOUT_MEANING: Script[] = [
 ];
 
 describe("Format Document and a blank that is not a space or a tab (I-4398)", { timeout: 120_000 }, () => {
-  test.each(BLOCK_LINES)("keeps it $name", expectSamePlay);
+  test.for(BLOCK_LINES)("keeps it $name", expectSamePlay);
 
-  test.each(LINE_ENDS)("keeps it $name", expectSamePlay);
+  test.for(LINE_ENDS)("keeps it $name", expectSamePlay);
 
-  test.each(LINES_OF_THEIR_OWN)("keeps it $name of a block", expectSamePlay);
+  test.for(LINES_OF_THEIR_OWN)("keeps it $name of a block", expectSamePlay);
 
-  test.each(BLANKS_WITHOUT_MEANING)("removes it $name", expectSamePlay);
+  test.for(BLANKS_WITHOUT_MEANING)("removes it $name", expectSamePlay);
 
-  test("keeps it on a line that moves while line ends are not trimmed", () => {
+  test("keeps it on a line that moves while line ends are not trimmed", (context) => {
     for (const { blank, name } of BLANKS) {
       const source = inDialogue(`      A.${blank} \n      ${blank}\n      B.`);
       const once = formatSource(source, { trimTrailingWhitespace: false });
       expect(once, name).toBe(inDialogue(`    A.${blank} \n    ${blank}\n    B.`));
-      expect(played(once), name).toEqual(played(source));
+      expect(played(once, context), name).toEqual(played(source, context));
     }
   });
 
