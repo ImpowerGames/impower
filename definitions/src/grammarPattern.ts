@@ -13,7 +13,7 @@ export type PatternNode =
   | { type: "original" }
   | { type: "rule"; name: string; silent?: boolean }
   | { type: "capture"; label?: string; readers: string[]; content: PatternNode }
-  | { type: "numbered"; index: number; content: PatternNode }
+  | { type: "numbered"; index: number; label?: string; content: PatternNode }
   | { type: "reference"; label: string }
   | { type: "numberedReference"; index: number }
   | { type: "scope"; content: PatternNode }
@@ -192,7 +192,11 @@ class PatternReader {
         `has \`${rest.slice(0, 16)}\`; a group is \`(…)\`, \`(?<#Rule>…)\`, \`(?<#RuleA|#RuleB>…)\`, \`(?<label>…)\`, \`(?<label#Rule>…)\` or a look-around`,
       );
     }
-    if (this.old) fail(`has a named group \`${named[0]}\`, which only the new format may hold`);
+    if (this.old) {
+      if (named[2]) fail(`lets a rule read text with \`${named[0]}\`, which only the new format may hold`);
+      const index = ++this.groups;
+      return { type: "numbered", index, label: named[1]!, content: this.content(named[0].length) };
+    }
     if (named[2]?.includes("!")) fail(`writes \`${named[0]}\`; remove the \`!\`, which means nothing after a name`);
     const readers = (named[2] ?? "")
       .split("|")

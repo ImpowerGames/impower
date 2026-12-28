@@ -86,6 +86,22 @@ describe("a group that calls itself reads 20 levels in both engines and 21 in ne
     }
   });
 
+  test("a second group that only the first one calls refers back and holds the place the match starts at", () => {
+    const refersBack = new RegExpMatcher(String.raw`x\g<A>(?<A>[(]\g<B>?[)]){0}(?<B>\1[\[]\g<A>?[\]]){0}`);
+    expect(refersBack.backReferenceIndices).toEqual([1]);
+    refersBack.backReferences = ["", "=="];
+    expect(refersBack.test("x(==[(==[])])", 0)).toBe(true);
+    expect(refersBack.test("x(=[])", 0)).toBe(false);
+    const anchored = new RegExpMatcher(String.raw`\g<A>(?<A>\g<B>[)]){0}(?<B>\G[(]\g<A>?){0}`);
+    expect(anchored.hasAnchor).toBe(true);
+    expect([anchored.test("a()", 1, true), anchored.test("a()", 1)]).toEqual([true, false]);
+  });
+
+  test("a second group that may take nothing lets the pattern take nothing", () => {
+    expect(new RegExpMatcher(String.raw`\g<A>(?<A>\g<B>){0}(?<B>[(]?){0}`).needsInput).toBe(false);
+    expect(new RegExpMatcher(String.raw`\g<A>(?<A>\g<B>){0}(?<B>[(]){0}`).needsInput).toBe(true);
+  });
+
   test.each([
     ["any character but whitespace", String.raw`\S`, "a"],
     ["a word character outside ASCII", String.raw`[\w]`, "é"],
@@ -131,9 +147,9 @@ describe("the parser compiles only the levels a text can nest (I-4059)", () => {
 
 describe("`{…}` in story text is skipped to 20 levels of nesting in both engines (I-4059)", () => {
   test.each([1, 8, 9, 20, 21])("%i levels", async (levels) => {
-    const text = `scene start\n  *a ${nested(levels, "{", "}", "x* y")} b\nend\n`;
+    const text = `scene start\n  *a ${nested(levels, "{", "}", "x* y")} b*\nend\n`;
     const scopes = treeScopes(GRAMMAR, text);
     expect(scopes).toEqual(await vscodeScopes(GRAMMAR, text));
-    expect(scopes[text.indexOf("a ")]).not.toContain("bold");
+    expect(scopes[text.indexOf("a ")]!.includes("bold")).toBe(levels <= 20);
   });
 });

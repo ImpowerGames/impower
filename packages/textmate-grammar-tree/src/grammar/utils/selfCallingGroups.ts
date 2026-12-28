@@ -132,9 +132,9 @@ const regexpOf = (source: string, flags: string): RegExp | undefined => {
   }
 };
 
-const readOpeners = (pattern: string, matcherFlags: string): Openers | undefined => {
+const readOpeners = (bodies: Iterable<string>, matcherFlags: string): Openers | undefined => {
   const atoms: string[] = [];
-  for (const body of splitDefinitions(pattern).bodies.values()) {
+  for (const body of bodies) {
     const first = firstAtoms(body);
     if (!first) return undefined;
     atoms.push(...first);
@@ -178,14 +178,14 @@ export class SelfCalls<Reader> {
 
   private readonly create: (pattern: string) => Reader;
 
+  readonly withEveryGroup: string;
+
   constructor(pattern: string, flags: string, create: (pattern: string) => Reader) {
     this.pattern = pattern;
     this.create = create;
-    this.openers = readOpeners(pattern, flags);
-  }
-
-  writtenOut(levels: number): string {
-    return writeOutCalls(this.pattern, levels);
+    const { bodies } = splitDefinitions(pattern);
+    this.openers = readOpeners(bodies.values(), flags);
+    this.withEveryGroup = writeOutCalls(pattern, Math.min(bodies.size, MAX_CALL_LEVELS));
   }
 
   readerOf(text: string): Reader {
@@ -199,7 +199,7 @@ export class SelfCalls<Reader> {
   private atLevels(levels: number): Reader {
     let reader = this.readers.get(levels);
     if (reader === undefined) {
-      reader = this.create(this.writtenOut(levels));
+      reader = this.create(writeOutCalls(this.pattern, levels));
       this.readers.set(levels, reader);
     }
     return reader;

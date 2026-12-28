@@ -1,10 +1,12 @@
 import type { AST as ESTreeAST, Rule } from "eslint";
 import { buildGrammarTopics, includedIn, type GrammarFormatResult } from "../../../../definitions/src/grammarFormat.ts";
+import { GrammarTopicsError, type GrammarProblem } from "../../../../definitions/src/grammarFields.ts";
 import { withCalledGroups } from "../../../../definitions/src/grammarVariables.ts";
 import { writeOutCalls } from "../../../textmate-grammar-tree/src/grammar/utils/selfCallingGroups.ts";
 import {
   includesUnder,
   PATTERN_KEYS,
+  UnreadGrammarError,
   type GrammarDocument,
   type GrammarIndex,
   type Owner,
@@ -29,42 +31,75 @@ export interface RuleReading {
   mapping: YAMLMapping;
   name: string;
   sites: Partial<Record<PatternKey, PatternSite>>;
+  isAsOriginal?: (key: PatternKey) => boolean;
   includes: string[];
   isEndLast: boolean;
 }
 
 type Rules = GrammarIndex["grammar"]["rules"];
 
-const builtTopics = new WeakMap<GrammarIndex, GrammarFormatResult>();
+class UnbuiltTopicsError extends UnreadGrammarError {
+  readonly problems: readonly GrammarProblem[];
+
+  constructor({ message, problems }: GrammarTopicsError) {
+    super(message);
+    this.problems = problems;
+  }
+}
+
+const builtTopics = new WeakMap<GrammarIndex, GrammarFormatResult | UnbuiltTopicsError>();
+
+function tryTopicsOf(index: GrammarIndex): GrammarFormatResult | UnbuiltTopicsError {
+  let topics = builtTopics.get(index);
+  if (!topics) {
+    try {
+      topics = buildTopics(index);
+    } catch (error) {
+      if (!(error instanceof GrammarTopicsError)) throw error;
+      topics = new UnbuiltTopicsError(error);
+    }
+    builtTopics.set(index, topics);
+  }
+  return topics;
+}
+
+export function topicProblems(index: GrammarIndex): readonly GrammarProblem[] {
+  const topics = tryTopicsOf(index);
+  return topics instanceof UnbuiltTopicsError ? topics.problems : [];
+}
 
 function topicsOf(index: GrammarIndex): GrammarFormatResult {
-  let built = builtTopics.get(index);
-  if (!built) {
-    const { documents } = index.grammar;
-    const old = documents.filter((document) => !document.isTopic);
-    const fileOf = new Map<string, string>();
-    const merged = (section: "variables" | "repository") =>
-      Object.fromEntries(
-        old.flatMap((document) => {
-          const entries = [...(section === "variables" ? document.variables : document.rules)];
-          return entries.map(([name, pair]) => {
-            fileOf.set(`${section}/${name}`, document.file);
-            return [name, valueOf(pair.value)];
-          });
-        }),
-      ) as Record<string, any>;
-    built = buildGrammarTopics(
-      documents.filter((document) => document.isTopic).map(({ file, root }) => ({ file, source: valueOf(root) ?? {} })),
-      {
-        variables: merged("variables"),
-        repository: merged("repository"),
-        luauLists: new Set(),
-        fileOf: (section, name) => fileOf.get(`${section}/${name}`)!,
-      },
-    );
-    builtTopics.set(index, built);
-  }
-  return built;
+  const topics = tryTopicsOf(index);
+  if (topics instanceof UnbuiltTopicsError) throw topics;
+  return topics;
+}
+
+function buildTopics(index: GrammarIndex): GrammarFormatResult {
+  const { documents, luauFile } = index.grammar;
+  const old = documents.filter((document) => !document.isTopic);
+  const fileOf = new Map<string, string>();
+  const merged = (section: "variables" | "repository") =>
+    Object.fromEntries(
+      old.flatMap((document) => {
+        const entries = [...(section === "variables" ? document.variables : document.rules)];
+        return entries.map(([name, pair]) => {
+          fileOf.set(`${section}/${name}`, document.file);
+          return [name, valueOf(pair.value)];
+        });
+      }),
+    ) as Record<string, any>;
+  const luauLists = old
+    .filter(({ file }) => file === luauFile)
+    .flatMap(({ variables }) => [...variables].flatMap(([name, pair]) => (isSequence(pair.value) ? [name] : [])));
+  return buildGrammarTopics(
+    documents.filter((document) => document.isTopic).map(({ file, root }) => ({ file, source: valueOf(root) ?? {} })),
+    {
+      variables: merged("variables"),
+      repository: merged("repository"),
+      luauLists: new Set(luauLists),
+      fileOf: (section, name) => fileOf.get(`${section}/${name}`)!,
+    },
+  );
 }
 
 const wordList = (words: unknown[]): string => `\\b(?:${words.map((word) => word ?? "").join("|")})\\b`;
@@ -97,7 +132,8 @@ export function resolveVariables(
 
 export function writtenOut(index: GrammarIndex, pattern: string, levels: number): string {
   if (!pattern.includes("\\g<")) return pattern;
-  return writeOutCalls(withCalledGroups(pattern, topicsOf(index).calledGroups), levels);
+  const { calledGroups } = topicsOf(index);
+  return writeOutCalls(withCalledGroups(pattern, calledGroups), Math.max(levels, calledGroups.size));
 }
 
 function variantIncludes(mapping: YAMLMapping, rules: Rules, read: (original: YAMLMapping) => string[]): string[] {
@@ -147,24 +183,49 @@ const oldReadings = (index: GrammarIndex, document: GrammarDocument): RuleReadin
   }));
 };
 
-const scalarOf = (mapping: YAMLMapping, key: PatternKey): YAMLScalar => {
-  const pair = findPair(mapping, key) ?? findPair(mapping, "stopBefore")!;
+const scalarOf = (owner: Owner, mappings: YAMLMapping[], key: PatternKey): YAMLScalar => {
+  const written = mappings.map((mapping) => findPair(mapping, key) ?? (key === "end" ? findPair(mapping, "stopBefore") : undefined));
+  const pair = written.find((each) => each !== undefined) ?? owner.pair!;
   return (isScalar(pair.value) ? pair.value : pair.key) as YAMLScalar;
 };
 
-const topicReadings = (index: GrammarIndex, document: GrammarDocument): RuleReading[] =>
-  document.ruleMappings.flatMap(({ owner, mapping }) => {
-    const built = topicsOf(index).repository[owner.name];
-    if (!built) return [];
-    const sites: RuleReading["sites"] = {};
-    for (const key of PATTERN_KEYS) {
-      const source = built[key];
-      if (typeof source !== "string") continue;
-      const scalar = scalarOf(mapping, key);
-      sites[key] = { owner, key, scalar, source, mapping, anchorLines: [scalar.loc.start.line], isTopic: true };
-    }
-    return [{ owner, mapping, name: owner.name, sites, includes: includedIn(built["patterns"]), isEndLast: isEndLast(mapping) }];
+const readBuilt = (built: Record<string, any>, owner: Owner, mapping: YAMLMapping, written: YAMLMapping[]): RuleReading => {
+  const sites: RuleReading["sites"] = {};
+  for (const key of PATTERN_KEYS) {
+    const source = built[key];
+    if (typeof source !== "string") continue;
+    const scalar = scalarOf(owner, written, key);
+    sites[key] = { owner, key, scalar, source, mapping, anchorLines: [scalar.loc.start.line], isTopic: true };
+  }
+  const isEndLast = built["applyEndPatternLast"] === true;
+  return { owner, mapping, name: owner.name, sites, includes: includedIn(built["patterns"]), isEndLast };
+};
+
+const changesTo = (set: YAMLMapping, original: string): YAMLMapping[] => {
+  const replace = findPair(set, "replace")?.value ?? null;
+  const changes = isMapping(replace) ? findPair(replace, original)?.value : undefined;
+  return changes && isMapping(changes) ? [changes] : [];
+};
+
+const copyReadings = (index: GrammarIndex, document: GrammarDocument): RuleReading[] => {
+  const { copies, repository } = topicsOf(index);
+  const sets = new Map(document.copySets.map(({ owner, mapping }) => [owner.name, { owner, mapping }]));
+  return [...copies].flatMap(([name, { set, original }]) => {
+    const { owner, mapping } = sets.get(set) ?? {};
+    const copy = repository[name];
+    if (!owner || !mapping || !copy) return [];
+    const reading = readBuilt(copy, { ...owner, name, kind: "rule" }, mapping, [...changesTo(mapping, original), mapping]);
+    return [{ ...reading, isAsOriginal: (key: PatternKey) => copy[key] === repository[original]?.[key] }];
   });
+};
+
+const topicReadings = (index: GrammarIndex, document: GrammarDocument): RuleReading[] => [
+  ...document.ruleMappings.flatMap(({ owner, mapping }) => {
+    const built = topicsOf(index).repository[owner.name];
+    return built ? [readBuilt(built, owner, mapping, [mapping])] : [];
+  }),
+  ...copyReadings(index, document),
+];
 
 const readingsOf = new WeakMap<GrammarDocument, WeakMap<GrammarIndex, RuleReading[]>>();
 
@@ -195,7 +256,9 @@ export const isSwitch = ({ sites, mapping }: RuleReading): boolean =>
   Object.keys(sites).length === 0 && !findPair(mapping, "variantOf");
 
 export const readSites = (index: GrammarIndex): PatternSite[] =>
-  ruleReadings(index).flatMap(({ sites }) => PATTERN_KEYS.flatMap((key) => sites[key] ?? []));
+  ruleReadings(index).flatMap(({ sites, isAsOriginal }) =>
+    PATTERN_KEYS.flatMap((key) => (sites[key] && !isAsOriginal?.(key) ? [sites[key]] : [])),
+  );
 
 const reachedByOld = (mapping: YAMLMapping, rules: Rules): string[] => [
   ...includesUnder(mapping),

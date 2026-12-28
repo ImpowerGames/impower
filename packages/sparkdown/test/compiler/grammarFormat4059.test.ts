@@ -3,6 +3,7 @@ import YAML from "yaml";
 import { buildGrammarTopics } from "../../../../definitions/src/grammarFormat";
 import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
+import { meaningOf } from "./grammarMeaning";
 
 interface OldFile {
   variables?: Record<string, string | string[]>;
@@ -278,6 +279,51 @@ repository:
   Root: { match: '[^{{LETTERS}}][{{LETTER}}]' }
 `);
     expect(Root.match).toBe(String.raw`[^\p{L}_-][\p{L}_]`);
+  });
+});
+
+describe("a word list in a look-behind holds only the words, however it is reached (I-4059)", () => {
+  const variables = { OLD_VERBS: ["show", "hide"], OLD_ACTION: "(?:{{OLD_VERBS}}|cut)" };
+
+  test.each([
+    ["a list of the topic file", "VERBS"],
+    ["a variable that holds that list", "ACTION"],
+    ["a list of the old files", "OLD_VERBS"],
+    ["an old variable that holds a list", "OLD_ACTION"],
+  ])("%s", async (_, name) => {
+    const text = `
+variables:
+  VERBS: { words: [show, hide] }
+  ACTION: '{{VERBS}}'
+  AFTER: '(?<={{${name}}} )'
+repository:
+  Root: { patterns: [New, Old] }
+  New: { name: n, match: '{{AFTER}}x' }
+`;
+    const grammar = build(text, { variables, repository: { Old: { name: "o", match: "{{AFTER}}y" } } });
+    for (const { match } of [grammar.repository.New, grammar.repository.Old]) expect(match).not.toContain("[a-z]");
+    expect(await readBoth(grammar, "show x hide y")).toEqual([..."     n      o"].map((scope) => scope.trim()));
+  });
+
+  test("the same list keeps its edges outside the look-behind", () => {
+    const { Root } = rulesOf("repository: { Root: { match: '(?<={{OLD_ACTION}} ){{OLD_ACTION}}' } }", { variables });
+    expect(Root.match).toBe("(?<=(?:(?:show|hide)|cut) )(?:(?<![a-z])(?:show|hide)(?![a-z])|cut)");
+  });
+});
+
+describe("a named group of an old rule works like a numbered one (I-4059)", () => {
+  const repository = { Level: { name: "l", match: "(?<level>=+)a\\k<level>" }, Mixed: { name: "m", match: "(b)(?<c>c)\\2\\1" } };
+
+  test("an inserted rule refers back to its own group", async () => {
+    const grammar = build("repository: { Root: { match: '(?<same>x){{#Level}}{{#Mixed}}\\k<same>' } }", { repository });
+    expect(grammar.repository.Root.match).toBe("(x)((=+)a\\3)((b)(c)\\6\\5)\\1");
+    expect((await readBoth(grammar, "x==a==bccbx"))[1]).toBe("l");
+    expect((await readBoth(grammar, "x==a=bccbx"))[1]).toBe("");
+  });
+
+  test("a built `end` that refers back to its own group can be read for its meaning", () => {
+    const { Root } = rulesOf("repository: { Root: { begin: a, end: '(?<quote>[xy])b\\k<quote>' } }");
+    expect(meaningOf(Root).closers).toEqual(["[xy] 'b' (=[xy])"]);
   });
 });
 
@@ -693,10 +739,10 @@ describe("the build refuses what the short format does not allow and says what t
   });
 
   test("an old variable that holds a capturing group, reached through another old variable or not", () => {
-    const variables = { _HELD_: "([a-z])", REACHES: "(?:{{_HELD_}}x)" };
-    for (const name of ["_HELD_", "REACHES"]) {
+    const variables = { _HELD_: "([a-z])", REACHES: "(?:{{_HELD_}}x)", _NAMED_: "(?<level>=*)a", REFERS: "a\\k<level>" };
+    for (const name of ["_HELD_", "REACHES", "_NAMED_", "REFERS"]) {
       expect(() => build(`repository: { Root: { match: 'a{{${name}}}' } }`, { variables })).toThrow(
-        `a.yaml: rule \`Root\` (\`match\`) uses \`{{${name}}}\`, a variable of the old format that holds a numbered group or refers back to one; declare your own variable under another name, with a label or a rule's name in place of the number`,
+        `a.yaml: rule \`Root\` (\`match\`) uses \`{{${name}}}\`, a variable of the old format that holds a numbered or named group or refers back to one; declare your own variable under another name, with a label or a rule's name on the group`,
       );
     }
   });
@@ -715,6 +761,39 @@ describe("the build refuses what the short format does not allow and says what t
         build(`{ variables: { NEW: 'a{{OLD}}' }, repository: { Root: { match: '${match}' } } }`, { variables: { OLD: "b{{NEW}}" } }),
       ).toThrow("which includes itself through a variable of the old format");
     }
+  });
+
+  test("a new variable that inserts a rule or holds a label, reached through an old one", () => {
+    for (const value of ["{{#Word}}", "(?<#Word>a)", "(?<same>a)\\k<same>", "(?<=({{#Word}}) )b"]) {
+      const source = JSON.stringify({
+        variables: { HOLDS: value },
+        repository: { Word: { match: "[a-z]" }, Root: { match: "{{OLD}}" } },
+      });
+      expect(() => build(source, { variables: { OLD: "{{HOLDS}}x" } }), value).toThrow(
+        "a.yaml: rule `Root` (`match`) reaches `{{HOLDS}}`, which holds a label or lets a rule read text, through a variable of the old format; move that variable first",
+      );
+    }
+  });
+
+  test("a new and an old variable that include each other through a look-behind", () => {
+    const variables = { OLD: "{{NEW}}b" };
+    expect(() => build("variables: { NEW: '(?<={{PART}} )a', PART: '{{OLD}}' }", { variables })).toThrow(
+      "a.yaml: variable `NEW` uses `{{NEW}}`, which includes itself through a variable of the old format (NEW → PART → OLD → NEW); move those variables to the new format",
+    );
+  });
+
+  test("a rule's name in a group of an old rule's pattern", () => {
+    expect(() => build("repository: { Root: { match: '{{#Old}}' } }", { repository: { Old: { match: "(?<#Word>a)" } } })).toThrow(
+      "lets a rule read text with `(?<#Word>`, which only the new format may hold",
+    );
+  });
+
+  test("an `end` that writes a stop and a closer with `|`, in either order", () => {
+    for (const end of ["b|(?=c)", "(?=c)|b", "(?={{SPACE}}*(c|d))|b", "$|b", "b|$"]) {
+      const source = JSON.stringify({ variables: { SPACE: " " }, repository: { Root: { begin: "a", end } } });
+      expect(() => build(source), end).toThrow("write that place in `stopBefore`, without the look-ahead");
+    }
+    expect(() => build("repository: { Root: { begin: a, end: b|c } }")).toThrow("writes alternatives with `|`");
   });
 
   test("an old rule that uses a variable holding a label or a rule's name", () => {

@@ -41,7 +41,7 @@ const { rule, find } = defineBaselinedRule(
     const isRepeated = (text: string): boolean =>
       (byText.get(text) ?? []).length >= 2;
     const isWholeVariable = ({ site, group }: Occurrence): boolean =>
-      site.key === "value" && group.start === 0 && group.end === site.source.length - 1;
+      site.owner.kind === "variable" && site.key === "value" && group.start === 0 && group.end === site.source.length - 1;
 
     const findings: Finding[] = [];
     for (const [site, groups] of bySite) {

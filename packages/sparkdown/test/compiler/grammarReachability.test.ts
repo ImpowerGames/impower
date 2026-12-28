@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { replacementsIn } from "../../../../definitions/src/grammarCopies";
 import { expandGrammarVariants } from "../../../../definitions/src/grammarVariants";
 import { readGrammarSource, readTopicSources } from "./grammarSource";
 
@@ -68,11 +69,11 @@ function reachableRules(): Set<string> {
 describe("grammar reachability", () => {
   test("only the known follow-up rules are unreachable from the top-level patterns", () => {
     const reached = reachableRules();
+    const named = TOPICS.flatMap((topic) => replacementsIn(topic["variants"]));
     visit(TOPICS, (s) => {
-      for (const [, names] of s.matchAll(/#([\w|#]+)/g)) {
-        for (const name of names!.split("|#")) if (!(name in SOURCE.repository)) reached.add(name);
-      }
+      for (const [, names] of s.matchAll(/#([\w|#]+)/g)) named.push(...names!.split("|#"));
     });
+    for (const name of named) if (!(name in SOURCE.repository)) reached.add(name);
     const unreachable = [...new Set([...Object.keys(SOURCE.repository), ...TOPIC_RULES])]
       .filter((name) => !reached.has(name))
       .sort();

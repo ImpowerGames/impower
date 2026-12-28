@@ -1,4 +1,5 @@
 import {
+  type GrammarPlace,
   GrammarProblems,
   isGroup,
   isRecord,
@@ -76,12 +77,23 @@ const reasonsIn = <T>(key: string, name: string, run: () => T): T => {
   }
 };
 
+const placeOf = ({ name, file }: Pick<CopySet, "name" | "file">): GrammarPlace => ({ file, section: "variants", name });
+
+export const replacementsIn = (sets: unknown): string[] => {
+  const targetsOf = (fields: unknown): string[] => {
+    const replace = isRecord(fields) ? fields["replace"] : undefined;
+    if (!isRecord(replace)) return [];
+    return Object.values(replace).flatMap((value) => (typeof value === "string" ? [value.replace(/^#/, "")] : targetsOf(value)));
+  };
+  return isRecord(sets) ? Object.values(sets).flatMap(targetsOf) : [];
+};
+
 class CopySetReader {
   readonly name: string;
 
   readonly file: string;
 
-  readonly where: string;
+  readonly where: GrammarPlace;
 
   private readonly of: string[];
 
@@ -107,7 +119,7 @@ class CopySetReader {
     this.names = names;
     this.name = name;
     this.file = file;
-    this.where = `${file}: set \`${name}\``;
+    this.where = placeOf({ name, file });
     this.of = this.readOf(raw["of"]);
     this.from = this.readFrom(raw["from"]);
     this.readWith(raw["with"]);
@@ -229,6 +241,7 @@ class CopySetReader {
     return {
       name,
       file: this.file,
+      copyOf: { set: this.name, original: original.name },
       fields: this.copiedFields(original, changed?.fields ?? {}, map),
       variables: this.environment(original.variables),
       includes: (included) => {
@@ -320,7 +333,7 @@ export const buildCopySets = (
 ): (() => void) => {
   const readers: CopySetReader[] = [];
   for (const set of sets) {
-    problems.collect(`${set.file}: set \`${set.name}\``, () => readers.push(new CopySetReader(set, names)));
+    problems.collect(placeOf(set), () => readers.push(new CopySetReader(set, names)));
   }
   let waiting = readers;
   for (;;) {

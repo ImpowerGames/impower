@@ -117,7 +117,7 @@ const { rule, find } = defineBaselinedRule(
       if (owner.kind !== "rule" || !owner.name.startsWith("Luau")) continue;
       const included = includesUnreadToken(index, reading);
       if (isEndLast) {
-        const { loc } = findPair(mapping, "applyEndPatternLast")!;
+        const { loc } = (findPair(mapping, "applyEndPatternLast") ?? owner.pair)!;
         if (included) findings.push({ owner: owner.id, loc, messageId: "endLast", data: { name } });
         continue;
       }

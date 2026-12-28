@@ -23,7 +23,7 @@ const TOPIC_PATTERN_KEYS = [...PATTERN_KEYS, "stopBefore"] as const;
 export interface Owner {
   id: string;
   name: string;
-  kind: "rule" | "variable" | "patterns";
+  kind: "rule" | "variable" | "patterns" | "set";
   pair?: YAMLPair;
 }
 
@@ -44,6 +44,7 @@ export interface GrammarDocument {
   rules: Map<string, YAMLPair>;
   variables: Map<string, YAMLPair>;
   ruleMappings: { owner: Owner; mapping: YAMLMapping }[];
+  copySets: { owner: Owner; mapping: YAMLMapping }[];
   patternSites: PatternSite[];
   commentBlockAbove(line: number): string[];
 }
@@ -54,6 +55,7 @@ export interface GrammarIndex extends GrammarDocument {
     rules: Map<string, YAMLPair>;
     variables: Map<string, YAMLPair>;
     patternSites: PatternSite[];
+    luauFile: string | undefined;
   };
 }
 
@@ -88,6 +90,8 @@ export function currentFile(context: Rule.RuleContext): string {
   return resolve(context.cwd, context.physicalFilename);
 }
 
+export class UnreadGrammarError extends Error {}
+
 const cache = new WeakMap<object, GrammarIndex>();
 const companions = new Map<string, { text: string; document: GrammarDocument }>();
 
@@ -120,7 +124,7 @@ function companionDocument(file: string, isTopic: boolean): GrammarDocument {
   );
   const fatal = messages.find((m) => m.fatal);
   if (fatal || document === null) {
-    throw new Error(`could not parse the grammar source ${file}: ${fatal?.message}`);
+    throw new UnreadGrammarError(`could not parse the grammar source ${file}: ${fatal?.message}`);
   }
   companions.set(file, { text, document });
   return document;
@@ -146,6 +150,7 @@ export function getGrammarIndex(context: Rule.RuleContext): GrammarIndex {
       rules: new Map(documents.flatMap((d) => [...d.rules])),
       variables: new Map(documents.flatMap((d) => [...d.variables])),
       patternSites: documents.flatMap((d) => d.patternSites),
+      luauFile: luau === undefined ? undefined : basename(luau),
     },
   };
   cache.set(sourceCode, index);
@@ -163,7 +168,8 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, is
   const lines = sourceCode.lines;
   const rules = new Map<string, YAMLPair>();
   const variables = new Map<string, YAMLPair>();
-  const ruleMappings: { owner: Owner; mapping: YAMLMapping }[] = [];
+  const ruleMappings: GrammarDocument["ruleMappings"] = [];
+  const copySets: GrammarDocument["copySets"] = [];
   const patternSites: PatternSite[] = [];
 
   const commentLines = new Map<number, string>();
@@ -193,8 +199,7 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, is
     return sourceCode.getLocFromIndex(i).line;
   };
 
-  const walkRule = (owner: Owner, mapping: YAMLMapping): void => {
-    ruleMappings.push({ owner, mapping });
+  const addPatterns = (owner: Owner, mapping: YAMLMapping): void => {
     const ownerLine = owner.pair?.loc.start.line;
     const inSequence = mapping.parent?.type === "YAMLSequence";
     for (const key of isTopic ? TOPIC_PATTERN_KEYS : PATTERN_KEYS) {
@@ -204,6 +209,7 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, is
       for (const scalar of entries) {
         if (!isScalar(scalar) || typeof scalar.value !== "string") continue;
         const anchors = [scalar.loc.start.line, pair.loc.start.line, mapping.loc.start.line];
+        if (mapping.parent?.type === "YAMLPair") anchors.push(mapping.parent.loc.start.line);
         if (inSequence) anchors.push(dashLine(mapping));
         if (ownerLine !== undefined) anchors.push(ownerLine);
         patternSites.push({
@@ -217,7 +223,36 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, is
         });
       }
     }
+  };
+
+  const walkRule = (owner: Owner, mapping: YAMLMapping): void => {
+    ruleMappings.push({ owner, mapping });
+    addPatterns(owner, mapping);
     walkNestedRules(owner, mapping);
+  };
+
+  const addVariable = (owner: Owner, pair: YAMLPair): void => {
+    const add = (key: "value" | "entry", scalar: YAMLNode | null, lines: number[]) => {
+      if (!isScalar(scalar) || typeof scalar.value !== "string") return;
+      patternSites.push({ owner, key, scalar, source: scalar.value, anchorLines: [...new Set(lines)], isTopic });
+    };
+    const line = pair.loc.start.line;
+    const ownerLine = owner.pair!.loc.start.line;
+    if (isSequence(pair.value)) {
+      for (const entry of pair.value.entries) add("entry", entry, [entry?.loc.start.line ?? line, line, ownerLine]);
+    } else add("value", pair.value, [line, ownerLine]);
+  };
+
+  const pairsUnder = (mapping: YAMLMapping, key: string): YAMLPair[] => {
+    const { value } = findPair(mapping, key) ?? {};
+    return value && isMapping(value) ? value.pairs : [];
+  };
+
+  const walkCopySet = (owner: Owner, mapping: YAMLMapping): void => {
+    copySets.push({ owner, mapping });
+    addPatterns(owner, mapping);
+    for (const pair of pairsUnder(mapping, "with")) addVariable(owner, pair);
+    for (const { value } of pairsUnder(mapping, "replace")) if (isMapping(value)) addPatterns(owner, value);
   };
 
   const walkNestedRules = (owner: Owner, mapping: YAMLMapping): void => {
@@ -241,48 +276,21 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, is
   };
 
   if (root) {
-    const variablesPair = findPair(root, "variables");
-    if (variablesPair && isMapping(variablesPair.value)) {
-      for (const pair of variablesPair.value.pairs) {
-        const name = scalarKey(pair);
-        if (!name) continue;
-        variables.set(name, pair);
-        const owner: Owner = { id: `variables.${name}`, name, kind: "variable", pair };
-        if (isScalar(pair.value) && typeof pair.value.value === "string") {
-          patternSites.push({
-            owner,
-            key: "value",
-            scalar: pair.value,
-            source: pair.value.value,
-            anchorLines: [pair.loc.start.line],
-            isTopic,
-          });
-        } else if (isSequence(pair.value)) {
-          for (const entry of pair.value.entries) {
-            if (!isScalar(entry) || typeof entry.value !== "string") continue;
-            patternSites.push({
-              owner,
-              key: "entry",
-              scalar: entry,
-              source: entry.value,
-              anchorLines: [...new Set([entry.loc.start.line, pair.loc.start.line])],
-              isTopic,
-            });
-          }
-        }
-      }
+    for (const pair of pairsUnder(root, "variables")) {
+      const name = scalarKey(pair);
+      if (!name) continue;
+      variables.set(name, pair);
+      addVariable({ id: `variables.${name}`, name, kind: "variable", pair }, pair);
     }
-    const repositoryPair = findPair(root, "repository");
-    if (repositoryPair && isMapping(repositoryPair.value)) {
-      for (const pair of repositoryPair.value.pairs) {
-        const name = scalarKey(pair);
-        if (!name || !isMapping(pair.value)) continue;
-        rules.set(name, pair);
-        walkRule(
-          { id: `repository.${name}`, name, kind: "rule", pair },
-          pair.value,
-        );
-      }
+    for (const pair of pairsUnder(root, "repository")) {
+      const name = scalarKey(pair);
+      if (!name || !isMapping(pair.value)) continue;
+      rules.set(name, pair);
+      walkRule({ id: `repository.${name}`, name, kind: "rule", pair }, pair.value);
+    }
+    for (const pair of isTopic ? pairsUnder(root, "variants") : []) {
+      const name = scalarKey(pair);
+      if (name && isMapping(pair.value)) walkCopySet({ id: `variants.${name}`, name, kind: "set", pair }, pair.value);
     }
     const patternsPair = findPair(root, "patterns");
     if (patternsPair && isSequence(patternsPair.value)) {
@@ -300,6 +308,7 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, is
     rules,
     variables,
     ruleMappings,
+    copySets,
     patternSites,
     commentBlockAbove,
   };

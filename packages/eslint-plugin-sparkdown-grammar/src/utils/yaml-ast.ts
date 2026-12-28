@@ -116,6 +116,8 @@ export function isDocumentRoot(mapping: YAMLMapping): boolean {
   return parent?.type === "YAMLDocument";
 }
 
+const HOLDS_RULE_FIELDS = new Set(["repository", "variants", "replace"]);
+
 export function isRuleMapping(mapping: YAMLMapping): boolean {
   const parent = mapping.parent;
   if (!parent) return false;
@@ -132,11 +134,8 @@ export function isRuleMapping(mapping: YAMLMapping): boolean {
     const containerMapping = parent.parent;
     if (containerMapping?.type === "YAMLMapping") {
       const containerPair = containerMapping.parent;
-      if (
-        containerPair?.type === "YAMLPair" &&
-        scalarKey(containerPair) === "repository"
-      ) {
-        return true;
+      if (containerPair?.type === "YAMLPair") {
+        return HOLDS_RULE_FIELDS.has(scalarKey(containerPair) ?? "");
       }
     }
   }

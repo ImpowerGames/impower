@@ -1,6 +1,7 @@
+import { replacementsIn } from "../../../../definitions/src/grammarCopies.ts";
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
 import { hasBuiltRule, rulesReachedFrom } from "../utils/rule-readings.ts";
-import { findPair, getStringValue, isMapping, stringsUnder } from "../utils/yaml-ast.ts";
+import { findPair, getStringValue, isMapping, stringsUnder, valueOf } from "../utils/yaml-ast.ts";
 import {
   getGrammarIndex,
   includesUnder,
@@ -47,8 +48,10 @@ const { rule, find } = defineBaselinedRule(
       queue.push(...rulesReachedFrom(index, name));
     }
     for (const document of index.grammar.documents.filter(({ isTopic }) => isTopic)) {
-      for (const text of stringsUnder(document.root)) {
-        for (const [, name] of text.matchAll(/#(\w+)/g)) if (!hasBuiltRule(index, name!)) reached.add(name!);
+      const sets = document.root ? findPair(document.root, "variants") : undefined;
+      const named = stringsUnder(document.root).flatMap((text) => Array.from(text.matchAll(/#(\w+)/g), ([, name]) => name!));
+      for (const name of [...named, ...replacementsIn(valueOf(sets?.value ?? null))]) {
+        if (!hasBuiltRule(index, name)) reached.add(name);
       }
     }
     const findings: Finding[] = [];

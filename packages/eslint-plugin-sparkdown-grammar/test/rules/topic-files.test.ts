@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Linter } from "eslint";
+import { Linter } from "eslint";
+import yml from "eslint-plugin-yml";
 import { collectGrammarFindings } from "../../src/baseline-cli.ts";
 import plugin, { BASELINE_FILE, GRAMMAR_FILES, GRAMMAR_SOURCES, TOPIC_FILES } from "../../src/index.ts";
+import { SETTINGS_KEY } from "../../src/utils/grammar-index.ts";
 import { lintRules, readGrammarSource } from "../../src/utils/lint-fixture.ts";
 
 const RECOMMENDED = (plugin.configs["recommended"] as { rules: Linter.RulesRecord }).rules;
@@ -154,6 +157,25 @@ test("a fragment repeated in a topic file and an old file is reported", () => {
   assert.match(across[0]!.message, /also in /);
 });
 
+test("what the build refuses is a finding, and the other rules still run", () => {
+  const messages = linted(SELECTORS, EXTRA_RULE("  BrokenAlternatives:\n    match: (a|b)(?!c)\n"));
+  assert.deepEqual(messages.map((m) => m.split(": ")[0]).sort(), [
+    "sparkdown-grammar/lookaround-needs-rival-comment",
+    "sparkdown-grammar/no-handwritten-alternation",
+    "sparkdown-grammar/topic-file-builds",
+  ]);
+  assert.match(messages.join("\n"), /refuses this file: selectors\.yaml: rule `BrokenAlternatives` \(`match`\) writes alternatives with `\|`/);
+});
+
+test("a refused file is reported at the name the build names", () => {
+  const source = "variables:\n  PART: a\nrepository:\n  Broken:\n    match: '{{NONE}}'\nvariants:\n  Copy:\n    of: []\n";
+  const at = (text: string) => lintTopic(text, "topic-file-builds").map((m) => m.line);
+  assert.deepEqual(at(source), [7]);
+  assert.deepEqual(at(source.replace("of: []", "of: [Broken]")), [4, 7]);
+  assert.deepEqual(at("rules: {}\n"), [1]);
+  assert.deepEqual(at("variables:\n  PART: a\n"), []);
+});
+
 test("a topic rule is reached by a list, a reader, a copy set and a bare name", () => {
   const source = `repository:
   # referenced-from: a fixture
@@ -183,6 +205,134 @@ variants:
     found(source, "no-unreferenced-rule").map((m) => m.match(/^(\d+): Rule `(\w+)`/)!.slice(1).join(" ")),
     ["17 Lonely", "19 LonelyInside"],
   );
+});
+
+test("a rule with only a scope is reached by the `replace` of a set", () => {
+  const source = `repository:
+  # referenced-from: a fixture
+  Start:
+    patterns: [CopyWord, OtherWord]
+  Word:
+    match: (?<#Mark>a)(?<#Second>b)
+  Mark: { tag: keyword, name: keyword.a.sd }
+  Second: { tag: keyword, name: keyword.b.sd }
+  CopyMark: { tag: keyword, name: keyword.c.sd }
+  OtherMark: { tag: keyword, name: keyword.d.sd }
+  Lonely: { tag: keyword, name: keyword.e.sd }
+variants:
+  Copy:
+    of: [Word]
+    replace: { Mark: CopyMark }
+  Other:
+    of: [Word]
+    replace:
+      Word: { replace: { Mark: '#OtherMark' } }
+`;
+  assert.deepEqual(lintTopic(source, "topic-file-builds"), []);
+  assert.deepEqual(
+    found(source, "no-unreferenced-rule").map((m) => m.match(/Rule `(\w+)`/)![1]),
+    ["Word", "Lonely"],
+  );
+});
+
+const SET = (body: string) => `variables:
+  SPACE: ' '
+  STOP: '[;]'
+repository:
+  Start:
+    patterns: [Span, Word, CopySpan, CopyWord]
+  Span:
+    begin: '[(]'
+    end: '[)]'
+    stopBefore: $
+    patterns: [Word]
+  Word:
+    match: a{{STOP}}{{SPACE}}
+variants:
+  Copy:
+    of: [Span, Word]
+${body}`;
+
+test("the patterns written in a set are read by every rule that reads patterns", () => {
+  const cases: [rule: string, body: string, lines: number[]][] = [
+    ["no-raw-whitespace-class", "    begin: b\\s\n", [17]],
+    ["no-raw-whitespace-class", "    with:\n      STOP: b\\s\n", [18]],
+    ["no-raw-whitespace-class", "    replace:\n      Word: { match: 'b\\s' }\n", [18]],
+    ["no-handwritten-alternation", "    begin: b|c\n", [17]],
+    ["no-handwritten-alternation", "    with:\n      STOP: [one, two, three]\n", [18]],
+    ["name-long-pattern-parts", "    begin: (a)(b)(c)\n", [17]],
+    ["lookaround-needs-rival-comment", "    begin: b(?!c)\n", [17]],
+    ["lookaround-needs-rival-comment", "    # lookaround: steps aside for `Word`.\n    begin: b(?!c)\n", []],
+    ["lookaround-needs-rival-comment", "    replace:\n      # lookaround: steps aside for `Span`.\n      Word:\n        match: b(?!c)\n", []],
+    ["scoped-end-has-bailout", "    stopBefore: ~\n", [17]],
+    ["scoped-end-has-bailout", "    replace:\n      Span: { stopBefore: ~, begin: b }\n", [18]],
+    ["no-line-crossing-class", "    begin: b[^c]+\n", [17]],
+    ["no-line-crossing-class", "    with:\n      STOP: '[^c]+'\n", [15]],
+    ["no-newline-in-lookaround", "    begin: b(?=\\n+)\n", [17]],
+    ["no-zero-width-in-patterns", "    replace:\n      Word: { match: b? }\n", [6]],
+    ["parse-tag-valid", "    tag: 'noSuchTag({{$original}})'\n    name: b\n", [17]],
+    ["parse-tag-valid", "    tag: 'definition({{$original}})'\n    name: b\n", []],
+  ];
+  for (const [rule, body, lines] of cases) {
+    const text = SET(body);
+    assert.deepEqual(lintTopic(text, rule).map((m) => m.line), lines, `${rule}\n${body}`);
+  }
+});
+
+test("a finding of the original is not repeated at each copy", () => {
+  const source = SET("    begin: b\n").replace("    stopBefore: $\n", "").replace("a{{STOP}}{{SPACE}}", "'[^a]+'");
+  assert.deepEqual(lintTopic(source, "scoped-end-has-bailout").map((m) => m.line), [9]);
+  assert.deepEqual(lintTopic(source, "no-line-crossing-class").map((m) => m.line), [12]);
+});
+
+const lintFolder = (files: Record<string, string>, linted: string): string[] => {
+  const folder = mkdtempSync(join(tmpdir(), "grammar-4059-"));
+  try {
+    mkdirSync(join(folder, "grammar"));
+    for (const [name, source] of Object.entries(files)) writeFileSync(join(folder, name), source);
+    const settings = { [SETTINGS_KEY]: { story: "story.yaml", luau: "luau.yaml", topics: "grammar" } };
+    const linter = new Linter({ configType: "flat", cwd: folder });
+    const config: Linter.Config = {
+      files: ["**/*.yaml"],
+      plugins: { "sparkdown-grammar": plugin as never },
+      settings,
+      rules: { ...RECOMMENDED, "sparkdown-grammar/no-unreferenced-variable": "off" },
+    };
+    return linter
+      .verify(files[linted]!, [...(yml.configs["flat/base"] as Linter.Config[]), config], join(folder, linted))
+      .map((m) => `${m.line} ${m.ruleId?.split("/")[1]}: ${m.message}`);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+};
+
+const FOLDER = {
+  "story.yaml": "variables:\n  STORY_NAME_START: a\n  STORY_NAME_END: b\npatterns:\n  - include: '#Start'\nrepository:\n  Start:\n    patterns:\n      - include: '#Word'\n",
+  "luau.yaml": "variables:\n  LUAU_NAME_START: a\n  LUAU_NAME_END: b[^c]+\n  LUAU_WORDS: [\"one\", \"two\"]\n",
+  "grammar/topic.yaml": "repository:\n  Word:\n    match: '{{LUAU_WORDS}}'\n",
+};
+
+test("the word lists of the Luau file have a Luau name's edges in a topic rule", () => {
+  const [finding, ...others] = lintFolder(FOLDER, "grammar/topic.yaml");
+  assert.match(finding ?? "", /^3 no-line-crossing-class: Word\.match: `\[\^c\]`/);
+  assert.deepEqual(others, []);
+});
+
+test("an old rule is reported in its own file when the build refuses what it includes", () => {
+  const files = { ...FOLDER, "grammar/topic.yaml": "repository:\n  Word:\n    tag: keyword\n    name: keyword.sd\n" };
+  const [finding, ...others] = lintFolder(files, "story.yaml");
+  assert.match(finding ?? "", /^7 topic-file-builds: .*story\.yaml: rule `Start` names `Word` in `include`/);
+  assert.deepEqual(others, []);
+  assert.deepEqual(lintFolder(files, "grammar/topic.yaml"), []);
+});
+
+test("a grammar source that is not YAML is a finding in the files that read it", () => {
+  const files = { ...FOLDER, "grammar/other.yaml": "repository: [\n" };
+  for (const linted of ["story.yaml", "grammar/topic.yaml"]) {
+    const findings = lintFolder(files, linted);
+    assert.equal(findings.length, 1, findings.join("\n"));
+    assert.match(findings[0]!, /^1 topic-file-builds: The grammar could not be read.*other\.yaml/);
+  }
 });
 
 test("a variable of either format is used by a pattern of the other", () => {
@@ -265,6 +415,18 @@ repository:
     found(source, "no-zero-width-in-patterns").map((m) => m.match(/Rule `(\w+)`/)![1]),
     ["Empty"],
   );
+});
+
+test("a class in a group that another group calls is read too", () => {
+  const source = `variables:
+  OUTER: '[(]{{INNER}}?{{OUTER}}?[)]'
+  INNER: '<{{INNER}}?[^>]+>'
+repository:
+  Start:
+    match: a{{OUTER}}
+`;
+  assert.deepEqual(lintTopic(source, "topic-file-builds"), []);
+  assert.deepEqual(lintTopic(source, "no-line-crossing-class").map((m) => m.line), [6]);
 });
 
 test("a lookaround written in a topic file needs its comment, and one the build writes does not", () => {

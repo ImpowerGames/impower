@@ -134,8 +134,8 @@ const { rule, find } = defineBaselinedRule(
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
-    for (const { owner, name, sites } of ruleReadings(index)) {
-      if (!sites.begin || !sites.end || hasBailOut(index, sites.end.source)) continue;
+    for (const { owner, name, sites, isAsOriginal } of ruleReadings(index)) {
+      if (!sites.begin || !sites.end || isAsOriginal?.("end") || hasBailOut(index, sites.end.source)) continue;
       findings.push({ owner: owner.id, loc: sites.end.scalar.loc, messageId: "noBailOut", data: { name } });
     }
     return findings;

@@ -58,6 +58,7 @@ export function siteLabel(site: PatternSite): string {
     const entry = site.key === "entry" ? ` (array entry \`${site.source}\`)` : "";
     return `variable ${site.owner.name}${entry}`;
   }
+  if (site.owner.kind === "set") return `set ${site.owner.name} (\`${site.source}\`)`;
   const inline = site.mapping && site.owner.pair?.value !== site.mapping;
   return `${site.owner.name}${inline ? " (inline rule)" : ""}.${site.key}`;
 }

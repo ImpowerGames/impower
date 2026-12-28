@@ -25,6 +25,8 @@ const readerOf = ({ patterns, emit, ...own }: Rule): string =>
 class PatternMeaning {
   private readonly groups = new Map<number, PatternNode>();
 
+  private readonly labels = new Map<string, number>();
+
   private readonly captures: Captures;
 
   private readonly begin: PatternMeaning | undefined;
@@ -39,7 +41,10 @@ class PatternMeaning {
   }
 
   private collect(node: PatternNode) {
-    if (node.type === "numbered") this.groups.set(node.index, node.content);
+    if (node.type === "numbered") {
+      this.groups.set(node.index, node.content);
+      if (node.label !== undefined) this.labels.set(node.label, node.index);
+    }
     if (node.type === "sequence") node.items.forEach((item) => this.collect(item));
     else if (node.type === "options") node.options.forEach((option) => this.collect(option));
     else if (node.type === "repeat") this.collect(node.item);
@@ -88,17 +93,18 @@ class PatternMeaning {
       case "numbered":
         return this.read(node.index, node.content);
       case "numberedReference":
-        return `(=${this.referredTo(node.index)})`;
+        return `(=${(this.begin ?? this).textOfGroup(node.index)})`;
+      case "reference":
+        return `(=${this.textOfGroup(this.labels.get(node.label))})`;
       default:
         throw new Error(`cannot read a ${node.type} of a built pattern`);
     }
   }
 
-  private referredTo(index: number): string {
-    const owner = this.begin ?? this;
-    const group = owner.groups.get(index);
+  private textOfGroup(index: number | undefined): string {
+    const group = index === undefined ? undefined : this.groups.get(index);
     if (!group) throw new Error(`refers back to group ${index}, which no pattern before it has`);
-    return owner.text(group);
+    return this.text(group);
   }
 
   private repeated(item: PatternNode, times: string): string {

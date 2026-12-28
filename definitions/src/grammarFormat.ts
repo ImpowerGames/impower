@@ -10,8 +10,11 @@ import {
   quoted,
   readFields,
   readVariable,
+  type CopyOrigin,
+  type GrammarSection,
   type OldGrammar,
   type SourceRule,
+  type TopicSection,
   type VariableValue,
 } from "./grammarFields.ts";
 import { optionsOf, PatternError, type PatternNode } from "./grammarPattern.ts";
@@ -27,13 +30,12 @@ export interface GrammarFormatResult {
   repository: Record<string, Record<string, any>>;
   luauLists: string[];
   calledGroups: Map<string, string>;
+  copies: Map<string, CopyOrigin>;
 }
 
-const SECTIONS = ["variables", "repository", "variants"] as const;
+const SECTIONS: TopicSection[] = ["variables", "repository", "variants"];
 
 const SELF = "$self";
-
-const KIND = { variables: "variable", repository: "rule", variants: "set" };
 
 const endPattern = (fields: Record<string, unknown>): PatternNode => {
   const end = fields["end"] as PatternNode | undefined;
@@ -97,34 +99,33 @@ class GrammarFormat {
 
   read({ file, source }: GrammarTopic) {
     if (!isRecord(source)) {
-      this.problems.add(file, `must be a map that holds ${quoted(SECTIONS)}`);
+      this.problems.add({ file }, `must be a map that holds ${quoted(SECTIONS)}`);
       return;
     }
     for (const section of Object.keys(source)) {
-      if (!(SECTIONS as readonly string[]).includes(section)) {
-        this.problems.add(file, `has a section \`${section}\`; a topic file holds only ${quoted(SECTIONS)}`);
+      if (!(SECTIONS as string[]).includes(section)) {
+        this.problems.add({ file }, `has a section \`${section}\`; a topic file holds only ${quoted(SECTIONS)}`);
       }
     }
     for (const section of SECTIONS) {
       const entries = source[section] ?? {};
       if (!isRecord(entries)) {
-        this.problems.add(file, `(\`${section}\`) must be a map of names`);
+        this.problems.add({ file }, `(\`${section}\`) must be a map of names`);
         continue;
       }
       for (const [name, value] of Object.entries(entries)) {
-        const where = `${file}: ${KIND[section]} \`${name}\``;
-        this.problems.collect(where, () => this.readEntry(file, section, name, value));
+        this.problems.collect({ file, section, name }, () => this.readEntry(file, section, name, value));
       }
     }
   }
 
-  private declaredIn(section: (typeof SECTIONS)[number], name: string): string | undefined {
+  private declaredIn(section: TopicSection, name: string): string | undefined {
     const file = this.fileOf.get(`${section}/${name}`);
     if (file || section === "variants" || !Object.hasOwn(this.old[section], name)) return file;
     return this.old.fileOf(section, name);
   }
 
-  private readEntry(file: string, section: (typeof SECTIONS)[number], name: string, value: unknown) {
+  private readEntry(file: string, section: TopicSection, name: string, value: unknown) {
     const elsewhere = this.declaredIn(section, name);
     if (elsewhere) {
       throw new PatternError(`is declared in ${elsewhere} too; a name is declared once, so keep one of the two`);
@@ -153,14 +154,12 @@ class GrammarFormat {
       isVariable: (name) => this.expansion.isVariable(name),
     });
     this.problems.throwIfAny();
-    for (const name of this.variables.keys()) {
-      const where = `${this.fileOf.get(`variables/${name}`)}: variable \`${name}\``;
-      this.problems.collect(where, () => this.expansion.checkVariable(name));
-    }
-    this.problems.throwIfAny();
+    this.checkVariables((name) => this.expansion.checkLoop(name));
+    this.checkVariables((name) => this.expansion.checkVariable(name));
     const repository: GrammarFormatResult["repository"] = {};
     for (const rule of this.rules.values()) {
-      this.problems.collect(`${rule.file}: rule \`${rule.name}\``, () => {
+      const where = { file: rule.file, section: "repository" as const, name: rule.name, copiedBy: rule.copyOf?.set };
+      this.problems.collect(where, () => {
         const built = this.buildRule(rule);
         if (!isBare(rule)) repository[rule.name] = built;
       });
@@ -175,7 +174,15 @@ class GrammarFormat {
       repository,
       luauLists: names.flatMap(([name, value]) => (isWordList(value) && name.startsWith("LUAU_") ? [name] : [])),
       calledGroups: this.expansion.calledGroupsForOldRules(),
+      copies: new Map([...this.rules.values()].flatMap(({ name, copyOf }) => (copyOf ? [[name, copyOf]] : []))),
     };
+  }
+
+  private checkVariables(check: (name: string) => void) {
+    for (const name of this.variables.keys()) {
+      this.problems.collect({ file: this.fileOf.get(`variables/${name}`)!, section: "variables", name }, () => check(name));
+    }
+    this.problems.throwIfAny();
   }
 
   private buildRule(rule: SourceRule): Record<string, any> {
@@ -243,9 +250,9 @@ class GrammarFormat {
 
   private checkOldUses() {
     const holding = new Set([...this.variables.keys()].filter((name) => this.expansion.holdsGroups(name)));
-    for (const section of ["variables", "repository"] as const) {
+    for (const section of ["variables", "repository"] as GrammarSection[]) {
       for (const [name, value] of Object.entries(this.old[section])) {
-        const where = `${this.old.fileOf(section, name)}: ${KIND[section]} \`${name}\``;
+        const where = { file: this.old.fileOf(section, name), section, name };
         const texts = textsIn(value);
         const group = [...holding].find((used) => texts.some((text) => text.includes(`{{${used}}}`)));
         if (group) {

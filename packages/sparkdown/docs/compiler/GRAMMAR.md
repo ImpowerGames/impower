@@ -288,7 +288,7 @@ repository:
 - **`end`** holds the closer and the stops in one pattern, `(?=stop)|closer`.
 - **A variable** is one string, so alternatives are `(?:a|b)`. A list, `["scene", "branch"]`, is what `words:` is in a topic file.
 - **A copy** of a rule names its original in `variantOf` and the includes it changes in `replace` (§9.3).
-- **Both formats use each other's names.** A new rule may use an old variable or rule, and an old rule a new one. Two things don't cross. An old rule can't use a new variable that holds a label or a rule's name, and a new rule can't use an old variable that holds a numbered group or refers back to one. The build says so and names both.
+- **Both formats use each other's names.** A new rule may use an old variable or rule, and an old rule a new one. Two things don't cross. An old rule can't use a new variable that holds a label or a rule's name, and a new rule can't use an old variable that holds a numbered or named group or refers back to one. The build says so and names both.
 
 Move a rule together with the rest of its topic, and write new rules of a topic that has moved in its topic file.
 

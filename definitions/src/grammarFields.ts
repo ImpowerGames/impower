@@ -3,6 +3,8 @@ import { fieldPattern, optionsOf, PatternError, type PatternNode } from "./gramm
 
 export type GrammarSection = "variables" | "repository";
 
+export type TopicSection = GrammarSection | "variants";
+
 export interface OldGrammar {
   variables: Record<string, string | string[]>;
   repository: Record<string, Record<string, any>>;
@@ -16,10 +18,16 @@ export interface WordList {
 
 export type VariableValue = string | string[] | WordList;
 
+export interface CopyOrigin {
+  set: string;
+  original: string;
+}
+
 export interface SourceRule extends PatternReader {
   name: string;
   file: string;
   fields: Record<string, unknown>;
+  copyOf?: CopyOrigin;
 }
 
 export const PATTERN_FIELDS = ["match", "begin", "end", "stopBefore"];
@@ -62,14 +70,39 @@ export const quoted = (names: Iterable<string>) => [...names].map((name) => `\`$
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string");
 
-export class GrammarProblems {
-  private readonly found: string[] = [];
+export interface GrammarPlace {
+  file: string;
+  section?: TopicSection;
+  name?: string;
+  copiedBy?: string;
+}
 
-  add(where: string, message: string) {
-    this.found.push(`${where} ${message}`);
+export interface GrammarProblem extends GrammarPlace {
+  text: string;
+}
+
+const KIND = { variables: "variable", repository: "rule", variants: "set" };
+
+const placeText = ({ file, section, name }: GrammarPlace): string => (section ? `${file}: ${KIND[section]} \`${name}\`` : file);
+
+export class GrammarTopicsError extends Error {
+  readonly problems: readonly GrammarProblem[];
+
+  constructor(problems: readonly GrammarProblem[]) {
+    const list = problems.map(({ text }) => `  - ${text}`).join("\n");
+    super(`Grammar build: ${problems.length} problem(s) in the topic files:\n${list}`);
+    this.problems = problems;
+  }
+}
+
+export class GrammarProblems {
+  private readonly found: GrammarProblem[] = [];
+
+  add(where: GrammarPlace, message: string) {
+    this.found.push({ ...where, text: `${placeText(where)} ${message}` });
   }
 
-  collect(where: string, run: () => void) {
+  collect(where: GrammarPlace, run: () => void) {
     try {
       run();
     } catch (error) {
@@ -79,9 +112,7 @@ export class GrammarProblems {
   }
 
   throwIfAny() {
-    if (this.found.length === 0) return;
-    const list = this.found.map((text) => `  - ${text}`).join("\n");
-    throw new Error(`Grammar build: ${this.found.length} problem(s) in the topic files:\n${list}`);
+    if (this.found.length > 0) throw new GrammarTopicsError(this.found);
   }
 }
 
@@ -133,7 +164,7 @@ const STOPS_ELSEWHERE =
 
 const ESCAPE_OR_CLASS = /\\[^]|\[(?:\\[^]|[^\]\\])*\]/g;
 
-const ENDS_WITHOUT_CLOSER = /\|(?:\(\?=|\$$)|^\$\|/;
+const ENDS_WITHOUT_CLOSER = /\|(?:\(\?=|\$$)|^(?:\$|\(\?=[^()]*(?:\([^()]*\)[^()]*)*\))\|/;
 
 const checkEnd = (node: PatternNode) => {
   for (const option of optionsOf(node)) {

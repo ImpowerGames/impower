@@ -545,7 +545,7 @@ export class RegExpMatcher implements Matcher {
 
   constructor(source: string, flags = "muy", escapes?: UnicodeEscapes) {
     this.selfCalls = readSelfCalls(source, flags, (written) => new RegExpMatcher(written, flags));
-    const pattern = this.selfCalls ? this.selfCalls.writtenOut(1) : source;
+    const pattern = this.selfCalls ? this.selfCalls.withEveryGroup : source;
     this._pattern = pattern;
     this._source = pattern;
     this._flags = flags;
