@@ -22,19 +22,22 @@ export const SPEAKER_ROLE: ScriptRole = {
   nodes: ["DialogueCharacterName"],
 };
 
-const CODE_IN_DIALOGUE: NonNullable<ScriptRole["except"]> = [
+const UNSPOKEN_IN_DIALOGUE: NonNullable<ScriptRole["except"]> = [
   { node: "TextDirective", tag: tags.escape },
   { node: "LuauInterpolatedStringExpression" },
   { node: "LuauFunctionCallShorthand" },
   { node: "ArmDivert" },
   { node: "ArmTag" },
+  { node: "Glue" },
+  { node: "SparkdownBlockComment" },
+  { node: "SparkdownInlineComment" },
 ];
 
 export const DIALOGUE_ROLE: ScriptRole = {
   className: "cm-role-dialogue",
   nodes: ["TextChunk", "LuauSparkdownInlineGluedAlternatorArm"],
   within: [["BlockDialogue"], ["InlineDialogue"], ["ChoiceSpokenText", "ChoiceInnerText"]],
-  except: CODE_IN_DIALOGUE,
+  except: UNSPOKEN_IN_DIALOGUE,
 };
 
 export const SPOKEN_OPTION_ROLE: ScriptRole = {
@@ -42,11 +45,9 @@ export const SPOKEN_OPTION_ROLE: ScriptRole = {
   nodes: ["ChoiceInnerText_content"],
   within: [["ChoiceSpokenText"]],
   except: [
-    ...CODE_IN_DIALOGUE,
+    ...UNSPOKEN_IN_DIALOGUE,
     { node: "LuauSparkdownInlineGluedSequentialAlternatorBlock" },
     { node: "LuauSparkdownInlineGluedConditionalAlternatorBlock" },
-    { node: "SparkdownBlockComment" },
-    { node: "SparkdownInlineComment" },
     { node: "Tags" },
     { node: "Carry" },
   ],

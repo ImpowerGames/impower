@@ -195,6 +195,29 @@ describe("speaker names and dialogue", () => {
       expect(colorOf(text), text).not.toBe("var(--syntax-dialogue)");
     }
   });
+
+  it.each([
+    ["a dialogue line", (text: string) => `  MAYA: ${text}`],
+    ["a dialogue block", (text: string) => `  MAYA:\n    ${text}`],
+    ["an option with a cue, after the ']'", (text: string) => `  choose\n    * MAYA: Wait[] ${text}\n  end`],
+  ])("give the marks and comments in %s the colours they have on a story line", (_place, place) => {
+    const marksIn = (line: string, text: string) => {
+      const doc = `scene intro\n${line}\nend`;
+      mount({ ...ALL_OFF_APPEARANCE, tintedDialogue: true }, doc);
+      const from = doc.indexOf(text);
+      const colors = ["..", ">>", "#", "/*", "aside", "//"]
+        .filter((mark) => text.includes(mark))
+        .map((mark) => [mark, getComputedStyle(innermostAt(from + text.indexOf(mark))).getPropertyValue("color")]);
+      view?.destroy();
+      view = undefined;
+      return colors;
+    };
+    for (const text of ["now..", "now ..", "now.. # calm", "now // note", "now >>", "now *in /* aside */ here* .."]) {
+      const story = marksIn(`  ${text}`, text);
+      expect(story.length, text).toBeGreaterThan(0);
+      expect(marksIn(place(text), text), text).toEqual(story);
+    }
+  });
 });
 
 describe("each appearance option toggles its rendering", () => {
