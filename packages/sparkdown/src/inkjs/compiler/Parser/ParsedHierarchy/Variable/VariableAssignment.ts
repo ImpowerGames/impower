@@ -139,6 +139,14 @@ export class VariableAssignment extends ParsedObject {
     return this.isGlobalDeclaration ? "store" : super.authoredKind;
   }
 
+  override get hidesLibraryFunction(): boolean {
+    return (
+      this.isGlobalDeclaration &&
+      !this.isPropertyDeclaration &&
+      this.structDefinition === null
+    );
+  }
+
   get isDeclaration(): boolean {
     return (
       this.isGlobalDeclaration ||
