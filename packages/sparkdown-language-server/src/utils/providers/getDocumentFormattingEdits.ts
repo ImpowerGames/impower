@@ -27,7 +27,7 @@ import {
 } from "vscode-languageserver";
 import { type Range } from "vscode-languageserver-textdocument";
 
-const WHITESPACE_REGEX = /[\t ]*/;
+const WHITESPACE_REGEX = /\s*/;
 const INDENT_REGEX: RegExp = /^[ \t]*/;
 
 const NO_SPACE_BEFORE = new Set([")", "]", "}", ",", ";", ":", "."]);
@@ -499,7 +499,6 @@ const MID_LINE_BLOCK_COMMENTS = nodeNameSet([
 ] as SparkdownNodeName[]);
 
 const PLAYED_BLANK_REGEX = /[^\S \t\r\n]/;
-const OPENS_WITH_GLUE_REGEX = /^\s*\.\./;
 
 const SPACING_MARKS = new Set<FormatType>(["separator", "keyword_separator", "extra"]);
 
@@ -566,9 +565,10 @@ function lineTextStart(document: SparkdownDocument, tree: Tree | undefined, line
   const start = text.search(/[^ \t\r\n]/);
   if (tree && start >= 0 && PLAYED_BLANK_REGEX.test(text[start]!)) {
     const lineStart = document.offsetAt({ line, character: 0 });
-    if (OPENS_WITH_GLUE_REGEX.test(text) || isDisplayText(document, tree, lineStart + start)) return start;
+    const opensWithGlue = insideNode(tree, lineStart + text.search(/\S|$/) + 1, /^LeadingGlue$/);
+    if (opensWithGlue || isDisplayText(document, tree, lineStart + start)) return start;
   }
-  return text.trim() ? text.search(/[\S\uFEFF]/) : -1;
+  return text.search(/[\S\uFEFF]/);
 }
 
 function isPlayedText(document: SparkdownDocument, tree: Tree | undefined, from: number, to: number): boolean {
@@ -892,9 +892,10 @@ export const getFormatting = (
     const range = document.range(from, to);
     const text = document.read(from, to);
     const firstNonWs = lineTextStart(document, tree, range.start.line);
-    const blanksBeforeText = document.getLineText(range.start.line).slice(0, Math.max(0, firstNonWs));
+    const textStart = firstNonWs < 0 ? document.getLineText(range.start.line).search(/[\r\n]|$/) : firstNonWs;
+    const blanksBeforeText = document.getLineText(range.start.line).slice(0, textStart);
     const currentIndentation =
-      tree && PLAYED_BLANK_REGEX.test(blanksBeforeText) && !insideNode(tree, from + firstNonWs, /^FrontMatter$/)
+      tree && PLAYED_BLANK_REGEX.test(blanksBeforeText) && !insideNode(tree, from + textStart, /^FrontMatter$/)
         ? blanksBeforeText
         : INDENT_REGEX.exec(text)![0];
     const indentRange = {
@@ -1012,7 +1013,7 @@ export const getFormatting = (
         return;
       }
 
-      if (!lineText.trim()) {
+      if (!/[\S\uFEFF]/.test(lineText)) {
         const textFrom = lineStart + firstNonWs;
         const textTo = lineStart + document.getLineText(range.start.line).length;
         trimTrailingBlanks(playedBlanksEnd(document, tree, textFrom, textTo), textTo);

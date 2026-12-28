@@ -116,6 +116,26 @@ const BLANKS_WITHOUT_MEANING: Script[] = [
     formatted: `function f()\n  local t = {\n    1,\n    2,\n  }\n  local u = { 1, 2 }\n  return #t + #u\nend\n\n${inScene("  if true then\n    {f()}\n  end")}`,
   },
   {
+    name: "before code that continues the line above",
+    written: `function f()\n  local s = "a"\n  ~.. "b"\n  ~~.. "c"\n  local n = 1\n  ~+ 2\n  return s .. n\nend\n\n${inScene("  {f()}")}`,
+    formatted: `function f()\n  local s = "a"\n    .. "b"\n    .. "c"\n  local n = 1\n    + 2\n  return s .. n\nend\n\n${inScene("  {f()}")}`,
+  },
+  {
+    name: "alone on a line of code",
+    written: `function f()\n  ~\n  local t = {\n    1,\n    ~  \n    2,\n  }\n  return #t\nend\n\n${inScene("  {f()}")}`,
+    formatted: `function f()\n\n  local t = {\n    1,\n\n    2,\n  }\n  return #t\nend\n\n${inScene("  {f()}")}`,
+  },
+  {
+    name: "alone on a line between lines of the story",
+    written: inScene("  ~\n  One.\n  ~\n  Two.\n  if true then\n    ~\n    Three.\n  end"),
+    formatted: inScene("\n  One.\n\n  Two.\n  if true then\n\n    Three.\n  end"),
+  },
+  {
+    name: "after an option's mark",
+    written: inScene("  choose\n    *~One.\n    *~~Two.\n    + ~Three.\n  end\n  Narration."),
+    formatted: inScene("  choose\n    * One.\n    * Two.\n    + Three.\n  end\n  Narration."),
+  },
+  {
     name: "before the text of a line that ends a block",
     written: inScene("  GUIDE:\n    A.\n~B."),
     formatted: inScene("  GUIDE:\n    A.\n  B."),
