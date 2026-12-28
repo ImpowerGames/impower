@@ -52,7 +52,12 @@ class WireReader {
   }
 
   flag(): boolean {
-    return this.u8() !== 0;
+    const at = this._at;
+    const flag = this.u8();
+    if (flag > 1) {
+      throw new Error(`The Rust VM answered with a flag of ${flag} at byte ${at}, and a flag is 0 or 1.`);
+    }
+    return flag === 1;
   }
 
   u32(): number {

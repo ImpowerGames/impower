@@ -144,6 +144,14 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(() => decodeStanding(bytes(READY_BYTES, 0))).toThrow("its answer ends at byte 17");
   });
 
+  test("a flag that is neither 0 nor 1 is refused where it stands, the flag of an optional value too", () => {
+    expect(() => decodeStanding(bytes(1, 2, READY_BYTES.slice(2)))).toThrow(
+      "The Rust VM answered with a flag of 2 at byte 1, and a flag is 0 or 1.",
+    );
+    expect(() => decodeStanding(bytes(1, 0, 7, READY_BYTES.slice(3)))).toThrow("a flag of 7 at byte 2");
+    expect(() => decodeMade(bytes(2))).toThrow("a flag of 2 at byte 0");
+  });
+
   test("an answer that ends before what it says it holds is refused where it ends, before anything is made of it", () => {
     expect(() => decodeMade(bytes(0, 0, 10, 0, 0, 0, text("AB")))).toThrow(
       "The Rust VM's answer needs 10 bytes at byte 6, and 2 are left.",
