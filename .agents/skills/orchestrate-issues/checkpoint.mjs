@@ -74,6 +74,14 @@ export function fetchState(checkout, remote, repository, issue, tickets = reposi
   return { commit, checkpoint, brief: git(checkout, ["show", `${commit}:brief.md`]), branch, ...(archived && { archived }) };
 }
 
+function dropLocalRef(checkout, ref, commit) {
+  const read = () => { try { return git(checkout, ["rev-parse", "--verify", "--quiet", ref]); } catch { return null; } };
+  const held = read();
+  if (!held) return "absent";
+  if (!spawnOk(checkout, ["merge-base", "--is-ancestor", held, commit])) return "kept";
+  return spawnOk(checkout, ["update-ref", "-d", ref, held]) ? "deleted" : read() ? "kept" : "absent";
+}
+
 export function archiveState({ checkout, remote, repository, tickets = repository, issue, commit }) {
   const branch = `refs/heads/${stateBranch(issue)}`, tag = archiveTag(issue);
   const read = () => remoteRefs(checkout, remote, [branch, tag]);
@@ -86,10 +94,8 @@ export function archiveState({ checkout, remote, repository, tickets = repositor
     const [left, saved] = read();
     if (left !== null || saved !== commit) throw new Error(`${stateBranch(issue)} was not archived: on ${remote} its branch reads back ${left ?? "gone"} and its tag ${saved ?? "missing"}${pushError ? ` (${pushError.message})` : ""}`);
   }
-  const ref = localStateRef(stateBranch(issue), repository, tickets);
-  const local = spawnOk(checkout, ["show-ref", "--verify", "--quiet", ref]);
-  if (local) git(checkout, ["update-ref", "-d", ref]);
-  return { archived: true, tag: stateBranch(issue), commit, url: `https://github.com/${tickets}/tree/${commit}`, branch: "deleted", localRef: local ? "deleted" : "absent" };
+  const localRef = dropLocalRef(checkout, localStateRef(stateBranch(issue), repository, tickets), commit);
+  return { archived: true, tag: stateBranch(issue), commit, url: `https://github.com/${tickets}/tree/${commit}`, branch: "deleted", localRef };
 }
 
 export function archiveRun(file, commit) {
@@ -119,11 +125,11 @@ export function archiveFinished({ repository, tickets = repository, checkout, re
   const rows = heads.map(({ branch, commit, issue }) => {
     const parent = states.get(issue), row = { issue, branch, commit };
     if (!parent) return { ...row, decision: "keep", reason: `#${issue} could not be read` };
+    if (parent.commit !== commit) return { ...row, decision: "keep", reason: "it moved while it was read, so its run is active" };
     if (parent.state === "closed") {
       const age = now - Date.parse(parent.closedAt);
       return age > FINISHED_AGE_MS ? { ...row, decision: "archive", reason: `#${issue} has been closed since ${parent.closedAt}` } : { ...row, decision: "keep", reason: `#${issue} closed at ${parent.closedAt}, within 24 hours; its own coordinator may still retire the run` };
     }
-    if (parent.commit !== commit) return { ...row, decision: "keep", reason: "it moved while it was read, so its run is active" };
     return parent.message?.trim().endsWith(`: ${RETIRING}`) ? { ...row, decision: "archive", reason: "its last checkpoint records the run's retirement" } : { ...row, decision: "keep", reason: `#${issue} is open and its run is not retired` };
   });
   if (apply) {

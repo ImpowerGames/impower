@@ -102,27 +102,35 @@ try {
   git(src, "remote", "set-url", "--push", "origin", remote);
   assert.deepEqual([refs().get(branchOf(42)), refs().has(tagOf(42))], [saves, false], "nothing is archived before the last checkpoint is saved");
 
-  for (const n of [43, 44, 45]) start(n);
+  for (const n of [43, 44, 45, 48]) start(n);
   const now = Date.now(), iso = (ago) => new Date(now - ago).toISOString();
   const saved = retired.checkpoint.commit;
   git(src, "push", "-q", "origin", `${saved}:${branchOf(46)}`, `${saved}:${branchOf(47)}`);
   const tipAndMessage = (n) => ({ commit: refs().get(branchOf(n)), message: git(src, "log", "-1", "--format=%B", refs().get(branchOf(n))) });
-  const states = new Map([[42, { state: "open", closedAt: null, ...tipAndMessage(42) }], [46, { state: "open", closedAt: null, ...tipAndMessage(46) }], [47, { state: "open", closedAt: null, ...tipAndMessage(47), commit: "0".repeat(40) }], [43, { state: "closed", closedAt: iso(2 * DAY) }], [44, { state: "closed", closedAt: iso(DAY / 2) }]]);
+  const states = new Map([[42, { state: "open", closedAt: null, ...tipAndMessage(42) }], [46, { state: "open", closedAt: null, ...tipAndMessage(46) }], [47, { state: "open", closedAt: null, ...tipAndMessage(47), commit: "0".repeat(40) }], [43, { state: "closed", closedAt: iso(2 * DAY), ...tipAndMessage(43) }], [44, { state: "closed", closedAt: iso(DAY / 2), ...tipAndMessage(44) }], [48, { state: "closed", closedAt: iso(2 * DAY), ...tipAndMessage(48), commit: "0".repeat(40) }]]);
   const finished = (apply) => cp.archiveFinished({ repository: REPO, checkout: src, remote: "origin", apply, now, statesOf: () => states });
   const before = [...refs()].join();
   git(src, "update-ref", "-d", "refs/orchestrate-issues/orchestrate-state/issue-45");
   const localBefore = localRefs();
-  assert.deepEqual(finished(false).rows.map((r) => [r.issue, r.decision]), [[42, "keep"], [43, "archive"], [44, "keep"], [45, "keep"], [46, "archive"], [47, "keep"]]);
+  assert.deepEqual(finished(false).rows.map((r) => [r.issue, r.decision]), [[42, "keep"], [43, "archive"], [44, "keep"], [45, "keep"], [46, "archive"], [47, "keep"], [48, "keep"]]);
   assert.deepEqual([[...refs()].join(), localRefs()], [before, localBefore], "the dry run changes no remote or local ref");
   const tip43 = refs().get(branchOf(43));
-  assert.deepEqual(finished(true).rows.map((r) => [r.issue, r.decision]), [[42, "keep"], [43, "archived"], [44, "keep"], [45, "keep"], [46, "archived"], [47, "keep"]]);
+  assert.deepEqual(finished(true).rows.map((r) => [r.issue, r.decision]), [[42, "keep"], [43, "archived"], [44, "keep"], [45, "keep"], [46, "archived"], [47, "keep"], [48, "keep"]]);
   assert.deepEqual([refs().has(branchOf(43)), refs().get(tagOf(43))], [false, tip43]);
-  for (const n of [42, 44, 45, 47]) assert.ok(refs().has(branchOf(n)), `#${n}'s branch stays`);
+  for (const n of [42, 44, 45, 47, 48]) assert.ok(refs().has(branchOf(n)), `#${n}'s branch stays`);
 
   git(src, "update-ref", "refs/orchestrate-issues/orchestrate-state/issue-40", last);
   git(src, "update-ref", "refs/orchestrate-issues/orchestrate-state/issue-99", last);
   assert.deepEqual(finished(true).localRefs.map((r) => [r.issue, r.decision]), [[40, "deleted"], [99, "keep"]], "a leftover local ref goes only when the remote tag holds it");
   assert.match(localRefs(), /issue-99/);
+
+  const e = start(49);
+  const local49 = "refs/orchestrate-issues/orchestrate-state/issue-49";
+  const elsewhere = git(src, "commit-tree", "HEAD^{tree}", "-p", e.first, "-m", "only here");
+  git(src, "update-ref", local49, elsewhere);
+  const kept = cp.archiveState({ checkout: src, remote: "origin", repository: REPO, issue: 49, commit: e.first });
+  assert.deepEqual([kept.archived, kept.localRef, refs().get(tagOf(49))], [true, "kept", e.first]);
+  assert.equal(git(src, "rev-parse", local49), elsewhere, "a local ref holding a commit the tag does not is kept");
 
   console.log("PASS: retire archives the state branch as a tag after its last checkpoint, links resolve, an archived run resumes, and finished runs are listed before they are archived");
 } finally {

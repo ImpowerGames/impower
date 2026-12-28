@@ -728,7 +728,7 @@ export function mergedPullRequest(branch, tip, ctx, deps, { fresh = false } = {}
   const key = `${branch}\0${tip}`;
   ctx.mergedPrs ??= new Map();
   if (!fresh && ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
-  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const query = `repos/${repo.owner}/${repo.name}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
   const r = tryExec(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
   const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
   ctx.mergedPrs.set(key, result);
@@ -743,7 +743,7 @@ async function mergedPullRequestAsync(branch, tip, ctx, deps) {
   if (ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
   ctx.mergedPrPromises ??= new Map();
   if (ctx.mergedPrPromises.has(key)) return ctx.mergedPrPromises.get(key);
-  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const query = `repos/${repo.owner}/${repo.name}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
   const promise = ghLimitOf(ctx)(async () => {
     const r = await tryExecAsync(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
     const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
@@ -2396,9 +2396,9 @@ export function classifyRemoteBranch({ name, tip, ahead, listed, bases, defaultB
 }
 
 function remoteBranchUse(name, tip, ctx, deps) {
-  const { owner } = githubRepo(ctx, deps);
+  const { owner, name: repository } = githubRepo(ctx, deps);
   for (const filter of [`head=${encodeURIComponent(`${owner}:${name}`)}`, `base=${encodeURIComponent(name)}`]) {
-    const r = tryExec(deps, "gh", ["api", `repos/{owner}/{repo}/pulls?state=open&per_page=100&${filter}`, "--jq", ".[].number"], ctx.mainRoot, 60_000);
+    const r = tryExec(deps, "gh", ["api", `repos/${owner}/${repository}/pulls?state=open&per_page=100&${filter}`, "--jq", ".[].number"], ctx.mainRoot, 60_000);
     if (r.status !== 0) return `whether an open pull request uses it could not be read (${r.err || r.out})`;
     if (r.out) return `open pull request #${r.out.split(/\s+/)[0]} uses it`;
   }
@@ -2417,7 +2417,7 @@ export async function cleanRemoteBranches(ctx, deps, apply, record) {
   const [list, listing, pulls] = await Promise.all([
     tryExecAsync(deps, "git", ["for-each-ref", "--format=%(refname:lstrip=3)%09%(objectname)%09%(symref)", "refs/remotes/origin"], ctx.mainRoot),
     tryExecAsync(deps, "gh", ["api", "graphql", "--paginate", "-f", `owner=${repo.owner}`, "-f", `name=${repo.name}`, "-f", `query=${REMOTE_BRANCHES_QUERY}`, "--jq", REMOTE_BRANCH_ROWS], ctx.mainRoot, 120_000),
-    tryExecAsync(deps, "gh", ["api", "--paginate", "repos/{owner}/{repo}/pulls?state=open&per_page=100", "--jq", OPEN_PULL_ROWS], ctx.mainRoot, 60_000),
+    tryExecAsync(deps, "gh", ["api", "--paginate", `repos/${repo.owner}/${repo.name}/pulls?state=open&per_page=100`, "--jq", OPEN_PULL_ROWS], ctx.mainRoot, 60_000),
   ]);
   for (const [what, r] of [["origin's branches", list], ["GitHub's branch list", listing], ["the open pull requests", pulls]]) if (r.status !== 0) return none(`${what} could not be read (${r.err || r.out})`);
   let listed, bases;

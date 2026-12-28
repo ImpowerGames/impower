@@ -89,6 +89,8 @@ try {
   assert.deepEqual(remotes(), all.filter((b) => !["feat/1-merged", "feat/2-squashed"].includes(b)));
   assert.equal(git(main, "ls-remote", "origin", "refs/heads/feat/8-raced").split("\t")[0], tips["feat/3-unmerged"], "work pushed after the listing survives");
   assert.ok(logged.some((o) => o.decision === "removed" && o.remoteBranch === "feat/1-merged" && o.tip === tips["feat/1-merged"]), "the log keeps the tip a deleted branch had");
+  const asked = gh.calls.filter((text) => text.includes("/pulls?"));
+  assert.ok(asked.length > 3 && asked.every((text) => text.includes("repos/acme/widgets/pulls?")), "every pull request is read from origin's own repository, whatever gh takes as its default");
   console.log("PASS: remote branches are listed with a reason and only a merged pull request's unused head is deleted");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
