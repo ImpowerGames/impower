@@ -28,20 +28,9 @@ for (const script of corpusScripts(join(REPO, "corpus"))) {
 
 const tracked = [...scripts.keys()];
 
-const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {
-  "corpus/cases/luau-upstream.jsonl closure/main.sd": "I-3270",
-};
+const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {};
 
-const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
-  "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced/main.sd":
-    "I-3329",
-  "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced-2/main.sd":
-    "I-3329",
-  "corpus/cases/leading-dot-continuation.jsonl a-minus-negative-first-condition-line-runs/main.sd":
-    "I-3376",
-  "corpus/cases/luau-unread-token.jsonl takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket/main.sd":
-    "I-3330",
-};
+const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {};
 
 const SLOW_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
   "corpus/cases/program-choices.jsonl compiles-and-runs-a-choose-of-5-000-choices/main.sd":

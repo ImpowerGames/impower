@@ -271,8 +271,8 @@ Snapshots of this state (whole keyframes and deltas, for route search nodes, che
 **Calls.** The call site pushes its arguments, then:
 
 - `Call symbol/argc` calls a function the compiler resolved. `arrangeArgsFor` arranges the `argc` arguments as Luau passes them: a last multiple value spreads, a call that returned nothing gives nothing, the surplus is dropped, missing parameters are nil, and a variadic function's extras are packed for its `...`.
-- `CallVar name/argc` calls what a variable holds: a function value, a closure, a builtin, a builtin iterator, or a table with `__call` (`callVariableTarget`).
-- `CallValue argc` pops the callee from the stack, for a call on an expression's value (`callValueAsFunction`).
+- `CallVar name/argc` calls what a variable held before the call's arguments ran, which a `GetVar` left beneath them: a function value, a closure, a builtin, a builtin iterator, or a table with `__call` (`callVariableTarget`).
+- `CallValue argc` takes the callee from the stack, for a call on an expression's value (`callValueAsFunction`): from beneath the arguments, or from the top for a method, which is looked up after the arguments.
 - `CallStd name/arity` calls a state-aware builtin from `ts-vm/StdLib.ts` with the story itself (`callStd`).
 
 **Discarded results.** A statement that calls only for the effect (`& heal(2)` in a scene, `heal(2)` inside a function body) discards the result: `Pop` after a `Call`, `CallVar` or `CallValue`, or the `CALL_DISCARD` flag on a `CallStd`. At every statement boundary the eval stack is back at the height the frame was pushed with.
