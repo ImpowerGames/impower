@@ -3,7 +3,7 @@ import type { EditorState } from "@codemirror/state";
 import { highlightTree } from "@lezer/highlight";
 import { ROLE_SYNTAX_VARIABLES } from "../../cm-script-appearance/scriptAppearance";
 import type { ScriptAppearance } from "../../cm-script-appearance/scriptAppearanceOptions";
-import { DIALOGUE_ROLE, isWithin, SPEAKER_ROLE } from "../../cm-script-roles/scriptRoles";
+import { DIALOGUE_ROLE, roleRanges, SPEAKER_ROLE } from "../../cm-script-roles/scriptRoles";
 import EDITOR_HIGHLIGHTS from "../script-editor/constants/EDITOR_HIGHLIGHTS";
 
 const VARIABLE_REFERENCE = /^var\((--syntax-[a-z-]+)\)$/;
@@ -46,38 +46,55 @@ export const scriptSampleSyntaxVariables = (
   if (!tree) {
     return rendered;
   }
-  const visible = (from: number, to: number) => /\S/.test(doc.sliceString(from, to));
-  const roleRanges: { from: number; to: number }[] = [];
-  const dialogueVariable = appearance.tintedDialogue
-    ? ROLE_SYNTAX_VARIABLES.tintedDialogue
-    : ROLE_SYNTAX_VARIABLES.dialogue;
+  const visible = (from: number, to: number) =>
+    from < to && /\S/.test(doc.sliceString(from, to));
+  const painted: { from: number; to: number }[] = [];
+  const roles = [
+    { role: SPEAKER_ROLE, variable: ROLE_SYNTAX_VARIABLES.speaker },
+    {
+      role: DIALOGUE_ROLE,
+      variable: appearance.tintedDialogue
+        ? ROLE_SYNTAX_VARIABLES.tintedDialogue
+        : ROLE_SYNTAX_VARIABLES.dialogue,
+    },
+  ];
   tree.iterate({
     enter: (ref) => {
-      const variable = SPEAKER_ROLE.nodes.includes(ref.name)
-        ? ROLE_SYNTAX_VARIABLES.speaker
-        : DIALOGUE_ROLE.nodes.includes(ref.name) && isWithin(ref.node, DIALOGUE_ROLE.within ?? [])
-          ? dialogueVariable
-          : undefined;
-      if (variable) {
-        roleRanges.push({ from: ref.from, to: ref.to });
-        if (visible(ref.from, ref.to)) {
-          rendered.add(variable);
+      for (const { role, variable } of roles) {
+        for (const range of roleRanges(ref, role)) {
+          painted.push(range);
+          if (visible(range.from, range.to)) {
+            rendered.add(variable);
+          }
         }
       }
     },
   });
-  const insideRole = (from: number, to: number) =>
-    roleRanges.some((range) => range.from <= from && to <= range.to);
+  const visibleOutsideRoles = (from: number, to: number) => {
+    let at = from;
+    for (const range of painted) {
+      if (range.from >= to) {
+        break;
+      }
+      if (range.to > at) {
+        if (visible(at, range.from)) {
+          return true;
+        }
+        at = range.to;
+      }
+    }
+    return visible(at, to);
+  };
   let covered = 0;
   const addText = (from: number, to: number) => {
-    if (from < to && !insideRole(from, to) && visible(from, to)) {
+    if (visibleOutsideRoles(from, to)) {
       rendered.add(TEXT_SYNTAX_VARIABLE);
     }
   };
   highlightTree(tree, EDITOR_HIGHLIGHTS, (from, to, classes) => {
     addText(covered, from);
     covered = to;
-    if (insideRole(from, to) || !visible(from, to)) {
+    if (!visibleOutsideRoles(from, to)) {
       return;
     }
     rendered.add(variableOfClasses(classes) ?? TEXT_SYNTAX_VARIABLE);

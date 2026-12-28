@@ -16,8 +16,13 @@ import { oneOf } from "./definitionProperties";
 const hasUnlistedNames = (read: ProjectReadView, kind: string): boolean =>
   kind === "layer" || isFileAssetType(kind) || isRecursiveType(read, kind);
 
+const isNothing = (read: ProjectReadView, kind: string, name: string | undefined): boolean =>
+  name === "none" && read.get(BUILTIN_ENTRY, [kind, KIND_DEFAULTS]);
+
+export const mayBeUnlisted = (read: ProjectReadView, kind: string, name: string): boolean => hasUnlistedNames(read, kind) || isNothing(read, kind, name);
+
 const isCheckedElsewhere = (read: ProjectReadView, [kind, name, ...fields]: readonly string[]): boolean =>
-  fields.length === 0 && (hasTypedValueCheck(kind!) || (name === "none" && read.get(BUILTIN_ENTRY, [kind!, KIND_DEFAULTS])));
+  fields.length === 0 && (hasTypedValueCheck(kind!) || isNothing(read, kind!, name));
 
 interface MissingPath {
   closest: string[];

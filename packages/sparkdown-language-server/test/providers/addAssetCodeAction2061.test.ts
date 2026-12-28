@@ -143,12 +143,12 @@ describe("the Add to assets quick fix", () => {
     const text = play("boom");
     const document = TextDocument.create(MAIN, "sparkdown", 1, text);
     const [diagnostic] = cannotFind(compile(text));
-    expect(getCodeActions(document, [diagnostic!], undefined, "file:///proj/")[0]!.command).toEqual({
+    expect(getCodeActions(document, [diagnostic!], "file:///proj/")[0]!.command).toEqual({
       title: "Add boom to assets",
       command: "sparkdown.addAsset",
       arguments: [{ name: "boom", type: "audio", root: "file:///proj/" }],
     });
-    expect(getDiagnosticActions(document, diagnostic!, undefined, "file:///proj/")).toEqual([
+    expect(getDiagnosticActions(document, diagnostic!, "file:///proj/")).toEqual([
       {
         name: "Add boom to assets",
         command: {
