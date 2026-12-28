@@ -203,6 +203,29 @@ test("a return inside a one-line value set keeps the space before the next bar (
   );
 });
 
+test("a bar that touches the arm before it formats as the spaced one does (I-4206, I-4372)", () => {
+  expectBody(
+    `  match (s)| 0 => x = 5| 1 => x = 6 end
+  queue|x = 5|x = 6 end
+  match x|a => print(1)
+    | b => print(2)|c => print(3) --[[ note ]]| d => print(4)
+  end
+  local w = cycle| 1
+    | 2
+  end`,
+    `  match (s) | 0 => x = 5 | 1 => x = 6 end
+  queue | x = 5 | x = 6 end
+  match x | a => print(1)
+    | b => print(2) | c => print(3) --[[ note ]] | d => print(4)
+  end
+  local w = cycle | 1
+    | 2
+  end`,
+  );
+  expectScene(`  match (x)| a = Hi.| b = Yo. end
+  queue| Hi.| Yo. end`);
+});
+
 test("a one-line value set stays compact (I-4372)", () => {
   expectBody(`  local v = match x|a=>1|b=>2 end
   return v`);

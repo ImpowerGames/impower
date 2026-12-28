@@ -131,17 +131,20 @@ function isInsignificant(n: { name: string }): boolean {
 
 const ARM_SEPARATOR = "LuauAlternatorSeparator";
 
+function isSpacedArmSeparator(separator: SyntaxNode, read: (from: number, to: number) => string): boolean {
+  return (
+    !isInOneLineValueSet(separator, read) ||
+    isExplicitRuleName(significantBefore(separator.prevSibling)?.name, "LuauReturnStatement")
+  );
+}
+
 function spacesArm(
   gap: SyntaxNode,
   next: SyntaxNode,
   read: (from: number, to: number) => string,
 ): boolean {
   const separator = next.name === ARM_SEPARATOR ? next : ancestorNamed(next, ARM_SEPARATOR);
-  if (!separator || separator.from < gap.from) return false;
-  return (
-    !isInOneLineValueSet(separator, read) ||
-    isExplicitRuleName(significantBefore(separator.prevSibling)?.name, "LuauReturnStatement")
-  );
+  return separator !== null && separator.from >= gap.from && isSpacedArmSeparator(separator, read);
 }
 
 function isBeforeMidLineTag(
@@ -438,6 +441,17 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     }
   }
 
+  private markArmSpacing(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (nodeRef.name !== ARM_SEPARATOR || !/^\S\|$/.test(this.read(nodeRef.from - 1, nodeRef.from + 1))) return;
+    const before = this.nodeAt(nodeRef.from - 1);
+    if (before && isUnread(before)) return;
+    if (isInsideInlineAlternator(nodeRef, this.readText) || !isSpacedArmSeparator(nodeRef.node, this.readText)) return;
+    this.markSpaceAt(annotations, nodeRef.from);
+  }
+
   private markTableAndBraceSpacing(
     annotations: Range<SparkdownAnnotation<FormatType>>[],
     nodeRef: SparkdownSyntaxNodeRef,
@@ -564,6 +578,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     this.markLogicalOperatorSpacing(annotations, nodeRef);
     this.markSpacedPunctuationOperator(annotations, nodeRef);
     this.markKeywordSpacing(annotations, nodeRef);
+    this.markArmSpacing(annotations, nodeRef);
     this.markTableAndBraceSpacing(annotations, nodeRef);
     this.markStoryAndWhitespace(annotations, nodeRef);
     return annotations;
