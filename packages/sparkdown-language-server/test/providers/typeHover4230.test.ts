@@ -21,7 +21,8 @@ const hoverAt = async (marked: string, marker = "1") => {
   return hover(marker);
 };
 
-const code = (text: string) => `\`\`\`sparkdown\n${text}\n\`\`\``;
+const code = (text: string) => `\`\`\`text\n${text}\n\`\`\``;
+const typeCode = (text: string) => `\`\`\`sparkdown\n${text}\n\`\`\``;
 
 describe("hover shows the inferred type (I-4230)", () => {
   test("of a local, a field, a definition path and an expression, in Luau and in a story line", async () => {
@@ -48,8 +49,8 @@ describe("hover shows the inferred type (I-4230)", () => {
   test("of a type's name, as what it stands for", async () => {
     const reader = "function run(p: @1Point, i: @2item)\nend\n";
     const { hover } = await typedDocument(`${DEFINITIONS}\ntype Point = { x: number }\n${reader}`);
-    expect((await hover("1"))?.value).toBe(code("type Point = { x: number }"));
-    expect((await hover("2"))?.value).toBe(code("type item"));
+    expect((await hover("1"))?.value).toBe(typeCode("type Point = { x: number }"));
+    expect((await hover("2"))?.value).toBe(typeCode("type item"));
   });
 
   test("and nothing for an undeclared name, a literal, a keyword or a comment", async () => {
@@ -97,6 +98,6 @@ describe("hover beside the type checker's answer (I-4230)", () => {
   });
 
   test("fences a type that holds backticks", async () => {
-    expect(await joined(null, found('"```"'))).toBe('````sparkdown\ngold: "```"\n````');
+    expect(await joined(null, found('"```"'))).toBe('````text\ngold: "```"\n````');
   });
 });

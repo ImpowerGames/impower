@@ -25,10 +25,10 @@ const hoveredAt = (document: SparkdownDocument, tree: Tree, offset: number): Hov
   return undefined;
 };
 
-const codeBlock = (code: string): string => {
+const codeBlock = (code: string, language: "sparkdown" | "text"): string => {
   const longest = Math.max(2, ...(code.match(/`+/g) ?? []).map(({ length }) => length));
   const fence = "`".repeat(longest + 1);
-  return `${fence}sparkdown\n${code}\n${fence}`;
+  return `${fence}${language}\n${code}\n${fence}`;
 };
 
 const withType = (hover: Hover | null, type: Hover): Hover => {
@@ -52,6 +52,9 @@ export const hoverWithType = async (
   const type = readableType(answer.type, answer.truncated);
   const name = document.getText(range);
   const isNamed = hovered !== "operator" && NAME.test(name);
-  const code = !isNamed ? type : hovered === "name" ? `${name}: ${type}` : type === name ? `type ${name}` : `type ${name} = ${type}`;
-  return withType(hover, { contents: { kind: MarkupKind.Markdown, value: codeBlock(code) }, range });
+  const value =
+    isNamed && hovered === "type"
+      ? codeBlock(type === name ? `type ${name}` : `type ${name} = ${type}`, "sparkdown")
+      : codeBlock(isNamed ? `${name}: ${type}` : type, "text");
+  return withType(hover, { contents: { kind: MarkupKind.Markdown, value }, range });
 };
