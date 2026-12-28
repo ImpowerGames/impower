@@ -42,14 +42,10 @@ const AUTHORED = Object.keys(AUTHORED_NAME_NODES);
 
 const POSITIONS: Record<string, [string, string]> = {
   SimpleSelectorFunction: ["define style.s {\n  (@screen-size(sm)) { opacity = 1 }\n}", "screen-size"],
-  AssignedBracedStyleAttribute: ["define style.s {\n  (#my-prop={1}) { opacity = 1 }\n}", "my-prop"],
   AssignedQuotedStyleAttribute: ['define style.s {\n  (#my-prop="a") { opacity = 1 }\n}', "my-prop"],
   AssignedUnquotedStyleAttribute: ["define style.s {\n  (#my-prop=1) { opacity = 1 }\n}", "my-prop"],
   UnassignedStyleAttribute: ["define style.s {\n  (#my-prop) { opacity = 1 }\n}", "my-prop"],
-  AssignedBracedSelectorAttribute: ["define style.s {\n  (@my-state={1}) { opacity = 1 }\n}", "my-state"],
-  AssignedQuotedSelectorAttribute: ['define style.s {\n  (@my-state="a") { opacity = 1 }\n}', "my-state"],
-  AssignedUnquotedSelectorAttribute: ["define style.s {\n  (@my-state=big) { opacity = 1 }\n}", "my-state"],
-  UnassignedSelectorAttribute: ["define style.s {\n  (@my-state) { opacity = 1 }\n}", "my-state"],
+  SelectorAttribute: ["define style.s {\n  (@my-state) { opacity = 1 }\n}", "my-state"],
   LuauHyphenatedKeyAssignment: ['define character.hero {\n  my-name = "H"\n}', "my-name"],
   LuauConfigHyphenatedKeyAssignment: ['define style.card {\n  text-color = "white"\n}', "text-color"],
   LuauDefineBlockAssignment: ["define character.hero {\n  my-block {\n    hp = 1\n  }\n}", "my-block"],

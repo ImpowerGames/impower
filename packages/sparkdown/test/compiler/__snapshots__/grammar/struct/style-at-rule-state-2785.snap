@@ -72,11 +72,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │           │   │   └─ Separator [46..47]: " "
  │   │       │   │   │       │   │       │           │   └─ SelectorAtRule_end 47
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [47..55]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [47..55]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [47..48]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [47..48]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [48..55]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [48..55]: "hovered"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [47..48]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [47..48]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [48..55]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [48..55]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [55..56]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [55..56]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [56..57]
@@ -264,11 +263,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [150..197]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [150..197]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [150..158]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [150..158]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [150..151]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [150..151]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [151..158]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [151..158]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [150..151]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [150..151]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [151..158]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [151..158]: "hovered"
  │   │       │   │   │       │   │       │           ├─ Separator [158..159]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAtRule [159..197]
  │   │       │   │   │       │   │       │               ├─ SelectorAtRule_begin [159..165]
@@ -378,11 +376,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [226..269]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [226..269]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [226..234]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [226..234]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [226..227]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [226..227]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [227..234]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [227..234]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [226..227]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [226..227]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [227..234]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [227..234]: "hovered"
  │   │       │   │   │       │   │       │           ├─ Separator [234..235]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAtRule [235..269]
  │   │       │   │   │       │   │       │               ├─ SelectorAtRule_begin [235..241]
@@ -621,11 +618,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │           │   │   └─ Separator [382..383]: " "
  │   │       │   │   │       │   │       │           │   └─ SelectorSupportsAtRule_end 383
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [383..391]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [383..391]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [383..384]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [383..384]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [384..391]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [384..391]: "hovered"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [383..384]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [383..384]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [384..391]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [384..391]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [391..392]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [391..392]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [392..393]
@@ -718,11 +714,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │           │   │   └─ Separator [433..434]: " "
  │   │       │   │   │       │   │       │           │   └─ SelectorScopeAtRule_end 434
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [434..442]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [434..442]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [434..435]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [434..435]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [435..442]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [435..442]: "hovered"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [434..435]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [434..435]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [435..442]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [435..442]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [442..443]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [442..443]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [443..444]
@@ -916,11 +911,10 @@ sparkdown [0..735]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [555..621]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [555..621]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [555..563]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [555..563]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [555..556]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [555..556]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [556..563]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [556..563]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [555..556]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [555..556]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [556..563]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [556..563]: "hovered"
  │   │       │   │   │       │   │       │           ├─ Separator [563..564]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAtRule [564..621]
  │   │       │   │   │       │   │       │               ├─ SelectorAtRule_begin [564..570]

@@ -506,7 +506,7 @@
     "BEFORE_KEYWORD": "(?<![{{IDENTIFIER_END_CHAR}}]|[{{IDENTIFIER_END_CHAR}}][@])(?:(?<=\\.\\.\\.)|(?<!\\.))",
     "AFTER_KEYWORD": "(?!{{IDENTIFIER_GOES_ON}})(?:(?=\\.\\.\\.)|(?!\\.))",
     "COMPARISON_OPERATOR": "(?:[~]|[|]|[\\^]|[$]|[*])",
-    "UNQUOTED_STRING_TERMINATOR": "(?:$|[\\s\"'`<>=:(){}\\[\\]]|{{COMMENT_START}})",
+    "UNQUOTED_STRING_TERMINATOR": "(?:$|[\\s\"'`<>=:(){}\\[\\]])",
     "SPARKLE_ELEMENT_BOUNDARY": "(?:[;},:]|$|{{SPARKLE_ELEMENT_NAME}})",
     "STRUCT_BLOCK_QUOTED": "(?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))",
     "STRUCT_BLOCK_TEXT_STOP": "(?:{{LUAU_COMMENT_START}}|[/][/])",
@@ -560,6 +560,8 @@
     "SPARKLE_NAME_PART": "[0-9_\\p{L}]*",
     "SPARKLE_NAME_AT_PART": "(?:{{IDENTIFIER_AT_PART_START}}{{SPARKLE_NAME_PART}})",
     "SPARKLE_NAME": "(?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)",
+    "SPARKLE_KEY_PROP_NAME": "(?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}})",
+    "SPARKLE_KEY_PROP_HYPHEN_JOINED": "(?:{{SPARKLE_KEY_PROP_NAME}}[-]{{SPARKLE_HYPHEN_JOINED_PART}})",
     "SPARKLE_ELEMENT_NAME": "(?:{{SPARKLE_NAME}})",
     "SPARKLE_CLASS_NAME": "(?:[0-9_\\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)",
     "SPARKLE_HYPHEN_JOINED_PART": "[-0-9_\\p{L}]*",
@@ -1464,41 +1466,11 @@
     "_LUAU_VALUE_OPERATOR_AHEAD_": "(?:({{WS}}*)(?={{LUAU_VALUE_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))",
     "_LUAU_SHARED_OPERATOR_AHEAD_": "(?:({{WS}}+|(?![>]))(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))",
     "_LUAU_TYPE_OPERATOR_AHEAD_": "(?:({{WS}}*)(?![<>])(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|({{WS}}+)(?=[<>])|(?=$|.))",
-    "SELECTOR_FUNCTION_NAMES": [
-      "has",
-      "not",
-      "is",
-      "where",
-      "host",
-      "host_context"
-    ],
-    "NTH_SELECTOR_FUNCTION_NAMES": [
-      "nth_child",
-      "nth_last_child"
-    ],
-    "SELECTOR_AT_RULE_NAMES": [
-      "container",
-      "layer",
-      "media",
-      "starting_style"
-    ],
-    "SELECTOR_SIZE_AT_RULE_NAMES": [
-      "container_size",
-      "screen_size"
-    ],
-    "SELECTOR_VALUE_FUNCTION_NAMES": [
-      "nth_of_type",
-      "nth_last_of_type",
-      "dir",
-      "direction",
-      "lang",
-      "language",
-      "state",
-      "theme",
-      "showing",
-      "variant",
-      "speaker"
-    ],
+    "SELECTOR_FUNCTION_NAMES": "(?:has|not|is|where|host|host_context)",
+    "NTH_SELECTOR_FUNCTION_NAMES": "(?:nth_child|nth_last_child)",
+    "SELECTOR_AT_RULE_NAMES": "(?:container|layer|media|starting_style)",
+    "SELECTOR_SIZE_AT_RULE_NAMES": "(?:container_size|screen_size)",
+    "SELECTOR_VALUE_FUNCTION_NAMES": "(?:nth_of_type|nth_last_of_type|dir|direction|lang|language|state|theme|showing|variant|speaker)",
     "SELECTOR_WORD_CHAR": "\\p{L}\\p{N}_-",
     "SELECTOR_WORD_PART_START": "(?:@[\\p{L}\\p{N}_])",
     "SELECTOR_WORD": "(?:[{{SELECTOR_WORD_CHAR}}]+(?:{{SELECTOR_WORD_PART_START}}[{{SELECTOR_WORD_CHAR}}]*)*)",
@@ -12432,9 +12404,6 @@
       "emit": true,
       "patterns": [
         {
-          "include": "#AssignedBracedStyleAttribute"
-        },
-        {
           "include": "#AssignedQuotedStyleAttribute"
         },
         {
@@ -12503,63 +12472,10 @@
       "name": "entity.name.function.attribute.name.view.sd",
       "match": "(.+)"
     },
-    "AssignedBracedStyleAttribute": {
-      "begin": "([#])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])([{])",
-      "beginCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#StyleAttributeOperator"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#LuauSparkleHyphenatedName"
-            },
-            {
-              "include": "#StyleAttributeName"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#ComparisonOperator"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#EqualOperator"
-            }
-          ]
-        },
-        "5": {
-          "patterns": [
-            {
-              "include": "#PunctuationBraceOpen"
-            }
-          ]
-        }
-      },
-      "end": "([}])",
-      "endCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#PunctuationBraceClose"
-            }
-          ]
-        }
-      }
-    },
     "AssignedQuotedStyleAttribute": {
       "tag": "string",
       "name": "string.quoted.double.view.sd",
-      "begin": "([#])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])([\"])",
+      "begin": "([#])((?:(?:[_\\p{L}][0-9_\\p{L}]*)[-][-0-9_\\p{L}]*)|(?:[_\\p{L}][0-9_\\p{L}]*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])([\"])",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -12617,7 +12533,7 @@
       }
     },
     "AssignedUnquotedStyleAttribute": {
-      "begin": "([#])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])",
+      "begin": "([#])((?:(?:[_\\p{L}][0-9_\\p{L}]*)[-][-0-9_\\p{L}]*)|(?:[_\\p{L}][0-9_\\p{L}]*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -12656,10 +12572,10 @@
           "include": "#UnquotedStyleAttributeValue"
         }
       ],
-      "end": "(?=(?:$|[\\s\"'`<>=:(){}\\[\\]]|(?:[-][-]))|[,])"
+      "end": "(?=(?:$|[\\s\"'`<>=:(){}\\[\\]])|[,])"
     },
     "UnassignedStyleAttribute": {
-      "match": "([#])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?",
+      "match": "([#])((?:(?:[_\\p{L}][0-9_\\p{L}]*)[-][-0-9_\\p{L}]*)|(?:[_\\p{L}][0-9_\\p{L}]*))?",
       "captures": {
         "1": {
           "patterns": [
@@ -12675,183 +12591,6 @@
             },
             {
               "include": "#StyleAttributeName"
-            }
-          ]
-        }
-      }
-    },
-    "AssignedBracedSelectorAttribute": {
-      "begin": "([@])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])([{])",
-      "beginCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#SelectorStateOperator"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#LuauSparkleHyphenatedName"
-            },
-            {
-              "include": "#SelectorStateName"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#ComparisonOperator"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#EqualOperator"
-            }
-          ]
-        },
-        "5": {
-          "patterns": [
-            {
-              "include": "#PunctuationBraceOpen"
-            }
-          ]
-        }
-      },
-      "end": "([}])",
-      "endCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#PunctuationBraceClose"
-            }
-          ]
-        }
-      }
-    },
-    "AssignedQuotedSelectorAttribute": {
-      "tag": "string",
-      "name": "string.quoted.double.view.sd",
-      "begin": "([@])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])([\"])",
-      "beginCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#SelectorStateOperator"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#LuauSparkleHyphenatedName"
-            },
-            {
-              "include": "#SelectorStateName"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#ComparisonOperator"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#EqualOperator"
-            }
-          ]
-        },
-        "5": {
-          "patterns": [
-            {
-              "include": "#PunctuationStringOpen"
-            }
-          ]
-        }
-      },
-      "patterns": [
-        {
-          "include": "#StringContent"
-        }
-      ],
-      "end": "$|([\"])",
-      "endCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#PunctuationStringClose"
-            }
-          ]
-        }
-      }
-    },
-    "AssignedUnquotedSelectorAttribute": {
-      "begin": "([@])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?((?:[~]|[|]|[\\^]|[$]|[*]))?([=])",
-      "beginCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#SelectorStateOperator"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#LuauSparkleHyphenatedName"
-            },
-            {
-              "include": "#SelectorStateName"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#ComparisonOperator"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#EqualOperator"
-            }
-          ]
-        }
-      },
-      "patterns": [
-        {
-          "include": "#UnquotedSelectorAttributeValue"
-        }
-      ],
-      "end": "(?=(?:$|[\\s\"'`<>=:(){}\\[\\]]|(?:[-][-])))"
-    },
-    "UnassignedSelectorAttribute": {
-      "match": "([@])((?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*))?",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#SelectorStateOperator"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#LuauSparkleHyphenatedName"
-            },
-            {
-              "include": "#SelectorStateName"
             }
           ]
         }
@@ -12906,19 +12645,7 @@
     "UnquotedStyleAttributeValue": {
       "tag": "string",
       "name": "string.unquoted.attribute.value.sd",
-      "match": "((?:[\\\\](?:[0-9a-fA-F]{1,6}(?:[^\\S\\n\\r])?|.)|(?!(?:$|[\\s\"'`<>=:(){}\\[\\]]|(?:[-][-]))|[,])[^\\\\\\r\\n])+)"
-    },
-    "UnquotedSelectorAttributeValue": {
-      "match": "((?:(?!(?:$|[\\s\"'`<>=:(){}\\[\\]]|(?:[-][-]))).)+)",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#DivertTarget"
-            }
-          ]
-        }
-      }
+      "match": "((?:[\\\\](?:[0-9a-fA-F]{1,6}(?:[^\\S\\n\\r])?|.)|(?!(?:$|[\\s\"'`<>=:(){}\\[\\]])|[,])[^\\\\\\r\\n])+)"
     },
     "InlinePropQuotedValue": {
       "tag": "string",
@@ -30486,6 +30213,15 @@
         },
         {
           "include": "#Separator"
+        },
+        {
+          "include": "#EqualOperator"
+        },
+        {
+          "include": "#SelectorBraceOpen"
+        },
+        {
+          "include": "#PunctuationBraceClose"
         }
       ]
     },
@@ -30597,6 +30333,25 @@
         }
       }
     },
+    "SelectorBraceOpen": {
+      "match": "((?:\\{))([\\p{L}\\p{N}_-]+(?:@[\\p{L}\\p{N}_][\\p{L}\\p{N}_-]*)*)?",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceOpen"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#SelectorCssWord"
+            }
+          ]
+        }
+      }
+    },
     "SelectorRawPart": {
       "patterns": [
         {
@@ -30674,6 +30429,9 @@
           "include": "#SelectorScopeAtRuleList"
         },
         {
+          "include": "#SelectorLoneBackslash"
+        },
+        {
           "include": "#SelectorAtRulePreludeText"
         }
       ],
@@ -30734,6 +30492,9 @@
           "include": "#SelectorSupportsAtRuleDeclarationValue"
         },
         {
+          "include": "#SelectorLoneBackslash"
+        },
+        {
           "include": "#SelectorAtRulePreludeText"
         }
       ],
@@ -30785,6 +30546,9 @@
         },
         {
           "include": "#SelectorAtRuleList"
+        },
+        {
+          "include": "#SelectorLoneBackslash"
         },
         {
           "include": "#SelectorAtRulePreludeText"
@@ -30877,7 +30641,7 @@
       "end": "(?:(?=$)|(?=(?<=[)])))"
     },
     "SelectorAtRule": {
-      "begin": "(@)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:container|layer|media|starting_style)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?!(?:[\\p{L}\\p{N}_-]|@[\\p{L}\\p{N}_]))",
+      "begin": "(@)((?:container|layer|media|starting_style))(?!(?:[\\p{L}\\p{N}_-]|@[\\p{L}\\p{N}_]))",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -30902,6 +30666,9 @@
           "include": "#SelectorAtRuleList"
         },
         {
+          "include": "#SelectorLoneBackslash"
+        },
+        {
           "include": "#SelectorAtRulePreludeText"
         }
       ],
@@ -30909,7 +30676,7 @@
       "end": "(?:(?=[)@])|(?=$))"
     },
     "SelectorSizeAtRule": {
-      "begin": "(@)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:container_size|screen_size)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?=[(])",
+      "begin": "(@)((?:container_size|screen_size))(?=[(])",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -31070,6 +30837,32 @@
       "name": "keyword.operator.css.sd",
       "match": "(?:[^\\s(),@\\p{L}\\p{N}_-]|@(?![_\\p{L}]))"
     },
+    "SelectorLoneBackslash": {
+      "match": "([\\\\])((?:[^\\S\\n\\r])+)((?:[,]))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SelectorCssPunctuation"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#Separator"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#PunctuationComma"
+            }
+          ]
+        }
+      }
+    },
     "SelectorCssEscape": {
       "tag": "escape",
       "name": "constant.character.escape.css.sd",
@@ -31120,7 +30913,7 @@
       "match": "(?:>|[+]|~|[*]|&|[\\^])"
     },
     "RecursiveSelectorFunction": {
-      "begin": "(@)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:has|not|is|where|host|host_context)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?=[(])",
+      "begin": "(@)((?:has|not|is|where|host|host_context))(?=[(])",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -31145,7 +30938,7 @@
       "end": "(?:(?=$)|(?=(?<=[)])))"
     },
     "SelectorValueFunction": {
-      "begin": "(@)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:nth_of_type|nth_last_of_type|dir|direction|lang|language|state|theme|showing|variant|speaker)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?=[(])",
+      "begin": "(@)((?:nth_of_type|nth_last_of_type|dir|direction|lang|language|state|theme|showing|variant|speaker))(?=[(])",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -31199,7 +30992,7 @@
     },
     "NthSelectorFunction": {
       "brackets": true,
-      "begin": "(@)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:nth_child|nth_last_child)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))([(])((?:[^\\S\\n\\r])+)?",
+      "begin": "(@)((?:nth_child|nth_last_child))([(])(?:((?:[^\\S\\n\\r])+)(?!of(?:[^\\S\\n\\r])))?",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -31312,21 +31105,26 @@
       "match": "of"
     },
     "SelectorAttribute": {
-      "emit": true,
-      "patterns": [
-        {
-          "include": "#AssignedBracedSelectorAttribute"
+      "match": "(@)((?:(?:[0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*[-][-0-9_\\p{L}]*(?:(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)[-0-9_\\p{L}]*)*)|(?:[_\\p{L}][0-9_\\p{L}]*(?:[@][0-9_\\p{L}][0-9_\\p{L}]*)*)))?",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SelectorStateOperator"
+            }
+          ]
         },
-        {
-          "include": "#AssignedQuotedSelectorAttribute"
-        },
-        {
-          "include": "#AssignedUnquotedSelectorAttribute"
-        },
-        {
-          "include": "#UnassignedSelectorAttribute"
+        "2": {
+          "patterns": [
+            {
+              "include": "#LuauSparkleHyphenatedName"
+            },
+            {
+              "include": "#SelectorStateName"
+            }
+          ]
         }
-      ]
+      }
     },
     "SelectorStateOperator": {
       "tag": "function(name)",

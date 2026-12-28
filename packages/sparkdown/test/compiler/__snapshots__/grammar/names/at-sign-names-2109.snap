@@ -189,11 +189,10 @@ sparkdown [0..460]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [121..129]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [121..129]
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [121..129]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [121..129]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [121..122]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [121..122]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [122..129]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [122..129]: "checked"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [121..122]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [121..122]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [122..129]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [122..129]: "checked"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [129..130]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [129..130]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [130..131]
@@ -263,19 +262,17 @@ sparkdown [0..460]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [165..183]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [165..183]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [165..173]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [165..173]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [165..166]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [165..166]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [166..173]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [166..173]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [165..166]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [165..166]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [166..173]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [166..173]: "hovered"
  │   │       │   │   │       │   │       │           ├─ PunctuationComma [173..174]: ","
  │   │       │   │   │       │   │       │           ├─ Separator [174..175]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [175..183]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [175..183]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [175..176]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [175..176]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [176..183]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [176..183]: "focused"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [175..176]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [175..176]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [176..183]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [176..183]: "focused"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [183..184]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [183..184]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [184..185]

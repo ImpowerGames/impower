@@ -16,7 +16,7 @@ const MARKER = "probeunit";
 
 const WORDS = ["", "a", "1px", "true", "²", "Ⅳ", "-", "_", "a@b", "1px@a", "a-", "a_", "--"];
 
-const LEADS = ["", "foo", "1px", "true", "-", "foo@", "²", "_", "&", "[x]", "(x)", "@hover "];
+const LEADS = ["", "foo", "1px", "true", "-", "foo@", "²", "_", "&", "[x]", "(x)", "@hover ", ":hover", "#x", "#x=--%"];
 
 const ATOMS = [
   MARKER,
@@ -29,6 +29,14 @@ const ATOMS = [
   `'${MARKER}'`,
   `"${MARKER}"`,
   `#x=${MARKER}`,
+  `#x={ ${MARKER} }`,
+  `#x={@is(${MARKER})}`,
+  `#x='a ${MARKER}'`,
+  `#x="a ${MARKER}"`,
+  `#x=a,${MARKER}`,
+  `#x= ${MARKER}`,
+  `#x@is(${MARKER})`,
+  `#-x@is(${MARKER})`,
 ];
 
 const NESTED = [
@@ -42,6 +50,15 @@ const NESTED = [
   `@nth_child(2n of ${MARKER})`,
   `@nth_last_child(odd of @scope(${MARKER}))`,
   `@nth_child(${MARKER})`,
+  `@nth_child( of ${MARKER})`,
+  `@nth_child(  of ${MARKER})`,
+  `@hover=${MARKER}`,
+  `@hover=a,${MARKER}`,
+  `@hover=@is(${MARKER})`,
+  `@hover={ ${MARKER} }`,
+  `@hover={@focus}`,
+  `@hover="@is(${MARKER})"`,
+  `@hover~=${MARKER}`,
   `@nth_child(-n + 3 of ${MARKER}, @hover)`,
 ];
 
@@ -63,6 +80,9 @@ const PLACES: ((text: string) => string)[] = [
   (text) => `@state(${text})`,
   (text) => `@media ${text}`,
   (text) => `@media a, ${text}`,
+  (text) => `@media \\ , ${text}`,
+  (text) => `@media \\, ${text}`,
+  (text) => `@container_size(sm) \\ , ${text}`,
   (text) => `@media [${text}]`,
   (text) => `@media (a) and ${text}`,
   (text) => `@supports ${text}`,
@@ -70,10 +90,13 @@ const PLACES: ((text: string) => string)[] = [
   (text) => `@supports (x:${text})`,
   (text) => `@supports x:${text}`,
   (text) => `@supports a, ${text}`,
+  (text) => `@supports \\ , ${text}`,
+  (text) => `@supports x:\\ , ${text}`,
   (text) => `@supports [${text}]`,
   (text) => `@supports (x:${text}) selector(a)`,
   (text) => `@scope ${text}`,
   (text) => `@scope a, ${text}`,
+  (text) => `@scope \\ , ${text}`,
   (text) => `@scope [${text}]`,
   (text) => `([${text}])`,
   (text) => `@lang([${text}])`,

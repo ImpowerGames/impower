@@ -253,11 +253,10 @@ sparkdown [0..688]
  │   │       │   │   │       │   │       │               │       │       └─ Separator [150..151]: " "
  │   │       │   │   │       │   │       │               │       ├─ NthSelectorOfList_content [151..159]
  │   │       │   │   │       │   │       │               │       │   └─ SelectorAttribute [151..159]
- │   │       │   │   │       │   │       │               │       │       └─ UnassignedSelectorAttribute [151..159]
- │   │       │   │   │       │   │       │               │       │           ├─ UnassignedSelectorAttribute_c1 [151..152]
- │   │       │   │   │       │   │       │               │       │           │   └─ SelectorStateOperator [151..152]: "@"
- │   │       │   │   │       │   │       │               │       │           └─ UnassignedSelectorAttribute_c2 [152..159]
- │   │       │   │   │       │   │       │               │       │               └─ SelectorStateName [152..159]: "hovered"
+ │   │       │   │   │       │   │       │               │       │       ├─ SelectorAttribute_c1 [151..152]
+ │   │       │   │   │       │   │       │               │       │       │   └─ SelectorStateOperator [151..152]: "@"
+ │   │       │   │   │       │   │       │               │       │       └─ SelectorAttribute_c2 [152..159]
+ │   │       │   │   │       │   │       │               │       │           └─ SelectorStateName [152..159]: "hovered"
  │   │       │   │   │       │   │       │               │       └─ NthSelectorOfList_end 159
  │   │       │   │   │       │   │       │               └─ NthSelectorFunction_end [159..160]
  │   │       │   │   │       │   │       │                   ├─ NthSelectorFunction_end_c1 159

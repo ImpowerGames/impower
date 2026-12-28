@@ -268,19 +268,17 @@ sparkdown [0..380]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [153..171]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [153..171]
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [153..161]
- │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [153..161]
- │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [153..154]
- │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [153..154]: "@"
- │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [154..161]
- │   │       │   │   │       │   │       │           │           └─ SelectorStateName [154..161]: "hovered"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [153..154]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [153..154]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [154..161]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [154..161]: "hovered"
  │   │       │   │   │       │   │       │           ├─ PunctuationComma [161..162]: ","
  │   │       │   │   │       │   │       │           ├─ Separator [162..163]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [163..171]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [163..171]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [163..164]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [163..164]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [164..171]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [164..171]: "pressed"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [163..164]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [163..164]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [164..171]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [164..171]: "pressed"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [171..172]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [171..172]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [172..173]

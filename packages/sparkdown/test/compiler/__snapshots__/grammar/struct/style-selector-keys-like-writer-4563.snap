@@ -1,5 +1,5 @@
-sparkdown [0..866]
- ├─ LuauDefine [0..865]
+sparkdown [0..1129]
+ ├─ LuauDefine [0..1128]
  │   ├─ LuauDefine_begin [0..18]
  │   │   ├─ LuauDefine_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
@@ -22,12 +22,12 @@ sparkdown [0..866]
  │   │   │       └─ LuauDefineNameAndInheritance_end 18
  │   │   ├─ LuauDefine_begin_c8 18
  │   │   └─ LuauDefine_begin_c9 18
- │   ├─ LuauDefine_content [18..865]
- │   │   └─ LuauDefineBody [18..865]
+ │   ├─ LuauDefine_content [18..1128]
+ │   │   └─ LuauDefineBody [18..1128]
  │   │       ├─ LuauDefineBody_begin [18..19]
  │   │       │   └─ LuauDefineBody_begin_c1 [18..19]
  │   │       │       └─ LuauStructBlockOpen [18..19]: "{"
- │   │       ├─ LuauDefineBody_content [19..864]
+ │   │       ├─ LuauDefineBody_content [19..1127]
  │   │       │   ├─ Newline [19..20]: "\n"
  │   │       │   ├─ LuauPropertyDefinition [20..67]
  │   │       │   │   ├─ LuauPropertyDefinition_begin [20..22]
@@ -1719,10 +1719,534 @@ sparkdown [0..866]
  │   │       │   │   │       │               └─ LuauStructBlockClose [862..863]: "}"
  │   │       │   │   │       └─ LuauDefineBlockAssignment_end 863
  │   │       │   │   └─ LuauPropertyDefinition_end 863
- │   │       │   └─ Newline [863..864]: "\n"
- │   │       └─ LuauDefineBody_end [864..865]
- │   │           └─ LuauDefineBody_end_c1 [864..865]
- │   │               └─ LuauStructBlockClose [864..865]: "}"
- │   └─ LuauDefine_end 865
- │       └─ LuauDefine_end_c1 865
- └─ Newline [865..866]: "\n"
+ │   │       │   ├─ Newline [863..864]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [864..905]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [864..866]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [864..866]
+ │   │       │   │   │       └─ OptionalWhitespace [864..866]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [866..905]
+ │   │       │   │   │   └─ LuauDefineBlockAssignment [866..905]
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [866..882]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 866
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [866..881]
+ │   │       │   │   │       │   │   └─ LuauDefineParenKey [866..881]
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [866..867]
+ │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [866..867]: "("
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [867..880]
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [867..880]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [867..880]
+ │   │       │   │   │       │   │       │           ├─ SelectorAttribute [867..873]
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [867..868]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [867..868]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [868..873]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [868..873]: "hover"
+ │   │       │   │   │       │   │       │           ├─ EqualOperator [873..874]: "="
+ │   │       │   │   │       │   │       │           └─ SelectorAttribute [874..880]
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [874..875]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [874..875]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [875..880]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [875..880]: "focus"
+ │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [880..881]
+ │   │       │   │   │       │   │           └─ PunctuationParenClose [880..881]: ")"
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [881..882]
+ │   │       │   │   │       │       └─ OptionalWhitespace [881..882]: " "
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [882..905]
+ │   │       │   │   │       │   └─ LuauDefineBlock [882..905]
+ │   │       │   │   │       │       ├─ LuauDefineBlock_begin [882..883]
+ │   │       │   │   │       │       │   └─ LuauDefineBlock_begin_c1 [882..883]
+ │   │       │   │   │       │       │       └─ LuauStructBlockOpen [882..883]: "{"
+ │   │       │   │   │       │       ├─ LuauDefineBlock_content [883..904]
+ │   │       │   │   │       │       │   ├─ Newline [883..884]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauPropertyDefinition [884..901]
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [884..888]
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [884..888]
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [884..888]: "    "
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [888..901]
+ │   │       │   │   │       │       │   │   │   └─ LuauVariableAssignment [888..901]
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_begin [888..894]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [888..893]
+ │   │       │   │   │       │       │   │   │       │   │   └─ LuauVariableName [888..893]: "color"
+ │   │       │   │   │       │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [893..894]
+ │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [893..894]: " "
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_content [894..901]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauAssignmentOperation [894..901]
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_begin 894
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 894
+ │   │       │   │   │       │       │   │   │       │       │       └─ OptionalWhitespace 894
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_content [894..901]
+ │   │       │   │   │       │       │   │   │       │       │   ├─ LuauAssignmentOperator [894..896]
+ │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [894..896]
+ │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [894..895]: "="
+ │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [895..896]
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [895..896]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 896
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [896..901]
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [896..897]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [896..897]
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [896..897]: "\""
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [897..900]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [897..900]: "red"
+ │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [900..901]
+ │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [900..901]
+ │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [900..901]: "\""
+ │   │       │   │   │       │       │   │   │       │       │           └─ LuauDoubleQuotedString_end_c2 901
+ │   │       │   │   │       │       │   │   │       │       └─ LuauAssignmentOperation_end 901
+ │   │       │   │   │       │       │   │   │       └─ LuauVariableAssignment_end 901
+ │   │       │   │   │       │       │   │   └─ LuauPropertyDefinition_end 901
+ │   │       │   │   │       │       │   ├─ Newline [901..902]: "\n"
+ │   │       │   │   │       │       │   └─ ExtraWhitespace [902..904]: "  "
+ │   │       │   │   │       │       └─ LuauDefineBlock_end [904..905]
+ │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [904..905]
+ │   │       │   │   │       │               └─ LuauStructBlockClose [904..905]: "}"
+ │   │       │   │   │       └─ LuauDefineBlockAssignment_end 905
+ │   │       │   │   └─ LuauPropertyDefinition_end 905
+ │   │       │   ├─ Newline [905..906]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [906..947]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [906..908]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [906..908]
+ │   │       │   │   │       └─ OptionalWhitespace [906..908]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [908..947]
+ │   │       │   │   │   └─ LuauDefineBlockAssignment [908..947]
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [908..924]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 908
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [908..923]
+ │   │       │   │   │       │   │   └─ LuauDefineParenKey [908..923]
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [908..909]
+ │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [908..909]: "("
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [909..922]
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [909..922]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [909..922]
+ │   │       │   │   │       │   │       │           ├─ SelectorAttribute [909..915]
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [909..910]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [909..910]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [910..915]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [910..915]: "hover"
+ │   │       │   │   │       │   │       │           ├─ EqualOperator [915..916]: "="
+ │   │       │   │   │       │   │       │           ├─ SelectorJoinedWord [916..917]
+ │   │       │   │   │       │   │       │           │   └─ SelectorJoinedWord_c1 [916..917]
+ │   │       │   │   │       │   │       │           │       └─ SelectorUnnamedWord [916..917]
+ │   │       │   │   │       │   │       │           │           └─ SelectorUnnamedWord_c1 [916..917]
+ │   │       │   │   │       │   │       │           │               └─ SelectorCssWord [916..917]: "a"
+ │   │       │   │   │       │   │       │           ├─ PunctuationComma [917..918]: ","
+ │   │       │   │   │       │   │       │           └─ CustomComponentName [918..922]: "card"
+ │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [922..923]
+ │   │       │   │   │       │   │           └─ PunctuationParenClose [922..923]: ")"
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [923..924]
+ │   │       │   │   │       │       └─ OptionalWhitespace [923..924]: " "
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [924..947]
+ │   │       │   │   │       │   └─ LuauDefineBlock [924..947]
+ │   │       │   │   │       │       ├─ LuauDefineBlock_begin [924..925]
+ │   │       │   │   │       │       │   └─ LuauDefineBlock_begin_c1 [924..925]
+ │   │       │   │   │       │       │       └─ LuauStructBlockOpen [924..925]: "{"
+ │   │       │   │   │       │       ├─ LuauDefineBlock_content [925..946]
+ │   │       │   │   │       │       │   ├─ Newline [925..926]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauPropertyDefinition [926..943]
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [926..930]
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [926..930]
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [926..930]: "    "
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [930..943]
+ │   │       │   │   │       │       │   │   │   └─ LuauVariableAssignment [930..943]
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_begin [930..936]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [930..935]
+ │   │       │   │   │       │       │   │   │       │   │   └─ LuauVariableName [930..935]: "color"
+ │   │       │   │   │       │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [935..936]
+ │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [935..936]: " "
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_content [936..943]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauAssignmentOperation [936..943]
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_begin 936
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 936
+ │   │       │   │   │       │       │   │   │       │       │       └─ OptionalWhitespace 936
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_content [936..943]
+ │   │       │   │   │       │       │   │   │       │       │   ├─ LuauAssignmentOperator [936..938]
+ │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [936..938]
+ │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [936..937]: "="
+ │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [937..938]
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [937..938]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 938
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [938..943]
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [938..939]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [938..939]
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [938..939]: "\""
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [939..942]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [939..942]: "red"
+ │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [942..943]
+ │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [942..943]
+ │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [942..943]: "\""
+ │   │       │   │   │       │       │   │   │       │       │           └─ LuauDoubleQuotedString_end_c2 943
+ │   │       │   │   │       │       │   │   │       │       └─ LuauAssignmentOperation_end 943
+ │   │       │   │   │       │       │   │   │       └─ LuauVariableAssignment_end 943
+ │   │       │   │   │       │       │   │   └─ LuauPropertyDefinition_end 943
+ │   │       │   │   │       │       │   ├─ Newline [943..944]: "\n"
+ │   │       │   │   │       │       │   └─ ExtraWhitespace [944..946]: "  "
+ │   │       │   │   │       │       └─ LuauDefineBlock_end [946..947]
+ │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [946..947]
+ │   │       │   │   │       │               └─ LuauStructBlockClose [946..947]: "}"
+ │   │       │   │   │       └─ LuauDefineBlockAssignment_end 947
+ │   │       │   │   └─ LuauPropertyDefinition_end 947
+ │   │       │   ├─ Newline [947..948]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [948..991]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [948..950]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [948..950]
+ │   │       │   │   │       └─ OptionalWhitespace [948..950]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [950..991]
+ │   │       │   │   │   └─ LuauDefineBlockAssignment [950..991]
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [950..968]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 950
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [950..967]
+ │   │       │   │   │       │   │   └─ LuauDefineParenKey [950..967]
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [950..951]
+ │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [950..951]: "("
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [951..966]
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [951..966]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [951..966]
+ │   │       │   │   │       │   │       │           ├─ SelectorAttribute [951..957]
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAttribute_c1 [951..952]
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorStateOperator [951..952]: "@"
+ │   │       │   │   │       │   │       │           │   └─ SelectorAttribute_c2 [952..957]
+ │   │       │   │   │       │   │       │           │       └─ SelectorStateName [952..957]: "hover"
+ │   │       │   │   │       │   │       │           ├─ EqualOperator [957..958]: "="
+ │   │       │   │   │       │   │       │           ├─ SelectorBraceOpen [958..959]
+ │   │       │   │   │       │   │       │           │   ├─ SelectorBraceOpen_c1 [958..959]
+ │   │       │   │   │       │   │       │           │   │   └─ PunctuationBraceOpen [958..959]: "{"
+ │   │       │   │   │       │   │       │           │   └─ SelectorBraceOpen_c2 959
+ │   │       │   │   │       │   │       │           ├─ Separator [959..960]: " "
+ │   │       │   │   │       │   │       │           ├─ CustomComponentName [960..964]: "card"
+ │   │       │   │   │       │   │       │           ├─ Separator [964..965]: " "
+ │   │       │   │   │       │   │       │           └─ PunctuationBraceClose [965..966]: "}"
+ │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [966..967]
+ │   │       │   │   │       │   │           └─ PunctuationParenClose [966..967]: ")"
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [967..968]
+ │   │       │   │   │       │       └─ OptionalWhitespace [967..968]: " "
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [968..991]
+ │   │       │   │   │       │   └─ LuauDefineBlock [968..991]
+ │   │       │   │   │       │       ├─ LuauDefineBlock_begin [968..969]
+ │   │       │   │   │       │       │   └─ LuauDefineBlock_begin_c1 [968..969]
+ │   │       │   │   │       │       │       └─ LuauStructBlockOpen [968..969]: "{"
+ │   │       │   │   │       │       ├─ LuauDefineBlock_content [969..990]
+ │   │       │   │   │       │       │   ├─ Newline [969..970]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauPropertyDefinition [970..987]
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [970..974]
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [970..974]
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [970..974]: "    "
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [974..987]
+ │   │       │   │   │       │       │   │   │   └─ LuauVariableAssignment [974..987]
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_begin [974..980]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [974..979]
+ │   │       │   │   │       │       │   │   │       │   │   └─ LuauVariableName [974..979]: "color"
+ │   │       │   │   │       │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [979..980]
+ │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [979..980]: " "
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_content [980..987]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauAssignmentOperation [980..987]
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_begin 980
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 980
+ │   │       │   │   │       │       │   │   │       │       │       └─ OptionalWhitespace 980
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_content [980..987]
+ │   │       │   │   │       │       │   │   │       │       │   ├─ LuauAssignmentOperator [980..982]
+ │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [980..982]
+ │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [980..981]: "="
+ │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [981..982]
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [981..982]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 982
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [982..987]
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [982..983]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [982..983]
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [982..983]: "\""
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [983..986]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [983..986]: "red"
+ │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [986..987]
+ │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [986..987]
+ │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [986..987]: "\""
+ │   │       │   │   │       │       │   │   │       │       │           └─ LuauDoubleQuotedString_end_c2 987
+ │   │       │   │   │       │       │   │   │       │       └─ LuauAssignmentOperation_end 987
+ │   │       │   │   │       │       │   │   │       └─ LuauVariableAssignment_end 987
+ │   │       │   │   │       │       │   │   └─ LuauPropertyDefinition_end 987
+ │   │       │   │   │       │       │   ├─ Newline [987..988]: "\n"
+ │   │       │   │   │       │       │   └─ ExtraWhitespace [988..990]: "  "
+ │   │       │   │   │       │       └─ LuauDefineBlock_end [990..991]
+ │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [990..991]
+ │   │       │   │   │       │               └─ LuauStructBlockClose [990..991]: "}"
+ │   │       │   │   │       └─ LuauDefineBlockAssignment_end 991
+ │   │       │   │   └─ LuauPropertyDefinition_end 991
+ │   │       │   ├─ Newline [991..992]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [992..1031]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [992..994]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [992..994]
+ │   │       │   │   │       └─ OptionalWhitespace [992..994]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [994..1031]
+ │   │       │   │   │   └─ LuauDefineBlockAssignment [994..1031]
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [994..1008]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 994
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [994..1007]
+ │   │       │   │   │       │   │   └─ LuauDefineParenKey [994..1007]
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [994..995]
+ │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [994..995]: "("
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [995..1006]
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [995..1006]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [995..1006]
+ │   │       │   │   │       │   │       │           ├─ StyleAttribute [995..998]
+ │   │       │   │   │       │   │       │           │   └─ AssignedUnquotedStyleAttribute [995..998]
+ │   │       │   │   │       │   │       │           │       ├─ AssignedUnquotedStyleAttribute_begin [995..998]
+ │   │       │   │   │       │   │       │           │       │   ├─ AssignedUnquotedStyleAttribute_begin_c1 [995..996]
+ │   │       │   │   │       │   │       │           │       │   │   └─ StyleAttributeOperator [995..996]: "#"
+ │   │       │   │   │       │   │       │           │       │   ├─ AssignedUnquotedStyleAttribute_begin_c2 [996..997]
+ │   │       │   │   │       │   │       │           │       │   │   └─ StyleAttributeName [996..997]: "x"
+ │   │       │   │   │       │   │       │           │       │   ├─ AssignedUnquotedStyleAttribute_begin_c3 997
+ │   │       │   │   │       │   │       │           │       │   └─ AssignedUnquotedStyleAttribute_begin_c4 [997..998]
+ │   │       │   │   │       │   │       │           │       │       └─ EqualOperator [997..998]: "="
+ │   │       │   │   │       │   │       │           │       └─ AssignedUnquotedStyleAttribute_end 998
+ │   │       │   │   │       │   │       │           ├─ SelectorBraceOpen [998..999]
+ │   │       │   │   │       │   │       │           │   ├─ SelectorBraceOpen_c1 [998..999]
+ │   │       │   │   │       │   │       │           │   │   └─ PunctuationBraceOpen [998..999]: "{"
+ │   │       │   │   │       │   │       │           │   └─ SelectorBraceOpen_c2 999
+ │   │       │   │   │       │   │       │           ├─ Separator [999..1000]: " "
+ │   │       │   │   │       │   │       │           ├─ CustomComponentName [1000..1004]: "card"
+ │   │       │   │   │       │   │       │           ├─ Separator [1004..1005]: " "
+ │   │       │   │   │       │   │       │           └─ PunctuationBraceClose [1005..1006]: "}"
+ │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [1006..1007]
+ │   │       │   │   │       │   │           └─ PunctuationParenClose [1006..1007]: ")"
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [1007..1008]
+ │   │       │   │   │       │       └─ OptionalWhitespace [1007..1008]: " "
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [1008..1031]
+ │   │       │   │   │       │   └─ LuauDefineBlock [1008..1031]
+ │   │       │   │   │       │       ├─ LuauDefineBlock_begin [1008..1009]
+ │   │       │   │   │       │       │   └─ LuauDefineBlock_begin_c1 [1008..1009]
+ │   │       │   │   │       │       │       └─ LuauStructBlockOpen [1008..1009]: "{"
+ │   │       │   │   │       │       ├─ LuauDefineBlock_content [1009..1030]
+ │   │       │   │   │       │       │   ├─ Newline [1009..1010]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauPropertyDefinition [1010..1027]
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [1010..1014]
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [1010..1014]
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [1010..1014]: "    "
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [1014..1027]
+ │   │       │   │   │       │       │   │   │   └─ LuauVariableAssignment [1014..1027]
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_begin [1014..1020]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [1014..1019]
+ │   │       │   │   │       │       │   │   │       │   │   └─ LuauVariableName [1014..1019]: "color"
+ │   │       │   │   │       │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [1019..1020]
+ │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [1019..1020]: " "
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_content [1020..1027]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauAssignmentOperation [1020..1027]
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_begin 1020
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 1020
+ │   │       │   │   │       │       │   │   │       │       │       └─ OptionalWhitespace 1020
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_content [1020..1027]
+ │   │       │   │   │       │       │   │   │       │       │   ├─ LuauAssignmentOperator [1020..1022]
+ │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [1020..1022]
+ │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1020..1021]: "="
+ │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [1021..1022]
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [1021..1022]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 1022
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [1022..1027]
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [1022..1023]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [1022..1023]
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [1022..1023]: "\""
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [1023..1026]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [1023..1026]: "red"
+ │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [1026..1027]
+ │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [1026..1027]
+ │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [1026..1027]: "\""
+ │   │       │   │   │       │       │   │   │       │       │           └─ LuauDoubleQuotedString_end_c2 1027
+ │   │       │   │   │       │       │   │   │       │       └─ LuauAssignmentOperation_end 1027
+ │   │       │   │   │       │       │   │   │       └─ LuauVariableAssignment_end 1027
+ │   │       │   │   │       │       │   │   └─ LuauPropertyDefinition_end 1027
+ │   │       │   │   │       │       │   ├─ Newline [1027..1028]: "\n"
+ │   │       │   │   │       │       │   └─ ExtraWhitespace [1028..1030]: "  "
+ │   │       │   │   │       │       └─ LuauDefineBlock_end [1030..1031]
+ │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [1030..1031]
+ │   │       │   │   │       │               └─ LuauStructBlockClose [1030..1031]: "}"
+ │   │       │   │   │       └─ LuauDefineBlockAssignment_end 1031
+ │   │       │   │   └─ LuauPropertyDefinition_end 1031
+ │   │       │   ├─ Newline [1031..1032]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [1032..1080]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [1032..1034]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [1032..1034]
+ │   │       │   │   │       └─ OptionalWhitespace [1032..1034]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [1034..1080]
+ │   │       │   │   │   └─ LuauDefineBlockAssignment [1034..1080]
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [1034..1057]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 1034
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [1034..1056]
+ │   │       │   │   │       │   │   └─ LuauDefineParenKey [1034..1056]
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [1034..1035]
+ │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [1034..1035]: "("
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [1035..1055]
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [1035..1055]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [1035..1055]
+ │   │       │   │   │       │   │       │           └─ NthSelectorFunction [1035..1055]
+ │   │       │   │   │       │   │       │               ├─ NthSelectorFunction_begin [1035..1046]
+ │   │       │   │   │       │   │       │               │   ├─ NthSelectorFunction_begin_c1 [1035..1036]
+ │   │       │   │   │       │   │       │               │   │   └─ SelectorStateOperator [1035..1036]: "@"
+ │   │       │   │   │       │   │       │               │   ├─ NthSelectorFunction_begin_c2 [1036..1045]
+ │   │       │   │   │       │   │       │               │   │   └─ SelectorStateName [1036..1045]: "nth_child"
+ │   │       │   │   │       │   │       │               │   ├─ NthSelectorFunction_begin_c3 [1045..1046]
+ │   │       │   │   │       │   │       │               │   │   └─ PunctuationParenOpen [1045..1046]: "("
+ │   │       │   │   │       │   │       │               │   └─ NthSelectorFunction_begin_c4 1046
+ │   │       │   │   │       │   │       │               ├─ NthSelectorFunction_content [1046..1054]
+ │   │       │   │   │       │   │       │               │   └─ NthSelectorOfList [1046..1054]
+ │   │       │   │   │       │   │       │               │       ├─ NthSelectorOfList_begin [1046..1050]
+ │   │       │   │   │       │   │       │               │       │   ├─ NthSelectorOfList_begin_c1 [1046..1047]
+ │   │       │   │   │       │   │       │               │       │   │   └─ Separator [1046..1047]: " "
+ │   │       │   │   │       │   │       │               │       │   ├─ NthSelectorOfList_begin_c2 [1047..1049]
+ │   │       │   │   │       │   │       │               │       │   │   └─ NthSelectorOfKeyword [1047..1049]: "of"
+ │   │       │   │   │       │   │       │               │       │   └─ NthSelectorOfList_begin_c3 [1049..1050]
+ │   │       │   │   │       │   │       │               │       │       └─ Separator [1049..1050]: " "
+ │   │       │   │   │       │   │       │               │       ├─ NthSelectorOfList_content [1050..1054]
+ │   │       │   │   │       │   │       │               │       │   └─ CustomComponentName [1050..1054]: "card"
+ │   │       │   │   │       │   │       │               │       └─ NthSelectorOfList_end 1054
+ │   │       │   │   │       │   │       │               └─ NthSelectorFunction_end [1054..1055]
+ │   │       │   │   │       │   │       │                   ├─ NthSelectorFunction_end_c1 1054
+ │   │       │   │   │       │   │       │                   └─ NthSelectorFunction_end_c2 [1054..1055]
+ │   │       │   │   │       │   │       │                       └─ PunctuationParenClose [1054..1055]: ")"
+ │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [1055..1056]
+ │   │       │   │   │       │   │           └─ PunctuationParenClose [1055..1056]: ")"
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [1056..1057]
+ │   │       │   │   │       │       └─ OptionalWhitespace [1056..1057]: " "
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [1057..1080]
+ │   │       │   │   │       │   └─ LuauDefineBlock [1057..1080]
+ │   │       │   │   │       │       ├─ LuauDefineBlock_begin [1057..1058]
+ │   │       │   │   │       │       │   └─ LuauDefineBlock_begin_c1 [1057..1058]
+ │   │       │   │   │       │       │       └─ LuauStructBlockOpen [1057..1058]: "{"
+ │   │       │   │   │       │       ├─ LuauDefineBlock_content [1058..1079]
+ │   │       │   │   │       │       │   ├─ Newline [1058..1059]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauPropertyDefinition [1059..1076]
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [1059..1063]
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [1059..1063]
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [1059..1063]: "    "
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [1063..1076]
+ │   │       │   │   │       │       │   │   │   └─ LuauVariableAssignment [1063..1076]
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_begin [1063..1069]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [1063..1068]
+ │   │       │   │   │       │       │   │   │       │   │   └─ LuauVariableName [1063..1068]: "color"
+ │   │       │   │   │       │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [1068..1069]
+ │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [1068..1069]: " "
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_content [1069..1076]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauAssignmentOperation [1069..1076]
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_begin 1069
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 1069
+ │   │       │   │   │       │       │   │   │       │       │       └─ OptionalWhitespace 1069
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_content [1069..1076]
+ │   │       │   │   │       │       │   │   │       │       │   ├─ LuauAssignmentOperator [1069..1071]
+ │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [1069..1071]
+ │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1069..1070]: "="
+ │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [1070..1071]
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [1070..1071]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 1071
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [1071..1076]
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [1071..1072]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [1071..1072]
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [1071..1072]: "\""
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [1072..1075]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [1072..1075]: "red"
+ │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [1075..1076]
+ │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [1075..1076]
+ │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [1075..1076]: "\""
+ │   │       │   │   │       │       │   │   │       │       │           └─ LuauDoubleQuotedString_end_c2 1076
+ │   │       │   │   │       │       │   │   │       │       └─ LuauAssignmentOperation_end 1076
+ │   │       │   │   │       │       │   │   │       └─ LuauVariableAssignment_end 1076
+ │   │       │   │   │       │       │   │   └─ LuauPropertyDefinition_end 1076
+ │   │       │   │   │       │       │   ├─ Newline [1076..1077]: "\n"
+ │   │       │   │   │       │       │   └─ ExtraWhitespace [1077..1079]: "  "
+ │   │       │   │   │       │       └─ LuauDefineBlock_end [1079..1080]
+ │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [1079..1080]
+ │   │       │   │   │       │               └─ LuauStructBlockClose [1079..1080]: "}"
+ │   │       │   │   │       └─ LuauDefineBlockAssignment_end 1080
+ │   │       │   │   └─ LuauPropertyDefinition_end 1080
+ │   │       │   ├─ Newline [1080..1081]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [1081..1126]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [1081..1083]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [1081..1083]
+ │   │       │   │   │       └─ OptionalWhitespace [1081..1083]: "  "
+ │   │       │   │   ├─ LuauPropertyDefinition_content [1083..1126]
+ │   │       │   │   │   └─ LuauDefineBlockAssignment [1083..1126]
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [1083..1103]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 1083
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [1083..1102]
+ │   │       │   │   │       │   │   └─ LuauDefineParenKey [1083..1102]
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [1083..1084]
+ │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [1083..1084]: "("
+ │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [1084..1101]
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [1084..1101]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [1084..1101]
+ │   │       │   │   │       │   │       │           ├─ SelectorAtRule [1084..1095]
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAtRule_begin [1084..1090]
+ │   │       │   │   │       │   │       │           │   │   ├─ SelectorAtRule_begin_c1 [1084..1085]
+ │   │       │   │   │       │   │       │           │   │   │   └─ SelectorStateOperator [1084..1085]: "@"
+ │   │       │   │   │       │   │       │           │   │   └─ SelectorAtRule_begin_c2 [1085..1090]
+ │   │       │   │   │       │   │       │           │   │       └─ SelectorStateName [1085..1090]: "media"
+ │   │       │   │   │       │   │       │           │   ├─ SelectorAtRule_content [1090..1095]
+ │   │       │   │   │       │   │       │           │   │   ├─ Separator [1090..1091]: " "
+ │   │       │   │   │       │   │       │           │   │   ├─ SelectorLoneBackslash [1091..1094]
+ │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorLoneBackslash_c1 [1091..1092]
+ │   │       │   │   │       │   │       │           │   │   │   │   └─ SelectorCssPunctuation [1091..1092]: "\\"
+ │   │       │   │   │       │   │       │           │   │   │   ├─ SelectorLoneBackslash_c2 [1092..1093]
+ │   │       │   │   │       │   │       │           │   │   │   │   └─ Separator [1092..1093]: " "
+ │   │       │   │   │       │   │       │           │   │   │   └─ SelectorLoneBackslash_c3 [1093..1094]
+ │   │       │   │   │       │   │       │           │   │   │       └─ PunctuationComma [1093..1094]: ","
+ │   │       │   │   │       │   │       │           │   │   └─ Separator [1094..1095]: " "
+ │   │       │   │   │       │   │       │           │   └─ SelectorAtRule_end 1095
+ │   │       │   │   │       │   │       │           └─ SelectorAttribute [1095..1101]
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [1095..1096]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [1095..1096]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [1096..1101]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [1096..1101]: "hover"
+ │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [1101..1102]
+ │   │       │   │   │       │   │           └─ PunctuationParenClose [1101..1102]: ")"
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [1102..1103]
+ │   │       │   │   │       │       └─ OptionalWhitespace [1102..1103]: " "
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [1103..1126]
+ │   │       │   │   │       │   └─ LuauDefineBlock [1103..1126]
+ │   │       │   │   │       │       ├─ LuauDefineBlock_begin [1103..1104]
+ │   │       │   │   │       │       │   └─ LuauDefineBlock_begin_c1 [1103..1104]
+ │   │       │   │   │       │       │       └─ LuauStructBlockOpen [1103..1104]: "{"
+ │   │       │   │   │       │       ├─ LuauDefineBlock_content [1104..1125]
+ │   │       │   │   │       │       │   ├─ Newline [1104..1105]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauPropertyDefinition [1105..1122]
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [1105..1109]
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [1105..1109]
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [1105..1109]: "    "
+ │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [1109..1122]
+ │   │       │   │   │       │       │   │   │   └─ LuauVariableAssignment [1109..1122]
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_begin [1109..1115]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [1109..1114]
+ │   │       │   │   │       │       │   │   │       │   │   └─ LuauVariableName [1109..1114]: "color"
+ │   │       │   │   │       │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [1114..1115]
+ │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [1114..1115]: " "
+ │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_content [1115..1122]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauAssignmentOperation [1115..1122]
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_begin 1115
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 1115
+ │   │       │   │   │       │       │   │   │       │       │       └─ OptionalWhitespace 1115
+ │   │       │   │   │       │       │   │   │       │       ├─ LuauAssignmentOperation_content [1115..1122]
+ │   │       │   │   │       │       │   │   │       │       │   ├─ LuauAssignmentOperator [1115..1117]
+ │   │       │   │   │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [1115..1117]
+ │   │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1115..1116]: "="
+ │   │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [1116..1117]
+ │   │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [1116..1117]: " "
+ │   │       │   │   │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 1117
+ │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [1117..1122]
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [1117..1118]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [1117..1118]
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [1117..1118]: "\""
+ │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [1118..1121]
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [1118..1121]: "red"
+ │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [1121..1122]
+ │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [1121..1122]
+ │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [1121..1122]: "\""
+ │   │       │   │   │       │       │   │   │       │       │           └─ LuauDoubleQuotedString_end_c2 1122
+ │   │       │   │   │       │       │   │   │       │       └─ LuauAssignmentOperation_end 1122
+ │   │       │   │   │       │       │   │   │       └─ LuauVariableAssignment_end 1122
+ │   │       │   │   │       │       │   │   └─ LuauPropertyDefinition_end 1122
+ │   │       │   │   │       │       │   ├─ Newline [1122..1123]: "\n"
+ │   │       │   │   │       │       │   └─ ExtraWhitespace [1123..1125]: "  "
+ │   │       │   │   │       │       └─ LuauDefineBlock_end [1125..1126]
+ │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [1125..1126]
+ │   │       │   │   │       │               └─ LuauStructBlockClose [1125..1126]: "}"
+ │   │       │   │   │       └─ LuauDefineBlockAssignment_end 1126
+ │   │       │   │   └─ LuauPropertyDefinition_end 1126
+ │   │       │   └─ Newline [1126..1127]: "\n"
+ │   │       └─ LuauDefineBody_end [1127..1128]
+ │   │           └─ LuauDefineBody_end_c1 [1127..1128]
+ │   │               └─ LuauStructBlockClose [1127..1128]: "}"
+ │   └─ LuauDefine_end 1128
+ │       └─ LuauDefine_end_c1 1128
+ └─ Newline [1128..1129]: "\n"

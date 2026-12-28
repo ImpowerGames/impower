@@ -53,4 +53,22 @@ define style.card {
   (@showing(@hover)) {
     color = "red"
   }
+  (@hover=@focus) {
+    color = "red"
+  }
+  (@hover=a,card) {
+    color = "red"
+  }
+  (@hover={ card }) {
+    color = "red"
+  }
+  (#x={ card }) {
+    color = "red"
+  }
+  (@nth_child( of card)) {
+    color = "red"
+  }
+  (@media \ , @hover) {
+    color = "red"
+  }
 }

@@ -1,4 +1,4 @@
-text.source.sparkdown [0..866]
+text.source.sparkdown [0..1129]
  ├─ meta.function.luau [0..19]
  │   ├─ keyword.control.define.luau [0..6]: "define"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
@@ -625,7 +625,207 @@ text.source.sparkdown [0..866]
  │       ├─ punctuation.whitespace.extra.sd [860..862]: "  "
  │       └─ punctuation.definition.template-expression.end.sd [862..863]: "}"
  ├─ Newline [863..864]: "\n"
- ├─ meta.function.luau [864..865]
- │   └─ meta.embedded.block.luau [864..865]
- │       └─ punctuation.definition.template-expression.end.sd [864..865]: "}"
- └─ Newline [865..866]: "\n"
+ ├─ meta.function.luau [864..883]
+ │   └─ meta.embedded.block.luau [864..883]
+ │       ├─ punctuation.whitespace.optional.sd [864..866]: "  "
+ │       ├─ string.unquoted.paren-key.luau [866..881]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [866..867]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [867..868]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [868..873]: "hover"
+ │       │   ├─ keyword.operator.assignment.sd [873..874]: "="
+ │       │   ├─ entity.name.function.attribute.name.view.sd [874..875]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [875..880]: "focus"
+ │       │   └─ punctuation.definition.template-expression.end.sd [880..881]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [881..882]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [882..883]: "{"
+ ├─ Newline [883..884]: "\n"
+ ├─ meta.function.luau [884..901]
+ │   └─ meta.embedded.block.luau [884..901]
+ │       ├─ punctuation.whitespace.optional.sd [884..888]: "    "
+ │       ├─ variable.other.readwrite.luau [888..893]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [893..894]: " "
+ │       ├─ keyword.operator.assignment.luau [894..895]: "="
+ │       ├─ punctuation.whitespace.optional.sd [895..896]: " "
+ │       └─ string.quoted.double.luau [896..901]
+ │           ├─ punctuation.definition.string.double.begin.sd [896..897]: "\""
+ │           ├─ markup.raw.text.sd [897..900]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [900..901]: "\""
+ ├─ Newline [901..902]: "\n"
+ ├─ meta.function.luau [902..905]
+ │   └─ meta.embedded.block.luau [902..905]
+ │       ├─ punctuation.whitespace.extra.sd [902..904]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [904..905]: "}"
+ ├─ Newline [905..906]: "\n"
+ ├─ meta.function.luau [906..925]
+ │   └─ meta.embedded.block.luau [906..925]
+ │       ├─ punctuation.whitespace.optional.sd [906..908]: "  "
+ │       ├─ string.unquoted.paren-key.luau [908..923]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [908..909]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [909..910]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [910..915]: "hover"
+ │       │   ├─ keyword.operator.assignment.sd [915..916]: "="
+ │       │   ├─ string.unquoted.css.sd [916..917]: "a"
+ │       │   ├─ keyword.operator.comma.sd [917..918]: ","
+ │       │   ├─ entity.name.type.class.view.sd [918..922]: "card"
+ │       │   └─ punctuation.definition.template-expression.end.sd [922..923]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [923..924]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [924..925]: "{"
+ ├─ Newline [925..926]: "\n"
+ ├─ meta.function.luau [926..943]
+ │   └─ meta.embedded.block.luau [926..943]
+ │       ├─ punctuation.whitespace.optional.sd [926..930]: "    "
+ │       ├─ variable.other.readwrite.luau [930..935]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [935..936]: " "
+ │       ├─ keyword.operator.assignment.luau [936..937]: "="
+ │       ├─ punctuation.whitespace.optional.sd [937..938]: " "
+ │       └─ string.quoted.double.luau [938..943]
+ │           ├─ punctuation.definition.string.double.begin.sd [938..939]: "\""
+ │           ├─ markup.raw.text.sd [939..942]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [942..943]: "\""
+ ├─ Newline [943..944]: "\n"
+ ├─ meta.function.luau [944..947]
+ │   └─ meta.embedded.block.luau [944..947]
+ │       ├─ punctuation.whitespace.extra.sd [944..946]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [946..947]: "}"
+ ├─ Newline [947..948]: "\n"
+ ├─ meta.function.luau [948..969]
+ │   └─ meta.embedded.block.luau [948..969]
+ │       ├─ punctuation.whitespace.optional.sd [948..950]: "  "
+ │       ├─ string.unquoted.paren-key.luau [950..967]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [950..951]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [951..952]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [952..957]: "hover"
+ │       │   ├─ keyword.operator.assignment.sd [957..958]: "="
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [958..959]: "{"
+ │       │   ├─ markup.raw.whitespace.separator.sd [959..960]: " "
+ │       │   ├─ entity.name.type.class.view.sd [960..964]: "card"
+ │       │   ├─ markup.raw.whitespace.separator.sd [964..965]: " "
+ │       │   ├─ punctuation.definition.template-expression.end.sd [965..966]: "}"
+ │       │   └─ punctuation.definition.template-expression.end.sd [966..967]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [967..968]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [968..969]: "{"
+ ├─ Newline [969..970]: "\n"
+ ├─ meta.function.luau [970..987]
+ │   └─ meta.embedded.block.luau [970..987]
+ │       ├─ punctuation.whitespace.optional.sd [970..974]: "    "
+ │       ├─ variable.other.readwrite.luau [974..979]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [979..980]: " "
+ │       ├─ keyword.operator.assignment.luau [980..981]: "="
+ │       ├─ punctuation.whitespace.optional.sd [981..982]: " "
+ │       └─ string.quoted.double.luau [982..987]
+ │           ├─ punctuation.definition.string.double.begin.sd [982..983]: "\""
+ │           ├─ markup.raw.text.sd [983..986]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [986..987]: "\""
+ ├─ Newline [987..988]: "\n"
+ ├─ meta.function.luau [988..991]
+ │   └─ meta.embedded.block.luau [988..991]
+ │       ├─ punctuation.whitespace.extra.sd [988..990]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [990..991]: "}"
+ ├─ Newline [991..992]: "\n"
+ ├─ meta.function.luau [992..1009]
+ │   └─ meta.embedded.block.luau [992..1009]
+ │       ├─ punctuation.whitespace.optional.sd [992..994]: "  "
+ │       ├─ string.unquoted.paren-key.luau [994..1007]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [994..995]: "("
+ │       │   ├─ variable.other.constant.attribute.style.sd [995..996]: "#"
+ │       │   ├─ variable.other.constant.attribute.style.sd [996..997]: "x"
+ │       │   ├─ keyword.operator.assignment.sd [997..998]: "="
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [998..999]: "{"
+ │       │   ├─ markup.raw.whitespace.separator.sd [999..1000]: " "
+ │       │   ├─ entity.name.type.class.view.sd [1000..1004]: "card"
+ │       │   ├─ markup.raw.whitespace.separator.sd [1004..1005]: " "
+ │       │   ├─ punctuation.definition.template-expression.end.sd [1005..1006]: "}"
+ │       │   └─ punctuation.definition.template-expression.end.sd [1006..1007]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [1007..1008]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [1008..1009]: "{"
+ ├─ Newline [1009..1010]: "\n"
+ ├─ meta.function.luau [1010..1027]
+ │   └─ meta.embedded.block.luau [1010..1027]
+ │       ├─ punctuation.whitespace.optional.sd [1010..1014]: "    "
+ │       ├─ variable.other.readwrite.luau [1014..1019]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [1019..1020]: " "
+ │       ├─ keyword.operator.assignment.luau [1020..1021]: "="
+ │       ├─ punctuation.whitespace.optional.sd [1021..1022]: " "
+ │       └─ string.quoted.double.luau [1022..1027]
+ │           ├─ punctuation.definition.string.double.begin.sd [1022..1023]: "\""
+ │           ├─ markup.raw.text.sd [1023..1026]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [1026..1027]: "\""
+ ├─ Newline [1027..1028]: "\n"
+ ├─ meta.function.luau [1028..1031]
+ │   └─ meta.embedded.block.luau [1028..1031]
+ │       ├─ punctuation.whitespace.extra.sd [1028..1030]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [1030..1031]: "}"
+ ├─ Newline [1031..1032]: "\n"
+ ├─ meta.function.luau [1032..1058]
+ │   └─ meta.embedded.block.luau [1032..1058]
+ │       ├─ punctuation.whitespace.optional.sd [1032..1034]: "  "
+ │       ├─ string.unquoted.paren-key.luau [1034..1056]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [1034..1035]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [1035..1036]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [1036..1045]: "nth_child"
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [1045..1046]: "("
+ │       │   ├─ markup.raw.whitespace.separator.sd [1046..1047]: " "
+ │       │   ├─ keyword.other.selector.operator.sd [1047..1049]: "of"
+ │       │   ├─ markup.raw.whitespace.separator.sd [1049..1050]: " "
+ │       │   ├─ entity.name.type.class.view.sd [1050..1054]: "card"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [1054..1055]: ")"
+ │       │   └─ punctuation.definition.template-expression.end.sd [1055..1056]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [1056..1057]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [1057..1058]: "{"
+ ├─ Newline [1058..1059]: "\n"
+ ├─ meta.function.luau [1059..1076]
+ │   └─ meta.embedded.block.luau [1059..1076]
+ │       ├─ punctuation.whitespace.optional.sd [1059..1063]: "    "
+ │       ├─ variable.other.readwrite.luau [1063..1068]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [1068..1069]: " "
+ │       ├─ keyword.operator.assignment.luau [1069..1070]: "="
+ │       ├─ punctuation.whitespace.optional.sd [1070..1071]: " "
+ │       └─ string.quoted.double.luau [1071..1076]
+ │           ├─ punctuation.definition.string.double.begin.sd [1071..1072]: "\""
+ │           ├─ markup.raw.text.sd [1072..1075]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [1075..1076]: "\""
+ ├─ Newline [1076..1077]: "\n"
+ ├─ meta.function.luau [1077..1080]
+ │   └─ meta.embedded.block.luau [1077..1080]
+ │       ├─ punctuation.whitespace.extra.sd [1077..1079]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [1079..1080]: "}"
+ ├─ Newline [1080..1081]: "\n"
+ ├─ meta.function.luau [1081..1104]
+ │   └─ meta.embedded.block.luau [1081..1104]
+ │       ├─ punctuation.whitespace.optional.sd [1081..1083]: "  "
+ │       ├─ string.unquoted.paren-key.luau [1083..1102]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [1083..1084]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [1084..1085]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [1085..1090]: "media"
+ │       │   ├─ markup.raw.whitespace.separator.sd [1090..1091]: " "
+ │       │   ├─ keyword.operator.css.sd [1091..1092]: "\\"
+ │       │   ├─ markup.raw.whitespace.separator.sd [1092..1093]: " "
+ │       │   ├─ keyword.operator.comma.sd [1093..1094]: ","
+ │       │   ├─ markup.raw.whitespace.separator.sd [1094..1095]: " "
+ │       │   ├─ entity.name.function.attribute.name.view.sd [1095..1096]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [1096..1101]: "hover"
+ │       │   └─ punctuation.definition.template-expression.end.sd [1101..1102]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [1102..1103]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [1103..1104]: "{"
+ ├─ Newline [1104..1105]: "\n"
+ ├─ meta.function.luau [1105..1122]
+ │   └─ meta.embedded.block.luau [1105..1122]
+ │       ├─ punctuation.whitespace.optional.sd [1105..1109]: "    "
+ │       ├─ variable.other.readwrite.luau [1109..1114]: "color"
+ │       ├─ punctuation.whitespace.optional.sd [1114..1115]: " "
+ │       ├─ keyword.operator.assignment.luau [1115..1116]: "="
+ │       ├─ punctuation.whitespace.optional.sd [1116..1117]: " "
+ │       └─ string.quoted.double.luau [1117..1122]
+ │           ├─ punctuation.definition.string.double.begin.sd [1117..1118]: "\""
+ │           ├─ markup.raw.text.sd [1118..1121]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [1121..1122]: "\""
+ ├─ Newline [1122..1123]: "\n"
+ ├─ meta.function.luau [1123..1126]
+ │   └─ meta.embedded.block.luau [1123..1126]
+ │       ├─ punctuation.whitespace.extra.sd [1123..1125]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [1125..1126]: "}"
+ ├─ Newline [1126..1127]: "\n"
+ ├─ meta.function.luau [1127..1128]
+ │   └─ meta.embedded.block.luau [1127..1128]
+ │       └─ punctuation.definition.template-expression.end.sd [1127..1128]: "}"
+ └─ Newline [1128..1129]: "\n"

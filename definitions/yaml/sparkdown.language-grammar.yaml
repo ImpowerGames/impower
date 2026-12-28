@@ -1127,7 +1127,7 @@ variables:
   BEFORE_KEYWORD: (?<![{{IDENTIFIER_END_CHAR}}]|[{{IDENTIFIER_END_CHAR}}][@])(?:(?<=\.\.\.)|(?<!\.))
   AFTER_KEYWORD: (?!{{IDENTIFIER_GOES_ON}})(?:(?=\.\.\.)|(?!\.))
   COMPARISON_OPERATOR: (?:[~]|[|]|[\^]|[$]|[*])
-  UNQUOTED_STRING_TERMINATOR: (?:$|[\s"'`<>=:(){}\[\]]|{{COMMENT_START}})
+  UNQUOTED_STRING_TERMINATOR: (?:$|[\s"'`<>=:(){}\[\]])
   SPARKLE_ELEMENT_BOUNDARY: (?:[;},:]|$|{{SPARKLE_ELEMENT_NAME}})
   STRUCT_BLOCK_QUOTED: (?:"(?:\\.|[^"\\\n])*(?:"|$))
   STRUCT_BLOCK_TEXT_STOP: (?:{{LUAU_COMMENT_START}}|[/][/])
@@ -1208,6 +1208,8 @@ variables:
   SPARKLE_NAME_PART: '[0-9_\p{L}]*'
   SPARKLE_NAME_AT_PART: (?:{{IDENTIFIER_AT_PART_START}}{{SPARKLE_NAME_PART}})
   SPARKLE_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
+  SPARKLE_KEY_PROP_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}})
+  SPARKLE_KEY_PROP_HYPHEN_JOINED: (?:{{SPARKLE_KEY_PROP_NAME}}[-]{{SPARKLE_HYPHEN_JOINED_PART}})
   SPARKLE_ELEMENT_NAME: (?:{{SPARKLE_NAME}})
   SPARKLE_CLASS_NAME: (?:[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
   SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
@@ -6848,7 +6850,6 @@ repository:
   StyleAttribute:
     emit: true
     patterns:
-      - { include: "#AssignedBracedStyleAttribute" }
       - { include: "#AssignedQuotedStyleAttribute" }
       - { include: "#AssignedUnquotedStyleAttribute" }
       - { include: "#UnassignedStyleAttribute" }
@@ -6903,35 +6904,10 @@ repository:
     name: entity.name.function.attribute.name.view.sd
     match: (.+)
 
-  AssignedBracedStyleAttribute:
-    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#StyleAttributeOperator" }
-      2:
-        patterns:
-          - { include: "#LuauSparkleHyphenatedName" }
-          - { include: "#StyleAttributeName" }
-      3:
-        patterns:
-          - { include: "#ComparisonOperator" }
-      4:
-        patterns:
-          - { include: "#EqualOperator" }
-      5:
-        patterns:
-          - { include: "#PunctuationBraceOpen" }
-    end: ([}])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBraceClose" }
-
   AssignedQuotedStyleAttribute:
     tag: string
     name: string.quoted.double.view.sd
-    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
+    begin: ([#])({{SPARKLE_KEY_PROP_HYPHEN_JOINED}}|{{SPARKLE_KEY_PROP_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
     beginCaptures:
       1:
         patterns:
@@ -6958,7 +6934,7 @@ repository:
           - { include: "#PunctuationStringClose" }
 
   AssignedUnquotedStyleAttribute:
-    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
+    begin: ([#])({{SPARKLE_KEY_PROP_HYPHEN_JOINED}}|{{SPARKLE_KEY_PROP_NAME}})?({{COMPARISON_OPERATOR}})?([=])
     beginCaptures:
       1:
         patterns:
@@ -6978,7 +6954,7 @@ repository:
     end: (?={{UNQUOTED_STRING_TERMINATOR}}|[,])
 
   UnassignedStyleAttribute:
-    match: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?
+    match: ([#])({{SPARKLE_KEY_PROP_HYPHEN_JOINED}}|{{SPARKLE_KEY_PROP_NAME}})?
     captures:
       1:
         patterns:
@@ -6987,91 +6963,6 @@ repository:
         patterns:
           - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
-
-  AssignedBracedSelectorAttribute:
-    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#LuauSparkleHyphenatedName" }
-          - { include: "#SelectorStateName" }
-      3:
-        patterns:
-          - { include: "#ComparisonOperator" }
-      4:
-        patterns:
-          - { include: "#EqualOperator" }
-      5:
-        patterns:
-          - { include: "#PunctuationBraceOpen" }
-    end: ([}])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBraceClose" }
-
-  AssignedQuotedSelectorAttribute:
-    tag: string
-    name: string.quoted.double.view.sd
-    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#LuauSparkleHyphenatedName" }
-          - { include: "#SelectorStateName" }
-      3:
-        patterns:
-          - { include: "#ComparisonOperator" }
-      4:
-        patterns:
-          - { include: "#EqualOperator" }
-      5:
-        patterns:
-          - { include: "#PunctuationStringOpen" }
-    patterns:
-      - { include: "#StringContent" }
-    end: $|(["])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationStringClose" }
-
-  AssignedUnquotedSelectorAttribute:
-    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#LuauSparkleHyphenatedName" }
-          - { include: "#SelectorStateName" }
-      3:
-        patterns:
-          - { include: "#ComparisonOperator" }
-      4:
-        patterns:
-          - { include: "#EqualOperator" }
-    patterns:
-      - { include: "#UnquotedSelectorAttributeValue" }
-    end: (?={{UNQUOTED_STRING_TERMINATOR}})
-
-  UnassignedSelectorAttribute:
-    match: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?
-    captures:
-      1:
-        patterns:
-          - { include: "#SelectorStateOperator" }
-      2:
-        patterns:
-          - { include: "#LuauSparkleHyphenatedName" }
-          - { include: "#SelectorStateName" }
 
   Infinity:
     tag: atom
@@ -7112,18 +7003,6 @@ repository:
     tag: string
     name: string.unquoted.attribute.value.sd
     match: ((?:[\\](?:[0-9a-fA-F]{1,6}{{WS}}?|.)|(?!{{UNQUOTED_STRING_TERMINATOR}}|[,])[^\\\r\n])+)
-
-  UnquotedSelectorAttributeValue:
-    match: ((?:(?!{{UNQUOTED_STRING_TERMINATOR}}).)+)
-    captures:
-      1:
-        patterns:
-          - { include: "#DivertTarget" }
-
-
-
-
-
 
   InlinePropQuotedValue:
     tag: string
