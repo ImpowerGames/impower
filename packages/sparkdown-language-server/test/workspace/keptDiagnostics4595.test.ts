@@ -1,9 +1,10 @@
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
-import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
+import { endRuns, quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
 const MAIN = "file:///project/main.sd";
+const STORY = "file:///project/story.sd";
 const TEXT = "scene start\n  Hello.\n  [[show missing_a]]\n  Middle line.\n  [[show missing_b]]\nend\n";
 const WARNING = {
   severity: 2,
@@ -29,6 +30,11 @@ class HeldWorkspace extends TestWorkspace {
 
   hold() {
     this.held = new Promise((resolve) => (this.release = resolve));
+  }
+
+  override endRun() {
+    this.open();
+    super.endRun();
   }
 
   open() {
@@ -83,6 +89,7 @@ async function shownWhileCompiling(...changes: Change[]) {
 }
 
 afterEach(() => {
+  endRuns();
   vi.unstubAllGlobals();
 });
 
@@ -204,6 +211,23 @@ describe("a runtime diagnostic the next run still reports stays published while 
     run(2);
     expect(shown().filter((d) => d.endsWith(WARNING.message))).toEqual([`2:2-2:8 ${WARNING.message}`]);
     workspace.open();
+  }, 60_000);
+
+  it("until a run without its script is accepted", async () => {
+    const { workspace } = await start();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: STORY, languageId: "sparkdown", version: 1, text: "scene next\n  Hello.\nend\n" } }));
+    const program = workspace.program(MAIN) as SparkProgram;
+    const alone = { ...program, scripts: { [MAIN]: 1 } };
+    const both = { ...program, scripts: { [MAIN]: 1, [STORY]: 1 } };
+    const compiled = (accepted: SparkProgram) => workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: accepted } as never);
+    const runtimeInStory = () => workspace.getDiagnostics(both, STORY).filter((d) => d.source === "runtime").length;
+    compiled(both);
+    workspace.reportRuntimeDiagnostics({ program: { uri: MAIN, scripts: both.scripts }, diagnostics: { [STORY]: [WARNING] } } as never);
+    expect(runtimeInStory()).toBe(1);
+    compiled(alone);
+    workspace.reportRuntimeDiagnostics({ program: { uri: MAIN, scripts: alone.scripts }, diagnostics: {} } as never);
+    compiled({ ...both });
+    expect(runtimeInStory()).toBe(0);
   }, 60_000);
 
   it("except when its own line is edited", async () => {

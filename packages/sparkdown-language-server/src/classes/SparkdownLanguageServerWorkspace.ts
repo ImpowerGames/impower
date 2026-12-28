@@ -1807,10 +1807,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       report.params.program.uri,
       report.files,
       new Map(
-        [...new Set([...uris, ...(previous?.uris() ?? [])])].map((uri) => [
-          uri,
-          this.tracksFastTier(uri) ? (previous?.in(uri) ?? []) : this.reportedIn(report, uri),
-        ]),
+        [...new Set([...uris, ...(previous?.uris() ?? [])])].map((uri) => {
+          const reported = this.reportedIn(report, uri);
+          return [uri, reported.length > 0 && this.tracksFastTier(uri) ? (previous?.in(uri) ?? []) : reported];
+        }),
       ),
     );
     return true;
