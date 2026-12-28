@@ -72,7 +72,7 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Puts the story at the top of its program's beginning, or nowhere when the program has none, having executed nothing.
+    /// Puts the story at the top of its program's beginning, or nowhere when the program has none, having executed nothing and written nothing.
     pub(super) fn place_at_beginning(&mut self) {
         let beginning = self.program.beginning();
         self.position = beginning.map(|sequence| Position {
@@ -82,6 +82,7 @@ impl Story {
         });
         self.previous = None;
         self.stack.clear();
+        self.line.clear();
     }
 
     /// Takes the story off its program: it stands nowhere, and nothing runs until it is placed.
@@ -159,4 +160,59 @@ fn statement_before(program: &Program, position: Position) -> Option<Address> {
         .filter(|_| position.instruction == 0)?;
     let chunk = program.sequence(position.sequence)?.chunks().get(before)?;
     Some(chunk.address(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::sync::Arc;
+
+    use spark_program::{Address, Program};
+
+    use crate::host::{Host, LogLevel};
+    use crate::native::{Library, NativeContext};
+    use crate::vm::Vm;
+
+    #[derive(Debug)]
+    struct Silent;
+
+    impl Host for Silent {
+        fn log(&mut self, _level: LogLevel, _text: &str) {}
+
+        fn unix_time(&mut self) -> f64 {
+            0.0
+        }
+
+        fn clock(&mut self) -> f64 {
+            0.0
+        }
+
+        fn local_offset(&mut self, _unix_time: f64) -> i32 {
+            0
+        }
+
+        fn progress(&mut self, _at: Option<Address>) {}
+    }
+
+    fn shows_nothing(_context: &mut NativeContext<'_>) {}
+
+    #[test]
+    fn a_start_leaves_nothing_of_the_line_the_story_was_writing() {
+        let plain_line = spark_corpus::program(
+            "smoke",
+            "scenes-without-explicit-done-auto-terminate-cleanly",
+        )
+        .unwrap();
+        let mut library = Library::new();
+        library.define("display", shows_nothing);
+        let program = Arc::new(Program::from_bytes(&plain_line).unwrap());
+        let mut vm = Vm::new(program, Arc::new(library), Silent).unwrap().0;
+        let table = vm.story.heap.table([]);
+        vm.story.line.show(table, &vm.story.heap);
+        vm.story.line.end();
+
+        vm.start();
+
+        assert!(!vm.story.line.has_ended());
+        assert_eq!(vm.story.line.beat(&vm.story.heap), None);
+    }
 }
