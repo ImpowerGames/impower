@@ -217,15 +217,22 @@ export const getSynthFieldCompletions = (
   const field = path ? fieldAt(path, program, config) : null;
   if (!path || !field || field.shape === "value") return null;
   if (field.shape === "list") return [];
-  const written = new Set(
-    writtenKeys(table, read)
-      .filter((key) => offset < key.from || offset > key.to)
-      .map((key) => key.name),
-  );
+  const written = writtenKeys(table, read)
+    .filter((key) => offset < key.from || offset > key.to)
+    .map((key) => key.name);
+  return synthFieldItems(field, new Set(written), program, config);
+};
+
+const synthFieldItems = (
+  field: SynthField,
+  written: ReadonlySet<string>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+): CompletionItem[] => {
   const items: CompletionItem[] = [];
   for (const name of childNames(field)) {
     if (written.has(name)) continue;
-    const child = fieldAt([...path, name], program, config);
+    const child = fieldAt([...field.path, name], program, config);
     if (!child) continue;
     const insertText =
       child.shape === "list" ? `${name} = { { $0 } }` : child.shape === "table" ? `${name} = { $0 }` : `${name} = `;
@@ -242,6 +249,26 @@ export const getSynthFieldCompletions = (
     });
   }
   return items;
+};
+
+export const synthFieldsAt = (
+  path: string[],
+  written: readonly string[],
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+): CompletionItem[] | null => {
+  const field = fieldAt(path, program, config);
+  if (!field || field.shape === "value") return null;
+  return field.shape === "table" ? synthFieldItems(field, new Set(written), program, config) : [];
+};
+
+export const synthFieldText = (
+  path: string[],
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+): string | undefined => {
+  const field = fieldAt(path, program, config);
+  return field ? synthFieldDocumentation(field) : undefined;
 };
 
 export const getSynthFieldHover = (
