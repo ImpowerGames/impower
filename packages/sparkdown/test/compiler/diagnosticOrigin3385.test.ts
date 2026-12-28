@@ -5,6 +5,7 @@ import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { File } from "../../src/compiler/types/programTypes";
 import { Conditional } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const ROOT = "file:///project/";
 const MAIN = `${ROOT}main.sd`;
@@ -49,7 +50,8 @@ function validationMarks(compiler: SparkdownCompiler, uri: string): string[] {
   const document = compiler.documents.get(uri)!;
   const marks: string[] = [];
   for (const cursor = compiler.documents.annotations(uri).validations.iter(); cursor.value; cursor.next()) {
-    if (cursor.value.type.message) marks.push(`${at(document.range(cursor.from, cursor.to))} ${cursor.value.type.message}`);
+    const message = wordedText(cursor.value.type);
+    if (message) marks.push(`${at(document.range(cursor.from, cursor.to))} ${message}`);
   }
   return marks;
 }

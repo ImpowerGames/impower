@@ -3,13 +3,14 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { TreeNodeView } from "../../src/compiler/documents/TreeNodeView";
 import { sharedSparkdownParser } from "../../src/compiler/syntax/parser";
 import { NO_NAMES } from "../../src/compiler/syntax/ruleNames";
-import { DiagnosticSeverity, VALIDATION_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity, VALIDATION_CODE, type BlankValues } from "../../src/compiler/types/diagnosticTypes";
 import type { LocalSyntaxRule, Outcome, ScriptFacts } from "../../src/compiler/validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../src/compiler/validators/registry";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "../../src/compiler/validators/syntax/directiveSyntax";
 import { SELECTOR_SYNTAX } from "../../src/compiler/validators/syntax/selectorSyntax";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "../../src/compiler/validators/syntax/sparkleSyntax";
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "../../src/compiler/validators/syntax/storyTextSyntax";
+import { wordedText, wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const FACTS: ScriptFacts = {
   uri: "file:///test.sd",
@@ -17,17 +18,26 @@ const FACTS: ScriptFacts = {
   builtinTypes: NO_NAMES,
 };
 
+interface RuleReport {
+  from: number;
+  to: number;
+  severity: DiagnosticSeverity;
+  code: string;
+  values?: BlankValues;
+  message: string;
+}
+
 function runRuleStandalone(
   rule: LocalSyntaxRule,
   source: string,
   facts: ScriptFacts = FACTS,
   placed = false,
-): { from: number; to: number; severity: DiagnosticSeverity; code: string; message: string }[] {
+): RuleReport[] {
   const parser = sharedSparkdownParser(facts.uri);
   const tree = parser.parse(source);
   const read = (from: number, to: number) => source.slice(from, to);
   const nodes = new Set(rule.nodes);
-  const results: { from: number; to: number; severity: DiagnosticSeverity; code: string; message: string }[] = [];
+  const results: RuleReport[] = [];
   const cursor = tree.cursor();
   do {
     if (!nodes.has(cursor.name)) continue;
@@ -47,12 +57,14 @@ function runRuleStandalone(
     });
     for (const outcome of outcomes) {
       if (outcome.kind !== "diagnostic") continue;
+      const { severity, code, message } = wordingOf(outcome);
       results.push({
         from: offset + outcome.from,
         to: offset + outcome.to,
-        severity: outcome.severity,
-        code: outcome.code,
-        message: typeof outcome.message === "string" ? outcome.message : outcome.message.value,
+        severity,
+        code,
+        values: outcome.report?.values,
+        message: typeof message === "string" ? message : message.value,
       });
     }
   } while (cursor.next());
@@ -172,8 +184,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
   test("STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT, and HEADER_TRAILING_TEXT run standalone on NodeView", () => {
     const tagOutcomes = runRuleStandalone(STORY_TAG_SYNTAX, "scene intro\n  Hello <speed:2> world\nend\n");
     expect(tagOutcomes).toHaveLength(1);
-    expect(tagOutcomes[0]?.message).toContain("Unknown tag `<speed:2>`");
-    expect(tagOutcomes[0]?.message).toContain("<speed=2>");
+    expect(tagOutcomes[0]).toMatchObject({ code: "colon-before-tag-value", values: { tag: "speed:2", tag_equals: "speed=2" } });
 
     const commentOutcomes = runRuleStandalone(UNCLOSED_BLOCK_COMMENT, "/* never closed\n");
     expect(commentOutcomes).toHaveLength(1);
@@ -199,7 +210,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       const messages: string[] = [];
       const iter = target.annotations(uri).validations.iter();
       while (iter.value) {
-        messages.push(iter.value.type.message ?? "");
+        messages.push(wordedText(iter.value.type) ?? "");
         iter.next();
       }
       return messages;
@@ -272,7 +283,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       const messages: { from: number; to: number; message: string }[] = [];
       const iter = registry.annotations(uri).validations.iter();
       while (iter.value) {
-        messages.push({ from: iter.from, to: iter.to, message: iter.value.type.message ?? "" });
+        messages.push({ from: iter.from, to: iter.to, message: wordedText(iter.value.type) ?? "" });
         iter.next();
       }
       return messages;

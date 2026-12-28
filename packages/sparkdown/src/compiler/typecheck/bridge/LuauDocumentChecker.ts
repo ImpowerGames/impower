@@ -2,6 +2,7 @@ import type { Tree } from "@lezer/common";
 import type { StoryStatements } from "../../../analysis-backend/contract";
 import type { AstStat, AstStatBlock } from "../luau/Ast";
 import type { Location, Position } from "../luau/Location";
+import type { PlainText, Reported } from "../../types/diagnosticTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment } from "../luau/Module";
@@ -36,7 +37,7 @@ export interface LuauUnit {
   markRanges: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
-  messages?: ReadonlyMap<string, string>;
+  messages?: ReadonlyMap<string, Reported | PlainText>;
   functionBodies?: readonly Location[];
   failureSubject?: string;
   withArms?: LuauUnit;

@@ -3,6 +3,7 @@ import { isLuauDocument } from "../syntax/parser";
 import type { SparkDiagnostic } from "../types/diagnosticTypes";
 import { relationOf, ruleDiagnostic, type FastTierRelation, type RuleDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnostics/passWork";
+import { wordedCode } from "../diagnostics/wordedDiagnostics";
 import { topLevelNodes } from "../syntax/cstTraversal";
 import type { ScriptFacts, ScriptRule } from "./contracts";
 import { SCRIPT_RULES } from "./registry";
@@ -52,7 +53,7 @@ export class ScriptRuleHost {
           throw new Error(`Rule ${rule.name} returned a ${outcome.kind} outcome; a rule reports diagnostics only`);
         }
         const mark = ruleMark(rule.name, outcome);
-        const diagnostic = ruleDiagnostic(uri, document.range(outcome.from, outcome.to), outcome.code, mark.rule!);
+        const diagnostic = ruleDiagnostic(uri, document.range(outcome.from, outcome.to), wordedCode(outcome), mark.rule!);
         diagnostics.push(diagnostic);
         const relation = relationOf(mark.rule!, (from, to) => document.range(outcome.from + from, outcome.from + to));
         if (relation) relations.set(diagnostic, relation);

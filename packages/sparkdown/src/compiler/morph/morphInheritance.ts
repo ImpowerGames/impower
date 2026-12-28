@@ -16,12 +16,11 @@ import { isRecord } from "./morphValidationRules";
 import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
 import { unreadFields, type UnreadPath } from "./unreadFields";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
+import type { PlainText } from "../types/diagnosticTypes";
 
 export type MorphContext = { [type: string]: { [name: string]: any } };
 
-export interface LocatedMorphIssue extends MorphIssue {
-  related?: { uri: string; message: string };
-}
+export type LocatedMorphIssue = MorphIssue & { related?: { uri: string; message?: PlainText } };
 
 export interface MorphScript {
   read: (from: number, to: number) => string;

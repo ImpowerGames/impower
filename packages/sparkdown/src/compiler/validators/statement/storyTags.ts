@@ -4,11 +4,12 @@ import {
   hasUnreadTagSyntax,
   readStoryTag,
 } from "../../../display/storyTags";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, StatementValidator } from "../contracts";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import { statementReader } from "../viewReader";
+import diagnostics from "./storyTags.diagnostics.ts";
 
 export const STORY_TAGS: StatementValidator<NodeView> = {
   name: "storyTags",
@@ -29,27 +30,11 @@ export const STORY_TAGS: StatementValidator<NodeView> = {
       const eqIndex = content.indexOf("=");
       const from = eqIndex >= 0 ? node.from + 1 + eqIndex : node.from;
       const to = eqIndex >= 0 ? node.to - 1 : node.to;
-      const message = tag.closes
-        ? `Closing effect tag \`</${tag.name}>\` takes no value; the player ignores \`=${tag.argument}\``
-        : `Effect tag \`<${tag.name}>\` takes no value; the player ignores \`=${tag.argument}\` and plays \`<${tag.name}>\``;
-      return [
-        validationDiagnostic(
-          message,
-          from,
-          to,
-          DiagnosticSeverity.Warning,
-        ),
-      ];
+      const diagnostic = tag.closes ? diagnostics["ignored-closing-tag-value"] : diagnostics["ignored-tag-value"];
+      return [validationDiagnostic(report(diagnostic, { tag: tag.name, value: tag.argument }), from, to)];
     }
     if (!tag.known) {
-      return [
-        validationDiagnostic(
-          `Unknown tag \`<${content}>\`; the player removes it from the text and does nothing else`,
-          node.from,
-          node.to,
-          DiagnosticSeverity.Warning,
-        ),
-      ];
+      return [validationDiagnostic(report(diagnostics["unknown-tag"], { tag: content }), node.from, node.to)];
     }
     return [];
   },
