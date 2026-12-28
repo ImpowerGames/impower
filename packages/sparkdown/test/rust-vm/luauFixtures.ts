@@ -226,6 +226,14 @@ export const numbersToRecord = (): bigint[] => {
     Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN,
   ];
   const bits = named.map(bitsOf);
+  bits.push(
+    0xfff8000000000000n,
+    0x7ff0000000000001n,
+    0xfff0000000000001n,
+    0x7ff8000000000001n,
+    0x7fffffffffffffffn,
+    0xffffffffffffffffn,
+  );
   for (let power = -323; power <= 308; power += 1) {
     bits.push(bitsOf(Number(`1e${power}`)), bitsOf(Number(`-9.5e${power}`)));
   }

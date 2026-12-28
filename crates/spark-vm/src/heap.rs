@@ -266,6 +266,31 @@ impl Heap {
         self.tuples.get(tuple.0).map(|values| &**values)
     }
 
+    /// `value` as the one value it is where one value is taken: the first of several values held at once, however deep they are held inside each other, and nil for none at all.
+    ///
+    /// ```
+    /// use spark_vm::heap::Heap;
+    /// use spark_vm::value::Value;
+    ///
+    /// let mut heap = Heap::new();
+    /// let returned = Value::Tuple(heap.new_tuple(vec![Value::Number(1.0), Value::Number(2.0)]));
+    /// let nothing = Value::Tuple(heap.new_tuple(vec![]));
+    ///
+    /// assert_eq!(heap.single(returned), Value::Number(1.0));
+    /// assert_eq!(heap.single(nothing), Value::Nil);
+    /// assert_eq!(heap.single(Value::Void), Value::Nil);
+    /// assert_eq!(heap.single(Value::Bool(false)), Value::Bool(false));
+    /// ```
+    #[must_use]
+    pub fn single(&self, value: Value) -> Value {
+        let mut value = value;
+        while let Value::Tuple(tuple) = value {
+            let first = self.tuple(tuple).and_then(|values| values.first());
+            value = first.copied().unwrap_or(Value::Nil);
+        }
+        value.or_nil()
+    }
+
     /// Keeps `iterator` as an iterator of the story.
     pub fn new_iterator(&mut self, iterator: NativeIterator) -> IteratorId {
         self.owe(iterator_bytes(&iterator));
@@ -370,7 +395,9 @@ mod tests {
     use alloc::vec;
 
     use super::{Closure, Counts, Heap, Table, TableId, Userdata};
-    use crate::value::{StoryPart, SymbolRef, Value};
+    use crate::literal::Literal;
+    use crate::refs::{Refs, Scalar, ValueRef};
+    use crate::value::{StoryPart, SurfaceValue, SymbolRef, Value};
 
     #[test]
     fn a_string_is_held_once_and_found_by_its_bytes() {
@@ -427,6 +454,27 @@ mod tests {
         assert!(heap.set_cell(cell, Value::Number(2.0)));
 
         assert_eq!(heap.cell(cell), Some(Value::Number(2.0)));
+    }
+
+    #[test]
+    fn several_values_nested_deeper_than_a_call_stack_are_read_as_the_first_of_them() {
+        let mut heap = Heap::new();
+        let mut refs = Refs::new();
+        let mut nested = Value::Number(1.0);
+        for _ in 0..200_000 {
+            nested = Value::Tuple(heap.new_tuple(vec![nested, Value::Bool(true)]));
+        }
+        let none = Value::Tuple(heap.new_tuple(vec![]));
+
+        assert_eq!(heap.single(nested), Value::Number(1.0));
+        assert_eq!(heap.single(none), Value::Nil);
+        assert_eq!(heap.single(Value::Void), Value::Nil);
+        assert_eq!(heap.copy_out(nested), SurfaceValue::Number(1.0));
+        assert_eq!(heap.literal_of(nested), Some(Literal::Number(1.0)));
+        assert_eq!(
+            refs.ref_of(&heap, nested),
+            ValueRef::Scalar(Scalar::Number(1.0))
+        );
     }
 
     #[test]

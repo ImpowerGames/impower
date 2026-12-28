@@ -116,7 +116,7 @@ impl Heap {
 
     /// A table to write: the one way a table of the heap is changed.
     ///
-    /// For [`Write::Story`], the table is first given a version of its own when its current one was retained, so that whoever retained it goes on reading what it held.
+    /// For [`Write::Story`], the table is first given a version of its own when its current one was retained, so that whoever retained it goes on reading what it held. The write is noted when the table is handed out, whether or not its holder then changes it, so a caller that may yet decline the write, as for a key no table holds, declines before it asks for the table.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table, Write, WriteError};

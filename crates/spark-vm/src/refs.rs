@@ -247,11 +247,7 @@ impl Refs {
     ///
     /// Nil, a boolean, a number and a string leave as themselves, and story text as its parts. Several values held at once leave as the first. What has no form outside the VM leaves as nil: a userdata, a reference to a variable, and a value the heap no longer holds.
     pub fn ref_of(&mut self, heap: &Heap, value: Value) -> ValueRef {
-        let mut value = value;
-        while let Value::Tuple(tuple) = value {
-            let first = heap.tuple(tuple).and_then(|values| values.first().copied());
-            value = first.unwrap_or(Value::Nil);
-        }
+        let value = heap.single(value);
         if let Some(function) = Function::of(value).filter(|function| function.is_held(heap)) {
             let id = self.id_of(function);
             self.handed.insert(Kept::Function(id));

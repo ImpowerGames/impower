@@ -86,7 +86,7 @@ impl Heap {
 
     /// Builds the value that `literal` writes, and gives it.
     ///
-    /// Nil, a boolean, a number and a string become themselves. A table becomes a new table with its entries in order, where an entry without a key takes the next whole-number key from 1. An entry whose value is nil makes no entry, and neither does one whose key is nil or NaN, since no table holds such a key. A table with the one key `$parts` that holds the parts of story text becomes that story text. A table nested deeper than 64 tables makes no entry.
+    /// Nil, a boolean, a number and a string become themselves. A table becomes a new table with its entries written in order, where an entry without a key takes the next whole-number key from 1 and a later entry replaces what an earlier one put under its key. An entry whose value is nil clears what an earlier entry put under its key, as it does in a table constructor of Luau's, and otherwise makes no entry. Neither does one whose key is nil or NaN, since no table holds such a key. A table with the one key `$parts` that holds the parts of story text becomes that story text. A table nested deeper than 64 tables makes no entry, and is nil on its own.
     ///
     /// ```
     /// use spark_vm::heap::Heap;
@@ -108,13 +108,14 @@ impl Heap {
     /// assert_eq!(held, Some(written));
     /// ```
     pub fn value_of_literal(&mut self, literal: &Literal) -> Value {
-        self.write(literal, WRITE_DEPTH)
+        let written = self.write(literal, WRITE_DEPTH);
+        written.unwrap_or(Value::Nil)
     }
 
     /// `value` as a literal, where `depth` more tables may nest.
     fn read(&self, value: Value, depth: usize) -> Option<Literal> {
-        match value {
-            Value::Nil | Value::Void => Some(Literal::Nil),
+        match self.single(value) {
+            Value::Nil | Value::Void | Value::Tuple(_) => Some(Literal::Nil),
             Value::Bool(boolean) => Some(Literal::Bool(boolean)),
             Value::Number(number) => Some(Literal::Number(number)),
             Value::String(string) => Some(Literal::String(self.string(string)?.into())),
@@ -130,10 +131,6 @@ impl Heap {
                     .table(table)
                     .filter(|held| held.metatable().is_none())?;
                 Some(Literal::Table(self.read_table(held, depth.checked_sub(1)?)))
-            }
-            Value::Tuple(tuple) => {
-                let first = self.tuple(tuple)?.first().copied();
-                self.read(first.unwrap_or(Value::Nil), depth)
             }
             Value::Closure(_)
             | Value::Symbol(_)
@@ -194,21 +191,19 @@ impl Heap {
         read
     }
 
-    /// The value `literal` writes, where `depth` more tables may nest.
-    fn write(&mut self, literal: &Literal, depth: usize) -> Value {
+    /// The value `literal` writes, where `depth` more tables may nest, or `None` for a table nested deeper.
+    fn write(&mut self, literal: &Literal, depth: usize) -> Option<Value> {
         let table = match literal {
-            Literal::Nil => return Value::Nil,
-            Literal::Bool(boolean) => return Value::Bool(*boolean),
-            Literal::Number(number) => return Value::Number(*number),
-            Literal::String(bytes) => return Value::String(self.intern(bytes)),
+            Literal::Nil => return Some(Value::Nil),
+            Literal::Bool(boolean) => return Some(Value::Bool(*boolean)),
+            Literal::Number(number) => return Some(Value::Number(*number)),
+            Literal::String(bytes) => return Some(Value::String(self.intern(bytes))),
             Literal::Table(table) => table,
         };
         if let Some(parts) = parts_of(table) {
-            return Value::Text(self.new_text(parts));
+            return Some(Value::Text(self.new_text(parts)));
         }
-        let Some(inside) = depth.checked_sub(1) else {
-            return Value::Nil;
-        };
+        let inside = depth.checked_sub(1)?;
         let mut position: u32 = 0;
         let mut entries = Vec::new();
         for entry in &table.entries {
@@ -216,14 +211,19 @@ impl Heap {
                 Some(key) => self.write(key, inside),
                 None => {
                     position = position.saturating_add(1);
-                    Value::Number(f64::from(position))
+                    Some(Value::Number(f64::from(position)))
                 }
             };
-            if !key.is_nil() && !matches!(key, Value::Number(number) if number.is_nan()) {
-                entries.push((key, self.write(&entry.value, inside)));
+            let key = key.filter(|key| {
+                !key.is_nil() && !matches!(key, Value::Number(number) if number.is_nan())
+            });
+            if let Some(key) = key
+                && let Some(value) = self.write(&entry.value, inside)
+            {
+                entries.push((key, value));
             }
         }
-        self.table_of(entries)
+        Some(self.table_of(entries))
     }
 }
 
@@ -301,7 +301,7 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{Literal, LiteralEntry, LiteralTable, READ_DEPTH, WRITE_DEPTH};
-    use crate::heap::{Closure, Heap, Write};
+    use crate::heap::{Closure, Heap, NextError, Write};
     use crate::value::{StoryPart, SymbolRef, Value};
 
     fn string(bytes: &[u8]) -> Literal {
@@ -518,6 +518,53 @@ mod tests {
                 (Value::Bool(false), no),
             ]
         );
+    }
+
+    #[test]
+    fn a_later_entry_replaces_an_earlier_one_for_its_key_and_a_nil_one_clears_it() {
+        let mut heap = Heap::new();
+        let literal = whole(vec![
+            item(Literal::Number(10.0)),
+            keyed(string(b"a"), Literal::Number(1.0)),
+            keyed(Literal::Number(1.0), Literal::Nil),
+            keyed(string(b"a"), Literal::Nil),
+            keyed(string(b"never"), Literal::Nil),
+        ]);
+
+        let Value::Table(table) = heap.value_of_literal(&literal) else {
+            panic!("a table is written in as a table")
+        };
+
+        let never = key(&mut heap, b"never");
+        let held = heap.table(table).unwrap();
+        assert_eq!(held.entries().count(), 0);
+        assert_eq!(held.next(never), Err(NextError::UnknownKey));
+    }
+
+    #[test]
+    fn a_table_nested_too_deep_makes_no_entry_and_leaves_what_an_earlier_entry_wrote() {
+        let mut heap = Heap::new();
+        let mut literal = whole(vec![
+            keyed(string(b"a"), Literal::Number(1.0)),
+            keyed(string(b"a"), whole(vec![])),
+        ]);
+        for _ in 1..WRITE_DEPTH {
+            literal = whole(vec![item(literal)]);
+        }
+
+        let mut value = heap.value_of_literal(&literal);
+
+        for _ in 1..WRITE_DEPTH {
+            let Value::Table(table) = value else {
+                panic!("a table is written in as a table")
+            };
+            value = heap.table(table).unwrap().get(Value::Number(1.0));
+        }
+        let Value::Table(innermost) = value else {
+            panic!("a table is written in as a table")
+        };
+        let a = key(&mut heap, b"a");
+        assert_eq!(heap.table(innermost).unwrap().get(a), Value::Number(1.0));
     }
 
     #[test]

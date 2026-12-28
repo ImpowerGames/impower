@@ -60,7 +60,7 @@ impl Heap {
 
     /// Builds the value that `value` is a copy of, and gives it.
     ///
-    /// Nil, a boolean, a number and a string become themselves. A list becomes a table with its values under the keys 1 to n, and a map a table with its values under its keys as strings, in the map's order. A nil element of a list, and a nil entry of a map, make no entry. A list or a map nested deeper than 64 inside each other makes none either.
+    /// Nil, a boolean, a number and a string become themselves. A list becomes a table with its values under the keys 1 to n, and a map a table with its values under its keys as strings, in the map's order. A nil element of a list, and a nil entry of a map, make no entry. Where a map names a key twice, the later entry stands, and a later nil entry clears the earlier one. A list or a map nested deeper than 64 inside each other makes no entry, and is nil on its own.
     ///
     /// ```
     /// use spark_vm::SurfaceValue;
@@ -77,13 +77,14 @@ impl Heap {
     /// assert_eq!(held, Some(entries));
     /// ```
     pub fn copy_in(&mut self, value: &SurfaceValue) -> Value {
-        self.build(value, COPY_DEPTH)
+        let built = self.build(value, COPY_DEPTH);
+        built.unwrap_or(Value::Nil)
     }
 
     /// The copy of `value` inside the copies of the tables `within`, or `None` when it has no plain form there.
     fn copy(&self, value: Value, within: &mut Vec<TableId>) -> Option<SurfaceValue> {
-        match value {
-            Value::Nil | Value::Void => Some(SurfaceValue::Nil),
+        match self.single(value) {
+            Value::Nil | Value::Void | Value::Tuple(_) => Some(SurfaceValue::Nil),
             Value::Bool(boolean) => Some(SurfaceValue::Bool(boolean)),
             Value::Number(number) => Some(SurfaceValue::Number(number)),
             Value::String(string) => self
@@ -101,10 +102,6 @@ impl Heap {
                 let copy = self.table(table).map(|held| self.copy_table(held, within));
                 within.pop();
                 copy
-            }
-            Value::Tuple(tuple) => {
-                let first = self.tuple(tuple)?.first().copied();
-                self.copy(first.unwrap_or(Value::Nil), within)
             }
             Value::Closure(_)
             | Value::Symbol(_)
@@ -161,41 +158,38 @@ impl Heap {
         (!taken).then_some(written)
     }
 
-    /// The value that `value` is a copy of, where `depth` more lists and maps may nest.
-    fn build(&mut self, value: &SurfaceValue, depth: usize) -> Value {
-        match value {
-            SurfaceValue::Nil => Value::Nil,
-            SurfaceValue::Bool(boolean) => Value::Bool(*boolean),
-            SurfaceValue::Number(number) => Value::Number(*number),
-            SurfaceValue::String(bytes) => Value::String(self.intern(bytes)),
+    /// The value that `value` is a copy of, where `depth` more lists and maps may nest, or `None` for a list or a map nested deeper.
+    fn build(&mut self, value: &SurfaceValue, depth: usize) -> Option<Value> {
+        let entries: Vec<(Value, Value)> = match value {
+            SurfaceValue::Nil => return Some(Value::Nil),
+            SurfaceValue::Bool(boolean) => return Some(Value::Bool(*boolean)),
+            SurfaceValue::Number(number) => return Some(Value::Number(*number)),
+            SurfaceValue::String(bytes) => return Some(Value::String(self.intern(bytes))),
             SurfaceValue::List(values) => {
-                let Some(inside) = depth.checked_sub(1) else {
-                    return Value::Nil;
-                };
+                let inside = depth.checked_sub(1)?;
                 let values = values.iter().zip(1u32..);
-                let entries = values
-                    .map(|(value, key)| (Value::Number(f64::from(key)), self.build(value, inside)));
-                let entries = entries.collect();
-                self.table_of(entries)
+                let entries = values.filter_map(|(value, key)| {
+                    Some((Value::Number(f64::from(key)), self.build(value, inside)?))
+                });
+                entries.collect()
             }
             SurfaceValue::Map(entries) => {
-                let Some(inside) = depth.checked_sub(1) else {
-                    return Value::Nil;
-                };
-                let entries = entries.iter().map(|(key, value)| {
-                    (Value::String(self.intern(key)), self.build(value, inside))
+                let inside = depth.checked_sub(1)?;
+                let entries = entries.iter().filter_map(|(key, value)| {
+                    Some((Value::String(self.intern(key)), self.build(value, inside)?))
                 });
-                let entries = entries.collect();
-                self.table_of(entries)
+                entries.collect()
             }
-        }
+        };
+        Some(self.table_of(entries))
     }
 
-    /// A new table that holds `entries`, each a key and its value, where a nil value makes no entry.
+    /// A new table that holds `entries`, each a key and its value, written in order: a later entry replaces what an earlier one put under its key, and a nil value clears what its key held and otherwise makes no entry. The table stops at the first entry it has no room for.
     pub(crate) fn table_of(&mut self, entries: Vec<(Value, Value)>) -> Value {
         let mut table = Table::new();
         for (key, value) in entries {
-            if !value.is_nil() && table.set(key, value).is_err() {
+            let makes_no_entry = value.is_nil() && table.get(key).is_nil();
+            if !makes_no_entry && table.set(key, value).is_err() {
                 break;
             }
         }
@@ -517,6 +511,50 @@ mod tests {
                 (Value::Number(3.0), Value::Number(3.0))
             ]
         );
+    }
+
+    #[test]
+    fn a_later_entry_of_a_map_replaces_an_earlier_one_for_its_key_and_a_nil_one_clears_it() {
+        let mut heap = Heap::new();
+        let map = SurfaceValue::Map(vec![
+            (b"a"[..].into(), SurfaceValue::Number(1.0)),
+            (b"b"[..].into(), SurfaceValue::Number(2.0)),
+            (b"a"[..].into(), SurfaceValue::Nil),
+            (b"b"[..].into(), SurfaceValue::Number(3.0)),
+        ]);
+
+        let built = heap.copy_in(&map);
+
+        assert_eq!(
+            heap.copy_out(built),
+            SurfaceValue::Map(vec![(b"b"[..].into(), SurfaceValue::Number(3.0))])
+        );
+    }
+
+    #[test]
+    fn a_map_nested_too_deep_makes_no_entry_and_leaves_what_an_earlier_entry_wrote() {
+        let mut heap = Heap::new();
+        let mut nested = SurfaceValue::Map(vec![
+            (b"a"[..].into(), SurfaceValue::Number(1.0)),
+            (b"a"[..].into(), SurfaceValue::Map(Vec::new())),
+        ]);
+        for _ in 1..COPY_DEPTH {
+            nested = SurfaceValue::List(vec![nested]);
+        }
+
+        let mut value = heap.copy_in(&nested);
+
+        for _ in 1..COPY_DEPTH {
+            let Value::Table(table) = value else {
+                panic!("a list is copied in as a table")
+            };
+            value = heap.table(table).unwrap().get(Value::Number(1.0));
+        }
+        let Value::Table(innermost) = value else {
+            panic!("a map is copied in as a table")
+        };
+        let a = key(&mut heap, b"a");
+        assert_eq!(heap.table(innermost).unwrap().get(a), Value::Number(1.0));
     }
 
     #[test]

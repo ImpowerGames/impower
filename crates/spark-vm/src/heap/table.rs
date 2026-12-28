@@ -528,7 +528,7 @@ impl Table {
         used
     }
 
-    /// The size at or above `size` that leaves no value under the key one past the array part, nor `extra` there.
+    /// The size at or above `size` that leaves no value under the key one past the array part, nor `extra` there. A size past what a table can have is given back as it is, since no table is given it.
     fn past_values(&self, size: usize, extra: Option<Value>) -> usize {
         let extra = extra.and_then(|key| {
             if let Value::Number(number) = key {
@@ -538,14 +538,15 @@ impl Table {
             }
         });
         let mut size = size;
-        loop {
+        while size <= MAX_SIZE {
             let next = size.saturating_add(1);
             let taken = !self.get(Value::Number(next as f64)).is_nil();
             if Some(next) != extra && !taken {
-                return size;
+                break;
             }
             size = next;
         }
+        size
     }
 
     /// Gives the array part `array` slots and the hash part room for `hash` keys, and puts every value where its key now belongs.
@@ -1005,6 +1006,30 @@ mod tests {
 
         assert_eq!(table.array_size(), 1);
         assert_eq!(table.get(number(1.0)), number(1.0));
+    }
+
+    #[test]
+    fn a_size_past_any_table_is_declined_though_a_key_sits_at_the_largest_number() {
+        let mut table = Table::new();
+        let largest = number(usize::MAX as f64);
+        table.set(largest, Value::Bool(true)).unwrap();
+
+        assert_eq!(table.resize_array(usize::MAX), Err(GrowError::TooLarge));
+
+        assert_eq!(table.array_size(), 0);
+        assert_eq!(table.get(largest), Value::Bool(true));
+    }
+
+    #[test]
+    fn a_value_under_the_key_one_past_the_largest_array_part_overflows_the_table_as_in_luau() {
+        let mut table = Table::new();
+        let past = number((MAX_SIZE + 1) as f64);
+        table.set(past, Value::Bool(true)).unwrap();
+
+        assert_eq!(table.resize_array(MAX_SIZE), Err(GrowError::TooLarge));
+
+        assert_eq!(table.array_size(), 0);
+        assert_eq!(table.get(past), Value::Bool(true));
     }
 
     #[test]
