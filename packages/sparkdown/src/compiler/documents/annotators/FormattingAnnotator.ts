@@ -1,4 +1,4 @@
-import { innermostNodeAt, isErrorNode, isTopLevelNode, nodeBefore } from "../../syntax/cstTraversal";
+import { isErrorNode, isTopLevelNode, nodeBefore } from "../../syntax/cstTraversal";
 import { isExplicitRuleName, CALL_LIKE_OPENERS, COMMENT, UNREAD_TOKENS } from "../../syntax/ruleNames";
 import { namesValue, ALL_INLINE_ALTERNATOR_NAMES, isInOneLineValueSet, isInsideOneLineAlternator, PRESERVE_WHITESPACE_ALTERNATOR_NAMES } from "../../syntax/alternators";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -267,7 +267,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
   }
 
   private nodeAt(offset: number): SyntaxNode | null {
-    return this.tree && offset >= 0 && offset < this.tree.length ? innermostNodeAt(this.tree, offset) : null;
+    return this.tree && offset >= 0 && offset < this.tree.length ? this.tree.resolveInner(offset, 1) : null;
   }
 
   private besideUnreadText(gap: { from: number; to: number }): boolean {
