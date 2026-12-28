@@ -1419,12 +1419,16 @@ That position-based dispatch is why the grammar has no dedicated `Indent` rule a
 **Position-based override.** When _any_ whitespace-class node lands at the start or end of a line, the position check wins:
 
 - At line start → "indent" (`FormattingAnnotator` normalizes the run to the current block-indent depth).
-- At line end → "trailing" (trimmed when the LSP `trimTrailingWhitespace` option is on).
+- At line end → "trailing" (trimmed when the LSP `trimTrailingWhitespace` option is on). After an option's speaker cue (`ChoiceCue`) the mark starts at the second character, because the menu shows `* GUIDE: ` as `GUIDE: ` and `* GUIDE:` as `GUIDE:`.
 - Otherwise → mid-line dispatch per the table above.
 
 So if you write `({{WS}}*)` somewhere a value can sit at line start AND mid-line (`name: type` vs `\n  name: type`), reach for `#OptionalWhitespace` and let the formatter do the right thing for each case — the position check covers both.
 
 **After a leading `..`.** A `LeadingGlue` node is the `..` that begins `InlineAction`, the text after the colon of any other inline display line, or a block body line. At the start of a line's text it marks the line as joining the line shown before it when that one ends with `..`, which the engine checks as the story runs (`docs/runtime/RUNTIME.md` §3.1), and the line shows its text without the mark or the spaces after it. The whitespace after the mark is the author's, so the formatter leaves a `RequiredWhitespace` or `OptionalWhitespace` run that begins where a `LeadingGlue` ends as written: `.. B`, `..B` and `..   B` keep their spacing. A line that starts with an interpolation is an ordinary display line (an `ImplicitAction`, #1746), so in `{x} ..   more` the `..` is display text in the middle of the line, which the player shows together with the spaces after it, and the formatter leaves it as written.
+
+**After text on a display line.** A script plays the spaces between two parts of a display line, so `One. -> other` and `One.-> other` play different text. Where a `RequiredWhitespace`, `OptionalWhitespace` or `ExtraWhitespace` run follows text on such a line, the formatter neither adds a space nor removes one. Two or more spaces there become one, which plays the same. This covers the gap before a divert, a chain mark, an image or audio command and an interpolation. Two gaps play nothing and still become exactly one space: the one after a divert's `->`, and the one between a divert and the `]` of an option that has no text before its `[`, as in `* [One.] -> other`.
+
+**Empty lines.** Two or more empty lines in a row become one, except between two lines of a display block's body, where each empty line plays as an empty line of the text. There the formatter keeps every empty line and only trims the spaces on it. Empty lines after the block's last line play nothing and become one.
 
 **A common mistake** is to use `Whitespace` (preserve-as-is) where `RequiredWhitespace` would be more correct. When in doubt, ask: should auto-formatting ever change this whitespace mid-line?
 

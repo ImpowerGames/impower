@@ -379,10 +379,15 @@ export function applyDisplayEscapes(raw: string): string {
         out += "\\";
         i++;
       } else if (next === " " || next === "\t" || next === "\n") {
+        const skipBlanks = () => {
+          while (input[i] === " " || input[i] === "\t") i++;
+        };
         out += "\n";
-        i += 2;
-        while (i < input.length && (input[i] === " " || input[i] === "\t")) {
+        i++;
+        skipBlanks();
+        if (input[i] === "\n") {
           i++;
+          skipBlanks();
         }
       } else {
         out += "\\" + next;

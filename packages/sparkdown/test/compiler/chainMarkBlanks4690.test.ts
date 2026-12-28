@@ -1,0 +1,32 @@
+import { describe, expect, test, type TestContext } from "vitest";
+import { recordedScript, storyRun, type RecordingContext } from "../program/programHarness";
+
+const played = (body: string, context: TestContext) =>
+  storyRun(recordedScript(`scene start\n${body}\nend\n`, context as unknown as RecordingContext)).beats.map(
+    (beat) => beat.text,
+  );
+
+const AFTER_THE_MARK = [" ", "\t", " \t ", " // note", " /* note */", " /* note */ // note "];
+
+const SCRIPTS = [
+  { name: "a line with no cue", body: "  A. \\~\n  B.", beats: ["A.\nB.\n"] },
+  { name: "a line of dialogue", body: "  GUIDE: A. \\~\n  B.", beats: ["A.\nB.\n"] },
+  { name: "a line of a block", body: "  GUIDE:\n    A. \\~\n    B.\n  Last.", beats: ["A.\nB.\n", "Last.\n"] },
+  { name: "the last line of a block", body: "  GUIDE:\n    A. \\~\n  Last.", beats: ["A.\n", "Last.\n"] },
+  { name: "a line of a block before an empty line", body: "  GUIDE:\n    A. \\~\n\n    B.", beats: ["A.\n\nB.\n"] },
+  { name: "a line of a block that ends in bold text", body: "  GUIDE:\n    **A.** \\~\n    B.", beats: ["A.\nB.\n"] },
+  { name: "a line of a block that ends in a value", body: "  GUIDE:\n    A {1} \\~\n    B.", beats: ["A 1\nB.\n"] },
+];
+
+describe("a chain mark plays the same whatever blanks or comments end its line (I-4690)", () => {
+  test.for(SCRIPTS)("on $name", { timeout: 60_000 }, ({ body, beats }, context) => {
+    expect(played(body.replace("~", ""), context)).toEqual(beats);
+    for (const after of AFTER_THE_MARK) {
+      expect(played(body.replace("~", after), context), JSON.stringify(after)).toEqual(beats);
+    }
+  });
+
+  test("a chain mark before text on its own line still breaks the line there", (context) => {
+    expect(played("  GUIDE:\n    A. \\ B.\n    C.", context)).toEqual(["A.\nB.\nC.\n"]);
+  });
+});
