@@ -62,6 +62,7 @@ import {
   SET_GLOBAL,
   SET_VARARGS,
   TABLE_SPREAD,
+  TABLE_WRITTEN,
   auxOf,
   encodeWord0,
   flagsOf,
@@ -338,7 +339,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     } else if (op === Op.LineStart && flags & LINE_START_CONTINUES) {
       this._unwritten.push(at);
     } else if (op === Op.MakeTable) {
-      this._layout.push(`${op}:${flags & ~TABLE_SPREAD}:${aux}:${arg}`);
+      this._layout.push(`${op}:${flags & ~(TABLE_SPREAD | TABLE_WRITTEN)}:${aux}:${arg}`);
     } else if (op === Op.MakeClosure) {
       this.closureLayout(arg, aux);
       this._closures.push({ at, words: closureLayoutWords(arg) - 2 });
@@ -1522,6 +1523,9 @@ export const NO_FACTS = factHash("");
 const numberText = (value: number): string =>
   Object.is(value, -0) ? "-0" : String(value);
 
+const tableFlagsText = (flags: number): string =>
+  `${flags & TABLE_SPREAD ? " spread" : ""}${flags & TABLE_WRITTEN ? " written" : ""}`;
+
 const describeCallValue = (call: string, flags: number, method: string | undefined): string => {
   if (flags & CALL_METHOD) {
     return `${call} method ${JSON.stringify(method)}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`;
@@ -1600,7 +1604,7 @@ export const describeInstruction = (
     case Op.Num:
       return `${name} ${numberText(table.numbers[arg]!)}${flags ? " float" : ""}`;
     case Op.MakeTable:
-      return `${name} ${arg}${flags & TABLE_SPREAD ? " spread" : ""}`;
+      return `${name} ${arg}${tableFlagsText(flags)}`;
     case Op.MakeClosure:
       return `${name} ${arg}/${aux}`;
     case Op.Int:

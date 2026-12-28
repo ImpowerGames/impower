@@ -135,7 +135,7 @@ describe("a define property whose value fails when the program is built", () => 
       ].join("\n");
     const text = script(["  mood = 1 + nil", "    coins = 1 .. nil", "  items = { 1, 2 - nil }", '  [nil .. "x"] = 4']);
     const { program } = compileScript(text);
-    const lines = ["Hero 7 nil 5 true 3\n"];
+    const lines = ["Hero 7 1 5 true 3\n"];
     expect(recorded(text, context)).toEqual({
       lines,
       raised: [

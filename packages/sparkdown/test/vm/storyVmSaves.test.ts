@@ -240,6 +240,71 @@ test.each([["plain", ""], ["store", "store "]])("a load publishes the held defin
   }
 });
 
+test("a load publishes the blocks written in part that the story published before the save", () => {
+  const { vm } = vmOf(
+    script(
+      "define item { store stats { strength = 3, luck = 5, deep { one = 1, two = 2 } } }",
+      "define item.axe { stats { strength = 4 } }",
+      "define item.bow as axe { stats { deep { one = 9 } } }",
+      "scene start",
+      "  One.",
+      "  & item.axe.stats.luck = 6",
+      "  Two.",
+      "end",
+    ),
+  );
+  vm.run();
+  vm.run();
+  const saved = vm.toSave("");
+  if (!saved.ok) throw new Error("no save");
+  const other = vm.sibling(fixedHost()).vm;
+  expect(other.loadSave(saved.save)).toMatchObject({ ok: true });
+  for (const story of [vm, other]) {
+    const items = buildDefinesContext(story.defines())["item"]!;
+    expect(items["axe"]).toHaveProperty("stats", { strength: 4, luck: 6, deep: { one: 1, two: 2 } });
+    expect(items["bow"]).toHaveProperty("stats", { strength: 4, luck: 5, deep: { one: 9, two: 2 } });
+  }
+});
+
+test("a block for the definition that the kind holds is published as the story reads it, also after a load", () => {
+  const { vm } = vmOf(
+    script(
+      "define weapon { power = 1, speed = 5 }",
+      "define weapon.axe { power = 4 }",
+      "define weapon.bow { power = 29, speed = 7 }",
+      "define soldier { held = weapon.axe }",
+      "define soldier.kim { held { power = 9 } }",
+      "function read()",
+      "  local held = soldier.kim.held",
+      "  return held['$type'], held['$name'], held.power, held.speed, held == soldier.held",
+      "end",
+      "scene start",
+      "  One.",
+      "  & soldier.held = weapon.bow",
+      "  Two.",
+      "end",
+    ),
+  );
+  const seen = (story: typeof vm) => ({
+    read: story.call("read", []),
+    published: buildDefinesContext(story.defines())["soldier"]!["kim"],
+  });
+  const holding = (name: string, speed: number) => ({
+    read: { ok: true, values: ["weapon", name, 9, speed, false] },
+    published: { held: { $type: "weapon", $name: name, power: 9 } },
+  });
+  vm.run();
+  expect(seen(vm)).toMatchObject(holding("axe", 5));
+  vm.run();
+  expect(seen(vm)).toMatchObject(holding("bow", 7));
+  const saved = vm.toSave("");
+  if (!saved.ok) throw new Error("no save");
+  const other = vm.sibling(fixedHost()).vm;
+  expect(other.loadSave(saved.save)).toMatchObject({ ok: true });
+  expect(seen(other)).toMatchObject(holding("axe", 5));
+  expect(seen(other).published).not.toHaveProperty("held.speed");
+});
+
 test("a load into a script whose block changes another field publishes the fields that the save changed", () => {
   const source = (block: string) =>
     script(

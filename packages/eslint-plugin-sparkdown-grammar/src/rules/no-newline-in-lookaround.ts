@@ -1,7 +1,7 @@
 import { defineBaselinedRule, BASELINE_NOTE, type Finding } from "../utils/baseline.ts";
 import { getGrammarIndex } from "../utils/grammar-index.ts";
 import { regexGroups, scanRegex, type RegexGroup } from "../utils/regex-scan.ts";
-import { rangeInScalar } from "../utils/yaml-ast.ts";
+import { rangeInSite, readSites } from "../utils/rule-readings.ts";
 import { siteLabel } from "./lookaround-needs-rival-comment.ts";
 import { expand, isLookahead, isLookbehind, readsOnAfter, repeats } from "./no-line-crossing-class.ts";
 
@@ -90,15 +90,14 @@ const { rule, find } = defineBaselinedRule(
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
-    for (const site of index.patternSites) {
-      if (site.owner.kind === "variable") continue;
+    for (const site of readSites(index)) {
       const expanded = expand(site.source, index);
       for (const hit of findHits(expanded.text)) {
         const chain = expanded.variables[hit.start]!;
         const raw = expanded.rawOffset[hit.start]!;
         findings.push({
           owner: site.owner.id,
-          loc: raw >= 0 ? rangeInScalar(context, site.scalar, raw, hit.length) : site.scalar.loc,
+          loc: raw >= 0 ? rangeInSite(context, site, raw, hit.length) : site.scalar.loc,
           messageId: "newlineInLookaround",
           data: {
             site: siteLabel(site),
