@@ -60,7 +60,7 @@ import {
   statementRange,
   takesLines,
 } from "./lowerers/lowerLuauStatement";
-import { lowerLuauScreen, lowerLuauUI } from "./lowerers/lowerLuauUI";
+import { lowerLuauUI } from "./lowerers/lowerLuauUI";
 import { lowerRun } from "./lowerers/lowerRun";
 import { lowerScene } from "./lowerers/lowerScene";
 import { lowerSparkdownChooseBlock } from "./lowerers/lowerSparkdownChooseBlock";
@@ -241,7 +241,6 @@ const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> =
   LuauSparkdownSingleLineSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
   LuauDefine: amendable(lowerDefineNode),
   LuauLayout: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "layout")),
-  LuauScreen: amendable(lowerLuauScreen),
   LuauComponent: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component")),
   LuauExternalDeclaration: lowerLuauExternalDeclaration,
   LuauUntilCondition: emptyBlock,

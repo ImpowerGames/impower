@@ -19,7 +19,7 @@ layout main {
   text "The layout main {"
 }
 
-layout dialogue in textbox {
+layout dialogue {
   dialogue { text }
 }
 
@@ -42,6 +42,6 @@ scene start
   fin
 end
 
-layout loading as main {
+layout loading {
   text "Mine"
 }

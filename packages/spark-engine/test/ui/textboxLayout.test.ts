@@ -12,8 +12,6 @@ import {
 import { typed } from "./harness/reactiveDrivers";
 import { choiceTexts } from "@impower/sparkdown/test/vmReads";
 
-const UNSHOWN = "No open layout shows this text. Open textbox or textstream.";
-
 const NO_INITIAL_LAYOUTS = `define config.ui {
   layouts_initial = { }
 }
@@ -72,15 +70,6 @@ function displayOf(h: UIHarness, id: string): string | null | undefined {
   return display;
 }
 
-function unshownReports(h: UIHarness): any[] {
-  return h.messages
-    .filter(
-      (m: any) =>
-        m?.method === "game/runtimeError" && m.params?.message === UNSHOWN,
-    )
-    .map((m: any) => m.params);
-}
-
 function lineOf(source: string, text: string): number {
   return source.split("\n").findIndex((l) => l.includes(text));
 }
@@ -107,8 +96,7 @@ async function previewAt(source: string, line: number, loadCheckpoint?: string) 
     await h.preview(line);
     await flushMicrotasks(100);
   }
-  const unshown = () => unshownReports(h).length;
-  return { h, unshown };
+  return { h };
 }
 
 async function playLive(h: UIHarness, settle?: () => Promise<void>) {
@@ -160,17 +148,6 @@ const FANCY_CHOICES = `define style.choices {
 
 const BOX_FIRST = `define config.ui {
   layouts_initial = { "textbox" }
-}
-`;
-
-const OWN_SCREEN = `screen page {
-  frame { slot }
-}
-
-replace layout action in page {
-  action #clear {
-    text
-  }
 }
 `;
 
@@ -706,7 +683,7 @@ end
     expect(calls).toBe(0);
   });
 
-  test("an open inside a screen that closes the only text layout sends the next line to the textbox", async () => {
+  test("an open inside a layout that closes the only text layout sends the next line to the textbox", async () => {
     const h = createHarness(
       `define config.ui {
   layouts_initial = { "menu" }
@@ -750,60 +727,25 @@ end
     await flushMicrotasks(30);
     expect(mounted(h).sort()).toEqual(["action", "main", "menu", "panel", "textbox"]);
     expect(shown(h, "action")).toBe("Second.");
-    expect(unshownReports(h)).toEqual([]);
-  });
-
-  test("playing past a [[close]] of the project's own screen reports the unshown text to the play log once, as a warning at its line", async () => {
-    const source = `${OWN_SCREEN}
-scene start
-  First on the page.
-  [[close page]] A beat after the page closed.
-  Another beat with no page.
-  The end.
-end
-`;
-    const h = createHarness(source, 0, { reactive: true, autoOpenAll: false });
-    await h.ready;
-    h.game.start();
-    for (let beat = 0; beat < 4; beat += 1) {
-      for (let i = 0; i < 10; i += 1) {
-        await flushMicrotasks(5);
-        h.game.update({ deltaMS: 100, elapsedMS: i * 100 } as never);
-      }
-      h.game.clickedToContinue();
-    }
-    expect(h.game.state).toBe("running");
-    const reports = unshownReports(h);
-    expect(reports).toHaveLength(1);
-    expect(reports[0]).toMatchObject({
-      type: 2,
-      state: "running",
-      location: {
-        uri: MAIN_URI,
-        range: { start: { line: lineOf(source, "A beat after") } },
-      },
-    });
   });
 
   test("with the default layouts_initial a dialogue line shows in the textbox layout", async () => {
-    const { h, unshown } = await previewAt(
+    const { h } = await previewAt(
       `scene start\n  Hello there.\nend\n`,
       1,
     );
     expect(mounted(h)).toEqual(["main", "textbox", "action"]);
     expect(shown(h, "action")).toBe("Hello there.");
-    expect(unshown()).toBe(0);
   });
 
   test("with layouts_initial = { } each line opens the textbox by itself", async () => {
-    const { h, unshown } = await previewAt(
+    const { h } = await previewAt(
       `${NO_INITIAL_LAYOUTS}\nscene start\n  First line.\n  Second line.\nend\n`,
       6,
     );
     expect(mounted(h)).toEqual(["main", "textbox", "action"]);
     expect(shown(h, "action")).toBe("Second line.");
     expect(h.game.module.ui.state.layout).toEqual([{ path: ["textbox", "action"], auto: true }]);
-    expect(unshown()).toBe(0);
   });
 
   test("the line after [[close textbox]] opens it again by itself, and [[open textbox]] makes it the story's", async () => {
@@ -819,7 +761,6 @@ end
     expect(mounted(again.h)).toEqual(["main", "textbox", "action"]);
     expect(shown(again.h, "action")).toBe("Again.");
     expect(again.h.game.module.ui.state.layout).toEqual([{ path: ["textbox", "action"], auto: true }]);
-    expect(again.unshown()).toBe(0);
 
     const reopened = await previewAt(source, 5);
     expect(mounted(reopened.h)).toEqual(["main", "textbox", "action"]);
@@ -829,7 +770,7 @@ end
 
   test("a project's own layout main holding the dialogue elements shows dialogue and opens main only", async () => {
     const source = `${OWN_MAIN}\nscene start\n  HERO: Hi there.\nend\n`;
-    const { h, unshown } = await previewAt(
+    const { h } = await previewAt(
       source,
       lineOf(source, "Hi there."),
     );
@@ -837,7 +778,6 @@ end
     expect(mounted(h)).toEqual(["main"]);
     expect(shown(h, "speakername")).toBe("HERO");
     expect(shown(h, "dialogue")).toBe("Hi there.");
-    expect(unshown()).toBe(0);
   });
 
   test("the default project opens main alone at the start", async () => {
@@ -920,73 +860,14 @@ end
     expect(shown(restored.h, "action")).toBe("Still there.");
   });
 
-  test("with the project's own screen closed over its text a beat's image cue and layout directives still apply", async () => {
-    const source = `define image.BG {
-  src = "https://example.com/bg.png"
-}
-
-${OWN_SCREEN}
-layout hud {
-  stats {
-    text "HP"
-  }
-}
-
-scene start
-  First.
-  [[close page]]
-  [[show backdrop BG]]
-  [[open hud]]
-  Unseen.
-end
-`;
-    const { h, unshown } = await previewAt(source, lineOf(source, "Unseen."));
-    expect(mounted(h)).toEqual(["main", "hud"]);
-    expect((h.game.module.ui as any)._state.image?.backdrop).toBeTruthy();
-    expect(shown(h, "action")).toBe("");
-    expect(unshown()).toBe(1);
-  });
-
   test("a menu with no line before it opens choices and no textbox", async () => {
     const source = `${NO_INITIAL_LAYOUTS}\nscene start\n  choose\n    * [Stay.]\n      Stayed.\n    * [Leave.]\n      Left.\n  end\nend\n`;
-    const { h, unshown } = await previewAt(source, 5);
+    const { h } = await previewAt(source, 5);
     expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);
     expect(mounted(h)).toEqual(["main", "choices"]);
     expect(h.game.module.ui.findIds("choice 1")).toHaveLength(1);
-    expect(unshown()).toBe(0);
-  });
-
-  test("a choice with no layout that can show it waits for a pick and the play log says so", async () => {
-    const source = `screen page {
-  frame { slot }
-}
-
-replace layout choices in page {
-  choices {
-    choice.0 #clear { text }
-    choice.1 #clear { text }
-  }
-}
-
-scene start
-  [[close page]]
-  choose
-    * [Stay.]
-      Stayed.
-    * [Leave.]
-      Left.
-  end
-end
-`;
-    const { h, unshown } = await previewAt(source, lineOf(source, "  choose"));
-    expect(choiceTexts(h.game.vm)).toEqual([
-      "Stay.",
-      "Leave.",
-    ]);
-    expect(h.game.module.ui.findIds("choice")).toEqual([]);
-    expect(unshown()).toBe(1);
   });
 });

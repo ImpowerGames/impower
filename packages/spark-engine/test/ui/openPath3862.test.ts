@@ -105,7 +105,7 @@ describe("`[[open menu to settings]]` shows `settings` in place of the layout `m
     expect(text.map((letter) => letter.text).join("")).toBe("Three.");
   });
 
-  test("it opens a screen that shows nothing, and changes nothing when the layout is already showing", async () => {
+  test("it opens an outer layout that shows nothing, and changes nothing when the layout is already showing", async () => {
     const h = live();
     await h.ready;
     const ui = h.game.module.ui;

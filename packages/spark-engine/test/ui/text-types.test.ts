@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   title #clear {
     text
   }
@@ -18,7 +18,7 @@ const SCREEN = `layout main {
 `;
 
 async function beatFor(body: string, instant = true) {
-  const harness = createHarness(`${SCREEN}\n-> start\n\nscene start\n${body}\nend\n`);
+  const harness = createHarness(`${LAYOUT}\n-> start\n\nscene start\n${body}\nend\n`);
   await harness.ready;
   harness.jumpToFlow("start");
   harness.reset();

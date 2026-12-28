@@ -22,7 +22,7 @@ function mountsOf() {
   const { tree, root, add } = elementParts();
   const layout = add(root, "phone");
   const thread = add(layout, "thread");
-  const showing = { key: "phone@2", name: "phone", element: layout, frame: undefined as string | undefined };
+  const showing = { key: "phone@2", name: "phone", element: layout };
   const now = { stack: "top", restacks: false, sparkle: SPARKLE as SparkProgram["sparkle"] | undefined };
   const log: unknown[][] = [];
   const mounts = new TemplatedMounts(
@@ -84,7 +84,7 @@ describe("mounting a stream", () => {
   });
 
   test("goes before the element it is given, and is only drawn where no layout can name it", () => {
-    const { mounts, root, thread, add, showing, now, taken } = mountsOf();
+    const { mounts, root, thread, add, now, taken } = mountsOf();
     const last = add(thread, "last");
     const scope = makeScope({} as never);
     const kinds = () => taken().map(([kind]) => kind);
@@ -93,10 +93,6 @@ describe("mounting a stream", () => {
     expect(kinds()).toEqual(["update", "update"]);
     mounts.mountStream(root, FIRST, scope, null);
     expect(kinds()).toEqual(["update"]);
-    showing.frame = "textbox";
-    mounts.mountStream(thread, FIRST, scope, null);
-    expect(kinds()).toEqual(["update", "update"]);
-    showing.frame = undefined;
     now.sparkle = undefined;
     mounts.mountStream(thread, FIRST, scope, null);
     expect(kinds()).toEqual(["update", "update"]);

@@ -520,8 +520,7 @@ sparkdown [0..731]
  │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [329..335]
  │   │   │   │   │   └─ LuauChooseKeyword [329..335]: "choose"
  │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 335
- │   │   │   │       └─ LuauSparkdownChooseBlock_begin_c3 335
- │   │   │   │           └─ OptionalWhitespace 335
+ │   │   │   │       └─ OptionalWhitespace 335
  │   │   │   ├─ LuauSparkdownChooseBlock_content [335..721]
  │   │   │   │   ├─ Newline [335..336]: "\n"
  │   │   │   │   ├─ Choice [336..366]
@@ -1021,8 +1020,7 @@ sparkdown [0..731]
  │   │   │   │   └─ Newline [720..721]: "\n"
  │   │   │   └─ LuauSparkdownChooseBlock_end [721..726]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [721..723]
- │   │   │       │   └─ LuauSparkdownChooseBlock_end_c1 [721..723]
- │   │   │       │       └─ OptionalWhitespace [721..723]: "  "
+ │   │   │       │   └─ OptionalWhitespace [721..723]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [723..726]
  │   │   │       │   └─ LuauEndKeyword [723..726]: "end"
  │   │   │       └─ LuauSparkdownChooseBlock_end_c3 726

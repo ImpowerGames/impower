@@ -71,11 +71,6 @@ const open = (name: string, ...to: string[]): LayoutInstruction => ({
 
 const close = (name: string): LayoutInstruction => ({ control: "close", name });
 
-const JOINED = INTERFACE.replace("layout menu {", "screen menu {")
-  .replace("slot { pause | settings }", "slot")
-  .replace("layout pause {", "layout pause in menu {")
-  .replace("layout settings {", "layout settings in menu {");
-
 const start = async (source = INTERFACE) => {
   const h = createHarness(`${source}
 scene start
@@ -177,90 +172,11 @@ describe("what a turned slot holds (I-3864)", () => {
     expect(keys(h)).toEqual(["desk", "desk/chat", "desk/chat/room", "phone", "phone/map"]);
   });
 
-  test("a layout in a screen keeps its own slot, and the screen leaves with its last layout", async () => {
-    const h = await start(JOINED);
-    await apply(h, true, open("menu", "settings", "keys"));
-    expect(keys(h)).toEqual(["menu/settings", "menu/settings/keys"]);
-    const settings = elementOf(h, "menu/settings");
-    await apply(h, true, open("menu", "settings", "sound"));
-    expect(keys(h)).toEqual(["menu/settings", "menu/settings/sound"]);
-    expect(elementOf(h, "menu/settings")).toBe(settings);
-    await apply(h, true, open("pause"));
-    expect(keys(h)).toEqual(["menu/pause", "menu/settings", "menu/settings/sound"]);
-    await apply(h, true, close("settings"));
-    expect(keys(h)).toEqual(["menu/pause"]);
-    expect(ui(h)._mountedLayouts.frames()).toHaveLength(1);
-    await apply(h, true, close("menu"));
-    expect(keys(h)).toEqual([]);
-    expect(ui(h)._mountedLayouts.frames()).toEqual([]);
-  });
-
   test("a layout that a slot lists opens and closes by its path, and a close by its own name leaves it", async () => {
     const h = await start();
     await apply(h, true, open("phone"));
     await apply(h, true, close("chat"));
     expect(keys(h)).toEqual(["phone", "phone/chat", "phone/chat/room"]);
-  });
-});
-
-const HUB = `define config.ui {
-  layouts_initial = {}
-}
-
-screen hub {
-  panel { slot }
-}
-
-layout main in hub {
-  backdrop { image }
-}
-
-layout loading in hub {
-  text "Loading"
-}
-
-layout pause in hub {
-  text "Paused"
-}
-
-layout settings in hub {
-  text "Settings"
-}
-
-scene start
-  Hi.
-end
-`;
-
-describe("main and loading inside a screen (I-3864)", () => {
-  test("show in the screen's frame, and stay when the screen shows another layout", async () => {
-    const h = createHarness(HUB, 0, {
-      reactive: true,
-      autoOpenAll: false,
-      beforeConnect: (game) => {
-        game.context.system.previewing = undefined;
-      },
-    });
-    await h.ready;
-    expect(h.errors).toEqual([]);
-    const panel = () => ui(h)._mountedLayouts.frame("hub")?.element.children[0].children.map(({ name }: any) => name);
-    expect(panel()).toEqual(["main"]);
-    const main = elementOf(h, "main");
-    await apply(h, true, open("pause"));
-    expect(panel()).toEqual(["main", "pause"]);
-    await apply(h, true, open("hub", "settings"));
-    expect(panel()).toEqual(["main", "settings"]);
-    expect(keys(h)).toEqual(["hub/settings"]);
-    expect(elementOf(h, "main")).toBe(main);
-    ui(h).beginLoading();
-    await flushMicrotasks(10);
-    expect(panel()).toEqual(["main", "settings", "loading"]);
-    const closing = ui(h).endLoading();
-    await flushMicrotasks(10);
-    h.flushTimers();
-    await closing;
-    await flushMicrotasks(10);
-    expect(panel()).toEqual(["main", "settings"]);
   });
 });
 

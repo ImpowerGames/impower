@@ -29,8 +29,8 @@ end
 const createdNames = (h: ReturnType<typeof createHarness>): unknown[] =>
   h.snapshotFiltered("ui/create").map((m: any) => m.params?.name);
 
-describe("screen lifecycle ([[open/close SCREEN]])", () => {
-  test("only `main` mounts at connect when other screens exist", async () => {
+describe("layout lifecycle ([[open/close LAYOUT]])", () => {
+  test("only `main` mounts at connect when other layouts exist", async () => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     const names = createdNames(h);
@@ -230,7 +230,7 @@ scene start
 end
 `;
 
-describe("opening a layout inside its screen ([[open <screen> to <layout>]])", () => {
+describe("opening a layout inside another ([[open <outer> to <inner>]])", () => {
   const drive = async (h: ReturnType<typeof createHarness>) => {
     const beat = h.nextBeat();
     if (beat) {
@@ -253,7 +253,7 @@ describe("opening a layout inside its screen ([[open <screen> to <layout>]])", (
     expect(ev).toEqual({ control: "open", name: "menu", to: ["settings"] });
   });
 
-  test("closes open screens in the container (except target), leaves others", async () => {
+  test("closes the layout its slot held, leaves others", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -274,7 +274,7 @@ describe("opening a layout inside its screen ([[open <screen> to <layout>]])", (
     expect(h.snapshotFiltered("ui/destroy").length).toBeGreaterThan(0);
   });
 
-  test("the mounted target records its screen", async () => {
+  test("the mounted target records its path", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -289,7 +289,7 @@ describe("opening a layout inside its screen ([[open <screen> to <layout>]])", (
   });
 });
 
-describe("screen scrub/restore (reactive screens survive checkpoint restore)", () => {
+describe("layout scrub/restore (reactive layouts survive checkpoint restore)", () => {
   const drive = async (h: ReturnType<typeof createHarness>) => {
     const beat = h.nextBeat();
     if (beat) {
@@ -325,7 +325,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     expect(ui._state.layout).toEqual([]);
   });
 
-  test("an open inside a screen leaves the opened layout in the set and drops the one it replaced", async () => {
+  test("an open inside another layout leaves the opened layout in the set and drops the one it replaced", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -340,7 +340,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     ]);
   });
 
-  test("a checkpoint restore re-mounts the open screens (the scrub fix)", async () => {
+  test("a checkpoint restore re-mounts the open layouts (the scrub fix)", async () => {
     const h1 = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h1.ready;
     h1.jumpToFlow("start");
@@ -364,7 +364,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
   });
 
-  test("restore after an open inside a screen shows the opened layout, not the one it replaced", async () => {
+  test("restore after an open inside another layout shows the opened layout, not the one it replaced", async () => {
     const h1 = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h1.ready;
     h1.jumpToFlow("start");

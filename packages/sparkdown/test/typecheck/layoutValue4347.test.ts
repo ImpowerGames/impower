@@ -16,9 +16,9 @@ const typedMessages = async (mode: string, kind: string, name: string) => {
 };
 
 test.each(["nonstrict", "strict"])(
-  "a layout, screen or component value has at most one message where the script is checked as %s (I-4347)",
+  "a layout or component value has at most one message where the script is checked as %s (I-4347)",
   async (mode) => {
-    for (const kind of ["layout", "screen", "component"]) {
+    for (const kind of ["layout", "component"]) {
       const misspelt = [4, `Cannot find item or path named \`${kind}.shpo\`. Did you mean \`${kind}.shop\`?`];
       expect(await typedMessages(mode, kind, "shop")).toEqual([]);
       expect(await typedMessages(mode, kind, "shpo")).toEqual([misspelt, misspelt]);

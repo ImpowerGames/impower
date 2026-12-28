@@ -1,7 +1,7 @@
 import { listedLayouts, MANAGED_LAYOUTS } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry } from "../../../core/utils/ownEntry";
-import { leafOf, pathKey, pathStartsWith, samePath, topOf, type LayoutPath } from "./layoutPaths";
+import { leafOf, pathKey, samePath, topOf, type LayoutPath } from "./layoutPaths";
 
 type Sparkle = SparkProgram["sparkle"];
 
@@ -12,13 +12,10 @@ export interface ShownLayout {
   key: string;
   root: string;
   name: string;
-  frame: boolean;
 }
 
 interface TreeIndex {
-  screens: ReadonlySet<string>;
   lists: ReadonlyMap<string, readonly string[]>;
-  joined: ReadonlyMap<string, readonly string[]>;
   parents: ReadonlyMap<string, readonly string[]>;
   paths: Map<string, readonly string[][]>;
   places: Map<string, readonly string[] | undefined>;
@@ -28,32 +25,19 @@ const NONE: readonly string[] = [];
 
 const indexOf = (sparkle: NonNullable<Sparkle>): TreeIndex => {
   const lists = new Map<string, readonly string[]>();
-  const joined = new Map<string, string[]>();
   const parents = new Map<string, string[]>();
-  const joins = (name: string, parent: string) => parents.set(name, [...(parents.get(name) ?? []), parent]);
-  const all = Object.entries(sparkle.layouts ?? {}).filter(([, layout]) => layout);
-  const screens = new Set([...Object.keys(sparkle.screens ?? {}), ...all.flatMap(([, { screen }]) => screen ?? [])]);
-  const layouts = all.filter(([name]) => !MANAGED_LAYOUTS.has(name));
-  for (const [name, { screen }] of layouts) {
-    if (screen) {
-      joined.set(screen, [...(joined.get(screen) ?? []), name]);
-      joins(name, screen);
-    }
-  }
-  for (const [name, { children }] of layouts) {
-    const listed = listedLayouts(name, children, (entry) => Boolean(ownEntry(sparkle.layouts, entry)));
+  for (const [name, layout] of Object.entries(sparkle.layouts ?? {})) {
+    const listed = listedLayouts(name, layout?.children, (entry) => Boolean(ownEntry(sparkle.layouts, entry)));
     if (listed.length > 0) {
       lists.set(name, listed);
-      listed.filter((entry) => !parents.get(entry)?.includes(name)).forEach((entry) => joins(entry, name));
+      listed.forEach((entry) => parents.set(entry, [...(parents.get(entry) ?? []), name]));
     }
   }
-  return { screens, lists, joined, parents, paths: new Map(), places: new Map() };
+  return { lists, parents, paths: new Map(), places: new Map() };
 };
 
 const EMPTY: TreeIndex = {
-  screens: new Set(),
   lists: new Map(),
-  joined: new Map(),
   parents: new Map(),
   paths: new Map(),
   places: new Map(),
@@ -77,18 +61,8 @@ export class LayoutTree {
     return index;
   }
 
-  isScreen(name: string): boolean {
-    const { screens, layouts } = this._sparkle() ?? {};
-    return Boolean(name && ownEntry(screens, name) && !ownEntry(layouts, name));
-  }
-
   isLayout(name: string): boolean {
     return Boolean(name && ownEntry(this._sparkle()?.layouts, name));
-  }
-
-  entriesOf(name: string): readonly string[] {
-    const { lists, joined } = this.index;
-    return [...new Set([...(lists.get(name) ?? NONE), ...(joined.get(name) ?? NONE)])];
   }
 
   parentsOf(name: string): readonly string[] {
@@ -111,8 +85,7 @@ export class LayoutTree {
   }
 
   placeOf(name: string): string[] {
-    const screen = MANAGED_LAYOUTS.has(name) ? ownEntry(this._sparkle()?.layouts, name)?.screen : undefined;
-    return screen ? [screen, name] : (this.pathTo(name) ?? [name]);
+    return this.pathTo(name) ?? [name];
   }
 
   defaultPath(name: string): string[] {
@@ -165,59 +138,27 @@ export class LayoutTree {
   placeUnder(preferred: string, name: string): string[] | undefined {
     const paths = this.pathsTo(name);
     const [first] = paths;
-    if (paths.length < 2 || this.index.joined.get(topOf(first!))?.includes(name)) {
+    if (paths.length < 2) {
       return first;
     }
     const inside = paths.find((path) => path.slice(0, -1).includes(preferred));
     return inside ? [...inside.slice(0, inside.indexOf(preferred)), ...this.placeIn(preferred, name)!] : first;
   }
 
-  inFrame(path: LayoutPath): boolean {
-    return path.length > 1 && this.framesLayouts(topOf(path)) && !this.listOf(topOf(path)).includes(path[1]!);
-  }
-
-  tradesScreen(name: string, asked: LayoutPath | undefined): boolean {
-    const at = asked?.indexOf(name) ?? -1;
-    return this.framesLayouts(name) && (at < 0 || (at === 0 && this.inFrame(asked!)));
-  }
-
-  unitOf(path: LayoutPath): string[] {
-    return path.slice(0, this.inFrame(path) ? 2 : 1);
-  }
-
-  unitName(path: LayoutPath): string {
-    return leafOf(this.unitOf(path));
-  }
-
-  sameUnit(a: LayoutPath, b: LayoutPath): boolean {
-    return samePath(this.unitOf(a), this.unitOf(b));
-  }
-
-  leadsTo(outer: LayoutPath, path: LayoutPath): boolean {
-    return pathStartsWith(path, outer) && this.sameUnit(outer, path);
-  }
-
   showings(path: LayoutPath): ShownLayout[] {
-    const framed = this.inFrame(path);
     return path.map((name, index) => {
       const at = path.slice(0, index + 1);
-      const frame = framed && index === 0;
-      const key = frame ? `screen:${name}` : pathKey(MANAGED_LAYOUTS.has(name) ? [name] : at);
-      return { path: at, key, root: frame ? key : `layout:${key}`, name, frame };
+      const key = pathKey(at);
+      return { path: at, key, root: `layout:${key}`, name };
     });
   }
 
-  keyOf(path: LayoutPath): string {
-    return this.showings(path)[path.length - 1]!.key;
-  }
-
   keysOf(path: LayoutPath): string[] {
-    return this.showings(path).flatMap(({ key, frame }) => (frame ? [] : [key]));
+    return this.showings(path).map(({ key }) => key);
   }
 
   shownWith(name: string): string[] {
-    const shown = this.pathsTo(name).flatMap((path) => this.showings(this.withDefaults(path)));
-    return [...new Set([name, ...shown.flatMap((layout) => (layout.frame ? [] : [layout.name]))])];
+    return [...new Set([name, ...this.pathsTo(name).flatMap((path) => this.withDefaults(path))])];
   }
 
   opened(name: string, to: readonly string[] | undefined): string[] | undefined {
@@ -238,22 +179,17 @@ export class LayoutTree {
   standing(path: LayoutPath): string[] | undefined {
     const leaf = leafOf(path);
     if (MANAGED_LAYOUTS.has(leaf)) {
-      return this.isLayout(leaf) ? this.placeOf(leaf) : undefined;
+      return this.isLayout(leaf) ? [leaf] : undefined;
     }
-    const framed = this.inFrame(path);
-    if (!this.pathsTo(topOf(path)).some((known) => known.length === 1) && !framed) {
+    if (!this.pathsTo(topOf(path)).some((known) => known.length === 1)) {
       return this.leafPath(path);
     }
     const kept = path.slice(0, 1);
     for (const next of path.slice(1)) {
-      const beside = framed && kept.length === 1 ? this.index.joined.get(topOf(path)) : this.listOf(leafOf(kept));
-      if (!beside?.includes(next)) {
+      if (!this.listOf(leafOf(kept)).includes(next)) {
         break;
       }
       kept.push(next);
-    }
-    if (kept.length === 1 && path.length > 1 && (framed || !this.isLayout(topOf(path)))) {
-      return this.leafPath(path);
     }
     const full = this.withDefaults(kept);
     return samePath(full, path) ? [...path] : full;
@@ -270,10 +206,6 @@ export class LayoutTree {
     return undefined;
   }
 
-  protected framesLayouts(name: string): boolean {
-    return this.index.screens.has(name);
-  }
-
   protected leafPath(path: LayoutPath): string[] | undefined {
     const known = this.pathTo(leafOf(path));
     return known && this.withDefaults(known);
@@ -284,8 +216,7 @@ export class LayoutTree {
       if (below.includes(parent)) {
         return [];
       }
-      const top = this.inFrame([parent, name]) || this.parentsOf(parent).length === 0;
-      const higher = top ? [[parent]] : this.above(parent, [parent, ...below]);
+      const higher = this.parentsOf(parent).length === 0 ? [[parent]] : this.above(parent, [parent, ...below]);
       return higher.map((path) => [...path, name]);
     });
   }

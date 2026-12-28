@@ -70,9 +70,7 @@ const unconditionalStyleImageNames = (
 ): Set<string> => {
   const names = new Set<string>();
   const always = subjects.filter(({ conditions }) => conditions.always);
-  const roots = new Set(
-    (layouts ?? []).flatMap(({ path }) => path.flatMap((name) => [`layouts:${name}`, `screens:${name}`])),
-  );
+  const roots = new Set((layouts ?? []).flatMap(({ path }) => path.map((name) => `layouts:${name}`)));
   for (const entry of holders) {
     if (
       entry.holds &&

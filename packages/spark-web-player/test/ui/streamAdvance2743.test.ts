@@ -179,7 +179,7 @@ end
 describe("reserved entries through a remount while a line is typing (I-2743)", () => {
   test.each([
     ["an entry's own branch", false],
-    ["the layout moved by its screen's slot", true],
+    ["the layout moved by its outer layout's slot", true],
   ])("%s keeps the reserved entries hidden and laid out", async (_name, frame) => {
     const h = await play(false, REMOUNTED(frame));
     expect(shown(h)).toBe("first message");

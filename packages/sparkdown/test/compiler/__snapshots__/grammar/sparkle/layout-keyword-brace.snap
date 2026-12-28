@@ -6,15 +6,14 @@ sparkdown [0..259]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..212]
- │   │   ├─ LuauLayoutNameAndInheritance [7..13]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..12]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [7..12]
+ │   │   ├─ LuauLayoutNameHeader [7..13]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [7..12]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [7..12]
  │   │   │   │       └─ LuauDefineName [7..12]: "title"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [12..13]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [12..13]
+ │   │   │   └─ LuauLayoutNameHeader_end [12..13]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [12..13]
  │   │   │           └─ Whitespace [12..13]: " "
  │   │   └─ LuauSparkleBraceBody [13..212]
  │   │       ├─ LuauSparkleBraceBody_begin [13..14]
@@ -118,8 +117,7 @@ sparkdown [0..259]
  │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockIf_begin_c1 [94..96]
  │   │       │   │   │       │   │   │   │   └─ LuauIfKeyword [94..96]: "if"
  │   │       │   │   │       │   │   │   └─ LuauSparkleBlockIf_begin_c2 [96..97]
- │   │       │   │   │       │   │   │       └─ LuauSparkleBlockIf_begin_c2 [96..97]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [96..97]: " "
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace [96..97]: " "
  │   │       │   │   │       │   │   ├─ LuauSparkleBlockIf_content [97..133]
  │   │       │   │   │       │   │   │   ├─ LuauIfBlockCondition [97..109]
  │   │       │   │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 97
@@ -135,8 +133,7 @@ sparkdown [0..259]
  │   │       │   │   │       │   │   │   │   │           └─ LuauAccessPath_end_c1 104
  │   │       │   │   │       │   │   │   │   └─ LuauIfBlockCondition_end [104..109]
  │   │       │   │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 [104..105]
- │   │       │   │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 [104..105]
- │   │       │   │   │       │   │   │   │       │       └─ OptionalWhitespace [104..105]: " "
+ │   │       │   │   │       │   │   │   │       │   └─ OptionalWhitespace [104..105]: " "
  │   │       │   │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [105..109]
  │   │       │   │   │       │   │   │   │           └─ LuauThenKeyword [105..109]: "then"
  │   │       │   │   │       │   │   │   ├─ Newline [109..110]: "\n"
@@ -181,8 +178,7 @@ sparkdown [0..259]
  │   │       │   │   │   ├─ LuauSparkleBlockFor_begin_c1 [143..146]
  │   │       │   │   │   │   └─ LuauForKeyword [143..146]: "for"
  │   │       │   │   │   └─ LuauSparkleBlockFor_begin_c2 [146..147]
- │   │       │   │   │       └─ LuauSparkleBlockFor_begin_c2 [146..147]
- │   │       │   │   │           └─ OptionalWhitespace [146..147]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [146..147]: " "
  │   │       │   │   ├─ LuauSparkleBlockFor_content [147..180]
  │   │       │   │   │   ├─ LuauForCondition [147..160]
  │   │       │   │   │   │   ├─ LuauForCondition_begin 147
@@ -215,8 +211,7 @@ sparkdown [0..259]
  │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [161..163]
  │   │       │   │   │   │   │   └─ LuauDoKeyword [161..163]: "do"
  │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 163
- │   │       │   │   │   │       └─ LuauSparkleDoMark_c3 163
- │   │       │   │   │   │           └─ OptionalWhitespace 163
+ │   │       │   │   │   │       └─ OptionalWhitespace 163
  │   │       │   │   │   ├─ Newline [163..164]: "\n"
  │   │       │   │   │   ├─ Whitespace [164..168]: "    "
  │   │       │   │   │   ├─ LuauSparkleElement [168..172]
@@ -297,15 +292,14 @@ sparkdown [0..259]
  │   │   ├─ LuauLayout_begin_c2 [214..220]
  │   │   │   └─ LuauLayoutKeyword [214..220]: "layout"
  │   │   └─ LuauLayout_begin_c3 [220..221]
- │   │       └─ LuauLayout_begin_c3 [220..221]
- │   │           └─ OptionalWhitespace [220..221]: " "
+ │   │       └─ OptionalWhitespace [220..221]: " "
  │   ├─ LuauLayout_content [221..241]
- │   │   ├─ LuauLayoutNameAndInheritance [221..227]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [221..226]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [221..226]
+ │   │   ├─ LuauLayoutNameHeader [221..227]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [221..226]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [221..226]
  │   │   │   │       └─ LuauDefineName [221..226]: "badge"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [226..227]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [226..227]
+ │   │   │   └─ LuauLayoutNameHeader_end [226..227]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [226..227]
  │   │   │           └─ Whitespace [226..227]: " "
  │   │   └─ LuauSparkleBraceBody [227..241]
  │   │       ├─ LuauSparkleBraceBody_begin [227..228]
@@ -348,15 +342,14 @@ sparkdown [0..259]
  │   │   ├─ LuauLayout_begin_c2 [243..249]
  │   │   │   └─ LuauLayoutKeyword [243..249]: "layout"
  │   │   └─ LuauLayout_begin_c3 [249..250]
- │   │       └─ LuauLayout_begin_c3 [249..250]
- │   │           └─ OptionalWhitespace [249..250]: " "
+ │   │       └─ OptionalWhitespace [249..250]: " "
  │   ├─ LuauLayout_content [250..258]
- │   │   ├─ LuauLayoutNameAndInheritance [250..256]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [250..255]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [250..255]
+ │   │   ├─ LuauLayoutNameHeader [250..256]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [250..255]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [250..255]
  │   │   │   │       └─ LuauDefineName [250..255]: "blank"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [255..256]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [255..256]
+ │   │   │   └─ LuauLayoutNameHeader_end [255..256]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [255..256]
  │   │   │           └─ Whitespace [255..256]: " "
  │   │   └─ LuauSparkleBraceBody [256..258]
  │   │       ├─ LuauSparkleBraceBody_begin [256..257]
