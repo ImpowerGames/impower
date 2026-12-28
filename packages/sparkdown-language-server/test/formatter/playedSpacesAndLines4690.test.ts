@@ -45,6 +45,8 @@ const EMPTY_LINES: Script[] = [
   { name: "two in a block that opens in an arm", written: inScene("  queue\n    | GUIDE:\n        A.\n\n\n        B.\n    | C.\n  end") },
   { name: "two in a block that opens after `then`", written: inScene("  if true then GUIDE:\n      A.\n\n\n      B.\n  end") },
   { name: "one before a comment and a line of spaces that ends the block", written: inDialogue("    A.\n\n    // note\n  ") },
+  { name: "one before two comments on a line and a line of spaces that ends the block", written: inDialogue("    A.\n\n    /* a */ // b\n  ") },
+  { name: "one before a comment of two lines and a line of spaces that ends the block", written: inDialogue("    A.\n\n    /* a\n    b */\n  ") },
   { name: "one before a comment and an empty line that the block holds", written: inDialogue("    A.\n\n    // note\n") },
 ];
 

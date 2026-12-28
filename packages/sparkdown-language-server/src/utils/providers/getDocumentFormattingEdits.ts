@@ -581,15 +581,6 @@ function commentEndingAt(tree: Tree, pos: number): SyntaxNode | undefined {
   return comment;
 }
 
-function endsBlockAfterComment(document: SparkdownDocument, tree: Tree, line: number): boolean {
-  if (line === 0 || displayBlockAround(tree, document.offsetAt({ line, character: 0 }))) return false;
-  const textBefore = document.getLineText(line - 1).trimEnd();
-  if (!textBefore) return false;
-  const comment = commentEndingAt(tree, document.offsetAt({ line: line - 1, character: textBefore.length }));
-  if (!comment || comment.from > document.offsetAt({ line: line - 1, character: textBefore.search(/\S/) })) return false;
-  return !!displayBlockOf(comment.parent);
-}
-
 function followsOnlyComments(document: SparkdownDocument, tree: Tree, pos: number): boolean {
   let start = pos;
   for (;;) {
@@ -600,6 +591,13 @@ function followsOnlyComments(document: SparkdownDocument, tree: Tree, pos: numbe
     if (!comment) return false;
     start = comment.from;
   }
+}
+
+function endsBlockAfterComment(document: SparkdownDocument, tree: Tree, line: number): boolean {
+  if (line === 0 || displayBlockAround(tree, document.offsetAt({ line, character: 0 }))) return false;
+  const textBefore = document.getLineText(line - 1).trimEnd();
+  const end = document.offsetAt({ line: line - 1, character: textBefore.length });
+  return !!displayBlockOf(commentEndingAt(tree, end)?.parent) && followsOnlyComments(document, tree, end);
 }
 
 function playedBlanksEnd(document: SparkdownDocument, tree: Tree, from: number, to: number): number {
