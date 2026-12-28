@@ -3,6 +3,7 @@ import { Text } from "@codemirror/state";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { lexLuauDocumentForTesting, LuauDocumentCache, luauPositionOffset, nextLuauToken } from "../../src/compiler/typecheck/bridge/readLuauAst";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const block = (i: number) =>
   `function f${i}()\n  local x${i} = ${i} -- note ${i}\n  return x${i}\nend\n\nThe hero walks on, ${i} steps.\n\n`;
@@ -20,7 +21,7 @@ function validations(registry: SparkdownDocumentRegistry, uri: string) {
   const found: { from: number; to: number; message: string }[] = [];
   const iter = registry.annotations(uri)!.validations.iter(0);
   while (iter.value) {
-    found.push({ from: iter.from, to: iter.to, message: iter.value.type.message ?? "" });
+    found.push({ from: iter.from, to: iter.to, message: wordedText(iter.value.type) ?? "" });
     iter.next();
   }
   return found;

@@ -12,6 +12,10 @@ import { readTagExpression } from "../../../textmate-grammar-tree/src/grammar/ut
 import { readTagModifier } from "../../../textmate-grammar-tree/src/grammar/utils/readTagModifier.ts";
 import { splitTag } from "../../../textmate-grammar-tree/src/grammar/utils/splitTag.ts";
 
+const ORIGINAL = "{{$original}}";
+
+const SOME_TAG = "content";
+
 const rule: Rule.RuleModule = {
   meta: {
     type: "problem",
@@ -37,7 +41,7 @@ const rule: Rule.RuleModule = {
         if (!tagPair || !isScalar(tagPair.value)) return;
         const scalar = tagPair.value as YAMLScalar;
         if (typeof scalar.value !== "string") return;
-        const value = scalar.value;
+        const value = scalar.value.replaceAll(ORIGINAL, SOME_TAG);
 
         const split = splitTag(value);
         if (!split) {

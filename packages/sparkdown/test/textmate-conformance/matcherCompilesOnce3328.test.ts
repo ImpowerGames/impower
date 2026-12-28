@@ -4,8 +4,7 @@ import { describe, expect, test } from "vitest";
 interface MatcherInternals {
   regexp: RegExp;
   indicesRegexps: WeakMap<RegExp, RegExp>;
-  bmpMatcher: RegExpMatcher | undefined;
-  astralMatcher: RegExpMatcher | undefined;
+  textMatchers: (RegExpMatcher | undefined)[] | undefined;
 }
 
 const internals = (matcher: RegExpMatcher) => matcher as unknown as MatcherInternals;
@@ -38,21 +37,19 @@ describe("a matcher compiles each regex it runs once (I-3328)", () => {
   ])("a pattern reading only \\s and \\S matches %j as Oniguruma does, with one regex for every text", (text, matches) => {
     const matcher = new RegExpMatcher("a\\s(?=\\S)");
     expect(matcher.match(text, 0) !== null).toBe(matches);
-    const { bmpMatcher, astralMatcher } = internals(matcher);
-    expect(bmpMatcher).toBeUndefined();
-    expect(astralMatcher).toBeUndefined();
+    expect(internals(matcher).textMatchers).toBeUndefined();
   });
 
   test("whitespace inside a class reads as Oniguruma's on any text", () => {
     const matcher = new RegExpMatcher("[^\\S\\n\\r]+x");
     expect(matcher.match("　 x é", 0)?.[0]).toBe("　 x");
     expect(matcher.match("﻿x é", 0)).toBeNull();
-    expect(internals(matcher).bmpMatcher).toBeUndefined();
+    expect(internals(matcher).textMatchers).toBeUndefined();
   });
 
   test("a pattern reading \\w still reads text beyond ASCII through its own variant", () => {
     const matcher = new RegExpMatcher("\\w+");
     expect(matcher.match("éa", 0)?.[0]).toBe("éa");
-    expect(internals(matcher).bmpMatcher).toBeDefined();
+    expect(internals(matcher).textMatchers?.filter(Boolean)).toHaveLength(1);
   });
 });

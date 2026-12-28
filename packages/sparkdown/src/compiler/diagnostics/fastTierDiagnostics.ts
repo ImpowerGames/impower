@@ -22,14 +22,14 @@ import {
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../syntax/literals";
 import {
-  diagnosticMarkup,
   rangeContains,
   rangeCovers,
   rangesMeet,
   rangesOverlap,
   rangesStartTogether,
-  withMessageLines,
 } from "./compilerDiagnostics";
+import { diagnosticMarkup } from "./defineDiagnostics.ts";
+import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordedText, wordingOfReport } from "./wordedDiagnostics";
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -56,20 +56,21 @@ export interface FastTierDiagnostics extends RuleDiagnostics {
 
 export const NO_RULE_DIAGNOSTICS: RuleDiagnostics = { diagnostics: [], relations: new Map() };
 
-const messageAt = ({ message, messageLinesAbove }: RuleDiagnostic, line: number): SparkDiagnostic["message"] => {
-  if (typeof message !== "string") return { ...message };
-  return messageLinesAbove === undefined ? message : withMessageLines(message, (n) => n + line - messageLinesAbove);
+const placedRule = (rule: RuleDiagnostic, line: number): RuleDiagnostic => {
+  const { messageLinesAbove } = rule;
+  return messageLinesAbove === undefined ? rule : withWordedLines(rule, (n) => n + line - messageLinesAbove);
 };
 
 export function ruleDiagnostic(uri: string, range: Range, code: string, rule: RuleDiagnostic): SparkDiagnostic {
+  const placed = placedRule(rule, range.start.line);
+  const { message, ...worded } = placed.report ? wordingOfReport(placed.report) : { code, severity: placed.severity, message: placed.message };
   return {
     range,
-    severity: rule.severity,
-    code,
-    message: messageAt(rule, range.start.line),
-    ...(rule.data !== undefined ? { data: structuredClone(rule.data) } : {}),
+    ...worded,
+    message: typeof message === "string" ? message : { ...message },
+    ...publishedDataField(rule.data, placed.report),
     ...(rule.tags ? { tags: [...rule.tags] } : {}),
-    relatedInformation: [{ location: { uri, range }, message: "" }],
+    relatedInformation: publishedPlaces(undefined, { uri, range }, placed.report),
     source: LANGUAGE_NAME,
     origin: FAST_TIER_ORIGIN,
   };
@@ -195,11 +196,12 @@ export function validationDiagnostics(
   const cur = validations.iter();
   while (cur.value) {
     const mark = cur.value.type;
-    if (mark.rule) {
-      const diagnostic = ruleDiagnostic(uri, document.range(cur.from, cur.to), mark.code ?? VALIDATION_CODE, mark.rule);
+    const rule = mark.rule ?? (mark.report && { report: mark.report });
+    if (rule) {
+      const diagnostic = ruleDiagnostic(uri, document.range(cur.from, cur.to), mark.code ?? VALIDATION_CODE, rule);
       diagnostics.push(diagnostic);
       const { from } = cur;
-      const relation = relationOf(mark.rule, (a, b) => document.range(from + a, from + b));
+      const relation = relationOf(rule, (a, b) => document.range(from + a, from + b));
       if (relation) relations?.set(diagnostic, relation);
     } else if (mark.message) {
       const range = document.range(cur.from, cur.to);
@@ -276,7 +278,7 @@ export function fastTierDiagnostics(
   }
   const ofRules = [...validationDiagnostics(uri, document, validations, relations), ...(rules?.diagnostics ?? [])];
   const marks = [...lowering, ...ofRules];
-  const { replaced, luauSyntax } = settleLuauSyntax(document, sources.luauSyntax, marks, relations);
+  const { replaced, luauSyntax } = settleLuauSyntax(uri, document, sources.luauSyntax, marks, relations);
   const syntaxErrors = luauSyntax.filter((entry) => !entry.held).map((entry) => entry.diagnostic);
   const held = luauSyntax.filter((entry) => entry.held).map((entry) => entry.diagnostic);
   const stands = (d: SparkDiagnostic) => !replaced.has(d);
@@ -288,6 +290,7 @@ export function fastTierDiagnostics(
 }
 
 function settleLuauSyntax(
+  uri: string,
   document: DiagnosticDocument,
   syntaxReads: readonly LuauSyntaxDiagnostic[] | undefined,
   marks: readonly SparkDiagnostic[],
@@ -298,17 +301,17 @@ function settleLuauSyntax(
   const replaced = new Set<SparkDiagnostic>();
   const luauSyntax: LuauSyntaxEntry[] = [];
   for (const read of syntaxReads) {
+    const text = wordedText(read);
+    const range = { start: read.start, end: read.end };
     const diagnostic: SparkDiagnostic = {
-      range: { start: read.start, end: read.end },
-      code: SYNTAX_ERROR_CODE,
-      severity: DiagnosticSeverity.Error,
-      message: read.message,
+      range,
+      ...(read.report ? publishedReport(read.report, { uri, range }) : { code: SYNTAX_ERROR_CODE, severity: DiagnosticSeverity.Error, message: read.message }),
       source: LANGUAGE_NAME,
       origin: FAST_TIER_ORIGIN,
     };
     let replacing = false;
     for (const e of errors) {
-      if (messageOf(e) === read.message && meetsIn(document, e.range, diagnostic.range)) {
+      if (messageOf(e) === text && meetsIn(document, e.range, diagnostic.range)) {
         replaced.add(e);
         replacing = true;
       }

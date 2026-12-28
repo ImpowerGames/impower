@@ -1,8 +1,10 @@
 # `@impower/eslint-plugin-sparkdown-grammar`
 
 ESLint rules that enforce sparkdown-grammar YAML conventions over the
-grammar's two source files, `definitions/yaml/sparkdown.language-grammar.yaml`
-and `definitions/yaml/sparkdown-luau.language-grammar.yaml`. The rules surface
+grammar's sources: the topic files in `definitions/yaml/grammar/`, and
+`definitions/yaml/sparkdown.language-grammar.yaml` and
+`definitions/yaml/sparkdown-luau.language-grammar.yaml` for the topics that
+have not moved there. The rules surface
 mistakes _while authors are writing the grammar_, instead of at
 build time (or worse, at runtime in the editor).
 
@@ -32,13 +34,33 @@ pointer back to the rationale.
 | `luau-unread-token`              | error            | §3.2, §17.2. A pure-Luau body or bracket tiles with `LuauUnreadToken`. A `Luau` rule whose `end:` consumes a closer (`end`, `until`, `)`, `]`, `}`, `>>`, a type's `>`) and no ordinary token, or that holds `#LuauBlockBody`, ends its `patterns:` with `#LuauUnreadToken`; a rule whose `end:` consumes nothing, or that has `applyEndPatternLast`, includes it neither directly nor through a `Switch` rule. The rule's `EXEMPT` list names the closer-bounded rules that are not pure Luau (story-scope rules, struct and interface blocks, Sparkdown's interpolations, a regex's character class) with the reason. |
 | `luau-foreign-closer`            | error            | §3.2, §17.2. A closer-bounded `Luau` rule (as `luau-unread-token` finds them) ends, with nothing in its `_end`, before a closer it did not open, written at once or after whitespace: `end` and `until` for every such rule, and `)`, `]` and `}` for a bracket (an `end:` that consumes a bracket closer, a type's `>` or `>>`), so the rule that owns the closer reads it and the converter reports Luau's error for what is missing. A block is not checked at a bracket closer, which Luau's block parser does not stop at. Exempt: the rules `luau-unread-token` exempts, the outermost bodies of Luau code (a function's, a method's, a define's, a type function's and a sparkle handler's), which take only their own closer, and `applyEndPatternLast` rules. |
 | `prefix-matches-file`            | error            | §1.4. A rule whose name starts with `Luau`, and a variable whose name starts with `LUAU_` once a leading underscore is set aside, lives in the Luau source; every other rule and variable lives in the story source. |
+| `topic-file-builds`              | error            | §1.4. The build can read every topic file. The finding is the build's own message. Until it is fixed, the rules that read what the build writes report nothing. |
 
 The root `eslint.config.js` enables every rule at the level shown, which
 is also the plugin's `recommended` configuration.
 
+### Topic files
+
+A topic file is written in the short format (GRAMMAR.md §1.4). The rules
+read each of its rules as the build does: a `{{#Rule}}` stands for that
+rule's own pattern, a list for its alternatives, and `stopBefore` for the
+part of the end that takes nothing. So a rule that names `end:` above
+covers `stopBefore` too, and names in a `patterns:` list count as includes.
+They read a set under `variants:` the same way: the patterns written in it,
+and what differs between each copy and its original.
+
+- `no-handwritten-alternation` reports any `|` between alternatives, which a
+  topic file writes as a list, and a list of three or more alternatives that
+  are all words, which it writes as `words:`. A list that is right as it is,
+  since its words may follow a number directly, carries an
+  `# eslint-disable-next-line` comment.
+- `capturing-var-naming` and `prefix-matches-file` do not apply: a variable
+  there never captures, and a topic holds its story and its Luau rules together.
+- No topic file has a baseline. Every finding in one is an error.
+
 ### Writing a `# lookaround:` comment
 
-Put it in the comment block directly above the rule's key, the variable's
+Put it in the comment block directly above the rule's or set's key, the variable's
 key, an inline rule's `- ` line or the pattern's own key; a blank line
 ends the block. Name the rival rule (or variable) the lookaround steps
 aside for and say why §10.1's structural fixes do not work. A comment
@@ -98,22 +120,23 @@ rules and variables as the known-exception lists in
 The repo wires this plugin up automatically via the root
 `eslint.config.js`. Install the recommended VS Code extension
 (`dbaeumer.vscode-eslint`) and the rules show as squiggles in the
-YAML files. The configuration names the two sources in the plugin's
-`sparkdown-grammar` settings (`story` and `luau`), so a rule linting one
-file reads the other as well: an include, a `{{VAR}}` reference or a
-repeated fragment across the two counts, and each file reports only its
-own rules and variables. A file outside those settings is linted alone.
+YAML files. The configuration names the sources in the plugin's
+`sparkdown-grammar` settings (`story`, `luau` and the folder `topics`), so a
+rule linting one file reads the others as well: an include, a `{{VAR}}`
+reference or a repeated fragment across files counts, and each file reports
+only its own rules and variables. A file outside those settings is linted
+alone.
 
 To run from the command line:
 
 ```
-npx eslint --max-warnings 0 definitions/yaml/sparkdown.language-grammar.yaml definitions/yaml/sparkdown-luau.language-grammar.yaml
+npx eslint --max-warnings 0 definitions/yaml/sparkdown.language-grammar.yaml definitions/yaml/sparkdown-luau.language-grammar.yaml definitions/yaml/grammar/*.yaml
 ```
 
 The typecheck workflow (`.github/workflows/typecheck.yml`) runs that
 command on every pull request that changes `definitions/yaml/**`, so a
 warning fails CI as an error does. The same job runs the rule tests,
-`node --test packages/eslint-plugin-sparkdown-grammar/src/rules/*.test.ts`.
+`node --test packages/eslint-plugin-sparkdown-grammar/test/rules/*.test.ts`.
 
 ## Implementation notes
 

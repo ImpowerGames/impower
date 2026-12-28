@@ -297,17 +297,20 @@ To illustrate the layering, here's how the existing discard-call statement got b
 **Grammar** — captures `&` + access-path:
 
 ```yaml
-LuauSparkdownExplicitStatement:
-  begin: ({{WS}}*)([&])($|{{WS}}+)
-  beginCaptures:
-    1: { patterns: [{ include: "#Indent" }] }
-    2: { patterns: [{ include: "#LuauExplicitStatementMark" }] }
-    3: { patterns: [{ include: "#Separator" }] }
-  patterns:
-    - { include: "#LuauImplicitStatement" }
-    - { include: "#LuauExpression" }
-    - { include: "#ExtraWhitespace" }
-  end: (?={{BEAT}})|$
+variables:
+  EXAMPLE_LINE_BREAK_OR_SPACE:
+    - $
+    - '{{WS}}+'
+
+repository:
+  LuauSparkdownExplicitStatement:
+    contentName: meta.embedded.line.luau
+    begin: '{{#OptionalWhitespace}}(?<#LuauExplicitStatementMark>&)(?<#RequiredWhitespace>{{EXAMPLE_LINE_BREAK_OR_SPACE}})'
+    patterns: [..., LuauSparkdownExplicitExpression, ExtraWhitespace, ...]
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+      - ...
 ```
 
 The grammar produces a `LuauSparkdownExplicitStatement` node containing a `LuauAccessPath` (the call path). The marker exists only in narrative bodies: a function body is Luau throughout, and a call there is written without it (#1374).

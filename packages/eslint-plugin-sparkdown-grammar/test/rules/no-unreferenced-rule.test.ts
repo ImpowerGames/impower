@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { grammar, lintRule } from "../../src/utils/lint-fixture.ts";
 import { collectFindings, collectGrammarFindings } from "../../src/baseline-cli.ts";
-import { GRAMMAR_SOURCES } from "../../src/index.ts";
+import { GRAMMAR_FILES, GRAMMAR_SOURCES } from "../../src/index.ts";
 
 const names = (source: string) =>
   lintRule(source, "no-unreferenced-rule").map(
@@ -85,7 +85,7 @@ test("findings on the grammar agree with grammarReachability.test.ts", () => {
     owners("no-unreferenced-variable", "variables."),
     list("KNOWN_UNUSED_VARIABLES"),
   );
-  const uncommented = Object.values(GRAMMAR_SOURCES).flatMap(
+  const uncommented = GRAMMAR_FILES.flatMap(
     (file) =>
       collectFindings(
         readFileSync(file, "utf8").replace(/^\s*# referenced-from:.*$/gm, "#"),

@@ -46,7 +46,8 @@ const warningsOf = (source: string, extraFiles: { uri: string; name: string; tex
   return (compile(source, extraFiles).diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === 2)
     .map((d: any) => ({
-      message: String(d.message?.value ?? d.message),
+      code: d.code,
+      values: d.data?.values,
       severity: d.severity,
       text: (lines[d.range.start.line] ?? "").slice(d.range.start.character, d.range.end.character),
     }));
@@ -97,12 +98,14 @@ describe("effect tag warnings and name clashes (#3242)", () => {
     const source = `${WOBBLE}${wrap("A <wobbel>bc</wobbel> d.")}`;
     expect(warningsOf(source)).toEqual([
       {
-        message: "Unknown tag `<wobbel>`; the player removes it from the text and does nothing else",
+        code: "unknown-tag",
+        values: { tag: "wobbel" },
         severity: 2,
         text: "<wobbel>",
       },
       {
-        message: "Unknown tag `</wobbel>`; the player removes it from the text and does nothing else",
+        code: "unknown-tag",
+        values: { tag: "/wobbel" },
         severity: 2,
         text: "</wobbel>",
       },
@@ -120,10 +123,12 @@ ${wrap("A <mark=#ff0000>bc</mark> d.")}`;
     const warnings = warningsOf(source);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.text).toBe("mark");
-    expect(warnings[0]!.message).toContain("built-in");
-    expect(warnings[0]!.message).toContain("mark");
 
     const program = compile(source);
+    const clash = program.diagnostics?.[URI]?.find(({ severity }) => severity === 2)?.message;
+    const text = typeof clash === "string" ? clash : clash?.value;
+    expect(text).toContain("built-in");
+    expect(text).toContain("mark");
     const openMark = (program.chunks?.table.tags ?? []).find(
       (tag) => !tag.closes && tag.name === "mark",
     );
@@ -136,28 +141,29 @@ ${wrap("A <mark=#ff0000>bc</mark> d.")}`;
     const warnings = warningsOf(source);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.text).toBe("=2");
-    expect(warnings[0]!.message).toContain("wobble");
-    expect(warnings[0]!.message).toContain("value");
+    expect(warnings[0]).toMatchObject({ code: "ignored-tag-value", values: { tag: "wobble", value: "2" } });
   });
 
-  test("closing effect tag with a value gets closing-tag wording", () => {
+  test("closing effect tag with a value is reported as a closing tag's value", () => {
     const source = `${WOBBLE}scene main\n  A <wobble>bc</wobble=2> d.\nend\n`;
     const warnings = warningsOf(source);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.text).toBe("=2");
-    expect(warnings[0]!.message).toContain("Closing effect tag `</wobble>`");
+    expect(warnings[0]).toMatchObject({ code: "ignored-closing-tag-value", values: { tag: "wobble", value: "2" } });
   });
 
   test("effect tag with trailing words is reported as unknown", () => {
     const source = `${WOBBLE}scene main\n  A <wobble extra>bc</wobble extra> d.\nend\n`;
     expect(warningsOf(source)).toEqual([
       {
-        message: "Unknown tag `<wobble extra>`; the player removes it from the text and does nothing else",
+        code: "unknown-tag",
+        values: { tag: "wobble extra" },
         severity: 2,
         text: "<wobble extra>",
       },
       {
-        message: "Unknown tag `</wobble extra>`; the player removes it from the text and does nothing else",
+        code: "unknown-tag",
+        values: { tag: "/wobble extra" },
         severity: 2,
         text: "</wobble extra>",
       },

@@ -1,9 +1,10 @@
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
-import { findPair, isScalar, isSequence } from "../utils/yaml-ast.ts";
+import { isScalar, isSequence } from "../utils/yaml-ast.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
 import { regexGroups, scanRegex } from "../utils/regex-scan.ts";
+import { isAsOriginal, resolveVariables, ruleReadings, writtenOut } from "../utils/rule-readings.ts";
 
-const TOKEN = /\{\{([A-Za-z0-9_]+)\}\}/g;
+const NESTED_LEVELS = 2;
 
 const BACKREFERENCE_SENTINEL = "(?:▓)";
 
@@ -38,6 +39,9 @@ export function withoutBackreferences(source: string): string {
   );
 }
 
+export const compiled = (index: GrammarIndex, source: string): RegExp =>
+  new RegExp(writtenOut(index, withoutBackreferences(resolveVariables(index, source, false)), NESTED_LEVELS), "muy");
+
 const beatLinesCache = new WeakMap<GrammarIndex, string[] | null>();
 function beatLines(index: GrammarIndex): string[] | null {
   if (beatLinesCache.has(index)) return beatLinesCache.get(index)!;
@@ -50,10 +54,7 @@ function beatLines(index: GrammarIndex): string[] | null {
         )
       : [];
     try {
-      const beat = new RegExp(
-        withoutBackreferences(resolveVariables(index, "{{BEAT}}", false)),
-        "muy",
-      );
+      const beat = compiled(index, "{{BEAT}}");
       lines = [...new Set([...keywords, ...DEFAULT_BEAT_KEYWORDS])]
         .flatMap(beatCandidates)
         .filter((line) => matchesAt(beat, line, 2));
@@ -72,34 +73,10 @@ function atLineBoundary(regex: RegExp): boolean {
   );
 }
 
-export function resolveVariables(
-  index: GrammarIndex,
-  source: string,
-  keepBeat: boolean,
-  seen: Set<string> = new Set(),
-): string {
-  return source.replace(TOKEN, (whole, name: string) => {
-    if ((keepBeat && name === "BEAT") || seen.has(name)) return whole;
-    const value = index.grammar.variables.get(name)?.value ?? null;
-    let raw: string | null = null;
-    if (isScalar(value) && typeof value.value === "string") raw = value.value;
-    else if (isSequence(value)) {
-      raw = `\\b(?:${value.entries
-        .map((e) => (isScalar(e) && e.value !== null ? String(e.value) : ""))
-        .join("|")})\\b`;
-    }
-    if (raw === null) return whole;
-    return resolveVariables(index, raw, keepBeat, new Set([...seen, name]));
-  });
-}
-
 export function hasBailOut(index: GrammarIndex, end: string): boolean {
   let regex: RegExp;
   try {
-    regex = new RegExp(
-      withoutBackreferences(resolveVariables(index, end, false)),
-      "muy",
-    );
+    regex = compiled(index, end);
   } catch {
     return hasTextualBailOut(index, end);
   }
@@ -157,19 +134,10 @@ const { rule, find } = defineBaselinedRule(
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
-    for (const { owner, mapping } of index.ruleMappings) {
-      const begin = findPair(mapping, "begin");
-      const end = findPair(mapping, "end");
-      if (!begin || !end) continue;
-      if (!isScalar(end.value) || typeof end.value.value !== "string") continue;
-      if (hasBailOut(index, end.value.value)) continue;
-      const inline = owner.pair?.value !== mapping;
-      findings.push({
-        owner: owner.id,
-        loc: end.value.loc,
-        messageId: "noBailOut",
-        data: { name: `${owner.name}${inline ? " (inline rule)" : ""}` },
-      });
+    for (const reading of ruleReadings(index)) {
+      const { owner, name, sites } = reading;
+      if (!sites.begin || !sites.end || isAsOriginal(index, reading, "end") || hasBailOut(index, sites.end.source)) continue;
+      findings.push({ owner: owner.id, loc: sites.end.scalar.loc, messageId: "noBailOut", data: { name } });
     }
     return findings;
   },

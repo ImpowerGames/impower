@@ -4,7 +4,8 @@ import { shownLook, shownLookStruct } from "../../../morph/channel";
 import { resolvePictureLook } from "../../../morph/look";
 import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types";
 import type { Reference } from "../../documents/annotators/ReferenceAnnotator";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
+import { DiagnosticSeverity, type PlainText, type Worded } from "../../types/diagnosticTypes";
 import { defineHeader, headerKindNode } from "../../syntax/defineSyntax";
 import { resolveImageAttributes } from "../../syntax/imageResolution";
 import { getContextEntry } from "../../syntax/contextEntries";
@@ -77,13 +78,11 @@ const artworkUri = (context: Context, image: any, path?: string, vocabulary?: At
 const severityOf = (severity: "warning" | "error") =>
   severity === "error" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
 
-interface PictureFinding {
+type PictureFinding = {
   pose?: readonly [morph: string, group: string, rest: string, choice: string];
   token?: string;
-  severity: DiagnosticSeverity;
-  message: string;
-  related?: { uri: string; message: string };
-}
+  related?: { uri: string; message?: PlainText };
+} & Worded<{ severity: DiagnosticSeverity; message: PlainText }>;
 
 interface ShownMorphs {
   root: readonly [type: string, name: string];
@@ -122,13 +121,12 @@ const pictureLook = (context: Context, morphs: MorphProgramChannel | undefined, 
   const emitted = new Set<string>();
   for (const diagnostic of resolved.diagnostics) {
     if (resolved.vocabulary?.diagnostics.includes(diagnostic)) continue;
-    const key = JSON.stringify([diagnostic.code, diagnostic.path, diagnostic.message]);
+    const key = JSON.stringify([wordedCode(diagnostic), diagnostic.path, wordedText(diagnostic)]);
     if (emitted.has(key)) continue;
     emitted.add(key);
     const artwork = artworkUri(context, resolved.image, diagnostic.path, resolved.vocabulary);
     findings.push({
-      severity: severityOf(diagnostic.severity),
-      message: diagnostic.message,
+      ...(diagnostic.report ? { report: diagnostic.report } : { severity: severityOf(diagnostic.severity), message: diagnostic.message }),
       ...(artwork
         ? { related: { uri: artwork, message: diagnostic.path ? "Artwork layer hierarchy: " + diagnostic.path : "Source artwork for this selection" } }
         : {}),
@@ -193,7 +191,8 @@ export const PICTURE_LOOK_FINDINGS: DerivedTable<PictureLookKey, readonly Pictur
 const pictureOutcomes = (read: ProjectReadView, key: PictureLookKey, from: number, to: number, text: string): Outcome[] => {
   const outcomes: Outcome[] = [];
   const warned = new Set<string>();
-  for (const { pose, token, severity, message, related } of read.get(PICTURE_LOOK_FINDINGS, key)) {
+  for (const finding of read.get(PICTURE_LOOK_FINDINGS, key)) {
+    const { pose, token, related } = finding;
     let start = from;
     let end = to;
     if (pose) {
@@ -210,9 +209,7 @@ const pictureOutcomes = (read: ProjectReadView, key: PictureLookKey, from: numbe
       kind: "diagnostic",
       from: start,
       to: end,
-      code: "",
-      severity,
-      message: { kind: "markdown", value: message },
+      ...(finding.report ? { report: finding.report } : { code: "", severity: finding.severity, message: { kind: "markdown", value: finding.message } }),
       ...(related ? { relatedInformation: [{ location: { uri: related.uri, range: ZERO }, message: related.message }] } : {}),
     });
   }
@@ -324,14 +321,18 @@ export const PICTURE_VOCABULARY: ProjectCheck<string> = {
         place: { uri },
         from: 0,
         to: 0,
-        code: "",
-        severity: severityOf(diagnostic.severity),
-        message: {
-          kind: "markdown",
-          value:
-            diagnostic.message +
-            (diagnostic.path && resolved.image?.$type !== "layeredimage" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
-        },
+        ...(diagnostic.report
+          ? { report: diagnostic.report }
+          : {
+              code: "",
+              severity: severityOf(diagnostic.severity),
+              message: {
+                kind: "markdown",
+                value:
+                  diagnostic.message +
+                  (diagnostic.path && resolved.image?.$type !== "layeredimage" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
+              },
+            }),
       });
     }
     return outcomes;

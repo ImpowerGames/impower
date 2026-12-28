@@ -7,6 +7,7 @@ import { compileScript, errorsOf, MAIN_URI, programCompiler, programSession } fr
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const scene = (body: readonly string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end"];
 
@@ -175,7 +176,7 @@ describe("the locals of an alternator's part that stops at the error limit (I-40
     const text = textOf(["function f()", `  local a = match (${STOPPED}) | 1 => 2 end`, "  return leaked", "end"]);
     const checker = new SparkdownTypechecker();
     checker.beginCompile([]);
-    const found = checker.checkDocument(MAIN_URI, text, parseSource(text), Mode.Strict).map(({ message }) => message);
+    const found = checker.checkDocument(MAIN_URI, text, parseSource(text), Mode.Strict).map((diagnostic) => wordedText(diagnostic));
     expect(found).toContain("Unknown global 'leaked'; consider assigning to it first");
   });
 
