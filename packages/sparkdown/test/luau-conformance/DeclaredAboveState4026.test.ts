@@ -107,6 +107,52 @@ describe("a branch entered from another scene, whose scene has run none of its l
   });
 });
 
+describe("a jump into a branch past the branch's own local (I-4026)", () => {
+  const skipping = (above: string[], stores: string[] = []) => [
+    ...stores,
+    "scene start",
+    ...above,
+    "  branch b",
+    "    local a = 10",
+    "    Ran {a}.",
+    "    label past",
+    "    Got {tostring(a)} {tostring((function() return a end)())}.",
+    "  end",
+    "  local a = 2",
+    "  -> b.past",
+    "end",
+  ];
+
+  test("means the local above the branch, not one below it", (context) => {
+    expect(play(skipping(["  local a = 1"]), context)).toEqual({ texts: ["Got 1 1."], errors: [] });
+  });
+
+  test("writes the global where no local is above the branch", (context) => {
+    const script = [
+      "store a = 7",
+      "scene start",
+      "  branch b",
+      "    local a = 10",
+      "    label past",
+      "    & a = 8",
+      "    Got {a}.",
+      "    -> last",
+      "  end",
+      "  local a = 2",
+      "  -> b.past",
+      "end",
+      "scene last",
+      "  Store {a}.",
+      "end",
+    ];
+    expect(play(script, context)).toEqual({ texts: ["Got 8.", "Store 8."], errors: [] });
+  });
+
+  test("means the global where no local is above the branch", (context) => {
+    expect(play(skipping([], ["store a = 7"]), context)).toEqual({ texts: ["Got 7 7."], errors: [] });
+  });
+});
+
 describe("an incremental compile of a scene that declares a name twice (I-4026)", () => {
   const closures = textOf(
     inBranch(closureIn(["if true then"], ["end"], "& "), ["local a = 1", "local b = 3"], ["local a = 2"]),

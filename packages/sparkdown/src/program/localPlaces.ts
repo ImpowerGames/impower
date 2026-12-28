@@ -2,6 +2,12 @@ export const GLOBAL_PLACE = "~global";
 
 export const placeOfDepth = (depth: number): string => (depth > 0 ? `~${depth}` : "");
 
+export const placeOfDepths = (depths: readonly number[]): string => {
+  const [first = 0] = depths;
+  const isEveryDepth = depths.length === first + 1;
+  return isEveryDepth ? placeOfDepth(first) : `~${depths.join(",")}${depths.length > 1 ? "" : ","}`;
+};
+
 export const placedPath = ([first, ...rest]: readonly string[], place: string): string =>
   [`${first ?? ""}${place}`, ...rest].join(".");
 
@@ -9,20 +15,21 @@ export interface PlacedName {
   readonly name: string;
   readonly members: string;
   readonly keys: readonly string[];
-  readonly isGlobal: boolean;
 }
 
-const PLACED_NAME = /^([^~.]+)~(global|[1-9]\d*)(\..*)?$/;
+const PLACED_NAME = /^([^~.]+)~(global|[1-9][\d,]*)(\..*)?$/;
+
+const depthsOf = (place: string): number[] =>
+  place.includes(",")
+    ? place.split(",").filter(Boolean).map(Number)
+    : Array.from({ length: Number(place) + 1 }, (_, i) => Number(place) - i);
 
 const parsePlacedName = (text: string): PlacedName | null => {
   const read = PLACED_NAME.exec(text);
   if (!read) return null;
   const name = read[1]!;
-  const isGlobal = read[2] === "global";
-  const keys = isGlobal
-    ? []
-    : Array.from({ length: Number(read[2]) + 1 }, (_, i, depth = Number(read[2]) - i) => `${name}${placeOfDepth(depth)}`);
-  return { name, members: read[3] ?? "", keys, isGlobal };
+  const keys = read[2] === "global" ? [] : depthsOf(read[2]!).map((depth) => `${name}${placeOfDepth(depth)}`);
+  return { name, members: read[3] ?? "", keys };
 };
 
 const placedNames = new Map<string, PlacedName | null>();
@@ -44,7 +51,7 @@ export const authoredPath = (text: string): string => {
 
 export const isAuthoredLocal = (key: string): boolean => !key.includes("$");
 
-const depthOf = (key: string): number => (readPlacedName(key)?.keys.length ?? 1) - 1;
+const depthOf = (key: string): number => Number(key.split("~")[1] ?? 0);
 
 export const newestLocals = (scope: ReadonlyMap<string, unknown>): Map<string, string> => {
   const newest = new Map<string, string>();

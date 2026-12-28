@@ -345,9 +345,9 @@ export class VariablesState extends VariablesStateAccessor<
 
   public GetPlacedVariable(name: string): InkObject | null {
     const placed = readPlacedName(name);
-    return placed
-      ? this.GetVariableWithName(this._callStack.BoundKey(placed), placed.isGlobal ? 0 : -1)
-      : this.GetVariableWithName(name);
+    if (!placed) return this.GetVariableWithName(name);
+    const key = this._callStack.BoundKey(placed);
+    return key === null ? this.GetVariableWithName(placed.name, 0) : this.GetVariableWithName(key);
   }
 
   public TryGetDefaultVariableValue(name: string | null): InkObject | null {
@@ -444,8 +444,9 @@ export class VariablesState extends VariablesStateAccessor<
     let cell: VariablePointerValue | null = null;
     const placed = varAss.isNewDeclaration ? null : readPlacedName(name);
     if (placed) {
-      name = this._callStack.BoundKey(placed);
-      if (placed.isGlobal) contextIndex = 0;
+      const key = this._callStack.BoundKey(placed);
+      name = key ?? placed.name;
+      if (key === null) contextIndex = 0;
     }
 
     let setGlobal = false;

@@ -264,13 +264,12 @@ export class CallStack {
     return null;
   }
 
-  public BoundKey({ name, keys, isGlobal }: PlacedName): string {
-    if (isGlobal) return name;
+  public BoundKey({ keys }: PlacedName): string | null {
     const scopes = this.currentElement!.temporaryScopes;
     for (let i = scopes.length - 1; i >= 0; i--) {
       for (const key of keys) if (scopes[i]!.has(key)) return key;
     }
-    return name;
+    return null;
   }
 
   public ContextForVariableNamed(name: string) {

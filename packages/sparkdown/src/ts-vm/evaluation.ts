@@ -224,8 +224,9 @@ export function openVariablePointer(
   written: string,
 ): VariablePointerValue {
   const placed = readPlacedName(written);
-  const name = placed ? callStack.BoundKey(placed) : written;
-  let contextIdx = callStack.ContextForVariableNamed(name);
+  const key = placed ? callStack.BoundKey(placed) : written;
+  const name = key ?? placed!.name;
+  const contextIdx = key === null ? 0 : callStack.ContextForVariableNamed(name);
   const slotValue =
     contextIdx > 0 ? callStack.GetTemporaryVariableWithName(name, contextIdx) : null;
   if (slotValue instanceof VariablePointerValue) {
@@ -1184,8 +1185,9 @@ export function storeIndex(
 export function readVariable(story: any, written: string | null): InkObject {
   const placed = written ? readPlacedName(written) : null;
   const name = placed ? authoredPath(written!) : written;
-  const contextIndex = placed?.isGlobal ? 0 : -1;
-  const key = placed ? story.state.callStack.BoundKey(placed) : null;
+  const bound = placed ? story.state.callStack.BoundKey(placed) : null;
+  const contextIndex = placed && bound === null ? 0 : -1;
+  const key = bound ?? placed?.name;
   let foundValue: InkObject | null = null;
   if (name === "_G") {
     const proxyMap = new Map<string, AbstractValue>();

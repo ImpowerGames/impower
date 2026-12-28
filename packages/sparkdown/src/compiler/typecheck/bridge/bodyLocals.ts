@@ -4,7 +4,7 @@ import { topLevelNodes } from "../../syntax/cstTraversal";
 import { type BodyDeclarations, LocalBindings } from "../../syntax/localBinding";
 import { LOOPS, REPEAT_LOOPS } from "../../syntax/storyBlocks";
 import { changedSpan } from "../../syntax/treeEdits";
-import { GLOBAL_PLACE, placeOfDepth } from "../../../program/localPlaces";
+import { GLOBAL_PLACE, placeOfDepth, placeOfDepths } from "../../../program/localPlaces";
 import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import type { ChooseEntry, ScopeEntry } from "./statementScopes";
@@ -81,9 +81,14 @@ interface PlacedLoop extends Range {
   slot: number;
 }
 
+interface DeclaredPlace {
+  readonly depth: number;
+  readonly hides: number;
+}
+
 interface LocalsIndex {
   declarations: Map<string, PlacedDeclaration[]>;
-  depths: Map<string, readonly number[]>;
+  places: Map<string, readonly DeclaredPlace[]>;
   flows: Flow[];
   labels: PlacedLabel[];
   loops: PlacedLoop[];
@@ -198,7 +203,7 @@ export class BodyLocals {
     if (scene === undefined) return "";
     const next = this.firstAfter(list, at);
     const i = this.shadowedBefore(list, next, at, around, scene);
-    if (i >= 0) return placeOfDepth(this.depthsOf(name, list)[i]!);
+    if (i >= 0) return placeOfDepths(this.depthsFrom(this.placesOf(name, list), i));
     const isOfScene = (declared: PlacedDeclaration | undefined) => !!declared && this.sceneOf(declared.flow) === scene;
     return isOfScene(list[next - 1]) || isOfScene(list[next]) ? GLOBAL_PLACE : "";
   }
@@ -207,7 +212,7 @@ export class BodyLocals {
     const list = this.index.declarations.get(name);
     if (!list) return "";
     for (let i = this.firstAfter(list, at) - 1; i >= 0 && this.endOf(list[i]!.slot) >= at; i--) {
-      if (this.positionOf(list[i]!) === at) return placeOfDepth(this.depthsOf(name, list)[i]!);
+      if (this.positionOf(list[i]!) === at) return placeOfDepth(this.placesOf(name, list)[i]!.depth);
     }
     return "";
   }
@@ -225,22 +230,52 @@ export class BodyLocals {
     return names;
   }
 
-  protected depthsOf(name: string, list: readonly PlacedDeclaration[]): readonly number[] {
-    const known = this.index.depths.get(name);
-    if (known) return known;
+  protected depthsFrom(places: readonly DeclaredPlace[], from: number): number[] {
     const depths: number[] = [];
-    list.forEach((declared, i) => {
-      const scene = this.sceneOf(declared.flow);
-      if (declared.declaration.parameter || scene < 0) {
-        depths.push(0);
-        return;
-      }
-      const at = this.positionOf(declared);
-      const shadowed = this.shadowedBefore(list, i, at, this.flowsAround(at), scene);
-      depths.push(shadowed < 0 ? 0 : depths[shadowed]! + 1);
-    });
-    this.index.depths.set(name, depths);
+    for (let i = from; i >= 0; i = places[i]!.hides) {
+      depths.push(places[i]!.depth);
+      if (places[i]!.depth === 0) break;
+    }
     return depths;
+  }
+
+  protected placesOf(name: string, list: readonly PlacedDeclaration[]): readonly DeclaredPlace[] {
+    const known = this.index.places.get(name);
+    if (known) return known;
+    const places: DeclaredPlace[] = [];
+    const outerFirst = list
+      .map(({ flow }, i) => ({ i, flow, above: this.flowsAbove(flow) }))
+      .sort((a, b) => a.above.length - b.above.length || a.i - b.i);
+    const deepest = new Map<number, number>();
+    for (const { i, flow, above } of outerFirst) {
+      const deepestAbove = Math.max(-1, ...above.map((outer) => deepest.get(outer) ?? -1));
+      const place = this.placeIn(places, list, i, deepestAbove);
+      places[i] = place;
+      deepest.set(flow, Math.max(place.depth, deepest.get(flow) ?? 0));
+    }
+    this.index.places.set(name, places);
+    return places;
+  }
+
+  protected placeIn(
+    places: readonly DeclaredPlace[],
+    list: readonly PlacedDeclaration[],
+    i: number,
+    deepestAbove: number,
+  ): DeclaredPlace {
+    const declared = list[i]!;
+    const scene = this.sceneOf(declared.flow);
+    if (declared.declaration.parameter || scene < 0) return { depth: 0, hides: -1 };
+    const at = this.positionOf(declared);
+    const hides = this.shadowedBefore(list, i, at, this.flowsAround(at), scene);
+    const hidden = hides < 0 ? -1 : places[hides]!.depth;
+    return { depth: Math.max(deepestAbove, hidden) + 1, hides };
+  }
+
+  protected flowsAbove(flow: number): number[] {
+    const above: number[] = [];
+    for (let at = this.index.flows[flow]?.parent ?? -1; at >= 0; at = this.index.flows[at]!.parent) above.push(at);
+    return above;
   }
 
   protected shadowedBefore(
@@ -356,7 +391,7 @@ function sameParts(before: readonly PlacedPart[], after: readonly PlacedPart[]):
 }
 
 function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
-  const index: LocalsIndex = { declarations: new Map(), depths: new Map(), flows: [], labels: [], loops: [] };
+  const index: LocalsIndex = { declarations: new Map(), places: new Map(), flows: [], labels: [], loops: [] };
   const open: number[] = [];
   parts.forEach(({ part }, slot) => {
     if (part.kind === "flow" || part.kind === "end") {

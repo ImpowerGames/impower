@@ -38,6 +38,7 @@ export function declaredPlace(name: string, at: number, ctx: LowerContext): stri
 }
 
 export function placedAt(identifier: Identifier, at: number, ctx: LowerContext, local?: AstLocal): Identifier {
+  if (ctx.functionScopeStack?.length) return identifier;
   if (!local || listsLocal(local, ctx)) identifier.place = localPlace(identifier.name, at, ctx);
   return identifier;
 }
