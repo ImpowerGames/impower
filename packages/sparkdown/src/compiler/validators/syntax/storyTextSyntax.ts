@@ -5,6 +5,7 @@ import {
   storyTagLevel,
 } from "../../../display/storyTags";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { findWithin } from "../../syntax/declarations";
 import { isLuauDocument } from "../../syntax/parser";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
@@ -52,8 +53,7 @@ export const UNCLOSED_BLOCK_COMMENT: LocalSyntaxRule = {
   check(node) {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     if (findExplicitChild(node, "SparkdownBlockComment_end")) return [];
-    const begin = findExplicitChild(node, "SparkdownBlockComment_begin");
-    const opener = begin && findExplicitChild(begin, "SparkdownBlockComment_begin_c2");
+    const opener = findWithin(node, "BlockCommentOpen");
     return [
       validationDiagnostic(
         UNCLOSED_BLOCK_COMMENT_MESSAGE,
