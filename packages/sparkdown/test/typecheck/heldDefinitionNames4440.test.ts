@@ -159,9 +159,10 @@ describe("a name read or written through a property that holds a definition (I-4
     test.each([
       ["two written types", "declare extra: Near = { x = 1 }"],
       ["a written type and none", "declare extra { x = 1 }"],
-    ])("a block that two definitions declare with %s", async (_, first) => {
+    ])("a block that two definitions declare with %s, and no other name", async (_, first) => {
       const kinds = lines("type Near = { x: number }", "type Far = { y: number, z: number? }", "define hero {", "  health = 3", "}", "define hero.ann {", `  ${first}`, "}", "define hero.bob {", "  declare extra: Far = { y = 2 }", "}");
       await inBothModes(kinds + item("leader: hero = hero.ann") + inScene("Got {item.sword.leader.extra.x}, {item.sword.leader.extra.y}, {item.sword.leader.extra.z}."), []);
+      await inBothModes(kinds + item("leader: hero = hero.ann") + inScene("Got {item.sword.leader.extra.zz}."), [missing("zz", "hero")]);
     });
 
     test("a block over a property that names its own kind", async () => {
@@ -169,6 +170,48 @@ describe("a name read or written through a property that holds a definition (I-4
       await inBothModes(kinds + item("leader = hero.ann") + inScene("Got {hero.ann.friend.luck}, {hero.ann.friend.friend.health}, {item.sword.leader.friend.luck}, {item.sword.leader.friend.friend.friend.health}."), []);
       await inBothModes(kinds + item("leader = hero.ann") + inScene("Got {hero.ann.friend.zz}, {item.sword.leader.friend.zz}."), [missing("zz", "hero"), missing("zz", "hero")]);
     });
+  });
+
+  describe("a misspelt name further along a union or a block over a held definition", () => {
+    const BAG = lines("define bag {", "  size = 1", "}", "define bag.big {}");
+
+    test("a property that the parts of a union hold with different kinds, or one with a number", async () => {
+      const other = (value: string) => WEAPON + BAG + lines("define hero {", "  health = 1", "  pet = weapon.axe", "}", "define hero.ann {}", "define foe {", "  size = 1", `  pet = ${value}`, "}", "define foe.rat {}") + item("either: hero | foe = hero.ann");
+      for (const [value, table] of [["bag.big", "weapon | bag"], ["1", "weapon"]] as const) {
+        expect(await reports(other(value) + inScene("Got {item.sword.either.pet.power}."))).toEqual([]);
+        expect(await reports(other(value) + inScene("Got {item.sword.either.pet.zz}."))).toEqual([missing("zz", table)]);
+      }
+      expect(await reports(other("bag.big") + inScene("Got {item.sword.either.pet.size}, {item.sword.either.pet.zz}."))).toEqual([missing("zz", "weapon | bag")]);
+    });
+
+    test("a property of the kind that the parts of a union hold themselves", async () => {
+      const kinds = lines("define hero {", "  health = 1", "  pal = hero.bob", "}", "define hero.bob {}", "define foe {", "  size = 1", "  pal = foe.rat", "}", "define foe.rat {}");
+      const text = kinds + item("either: hero | foe = hero.bob");
+      expect(await reports(text + inScene("Got {item.sword.either.pal.pal.health}, {item.sword.either.pal.pal.size}."))).toEqual([]);
+      expect(await reports(text + inScene("Got {item.sword.either.pal.zz}, {item.sword.either.pal.pal.zz}."))).toEqual([missing("zz", "hero | foe"), missing("zz", "hero | foe")]);
+    });
+
+    test("a property that the block writes, at its top and in a block of it", async () => {
+      const kinds = lines("define hero {", "  health = 3", "  friend = hero.bob", "  team { mate = hero.bob }", "}", "define hero.bob {}");
+      const text = kinds + item("leader = hero.bob") + lines("define item.axe {", "  leader {", "    friend = hero.bob", "    team { mate = hero.bob, luck = 1 }", "  }", "}");
+      await inBothModes(text + inScene("Got {item.axe.leader.friend.health}, {item.axe.leader.team.mate.health}, {item.axe.leader.team.luck}."), []);
+      await inBothModes(text + inScene("Got {item.axe.leader.friend.helth}, {item.axe.leader.team.mate.helth}."), [missing("helth", "hero", "health"), missing("helth", "hero", "health")]);
+    });
+
+    test("a block of the kind names the kind and suggests its names", async () => {
+      const text = WEAPON + HERO + item("leader = weapon.axe", "either: weapon | hero = weapon.axe") + lines("define item.axe {", "  leader { luck = 2 }", "}");
+      const lngth = (table: string) => missing("lngth", table, "length");
+      expect(await reports(text + inScene("Got {item.sword.leader.grip.lngth}, {item.sword.either.grip.lngth}, {item.axe.leader.grip.lngth}."))).toEqual([lngth("weapon"), lngth("weapon | hero"), lngth("weapon")]);
+      await inBothModes(text + inScene("& item.axe.leader.grip.lngth = 1"), [added("lngth", "weapon", "length")]);
+    });
+  });
+
+  test("a key that one part of a union has and one definition of the other allows is no mistake in `strict`", async () => {
+    for (const [name, body] of [["big", "..."], ["saw", "declare health = 1"]]) {
+      const text = HERO + lines("define tool {", "  size = 1", "}", `define tool.${name} {`, `  ${body}`, "}") + item(`either: tool | hero = tool.${name}`);
+      await inBothModes(text + inScene("Got {item.sword.either.health}.", "& item.sword.either.health = 2"), []);
+      expect((await reports(STRICT + text + inScene("Got {item.sword.either.size}."))).join()).toMatch(/Key 'size' is missing from 'hero'/);
+    }
   });
 
   test("a property that a kind and a written table both have, with different names in it", async () => {

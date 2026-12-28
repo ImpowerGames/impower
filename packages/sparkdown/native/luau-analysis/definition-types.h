@@ -51,9 +51,11 @@ struct ShapeLevel {
     bool open = false;
     bool store = false;
     std::string openType;
+    std::set<std::string> written;
 };
 
 using HeldDefinition = std::pair<std::string, std::string>;
+using HeldDefinitions = std::vector<HeldDefinition>;
 
 using AnnotationTypes = std::map<std::string, std::shared_ptr<const UnitExports>>;
 using AnnotationInputs = std::vector<std::shared_ptr<const UnitExports>>;
@@ -81,8 +83,8 @@ struct DefinitionTables {
 };
 
 struct HeldKinds : DefinitionTables {
-    std::map<HeldDefinition, Luau::TypeId> tables;
-    std::map<HeldDefinition, std::set<HeldDefinition>> reads;
+    std::map<HeldDefinitions, Luau::TypeId> tables;
+    std::map<HeldDefinitions, std::set<HeldDefinitions>> reads;
 };
 
 struct DefinitionScope {
