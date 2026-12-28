@@ -128,6 +128,16 @@ jobs:
           test -s "$RUNNER_TEMP/expected.txt" || { echo "The case expects no text"; exit 1; }
           cat "$RUNNER_TEMP/played.txt"
           cmp "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/played.txt"
+      - name: Play a story that an error ends from C
+        run: |
+          cargo run --quiet -p spark-corpus --example faulting_program --locked -- "$CASE_AREA" "$CASE_NAME" "$RUNNER_TEMP/faulting.bin"
+          status=0
+          "$RUNNER_TEMP/play_case" "$RUNNER_TEMP/faulting.bin" > "$RUNNER_TEMP/faulting.txt" 2> "$RUNNER_TEMP/faulting.log" || status=$?
+          cat "$RUNNER_TEMP/faulting.log"
+          test "$status" -eq 1 || { echo "play_case exited with $status for a story that an error ends"; exit 1; }
+          test ! -s "$RUNNER_TEMP/faulting.txt" || { echo "play_case printed text for a story that shows none"; exit 1; }
+          printf '%s\n' "play_case: the story raised: The instruction takes 6 values off the stack, and the stack holds 4." "play_case: an error ended the story" > "$RUNNER_TEMP/faulting-expected.log"
+          cmp "$RUNNER_TEMP/faulting-expected.log" "$RUNNER_TEMP/faulting.log"
       - name: Install Miri
         run: rustup toolchain install "$MIRI_TOOLCHAIN" --profile minimal --component miri --component rust-src
       - name: Check the C ABI under Miri

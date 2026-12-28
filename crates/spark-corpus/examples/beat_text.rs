@@ -25,13 +25,16 @@ fn main() -> ExitCode {
     }
 }
 
-/// The text of the parts of every beat that a run of `case` is expected to stop with.
+/// The text of the parts of every beat that a run of `case` is expected to show: the beat a run stops with, and the last beat of a run that ends the story.
 fn expected_text(case: &Case) -> String {
-    let beats = case
+    let stops = case
         .steps
         .iter()
-        .filter_map(|step| step.expected.pointer("/stop/beat/parts"));
-    let parts = beats.filter_map(Value::as_array).flatten();
+        .filter_map(|step| step.expected.get("stop"));
+    let beats = stops.filter_map(|stop| stop.get("beat").or_else(|| stop.get("last")));
+    let parts = beats
+        .filter_map(|beat| beat.get("parts").and_then(Value::as_array))
+        .flatten();
     parts
         .filter_map(|part| part.get("text").and_then(Value::as_str))
         .collect()
