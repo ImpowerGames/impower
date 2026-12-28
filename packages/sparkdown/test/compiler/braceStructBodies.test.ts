@@ -15,7 +15,7 @@ function structOf(source: string, type: StructType, name: string): any {
 
 const URI = "file:///main.sd";
 
-const NO_START = "no scene named start; the story starts in a scene named start";
+const NO_START = "no scene named start; add one for the story to begin in";
 
 interface Found {
   message: string;
