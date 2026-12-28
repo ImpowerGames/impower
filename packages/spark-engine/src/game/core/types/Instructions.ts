@@ -34,6 +34,7 @@ export interface SurroundingReads {
   props: (string | number | null | false)[][];
   params: Record<string, string | number | boolean>[];
   shows?: boolean[];
+  drawn?: (number[] | null)[];
 }
 
 export interface ClearReading {

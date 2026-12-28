@@ -1,4 +1,5 @@
 import {
+  callsAlong,
   controlFlowBodies,
   isCast,
   isTemplated,
@@ -8,7 +9,7 @@ import {
   type LayoutTreeElement,
   type LayoutTreePath,
 } from "@impower/sparkdown/src/compiler/syntax";
-import type { ElementNode, ForNode, IfNode, MatchNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { ElementNode, ForNode, IfNode, MatchNode, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { CONTENT_TAGS, placeName } from "../inspect/LayoutCatalog";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -28,33 +29,26 @@ export interface CastElement extends Pick<LayoutTreeElement, "node" | "path"> {
   conditions: readonly Condition[];
 }
 
-type ByTemplate = ReadonlyMap<ElementNode, readonly CastElement[]>;
+type ByCast = ReadonlyMap<StreamNode, ReadonlyMap<ElementNode, readonly CastElement[]>>;
 
-const elementsBySparkle = new WeakMap<object, Map<string, ByTemplate>>();
+const elementsBySparkle = new WeakMap<object, Map<string, ByCast>>();
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((item, index) => item === b[index]);
 
 const sameCondition = (a: Condition, b: Condition): boolean => a.node === b.node && sameList(a.calls, b.calls);
 
-const conditionsOf = (path: LayoutTreePath): Condition[] => {
-  const conditions: Condition[] = [];
-  let calls: readonly ElementNode[] = [];
-  for (const step of path) {
-    if (step.kind === "call") {
-      calls = [...calls, step.node];
-    } else if (step.kind === "slot") {
-      calls = calls.slice(0, -1);
-    } else {
-      const branch = step.kind === "branch" ? step.branch : step.empty ? -1 : 0;
-      conditions.push({ node: step.node, branch, calls });
+const conditionsOf = (path: LayoutTreePath): Condition[] =>
+  path.flatMap((step, index) => {
+    if (step.kind === "call" || step.kind === "slot") {
+      return [];
     }
-  }
-  return conditions;
-};
+    const branch = step.kind === "branch" ? step.branch : step.empty ? -1 : 0;
+    return [{ node: step.node, branch, calls: callsAlong(path.slice(0, index)) }];
+  });
 
-const findElements = (sparkle: Sparkle | undefined, layout: string): ByTemplate => {
-  const found = new Map<ElementNode, CastElement[]>();
+const findElements = (sparkle: Sparkle | undefined, layout: string): ByCast => {
+  const found = new Map<StreamNode, Map<ElementNode, CastElement[]>>();
   const drawings = new Map<ElementNode, number>();
   let depth = 0;
   walkLayoutTree(sparkle, layout, ({ node, path, around, cast, template }) => {
@@ -64,8 +58,10 @@ const findElements = (sparkle: Sparkle | undefined, layout: string): ByTemplate 
         drawings.set(node, (drawings.get(node) ?? 0) + 1);
       }
     } else if (cast && !isTemplated(node)) {
-      const elements = found.get(template.choice) ?? [];
-      found.set(template.choice, elements);
+      const byTemplate = found.get(template.owner) ?? new Map<ElementNode, CastElement[]>();
+      found.set(template.owner, byTemplate);
+      const elements = byTemplate.get(template.choice) ?? [];
+      byTemplate.set(template.choice, elements);
       elements.push({
         node,
         path,
@@ -79,7 +75,12 @@ const findElements = (sparkle: Sparkle | undefined, layout: string): ByTemplate 
   return found;
 };
 
-const elementsOf = (sparkle: Sparkle | undefined, layout: string, template: ElementNode): readonly CastElement[] => {
+const elementsOf = (
+  sparkle: Sparkle | undefined,
+  layout: string,
+  cast: StreamNode,
+  template: ElementNode,
+): readonly CastElement[] => {
   if (!sparkle) {
     return [];
   }
@@ -93,7 +94,7 @@ const elementsOf = (sparkle: Sparkle | undefined, layout: string, template: Elem
     elements = findElements(sparkle, layout);
     byLayout.set(layout, elements);
   }
-  return elements.get(template) ?? [];
+  return elements.get(cast)?.get(template) ?? [];
 };
 
 const alwaysDrawn = (among: readonly (readonly Condition[])[], given: readonly Condition[]): boolean => {
@@ -118,13 +119,13 @@ const alwaysDrawn = (among: readonly (readonly Condition[])[], given: readonly C
 export function castTakers(
   sparkle: Sparkle | undefined,
   layout: string,
-  template: ElementNode | undefined,
+  { cast, template }: { cast: StreamNode | undefined; template: ElementNode | undefined },
   target: string,
   content: CastContent,
-  drawn: () => ReadonlySet<number>,
+  drawn: (cast: StreamNode) => ReadonlySet<number>,
 ): CastElement[] {
-  const elements = template ? elementsOf(sparkle, layout, template) : [];
-  const shown = elements.some(({ drawing }) => drawing > 0) ? drawn() : undefined;
+  const elements = cast && template ? elementsOf(sparkle, layout, cast, template) : [];
+  const shown = cast && elements.some(({ drawing }) => drawing > 0) ? drawn(cast) : undefined;
   const matches = elements.filter(
     ({ name, written, drawing }) =>
       (!shown || shown.has(drawing)) &&

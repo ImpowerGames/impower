@@ -1,6 +1,7 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import {
+  callsAlong,
   holdsElement,
   isContent,
   isTemplated,
@@ -56,6 +57,7 @@ export const slotPlace = (slot: SlotNode): ElementPlace => ({
 });
 
 interface Placement {
+  calls: readonly ElementNode[];
   outside: boolean;
   arounds: Set<string>;
 }
@@ -108,6 +110,9 @@ const ownsContent = (
       (!!node.content?.length || !!node.params?.length || node.children.length > 0)
     );
   });
+
+const sameCalls = (a: readonly ElementNode[], b: readonly ElementNode[]): boolean =>
+  a.length === b.length && a.every((call, index) => call === b[index]);
 
 const isStruct = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -203,7 +208,7 @@ export class LayoutCatalog {
 
   protected _roots = new Map<string, string>();
 
-  protected _placements = new Map<string, ReadonlyMap<ElementNode, Placement>>();
+  protected _placements = new Map<string, ReadonlyMap<ElementNode, readonly Placement[]>>();
 
   protected _showingStyles?: unknown;
 
@@ -321,20 +326,26 @@ export class LayoutCatalog {
     }
   }
 
-  protected placementOf(node: ElementNode, layout: string): Placement | undefined {
+  protected placementOf(node: ElementNode, layout: string, calls: readonly ElementNode[]): Placement | undefined {
     let placements = this._placements.get(layout);
     if (!placements) {
-      const found = new Map<ElementNode, Placement>();
-      walkLayoutTree(this.sparkle, layout, ({ node: element, around, template }) => {
-        const placement = found.get(element) ?? { outside: false, arounds: new Set() };
+      const found = new Map<ElementNode, Placement[]>();
+      walkLayoutTree(this.sparkle, layout, ({ node: element, path, around, template }) => {
+        const known = found.get(element) ?? [];
+        found.set(element, known);
+        const along = callsAlong(path);
+        let placement = known.find((other) => sameCalls(other.calls, along));
+        if (!placement) {
+          placement = { calls: along, outside: false, arounds: new Set() };
+          known.push(placement);
+        }
         placement.outside ||= !template;
         placement.arounds.add(around);
-        found.set(element, placement);
       });
       placements = found;
       this._placements.set(layout, placements);
     }
-    return placements.get(node);
+    return placements.get(node)?.find((placement) => sameCalls(placement.calls, calls));
   }
 
   protected rootsOf(name: string): string[] {
@@ -345,7 +356,7 @@ export class LayoutCatalog {
     nodes: readonly BodyNode[] | undefined,
     base: string,
     path: string,
-    calls: readonly string[],
+    calls: readonly ElementNode[],
     around: string,
   ): void {
     const components = this.sparkle?.components ?? {};
@@ -358,18 +369,18 @@ export class LayoutCatalog {
         this._nodePaths.set(node, here);
         const comp = ownEntry(components, node.tag);
         if (comp) {
-          if (!calls.includes(comp.name)) {
+          if (!calls.some(({ tag }) => tag === node.tag)) {
             this.collectMarks(
               componentBody(comp, node),
               callBase(base, here, comp.name),
               "",
-              [...calls, comp.name],
+              [...calls, node],
               around,
             );
           }
         } else {
           const name = writtenName(node, around);
-          const outside = this.placementOf(node, around)?.outside;
+          const outside = this.placementOf(node, around, calls)?.outside;
           if (node.children.some(isEmptyContent)) {
             this._slotPaths.add(`${base}${here}`);
             if (isContent(node) && outside) {
@@ -405,7 +416,7 @@ export class LayoutCatalog {
     nodes: readonly BodyNode[] | undefined,
     base: string | undefined,
     path: string,
-    calls: readonly string[],
+    calls: readonly ElementNode[],
     certain: boolean,
     at: Inside,
   ): ElementPlace[] {
@@ -428,27 +439,27 @@ export class LayoutCatalog {
       const comp = ownEntry(components, node.tag);
       if (comp) {
         const fills = inside(false);
-        return calls.includes(comp.name)
+        return calls.some(({ tag }) => tag === node.tag)
           ? fills
           : [
               ...this.elementPlaces(
                 componentBody(comp, node),
                 base === undefined ? undefined : callBase(base, here, comp.name),
                 "",
-                [...calls, comp.name],
+                [...calls, node],
                 certain && fills.length === 0,
                 at,
               ),
               ...fills,
             ];
       }
-      const placement = this.placementOf(node, at.layout);
+      const placement = this.placementOf(node, at.layout, calls);
       const around = !placement || placement.arounds.has(at.around) ? at.around : [...placement.arounds][0]!;
       return [
         {
           name: placeName(node, around),
           written: writtenName(node, around),
-          ...(base === undefined || !placement?.outside ? {} : { path: `${base}${here}` }),
+          ...(base === undefined || placement?.outside === false ? {} : { path: `${base}${here}` }),
           certain,
           children: inside(certain),
         },

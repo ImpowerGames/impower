@@ -617,8 +617,8 @@ export class CastRecorder {
   protected takers(template: ElementNode | undefined, target: string, key: string, content: CastContent): CastElement[] {
     const { layout, index } = streamAt(key);
     const sparkle = this._port.sparkle();
-    return castTakers(sparkle, showingName(layout), template, target, content, () =>
-      this._scopes.drawnTimes(layout, layoutCasts(sparkle, showingName(layout))[index]!),
-    );
+    const showing = showingName(layout);
+    const cast = layoutCasts(sparkle, showing)[index];
+    return castTakers(sparkle, showing, { cast, template }, target, content, (node) => this._scopes.drawnTimes(layout, node));
   }
 }

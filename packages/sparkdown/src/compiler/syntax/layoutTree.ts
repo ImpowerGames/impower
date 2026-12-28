@@ -31,6 +31,12 @@ export type LayoutTreeStep =
 
 export type LayoutTreePath = readonly LayoutTreeStep[];
 
+export const callsAlong = (path: LayoutTreePath): readonly ElementNode[] =>
+  path.reduce<readonly ElementNode[]>(
+    (calls, step) => (step.kind === "call" ? [...calls, step.node] : step.kind === "slot" ? calls.slice(0, -1) : calls),
+    [],
+  );
+
 type Sparkle = SparkProgram["sparkle"];
 
 export interface LayoutTreeTemplate {

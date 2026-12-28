@@ -464,9 +464,11 @@ export class TemplatedScopes {
       of.some(({ names }) => names.length > 0) ? scalarsOf(this.envOf(layout, node, undefined)) : {},
     );
     const shows = branches.length > 0 ? { shows: live.map(({ node }) => this.shows(layout, node)) } : {};
-    live.filter(({ node }) => isCast(node)).forEach(({ node }) => this.drawnTimes(layout, node));
+    const drawn = live.map(({ node }) =>
+      isCast(node) && this.pathsTo(layout, node).length > 1 ? [...this.drawnTimes(layout, node)] : null,
+    );
     return branches.length > 0 || props.some((of) => of.length > 0)
-      ? { branches, props, params, ...shows }
+      ? { branches, props, params, ...shows, ...(drawn.some((times) => times) ? { drawn } : {}) }
       : undefined;
   }
 
@@ -526,7 +528,11 @@ export class TemplatedScopes {
       const read = this.readAfter(layout, changed, decided, () => this.shows(layout, node));
       return read.touched ? read.value : around.shows![index]!;
     });
-    return { branches, props, params, ...(shows ? { shows } : {}) };
+    const drawn = around.drawn?.map((times, index) => {
+      const read = times && this.readAfter(layout, changed, decided, () => [...this.drawnTimes(layout, live[index]!.node)]);
+      return read?.touched ? read.value : times;
+    });
+    return { branches, props, params, ...(shows ? { shows } : {}), ...(drawn ? { drawn } : {}) };
   }
 
   protected updateCarries(line: Instructions, changed: Deps): void {
@@ -584,6 +590,16 @@ export class TemplatedScopes {
     if (around.shows) {
       reads.shows.set(layout, new Map(live.map(({ node }, index) => [node, around.shows![index]!])));
     }
+    reads.drawn.set(
+      layout,
+      new Map(
+        live.flatMap(({ node }, index) => {
+          const times = around.drawn?.[index];
+          const uses = this.pathsTo(layout, node).length;
+          return times?.every((time) => time < uses) ? [[node, new Set(times)] as const] : [];
+        }),
+      ),
+    );
     const envs = new Map<StreamNode, { env: ScopeEnv; failed: boolean }>();
     reads.envs.set(layout, envs);
     live.forEach(({ node, props }, owner) => {

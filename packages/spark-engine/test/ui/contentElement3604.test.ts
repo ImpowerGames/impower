@@ -5,8 +5,9 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { drawnInLayouts } from "./harness/drawnElements";
-import { clickToContinue, typed } from "./harness/reactiveDrivers";
+import { clickToContinue, tick, typed } from "./harness/reactiveDrivers";
 import { atRest, destroyed, fades, finish, ids, letters, lineBatches, looks, NO_BOX, openStage, play, settle } from "./harness/swapStage";
+import { settle as settled, shownLine, storyWays } from "./harness/storyWays";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
@@ -270,6 +271,85 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     const loaded = await started(source, h.game.saveHere()!.data);
     const preview = await previewed(source, "Two.");
     expect({ played: now(h), loaded: now(loaded), preview: now(preview) }).toEqual({ played: expected, loaded: expected, preview: expected });
+  });
+
+  test.each([
+    ["a marked content beside one that is not", "content #clear { text }", "content { text }", [["TOM"], ["MARA", "TOM"]]],
+    ["a content beside an element that takes no line", "content { text }", "box { text }", [["MARA", "TOM"], []]],
+  ])("two uses of a component, each with a class of its own, keep %s apart", async (_name, first, second, expected) => {
+    const defs = `component troupe {\n  cast {\n    template { slot }\n  }\n}\n\nlayout phone {\n  troupe.a { ${first.replace("content", "content #kind=dialogue")} }\n  troupe.b { ${second.replace("content", "content #kind=dialogue")} }\n}\n`;
+    const h = await playTo(await started(story(defs, "[[open phone]]\nMARA: One.\nTOM: Two.")), "Two.");
+    const speakers = [0, 1].map((cast) => h.game.module.ui.casts.entries("phone", cast).map(({ speaker }) => speaker));
+    expect(speakers).toEqual(expected);
+  });
+
+  test.each([
+    ["a loop", "for item in items do\n troupe { content #kind=dialogue { text } }\n else\n troupe { box { text } }\n end"],
+    ["a component used twice", "maybe(#items > 0) { troupe { content #kind=dialogue { text } } }\n maybe(#items == 0) { troupe { box { text } } }"],
+  ])("a waiting line keeps which use of a cast %s drew for it, in a saved game too", async (_name, uses) => {
+    const defs = `store items = {1}
+store other = 0
+
+function drop_items()
+  items = {}
+end
+
+function bump()
+  other = 1
+end
+
+component maybe(flag) {
+  if flag then
+    slot
+  end
+}
+
+${troupe("template { slot }")}layout phone {
+  stream #advance=auto #pause=0.5s {
+    template #kind=dialogue { content { text } }
+  }
+  ${uses}
+  button "Bump" @click=bump
+}
+`;
+    const source = story(defs, "[[open phone]]\nMARA: One.\nTOM: Two.\n& drop_items()\nTOM: Three.\nAction.");
+    const ways = storyWays();
+    const speakers = async (h: Harness) => {
+      for (let i = 0; i < 200 && shownLine(h) !== "Three."; i += 1) {
+        await tick(h, 50);
+      }
+      expect(shownLine(h)).toBe("Three.");
+      return h.game.module.ui.casts.entries("phone").map(({ speaker }) => speaker);
+    };
+    const clicked = await ways.started(source);
+    clicked.emitEvent("click", clicked.observedElementIds()[0]!);
+    await settled(clicked);
+    const loaded = await ways.resumed(source, "One.");
+    await clickToContinue(loaded);
+    expect({ played: await speakers(await ways.started(source)), clicked: await speakers(clicked), loaded: await speakers(loaded) }).toEqual({
+      played: ["MARA", "TOM"],
+      clicked: ["MARA", "TOM"],
+      loaded: ["MARA", "TOM"],
+    });
+  });
+
+  test("a component drawn in a cast and outside it is a place of the layout only where it is outside", async () => {
+    const defs = `component badge {\n  content { text }\n}\n\n${troupe("template #kind=dialogue { slot }")}layout note {\n  troupe { badge }\n  badge\n}\n`;
+    const h = await started(story(defs, "MARA: One."));
+    const places = h.game.module.ui.catalog.contentPlaces("note", "line").get("layout:note") ?? [];
+    expect(places).toHaveLength(1);
+    expect(places[0]).toMatch(/\/1>badge\/0$/);
+  });
+
+  test("a picture that a line emptied and a later one wrote again is saved as written, also beside a marked element nothing draws", async () => {
+    const happy = { uri: "file:///MARA@happy.png", type: "image", name: "MARA@happy", ext: "png", src: "https://example.com/MARA@happy.png", text: "", version: 1, languageId: "image" };
+    const defs = "component empty {\n  box { text }\n}\n\nlayout phone {\n  empty {\n    portrait #clear { image }\n  }\n  portrait.a #clear { image }\n  portrait.b { image }\n}\n";
+    const source = story(defs, "[[open phone]]\n[[MARA@happy]]\nMARA: One.\nAction.\n[[MARA@happy]]\nTOM: Two.");
+    const h = await playTo(await started(source, undefined, [happy]), "Action.");
+    const cleared = () => (h.game.module.ui.state.pictureCleared ?? []).filter((path) => path.startsWith("layout:phone@"));
+    expect(cleared()).not.toEqual([]);
+    await playTo(h, "Two.");
+    expect(cleared()).toEqual([]);
   });
 
   test.each([
