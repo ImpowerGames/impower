@@ -218,9 +218,7 @@ const STORY_TEXT_SPANS = [...SPANS.filter((span) => span !== "Raw"), ...NESTED_S
 
 const STORY_TEXT_RULES = rulesWith({
   STORY_TEXT_SPAN_END: "{{SPAN_END}}",
-  ARM_SPAN_END: "{{SPAN_END}}",
-  _STORY_TEXT_SPAN_CLOSES_AHEAD_: "{{_ARM_SPAN_CLOSES_AHEAD_}}",
-  _STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_: "{{_ARM_NESTED_SPAN_CLOSES_AHEAD_}}",
+  STORY_TEXT_SCAN_PIECE: "{{SPAN_SCAN_PIECE}}",
 });
 
 const withoutRawSpan = (rule: { patterns?: { include?: string }[] }) => ({
