@@ -74,6 +74,13 @@ describe("the list at a place that the edit did not touch (I-4670)", () => {
     await afterEditAbove("", "store goldx: number = 5\n", BRACES);
   }, LIMIT);
 
+  it("has the functions of the current text", async () => {
+    const shine = (parameter: string) => `function shine(${parameter}): number\n  return 1\nend\n`;
+    expect((await afterEditAbove("", shine("a: string"), VALUE)).entries["shine"]).toMatchObject({ type: "(string) -> number" });
+    expect((await afterEditAbove(shine("a: string"), shine("a: boolean"), VALUE)).entries["shine"]).toMatchObject({ type: "(boolean) -> number" });
+    expect((await afterEditAbove(shine("a: string"), "", VALUE)).entries).not.toHaveProperty("shine");
+  }, LIMIT);
+
   it("has the type aliases of the current text", async () => {
     expect((await afterEditAbove("", "type Coin = { worth: number }\n", TYPE)).entries["Coin"]).toMatchObject({ kind: "type" });
     expect((await afterEditAbove("type Coin = { worth: number }\n", "", TYPE)).entries).not.toHaveProperty("Coin");
