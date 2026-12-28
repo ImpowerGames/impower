@@ -3623,6 +3623,7 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
+      - { include: "#LuauFunctionHeaderEndWhitespace" }
       - { include: "#LuauFunctionHeaderLineBreak" }
       - { include: "#LuauFunctionBody" }
       - { include: "#LuauComment" }
@@ -3666,6 +3667,11 @@ repository:
       - { include: "#LuauUnreadToken" }
     end: (?={{BEAT}}|{{WS}}*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})
 
+  # lookaround: the `ExtraWhitespace` inside `LuauFunctionHeaderLineBreak` reads the whitespace of a line that holds nothing else, which is Luau; this copy of it, outside the carrier's `contentName`, takes only what follows the header on its own line.
+  LuauFunctionHeaderEndWhitespace:
+    variantOf: ExtraWhitespace
+    match: (?<!^){{WS}}+$
+
   LuauFunctionHeaderLineBreak:
     contentName: meta.embedded.block.luau
     begin: "{{LUAU_HEADER_LINE_BREAK_START}}"
@@ -3682,11 +3688,12 @@ repository:
     name: meta.parameter.luau
     contentName: meta.embedded.block.luau
     brackets: true
-    begin: ((?<={{LUAU_FUNCTION_HEADER}}{{WS}}*|^{{WS}}*{{LUAU_NAME_BEHIND}}{{WS}}*)[(])
+    begin: ((?<={{LUAU_FUNCTION_HEADER}}{{WS}}*|^{{WS}}*{{LUAU_NAME_BEHIND}}{{WS}}*)[(](?:{{WS}}+$)?)
     beginCaptures:
       1:
         patterns:
           - { include: "#PunctuationParenOpen" }
+          - { include: "#ExtraWhitespace" }
     patterns:
       - { include: "#LuauTypeTrailingBlockCommentClose" }
       - { include: "#LuauTypeOperatorLineContinuation" }
@@ -8846,6 +8853,7 @@ repository:
         patterns:
           - { include: "#LuauComment" }
     patterns:
+      - { include: "#LuauFunctionHeaderEndWhitespace" }
       - { include: "#LuauFunctionHeaderLineBreak" }
       - { include: "#LuauFunctionBody" }
       - { include: "#LuauComment" }
