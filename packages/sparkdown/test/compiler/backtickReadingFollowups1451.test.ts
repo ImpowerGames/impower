@@ -4,6 +4,7 @@ import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/typ
 import { lexLuauDocumentForTesting, LuauDocumentCache, nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const SCENE = "scene start\n  Hello.\nend\n";
@@ -86,7 +87,7 @@ describe("a story store's run-on value that is a backtick string with interpolat
 });
 
 const DIRECTIVE_NAME_MARKS: Readonly<Record<string, string[]>> = {
-  "print((`a {} b`))": ["1:12-1:13 Invalid syntax", "1:13-1:14 Invalid syntax", "1:16-1:17 Invalid syntax", "1:9-1:10 Invalid syntax"],
+  "print((`a {} b`))": [`1:12-1:13 ${coded("invalid-syntax")}`, `1:13-1:14 ${coded("invalid-syntax")}`, `1:16-1:17 ${coded("invalid-syntax")}`, `1:9-1:10 ${coded("invalid-syntax")}`],
 };
 
 describe("a malformed interpolation in a scene-level call's argument (I-1433)", () => {

@@ -8,6 +8,8 @@ import type { StreamNode } from "../../src/compiler/types/sparkleTypes";
 import { chooseCastTemplate, chooseTemplate, findTemplate, templateKinds, templateSignature } from "../../src/compiler/syntax/layoutStreams";
 import { holdsLine } from "../../src/compiler/syntax/variantLayouts";
 import { compileSource } from "./compileSnapshot";
+import entryTemplates from "../../src/compiler/syntax/entryTemplates.diagnostics";
+import { coded, reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -32,7 +34,7 @@ function compile(source: string) {
 function warnings(source: string): string[] {
   const { program, uri } = compile(source);
   return (program.diagnostics?.[uri] ?? []).map((d) => {
-    const message = typeof d.message === "string" ? d.message : d.message.value;
+    const message = reportText(d);
     return `${d.range.start.line + 1}: ${message}`;
   });
 }
@@ -43,13 +45,13 @@ const CHARACTERS = `define character.mia {
 `;
 
 const NOT_TEMPLATE = (tag: string, head: string) =>
-  `A ${tag} makes its entries only from \`template\` elements, so \`${head}\` makes none. Write \`template.${head}\`.`;
+  coded("element-without-template", { owner: tag, head });
 
 const OUTSIDE =
   "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.";
 
 const NO_KIND =
-  "This `template` takes no line: it carries no kind of line and holds no element named after one. Name the kind on it, as in `template.dialogue`, or put an element such as `dialogue { text }` inside it.";
+  coded("template-kind");
 
 describe("a stream or a cast keeps only its template elements (#3206)", () => {
   test("the stream's templates are its template children, and a non-template child is dropped with a warning naming the template form", () => {
@@ -210,9 +212,9 @@ layout phone {
     framed { dialogue { text } }
   }
 }
-`).filter((w) => w.includes("makes none")),
+`).filter((w) => / (?:element|component)-without-template /.test(w)),
     ).toEqual([
-      "7: A stream makes its entries only from `template` elements, so `framed` makes none. Put it inside one: `template { framed { … } }`.",
+      `7: ${coded("component-without-template", { owner: "stream", head: "framed" })}`,
     ]);
   });
 });
@@ -249,7 +251,7 @@ layout phone {
     const program = compiler.compile({ textDocument: { uri: URI } }).program;
     const lines = text.split("\n");
     return ((program.diagnostics as any)?.[URI] ?? [])
-      .filter((d: any) => typeof d.code === "string" && d.code.startsWith("template-"))
+      .filter((d: any) => Object.hasOwn(entryTemplates, String(d.code)))
       .map((d: any) => `${d.range.start.line}:${lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character)}`)
       .sort();
   };
@@ -302,7 +304,7 @@ end
 
 describe("template-only properties are checked in layouts (#3206)", () => {
   const propWarnings = (source: string) =>
-    warnings(source).filter((w) => /`#(add|from|variant|speaker)` (only applies|limits)/.test(w));
+    warnings(source).filter((w) => /: (?:prop-outside-stream-template|variant-on-cast-template|stream-prop-on-cast-template|limit-inside-template)\b/.test(w));
 
   test("#add and #from apply only on a stream template", () => {
     expect(
@@ -317,8 +319,8 @@ describe("template-only properties are checked in layouts (#3206)", () => {
 }
 `),
     ).toEqual([
-      "2: `#add` only applies to a `template` inside a stream.",
-      "7: `#from` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+      `2: ${coded("prop-outside-stream-template", { prop: "add" })}`,
+      `7: ${coded("stream-prop-on-cast-template", { prop: "from" })}`,
     ]);
   });
 
@@ -333,7 +335,7 @@ layout main {
 }
 `),
     ).toEqual([
-      "7: `#variant` only applies to a `template` inside a stream. A cast's `template` is chosen by `#speaker` when a character's entry is made, and a style's `#variant=` block still selects the entry by its character's newest line.",
+      `7: ${coded("variant-on-cast-template")}`,
     ]);
   });
 
@@ -357,8 +359,8 @@ define style.bubble {
 }
 `),
     ).toEqual([
-      "10: `#variant` limits the lines of an entry only on its `template`, so it limits nothing on an element inside one.",
-      "11: `#speaker` limits the lines of an entry only on its `template`, so it limits nothing on an element inside one.",
+      `10: ${coded("limit-inside-template", { prop: "variant" })}`,
+      `11: ${coded("limit-inside-template", { prop: "speaker" })}`,
     ]);
   });
 });
@@ -473,7 +475,7 @@ describe("the guide's stream and cast examples use template and compile clean (#
     (file) => {
       for (const block of blocks(file).filter((b) => /\b(stream|cast)[.#\w=-]* *\{/.test(b))) {
         const found = warnings(`${CHARACTERS}${block}`).filter(
-          (w) => w.includes("`template") || /`#(add|from|variant|speaker)`/.test(w),
+          (w) => Object.keys(entryTemplates).some((code) => w.includes(`: ${code}`)),
         );
         expect(found, block).toEqual([]);
       }

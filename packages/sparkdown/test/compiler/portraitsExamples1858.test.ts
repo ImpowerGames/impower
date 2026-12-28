@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { GUIDE_DIR } from "./guideExamples";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 const TOP_LEVEL_ERROR =
-  "statement must be inside a scene or branch; the top level holds declarations only";
+  coded("top-level-statement");
 
 function errorsIn(code: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -26,7 +27,7 @@ function errorsIn(code: string): string[] {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === 1)
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => (reportText(d)));
 }
 
 function sceneExamples(): { line: number; code: string }[] {

@@ -1,1 +1,35 @@
 //! The functions a VM is given for everything it asks of, or tells, its environment.
+//!
+//! A VM reaches its environment through its [`Host`] and nothing else, so a story given a fixed host and the same operations gives the same results on any machine. The VM calls its host only while the script runs, and a host function returns its answer and calls nothing on the VM that is calling it.
+
+use spark_program::Address;
+
+/// How many instructions a VM executes between two calls of [`Host::progress`].
+pub(crate) const PROGRESS_STEPS: u64 = 1024;
+
+/// What kind of line a script printed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogLevel {
+    /// A line that `print` wrote.
+    Info,
+}
+
+/// What a VM asks of, and tells, its environment.
+pub trait Host {
+    /// Takes a line the script printed.
+    fn log(&mut self, level: LogLevel, text: &str);
+
+    /// Seconds since the Unix epoch, for `os.time`, `os.date` and a seed that was not given.
+    fn unix_time(&mut self) -> f64;
+
+    /// Seconds on a clock that never goes back, for `os.clock`.
+    fn clock(&mut self) -> f64;
+
+    /// Seconds east of UTC in effect at `unix_time`, for `os.date` in local time.
+    fn local_offset(&mut self, unix_time: f64) -> i32;
+
+    /// Hears that the VM is still running.
+    ///
+    /// The VM calls it once in every 1,024 instructions it executes, with the address of the instruction it is at, or `None` when the story has run out of instructions.
+    fn progress(&mut self, at: Option<Address>);
+}

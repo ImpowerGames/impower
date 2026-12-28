@@ -1,5 +1,5 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { isSwapValue, sparkleAttributeName, sparkleClosureAttributeEnd, SWAP, SWAP_PLACE, SWAP_VALUES } from "@impower/sparkdown/src/compiler/syntax";
+import { isSwapValue, misplacedSwap, sparkleAttributeName, sparkleClosureAttributeEnd, SWAP, SWAP_VALUES } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -37,10 +37,10 @@ export const getSwapPropHover = (document: SparkdownDocument, tree: Tree, positi
   const [own] = enclosingElementNames(stack, (from, to) => document.read(from, to));
   const onValue = own !== "slot" && offset >= valueFrom && isSwapValue(value);
   return {
-    contents: {
-      kind: MarkupKind.Markdown,
-      value: own === "slot" ? SWAP_PLACE : onValue ? SWAP_VALUES[value] : SWAP_PROP_DOCUMENTATION,
-    },
+    contents:
+      own === "slot"
+        ? misplacedSwap().message
+        : { kind: MarkupKind.Markdown, value: onValue ? SWAP_VALUES[value] : SWAP_PROP_DOCUMENTATION },
     range: onValue ? document.range(valueFrom, valueFrom + value.length) : document.range(attribute.from, attributeTo),
   };
 };

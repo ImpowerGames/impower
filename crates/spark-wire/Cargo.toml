@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+spark-program.workspace = true
 spark-vm.workspace = true
 
 [lints]

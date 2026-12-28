@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -13,7 +14,7 @@ function diagnosticsOf(text: string) {
   return {
     program,
     diagnostics: (program.diagnostics?.[URI] ?? []).map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       text:
         d.range.start.line === d.range.end.line
@@ -55,9 +56,9 @@ describe("`aliases` on a character (#2282)", () => {
   });
 
   test.each([
-    ["a value that is not a string", `{ "STRANGER", 3 }`, "3", "An alias is a quoted name in a list"],
-    ["a value that is not a list", `"STRANGER"`, `"STRANGER"`, "An alias is a quoted name in a list"],
-    ["an empty alias", `{ "STRANGER", "" }`, `""`, "An alias cannot be empty"],
+    ["a value that is not a string", `{ "STRANGER", 3 }`, "3", coded("unquoted-alias")],
+    ["a value that is not a list", `"STRANGER"`, `"STRANGER"`, coded("unquoted-alias")],
+    ["an empty alias", `{ "STRANGER", "" }`, `""`, coded("empty-alias")],
     ["the character's own `name`", `{ "RAFFLES" }`, "RAFFLES", "`RAFFLES` already names this character"],
     ["the character's own define name", `{ "raffles" }`, "raffles", "`raffles` already names this character"],
     ["another character's `name`", `{ "BUNNY" }`, "BUNNY", "`BUNNY` names the character `bunny`, so it cannot be an alias of `raffles`"],
@@ -101,7 +102,7 @@ describe("`aliases` on a character (#2282)", () => {
     } as any);
     const messages = () =>
       (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map(
-        (d) => `${d.range.start.line}:${d.range.start.character} ${typeof d.message === "string" ? d.message : d.message.value}`,
+        (d) => `${d.range.start.line}:${d.range.start.character} ${reportText(d)}`,
       );
     const cold = (source: string) => {
       const fresh = new SparkdownCompiler();
@@ -109,7 +110,7 @@ describe("`aliases` on a character (#2282)", () => {
         files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" }],
       } as any);
       return (fresh.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map(
-        (d) => `${d.range.start.line}:${d.range.start.character} ${typeof d.message === "string" ? d.message : d.message.value}`,
+        (d) => `${d.range.start.line}:${d.range.start.character} ${reportText(d)}`,
       );
     };
     let current = text;

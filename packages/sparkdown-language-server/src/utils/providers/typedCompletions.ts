@@ -6,6 +6,9 @@ import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionContext, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
 import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 import { isMemberOperator, PLAIN_FIELD } from "./getMemberCompletions";
+import { isKindAfterNew } from "./newDefinitions";
+import { isInStoryBraces } from "./storyBraces";
+import { ERROR_TYPE, readableType } from "./typeText";
 import { typeNameItem } from "./typeNamesInScope";
 import { takesTypesAt } from "./unaskedCompletions";
 
@@ -36,10 +39,8 @@ const enum Rank {
 const LINE_READ = 1024;
 const OPERATOR_BEFORE = /([.:])\s*$/;
 const CALLED_AFTER = /^[ \t]*\(|^["'{`]/;
-const CHECKED = /^@checked /;
 const FUNCTION_TYPE = /^(?:@checked )?(?:<[^(]*>)?\(/;
 const TAKES_STRING_FIRST = /^(?:@checked )?\(string[,)]/;
-const ERROR_TYPE = "*error-type*";
 const UNKNOWN_TYPE = /^(?:any|unknown|\*error-type\*)$/;
 const CONTROL = /[\x00-\x1f]/;
 const ESCAPABLE = /[\x00-\x1f\\{"'`]/g;
@@ -61,9 +62,6 @@ const isInTypeFunction = (node: SyntaxNode): boolean => {
   return false;
 };
 
-const isKindAfterNew = (node: SyntaxNode): boolean =>
-  node.name === "LuauNewKindName" || (node.name === "LuauNewClassName" && node.prevSibling?.name !== "LuauNewKindPrefix");
-
 export const typedCompletionSiteAt = (
   document: SparkdownDocument,
   tree: Tree,
@@ -72,7 +70,7 @@ export const typedCompletionSiteAt = (
 ): TypedCompletionSite | undefined => {
   if (!takesTypesAt(document, tree, offset, context)) return undefined;
   const node = tree.resolveInner(offset, -1);
-  if (!isLuauFile(document.uri) && !isCheckedLuau(node)) return undefined;
+  if (!isLuauFile(document.uri) && !isCheckedLuau(node) && !isInStoryBraces(node)) return undefined;
   const before = document.read(Math.max(0, offset - LINE_READ), offset);
   const after = document.read(offset, offset + LINE_READ);
   const from = offset - NAME_BEFORE.exec(before)![0].length;
@@ -103,7 +101,7 @@ const rankOf = ({ typeCorrect, wrongIndexType, replaceDotWithColon, deprecated }
 };
 
 const typeText = ({ type, truncated }: TypedCompletion): string | undefined =>
-  type === null || type === ERROR_TYPE ? undefined : `${type.replace(CHECKED, "").replaceAll(ERROR_TYPE, "any")}${truncated ? "…" : ""}`;
+  type === null || type === ERROR_TYPE ? undefined : readableType(type, truncated);
 
 const asSnippet = (text: string): string => text.replace(SNIPPET_SPECIAL, (special) => `\\${special}`);
 

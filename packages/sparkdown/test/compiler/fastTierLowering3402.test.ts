@@ -3,8 +3,6 @@ import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.m
 import { FastTier } from "../../src/compiler/documents/FastTier";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
-import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/syntax/declarations";
-import { LOCAL_OUTSIDE_FLOW_MESSAGE } from "../../src/compiler/syntax/declarationPlacement";
 import { describeDiagnostic, FastTierCompiler } from "./luauSyntaxParity";
 
 const ROOT = "file:///project/";
@@ -178,19 +176,17 @@ describe("each diagnostic of one script is reported once (#3402)", () => {
 
   test("a top-level statement that is no declaration", () => {
     const { program, compile, languageServer } = bothThreads("Hello there.\n\nscene start\n  Hi.\nend\n");
-    const expected = [`0:0 top-level-statement ${TOP_LEVEL_STATEMENT_MESSAGE}`];
-    expect(languageServer).toEqual(expected);
-    expect(compile).toEqual(expected);
-    expect(program).toEqual([{ origin: FAST_TIER_ORIGIN, shown: expected[0] }]);
+    expect(languageServer).toEqual([expect.stringMatching(/^0:0 top-level-statement /)]);
+    expect(compile).toEqual(languageServer);
+    expect(program).toEqual([{ origin: FAST_TIER_ORIGIN, shown: languageServer[0] }]);
   });
 
-  test("a top-level `local`, whose own message stands for the top-level statement's", () => {
+  test("a top-level `local`, whose own report stands for the top-level statement's", () => {
     const { program, compile, languageServer } = bothThreads("local x = 1\n\nscene start\n  Hi.\nend\n");
-    const messages = [LOCAL_OUTSIDE_FLOW_MESSAGE];
-    const placement = (shown: readonly string[]) => shown.map((d) => d.split(" ").slice(2).join(" "));
-    expect(placement(languageServer)).toEqual(messages);
-    expect(placement(compile)).toEqual(messages);
-    expect(placement(program.map(({ shown }) => shown))).toEqual(messages);
+    const codes = (shown: readonly string[]) => shown.map((d) => d.split(" ")[1]);
+    expect(codes(languageServer)).toEqual(["local-outside-flow"]);
+    expect(codes(compile)).toEqual(["local-outside-flow"]);
+    expect(codes(program.map(({ shown }) => shown))).toEqual(["local-outside-flow"]);
   });
 
   test("the script's own lints come from the fast tier, and a lint that reads every script from the compile alone", () => {

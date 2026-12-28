@@ -14,10 +14,10 @@ import {
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
+import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
 import { isLibraryFunctionName } from "../../../program/stdlib/libraryFunctionNames";
 import type { AmendMode } from "../../types/definitionTypes";
 import {
-  DECLARATION_PLACEMENT_CODE,
   DiagnosticSeverity,
   DUPLICATE_NAME_CODE,
   REDEFINITION_CODE,
@@ -165,7 +165,7 @@ function redefinition(
     code: REDEFINITION_CODE,
     severity,
     message: `Redefinition of ${shown}, previously defined ${where}. Use \`${form}\` to ${purpose} it.${left}`,
-    suppressedBy: [DECLARATION_PLACEMENT_CODE, DUPLICATE_NAME_CODE],
+    suppressedBy: [...DECLARATION_PLACEMENT_CODES, DUPLICATE_NAME_CODE],
     ...(keepsProgramAmended(fact, facts) ? { data } : {}),
   };
 }

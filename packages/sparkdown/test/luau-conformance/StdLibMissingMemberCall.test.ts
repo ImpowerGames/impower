@@ -3,6 +3,7 @@ import {
   diagnoseFilesDetailed as diagnoseAllFiles,
 } from "./diagnosticTestHarness";
 import { runConformanceSource } from "./conformanceTestHarness";
+import { isCoded } from "../reportText";
 
 const diagnoseFilesDetailed = (sources: Record<string, string>) =>
   diagnoseAllFiles(sources).filter((d) => d.code !== "FunctionUnused" && d.code !== "GlobalUsedAsLocal");
@@ -353,7 +354,7 @@ describe("a local named like a library in a project of several scripts", () => {
       .map((d) => `${d.file}:${d.range!.start.line + 1}`);
   const refused = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)
-      .filter((d) => d.message.startsWith("local declaration must be inside a scene"))
+      .filter((d) => isCoded(d.message, "local-outside-flow"))
       .map((d) => `${d.file}:${d.range!.start.line + 1}`);
 
   test("is out of scope outside its scene in its own script", () => {
@@ -586,7 +587,7 @@ describe("a colon call on a library and a local named like it in a project of se
       .map((d) => `${d.file}:${d.range!.start.line + 1}`);
   const refused = (sources: Record<string, string>) =>
     diagnoseFilesDetailed(sources)
-      .filter((d) => d.message.startsWith("local declaration must be inside a scene"))
+      .filter((d) => isCoded(d.message, "local-outside-flow"))
       .map((d) => `${d.file}:${d.range!.start.line + 1}`);
 
   test("is out of scope outside its scene in its own script", () => {

@@ -417,7 +417,7 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     await until(() => t.events.length === 2, "mia's beat");
     expect(t.pins()).toBe(1);
     t.send(230, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue plain" }, breakpoints: {} } }], undefined, 2);
-    await until(() => t.events.length === 3, "the next line");
+    await until(() => t.events.length === 3, "the following line");
     expect(t.pins()).toBe(0);
     expect(pendingBatchImageSrcs(t.h.overlay)).toEqual([]);
   });
@@ -450,7 +450,7 @@ describe("a batch that changes the box waits for the pictures its beat shows in 
     expect(t.rasters).toHaveLength(1);
     expect(t.pins()).toBe(1);
     t.send(114, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue after" }, breakpoints: {} } }], undefined, 4);
-    await until(() => t.events.length === 3, "the next line");
+    await until(() => t.events.length === 3, "the following line");
     expect(t.pins()).toBe(0);
   });
 

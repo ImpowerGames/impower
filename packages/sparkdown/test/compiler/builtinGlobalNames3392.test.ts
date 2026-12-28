@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -19,7 +20,7 @@ function reportsOf(compiler: SparkdownCompiler, uri: string): string[] {
   return Object.values(program.diagnostics ?? {})
     .flat()
     .flatMap((d: any) => {
-      const name = /^`(\w+)` is a builtin global, so it cannot also be the name of a scene or function$/.exec(String(d.message?.value ?? d.message))?.[1];
+      const name = /^`(\w+)` is a builtin global, so it cannot also be the name of a scene or function$/.exec(String(reportText(d)))?.[1];
       const { start, end } = d.range;
       return name ? [`${name} ${start.line}:${start.character}-${end.line}:${end.character}`] : [];
     });
@@ -34,8 +35,8 @@ const collisionsOf = (text: string): string[] => reportsOf(compilerOf(text), URI
 
 describe("a scene, function or orphan branch named after a builtin global is refused (I-3392)", () => {
   test.each([
-    ["inside a scene", "scene start\n  local function mixer()\n    return 1\n  end\n  Result: {mixer()}\nend\n"],
-    ["at the top level", `local function game()\n  return 1\nend${SCENE}`],
+    ["within a scene", "scene start\n  local function mixer()\n    return 1\n  end\n  Result: {mixer()}\nend\n"],
+    ["in top-level code", `local function game()\n  return 1\nend${SCENE}`],
     ["after `&` inside a scene", inScene("& local function game() return 1 end")],
   ])("a local function %s draws no report", (_, text) => {
     expect(collisionsOf(text)).toEqual([]);
@@ -61,7 +62,7 @@ describe("a scene, function or orphan branch named after a builtin global is ref
     ["outside any scene", `branch game\n  Ho.\nend${SCENE}`, ["game 0:7-0:11"]],
     ["after another orphan branch", `branch deep\n  Ho.\nend\nbranch game\n  Ho.\nend${SCENE}`, ["game 3:7-3:11"]],
     ["after a function", `function a() return 1 end\nbranch game\n  Ho.\nend${SCENE}`, ["game 1:7-1:11"]],
-    ["inside a scene", "scene start\n  Hi.\n  branch game\n    Ho.\n  end\nend\n", []],
+    ["within a scene", "scene start\n  Hi.\n  branch game\n    Ho.\n  end\nend\n", []],
     ["after a scene has closed", "scene start\n  Hi.\nend\nbranch game\n  Ho.\nend\n", []],
     ["after a scene and an external", "scene start\n  Hi.\nend\nexternal foo()\nbranch game\n  Ho.\nend\n", ["game 4:7-4:11"]],
   ])("a branch %s is reported only when no scene holds it", (_, text, reports) => {
@@ -153,7 +154,7 @@ describe("a declaration named after a builtin type is refused (I-3392)", () => {
     const { program } = compiler.compile({ textDocument: { uri: URI } });
     return Object.values(program.diagnostics ?? {})
       .flat()
-      .flatMap((d: any) => /Conflicts with builtin type `(\w+)`/.exec(String(d.message?.value ?? d.message))?.[1] ?? []);
+      .flatMap(({ code, data }) => (String(code).endsWith("-named-as-builtin-type") ? [data.values.name] : []));
   };
 
   test("the type's name as a store, a local and an unnamed function's parameter", () => {

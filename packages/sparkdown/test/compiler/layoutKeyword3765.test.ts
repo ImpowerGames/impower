@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler, scriptFiles } from "../program/programHarness";
 import { withTypes } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const compile = (files: Record<string, string>) => programCompiler(files).compile().program as any;
 
@@ -10,7 +11,7 @@ const compileSeeded = (source: string) =>
 const reported = (files: Record<string, string>): string[] =>
   Object.values<any[]>(compile(files).diagnostics ?? {})
     .flat()
-    .map((d) => `${d.severity} ${d.range.start.line}:${d.range.start.character} ${d.message.value ?? d.message}`);
+    .map((d) => `${d.severity} ${d.range.start.line}:${d.range.start.character} ${reportText(d)}`);
 
 const messages = (source: string) => reported({ [MAIN_URI]: source }).map((line) => line.replace(/^\d+ \d+:\d+ /, ""));
 
@@ -112,11 +113,11 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
       'function f()\n  layout hud {\n    text "Hi"\n  }\nend\n',
       "'layout' is a top-level declaration and cannot be written inside a function",
     ],
-    ["inside a scene", 'scene start\n  Hi.\n  layout hud {\n    text "Hi"\n  }\nend\n', "layout must be at the top level"],
+    ["within a scene", 'scene start\n  Hi.\n  layout hud {\n    text "Hi"\n  }\nend\n', coded("definition-inside-flow", { keyword: "layout" })],
     [
       "inside an `if` of a scene",
       'scene start\n  if true then\n    layout hud {\n      text "Hi"\n    }\n  end\nend\n',
-      "layout must be at the top level",
+      coded("definition-inside-flow", { keyword: "layout" }),
     ],
     ["as a define's parent", "define style.box as layout {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
     ["with no body", "layout hud\n\nscene start\n  Hi.\nend\n", "A layout body goes in braces: `layout NAME { … }`."],
@@ -138,11 +139,11 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
       "layout menu {\n  slot { cellar }\n}\n\nlayout cellar {\n}\n\nscene start\n  [[open menu to attic]]\n  Hi.\nend\n",
       "Cannot find layout named `attic`",
     ],
-    ["left out of `[[clear]]`", "scene start\n  [[clear]]\n  Hi.\nend\n", "Incomplete `clear`: name the layout to clear"],
+    ["left out of `[[clear]]`", "scene start\n  [[clear]]\n  Hi.\nend\n", coded("unnamed-clear")],
     [
       "cleared with a transition",
       "scene start\n  [[clear textstream using fade]]\n  Hi.\nend\n",
-      "`using` names how a layout arrives or leaves, and `clear` opens and closes none",
+      coded("using-on-clear"),
     ],
     [
       "that `@showing` names",
