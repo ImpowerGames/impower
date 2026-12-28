@@ -76,9 +76,9 @@ const reasonsAfter = <T>(place: string, run: () => T): T => {
   }
 };
 
-const asUnit = (text: string): string => {
+const asUnit = (text: string, place: "repeat" | "sequence" = "sequence"): string => {
   const { type } = readOldPattern(text);
-  return ["text", "class", "look", "group", "call"].includes(type) ? text : `(?:${text})`;
+  return ["text", "class", "group", "call"].includes(type) || (type === "look" && place === "sequence") ? text : `(?:${text})`;
 };
 
 const groupDefinition = (name: string, body: string) => `(?<${name}>${body}){0}`;
@@ -268,10 +268,9 @@ export class GrammarExpansion {
   private needsGroup(name: string, place: PatternNode["type"]): boolean {
     if (place !== "repeat" && place !== "sequence") return false;
     const value = this.variables.get(name);
-    if (value !== undefined && !isWordList(value) && !this.isClassText(name)) return false;
+    if (value !== undefined && !isWordList(value) && !this.isClassText(name)) return place === "repeat" && fieldPattern(value).type === "look";
     const text = value ?? this.old.variables[name];
-    if (typeof text !== "string") return place === "repeat";
-    return place === "repeat" ? asUnit(text) !== text : readOldPattern(text).type === "options";
+    return typeof text === "string" ? asUnit(text, place) !== text : place === "repeat";
   }
 
   private textWithNames(name: string, value: string | string[], writtenOut?: (used: string) => PatternNode | undefined): string {
