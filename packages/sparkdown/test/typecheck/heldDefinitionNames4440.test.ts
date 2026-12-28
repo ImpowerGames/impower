@@ -236,9 +236,13 @@ describe("a name read or written through a property that holds a definition (I-4
       await inBothModes(tools + uses + scene, []);
     });
 
-    test("and a script's table for that block is held to what the kind's block needs", async () => {
-      const text = TOOL + lines("define tool.saw {", "  grip { declare colour = 1 }", "}") + inScene("& tool.saw.grip = { length = 2, tape = { width = 1 } }", "& tool.saw.grip = { length = 2 }");
-      expect(await reports(STRICT + text)).toEqual([expect.stringMatching(/^\{ length = 2 \}: .*missing field 'tape'/)]);
+    test("and a script's table for that block is held to the types of its keys, and may leave out what only the definition declares", async () => {
+      const text = STRICT + TOOL + lines("define tool.saw {", "  grip { declare colour = 1, tape { declare glue = 1 } }", "}");
+      const writes = (...values: string[]) => text + inScene(...values.map((value) => `& tool.saw.grip = ${value}`));
+      expect(await reports(writes("{ length = 2, tape = { width = 1 } }", "{ length = 2, colour = 2, tape = { width = 1, glue = 2 } }"))).toEqual([]);
+      expect(await reports(writes('{ length = 2, colour = "x", tape = { width = 1 } }', '{ length = 2, tape = { width = 1, glue = "x" } }'))).toEqual(Array(2).fill(wrong('"x"', "number?", "string")));
+      expect(await reports(writes("{ length = 2, colour = 1 }"))).toEqual([expect.stringMatching(/^\{ length = 2, colour = 1 \}: .*missing field 'tape'/)]);
+      expect(await reports(text + inScene("& tool.saw.grip = { length = 2, tape = { width = 1 } }") + lines("function weigh()", "  return tool.saw.grip.colour + 1 + tool.saw.grip.tape.glue", "end"))).toEqual([]);
     });
   });
 
