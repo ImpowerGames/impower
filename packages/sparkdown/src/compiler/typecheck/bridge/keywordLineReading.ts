@@ -119,6 +119,7 @@ const endsAsSentence = (text: string): boolean => SENTENCE_END.test(text) && !/[
 
 const LOOP_VARIABLE = String.raw`[^\s=,:]+(?:\s*:[^=]*?)?`;
 const LOOP_VARIABLES = new RegExp(String.raw`^\s*${LOOP_VARIABLE}(?:\s*,\s*${LOOP_VARIABLE})*\s*(?:=(?!=)|(?<=\s)in(?!\w))`);
+const LOOP_NAMES = /^\s*[\p{L}_][\p{L}\p{N}_]*\s*(?:$|[\s,:=])/u;
 const LOOP_VARIABLES_BEGUN = new RegExp(String.raw`^\s*(?:${LOOP_VARIABLE}\s*(?:,\s*${LOOP_VARIABLE}\s*)*,?\s*)?$`);
 const STORY_VALUE_MARK = /[|"'`]|\[=*\[/;
 const STRING = /^Luau\w*String$/;
@@ -187,7 +188,7 @@ function beginsLine(at: number, node: SyntaxNodeLike, read: ReadText, noteRead: 
   return beginsLine(opened, node, read, noteRead);
 }
 
-const SHOWN_AS_WRITTEN = /^(?:Luau\w*String|TextChunk|SparkdownBlockComment(?:OnLine)?|LuauBlockComment)$/;
+const SHOWN_AS_WRITTEN = /^(?:Luau\w*String|TextChunk|SparkdownBlockComment(?:OnLine)?|Luau(?:Block|Line|DocLine)Comment)$/;
 const LINE_COMMENT = /^Sparkdown(?:Line|Inline)Comment/;
 
 function withoutCommentsAfter(text: string): string {
@@ -197,6 +198,7 @@ function withoutCommentsAfter(text: string): string {
 
 function withoutComment(from: number, node: SyntaxNodeLike, read: ReadText, isSentence: boolean): string {
   const text = read(from, lineEndOf(from, read));
+  if (LUAU_COMMENT.test(withoutClosedComments(text))) return text.trimEnd();
   for (const { index } of text.matchAll(STORY_COMMENT)) {
     const inner = treeOf(node as SyntaxNode).resolveInner(from + index, 1);
     if (enclosing(inner, (name) => SHOWN_AS_WRITTEN.test(name))) continue;
@@ -319,8 +321,9 @@ function valueLineEnd(from: number, read: ReadText, holdsArms: boolean): number 
   return isUnbalanced(read(from, end)) ? first : end;
 }
 
-function readHeldValue(from: number, read: ReadText, holdsArms: boolean): Header | null {
+function readHeldValue(node: SyntaxNodeLike, from: number, read: ReadText, holdsArms: boolean): Header | null {
   const lineTo = valueLineEnd(from, read, holdsArms);
+  if (lineTo > lineEndOf(Math.max(from, node.to), read)) return null;
   const written = withoutStoryComment(read(from, lineTo), holdsArms);
   const limit = from + written.length;
   const value = readValue(from, limit, read);
@@ -332,14 +335,16 @@ function readHeldValue(from: number, read: ReadText, holdsArms: boolean): Header
   return value.broken && endsAsSentence(written.trim()) ? { to: from, complete: false } : { to: lineTo, complete: true };
 }
 
-const ASKS_FOR_MORE = /(?:[-+*/%^<>=~]|\.\.|(?<![\p{L}\p{N}_])(?:and|or|not))\s*$/u;
+const WORDS = /^\s*[\p{L}"'“‘][\p{L}\p{N}_\s,;'’‘"“”!?…–—-]*$/u;
+const ASKS_FOR_MORE = /(?:[-–—]|(?<![\p{L}\p{N}_])(?:and|or|in))\s*$/u;
+const isWordy = (written: string): boolean => WORDS.test(written) && !ASKS_FOR_MORE.test(written);
 
-function conditionHeader(node: SyntaxNodeLike, from: number, closer: SyntaxNodeLike | null, read: ReadText): Header | null {
+function conditionHeader(node: SyntaxNodeLike, from: number, closer: SyntaxNodeLike | null, read: ReadText, readWritten: ReadText): Header | null {
   const part = closer ? read(closer.from, closer.to) : undefined;
   const limit = closer?.from ?? from + withoutStoryComment(read(from, lineEndOf(from, read))).length;
   const value = readValue(from, limit, read);
   const whole = isBlank(value.to, limit, read) && !value.broken;
-  if (closer) return !whole && ASKS_FOR_MORE.test(read(from, limit)) ? null : { part, to: closer.to, complete: whole };
+  if (closer) return whole || isWordy(readWritten(from, limit)) ? { part, to: closer.to, complete: whole } : null;
   const written = read(from, limit);
   if (isUnbalanced(written) || leavesBracket(value.to, limit, read)) return null;
   if (/(?<!\w)(?:then|do)(?!\w)/.test(written) && !endsAsSentence(written.trim())) return null;
@@ -347,21 +352,32 @@ function conditionHeader(node: SyntaxNodeLike, from: number, closer: SyntaxNodeL
   return isProse && node.to > from ? { to: from, complete: false } : null;
 }
 
-function holdsLoopValues(from: number, limit: number, read: ReadText): boolean {
-  for (let at = from; ; ) {
+function countLoopValues(from: number, limit: number, read: ReadText): number {
+  let at = from;
+  for (let values = 1; ; values++) {
     const value = readValue(at, limit, read);
-    if (value.to === at) return false;
+    if (value.to === at || value.broken) return 0;
     const comma = /^\s*,/.exec(read(value.to, limit));
-    if (!comma) return !value.broken && isBlank(value.to, limit, read);
+    if (!comma) return isBlank(value.to, limit, read) ? values : 0;
     at = value.to + comma[0].length;
   }
 }
 
-function forHeader(from: number, closer: SyntaxNodeLike | null, read: ReadText): Header | null {
+function holdsLoop(from: number, limit: number, read: ReadText): boolean {
+  const variables = LOOP_VARIABLES.exec(read(from, limit))?.[0];
+  if (variables === undefined || !LOOP_NAMES.test(variables)) return false;
+  const values = countLoopValues(from + variables.length, limit, read);
+  return variables.endsWith("=") ? values === 2 || values === 3 : values > 0;
+}
+
+function forHeader(from: number, closer: SyntaxNodeLike | null, read: ReadText, readWritten: ReadText): Header | null {
   const limit = closer?.from ?? from + withoutStoryComment(read(from, lineEndOf(from, read))).length;
   const written = read(from, limit);
   const isLoop = LOOP_VARIABLES.test(written);
-  if (closer) return ASKS_FOR_MORE.test(written) ? null : { part: "do", to: closer.to, complete: isLoop && holdsLoopValues(from + LOOP_VARIABLES.exec(written)![0].length, limit, read) };
+  if (closer) {
+    const complete = holdsLoop(from, limit, read);
+    return complete || isWordy(readWritten(from, limit)) ? { part: "do", to: closer.to, complete } : null;
+  }
   if (isUnbalanced(written) || (LOOP_VARIABLES_BEGUN.test(written) && !SENTENCE_END.test(written.trim().replace(/,$/, "")))) return null;
   if (!isLoop) return { to: from, complete: false };
   let at = from + LOOP_VARIABLES.exec(written)![0].length;
@@ -395,18 +411,18 @@ function headerOf(node: SyntaxNodeLike, keyword: SyntaxNodeLike, name: string, r
   switch (name) {
     case "if":
     case "elseif":
-      return conditionHeader(node, keyword.to, headerCloser(node), readNamed);
+      return conditionHeader(node, keyword.to, headerCloser(node), readNamed, read);
     case "for":
     case "while": {
       const closer = headerCloser(node);
-      const headerTo = (end: SyntaxNodeLike | null) => (name === "for" ? forHeader(keyword.to, end, readNamed) : conditionHeader(node, keyword.to, end, readNamed));
+      const headerTo = (end: SyntaxNodeLike | null) => (name === "for" ? forHeader(keyword.to, end, readNamed, read) : conditionHeader(node, keyword.to, end, readNamed, read));
       const header = headerTo(closer);
       return closer && closer.from > lineTo && !header?.complete ? headerTo(null) : header;
     }
     case "until":
     case "match":
     case "plural":
-      return readHeldValue(keyword.to, readNamed, name !== "until");
+      return readHeldValue(node, keyword.to, readNamed, name !== "until");
     case "queue":
     case "cycle":
     case "chain":
@@ -556,7 +572,8 @@ function bodyOnLine(
 ): TextOnLine {
   const isBlock = BLOCK_OPENERS.has(node.name);
   const holdsCloser = holdsWord(from, to, node, CLOSER_WORDS);
-  const endsBlock = holdsCloser || (name === "end" && /^[^\p{L}]/u.test(text)) || (isBlock && !isWhole && node.to <= lineTo + 1);
+  const isSaid = endsAsSentence(text) && ((holdsCloser && !isWhole) || (name === "end" && /^[^\p{L}]*\p{L}/u.test(text) && !/^\p{L}/u.test(text)));
+  const endsBlock = isSaid || (isBlock && !isWhole && node.to <= lineTo + 1);
   return {
     is: isBlock && (holdsCloser || text.startsWith("|")) ? "block" : "text",
     opens: isBlock && !isWhole && !closesOwnBlock(node, read),

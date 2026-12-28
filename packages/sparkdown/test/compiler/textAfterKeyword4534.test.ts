@@ -173,6 +173,10 @@ describe("one report for the line (I-4534)", () => {
     "for good in the end.",
     "for all in here, do not speak.",
     "for once in my life do not go.",
+    "if you do not then I will.",
+    "if ready or not then go.",
+    "for all or not do not go.",
+    'if he says "go" then leave.',
     "if this is the end.",
     'if n == "" then Hello. end',
     "match math.max(1,\n    n) | 1 => One. | other => Two. end",
@@ -201,7 +205,6 @@ describe("one report for the line (I-4534)", () => {
 
   test.each<[string, string[], number]>([
     ["an `until` whose text holds `end`", ["repeat", "  Once.", "until x In the end.", "After.", "if x then", "  Yes.", "end"], 2],
-    ["a second `end` on the line", ["if x then", "  Yes.", "end end", "After.", "do not go."], 2],
   ])("%s, which closes the scene, is the only error", (_name, lines, at) => {
     expect(errorsIn(inScene(...lines)).map(({ line }) => line)).toEqual([FIRST + at]);
   });
@@ -286,7 +289,11 @@ describe("one report for the line (I-4534)", () => {
     ]);
   });
 
-  test.each(["if n + then Hello.", "while n + do Hello.", "for i = 1 + do Hello."])("`%s`, whose value goes on, keeps Luau's reports", (line) => {
+  test.each([
+    ...["if n + then Hello.", "if n and then Hello.", "if # then Hello.", "if n. then Hello.", "if then Hello.", "while n + do Hello."],
+    ...["for i = 1 + do Hello.", "for i = 1, do Hello.", "for k, v in do Hello.", "for i = (1 + ), 2 do Hello.", "for i = 1 do Hello."],
+    ...["for i = 1, 2, 3, 4 do Hello.", "for 1 in 2 do Hello."],
+  ])("`%s`, whose header Luau refuses, keeps Luau's reports", (line) => {
     const codes = allOf(compileScript(inScene(line, "end")).program).map(({ code }) => code);
     expect(codes).not.toContain(KEYWORD_LINE_CODE);
     expect(codes.length).toBeGreaterThan(0);
@@ -304,6 +311,7 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a division in the text", ["if x then n = n // 2", ...YES], "n = n // 2", "Write `n = n // 2` on the next line."],
     ["a division in a block on one line", ["do n = 10 // 3 end"], "n = 10 // 3 end", "Put each part of the block on a line of its own."],
     ["a `//` in a comment", ["if x then /* a // b */", ...YES], "/* a // b */", "Write it as `// a // b`."],
+    ["a `//` in a Luau comment", ["if x then -- a. // b", ...YES], "-- a. // b", "Write it as `// a. // b`."],
     ["two Luau comments", ["if x then --[[ a ]] --[[ b ]]", ...YES], "--[[ a ]] --[[ b ]]", "Write it as `// a b`."],
     ["a comment over lines", ["if x then /*", "  note", "*/", ...YES], "/*", "Write it on a line of its own."],
     ["a Luau comment over lines", ["if x then --[[", "  note", "]]", ...YES], "--[[", "Write it on a line of its own."],
@@ -365,6 +373,12 @@ describe("the text the report marks and shows (I-4534)", () => {
     const STRAY = ["text-after-keyword", "top-level-statement", "unexpected-end"];
     expect(codes("  if x then Hello.", "  end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
     expect(codes("  if x then", "    Yes.", "  else No.", "  end", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  if x then n = 0 end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  match n | 0 => One. | other => Two. end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  if x then", "    Yes.", "  end !", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  if x then", "    Yes.", "  end end", "  After.", "end")).toEqual(STRAY);
+    for (const line of ["if x then n = 0 end", "do n = 1 end", "for i = 1, 2 do n = i end", "repeat n = 1 until x", "queue | A. | B. end"])
+      expect(codes(`  ${line}`, "end", "Outside."), line).toEqual(STRAY.slice(0, 2));
     expect(codes("  match n Hello.", "    | 0 => One.", "  end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
     expect(codes("  label spot In the end.", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
     expect(codes("  repeat", "    Yes.", "  until x Hello.", "  end", "  Outside.", "end")).toEqual(STRAY);
@@ -474,6 +488,8 @@ describe("an edit leaves the reports a new compile gives (I-4534)", () => {
     ["text typed after a string over lines", "]]\n  Between.", "]] Hello.\n  Between."],
     ["text typed after a function over lines", "end)()", "end)() Hello."],
     ["a bar taken away before a comment over lines", "  | /* note", "    /* note"],
+    ["text changed after a comment over lines", "*/ Hello.", "*/ Bye."],
+    ["text typed after a comment over lines", "*/   \n", "*/   Hello.\n"],
   ])("%s", (_name, before, after) => {
     const LINES = ["line 1", "line 2", "line 3", "line 4"];
     const session = programSession(
@@ -482,6 +498,8 @@ describe("an edit leaves the reports a new compile gives (I-4534)", () => {
         ...["repeat", "  Once.", "until [[", ...LINES, "]]", "Between."],
         ...["repeat", "  Once.", "until (function()", "  local a = 1", "  local b = 2", "  local c = 3", "  return a + b + c > 0", "end)()"],
         ...["queue", "  | /* note", ...LINES, "  */ if x then n = 0 end", "end"],
+        ...["repeat", "  Once.", "until x /*", ...LINES, "*/ Hello."],
+        ...["repeat", "  Once.", "until x /*", ...LINES, "*/   "],
       ).concat("scene other\n  do not go.\n  \\done with that.\nend\n"),
     );
     session.edit(before, after);

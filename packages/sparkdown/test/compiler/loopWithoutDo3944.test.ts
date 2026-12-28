@@ -378,10 +378,10 @@ describe("a header whose variables I-4003 reads, with no `do`", () => {
       const errors = syntaxErrors(text);
       expect(usesOfTable(text)).toEqual([...inHeader, null, null]);
       expect(bodyStart(text)).toBeNull();
-      expect(errors).toContain("5:0-5:3 Expected <eof>, got 'end'");
       const expected = inBody === null ? `write \`\\${header}\`.` : "Expected 'do' when parsing for loop";
       expect(errors.filter((error) => error.includes(expected))).toHaveLength(1);
-      expect(errors).toHaveLength(2);
+      expect(errors.filter((error) => error !== "5:0-5:3 Expected <eof>, got 'end'")).toHaveLength(1);
+      expect(errors).toHaveLength(inBody === null ? 1 : 2);
     });
   });
 
