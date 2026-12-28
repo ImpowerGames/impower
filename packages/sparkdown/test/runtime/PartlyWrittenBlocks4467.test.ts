@@ -467,3 +467,33 @@ describe("a block of a style", () => {
     expect(play([STYLE, card("opacity = 3"), change("hover { color = 'red' }")], ["{style.card_like == nil}"], context)).toEqual(["true"]);
   });
 });
+
+describe("a call of a function that a block has from its kind", () => {
+  const OLD = "act = function(self, n) return 'old' .. self.power .. n end";
+  const NEW = "function(self, n) return 'new' .. self.power .. n end";
+  const DEFINITIONS = [
+    `define item { stats { luck = 5, ${OLD} } }`,
+    "define item.axe { stats { power = 4 } }",
+    `define weapon { power = 1, tool { power = 2, ${OLD} } }`,
+    "define weapon.bow { power = 3 }",
+    "define soldier { held = weapon.bow }",
+    "define soldier.kim { held { tool { size = 1 } } }",
+  ];
+
+  test.for<[string, string, string, string, string]>([
+    ["a field that the arguments write", "item.axe.stats", ".", `item.axe.stats.act = ${NEW}`, "old41 new42"],
+    ["a field of a block that the arguments replace", "item.axe.stats", ".", `item.axe.stats = { power = 7, act = ${NEW} }`, "old41 new42"],
+    ["a field that the arguments write in the kind", "item.axe.stats", ".", `item.stats.act = ${NEW}`, "old41 new42"],
+    ["a method that the arguments write", "item.axe.stats", ":", `item.axe.stats.act = ${NEW}`, "new41 new42"],
+    ["a method of a block that the arguments replace", "item.axe.stats", ":", `item.axe.stats = { power = 7, act = ${NEW} }`, "old41 new72"],
+    ["a method that the arguments write in the kind", "item.axe.stats", ":", `item.stats.act = ${NEW}`, "new41 new42"],
+    ["a field in a held definition's block", "soldier.kim.held.tool", ".", `soldier.kim.held.tool.act = ${NEW}`, "old21 new22"],
+    ["a field that the arguments write in a held definition's kind", "soldier.kim.held.tool", ".", `weapon.tool.act = ${NEW}`, "old21 new22"],
+    ["a method of a held definition's block that the arguments replace", "soldier.kim.held.tool", ":", `soldier.kim.held.tool = { power = 7, act = ${NEW} }`, "old21 new72"],
+  ])("reads %s when Luau reads it", ([, block, mark, write, shown], context) => {
+    const change = lines("function change()", `  ${write}`, "  return 1", "end");
+    const call = (argument: string) => (mark === ":" ? `{${block}:act(${argument})}` : `{${block}.act(self, ${argument})}`);
+    const body = [`& local self = ${block}`, `${call("change()")} ${call("2")}`];
+    expect(play([...DEFINITIONS, change], body, context)).toEqual([shown]);
+  });
+});

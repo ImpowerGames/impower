@@ -75,7 +75,7 @@ import {
   type ProgramSnapshot,
 } from "./ProgramSnapshots";
 import {
-  CALL_ARGS_UNKNOWN,
+  CALL_CALLEE_LAST,
   CALL_METHOD,
   CALL_RECEIVER_LAST,
   CALL_DISCARD,
@@ -2576,10 +2576,12 @@ export class ProgramStory {
           );
           break;
         }
+        const count = auxOf(w0);
         const target = callVariableTarget(
           this,
           this.root.table.strings[arg]!,
-          auxOf(w0),
+          state.TakeFromEvaluationStack(count),
+          count,
         );
         if (target !== null) {
           this.EnterFunction(target);
@@ -2589,14 +2591,18 @@ export class ProgramStory {
       case Op.CallValue: {
         this.callsMade += 1;
         const count = auxOf(w0);
+        const callee = state.TakeFromEvaluationStack(
+          flags & (CALL_METHOD | CALL_CALLEE_LAST) ? 0 : count,
+        );
         if (flags & CALL_RECEIVER_LAST) {
           const stack: unknown[] = state.evaluationStack;
-          const receiver = stack.splice(stack.length - 2, 1)[0];
-          stack.splice(stack.length - count, 0, receiver);
+          const receiver = stack.pop();
+          stack.splice(stack.length - count + 1, 0, receiver);
         }
         callValueAsFunction(
           this,
-          count === CALL_ARGS_UNKNOWN ? -1 : count,
+          callee,
+          count,
           flags & CALL_METHOD ? this.root.table.strings[arg]! : null,
         );
         break;

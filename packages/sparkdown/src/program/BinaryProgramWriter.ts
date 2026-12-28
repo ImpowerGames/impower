@@ -42,6 +42,7 @@ import {
   alternatorPlaceOf,
   AUX_MAX,
   CALL_METHOD,
+  CALL_CALLEE_LAST,
   CALL_RECEIVER_LAST,
   CHOICE_INVISIBLE_DEFAULT,
   CHOICE_ONCE,
@@ -496,10 +497,18 @@ export class BinaryProgramWriter implements ProgramEmitter {
   variable(name: string): number {
     let local = this._names.get(name);
     if (local === undefined) {
-      local = GENERATED_NAME.test(name) ? `__t$${this._generated++}` : name;
+      local = GENERATED_NAME.test(name) ? this.nextTemporary() : name;
       this._names.set(name, local);
     }
     return this.string(local);
+  }
+
+  temporary(): number {
+    return this.string(this.nextTemporary());
+  }
+
+  protected nextTemporary(): string {
+    return `__t$${this._generated++}`;
   }
 
   protected aliasVariable(name: string, local: string): void {
@@ -1181,10 +1190,10 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.emitObject(adjust!);
     const head = this.here();
     const callValue = iterator as CallValueExpression;
+    this.emitObject(callValue.targetExpression);
     for (const arg of callValue.args) {
       this.emitObject(arg);
     }
-    this.emitObject(callValue.targetExpression);
     this.emit(Op.CallValue, 0, callValue.args.length);
     emitTargets(this, call!);
     const next = this.emitTest(loop.test);
@@ -1517,6 +1526,13 @@ const numberText = (value: number): string =>
 const tableFlagsText = (flags: number): string =>
   `${flags & TABLE_SPREAD ? " spread" : ""}${flags & TABLE_WRITTEN ? " written" : ""}`;
 
+const describeCallValue = (call: string, flags: number, method: string | undefined): string => {
+  if (flags & CALL_METHOD) {
+    return `${call} method ${JSON.stringify(method)}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`;
+  }
+  return flags & CALL_CALLEE_LAST ? `${call} callee-last` : call;
+};
+
 export const describeInstruction = (
   chunk: ProgramChunk,
   offset: number,
@@ -1600,9 +1616,7 @@ export const describeInstruction = (
     case Op.Done:
       return flags & DONE_HOLD ? `${name} hold` : name;
     case Op.CallValue:
-      return flags & CALL_METHOD
-        ? `${name} ${aux} method ${JSON.stringify(table.strings[arg])}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`
-        : `${name} ${aux}`;
+      return describeCallValue(`${name} ${aux}`, flags, table.strings[arg]);
     case Op.Leave:
       return flags & LEAVE_CONTINUE ? `${name} continue` : name;
     case Op.Const:

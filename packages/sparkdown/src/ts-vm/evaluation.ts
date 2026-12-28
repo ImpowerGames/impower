@@ -795,14 +795,14 @@ export function sequenceShuffleIndex(
 
 export function callVariableTarget(
   story: any,
-  varName: string | null,
-  callSiteArgCount: number = -1,
+  varName: string,
+  varContents: InkObject,
+  callSiteArgCount: number,
 ): FunctionTarget | null {
-  const varContents =
-    story.state.variablesState.GetVariableWithName(varName) ??
-    (varName ? story.FlowValueNamed(varName) : null);
-
-  if (varContents == null) {
+  if (
+    varContents instanceof NullValue &&
+    story.state.variablesState.GetVariableWithName(varName) == null
+  ) {
     story.Error(
       "Tried to divert using a target from a variable that could not be found (" +
         varName +
@@ -876,10 +876,11 @@ export function callVariableTarget(
 
 export function callValueAsFunction(
   story: any,
+  callee: InkObject,
   callSiteArgCount: number,
   methodName: string | null = null,
 ): void {
-  const callTarget = oneValue(story.state.PopEvaluationStack());
+  const callTarget = oneValue(callee);
   const arranged = arrangeClosureArgs(story, callTarget, callSiteArgCount);
   if (callTarget instanceof ObjectValue) {
     const tag = (callTarget.value as Map<string, AbstractValue>)?.get(
