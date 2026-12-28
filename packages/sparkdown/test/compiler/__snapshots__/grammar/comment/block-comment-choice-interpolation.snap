@@ -329,13 +329,15 @@ sparkdown [0..222]
  │   │   │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [176..179]
  │   │   │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [176..177]
  │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace [176..177]: " "
- │   │   │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [177..179]: "/*"
+ │   │   │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [177..179]
+ │   │   │   │   │   │       │   │   │       └─ BlockCommentOpen [177..179]: "/*"
  │   │   │   │   │   │       │   │   ├─ SparkdownBlockComment_content [179..193]
  │   │   │   │   │   │       │   │   │   ├─ SparkdownBlockCommentContent [179..181]: " a"
  │   │   │   │   │   │       │   │   │   ├─ Newline [181..182]: "\n"
  │   │   │   │   │   │       │   │   │   └─ SparkdownBlockCommentContent [182..193]: "      note "
  │   │   │   │   │   │       │   │   └─ SparkdownBlockComment_end [193..195]
- │   │   │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [193..195]: "*/"
+ │   │   │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [193..195]
+ │   │   │   │   │   │       │   │           └─ BlockCommentClose [193..195]: "*/"
  │   │   │   │   │   │       │   └─ ChoiceStartTextContent [195..200]
  │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [195..200]
  │   │   │   │   │   │       │           ├─ Space [195..196]: " "

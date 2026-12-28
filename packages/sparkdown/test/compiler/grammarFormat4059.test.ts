@@ -426,6 +426,26 @@ repository:
     expect(await readBoth(grammar, "abcd!go")).toEqual(["o", "o", "n", "n", "n m", "n", "n"]);
   });
 
+  test("a new variable that repeats a `words:` list or an old variable repeats all of it in an old rule", async () => {
+    const grammar = build(
+      `
+variables:
+  VERBS: { words: [show, hide] }
+  MAYBE_VERB: '{{VERBS}}?!'
+  MAYBE_OLD: '{{OLD}}?-?{{OLD_WORDS}}?[.]'
+repository:
+  Root: { patterns: [Old] }
+`,
+      {
+        variables: { OLD: "ab", OLD_WORDS: ["go"] },
+        repository: { Old: { name: "o", match: "{{MAYBE_VERB}}|{{MAYBE_OLD}}" } },
+      },
+    );
+    for (const text of ["show!", "!", "ab-go.", "ab.", "."]) {
+      expect(await readBoth(grammar, text), text).toEqual([...text].map(() => "o"));
+    }
+  });
+
   test("an old rule using a variable that moved builds to the text it had", () => {
     const old = {
       variables: { USES: "(?:x{{MOVED}}*{{MOVED_LIST}})" },

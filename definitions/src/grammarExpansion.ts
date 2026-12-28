@@ -265,12 +265,21 @@ export class GrammarExpansion {
     }
   }
 
+  private isWrittenWhole(name: string): boolean {
+    const value = this.variables.get(name);
+    if (value !== undefined && !isWordList(value) && !this.isClassText(name)) return true;
+    const text = value ?? this.old.variables[name];
+    return typeof text === "string" && asUnit(text) === text;
+  }
+
   private textWithNames(name: string, value: string | string[], writtenOut?: (used: string) => PatternNode | undefined): string {
     const pattern = fieldPattern(value);
     this.refuseGroups(name, pattern);
     const keepNames = (node: PatternNode, isBehind: boolean): PatternNode => {
       if (node.type === "variable") return (isBehind && writtenOut?.(node.name)) || { type: "text", text: `{{${node.name}}}` };
-      return mapChildren(node, (child) => keepNames(child, isBehind || (node.type === "look" && node.kind.startsWith("?<"))));
+      const changed = mapChildren(node, (child) => keepNames(child, isBehind || (node.type === "look" && node.kind.startsWith("?<"))));
+      if (changed.type !== "repeat" || node.type !== "repeat" || node.item.type !== "variable" || this.isWrittenWhole(node.item.name)) return changed;
+      return { ...changed, item: { type: "group", content: changed.item } };
     };
     return asUnit(this.plainText(keepNames(pattern, false)).text);
   }
