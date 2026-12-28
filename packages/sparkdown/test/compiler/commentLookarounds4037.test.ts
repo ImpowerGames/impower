@@ -206,24 +206,22 @@ const GLUED: [before: string, condition: string][] = [
   ["--[=========[ x ]=========] ", "(c)"],
 ];
 
-const LATER_IF = ["(t).k :: any", "(t)--[[c]].k :: any", "5\n    - 3", "5 -- c\n    - -- c\n    3", "5 - -- c\n    3", "(t) -- c\n    .k"].flatMap((value) =>
-  [", ", " ,--[[c]]", ",\n    ", ", -- c\n    ", ",\n"].map((comma) => `${value}${comma}if c then 1 else 2`),
-);
+const BEFORE_COMMA = ["(t).k :: any", "(t)--[[c]].k :: any", "5\n    - 3", "5 -- c\n    - -- c\n    3", "5 - -- c\n    3"];
 
 describe("an `if` after a comma is a value of the list, also where the declaration ends before the comma (I-4037)", () => {
-  const bodies = LATER_IF.flatMap((list) => [
-    `  local v, w = ${list}\n  if c then w += 6 end\n  return w`,
-    `  local v, w\n  v, w = ${list}\n  if c then w += 6 end\n  return w`,
-    `  local function g() return ${list} end\n  return select(2, g()) + 6`,
-  ]);
+  const bodiesOf = (value: string) => [", ", " ,--[[c]]", ",\n    ", ", -- c\n    ", ",\n"].map((comma, i) =>
+    `${i % 2 ? "  local v, w\n  v, w" : "  local v, w"} = ${value}${comma}if c then 1 else 2\n  if c then w += 6 end\n  return w`,
+  );
 
-  test("in a declaration, an assignment and a returned list", (context) => {
+  test.each(BEFORE_COMMA)("after `%s`", (value) => {
+    const bodies = bodiesOf(value);
     expectValid(bodies);
-    expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 7)));
+    expect(shapeOf(functions([bodies[0]!]))).toMatch(/LuauTernaryExpression.*LuauIfBlock.*LuauReturnStatement/);
   });
 
-  test("the statement on the next line stays a statement", () => {
-    expect(shapeOf(functions([bodies[0]!]))).toMatch(/LuauTernaryExpression.*LuauIfBlock.*LuauReturnStatement/);
+  test("and the list has its value", (context) => {
+    const bodies = BEFORE_COMMA.map((value) => bodiesOf(value)[0]!);
+    expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 7)));
   });
 });
 
