@@ -148,7 +148,7 @@ describe("an index or a member after a comment after a parenthesized value stays
   const TABLES = ['{ (t)--[[c]]["k"].k, 2 }', '{ "x" --[[c]], [2] = 7 }', '{ 1, --[[c]] [2] = 7 }'];
 
   test("in a condition, a returned value and a table", async () => {
-    const bodies = [...VALUES.map((value) => `  if ${value} then return 1 end`), ...VALUES.map((value) => `  return ${value}`), ...TABLES.map((table) => `  return ${table}`)];
+    const bodies = [...VALUES.map((value) => `  if ${value} then return 1 end`), ...VALUES.map((value) => `  return ${value}`), ...VALUES.map((value) => `  local v, w = 1, ${value}\n  return w`), ...TABLES.map((table) => `  return ${table}`)];
     expectValid(bodies);
     await expectSameScopes(bodies);
     for (const body of bodies.filter((text) => !text.includes("{"))) expect(shapeOf(functions([body])), body).toBe(shapeOf(functions([withoutComments(body)])));
@@ -158,11 +158,29 @@ describe("an index or a member after a comment after a parenthesized value stays
     expect(play(story(VALUES.map((value) => `  if ${value} then return 1 end\n  return 2`)), context)).toEqual(shown(VALUES.map(() => 1)));
   });
 
+  const IN_FUNCTION = ["local v = X", "local v, w = 1, X", "v, w = 1, X", "v += X", "return 1, X", "f(1, X)", "v = t[X]", "v = { a = X }", "v = 1 + X", "v = c and X", "v = not X", "v = #X", "v = X :: any", "X = 5", "X:m()", "v = if X then 1 else 2", "v = if c then X else X", "while X do break end", "repeat f() until X", "for i = X, X do f() end", "for k in X do f() end", "if c then f() elseif X then f() end", "match X\n    | 7 => f()\n  end", "v = `{X}`"];
+  const IN_SCENE = ["Got {X}.", "& local v, w = 1, X", "& v = 1 + X", "& f(X)", "local v, w = 1, X", "v = X", "if X then\n    Hi.\n  end", "match X\n    | 7 => Hi.\n  end", "while X do\n    Hi.\n  end"];
+  const OUTSIDE = ["store v = X\n", "store v, w = 1, X\n", "const v = X\n", "define ware.lamp {\n  size = X\n}\n"];
+
+  test("in every place a value can stand", () => {
+    const places = [...IN_FUNCTION.map((line) => functions([`  ${line}`])), ...IN_SCENE.map((line) => `scene start\n  ${line}\n  Hi.\nend\n`), ...OUTSIDE.map((line) => `${line}scene start\n  Hi.\nend\n`)];
+    for (const place of places) {
+      const plain = shapeOf(place.replaceAll("X", '(t)["k"].k'));
+      for (const comment of ["--[[c]]", "--[====[c]====]", "--[=========[c]=========]", "--[[c]]--[=[d]=]"]) {
+        const text = place.replaceAll("X", `(t)${comment}["k"]${comment}.k`);
+        expect(shapeOf(text), text).toBe(plain);
+      }
+    }
+  });
+
   test("in a scene and a declaration outside a function", (context) => {
     const text = (comment: string) => `store t = { k = { k = 7 } }
-store kept = (t)${comment}["k"].k
-store n = 0
+store n, kept = 0, (t)${comment}["k"].k
 scene start
+  & local a, b = 1, (t)${comment}["k"].k
+  match (t)${comment}["k"].k
+    | 7 => Matched {b}.
+  end
   Kept {kept}, read {(t)${comment}["k"].k} and {if true then (t)${comment}["k"]${comment}["k"] else 0}.
   & n = 1 + (t)${comment}.k${comment}["k"]
   Then {n}.
@@ -172,7 +190,7 @@ scene start
 end
 `;
     expect(shapeOf(text("--[[c]]"))).toBe(shapeOf(text("")));
-    expect(play(text("--[[c]]"), context)).toEqual({ errors: [], output: "Kept 7, read 7 and 7.\nThen 8.\nSame.\n" });
+    expect(play(text("--[[c]]"), context)).toEqual({ errors: [], output: "Matched 7.\nKept 7, read 7 and 7.\nThen 8.\nSame.\n" });
   });
 });
 
@@ -232,7 +250,7 @@ describe("a comment that ends in `then` leaves the line after an if expression t
 
 describe("a comment that ends in `=` leaves the next line to the block around it (I-4037)", () => {
   const VALUES = ["1 + 1", "function() end", "if z then 1 else 2", "c and 2", "2", "{ 2 }"];
-  const COMMENTS = ["-- x =", "-- x +=", "--=", "--[[ x ]] -- for i =", "-- it's =", "--[=x ="];
+  const COMMENTS = ["-- x =", "--[=", "--[[ x ]] --[=", "--[==", "-- x +=", "--=", "--[[ x ]] -- for i =", "-- it's =", "--[=x ="];
   const write = (value: string, comment: string) => `  local n = 1\n  local v = ${value} ${comment}\n  if v then n = 7 end\n  return n`;
 
   test("a statement after a declaration is read as after any comment", async () => {

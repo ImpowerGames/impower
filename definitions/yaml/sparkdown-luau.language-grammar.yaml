@@ -428,7 +428,8 @@ variables:
   LUAU_GLUEABLE_OPERAND_END: (?:[)\]}"'`]|\.\.\.|/[dgimsuvy]{0,8})
   LUAU_THEN_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}then|/[dgimsuvy]{1,8}then)
   # lookaround: read only in a lookbehind, with no lookaround of its own. The text from the line's start up to and with a line comment, whose strings, long strings and block comments are read whole, so a `--` in one of them begins no comment.
-  LUAU_LINE_COMMENT_BEHIND: (?:^{{LUAU_LINE_TOKEN_BEHIND}}*\[?--(?:[^\[\r\n]|\[=*[^=\[\r\n])[^\r\n]*)
+  LUAU_LINE_COMMENT_BEHIND: (?:^{{LUAU_LINE_TOKEN_BEHIND}}*\[?--(?:{{LUAU_LINE_COMMENT_TEXT_BEHIND}}|\[=*))
+  LUAU_LINE_COMMENT_TEXT_BEHIND: (?:(?:\[=*[^=\[\r\n]|[^\[\r\n])[^\r\n]*)
   # lookaround: as for `LUAU_LINE_COMMENT_BEHIND`. A `-` and a `[` are read with what follows them, so that neither is taken for one alone where it begins a comment or a long string.
   LUAU_LINE_TOKEN_BEHIND: (?:-?{{LUAU_LINE_OPERAND_BEHIND}}|{{LUAU_LINE_INDEX_START_BEHIND}}|\[?--{{LUAU_LONG_STRING_ON_LINE_BEHIND}})
   LUAU_LINE_OPERAND_BEHIND: (?:{{LUAU_STRING_ON_LINE}}|{{LUAU_LONG_STRING_ON_LINE_BEHIND}}|[^"'`\[\r\n-])
@@ -2344,6 +2345,7 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
+      - { include: "#LuauCommentedPropertyAccess" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauDefineValue" }
@@ -2811,6 +2813,7 @@ repository:
     patterns:
       - { include: "#LuauSparkleValueCallee" }
       - { include: "#LuauSparkleValueParens" }
+      - { include: "#LuauCommentedPropertyAccess" }
       - { include: "#LuauComment" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauExpression" }
@@ -3071,6 +3074,7 @@ repository:
     patterns:
       - { include: "#LuauSparkleValueCallee" }
       - { include: "#LuauSparkleValueParens" }
+      - { include: "#LuauCommentedPropertyAccess" }
       - { include: "#LuauComment" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauElementContentStringInterpolated" }
@@ -3743,6 +3747,7 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauCommaLineBreak" }
+      - { include: "#LuauCommentedPropertyAccess" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauTargetTypeCast" }
@@ -3768,6 +3773,7 @@ repository:
           - { include: "#LuauComment" }
           - { include: "#OptionalWhitespace" }
     patterns:
+      - { include: "#LuauSparkdownExplicitCommentedPropertyAccess" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitTargetTypeCast" }
       - { include: "#LuauSparkdownVariableAssignment" }
@@ -4919,10 +4925,10 @@ repository:
     # See bounded-exit rationale above for the structural alternatives.
     end: "(?!{{WS}}*{{LUAU_SHARED_PROPERTY_CHAIN_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}})|$|{{LUAU_DOT_BEFORE_LATER_NAME}}"
 
-  # lookaround: as for `LuauCommentedPropertyAccess`; only a parenthesized value has members in a story statement, as in `LuauSparkdownExplicitChainedPropertyAccess`.
+  # lookaround: as for `LuauCommentedPropertyAccess`.
   LuauSparkdownExplicitCommentedPropertyAccess:
     variantOf: LuauSparkdownExplicitChainedPropertyAccess
-    begin: (?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)]{{WS}}*)
+    begin: (?={{LUAU_COMMENTED_MEMBER_AHEAD}})(?<=[)}"'`]{{WS}}*)
     beginCaptures: {}
     end: "(?!{{WS}}*{{LUAU_WHOLE_MEMBER_OR_INDEX_START}}|{{LUAU_COMMENTED_MEMBER_AHEAD}})|$"
 
@@ -5518,6 +5524,7 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauSparkdownExplicitCommaLineBreak" }
+      - { include: "#LuauSparkdownExplicitCommentedPropertyAccess" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitTargetTypeCast" }
@@ -6621,6 +6628,7 @@ repository:
     begin: \G
     patterns:
       - { include: "#LuauConditionalAlternatorCondition" }
+      - { include: "#LuauCommentedPropertyAccess" }
       - { include: "#LuauComment" }
       - { include: "#LuauExpression" }
       - { include: "#ExtraWhitespace" }

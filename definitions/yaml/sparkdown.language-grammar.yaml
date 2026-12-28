@@ -3332,6 +3332,7 @@ repository:
     patterns:
       - { include: "#LuauLineContinuation" }
       - { include: "#LuauIndexerLineContinuation" }
+      - { include: "#LuauCommentedPropertyAccess" }
       - { include: "#LuauComment" }
       - { include: "#LuauExpression" }
       - { include: "#LuauCommaSeparator" }
