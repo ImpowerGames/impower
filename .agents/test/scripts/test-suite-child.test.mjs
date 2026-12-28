@@ -502,7 +502,7 @@ const identifyAfterCompilerWork=(finished,observation)=>pid=>{
 test('a compiler that finishes before its identity lookup is still identified',{skip:process.platform!=='win32',timeout:150000},async()=>{
   for(const compiler of ['success','refusal']) {
     const directory=scratch(),finishedFile=path.join(directory,'finished'),observation={};
-    const helperScript=path.join(directory,"compiler's own name.ps1");
+    const helperScript=path.join(directory,"compiler's ‘own’ $name.ps1");
     fs.writeFileSync(helperScript,[
       'param([string]$Configuration)',
       ...(compiler==='success'?[`& '${path.join(here,'test-suite-child-windows.ps1').replaceAll("'","''")}' $Configuration`]:[]),
