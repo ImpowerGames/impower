@@ -463,7 +463,7 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
 
 export const layoutLineEnd = (
   context: AnimationContext | undefined,
-  line: Pick<LayoutInstruction, "control" | "name" | "to"> & { turns?: boolean },
+  line: Pick<LayoutInstruction, "control" | "name" | "to"> & { turns?: boolean; inTurn?: boolean },
   clauses: LayoutClauses[] | undefined,
   looksFor: (direction: "enter" | "exit") => PresenceLooks,
 ): number => {
@@ -476,13 +476,16 @@ export const layoutLineEnd = (
         ? ["exit"]
         : [];
   const using = directions.length ? layoutUsing(clauses) : undefined;
-  return animationsEnd([
-    ...directions.flatMap((direction) =>
-      layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(direction, clauses, looksFor(direction))),
-    ),
-    ...wholeTransition(context, using),
-    ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
-  ]);
+  const halves = directions.map((direction) =>
+    animationsEnd(layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(direction, clauses, looksFor(direction)))),
+  );
+  return Math.max(
+    line.inTurn ? halves.reduce((sum, half) => sum + half, 0) : Math.max(0, ...halves),
+    animationsEnd([
+      ...wholeTransition(context, using),
+      ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
+    ]),
+  );
 };
 
 const activeEnd = (animation: Animation): number => {

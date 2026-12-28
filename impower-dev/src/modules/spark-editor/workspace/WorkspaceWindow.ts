@@ -162,6 +162,7 @@ import {
 import { assetsPageLists } from "./assetsListing";
 import workspace, {
   cacheableWorkspaceState,
+  isDocumentOpen,
   loadedProjectId,
   type ShownBeatDescription,
 } from "./WorkspaceStore";
@@ -1721,6 +1722,15 @@ export default class WorkspaceWindow {
     return this.requestEditor(ReadEditorKeybindingsMessage.type, {
       textDocument: { uri },
     });
+  }
+
+  async readText(uri: string): Promise<string> {
+    const editor = isDocumentOpen(uri)
+      ? await this.requestEditor(ReadEditorMessage.type, {
+          textDocument: { uri },
+        })
+      : null;
+    return editor?.textDocument.text ?? this._workspace.fs.getFileText(uri);
   }
 
   async readNameAtCaret(filename: string): Promise<NameAtCaret | null> {

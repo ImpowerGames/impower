@@ -240,12 +240,14 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
     finite: boolean;
   }
   let items: AnimItem[] = [];
+  let written: { durs?: boolean[]; counts?: boolean[] } = {};
   for (const [key, raw] of Object.entries(obj)) {
     const val = toPropText(raw);
     if (val === undefined) {
       continue;
     }
     if (key === "animation") {
+      written = {};
       if (!val || val.toLowerCase() === "none") {
         items = [];
       } else {
@@ -265,11 +267,12 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
       const prev = items;
       items = names.map((n, i) => ({
         active: n !== "none",
-        durationNonZero: prev.length > 0 ? prev[i % prev.length]!.durationNonZero : false,
-        finite: prev.length > 0 ? prev[i % prev.length]!.finite : true,
+        durationNonZero: prev[i % prev.length]?.durationNonZero ?? written.durs?.[i % written.durs.length] ?? false,
+        finite: prev[i % prev.length]?.finite ?? written.counts?.[i % written.counts.length] ?? true,
       }));
     } else if (key === "animation_duration" || key === "animation-duration") {
       const durs = splitTopLevelCommas(val).map((p) => !ZERO_TIME.test(p));
+      written.durs = durs;
       for (let i = 0; i < items.length; i += 1) {
         items[i]!.durationNonZero = durs.length > 0 ? durs[i % durs.length]! : false;
       }
@@ -281,6 +284,7 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
       key === "iterations"
     ) {
       const counts = splitTopLevelCommas(val).map(isFinitePositiveCount);
+      written.counts = counts;
       for (let i = 0; i < items.length; i += 1) {
         items[i]!.finite = counts.length > 0 ? counts[i % counts.length]! : true;
       }
@@ -289,8 +293,12 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
   return items.some((item) => item.active && item.durationNonZero && item.finite);
 };
 
-const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
-  let foundHide = false;
+const ANIMATION_KEY = /^(animation|iterations$)/;
+
+const animationOf = (style: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(style).filter(([key]) => ANIMATION_KEY.test(key)));
+
+const styleHasFiniteHideMotion = (style: Record<string, unknown>, beside: readonly Record<string, unknown>[]): boolean => {
   let hideMotion = false;
   const visit = (value: Record<string, unknown>, inherited: readonly TransitionItem[]) => {
     const effective = mergeTransitionSpec(value, inherited);
@@ -300,11 +308,11 @@ const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
       }
       const block = inner as Record<string, unknown>;
       if (PRESENCE_BLOCKS.hide.test(key)) {
-        foundHide = true;
-        const hideTrans = mergeTransitionSpec(block, effective);
+        const specs = [effective, ...beside.map((other) => mergeTransitionSpec(other, DEFAULT_TRANSITION_SPEC))];
+        const animates = Object.keys(block).some((name) => ANIMATION_KEY.test(name));
         if (
-          hideTrans.some((item) => item.active && item.durationNonZero) ||
-          hasFiniteAnimation(block)
+          specs.some((spec) => mergeTransitionSpec(block, spec).some((item) => item.active && item.durationNonZero)) ||
+          (animates && [{}, ...beside].some((other) => hasFiniteAnimation({ ...animationOf(other), ...block })))
         ) {
           hideMotion = true;
         }
@@ -313,7 +321,7 @@ const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
     }
   };
   visit(style, DEFAULT_TRANSITION_SPEC);
-  return foundHide && hideMotion;
+  return hideMotion;
 };
 
 export const hasFiniteHideMotion = (
@@ -324,14 +332,9 @@ export const hasFiniteHideMotion = (
     return false;
   }
   const list = typeof names === "string" ? [names] : names;
-  for (const name of list) {
-    if (!name || name.startsWith("$") || !Object.hasOwn(styles, name)) {
-      continue;
-    }
-    const style = styles[name];
-    if (style && typeof style === "object" && styleHasFiniteHideMotion(style as Record<string, unknown>)) {
-      return true;
-    }
-  }
-  return false;
+  const named = list.flatMap((name) => {
+    const style = name && !name.startsWith("$") && Object.hasOwn(styles, name) ? styles[name] : undefined;
+    return style && typeof style === "object" ? [style as Record<string, unknown>] : [];
+  });
+  return named.some((style) => styleHasFiniteHideMotion(style, named));
 };

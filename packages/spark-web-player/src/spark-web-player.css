@@ -63,8 +63,18 @@ spark-web-player [data-presence="waiting"]::before,
 spark-web-player [data-presence="waiting"]::after,
 spark-web-player [data-presence="waiting"] *,
 spark-web-player [data-presence="waiting"] *::before,
-spark-web-player [data-presence="waiting"] *::after {
+spark-web-player [data-presence="waiting"] *::after,
+spark-web-player [data-swap-state="gone"],
+spark-web-player [data-swap-state="gone"]::before,
+spark-web-player [data-swap-state="gone"]::after,
+spark-web-player [data-swap-state="gone"] *,
+spark-web-player [data-swap-state="gone"] *::before,
+spark-web-player [data-swap-state="gone"] *::after {
   visibility: hidden !important;
+}
+
+spark-web-player [data-swap-state="waiting"] {
+  display: none !important;
 }
 
 spark-web-player #game-ui {

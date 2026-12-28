@@ -40,8 +40,8 @@ const lasts = (value: unknown): number => {
 
 const STEP = 100;
 
-async function play(line: string, shown: string[], ticks = 120, transitions = true, runAll = false) {
-  const h = createHarness(`${SOURCE}
+async function play(line: string, shown: string[], ticks = 120, transitions = true, runAll = false, source = SOURCE) {
+  const h = createHarness(`${source}
 scene start
   ${line}
 end
@@ -162,6 +162,19 @@ describe("in play, a layout line's `wait` holds until the motion it plays has en
     expect(continuedAt).not.toBeNull();
     expect(continuedAt!).toBeGreaterThanOrEqual(ended - STEP);
     expect(continuedAt!).toBeLessThanOrEqual(ended + 300);
+  });
+
+  test.each([
+    ["in play", true, "#swap=wait", 4000],
+    ["in a game that plays no transitions", false, "#swap=wait", 4000],
+    ["in a game that plays no transitions, where a live value counts as `together`", false, "#swap={mode}", 2000],
+  ])("with `#swap` on the element around the slot, %s, a `wait` holds: %s %s %i (#3802)", async (_, transitions, swap, at) => {
+    const source = `store mode = "wait"
+${SOURCE.replace("  slot { pause | settings }", `  page ${swap} { slot { pause | settings } }`)}`;
+    const { continuedAt } = await play("[[open menu to settings using fade over 2s wait]]", ["pause"], 120, transitions, false, source);
+    expect(continuedAt).not.toBeNull();
+    expect(continuedAt!).toBeGreaterThanOrEqual(at);
+    expect(continuedAt!).toBeLessThanOrEqual(at + 4 * STEP);
   });
 
   test("the departing half and the arriving half start together", async () => {

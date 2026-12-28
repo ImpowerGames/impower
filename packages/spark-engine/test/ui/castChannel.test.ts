@@ -99,6 +99,9 @@ function castOf(entries: CastEntry[] = []) {
     moving: () => now.moving,
     styled: (event: string) => (event === "show" ? now.shows : now.hides),
     arrive: (elements: Element[]) => void log.push(["arrive", ...elements.map(({ id }) => id)]),
+    arrivesInGroup: () => {},
+    dropHeldBack: () => false,
+    leavesAtOnce: () => false,
     retireElement: (el: Element) => {
       el.remove();
       leaving.push(el);
