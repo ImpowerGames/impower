@@ -7,6 +7,7 @@ import {processIdentity} from '../../scripts/reviewer-slots.mjs';
 import {canRetryRemoval,removeTreeEntries} from './link-safe-removal.mjs';
 
 const sleeper=new Int32Array(new SharedArrayBuffer(4));
+const guardBackoffs=[1000,2000,4000,8000,15000];
 
 export const snapshotReviewerDirectory=(directory)=>new Set(fs.readdirSync(directory));
 
@@ -119,7 +120,7 @@ export function removeProbeCheckouts(directory,options={}) {
   return removeReviewerEntries(directory,options);
 }
 
-function removeReviewerEntries(directory,{preserve=new Set(),keep=[],reservationRoot,retryDelays=[250,1000,3000]}={},journalCleanup=false) {
+function removeReviewerEntries(directory,{preserve=new Set(),keep=[],reservationRoot,retryDelays=[250,1000,3000],guardDelays=guardBackoffs}={},journalCleanup=false) {
   const began=Date.now();
   if(!fs.lstatSync(directory).isDirectory())throw new Error(`Reviewer directory ${directory} is not a directory`);
   const root=fs.realpathSync.native(directory);
@@ -180,8 +181,9 @@ function removeReviewerEntries(directory,{preserve=new Set(),keep=[],reservation
     return {...counts,elapsedMs:Date.now()-began};
   }
   const trash=path.join(root,`.probe-cleanup-${randomUUID()}`);
+  let guardAttempts=0;
   const underGuard=(action)=>{
-    try{return withProbeCleanupGuard((files)=>{
+    for(;;)try{return withProbeCleanupGuard((files)=>{
       for(const file of files){
         let named;
         try{named=reservationNaming(file,directory,root);}
@@ -192,6 +194,7 @@ function removeReviewerEntries(directory,{preserve=new Set(),keep=[],reservation
     },{root:reservationRoot});}
     catch(error){
       if(error.guardHeld){
+        if(guardAttempts<guardDelays.length){Atomics.wait(sleeper,0,0,guardDelays[guardAttempts++]);continue;}
         const guard=path.join(reservationRoot??machineRoot,'guard.json');
         let owner;
         try{owner=JSON.parse(fs.readFileSync(guard,'utf8')).owner;}
