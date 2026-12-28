@@ -11,4 +11,3 @@ export * from "./types/GrammarStackElement";
 export * from "./types/Matcher";
 export * from "./types/NodeName";
 export * from "./types/Rule";
-export { writeOutCalls } from "./utils/selfCallingGroups";

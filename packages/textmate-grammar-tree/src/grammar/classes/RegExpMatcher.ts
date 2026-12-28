@@ -19,7 +19,7 @@ import {
   ONIGURUMA_WORD_RANGES,
   parseRanges,
 } from "../utils/onigurumaRanges";
-import { callsItself, levelsFor, readOpeners, writeOutCalls } from "../utils/selfCallingGroups";
+import { readSelfCalls, type SelfCalls } from "../utils/selfCallingGroups";
 
 export type RegExpMatchResult = (string | undefined)[] & {
   indices?: ([number, number] | undefined)[];
@@ -386,16 +386,12 @@ const compile = (
   pattern: string,
   flags: string,
   escapes: UnicodeEscapes | undefined,
-  levels: number | undefined,
 ) => {
   try {
     return new RegExp(
-      writeOutCalls(
-        escapes
-          ? resolveUnicodeEscapes(pattern, escapes, flags.includes("v"))
-          : pattern,
-        levels,
-      ),
+      escapes
+        ? resolveUnicodeEscapes(pattern, escapes, flags.includes("v"))
+        : pattern,
       flags,
     );
   } catch {
@@ -412,17 +408,16 @@ const compileShared = (
   pattern: string,
   flags: string,
   escapes: UnicodeEscapes | undefined,
-  levels: number | undefined,
 ) => {
   let byPattern = grammarRegexps.get(escapes);
   if (!byPattern) {
     byPattern = new Map();
     grammarRegexps.set(escapes, byPattern);
   }
-  const key = `${flags}/${levels ?? ""}/${pattern}`;
+  const key = `${flags}/${pattern}`;
   let regexp = byPattern.get(key);
   if (regexp === undefined && !byPattern.has(key)) {
-    regexp = compile(pattern, flags, escapes, levels);
+    regexp = compile(pattern, flags, escapes);
     byPattern.set(key, regexp);
   }
   return regexp!;
@@ -468,7 +463,7 @@ export class RegExpMatcher implements Matcher {
 
   private analyzeGroups() {
     if (!this.groups) {
-      const parents = analyzeCaptureGroups(writeOutCalls(this._pattern, 1));
+      const parents = analyzeCaptureGroups(this._pattern);
       this.groups = {
         capturing: parents.length > 1,
         parents,
@@ -482,7 +477,7 @@ export class RegExpMatcher implements Matcher {
 
   get needsInput(): boolean {
     return (this.needs ??=
-      needsInput(writeOutCalls(this._pattern, 1), this._flags) && this.regexp !== undefined);
+      needsInput(this._pattern, this._flags) && this.regexp !== undefined);
   }
 
   private get compileFlags(): string {
@@ -546,19 +541,11 @@ export class RegExpMatcher implements Matcher {
 
   private sharesCompiled = true;
 
-  private readonly callsItself: boolean;
+  private readonly selfCalls: SelfCalls<RegExpMatcher> | undefined;
 
-  private openers: ReturnType<typeof readOpeners> | null = null;
-
-  private byLevels = new Map<number, RegExpMatcher>();
-
-  constructor(
-    pattern: string,
-    flags = "muy",
-    escapes?: UnicodeEscapes,
-    private readonly levels?: number,
-  ) {
-    this.callsItself = callsItself(pattern);
+  constructor(source: string, flags = "muy", escapes?: UnicodeEscapes) {
+    this.selfCalls = readSelfCalls(source, (written) => new RegExpMatcher(written, flags));
+    const pattern = this.selfCalls ? this.selfCalls.writtenOut(1) : source;
     this._pattern = pattern;
     this._source = pattern;
     this._flags = flags;
@@ -573,51 +560,37 @@ export class RegExpMatcher implements Matcher {
     const build =
       this.sharesCompiled && source === this._pattern ? compileShared : compile;
     if (!this.hasAnchor) {
-      this.compiled = build(source, this.compileFlags, this.escapes, this.levels ?? 0);
+      this.compiled = build(source, this.compileFlags, this.escapes);
       return;
     }
     this.compiled = build(
       resolveAnchor(source, ANCHOR_REFUSED) ?? source,
       this.compileFlags,
       this.escapes,
-      this.levels ?? 0,
     );
     const leads =
       source.startsWith(ANCHOR) &&
       resolveAnchor(source.slice(ANCHOR.length), ANCHOR_REFUSED) == null;
-    if (leads || anchorsAtMatchStart(writeOutCalls(source, 1), this._flags)) {
+    if (leads || anchorsAtMatchStart(source, this._flags)) {
       this.startAnchoredRegexp = build(
         resolveAnchor(source, ANCHOR_ALLOWED) ?? source,
         this.compileFlags,
         this.escapes,
-        this.levels ?? 0,
       );
     }
   }
 
-  private matching(matcher: RegExpMatcher): RegExpMatcher {
-    matcher.sharesCompiled = this.sharesCompiled;
-    if (matcher._source !== this._source) {
+  private atLevelsOf(str: string, selfCalls: SelfCalls<RegExpMatcher>): RegExpMatcher {
+    const matcher = selfCalls.readerOf(str);
+    if (this._source !== this._pattern && matcher._backReferences !== this._backReferences) {
       matcher.backReferences = this._backReferences;
     }
     return matcher;
   }
 
-  private atLevels(levels: number): RegExpMatcher {
-    let matcher = this.byLevels.get(levels);
-    if (!matcher) {
-      matcher = new RegExpMatcher(this._pattern, this._flags, this.escapes, levels);
-      this.byLevels.set(levels, matcher);
-    }
-    return this.matching(matcher);
-  }
-
   private delegate(str: string, pos: number): RegExpMatcher {
-    if (this.callsItself && this.levels === undefined) {
-      if (this.openers === null) {
-        this.openers = readOpeners(this._pattern);
-      }
-      return this.atLevels(levelsFor(this.openers, str));
+    if (this.selfCalls) {
+      return this.atLevelsOf(str, this.selfCalls);
     }
     if (isExhaustedLineEnd(str, pos)) {
       const lineEnd = this.atLineEnd();
@@ -635,15 +608,17 @@ export class RegExpMatcher implements Matcher {
             this._pattern,
             this._flags,
             bmpEscapes(),
-            this.levels,
           ))
         : (this.astralMatcher ??= new RegExpMatcher(
             this._pattern,
             this._flags,
             fullEscapes(),
-            this.levels,
           ));
-    return this.matching(matcher);
+    matcher.sharesCompiled = this.sharesCompiled;
+    if (matcher._source !== this._source) {
+      matcher.backReferences = this._backReferences;
+    }
+    return matcher;
   }
 
   private select(str: string, pos: number, anchored: boolean) {
@@ -663,7 +638,6 @@ export class RegExpMatcher implements Matcher {
         resolveAnchor(this._source, anchorAt(before)) ?? this._source,
         this.compileFlags,
         this.escapes,
-        this.levels ?? 0,
       );
       this.anchoredByPosition.set(before, regexp);
     }
@@ -677,7 +651,7 @@ export class RegExpMatcher implements Matcher {
       if (pattern == null) {
         this.lineEndMatcher = this;
       } else {
-        this.lineEndMatcher = new RegExpMatcher(pattern, this._flags, this.escapes, this.levels);
+        this.lineEndMatcher = new RegExpMatcher(pattern, this._flags, this.escapes);
         this.lineEndMatcher.sharesCompiled =
           this.sharesCompiled && this._source === this._pattern;
       }

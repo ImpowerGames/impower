@@ -72,7 +72,7 @@ const readScripts = () => {
 const compareAll = (scripts, bundles) => {
   const batches = [];
   for (let i = 0; i < scripts.length; i += BATCH) batches.push(scripts.slice(i, i + BATCH));
-  const totals = { count: 0, compiled: 0, found: [] };
+  const totals = { count: 0, compiled: 0, found: [], namedNow: [], namedBefore: [] };
   const run = () =>
     new Promise((resolve, reject) => {
       const worker = fork(path.join(PARTS, "worker.mjs"), bundles, { windowsHide: true });
@@ -80,7 +80,7 @@ const compareAll = (scripts, bundles) => {
         if (message !== "ready") {
           totals.count += message.count;
           totals.compiled += message.compiled;
-          totals.found.push(...message.found);
+          for (const list of ["found", "namedNow", "namedBefore"]) totals[list].push(...message[list]);
         }
         worker.send(batches.shift() ?? "done");
       });
@@ -97,6 +97,14 @@ const report = (title, entries) => {
   for (const [name, details] of entries) console.log(`  ${name}${details.map((detail) => `\n    ${detail}`).join("")}`);
 };
 
+const reportNames = (title, names) => {
+  if (names.length === 0) return;
+  const counts = new Map();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const listed = [...counts].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).map(([name, count]) => `${name} ${count}`);
+  console.log(`${title}: ${listed.join(", ")}`);
+};
+
 const started = performance.now();
 const cache = path.join(ROOT, "node_modules", ".cache");
 fs.mkdirSync(cache, { recursive: true });
@@ -106,17 +114,22 @@ try {
   fs.mkdirSync(source);
   extractBase(source);
   const bundles = await Promise.all([bundle(source, path.join(folder, "base.mjs")), bundle(ROOT, path.join(folder, "head.mjs"))]);
-  const { count, compiled, found } = await compareAll(readScripts(), bundles);
+  const { count, compiled, found, namedNow, namedBefore } = await compareAll(readScripts(), bundles);
   found.sort((a, b) => (a.name < b.name ? -1 : 1));
-  const changed = found.filter(({ differences }) => differences.length > 0);
   const disagreeing = found.filter(({ disagrees }) => disagrees);
   const newly = disagreeing.filter(({ disagreedBefore }) => !disagreedBefore);
   const seconds = Math.round((performance.now() - started) / 1000);
   console.log(`${count} scripts read and ${compiled} compiled in ${seconds} s, with the grammar of ${base} and with this one`);
-  report("Read or compiled differently", changed.map(({ name, differences }) => [name, differences]));
+  const kinds = { "Coloured differently": "colours", "Compiled differently": "program", "Other nodes in our parser's tree": "nodes" };
+  for (const [title, kind] of Object.entries(kinds)) {
+    report(title, found.filter((each) => each[kind].length > 0).map((each) => [each.name, each[kind]]));
+  }
+  reportNames("A rule's node now, a numbered group's before (no difference)", namedNow);
+  reportNames("A numbered group's node now, a rule's before (no difference)", namedBefore);
   report("The two engines disagree with this grammar", disagreeing.map(({ name, disagrees }) => [name, [disagrees]]));
   console.log(`Of those, the engines agreed on ${newly.length} with the grammar of ${base}${newly.map(({ name }) => `\n  ${name}`).join("")}`);
-  process.exitCode = changed.length + newly.length > 0 ? 1 : 0;
+  const isChanged = found.some((each) => Object.values(kinds).some((kind) => each[kind].length > 0));
+  process.exitCode = isChanged || newly.length > 0 ? 1 : 0;
 } finally {
   fs.rmSync(folder, { recursive: true, force: true });
 }

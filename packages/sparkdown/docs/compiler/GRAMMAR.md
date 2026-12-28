@@ -256,7 +256,7 @@ The build refuses everything in the left column, and its message says what to wr
 
 Run `npm run language` in `definitions/`, then commit the YAML together with the JSON it writes to `packages/sparkdown/language/` and `vscode-sparkdown/language/`.
 
-To check that a change to the YAML changed no reading, run `node definitions/scripts/compare-readings.mjs <base revision>`. It reads every script of the repository, and pairs of lines from `compare-readings/lines.txt`, with the grammar of that revision and with yours, in both engines, and lists each script that is coloured or compiled differently. `node definitions/scripts/compare-grammar.mjs <base revision>` lists the rules and variables whose built text differs.
+To check that a change to the YAML changed no reading, run `node definitions/scripts/compare-readings.mjs <base revision>`. It reads every script of the repository, and pairs of lines from `compare-readings/lines.txt`, with the grammar of that revision and with yours, in both engines, and lists each script that is coloured or compiled differently or that has other nodes in our parser's tree. A rule's node that stands where the other tree has a numbered group's (`…_c1`) is no difference; those names are listed once, each with its count. `node definitions/scripts/compare-grammar.mjs <base revision>` lists the rules and variables whose built text differs.
 
 #### The old format
 

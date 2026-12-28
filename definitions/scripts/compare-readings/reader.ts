@@ -10,8 +10,6 @@ import vstm from "vscode-textmate";
 
 const MAIN_URI = "file://proj/main.sd";
 
-const GROUP_NODE = /_c\d+$/;
-
 export interface Reading {
   nodes: string[];
   treeScopes: string[];
@@ -32,7 +30,7 @@ const nodesOf = (tree: Tree): string[] => {
   const nodes: string[] = [];
   tree.iterate({
     enter: ({ name, from, to }) => {
-      if (to > from && !GROUP_NODE.test(name)) nodes.push(`${from}-${to} ${name}`);
+      if (to > from) nodes.push(`${from}-${to} ${name}`);
     },
   });
   return nodes;

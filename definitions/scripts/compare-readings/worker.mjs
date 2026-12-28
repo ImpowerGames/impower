@@ -1,3 +1,5 @@
+import { compareNodes } from "./nodeDifferences.ts";
+
 const [, , baseBundle, headBundle] = process.argv;
 const base = await import(baseBundle);
 const head = await import(headBundle);
@@ -25,27 +27,29 @@ const scopeDifference = (text, a, b, [left, right]) => {
   return null;
 };
 
-const nodeDifference = (text, a, b) => {
-  const at = firstDifference(a, b);
-  if (at < 0) return null;
-  const from = Number.parseInt(a[at] ?? b[at], 10);
-  return `line ${lineAt(text, from)}\n      base: ${a[at] ?? "nothing"}\n      now:  ${b[at] ?? "nothing"}`;
+const nodeDifference = (text, first) => {
+  if (!first) return null;
+  const from = Number.parseInt(first.base ?? first.now, 10);
+  return `line ${lineAt(text, from)}\n      base: ${first.base ?? "nothing"}\n      now:  ${first.now ?? "nothing"}`;
 };
 
 const compareScript = ({ name, text, compiles }) => {
   const before = attempt(() => base.read(text));
   const after = attempt(() => head.read(text));
-  const found = { name, differences: [], disagrees: null, disagreedBefore: false, compiled: false };
+  const found = { name, colours: [], nodes: [], program: [], namedNow: [], namedBefore: [], disagrees: null, disagreedBefore: false, compiled: false };
   if (before.error || after.error) {
-    if (before.error !== after.error) found.differences.push(`reading: base ${before.error ?? "reads it"}, now ${after.error ?? "reads it"}`);
+    if (before.error !== after.error) found.colours.push(`reading: base ${before.error ?? "reads it"}, now ${after.error ?? "reads it"}`);
   } else {
     const sides = ["base", "now "];
+    const { namedNow, namedBefore, first } = compareNodes(before.nodes, after.nodes);
+    Object.assign(found, { namedNow, namedBefore });
+    const nodes = nodeDifference(text, first);
+    if (nodes) found.nodes.push(nodes);
     const checks = {
-      "our parser's nodes": nodeDifference(text, before.nodes, after.nodes),
       "our parser's scopes": scopeDifference(text, before.treeScopes, after.treeScopes, sides),
       "VS Code's scopes": scopeDifference(text, before.editorScopes, after.editorScopes, sides),
     };
-    for (const [what, difference] of Object.entries(checks)) if (difference) found.differences.push(`${what}: ${difference}`);
+    for (const [what, difference] of Object.entries(checks)) if (difference) found.colours.push(`${what}: ${difference}`);
     found.disagrees = scopeDifference(text, after.editorScopes, after.treeScopes, ["VS Code   ", "our parser"]);
     found.disagreedBefore = scopeDifference(text, before.editorScopes, before.treeScopes, ["", ""]) !== null;
   }
@@ -55,7 +59,7 @@ const compareScript = ({ name, text, compiles }) => {
     if (programs[0] !== programs[1]) {
       const at = firstDifference(...programs);
       const near = (program) => program.slice(Math.max(0, at - 60), at + 60);
-      found.differences.push(`program:\n      base: …${near(programs[0])}…\n      now:  …${near(programs[1])}…`);
+      found.program.push(`\n      base: …${near(programs[0])}…\n      now:  …${near(programs[1])}…`);
     }
   }
   return found;
@@ -67,7 +71,9 @@ process.on("message", (message) => {
   process.send({
     count: results.length,
     compiled: results.filter(({ compiled }) => compiled).length,
-    found: results.filter(({ differences, disagrees, disagreedBefore }) => differences.length > 0 || disagrees || disagreedBefore),
+    found: results.filter(({ colours, nodes, program, disagrees }) => [colours, nodes, program].some(({ length }) => length > 0) || disagrees),
+    namedNow: results.flatMap(({ namedNow }) => namedNow),
+    namedBefore: results.flatMap(({ namedBefore }) => namedBefore),
   });
 });
 process.send("ready");

@@ -4,7 +4,7 @@
 
 export const MAX_CALL_LEVELS = 20;
 
-const LEVEL_STEPS = [0, 2, 4, 8, 16, MAX_CALL_LEVELS];
+const LEVEL_STEPS = [4, 8, MAX_CALL_LEVELS];
 
 const CALL = /\\(?:g<([A-Za-z_][A-Za-z0-9_]*)>|[^])/g;
 
@@ -12,7 +12,7 @@ const DEFINITION = /\(\?<([A-Za-z_][A-Za-z0-9_]*)>/y;
 
 const NEVER = "(?:(?!))";
 
-export const callsItself = (pattern: string): boolean => pattern.includes("\\g<");
+const callsItself = (pattern: string): boolean => pattern.includes("\\g<");
 
 const endOfClass = (source: string, from: number): number => {
   for (let i = from + 1; i < source.length; i++) {
@@ -116,12 +116,12 @@ const firstAtoms = (source: string): string[] | undefined => {
 interface Openers {
   regexp: RegExp;
   text: string;
-  count: number;
+  levels: number;
 }
 
 const openersBySource = new Map<string, Openers>();
 
-export const readOpeners = (pattern: string): Openers | undefined => {
+const readOpeners = (pattern: string): Openers | undefined => {
   const atoms: string[] = [];
   for (const body of splitDefinitions(pattern).bodies.values()) {
     const first = firstAtoms(body);
@@ -131,13 +131,13 @@ export const readOpeners = (pattern: string): Openers | undefined => {
   const source = [...new Set(atoms)].sort().join("|");
   let openers = openersBySource.get(source);
   if (!openers) {
-    openers = { regexp: new RegExp(source, "gu"), text: "", count: 0 };
+    openers = { regexp: new RegExp(source, "gu"), text: "", levels: 0 };
     openersBySource.set(source, openers);
   }
   return openers;
 };
 
-export const levelsFor = (openers: Openers | undefined, text: string): number => {
+const levelsFor = (openers: Openers | undefined, text: string): number => {
   if (!openers) return MAX_CALL_LEVELS;
   if (openers.text !== text) {
     const { regexp } = openers;
@@ -145,7 +145,50 @@ export const levelsFor = (openers: Openers | undefined, text: string): number =>
     regexp.lastIndex = 0;
     while (count < MAX_CALL_LEVELS && regexp.test(text)) count++;
     openers.text = text;
-    openers.count = count;
+    openers.levels = LEVEL_STEPS.find((step) => step >= count)!;
   }
-  return LEVEL_STEPS.find((step) => step >= openers.count)!;
+  return openers.levels;
 };
+
+export class SelfCalls<Reader> {
+  private readonly openers: Openers | undefined;
+
+  private readonly readers = new Map<number, Reader>();
+
+  private text: string | undefined;
+
+  private reader: Reader | undefined;
+
+  constructor(
+    private readonly pattern: string,
+    private readonly create: (pattern: string) => Reader,
+  ) {
+    this.openers = readOpeners(pattern);
+  }
+
+  writtenOut(levels: number): string {
+    return writeOutCalls(this.pattern, levels);
+  }
+
+  readerOf(text: string): Reader {
+    if (this.text !== text) {
+      this.text = text;
+      this.reader = this.atLevels(levelsFor(this.openers, text));
+    }
+    return this.reader!;
+  }
+
+  private atLevels(levels: number): Reader {
+    let reader = this.readers.get(levels);
+    if (reader === undefined) {
+      reader = this.create(this.writtenOut(levels));
+      this.readers.set(levels, reader);
+    }
+    return reader;
+  }
+}
+
+export const readSelfCalls = <Reader>(
+  pattern: string,
+  create: (pattern: string) => Reader,
+): SelfCalls<Reader> | undefined => (callsItself(pattern) ? new SelfCalls(pattern, create) : undefined);

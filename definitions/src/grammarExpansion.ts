@@ -341,8 +341,12 @@ export class GrammarExpansion {
       : readOldPattern(replaceVariablesByPlace(match as string, (used, isInClass) => this.pasted(used, PLAIN_READER, isInClass)));
     const open = openEnd(content);
     if (open) {
+      const alone =
+        open === "look-ahead"
+          ? `, and since \`${name}\` then reads that text alone, where its look-ahead finds nothing, leave it only \`tag\` and \`name\` or give it a \`match\` that fits the text by itself`
+          : "";
       throw new PatternError(
-        `inserts \`{{#${name}}}\`, whose pattern ends in a ${open}, so it would match differently here; write the text it reads on the spot, \`(?<#${name}>…)\``,
+        `inserts \`{{#${name}}}\`, whose pattern ends in a ${open}, so it would match differently here; write the text it reads on the spot, \`(?<#${name}>…)\`${alone}`,
       );
     }
     return { type: "scope", content: withoutReaders(content) };

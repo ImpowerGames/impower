@@ -571,7 +571,7 @@ const refusals: [what: string, yaml: string, message: string][] = [
   [
     "an inserted pattern that ends in a look-ahead",
     "repository: { Root: { match: '{{#Word}};' }, Word: { match: a(?=;) } }",
-    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a look-ahead, so it would match differently here; write the text it reads on the spot, `(?<#Word>…)`",
+    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a look-ahead, so it would match differently here; write the text it reads on the spot, `(?<#Word>…)`, and since `Word` then reads that text alone, where its look-ahead finds nothing, leave it only `tag` and `name` or give it a `match` that fits the text by itself",
   ],
   [
     "a rule with only `tag` and `name` in a list of rules",

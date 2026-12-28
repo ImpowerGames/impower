@@ -60,6 +60,12 @@ describe("a group that calls itself reads 20 levels in both engines and 21 in ne
     }
   });
 
+  test("beside a group of its own that the pattern refers back to", async () => {
+    const grammar = grammarOf({ match: String.raw`([*_])\g<PARENS>\1${PARENS}` });
+    const scopes = await readBoth(grammar, "*((a))* _((a))*");
+    expect(scopes).toEqual([...Array(7).fill("r"), ...Array(8).fill("")]);
+  });
+
   test("two groups that call each other", async () => {
     const both = String.raw`(?<A>[(]\g<B>?[)]){0}(?<B>[\[]\g<A>?[\]]){0}`;
     const grammar = grammarOf({ match: String.raw`x\g<A>${both}` });
@@ -94,7 +100,7 @@ describe("the parser compiles only the levels a text can nest (I-4059)", () => {
   };
 
   test("a text with no opener, with a few and with many", () => {
-    expect(compiledFor(["yes", `y${nested(3)}`, "y()", `y${nested(4)}`, `y${nested(30)}`])).toEqual([0, 4, 2, 0, 20]);
+    expect(compiledFor(["yes", `y${nested(4)}`, `y${nested(5)}`, `y${nested(3)}`, `y${nested(30)}`])).toEqual([4, 0, 8, 0, 20]);
   });
 });
 
