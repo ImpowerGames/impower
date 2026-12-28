@@ -34,7 +34,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "5239b3a8"
+   "scopes": "0f5d22b6"
   },
   {
    "id": "plain-choice-2",
@@ -51,7 +51,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "07687902"
+   "scopes": "28c3b6b8"
   },
   {
    "id": "plain-choice-3",
@@ -257,7 +257,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "7b385255"
+   "scopes": "12752be1"
   },
   {
    "id": "plain-choice-16",
@@ -274,7 +274,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "411aea66"
+   "scopes": "980c511c"
   },
   {
    "id": "plain-choice-17",
@@ -508,7 +508,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "268888f9"
+   "scopes": "99e627b1"
   },
   {
    "id": "plain-choice-31",
@@ -905,7 +905,7 @@
     "2@5:18-5:19 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
     "2@5:6-5:32 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "31cb46ea"
+   "scopes": "366b30ac"
   },
   {
    "id": "plain-choice-54",
@@ -941,7 +941,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e73ec330"
+   "scopes": "42971106"
   },
   {
    "id": "plain-choice-56",
@@ -1287,7 +1287,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "7a83d229"
+   "scopes": "3390cd09"
   },
   {
    "id": "plain-choice-76",
@@ -1500,7 +1500,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "588b47aa"
+   "scopes": "b220a1f6"
   },
   {
    "id": "plain-choice-88",
@@ -1578,7 +1578,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "dcf769e7"
+   "scopes": "e9a7a0bb"
   },
   {
    "id": "plain-choice-93",
@@ -1639,7 +1639,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
-   "scopes": "bfc3b1ab"
+   "scopes": "83cfcc6f"
   },
   {
    "id": "plain-choice-97",
@@ -1658,7 +1658,7 @@
    "diags": [
     "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
-   "scopes": "fca554a8"
+   "scopes": "52dbd52e"
   },
   {
    "id": "plain-choice-98",
@@ -1730,7 +1730,7 @@
    "diags": [
     "2@4:16-4:17 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "ccfa6b9f"
+   "scopes": "d685e59b"
   },
   {
    "id": "plain-choice-102",
@@ -1990,7 +1990,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "9d13f969"
+   "scopes": "9827df4d"
   },
   {
    "id": "plain-choice-117",
@@ -2055,7 +2055,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "82bed990"
+   "scopes": "fc938136"
   },
   {
    "id": "plain-choice-121",
@@ -2089,7 +2089,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ba3fb98f"
+   "scopes": "3b543591"
   },
   {
    "id": "plain-choice-123",
@@ -2144,7 +2144,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "94d032cf"
+   "scopes": "b3ed8171"
   },
   {
    "id": "plain-choice-126",
@@ -2418,7 +2418,7 @@
    "diags": [
     "2@4:21-4:22 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "1fd8d282"
+   "scopes": "4b4cd7aa"
   },
   {
    "id": "plain-choice-143",
@@ -2643,7 +2643,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "076b73a4"
+   "scopes": "5e84e862"
   },
   {
    "id": "plain-choice-156",
@@ -2833,7 +2833,7 @@
    "diags": [
     "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "cbfd19ba"
+   "scopes": "d635e95c"
   },
   {
    "id": "plain-choice-167",
@@ -2861,7 +2861,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "fde8d0dd"
+   "scopes": "1f9739c3"
   },
   {
    "id": "plain-choice-169",
@@ -2878,7 +2878,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "82ef8a1e"
+   "scopes": "bb4b5712"
   },
   {
    "id": "plain-choice-170",
@@ -2912,7 +2912,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "9146ce44"
+   "scopes": "c5e71270"
   },
   {
    "id": "plain-choice-172",
@@ -3098,7 +3098,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f0de2749"
+   "scopes": "c9163a8d"
   },
   {
    "id": "plain-choice-182",
@@ -3133,7 +3133,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "91b31520"
+   "scopes": "3efe587c"
   },
   {
    "id": "plain-choice-184",
@@ -3371,7 +3371,7 @@
    "diags": [
     "2@4:4-4:12 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "8bdf62ba"
+   "scopes": "2f6a78ea"
   },
   {
    "id": "plain-choice-198",
@@ -3444,7 +3444,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "de4870d5"
+   "scopes": "b2246659"
   },
   {
    "id": "plain-choice-202",
@@ -3501,7 +3501,7 @@
    "diags": [
     "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `'` after this divert's arrow.\"}"
    ],
-   "scopes": "49554fde"
+   "scopes": "3eb9c5c4"
   },
   {
    "id": "plain-choice-205",
@@ -3570,7 +3570,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b4c453bd"
+   "scopes": "3bafde5d"
   },
   {
    "id": "plain-choice-209",
@@ -3587,7 +3587,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "8843a556"
+   "scopes": "0226d64a"
   },
   {
    "id": "plain-choice-210",
@@ -3652,7 +3652,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2451adc7"
+   "scopes": "ad11f983"
   },
   {
    "id": "plain-choice-214",
@@ -3719,7 +3719,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ce8a25bb"
+   "scopes": "d7780f89"
   },
   {
    "id": "plain-choice-218",
@@ -3749,7 +3749,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
     "2@4:4-4:17 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "0bad079f"
+   "scopes": "8564d96f"
   },
   {
    "id": "plain-choice-220",
@@ -3812,7 +3812,7 @@
    "diags": [
     "2@4:4-4:16 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "4d35d5a3"
+   "scopes": "f5b644c9"
   },
   {
    "id": "plain-choice-224",
@@ -3861,7 +3861,7 @@
    "diags": [
     "2@4:4-4:20 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "f7b61e23"
+   "scopes": "06686847"
   },
   {
    "id": "plain-choice-227",
@@ -3975,7 +3975,7 @@
    "diags": [
     "1@5:27-5:28 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "98f1a6a0"
+   "scopes": "0084b37a"
   },
   {
    "id": "plain-choice-233",
@@ -4109,7 +4109,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "611be4ee"
+   "scopes": "71586938"
   },
   {
    "id": "plain-choice-240",
@@ -4126,7 +4126,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "696d4bb4"
+   "scopes": "9608e51a"
   },
   {
    "id": "plain-choice-241",
@@ -4166,7 +4166,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "5fb94c47"
+   "scopes": "70b5dc0d"
   },
   {
    "id": "plain-choice-244",
@@ -4202,7 +4202,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
-   "scopes": "8462c375"
+   "scopes": "ed1a846b"
   },
   {
    "id": "plain-choice-246",
@@ -4416,7 +4416,7 @@
    "diags": [
     "2@4:22-4:23 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "c3c35c51"
+   "scopes": "4d74eded"
   },
   {
    "id": "plain-choice-260",
@@ -4692,7 +4692,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ee81505e"
+   "scopes": "9677e602"
   },
   {
    "id": "plain-choice-278",
@@ -5143,7 +5143,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "1b74aa44"
+   "scopes": "3aa8eda8"
   },
   {
    "id": "plain-choice-308",
@@ -5192,7 +5192,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "fc09329d"
+   "scopes": "d2e1c721"
   },
   {
    "id": "plain-choice-311",
@@ -5296,7 +5296,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b78bccd6"
+   "scopes": "d6db1046"
   },
   {
    "id": "plain-choice-317",
@@ -5379,7 +5379,7 @@
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
     "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
    ],
-   "scopes": "16d39d6b"
+   "scopes": "9584f937"
   },
   {
    "id": "plain-choice-322",
@@ -5465,7 +5465,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "672ce6fb"
+   "scopes": "df5b062b"
   },
   {
    "id": "plain-choice-328",
@@ -5520,7 +5520,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c5181fe0"
+   "scopes": "328474d2"
   },
   {
    "id": "plain-choice-331",
@@ -5687,7 +5687,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b65fdc91"
+   "scopes": "ea7d88c1"
   },
   {
    "id": "plain-choice-342",
@@ -5777,7 +5777,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "01ea9a8e"
+   "scopes": "38ecf2b0"
   },
   {
    "id": "plain-choice-348",
@@ -5796,7 +5796,7 @@
    "diags": [
     "1@4:20-4:33 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag > <- {x}` after this divert's arrow.\"}"
    ],
-   "scopes": "c49cadf0"
+   "scopes": "044edee6"
   },
   {
    "id": "plain-choice-349",
@@ -6102,7 +6102,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e62019a7"
+   "scopes": "286571e9"
   },
   {
    "id": "plain-choice-367",
@@ -6157,7 +6157,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "484e30c0"
+   "scopes": "5c4e275e"
   },
   {
    "id": "plain-choice-370",
@@ -6205,7 +6205,7 @@
    "diags": [
     "2@4:4-4:19 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "474fb404"
+   "scopes": "3fe8586c"
   },
   {
    "id": "plain-choice-373",
@@ -6441,7 +6441,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "88891ef8"
+   "scopes": "af1ef8c4"
   },
   {
    "id": "plain-choice-387",
@@ -6714,7 +6714,7 @@
    "diags": [
     "2@4:4-4:12 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "dd2c112c"
+   "scopes": "9b77603e"
   },
   {
    "id": "plain-choice-403",
@@ -7260,7 +7260,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f2bf39ff"
+   "scopes": "c3ef0209"
   },
   {
    "id": "plain-choice-437",
@@ -7313,7 +7313,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "4d9245d5"
+   "scopes": "89e34559"
   },
   {
    "id": "plain-choice-440",
@@ -7332,7 +7332,7 @@
    "diags": [
     "2@4:19-4:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
-   "scopes": "803a0995"
+   "scopes": "7e1a30b9"
   },
   {
    "id": "plain-choice-441",
@@ -7457,7 +7457,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "39557fc6"
+   "scopes": "4dbd1f82"
   },
   {
    "id": "plain-choice-448",
@@ -8013,7 +8013,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "97a85d78"
+   "scopes": "6c38b6ec"
   },
   {
    "id": "plain-choice-483",
@@ -8040,7 +8040,7 @@
    "diags": [
     "2@5:6-5:38 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "600abe6a"
+   "scopes": "3e4defbe"
   },
   {
    "id": "plain-choice-485",
@@ -8309,7 +8309,7 @@
    "diags": [
     "2@4:27-4:28 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "62e656ce"
+   "scopes": "16d854ba"
   },
   {
    "id": "plain-choice-501",
@@ -8702,7 +8702,7 @@
    "diags": [
     "1@5:26-5:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `<-` after this divert's arrow.\"}"
    ],
-   "scopes": "425b94b3"
+   "scopes": "27c484f9"
   },
   {
    "id": "plain-choice-525",
@@ -8737,7 +8737,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f474dff0"
+   "scopes": "2399b792"
   },
   {
    "id": "plain-choice-527",
@@ -8956,7 +8956,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "dc376a25"
+   "scopes": "81667d8f"
   },
   {
    "id": "plain-choice-540",
@@ -9047,7 +9047,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "204529bf"
+   "scopes": "b3e7a81b"
   },
   {
    "id": "plain-choice-546",
@@ -9066,7 +9066,7 @@
    "diags": [
     "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "c8fa916d"
+   "scopes": "8ba70d81"
   },
   {
    "id": "plain-choice-547",
@@ -9248,7 +9248,7 @@
     "1@4:8-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:9-4:10 {\"kind\":\"markdown\",\"value\":\"Attribute name is missing\"}"
    ],
-   "scopes": "b9a88c39"
+   "scopes": "b05b76cf"
   },
   {
    "id": "plain-choice-558",
@@ -9273,7 +9273,7 @@
     "2@4:10-4:11 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
     "2@4:4-4:24 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "c807c871"
+   "scopes": "d0189fbf"
   },
   {
    "id": "plain-choice-560",
@@ -9341,7 +9341,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "dc005f37"
+   "scopes": "9ab80961"
   },
   {
    "id": "plain-choice-564",
@@ -9414,7 +9414,7 @@
    "diags": [
     "2@5:6-5:30 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "4bd8e0b4"
+   "scopes": "32da3a84"
   },
   {
    "id": "plain-choice-569",
@@ -9611,7 +9611,7 @@
     "1@4:12-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
    ],
-   "scopes": "cef74d06"
+   "scopes": "eb35b7ea"
   },
   {
    "id": "plain-choice-581",
@@ -9667,7 +9667,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b784d730"
+   "scopes": "24e16b14"
   },
   {
    "id": "plain-choice-584",
@@ -9834,7 +9834,7 @@
    "diags": [
     "2@4:4-4:16 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "37175fad"
+   "scopes": "e341e969"
   },
   {
    "id": "plain-choice-594",
@@ -9932,7 +9932,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e332cc84"
+   "scopes": "318df746"
   },
   {
    "id": "plain-choice-607",
@@ -9950,7 +9950,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d429a44b"
+   "scopes": "2f981ead"
   },
   {
    "id": "plain-choice-608",
@@ -9970,7 +9970,7 @@
    "diags": [
     "2@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
-   "scopes": "332fccb6"
+   "scopes": "565b05f6"
   },
   {
    "id": "plain-choice-616",
@@ -10088,7 +10088,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "266be5fc"
+   "scopes": "a7c0ca04"
   },
   {
    "id": "plain-choice-634",
@@ -10223,7 +10223,7 @@
    "diags": [
     "1@4:13-4:20 {\"kind\":\"markdown\",\"value\":\"Expected a function name — `{{...}}` is the function-call shorthand (`{{fn}}` or `{{fn(args)}}`). For a literal brace, write `\\\\{`\"}"
    ],
-   "scopes": "d56bbe69"
+   "scopes": "d944afbb"
   },
   {
    "id": "plain-choice-678",
@@ -10412,7 +10412,7 @@
     "2@4:4-7:5 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
     "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
    ],
-   "scopes": "224a1ea8"
+   "scopes": "c9d48e72"
   },
   {
    "id": "plain-choice-805",
@@ -10605,7 +10605,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a2af12c3"
+   "scopes": "47cf6319"
   },
   {
    "id": "plain-choice-844",
@@ -10653,7 +10653,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "4a2f9109"
+   "scopes": "6fd19f8f"
   },
   {
    "id": "plain-choice-856",
@@ -10711,7 +10711,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e48acd7d"
+   "scopes": "bc596131"
   },
   {
    "id": "plain-choice-864",
@@ -10802,7 +10802,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d9fe8bb0"
+   "scopes": "3d2dbac8"
   },
   {
    "id": "plain-choice-892",
@@ -10820,7 +10820,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d8f58822"
+   "scopes": "bf123d48"
   },
   {
    "id": "plain-choice-904",
@@ -11185,7 +11185,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c2b719e3"
+   "scopes": "869f70bb"
   },
   {
    "id": "plain-choice-1014",
@@ -11229,7 +11229,7 @@
     "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
     "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
    ],
-   "scopes": "56bc3b08"
+   "scopes": "25be9946"
   },
   {
    "id": "plain-choice-1027",
@@ -11470,7 +11470,7 @@
     "2@5:19-5:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
     "2@5:6-5:21 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "733f7d19"
+   "scopes": "95309cfd"
   },
   {
    "id": "plain-choice-1086",
@@ -11958,7 +11958,7 @@
    "diags": [
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "48751c9d"
+   "scopes": "a9bc8683"
   },
   {
    "id": "plain-choice-1237",
@@ -12015,7 +12015,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b45bfe7f"
+   "scopes": "be67aa75"
   },
   {
    "id": "plain-choice-1246",
@@ -12089,7 +12089,7 @@
    "diags": [
     "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "9dd9a98b"
+   "scopes": "4070ee09"
   },
   {
    "id": "plain-choice-1263",
@@ -12127,7 +12127,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "fad5c3e7"
+   "scopes": "817bfea1"
   },
   {
    "id": "plain-choice-1271",
@@ -12168,7 +12168,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "852351be"
+   "scopes": "2bf5a4fc"
   },
   {
    "id": "plain-choice-1291",
@@ -12188,7 +12188,7 @@
    "diags": [
     "2@5:25-5:26 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "4195b05f"
+   "scopes": "49c3750f"
   },
   {
    "id": "plain-choice-1293",
@@ -12594,7 +12594,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "347fe761"
+   "scopes": "ae377c37"
   },
   {
    "id": "plain-choice-1430",
@@ -12857,7 +12857,7 @@
     "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '{'\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
-   "scopes": "1750e8da"
+   "scopes": "c35d0dea"
   },
   {
    "id": "plain-choice-1516",
@@ -13013,7 +13013,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2e80e92e"
+   "scopes": "dd96cd80"
   },
   {
    "id": "plain-choice-1561",
@@ -13157,7 +13157,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e061c5c1"
+   "scopes": "efb4f7a1"
   },
   {
    "id": "plain-choice-1589",
@@ -16421,7 +16421,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f94af30f"
+   "scopes": "2576e6e1"
   },
   {
    "id": "plain-header-break-7",
@@ -16438,7 +16438,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "3cf9b846"
+   "scopes": "1c5afafa"
   },
   {
    "id": "plain-header-break-8",
@@ -16491,7 +16491,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d03825b9"
+   "scopes": "fdcf4eb9"
   },
   {
    "id": "plain-header-break-11",
@@ -16688,7 +16688,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e4b74f5e"
+   "scopes": "7aadc836"
   },
   {
    "id": "plain-header-break-22",
@@ -16719,7 +16719,7 @@
    "diags": [
     "2@5:6-6:11 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
-   "scopes": "ad517946"
+   "scopes": "49e25340"
   },
   {
    "id": "plain-header-break-24",
@@ -17844,7 +17844,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ed98f7bf"
+   "scopes": "e904f9fd"
   },
   {
    "id": "plain-styled-36",
@@ -18830,7 +18830,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f58f7156"
+   "scopes": "67828b26"
   },
   {
    "id": "plain-styled-98",
@@ -20876,7 +20876,7 @@
    "diags": [
     "1@5:37-5:41 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "15fc8814"
+   "scopes": "ce6af59a"
   },
   {
    "id": "plain-styled-225",
@@ -22370,7 +22370,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "99962cb4"
+   "scopes": "e7998944"
   },
   {
    "id": "plain-styled-446",
@@ -23639,7 +23639,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:30-4:31 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "91d8a900"
+   "scopes": "f38caa1a"
   },
   {
    "id": "plain-command-2",
@@ -23671,7 +23671,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "830369c7"
+   "scopes": "10e141f5"
   },
   {
    "id": "plain-command-3",
@@ -23720,7 +23720,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "757eccc9"
+   "scopes": "d9c63ac9"
   },
   {
    "id": "plain-command-5",
@@ -23752,7 +23752,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:30-4:31 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "45154929"
+   "scopes": "c7a23429"
   },
   {
    "id": "plain-command-6",
@@ -23784,7 +23784,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "703ef1d1"
+   "scopes": "6cf26107"
   },
   {
    "id": "plain-command-7",
@@ -23801,7 +23801,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "5eb9b470"
+   "scopes": "8e331cf8"
   },
   {
    "id": "plain-command-8",
@@ -23835,7 +23835,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d4e1280e"
+   "scopes": "5d360838"
   },
   {
    "id": "plain-command-10",
@@ -23852,7 +23852,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "45eb8317"
+   "scopes": "16aa4b45"
   },
   {
    "id": "plain-command-11",
@@ -23907,7 +23907,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "d5af77db"
+   "scopes": "0ab54e2f"
   },
   {
    "id": "plain-command-14",
@@ -23926,7 +23926,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "95b3e4b1"
+   "scopes": "6f9cb2e7"
   },
   {
    "id": "plain-command-15",
@@ -23979,7 +23979,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "dca86eec"
+   "scopes": "3de7537c"
   },
   {
    "id": "plain-command-18",
@@ -23996,7 +23996,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b5704ba8"
+   "scopes": "31bd4316"
   },
   {
    "id": "plain-command-19",
@@ -24058,7 +24058,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "f651582f"
+   "scopes": "d918d907"
   },
   {
    "id": "plain-command-22",
@@ -24077,7 +24077,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "e96e94bb"
+   "scopes": "a1b4a549"
   },
   {
    "id": "plain-command-23",
@@ -24114,7 +24114,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "66b3c980"
+   "scopes": "4629e04a"
   },
   {
    "id": "plain-command-25",
@@ -24136,7 +24136,7 @@
     "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "470a28bd"
+   "scopes": "76621b19"
   },
   {
    "id": "plain-command-26",
@@ -24158,7 +24158,7 @@
     "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "24d9fd8a"
+   "scopes": "ec89124e"
   },
   {
    "id": "plain-command-27",
@@ -24176,7 +24176,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "dc80b955"
+   "scopes": "f980eee3"
   },
   {
    "id": "plain-command-28",
@@ -24211,7 +24211,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e55b651a"
+   "scopes": "ea75c24a"
   },
   {
    "id": "plain-command-30",
@@ -24229,7 +24229,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "49f6ed17"
+   "scopes": "d13fd545"
   },
   {
    "id": "plain-command-31",
@@ -24285,7 +24285,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "9d64838f"
+   "scopes": "b24c2021"
   },
   {
    "id": "plain-command-34",
@@ -24304,7 +24304,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "971c18d0"
+   "scopes": "0dd5977e"
   },
   {
    "id": "plain-command-35",
@@ -24358,7 +24358,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "df9a90aa"
+   "scopes": "63ee97c6"
   },
   {
    "id": "plain-command-38",
@@ -24376,7 +24376,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "0ef7b40d"
+   "scopes": "aed3a503"
   },
   {
    "id": "plain-command-39",
@@ -24441,7 +24441,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "1953a325"
+   "scopes": "9b045b43"
   },
   {
    "id": "plain-command-42",
@@ -24460,7 +24460,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "c7b736a7"
+   "scopes": "f4aa4a55"
   },
   {
    "id": "plain-command-43",
@@ -24497,7 +24497,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "57d65584"
+   "scopes": "793dd33e"
   },
   {
    "id": "plain-command-45",
@@ -24525,7 +24525,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "8aea832b"
+   "scopes": "21fff37f"
   },
   {
    "id": "plain-command-46",
@@ -24544,7 +24544,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `[[` opens no directive, because no `]]` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "b1b84659"
+   "scopes": "713808cd"
   },
   {
    "id": "plain-command-47",
@@ -24562,7 +24562,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "45a9ea35"
+   "scopes": "742d6ec3"
   },
   {
    "id": "plain-command-48",
@@ -24597,7 +24597,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "060c4dba"
+   "scopes": "7a15f866"
   },
   {
    "id": "plain-command-50",
@@ -24615,7 +24615,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "4c4aa787"
+   "scopes": "304043b5"
   },
   {
    "id": "plain-command-51",
@@ -24671,7 +24671,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "20f93f8b"
+   "scopes": "924c9173"
   },
   {
    "id": "plain-command-54",
@@ -24690,7 +24690,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "a12308d4"
+   "scopes": "93a0feb2"
   },
   {
    "id": "plain-command-55",
@@ -24744,7 +24744,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c8ab3302"
+   "scopes": "287a0e0c"
   },
   {
    "id": "plain-command-58",
@@ -24762,7 +24762,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e7e7587d"
+   "scopes": "a533b133"
   },
   {
    "id": "plain-command-59",
@@ -24829,7 +24829,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:33-4:34 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "67fd51d1"
+   "scopes": "6a4b9e79"
   },
   {
    "id": "plain-command-62",
@@ -24848,7 +24848,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "d04060d0"
+   "scopes": "bdc45f7e"
   },
   {
    "id": "plain-command-63",
@@ -24885,7 +24885,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "893b5749"
+   "scopes": "86cc2249"
   },
   {
    "id": "plain-command-65",
@@ -24910,7 +24910,7 @@
     "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "80952ac8"
+   "scopes": "c824ba72"
   },
   {
    "id": "plain-command-66",
@@ -24935,7 +24935,7 @@
     "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "8723c045"
+   "scopes": "44cbf3b9"
   },
   {
    "id": "plain-command-67",
@@ -24953,7 +24953,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a6233316"
+   "scopes": "7eac74de"
   },
   {
    "id": "plain-command-68",
@@ -24988,7 +24988,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b92dceb5"
+   "scopes": "128c2a83"
   },
   {
    "id": "plain-command-70",
@@ -25006,7 +25006,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b0adab58"
+   "scopes": "cf73b9c6"
   },
   {
    "id": "plain-command-71",
@@ -25062,7 +25062,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "029c1604"
+   "scopes": "bea1aa88"
   },
   {
    "id": "plain-command-74",
@@ -25081,7 +25081,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "43bbebbd"
+   "scopes": "c79b1573"
   },
   {
    "id": "plain-command-75",
@@ -25135,7 +25135,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "7c6777f3"
+   "scopes": "f2ffc175"
   },
   {
    "id": "plain-command-78",
@@ -25153,7 +25153,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "449c22c6"
+   "scopes": "d1563f8c"
   },
   {
    "id": "plain-command-79",
@@ -25223,7 +25223,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "685a4ece"
+   "scopes": "ea6547a6"
   },
   {
    "id": "plain-command-82",
@@ -25250,7 +25250,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "326fdf1f"
+   "scopes": "545abb4d"
   },
   {
    "id": "plain-command-83",
@@ -25293,7 +25293,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "9bed69ea"
+   "scopes": "2338bf4c"
   },
   {
    "id": "plain-command-85",
@@ -25319,7 +25319,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "ff439229"
+   "scopes": "116df2b9"
   },
   {
    "id": "plain-command-86",
@@ -25339,7 +25339,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `[[` opens no directive, because no `]]` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "639cb573"
+   "scopes": "22fe9b8f"
   },
   {
    "id": "plain-command-87",
@@ -25356,7 +25356,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e1f3dcad"
+   "scopes": "c7fb449b"
   },
   {
    "id": "plain-command-88",
@@ -25392,7 +25392,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "5c16179e"
+   "scopes": "7f94f480"
   },
   {
    "id": "plain-command-90",
@@ -25409,7 +25409,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f798fc3b"
+   "scopes": "023624c9"
   },
   {
    "id": "plain-command-91",
@@ -25465,7 +25465,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "a538cfde"
+   "scopes": "8a68f0f8"
   },
   {
    "id": "plain-command-94",
@@ -25485,7 +25485,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "d9297eaa"
+   "scopes": "d94b7c30"
   },
   {
    "id": "plain-command-95",
@@ -25540,7 +25540,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d1758a1b"
+   "scopes": "4b12c5f9"
   },
   {
    "id": "plain-command-98",
@@ -25557,7 +25557,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "121f8a61"
+   "scopes": "1fccec97"
   },
   {
    "id": "plain-command-99",
@@ -25625,7 +25625,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "13646150"
+   "scopes": "cbadc1d0"
   },
   {
    "id": "plain-command-102",
@@ -25650,7 +25650,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "16c894d5"
+   "scopes": "468c99eb"
   },
   {
    "id": "plain-command-103",
@@ -25693,7 +25693,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c8c1fbcf"
+   "scopes": "ebca1e47"
   },
   {
    "id": "plain-command-105",
@@ -25718,7 +25718,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "d39fce6b"
+   "scopes": "35ea890b"
   },
   {
    "id": "plain-command-106",
@@ -25737,7 +25737,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `[[` opens no directive, because no `]]` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "d0ea61e8"
+   "scopes": "b8d74ebc"
   },
   {
    "id": "plain-command-107",
@@ -25755,7 +25755,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "87f49764"
+   "scopes": "89b23f5c"
   },
   {
    "id": "plain-command-108",
@@ -25790,7 +25790,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b489a02e"
+   "scopes": "057299ec"
   },
   {
    "id": "plain-command-110",
@@ -25808,7 +25808,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "edd4f727"
+   "scopes": "c92172d5"
   },
   {
    "id": "plain-command-111",
@@ -25864,7 +25864,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "db7bc737"
+   "scopes": "720b14b9"
   },
   {
    "id": "plain-command-114",
@@ -25883,7 +25883,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "b5ae5ecf"
+   "scopes": "bd78253d"
   },
   {
    "id": "plain-command-115",
@@ -25937,7 +25937,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "440a4436"
+   "scopes": "0f51d268"
   },
   {
    "id": "plain-command-118",
@@ -25955,7 +25955,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ee4de360"
+   "scopes": "babc33ce"
   },
   {
    "id": "plain-command-119",
@@ -26017,7 +26017,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "f1c1540f"
+   "scopes": "9da30e27"
   },
   {
    "id": "plain-command-122",
@@ -26039,7 +26039,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:18-4:19 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "497f0065"
+   "scopes": "2dd0b7bb"
   },
   {
    "id": "plain-command-123",
@@ -26078,7 +26078,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "6baf58a5"
+   "scopes": "fe774785"
   },
   {
    "id": "plain-command-125",
@@ -26100,7 +26100,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "f0aee5a3"
+   "scopes": "a66813af"
   },
   {
    "id": "plain-command-126",
@@ -26122,7 +26122,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:18-4:19 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "12c5f69a"
+   "scopes": "18662f20"
   },
   {
    "id": "plain-command-127",
@@ -26139,7 +26139,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "080b17f6"
+   "scopes": "f2e121be"
   },
   {
    "id": "plain-command-128",
@@ -26173,7 +26173,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "8bacb9da"
+   "scopes": "55c9a122"
   },
   {
    "id": "plain-command-130",
@@ -26190,7 +26190,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "6e7ceb8a"
+   "scopes": "0b0b7190"
   },
   {
    "id": "plain-command-131",
@@ -26245,7 +26245,7 @@
    "diags": [
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "e6622ef4"
+   "scopes": "bb804370"
   },
   {
    "id": "plain-command-134",
@@ -26264,7 +26264,7 @@
    "diags": [
     "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "b965be61"
+   "scopes": "92656097"
   },
   {
    "id": "plain-command-135",
@@ -26317,7 +26317,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a7ab8797"
+   "scopes": "137851f9"
   },
   {
    "id": "plain-command-138",
@@ -26334,7 +26334,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "cff5980e"
+   "scopes": "4fd962f4"
   },
   {
    "id": "plain-command-139",
@@ -26399,7 +26399,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:26-4:27 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "53d35426"
+   "scopes": "10b26fc4"
   },
   {
    "id": "plain-command-142",
@@ -26423,7 +26423,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:23-4:24 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "2fa1e093"
+   "scopes": "98dabd41"
   },
   {
    "id": "plain-command-143",
@@ -26494,7 +26494,7 @@
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:26-4:27 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "640cca29"
+   "scopes": "5b47b4e9"
   },
   {
    "id": "plain-command-146",
@@ -26518,7 +26518,7 @@
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:23-4:24 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "292124ab"
+   "scopes": "a9e49f39"
   },
   {
    "id": "plain-command-147",
@@ -26575,7 +26575,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2cf326a6"
+   "scopes": "f9f5f136"
   },
   {
    "id": "plain-command-150",
@@ -26592,7 +26592,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2e6b25f7"
+   "scopes": "3fc819a5"
   },
   {
    "id": "plain-command-151",
@@ -26655,7 +26655,7 @@
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "0c4beb84"
+   "scopes": "c9cc111a"
   },
   {
    "id": "plain-command-154",
@@ -26747,7 +26747,7 @@
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
-   "scopes": "e8f28ac1"
+   "scopes": "e938fc97"
   },
   {
    "id": "plain-command-158",
@@ -26827,7 +26827,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "9a8dcece"
+   "scopes": "de3782fe"
   },
   {
    "id": "plain-raw-2",
@@ -26844,7 +26844,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e391509f"
+   "scopes": "a40f64cd"
   },
   {
    "id": "plain-raw-3",
@@ -26895,7 +26895,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c3708bd8"
+   "scopes": "a80ed246"
   },
   {
    "id": "plain-raw-6",
@@ -26912,7 +26912,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "225fb469"
+   "scopes": "a7dbfe3f"
   },
   {
    "id": "plain-raw-7",
@@ -26963,7 +26963,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "751dba88"
+   "scopes": "ae3facba"
   },
   {
    "id": "plain-raw-10",
@@ -26980,7 +26980,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ee8b34a1"
+   "scopes": "ebd008d7"
   },
   {
    "id": "plain-raw-11",
@@ -27031,7 +27031,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f10ea54f"
+   "scopes": "e64db2a7"
   },
   {
    "id": "plain-raw-14",
@@ -27048,7 +27048,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2cbf5a9f"
+   "scopes": "9c298ecd"
   },
   {
    "id": "plain-raw-15",
@@ -27099,7 +27099,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2901498f"
+   "scopes": "30710d27"
   },
   {
    "id": "plain-raw-18",
@@ -27116,7 +27116,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a8c4ec83"
+   "scopes": "924de7f1"
   },
   {
    "id": "plain-raw-19",
@@ -27167,7 +27167,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b1e42206"
+   "scopes": "69c7eaf4"
   },
   {
    "id": "plain-raw-22",
@@ -27184,7 +27184,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "95920440"
+   "scopes": "39c83eae"
   },
   {
    "id": "plain-raw-23",
@@ -27235,7 +27235,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "0466d731"
+   "scopes": "d8de4ffd"
   },
   {
    "id": "plain-raw-26",
@@ -27252,7 +27252,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c3df2c8d"
+   "scopes": "b8aa0583"
   },
   {
    "id": "plain-raw-27",
@@ -27303,7 +27303,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "09add6a9"
+   "scopes": "f9908c05"
   },
   {
    "id": "plain-raw-30",
@@ -27320,7 +27320,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "1f97f4b9"
+   "scopes": "6e14ee8f"
   },
   {
    "id": "plain-raw-31",
@@ -27371,7 +27371,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "cb46ecde"
+   "scopes": "a4a1317a"
   },
   {
    "id": "plain-raw-34",
@@ -27388,7 +27388,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "35f43744"
+   "scopes": "59dc6fa2"
   },
   {
    "id": "plain-raw-35",
@@ -27439,7 +27439,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "3b296063"
+   "scopes": "7864904b"
   },
   {
    "id": "plain-raw-38",
@@ -27456,7 +27456,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "73f2c0db"
+   "scopes": "8d4356e9"
   },
   {
    "id": "plain-raw-39",
@@ -27507,7 +27507,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "07052dab"
+   "scopes": "42ceb503"
   },
   {
    "id": "plain-raw-42",
@@ -27524,7 +27524,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "7a22cc73"
+   "scopes": "6ed184a1"
   },
   {
    "id": "plain-raw-43",
@@ -27575,7 +27575,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "3272d577"
+   "scopes": "23f6a8fb"
   },
   {
    "id": "plain-raw-46",
@@ -27592,7 +27592,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "3323cccd"
+   "scopes": "892e1cc3"
   },
   {
    "id": "plain-raw-47",
@@ -27643,7 +27643,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ade24f53"
+   "scopes": "7d5ae8cf"
   },
   {
    "id": "plain-raw-50",
@@ -27661,7 +27661,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "17f6e1ec"
+   "scopes": "529c05aa"
   },
   {
    "id": "plain-raw-51",
@@ -27712,7 +27712,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "08c91093"
+   "scopes": "f20e59cf"
   },
   {
    "id": "plain-raw-54",
@@ -27730,7 +27730,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "16f2d850"
+   "scopes": "2afaeefe"
   },
   {
    "id": "plain-raw-55",
@@ -27781,7 +27781,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "362bb52f"
+   "scopes": "7fb2868f"
   },
   {
    "id": "plain-raw-58",
@@ -27799,7 +27799,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "0cfee6da"
+   "scopes": "4e908e60"
   },
   {
    "id": "plain-raw-59",
@@ -27850,7 +27850,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "6945362d"
+   "scopes": "8ba94ec1"
   },
   {
    "id": "plain-raw-62",
@@ -27867,7 +27867,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "120f2b92"
+   "scopes": "bcf73538"
   },
   {
    "id": "plain-raw-63",
@@ -27918,7 +27918,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "1b6c6a95"
+   "scopes": "54d659a1"
   },
   {
    "id": "plain-raw-66",
@@ -27935,7 +27935,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "fc8f1b96"
+   "scopes": "dca81b5c"
   },
   {
    "id": "plain-raw-67",
@@ -27986,7 +27986,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "fa804f7a"
+   "scopes": "e3f7c7b2"
   },
   {
    "id": "plain-raw-70",
@@ -28003,7 +28003,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "4df0805f"
+   "scopes": "c262038d"
   },
   {
    "id": "plain-raw-71",
@@ -28054,7 +28054,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "3d9e19bf"
+   "scopes": "423f770b"
   },
   {
    "id": "plain-raw-74",
@@ -28071,7 +28071,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "6c2fcabb"
+   "scopes": "846dbb49"
   },
   {
    "id": "plain-raw-75",
@@ -28122,7 +28122,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "0f75647f"
+   "scopes": "4f37cc83"
   },
   {
    "id": "plain-raw-78",
@@ -28139,7 +28139,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "be7840ef"
+   "scopes": "911419dd"
   },
   {
    "id": "plain-raw-79",
@@ -28190,7 +28190,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "36aa87cb"
+   "scopes": "2bcf4597"
   },
   {
    "id": "plain-raw-82",
@@ -28207,7 +28207,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f6f636b1"
+   "scopes": "7995a4e7"
   },
   {
    "id": "plain-raw-83",
@@ -28258,7 +28258,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "8498c32b"
+   "scopes": "c1aa95cf"
   },
   {
    "id": "plain-raw-86",
@@ -28275,7 +28275,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d0f4ee3c"
+   "scopes": "9146ebba"
   },
   {
    "id": "plain-raw-87",
@@ -28326,7 +28326,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a8c62f5b"
+   "scopes": "4100bdaf"
   },
   {
    "id": "plain-raw-90",
@@ -28343,7 +28343,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b30598f8"
+   "scopes": "efbecc66"
   },
   {
    "id": "plain-raw-91",
@@ -28404,7 +28404,7 @@
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
-   "scopes": "dcc965dd"
+   "scopes": "14623f29"
   },
   {
    "id": "plain-raw-94",
@@ -28499,7 +28499,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "57843e3d"
+   "scopes": "0dfe428b"
   },
   {
    "id": "plain-escape-3",
@@ -28516,7 +28516,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "658d7dfe"
+   "scopes": "e0e388f8"
   },
   {
    "id": "plain-escape-4",
@@ -28576,7 +28576,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b15f13c6"
+   "scopes": "2c8668f8"
   },
   {
    "id": "plain-escape-7",
@@ -28687,7 +28687,7 @@
    "diags": [
     "1@4:27-4:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ c` after this divert's target.\"}"
    ],
-   "scopes": "89bbc4c8"
+   "scopes": "ea36dc98"
   },
   {
    "id": "plain-escape-13",
@@ -28836,7 +28836,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2085fa6e"
+   "scopes": "e788a158"
   },
   {
    "id": "plain-escape-21",
@@ -28853,7 +28853,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "776532b5"
+   "scopes": "e7aac489"
   },
   {
    "id": "plain-escape-22",
@@ -28913,7 +28913,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d8185887"
+   "scopes": "751c7f9b"
   },
   {
    "id": "plain-escape-25",
@@ -28947,7 +28947,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "aa9a180f"
+   "scopes": "995a54f3"
   },
   {
    "id": "plain-escape-27",
@@ -28998,7 +28998,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c5c4345d"
+   "scopes": "653a87ab"
   },
   {
    "id": "plain-escape-30",
@@ -29015,7 +29015,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "908d00d7"
+   "scopes": "13d159ef"
   },
   {
    "id": "plain-escape-31",
@@ -29073,7 +29073,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e2b16d7a"
+   "scopes": "32f766dc"
   },
   {
    "id": "plain-escape-34",
@@ -29158,7 +29158,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c5c4345d"
+   "scopes": "653a87ab"
   },
   {
    "id": "plain-escape-39",
@@ -29175,7 +29175,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "908d00d7"
+   "scopes": "13d159ef"
   },
   {
    "id": "plain-escape-40",
@@ -29233,7 +29233,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e2b16d7a"
+   "scopes": "32f766dc"
   },
   {
    "id": "plain-escape-43",
@@ -29318,7 +29318,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "06b86e60"
+   "scopes": "a8d4152e"
   },
   {
    "id": "plain-escape-48",
@@ -29335,7 +29335,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "7527c580"
+   "scopes": "5c9e77ea"
   },
   {
    "id": "plain-escape-49",
@@ -29398,7 +29398,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b7d58885"
+   "scopes": "fcb3cb65"
   },
   {
    "id": "plain-escape-52",
@@ -29483,7 +29483,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "59d3861c"
+   "scopes": "6b29739a"
   },
   {
    "id": "plain-escape-57",
@@ -29500,7 +29500,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "776532b5"
+   "scopes": "e7aac489"
   },
   {
    "id": "plain-escape-58",
@@ -29560,7 +29560,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a2456f9d"
+   "scopes": "e7a3f1dd"
   },
   {
    "id": "plain-escape-61",
@@ -29645,7 +29645,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "7d7655c6"
+   "scopes": "273a517c"
   },
   {
    "id": "plain-escape-66",
@@ -29662,7 +29662,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c6aee928"
+   "scopes": "f8840078"
   },
   {
    "id": "plain-escape-67",
@@ -29718,7 +29718,7 @@
    ],
    "rt": [],
    "diags": [],
-   "scopes": "53f36b43"
+   "scopes": "c1f9084b"
   },
   {
    "id": "plain-escape-70",
@@ -29812,7 +29812,7 @@
     "1@4:12-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "0624e1a3"
+   "scopes": "30901d21"
   },
   {
    "id": "plain-escape-run-3",
@@ -29832,7 +29832,7 @@
     "1@4:15-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "7d8aa38f"
+   "scopes": "f4efb85b"
   },
   {
    "id": "plain-escape-run-4",
@@ -29971,7 +29971,7 @@
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
     "1@4:30-4:34 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ c` after this divert's target.\"}"
    ],
-   "scopes": "cc567c8c"
+   "scopes": "83928a4a"
   },
   {
    "id": "plain-escape-run-11",
@@ -30090,7 +30090,7 @@
     "1@4:12-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "46543e56"
+   "scopes": "205db600"
   },
   {
    "id": "plain-escape-run-17",
@@ -30110,7 +30110,7 @@
     "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "083bcf3c"
+   "scopes": "dcb11532"
   },
   {
    "id": "plain-escape-run-19",
@@ -30204,7 +30204,7 @@
     "1@4:12-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "c29a7770"
+   "scopes": "938e9abe"
   },
   {
    "id": "plain-escape-run-24",
@@ -30224,7 +30224,7 @@
     "1@4:15-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "ac4eb671"
+   "scopes": "07e095df"
   },
   {
    "id": "plain-escape-run-25",
@@ -30338,7 +30338,7 @@
     "1@4:12-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "c29a7770"
+   "scopes": "938e9abe"
   },
   {
    "id": "plain-escape-run-31",
@@ -30358,7 +30358,7 @@
     "1@4:15-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "ac4eb671"
+   "scopes": "07e095df"
   },
   {
    "id": "plain-escape-run-32",
@@ -30472,7 +30472,7 @@
     "1@4:12-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "d2c22360"
+   "scopes": "8f5fb22e"
   },
   {
    "id": "plain-escape-run-38",
@@ -30492,7 +30492,7 @@
     "1@4:15-4:31 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "62a24edd"
+   "scopes": "fd7c9b1f"
   },
   {
    "id": "plain-escape-run-39",
@@ -30606,7 +30606,7 @@
     "1@4:12-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "6c83a824"
+   "scopes": "b0793d62"
   },
   {
    "id": "plain-escape-run-45",
@@ -30626,7 +30626,7 @@
     "1@4:15-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "afee0e20"
+   "scopes": "54d988ca"
   },
   {
    "id": "plain-escape-run-46",
@@ -30740,7 +30740,7 @@
     "1@4:12-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "a10258f0"
+   "scopes": "ab5e683e"
   },
   {
    "id": "plain-escape-run-52",
@@ -30760,7 +30760,7 @@
     "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "922eebd3"
+   "scopes": "feec182b"
   },
   {
    "id": "plain-escape-run-54",
