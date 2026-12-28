@@ -704,12 +704,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
         ) {
           end += 1;
         }
-        if (
-          end < objects.length &&
-          objects.slice(i + 1, end).some((part) => part instanceof Gather)
-        ) {
-          this.unsupported("a label between choices an if gates");
-        }
         this.emitObjects(this.emitChoicePoint(obj, objects.slice(i + 1, end)));
         i = end - 1;
         afterClick = false;

@@ -59,7 +59,7 @@ const FUNCTION: LuauValueShape = { kind: "function" };
 
 const utf8Decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
-const stringText = (expr: AstExprConstantString): string =>
+export const stringText = (expr: AstExprConstantString): string =>
   utf8Decoder.decode(Uint8Array.from(expr.value, (byte) => byte.charCodeAt(0)));
 
 function pathOf(expr: AstExpr, offsetOf: OffsetOf): LuauNamePath | null {

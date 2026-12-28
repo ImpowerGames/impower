@@ -1,4 +1,5 @@
 import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
+import { labelBetweenOptionsMessage } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { afterEach, describe, expect, it } from "vitest";
 import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
@@ -126,10 +127,7 @@ describe("a do block of a choose block's preamble that offers choices", () => {
       "    end",
     ]);
     const { program } = silence(() => compileScript(text));
-    expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program).map(([, message]) => message)).toContain(
-      unsupportedConstructMessage("a label between choices an if gates"),
-    );
+    expect(errorsOf(program)).toEqual([[4, labelBetweenOptionsMessage("between")]]);
   });
 
   it("runs a statement after the do block's end before the choices, without the block's local", () => {

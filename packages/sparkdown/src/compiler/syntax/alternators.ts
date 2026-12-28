@@ -174,10 +174,22 @@ export function isInsideOneLineAlternator(
   return false;
 }
 
+const VALUE_SETS = nodeNameSet(["LuauSequentialAlternatorBlock", "LuauConditionalAlternatorBlock"]);
+
+export function isInOneLineValueSet(node: SyntaxNode, read: (from: number, to: number) => string): boolean {
+  for (let set: SyntaxNode | null = node; set; set = set.parent) {
+    if (ALTERNATOR_CANDIDATES.has(set.name) || STORY_ALTERNATORS.has(set.name)) {
+      return VALUE_SETS.has(set.name) && !read(set.from, set.to).includes("\n");
+    }
+  }
+  return false;
+}
+
 const CHOOSE_BLOCK = "LuauSparkdownChooseBlock";
 const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
 const THEN_CLAUSE = "LuauSparkdownChooseThenClause";
 const CHOICE = "Choice";
+const LABEL = "LabelAnchor";
 const FUNCTION = "LuauFunctionDefinition";
 const ARM_SEPARATOR = "LuauAlternatorSeparator";
 const BRANCHES: ReadonlySet<string> = new Set([
@@ -258,6 +270,25 @@ export const holdsOption = (
   }
   const first = options[lo];
   return first !== undefined && first.to <= node.to;
+};
+
+export const labelsBeforeNextBlockOption = (
+  option: SyntaxNode,
+): { labels: SyntaxNode[]; next: SyntaxNode } | null => {
+  if (option.parent?.name === CHOOSE_CONTENT) {
+    return null;
+  }
+  const labels: SyntaxNode[] = [];
+  for (let next = option.nextSibling; next; next = next.nextSibling) {
+    if (endsOptionBody(next)) {
+      const offersOption = !BRANCHES.has(next.name) && (next.name === CHOICE || holdsMenuOption(next));
+      return offersOption ? { labels, next } : null;
+    }
+    if (next.name === LABEL) {
+      labels.push(next);
+    }
+  }
+  return null;
 };
 
 export const optionBodyEnd = (choice: SyntaxNode): number => {
