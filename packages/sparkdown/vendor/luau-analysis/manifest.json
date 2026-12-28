@@ -4,8 +4,8 @@
   "compiler": "Emscripten 4.0.10",
   "compilerVersion": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)\r\nCopyright (C) 2025 the Emscripten authors (see AUTHORS.txt)\r\nThis is free and open source software under the MIT license.\r\nThere is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "nativeSha256": {
-    "bridge.cpp": "017e921ae270bc32af52d20d4eae3a83e996ffdd421bf2c5518e3b603a7c5362",
-    "completions.cpp": "cb13aa900a00ec01d32d7b0fc05c69f31be6d908ba069303c5ae001dd6034444",
+    "bridge.cpp": "cd94919037c898e359e9b7c64ff0794986d1006e2da8a5e5121ceddc0dea5b51",
+    "completions.cpp": "79700cd5dcac495425062d09d5262a70e5694544ffa3eb282da4a10d1fd73315",
     "definition-types.cpp": "e5849c871dcf28e0351da958bfcf87f03013098954dfd4f81de0117c189cba02",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "453d2d3eaf5ea96163c47b37e90226bdf1a1bd1152a06f54c52428ce25b3f74b",
@@ -13,8 +13,8 @@
     "unit-ast.cpp": "06d3eed574366d5c5bea4290057fd70a9c5fa69ecb60cadae8ef22b52bdfc337",
     "unit-exports.cpp": "0b98ad10210f1a6b66242409df0eb8fe1c4f8d59fa67cee4ccf129f989b02cfb",
     "unit-queries.cpp": "561e79778ec89c3a58c4a2b12742df1b9f24206539946203b74ebdbcd365319f",
-    "units.cpp": "1ca2d1e340f743f06425743dfaa49ddb807e1dbb9d3f2045463dbe4fe12df2cc",
-    "completions.h": "298f90257d7889b5ed457253a677600a4396f7de94543be9e0b29e00b7558c7c",
+    "units.cpp": "c82c480937b910ce4d0e15b7ccc2c2103f0d6d33793091873df4d5f3a75a26a7",
+    "completions.h": "d6ba8a7b7c0598200d389737ea1f695ab3ed3d7aadef38fa24deb937a0dcba68",
     "definition-types.h": "3ba0f2201fb73f1e2b2749bf43741e41daf5169182134b6777a365e5c60f58d2",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
     "global-reads.h": "da96829c8666557f2e79ff63012c12e21295f5937c10d1abdd34b09f27568fb7",
@@ -22,14 +22,15 @@
     "unit-ast.h": "c235100cfedaf841c2c3e7399132e7e500d6a33068bae1212665acf023176efa",
     "unit-exports.h": "e5779abefdabe3e6c84ee2551e7c911822214aa03558fec7f816fef2e3c4f8a7",
     "unit-queries.h": "043e9acb33b0613f942c157b753d058906504f86160e9f6851c98c483f5b090d",
-    "units.h": "7f2804d69d6ae80f11eab361f3ffc5ffbbe08f2051b8e5cb3a36c8ed666d4c59",
+    "units.h": "9efbbd82e7fb60b294d1cc27c705eee83cafc63ce748eca9049a4b9af199845a",
     "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb",
     "patches/luau-750-infinite-type-finder.patch": "889f9f6e23b5e8adf1b9c3e7515293348ace9a5af639ae98be34764ff06d6be5",
     "patches/sparkdown-type-function-properties.patch": "0de16f216bff17432616a117c9a493f9b9db927cbfa5ea3533f0dbcae2c19ac9",
     "patches/sparkdown-tested-any-call.patch": "6acda16d42a608e484a5cf6443dc37efb723062a2bdbc80d78bd04e495de195e",
     "patches/sparkdown-tested-missing-key.patch": "43e0c3ed08a55d4e39ab2c78bea5a0a032b897a5e3a4c594dd6cfe131473c8cd",
     "patches/sparkdown-tested-key-mark.patch": "f97d4ed47b10a6400b57e88d2566fbb9192670a3010b9b4a9db81f9bb4333216",
-    "patches/sparkdown-definition-of-kind.patch": "c764c99eeed928dd2c20d6d9cc7d023109b0fc941340cdf99f67c5d88f82466e"
+    "patches/sparkdown-definition-of-kind.patch": "c764c99eeed928dd2c20d6d9cc7d023109b0fc941340cdf99f67c5d88f82466e",
+    "patches/sparkdown-last-declaration.patch": "a6f0b35e81e61104013365afc7a0fc48030dedf012f177183272fafd08f0d1da"
   },
   "sourceManifestSha256": "25f18a413eb6ed1f618e5a7ad99e92548d3e40b41c97a2b0709effae9bc22514",
   "compilerScriptSha256": "017f735c953318fdaaa4af68c8d4bf13936a787ddbd5dad804d532b0223b6c2f",
@@ -67,8 +68,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "78db988f67f14301ddcd19d089e3ab1b7781ea1712dab523084d3a9477e86a55",
-      "bytes": 3587542
+      "sha256": "af7b4943e73a082a184877cdc0d0f5f80a2c7619d347a64d4f380a0d5af0179b",
+      "bytes": 3590930
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

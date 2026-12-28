@@ -57,6 +57,11 @@ struct Unit {
     std::set<std::string> kindsRead() const;
 };
 
+struct CurrentNames {
+    std::shared_ptr<UnitExports> exports;
+    Luau::ScopePtr program;
+};
+
 class Units {
 public:
     using Report = std::function<void(const std::string&, const Unit&)>;
@@ -70,6 +75,7 @@ public:
 
     UnitCounts check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
     const Unit& checked(const std::string& name) const;
+    CurrentNames namesFor(const Unit& unit) const;
     std::size_t size() const { return units.size(); }
 
 private:
