@@ -2735,10 +2735,14 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const isSpaceInHead =
+    isWhitespaceNode(leftStack[0]?.name) &&
+    tree.resolveInner(leftStack[0].from, -1).name !== "ColonSeparator";
+
   if (
-    (isWhitespaceNode(leftStack[0]?.name) &&
+    (isSpaceInHead &&
       leftStack.some((n) => n?.name === "BlockDialogue_begin")) ||
-    (isWhitespaceNode(leftStack[0]?.name) &&
+    (isSpaceInHead &&
       leftStack.some((n) => n?.name === "InlineDialogue_begin")) ||
     leftStack.some((n) => n?.name === "DialogueCharacter")
   ) {
@@ -2781,7 +2785,7 @@ const completionsAt = (
   }
   if (
     (isWhitespaceNode(leftStack[0]?.name) && prevNode?.name === "WriteMark") ||
-    (isWhitespaceNode(leftStack[0]?.name) &&
+    (isSpaceInHead &&
       leftStack.some((n) => n?.name === "BlockWrite_begin")) ||
     leftStack.some((n) => n?.name === "WriteTarget")
   ) {
