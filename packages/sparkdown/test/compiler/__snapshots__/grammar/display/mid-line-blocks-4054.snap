@@ -1460,8 +1460,10 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │   ├─ SparkdownInlineComment [1039..1052]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownInlineComment_c1 [1039..1040]
  │   │   │   │   │   │       │       │   │   │   └─ OptionalWhitespace [1039..1040]: " "
- │   │   │   │   │   │       │       │   │   ├─ SparkdownInlineComment_c2 [1040..1042]: "//"
- │   │   │   │   │   │       │       │   │   └─ SparkdownInlineComment_c3 [1042..1052]: " The last."
+ │   │   │   │   │   │       │       │   │   ├─ SparkdownInlineComment_c2 [1040..1042]
+ │   │   │   │   │   │       │       │   │   │   └─ LineCommentMark [1040..1042]: "//"
+ │   │   │   │   │   │       │       │   │   └─ SparkdownInlineComment_c3 [1042..1052]
+ │   │   │   │   │   │       │       │   │       └─ LineCommentText [1042..1052]: " The last."
  │   │   │   │   │   │       │       │   ├─ Newline [1052..1053]: "\n"
  │   │   │   │   │   │       │       │   ├─ SparkdownBlockComment [1053..1075]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [1053..1063]
@@ -1847,8 +1849,10 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │   ├─ SparkdownInlineComment [1446..1459]
  │   │   │   │   │   │       │   │   ├─ SparkdownInlineComment_c1 [1446..1447]
  │   │   │   │   │   │       │   │   │   └─ OptionalWhitespace [1446..1447]: " "
- │   │   │   │   │   │       │   │   ├─ SparkdownInlineComment_c2 [1447..1449]: "//"
- │   │   │   │   │   │       │   │   └─ SparkdownInlineComment_c3 [1449..1459]: " The last."
+ │   │   │   │   │   │       │   │   ├─ SparkdownInlineComment_c2 [1447..1449]
+ │   │   │   │   │   │       │   │   │   └─ LineCommentMark [1447..1449]: "//"
+ │   │   │   │   │   │       │   │   └─ SparkdownInlineComment_c3 [1449..1459]
+ │   │   │   │   │   │       │   │       └─ LineCommentText [1449..1459]: " The last."
  │   │   │   │   │   │       │   ├─ Newline [1459..1460]: "\n"
  │   │   │   │   │   │       │   └─ MidLineBlockCommentLines [1460..1572]
  │   │   │   │   │   │       │       ├─ MidLineBlockCommentLines_begin 1460
