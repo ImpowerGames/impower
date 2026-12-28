@@ -86,9 +86,9 @@ describe("hover shows the inferred type (I-4230)", () => {
   });
 
   test("of what `new` makes, on the kind and on the definition", async () => {
-    const { hover } = await typedDocument(`${DEFINITIONS}\nscene start\n  local a = new @1item()\n  local b = new @2item.@3sword { sharpness = 3 }\n  A {new @4item.@5sword()}, {new item.@6swrd()}.\nend\n`);
+    const { hover } = await typedDocument(`${DEFINITIONS}\nscene start\n  local a = new @1item()\n  local b = new @2item.@3sword { sharpness = 3 }\n  A {new @4item.@5sword()}, {new @7item.@6swrd()}, {new @8nothing()}.\nend\n`);
     const shown: Record<string, string | undefined> = {};
-    for (const marker of "123456") shown[marker] = (await hover(marker))?.value;
+    for (const marker of "12345678") shown[marker] = (await hover(marker))?.value;
     expect(shown).toEqual({
       1: typeCode("type item"),
       2: typeCode("type item"),
@@ -96,6 +96,8 @@ describe("hover shows the inferred type (I-4230)", () => {
       4: typeCode("type item"),
       5: code("sword: item"),
       6: code("swrd: any"),
+      7: typeCode("type item"),
+      8: undefined,
     });
   });
 

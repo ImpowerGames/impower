@@ -78,6 +78,32 @@ describe("the type at a place (I-4230)", () => {
     ).toEqual({ name: "none", "name, not read": "none", "in a table": "none", qualified: "none", generic: "T", builtin: "string" });
   }, LIMIT);
 
+  it("finds a type's name in the scope where it stands, not in another one", async () => {
+    const generics = (body: string) => lines("scene start", "  local function wrap<T>(x: T)", "    return x", "  end", ...body.split("\n"), "end");
+    const aliases = (inside: string, outside: string) => lines("function run(a)", "  if a then", "    type Local = { x: number }", `    ${inside}`, "  end", `  ${outside}`, "end");
+    expect(
+      await typesAt({
+        "another function's generic": generics("  local function broken(p: ¦T)\n    return p.x\n  end"),
+        "its own generic": generics("  local function keep<U>(p: ¦U)\n    return p\n  end"),
+        "its own generic, in the body": generics("  local function keep<U>(p: U)\n    local q: ¦U = p\n    return q\n  end"),
+        "a block's alias, inside": aliases("local b: ¦Local = { x = 1 }", "return a"),
+        "a block's alias, outside": aliases("print(a)", "local b: ¦Local = a"),
+        "a scene's alias, in a story line": lines("scene start(p)", "  type Near = { x: number }", "  A {(p :: ¦Near).x}.", "end"),
+        "a misspelt name, in a story line": lines("scene start(p)", "  type Near = { x: number }", "  A {(p :: ¦Naer).x}.", "end"),
+        "an alias, in a branch with `...`": lines("type Point = { x: number }", "scene start", "  branch inner(p: ¦Point, ...)", "    & print(p)", "  end", "end"),
+      }),
+    ).toEqual({
+      "another function's generic": "none",
+      "its own generic": "U",
+      "its own generic, in the body": "U",
+      "a block's alias, inside": "{ x: number }",
+      "a block's alias, outside": "none",
+      "a scene's alias, in a story line": "{ x: number }",
+      "a misspelt name, in a story line": "none",
+      "an alias, in a branch with `...`": "{ x: number }",
+    });
+  }, LIMIT);
+
   it("is that of the smallest name or operation", async () => {
     expect(
       await typesAt({

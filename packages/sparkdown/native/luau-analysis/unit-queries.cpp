@@ -47,6 +47,7 @@ struct DeclaredAt : AstVisitor {
     using AstVisitor::visit;
     const Position at;
     AstLocal* local = nullptr;
+    AstLocal* annotated = nullptr;
 
     explicit DeclaredAt(Position at)
         : at(at) {}
@@ -59,9 +60,11 @@ struct DeclaredAt : AstVisitor {
 
 private:
     bool find(const AstArray<AstLocal*>& locals) {
-        for (AstLocal* declared : locals)
-            if (!local && declared->location.contains(at)) local = declared;
-        return !local;
+        for (AstLocal* declared : locals) {
+            if (declared->location.contains(at)) local = declared;
+            else if (declared->annotation && declared->annotation->location.contains(at)) annotated = declared;
+        }
+        return !local && !annotated;
     }
 };
 
@@ -77,24 +80,46 @@ AstStat* statementAt(const StoryBlock& story, Position position, bool takesEnd) 
     return nullptr;
 }
 
-AstNode* readAt(const Unit& unit, Position position) {
+struct ReadPart {
+    AstNode* root;
+    const Scope* scope;
+};
+
+ReadPart readAt(const Unit& unit, Position position) {
     for (const StoryBlock& story : unit.reading.storyBlocks)
-        if (AstStat* stat = statementAt(story, position, false)) return stat;
-    return unit.source->root;
+        if (AstStat* stat = statementAt(story, position, false)) {
+            auto scope = unit.module->astScopes.find(story.block);
+            return {stat, scope ? *scope : unit.module->getModuleScope().get()};
+        }
+    return {unit.source->root, unit.module->getModuleScope().get()};
 }
 
-bool isDeclared(const Module& module, const AstTypeReference& reference) {
+const Scope* bindingScope(const Module& module, const Symbol& name) {
+    for (const auto& [range, scope] : module.scopes)
+        if (scope->bindings.count(name)) return scope.get();
+    return nullptr;
+}
+
+const Scope* scopeAround(const Module& module, Position position, const Scope* outer) {
+    const Location* smallest = nullptr;
+    const Scope* found = outer;
+    for (const auto& [range, scope] : module.scopes)
+        if (scope != module.getModuleScope() && range.contains(position) && (!smallest || smallest->encloses(range))) {
+            smallest = &range;
+            found = scope.get();
+        }
+    return found;
+}
+
+bool isDeclared(const Scope& scope, const AstTypeReference& reference) {
     const Name name = reference.name.value;
-    return std::any_of(module.scopes.begin(), module.scopes.end(), [&](const auto& placed) {
-        const Scope& scope = *placed.second;
-        return (reference.prefix ? scope.lookupImportedType(reference.prefix->value, name) : scope.lookupType(name)).has_value();
-    });
+    return (reference.prefix ? scope.lookupImportedType(reference.prefix->value, name) : scope.lookupType(name)).has_value();
 }
 
-std::optional<TypeId> writtenType(const Module& module, const Scope* kinds, TypeArena& arena, AstType* type) {
+std::optional<TypeId> writtenType(const Module& module, const Scope& scope, const Scope* kinds, TypeArena& arena, AstType* type) {
     auto reference = type->as<AstTypeReference>();
     auto resolved = reference ? module.astResolvedTypes.find(type) : nullptr;
-    if (!resolved || !isDeclared(module, *reference)) return std::nullopt;
+    if (!resolved || !isDeclared(scope, *reference)) return std::nullopt;
     auto table = get<TableType>(follow(*resolved));
     if (!table || (kinds && kinds->privateTypeBindings.count(reference->name.value))) return *resolved;
     TableType shown = *table;
@@ -104,8 +129,7 @@ std::optional<TypeId> writtenType(const Module& module, const Scope* kinds, Type
 }
 
 std::optional<TypeId> bindingType(const Module& module, const Symbol& name) {
-    for (const auto& [range, scope] : module.scopes)
-        if (auto binding = scope->bindings.find(name); binding != scope->bindings.end()) return binding->second.typeId;
+    if (const Scope* scope = bindingScope(module, name)) return scope->bindings.at(name).typeId;
     if (auto binding = module.getModuleScope()->lookup(name)) return *binding;
     return std::nullopt;
 }
@@ -125,19 +149,29 @@ const NewValue* newValueNamedAt(const Unit& unit, Position position) {
     return nullptr;
 }
 
+std::optional<TypeId> madeType(const Unit& unit, const NewValue& value, Position position) {
+    auto path = value.definition->as<AstExprIndexName>();
+    if (path && path->expr->location.contains(position) && value.kind && unit.kinds)
+        if (auto kind = unit.kinds->lookupType(value.kind)) return kind->type;
+    return expressionType(*unit.module, value.typed);
+}
+
 std::optional<TypeAt> found(std::optional<TypeId> type, bool written = false) {
     return type ? std::optional<TypeAt>({*type, written}) : std::nullopt;
 }
 
-std::optional<TypeAt> typeIn(AstNode* root, const Module& module, const Scope* kinds, TypeArena& arena, Position position) {
+std::optional<TypeAt> typeIn(const ReadPart& part, const Module& module, const Scope* kinds, TypeArena& arena, Position position) {
     DeclaredAt declared(position);
-    root->visit(&declared);
+    part.root->visit(&declared);
     if (declared.local) return found(bindingType(module, declared.local));
     NodeAt at(position);
-    root->visit(&at);
+    const Scope* scope = declared.annotated ? bindingScope(module, declared.annotated) : nullptr;
+    if (!scope) scope = scopeAround(module, position, part.scope);
+    if (declared.annotated) declared.annotated->annotation->visit(&at);
+    else part.root->visit(&at);
     if (at.keyed) return found(expressionType(module, at.keyed));
     if (!at.node) return std::nullopt;
-    if (auto type = at.node->asType()) return found(writtenType(module, kinds, arena, type), true);
+    if (auto type = at.node->asType()) return found(writtenType(module, *scope, kinds, arena, type), true);
     AstExpr* expression = at.node->asExpr();
     if (!expression || expression->is<AstExprFunction>() || expression->is<AstExprTable>()) return std::nullopt;
     return found(expressionType(module, expression));
@@ -146,12 +180,12 @@ std::optional<TypeAt> typeIn(AstNode* root, const Module& module, const Scope* k
 }
 
 std::optional<TypeAt> typeAt(const Unit& unit, TypeArena& arena, Position position) {
-    if (auto value = newValueNamedAt(unit, position)) return found(expressionType(*unit.module, value->typed));
+    if (auto value = newValueNamedAt(unit, position)) return found(madeType(unit, *value, position));
     return typeIn(readAt(unit, position), *unit.module, unit.kinds.get(), arena, position);
 }
 
 std::optional<TypeAt> typeAt(const Module& module, const SourceModule& source, TypeArena& arena, Position position) {
-    return typeIn(source.root, module, nullptr, arena, position);
+    return typeIn({source.root, module.getModuleScope().get()}, module, nullptr, arena, position);
 }
 
 std::optional<StoryAncestry> storyAncestryAt(const Unit& unit, Position position) {
