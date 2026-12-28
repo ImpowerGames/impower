@@ -6,8 +6,7 @@ sparkdown [0..417]
  │   │   ├─ LuauSparkdownVariableDefinition_begin_c2 [0..5]
  │   │   │   └─ LuauScopeModifier [0..5]: "store"
  │   │   └─ LuauSparkdownVariableDefinition_begin_c3 [5..6]
- │   │       └─ LuauSparkdownVariableDefinition_begin_c3 [5..6]
- │   │           └─ OptionalWhitespace [5..6]: " "
+ │   │       └─ OptionalWhitespace [5..6]: " "
  │   ├─ LuauSparkdownVariableDefinition_content [6..20]
  │   │   └─ LuauSparkdownVariableAssignment [6..20]
  │   │       ├─ LuauSparkdownVariableAssignment_begin [6..8]
@@ -25,8 +24,7 @@ sparkdown [0..417]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [8..10]
  │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [8..9]: "="
  │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [9..10]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [9..10]
- │   │       │       │   │   │           └─ OptionalWhitespace [9..10]: " "
+ │   │       │       │   │   │       └─ OptionalWhitespace [9..10]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 10
  │   │       │       │   └─ LuauTable [10..20]
  │   │       │       │       ├─ LuauTable_begin [10..11]
@@ -47,8 +45,7 @@ sparkdown [0..417]
  │   │       │       │       │   │   ├─ LuauCommaSeparator_c1 14
  │   │       │       │       │   │   ├─ LuauCommaSeparator_c2 [14..15]: ","
  │   │       │       │       │   │   └─ LuauCommaSeparator_c3 [15..16]
- │   │       │       │       │   │       └─ LuauCommaSeparator_c3 [15..16]
- │   │       │       │       │   │           └─ OptionalWhitespace [15..16]: " "
+ │   │       │       │       │   │       └─ OptionalWhitespace [15..16]: " "
  │   │       │       │       │   └─ LuauDoubleQuotedString [16..19]
  │   │       │       │       │       ├─ LuauDoubleQuotedString_begin [16..17]
  │   │       │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [16..17]
@@ -74,8 +71,7 @@ sparkdown [0..417]
  │   │   ├─ LuauSparkdownVariableDefinition_begin_c2 [21..26]
  │   │   │   └─ LuauScopeModifier [21..26]: "store"
  │   │   └─ LuauSparkdownVariableDefinition_begin_c3 [26..27]
- │   │       └─ LuauSparkdownVariableDefinition_begin_c3 [26..27]
- │   │           └─ OptionalWhitespace [26..27]: " "
+ │   │       └─ OptionalWhitespace [26..27]: " "
  │   ├─ LuauSparkdownVariableDefinition_content [27..35]
  │   │   └─ LuauSparkdownVariableAssignment [27..35]
  │   │       ├─ LuauSparkdownVariableAssignment_begin [27..29]
@@ -93,8 +89,7 @@ sparkdown [0..417]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [29..31]
  │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [29..30]: "="
  │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [30..31]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [30..31]
- │   │       │       │   │   │           └─ OptionalWhitespace [30..31]: " "
+ │   │       │       │   │   │       └─ OptionalWhitespace [30..31]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 31
  │   │       │       │   └─ LuauBoolean [31..35]
  │   │       │       │       ├─ LuauBoolean_c1 [31..35]: "true"
@@ -128,8 +123,7 @@ sparkdown [0..417]
  │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [50..56]
  │   │   │   │   │   └─ LuauChooseKeyword [50..56]: "choose"
  │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 56
- │   │   │   │       └─ LuauSparkdownChooseBlock_begin_c3 56
- │   │   │   │           └─ OptionalWhitespace 56
+ │   │   │   │       └─ OptionalWhitespace 56
  │   │   │   ├─ LuauSparkdownChooseBlock_content [56..385]
  │   │   │   │   ├─ Newline [56..57]: "\n"
  │   │   │   │   ├─ Choice [57..77]
@@ -269,8 +263,7 @@ sparkdown [0..417]
  │   │   │   │   │   │       │   ├─ DivertTarget [133..138]
  │   │   │   │   │   │       │   │   ├─ DivertTarget_begin [133..134]
  │   │   │   │   │   │       │   │   │   └─ DivertTarget_begin_c1 [133..134]
- │   │   │   │   │   │       │   │   │       └─ DivertTarget_begin_c1 [133..134]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [133..134]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [133..134]: " "
  │   │   │   │   │   │       │   │   ├─ DivertTarget_content [134..138]
  │   │   │   │   │   │       │   │   │   └─ DivertPath [134..138]
  │   │   │   │   │   │       │   │   │       ├─ DivertPath_begin 134
@@ -320,8 +313,7 @@ sparkdown [0..417]
  │   │   │   │   │   │       │       │   ├─ DivertTarget [157..162]
  │   │   │   │   │   │       │       │   │   ├─ DivertTarget_begin [157..158]
  │   │   │   │   │   │       │       │   │   │   └─ DivertTarget_begin_c1 [157..158]
- │   │   │   │   │   │       │       │   │   │       └─ DivertTarget_begin_c1 [157..158]
- │   │   │   │   │   │       │       │   │   │           └─ OptionalWhitespace [157..158]: " "
+ │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [157..158]: " "
  │   │   │   │   │   │       │       │   │   ├─ DivertTarget_content [158..162]
  │   │   │   │   │   │       │       │   │   │   └─ DivertPath [158..162]
  │   │   │   │   │   │       │       │   │   │       ├─ DivertPath_begin 158
@@ -785,8 +777,7 @@ sparkdown [0..417]
  │   │   │   │   └─ Newline [384..385]: "\n"
  │   │   │   └─ LuauSparkdownChooseBlock_end [385..390]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [385..387]
- │   │   │       │   └─ LuauSparkdownChooseBlock_end_c1 [385..387]
- │   │   │       │       └─ OptionalWhitespace [385..387]: "  "
+ │   │   │       │   └─ OptionalWhitespace [385..387]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [387..390]
  │   │   │       │   └─ LuauEndKeyword [387..390]: "end"
  │   │   │       └─ LuauSparkdownChooseBlock_end_c3 390

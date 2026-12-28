@@ -40,6 +40,10 @@ export class ConstantDeclaration extends ParsedObject {
     return "const";
   }
 
+  override get hidesLibraryFunction(): boolean {
+    return true;
+  }
+
   private _references: VariableReference[] | null = null;
 
   /** The names its initializer reads, in the order a walk of the

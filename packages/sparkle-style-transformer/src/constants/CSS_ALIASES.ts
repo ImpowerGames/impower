@@ -34,7 +34,7 @@ export const CSS_ALIASES = {
   bottom: "anchor-bottom",
   left: "anchor-left",
 
-  "flex-direction": "child-layout",
+  "flex-direction": "child-arrangement",
 
   "grid-template-columns": "child-columns",
 

@@ -1,6 +1,8 @@
 import { STDLIB_CONSTANT_NAMES, STDLIB_SIGNATURES } from "../../program/stdlib/StdLibSignatures";
-import { AstExprFunction, AstExprGlobal, AstExprLocal, AstStatBlock, type AstNode } from "../typecheck/luau/Ast";
-import type { LuauProgramNames, NameRange, ProgramGlobalName, ProgramNameReference } from "./luauNames";
+import { isLibraryFunctionName } from "../../program/stdlib/libraryFunctionNames";
+import { AstExprFunction, AstExprGlobal, AstExprLocal, AstStatBlock, AstStatFunction, AstStatLocalFunction, type AstNode } from "../typecheck/luau/Ast";
+import { isLuauFile } from "../syntax/parser";
+import type { LuauGlobalDefinition, LuauProgramNames, NameRange, ProgramGlobalName, ProgramNameReference } from "./luauNames";
 import {
   duplicateFunctionMessage,
   functionUnusedMessage,
@@ -13,6 +15,19 @@ import {
 } from "./luauLintSupport";
 
 const BUILTIN_GLOBALS = new Set([...STDLIB_SIGNATURES.keys(), ...STDLIB_CONSTANT_NAMES].map((name) => name.split(".")[0]!));
+
+type NamedDefinition = Pick<LuauGlobalDefinition, "name" | "node" | "inFunction"> & { uri: string };
+
+function refusesFunction({ uri, name, node, inFunction }: NamedDefinition, runFiles: ReadonlySet<string>): boolean {
+  const isLocal = node instanceof AstStatLocalFunction && isLuauFile(uri);
+  return !inFunction && !isLocal && !runFiles.has(uri) && isLibraryFunctionName(name);
+}
+
+function refusesDeclaration(definition: LuauGlobalDefinition & NamedDefinition, runFiles: ReadonlySet<string>): boolean {
+  const { name, kind, node } = definition;
+  if (kind === "store") return isLibraryFunctionName(name);
+  return (kind === "const" || node instanceof AstStatFunction) && refusesFunction(definition, runFiles);
+}
 
 export function lintGlobalShadows(
   program: LuauProgramNames,
@@ -58,6 +73,7 @@ export function lintUnusedGlobalFunctions(
   program: LuauProgramNames,
   scripts: { uri: string; mentionsUnplaced: (name: string) => boolean; misreadStatements: NameRange[] }[],
   builtins: ReadonlySet<string>,
+  runFiles: ReadonlySet<string>,
 ): { uri: string; lint: LuauLint }[] {
   const misreadIn = new Map(scripts.map(({ uri, misreadStatements }) => [uri, misreadStatements]));
   const definitions = new Map<string, LuauProgramNames["functions"][number][]>();
@@ -65,7 +81,7 @@ export function lintUnusedGlobalFunctions(
   for (const definition of program.functions) {
     if (definition.local || definition.receiver || definition.method || !(definition.target instanceof AstExprGlobal || definition.target instanceof AstExprLocal)) continue;
     targets.add(definition.target);
-    if (definition.inType) continue;
+    if (definition.inType || refusesFunction(definition, runFiles)) continue;
     let list = definitions.get(definition.name);
     if (!list) definitions.set(definition.name, (list = []));
     list.push(definition);
@@ -196,7 +212,7 @@ export function duplicateGlobalMemberMessage(name: string, line: number, path: s
   return `${duplicateFunctionMessage(name, line)} in '${path}'`;
 }
 
-export function lintBuiltinGlobalWrites(program: LuauProgramNames): { uri: string; lint: LuauLint }[] {
+export function lintBuiltinGlobalWrites(program: LuauProgramNames, runFiles: ReadonlySet<string> = new Set()): { uri: string; lint: LuauLint }[] {
   const found: { uri: string; lint: LuauLint }[] = [];
   for (const [name, global] of program.globals) {
     if (!BUILTIN_GLOBALS.has(name) || program.uncertainNames.has(name)) continue;
@@ -204,8 +220,9 @@ export function lintBuiltinGlobalWrites(program: LuauProgramNames): { uri: strin
     for (const [uri, names] of program.scripts) {
       for (const d of names.declarations) if (d.name === name && d.outermost) locals.push({ uri, from: d.from, scope: d.scope });
     }
-    for (const { uri, from, to, kind, scope, inType } of global.definitions) {
-      if (inType) continue;
+    for (const definition of global.definitions) {
+      const { uri, from, to, kind, scope, inType } = definition;
+      if (inType || refusesDeclaration(definition, runFiles)) continue;
       const hidden = locals.some((local) => !(local.uri === uri && local.scope === scope && to <= local.from));
       if (hidden && kind !== "store" && kind !== "const") continue;
       found.push({ uri, lint: { code: "BuiltinGlobalWrite", from, to, message: `Built-in global '${name}' is overwritten here; consider using a local or changing the name` } });

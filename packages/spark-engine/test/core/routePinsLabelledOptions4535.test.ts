@@ -1,0 +1,94 @@
+import { describe, expect, test } from "vitest";
+import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { ScriptSource } from "../../src/game/core/types/PreviewRoute";
+import { requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
+
+const URI = "inmemory:///main.sd";
+
+const indented = (lines: string[], by = "  ") => lines.map((line) => `${by}${line}`);
+
+const BLOCKS: [string, (options: string[]) => string[]][] = [
+  ["an `if` that holds", (options) => ["if yes then", ...indented(options), "end"]],
+  ["an `if` that does not hold", (options) => ["if no then", ...indented(options), "end"]],
+  ["an `elseif`", (options) => ["if no then", "  * [Other.]", "elseif no then", ...indented(options), "end"]],
+  ["an `else`", (options) => ["if yes then", "  * [Other.]", "else", ...indented(options), "end"]],
+  ["a `do`", (options) => ["do", ...indented(options), "end"]],
+  ["a `for`", (options) => ["for i = 1, 2 do", ...indented(options), "end"]],
+  ["the second arm of a `cycle`", (options) => ["cycle", "  |", "    * [Other.]", "  |", ...indented(options, "    "), "end"]],
+  ["the second arm of a `shuffle`", (options) => ["shuffle", "  |", "    * [Other.]", "  |", ...indented(options, "    "), "end"]],
+  ["an arm of a `match`", (options) => ["match one", "  | 1 =>", "    * [Other.]", "  | 2 =>", ...indented(options, "    "), "end"]],
+];
+
+const options = (labelled: boolean) => [
+  "* [Horse.]",
+  ...(labelled ? ["  label horse"] : []),
+  "  Rode.",
+  "* [Mule.]",
+  ...(labelled ? ["  label mule"] : []),
+  "  Trotted.",
+];
+
+const compiledScenes = (labelled: boolean) => {
+  const scenes = BLOCKS.map(([, block], index) => [
+    index === 0 ? "scene start" : `scene menu_${index}`,
+    "  choose",
+    "    * [Stay.]",
+    "      Stayed.",
+    ...indented(block(options(labelled)), "    "),
+    "    * [Leave.]",
+    "  end",
+    "  After.",
+    "end",
+  ]);
+  const head = ["store yes = true", "store no = false", "store one = 1"];
+  const lines = [...head, ...scenes.flat(), ""];
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    useBuiltinsPrelude: true,
+    seedBuiltinsIntoStory: true,
+    files: [
+      { uri: URI, type: "script", name: "main", ext: "sd", text: lines.join("\n"), version: 1, languageId: "sparkdown" },
+    ],
+  } as never);
+  const program = requireChunks(compiler.compile({ textDocument: { uri: URI } }).program);
+  const source: ScriptSource = {
+    lineText: (uri, at) => compiler.documents.get(uri)?.getLineText(at),
+    structure: (uri) => compiler.structureOf(uri),
+    alternator: (uri, line, column) => alternatorAt(compiler.documents, uri, line, column),
+  };
+  const lineIn = (scene: number, text: string) => {
+    const first = head.length + scenes.slice(0, scene).flat().length;
+    return first + scenes[scene]!.findIndex((line) => line.trim() === text);
+  };
+  return (scene: number, option: string, target: string) => {
+    const game: any = gameUnderTest({ program, now: () => 0 } as any);
+    game.setRoutePins([{ uri: URI, line: lineIn(scene, `* [${option}]`), offer: 1 }]);
+    game.setStartFrom({ file: URI, line: lineIn(scene, target) });
+    game.simulate();
+    expect(game.simulation).toBe("success");
+    return game
+      .previewRouteOf(game.plannedRoute, source)
+      .decisions.map((decision: any) => [decision.kind, decision.text.trim(), Boolean(decision.notFollowed)]);
+  };
+};
+
+describe("a pin on an option that a `label` names inside a block of a `choose`", () => {
+  let routes: { labelled: ReturnType<typeof compiledScenes>; plain: ReturnType<typeof compiledScenes> } | undefined;
+
+  test.each(BLOCKS.map(([name], scene) => [name, scene] as const))(
+    "is followed as it is without the label, in %s",
+    (_, scene) => {
+      routes ??= { labelled: compiledScenes(true), plain: compiledScenes(false) };
+      for (const [option, told] of [["Horse.", "Rode."], ["Mule.", "Trotted."]] as const) {
+        for (const target of ["After.", told]) {
+          const route = routes.labelled(scene, option, target);
+          expect(route).toEqual(routes.plain(scene, option, target));
+          expect(route.at(-1)).toEqual(["pinned", option, false]);
+        }
+      }
+    },
+    240_000,
+  );
+});

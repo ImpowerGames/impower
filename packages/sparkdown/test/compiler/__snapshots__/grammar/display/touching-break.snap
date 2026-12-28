@@ -401,8 +401,7 @@ sparkdown [0..1131]
  │   │   │   │       │       │       │   └─ DivertTarget [142..144]
  │   │   │   │       │       │       │       ├─ DivertTarget_begin [142..143]
  │   │   │   │       │       │       │       │   └─ DivertTarget_begin_c1 [142..143]
- │   │   │   │       │       │       │       │       └─ DivertTarget_begin_c1 [142..143]
- │   │   │   │       │       │       │       │           └─ OptionalWhitespace [142..143]: " "
+ │   │   │   │       │       │       │       │       └─ OptionalWhitespace [142..143]: " "
  │   │   │   │       │       │       │       ├─ DivertTarget_content [143..144]
  │   │   │   │       │       │       │       │   └─ DivertPath [143..144]
  │   │   │   │       │       │       │       │       ├─ DivertPath_begin 143
@@ -502,8 +501,7 @@ sparkdown [0..1131]
  │   │   │   │       │       │       │   └─ DivertTarget [174..175]
  │   │   │   │       │       │       │       ├─ DivertTarget_begin 174
  │   │   │   │       │       │       │       │   └─ DivertTarget_begin_c1 174
- │   │   │   │       │       │       │       │       └─ DivertTarget_begin_c1 174
- │   │   │   │       │       │       │       │           └─ OptionalWhitespace 174
+ │   │   │   │       │       │       │       │       └─ OptionalWhitespace 174
  │   │   │   │       │       │       │       ├─ DivertTarget_content [174..175]
  │   │   │   │       │       │       │       │   └─ DivertPath [174..175]
  │   │   │   │       │       │       │       │       ├─ DivertPath_begin 174
@@ -601,8 +599,7 @@ sparkdown [0..1131]
  │   │   │   │       │       │       │   └─ DivertTarget [205..211]
  │   │   │   │       │       │       │       ├─ DivertTarget_begin [205..206]
  │   │   │   │       │       │       │       │   └─ DivertTarget_begin_c1 [205..206]
- │   │   │   │       │       │       │       │       └─ DivertTarget_begin_c1 [205..206]
- │   │   │   │       │       │       │       │           └─ OptionalWhitespace [205..206]: " "
+ │   │   │   │       │       │       │       │       └─ OptionalWhitespace [205..206]: " "
  │   │   │   │       │       │       │       ├─ DivertTarget_content [206..211]
  │   │   │   │       │       │       │       │   └─ DivertPath [206..211]
  │   │   │   │       │       │       │       │       ├─ DivertPath_begin 206
@@ -646,8 +643,7 @@ sparkdown [0..1131]
  │   │   │   │       │       │       │   └─ DivertTarget [223..228]
  │   │   │   │       │       │       │       ├─ DivertTarget_begin 223
  │   │   │   │       │       │       │       │   └─ DivertTarget_begin_c1 223
- │   │   │   │       │       │       │       │       └─ DivertTarget_begin_c1 223
- │   │   │   │       │       │       │       │           └─ OptionalWhitespace 223
+ │   │   │   │       │       │       │       │       └─ OptionalWhitespace 223
  │   │   │   │       │       │       │       ├─ DivertTarget_content [223..228]
  │   │   │   │       │       │       │       │   └─ DivertPath [223..228]
  │   │   │   │       │       │       │       │       ├─ DivertPath_begin 223
@@ -671,8 +667,7 @@ sparkdown [0..1131]
  │   │   │   │   └─ DivertTarget [233..239]
  │   │   │   │       ├─ DivertTarget_begin [233..234]
  │   │   │   │       │   └─ DivertTarget_begin_c1 [233..234]
- │   │   │   │       │       └─ DivertTarget_begin_c1 [233..234]
- │   │   │   │       │           └─ OptionalWhitespace [233..234]: " "
+ │   │   │   │       │       └─ OptionalWhitespace [233..234]: " "
  │   │   │   │       ├─ DivertTarget_content [234..239]
  │   │   │   │       │   └─ DivertPath [234..239]
  │   │   │   │       │       ├─ DivertPath_begin 234
@@ -1073,8 +1068,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │   │   │   │   │               └─ LuauVariableName [414..415]: "a"
  │   │   │   │   │   │   │   │   │   └─ LuauAccessPath_end [415..416]
  │   │   │   │   │   │   │   │   │       └─ LuauAccessPath_end_c1 [415..416]
- │   │   │   │   │   │   │   │   │           └─ LuauAccessPath_end_c1 [415..416]
- │   │   │   │   │   │   │   │   │               └─ OptionalWhitespace [415..416]: " "
+ │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace [415..416]: " "
  │   │   │   │   │   │   │   │   └─ LuauCompareOperation [416..419]
  │   │   │   │   │   │   │   │       ├─ LuauCompareOperation_begin 416
  │   │   │   │   │   │   │   │       │   └─ LuauCompareOperation_begin_c1 416
@@ -1085,8 +1079,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 416
  │   │   │   │   │   │   │   │       │   │   │   ├─ LuauCompareOperator_begin_c2 [416..417]: ">"
  │   │   │   │   │   │   │   │       │   │   │   └─ LuauCompareOperator_begin_c3 [417..418]
- │   │   │   │   │   │   │   │       │   │   │       └─ LuauCompareOperator_begin_c3 [417..418]
- │   │   │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [417..418]: " "
+ │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [417..418]: " "
  │   │   │   │   │   │   │   │       │   │   └─ LuauCompareOperator_end 418
  │   │   │   │   │   │   │   │       │   └─ LuauAccessPath [418..419]
  │   │   │   │   │   │   │   │       │       ├─ LuauAccessPath_begin 418
@@ -1138,8 +1131,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │   │       ├─ ImageCommand_end_c2 [429..431]
  │   │   │   │   │   │       │   │       │   └─ ImageEndMark [429..431]: "]]"
  │   │   │   │   │   │       │   │       └─ ImageCommand_end_c3 [431..432]
- │   │   │   │   │   │       │   │           └─ ImageCommand_end_c3 [431..432]
- │   │   │   │   │   │       │   │               └─ OptionalWhitespace [431..432]: " "
+ │   │   │   │   │   │       │   │           └─ OptionalWhitespace [431..432]: " "
  │   │   │   │   │   │       │   └─ AudioCommand [432..444]
  │   │   │   │   │   │       │       ├─ AudioCommand_begin [432..434]
  │   │   │   │   │   │       │       │   ├─ AudioCommand_begin_c1 [432..434]
@@ -1173,8 +1165,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │           ├─ AudioCommand_end_c2 [441..443]
  │   │   │   │   │   │       │           │   └─ AudioEndMark [441..443]: "))"
  │   │   │   │   │   │       │           └─ AudioCommand_end_c3 [443..444]
- │   │   │   │   │   │       │               └─ AudioCommand_end_c3 [443..444]
- │   │   │   │   │   │       │                   └─ OptionalWhitespace [443..444]: " "
+ │   │   │   │   │   │       │               └─ OptionalWhitespace [443..444]: " "
  │   │   │   │   │   │       └─ TextChunk_end 444
  │   │   │   │   │   └─ LineEnd_end 444
  │   │   │   │   └─ Tags [444..453]
@@ -1240,8 +1231,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │   │   │   │   │               └─ LuauVariableName [463..464]: "a"
  │   │   │   │   │   │   │   │   │   └─ LuauAccessPath_end 464
  │   │   │   │   │   │   │   │   │       └─ LuauAccessPath_end_c1 464
- │   │   │   │   │   │   │   │   │           └─ LuauAccessPath_end_c1 464
- │   │   │   │   │   │   │   │   │               └─ OptionalWhitespace 464
+ │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace 464
  │   │   │   │   │   │   │   │   └─ LuauCompareOperation [464..466]
  │   │   │   │   │   │   │   │       ├─ LuauCompareOperation_begin 464
  │   │   │   │   │   │   │   │       │   └─ LuauCompareOperation_begin_c1 464
@@ -1252,8 +1242,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 464
  │   │   │   │   │   │   │   │       │   │   │   ├─ LuauCompareOperator_begin_c2 [464..465]: ">"
  │   │   │   │   │   │   │   │       │   │   │   └─ LuauCompareOperator_begin_c3 465
- │   │   │   │   │   │   │   │       │   │   │       └─ LuauCompareOperator_begin_c3 465
- │   │   │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace 465
+ │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace 465
  │   │   │   │   │   │   │   │       │   │   └─ LuauCompareOperator_end 465
  │   │   │   │   │   │   │   │       │   └─ LuauAccessPath [465..466]
  │   │   │   │   │   │   │   │       │       ├─ LuauAccessPath_begin 465
@@ -1295,8 +1284,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │   │       ├─ ImageCommand_end_c2 [474..476]
  │   │   │   │   │   │       │   │       │   └─ ImageEndMark [474..476]: "]]"
  │   │   │   │   │   │       │   │       └─ ImageCommand_end_c3 [476..477]
- │   │   │   │   │   │       │   │           └─ ImageCommand_end_c3 [476..477]
- │   │   │   │   │   │       │   │               └─ OptionalWhitespace [476..477]: " "
+ │   │   │   │   │   │       │   │           └─ OptionalWhitespace [476..477]: " "
  │   │   │   │   │   │       │   └─ AudioCommand [477..487]
  │   │   │   │   │   │       │       ├─ AudioCommand_begin [477..479]
  │   │   │   │   │   │       │       │   ├─ AudioCommand_begin_c1 [477..479]
@@ -1320,8 +1308,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │           ├─ AudioCommand_end_c2 [484..486]
  │   │   │   │   │   │       │           │   └─ AudioEndMark [484..486]: "))"
  │   │   │   │   │   │       │           └─ AudioCommand_end_c3 [486..487]
- │   │   │   │   │   │       │               └─ AudioCommand_end_c3 [486..487]
- │   │   │   │   │   │       │                   └─ OptionalWhitespace [486..487]: " "
+ │   │   │   │   │   │       │               └─ OptionalWhitespace [486..487]: " "
  │   │   │   │   │   │       └─ TextChunk_end 487
  │   │   │   │   │   └─ LineEnd_end 487
  │   │   │   │   └─ Tags [487..494]
@@ -1496,8 +1483,7 @@ sparkdown [0..1131]
  │   │   │   │   ├─ InlineWrite_begin_c2 [547..548]
  │   │   │   │   │   └─ WriteMark [547..548]: "@"
  │   │   │   │   ├─ InlineWrite_begin_c3 [548..549]
- │   │   │   │   │   └─ InlineWrite_begin_c3 [548..549]
- │   │   │   │   │       └─ OptionalWhitespace [548..549]: " "
+ │   │   │   │   │   └─ OptionalWhitespace [548..549]: " "
  │   │   │   │   ├─ InlineWrite_begin_c4 [549..557]
  │   │   │   │   │   └─ WriteTarget [549..557]: "portrait"
  │   │   │   │   ├─ InlineWrite_begin_c5 [557..558]
@@ -1664,8 +1650,7 @@ sparkdown [0..1131]
  │   │   │   │       │       │       │   └─ DivertTarget [610..616]
  │   │   │   │       │       │       │       ├─ DivertTarget_begin [610..611]
  │   │   │   │       │       │       │       │   └─ DivertTarget_begin_c1 [610..611]
- │   │   │   │       │       │       │       │       └─ DivertTarget_begin_c1 [610..611]
- │   │   │   │       │       │       │       │           └─ OptionalWhitespace [610..611]: " "
+ │   │   │   │       │       │       │       │       └─ OptionalWhitespace [610..611]: " "
  │   │   │   │       │       │       │       ├─ DivertTarget_content [611..616]
  │   │   │   │       │       │       │       │   └─ DivertPath [611..616]
  │   │   │   │       │       │       │       │       ├─ DivertPath_begin 611
@@ -2026,8 +2011,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │       │   └─ DivertTarget [787..789]
  │   │   │   │   │   │       │       │       ├─ DivertTarget_begin [787..788]
  │   │   │   │   │   │       │       │       │   └─ DivertTarget_begin_c1 [787..788]
- │   │   │   │   │   │       │       │       │       └─ DivertTarget_begin_c1 [787..788]
- │   │   │   │   │   │       │       │       │           └─ OptionalWhitespace [787..788]: " "
+ │   │   │   │   │   │       │       │       │       └─ OptionalWhitespace [787..788]: " "
  │   │   │   │   │   │       │       │       ├─ DivertTarget_content [788..789]
  │   │   │   │   │   │       │       │       │   └─ DivertPath [788..789]
  │   │   │   │   │   │       │       │       │       ├─ DivertPath_begin 788
@@ -2107,8 +2091,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │       │   └─ DivertTarget [818..819]
  │   │   │   │   │   │       │       │       ├─ DivertTarget_begin 818
  │   │   │   │   │   │       │       │       │   └─ DivertTarget_begin_c1 818
- │   │   │   │   │   │       │       │       │       └─ DivertTarget_begin_c1 818
- │   │   │   │   │   │       │       │       │           └─ OptionalWhitespace 818
+ │   │   │   │   │   │       │       │       │       └─ OptionalWhitespace 818
  │   │   │   │   │   │       │       │       ├─ DivertTarget_content [818..819]
  │   │   │   │   │   │       │       │       │   └─ DivertPath [818..819]
  │   │   │   │   │   │       │       │       │       ├─ DivertPath_begin 818
@@ -2194,8 +2177,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │       │   └─ DivertTarget [855..861]
  │   │   │   │   │   │       │       │       ├─ DivertTarget_begin [855..856]
  │   │   │   │   │   │       │       │       │   └─ DivertTarget_begin_c1 [855..856]
- │   │   │   │   │   │       │       │       │       └─ DivertTarget_begin_c1 [855..856]
- │   │   │   │   │   │       │       │       │           └─ OptionalWhitespace [855..856]: " "
+ │   │   │   │   │   │       │       │       │       └─ OptionalWhitespace [855..856]: " "
  │   │   │   │   │   │       │       │       ├─ DivertTarget_content [856..861]
  │   │   │   │   │   │       │       │       │   └─ DivertPath [856..861]
  │   │   │   │   │   │       │       │       │       ├─ DivertPath_begin 856
@@ -2235,8 +2217,7 @@ sparkdown [0..1131]
  │   │   │   │   │   │       │       │   └─ DivertTarget [875..880]
  │   │   │   │   │   │       │       │       ├─ DivertTarget_begin 875
  │   │   │   │   │   │       │       │       │   └─ DivertTarget_begin_c1 875
- │   │   │   │   │   │       │       │       │       └─ DivertTarget_begin_c1 875
- │   │   │   │   │   │       │       │       │           └─ OptionalWhitespace 875
+ │   │   │   │   │   │       │       │       │       └─ OptionalWhitespace 875
  │   │   │   │   │   │       │       │       ├─ DivertTarget_content [875..880]
  │   │   │   │   │   │       │       │       │   └─ DivertPath [875..880]
  │   │   │   │   │   │       │       │       │       ├─ DivertPath_begin 875
@@ -2261,8 +2242,7 @@ sparkdown [0..1131]
  │   │   │   │   └─ DivertTarget [887..893]
  │   │   │   │       ├─ DivertTarget_begin [887..888]
  │   │   │   │       │   └─ DivertTarget_begin_c1 [887..888]
- │   │   │   │       │       └─ DivertTarget_begin_c1 [887..888]
- │   │   │   │       │           └─ OptionalWhitespace [887..888]: " "
+ │   │   │   │       │       └─ OptionalWhitespace [887..888]: " "
  │   │   │   │       ├─ DivertTarget_content [888..893]
  │   │   │   │       │   └─ DivertPath [888..893]
  │   │   │   │       │       ├─ DivertPath_begin 888
@@ -2751,8 +2731,7 @@ sparkdown [0..1131]
  │   │   │   │       │       │       │   └─ DivertTarget [1125..1126]
  │   │   │   │       │       │       │       ├─ DivertTarget_begin 1125
  │   │   │   │       │       │       │       │   └─ DivertTarget_begin_c1 1125
- │   │   │   │       │       │       │       │       └─ DivertTarget_begin_c1 1125
- │   │   │   │       │       │       │       │           └─ OptionalWhitespace 1125
+ │   │   │   │       │       │       │       │       └─ OptionalWhitespace 1125
  │   │   │   │       │       │       │       ├─ DivertTarget_content [1125..1126]
  │   │   │   │       │       │       │       │   └─ DivertPath [1125..1126]
  │   │   │   │       │       │       │       │       ├─ DivertPath_begin 1125

@@ -573,7 +573,7 @@ among its siblings.
 
 | Prop Name        | What it does                                                                                    | Supported Values                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `child_layout`   | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
+| `child_arrangement` | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
 | `child_gap`, `gap` | Sets the space between children.                                                                | `<length>`                                                         |
 | `child_align`    | Aligns children vertically inside a row or horizontally inside a column.                        | `stretch`, `start`, `end`, `center`                                |
 | `child_justify`  | Aligns children horizontally inside a row or vertically inside a column.                        | `start`, `end`, `center`, `stretch`, `between`, `around`, `evenly` |

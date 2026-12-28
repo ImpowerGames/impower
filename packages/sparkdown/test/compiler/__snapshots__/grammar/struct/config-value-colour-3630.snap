@@ -6,8 +6,7 @@ sparkdown [0..118]
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
  │   │   ├─ LuauDefine_begin_c3 [6..7]
- │   │   │   └─ LuauDefine_begin_c3 [6..7]
- │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
  │   │   ├─ LuauDefine_begin_c7 [7..18]
  │   │   │   └─ LuauDefineNameAndInheritance [7..18]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..17]
@@ -51,8 +50,7 @@ sparkdown [0..118]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [33..35]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [33..34]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [34..35]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [34..35]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [34..35]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [34..35]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 35
  │   │       │   │   │       │       │   └─ LuauDoubleQuotedString [35..41]
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [35..36]
@@ -90,8 +88,7 @@ sparkdown [0..118]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [61..63]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [61..62]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [62..63]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [62..63]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [62..63]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [62..63]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 63
  │   │       │   │   │       │       │   └─ LuauDoubleQuotedString [63..79]
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [63..64]
@@ -129,8 +126,7 @@ sparkdown [0..118]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [95..97]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [95..96]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [96..97]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [96..97]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [96..97]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [96..97]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 97
  │   │       │   │   │       │       │   └─ LuauDoubleQuotedString [97..115]
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [97..98]

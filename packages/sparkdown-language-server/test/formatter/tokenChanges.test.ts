@@ -56,6 +56,7 @@ test("two words written together are a token change", () => {
     ),
   ).toMatch(/joined/);
   expect(tokenChange(fn("  local v = s print(3)"), fn("  local v = sprint(3)"))).toMatch(/joined/);
+  expect(tokenChange(fn('  local v = "s" print(3)'), fn('  local v = "s"print(3)'))).toMatch(/joined/);
 });
 
 test("two characters that read as one longer token are a token change", () => {
@@ -69,6 +70,7 @@ test("a token written apart is a token change", () => {
   expect(tokenChange(fn("  if ready then\n  end"), fn("  if rea dy then\n  end"))).toMatch(/split/);
   expect(tokenChange(fn("  return s == t"), fn("  return s = = t"))).toMatch(/split/);
   expect(tokenChange(fn("  return s .. t"), fn("  return s . . t"))).toMatch(/split/);
+  expect(tokenChange(fn("  s => t"), fn("  s = > t"))).toMatch(/split/);
   expect(tokenChange(fn("  return 1.5"), fn("  return 1 .5"))).toMatch(/split/);
   expect(tokenChange(fn("  return 1 .5"), fn("  return 1.5"))).toMatch(/joined/);
 });
