@@ -1,6 +1,7 @@
 
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 const run = (context: RecordingContext, source: string) => {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -30,7 +31,7 @@ end
 `;
 
 const PLACEMENT =
-  "statement must be inside a scene or branch; the top level holds declarations only";
+  coded("top-level-statement");
 
 const forms: [string, string, string][] = [
   [

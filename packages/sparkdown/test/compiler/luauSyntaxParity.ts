@@ -13,7 +13,7 @@ import { syntaxErrorEnd } from "../../src/compiler/typecheck/bridge/syntaxErrorR
 import { BUILTIN_TYPE_NAME_CODE, DIAGNOSTIC_ORIGINS, DUPLICATE_NAME_CODE, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { isPlacementMessage } from "../../src/compiler/syntax/declarationPlacement";
+import { PLACEMENT_CODES } from "../../src/compiler/syntax/declarationPlacement";
 import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
 import { relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { isLuauFile } from "../../src/compiler/syntax/parser";
@@ -303,7 +303,7 @@ class PreSliceCompiler extends SparkdownCompiler {
       errorsBefore.set(
         scriptUri,
         (program.diagnostics?.[scriptUri] ?? []).filter(
-          (d) => d.severity === DiagnosticSeverity.Error && !isPlacementMessage(messageOf(d)) && !isStartSceneMessage(messageOf(d)),
+          (d) => d.severity === DiagnosticSeverity.Error && !PLACEMENT_CODES.has(String(d.code)) && !isStartSceneMessage(messageOf(d)),
         ),
       );
     }

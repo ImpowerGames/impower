@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileProject, complete, labelsAt } from "./completionHarness";
+import { isCoded, reportText } from "@impower/sparkdown/test/reportText";
 
 const STORY = `store gold = 5
 
@@ -228,12 +229,7 @@ describe("a layout condition with no left operand is still a condition (I-4007)"
   });
 });
 
-const messagesOf = (source: string) =>
-  Object.values(
-    (compileProject(source) as { diagnostics?: Record<string, { message: string | { value: string } }[]> }).diagnostics ?? {},
-  )
-    .flat()
-    .map(({ message }) => (typeof message === "string" ? message : message.value));
+const messagesOf = (source: string) => Object.values(compileProject(source).diagnostics ?? {}).flat().map(reportText);
 
 describe("the compiler reads the four places as completion does (I-4008)", () => {
   test("a mark with no target is an error at the mark", { timeout: 120_000 }, () => {
@@ -293,7 +289,7 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
     ]) {
       const messages = messagesOf(`${STORY}\nlayout hud {\n  ${head}\n    text "a"\n  end\n}\n`);
       expect(
-        messages.filter((message) => /missing its closing|statement must be inside|<eof>|control block:/.test(message)),
+        messages.filter((message) => isCoded(message, "top-level-statement", "unread-layout-line") || /^unclosed-|missing its closing|<eof>/.test(message)),
         head,
       ).toEqual([]);
     }
@@ -302,7 +298,7 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
   test("a layout line that assigns to a name is still refused as one, keyword or not", { timeout: 120_000 }, () => {
     for (const line of ["if = 5", "iffy = 5", "iffy == 5", "matches == 5"]) {
       const messages = messagesOf(`${STORY}\nlayout hud {\n  ${line}\n}\n`);
-      expect(messages.some((message) => message.includes("control block:")), line).toBe(true);
+      expect(messages.some((message) => isCoded(message, "unread-layout-line")), line).toBe(true);
     }
   });
 });

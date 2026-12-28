@@ -3,20 +3,23 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { TreeNodeView } from "../../src/compiler/documents/TreeNodeView";
 import { sharedSparkdownParser } from "../../src/compiler/syntax/parser";
 import { NO_NAMES } from "../../src/compiler/syntax/ruleNames";
-import { DiagnosticSeverity, VALIDATION_CODE, type BlankValues } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity, type BlankValues, type ValidationMark } from "../../src/compiler/types/diagnosticTypes";
 import type { LocalSyntaxRule, Outcome, ScriptFacts } from "../../src/compiler/validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../src/compiler/validators/registry";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "../../src/compiler/validators/syntax/directiveSyntax";
 import { SELECTOR_SYNTAX } from "../../src/compiler/validators/syntax/selectorSyntax";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "../../src/compiler/validators/syntax/sparkleSyntax";
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "../../src/compiler/validators/syntax/storyTextSyntax";
-import { wordedText, wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { coded, messageText } from "../reportText";
 
 const FACTS: ScriptFacts = {
   uri: "file:///test.sd",
   builtinNames: NO_NAMES,
   builtinTypes: NO_NAMES,
 };
+
+const markText = (mark: ValidationMark): string => (mark.report ? coded(mark.report.code, mark.report.values) : (mark.message ?? ""));
 
 interface RuleReport {
   from: number;
@@ -65,7 +68,7 @@ function runRuleStandalone(
         severity,
         code,
         values: outcome.report?.values,
-        message: typeof message === "string" ? message : message.value,
+        message: outcome.report ? coded(code, outcome.report.values) : messageText(message),
       });
     }
   } while (cursor.next());
@@ -95,27 +98,26 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       DIRECTIVE_SYNTAX,
       "scene intro\n  ((show music theme))\n  [[stop portrait hero]]\n  [[close menu to home]]\n  [[play a b]]\n  [[:badfilter]]\n  [[show bg using fade using wipe]]\nend\n",
     );
-    expect(directiveOutcomes.every((o) => o.code === VALIDATION_CODE)).toBe(true);
     expect(directiveOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("Unrecognized audio control"),
-        expect.stringContaining("Unrecognized command"),
-        expect.stringContaining("`close` takes no `to`"),
-        expect.stringContaining("`play` takes one video name"),
-        expect.stringContaining("An image name can't start with `:`"),
-        expect.stringContaining("A line takes one `using`"),
+        expect.stringContaining("unknown-audio-control "),
+        expect.stringContaining("unknown-command "),
+        coded("to-on-close", { layout: "menu" }),
+        coded("not-one-video"),
+        coded("filter-before-image-name", { mark: ":" }),
+        coded("second-using", { line: "show portrait hero" }),
       ]),
     );
 
     const unclosed = runRuleStandalone(UNCLOSED_DIRECTIVE, "scene intro\n  [[show bg\nend\n");
     expect(unclosed).toHaveLength(1);
     expect(unclosed[0]?.severity).toBe(DiagnosticSeverity.Warning);
-    expect(unclosed[0]?.message).toContain("opens no directive");
+    expect(unclosed[0]?.message).toBe(coded("unclosed-directive", { opener: "[[", closer: "]]" }));
 
     const illegal = runRuleStandalone(DIRECTIVE_ILLEGAL_CHAR, "scene intro\n  [[show bg $]]\nend\n");
     expect(illegal).toHaveLength(1);
     expect(illegal[0]?.severity).toBe(DiagnosticSeverity.Error);
-    expect(illegal[0]?.message).toBe("Invalid syntax");
+    expect(illegal[0]?.message).toBe(coded("invalid-syntax"));
   });
 
   test("SELECTOR_SYNTAX validates states, @theme, and unclosed lists while skipping non-config define paren keys", () => {
@@ -131,13 +133,12 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       "}",
     ].join("\n");
     const outcomes = runRuleStandalone(SELECTOR_SYNTAX, source);
-    expect(outcomes.every((o) => o.code === VALIDATION_CODE)).toBe(true);
     expect(outcomes.map((o) => o.message)).toEqual([
-      expect.stringContaining("`@bogus` is not a known state"),
-      expect.stringContaining("`@hovered` takes no arguments"),
-      expect.stringContaining("`@theme` takes `(light)` or `(dark)`, not `(sepia)`"),
-      expect.stringContaining("`@theme` takes `(light)` or `(dark)`, not `(dark \")`"),
-      "Missing ')' to close the selector's parameter list",
+      coded("unknown-selector-state", { state: "bogus" }),
+      coded("arguments-on-plain-state", { state: "hovered" }),
+      coded("unknown-theme-scheme", { arguments: "(sepia)" }),
+      coded("unknown-theme-scheme", { arguments: '(dark ")' }),
+      coded("unclosed-selector-parameters"),
     ]);
     expect(source.slice(outcomes[0]!.from, outcomes[0]!.to)).toBe("@bogus");
   });
@@ -154,14 +155,14 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     const propOutcomes = runRuleStandalone(SPARKLE_PROP_SYNTAX, propSource);
     expect(propOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("Unrecognized event `@bogusevent`"),
-        expect.stringContaining("Unrecognized prop `#bogusprop`"),
-        expect.stringContaining("`image_slice` values cannot be negative"),
-        expect.stringContaining("This prop's braces hold no expression"),
-        expect.stringContaining("Unrecognized rich text tag `<bogus>`"),
+        coded("unknown-event", { event: "bogusevent" }),
+        coded("unknown-prop", { prop: "bogusprop", variable: "bogusprop" }),
+        coded("negative-image-slice", { value: "-5" }),
+        coded("empty-prop-value"),
+        coded("unknown-rich-text-tag", { tag: "bogus" }),
       ]),
     );
-    expect(propOutcomes.filter((o) => o.message.includes("#clear"))).toEqual([]);
+    expect(propOutcomes.filter((o) => o.values?.["prop"] === "clear")).toEqual([]);
 
     const treeSource = [
       "layout hud {",
@@ -175,8 +176,8 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     const treeOutcomes = runRuleStandalone(SPARKLE_TREE_SYNTAX, treeSource);
     expect(treeOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("`clear` here starts a second element named `clear`"),
-        expect.stringContaining("A line in a layout or component is an element or a control block"),
+        coded("clear-beside-element", { element: "dialogue" }),
+        coded("unread-layout-line"),
         "Expected '=' when parsing field, got ':'",
       ]),
     );
@@ -189,11 +190,11 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
     const commentOutcomes = runRuleStandalone(UNCLOSED_BLOCK_COMMENT, "/* never closed\n");
     expect(commentOutcomes).toHaveLength(1);
-    expect(commentOutcomes[0]?.message).toContain("missing its closing `*/`");
+    expect(commentOutcomes[0]?.message).toBe(coded("unclosed-block-comment"));
 
     const headerOutcomes = runRuleStandalone(HEADER_TRAILING_TEXT, "scene intro extra\n  Hi.\nend\n");
     expect(headerOutcomes).toHaveLength(1);
-    expect(headerOutcomes[0]?.message).toContain("Unexpected text after the scene's header");
+    expect(headerOutcomes[0]?.message).toBe(coded("text-after-header", { keyword: "scene", text: "extra" }));
   });
 
   test("SPARKLE_PROP_SYNTAX validates nested define style in validations-only FastTier without poisoning picture-prop cache", () => {
@@ -211,20 +212,20 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       const messages: string[] = [];
       const iter = target.annotations(uri).validations.iter();
       while (iter.value) {
-        messages.push(wordedText(iter.value.type) ?? "");
+        messages.push(markText(iter.value.type));
         iter.next();
       }
       return messages;
     };
     expect(collectValidations(registry, nestedUri)).toContainEqual(
-      expect.stringContaining("A background image is drawn still and takes no options"),
+      coded("options-on-background-image"),
     );
 
     const topLevelRegistry = new SparkdownDocumentRegistry(["validations", "references"]);
     const topUri = "file:///top-style-3725.sd";
     topLevelRegistry.add({ textDocument: { uri: topUri, text: `${defineBlock}\n`, version: 1, languageId: "sparkdown" } });
     expect(collectValidations(topLevelRegistry, topUri)).toContainEqual(
-      expect.stringContaining("A background image is drawn still and takes no options"),
+      coded("options-on-background-image"),
     );
     const symbolIds: string[] = [];
     const refIter = topLevelRegistry.annotations(topUri).references.iter();
@@ -237,7 +238,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     const placedSource = `define style.first_3725 {\n  color = "blue"\n}\n\n${defineBlock}\n`;
     const placedOutcomes = runRuleStandalone(SPARKLE_PROP_SYNTAX, placedSource, FACTS, true);
     expect(placedOutcomes.map((o) => o.message)).toContainEqual(
-      expect.stringContaining("A background image is drawn still and takes no options"),
+      coded("options-on-background-image"),
     );
   });
 
@@ -271,7 +272,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     ].join("\n");
     const outcomes = runRuleStandalone(SELECTOR_SYNTAX, source, FACTS, true);
     expect(outcomes).toHaveLength(1);
-    expect(outcomes[0]?.message).toContain("`@theme` takes `(light)` or `(dark)`, not `(sepia)`");
+    expect(outcomes[0]?.message).toBe(coded("unknown-theme-scheme", { arguments: "(sepia)" }));
     expect(source.slice(outcomes[0]!.from, outcomes[0]!.to)).toBe("@theme(sepia)");
   });
 
@@ -284,13 +285,13 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       const messages: { from: number; to: number; message: string }[] = [];
       const iter = registry.annotations(uri).validations.iter();
       while (iter.value) {
-        messages.push({ from: iter.from, to: iter.to, message: wordedText(iter.value.type) ?? "" });
+        messages.push({ from: iter.from, to: iter.to, message: markText(iter.value.type) });
         iter.next();
       }
       return messages;
     };
     expect(collectMessages()).toHaveLength(1);
-    expect(collectMessages()[0]?.message).toContain("`@bogus` is not a known state");
+    expect(collectMessages()[0]?.message).toBe(coded("unknown-selector-state", { state: "bogus" }));
 
     registry.update({
       textDocument: { uri, version: 2 },
@@ -316,7 +317,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
             kind: "diagnostic",
             from: node.from - 1,
             to: node.to,
-            code: VALIDATION_CODE,
+            code: "stale-before-start",
             severity: DiagnosticSeverity.Warning,
             message: "stale-before-start",
           },

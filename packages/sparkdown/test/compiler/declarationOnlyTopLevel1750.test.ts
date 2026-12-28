@@ -1,6 +1,5 @@
 
 import { describe, expect, it } from "vitest";
-import { LOCAL_OUTSIDE_FLOW_MESSAGE } from "../../src/compiler/syntax/declarationPlacement";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   MAIN_URI,
@@ -9,6 +8,7 @@ import {
   programSession,
   storyRun,
 } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file://proj/main.sd";
 const OTHER = "file://proj/scripts/other.sd";
@@ -17,7 +17,7 @@ const NEWLINE = String.fromCharCode(10);
 const lines = (...text: string[]) => text.join(NEWLINE) + NEWLINE;
 
 const TOP_LEVEL =
-  "statement must be inside a scene or branch; the top level holds declarations only";
+  coded("top-level-statement");
 const NO_START = "no scene named start; add one for the story to begin in";
 const START_PARAMS =
   "scene start cannot take parameters; the story starts there with none";
@@ -40,7 +40,7 @@ const diagnose = (
   const program = quiet(() => programCompiler(texts).compile(MAIN)).program;
   return Object.entries(program.diagnostics ?? {}).flatMap(([uri, diagnostics]) =>
     diagnostics.filter((d) => d.severity === 1).map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const { start, end } = d.range;
       const text = (texts[uri] ?? "").split(NEWLINE);
       return {
@@ -231,7 +231,7 @@ describe("a marked function with attributes at the top level", () => {
   it("refuses an attributed local function", () => {
     const written = `& @native local ${HELPER}`;
     expect(diagnose({ [MAIN]: lines(written, ...START) })).toEqual([
-      { uri: MAIN, line: 0, message: LOCAL_OUTSIDE_FLOW_MESSAGE, text: written },
+      { uri: MAIN, line: 0, message: coded("local-outside-flow"), text: written },
     ]);
   });
 });
@@ -266,7 +266,7 @@ describe("the scene named start", () => {
       diagnostics.map((d) => ({
         uri,
         code: d.code,
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         range: [d.range.start.line, d.range.start.character, d.range.end.line, d.range.end.character],
       })),
     );

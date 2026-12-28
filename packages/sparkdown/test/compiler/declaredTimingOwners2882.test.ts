@@ -6,6 +6,7 @@ import {
   directiveOwners,
   readDirective,
 } from "../../src/compiler/syntax/directives";
+import { coded, reportText } from "../reportText";
 
 const owners = (content: string) => {
   const reading = readDirective("image", content);
@@ -87,7 +88,7 @@ function warningsOn(line: string): string[] {
   return (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === 2 && d.range.start.line === 1)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const from = doc.offsetAt(d.range.start);
       return `${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     });
@@ -100,7 +101,7 @@ describe("a line-owned timing word that times nothing is warned about (I-2882)",
     ["[[animate portrait ease linear with shake]]", "ease linear", "ease"],
   ])("`%s` warns on `%s`", (line, range, keyword) => {
     expect(warningsOn(line)).toEqual([
-      `${range}: \`${keyword}\` times nothing here: this line has no show, hide or travel of its own. Write it after the \`with\` it should time.`,
+      `${range}: ${coded("untimed-clause", { clause: keyword })}`,
     ]);
   });
 

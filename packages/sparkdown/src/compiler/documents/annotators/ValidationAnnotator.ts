@@ -5,7 +5,7 @@ import { isTopLevelNode } from "../../syntax/cstTraversal";
 import { configDefineBodyKindAround } from "../../syntax/defineSyntax";
 import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
-import { DiagnosticSeverity, type RuleDiagnostic, type UnconvertedText, type ValidationMark } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, type PlainText, type Reported, type RuleDiagnostic, type UnconvertedText, type ValidationMark } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { type LexedAhead, lexedAheadAt, LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace } from "../../validators/contracts";
@@ -140,7 +140,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       },
       read: (from, to) => annotator.read(from, to),
       documentText: () => annotator.statementDocumentText(),
-      error: (message, from, to) => annotator.error(annotator.activeAnnotations, message, from, to),
+      error: (worded, from, to) => annotator.error(annotator.activeAnnotations, worded, from, to),
       markError: (message, from, to) => {
         annotator.activeAnnotations.push(SparkdownAnnotation.mark<Diagnostic>({ message, severity: "error" }).range(from, to));
       },
@@ -317,13 +317,15 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   private error(
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
-    message: string,
+    worded: Reported | PlainText,
     from: number,
     to: number,
   ): void {
+    const message = typeof worded === "string" ? worded : worded.message.value;
     const errors = this.loweredReadingErrors(this.tree?.resolveInner(from, 1) ?? null);
     if (loweredReadingReportsFor(errors, (a, b) => this.read(a, b), message, from, to)) return;
-    annotations.push(SparkdownAnnotation.mark<Diagnostic>({ message, severity: "error" }).range(from, to));
+    const mark: Diagnostic = typeof worded === "string" ? { message, severity: "error" } : { report: worded };
+    annotations.push(SparkdownAnnotation.mark<Diagnostic>(mark).range(from, to));
   }
 
   override enter(

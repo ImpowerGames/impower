@@ -4,11 +4,12 @@ import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences, vscodeScopeStacksPerChar } from "./scopeEquality";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const ONE_LINE_BLOCKS = new Set(["LuauSparkdownSingleLineSequentialAlternatorBlock", "LuauSparkdownSingleLineConditionalAlternatorBlock"]);
 const OPEN_MESSAGE =
-  "This one-line alternator is missing its closing `end` keyword. Without it, the lines below it are read as part of this one-line alternator, up to the next `scene`, `branch` or the end of the file.";
+  coded("unclosed-one-line-alternator");
 
 const looped = (line: string) => ["scene start", "  for i = 1, 4 do", `    ${line}`, "  end", "  After.", "end", ""].join("\n");
 
@@ -24,12 +25,10 @@ const errorLines = (text: string) => {
   compiler.configure({
     files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
   } as never);
-  const program = compiler.compile({ textDocument: { uri: URI } } as never).program as {
-    diagnostics?: Record<string, { message: string | { value: string }; range: { start: { line: number } } }[]>;
-  };
+  const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
   return (program.diagnostics?.[URI] ?? []).map((d) => ({
     line: d.range.start.line,
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
   }));
 };
 

@@ -11,7 +11,6 @@ import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { validateSparkleBlocks } from "../validation/validateSparkleStructure";
 import { validateBlockStructure } from "../validation/validateBlockEnds";
 import { makeSource } from "../weave/debugMetadata";
-import { ErrorType } from "../../types/Error";
 import { parameterNodes, reportRepeatedParameters } from "../luau/functionBindings";
 import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
 import { propSpan } from "../../syntax/styleSyntax";
@@ -34,10 +33,8 @@ function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
     const from = span.from + chunkFrom;
     const to = span.to + chunkFrom;
     ctx.diagnostics?.push({
-      message: warning.message,
-      severity: ErrorType.Warning,
+      report: warning.report,
       source: makeSource(from, to, ctx),
-      code: warning.code,
     });
   }
 }

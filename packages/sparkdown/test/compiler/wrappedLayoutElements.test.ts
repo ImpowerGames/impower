@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
+import { coded, reportText } from "../reportText";
 
 type UiType = "layout" | "component";
 
@@ -72,7 +73,7 @@ function diagnosticsOf(text: string): Found[] {
   return (program.diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       line: start.line,
       character: start.character,
@@ -242,7 +243,7 @@ describe("where a wrapped element ends", () => {
         .map((e) => [e.line, e.text, e.message.split(/[.:]/)[0]])
         .sort((a, b) => (a[0] as number) - (b[0] as number)),
     ).toEqual([
-      [4, "color =", "A line in a layout or component is an element or a control block"],
+      [4, "color =", coded("unread-layout-line")],
       [5, ".after", "There is no element for this line to continue"],
     ]);
   });
@@ -268,7 +269,7 @@ describe("where a wrapped element ends", () => {
         .map((e) => [e.line, e.text, e.message.split(/[.:]/)[0]])
         .sort((a, b) => (a[0] as number) - (b[0] as number)),
     ).toEqual([
-      [3, '"color" =', "A line in a layout or component is an element or a control block"],
+      [3, '"color" =', coded("unread-layout-line")],
       [4, ".after", "There is no element for this line to continue"],
     ]);
   });

@@ -4,6 +4,7 @@ import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 import storyTags from "../../src/compiler/validators/statement/storyTags.diagnostics";
 import { flowListings } from "../programListing";
 import { vmOf } from "../vm/storyVmHarness";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -194,19 +195,19 @@ describe("a stress or effect tag's strength out of range gets a warning and its 
   const strengthWarnings = (body: string) => {
     const source = `scene main\n  ${body}\nend\n`;
     return (compile(source).diagnostics?.[URI] ?? [])
-      .filter((d: any) => String(d.message?.value ?? d.message).includes("takes a number"))
-      .map((d: any) => ({ message: String(d.message?.value ?? d.message), severity: d.severity }));
+      .filter((d) => d.code === "low-tag-level" || d.code === "zero-tag-level")
+      .map((d) => ({ message: reportText(d), severity: d.severity }));
   };
 
   test.each([
-    ["<u=abc>", "`<u>` takes a number of at least 0, not `abc`; the player uses 0"],
-    ["<b=-1>", "`<b>` takes a number of at least 0, not `-1`; the player uses 0"],
-    ["<i=Infinity>", "`<i>` takes a number of at least 0, not `Infinity`; the player uses 0"],
-    ["<wavy=0>", "`<wavy>` takes a number greater than 0, not `0`; the player uses 1"],
-    ["<shaky=-2>", "`<shaky>` takes a number greater than 0, not `-2`; the player uses 1"],
-    ["<shaky=x>", "`<shaky>` takes a number greater than 0, not `x`; the player uses 1"],
-    ["<s=abc>", "`<s>` takes a number of at least 0, not `abc`; the player uses 1"],
-    ["<s=-1>", "`<s>` takes a number of at least 0, not `-1`; the player uses 1"],
+    ["<u=abc>", coded("low-tag-level", { tag: "u", least: 0, value: "abc", fallback: 0 })],
+    ["<b=-1>", coded("low-tag-level", { tag: "b", least: 0, value: "-1", fallback: 0 })],
+    ["<i=Infinity>", coded("low-tag-level", { tag: "i", least: 0, value: "Infinity", fallback: 0 })],
+    ["<wavy=0>", coded("zero-tag-level", { tag: "wavy", least: 0, value: "0", fallback: 1 })],
+    ["<shaky=-2>", coded("zero-tag-level", { tag: "shaky", least: 0, value: "-2", fallback: 1 })],
+    ["<shaky=x>", coded("zero-tag-level", { tag: "shaky", least: 0, value: "x", fallback: 1 })],
+    ["<s=abc>", coded("low-tag-level", { tag: "s", least: 0, value: "abc", fallback: 1 })],
+    ["<s=-1>", coded("low-tag-level", { tag: "s", least: 0, value: "-1", fallback: 1 })],
   ])("%s", (tag, message) => {
     expect(strengthWarnings(`A ${tag}word here.`)).toEqual([{ message, severity: 2 }]);
   });

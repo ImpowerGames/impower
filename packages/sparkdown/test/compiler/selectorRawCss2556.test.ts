@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import selectorSyntax from "../../src/compiler/validators/syntax/selectorSyntax.diagnostics";
+import { reportText } from "../reportText";
 import { parseSource } from "./grammarSnapshot";
 import { vscodeScopeStacksPerChar } from "./scopeEquality";
 
@@ -22,7 +24,7 @@ function diagnose(source: string): string[] {
   const out: string[] = [];
   for (const list of Object.values(result.program.diagnostics ?? {})) {
     for (const d of list as any[]) {
-      const message = typeof d.message === "string" ? d.message : (d.message?.value ?? "");
+      const message = reportText(d);
       out.push(`${d.range?.start?.line}:${d.range?.start?.character}-${d.range?.end?.character} ${message}`);
     }
   }
@@ -181,7 +183,7 @@ describe("raw CSS in a style block's selector key (I-2556)", () => {
   });
 
   test("closed raw CSS and selector lists report no selector problem", () => {
-    const selectorProblem = /Missing '\)'|is not a known state|needs its arguments|takes no arguments/;
+    const selectorProblem = new RegExp(` (?:${Object.keys(selectorSyntax).join("|")})(?: |$)`);
     for (const key of [...RAW_CSS_KEYS, ...SELECTOR_LIST_KEYS.map(([selector]) => selector)]) {
       expect(diagnose(style(key)).filter((d) => selectorProblem.test(d)), key).toEqual([]);
     }

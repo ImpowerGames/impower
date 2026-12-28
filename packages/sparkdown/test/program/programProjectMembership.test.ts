@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
 import { errorsOf, programCompiler, storyRun } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const ROOT = "file://proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -9,9 +10,9 @@ const ACT1 = `${ROOT}scripts/chapters/act1.sd`;
 const DEFS = `${ROOT}scripts/defs.sd`;
 
 const OUTSIDE_SCENE =
-  "statement must be inside a scene or branch; the top level holds declarations only";
+  coded("top-level-statement");
 const LOCAL_AT_TOP =
-  "local declaration must be inside a scene, branch or function; use store or const at the top level";
+  coded("local-outside-flow");
 const INCLUDE_LINE =
   "Scripts in the project folder are part of the story. Delete this line.";
 
@@ -50,7 +51,7 @@ const reported = (
     diagnostics
       .filter(
         (d) =>
-          (typeof d.message === "string" ? d.message : d.message.value) ===
+          (reportText(d)) ===
           message,
       )
       .map((d): [string, number] => [uri, d.range.start.line]),
@@ -341,7 +342,7 @@ describe("declaration order", () => {
           .map((d) => [
             uri,
             d.range.start.line,
-            typeof d.message === "string" ? d.message : d.message.value,
+            reportText(d),
           ]),
     );
     expect(errors).toEqual([

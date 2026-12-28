@@ -8,6 +8,7 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { parseOfficialTree } from "./officialAstTestUtils";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -24,7 +25,7 @@ const compiledErrors = (c: SparkdownCompiler): string[] => {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === DiagnosticSeverity.Error)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     })
     .sort();
@@ -232,7 +233,7 @@ describe("a block comment after a story declaration's target is never story text
   test("the call after a `store` and a block comment is a statement the top level refuses", () => {
     const source = "store a --[[b]]print(1)\nscene start\n  After.\nend\n";
     expect(errorsOf(source)).toEqual([
-      "0:0-0:23 statement must be inside a scene or branch; the top level holds declarations only",
+      `0:0-0:23 ${coded("top-level-statement")}`,
     ]);
     expect(topNodes(source).find((node) => node.from === 0)).toEqual({
       name: "LuauSparkdownVariableDefinition",
@@ -528,7 +529,7 @@ describe("brackets carry a story statement on", () => {
 
   test("an `&` block that a bracket carries past its line still leaves the story line after it", () => {
     const source = "scene start\n  & do x = math.max(1,\n    2)\n  After.\nend\n";
-    const missing = errorsOf(source).filter((error) => error.includes("missing its closing"));
+    const missing = errorsOf(source).filter((error) => / (?:unclosed-|This .* is missing its closing )/.test(error));
     expect(missing).toEqual([
       "1:4-1:22 This `do` block is missing its closing `end` keyword on this `&` line. The following line remains story text.",
     ]);

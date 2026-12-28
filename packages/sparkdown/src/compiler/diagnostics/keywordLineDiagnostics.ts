@@ -1,11 +1,11 @@
 import type { Tree } from "@lezer/common";
 import { flowBlocksAt } from "../syntax/cstTraversal";
+import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
 import {
   DiagnosticSeverity,
   KEYWORD_LINE_CODE,
   LOWERING_CODE,
   SYNTAX_ERROR_CODE,
-  UNCLOSED_BLOCK_CODE,
   UNCLOSED_BRANCH_CODE,
   UNCLOSED_SCENE_CODE,
   VALIDATION_CODE,
@@ -47,7 +47,7 @@ interface Scene {
 
 const GOES_ON_FROM_ABOVE = /^Expected (?!<eof>)/;
 
-const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([UNCLOSED_BLOCK_CODE, UNCLOSED_SCENE_CODE, UNCLOSED_BRANCH_CODE]);
+const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([...UNCLOSED_BLOCK_CODES, UNCLOSED_SCENE_CODE, UNCLOSED_BRANCH_CODE]);
 
 const goesOnFromAbove = ({ code, message }: SparkDiagnostic): boolean =>
   READING_CODES.has(code) && GOES_ON_FROM_ABOVE.test(typeof message === "string" ? message : message.value);

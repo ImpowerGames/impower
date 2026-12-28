@@ -140,8 +140,8 @@ describe("each reporting type publishes a report's code, text and values (I-4576
 
 test("plain text keeps the code and severity its producer gives it", () => {
   const [found] = reconcileDiagnostics({}, [
-    { uri: URI, range: range(1, 0, 4), validator: "references", outcome: validationDiagnostic("Unknown mark", 0, 4, DiagnosticSeverity.Error) },
+    { uri: URI, range: range(1, 0, 4), validator: "references", outcome: { kind: "diagnostic", from: 0, to: 4, code: "worn-mark", severity: DiagnosticSeverity.Error, message: "Unknown mark" } },
   ]).diagnostics[URI]! as SparkDiagnostic[];
-  expect(found).toMatchObject({ code: "validation", severity: DiagnosticSeverity.Error, message: { value: "Unknown mark" } });
+  expect(found).toMatchObject({ code: "worn-mark", severity: DiagnosticSeverity.Error, message: "Unknown mark" });
   expect(found).not.toHaveProperty("data");
 });

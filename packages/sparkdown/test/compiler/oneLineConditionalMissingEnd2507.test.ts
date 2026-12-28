@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 const SEQUENTIAL_MESSAGE =
-  "This one-line alternator is missing its closing `end` keyword. Without it, the lines below it are read as part of this one-line alternator, up to the next `scene`, `branch` or the end of the file.";
+  coded("unclosed-one-line-alternator");
 const missingEnd = (keyword: string) =>
   `This one-line \`${keyword}\` is missing its closing \`end\` keyword at the end of its line.`;
 

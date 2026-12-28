@@ -263,13 +263,13 @@ describe("one report for the line (I-4534)", () => {
     ["a scene that a sentence with a set beside it neither opens nor closes", ["scene start", "  done with .. cycle|a|b .. now.", "  Hi."], ["unclosed-scene", "scene start"]],
     ["an `if` below a sentence with a value in braces", ["scene start", '  done with {if x then "a" else "b"}.', "  if x then", "    Yes.", "end"], ["unclosed-scene", "scene start"]],
     ["a branch below the scene of a sentence that opens a block", ["scene one", "  do not go.", "  Hi.", "end", "end", "", "branch orphan", "  Hi."], ["unclosed-branch", "branch orphan"]],
-    ["a block below the scene of a sentence that opens a block", ["scene one", "  do not go.", "  Hi.", "end", "end", "", "if x then", "  Hi."], ["unclosed-block", "if x then"]],
-    ["a block above the branch of a sentence that opens a block", ["if x then", "  Hi.", "", "branch orphan", "  do not go.", "  Bye.", "end"], ["unclosed-block", "if x then"]],
+    ["a block below the scene of a sentence that opens a block", ["scene one", "  do not go.", "  Hi.", "end", "end", "", "if x then", "  Hi."], ["unclosed-statement-block", "if x then"]],
+    ["a block above the branch of a sentence that opens a block", ["if x then", "  Hi.", "", "branch orphan", "  do not go.", "  Bye.", "end"], ["unclosed-statement-block", "if x then"]],
     ["a scene without indentation below a closed `if`", ["scene start", "if x then Hello.", "Yes.", "end", "if x then", "Open.", "end"], ["unclosed-scene", "scene start"]],
     ["a scene around a closed branch", ["scene start", "  branch b", "    if x then Hello.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["an `if` around a closed menu", ["scene start", "  if x then", "    choose Pick one.", "      * One", "    end", "    Hi.", "end"], ["unclosed-scene", "scene start"]],
     ["an empty `match` in the option above a `then`", ["scene start", "  choose", "    * One", "      match n", "      end", "  then Hello.", "  end", "end"], ["lowering", "      match n"]],
-    ["a comment left open below a label", ["scene start", "  label spot Hello.", "  /* open", "end"], ["validation", "  /* open"]],
+    ["a comment left open below a label", ["scene start", "  label spot Hello.", "  /* open", "end"], ["unclosed-block-comment", "  /* open"]],
     ["an `else` with no `if` below a label", ["scene start", "  label spot Hello.", "  else", "  end", "end"], ["SyntaxError", "  else"]],
     ["an empty `match` below a label", ["scene start", "  label spot Hello.", "  match n", "  end", "end"], ["lowering", "  match n"]],
     ["an empty `queue` below an `else`", ["scene start", "  if x then", "    Yes.", "  else No.", "    queue", "    end", "  end", "end"], ["lowering", "    queue"]],
@@ -469,10 +469,7 @@ describe("the first word decides (I-4534)", () => {
   });
 
   test("a line outside every scene keeps its one report", () => {
-    expect(errorsIn("label spot Hello.\nscene start\n  Hi.\nend\n").map(({ message }) => message)).toEqual([
-      "statement must be inside a scene or branch; the top level holds declarations only",
-      "statement must be inside a scene or branch; the top level holds declarations only",
-    ]);
+    expect(errorsOf("label spot Hello.\nscene start\n  Hi.\nend\n")).toEqual(["top-level-statement", "top-level-statement"]);
   });
 });
 

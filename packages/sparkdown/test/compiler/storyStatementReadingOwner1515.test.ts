@@ -181,7 +181,7 @@ describe("a story statement's reading reports Luau's errors once (I-1515)", () =
     test(`a story block's missing closer is reported once ${JSON.stringify(text)}`, () => {
       const errors = sparkdownErrors(text);
       expect(errors).toHaveLength(1);
-      expect(errors[0]).toMatch(/is missing its closing/);
+      expect(errors[0]).toMatch(/(?:^| )unclosed-(?:statement-block|loop|repeat-loop)\b/);
     });
   }
 

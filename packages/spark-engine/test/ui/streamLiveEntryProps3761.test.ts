@@ -1,3 +1,4 @@
+import { unknownTemplateFrom } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, test } from "vitest";
 import { ErrorType } from "../../src/game/core/enums/ErrorType";
 import type { StreamEntry, StreamState } from "../../src/game/modules/ui/types/StreamState";
@@ -533,6 +534,8 @@ ${phone("messages(nil, timing, origin)")}`;
 });
 
 describe("a live value that is not valid is reported and play goes on (I-3761)", () => {
+  const namesNothing = (word: string) =>
+    `\`#from\` got \`${word}\`. ${unknownTemplateFrom("phone", word).message.value} This entry arrives as any entry does.`;
   const LINES = "SAM [send]: one >\nSAM [send]: two >\nMIA [receive]: three";
 
   test.each([
@@ -546,7 +549,7 @@ describe("a live value that is not valid is reported and play goes on (I-3761)",
       "from",
       'origin = "drafts"',
       "{origin}",
-      "`#from` got `drafts`. No element in `phone` has the name or class `drafts`. This entry arrives as any entry does.",
+      namesNothing("drafts"),
     ],
     [
       "from",
@@ -602,7 +605,7 @@ describe("a live value that is not valid is reported and play goes on (I-3761)",
       "three",
     );
     expect(notices(h).map(({ message }) => message)).toEqual([
-      "`#from` got `outgoing`. No element in `phone` has the name or class `outgoing`. This entry arrives as any entry does.",
+      namesNothing("outgoing"),
     ]);
   });
 

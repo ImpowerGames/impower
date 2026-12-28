@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { recordedScript } from "../program/programHarness";
 import { expectIncrementalEqualsCold } from "./defineReadings";
+import { reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -12,7 +13,7 @@ const FIRST_LINE = TYPES.split("\n").length - 1;
 const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
 const STRAY_END = "Expected <eof>, got 'end'";
 const DOTTED = "Nothing is set here, because a property's name cannot hold a `.`. Write `a { b = … }`.";
-const MISSING_BRACE = /missing its closing `}`/;
+const MISSING_BRACE = /This define is missing its closing `}`/;
 const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"];
 
 interface Reading {
@@ -31,8 +32,8 @@ function read(text: string, kind = "gadget"): Reading {
   const { $type, $name, ...fields } = (program.context as any)?.[kind]?.["mine"] ?? {};
   const reports = (program.diagnostics?.[MAIN] ?? [])
     .filter(({ code }) => code !== UNKNOWN_PROPERTY_CODE)
-    .map(({ message, range, severity }) => {
-      const text = typeof message === "string" ? message : message.value;
+    .map(({ code, data, message, range, severity }) => {
+      const text = reportText({ code, message, data });
       return `${severity === 1 ? "error" : "warning"} ${range.start.line - FIRST_LINE}:${range.start.character}-${range.end.character} ${text}`;
     });
   return { fields, reports, hasProgram: !!program.chunks };
@@ -172,7 +173,7 @@ describe("a definition whose closing `}` is missing", () => {
     expect(fields.power).toBe(1);
     expect(reports.filter((report) => /^error 0:0-20 This define is missing its closing `}`/.test(report))).toHaveLength(1);
     expect(hasProgram).toBe(true);
-    expect(reports.some((report) => /top level holds declarations/.test(report))).toBe(false);
+    expect(reports.some((report) => report.endsWith("top-level-statement"))).toBe(false);
   });
 
   test("an `end` in the place of the `}` leaves the lines after it alone", () => {

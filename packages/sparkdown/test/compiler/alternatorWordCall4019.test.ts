@@ -6,6 +6,7 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -24,7 +25,7 @@ function errorsFrom(compiler: SparkdownCompiler): string[] {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === DiagnosticSeverity.Error)
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : (d.message as { value: string }).value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     })
     .sort();
@@ -339,7 +340,7 @@ describe("arms after the word still make an alternator (I-4019)", () => {
   test.each(["1 +", "1 ..", "1 and", "1 <", "not", "-"])("a missing operand after `%s` and a comment over two lines is reported at the comment's end", (operation) => {
     for (const statement of [`a = ${operation}`, `& local v = ${operation}`]) {
       const open = `scene start\n  ${statement} --[[ long\nnote ]]\n`;
-      const reports = [open, `${open}end\n`].map((text) => errorsOf(text).filter((error) => !error.includes("missing its closing")));
+      const reports = [open, `${open}end\n`].map((text) => errorsOf(text).filter((error) => !/^\S+ (?:unclosed-|Scene is missing its)/.test(error)));
       expect(reports, statement).toEqual([1, 2].map(() => ["2:7-3:0 Expected identifier when parsing expression, got <eof>"]));
     }
   });

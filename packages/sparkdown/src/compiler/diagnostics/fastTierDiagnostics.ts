@@ -8,10 +8,8 @@ import {
   FAST_TIER_ORIGIN,
   KEYWORD_LINE_CODE,
   mapScope,
-  PLACEMENT_CODES,
   START_SCENE_CODES,
   SYNTAX_ERROR_CODE,
-  UNCLOSED_BLOCK_CODE,
   VALIDATION_CODE,
   type AnnotatedRangeValue,
   type LuauSyntaxDiagnostic,
@@ -22,7 +20,10 @@ import {
   type ValidationMark,
 } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
-import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../syntax/literals";
+import { PLACEMENT_CODES } from "../syntax/declarationPlacement";
+import { MALFORMED_NUMBER } from "../syntax/literals";
+import literalDiagnostics from "../syntax/literals.diagnostics.ts";
+import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
 import {
   rangeContains,
   rangeCovers,
@@ -187,7 +188,9 @@ function coversAsError(d: SparkDiagnostic): boolean {
   return d.severity === DiagnosticSeverity.Error && !PLACEMENT_CODES.has(code) && !START_SCENE_CODES.has(code);
 }
 
-const holdsLuauSyntaxAt = (e: SparkDiagnostic, token: Range["start"]) => e.code !== UNCLOSED_BLOCK_CODE && rangeContains(e.range, token);
+const isUnclosedBlock = ({ code }: SparkDiagnostic) => typeof code === "string" && UNCLOSED_BLOCK_CODES.includes(code);
+
+const holdsLuauSyntaxAt = (e: SparkDiagnostic, token: Range["start"]) => !isUnclosedBlock(e) && rangeContains(e.range, token);
 
 export function validationDiagnostics(
   uri: string,
@@ -245,16 +248,17 @@ function meetsIn(document: DiagnosticDocument, e: Range, d: Range): boolean {
   return from <= to && /^\s*$/.test(document.read(from, to));
 }
 
+const isUnsupportedInteger = ({ code }: SparkDiagnostic) => code === literalDiagnostics["unsupported-integer"].code;
+
 const reportKey = ({ start, end }: Range, message: string) => `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
 
 function oncePerPlace(diagnostics: readonly SparkDiagnostic[]): Iterable<SparkDiagnostic> {
   const reported = new Map<string, SparkDiagnostic>();
   for (const d of diagnostics) {
-    const message = messageOf(d);
-    const key = reportKey(d.range, message);
+    const key = reportKey(d.range, messageOf(d));
     if (reported.has(key)) continue;
     reported.set(key, d);
-    if (message === UNSUPPORTED_INTEGER) reported.set(reportKey(d.range, MALFORMED_NUMBER), d);
+    if (isUnsupportedInteger(d)) reported.set(reportKey(d.range, MALFORMED_NUMBER), d);
   }
   return reported.values();
 }
@@ -341,9 +345,8 @@ function copiesOfMarks(fast: FastTierDiagnostics, covering: readonly SparkDiagno
   const marked = new Set<string>();
   for (const mark of fast.diagnostics) {
     if (!coversAsError(mark) || fast.relations.has(mark)) continue;
-    const message = messageOf(mark);
-    marked.add(reportKey(mark.range, message));
-    if (message === UNSUPPORTED_INTEGER) marked.add(reportKey(mark.range, MALFORMED_NUMBER));
+    marked.add(reportKey(mark.range, messageOf(mark)));
+    if (isUnsupportedInteger(mark)) marked.add(reportKey(mark.range, MALFORMED_NUMBER));
   }
   return marked.size === 0 ? [] : covering.filter((e) => marked.has(reportKey(e.range, messageOf(e))));
 }

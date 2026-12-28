@@ -288,7 +288,7 @@ export function parseStoryTag(content: string): ParsedStoryTag | undefined {
 
 interface TagLevel {
   level: number;
-  problem?: string;
+  refused?: { value: string; least: number; inclusive: boolean; fallback: number };
 }
 
 const levelOf = (tag: StoryTag, fallback: number, least: number, inclusive: boolean): TagLevel => {
@@ -296,12 +296,7 @@ const levelOf = (tag: StoryTag, fallback: number, least: number, inclusive: bool
   if (written === "") return { level: fallback };
   const level = Number(written);
   const valid = Number.isFinite(level) && (inclusive ? level >= least : level > least);
-  if (valid) return { level };
-  const bound = inclusive ? `a number of at least ${least}` : `a number greater than ${least}`;
-  return {
-    level: fallback,
-    problem: `\`<${tag.name}>\` takes ${bound}, not \`${written}\`; the player uses ${fallback}`,
-  };
+  return valid ? { level } : { level: fallback, refused: { value: written, least, inclusive, fallback } };
 };
 
 export function storyTagLevel(tag: StoryTag): TagLevel | undefined {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { coded, reportText } from "../reportText";
 
 const URI = "file://proj/main.sd";
 
@@ -17,7 +18,7 @@ function issuesOn(line: string): string[] {
   return (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.range.start.line === 1)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const from = doc.offsetAt(d.range.start);
       return `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     })
@@ -38,7 +39,7 @@ describe("`load` and `play` lines name their transition with `using` (I-2886)", 
     ["[[play intro with fade]]", "play"],
   ])("a transition after `with` on `%s` is an error on the `with`", (line, control) => {
     expect(issuesOn(line)).toEqual([
-      `error with: A \`${control}\` line names its transition with \`using\`: write \`using fade\``,
+      `error with: ${coded("using-line", { control: control, transition: "fade" })}`,
     ]);
   });
 
@@ -47,7 +48,7 @@ describe("`load` and `play` lines name their transition with `using` (I-2886)", 
     ["[[play intro with shake]]", "play", "play intro"],
   ])("a `with` naming no transition on `%s` is an error on the `with`", (line, control, example) => {
     expect(issuesOn(line).filter((issue) => issue.startsWith("error with:"))).toEqual([
-      `error with: A \`${control}\` line names its transition with \`using\`\n> e.g. \`[[${example} using fade]]\``,
+      `error with: ${coded("using-line-form", { control: control, line: example })}`,
     ]);
   });
 
@@ -56,8 +57,8 @@ describe("`load` and `play` lines name their transition with `using` (I-2886)", 
     ["[[play intro with fade with shake]]", "play"],
   ])("each of two `with` clauses on `%s` is an error on its `with`", (line, control) => {
     expect(issuesOn(line).filter((issue) => issue.startsWith("error with:"))).toEqual([
-      `error with: A \`${control}\` line names its transition with \`using\`: write \`using fade\``,
-      `error with: A \`${control}\` line names its transition with \`using\`\n> e.g. \`[[${control === "load" ? "load chapter2" : "play intro"} using fade]]\``,
+      `error with: ${coded("using-line", { control: control, transition: "fade" })}`,
+      `error with: ${coded("using-line-form", { control: control, line: control === "load" ? "load chapter2" : "play intro" })}`,
     ]);
   });
 
@@ -65,14 +66,14 @@ describe("`load` and `play` lines name their transition with `using` (I-2886)", 
     "a second `using` on `%s` is an error on the second `using`",
     (line) => {
       expect(issuesOn(line)).toEqual([
-        "error using: A line takes one `using`\n> e.g. `[[show portrait hero using fade with shake]]`",
+        `error using: ${coded("second-using", { line: "show portrait hero" })}`,
       ]);
     },
   );
 
   test("a sound line still takes one `with`", () => {
     expect(issuesOn("((play music theme with echo with echo))").filter((issue) => issue.startsWith("error with:"))).toEqual([
-      "error with: A sound line takes one `with`\n> e.g. `((play music theme with echo))`",
+      `error with: ${coded("second-with")}`,
     ]);
   });
 });

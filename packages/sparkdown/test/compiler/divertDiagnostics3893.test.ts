@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -16,9 +17,9 @@ const open = (text: string) => {
 const reported = (compiler: SparkdownCompiler, text: string) => {
   const { program } = compiler.compile({ textDocument: { uri: URI } });
   const lines = text.split("\n");
-  return (program.diagnostics?.[URI] ?? []).map(({ message, range, severity }) => ({
+  return (program.diagnostics?.[URI] ?? []).map(({ code, data, message, range, severity }) => ({
     severity,
-    message: typeof message === "string" ? message : message.value,
+    message: reportText({ code, message, data }),
     line: range.start.line,
     endLine: range.end.line,
     text: lines[range.start.line]!.slice(range.start.character, range.end.character),
@@ -290,7 +291,7 @@ test("text after a front matter's closing line is reported where it stands", () 
   expect(cold(text)).toEqual([
     {
       severity: 1,
-      message: "statement must be inside a scene or branch; the top level holds declarations only",
+      message: coded("top-level-statement"),
       line: 2,
       endLine: 2,
       text: "oops",

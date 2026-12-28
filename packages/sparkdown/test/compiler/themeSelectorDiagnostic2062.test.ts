@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-
-const THEME = "`@theme` takes `(light)` or `(dark)`";
+import { reportText } from "../reportText";
 
 function diagnose(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -25,7 +24,7 @@ function diagnose(source: string): string[] {
   for (const list of Object.values(result.program.diagnostics ?? {})) {
     for (const d of list as any[]) {
       const message =
-        typeof d.message === "string" ? d.message : (d.message?.value ?? "");
+        reportText(d);
       out.push(
         `${d.range?.start?.line}:${d.range?.start?.character}-${d.range?.end?.character} ${d.severity} ${message}`,
       );
@@ -38,7 +37,7 @@ const style = (selector: string) =>
   `define style.ink {\n  text_color = "slate20"\n  (${selector}) {\n    text_color = "slate90"\n  }\n}\n`;
 
 const themeDiagnostics = (selector: string) =>
-  diagnose(style(selector)).filter((d) => d.includes(THEME));
+  diagnose(style(selector)).filter((d) => / (?:missing|unknown)-theme-scheme(?:-in-alternative)?\b/.test(d));
 
 describe("a mistyped @theme selector is diagnosed (#2062)", () => {
   test.each(["@theme(dark)", "@theme(light)", "@theme( dark )"])("%s is accepted", (selector) => {
@@ -54,7 +53,7 @@ describe("a mistyped @theme selector is diagnosed (#2062)", () => {
     const found = themeDiagnostics(selector);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(new RegExp(`^${range.replace(/[-:]/g, "\\$&")} (2|warning) `));
-    expect(found[0]).toContain("so this block never applies");
+    expect(found[0]).not.toContain("-in-alternative");
   });
 
   test("another state selector is left alone", () => {

@@ -1,11 +1,11 @@
 import { flowBlockHolding } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
-import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { MISSING_UNTIL, missingEndMessage, openChain, type OpenBlock } from "../../syntax/storyBlocks";
+import { openChain, unclosedBlockReport, type OpenBlock } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 
 export const UNEXPECTED_END_CODE = "unexpected-end";
 
@@ -18,14 +18,16 @@ export const OPEN_BLOCKS: ScriptRule = {
     const outcomes: Outcome[] = [];
     const documentText = () => read(0, statements.at(-1)?.to ?? 0);
     const open: OpenBlock[] = [];
-    const report = (node: { from: number; to: number }, code: string, message: string) => {
+    const push = (node: { from: number; to: number }, code: string, message: string) => {
       const line = lineTextSpan(node.from, node.to, { read });
       if (line) outcomes.push({ kind: "diagnostic", from: line.from, to: line.to, code, severity: DiagnosticSeverity.Error, message: diagnosticMarkup(message) });
     };
     const reportOpen = () => {
-      for (const { header, label, closer } of open.splice(0).reverse()) {
+      for (const block of open.splice(0).reverse()) {
+        const { header } = block;
         if (luauReportsOpenBlockAt(header, script.uri, read, documentText)) continue;
-        report(header, UNCLOSED_BLOCK_CODE, closer === "until" ? MISSING_UNTIL : missingEndMessage(label));
+        const line = lineTextSpan(header.from, header.to, { read });
+        if (line) outcomes.push(validationDiagnostic(unclosedBlockReport(block), line.from, line.to));
       }
     };
     let afterStrayCloser = false;
@@ -36,7 +38,7 @@ export const OPEN_BLOCKS: ScriptRule = {
         reportOpen();
       } else if (node.name === "LuauEndKeyword") {
         if (open.length === 0 && isOutsideFlows(node)) {
-          if (!afterStrayCloser) report(node, UNEXPECTED_END_CODE, "Expected <eof>, got 'end'");
+          if (!afterStrayCloser) push(node, UNEXPECTED_END_CODE, "Expected <eof>, got 'end'");
           afterStrayCloser = true;
         }
         reportOpen();

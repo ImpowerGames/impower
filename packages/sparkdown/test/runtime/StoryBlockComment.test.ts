@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { continueShown, makeRuntimeStoryFromSource, shownParts, type RecordingContext } from "./runtimeRecordingHarness";
+import { isCoded, reportText } from "../reportText";
 
 const compile = (text: string) => {
   const compiler = testCompiler();
@@ -25,7 +26,7 @@ const compile = (text: string) => {
     for (const d of ds as any[]) {
       if (d?.severity === 1) {
         errors.push({
-          message: d.message,
+          message: reportText(d),
           line: d.range.start.line,
           character: d.range.start.character,
         });
@@ -166,7 +167,7 @@ end
     const choose = (...lines: string[]) =>
       `scene start\n  choose\n${lines.map((l) => `    ${l}`).join("\n")}\n  end\nend\nscene next\n  Next.\n  done\nend\n`;
     const unclosedErrors = (errors: { message: string; line: number; character: number }[]) =>
-      errors.filter((e) => JSON.stringify(e.message).includes("missing its closing `*/`"));
+      errors.filter((e) => isCoded(e.message, "unclosed-block-comment"));
 
     test("a comment in choice text that runs onto a later line is not shown (#2022 round 1)", (context) => {
       expect(outcome(context, choose("+ Go /* draft", "  hidden */ left", "  Gone.", "  done"))).toEqual({
@@ -566,7 +567,7 @@ end
 end
 `);
     const unclosed = errors.filter((e) =>
-      JSON.stringify(e.message).includes("missing its closing `*/`"),
+      isCoded(e.message, "unclosed-block-comment"),
     );
     expect(unclosed.map((e) => [e.line, e.character])).toEqual([[2, 2]]);
   });

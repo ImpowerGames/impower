@@ -1,4 +1,6 @@
-import type { PlainText, Reported, Worded } from "../types/diagnosticTypes";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
+import type { PlainText, Worded } from "../types/diagnosticTypes";
+import diagnostics from "./morphPoseStates.diagnostics.ts";
 
 export type MorphIssue = {
   from: number;
@@ -47,7 +49,7 @@ interface QualifiedPoseState {
   group: string;
   keyframe?: number;
   plain: string;
-  message?: string;
+  report?: Reported;
 }
 
 export function poseContainers(struct: Record<string, unknown>): { pose: Record<string, unknown>; keyframe?: number }[] {
@@ -84,7 +86,7 @@ function qualifiedPoseStates(struct: Record<string, unknown>): QualifiedPoseStat
           group,
           keyframe,
           plain,
-          message: `\`${state}\` is not a state: a state is one name, written alone or after its group once, such as \`state = "closed"\` or \`state = "${group}.closed"\`.`,
+          report: report(diagnostics["nested-pose-state"], { state, group }),
         });
         continue;
       }
@@ -93,7 +95,7 @@ function qualifiedPoseStates(struct: Record<string, unknown>): QualifiedPoseStat
         group,
         keyframe,
         plain,
-        message: `\`${state}\` names a state of the \`${prefix}\` group, but this container poses \`${group}\`. Write \`state = "${plain}"\` or \`state = "${group}.${plain}"\`, or move it into a \`${morphKey(prefix)} { … }\` container.`,
+        report: report(diagnostics["pose-state-of-other-group"], { state, group_named: prefix, group, name: plain, container: morphKey(prefix) }),
       });
     }
   }
@@ -105,10 +107,10 @@ export function settleMorphPoseStates(
   sources: WeakMap<object, MorphValueSource>,
 ): MorphIssue[] {
   const issues: MorphIssue[] = [];
-  for (const { container, message } of qualifiedPoseStates(struct)) {
-    if (!message) continue;
+  for (const { container, report: refused } of qualifiedPoseStates(struct)) {
+    if (!refused) continue;
     const node = sources.get(container)?.values.get("state");
-    if (node) issues.push({ from: node.from, to: node.to, severity: "error", message });
+    if (node) issues.push({ from: node.from, to: node.to, report: refused });
   }
   return issues;
 }
@@ -132,6 +134,6 @@ export function plainPoseStates(struct: Record<string, unknown>): Record<string,
   return copy;
 }
 
-export function poseStateProblems(struct: Record<string, unknown>): { group: string; keyframe?: number; message: string }[] {
-  return qualifiedPoseStates(clonePoses(struct)).flatMap(({ group, keyframe, message }) => (message ? [{ group, keyframe, message }] : []));
+export function poseStateProblems(struct: Record<string, unknown>): { group: string; keyframe?: number; report: Reported }[] {
+  return qualifiedPoseStates(clonePoses(struct)).flatMap(({ group, keyframe, report: refused }) => (refused ? [{ group, keyframe, report: refused }] : []));
 }
