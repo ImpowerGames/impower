@@ -1,20 +1,17 @@
-import type { SyntaxNode } from "@lezer/common";
 import { flowBlockHolding } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
-import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
+import { UNCLOSED_BLOCK_CODE, UNEXPECTED_END_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { MISSING_UNTIL, missingEndMessage, openChain, type OpenBlock } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
-import { holdsOpenKeywordLine } from "../syntax/keywordLineReading";
-
-export const UNEXPECTED_END_CODE = "unexpected-end";
+import { holdsOpenKeywordLine } from "../../typecheck/bridge/keywordLineReading";
 
 const isOutsideFlows = (statement: NodeView): boolean =>
   statement.inTree((syntax) => flowBlockHolding(syntax) === null);
 
-const holdsMisreadLine = (statement: NodeView): boolean => statement.inTree((syntax, read) => holdsOpenKeywordLine(syntax as SyntaxNode, read));
+const holdsMisreadLine = (statement: NodeView): boolean => statement.inTree((syntax, read) => holdsOpenKeywordLine(syntax, read));
 
 export const OPEN_BLOCKS: ScriptRule = {
   name: "openBlocks",

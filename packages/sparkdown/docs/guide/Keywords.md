@@ -47,7 +47,7 @@ Only a `//` comment may follow a keyword, and a `--` comment the value of an `un
 Three places keep their text or their short form:
 
 - An arm of an alternator holds its text after its `|` or its `=>`, as in `| I wait.` and `| rain => It rains.`
-- Inside braces a block fits in a line of text: `{if won then "Hooray!" else "Oh no."}` and `{cycle|a|b}`.
+- Inside braces a block fits in a line of text: `{if won then "Hooray!" else "Oh no."}` and `{cycle | "red" | "blue" end}`.
 - A function's body is Luau code, where `if x > 3 then return x end` is one line.
 
 ## 29.2 Text that starts with a keyword

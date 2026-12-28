@@ -1,7 +1,7 @@
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { DiagnosticSeverity, KEYWORD_LINE_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
-import { KEYWORD_LINES, readKeywordLine, type KeywordLine } from "./keywordLineReading";
+import { KEYWORD_LINES, readKeywordLine, type KeywordLine } from "../../typecheck/bridge/keywordLineReading";
 
 const DOES: Readonly<Record<string, string>> = {
   scene: "opens a scene",

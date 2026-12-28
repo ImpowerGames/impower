@@ -1,9 +1,8 @@
-import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { holdsOpenKeywordLine } from "../syntax/keywordLineReading";
+import { holdsOpenKeywordLine } from "../../typecheck/bridge/keywordLineReading";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 export const UNCLOSED_SCENE_CODE = "unclosed-scene";
@@ -23,7 +22,7 @@ const blockOf = (header: NodeView): SyntaxNodeLike =>
 const isUnclosed = (header: NodeView): boolean =>
   header.inTree((syntax, read) => {
     const block = flowBlockHolding(syntax)!;
-    return !endKeywordOf(block) && !holdsOpenKeywordLine(block as SyntaxNode, read);
+    return !endKeywordOf(block) && !holdsOpenKeywordLine(block, read);
   });
 
 const isInScene = (block: SyntaxNodeLike): boolean =>

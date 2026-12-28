@@ -157,10 +157,33 @@ describe("one report for the line (I-4534)", () => {
     "do n = 1 end",
     "match the odds",
     "end of story.",
+    "do I know you?",
+    "do Paris in a day.",
+    "match (n // 2) | 0 => One. | other => Two. end",
+    "match n // 2 | 0 => One. | other => Two. end",
+    "match made in heaven. // note",
+    "plural nouns are hard. /* note */",
   ])("`%s`", (line) => {
     const text = inScene(...(AROUND[line.split(" ")[0]!]?.(line) ?? [line]));
     const { program } = compileScript(text);
     expect(allOf(program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
+  });
+
+  test.for<[string, string[], number]>([
+    ["the scene", ["Before.", "end of the road.", "After.", "n = 3", "done.", "local a = 1"], 1],
+    ["the scene, above another scene", ["end of the road.", "After.", "end", "", "scene other", "  Hi."], 0],
+    ["an `if`", ["if x then", "  end of the road.", "  After.", "else", "  No.", "end", "Later."], 1],
+    ["a loop", ["repeat", "  until then, we wait.", "  After.", "until x", "Later."], 1],
+    ["a branch", ["branch b", "  end of the road.", "  After.", "end"], 1],
+  ])("a sentence that closes %s is the only error, and none is left once it is escaped", async ([, lines, at]) => {
+    const { program } = await compileTyped(programSession(inScene(...lines)).compiler, MAIN_URI);
+    const errors = allOf(program).filter(({ severity }) => severity === 1);
+    expect(errors.map(({ code, range }) => [code, range.start.line])).toEqual([[KEYWORD_LINE_CODE, FIRST + at]]);
+    expect(errorsIn(inScene(...lines.map((line, i) => (i === at ? line.replace(/\S/, "\\$&") : line.replace("done.", "\\done.")))))).toEqual([]);
+  });
+
+  test("a sentence that closes the scene leaves the reports of the next scene", () => {
+    expect(errorsIn(inScene("end of the road.", "After.", "end", "", "scene other", "  if x then", "    Hi.")).map(({ line }) => line)).toEqual([FIRST, FIRST + 4]);
   });
 
   test("`choose Pick one.`", () => {
@@ -304,6 +327,9 @@ describe("the guide's chapter on keywords (I-4534)", () => {
   });
 
   test("its examples have no error and show what it says", (context) => {
+    const inline = [...readFileSync(join(GUIDE_DIR, CHAPTER), "utf8").matchAll(/`(\{[^`]+\})`/g)].map(([, code]) => code!);
+    expect(inline.length).toBeGreaterThan(1);
+    expect(allOf(compileScript(`store won = true\n${inScene(...inline)}`).program)).toEqual([]);
     const [first, escaped, cue] = guideExamples(CHAPTER).map(({ code }) => code);
     expect([first, escaped, cue].map((code) => errorsIn(code!))).toEqual([[], [], []]);
     expect(shownBy(escaped!, context)).toEqual(["do not go.", "if you dare, come in.", "This is the end.", "Done."]);

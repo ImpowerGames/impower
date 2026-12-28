@@ -441,3 +441,6 @@ export function choiceTextMarkers(captureNode: SyntaxNode, to: number = captureN
   walk(captureNode);
   return markers.filter((m) => m.node.from < to).sort((a, b) => a.node.from - b.node.from);
 }
+
+export const FIRST_KEYWORD =
+  /^[ \t]*(scene|branch|choose|if|elseif|else|for|while|do|repeat|queue|cycle|chain|shuffle|match|plural|end|until|label|done|fin)(?![\p{L}\p{M}\p{N}_])/u;
