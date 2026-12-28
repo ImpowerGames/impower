@@ -342,19 +342,19 @@ sparkdown [0..1638]
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead [281..286]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 281
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_content [281..285]
- │   │   │   │   │   │   └─ LuauConditionalAlternatorCondition [281..285]
- │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_begin 281
- │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_content [281..285]
- │   │   │   │   │   │       │   └─ LuauAccessPath [281..285]
- │   │   │   │   │   │       │       ├─ LuauAccessPath_begin 281
- │   │   │   │   │   │       │       ├─ LuauAccessPath_content [281..285]
- │   │   │   │   │   │       │       │   └─ LuauAccessPart [281..285]
+ │   │   │   │   │   │   └─ LuauSparkdownExplicitConditionalAlternatorCondition [281..285]
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_begin 281
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_content [281..285]
+ │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPath [281..285]
+ │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 281
+ │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [281..285]
+ │   │   │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [281..285]
  │   │   │   │   │   │       │       │       └─ LuauVariable [281..285]
  │   │   │   │   │   │       │       │           └─ LuauVariable_c1 [281..285]
  │   │   │   │   │   │       │       │               └─ LuauVariableName [281..285]: "mood"
- │   │   │   │   │   │       │       └─ LuauAccessPath_end 285
- │   │   │   │   │   │       │           └─ LuauAccessPath_end_c1 285
- │   │   │   │   │   │       └─ LuauConditionalAlternatorCondition_end 285
+ │   │   │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 285
+ │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 285
+ │   │   │   │   │   │       └─ LuauSparkdownExplicitConditionalAlternatorCondition_end 285
  │   │   │   │   │   └─ LuauSparkdownConditionalAlternatorHead_end [285..286]
  │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 [285..286]
  │   │   │   │   │           └─ Newline [285..286]: "\n"

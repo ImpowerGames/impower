@@ -92,6 +92,13 @@ export const KEYWORD_SCRIPTS: CommentScript[] = [
   ]),
   keyword("the `|` of an arm", (c) => ["cycle", `  |${c}`, "    Hello.", "end", "Last."]),
   keyword("the `|` of an arm with nothing under it", (c) => ["cycle", `  |${c}`, "  | Other.", "end", "Last."], [last]),
+  keyword("the value of an `until`", (c) => ["repeat", "  Hello.", "  & turns = turns + 1", `until turns == 2${c}`, "Last."], [
+    shown, shown, last,
+  ]),
+  keyword("a name at the end of an `until`", (c) => ["repeat", "  Hello.", `until gold - 4 and gold${c}`, "Last."]),
+  keyword("the value of a `match`", (c) => [`match gold${c}`, "  | 5 => Hello.", "end", "Last."]),
+  keyword("a sum in a `match`", (c) => [`match gold + turns${c}`, "  | 5 => Hello.", "end", "Last."]),
+  keyword("the value of a `plural`", (c) => [`plural gold${c}`, "  | other => Hello.", "end", "Last."]),
   keyword("the `=>` of a `match`", (c) => ["match gold", `  | 5 =>${c}`, "    Hello.", "end", "Last."]),
   keyword("the `end` of a `match`", (c) => ["match gold", "  | 5 => Hello.", `end${c}`, "Last."]),
   keyword("the `=>` of a `plural`", (c) => ["plural gold", `  | other =>${c}`, "    Hello.", "end", "Last."]),
@@ -112,6 +119,34 @@ export const KEYWORD_SCRIPTS: CommentScript[] = [
     name: "the `end` of a branch",
     written: (c) => `${DECLARED}scene start\n  -> hall\n  branch hall\n    Hello.\n  end${c}\nend\n`,
     beats: [shown],
+  },
+];
+
+export const DIVISION_SCRIPTS: CommentScript[] = [
+  keyword("`//` with no space after it in a `match`", (c) => [`match gold//2${c}`, "  | 2 => Hello.", "end", "Last."]),
+  keyword("`//` in the brackets of a `match`", (c) => [`match (gold // 2)${c}`, "  | 2 => Hello.", "end", "Last."]),
+  keyword("`//` in the brackets of an `until`", (c) => ["repeat", "  Hello.", `until (gold // 2) == 2${c}`, "Last."]),
+  keyword("`//` in a statement", (c) => ["& turns = gold // 2", `if turns // 2 == 1 then${c}`, "  Hello.", "end", "Last."]),
+  {
+    name: "`//` in a function",
+    written: (c) =>
+      `${DECLARED}function half(value)
+  local count = 0
+  repeat
+    count = count + 1
+  until count // 2 == 1
+  return match value // count | 2 => "yes" | other => "no" end
+end
+
+scene start
+  match half(gold)${c}
+    | yes => Hello.
+    | other => No.
+  end
+  Last.
+end
+`,
+    beats: [shown, last],
   },
 ];
 

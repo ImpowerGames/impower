@@ -30,19 +30,19 @@ sparkdown [0..208]
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead [19..32]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 19
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_content [19..31]
- │   │   │   │   │   │   └─ LuauConditionalAlternatorCondition [19..31]
- │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_begin 19
- │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_content [19..31]
- │   │   │   │   │   │       │   └─ LuauAccessPath [19..31]
- │   │   │   │   │   │       │       ├─ LuauAccessPath_begin 19
- │   │   │   │   │   │       │       ├─ LuauAccessPath_content [19..31]
- │   │   │   │   │   │       │       │   └─ LuauAccessPart [19..31]
+ │   │   │   │   │   │   └─ LuauSparkdownExplicitConditionalAlternatorCondition [19..31]
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_begin 19
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_content [19..31]
+ │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPath [19..31]
+ │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 19
+ │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [19..31]
+ │   │   │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [19..31]
  │   │   │   │   │   │       │       │       └─ LuauVariable [19..31]
  │   │   │   │   │   │       │       │           └─ LuauVariable_c1 [19..31]
  │   │   │   │   │   │       │       │               └─ LuauVariableName [19..31]: "player_class"
- │   │   │   │   │   │       │       └─ LuauAccessPath_end 31
- │   │   │   │   │   │       │           └─ LuauAccessPath_end_c1 31
- │   │   │   │   │   │       └─ LuauConditionalAlternatorCondition_end 31
+ │   │   │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 31
+ │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 31
+ │   │   │   │   │   │       └─ LuauSparkdownExplicitConditionalAlternatorCondition_end 31
  │   │   │   │   │   └─ LuauSparkdownConditionalAlternatorHead_end [31..32]
  │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 [31..32]
  │   │   │   │   │           └─ Newline [31..32]: "\n"

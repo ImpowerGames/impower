@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   CHOSEN_SCRIPTS,
   COMMENTS,
+  DIVISION_SCRIPTS,
   INLINE_SCRIPTS,
   KEYWORD_SCRIPTS,
   LINE_COMMENT,
@@ -60,6 +61,15 @@ describe("text after a comment on a cue's or a mark's line plays as that line's 
       source,
     );
   });
+});
+
+describe("`//` divides where it is no comment", () => {
+  for (const { name, written, beats } of DIVISION_SCRIPTS) {
+    test(name, (context) => {
+      const source = written(LINE_COMMENT);
+      expectPlay(makeRuntimeStoryFromSource(source, context), beats, [], source);
+    });
+  }
 });
 
 describe("a `//` comment after a keyword or an arm's mark plays nothing", () => {

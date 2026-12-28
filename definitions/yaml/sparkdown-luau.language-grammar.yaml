@@ -1285,6 +1285,8 @@ variables:
   LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD: (?:{{LUAU_VALUE_BINARY_OPERATORS}}|[&]|[-][>]|{{LUAU_COMMENT_START}})
   _LUAU_BINARY_OPERATOR_AHEAD_: (?:({{WS}}*)(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))
   LUAU_VALUE_OPERATOR_AHEAD_LOOKAHEAD: (?:{{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}}|[?])
+  # lookaround: on a story line, a `//` that whitespace or the line's end follows is a comment (`SparkdownInlineComment`), also after the value of `until`, `match` or `plural`, which no word ends. The rules of a value are those of a statement such as `& x = a // b`, where it divides, so the lookbehind tells the two lines apart by their first word. The lookahead comes first and keeps it to the few positions before a `//`.
+  LUAU_STORY_VALUE_COMMENT_AHEAD: (?={{WS}}*{{LINE_COMMENT_MARK}})(?<=^{{WS}}*(?:until|{{LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD}})[^a-zA-Z0-9_@\r\n][^\r\n]*)
   _LUAU_VALUE_OPERATOR_AHEAD_: (?:({{WS}}*)(?={{LUAU_VALUE_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))
   _LUAU_SHARED_OPERATOR_AHEAD_: (?:({{WS}}+|(?![>]))(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))
   _LUAU_TYPE_OPERATOR_AHEAD_: (?:({{WS}}*)(?![<>])(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|({{WS}}+)(?=[<>])|(?=$|.))
@@ -5018,7 +5020,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_VALUE_COMMENT_AHEAD}}
 
   LuauSparkdownExplicitAccessPart:
     emit: true
@@ -5047,7 +5049,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_VALUE_COMMENT_AHEAD}}
 
   LuauSparkdownExplicitCompareOperation:
     # lookaround: LuauCompareOperator owns the operator token; this expression wrapper opens only at that token so ordinary values remain with LuauExpression.
@@ -5063,7 +5065,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_VALUE_COMMENT_AHEAD}}
 
   LuauSparkdownExplicitConcatOperation:
     # lookaround: LuauConcatOperator owns the operator token; this expression wrapper opens only at that token so ordinary values remain with LuauExpression.
@@ -5079,7 +5081,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_VALUE_COMMENT_AHEAD}}
 
   LuauSparkdownExplicitTypeCastOperation:
     # lookaround: LuauTypeCastOperator owns the operator token; this expression wrapper opens only at that token so ordinary values remain with LuauExpression.
@@ -5455,7 +5457,7 @@ repository:
     patterns:
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_CANDIDATE_VALUE_END}}
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_CANDIDATE_VALUE_END}}|{{LUAU_STORY_VALUE_COMMENT_AHEAD}}
 
   LuauSparkdownExplicitVariableDefinition:
     contentName: meta.embedded.line.luau
@@ -5586,7 +5588,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitExpression" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_DIVERT_AFTER_VALUE}}|{{LUAU_STORY_VALUE_COMMENT_AHEAD}}
 
   LuauSparkdownExplicitAccessPath:
     # lookaround: LuauVariableDefinition owns declaration headers and LuauEndKeyword owns terminators; this path opens only at an ordinary expression identifier.
@@ -5691,7 +5693,7 @@ repository:
     begin: (?<={{LUAU_NAME_START_BEHIND}}until)({{WS}}*)(?:{{LUAU_EXPRESSION_START}}|(?=[)\]}]))
     replace:
       LuauUnreadableCharacter: LuauUnreadStoryConditionCharacter
-    end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;&])"
+    end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;&])|{{LUAU_STORY_VALUE_COMMENT_AHEAD}}"
 
   LuauSparkdownExplicitDeclarations:
     patterns:
@@ -6569,9 +6571,10 @@ repository:
   LuauSparkdownConditionalAlternatorHead:
     begin: \G
     patterns:
-      - { include: "#LuauConditionalAlternatorCondition" }
+      - { include: "#SparkdownInlineComment" }
+      - { include: "#LuauSparkdownExplicitConditionalAlternatorCondition" }
       - { include: "#LuauComment" }
-      - { include: "#LuauExpression" }
+      - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
     end: (?={{WS}}*[|])|({{NL}})|(?={{WS}}*end{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_UNTIL}})
     endCaptures:
