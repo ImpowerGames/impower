@@ -10,7 +10,6 @@ export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const STORE_VARARGS_CODE = "store-varargs";
 export const DEFINE_VARARGS_CODE = "define-varargs";
 export const UNCLOSED_BLOCK_CODE = "unclosed-block";
-export const UNEXPECTED_END_CODE = "unexpected-end";
 export const UNCLOSED_SCENE_CODE = "unclosed-scene";
 export const UNCLOSED_BRANCH_CODE = "unclosed-branch";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
@@ -60,7 +59,7 @@ export const unknownPropertyOf = (data: unknown): UnknownPropertyData["unknownPr
 
 export interface KeywordLineData {
   headerLinesAbove?: number;
-  misreads?: "the scene" | "lines outside it";
+  opensBlock?: boolean;
 }
 
 export interface OpenMarkInTableData {

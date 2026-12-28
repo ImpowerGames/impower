@@ -27,8 +27,6 @@ import {
   type ReadAlternator,
 } from "../display/alternators";
 import { AstExprSparkdownConditionalAlternator } from "../../typecheck/luau/Ast";
-import { readLuauExpression } from "../../typecheck/bridge/readLuauAst";
-import { documentText } from "../luau/luauAst";
 import { isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
@@ -87,8 +85,7 @@ function collectAlternatorDiagnostics(
 ): InkDiagnostic[] {
   const { name, valued, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
-  const isHead = condNodes.length === 0 || readLuauExpression(condNodes, documentText(ctx), ctx.luauCache).errors.length === 0;
-  if (node.name === "LuauSparkdownConditionalAlternatorBlock" && isHead) {
+  if (node.name === "LuauSparkdownConditionalAlternatorBlock") {
     for (
       let child = content?.firstChild ?? null;
       child && child.name !== "LuauAlternatorSeparator";

@@ -87,9 +87,9 @@ function messageOf(line: KeywordLine, written: string): string {
 
 const linesIn = (text: string): number => text.split("\n").length - 1;
 
-function dataOf({ misreads }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
-  if (!misreads && headerLinesAbove === 0) return {};
-  return { data: { ...(misreads ? { misreads } : {}), ...(headerLinesAbove > 0 ? { headerLinesAbove } : {}) } };
+function dataOf({ opensBlock }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
+  if (!opensBlock && headerLinesAbove === 0) return {};
+  return { data: { ...(opensBlock ? { opensBlock } : {}), ...(headerLinesAbove > 0 ? { headerLinesAbove } : {}) } };
 }
 
 export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {

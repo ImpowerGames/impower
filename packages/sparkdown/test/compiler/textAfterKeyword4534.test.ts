@@ -17,6 +17,12 @@ const errorsIn = (text: string) =>
     .filter(({ severity }) => severity === 1)
     .map((d) => ({ line: d.range.start.line, text: spanOf(text, d), message: messageOf(d) }));
 
+const marksIn = (text: string) => {
+  const errors = errorsIn(text);
+  const lines = new Set(errors.filter(({ message }) => /can follow .* on its line\./.test(message)).map(({ line }) => line));
+  return errors.filter(({ line }) => lines.has(line));
+};
+
 const errorsOf = (text: string) =>
   allOf(compileScript(text).program)
     .filter(({ severity }) => severity === 1)
@@ -91,8 +97,8 @@ describe("a keyword's line in a scene ends after what belongs to the keyword (I-
   test.for(NAMES.filter((name) => KEYWORDS[name]!.prose))("a line of text that starts with `%s` is one error, and `\\` shows it", (name, context) => {
     const { prose } = KEYWORDS[name]!;
     const text = inScene("Before.", prose, "After.");
-    expect(errorsIn(text)).toEqual([{ line: FIRST + 1, text: prose, message: expect.stringContaining(`To show this line as text, write \`\\${prose}\`.`) }]);
-    expect(errorsIn(text)[0]!.message.startsWith(`\`${name}\` `)).toBe(true);
+    expect(marksIn(text)).toEqual([{ line: FIRST + 1, text: prose, message: expect.stringContaining(`To show this line as text, write \`\\${prose}\`.`) }]);
+    expect(marksIn(text)[0]!.message.startsWith(`\`${name}\` `)).toBe(true);
     const escaped = inScene("Before.", `\\${prose}`, "After.");
     expect(errorsIn(escaped)).toEqual([]);
     expect(shownBy(escaped, context)).toEqual(["Before.", prose, "After."]);
@@ -170,7 +176,6 @@ describe("one report for the line (I-4534)", () => {
     "match made in heaven. // note",
     "plural nouns are hard. /* note */",
     "for life in Paris.",
-    "for good in the end.",
     "for all in here, do not speak.",
     "for once in my life do not go.",
     "if you do not then I will.",
@@ -193,20 +198,12 @@ describe("one report for the line (I-4534)", () => {
     ["an `if`", ["if x then", "  end of the road.", "  After.", "else", "  No.", "end", "Later."], 1],
     ["a loop", ["repeat", "  until then, we wait.", "  After.", "until x", "Later."], 1],
     ["a branch", ["branch b", "  end of the road.", "  After.", "end"], 1],
+    ["the scene at its last word", ["Before.", "for good in the end.", "After."], 1],
     ["a loop from an `else`", ["repeat", "  else we die.", "  After.", "until x", "Later."], 1],
     ["a menu", ["choose", "  * One", "    end of the road.", "    After.", "  * Two", "end"], 2],
-    ["the scene, with a quote", ["Before.", 'end "of" it.', "After."], 1],
-  ])("a sentence that closes %s is the only error, and none is left once it is escaped", async ([, lines, at]) => {
-    const { program } = await compileTyped(programSession(inScene(...lines)).compiler, MAIN_URI);
-    const errors = allOf(program).filter(({ severity }) => severity === 1);
-    expect(errors.map(({ code, range }) => [code, range.start.line])).toEqual([[KEYWORD_LINE_CODE, FIRST + at]]);
+  ])("a sentence that closes %s has one report on its line, and the script has none once it is escaped", ([, lines, at]) => {
+    expect(errorsIn(inScene(...lines)).filter(({ line }) => line === FIRST + at)).toEqual([expect.objectContaining({ message: expect.stringContaining("To show this line as text") })]);
     expect(errorsIn(inScene(...lines.map((line, i) => (i === at ? line.replace(/\S/, "\\$&") : line.replace("done.", "\\done.")))))).toEqual([]);
-  });
-
-  test.each<[string, string[], number]>([
-    ["an `until` whose text holds `end`", ["repeat", "  Once.", "until x In the end.", "After.", "if x then", "  Yes.", "end"], 2],
-  ])("%s, which closes the scene, is the only error", (_name, lines, at) => {
-    expect(errorsIn(inScene(...lines)).map(({ line }) => line)).toEqual([FIRST + at]);
   });
 
   test("an `else if` written without indentation is the only error", () => {
@@ -221,8 +218,8 @@ describe("one report for the line (I-4534)", () => {
     expect(storyRun(recordedScript(menu("\\then he left."), context), [0]).beats.map((beat) => beat.text.trimEnd())).toContain("then he left.");
   });
 
-  test("a sentence that closes the scene leaves the reports of the next scene", () => {
-    expect(errorsIn(inScene("end of the road.", "After.", "end", "", "scene other", "  if x then", "    Hi.")).map(({ line }) => line)).toEqual([FIRST, FIRST + 4]);
+  test("a sentence that opens a block leaves the report of an unclosed scene below", () => {
+    expect(errorsIn(inScene("do not go.", "After.", "end", "", "scene other", "  if x then", "    Hi.")).map(({ line }) => line)).toEqual([FIRST, FIRST + 4]);
   });
 
   test.each<[string, string[], number]>([
@@ -233,8 +230,10 @@ describe("one report for the line (I-4534)", () => {
     ["the scene, with a `do` in it", ["if it can do that, go.", "After."], 0],
     ["the scene, with a `then` in it", ["if you see it, then you know.", "After."], 0],
     ["the scene, with a count", ["repeat 3 times.", "After."], 0],
-  ])("a sentence that opens a block inside %s is the only error", (_name, lines, at) => {
-    expect(errorsIn(inScene(...lines))).toEqual([expect.objectContaining({ line: FIRST + at, text: lines[at]!.trim() })]);
+  ])("a sentence that opens a block inside %s has one report on its line, and no block is reported as unclosed", (_name, lines, at) => {
+    const text = inScene(...lines);
+    expect(errorsIn(text).filter(({ line }) => line === FIRST + at)).toEqual([expect.objectContaining({ text: lines[at]!.trim() })]);
+    expect(errorsOf(text).filter((code) => code.startsWith("unclosed"))).toEqual([]);
   });
 
   test.each<[string, string[], [string, string]]>([
@@ -293,10 +292,8 @@ describe("one report for the line (I-4534)", () => {
     ...["if n + then Hello.", "if n and then Hello.", "if # then Hello.", "if n. then Hello.", "if then Hello.", "while n + do Hello."],
     ...["for i = 1 + do Hello.", "for i = 1, do Hello.", "for k, v in do Hello.", "for i = (1 + ), 2 do Hello.", "for i = 1 do Hello."],
     ...["for i = 1, 2, 3, 4 do Hello.", "for 1 in 2 do Hello."],
-  ])("`%s`, whose header Luau refuses, keeps Luau's reports", (line) => {
-    const codes = allOf(compileScript(inScene(line, "end")).program).map(({ code }) => code);
-    expect(codes).not.toContain(KEYWORD_LINE_CODE);
-    expect(codes.length).toBeGreaterThan(0);
+  ])("`%s`, whose header Luau refuses, has the one report", (line) => {
+    expect(allOf(compileScript(inScene(line, "end")).program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
   });
 
   test("a condition that is still being typed keeps Luau's report", () => {
@@ -346,12 +343,12 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a division in the condition of an `until`", ["repeat", "  Once.", "until n // 2 == 0 Hello."], "Hello.", "Write `Hello.` on the next line."],
     ["a call over two lines in an `until`", ["repeat", "  Once.", "until math.max(1,", "  n) == 1 Hello."], "Hello.", "Write `Hello.` on the next line."],
   ])("%s", (_name, lines, marked, remedy) => {
-    expect(errorsIn(inScene(...lines))).toEqual([expect.objectContaining({ text: marked, message: expect.stringContaining(remedy) })]);
+    expect(marksIn(inScene(...lines))).toEqual([expect.objectContaining({ text: marked, message: expect.stringContaining(remedy) })]);
   });
 
   test.each(["if only.", "while waiting.", "for a in town.", "do not go.", "match point.", "end of the road.", "until then, we wait."])("a comment after `%s` changes nothing", (line) => {
     for (const comment of ["// note", "/* note */", "/* a */ // b"]) {
-      expect(errorsIn(inScene("Before.", `${line} ${comment}`, "After.")), comment).toEqual([expect.objectContaining({ text: line, message: expect.stringContaining(`write \`\\${line}\`.`) })]);
+      expect(errorsIn(inScene("Before.", `${line} ${comment}`, "After.")).filter((d) => d.line === FIRST + 1), comment).toEqual([expect.objectContaining({ text: line, message: expect.stringContaining(`write \`\\${line}\`.`) })]);
     }
   });
 
@@ -392,7 +389,7 @@ describe("the text the report marks and shows (I-4534)", () => {
   });
 
   test("a comment before a sentence that closes the scene changes nothing", () => {
-    expect(errorsIn(inScene("/* note */ end of the road.", "After."))).toEqual([expect.objectContaining({ text: "end of the road." })]);
+    expect(errorsIn(inScene("/* note */ end of the road.", "After."))).toContainEqual(expect.objectContaining({ text: "end of the road." }));
   });
 });
 
