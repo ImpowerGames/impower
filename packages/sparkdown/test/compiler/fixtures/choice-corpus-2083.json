@@ -98,8 +98,8 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
-    "2@4:21-4:23 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:14-4:16 unknown-tag {\"tag\":\"\"}",
+    "2@4:21-4:23 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "c8eae8db"
   },
@@ -389,7 +389,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:10-4:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "21d6a9e0"
   },
@@ -401,7 +401,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:5-4:7 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:5-4:7 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "ebbef1e6"
   },
@@ -558,7 +558,7 @@
    "diags": [
     "1@5:18-5:21 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string, expected expression inside `{}`\"}",
     "1@5:20-5:21 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '}'\"}",
-    "2@5:14-5:16 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:14-5:16 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "28bb7644"
   },
@@ -748,7 +748,7 @@
    "rt": [],
    "diags": [
     "1@5:17-5:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `} \\\\` after this divert's arrow.\"}",
-    "2@5:12-5:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:12-5:14 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "027a7240"
   },
@@ -1070,7 +1070,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:12-4:14 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "5d3f3520"
   },
@@ -1637,7 +1637,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:13-4:15 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "bfc3b1ab"
   },
@@ -1656,7 +1656,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "fca554a8"
   },
@@ -1740,7 +1740,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:5-4:7 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:5-4:7 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "5e93a6ba"
   },
@@ -1807,7 +1807,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:19-4:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:19-4:21 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "cfea1d1e"
   },
@@ -1881,7 +1881,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:17-4:19 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@4:17-4:19 unknown-tag {\"tag\":\"\"}",
     "2@4:6-4:15 {\"value\":\"Cannot find character named `\\\\_u_ *a*\\\"`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "ca0c87cd"
@@ -1925,7 +1925,7 @@
    "rt": [],
    "diags": [
     "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's arrow.\"}",
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:10-4:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "a8df591c"
   },
@@ -2024,7 +2024,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:13-4:15 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "96b44c70"
   },
@@ -2106,7 +2106,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "90a92394"
   },
@@ -2125,7 +2125,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:17 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<- Go<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:10-4:17 unknown-tag {\"tag\":\"- Go<\"}"
    ],
    "scopes": "83e63136"
   },
@@ -2308,7 +2308,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:14-5:16 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:14-5:16 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "4bc04e06"
   },
@@ -2498,7 +2498,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:5-4:7 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:5-4:7 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "5e64fc54"
   },
@@ -2569,7 +2569,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:20-5:22 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:20-5:22 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "d2b99295"
   },
@@ -3338,7 +3338,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:11-4:13 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:11-4:13 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "acca4134"
   },
@@ -3615,7 +3615,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:21-5:23 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:21-5:23 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "c4ae53be"
   },
@@ -3882,7 +3882,7 @@
    "rt": [],
    "diags": [
     "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `[ []` after this divert's arrow.\"}",
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "3a2dfebb"
   },
@@ -3935,7 +3935,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "da60c0ad"
   },
@@ -3954,7 +3954,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "a0cbca91"
   },
@@ -4053,7 +4053,7 @@
    "rt": [],
    "diags": [
     "1@5:19-5:24 {\"kind\":\"markdown\",\"value\":\"target not found: `-> nexta`\"}",
-    "2@5:13-5:15 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:13-5:15 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "be23388b"
   },
@@ -4200,7 +4200,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:10-4:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "8462c375"
   },
@@ -4612,7 +4612,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:13-4:15 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "00ce3399"
   },
@@ -5396,7 +5396,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:12-4:14 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "f0a7a52e"
   },
@@ -5482,7 +5482,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:22-4:24 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:22-4:24 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "0609b238"
   },
@@ -5501,7 +5501,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:10-5:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:10-5:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "867e58db"
   },
@@ -5898,8 +5898,8 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
-    "2@4:25-4:27 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:12-4:14 unknown-tag {\"tag\":\"\"}",
+    "2@4:25-4:27 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "94e1d631"
   },
@@ -6017,8 +6017,8 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:19-4:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
-    "2@4:27-4:29 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:19-4:21 unknown-tag {\"tag\":\"\"}",
+    "2@4:27-4:29 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "275a7be4"
   },
@@ -6531,7 +6531,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "fc7842d4"
   },
@@ -6550,7 +6550,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:12-4:14 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "eae49e32"
   },
@@ -6681,7 +6681,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "5d0cbbd9"
   },
@@ -6882,7 +6882,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:5-4:7 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:5-4:7 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "58199ef0"
   },
@@ -7017,7 +7017,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:7-4:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:7-4:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "20c2c734"
   },
@@ -7330,7 +7330,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:19-4:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:19-4:21 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "803a0995"
   },
@@ -7940,7 +7940,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<- <>`; the player removes it from the text and does nothing else\"}"
+    "2@4:9-4:14 unknown-tag {\"tag\":\"- <\"}"
    ],
    "scopes": "81fec230"
   },
@@ -7994,7 +7994,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:14-4:16 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "46a3fe20"
   },
@@ -8346,7 +8346,7 @@
    "rt": [],
    "diags": [
     "1@4:19-4:22 {\"kind\":\"markdown\",\"value\":\"target not found: `-> _u_`\"}",
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "cfbe895f"
   },
@@ -8614,7 +8614,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:16-4:18 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:16-4:18 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "c1559bfb"
   },
@@ -9752,7 +9752,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:10-5:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:10-5:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "481b85f6"
   },
@@ -9968,7 +9968,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:12-4:14 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "332fccb6"
   },
@@ -10782,7 +10782,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "4dee183f"
   },
@@ -10972,7 +10972,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:8-5:10 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:8-5:10 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "821138fb"
   },
@@ -11467,7 +11467,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:19-5:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@5:19-5:21 unknown-tag {\"tag\":\"\"}",
     "2@5:6-5:21 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
    ],
    "scopes": "733f7d19"
@@ -11605,7 +11605,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@5:20-5:22 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@5:20-5:22 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "c1b8d3e8"
   },
@@ -12933,7 +12933,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:12-4:14 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "86368b30"
   },
@@ -13223,7 +13223,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "5e5e94f4"
   },
@@ -13235,7 +13235,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "487c8f1b"
   },
@@ -13482,7 +13482,7 @@
    ],
    "diags": [
     "1@3:22-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `] <-` after this divert's arrow.\"}",
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
     "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "f725b4b8"
@@ -13498,7 +13498,7 @@
    ],
    "diags": [
     "1@3:22-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `] <-` after this divert's arrow.\"}",
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
     "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "b1689c4b"
@@ -13711,7 +13711,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:13-3:15 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:13-3:15 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "5f95498d"
   },
@@ -13723,7 +13723,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:13-3:15 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:13-3:15 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "ba0cf304"
   },
@@ -13755,7 +13755,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:10-3:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:10-3:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "b1bd83d3"
   },
@@ -13767,7 +13767,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:10-3:12 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:10-3:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "babf5ace"
   },
@@ -13942,7 +13942,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:14-3:16 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:14-3:16 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "763b670b"
   },
@@ -13954,7 +13954,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:14-3:16 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:14-3:16 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "fcbcff96"
   },
@@ -14411,7 +14411,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "90fa150d"
   },
@@ -14423,7 +14423,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "9273a984"
   },
@@ -14475,7 +14475,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:19-3:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@3:19-3:21 unknown-tag {\"tag\":\"\"}",
     "2@3:2-3:16 {\"value\":\"Cannot find character named `Lead -> nextGo`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "86d9075f"
@@ -14488,7 +14488,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:19-3:21 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@3:19-3:21 unknown-tag {\"tag\":\"\"}",
     "2@3:2-3:16 {\"value\":\"Cannot find character named `Lead -> nextGo`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "4b439c7b"
@@ -14521,7 +14521,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "502af434"
   },
@@ -14533,7 +14533,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "cbf8d4db"
   },
@@ -14987,7 +14987,7 @@
    ],
    "diags": [
     "1@3:15-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's arrow.\"}",
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
     "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "2b6bcdaf"
@@ -15003,7 +15003,7 @@
    ],
    "diags": [
     "1@3:15-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's arrow.\"}",
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
     "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "f183ed6e"
@@ -15166,7 +15166,7 @@
    "rt": [],
    "diags": [
     "2@3:12-3:13 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "1d3cb116"
   },
@@ -15221,7 +15221,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@3:7-3:9 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@3:7-3:9 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "5e5e94f4"
   },
@@ -16705,7 +16705,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@6:8-6:10 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@6:8-6:10 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "1a253944"
   },
@@ -16954,7 +16954,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@6:17-6:19 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@6:17-6:19 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "ff439a4a"
   },
@@ -17117,7 +17117,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@6:15-6:17 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@6:15-6:17 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "fe784751"
   },

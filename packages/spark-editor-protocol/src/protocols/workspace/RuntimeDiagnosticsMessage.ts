@@ -1,17 +1,13 @@
+import type { PlainText, Worded } from "@impower/sparkdown/src/compiler/types";
+import type { MorphDiagnosticPlace } from "@impower/sparkdown/src/morph/types";
 import type { Diagnostic } from "../../types";
 import type { NotificationMessage } from "../../types/base/NotificationMessage";
 import { MessageProtocolNotificationType } from "../MessageProtocolNotificationType";
 
 export type RuntimeDiagnosticsMethod = typeof RuntimeDiagnosticsMessage.method;
 
-export interface RuntimeMorphBakeDiagnostic {
-  code: string;
-  severity: "warning" | "error";
-  message: string;
-  morphs: string[];
-  layer?: string;
-  path?: string;
-}
+export type RuntimeMorphBakeDiagnostic = Omit<MorphDiagnosticPlace, "uri"> &
+  Worded<{ code: string; severity: "warning" | "error"; message: PlainText }>;
 
 export interface RuntimeMorphBake {
   image: string;

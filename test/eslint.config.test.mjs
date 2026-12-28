@@ -3105,3 +3105,68 @@ test("a compiler file may climb to the root, read a grandparent and use another 
     assert.deepEqual(await lint("packages/sparkdown/src/compiler/syntax/probe.ts", `${code}\n`), [], code);
   }
 });
+
+const TABLE_IMPORT = 'import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";';
+const TABLE_FILE = "packages/sparkdown/src/compiler/validators/statement/probe.diagnostics.ts";
+const CHECK_FILE = "packages/sparkdown/src/compiler/validators/statement/probe.ts";
+
+const tableOf = (entries) => `${TABLE_IMPORT}\nexport default defineDiagnostics(${entries});\n`;
+
+test("a diagnostic table is the default export of a *.diagnostics.ts file", async () => {
+  const written = tableOf('{ "unknown-tag": { severity: "warning", text: "Unknown tag `<{{tag}}>`.", example: "<b>", note: "It is here." } }');
+  assert.deepEqual(await lint(TABLE_FILE, written), []);
+  for (const [file, code] of [
+    [CHECK_FILE, written],
+    ["packages/sparkdown-language-server/src/classes/probe.ts", written.replace("../../diagnostics/defineDiagnostics.ts", "@impower/sparkdown/src/compiler/diagnostics")],
+    [TABLE_FILE, written.replace("export default ", "export const table = ")],
+    [TABLE_FILE, written.replace(TABLE_IMPORT, 'import * as helper from "../../diagnostics/defineDiagnostics.ts";').replace("default define", "const table = helper.define")],
+  ]) {
+    const messages = await lint(file, code);
+    assert.equal(messages.length, 1, `${file} (${code}): ${messages.join("; ")}`);
+    assert.match(messages[0], /^diagnostics\/table: .*default export of a \*\.diagnostics\.ts file/);
+  }
+  const [renamed] = await lint(TABLE_FILE, 'import { defineDiagnostics as define } from "../../diagnostics/defineDiagnostics.ts";\nexport default define({});\n');
+  assert.match(renamed, /^diagnostics\/table: Import defineDiagnostics under its own name/);
+});
+
+test("a diagnostic table is one literal, with no template, concatenation, computed key or spread", async () => {
+  for (const entries of [
+    '{ "a-b": { severity: "error", text: `Unknown ${name}.` } }',
+    '{ "a-b": { severity: "error", text: `Unknown.` } }',
+    '{ "a-b": { severity: "error", text: "Unknown " + "tag." } }',
+    '{ "a-b": { severity: "error", text: MESSAGE } }',
+    '{ "a-b": { severity: "error", text: "Unknown.", example: `${name}` } }',
+    '{ "a-b": { severity: "error", text: "Unknown.", ["note"]: "It is here." } }',
+    '{ "a-b": { severity: "error", text: "Unknown.", detail: "It is here." } }',
+    '{ [CODE]: { severity: "error", text: "Unknown." } }',
+    '{ "a-b": entry }',
+    "{ ...others }",
+    "table",
+  ]) {
+    const messages = await lint(TABLE_FILE, tableOf(entries));
+    assert.equal(messages.length, 1, `${entries}: ${messages.join("; ")}`);
+    assert.match(messages[0], /^diagnostics\/table: Write a diagnostic table as one object literal/);
+  }
+});
+
+test("only the files that bridge Luau and ink import reportUpstream", async () => {
+  const source = (from) => `import { reportUpstream } from "${from}";\nexport const probe = reportUpstream("SyntaxError", "error", "Expected 'end'");\n`;
+  for (const [file, from] of [
+    ["packages/sparkdown/src/compiler/typecheck/bridge/probe.ts", "../../diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/compiler/lint/probe.ts", "../diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/compiler/validators/opaque/typeCheck.ts", "../../diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/inkjs/compiler/probe.ts", "../../compiler/diagnostics/defineDiagnostics.ts"],
+  ]) {
+    assert.deepEqual(await lint(file, source(from)), [], file);
+  }
+  for (const [file, code] of [
+    [CHECK_FILE, source("../../diagnostics/defineDiagnostics.ts")],
+    ["packages/sparkdown/src/compiler/validators/opaque/probe.ts", source("../../diagnostics/defineDiagnostics.ts")],
+    ["packages/sparkdown-language-server/src/utils/probe.ts", source("@impower/sparkdown/src/compiler/diagnostics")],
+    [CHECK_FILE, 'import * as helper from "../../diagnostics/defineDiagnostics.ts";\nexport const probe = helper.reportUpstream("SyntaxError", "error", "Expected");\n'],
+  ]) {
+    const messages = await lint(file, code);
+    assert.equal(messages.length, 1, `${file}: ${messages.join("; ")}`);
+    assert.match(messages[0], /^diagnostics\/upstream: reportUpstream passes on Luau's and ink's own wording/);
+  }
+});

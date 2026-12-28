@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileSource } from "./compileSnapshot";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 function structOf(source: string, type: string, name: string): any {
   const entries = compileSource(source);
@@ -9,7 +10,7 @@ function structOf(source: string, type: string, name: string): any {
 
 function messagesOf(source: string): string[] {
   return compileSource(source).flatMap((e) =>
-    (e.block?.diagnostics ?? []).map((d) => d.message),
+    (e.block?.diagnostics ?? []).map((d) => wordedText(d)),
   );
 }
 
