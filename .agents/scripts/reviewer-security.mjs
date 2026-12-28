@@ -59,7 +59,7 @@ export function readCodexAuthSecret(permission,source=process.env) {
 const secretHomePrefix='impower-codex-home-';
 const startMark=start=>createHash('sha256').update(start).digest('hex').slice(0,16);
 export const isSecretCodexHomeName=name=>name.startsWith(secretHomePrefix);
-export function secretCodexHomePrefix(launcher=processIdentity(process.pid)) {
+function secretCodexHomePrefix(launcher=processIdentity(process.pid)) {
   if(!launcher)throw new Error('Launcher process identity unavailable; no Codex home created');
   return `${secretHomePrefix}${launcher.pid}-${startMark(launcher.start)}-`;
 }

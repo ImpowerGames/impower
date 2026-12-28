@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { scratchSlots } from "./fixtures/scratch-slots.mjs";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/clean-worktrees", import.meta.url));
@@ -2792,8 +2793,7 @@ const env = {
   TEMP: scratchTemp,
   TMP: scratchTemp,
   TMPDIR: scratchTemp,
-  IMPOWER_SYSTEM_TMPDIR: scratchTemp,
-  ProgramData: path.join(scratch, "program-data"),
+  ...scratchSlots(path.join(scratch, "slots"), scratchTemp),
   IMPOWER_DRIVER_HOME: driverHome,
   GIT_AUTHOR_NAME: "check",
   GIT_AUTHOR_EMAIL: "check@example.invalid",
@@ -4157,8 +4157,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     TEMP: path.join(dscratch, "temp"),
     TMP: path.join(dscratch, "temp"),
     TMPDIR: path.join(dscratch, "temp"),
-    IMPOWER_SYSTEM_TMPDIR: path.join(dscratch, "temp"),
-    ProgramData: path.join(dscratch, "program-data"),
+    ...scratchSlots(path.join(dscratch, "slots"), path.join(dscratch, "temp")),
     IMPOWER_DRIVER_HOME: path.join(dscratch, "driver"),
     GIT_AUTHOR_NAME: "check",
     GIT_AUTHOR_EMAIL: "check@example.invalid",

@@ -4,8 +4,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
 import { liveDeps, main } from '../../../skills/clean-worktrees/clean-worktrees.mjs';
+import { scratchSlots } from './fixtures/scratch-slots.mjs';
 import { discardReviewerState, nativeReviewerEnvironment } from '../../../scripts/reviewer-security.mjs';
 import { processIdentity } from '../../../../scripts/reviewer-slots.mjs';
 
@@ -119,6 +121,32 @@ test('a dead launcher\'s Codex home stays while the slot it reserved is kept, an
   const unreadable = w.home(missing, 'cccccc');
   fs.writeFileSync(path.join(w.slotRoot, 'slot-2.jsonl'), '');
   assert.match((await w.clean(true)).row(unreadable), /^kept .*slot-2 has no readable owner/);
+});
+
+test('a Codex home stays when its launcher reserved a slot for a live reviewer and died after the slots were listed', supported, async () => {
+  const w = world();
+  const dir = w.home(missing, 'aaaaaa');
+  let reserved = 0;
+  const r = await w.clean(true, { readEntries: (p) => {
+    const entries = liveDeps.readEntries(p);
+    if (p === w.temp && !reserved++) w.slot(0, missing, { phase: 'running', child: own });
+    return entries;
+  } });
+  assert.equal(reserved, 1);
+  assert.ok(!r.out.includes('reviewer slots under'), r.out);
+  assert.match(r.row(dir), /^kept .*slot-0.*Reviewer still running/);
+  assert.ok(fs.existsSync(path.join(dir, 'auth.json')));
+});
+
+test('a cleanup command run on its own sweeps the scratch slot store and temp folder the fixture names', supported, () => {
+  const w = world();
+  const slot = w.slot(0, missing, { phase: 'exited' }), dir = w.home(missing, 'aaaaaa');
+  const script = fileURLToPath(new URL('../../../skills/clean-worktrees/clean-worktrees.mjs', import.meta.url));
+  const env = { ...process.env, TEMP: w.temp, TMP: w.temp, TMPDIR: w.temp, IMPOWER_DRIVER_HOME: path.join(scratch, 'driver'), ...scratchSlots(w.slotRoot, w.temp) };
+  const r = spawnSync(process.execPath, [script, '--apply', '--root', mainRoot], { cwd: mainRoot, env, encoding: 'utf8', windowsHide: true, timeout: 120_000 });
+  assert.ok(r.stdout.includes(`reviewer slots under ${w.slotRoot}:`), r.stdout + r.stderr);
+  assert.ok(!r.stdout.includes(credential));
+  assert.deepEqual([slot, dir].filter((p) => fs.existsSync(p)), []);
 });
 
 test('a swept Codex home has its links unlinked without following them and nothing inside it opened', supported, async () => {

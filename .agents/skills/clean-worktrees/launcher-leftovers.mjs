@@ -39,7 +39,7 @@ export function cleanReviewerSlots(slotRoot, deps, apply, record) {
     if (!reservation && !recovery) continue;
     const found = inspectReviewerSlot(file, identify);
     if (found.state === "absent") continue;
-    const row = { index, name: `slot-${index}`, path: file, owner: found.owner, unreadable: Boolean(reservation) && !found.owner, decision: found.state === "reclaimable" ? "remove" : "keep", why: found.reason };
+    const row = { index, name: `slot-${index}`, path: file, decision: found.state === "reclaimable" ? "remove" : "keep", why: found.reason };
     rows.push(settle(row, apply, record, reclaimSlot));
   }
   if (rows.length) {
@@ -50,7 +50,12 @@ export function cleanReviewerSlots(slotRoot, deps, apply, record) {
   return { failed: rows.filter((r) => r.decision === "failed").length, rows };
 }
 
-function homeKeptReason(entry, slots) {
+function keptSlots(slotRoot) {
+  const identify = slotIdentityLookup(slotRoot);
+  return reviewerSlotStatus(slotRoot).filter((s) => s.reservation).map(({ index, file }) => ({ name: `slot-${index}`, ...inspectReviewerSlot(file, identify) })).filter((s) => s.state === "kept");
+}
+
+function homeKeptReason(entry, slotRoot) {
   if (!entry.isDirectory()) return "it is a link or a file, not a folder a launcher made";
   const launcher = secretCodexHomeLauncher(entry.name);
   if (!launcher) return "its name records no launcher, so whether that launcher is gone is unknown; check it, then remove it by hand";
@@ -61,15 +66,15 @@ function homeKeptReason(entry, slots) {
     return `whether its launcher (pid ${launcher.pid}) still runs could not be read (${err.code ?? err.message.split("\n")[0]})`;
   }
   if (launcher.isIdentity(current)) return `its launcher (pid ${launcher.pid}) is still running`;
-  const held = slots.filter((s) => !["remove", "removed"].includes(s.decision));
+  const held = keptSlots(slotRoot);
   const own = held.find((s) => launcher.isIdentity(s.owner));
-  if (own) return `its launcher (pid ${launcher.pid}) is gone, but ${own.name}, which that launcher reserved, is kept, so its reviewer may still use the folder: ${own.why}`;
-  const unknown = held.find((s) => s.unreadable);
+  if (own) return `its launcher (pid ${launcher.pid}) is gone, but ${own.name}, which that launcher reserved, is kept, so its reviewer may still use the folder: ${own.reason}`;
+  const unknown = held.find((s) => !s.owner);
   if (unknown) return `its launcher (pid ${launcher.pid}) is gone, but ${unknown.name} has no readable owner and may be that launcher's, so its reviewer may still use the folder`;
   return null;
 }
 
-export async function cleanCodexHomes(tempRoot, slots, deps, apply, record, formatBytes) {
+export async function cleanCodexHomes({ slotRoot, tempRoot }, deps, apply, record, formatBytes) {
   let entries;
   try {
     entries = deps.readEntries(tempRoot).filter((e) => isSecretCodexHomeName(e.name));
@@ -82,7 +87,7 @@ export async function cleanCodexHomes(tempRoot, slots, deps, apply, record, form
   const rows = [];
   for (const entry of entries) {
     const dir = path.join(tempRoot, entry.name);
-    const kept = homeKeptReason(entry, slots);
+    const kept = homeKeptReason(entry, slotRoot);
     const size = entry.isDirectory() ? await deps.scan(dir).then((s) => s.bytes, () => null) : null;
     const row = { name: entry.name, path: dir, size, decision: kept ? "keep" : "remove", why: kept ?? `its launcher (pid ${secretCodexHomeLauncher(entry.name).pid}) is gone` };
     rows.push(settle(row, apply, record, (p) => {
@@ -100,6 +105,6 @@ export async function cleanCodexHomes(tempRoot, slots, deps, apply, record, form
 
 export async function cleanLauncherLeftovers({ slotRoot, tempRoot }, deps, apply, record, formatBytes) {
   const slots = cleanReviewerSlots(slotRoot, deps, apply, record);
-  const homes = await cleanCodexHomes(tempRoot, slots.rows, deps, apply, record, formatBytes);
+  const homes = await cleanCodexHomes({ slotRoot, tempRoot }, deps, apply, record, formatBytes);
   return { failed: slots.failed + homes.failed, slots: slots.rows, homes: homes.rows };
 }
