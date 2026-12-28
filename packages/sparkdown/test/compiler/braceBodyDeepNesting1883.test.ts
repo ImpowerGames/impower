@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 function nestedTable(depth: number): string {
   let value = "{}";
@@ -36,7 +37,7 @@ function compile(source: string): {
       errors.push({
         line: d.range?.start?.line,
         character: d.range?.start?.character,
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
       });
     }
   }
@@ -157,7 +158,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       line: 2,
       character: 16,
       message:
-        "This prop's value is missing its closing `}`. Without it, the value runs to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file.",
+        coded("unclosed-prop-value"),
     });
   });
 
@@ -204,7 +205,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
         line: 1,
         character: 14,
         message:
-          "This prop's braces hold no expression; write its value between `{` and `}`.",
+          coded("empty-prop-value"),
       },
     ]);
   });

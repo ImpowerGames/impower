@@ -4,6 +4,7 @@ import { characterNames, cueCharacter } from "../../src/compiler/syntax/dialogue
 import { readCueNode } from "../../src/compiler/lower/display/cueSource";
 import type { StoryCue } from "../../src/display/storyParts";
 import { compileScript, MAIN_URI } from "../program/programHarness";
+import { coded, isCoded, reportText } from "../reportText";
 
 const DEFS = `define character.ada {
   name = "ADA"
@@ -28,7 +29,7 @@ end
   const lineIndex = source.split("\n").indexOf(`  ${line}: Hello.`);
   const messages = (program.diagnostics?.[MAIN_URI] ?? [])
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       line: d.range.start.line,
     }))
     .filter((m) => m.line === lineIndex);
@@ -57,7 +58,7 @@ end
 const warnings = (messages: { message: string }[]) =>
   messages
     .map((m) => m.message)
-    .filter((m) => m.startsWith("Cannot find character") || m.startsWith("A variant uses"));
+    .filter((m) => m.startsWith("Cannot find character") || isCoded(m, "cue-variant"));
 
 describe("a dialogue line that starts with directives keeps its character (#3148)", () => {
   test.each([
@@ -129,8 +130,8 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     const lineIndex = source.split("\n").indexOf(`  ${line}`);
     const onLine = (program.diagnostics?.[MAIN_URI] ?? [])
       .filter((d) => d.range.start.line === lineIndex)
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(onLine.filter((m) => m.startsWith("Invalid syntax") || m.startsWith("Cannot find character"))).toEqual([]);
+      .map((d) => (reportText(d)));
+    expect(onLine.filter((m) => m.startsWith(coded("invalid-syntax")) || m.startsWith("Cannot find character"))).toEqual([]);
     const cue: string[] = [];
     createSparkdownParser()
       .parse(source)

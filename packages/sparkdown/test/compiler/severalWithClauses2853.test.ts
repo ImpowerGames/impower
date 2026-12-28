@@ -6,6 +6,7 @@ import {
   directiveOwners,
   readDirective,
 } from "../../src/compiler/syntax/directives";
+import { coded, reportText } from "../reportText";
 
 const owners = (content: string) => {
   const reading = readDirective("image", content);
@@ -133,7 +134,7 @@ function errorsOn(line: string): string[] {
   return (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === 1 && d.range.start.line === 5)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const from = doc.offsetAt(d.range.start);
       return `${doc.read(from, doc.offsetAt(d.range.end))}@${d.range.start.character}: ${message.split("\n")[0]}`;
     });
@@ -141,10 +142,10 @@ function errorsOn(line: string): string[] {
 
 describe("a second `with` on a sound line is an error on that `with` (I-2853)", () => {
   test.each([
-    ["((play music theme with echo with echo))", "A sound line takes one `with`"],
+    ["((play music theme with echo with echo))", coded("second-with")],
   ])("`%s`", (line, message) => {
     const secondWith = 2 + line.lastIndexOf("with");
-    expect(errorsOn(line).filter((error) => error.includes("takes one `with`"))).toEqual([`with@${secondWith}: ${message}`]);
+    expect(errorsOn(line).filter((error) => error.endsWith(": second-with"))).toEqual([`with@${secondWith}: ${message}`]);
   });
 
   test.each([
@@ -153,6 +154,6 @@ describe("a second `with` on a sound line is an error on that `with` (I-2853)", 
     "[[portrait with shake with shake]]",
     "[[open menu with shake with shake]]",
   ])("no error on a picture or layout line: `%s`", (line) => {
-    expect(errorsOn(line).filter((error) => error.includes("takes one `with`"))).toEqual([]);
+    expect(errorsOn(line).filter((error) => error.endsWith(": second-with"))).toEqual([]);
   });
 });

@@ -192,8 +192,10 @@ sparkdown [0..556]
  │   │   │   │       │   └─ SparkdownInlineComment [79..87]
  │   │   │   │       │       ├─ SparkdownInlineComment_c1 [79..80]
  │   │   │   │       │       │   └─ OptionalWhitespace [79..80]: " "
- │   │   │   │       │       ├─ SparkdownInlineComment_c2 [80..82]: "//"
- │   │   │   │       │       └─ SparkdownInlineComment_c3 [82..87]: " note"
+ │   │   │   │       │       ├─ SparkdownInlineComment_c2 [80..82]
+ │   │   │   │       │       │   └─ LineCommentMark [80..82]: "//"
+ │   │   │   │       │       └─ SparkdownInlineComment_c3 [82..87]
+ │   │   │   │       │           └─ LineCommentText [82..87]: " note"
  │   │   │   │       └─ Tunnel_end 87
  │   │   │   └─ Divert_end 87
  │   │   ├─ Newline [87..88]: "\n"

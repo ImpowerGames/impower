@@ -38,7 +38,7 @@ override gadget.phone.size.deep {
   else %:
   ::done::
   @ target:
-screen menu{
+layout menu{
 include foo.sd
     + Go *a*/ b
 component box {}
@@ -79,6 +79,7 @@ override gadget { cost(); return 2 end }
   n = 1; if n == 1 then n = 3 end He left.
 override animation { timing { duration = 2 } }
     * BUNNY (O.S.) [send]: Hello[ there]! # quiet
+    * MAYA: Wait[ now] outside *with* {count} -> next
 define style.blue {text_color = "white",corner = "8px"}
   Shown {cycle | repeat n = n + 1 until n == 2 | 3 end}.
 //

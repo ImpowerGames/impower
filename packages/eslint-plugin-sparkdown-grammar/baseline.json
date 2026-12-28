@@ -8,12 +8,10 @@
     "repository.BlockWrite": 1,
     "repository.BreakLeadingGlue": 1,
     "repository.BuiltinComponentName": 1,
-    "repository.Choice": 1,
     "repository.DivertLoad": 1,
     "repository.DivertPath": 2,
     "repository.DivertStrayTextSpace": 1,
     "repository.DivertTarget": 2,
-    "repository.Escape": 1,
     "repository.FrontMatterField": 2,
     "repository.FrontMatterString": 1,
     "repository.ImageAndAudioLine": 1,
@@ -104,12 +102,8 @@
     "repository.PlainStringContent": 1,
     "repository.PlainStringContentSingleQuoted": 1,
     "repository.PropertyName": 1,
-    "repository.SparkdownInlineComment": 1,
     "repository.SparkdownLineComment": 1,
     "repository.StringContent": 1,
-    "repository.TagContent": 1,
-    "repository.TagText": 1,
-    "repository.Tags": 1,
     "repository.TextChunk": 1,
     "repository.TextCommandArgument": 1,
     "repository.TimeValue": 1,
@@ -121,13 +115,9 @@
     "variables.AFTER_LUAU_GLUEABLE_OPERAND": 1,
     "variables.AFTER_LUAU_UNCALLABLE_VALUE": 1,
     "variables.AFTER_LUAU_VALUE": 2,
-    "variables.ALTERNATOR_GLUE": 2,
     "variables.BEAT": 1,
     "variables.BEFORE_KEYWORD": 3,
     "variables.END_DIVERT_CLOSING_ALTERNATOR": 1,
-    "variables.EOK": 1,
-    "variables.GLUE": 1,
-    "variables.GLUE_END": 1,
     "variables.LUAU_ARITHMETIC_OPERATORS": 1,
     "variables.LUAU_ASSIGNMENT_OPERATORS": 1,
     "variables.LUAU_BLOCK_COMMENT_LEVEL_0_REST": 1,
@@ -175,7 +165,6 @@
     "variables.SPARKLE_UNQUOTED_VALUE": 3,
     "variables.SPARKLE_VALUE_END": 2,
     "variables.STRUCT_BLOCK_LONE_BRACKET": 1,
-    "variables.TAG_START": 1,
     "variables._LUAU_BINARY_OPERATOR_AHEAD_": 2,
     "variables._LUAU_DANGLING_ACCESSOR_COMMENT_": 1,
     "variables._LUAU_EXPRESSION_END_AHEAD_": 2,
@@ -186,7 +175,6 @@
   },
   "name-long-pattern-parts": {
     "repository.BranchWithParametersDeclaration": 1,
-    "repository.Choice": 1,
     "repository.FrontMatterField": 1,
     "repository.LuauElseifBlockCondition": 1,
     "repository.LuauGotoStatement": 1,
@@ -201,7 +189,6 @@
     "repository.TextChunk": 1,
     "variables.AFTER_LUAU_UNCALLABLE_VALUE": 1,
     "variables.AFTER_LUAU_VALUE": 1,
-    "variables.INLINE_GLUED_ALTERNATOR_START": 1,
     "variables.LUAU_DECLARATION_STOP": 1,
     "variables.LUAU_FUNCTION_HEADER": 1,
     "variables.LUAU_REASSIGNMENT_INDEX_TEXT": 1,
@@ -293,7 +280,6 @@
     "repository.LuauUncallableValueTrailingBlockComment": 1
   },
   "tag-name-symmetry": {
-    "repository.ArmDivert": 1,
-    "repository.Choice": 1
+    "repository.ArmDivert": 1
   }
 }

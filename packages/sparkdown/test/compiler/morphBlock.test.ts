@@ -5,6 +5,8 @@ import { normalizeMorphKeyframes } from "../../src/compiler/morph/normalizeMorph
 import { parseMorphRecipe } from "../../src/morph/recipe";
 import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
+import { isCoded, reportText } from "../reportText";
+import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
 
@@ -148,7 +150,7 @@ function diagnosticsOf(text: string, images?: Image[]): Found[] {
   return (program.diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       code: d.code,
       line: start.line,
@@ -162,7 +164,7 @@ function diagnosticsOf(text: string, images?: Image[]): Found[] {
 }
 
 function morphDiagnostics(text: string, images?: Image[]): Found[] {
-  return diagnosticsOf(text, images).filter((d) => d.code === "morph");
+  return diagnosticsOf(text, images).filter((d) => isMorphReport(d));
 }
 
 function structOf(source: string, name: string): any {
@@ -372,7 +374,7 @@ describe("literal state values", () => {
 }
 `;
     expect(structOf(text, "m").keyframes[0].eyes.state).toBe("mouth.closed");
-    const found = morphDiagnostics(text).find((d) => d.message.includes("`mouth` group"));
+    const found = morphDiagnostics(text).find((d) => isCoded(d.message, "pose-state-of-other-group"));
     expect(found).toMatchObject({ line: 5, text: '"mouth.closed"', severity: 1 });
   });
 
@@ -614,7 +616,7 @@ ${CHILD_KEYFRAMES}}
 `);
     expect(found.find((d) => d.text === "nowhere")).toMatchObject({
       severity: 2,
-      message: expect.stringContaining("No morph named `nowhere`"),
+      message: expect.stringContaining("`nowhere` to inherit from"),
     });
   });
 

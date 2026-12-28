@@ -7,7 +7,6 @@ import {
   H_FINGERPRINT,
   H_LAYOUT_HASH,
 } from "../../src/program/ProgramChunk";
-import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/syntax/declarations";
 import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 
@@ -211,7 +210,7 @@ describe("the engine", () => {
 
   it("reports a statement written after a scene's end at the top level", () => {
     const { program } = compileScript("scene start\n  Inside.\nend\nAfter end.\n");
-    expect(errorsOf(program)).toContainEqual([3, TOP_LEVEL_STATEMENT_MESSAGE]);
+    expect(errorsOf(program)).toContainEqual([3, "top-level-statement"]);
   });
   it("reports a warning with the line of the call that raised it", () => {
     const { program } = compileScript(inStart("First.\n.. Second.\n"), {

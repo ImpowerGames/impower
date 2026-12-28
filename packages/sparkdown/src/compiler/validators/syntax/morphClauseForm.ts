@@ -1,11 +1,16 @@
-import { MORPH_PICK_NONE } from "../../../morph/types";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { isBuiltinMorphName, morphClauseOf, unknownMorphMessage } from "../../syntax/directives";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { isBuiltinMorphName, morphClauseOf } from "../../syntax/directives";
 import { readSourceDirective } from "../../syntax/directives";
+import directiveDiagnostics from "../../syntax/directives.diagnostics.ts";
 import type { NodeRule } from "../contracts";
 import { viewReader } from "../viewReader";
+import diagnostics from "./morphClauseForm.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
-export const MORPH_CLAUSE_FORM_CODE = "morph-clause-form";
+function clauseReport(value: string | undefined): Reported {
+  if (value === undefined) return report(diagnostics["unnamed-morph-clause"]);
+  return value === "=" ? report(diagnostics["equals-in-morph-clause"]) : report(directiveDiagnostics["morph-clause-unknown"], { name: value });
+}
 
 export const MORPH_CLAUSE_FORM: NodeRule = {
   name: "morphClauseForm",
@@ -17,22 +22,6 @@ export const MORPH_CLAUSE_FORM: NodeRule = {
     const value = clause.value;
     if (value && value.text !== "=" && !isBuiltinMorphName(value.text)) return [];
     const at = value ?? clause.keyword;
-    return [
-      {
-        kind: "diagnostic",
-        from: at.from,
-        to: at.to,
-        code: MORPH_CLAUSE_FORM_CODE,
-        severity: DiagnosticSeverity.Error,
-        message: {
-          kind: "markdown",
-          value: value
-            ? value.text === "="
-              ? "Write the morph's name right after `morph`, with no `=`: `morph talk_gritted`."
-              : unknownMorphMessage(value.text)
-            : `\`morph\` needs the name of a speech morph, or \`${MORPH_PICK_NONE}\` to play none: \`morph talk\`.`,
-        },
-      },
-    ];
+    return [validationDiagnostic(clauseReport(value?.text), at.from, at.to)];
   },
 };

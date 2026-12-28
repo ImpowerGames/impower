@@ -1,0 +1,166 @@
+import { describe, expect, test } from "vitest";
+import { decodeMade, decodeRun, decodeStanding } from "../../src/rust-vm/wire";
+import type { Standing } from "../../src/vm";
+
+const ADDRESS = 2 ** 21 + 12;
+
+const AT = [12, 0, 0x20, 0, 0, 0, 0, 0];
+
+const READY_BYTES = [1, 0, 1, ...AT, 0, 0, 1, 0, 0, 0];
+
+const READY: Standing = {
+  status: "ready",
+  untouched: false,
+  at: ADDRESS,
+  previous: null,
+  restsAfter: null,
+  callDepth: 1,
+};
+
+const text = (value: string): number[] => [...new TextEncoder().encode(value)];
+
+const bytes = (...parts: (number | number[])[]): Uint8Array => Uint8Array.from(parts.flat());
+
+describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/result.rs writes it", () => {
+  test("a standing is its fields in order", () => {
+    expect(decodeStanding(bytes(READY_BYTES))).toEqual(READY);
+    expect(decodeStanding(bytes(0, 1, 0, 1, AT, 0, 1, 0, 0, 0))).toEqual({
+      status: "stopped",
+      untouched: true,
+      at: null,
+      previous: ADDRESS,
+      restsAfter: null,
+      callDepth: 1,
+    });
+  });
+
+  test("a made VM is the flag and what its declarations raised and decided", () => {
+    expect(decodeMade(bytes(1, 0, 0, 0, 0, 0, 0, 0, 0))).toEqual({ ok: true, diagnostics: [], conditions: [] });
+
+    const diagnostics = [1, 0, 0, 0, 0, 3, 0, 0, 0, ...text("No."), 1, ...AT, ...AT, 2, 0, 0, 0];
+    const conditions = [1, 0, 0, 0, ...AT, 1];
+    expect(decodeMade(bytes(1, diagnostics, conditions))).toEqual({
+      ok: true,
+      diagnostics: [{ severity: "error", message: "No.", address: ADDRESS, declaration: ADDRESS, global: 2 }],
+      conditions: [{ site: ADDRESS, value: true }],
+    });
+  });
+
+  test("a failure is its kind and what the kind holds", () => {
+    expect(decodeMade(bytes(0, 0, 4, 0, 0, 0, text("Bad.")))).toEqual({
+      ok: false,
+      failure: { kind: "malformed", message: "Bad." },
+    });
+    expect(decodeMade(bytes(0, 1, 5, 0, 0, 0, text("No f."), 1, 0, 0, 0, text("f")))).toEqual({
+      ok: false,
+      failure: { kind: "unknownFunction", name: "f", message: "No f." },
+    });
+  });
+
+  test("a run that finished a line is the beat and the rest of the result", () => {
+    const parts = [1, 0, 0, 0, 0, 4, 0, 0, 0, ...text("Hi.\n")];
+    const tags = [1, 0, 0, 0, 1, 0, 0, 0, ...text("t")];
+    const display = [1, 0, 0, 0, 6, 1, 0, 0, 0, 4, 0, 0, 0, ...text("text"), 5, 1, 0, 0, 0, 4, 3, 0, 0, 0, ...text("Hi.")];
+    const rest = [7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0];
+
+    expect(decodeRun(bytes(0, parts, tags, display, READY_BYTES, rest))).toEqual({
+      stop: {
+        kind: "beat",
+        beat: { parts: [{ kind: "text", text: "Hi.\n" }], tags: ["t"], display: [{ text: ["Hi."] }] },
+      },
+      standing: READY,
+      steps: 7,
+      diagnostics: [],
+      conditions: [],
+      draws: 2,
+      ambientReads: 3,
+    });
+  });
+
+  test("a run that ended the story says how and where", () => {
+    const rest = [...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(16).fill(0)];
+    const ended = (ending: string | null, address: number | null) => ({
+      stop: { kind: "ended", ending, last: null, address, tunnelReturn: false },
+      standing: READY,
+      steps: 1,
+      diagnostics: [],
+      conditions: [],
+      draws: 0,
+      ambientReads: 0,
+    });
+
+    expect(decodeRun(bytes(3, 2, 0, 1, AT, 0, rest))).toEqual(ended("out", ADDRESS));
+    expect(decodeRun(bytes(3, 3, 0, 0, 0, rest))).toEqual(ended("error", null));
+    expect(decodeRun(bytes(3, 0, 0, 0, 0, rest))).toEqual(ended(null, null));
+  });
+
+  test("a run that an error ended holds its last beat, its diagnostic and its condition", () => {
+    const last = [1, 1, 0, 0, 0, 0, 3, 0, 0, 0, ...text("Hi."), 0, 0, 0, 0, 0, 0, 0, 0];
+    const steps = [9, 0, 0, 0, 0, 0, 0, 0];
+    const diagnostics = [1, 0, 0, 0, 0, 3, 0, 0, 0, ...text("No."), 1, ...AT];
+    const conditions = [1, 0, 0, 0, ...AT, 0];
+
+    expect(decodeRun(bytes(3, 3, last, 0, 1, READY_BYTES, steps, diagnostics, conditions, new Array<number>(8).fill(0)))).toEqual({
+      stop: {
+        kind: "ended",
+        ending: "error",
+        last: { parts: [{ kind: "text", text: "Hi." }], tags: [], display: [] },
+        address: null,
+        tunnelReturn: true,
+      },
+      standing: READY,
+      steps: 9,
+      diagnostics: [{ severity: "error", message: "No.", address: ADDRESS }],
+      conditions: [{ site: ADDRESS, value: false }],
+      draws: 0,
+      ambientReads: 0,
+    });
+  });
+
+  test("a text keeps the byte order mark it begins with, and a NUL", () => {
+    const marked = "﻿Hi.\u0000";
+    const written = [7, 0, 0, 0, ...text(marked)];
+    const parts = [1, 0, 0, 0, 0, ...written];
+    const tags = [1, 0, 0, 0, ...written];
+    const display = [1, 0, 0, 0, 6, 1, 0, 0, 0, ...written, 4, ...written];
+    const rest = [...READY_BYTES, ...new Array<number>(24).fill(0)];
+
+    expect(text(marked)).toHaveLength(7);
+    expect(decodeRun(bytes(0, parts, tags, display, rest)).stop).toEqual({
+      kind: "beat",
+      beat: { parts: [{ kind: "text", text: marked }], tags: [marked], display: [{ [marked]: marked }] },
+    });
+    expect(decodeMade(bytes(0, 1, written, written))).toEqual({
+      ok: false,
+      failure: { kind: "unknownFunction", name: marked, message: marked },
+    });
+  });
+
+  test("an answer with a kind this reader does not know, or with bytes left over, is refused by name", () => {
+    expect(() => decodeStanding(bytes(7, READY_BYTES.slice(1)))).toThrow("a status of kind 7");
+    expect(() => decodeRun(bytes(9))).toThrow("a stop of kind 9");
+    expect(() => decodeRun(bytes(3, 1))).toThrow("an ending of kind 1");
+    expect(() => decodeMade(bytes(0, 2))).toThrow("a failure of kind 2");
+    expect(() => decodeStanding(bytes(READY_BYTES, 0))).toThrow("its answer ends at byte 17");
+  });
+
+  test("a flag that is neither 0 nor 1 is refused where it stands, the flag of an optional value too", () => {
+    expect(() => decodeStanding(bytes(1, 2, READY_BYTES.slice(2)))).toThrow(
+      "The Rust VM answered with a flag of 2 at byte 1, and a flag is 0 or 1.",
+    );
+    expect(() => decodeStanding(bytes(1, 0, 7, READY_BYTES.slice(3)))).toThrow("a flag of 7 at byte 2");
+    expect(() => decodeMade(bytes(2))).toThrow("a flag of 2 at byte 0");
+  });
+
+  test("an answer that ends before what it says it holds is refused where it ends, before anything is made of it", () => {
+    expect(() => decodeMade(bytes(0, 0, 10, 0, 0, 0, text("AB")))).toThrow(
+      "The Rust VM's answer needs 10 bytes at byte 6, and 2 are left.",
+    );
+    expect(() => decodeStanding(bytes(1, 0, 1, 12, 0))).toThrow(
+      "The Rust VM's answer needs 8 bytes at byte 3, and 2 are left.",
+    );
+    expect(() => decodeMade(bytes(1, 0xff, 0xff, 0xff, 0x7f))).toThrow(
+      "The Rust VM answered with a list of 2147483647 entries at byte 1, and 0 bytes are left.",
+    );
+  });
+});

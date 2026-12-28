@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 function nodeNames(source: string): string[] {
   const dump = stripAnsi(dumpTree(source));
@@ -31,7 +32,7 @@ function diagnose(source: string): string[] {
   for (const ds of Object.values(result.program.diagnostics ?? {})) {
     for (const d of ds as any[]) {
       out.push(
-        typeof d?.message === "string" ? d.message : (d?.message?.value ?? ""),
+        reportText(d),
       );
     }
   }
@@ -71,10 +72,7 @@ describe("rich text tags · tokenization", () => {
 describe("rich text tags · diagnostics", () => {
   test("an unknown tag warns", () => {
     const msgs = diagnose(layout('text "a <bold>x</bold>"'));
-    expect(msgs.some((m) => m.includes("Unrecognized rich text tag"))).toBe(
-      true,
-    );
-    expect(msgs.some((m) => m.includes("`<bold>`"))).toBe(true);
+    expect(msgs).toContain(coded("unknown-rich-text-tag", { tag: "bold" }));
   });
 
   test("recognized tags do not warn", () => {

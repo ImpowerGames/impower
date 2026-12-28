@@ -6,6 +6,9 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { loopBodyBlock, isTrivia } from "./luauTreeHelpers";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
 import { isExplicitRuleName } from "./ruleNames";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
+import { UNCLOSED_BLOCK_CODE } from "../types/diagnosticTypes";
+import diagnostics from "./storyBlocks.diagnostics.ts";
 
 const STORY_STATEMENTS = new Set([
   "LuauSparkdownExplicitStatement",
@@ -187,23 +190,33 @@ export function isStoryStatementIsland(node: SyntaxNodeLike): boolean {
   return true;
 }
 
-export const END_BLOCKS: Readonly<Record<string, string>> = {
-  LuauFunctionDefinition: "function",
-  LuauFunctionTypeDeclaration: "type function",
-  LuauIfBlock: "`if` block",
-  LuauSparkdownIfBlock: "`if` block",
-  LuauSparkdownExplicitIfBlock: "`if` block",
-  LuauDoBlock: "`do` block",
-  LuauSparkdownDoBlock: "`do` block",
-  LuauSparkdownExplicitDoBlock: "`do` block",
+export interface BlockKind {
+  form: "function" | "block" | "loop";
+  keyword: string;
+}
+
+const IF_BLOCK: BlockKind = { form: "block", keyword: "if" };
+const DO_BLOCK: BlockKind = { form: "block", keyword: "do" };
+const WHILE_LOOP: BlockKind = { form: "loop", keyword: "while" };
+const FOR_LOOP: BlockKind = { form: "loop", keyword: "for" };
+
+export const END_BLOCKS: Readonly<Record<string, BlockKind>> = {
+  LuauFunctionDefinition: { form: "function", keyword: "function" },
+  LuauFunctionTypeDeclaration: { form: "function", keyword: "type function" },
+  LuauIfBlock: IF_BLOCK,
+  LuauSparkdownIfBlock: IF_BLOCK,
+  LuauSparkdownExplicitIfBlock: IF_BLOCK,
+  LuauDoBlock: DO_BLOCK,
+  LuauSparkdownDoBlock: DO_BLOCK,
+  LuauSparkdownExplicitDoBlock: DO_BLOCK,
 };
 
-export const LOOPS: Readonly<Record<string, string>> = {
-  LuauWhileLoop: "`while` loop",
-  LuauSparkdownWhileLoop: "`while` loop",
-  LuauForLoop: "`for` loop",
-  LuauSparkdownForLoop: "`for` loop",
-  LuauSparkdownExplicitLoop: "`for` loop",
+export const LOOPS: Readonly<Record<string, BlockKind>> = {
+  LuauWhileLoop: WHILE_LOOP,
+  LuauSparkdownWhileLoop: WHILE_LOOP,
+  LuauForLoop: FOR_LOOP,
+  LuauSparkdownForLoop: FOR_LOOP,
+  LuauSparkdownExplicitLoop: FOR_LOOP,
 };
 
 export const REPEAT_LOOPS = nodeNameSet(["LuauRepeatLoop", "LuauSparkdownRepeatLoop", "LuauSparkdownExplicitRepeatLoop"]);
@@ -217,16 +230,23 @@ export const BOUNDED_BLOCKS = nodeNameSet([
 
 export interface OpenBlock {
   header: SyntaxNodeLike;
-  label: string;
+  kind: BlockKind;
   closer: "end" | "until";
   bounded?: boolean;
 }
 
-export const MISSING_UNTIL =
-  "This `repeat` loop is missing its closing `until`. Without it, the lines below it are read as part of this loop, up to the next `scene`, `branch` or the end of the file.";
+export const UNCLOSED_BLOCK_CODES: readonly string[] = [UNCLOSED_BLOCK_CODE, ...Object.keys(diagnostics)];
 
-export const missingEndMessage = (label: string): string =>
-  `This ${label} is missing its closing \`end\` keyword. Without it, the lines below it are read as part of this ${label}, up to the next \`scene\`, \`branch\` or the end of the file.`;
+export const blockLabel = ({ form, keyword }: BlockKind): string => (form === "function" ? keyword : `\`${keyword}\` ${form}`);
+
+const UNCLOSED_FORMS = {
+  function: diagnostics["unclosed-function"],
+  block: diagnostics["unclosed-statement-block"],
+  loop: diagnostics["unclosed-loop"],
+} as const;
+
+export const unclosedBlockReport = ({ kind: { form, keyword }, closer }: Pick<OpenBlock, "kind" | "closer">): Reported =>
+  closer === "until" ? report(diagnostics["unclosed-repeat-loop"]) : report(UNCLOSED_FORMS[form], { keyword });
 
 export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
   const kind = END_BLOCKS[node.name];
@@ -237,13 +257,12 @@ export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
     const body = loopBodyBlock(up);
     if (body?.from === node.from && body.name === node.name) {
       const begin = findChildByName(up, `${up.name}_begin`);
-      const label = up.name === "LuauSparkdownExplicitLoop" && begin && getDescendent("LuauWhileKeyword", begin)
-        ? "`while` loop" : loopKind;
-      return { header: up, label, closer: "end", bounded: BOUNDED_BLOCKS.has(up.name) };
+      const isWhile = up.name === "LuauSparkdownExplicitLoop" && begin && getDescendent("LuauWhileKeyword", begin);
+      return { header: up, kind: isWhile ? WHILE_LOOP : loopKind, closer: "end", bounded: BOUNDED_BLOCKS.has(up.name) };
     }
     break;
   }
-  return { header: node, label: kind, closer: "end", bounded: BOUNDED_BLOCKS.has(node.name) };
+  return { header: node, kind, closer: "end", bounded: BOUNDED_BLOCKS.has(node.name) };
 }
 
 export const skippable = (node: SyntaxNodeLike): boolean =>
@@ -257,7 +276,7 @@ export function openChain(root: SyntaxNodeLike): OpenBlock[] {
       if (findChildByName(node, `${node.name}_end`)) break;
       chain.push(asBlock(node)!);
     } else if (REPEAT_LOOPS.has(node.name) && !BOUNDED_BLOCKS.has(node.name) && !untilKeywordOf(node)) {
-      chain.push({ header: node, label: "`repeat` loop", closer: "until" });
+      chain.push({ header: node, kind: { form: "loop", keyword: "repeat" }, closer: "until" });
     }
     let child: SyntaxNodeLike | null = node.lastChild;
     while (child && skippable(child)) child = child.prevSibling;

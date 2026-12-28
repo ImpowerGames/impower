@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Linter } from "eslint";
 import yml from "eslint-plugin-yml";
-import { collectGrammarFindings } from "../../src/baseline-cli.ts";
+import { collectFindings, collectGrammarFindings } from "../../src/baseline-cli.ts";
 import plugin, { BASELINE_FILE, GRAMMAR_FILES, GRAMMAR_SOURCES, TOPIC_FILES } from "../../src/index.ts";
 import { SETTINGS_KEY } from "../../src/utils/grammar-index.ts";
 import { lintRules, readGrammarSource } from "../../src/utils/lint-fixture.ts";
@@ -55,6 +55,13 @@ test("no baseline entry names a rule or a variable of a topic file", () => {
   assert.ok(declared.includes("variables.SELECTOR_WORD"));
   assert.deepEqual(declared.filter((owner) => owners.has(owner)), []);
   assert.deepEqual(Object.values(collectGrammarFindings(TOPIC_FILES)).flat(), []);
+});
+
+test("the baseline command leaves out a finding that a directive allows", () => {
+  const source = (directive: string) => `repository:\n  Open:\n    begin: x\n${directive}    end: y\n`;
+  const found = (directive: string) => collectFindings(source(directive))["scoped-end-has-bailout"]!.length;
+  assert.equal(found(""), 1);
+  assert.equal(found("    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout\n"), 0);
 });
 
 test("a baseline allowance does not apply in a topic file", () => {
@@ -367,7 +374,11 @@ variants:
   );
 });
 
-const lintFolder = (files: Record<string, string>, linted: string): string[] => {
+const lintFolder = (
+  files: Record<string, string>,
+  linted: string,
+  rules: Linter.RulesRecord = { ...RECOMMENDED, "sparkdown-grammar/no-unreferenced-variable": "off" },
+): string[] => {
   const folder = mkdtempSync(join(tmpdir(), "grammar-4059-"));
   try {
     mkdirSync(join(folder, "grammar"));
@@ -378,7 +389,7 @@ const lintFolder = (files: Record<string, string>, linted: string): string[] => 
       files: ["**/*.yaml"],
       plugins: { "sparkdown-grammar": plugin as never },
       settings,
-      rules: { ...RECOMMENDED, "sparkdown-grammar/no-unreferenced-variable": "off" },
+      rules,
     };
     return linter
       .verify(files[linted]!, [...(yml.configs["flat/base"] as Linter.Config[]), config], join(folder, linted))
@@ -428,12 +439,18 @@ test("a variable of either format is used by a pattern of the other", () => {
   );
   const used = topic.replace(/^repository:\n/m, "repository:\n  Uses:\n    match: '{{UNUSED_4059}}'\n");
   assert.deepEqual(lintRules(used, { [rule]: "error" }, { file: SELECTORS }), []);
-  const readOnlyByTopics = "SKIP_BRACES_CHARACTER";
-  const story = readGrammarSource("story");
-  assert.ok(story.includes(`\n  ${readOnlyByTopics}: `));
-  assert.ok(!story.includes(`{{${readOnlyByTopics}}}`));
-  const unused = lintRules(story, { [rule]: "error" }, "story").map((m) => m.message.split("`")[1]);
-  assert.ok(!unused.includes(readOnlyByTopics));
+  const unusedInStory = (match: string) =>
+    lintFolder(
+      {
+        ...FOLDER,
+        "story.yaml": FOLDER["story.yaml"].replace("variables:\n", "variables:\n  READ_BY_TOPIC: x\n"),
+        "grammar/topic.yaml": `repository:\n  Word:\n    match: '${match}'\n`,
+      },
+      "story.yaml",
+      { [rule]: "error" },
+    ).filter((message) => message.includes("READ_BY_TOPIC"));
+  assert.deepEqual(unusedInStory("{{READ_BY_TOPIC}}"), []);
+  assert.equal(unusedInStory("y").length, 1);
 });
 
 test("a zero-width rule in a topic file's `patterns` is reported", () => {

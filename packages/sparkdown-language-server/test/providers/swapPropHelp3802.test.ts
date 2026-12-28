@@ -1,5 +1,5 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { SWAP_PLACE, SWAP_VALUES } from "@impower/sparkdown/src/compiler/syntax";
+import { misplacedSwap, SWAP_VALUES } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { SWAP_PROP_DOCUMENTATION } from "../../src/utils/providers/swapPropHelp";
@@ -94,6 +94,6 @@ describe("`#swap` in the editor (#3802)", () => {
   });
 
   test("a hover on a slot's `#swap` says where it applies", async () => {
-    expect((await hoverAt(inLayout("page { slot #swap=wait }"), "#swap"))?.value).toBe(SWAP_PLACE);
+    expect((await hoverAt(inLayout("page { slot #swap=wait }"), "#swap"))?.value).toBe(misplacedSwap().message.value);
   });
 });

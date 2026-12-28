@@ -1,0 +1,351 @@
+variables:
+  # lookaround: a run of marks opens a span only where no letter or digit
+  # (OPEN_BOUNDARY) and no mark of its own stands before it, text that is not
+  # whitespace follows it, and the span's closer follows in its region
+  # (SPAN_CLOSES_AHEAD and its siblings). Rivals: Word and Punctuation, which
+  # read a mark no span opens at as text. The span rules are tried before
+  # PlainText, but order picks the rule that tries first at a position, not what
+  # stands around it, and every rule that could take the mark starts at the same
+  # character, so only a lookaround at the run can tell. The run is read whole,
+  # and the span's end closes at a run of the opener's length (SPAN_CLOSER).
+  # The letter check stands once before every mark's run, since the tree parser
+  # writes each \p{L} out for text beyond ASCII.
+  OPEN_BOUNDARY: (?<![0-9\p{L}])
+
+  # lookaround: as OPEN_BOUNDARY.
+  STAR_RUN: (?<![*])[*]+(?=[^\s*])
+
+  # lookaround: as OPEN_BOUNDARY; a `/*` opens a block comment and no span, and
+  # a run after a colon that follows a letter or digit is a URL's (`http://`), while
+  # one after a run of colons opens (`::/word/::`).
+  SLASH_RUN: (?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\s/*])
+
+  # lookaround: as OPEN_BOUNDARY.
+  UNDERSCORE_RUN: (?<![_])[_]+(?=[^\s_])
+
+  # lookaround: as OPEN_BOUNDARY; one or two dashes open, so `---` stays text
+  # and `->` stays Divert's arrow, and a dash before a number is a minus sign
+  # (`-5`, `-.5`).
+  DASH_RUN: (?<![-])[-]{1,2}(?=[^\s\->0-9])(?![.][0-9])
+
+  # lookaround: as OPEN_BOUNDARY.
+  CARET_RUN: (?<![\^])[\^]+(?=[^\s\^])
+
+  # lookaround: as OPEN_BOUNDARY; a run of one tilde is text.
+  TILDE_RUN: (?<![~])[~]{2,}(?=[^\s~])
+
+  # lookaround: as OPEN_BOUNDARY; a run of one colon is text.
+  COLON_RUN: (?<![:])[:]{2,}(?=[^\s:])
+
+  STAR_OPEN: '{{OPEN_BOUNDARY}}{{STAR_RUN}}'
+  SLASH_OPEN: '{{OPEN_BOUNDARY}}{{SLASH_RUN}}'
+  UNDERSCORE_OPEN: '{{OPEN_BOUNDARY}}{{UNDERSCORE_RUN}}'
+  DASH_OPEN: '{{OPEN_BOUNDARY}}{{DASH_RUN}}'
+  CARET_OPEN: '{{OPEN_BOUNDARY}}{{CARET_RUN}}'
+  TILDE_OPEN: '{{OPEN_BOUNDARY}}{{TILDE_RUN}}'
+  COLON_OPEN: '{{OPEN_BOUNDARY}}{{COLON_RUN}}'
+
+  ANY_SPAN_OPEN_RUN:
+    - '{{STAR_RUN}}'
+    - '{{SLASH_RUN}}'
+    - '{{UNDERSCORE_RUN}}'
+    - '{{DASH_RUN}}'
+    - '{{CARET_RUN}}'
+    - '{{TILDE_RUN}}'
+    - '{{COLON_RUN}}'
+
+  ANY_SPAN_OPEN: '{{OPEN_BOUNDARY}}{{ANY_SPAN_OPEN_RUN}}'
+
+  MARK_CHARACTER: '[*/_\-\^~:]'
+
+  MARK_RUN:
+    - '[*]+'
+    - '[/]+'
+    - '[_]+'
+    - '[-]+'
+    - '[\^]+'
+    - '[~]{2,}'
+    - '[:]{2,}'
+
+  # lookaround: a run of marks goes on where the mark after it is the mark it
+  # ends with, and a dash goes on into an arrow's `>` (Divert). SPAN_CLOSER and
+  # OTHER_RUN_CLOSES read a run of any mark, so only a look back at the run's
+  # last mark tells which mark may not follow it.
+  MARK_RUN_GOES_ON:
+    - (?<=[*])[*]
+    - (?<=[/])[/]
+    - (?<=[_])[_]
+    - (?<=[-])[->]
+    - (?<=[\^])[\^]
+    - (?<=[~])[~]
+    - (?<=[:])[:]
+
+  # lookaround: as MARK_RUN_GOES_ON, before the run: a run started earlier where
+  # the mark before it is the mark it begins with.
+  MARK_RUN_CAME_BEFORE:
+    - (?<=[*])(?=[*])
+    - (?<=[/])(?=[/])
+    - (?<=[_])(?=[_])
+    - (?<=[-])(?=[-])
+    - (?<=[\^])(?=[\^])
+    - (?<=[~])(?=[~])
+    - (?<=[:])(?=[:])
+
+  NOT_AFTER_CLOSER:
+    - '[0-9\p{L}]'
+    - '{{MARK_RUN_GOES_ON}}'
+
+  # lookaround: a span closes at a run of exactly its opener's run (the label
+  # `open`) that text precedes and no letter, digit or mark of its own follows;
+  # a dash before `>` is an arrow's. Rivals: Punctuation, which reads the run as
+  # text inside the span, and a nested span's begin, which the end is tried
+  # before. The back-reference fixes the run's length, and only a lookaround at
+  # the run can see its neighbours. The begin's scan and the end both read this
+  # variable, so a span ends at the closer its begin found.
+  SPAN_CLOSER: (?=\k<open>)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\k<open>(?!{{NOT_AFTER_CLOSER}})
+
+  # lookaround: a run that would open a span of the opener's mark (the label
+  # `mark`, the opener's first mark), whatever its length, where the scan stops: a span
+  # never holds an opener of its own mark, so a closer closes the nearest opener
+  # of its mark before it, and only where the two runs have one length (`*a *b*`
+  # is `*a ` and bold `b`; `**a *b** c*` is `**a ` and bold `b** c`). Each part of
+  # a line of unclosed openers of one mark is then scanned once. Rivals:
+  # SPAN_CLOSER, which the scan tries first at each position, and the nested
+  # spans' begins, which never open at the opener's mark.
+  SAME_SPAN_OPEN: (?=\k<mark>){{ANY_SPAN_OPEN}}
+
+  NOT_ANOTHER_RUN:
+    - \k<mark>
+    - '{{MARK_RUN_CAME_BEFORE}}'
+
+  # lookaround: a run of another mark than the opener's (the label `mark`) that
+  # could close a span (as SPAN_CLOSER reads a closer), where a nested span's
+  # scan stops: the span around it closes at a run like it, and a nested span
+  # that read past it would still be open there. So a nested span never holds
+  # another span.
+  OTHER_RUN_CLOSES: (?={{MARK_CHARACTER}})(?!{{NOT_ANOTHER_RUN}})(?<![\s]){{MARK_RUN}}(?!{{NOT_AFTER_CLOSER}})
+
+  NOT_ANOTHER_RUN_THAN_SLASH:
+    - '[/]'
+    - '{{MARK_RUN_CAME_BEFORE}}'
+
+  # lookaround: as OTHER_RUN_CLOSES, for a nested italic.
+  OTHER_RUN_CLOSES_SLASH: (?={{MARK_CHARACTER}})(?!{{NOT_ANOTHER_RUN_THAN_SLASH}})(?<![\s]){{MARK_RUN}}(?!{{NOT_AFTER_CLOSER}})
+
+  SPAN_STEP_PART:
+    - '{{SPAN_SCAN_PIECE}}'
+    - '{{CODE_SPAN}}'
+    - '{{SPAN_SCAN_CHARACTER}}'
+
+  # lookaround: the scan takes the unit at its position and no other: a
+  # lookahead never gives back what it matched, so a scan that meets no closer
+  # is refused in one pass, never by reading the units another way. A unit a span
+  # reads whole is one step, so a mark inside it closes nothing: a code span
+  # (Raw, as CODE_SPAN reads it), an escape of any character but
+  # whitespace (Escape and each choice region's escape), an interpolation
+  # (SCAN_INTERPOLATION), a block comment closed on its line
+  # (SparkdownBlockComment) and a command (SCAN_TEXT_COMMAND and its siblings),
+  # all but the code span in SPAN_SCAN_PIECE. A word is one step, as Word
+  # reads it (SCAN_WORD), so the scan looks for a closer and the region's end,
+  # such as an arm's `end`, only where the span's end is tried. A run of
+  # whitespace is one step, so the region's end, which may begin with
+  # whitespace, is looked for once before it. A `{`
+  # that SKIP_BRACES cannot skip, or a command those do not
+  # read whole, is a unit the scan cannot follow, and no step takes it
+  # (SPAN_SCAN_CHARACTER), so the scan stops there and the mark is text.
+  SPAN_STEP: (?=(?<step>{{SPAN_STEP_PART}}))\k<step>
+
+  NESTED_SPAN_STOP:
+    - '{{SPAN_END}}'
+    - '{{SLASH_OPEN}}'
+    - '{{SAME_SPAN_OPEN}}'
+    - '{{OTHER_RUN_CLOSES_SLASH}}'
+
+  # lookaround: a nested italic a span's scan reads whole, from its opener (its
+  # own label `open`) to its closer, as NESTED_SPAN_CLOSES_AHEAD finds them,
+  # stopping too at an opener of the outer span's mark (SAME_SPAN_OPEN), as the
+  # outer scan does.
+  NESTED_SPAN: (?<open>{{SLASH_OPEN}})((?!{{NESTED_SPAN_STOP}}){{SPAN_STEP}})*?{{SPAN_CLOSER}}
+
+  SPAN_SCAN_STOP:
+    - '{{SPAN_END}}'
+    - '{{SAME_SPAN_OPEN}}'
+
+  OUTER_SPAN_STEP_PART:
+    - '{{SPAN_SCAN_PIECE}}'
+    - '{{CODE_SPAN}}'
+    - '{{NESTED_SPAN}}'
+    - '{{SPAN_SCAN_CHARACTER}}'
+
+  # lookaround: a span opens where its closer (SPAN_CLOSER) follows before the
+  # end of its text (SPAN_END) and before a run that opens a span of its mark
+  # (SAME_SPAN_OPEN). Rivals: Punctuation, which reads the mark as text, and the
+  # end, which a Scoped rule cannot give back once its begin has opened. A
+  # nested italic the span holds is read whole (NESTED_SPAN), since the
+  # span's end is not tried while it is open and its closer, a slash, could read
+  # as a comment's start with what follows. A nested span of another mark is
+  # read unit by unit: it closes before any closer of another mark, so no closer
+  # or region end the scan finds inside it is one the span's rules miss.
+  SPAN_CLOSES_AHEAD: ((?!{{SPAN_SCAN_STOP}})(?=(?<step>{{OUTER_SPAN_STEP_PART}}))\k<step>)*?{{SPAN_CLOSER}}
+
+  NESTED_SPAN_SCAN_STOP:
+    - '{{SPAN_END}}'
+    - '{{SAME_SPAN_OPEN}}'
+    - '{{OTHER_RUN_CLOSES}}'
+
+  # lookaround: as SPAN_CLOSES_AHEAD, inside another span, where the scan also
+  # stops at a run of another mark that could close a span (OTHER_RUN_CLOSES).
+  NESTED_SPAN_CLOSES_AHEAD: ((?!{{NESTED_SPAN_SCAN_STOP}}){{SPAN_STEP}})*?{{SPAN_CLOSER}}
+
+  # lookaround: Raw's closer, a run of the opener's length (the label `open`);
+  # Raw's content is literal, so a backtick run of another length than the
+  # opener's is text.
+  RAW_OTHER_RUN: (?!\k<open>{{BACKTICK_RUN_END}})[`]+(?![`])
+
+  RAW_CONTENT_PART:
+    - '{{RAW_CHARACTER}}'
+    - '{{RAW_OTHER_RUN}}'
+
+repository:
+  Marks:
+    patterns: [Underline, Bold, Italic, Strikethrough, Centered, EmphasisTilde, EmphasisColon]
+
+  Emphasis:
+    patterns: [EmphasisTilde, EmphasisColon]
+
+  # lookaround: the begin opens only where SPAN_CLOSES_AHEAD finds the span's
+  # closer (SPAN_CLOSER) before the end of its text on its line (SPAN_END), so a
+  # mark that no closer follows is text (Punctuation); see SPAN_END for the rivals
+  # the span stops before. The begin labels the opener (`open`) and its mark
+  # (`mark`). The end closes at the closer the scan found; its look for SPAN_END
+  # ends the span with its text, never earlier, as the scan reads each unit as the
+  # span's rules do. A span holds the nested copies of the other marks' spans and
+  # never its own mark's.
+  Underline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: (?<open#SpanOpenMark>(?=(?<mark>[_])){{UNDERSCORE_OPEN}})(?={{SPAN_CLOSES_AHEAD}})
+    patterns: [
+      SpanContent, Raw, NestedBold, NestedItalic, NestedStrikethrough, NestedCentered, NestedEmphasisTilde,
+      NestedEmphasisColon, SpanRest
+    ]
+    end: (?<#SpanCloseMark>{{SPAN_CLOSER}})
+    stopBefore: '{{SPAN_END}}'
+
+  # lookaround: as Underline's.
+  Bold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: (?<open#SpanOpenMark>(?=(?<mark>[*])){{STAR_OPEN}})(?={{SPAN_CLOSES_AHEAD}})
+    patterns: [
+      SpanContent, Raw, NestedUnderline, NestedItalic, NestedStrikethrough, NestedCentered, NestedEmphasisTilde,
+      NestedEmphasisColon, SpanRest
+    ]
+    end: (?<#SpanCloseMark>{{SPAN_CLOSER}})
+    stopBefore: '{{SPAN_END}}'
+
+  # lookaround: as Underline's.
+  Italic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: (?<open#SpanOpenMark>(?=(?<mark>[/])){{SLASH_OPEN}})(?={{SPAN_CLOSES_AHEAD}})
+    patterns: [
+      SpanContent, Raw, NestedUnderline, NestedBold, NestedStrikethrough, NestedCentered, NestedEmphasisTilde,
+      NestedEmphasisColon, SpanRest
+    ]
+    end: (?<#SpanCloseMark>{{SPAN_CLOSER}})
+    stopBefore: '{{SPAN_END}}'
+
+  # lookaround: as Underline's.
+  Strikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: (?<open#SpanOpenMark>(?=(?<mark>[-])){{DASH_OPEN}})(?={{SPAN_CLOSES_AHEAD}})
+    patterns: [
+      SpanContent, Raw, NestedUnderline, NestedBold, NestedItalic, NestedCentered, NestedEmphasisTilde,
+      NestedEmphasisColon, SpanRest
+    ]
+    end: (?<#SpanCloseMark>{{SPAN_CLOSER}})
+    stopBefore: '{{SPAN_END}}'
+
+  # lookaround: as Underline's.
+  Centered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: (?<open#SpanOpenMark>(?=(?<mark>[\^])){{CARET_OPEN}})(?={{SPAN_CLOSES_AHEAD}})
+    patterns: [
+      SpanContent, Raw, NestedUnderline, NestedBold, NestedItalic, NestedStrikethrough, NestedEmphasisTilde,
+      NestedEmphasisColon, SpanRest
+    ]
+    end: (?<#SpanCloseMark>{{SPAN_CLOSER}})
+    stopBefore: '{{SPAN_END}}'
+
+  # lookaround: as Underline's.
+  EmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: (?<open#SpanOpenMark>(?=(?<mark>[~])){{TILDE_OPEN}})(?={{SPAN_CLOSES_AHEAD}})
+    patterns: [
+      SpanContent, Raw, NestedUnderline, NestedBold, NestedItalic, NestedStrikethrough, NestedCentered,
+      NestedEmphasisColon, SpanRest
+    ]
+    end: (?<#SpanCloseMark>{{SPAN_CLOSER}})
+    stopBefore: '{{SPAN_END}}'
+
+  # lookaround: as Underline's.
+  EmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: (?<open#SpanOpenMark>(?=(?<mark>[:])){{COLON_OPEN}})(?={{SPAN_CLOSES_AHEAD}})
+    patterns: [
+      SpanContent, Raw, NestedUnderline, NestedBold, NestedItalic, NestedStrikethrough, NestedCentered,
+      NestedEmphasisTilde, SpanRest
+    ]
+    end: (?<#SpanCloseMark>{{SPAN_CLOSER}})
+    stopBefore: '{{SPAN_END}}'
+
+  SpanOpenMark:
+    match: '{{#SpanMarkText}}'
+
+  SpanCloseMark:
+    match: '{{#SpanMarkText}}'
+
+  SpanMarkText:
+    tag: definition(content)
+    name: markup.raw.text.sd
+    match: .+
+
+  SpanContent:
+    patterns: [SparkdownBlockCommentOnLine, Escape, InlineLogic, TextCommand]
+
+  SpanRest:
+    patterns: [PlainText]
+
+  # lookaround: a backtick run opens Raw only where the next run of its length
+  # closes it; Punctuation takes it otherwise.
+  Raw:
+    tag: content
+    name: markup.raw.text.sd
+    match: (?<![`])(?<open#SpanOpenMark>[`]+)(?![`])(?<#RawContent>{{RAW_CONTENT_PART}}+)(?<#SpanCloseMark>\k<open>)(?![`])
+
+  RawContent:
+    patterns: [PlainText]
+
+  Escape:
+    match: '{{#EscapeMark}}(?<#EscapedText>[^\r\n])'
+
+  EscapeMark:
+    tag: definition(escape)
+    name: constant.character.escape.sd
+    match: '[\\]'
+
+  EscapedText:
+    tag: content
+    name: markup.raw.text.sd
+
+variants:
+  Nested:
+    of: [Underline, Bold, Italic, Strikethrough, Centered, EmphasisTilde, EmphasisColon]
+    with:
+      SPAN_CLOSES_AHEAD: '{{NESTED_SPAN_CLOSES_AHEAD}}'
+    patterns: [SpanContent, Raw, SpanRest]

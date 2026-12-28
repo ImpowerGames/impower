@@ -5,6 +5,39 @@ on:
     paths: &paths
       - crates/**
       - corpus/**
+      - packages/jsonrpc/**
+      - packages/spark-morph/**
+      - packages/sparkle-style-transformer/**
+      - packages/textmate-grammar-tree/**
+      - packages/sparkdown/language/**
+      - packages/sparkdown/src/analysis-backend/**
+      - packages/sparkdown/src/attributes/**
+      - packages/sparkdown/src/compiler/**
+      - packages/sparkdown/src/display/**
+      - packages/sparkdown/src/filters/**
+      - packages/sparkdown/src/inkjs/**
+      - packages/sparkdown/src/morph/**
+      - packages/sparkdown/src/program/**
+      - packages/sparkdown/src/rust-vm/**
+      - packages/sparkdown/src/thumbnails/**
+      - packages/sparkdown/src/ts-vm/**
+      - packages/sparkdown/src/txml/**
+      - packages/sparkdown/src/vm/**
+      - packages/sparkdown/test/rust-vm/**
+      - packages/sparkdown/test/corpus/**
+      - packages/sparkdown/test/textPositions.ts
+      - packages/sparkdown/test/vmReads.ts
+      - packages/sparkdown/test/vmUnderTest.ts
+      - packages/sparkdown/scripts/packCorpus.mjs
+      - packages/sparkdown/scripts/corpusBuild.ts
+      - packages/sparkdown/package.json
+      - packages/sparkdown/tsconfig.json
+      - packages/sparkdown/vitest.config.ts
+      - package-lock.json
+      - scripts/bench/benchLauncher.mjs
+      - test/scripts/pack-corpus-paths.test.mjs
+      - .github/scripts/changed-paths.mjs
+      - .github/scripts/vitest-packages.sh
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml
@@ -26,31 +59,34 @@ permissions:
 jobs:
   rust:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       CARGO_TERM_COLOR: always
+      CASE_AREA: smoke
+      CASE_NAME: scenes-without-explicit-done-auto-terminate-cleanly
+      NO_BEGINNING_AREA: luau-block-missing-end
+      NO_BEGINNING_NAME: an-unclosed-top-level-do-block-before-a-scene-is-an-error-on-its-header
+      MIRI_TOOLCHAIN: nightly-2026-12-20
     steps:
       - uses: actions/checkout@v4
       - name: Install the pinned toolchain
         run: rustup toolchain install
       - name: Format
         run: cargo fmt --check
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Refuse inner allow attributes, which Clippy's allow_attributes does not read
         run: |
           status=0
           found=$(grep -rlPz --include='*.rs' '(?m)^\s*#!\[(?:allow|cfg_attr\([^\]]*\ballow)\s*\(' crates) || status=$?
           test "$status" -le 1 || exit "$status"
           test -z "$found" || { echo "Use #![expect(..., reason = \"...\")] instead of an inner allow in:"; echo "$found"; exit 1; }
-      - name: Test
-        run: cargo test --workspace --locked
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Clippy for the wasm target
+        run: cargo clippy -p spark-vm-wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Document
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --workspace --no-deps --locked
-      - name: Build the wasm layer
-        run: cargo build -p spark-vm-wasm --target wasm32-unknown-unknown --locked
       - name: Install cargo-deny
         env:
           VERSION: 0.22.3
@@ -63,3 +99,86 @@ jobs:
           tar --extract --gzip --file "$RUNNER_TEMP/cargo-deny.tar.gz" --directory "$RUNNER_TEMP/cargo-deny" --strip-components=1
       - name: Check dependencies and licences
         run: $RUNNER_TEMP/cargo-deny/cargo-deny --locked check
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the packages the pack step and the wasm test run on
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - name: Check that this workflow's paths cover what the corpus is packed from
+        run: node --test test/scripts/pack-corpus-paths.test.mjs
+      - name: Pack the corpus
+        run: node packages/sparkdown/scripts/packCorpus.mjs
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Build the wasm layer
+        run: cargo build -p spark-vm-wasm --target wasm32-unknown-unknown --locked
+      - name: Install wasm-bindgen
+        env:
+          VERSION: 0.2.131
+          SHA256: 98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862
+        run: |
+          grep --quiet --fixed-strings "wasm-bindgen = \"=$VERSION\"" Cargo.toml || { echo "Cargo.toml does not pin wasm-bindgen to $VERSION, the version of the tool this step installs"; exit 1; }
+          name="wasm-bindgen-$VERSION-x86_64-unknown-linux-musl"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/wasm-bindgen.tar.gz" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$VERSION/$name.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/wasm-bindgen"
+          tar --extract --gzip --file "$RUNNER_TEMP/wasm-bindgen.tar.gz" --directory "$RUNNER_TEMP/wasm-bindgen" --strip-components=1
+      - name: Write the wasm layer's JavaScript
+        run: $RUNNER_TEMP/wasm-bindgen/wasm-bindgen --target web --out-dir "$RUNNER_TEMP/spark-vm-wasm" target/wasm32-unknown-unknown/debug/spark_vm_wasm.wasm
+      - name: Play the case through wasm
+        working-directory: packages/sparkdown
+        env:
+          NODE_OPTIONS: --max-old-space-size=1024
+          NO_COLOR: 1
+          SPARK_VM_WASM_DIR: ${{ runner.temp }}/spark-vm-wasm
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/vitest-logs/packages/sparkdown"
+          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/rust-vm/wasmCase.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages/sparkdown/vitest.log"
+      - name: Require summary lines
+        env:
+          PACKAGES: packages/sparkdown
+        run: bash .github/scripts/vitest-packages.sh check
+      - name: Play the case from C
+        run: |
+          cargo build -p spark-vm-ffi --locked
+          libraries=$(CARGO_TERM_COLOR=never cargo rustc --quiet -p spark-vm-ffi --lib --crate-type staticlib --locked -- --print native-static-libs 2>&1 | sed -n 's/^note: native-static-libs: //p')
+          test -n "$libraries" || { echo "rustc named no system libraries for the static library"; exit 1; }
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -I crates/spark-vm-ffi/include crates/spark-vm-ffi/c/play_case.c target/debug/libspark_vm_ffi.a $libraries -o "$RUNNER_TEMP/play_case"
+          cargo run --quiet -p spark-corpus --example beat_text --locked -- "$CASE_AREA" "$CASE_NAME" > "$RUNNER_TEMP/expected.txt"
+          test -s "$RUNNER_TEMP/expected.txt" || { echo "The case expects no text"; exit 1; }
+          status=0
+          "$RUNNER_TEMP/play_case" "corpus/build/$CASE_AREA/$CASE_NAME/program.bin" > "$RUNNER_TEMP/played.txt" 2> "$RUNNER_TEMP/played.log" || status=$?
+          cat "$RUNNER_TEMP/played.txt" "$RUNNER_TEMP/played.log"
+          test "$status" -eq 0 || { echo "play_case exited with $status for the case"; exit 1; }
+          test ! -s "$RUNNER_TEMP/played.log" || { echo "play_case wrote to standard error for a story that ran out"; exit 1; }
+          cmp "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/played.txt"
+      - name: Play a story that an error ends from C
+        run: |
+          cargo run --quiet -p spark-corpus --example faulting_program --locked -- "$CASE_AREA" "$CASE_NAME" "$RUNNER_TEMP/faulting.bin"
+          status=0
+          "$RUNNER_TEMP/play_case" "$RUNNER_TEMP/faulting.bin" > "$RUNNER_TEMP/faulting.txt" 2> "$RUNNER_TEMP/faulting.log" || status=$?
+          cat "$RUNNER_TEMP/faulting.log"
+          test "$status" -eq 1 || { echo "play_case exited with $status for a story that an error ends"; exit 1; }
+          test ! -s "$RUNNER_TEMP/faulting.txt" || { echo "play_case printed text for a story that shows none"; exit 1; }
+          printf '%s\n' "play_case: the story raised: The instruction takes 6 values off the stack, and the stack holds 4." "play_case: an error ended the story" > "$RUNNER_TEMP/faulting-expected.log"
+          cmp "$RUNNER_TEMP/faulting-expected.log" "$RUNNER_TEMP/faulting.log"
+      - name: Play a program with no beginning from C
+        run: |
+          status=0
+          "$RUNNER_TEMP/play_case" "corpus/build/$NO_BEGINNING_AREA/$NO_BEGINNING_NAME/program.bin" > "$RUNNER_TEMP/unplayed.txt" 2> "$RUNNER_TEMP/unplayed.log" || status=$?
+          cat "$RUNNER_TEMP/unplayed.log"
+          test "$status" -eq 1 || { echo "play_case exited with $status for a program with no beginning"; exit 1; }
+          test ! -s "$RUNNER_TEMP/unplayed.txt" || { echo "play_case printed text for a program with no beginning"; exit 1; }
+          printf '%s\n' "play_case: the program has no beginning, so no story was played" > "$RUNNER_TEMP/unplayed-expected.log"
+          cmp "$RUNNER_TEMP/unplayed-expected.log" "$RUNNER_TEMP/unplayed.log"
+      - name: Install Miri
+        run: rustup toolchain install "$MIRI_TOOLCHAIN" --profile minimal --component miri --component rust-src
+      - name: Check the C ABI under Miri
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: cargo "+$MIRI_TOOLCHAIN" miri test -p spark-vm-ffi --locked

@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const STRAY_SLASH =
-  "`//` is not read here. Start a comment with `--`, or put a value to compute in `{ }`, such as `#child_gap={n // 2}`.";
+  coded("stray-slashes");
 
 const REST = `
 store n = 4
@@ -21,9 +22,9 @@ function compiled(source: string) {
   const lines = text.split("\n");
   const reports = Object.values<any[]>(program.diagnostics ?? {})
     .flat()
-    .map(({ severity, message, range: { start, end } }) => ({
+    .map(({ severity, code, data, message, range: { start, end } }) => ({
       severity,
-      message: message.value ?? message,
+      message: reportText({ code, message, data }),
       at: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : undefined,
     }));
   return { program, reports };

@@ -589,7 +589,8 @@ sparkdown [0..417]
  │   │   │   │   │   │       │   │   ├─ ChoiceStartItalic_begin [283..284]
  │   │   │   │   │   │       │   │   │   └─ ChoiceStartItalic_begin_c1 [283..284]
  │   │   │   │   │   │       │   │   │       └─ SpanOpenMark [283..284]
- │   │   │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [283..284]: "/"
+ │   │   │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [283..284]
+ │   │   │   │   │   │       │   │   │               └─ SpanMarkText [283..284]: "/"
  │   │   │   │   │   │       │   │   ├─ ChoiceStartItalic_content [284..298]
  │   │   │   │   │   │       │   │   │   └─ ChoiceStartSpanText [284..298]
  │   │   │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [284..298]
@@ -618,7 +619,8 @@ sparkdown [0..417]
  │   │   │   │   │   │       │   │   └─ ChoiceStartItalic_end [298..299]
  │   │   │   │   │   │       │   │       └─ ChoiceStartItalic_end_c1 [298..299]
  │   │   │   │   │   │       │   │           └─ SpanCloseMark [298..299]
- │   │   │   │   │   │       │   │               └─ SpanCloseMark_c1 [298..299]: "/"
+ │   │   │   │   │   │       │   │               └─ SpanCloseMark_c1 [298..299]
+ │   │   │   │   │   │       │   │                   └─ SpanMarkText [298..299]: "/"
  │   │   │   │   │   │       │   └─ ChoiceStartTextContent [299..303]
  │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [299..303]
  │   │   │   │   │   │       │           ├─ Space [299..300]: " "
@@ -650,7 +652,8 @@ sparkdown [0..417]
  │   │   │   │   │   │       │       ├─ ChoiceStartItalic_begin [321..322]
  │   │   │   │   │   │       │       │   └─ ChoiceStartItalic_begin_c1 [321..322]
  │   │   │   │   │   │       │       │       └─ SpanOpenMark [321..322]
- │   │   │   │   │   │       │       │           └─ SpanOpenMark_c1 [321..322]: "/"
+ │   │   │   │   │   │       │       │           └─ SpanOpenMark_c1 [321..322]
+ │   │   │   │   │   │       │       │               └─ SpanMarkText [321..322]: "/"
  │   │   │   │   │   │       │       ├─ ChoiceStartItalic_content [322..333]
  │   │   │   │   │   │       │       │   └─ ChoiceStartSpanText [322..333]
  │   │   │   │   │   │       │       │       └─ ChoiceStartSpanText_c1 [322..333]
@@ -678,7 +681,8 @@ sparkdown [0..417]
  │   │   │   │   │   │       │       └─ ChoiceStartItalic_end [333..334]
  │   │   │   │   │   │       │           └─ ChoiceStartItalic_end_c1 [333..334]
  │   │   │   │   │   │       │               └─ SpanCloseMark [333..334]
- │   │   │   │   │   │       │                   └─ SpanCloseMark_c1 [333..334]: "/"
+ │   │   │   │   │   │       │                   └─ SpanCloseMark_c1 [333..334]
+ │   │   │   │   │   │       │                       └─ SpanMarkText [333..334]: "/"
  │   │   │   │   │   │       └─ ChoiceStartText_end 334
  │   │   │   │   │   └─ Choice_end 334
  │   │   │   │   ├─ Newline [334..335]: "\n"
@@ -762,7 +766,8 @@ sparkdown [0..417]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 372
  │   │   │   │   │   │       │   └─ ChoiceInnerText [372..373]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [372..373]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [372..373]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [372..373]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [372..373]: "]"
  │   │   │   │   │   │       │       └─ ChoiceInnerText_end 373
  │   │   │   │   │   │       └─ ChoiceSuppression_end 373
  │   │   │   │   │   └─ Choice_end 373

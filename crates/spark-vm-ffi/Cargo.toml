@@ -16,5 +16,8 @@ spark-stdlib.workspace = true
 spark-vm.workspace = true
 spark-wire.workspace = true
 
+[dev-dependencies]
+spark-corpus.workspace = true
+
 [lints]
 workspace = true

@@ -53,6 +53,14 @@ describe.each([
     ["function blah<T>(a: T)", ""],
     ["function a.b:c()", ""],
     ["local function blah()", ""],
+    ["export function blah()", ""],
+    ["type function blah()", ""],
+    ["export type function blah()", ""],
+    ["type function blah(a, b)", ""],
+    ["export function blah(", ""],
+    ["type function blah(", ""],
+    ["export type function blah(", ""],
+    ["export type function blah() -- note (one)", ""],
     ["function blah(", ""],
     ["function blah(", ")"],
     ["function blah() -- note", ""],
@@ -70,5 +78,9 @@ describe.each([
 
   it.each(["end", " end"])("before %j keeps the header's indentation", (after) => {
     expect(pressEnter(`function blah()${whitespace}`, after)).toEqual({ line: 2, column: 0, rest: "end" });
+  });
+
+  it.each(["type function blah()", "export type function blah()"])("%j before `end` keeps the header's indentation", (header) => {
+    expect(pressEnter(header + whitespace, "end")).toEqual({ line: 2, column: 0, rest: "end" });
   });
 });

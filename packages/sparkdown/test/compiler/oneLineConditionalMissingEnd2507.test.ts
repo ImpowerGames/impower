@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 const SEQUENTIAL_MESSAGE =
-  "This one-line alternator is missing its closing `end` keyword. Without it, the lines below it are read as part of this one-line alternator, up to the next `scene`, `branch` or the end of the file.";
+  coded("unclosed-one-line-alternator");
 const missingEnd = (keyword: string) =>
   `This one-line \`${keyword}\` is missing its closing \`end\` keyword at the end of its line.`;
 
@@ -32,7 +33,7 @@ describe("a one-line match or plural missing its closing end", () => {
   test("a head line whose arms continue below reports its missing end before the stray lines", (context) => {
     expect(run(scene("match(mood) | happy => A.", "| other => B.", "end"), context).diagnostics).toEqual([
       missingEnd("match"),
-      "statement must be inside a scene or branch; the top level holds declarations only",
+      coded("top-level-statement"),
       "Expected <eof>, got 'end'",
     ]);
   });

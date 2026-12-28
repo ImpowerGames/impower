@@ -12,10 +12,12 @@ import {
 } from "../../syntax/defineSyntax";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { DEFINITION_LAYERS } from "../inputTables";
-import { AMEND_HEADER_CODE, amendHeaderProblem, AMENDMENT_NODES, amendWarning } from "../syntax/amendHeaderForm";
+import { amendHeaderProblem, AMENDMENT_NODES, amendWarning } from "../syntax/amendHeaderForm";
 import { CLOSE_MATCH } from "../tables/lookups";
 
 export const AMEND_TARGET_CODE = "amend-target";
+
+export const AMEND_HEADER_CODE = "amend-header";
 
 export const AMEND_PARENT_CODE = "amend-parent";
 
@@ -36,7 +38,7 @@ function unknownName(read: ProjectReadView, nameNode: NodeView, type: string, sh
   if (isDefined(read, type, name)) return [];
   const data = read.get(CLOSE_MATCH, [name, [type]]);
   const question = data ? ` Did you mean \`${data.closeMatch.match}\`?` : "";
-  return [amendWarning(nameNode, AMEND_TARGET_CODE, `\`${name}\` is not a known ${shown}.${question}`, data)];
+  return [amendWarning(nameNode, { code: AMEND_TARGET_CODE, message: `\`${name}\` is not a known ${shown}.${question}` }, data)];
 }
 
 function unknownKind(read: ProjectReadView, mode: string, kind: string, at: { from: number; to: number }): Outcome {
@@ -44,21 +46,20 @@ function unknownKind(read: ProjectReadView, mode: string, kind: string, at: { fr
   if (element) {
     const form = `\`replace ${element} ${kind} { … }\``;
     const reason = mode === "override" ? `, and a ${element} can't be merged. Use ${form}.` : `. Write ${form}.`;
-    return amendWarning(at, AMEND_TARGET_CODE, `\`${kind}\` is a ${element}${reason}`);
+    return amendWarning(at, { code: AMEND_TARGET_CODE, message: `\`${kind}\` is a ${element}${reason}` });
   }
   const data = closeMatchData(kind, definitionKinds(read));
   const question = data ? ` Did you mean \`${data.closeMatch.match}\`?` : "";
   const forms = mode === "replace" ? " `replace` takes a definition, as `replace KIND.NAME { … }`, or a layout, as `replace layout NAME { … }`." : "";
-  return amendWarning(at, AMEND_TARGET_CODE, `\`${kind}\` is not a known kind of definition.${question}${forms}`, data);
+  return amendWarning(at, { code: AMEND_TARGET_CODE, message: `\`${kind}\` is not a known kind of definition.${question}${forms}` }, data);
 }
 
 function refusedKind(read: ProjectReadView, mode: string, kind: string, at: { from: number; to: number }): Outcome {
   if (!isDefinitionKind(read, kind)) return unknownKind(read, mode, kind, at);
-  return amendWarning(
-    at,
-    AMEND_HEADER_CODE,
-    `\`replace\` takes one definition, not a whole kind. Write \`replace ${kind}.NAME { … }\`, or change the defaults of every ${kind} with \`override ${kind} { … }\`.`,
-  );
+  return amendWarning(at, {
+    code: AMEND_HEADER_CODE,
+    message: `\`replace\` takes one definition, not a whole kind. Write \`replace ${kind}.NAME { … }\`, or change the defaults of every ${kind} with \`override ${kind} { … }\`.`,
+  });
 }
 
 function unusedParent(read: ProjectReadView, node: NodeView, kind: string, name: string): Outcome[] {
@@ -69,11 +70,10 @@ function unusedParent(read: ProjectReadView, node: NodeView, kind: string, name:
   if ([layers?.builtin, layers?.project].some((layer) => layer?.parents?.includes(parent))) return [];
   const keyword = amendKeywordNode(node)?.text().trim();
   return [
-    amendWarning(
-      parentNode,
-      AMEND_PARENT_CODE,
-      `\`as ${parent}\` does nothing here: \`${keyword}\` keeps the parent \`${kind}.${name}\` was defined with.`,
-    ),
+    amendWarning(parentNode, {
+      code: AMEND_PARENT_CODE,
+      message: `\`as ${parent}\` does nothing here: \`${keyword}\` keeps the parent \`${kind}.${name}\` was defined with.`,
+    }),
   ];
 }
 

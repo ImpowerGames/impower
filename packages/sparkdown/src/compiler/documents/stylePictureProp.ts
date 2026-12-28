@@ -5,7 +5,6 @@ import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/
 import {
   parseImageSliceValue,
   parseImageSliceWithVars,
-  type ImageSliceParseResult,
   type ImageSliceWithVarsResult,
 } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { joinSparkleContinuations } from "../lower/sparkle/sparkleContinuations";
@@ -319,23 +318,6 @@ const INLINE_SLICE_LITERAL = new Set([
 ]);
 const TRAILING_INLINE_SLICE_TOKENS =
   /^[ \t]+(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?(?:[ \t]+[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?)*)(?=$|[ \t{}(#),;])/i;
-
-export const imageSliceDiagnosticMessage = (
-  result: Extract<ImageSliceParseResult, { kind: "invalid" }>,
-): string => {
-  switch (result.reason) {
-    case "negative":
-      return `\`image_slice\` values cannot be negative (\`${result.token}\`)\n> e.g. \`image_slice = "13.5 0 6.5 0"\`, \`image_slice = "30% 0 15% 0"\`, or \`image_slice = "none"\``;
-    case "count":
-      return "`image_slice` takes at most 4 space-separated values (`top right bottom left`)\n> e.g. `image_slice = \"13.5 0 6.5 0\"` or `image_slice = \"16\"`";
-    case "unit":
-      return `\`image_slice\` does not support the unit in \`${result.token}\`; use unitless numbers (\`viewBox\` units or image pixels) or \`%\`\n> e.g. \`image_slice = "13.5 0 6.5 0"\` or \`image_slice = "30% 0 15% 0"\``;
-    case "unquoted":
-      return `Multi-value inline \`image_slice\` must be quoted (\`#image_slice="${result.token ?? "13.5 0 6.5 0"}"\`); unquoted trailing values are ignored`;
-    default:
-      return `Invalid \`image_slice\` value${result.token ? ` \`${result.token}\`` : ""}; expected \`none\` or 1 to 4 non-negative numbers or percentages\n> e.g. \`image_slice = "13.5 0 6.5 0"\`, \`image_slice = "16"\`, or \`image_slice = "none"\``;
-  }
-};
 
 const readDefineImageSliceProps = (
   node: SyntaxNodeLike,

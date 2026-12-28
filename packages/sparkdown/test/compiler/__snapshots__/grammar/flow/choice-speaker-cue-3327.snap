@@ -201,7 +201,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │       │   │   └─ ChoiceOnlyText_end 123
  │   │   │   │   │   │       │       │   └─ ChoiceInnerText [123..150]
  │   │   │   │   │   │       │       │       ├─ ChoiceInnerText_begin [123..124]
- │   │   │   │   │   │       │       │       │   └─ ChoiceInnerText_begin_c1 [123..124]: "]"
+ │   │   │   │   │   │       │       │       │   └─ ChoiceInnerText_begin_c1 [123..124]
+ │   │   │   │   │   │       │       │       │       └─ ChoiceSuppressionClose [123..124]: "]"
  │   │   │   │   │   │       │       │       ├─ ChoiceInnerText_content [124..150]
  │   │   │   │   │   │       │       │       │   └─ ChoiceInnerTextContent [124..150]
  │   │   │   │   │   │       │       │       │       └─ ChoiceInnerTextContent_c1 [124..150]
@@ -405,7 +406,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │       │   │   └─ ChoiceOnlyText_end 251
  │   │   │   │   │   │       │       │   └─ ChoiceInnerText [251..261]
  │   │   │   │   │   │       │       │       ├─ ChoiceInnerText_begin [251..252]
- │   │   │   │   │   │       │       │       │   └─ ChoiceInnerText_begin_c1 [251..252]: "]"
+ │   │   │   │   │   │       │       │       │   └─ ChoiceInnerText_begin_c1 [251..252]
+ │   │   │   │   │   │       │       │       │       └─ ChoiceSuppressionClose [251..252]: "]"
  │   │   │   │   │   │       │       │       ├─ ChoiceInnerText_content [252..261]
  │   │   │   │   │   │       │       │       │   └─ ChoiceInnerTextContent [252..261]
  │   │   │   │   │   │       │       │       │       └─ ChoiceInnerTextContent_c1 [252..261]
@@ -536,7 +538,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 329
  │   │   │   │   │   │       │   └─ ChoiceInnerText [329..330]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [329..330]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [329..330]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [329..330]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [329..330]: "]"
  │   │   │   │   │   │       │       └─ ChoiceInnerText_end 330
  │   │   │   │   │   │       └─ ChoiceSuppression_end 330
  │   │   │   │   │   └─ Choice_end 330
@@ -564,7 +567,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 342
  │   │   │   │   │   │       │   └─ ChoiceInnerText [342..355]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [342..343]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [342..343]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [342..343]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [342..343]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [343..355]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [343..355]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [343..355]
@@ -649,12 +653,9 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [391..414]
  │   │   │   │   │   │       │           ├─ Word [391..395]: "Note"
  │   │   │   │   │   │       │           ├─ Escape [395..397]
- │   │   │   │   │   │       │           │   ├─ Escape_c1 395
- │   │   │   │   │   │       │           │   ├─ Escape_c2 395
- │   │   │   │   │   │       │           │   ├─ Escape_c3 395
- │   │   │   │   │   │       │           │   ├─ Escape_c4 395
- │   │   │   │   │   │       │           │   ├─ Escape_c5 [395..396]: "\\"
- │   │   │   │   │   │       │           │   └─ Escape_c6 [396..397]: ":"
+ │   │   │   │   │   │       │           │   ├─ Escape_c1 [395..396]
+ │   │   │   │   │   │       │           │   │   └─ EscapeMark [395..396]: "\\"
+ │   │   │   │   │   │       │           │   └─ Escape_c2 [396..397]: ":"
  │   │   │   │   │   │       │           ├─ Space [397..398]: " "
  │   │   │   │   │   │       │           ├─ Word [398..401]: "the"
  │   │   │   │   │   │       │           ├─ Space [401..402]: " "
@@ -713,7 +714,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 446
  │   │   │   │   │   │       │   └─ ChoiceInnerText [446..454]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [446..447]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [446..447]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [446..447]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [446..447]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [447..454]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [447..454]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [447..454]
@@ -799,7 +801,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 512
  │   │   │   │   │   │       │   └─ ChoiceInnerText [512..521]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [512..513]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [512..513]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [512..513]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [512..513]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [513..521]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [513..521]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [513..521]
@@ -1094,8 +1097,10 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │       │   └─ SparkdownInlineComment [705..721]
  │   │   │   │   │   │       │       │       ├─ SparkdownInlineComment_c1 [705..706]
  │   │   │   │   │   │       │       │       │   └─ OptionalWhitespace [705..706]: " "
- │   │   │   │   │   │       │       │       ├─ SparkdownInlineComment_c2 [706..708]: "//"
- │   │   │   │   │   │       │       │       └─ SparkdownInlineComment_c3 [708..721]: " todo]: check"
+ │   │   │   │   │   │       │       │       ├─ SparkdownInlineComment_c2 [706..708]
+ │   │   │   │   │   │       │       │       │   └─ LineCommentMark [706..708]: "//"
+ │   │   │   │   │   │       │       │       └─ SparkdownInlineComment_c3 [708..721]
+ │   │   │   │   │   │       │       │           └─ LineCommentText [708..721]: " todo]: check"
  │   │   │   │   │   │       │       └─ ChoiceOnlyText_end 721
  │   │   │   │   │   │       └─ ChoiceSuppression_end 721
  │   │   │   │   │   └─ Choice_end 721
@@ -1207,7 +1212,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 775
  │   │   │   │   │   │       │   └─ ChoiceInnerText [775..783]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [775..776]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [775..776]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [775..776]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [775..776]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [776..783]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [776..783]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [776..783]
@@ -1267,7 +1273,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 803
  │   │   │   │   │   │       │   └─ ChoiceInnerText [803..811]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [803..804]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [803..804]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [803..804]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [803..804]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [804..811]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [804..811]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [804..811]
@@ -1392,7 +1399,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 872
  │   │   │   │   │   │       │   └─ ChoiceInnerText [872..879]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [872..873]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [872..873]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [872..873]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [872..873]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [873..879]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [873..879]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [873..879]
@@ -1434,7 +1442,8 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 897
  │   │   │   │   │   │       │   └─ ChoiceInnerText [897..923]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [897..898]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [897..898]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [897..898]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [897..898]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [898..923]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [898..923]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [898..923]
@@ -1545,17 +1554,15 @@ sparkdown [0..1033]
  │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [969..973]
  │   │   │   │   │   │       │   │   │           ├─ Word [969..970]: "a"
  │   │   │   │   │   │       │   │   │           ├─ Escape [970..972]
- │   │   │   │   │   │       │   │   │           │   ├─ Escape_c1 970
- │   │   │   │   │   │       │   │   │           │   ├─ Escape_c2 970
- │   │   │   │   │   │       │   │   │           │   ├─ Escape_c3 970
- │   │   │   │   │   │       │   │   │           │   ├─ Escape_c4 970
- │   │   │   │   │   │       │   │   │           │   ├─ Escape_c5 [970..971]: "\\"
- │   │   │   │   │   │       │   │   │           │   └─ Escape_c6 [971..972]: "]"
+ │   │   │   │   │   │       │   │   │           │   ├─ Escape_c1 [970..971]
+ │   │   │   │   │   │       │   │   │           │   │   └─ EscapeMark [970..971]: "\\"
+ │   │   │   │   │   │       │   │   │           │   └─ Escape_c2 [971..972]: "]"
  │   │   │   │   │   │       │   │   │           └─ Word [972..973]: "b"
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 973
  │   │   │   │   │   │       │   └─ ChoiceInnerText [973..989]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [973..974]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [973..974]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [973..974]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [973..974]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [974..989]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [974..989]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [974..989]

@@ -86,7 +86,7 @@ describe("an option written like an assignment is read as the same text is read 
 const quoted = (arm: string) => arm.replace(/ => (\w+)$/, ' => "$1"');
 const SET_FORMS: [string, (keyword: string, arms: string[]) => string[], (text: string) => string][] = [
   ["over several lines", (keyword, arms) => ["scene start", `  ${keyword} n`, ...arms.map((arm) => `  | ${arm}`), "  end", "end"], (text) => `${text}\n`],
-  ["on one line", (keyword, arms) => ["scene start", `  ${keyword} n ${arms.map((arm) => `| ${arm}`).join(" ")} end`, "end"], (text) => `${text}\n`],
+  ["on a single line", (keyword, arms) => ["scene start", `  ${keyword} n ${arms.map((arm) => `| ${arm}`).join(" ")} end`, "end"], (text) => `${text}\n`],
   ["glued into a line", (keyword, arms) => ["scene start", `  A .. ${keyword}(n)${arms.map((arm) => `|${arm}`).join("")} .. b.`, "end"], (text) => `A ${text} b.\n`],
   [
     "in braces",

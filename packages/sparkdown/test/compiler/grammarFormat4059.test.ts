@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import YAML from "yaml";
+import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
 import { buildGrammarTopics } from "../../../../definitions/src/grammarFormat";
 import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
@@ -426,6 +427,91 @@ repository:
     expect(await readBoth(grammar, "abcd!go")).toEqual(["o", "o", "n", "n", "n m", "n", "n"]);
   });
 
+  test("a new variable reads all of a `words:` list or an old variable it names, in an old rule too", async () => {
+    const grammar = build(
+      `
+variables:
+  VERBS: { words: [show, hide] }
+  VERB_ALIAS: '{{VERBS}}'
+  MAYBE_VERB: '{{VERBS}}?!'
+  MAYBE_ALIAS: '{{VERB_ALIAS}}?[?]'
+  MAYBE_OLD: '{{OLD}}?-?{{OLD_WORDS}}?[.]'
+  MAYBE_OLD_ALIAS: '{{OLD_ALIAS}}?;'
+  AFTER_OLD_CHOICE: '~{{OLD_CHOICE}}~'
+repository:
+  Root: { patterns: [Old] }
+`,
+      {
+        variables: { OLD: "ab", OLD_WORDS: ["go"], OLD_ALIAS: "{{OLD_WORDS}}", OLD_CHOICE: "a|b" },
+        repository: {
+          Old: { name: "o", match: "{{MAYBE_VERB}}|{{MAYBE_ALIAS}}|{{MAYBE_OLD}}|{{MAYBE_OLD_ALIAS}}|{{AFTER_OLD_CHOICE}}" },
+        },
+      },
+    );
+    expect(() => new RegExp(grammar.repository.Old.match, "u")).not.toThrow();
+    for (const text of ["show!", "!", "hide?", "?", "ab-go.", "ab.", ".", "go;", ";", "~a~", "~b~"]) {
+      expect(await readBoth(grammar, text), text).toEqual([...text].map(() => "o"));
+    }
+  });
+
+  const NEW_KINDS = {
+    LIST: { words: ["show", "hide"] },
+    LIST_ALIAS: "{{LIST}}",
+    LIST_ALIAS_ALIAS: "{{LIST_ALIAS}}",
+    TEXT: "ab",
+    CHOICE: ["a", "b"],
+    CHOICE_ALIAS: "{{CHOICE}}",
+    AHEAD: "(?=[a-z])",
+    BEHIND: "(?<=[a-z])",
+    LETTERS: "[a-z]",
+    LETTERS_AGAIN: "[a-z]+",
+    IN_A_CLASS: "ab",
+    READS_IN_A_CLASS: "[{{IN_A_CLASS}}]",
+    OF_OLD_LIST: "{{OLD_LIST_ALIAS}}",
+    OF_OLD_CHOICE: "x{{OLD_AFTER_CHOICE}}",
+  };
+  const OLD_KINDS = {
+    OLD_LIST: ["go", "stop"],
+    OLD_LIST_ALIAS: "{{OLD_LIST}}",
+    OLD_TEXT: "ab",
+    OLD_TEXT_ALIAS: "{{OLD_TEXT}}",
+    OLD_CHOICE: "a|b",
+    OLD_CHOICE_ALIAS: "{{OLD_CHOICE}}",
+    OLD_AFTER_CHOICE: "x{{OLD_CHOICE}}",
+    OLD_AHEAD: "(?=[a-z])",
+    OLD_LETTERS: "[a-z]",
+    OLD_GROUP: "(?:a|b)",
+  };
+  const PLACES = ["_", "_?z", "_{2}", "y_z", "y_", ["_z", "y"], ["y", "z_"], "(?=_?z)y", "(_z)+", "__"];
+
+  test.each([...Object.keys(NEW_KINDS), ...Object.keys(OLD_KINDS)])(
+    "a new variable that names %s reads the same in an old rule and in a new one, in every place",
+    (kind) => {
+      const uses = Object.fromEntries(
+        PLACES.map((place, i) => [`USE_${i}`, JSON.parse(JSON.stringify(place).replaceAll("_", `{{${kind}}}`))]),
+      );
+      const newRules = Object.fromEntries(Object.keys(uses).map((use) => [`New${use}`, { name: "n", match: `{{${use}}}q` }]));
+      const grammar = build(
+        YAML.stringify({
+          variables: { ...NEW_KINDS, ...uses },
+          repository: { Root: { patterns: ["Old", ...Object.keys(newRules)] }, ...newRules },
+        }),
+        {
+          variables: OLD_KINDS,
+          repository: {
+            Old: { patterns: Object.keys(uses).map((use) => ({ include: `#Old${use}` })) },
+            ...Object.fromEntries(Object.keys(uses).map((use) => [`Old${use}`, { name: "n", match: `{{${use}}}q` }])),
+          },
+        },
+      );
+      for (const [i, place] of PLACES.entries()) {
+        const old = grammar.repository[`OldUSE_${i}`].match;
+        expect(() => new RegExp(old, "u"), `${place}: ${old}`).not.toThrow();
+        expect(patternForm(old), `${place}: ${old}`).toBe(patternForm(grammar.repository[`NewUSE_${i}`].match));
+      }
+    },
+  );
+
   test("an old rule using a variable that moved builds to the text it had", () => {
     const old = {
       variables: { USES: "(?:x{{MOVED}}*{{MOVED_LIST}})" },
@@ -524,6 +610,23 @@ variants:
     expect(rules.LineMarks).toEqual(includes("LineBold", "LineQuote"));
   });
 
+  test("a copy can add `contentTag` to a rule that has none, and a copy of it can clear the field (I-4061)", () => {
+    const rules = rulesOf(`${SPANS}
+variants:
+  Inner:
+    of: [Bold, Quote]
+    contentTag: string
+  Plain:
+    from: Inner
+    of: Inner*
+    replace:
+      InnerBold: { contentTag: ~ }
+`);
+    expect(rules.InnerBold).toEqual({ ...rules.Bold, contentTag: "string", ...includes("InnerQuote", "Text") });
+    expect(rules.InnerQuote).toEqual(rules.Quote);
+    expect(rules.PlainBold).toEqual({ ...rules.Bold, ...includes("PlainQuote", "Text") });
+  });
+
   test("a copy reads its own `with` variables in a group that an old variable calls", async () => {
     const source = (match: string) => `
 variables:
@@ -572,6 +675,7 @@ variants:
     ["a replacement nothing includes", "{ of: [Bold], replace: { Marks: ~ } }", "names `Marks`, which none of its copies includes; remove it"],
     ["a replacement nothing declares", "{ of: [Bold], replace: { Text: Missing } }", "puts `Missing` in place of a rule, which no grammar file declares"],
     ["a field that fits no copy", "{ of: [Quote], stopBefore: a }", "has `stopBefore`, which fits none of its copies"],
+    ["a `contentTag` on a rule without a `begin` (I-4061)", "{ of: [Quote], contentTag: string }", "has `contentTag`, which fits none of its copies"],
     ["a copy whose name is taken", "{ from: Bold, of: [Bold], replace: { Text: ~ } }", "makes the copy `Copy`, a name a.yaml declares too; rename one of the two"],
   ])("the build refuses a set with %s", (_, set, message) => {
     const text = `${SPANS}  Copy: { match: a }\nvariants:\n  ${message.includes("the copy") ? "Copy" : "Set"}: ${set}\n`;

@@ -13,7 +13,6 @@ luauFile:
   rule: LuauFile
 
 variables:
-  DISPLAY_CHAIN_SEPARATOR: (?:$|{{WS}}+)
   # lookaround: SparkdownBlockComment and SparkdownInlineComment read a comment
   # as one unit, so the text that ActionLineChain, LineChain and the chain ends
   # of ActionLineEnd and LineEnd read before a chain mark stops at a comment
@@ -63,11 +62,6 @@ variables:
   # the chained text. Only the comment after the whitespace tells them apart.
   DISPLAY_CHAIN_COMMENT_AHEAD: (?={{WS}}+(?:{{SPARKDOWN_BLOCK_COMMENT_START}}|{{LINE_COMMENT_MARK}}))
   DISPLAY_CHAIN_MARK: (?:{{CHAIN}}(?:{{DISPLAY_CHAIN_COMMENT_AHEAD}}|{{DISPLAY_CHAIN_SEPARATOR}}))
-  BLOCK_COMMENT_CLOSED: (?:{{SPARKDOWN_BLOCK_COMMENT_START}}{{BLOCK_COMMENT_CHARACTER}}*[*][/])
-  BLOCK_COMMENT_ON_LINE: (?:{{WS}}*{{BLOCK_COMMENT_CLOSED}})
-  LINE_COMMENT_TO_END: (?:{{WS}}*{{LINE_COMMENT_MARK}}[^\r\n]*)
-  DISPLAY_CHAIN_COMMENTS: (?:{{BLOCK_COMMENT_ON_LINE}}*{{LINE_COMMENT_TO_END}}?)
-  DISPLAY_CHAIN_END: (?:{{WS}}*{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}{{DISPLAY_CHAIN_COMMENTS}}{{EOL}})
   IMAGE_CONTROL_KEYWORDS: ["show", "hide", "animate"]
   IMAGE_CLAUSE_KEYWORDS: ["over", "after", "with", "using", "wait", "ease", "morph", "at"]
   ASSET_VALUE_CLAUSE_KEYWORDS: ["after", "over", "to", "at", "with", "using", "ease", "morph"]
@@ -108,7 +102,6 @@ variables:
   # class must take `-` inside a name (`bg-color`), so it cannot refuse it.
   IDENTIFIER: (?:{{IDENTIFIER_START}}{{IDENTIFIER_END}}{{IDENTIFIER_AT_PART}}*(?<![-]))
 
-  TAG_START: (?:[#]+(?=$|{{WS}}))
   DIRECTIVE_SPACE: (?:[ \t])
   DIRECTIVE_SEPARATOR: (?:{{DIRECTIVE_SPACE}}+)
   DIRECTIVE_WORD: (?:[#]*[^ \t\r\n#][^ \t\r\n]*)
@@ -139,19 +132,7 @@ variables:
   # leading glue a begin takes (`^: ..#x`, `..#x`) is not text. Each
   # alternative has a fixed width, which VS Code's Oniguruma requires.
   NOT_TAG_HASH_AFTER_TEXT: (?<=[^\s.]|[^\s.][.]|[^\s.][.][.])(?={{NOT_TAG_HASH}})
-  COMMENT_START: (?:[-][-])
-  SPARKDOWN_BLOCK_COMMENT_START: (?:[/][*])
-  # lookaround: SparkdownBlockComment's end reads the `*/`. A content token that began before it would take its `*` first, and no ordering lets an end that starts later win.
-  BLOCK_COMMENT_CHARACTER: (?:[^*\r\n]|[*](?![/]))
-  BREAK_MARK: (?:[>])
   BREAK: (?:{{WS}}*{{BREAK_MARK}}{{WS}}*)
-  # lookaround: DisplayLineText tries Carry before Break at every position, and both begin on the same `>`. Reordering its patterns cannot tell a `>>` that ends the line from two breaks, splitting the Switch cannot since both rules start on that character, DisplayLineText has no end of its own for the line's end to carry, and tightening BREAK_MARK would change a mid-line `>>`, which stays two breaks. So CARRY reads `>>` only where nothing but a tag, a `//` comment or block comments closed on the line follow it, and not after a third `>`, which Break keeps.
-  CARRY: (?:{{WS}}*(?<![>])[>][>]{{WS}}*(?={{CARRY_TAIL}}|{{CARRY_BLOCK_COMMENT}}))
-  CARRY_TAIL: (?:$|{{TAG_START}}|[/]{2}(?:$|{{WS}}))
-  CARRY_BLOCK_COMMENT: (?:(?:{{BLOCK_COMMENT_CLOSED}}{{WS}}*)+{{CARRY_TAIL}})
-  CHAIN: (?:[\\])
-  GLUE: (?:(?<![.])[.][.]{{GLUE_END}})
-  GLUE_END: (?={{WS}}*(?:$|{{TAG_START}}|[/]{2}(?:$|{{WS}})|{{SPARKDOWN_BLOCK_COMMENT_START}}|{{BREAK_MARK}}))
   # lookaround: SparkdownInlineComment owns a `//` followed by whitespace or the line end, and SparkdownBlockComment a `/*`. BlockDialogue and InlineDialogue begin at the line's first character, or right after an arm's bar, and the comment after the display text, so the dialogue begin matches first under every order of DisplayStatements, and a begin that reads to a colon cannot be stopped by any rule's `end:`. The name's character is the variable to tighten: a slash is a name character unless it opens one of those comments.
   DIALOGUE_CHARACTER_NAME_CHARACTER: (?:\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\(\r\n])
   # lookaround: TextDirective owns a `(...)` that holds a cue's separator, such as `(Score: 42)`. The dialogue begin reads its cue before any other rule runs, so only the bracket's own characters can keep that colon out of it: a colon is one of them only where it could not end a cue, as in `(at 10:30)`.
@@ -175,16 +156,6 @@ variables:
   DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)]|{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE}})
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
-  # lookaround: a choice cue and an `override` or `replace` header read a slash unless it opens a SparkdownInlineComment or a SparkdownBlockComment, as DIALOGUE_CHARACTER_NAME_CHARACTER does: the comment rules begin after the cue's or the header's characters are read, so only the slash's own bound keeps a comment out of either.
-  STORY_TEXT_SLASH: (?:[/](?![/](?:$|{{WS}})|[*]))
-  CHOICE_CUE_NAME_CHARACTER: (?:\\.|{{STORY_TEXT_SLASH}}|[^\s\[\]{}<>#:/\\])
-  CHOICE_CUE_FIRST_CHARACTER: (?:\\.|{{STORY_TEXT_SLASH}}|[^\s\[\]{}<>#:/\\(])
-  CHOICE_CUE_FIRST_WORD: (?:{{CHOICE_CUE_FIRST_CHARACTER}}{{CHOICE_CUE_NAME_CHARACTER}}*)
-  CHOICE_CUE_NEXT_NAME_WORD: (?:{{WS}}+{{CHOICE_CUE_NAME_CHARACTER}}+)
-  CHOICE_CUE_VARIANT_CHARACTER: (?:{{STORY_TEXT_SLASH}}|[^\[\]{}<>#:/\\\r\n])
-  CHOICE_CUE_VARIANT_SHORTHAND: (?:{{WS}}*[<>]{{WS}}*)
-  CHOICE_CUE_VARIANT: (?:{{WS}}+\[(?:{{CHOICE_CUE_VARIANT_SHORTHAND}}|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\])
-  CHOICE_CUE_HEAD: (?:{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?)
   MID_LINE_BLOCK_KEYWORD: (?:then|else|do|repeat|choose|end)
   MID_LINE_BLOCK_OPENER: (?:[|]|=>|[*][/]|{{LUAU_NAME_START_BEHIND}}{{MID_LINE_BLOCK_KEYWORD}})
   # lookaround: true wherever `MID_LINE_BLOCK_AFTER_OPENER` is, and false at almost every word of a text, which it tells from one or two characters.
@@ -244,20 +215,7 @@ variables:
   LEADING_GLUE: "(?:[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}})"
   # lookaround: `(?!{{INLINE_GLUED_ALTERNATOR_START}})` leaves an opening `..` to LuauSparkdownInlineGluedSequentialAlternatorBlock and LuauSparkdownInlineGluedConditionalAlternatorBlock; GRAMMAR.md §10.1 gives why neither ordering nor `\G` replaces it.
   INLINE_LEADING_GLUE: (?:(?!{{INLINE_GLUED_ALTERNATOR_START}}){{LEADING_GLUE}})
-  ALTERNATOR_GLUE: (?:(?<=^|{{WS}})[.][.](?=$|{{WS}}))
-  # lookaround: `(?={{LUAU_SHARED_SEQUENTIAL_HEAD}})`, `(?=[|])` and
-  # `(?=[(])` repeat those begins' lookaheads, whose comments name the
-  # rival (`TextChunk` and `LeadingGlue`) and why no reordering, `end:` or
-  # tighter variable replaces them. A different test here would let
-  # `INLINE_LEADING_GLUE` take a `..` an alternator opens on, or refuse
-  # one no alternator takes.
-  INLINE_GLUED_ALTERNATOR_START: "(?:{{WS}}*{{ALTERNATOR_GLUE}}{{WS}}+(?:(?={{LUAU_SHARED_SEQUENTIAL_HEAD}})(?:(?:{{LUAU_SEQUENTIAL_MODIFIER_KEYWORDS}}){{WS}}*)?(?:{{LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS}})?{{WS}}*(?=[|])|{{LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD}}{{WS}}*(?=[(])))"
 
-  NL: (?:\r\n|\r|\n)
-  WS: (?:[^\S\n\r])
-  WORD: (?:[\p{L}\p{N}\p{Mn}]+)
-  EOL: "(?:$|{{WS}}*$|{{WS}}*{{TAG_START}}.*$)"
-  EOK: "(?:$|{{WS}}+|(?=[:]|{{TAG_START}}|{{COMMENT_START}}))"
 
   SCENE_HEADER: (?:^{{WS}}*scene{{EOK}})
   BRANCH_HEADER: (?:^{{WS}}*branch{{EOK}})
@@ -273,149 +231,6 @@ variables:
   AFTER_LUAU_THEN: (?:(?<={{LUAU_THEN_BEHIND}})(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
   # lookaround: as for `AFTER_LUAU_THEN`, whose arm opens after a comment too where the comment's text may be code. This one holds only after code: a line with no `--`, or one whose every token is read.
   AFTER_LUAU_GLUED_THEN: (?:(?<={{LUAU_GLUED_THEN_BEHIND}})(?:(?<!{{LUAU_COMMENT_START}}.*)|(?<=^{{LUAU_LINE_CODE_BEHIND}}*then)))
-  # lookaround: `Choice` refuses the spot where a header's begin took its line
-  # break and the line's input ends. The label on the next line owns the
-  # choice's remaining text, `ChoiceStartText`, and both engines try the `end:`
-  # and the patterns once more at that spot, where `(?=$)` would close the
-  # choice before the label. Reordering cannot help, since the `end:` is the
-  # only rule that matches there (`ChoiceStartText` refuses a line's end).
-  # The enclosing
-  # `LuauSparkdownChooseBlock` and `SparkdownStatement` have no terminator here
-  # to carry, and a begin that left the line break would read the label line as
-  # display text. No consumed character marks the spot, so only
-  # the anchor with nothing after it does.
-  CHOICE_HEADER_LINE_BREAK_TAKEN: (?:\G(?![\s\S]))
-  # lookaround: LuauInterpolatedStringExpression reads an unclosed `{` to its
-  # capture's end; CHOICE_INTERPOLATION_UNIT refuses it, so it stays text. No
-  # `}` follows it, so no later brace on the line is a unit either, and the
-  # rules after one never ask again.
-  CHOICE_OPEN_BRACE: (?:[{](?![^\r\n]*?[}]))
-  # lookaround: ChoiceOnlyText reads a tag to its end (CHOICE_ONLY_TEXT_TAG), so the
-  # scan takes a tag only where it runs to that end and the scan splits a line
-  # in one way.
-  CHOICE_SUPPRESSION_TAG: (?:{{CHOICE_ONLY_TEXT_TAG}}(?={{CHOICE_ONLY_TEXT_END}}))
-  # lookaround: ChoiceOnlyText reads a suppression's text up to a `]`, an arrow
-  # or the line's end, and readChoiceText reads a `[` that meets no `]` as
-  # literal text (ChoiceStartText's). The scan follows ChoiceOnlyText's reading:
-  # it reads a tag to ChoiceOnlyText's end as CHOICE_ONLY_TEXT_TAG does, skips an
-  # interpolation CHOICE_PLAIN_INTERPOLATION keeps and a block comment closed
-  # on the line, and it stops at an arrow, a line comment
-  # (SparkdownInlineComment) or the line's end, where the `[` stays text. A tag
-  # runs to ChoiceOnlyText's end and a character never starts a tag, so the scan
-  # splits a line in one way. It stops at an unclosed brace too, which
-  # CHOICE_SUPPRESSION_PAST_BRACE reads once. It takes a code span whole as
-  # _CODE_SPAN_2_ does, so nothing inside one ends the scan.
-  CHOICE_SUPPRESSION_SCAN_CHARACTER: (?:(?![{]|\]|{{WS}}*[-][>]|{{STORY_COMMENT_START}}|{{TAG_START}}|[\\`])[^\r\n])
-  _CHOICE_SUPPRESSION_SCAN_2_: (?:{{CHOICE_SUPPRESSION_TAG}}|{{CHOICE_PLAIN_INTERPOLATION}}|{{BLOCK_COMMENT_ON_LINE}}|{{CHOICE_SUPPRESSION_ESCAPE}}|{{_CODE_SPAN_2_}}|{{CHOICE_SUPPRESSION_SCAN_CHARACTER}})
-  _CHOICE_SUPPRESSION_SCAN_3_: (?:{{CHOICE_SUPPRESSION_TAG}}|{{CHOICE_PLAIN_INTERPOLATION}}|{{BLOCK_COMMENT_ON_LINE}}|{{CHOICE_SUPPRESSION_ESCAPE}}|{{_CODE_SPAN_3_}}|{{CHOICE_SUPPRESSION_SCAN_CHARACTER}})
-  # lookaround: ChoiceOnlyText reads a code span as Raw does: from a backtick run that
-  # no backtick precedes to the next run of exactly its length (RAW_OTHER_RUN), so a
-  # `]`, an arrow or a comment opener inside it ends nothing, and a run with no such
-  # closer is text (ChoiceSpanMarkText). Only the run gives the closer's length, so
-  # each place the scan reads a code span captures the run in a group of its own,
-  # numbered by its place in ChoiceSuppression's begin (2 and 3), and refers back to
-  # it. The closed reading is refused before the run is read as text, so the two
-  # stay disjoint and a later step cannot take a closed span's text apart.
-  CODE_SPAN_RUN_TEXT: (?:(?<=[`])[`]+(?![`]))
-  # lookaround: as CODE_SPAN_RUN_TEXT.
-  CODE_SPAN_OTHER_RUN_2: (?:(?!\2{{BACKTICK_RUN_END}})[`]+(?![`]))
-  CODE_SPAN_BODY_2: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_2}})+)
-  # lookaround: as CODE_SPAN_RUN_TEXT.
-  CODE_SPAN_TEXT_2: (?:{{CODE_SPAN_BODY_2}}\2(?![`]))
-  # lookaround: as CODE_SPAN_RUN_TEXT.
-  _CODE_SPAN_2_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_2}}|(?!{{CODE_SPAN_TEXT_2}}))|{{CODE_SPAN_RUN_TEXT}})
-  # lookaround: as _CODE_SPAN_2_, in group 3.
-  CODE_SPAN_OTHER_RUN_3: (?:(?!\3{{BACKTICK_RUN_END}})[`]+(?![`]))
-  CODE_SPAN_BODY_3: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_3}})+)
-  # lookaround: as _CODE_SPAN_2_, in group 3.
-  CODE_SPAN_TEXT_3: (?:{{CODE_SPAN_BODY_3}}\3(?![`]))
-  # lookaround: as _CODE_SPAN_2_, in group 3.
-  _CODE_SPAN_3_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_3}}|(?!{{CODE_SPAN_TEXT_3}}))|{{CODE_SPAN_RUN_TEXT}})
-  # lookaround: ChoiceOnlyText's end, which a backslash does not escape. The
-  # suppression's text reads a backslash with the character after it
-  # (CHOICE_ONLY_TEXT_ESCAPE), so an escaped comment opener, brace or tag
-  # marker is text there and the scan reads it the same way.
-  CHOICE_SUPPRESSION_ESCAPE: (?:[\\](?:{{CHOICE_ONLY_REGION_CHARACTER}}|\]|(?={{CHOICE_ONLY_TEXT_END}})))
-  # lookaround: the same ends as CHOICE_SUPPRESSION_SCAN_CHARACTER, past an unclosed brace
-  # (CHOICE_OPEN_BRACE), where no brace is a unit and none needs asking about. A backtick
-  # there is text, as CHOICE_ONLY_PAST_OPEN_BRACE reads it: the open interpolation claims
-  # the rest of the suppression's text, so no code span starts inside it.
-  CHOICE_SUPPRESSION_SCAN_PAST_BRACE: (?:{{CHOICE_SUPPRESSION_TAG}}|{{BLOCK_COMMENT_ON_LINE}}|{{CHOICE_SUPPRESSION_ESCAPE}}|(?!\]|{{WS}}*[-][>]|{{STORY_COMMENT_START}}|{{TAG_START}}|[\\])[^\r\n])
-  CHOICE_SUPPRESSION_PAST_BRACE: (?:{{CHOICE_OPEN_BRACE}}{{CHOICE_SUPPRESSION_SCAN_PAST_BRACE}}*)
-  # lookaround: SparkdownBlockComment reads a comment opener with no `*/` after
-  # it on its line to a later line, and one with a `*/` as BLOCK_COMMENT_ON_LINE.
-  # Only the rest of the line tells them apart, and no later opener on the
-  # line is closed either.
-  BLOCK_COMMENT_RUNS_ON: (?:{{SPARKDOWN_BLOCK_COMMENT_START}}(?!{{BLOCK_COMMENT_CHARACTER}}*[*][/]))
-  CHOICE_SUPPRESSION_RUNS_ON: (?:{{WS}}*{{BLOCK_COMMENT_RUNS_ON}})
-  # lookaround: ChoiceOnlyText reads the suppression to a `]`, which a comment
-  # running on (SparkdownBlockComment) or an interpolation the scan cannot keep
-  # (LuauInterpolatedStringExpression, CHOICE_READ_INTERPOLATION) may hide, so
-  # the suppression opens there when a `]` follows on the line.
-  CHOICE_SUPPRESSION_BRACKET_AHEAD: (?=[^\r\n]*?\])
-  CHOICE_SUPPRESSION_CLOSE: (?:\]|{{CHOICE_SUPPRESSION_RUNS_ON}}|{{CHOICE_READ_INTERPOLATION}}{{CHOICE_SUPPRESSION_BRACKET_AHEAD}})
-  CHOICE_SUPPRESSION_CLOSE_PAST_BRACE: (?:{{CHOICE_SUPPRESSION_PAST_BRACE}}(?:\]|{{CHOICE_SUPPRESSION_RUNS_ON}}))
-  _CHOICE_SUPPRESSION_CLOSES_AT_BRACKET_: (?:{{CHOICE_SUPPRESSION_BRACKET_AHEAD}}{{_CHOICE_SUPPRESSION_SCAN_2_}}*(?:{{CHOICE_SUPPRESSION_CLOSE}}|{{CHOICE_SUPPRESSION_CLOSE_PAST_BRACE}}))
-  # lookaround: CHOICE_SUPPRESSION_BRACKET_AHEAD. With no `]` on the rest of the
-  # line only a comment that runs on can close the suppression, so the scan asks
-  # for nothing else.
-  _CHOICE_SUPPRESSION_CLOSES_RUNNING_ON_: (?:(?![^\r\n]*?\]){{_CHOICE_SUPPRESSION_SCAN_3_}}*{{CHOICE_SUPPRESSION_PAST_BRACE}}?{{CHOICE_SUPPRESSION_RUNS_ON}})
-  # lookaround: ChoiceSuppression's begin colours a `[` that ChoiceOnlyText will
-  # close (_CHOICE_SUPPRESSION_SCAN_2_, CHOICE_SUPPRESSION_CLOSE) as a suppression
-  # bracket and any other as the literal text readChoiceText reads it as. Only
-  # the text after the `[` tells them apart, and the suppression must still open
-  # at either, as CHOICE_SUPPRESSION_OPEN decides, to keep its reading.
-  _CHOICE_SUPPRESSION_CLOSES_: (?={{_CHOICE_SUPPRESSION_CLOSES_AT_BRACKET_}}|{{_CHOICE_SUPPRESSION_CLOSES_RUNNING_ON_}})
-  # lookaround: ChoiceSuppression opens at the first `[` that a `]` or a `/*`
-  # follows on its line. One it does not open is literal text and keeps the
-  # choice text's scope, as on main. A suppression that never meets its `]` is
-  # read as literal text too (`readChoiceText` in lowerChoice.ts), and
-  # _CHOICE_SUPPRESSION_CLOSES_ colours its `[` as text. The `]` may stand on a
-  # later line past a comment, which no rule sees from the `[`.
-  CHOICE_SUPPRESSION_OPEN: (?:\[(?=[^\r\n]*?(?:\]|{{SPARKDOWN_BLOCK_COMMENT_START}})))
-  # lookaround: SparkdownInlineComment opens only at a `//` that whitespace or
-  # the line's end follows; a `//` glued to a word is the TextChunk's text.
-  LINE_COMMENT_MARK: (?:[/]{2}(?=$|{{WS}}))
-  STORY_COMMENT_START: (?:{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}}|{{WS}}*{{LINE_COMMENT_MARK}})
-  # lookaround: LuauInterpolatedStringExpression reads a `{` with a `}` later on
-  # its line as one unit before the choice line is split at a bracket or an
-  # arrow, and it never opens at `{}`. A `{` with no `}` after it stays in the
-  # text segment (ChoiceStartTextContent), whose capture keeps an unclosed
-  # interpolation on its line as main's choice capture did; opened as a unit it
-  # would read on into the lines after the choice.
-  CHOICE_INTERPOLATION_UNIT: (?:[{](?![}])(?=[^\r\n]*?[}]))
-  CHOICE_TEXT_UNIT: (?:{{STORY_COMMENT_START}}|{{CHOICE_INTERPOLATION_UNIT}})
-  CHOICE_PLAIN_DOUBLE_QUOTED: (?:["](?:[^"\\\r\n]|[\\][^\r\n])*["])
-  CHOICE_PLAIN_SINGLE_QUOTED: (?:['](?:[^'\\\r\n]|[\\][^\r\n])*['])
-  CHOICE_PLAIN_STRING: (?:{{CHOICE_PLAIN_DOUBLE_QUOTED}}|{{CHOICE_PLAIN_SINGLE_QUOTED}})
-  # lookaround: LuauInterpolatedStringExpression's own reading decides where an
-  # interpolation ends. A Luau `--` comment, a regex literal (`@/`), a long string or comment (`[[`,
-  # `[=[`) and a `/*` outside a string can hide or fake its `}` or open a story
-  # comment, so an interpolation holding one is left to that rule as a unit
-  # (CHOICE_INTERPOLATION_UNIT). Any other interpolation, its strings, brackets
-  # and arrows included, reads the same as text or as a unit, so the text segment
-  # (ChoiceStartTextContent) keeps it, as main's choice capture did, and a styled
-  # span, a tag or glue around it reads as on main.
-  CHOICE_PLAIN_CODE_CHARACTER: (?:[@](?![/])|[^{}@"'`\\\[\r\n/-]|[/](?![*])|[-](?![-])|[\[](?![\[=])|{{CHOICE_PLAIN_STRING}})
-  CHOICE_PLAIN_BACKTICK_TEXT: (?:[^`{}\\\r\n]|[\\][^\r\n])
-  CHOICE_PLAIN_BACKTICK_PART: (?:{{CHOICE_PLAIN_BACKTICK_TEXT}}|[{]{{CHOICE_PLAIN_CODE_CHARACTER}}*[}])
-  CHOICE_PLAIN_BACKTICK_STRING: (?:[`]{{CHOICE_PLAIN_BACKTICK_PART}}*[`])
-  CHOICE_PLAIN_INTERPOLATION_CHARACTER: (?:{{CHOICE_PLAIN_CODE_CHARACTER}}|{{CHOICE_PLAIN_BACKTICK_STRING}})
-  CHOICE_PLAIN_TABLE_1: (?:[{]{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}*[}])
-  CHOICE_PLAIN_TABLE_2: (?:[{](?:{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}|{{CHOICE_PLAIN_TABLE_1}})*[}])
-  CHOICE_PLAIN_TABLE_3: (?:[{](?:{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}|{{CHOICE_PLAIN_TABLE_2}})*[}])
-  CHOICE_PLAIN_INTERPOLATION: (?:[{](?:{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}|{{CHOICE_PLAIN_TABLE_3}})+[}])
-  CHOICE_TEXT_ESCAPED_BRACE: (?:[\\][{])
-  # lookaround: where a styled span's text ends on its line. Rivals: Break,
-  # Carry, Chain, Divert, SparkdownInlineComment, a SparkdownBlockComment or a
-  # LuauInterpolatedStringExpression left open on its line, which would carry
-  # the span onto later lines, Glue, the glued alternator blocks, and
-  # Annotation, each of which ends the text a span reads. A span is a
-  # Scoped rule, and its parent's end is not tried while it is open, so no
-  # order or Switch split can stop it there; its own end stops before each of
-  # them.
-  SPAN_END: (?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{WS}}*{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})
-  SPAN_END_MARK: (?:{{BREAK_MARK}}|{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}|[-][>]|{{LINE_COMMENT_MARK}}|{{BLOCK_COMMENT_RUNS_ON}}|{{CHOICE_OPEN_BRACE}})
   # lookaround: where a styled span's text ends in an alternator's arm: where
   # SPAN_END says, and where the arm itself ends. A one-line alternator's arm
   # (LuauSparkdownAlternatorArm) ends at its bar and at `end`; a glued
@@ -427,212 +242,51 @@ variables:
   # there, as anywhere outside an arm, stays text inside a span.
   ARM_SPAN_END: (?:{{SPAN_END}}|{{WS}}*[|]|{{END}}(?:$|{{WS}}))
   GLUED_ARM_SPAN_END: (?:{{SPAN_END}}|{{WS}}*(?:[|]|{{ALTERNATOR_GLUE}}))
-  # lookaround: the span copies and ChoiceSpanMarkText begin at a mark, which a
-  # text segment (CHOICE_START_TEXT_CHARACTER and its siblings) leaves to them;
-  # the dash of an arrow is the region's end (CHOICE_START_TEXT_END) and stays
-  # in the segment for that end to read. The segment and ChoiceSpanMarkText
-  # are each one Match whose character class reads this variable, so no
-  # patterns order, Switch split or parent end reaches inside them to stop at
-  # the arrow, and no tighter class says "a dash not before `>`" without
-  # looking at the next character.
-  CHOICE_SPAN_MARK: (?:[*_`^/]|[-](?![>])|[~][~]|[:][:])
-  # lookaround: a run of marks opens a span only where no letter or digit
-  # (OPEN_BOUNDARY) and no mark of its own stands before it, text that is not
-  # whitespace follows it, and the span's closer follows in its region
-  # (_SPAN_CLOSES_AHEAD_ and its siblings). Rivals: Word and Punctuation, which
-  # read a mark no span opens at as text. The span rules are tried before
-  # PlainText, but order picks the rule that tries first at a position, not what
-  # stands around it, and every rule that could take the mark starts at the same
-  # character, so only a lookaround at the run can tell. The run is read whole,
-  # and the span's end closes at a run of the opener's length (SPAN_CLOSER, \1).
-  # The letter check stands once before every mark's run, since the tree parser
-  # writes each \p{L} out for text beyond ASCII.
-  OPEN_BOUNDARY: (?:(?<![0-9\p{L}]))
-  # lookaround: as OPEN_BOUNDARY.
-  STAR_RUN: (?:(?<![*])[*]+(?=[^\s*]))
-  # lookaround: as OPEN_BOUNDARY; a `/*` opens a block comment and no span, and
-  # a run after a colon that follows a letter or digit is a URL's (`http://`), while
-  # one after a run of colons opens (`::/word/::`).
-  SLASH_RUN: (?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\s/*]))
-  # lookaround: as OPEN_BOUNDARY.
-  UNDERSCORE_RUN: (?:(?<![_])[_]+(?=[^\s_]))
-  # lookaround: as OPEN_BOUNDARY; one or two dashes open, so `---` stays text
-  # and `->` stays Divert's arrow, and a dash before a number is a minus sign
-  # (`-5`, `-.5`).
-  DASH_RUN: (?:(?<![-])[-]{1,2}(?=[^\s\->0-9])(?![.][0-9]))
-  # lookaround: as OPEN_BOUNDARY.
-  CARET_RUN: (?:(?<![\^])[\^]+(?=[^\s\^]))
-  # lookaround: as OPEN_BOUNDARY; a run of one tilde is text.
-  TILDE_RUN: (?:(?<![~])[~]{2,}(?=[^\s~]))
-  # lookaround: as OPEN_BOUNDARY; a run of one colon is text.
-  COLON_RUN: (?:(?<![:])[:]{2,}(?=[^\s:]))
-  STAR_OPEN: (?:{{OPEN_BOUNDARY}}{{STAR_RUN}})
-  SLASH_OPEN: (?:{{OPEN_BOUNDARY}}{{SLASH_RUN}})
-  UNDERSCORE_OPEN: (?:{{OPEN_BOUNDARY}}{{UNDERSCORE_RUN}})
-  DASH_OPEN: (?:{{OPEN_BOUNDARY}}{{DASH_RUN}})
-  CARET_OPEN: (?:{{OPEN_BOUNDARY}}{{CARET_RUN}})
-  TILDE_OPEN: (?:{{OPEN_BOUNDARY}}{{TILDE_RUN}})
-  COLON_OPEN: (?:{{OPEN_BOUNDARY}}{{COLON_RUN}})
-  SCAN_WORD: (?:{{WORD}})
-  MARK_CHARACTER: "[*/_\\-\\^~:]"
-  ANY_SPAN_OPEN: (?:{{OPEN_BOUNDARY}}(?:{{STAR_RUN}}|{{SLASH_RUN}}|{{UNDERSCORE_RUN}}|{{DASH_RUN}}|{{CARET_RUN}}|{{TILDE_RUN}}|{{COLON_RUN}}))
-  MARK_RUN: (?:[*]+|[/]+|[_]+|[-]+|[\^]+|[~]{2,}|[:]{2,})
-  # lookaround: a run of marks goes on where the mark after it is the mark it
-  # ends with, and a dash goes on into an arrow's `>` (Divert). SPAN_CLOSER and
-  # OTHER_RUN_CLOSES read a run of any mark, so only a look back at the run's
-  # last mark tells which mark may not follow it.
-  MARK_RUN_GOES_ON: (?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\^])[\^]|(?<=[~])[~]|(?<=[:])[:])
-  # lookaround: as MARK_RUN_GOES_ON, before the run: a run started earlier where
-  # the mark before it is the mark it begins with.
-  MARK_RUN_CAME_BEFORE: (?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\^])(?=[\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:]))
-  # lookaround: a span closes at a run of exactly its opener's run (\1) that text
-  # precedes and no letter, digit or mark of its own follows; a dash before `>`
-  # is an arrow's. Rivals: Punctuation, which reads the run as text inside the
-  # span, and a nested span's begin, which the end is tried before. The
-  # backreference fixes the run's length, and only a lookaround at the run can
-  # see its neighbours. The begin's scan and the end both read this variable, so
-  # a span ends at the closer its begin found.
-  SPAN_CLOSER: (?:(?=\1)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\1(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
-  # lookaround: a run that would open a span of the opener's mark (\2, the
-  # opener's first mark), whatever its length, where the scan stops: a span
-  # never holds an opener of its own mark, so a closer closes the nearest opener
-  # of its mark before it, and only where the two runs have one length (`*a *b*`
-  # is `*a ` and bold `b`; `**a *b** c*` is `**a ` and bold `b** c`). Each part of
-  # a line of unclosed openers of one mark is then scanned once. Rivals:
-  # SPAN_CLOSER, which the scan tries first at each position, and the nested
-  # spans' begins, which never open at the opener's mark.
-  SAME_SPAN_OPEN: (?:(?=\2){{ANY_SPAN_OPEN}})
-  # lookaround: a run of another mark than the opener's (\2) that could close a
-  # span (as SPAN_CLOSER reads a closer), where a nested span's scan stops: the
-  # span around it closes at a run like it, and a nested span that read past it
-  # would still be open there. So a nested span never holds another span.
-  OTHER_RUN_CLOSES: (?:(?={{MARK_CHARACTER}})(?!\2|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  # lookaround: as SPAN_CLOSER, for the region copies of the marks, whose opener
+  # is group 1.
+  SPAN_CLOSER_1: (?:(?=\1)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\1(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  # lookaround: as SAME_SPAN_OPEN, for the region copies of the marks, whose
+  # opener's mark is group 2.
+  SAME_SPAN_OPEN_2: (?:(?=\2){{ANY_SPAN_OPEN}})
+  # lookaround: as OTHER_RUN_CLOSES, for the region copies of the marks, whose
+  # opener's mark is group 2.
+  OTHER_RUN_CLOSES_2: (?:(?={{MARK_CHARACTER}})(?!\2|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
   # lookaround: as SPAN_CLOSER, for the opener of a nested italic that a span's
-  # scan reads whole (_NESTED_SPAN_5_), in group 5.
+  # scan reads whole (_ARM_NESTED_SPAN_5_ and its siblings), in group 5.
   SPAN_CLOSER_5: (?:(?=\5)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\5(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
-  # lookaround: as OTHER_RUN_CLOSES, for a nested italic.
-  OTHER_RUN_CLOSES_SLASH: (?:(?={{MARK_CHARACTER}})(?![/]|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
-  SCAN_COMMAND_CHARACTER: "[^<>()\\[\\]\\\\/\\r\\n]"
-  # lookaround: a span's scan reads a text command (TextCommand), an image
-  # command (ImageCommand) or an audio command (AudioCommand) whole when nothing
-  # in it could be read otherwise in a choice region: no bracket, which may end
-  # the region, no backslash, block comment opener (SparkdownBlockComment), nested
-  # command or parenthesis. TextCommand ends at the first `>` no `-` precedes.
-  SCAN_COMMAND_TEXT: (?:{{SCAN_COMMAND_CHARACTER}}|[/](?![*]))
-  # lookaround: as SCAN_COMMAND_TEXT.
-  SCAN_TEXT_COMMAND: (?:[<](?!{{WS}}){{SCAN_COMMAND_TEXT}}*(?<![-])[>])
-  SCAN_IMAGE_COMMAND: (?:\[\[{{SCAN_COMMAND_TEXT}}*\]\])
-  SCAN_AUDIO_COMMAND: (?:[(][(]{{SCAN_COMMAND_TEXT}}*[)][)])
-  # lookaround: TextCommand, ImageCommand and AudioCommand open where their
-  # closer follows, as these read them; a `<`, `[[` or `((` before none is text.
-  # Telling takes a search for the closer at each, as those rules make outside a
-  # span.
-  TEXT_COMMAND_AFTER_OPEN: (?:(?!{{WS}}){{TEXT_COMMAND_CONTENT}}[>])
-  # lookaround: as TEXT_COMMAND_AFTER_OPEN.
-  SCAN_NOT_A_COMMAND: (?:[<](?!{{TEXT_COMMAND_AFTER_OPEN}})|\[(?!\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])|[(](?![(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)]))
-  # lookaround: a Luau long string or block comment of level 1 ends at its
-  # first `]=]` (LuauString, LuauComment), which its text leaves to it, as
-  # SPAN_DOUBLE_BRACKET_TEXT leaves a level 0 one its `]]`.
-  SCAN_LONG_TEXT_1: (?:[^\]\r\n]|\](?!=\]))
-  # lookaround: as SCAN_LONG_TEXT_1, for level 2 and its `]==]`.
-  SCAN_LONG_TEXT_2: (?:[^\]\r\n]|\](?!==\]))
-  # lookaround: as SCAN_LONG_TEXT_1, for level 3 and its `]===]`.
-  SCAN_LONG_TEXT_3: (?:[^\]\r\n]|\](?!===\]))
-  SCAN_LONG_BRACKETS: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|\[=\[{{SCAN_LONG_TEXT_1}}*\]=\]|\[==\[{{SCAN_LONG_TEXT_2}}*\]==\]|\[===\[{{SCAN_LONG_TEXT_3}}*\]===\])
   BOOLEAN_WORD: (?:true|false)
-  SKIP_REGEX: (?:[@][/](?:[\\][^\r\n]|[^/\\\r\n])+[/])
-  # lookaround: LuauInterpolatedString reads a `{ }` in a backtick string as code, which may hold a backtick string of its own, so a `{` there is a step only with its `}` (SKIP_BACKTICK_CODE). A regex literal and a long bracket in that code hide a brace as they do outside it, so neither of their openers is a character here, and a string that holds one is not skipped.
-  SKIP_PLAIN_CODE: (?:[^{}@\["'`\r\n]|[@](?![/])|\[(?!=*\[))
-  SKIP_BACKTICK_TEXT: (?:[^`{\\\r\n]|[\\][^\r\n])
-  SKIP_PLAIN_BACKTICK_STRING: (?:[`]{{SKIP_BACKTICK_TEXT}}*[`])
-  SKIP_PLAIN_TABLE: (?:[{][^{}@\["'`\r\n]*[}])
-  SKIP_BACKTICK_CODE_PART: (?:{{CHOICE_PLAIN_STRING}}|{{SKIP_PLAIN_BACKTICK_STRING}}|{{SKIP_PLAIN_TABLE}}|{{SKIP_PLAIN_CODE}})
-  SKIP_BACKTICK_CODE: (?:[{]{{SKIP_BACKTICK_CODE_PART}}*[}])
-  SKIP_BACKTICK_PART: (?:{{SKIP_BACKTICK_TEXT}}|{{SKIP_BACKTICK_CODE}})
-  SKIP_BACKTICK_STRING: (?:[`]{{SKIP_BACKTICK_PART}}*[`])
-  SKIP_QUOTED: (?:{{CHOICE_PLAIN_STRING}}|{{SKIP_BACKTICK_STRING}})
-  # lookaround: LuauMultilineString and LuauBlockComment read from a `[[`, a `[=[` or a higher level's opener to the closer of the same level, whose quotes and braces are text, so a closed one of level 0 to 3 is one step (SCAN_LONG_BRACKETS). One with no closer on the line takes the `}` too, and a level above 3 has no step, so nothing reads the `[` of either and the braces are not skipped. LuauRegexLiteral reads `@/…/` whole (SKIP_REGEX), so an `@/` that no `/` closes is no character either.
-  SKIP_BRACES_CHARACTER: (?:{{SKIP_QUOTED}}|{{SKIP_REGEX}}|{{SCAN_LONG_BRACKETS}}|{{SKIP_PLAIN_CODE}})
-  # lookaround: LuauInterpolatedStringExpression opens at no `{}`, which is text.
-  SCAN_INTERPOLATION: (?:(?![{][}]){{SKIP_BRACES}})
-  # lookaround: an escape (Escape, CHOICE_START_TEXT_ESCAPE and its siblings) is
-  # a backslash and the character after it, except a dash that begins an arrow,
-  # where a choice region's escape takes the backslash alone and the arrow ends
-  # the region (CHOICE_START_TEXT_END).
-  SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
-  # lookaround: as SPAN_SCAN_PIECE, in a choice region, whose text reads an
-  # interpolation CHOICE_PLAIN_INTERPOLATION keeps whole as one unit before any
-  # other reading (CHOICE_START_SPAN_CHARACTER and its siblings), and leaves
-  # one it cannot keep to the Luau rules (CHOICE_READ_INTERPOLATION), which
-  # SCAN_INTERPOLATION reads.
-  CHOICE_SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
-  SPAN_SCAN_CHARACTER: "[^\\r\\n{<\\[(]"
-  # lookaround: as _CODE_SPAN_2_, in group 4.
+  # lookaround: as CODE_SPAN, in group 4.
   CODE_SPAN_OTHER_RUN_4: (?:(?!\4{{BACKTICK_RUN_END}})[`]+(?![`]))
   CODE_SPAN_BODY_4: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_4}})+)
-  # lookaround: as _CODE_SPAN_2_, in group 4.
+  # lookaround: as CODE_SPAN, in group 4.
   CODE_SPAN_TEXT_4: (?:{{CODE_SPAN_BODY_4}}\4(?![`]))
-  # lookaround: as _CODE_SPAN_2_, in group 4.
+  # lookaround: as CODE_SPAN, in group 4.
   _CODE_SPAN_4_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_4}}|(?!{{CODE_SPAN_TEXT_4}}))|{{CODE_SPAN_RUN_TEXT}})
-  # lookaround: as _CODE_SPAN_2_, in group 7.
+  # lookaround: as CODE_SPAN, in group 7.
   CODE_SPAN_OTHER_RUN_7: (?:(?!\7{{BACKTICK_RUN_END}})[`]+(?![`]))
   CODE_SPAN_BODY_7: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_7}})+)
-  # lookaround: as _CODE_SPAN_2_, in group 7.
+  # lookaround: as CODE_SPAN, in group 7.
   CODE_SPAN_TEXT_7: (?:{{CODE_SPAN_BODY_7}}\7(?![`]))
-  # lookaround: as _CODE_SPAN_2_, in group 7.
+  # lookaround: as CODE_SPAN, in group 7.
   _CODE_SPAN_7_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_7}}|(?!{{CODE_SPAN_TEXT_7}}))|{{CODE_SPAN_RUN_TEXT}})
-  # lookaround: the scan takes the unit at its position and no other: a
-  # lookahead never gives back what it matched, so a scan that meets no closer
-  # is refused in one pass, never by reading the units another way. A unit a span
-  # reads whole is one step, so a mark inside it closes nothing: a code span
-  # (Raw, as _CODE_SPAN_4_ reads it in group 4), an escape of any character but
-  # whitespace (Escape and each choice region's escape), an interpolation
-  # (SCAN_INTERPOLATION), a block comment closed on its line
-  # (SparkdownBlockComment) and a command (SCAN_TEXT_COMMAND and its siblings),
-  # all in SPAN_SCAN_PIECE. A word is one step, as Word
-  # reads it (SCAN_WORD), so the scan looks for a closer and the region's end,
-  # such as an arm's `end`, only where the span's end is tried. A run of
-  # whitespace is one step, so the region's end, which may begin with
-  # whitespace, is looked for once before it. A `{`
-  # that SKIP_BRACES cannot skip, or a command those do not
-  # read whole, is a unit the scan cannot follow, and no step takes it
-  # (SPAN_SCAN_CHARACTER), so the scan stops there and the mark is text.
+  # lookaround: as SPAN_STEP, for the region copies of the marks: the unit is
+  # group 3 and a code span's run group 4.
   _SPAN_STEP_3_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\3)
-  # lookaround: as _SPAN_STEP_3_, inside _NESTED_SPAN_5_, whose groups follow the
-  # begin's own four.
+  # lookaround: as _SPAN_STEP_3_, inside a nested italic (_ARM_NESTED_SPAN_5_ and
+  # its siblings), whose groups follow the begin's own four.
   _SPAN_STEP_6_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_7_}}|{{SPAN_SCAN_CHARACTER}}))\6)
-  # lookaround: a span opens where its closer (SPAN_CLOSER) follows before the
-  # end of its text (SPAN_END) and before a run that opens a span of its mark
-  # (SAME_SPAN_OPEN). Rivals: Punctuation, which reads the mark as text, and the
-  # end, which a Scoped rule cannot give back once its begin has opened. A
-  # nested italic the span holds is read whole (_NESTED_SPAN_5_), since the
-  # span's end is not tried while it is open and its closer, a slash, could read
-  # as a comment's start with what follows. A nested span of another mark is
-  # read unit by unit: it closes before any closer of another mark, so no closer
-  # or region end the scan finds inside it is one the span's rules miss. The
-  # begin's groups are the opener (1), its mark (2), the scan's unit (3), a code
-  # span's run (4) and the nested italic's (5 to 7). Each region's spans read
-  # the shared variables with that region's end.
-  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
-  # lookaround: a nested italic a span's scan reads whole, from its opener (5)
-  # to its closer, as _NESTED_SPAN_CLOSES_AHEAD_ finds them, stopping too at an
-  # opener of the outer span's mark (SAME_SPAN_OPEN), as the outer scan does.
-  _NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
-  # lookaround: as _SPAN_CLOSES_AHEAD_, inside another span, where the scan also
-  # stops at a run of another mark that could close a span (OTHER_RUN_CLOSES).
-  _NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
-  # lookaround: as _SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_5_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
-  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
-  # lookaround: as _SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_5_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
-  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  # lookaround: as SPAN_CLOSES_AHEAD, in a one-line alternator's arm (ARM_SPAN_END).
+  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN_2}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER_1}})
+  # lookaround: as NESTED_SPAN, in a one-line alternator's arm (ARM_SPAN_END).
+  _ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as NESTED_SPAN_CLOSES_AHEAD, in a one-line alternator's arm (ARM_SPAN_END).
+  _ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_2}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER_1}})
+  # lookaround: as SPAN_CLOSES_AHEAD, in a glued alternator's arm (GLUED_ARM_SPAN_END).
+  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN_2}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER_1}})
+  # lookaround: as NESTED_SPAN, in a glued alternator's arm (GLUED_ARM_SPAN_END).
+  _GLUED_ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as NESTED_SPAN_CLOSES_AHEAD, in a glued alternator's arm (GLUED_ARM_SPAN_END).
+  _GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_2}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER_1}})
   # lookaround: where a styled span's text ends in a story-text literal
   # (LuauStoryTextLiteral): at the backtick that closes the literal, or the end
   # of its line. A literal is one beat's text, so a break, a chain, an arrow and
@@ -671,59 +325,15 @@ variables:
   _STORY_TEXT_SPAN_STEP_3_: (?:(?=({{STORY_TEXT_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\3)
   # lookaround: as _SPAN_STEP_6_, in a story-text literal.
   _STORY_TEXT_SPAN_STEP_6_: (?:(?=({{STORY_TEXT_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\6)
-  # lookaround: as _SPAN_CLOSES_AHEAD_, in a story-text literal (STORY_TEXT_SPAN_END).
+  # lookaround: as SPAN_CLOSES_AHEAD, in a story-text literal (STORY_TEXT_SPAN_END).
   # A literal holds no code span, since its backtick ends the literal, but
   # _CODE_SPAN_4_ keeps group 4 taken, so the nested italic's opener stays in
   # the group 5 that SPAN_CLOSER_5 reads.
-  _STORY_TEXT_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{STORY_TEXT_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_STORY_TEXT_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_5_, in a story-text literal (STORY_TEXT_SPAN_END).
-  _STORY_TEXT_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{STORY_TEXT_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_STORY_TEXT_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
-  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a story-text literal (STORY_TEXT_SPAN_END).
-  _STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_STORY_TEXT_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
-  # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_START_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_5_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{CHOICE_START_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
-  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
-  # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_ONLY_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_5_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
-  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
-  # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_INNER_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_5_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
-  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
-  # lookaround: Raw's text runs to the line's end or a chain mark that ends the
-  # line; a `>`, a comment opener or a bar inside a code span is its text, so
-  # Raw stops at RAW_END where a styled span stops at SPAN_END.
-  RAW_END: (?:{{EOL}}|{{DISPLAY_CHAIN_END}})
-  BACKTICK_RUN_END: (?:[^`\r\n]|$)
-  # lookaround: Raw's closer, a run of the opener's length (\1); Raw's content is
-  # literal, so a backtick run of another length than the opener's is text.
-  RAW_OTHER_RUN: (?:(?!\1{{BACKTICK_RUN_END}})[`]+(?![`]))
-  # lookaround: Raw's closer and RAW_END, before which Raw's literal text stops;
-  # it takes a backtick only as a run of another length (RAW_OTHER_RUN).
-  RAW_CHARACTER: (?:(?![`]|{{RAW_END}})[^\r\n])
-  RAW_CONTENT: (?:(?:{{RAW_CHARACTER}}|{{RAW_OTHER_RUN}})+)
-  TEXT_COMMAND_UNIT: (?:[\\][^\r\n]|[^>\\\r\n])
-  # lookaround: Divert takes the `>` of an arrow (`->`), which ends no command, as
-  # CHOICE_START_TEXT_COMMAND_WALK reads it. TextCommand is one Match that finds its own end, so
-  # no patterns order, Switch split or parent end reaches inside it. A unit that
-  # takes `-` only before a unit that is not a dash would say the same without a
-  # lookbehind, but backtracks over every run of dashes, quadratic in a run before
-  # a `>`, where this checks one character.
-  TEXT_COMMAND_NOT_ARROW: (?<![-])
-  TEXT_COMMAND_CONTENT: (?:{{TEXT_COMMAND_UNIT}}*?{{TEXT_COMMAND_NOT_ARROW}}|{{TEXT_COMMAND_UNIT}}*[\\])
-  # lookaround: ImageCommand ends at the first `]]`, which its text leaves to it,
-  # and a Luau long string or comment of level 0 at its first `]]` too.
-  SPAN_DOUBLE_BRACKET_TEXT: (?:[^\]\r\n]|\](?!\]))
-  # lookaround: AudioCommand ends at the first `))`, which its text leaves to it.
-  SPAN_DOUBLE_PAREN_TEXT: (?:[^)\r\n]|[)](?![)]))
+  _STORY_TEXT_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN_2}})(?=({{STORY_TEXT_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_STORY_TEXT_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER_1}})
+  # lookaround: as NESTED_SPAN, in a story-text literal (STORY_TEXT_SPAN_END).
+  _STORY_TEXT_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{STORY_TEXT_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_SLASH}}){{_STORY_TEXT_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as NESTED_SPAN_CLOSES_AHEAD, in a story-text literal (STORY_TEXT_SPAN_END).
+  _STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN_2}}|{{OTHER_RUN_CLOSES_2}}){{_STORY_TEXT_SPAN_STEP_3_}})*?{{SPAN_CLOSER_1}})
   TEXT_DIRECTIVE_TARGET: "[^() \\t\\r\\n]+"
   # lookaround: matches an isolated 1-backtick run opening or closing a Raw span inside TextDirective so `)` inside the span never closes TextDirective early.
   TEXT_DIRECTIVE_RAW_1_MARK: (?:(?<![`])[`](?![`]))
@@ -766,347 +376,6 @@ variables:
   # see what came before the chunk or how the line ends, and the text must
   # remain unconsumed for the body.
   PARENTHETICAL_CHUNK_AHEAD: (?<![})])(?={{PARENTHETICAL_CHUNK_COMMANDS}}{{PARENTHETICAL_CHUNK_OPEN}}{{TEXT_DIRECTIVE_CONTENT}}[)]{{PARENTHETICAL_CHUNK_COMMANDS}}(?:{{EOL}}|{{CHAIN}}(?:$|{{WS}})|{{GLUE}}|{{LINE_COMMENT_MARK}}|{{SPARKDOWN_BLOCK_COMMENT_START}}|{{BREAK_MARK}}))
-  # lookaround: LuauInterpolatedStringExpression reads a `{` as a unit
-  # (ChoiceTextUnit) only where CHOICE_PLAIN_INTERPOLATION cannot keep it in the
-  # text segment.
-  CHOICE_READ_INTERPOLATION: (?:(?!{{CHOICE_PLAIN_INTERPOLATION}}){{CHOICE_INTERPOLATION_UNIT}})
-  # lookaround: Glue reads a `..` at its capture's end as glue (GLUE_END), and
-  # a text segment now also ends before a span mark, an interpolation read as a
-  # unit and a chain mark, where main's one capture went on and the `..` was
-  # text. ChoiceTextDots takes those dots as text. `(?<![.])` is GLUE's own.
-  CHOICE_TEXT_DOTS: (?:(?<![.])[.][.](?={{WS}}*(?:{{CHOICE_SPAN_MARK}}|{{CHOICE_READ_INTERPOLATION}}|{{DISPLAY_CHAIN_END}})))
-  # lookaround: ChoiceStartText's end, CHOICE_START_TEXT_END, and ChoiceTextUnit's rules
-  # (SparkdownBlockComment, SparkdownInlineComment, LuauFunctionCallShorthand,
-  # LuauInterpolatedStringExpression); a character before neither is the text
-  # segment's own. A segment is one capture, so ordering ChoiceStartText's patterns
-  # cannot stop a run that began earlier, the region's end cannot claim text
-  # inside it, and splitting the region's Switch leaves the same run; only the
-  # segment's character can refuse the next unit or end.
-  CHOICE_START_TEXT_FREE: (?:(?!{{CHOICE_START_TEXT_END}}|{{CHOICE_TEXT_UNIT}})[^\r\n])
-  # lookaround: ChoiceStartText's end and the glue that ends a glued alternator
-  # (the end of LuauSparkdownInlineGluedSequentialAlternatorBlock), which starts at
-  # whitespace. Escape reads a backslash with the character after it, a comment
-  # opener's first character included, so a backslash takes any character but
-  # whitespace or the region's end, and stands alone before them.
-  CHOICE_START_RUN_ESCAPE: (?:[\\](?!{{WS}}){{CHOICE_START_REGION_CHARACTER}}|[\\](?={{WS}}|{{CHOICE_START_TEXT_END}}))
-  # lookaround: CHOICE_START_RUN_ESCAPE reads every backslash, so the run's own
-  # character never starts at one and the run splits in one way.
-  CHOICE_START_TEXT_RUN: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_START_RUN_ESCAPE}}|(?![\\]){{CHOICE_START_TEXT_FREE}})
-  CHOICE_START_TEXT_ESCAPE: (?:[\\](?:{{CHOICE_START_REGION_CHARACTER}}|\[))
-  # lookaround: ChoiceStartText's end, CHOICE_START_TEXT_END. TextCommand, AudioCommand
-  # and ImageCommand read a brace and a comment opener inside them as their own
-  # text, as on main and on a display line, so neither an interpolation nor a
-  # comment there is a unit, and the command is one capture. A block comment
-  # closed on the line is taken whole, so a bracket or an arrow inside it ends
-  # nothing. The run is one capture, so no order can stop it at the region's end.
-  # A closed comment is always taken whole and a character never starts one. A
-  # comment opener left open on the line means none later closes, so the run
-  # past it (BLOCK_COMMENT_RUNS_ON) is read with CHOICE_START_REGION_CHARACTER,
-  # which never asks again.
-  CHOICE_START_COMMAND_CHARACTER: (?:{{BLOCK_COMMENT_CLOSED}}|(?!{{CHOICE_START_TEXT_END}}|{{SPARKDOWN_BLOCK_COMMENT_START}})[^\r\n])
-  CHOICE_START_COMMAND_ESCAPE: (?:[\\]{{CHOICE_START_REGION_CHARACTER}})
-  # lookaround: TextCommand's end, a `>` that no backslash escapes, which a run
-  # of the command's text must leave to it; a run started earlier cannot be
-  # interrupted by order.
-  CHOICE_START_TEXT_COMMAND_UNIT: (?:{{CHOICE_START_COMMAND_ESCAPE}}|(?![\\>]){{CHOICE_START_COMMAND_CHARACTER}})
-  # lookaround: as for CHOICE_START_TEXT_COMMAND_UNIT, past a comment opener that no
-  # `*/` closes on the line.
-  CHOICE_START_TEXT_COMMAND_REST: (?:{{CHOICE_START_COMMAND_ESCAPE}}|(?![\\>]){{CHOICE_START_REGION_CHARACTER}})
-  # lookaround: TextCommand's end, whose `(?<![-])` keeps an arrow's `>` from
-  # closing the command. TextCommand reads a backslash with the character after
-  # it first, so an escaped `>` closes nothing while a later `>` does.
-  CHOICE_START_TEXT_COMMAND_WALK: (?:{{CHOICE_START_TEXT_COMMAND_UNIT}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_TEXT_COMMAND_REST}}*)?(?<![-])[>])
-  # lookaround: TextCommand's end when only escaped `>`s follow, a `>` that a
-  # backslash leaves unpaired so it can end the command; elsewhere a backslash
-  # takes the character after it, as in CHOICE_START_TEXT_COMMAND_UNIT, and the
-  # region's end stops it.
-  CHOICE_START_TEXT_COMMAND_ESCAPED_UNIT: (?:[\\](?![>]){{CHOICE_START_REGION_CHARACTER}}|[\\](?=[>]|{{CHOICE_START_TEXT_END}})|(?![\\]){{CHOICE_START_COMMAND_CHARACTER}})
-  # lookaround: TextCommand's end when only escaped `>`s follow: TextCommand then
-  # gives the last of them back as its end. The backslash before that `>` is
-  # the only sign of it.
-  CHOICE_START_TEXT_COMMAND_ESCAPED_END: (?:{{CHOICE_START_TEXT_COMMAND_ESCAPED_UNIT}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_REGION_CHARACTER}}*)?(?<=[\\])[>])
-  # lookaround: TextCommand's own begin and end; DisplayText reads a span mark
-  # inside a text command as its text, so ChoiceStartTextContent takes the command
-  # whole, up to where the segment ends anyway.
-  CHOICE_START_TEXT_COMMAND: (?:[<](?!{{WS}})(?:{{CHOICE_START_TEXT_COMMAND_WALK}}|{{CHOICE_START_TEXT_COMMAND_ESCAPED_END}}))
-  # lookaround: AudioCommand's end and ChoiceStartText's end, CHOICE_START_TEXT_END. AudioCommand
-  # reads a backslash with the character after it (AUDIO_COMMAND_CHAR) but still
-  # ends at its closer, so a backslash takes the next character unless the
-  # closer or the region's end starts there, and an escaped comment opener is
-  # text.
-  CHOICE_START_AUDIO_ESCAPE: (?:[\\](?![)][)]){{CHOICE_START_REGION_CHARACTER}}|[\\](?=[)][)]|{{CHOICE_START_TEXT_END}}))
-  # lookaround: AudioCommand's end; DisplayText reads a span mark inside an
-  # audio command as its text, so ChoiceStartTextContent takes the command whole.
-  CHOICE_START_AUDIO_CHARACTER: (?:(?!{{WS}}*[)][)])(?:{{CHOICE_START_AUDIO_ESCAPE}}|(?![\\]){{CHOICE_START_COMMAND_CHARACTER}}))
-  # lookaround: AudioCommand's end, as for CHOICE_START_AUDIO_CHARACTER, past a
-  # comment opener that no `*/` closes on the line.
-  CHOICE_START_AUDIO_REST: (?:(?!{{WS}}*[)][)])(?:{{CHOICE_START_AUDIO_ESCAPE}}|(?![\\]){{CHOICE_START_REGION_CHARACTER}}))
-  CHOICE_START_AUDIO_COMMAND: (?:[(][(]{{CHOICE_START_AUDIO_CHARACTER}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_AUDIO_REST}}*)?{{WS}}*[)][)])
-  # lookaround: ImageCommand's end and ChoiceStartText's end, CHOICE_START_TEXT_END. ImageCommand
-  # reads a backslash with the character after it (IMAGE_COMMAND_CHAR) but still
-  # ends at its closer, so a backslash takes the next character unless the
-  # closer or the region's end starts there, and an escaped comment opener is
-  # text.
-  CHOICE_START_IMAGE_ESCAPE: (?:[\\](?!\]\]){{CHOICE_START_REGION_CHARACTER}}|[\\](?=\]\]|{{CHOICE_START_TEXT_END}}))
-  # lookaround: ImageCommand's end; DisplayText reads a span mark inside an
-  # image command as its text, so ChoiceStartTextContent takes the command whole.
-  CHOICE_START_IMAGE_CHARACTER: (?:(?!{{WS}}*\]\])(?:{{CHOICE_START_IMAGE_ESCAPE}}|(?![\\]){{CHOICE_START_COMMAND_CHARACTER}}))
-  # lookaround: ImageCommand's end, as for CHOICE_START_IMAGE_CHARACTER, past a
-  # comment opener that no `*/` closes on the line.
-  CHOICE_START_IMAGE_REST: (?:(?!{{WS}}*\]\])(?:{{CHOICE_START_IMAGE_ESCAPE}}|(?![\\]){{CHOICE_START_REGION_CHARACTER}}))
-  CHOICE_START_IMAGE_COMMAND: (?:\[\[{{CHOICE_START_IMAGE_CHARACTER}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_IMAGE_REST}}*)?{{WS}}*\]\])
-  # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
-  # LuauSparkdownInlineGluedConditionalAlternatorBlock; their arms read span
-  # marks, so ChoiceStartTextContent takes the block whole.
-  CHOICE_START_GLUED_ALTERNATOR: (?:{{INLINE_GLUED_ALTERNATOR_START}}(?:(?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_TEXT_RUN}})*)
-  # lookaround: ChoiceStartText's end, CHOICE_START_TEXT_END, and the comment rules of
-  # ChoiceTextUnit (SparkdownBlockComment, SparkdownInlineComment). Past an
-  # unclosed brace no interpolation is a unit (CHOICE_OPEN_BRACE), so only they
-  # stop the run, and a run started earlier cannot be interrupted by order. A
-  # backslash takes the character after it, as Escape reads it, so an escaped
-  # comment opener stops nothing.
-  CHOICE_START_PAST_OPEN_BRACE: (?:{{CHOICE_START_TEXT_ESCAPE}}|[\\](?={{CHOICE_START_TEXT_END}})|(?!{{CHOICE_START_TEXT_END}}|{{STORY_COMMENT_START}}|[\\])[^\r\n])
-  CHOICE_START_OPEN_INTERPOLATION: (?:{{CHOICE_OPEN_BRACE}}{{CHOICE_START_PAST_OPEN_BRACE}}*)
-  CHOICE_START_TEXT_PIECE: (?:{{CHOICE_START_TEXT_ESCAPE}}|{{CHOICE_START_TEXT_COMMAND}}|{{CHOICE_START_AUDIO_COMMAND}}|{{CHOICE_START_IMAGE_COMMAND}}|{{CHOICE_START_GLUED_ALTERNATOR}}|{{CHOICE_START_OPEN_INTERPOLATION}}|{{CHOICE_START_TEXT_FREE}})
-  # lookaround: ChoiceStartSpans and ChoiceTextDots begin where the segment stops:
-  # at a span mark outside a construct DisplayText reads whole, and at the
-  # `..` before one, which Glue would read at the capture's end. A span then
-  # reads past an interpolation or comment that ChoiceTextUnit reads as a unit.
-  CHOICE_START_TEXT_CHARACTER: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_TEXT_ESCAPED_BRACE}}|{{CHOICE_START_TEXT_TAG}}|(?!{{CHOICE_SPAN_MARK}}|{{CHOICE_TEXT_DOTS}}|{{CHOICE_START_TEXT_END}}){{CHOICE_START_TEXT_PIECE}})
-  # lookaround: ChoiceStartSpans, ChoiceTextDots and the end of each span copy
-  # (CHOICE_START_SPAN_END), which ChoiceStartSpanText must leave to them, as Italic's
-  # end and Glue see them in DisplayText.
-  CHOICE_START_SPAN_CHARACTER: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_TEXT_ESCAPED_BRACE}}|(?!{{CHOICE_SPAN_MARK}}|{{CHOICE_TEXT_DOTS}}|{{CHOICE_START_SPAN_END}}){{CHOICE_START_TEXT_PIECE}})
-  CHOICE_START_SPAN_END: (?:{{SPAN_END}}|{{WS}}*{{CHOICE_START_TEXT_END}})
-  # lookaround: Tag reads a tag to ChoiceStartText's end, as in main's choice
-  # capture, so an interpolation and a comment opener inside a tag are the tag's
-  # text, as on a display line; the tag stops at the same end as the segment. A command past a comment
-  # opener that no `*/` closes reads the same way.
-  CHOICE_START_REGION_CHARACTER: (?:(?!{{CHOICE_START_TEXT_END}})[^\r\n])
-  CHOICE_START_TEXT_TAG: (?:{{TAG_START}}{{CHOICE_START_REGION_CHARACTER}}*)
-  # lookaround: ChoiceOnlyText's end, CHOICE_ONLY_TEXT_END, and ChoiceTextUnit's rules
-  # (SparkdownBlockComment, SparkdownInlineComment, LuauFunctionCallShorthand,
-  # LuauInterpolatedStringExpression); a character before neither is the text
-  # segment's own. A segment is one capture, so ordering ChoiceOnlyText's patterns
-  # cannot stop a run that began earlier, the region's end cannot claim text
-  # inside it, and splitting the region's Switch leaves the same run; only the
-  # segment's character can refuse the next unit or end.
-  CHOICE_ONLY_TEXT_FREE: (?:(?!{{CHOICE_ONLY_TEXT_END}}|{{CHOICE_TEXT_UNIT}})[^\r\n])
-  # lookaround: ChoiceOnlyText's end and the glue that ends a glued alternator
-  # (the end of LuauSparkdownInlineGluedSequentialAlternatorBlock), which starts at
-  # whitespace. Escape reads a backslash with the character after it, a comment
-  # opener's first character included, so a backslash takes any character but
-  # whitespace or the region's end, and stands alone before them.
-  CHOICE_ONLY_RUN_ESCAPE: (?:[\\](?!{{WS}}){{CHOICE_ONLY_REGION_CHARACTER}}|[\\](?={{WS}}|{{CHOICE_ONLY_TEXT_END}}))
-  # lookaround: CHOICE_ONLY_RUN_ESCAPE reads every backslash, so the run's own
-  # character never starts at one and the run splits in one way.
-  CHOICE_ONLY_TEXT_RUN: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_ONLY_RUN_ESCAPE}}|(?![\\]){{CHOICE_ONLY_TEXT_FREE}})
-  CHOICE_ONLY_TEXT_ESCAPE: (?:[\\](?:{{CHOICE_ONLY_REGION_CHARACTER}}|\]))
-  # lookaround: ChoiceOnlyText's end, CHOICE_ONLY_TEXT_END. TextCommand, AudioCommand
-  # and ImageCommand read a brace and a comment opener inside them as their own
-  # text, as on main and on a display line, so neither an interpolation nor a
-  # comment there is a unit, and the command is one capture. A block comment
-  # closed on the line is taken whole, so a bracket or an arrow inside it ends
-  # nothing. The run is one capture, so no order can stop it at the region's end.
-  # A closed comment is always taken whole and a character never starts one. A
-  # comment opener left open on the line means none later closes, so the run
-  # past it (BLOCK_COMMENT_RUNS_ON) is read with CHOICE_ONLY_REGION_CHARACTER,
-  # which never asks again.
-  CHOICE_ONLY_COMMAND_CHARACTER: (?:{{BLOCK_COMMENT_CLOSED}}|(?!{{CHOICE_ONLY_TEXT_END}}|{{SPARKDOWN_BLOCK_COMMENT_START}})[^\r\n])
-  CHOICE_ONLY_COMMAND_ESCAPE: (?:[\\]{{CHOICE_ONLY_REGION_CHARACTER}})
-  # lookaround: TextCommand's end, a `>` that no backslash escapes, which a run
-  # of the command's text must leave to it; a run started earlier cannot be
-  # interrupted by order.
-  CHOICE_ONLY_TEXT_COMMAND_UNIT: (?:{{CHOICE_ONLY_COMMAND_ESCAPE}}|(?![\\>]){{CHOICE_ONLY_COMMAND_CHARACTER}})
-  # lookaround: as for CHOICE_ONLY_TEXT_COMMAND_UNIT, past a comment opener that no
-  # `*/` closes on the line.
-  CHOICE_ONLY_TEXT_COMMAND_REST: (?:{{CHOICE_ONLY_COMMAND_ESCAPE}}|(?![\\>]){{CHOICE_ONLY_REGION_CHARACTER}})
-  # lookaround: TextCommand's end, whose `(?<![-])` keeps an arrow's `>` from
-  # closing the command. TextCommand reads a backslash with the character after
-  # it first, so an escaped `>` closes nothing while a later `>` does.
-  CHOICE_ONLY_TEXT_COMMAND_WALK: (?:{{CHOICE_ONLY_TEXT_COMMAND_UNIT}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_ONLY_TEXT_COMMAND_REST}}*)?(?<![-])[>])
-  # lookaround: TextCommand's end when only escaped `>`s follow, a `>` that a
-  # backslash leaves unpaired so it can end the command; elsewhere a backslash
-  # takes the character after it, as in CHOICE_ONLY_TEXT_COMMAND_UNIT, and the
-  # region's end stops it.
-  CHOICE_ONLY_TEXT_COMMAND_ESCAPED_UNIT: (?:[\\](?![>]){{CHOICE_ONLY_REGION_CHARACTER}}|[\\](?=[>]|{{CHOICE_ONLY_TEXT_END}})|(?![\\]){{CHOICE_ONLY_COMMAND_CHARACTER}})
-  # lookaround: TextCommand's end when only escaped `>`s follow: TextCommand then
-  # gives the last of them back as its end. The backslash before that `>` is
-  # the only sign of it.
-  CHOICE_ONLY_TEXT_COMMAND_ESCAPED_END: (?:{{CHOICE_ONLY_TEXT_COMMAND_ESCAPED_UNIT}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_ONLY_REGION_CHARACTER}}*)?(?<=[\\])[>])
-  # lookaround: TextCommand's own begin and end; DisplayText reads a span mark
-  # inside a text command as its text, so ChoiceOnlyTextContent takes the command
-  # whole, up to where the segment ends anyway.
-  CHOICE_ONLY_TEXT_COMMAND: (?:[<](?!{{WS}})(?:{{CHOICE_ONLY_TEXT_COMMAND_WALK}}|{{CHOICE_ONLY_TEXT_COMMAND_ESCAPED_END}}))
-  # lookaround: AudioCommand's end and ChoiceOnlyText's end, CHOICE_ONLY_TEXT_END. AudioCommand
-  # reads a backslash with the character after it (AUDIO_COMMAND_CHAR) but still
-  # ends at its closer, so a backslash takes the next character unless the
-  # closer or the region's end starts there, and an escaped comment opener is
-  # text.
-  CHOICE_ONLY_AUDIO_ESCAPE: (?:[\\](?![)][)]){{CHOICE_ONLY_REGION_CHARACTER}}|[\\](?=[)][)]|{{CHOICE_ONLY_TEXT_END}}))
-  # lookaround: AudioCommand's end; DisplayText reads a span mark inside an
-  # audio command as its text, so ChoiceOnlyTextContent takes the command whole.
-  CHOICE_ONLY_AUDIO_CHARACTER: (?:(?!{{WS}}*[)][)])(?:{{CHOICE_ONLY_AUDIO_ESCAPE}}|(?![\\]){{CHOICE_ONLY_COMMAND_CHARACTER}}))
-  # lookaround: AudioCommand's end, as for CHOICE_ONLY_AUDIO_CHARACTER, past a
-  # comment opener that no `*/` closes on the line.
-  CHOICE_ONLY_AUDIO_REST: (?:(?!{{WS}}*[)][)])(?:{{CHOICE_ONLY_AUDIO_ESCAPE}}|(?![\\]){{CHOICE_ONLY_REGION_CHARACTER}}))
-  CHOICE_ONLY_AUDIO_COMMAND: (?:[(][(]{{CHOICE_ONLY_AUDIO_CHARACTER}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_ONLY_AUDIO_REST}}*)?{{WS}}*[)][)])
-  # lookaround: ImageCommand's end and ChoiceOnlyText's end, CHOICE_ONLY_TEXT_END. ImageCommand
-  # reads a backslash with the character after it (IMAGE_COMMAND_CHAR) but still
-  # ends at its closer, so a backslash takes the next character unless the
-  # closer or the region's end starts there, and an escaped comment opener is
-  # text.
-  CHOICE_ONLY_IMAGE_ESCAPE: (?:[\\](?!\]\]){{CHOICE_ONLY_REGION_CHARACTER}}|[\\](?=\]\]|{{CHOICE_ONLY_TEXT_END}}))
-  # lookaround: ImageCommand's end; DisplayText reads a span mark inside an
-  # image command as its text, so ChoiceOnlyTextContent takes the command whole.
-  CHOICE_ONLY_IMAGE_CHARACTER: (?:(?!{{WS}}*\]\])(?:{{CHOICE_ONLY_IMAGE_ESCAPE}}|(?![\\]){{CHOICE_ONLY_COMMAND_CHARACTER}}))
-  # lookaround: ImageCommand's end, as for CHOICE_ONLY_IMAGE_CHARACTER, past a
-  # comment opener that no `*/` closes on the line.
-  CHOICE_ONLY_IMAGE_REST: (?:(?!{{WS}}*\]\])(?:{{CHOICE_ONLY_IMAGE_ESCAPE}}|(?![\\]){{CHOICE_ONLY_REGION_CHARACTER}}))
-  CHOICE_ONLY_IMAGE_COMMAND: (?:\[\[{{CHOICE_ONLY_IMAGE_CHARACTER}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_ONLY_IMAGE_REST}}*)?{{WS}}*\]\])
-  # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
-  # LuauSparkdownInlineGluedConditionalAlternatorBlock; their arms read span
-  # marks, so ChoiceOnlyTextContent takes the block whole.
-  CHOICE_ONLY_GLUED_ALTERNATOR: (?:{{INLINE_GLUED_ALTERNATOR_START}}(?:(?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_ONLY_TEXT_RUN}})*)
-  # lookaround: ChoiceOnlyText's end, CHOICE_ONLY_TEXT_END, and the comment rules of
-  # ChoiceTextUnit (SparkdownBlockComment, SparkdownInlineComment). Past an
-  # unclosed brace no interpolation is a unit (CHOICE_OPEN_BRACE), so only they
-  # stop the run, and a run started earlier cannot be interrupted by order. A
-  # backslash takes the character after it, as Escape reads it, so an escaped
-  # comment opener stops nothing.
-  CHOICE_ONLY_PAST_OPEN_BRACE: (?:{{CHOICE_ONLY_TEXT_ESCAPE}}|[\\](?={{CHOICE_ONLY_TEXT_END}})|(?!{{CHOICE_ONLY_TEXT_END}}|{{STORY_COMMENT_START}}|[\\])[^\r\n])
-  CHOICE_ONLY_OPEN_INTERPOLATION: (?:{{CHOICE_OPEN_BRACE}}{{CHOICE_ONLY_PAST_OPEN_BRACE}}*)
-  CHOICE_ONLY_TEXT_PIECE: (?:{{CHOICE_ONLY_TEXT_ESCAPE}}|{{CHOICE_ONLY_TEXT_COMMAND}}|{{CHOICE_ONLY_AUDIO_COMMAND}}|{{CHOICE_ONLY_IMAGE_COMMAND}}|{{CHOICE_ONLY_GLUED_ALTERNATOR}}|{{CHOICE_ONLY_OPEN_INTERPOLATION}}|{{CHOICE_ONLY_TEXT_FREE}})
-  # lookaround: ChoiceOnlySpans and ChoiceTextDots begin where the segment stops:
-  # at a span mark outside a construct DisplayText reads whole, and at the
-  # `..` before one, which Glue would read at the capture's end. A span then
-  # reads past an interpolation or comment that ChoiceTextUnit reads as a unit.
-  CHOICE_ONLY_TEXT_CHARACTER: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_TEXT_ESCAPED_BRACE}}|{{CHOICE_ONLY_TEXT_TAG}}|(?!{{CHOICE_SPAN_MARK}}|{{CHOICE_TEXT_DOTS}}|{{CHOICE_ONLY_TEXT_END}}){{CHOICE_ONLY_TEXT_PIECE}})
-  # lookaround: ChoiceOnlySpans, ChoiceTextDots and the end of each span copy
-  # (CHOICE_ONLY_SPAN_END), which ChoiceOnlySpanText must leave to them, as Italic's
-  # end and Glue see them in DisplayText.
-  CHOICE_ONLY_SPAN_CHARACTER: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_TEXT_ESCAPED_BRACE}}|(?!{{CHOICE_SPAN_MARK}}|{{CHOICE_TEXT_DOTS}}|{{CHOICE_ONLY_SPAN_END}}){{CHOICE_ONLY_TEXT_PIECE}})
-  CHOICE_ONLY_SPAN_END: (?:{{SPAN_END}}|{{WS}}*{{CHOICE_ONLY_TEXT_END}})
-  # lookaround: Tag reads a tag to ChoiceOnlyText's end, as in main's choice
-  # capture, so an interpolation and a comment opener inside a tag are the tag's
-  # text, as on a display line; the tag stops at the same end as the segment. A command past a comment
-  # opener that no `*/` closes reads the same way.
-  CHOICE_ONLY_REGION_CHARACTER: (?:(?!{{CHOICE_ONLY_TEXT_END}})[^\r\n])
-  CHOICE_ONLY_TEXT_TAG: (?:{{TAG_START}}{{CHOICE_ONLY_REGION_CHARACTER}}*)
-  # lookaround: ChoiceInnerText's end, CHOICE_INNER_TEXT_END, and ChoiceTextUnit's rules
-  # (SparkdownBlockComment, SparkdownInlineComment, LuauFunctionCallShorthand,
-  # LuauInterpolatedStringExpression); a character before neither is the text
-  # segment's own. A segment is one capture, so ordering ChoiceInnerText's patterns
-  # cannot stop a run that began earlier, the region's end cannot claim text
-  # inside it, and splitting the region's Switch leaves the same run; only the
-  # segment's character can refuse the next unit or end.
-  CHOICE_INNER_TEXT_FREE: (?:(?!{{CHOICE_INNER_TEXT_END}}|{{CHOICE_TEXT_UNIT}})[^\r\n])
-  # lookaround: ChoiceInnerText's end and the glue that ends a glued alternator
-  # (the end of LuauSparkdownInlineGluedSequentialAlternatorBlock), which starts at
-  # whitespace. Escape reads a backslash with the character after it, a comment
-  # opener's first character included, so a backslash takes any character but
-  # whitespace or the region's end, and stands alone before them.
-  CHOICE_INNER_RUN_ESCAPE: (?:[\\](?!{{WS}}){{CHOICE_INNER_REGION_CHARACTER}}|[\\](?={{WS}}|{{CHOICE_INNER_TEXT_END}}))
-  # lookaround: CHOICE_INNER_RUN_ESCAPE reads every backslash, so the run's own
-  # character never starts at one and the run splits in one way.
-  CHOICE_INNER_TEXT_RUN: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_INNER_RUN_ESCAPE}}|(?![\\]){{CHOICE_INNER_TEXT_FREE}})
-  CHOICE_INNER_TEXT_ESCAPE: (?:[\\]{{CHOICE_INNER_REGION_CHARACTER}})
-  # lookaround: ChoiceInnerText's end, CHOICE_INNER_TEXT_END. TextCommand, AudioCommand
-  # and ImageCommand read a brace and a comment opener inside them as their own
-  # text, as on main and on a display line, so neither an interpolation nor a
-  # comment there is a unit, and the command is one capture. A block comment
-  # closed on the line is taken whole, so a bracket or an arrow inside it ends
-  # nothing. The run is one capture, so no order can stop it at the region's end.
-  # A closed comment is always taken whole and a character never starts one. A
-  # comment opener left open on the line means none later closes, so the run
-  # past it (BLOCK_COMMENT_RUNS_ON) is read with CHOICE_INNER_REGION_CHARACTER,
-  # which never asks again.
-  CHOICE_INNER_COMMAND_CHARACTER: (?:{{BLOCK_COMMENT_CLOSED}}|(?!{{CHOICE_INNER_TEXT_END}}|{{SPARKDOWN_BLOCK_COMMENT_START}})[^\r\n])
-  CHOICE_INNER_COMMAND_ESCAPE: (?:[\\]{{CHOICE_INNER_REGION_CHARACTER}})
-  # lookaround: TextCommand's end, a `>` that no backslash escapes, which a run
-  # of the command's text must leave to it; a run started earlier cannot be
-  # interrupted by order.
-  CHOICE_INNER_TEXT_COMMAND_UNIT: (?:{{CHOICE_INNER_COMMAND_ESCAPE}}|(?![\\>]){{CHOICE_INNER_COMMAND_CHARACTER}})
-  # lookaround: as for CHOICE_INNER_TEXT_COMMAND_UNIT, past a comment opener that no
-  # `*/` closes on the line.
-  CHOICE_INNER_TEXT_COMMAND_REST: (?:{{CHOICE_INNER_COMMAND_ESCAPE}}|(?![\\>]){{CHOICE_INNER_REGION_CHARACTER}})
-  # lookaround: TextCommand's end, whose `(?<![-])` keeps an arrow's `>` from
-  # closing the command. TextCommand reads a backslash with the character after
-  # it first, so an escaped `>` closes nothing while a later `>` does.
-  CHOICE_INNER_TEXT_COMMAND_WALK: (?:{{CHOICE_INNER_TEXT_COMMAND_UNIT}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_INNER_TEXT_COMMAND_REST}}*)?(?<![-])[>])
-  # lookaround: TextCommand's end when only escaped `>`s follow, a `>` that a
-  # backslash leaves unpaired so it can end the command; elsewhere a backslash
-  # takes the character after it, as in CHOICE_INNER_TEXT_COMMAND_UNIT, and the
-  # region's end stops it.
-  CHOICE_INNER_TEXT_COMMAND_ESCAPED_UNIT: (?:[\\](?![>]){{CHOICE_INNER_REGION_CHARACTER}}|[\\](?=[>]|{{CHOICE_INNER_TEXT_END}})|(?![\\]){{CHOICE_INNER_COMMAND_CHARACTER}})
-  # lookaround: TextCommand's end when only escaped `>`s follow: TextCommand then
-  # gives the last of them back as its end. The backslash before that `>` is
-  # the only sign of it.
-  CHOICE_INNER_TEXT_COMMAND_ESCAPED_END: (?:{{CHOICE_INNER_TEXT_COMMAND_ESCAPED_UNIT}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_INNER_REGION_CHARACTER}}*)?(?<=[\\])[>])
-  # lookaround: TextCommand's own begin and end; DisplayText reads a span mark
-  # inside a text command as its text, so ChoiceInnerTextContent takes the command
-  # whole, up to where the segment ends anyway.
-  CHOICE_INNER_TEXT_COMMAND: (?:[<](?!{{WS}})(?:{{CHOICE_INNER_TEXT_COMMAND_WALK}}|{{CHOICE_INNER_TEXT_COMMAND_ESCAPED_END}}))
-  # lookaround: AudioCommand's end and ChoiceInnerText's end, CHOICE_INNER_TEXT_END. AudioCommand
-  # reads a backslash with the character after it (AUDIO_COMMAND_CHAR) but still
-  # ends at its closer, so a backslash takes the next character unless the
-  # closer or the region's end starts there, and an escaped comment opener is
-  # text.
-  CHOICE_INNER_AUDIO_ESCAPE: (?:[\\](?![)][)]){{CHOICE_INNER_REGION_CHARACTER}}|[\\](?=[)][)]|{{CHOICE_INNER_TEXT_END}}))
-  # lookaround: AudioCommand's end; DisplayText reads a span mark inside an
-  # audio command as its text, so ChoiceInnerTextContent takes the command whole.
-  CHOICE_INNER_AUDIO_CHARACTER: (?:(?!{{WS}}*[)][)])(?:{{CHOICE_INNER_AUDIO_ESCAPE}}|(?![\\]){{CHOICE_INNER_COMMAND_CHARACTER}}))
-  # lookaround: AudioCommand's end, as for CHOICE_INNER_AUDIO_CHARACTER, past a
-  # comment opener that no `*/` closes on the line.
-  CHOICE_INNER_AUDIO_REST: (?:(?!{{WS}}*[)][)])(?:{{CHOICE_INNER_AUDIO_ESCAPE}}|(?![\\]){{CHOICE_INNER_REGION_CHARACTER}}))
-  CHOICE_INNER_AUDIO_COMMAND: (?:[(][(]{{CHOICE_INNER_AUDIO_CHARACTER}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_INNER_AUDIO_REST}}*)?{{WS}}*[)][)])
-  # lookaround: ImageCommand's end and ChoiceInnerText's end, CHOICE_INNER_TEXT_END. ImageCommand
-  # reads a backslash with the character after it (IMAGE_COMMAND_CHAR) but still
-  # ends at its closer, so a backslash takes the next character unless the
-  # closer or the region's end starts there, and an escaped comment opener is
-  # text.
-  CHOICE_INNER_IMAGE_ESCAPE: (?:[\\](?!\]\]){{CHOICE_INNER_REGION_CHARACTER}}|[\\](?=\]\]|{{CHOICE_INNER_TEXT_END}}))
-  # lookaround: ImageCommand's end; DisplayText reads a span mark inside an
-  # image command as its text, so ChoiceInnerTextContent takes the command whole.
-  CHOICE_INNER_IMAGE_CHARACTER: (?:(?!{{WS}}*\]\])(?:{{CHOICE_INNER_IMAGE_ESCAPE}}|(?![\\]){{CHOICE_INNER_COMMAND_CHARACTER}}))
-  # lookaround: ImageCommand's end, as for CHOICE_INNER_IMAGE_CHARACTER, past a
-  # comment opener that no `*/` closes on the line.
-  CHOICE_INNER_IMAGE_REST: (?:(?!{{WS}}*\]\])(?:{{CHOICE_INNER_IMAGE_ESCAPE}}|(?![\\]){{CHOICE_INNER_REGION_CHARACTER}}))
-  CHOICE_INNER_IMAGE_COMMAND: (?:\[\[{{CHOICE_INNER_IMAGE_CHARACTER}}*(?:{{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_INNER_IMAGE_REST}}*)?{{WS}}*\]\])
-  # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
-  # LuauSparkdownInlineGluedConditionalAlternatorBlock; their arms read span
-  # marks, so ChoiceInnerTextContent takes the block whole.
-  CHOICE_INNER_GLUED_ALTERNATOR: (?:{{INLINE_GLUED_ALTERNATOR_START}}(?:(?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_INNER_TEXT_RUN}})*)
-  # lookaround: ChoiceInnerText's end, CHOICE_INNER_TEXT_END, and the comment rules of
-  # ChoiceTextUnit (SparkdownBlockComment, SparkdownInlineComment). Past an
-  # unclosed brace no interpolation is a unit (CHOICE_OPEN_BRACE), so only they
-  # stop the run, and a run started earlier cannot be interrupted by order. A
-  # backslash takes the character after it, as Escape reads it, so an escaped
-  # comment opener stops nothing.
-  CHOICE_INNER_PAST_OPEN_BRACE: (?:{{CHOICE_INNER_TEXT_ESCAPE}}|[\\](?={{CHOICE_INNER_TEXT_END}})|(?!{{CHOICE_INNER_TEXT_END}}|{{STORY_COMMENT_START}}|[\\])[^\r\n])
-  CHOICE_INNER_OPEN_INTERPOLATION: (?:{{CHOICE_OPEN_BRACE}}{{CHOICE_INNER_PAST_OPEN_BRACE}}*)
-  CHOICE_INNER_TEXT_PIECE: (?:{{CHOICE_INNER_TEXT_ESCAPE}}|{{CHOICE_INNER_TEXT_COMMAND}}|{{CHOICE_INNER_AUDIO_COMMAND}}|{{CHOICE_INNER_IMAGE_COMMAND}}|{{CHOICE_INNER_GLUED_ALTERNATOR}}|{{CHOICE_INNER_OPEN_INTERPOLATION}}|{{CHOICE_INNER_TEXT_FREE}})
-  # lookaround: ChoiceInnerSpans and ChoiceTextDots begin where the segment stops:
-  # at a span mark outside a construct DisplayText reads whole, and at the
-  # `..` before one, which Glue would read at the capture's end. A span then
-  # reads past an interpolation or comment that ChoiceTextUnit reads as a unit.
-  # Carry begins where the segment stops at a `>>` that ends the chosen output,
-  # which the segment's single match would otherwise take as text.
-  CHOICE_INNER_TEXT_CHARACTER: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_TEXT_ESCAPED_BRACE}}|{{CHOICE_INNER_TEXT_TAG}}|(?!{{CHOICE_SPAN_MARK}}|{{CHOICE_TEXT_DOTS}}|{{CHOICE_INNER_TEXT_END}}|{{CARRY}}){{CHOICE_INNER_TEXT_PIECE}})
-  # lookaround: ChoiceInnerSpans, ChoiceTextDots and the end of each span copy
-  # (CHOICE_INNER_SPAN_END), which ChoiceInnerSpanText must leave to them, as Italic's
-  # end and Glue see them in DisplayText.
-  CHOICE_INNER_SPAN_CHARACTER: (?:{{CHOICE_PLAIN_INTERPOLATION}}|{{CHOICE_TEXT_ESCAPED_BRACE}}|(?!{{CHOICE_SPAN_MARK}}|{{CHOICE_TEXT_DOTS}}|{{CHOICE_INNER_SPAN_END}}){{CHOICE_INNER_TEXT_PIECE}})
-  CHOICE_INNER_SPAN_END: (?:{{SPAN_END}}|{{WS}}*{{CHOICE_INNER_TEXT_END}})
-  # lookaround: Tag reads a tag to ChoiceInnerText's end, as in main's choice
-  # capture, so an interpolation and a comment opener inside a tag are the tag's
-  # text, as on a display line; the tag stops at the same end as the segment. A command past a comment
-  # opener that no `*/` closes reads the same way.
-  CHOICE_INNER_REGION_CHARACTER: (?:(?!{{CHOICE_INNER_TEXT_END}})[^\r\n])
-  CHOICE_INNER_TEXT_TAG: (?:{{TAG_START}}{{CHOICE_INNER_REGION_CHARACTER}}*)
-  CHOICE_START_TEXT_END: (?:{{WS}}*$|{{WS}}*[-][>]|{{CHOICE_SUPPRESSION_OPEN}})
-  CHOICE_INNER_TEXT_END: (?:{{WS}}*$|{{WS}}*[-][>])
-  CHOICE_ONLY_TEXT_END: (?:\]|$|{{WS}}*[-][>])
   # lookaround: a number the config lowering reads as one (its
   # `NUMBER_TEXT`, exponent and sign included) is `ConfigValueNumber`
   # only where no letter, `%` or `.` follows; its rival is `UnitValue`,
@@ -1313,96 +582,6 @@ repository:
         name: punctuation.definition.comment.sd
       3:
         name: comment.line.double-slash.content.sd
-
-  SparkdownInlineComment:
-    tag: lineComment
-    name: comment.line.double-slash.sd
-    match: ({{WS}}*)([/]{2})(?=$|{{WS}})([^\r\n]*)
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: punctuation.definition.comment.sd
-      3:
-        name: comment.line.double-slash.content.sd
-
-  SparkdownBlockComment:
-    tag: blockComment
-    name: comment.block.sd
-    begin: ({{WS}}*)({{SPARKDOWN_BLOCK_COMMENT_START}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: punctuation.definition.comment.begin.sd
-    patterns:
-      - { include: "#Newline" }
-      - { include: "#SparkdownBlockCommentContent" }
-    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
-    end: ([*][/])
-    endCaptures:
-      1:
-        name: punctuation.definition.comment.end.sd
-
-  SparkdownBlockCommentContent:
-    tag: blockComment
-    name: comment.block.content.sd
-    match: ({{BLOCK_COMMENT_CHARACTER}}+)
-
-  SparkdownBlockCommentOnLine:
-    match: ({{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}}.*?[*][/])
-    captures:
-      1:
-        patterns:
-          - { include: "#SparkdownBlockComment" }
-
-  Annotation:
-    patterns:
-      - { include: "#Tags" }
-
-  Tags:
-    tag: docComment
-    name: comment.line.sd entity.tag.sd
-    begin: ({{WS}}*)(?={{TAG_START}})
-    captures:
-      1:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-    patterns:
-      - { include: "#Tag" }
-    end: (?=$)
-
-  Tag:
-    tag: docComment
-    name: comment.line.sd entity.tag.sd
-    match: "({{WS}}*)({{TAG_START}})(.*?){{LUAU_SHARED_TAG_END}}"
-    captures:
-      1:
-        patterns:
-          - { include: "#Whitespace" }
-      2:
-        tag: definition(docComment)
-        name: punctuation.definition.comment.sd comment.line.sd entity.tag.begin.sd
-      3:
-        patterns:
-          - { include: "#TagContent" }
-
-  TagContent:
-    tag: definition(docComment)
-    name: punctuation.definition.comment.content.sd
-    begin: (?=.)
-    patterns:
-      - { include: "#LuauFunctionCallShorthand" }
-      - { include: "#LuauInterpolatedStringExpression" }
-      - { include: "#TagText" }
-    end: (?=$|{{TAG_START}})
-
-  TagText:
-    tag: definition(docComment)
-    name: punctuation.definition.comment.content.sd
-    match: ([^\n{]+?)(?=$|[{]|{{TAG_START}})
 
   Include:
     tag: meta
@@ -1649,1308 +828,6 @@ repository:
   ArmTagContent:
     tag: content
     name: punctuation.definition.comment.content.sd
-
-  Choice:
-    name: entity.choice.sd
-    begin: ({{WS}}*)((?:[*]{{EOK}})+|(?:[+]{{EOK}})+)([(][^()\r\n]*[)]{{WS}}*)?(\r\n|\r|\n)?
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#ChoiceMark" }
-      3:
-        patterns:
-          - { include: "#Label" }
-      4:
-        patterns:
-          - { include: "#Newline" }
-
-    patterns:
-      - { include: "#Annotation" }
-      - { include: "#Newline" }
-      - { include: "#ChoiceDivertWhitespace" }
-      - { include: "#Divert" }
-      - { include: "#ChoiceSpokenText" }
-      - { include: "#ChoiceStartText" }
-      - { include: "#ChoiceSuppression" }
-      - { include: "#ExtraWhitespace" }
-    # lookaround: `ChoiceStartText` owns the label line after a
-    # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
-    # says why only the anchor at the input's end shows that spot.
-    end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
-
-  ChoiceSpokenText:
-    begin: \G({{WS}}*{{CHOICE_CUE_HEAD}}[:]{{WS}}+)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#ChoiceCue" }
-    patterns:
-      - { include: "#Annotation" }
-      - { include: "#ChoiceDivertWhitespace" }
-      - { include: "#Divert" }
-      - { include: "#ChoiceStartText" }
-      - { include: "#ChoiceSpokenSuppression" }
-      - { include: "#ExtraWhitespace" }
-    end: (?=$)
-
-  ChoiceSpokenSuppression:
-    variantOf: ChoiceSuppression
-    replace:
-      ChoiceInnerText: ChoiceSpokenInnerText
-
-  ChoiceSpokenInnerText:
-    variantOf: ChoiceInnerText
-    contentName: string.display.dialogue.inline.sd string.display.text.chunk.sd
-
-  ChoiceCue:
-    match: ({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#Annotation" }
-          - { include: "#DialogueCharacter" }
-      3:
-        patterns:
-          - { include: "#ColonSeparator" }
-      4:
-        patterns:
-          - { include: "#RequiredWhitespace" }
-
-  ChoiceMark:
-    tag: keyword
-    name: keyword.operator.expression.list.sd
-
-  # lookaround: ChoiceStartText's own end, CHOICE_START_TEXT_END. The begin reads nothing, so it
-  # refuses where the end would match at once: a scope that opens and closes at
-  # one position stays open in vscode-textmate (GRAMMAR.md §17.1) and would read
-  # the lines after the choice as its text. No consumed text marks the spot.
-  ChoiceStartText:
-    tag: string
-    name: string.choice.sd
-    begin: (?!{{CHOICE_START_TEXT_END}})
-    patterns:
-      - { include: "#ChoiceStartTextContent" }
-      - { include: "#ChoiceTextUnit" }
-      - { include: "#ChoiceTextDots" }
-      - { include: "#ChoiceStartSpans" }
-      - { include: "#ChoiceSpanMarkText" }
-    end: (?={{CHOICE_START_TEXT_END}})
-
-  ChoiceSuppression:
-    begin: (?:({{CHOICE_SUPPRESSION_OPEN}}){{_CHOICE_SUPPRESSION_CLOSES_}}|({{CHOICE_SUPPRESSION_OPEN}}))
-    beginCaptures:
-      1:
-        tag: keyword
-        name: punctuation.definition.template-expression.begin.choice.suppression.sd
-      4:
-        tag: string
-        name: string.choice.sd markup.raw.punctuation.sd
-    patterns:
-      - { include: "#ChoiceOnlyText" }
-      - { include: "#ChoiceInnerText" }
-      - { include: "#ChoiceDivertWhitespace" }
-      - { include: "#Divert" }
-      - { include: "#ExtraWhitespace" }
-    end: (?=$)
-
-  # lookaround: ChoiceOnlyText's own end, refused by its begin for the reason
-  # ChoiceStartText's is: `[]` and `[` before an arrow open no only-text.
-  ChoiceOnlyText:
-    tag: string
-    name: string.choice.sd
-    begin: \G(?!{{CHOICE_ONLY_TEXT_END}})
-    patterns:
-      - { include: "#ChoiceOnlyTextContent" }
-      - { include: "#ChoiceTextUnit" }
-      - { include: "#ChoiceTextDots" }
-      - { include: "#ChoiceOnlySpans" }
-      - { include: "#ChoiceSpanMarkText" }
-    end: (?={{CHOICE_ONLY_TEXT_END}})
-
-  ChoiceInnerText:
-    begin: (\])
-    beginCaptures:
-      1:
-        tag: keyword
-        name: punctuation.definition.template-expression.end.choice.suppression.sd
-    contentTag: special(string)
-    contentName: string.display.text.chunk.sd
-    patterns:
-      - { include: "#Carry" }
-      - { include: "#ChoiceInnerTextContent" }
-      - { include: "#ChoiceTextUnit" }
-      - { include: "#ChoiceTextDots" }
-      - { include: "#ChoiceInnerSpans" }
-      - { include: "#ChoiceSpanMarkText" }
-    end: (?={{CHOICE_INNER_TEXT_END}})
-
-  ChoiceTextUnit:
-    patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownInlineComment" }
-      - { include: "#LuauFunctionCallShorthand" }
-      - { include: "#LuauInterpolatedStringExpression" }
-
-  ChoiceStartTextContent:
-    match: ({{CHOICE_START_TEXT_CHARACTER}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#Annotation" }
-          - { include: "#NonDirectiveDisplayText" }
-
-  ChoiceOnlyTextContent:
-    match: ({{CHOICE_ONLY_TEXT_CHARACTER}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#Annotation" }
-          - { include: "#NonDirectiveDisplayText" }
-
-  ChoiceInnerTextContent:
-    match: ({{CHOICE_INNER_TEXT_CHARACTER}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#NonDirectiveDisplayText" }
-
-  ChoiceTextDots:
-    match: ({{CHOICE_TEXT_DOTS}})
-    captures:
-      1:
-        patterns:
-          - { include: "#PlainText" }
-
-  ChoiceSpanMarkText:
-    tag: content
-    name: markup.raw.punctuation.sd
-    match: ({{CHOICE_SPAN_MARK}})
-
-  ChoiceStartSpans:
-    patterns:
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartUnderline" }
-      - { include: "#ChoiceStartBold" }
-      - { include: "#ChoiceStartItalic" }
-      - { include: "#ChoiceStartStrikethrough" }
-      - { include: "#ChoiceStartCentered" }
-      - { include: "#ChoiceStartEmphasisTilde" }
-      - { include: "#ChoiceStartEmphasisColon" }
-
-  ChoiceStartSpanContent:
-    patterns:
-      - { include: "#ChoiceStartSpanText" }
-      - { include: "#ChoiceTextUnit" }
-      - { include: "#ChoiceTextDots" }
-
-  ChoiceStartSpanRest:
-    patterns:
-      - { include: "#ChoiceSpanMarkText" }
-
-  ChoiceStartSpanText:
-    match: ({{CHOICE_START_SPAN_CHARACTER}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#NonDirectiveDisplayText" }
-
-  ChoiceStartRawContent:
-    patterns:
-      - { include: "#PlainText" }
-
-  # lookaround: as Raw's, in ChoiceStartText.
-  ChoiceStartRaw:
-    tag: content
-    name: markup.raw.text.sd
-    match: (?<![`])([`]+)(?![`])({{RAW_CONTENT}})(\1)(?![`])
-    captures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-      2:
-        patterns:
-          - { include: "#ChoiceStartRawContent" }
-      3:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartUnderline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartNestedBold" }
-      - { include: "#ChoiceStartNestedItalic" }
-      - { include: "#ChoiceStartNestedStrikethrough" }
-      - { include: "#ChoiceStartNestedCentered" }
-      - { include: "#ChoiceStartNestedEmphasisTilde" }
-      - { include: "#ChoiceStartNestedEmphasisColon" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Bold's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartBold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartNestedUnderline" }
-      - { include: "#ChoiceStartNestedItalic" }
-      - { include: "#ChoiceStartNestedStrikethrough" }
-      - { include: "#ChoiceStartNestedCentered" }
-      - { include: "#ChoiceStartNestedEmphasisTilde" }
-      - { include: "#ChoiceStartNestedEmphasisColon" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Italic's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartItalic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartNestedUnderline" }
-      - { include: "#ChoiceStartNestedBold" }
-      - { include: "#ChoiceStartNestedStrikethrough" }
-      - { include: "#ChoiceStartNestedCentered" }
-      - { include: "#ChoiceStartNestedEmphasisTilde" }
-      - { include: "#ChoiceStartNestedEmphasisColon" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Strikethrough's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartStrikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartNestedUnderline" }
-      - { include: "#ChoiceStartNestedBold" }
-      - { include: "#ChoiceStartNestedItalic" }
-      - { include: "#ChoiceStartNestedCentered" }
-      - { include: "#ChoiceStartNestedEmphasisTilde" }
-      - { include: "#ChoiceStartNestedEmphasisColon" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Centered's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartCentered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartNestedUnderline" }
-      - { include: "#ChoiceStartNestedBold" }
-      - { include: "#ChoiceStartNestedItalic" }
-      - { include: "#ChoiceStartNestedStrikethrough" }
-      - { include: "#ChoiceStartNestedEmphasisTilde" }
-      - { include: "#ChoiceStartNestedEmphasisColon" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as EmphasisTilde's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartEmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartNestedUnderline" }
-      - { include: "#ChoiceStartNestedBold" }
-      - { include: "#ChoiceStartNestedItalic" }
-      - { include: "#ChoiceStartNestedStrikethrough" }
-      - { include: "#ChoiceStartNestedCentered" }
-      - { include: "#ChoiceStartNestedEmphasisColon" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as EmphasisColon's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartEmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartNestedUnderline" }
-      - { include: "#ChoiceStartNestedBold" }
-      - { include: "#ChoiceStartNestedItalic" }
-      - { include: "#ChoiceStartNestedStrikethrough" }
-      - { include: "#ChoiceStartNestedCentered" }
-      - { include: "#ChoiceStartNestedEmphasisTilde" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartNestedUnderline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedBold's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartNestedBold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedItalic's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartNestedItalic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedStrikethrough's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartNestedStrikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedCentered's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartNestedCentered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedEmphasisTilde's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartNestedEmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedEmphasisColon's, in ChoiceStartText, whose end
-  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
-  ChoiceStartNestedEmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceStartSpanContent" }
-      - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  ChoiceOnlySpans:
-    patterns:
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyUnderline" }
-      - { include: "#ChoiceOnlyBold" }
-      - { include: "#ChoiceOnlyItalic" }
-      - { include: "#ChoiceOnlyStrikethrough" }
-      - { include: "#ChoiceOnlyCentered" }
-      - { include: "#ChoiceOnlyEmphasisTilde" }
-      - { include: "#ChoiceOnlyEmphasisColon" }
-
-  ChoiceOnlySpanContent:
-    patterns:
-      - { include: "#ChoiceOnlySpanText" }
-      - { include: "#ChoiceTextUnit" }
-      - { include: "#ChoiceTextDots" }
-
-  ChoiceOnlySpanRest:
-    patterns:
-      - { include: "#ChoiceSpanMarkText" }
-
-  ChoiceOnlySpanText:
-    match: ({{CHOICE_ONLY_SPAN_CHARACTER}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#NonDirectiveDisplayText" }
-
-  ChoiceOnlyRawContent:
-    patterns:
-      - { include: "#PlainText" }
-
-  # lookaround: as Raw's, in ChoiceOnlyText.
-  ChoiceOnlyRaw:
-    tag: content
-    name: markup.raw.text.sd
-    match: (?<![`])([`]+)(?![`])({{RAW_CONTENT}})(\1)(?![`])
-    captures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-      2:
-        patterns:
-          - { include: "#ChoiceOnlyRawContent" }
-      3:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyUnderline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyNestedBold" }
-      - { include: "#ChoiceOnlyNestedItalic" }
-      - { include: "#ChoiceOnlyNestedStrikethrough" }
-      - { include: "#ChoiceOnlyNestedCentered" }
-      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
-      - { include: "#ChoiceOnlyNestedEmphasisColon" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Bold's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyBold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyNestedUnderline" }
-      - { include: "#ChoiceOnlyNestedItalic" }
-      - { include: "#ChoiceOnlyNestedStrikethrough" }
-      - { include: "#ChoiceOnlyNestedCentered" }
-      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
-      - { include: "#ChoiceOnlyNestedEmphasisColon" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Italic's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyItalic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyNestedUnderline" }
-      - { include: "#ChoiceOnlyNestedBold" }
-      - { include: "#ChoiceOnlyNestedStrikethrough" }
-      - { include: "#ChoiceOnlyNestedCentered" }
-      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
-      - { include: "#ChoiceOnlyNestedEmphasisColon" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Strikethrough's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyStrikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyNestedUnderline" }
-      - { include: "#ChoiceOnlyNestedBold" }
-      - { include: "#ChoiceOnlyNestedItalic" }
-      - { include: "#ChoiceOnlyNestedCentered" }
-      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
-      - { include: "#ChoiceOnlyNestedEmphasisColon" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Centered's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyCentered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyNestedUnderline" }
-      - { include: "#ChoiceOnlyNestedBold" }
-      - { include: "#ChoiceOnlyNestedItalic" }
-      - { include: "#ChoiceOnlyNestedStrikethrough" }
-      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
-      - { include: "#ChoiceOnlyNestedEmphasisColon" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as EmphasisTilde's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyEmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyNestedUnderline" }
-      - { include: "#ChoiceOnlyNestedBold" }
-      - { include: "#ChoiceOnlyNestedItalic" }
-      - { include: "#ChoiceOnlyNestedStrikethrough" }
-      - { include: "#ChoiceOnlyNestedCentered" }
-      - { include: "#ChoiceOnlyNestedEmphasisColon" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as EmphasisColon's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyEmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyNestedUnderline" }
-      - { include: "#ChoiceOnlyNestedBold" }
-      - { include: "#ChoiceOnlyNestedItalic" }
-      - { include: "#ChoiceOnlyNestedStrikethrough" }
-      - { include: "#ChoiceOnlyNestedCentered" }
-      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyNestedUnderline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedBold's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyNestedBold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedItalic's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyNestedItalic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedStrikethrough's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyNestedStrikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedCentered's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyNestedCentered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedEmphasisTilde's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyNestedEmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedEmphasisColon's, in ChoiceOnlyText, whose end
-  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
-  ChoiceOnlyNestedEmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceOnlySpanContent" }
-      - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  ChoiceInnerSpans:
-    patterns:
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerUnderline" }
-      - { include: "#ChoiceInnerBold" }
-      - { include: "#ChoiceInnerItalic" }
-      - { include: "#ChoiceInnerStrikethrough" }
-      - { include: "#ChoiceInnerCentered" }
-      - { include: "#ChoiceInnerEmphasisTilde" }
-      - { include: "#ChoiceInnerEmphasisColon" }
-
-  ChoiceInnerSpanContent:
-    patterns:
-      - { include: "#ChoiceInnerSpanText" }
-      - { include: "#ChoiceTextUnit" }
-      - { include: "#ChoiceTextDots" }
-
-  ChoiceInnerSpanRest:
-    patterns:
-      - { include: "#ChoiceSpanMarkText" }
-
-  ChoiceInnerSpanText:
-    match: ({{CHOICE_INNER_SPAN_CHARACTER}}+)
-    captures:
-      1:
-        patterns:
-          - { include: "#NonDirectiveDisplayText" }
-
-  ChoiceInnerRawContent:
-    patterns:
-      - { include: "#PlainText" }
-
-  # lookaround: as Raw's, in ChoiceInnerText.
-  ChoiceInnerRaw:
-    tag: content
-    name: markup.raw.text.sd
-    match: (?<![`])([`]+)(?![`])({{RAW_CONTENT}})(\1)(?![`])
-    captures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-      2:
-        patterns:
-          - { include: "#ChoiceInnerRawContent" }
-      3:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerUnderline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerNestedBold" }
-      - { include: "#ChoiceInnerNestedItalic" }
-      - { include: "#ChoiceInnerNestedStrikethrough" }
-      - { include: "#ChoiceInnerNestedCentered" }
-      - { include: "#ChoiceInnerNestedEmphasisTilde" }
-      - { include: "#ChoiceInnerNestedEmphasisColon" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Bold's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerBold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerNestedUnderline" }
-      - { include: "#ChoiceInnerNestedItalic" }
-      - { include: "#ChoiceInnerNestedStrikethrough" }
-      - { include: "#ChoiceInnerNestedCentered" }
-      - { include: "#ChoiceInnerNestedEmphasisTilde" }
-      - { include: "#ChoiceInnerNestedEmphasisColon" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Italic's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerItalic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerNestedUnderline" }
-      - { include: "#ChoiceInnerNestedBold" }
-      - { include: "#ChoiceInnerNestedStrikethrough" }
-      - { include: "#ChoiceInnerNestedCentered" }
-      - { include: "#ChoiceInnerNestedEmphasisTilde" }
-      - { include: "#ChoiceInnerNestedEmphasisColon" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Strikethrough's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerStrikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerNestedUnderline" }
-      - { include: "#ChoiceInnerNestedBold" }
-      - { include: "#ChoiceInnerNestedItalic" }
-      - { include: "#ChoiceInnerNestedCentered" }
-      - { include: "#ChoiceInnerNestedEmphasisTilde" }
-      - { include: "#ChoiceInnerNestedEmphasisColon" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Centered's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerCentered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerNestedUnderline" }
-      - { include: "#ChoiceInnerNestedBold" }
-      - { include: "#ChoiceInnerNestedItalic" }
-      - { include: "#ChoiceInnerNestedStrikethrough" }
-      - { include: "#ChoiceInnerNestedEmphasisTilde" }
-      - { include: "#ChoiceInnerNestedEmphasisColon" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as EmphasisTilde's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerEmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerNestedUnderline" }
-      - { include: "#ChoiceInnerNestedBold" }
-      - { include: "#ChoiceInnerNestedItalic" }
-      - { include: "#ChoiceInnerNestedStrikethrough" }
-      - { include: "#ChoiceInnerNestedCentered" }
-      - { include: "#ChoiceInnerNestedEmphasisColon" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as EmphasisColon's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerEmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerNestedUnderline" }
-      - { include: "#ChoiceInnerNestedBold" }
-      - { include: "#ChoiceInnerNestedItalic" }
-      - { include: "#ChoiceInnerNestedStrikethrough" }
-      - { include: "#ChoiceInnerNestedCentered" }
-      - { include: "#ChoiceInnerNestedEmphasisTilde" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerNestedUnderline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedBold's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerNestedBold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedItalic's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerNestedItalic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedStrikethrough's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerNestedStrikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedCentered's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerNestedCentered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedEmphasisTilde's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerNestedEmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedEmphasisColon's, in ChoiceInnerText, whose end
-  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
-  ChoiceInnerNestedEmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#ChoiceInnerSpanContent" }
-      - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: Divert's begin would take the whitespace before a choice's arrow
-  # as OptionalWhitespace; RequiredWhitespace keeps main's scope for it, and the
-  # arrow after it is the Divert's.
-  ChoiceDivertWhitespace:
-    match: ({{WS}}+)(?=[-][>])
-    captures:
-      1:
-        patterns:
-          - { include: "#RequiredWhitespace" }
 
   LabelAnchor:
     match: ^({{WS}}*)(label){{LUAU_NAME_END}}({{WS}}*)({{IDENTIFIER}})({{WS}}*)
@@ -3395,26 +1272,6 @@ repository:
     name: keyword.control.divert.path.sd
     match: ({{IDENTIFIER}})
 
-  Newline:
-    tag: content
-    name: punctuation.whitespace.newline.sd
-    match: ({{NL}})
-
-  Whitespace:
-    tag: content
-    name: punctuation.whitespace.sd
-    match: ({{WS}}+)
-
-  RequiredWhitespace:
-    tag: definition(content)
-    name: punctuation.whitespace.required.sd
-    match: ({{WS}}+)
-
-  OptionalWhitespace:
-    tag: definition(content)
-    name: punctuation.whitespace.optional.sd
-    match: ({{WS}}*)
-
   TrailingWhitespace:
     tag: local(content)
     name: punctuation.whitespace.trailing.sd
@@ -3427,11 +1284,6 @@ repository:
 
   ColonOperator:
     tag: logicOperator
-    name: meta.template.expression.operator.colon.sd
-    match: ([:])
-
-  ColonSeparator:
-    tag: definition(logicOperator)
     name: meta.template.expression.operator.colon.sd
     match: ([:])
 
@@ -4827,12 +2679,7 @@ repository:
           - { include: "#LuauInterpolatedStringExpression" }
           - { include: "#Raw" }
           - { include: "#TextCommand" }
-          - { include: "#Underline" }
-          - { include: "#Bold" }
-          - { include: "#Italic" }
-          - { include: "#Strikethrough" }
-          - { include: "#Centered" }
-          - { include: "#Emphasis" }
+          - { include: "#Marks" }
           - { include: "#PlainText" }
 
   AssetCommandUncontrolled:
@@ -5206,28 +3053,6 @@ repository:
       - { include: "#Emphasis" }
       - { include: "#PlainText" }
 
-  Escape:
-    match: (?:^(\\)({{WS}})|(?<!^)(\\)({{WS}})|(\\)(\S))
-    captures:
-      1:
-        tag: definition(escape)
-        name: constant.character.escape.sd
-      2:
-        tag: content
-        name: markup.raw.text.sd
-      3:
-        tag: definition(escape)
-        name: constant.character.escape.sd
-      4:
-        tag: content
-        name: markup.raw.text.sd
-      5:
-        tag: definition(escape)
-        name: constant.character.escape.sd
-      6:
-        tag: content
-        name: markup.raw.text.sd
-
   Styling:
     patterns:
       - { include: "#Glue" }
@@ -5237,358 +3062,6 @@ repository:
       - { include: "#Italic" }
       - { include: "#Strikethrough" }
       - { include: "#Centered" }
-
-  SpanOpenMark:
-    captures:
-      1:
-        tag: definition(content)
-        name: markup.raw.text.sd
-
-  SpanCloseMark:
-    captures:
-      1:
-        tag: definition(content)
-        name: markup.raw.text.sd
-
-  # lookaround: a backtick run opens Raw only where the next run of its length
-  # closes it; Punctuation takes it otherwise.
-  Raw:
-    tag: content
-    name: markup.raw.text.sd
-    match: (?<![`])([`]+)(?![`])({{RAW_CONTENT}})(\1)(?![`])
-    captures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-      2:
-        patterns:
-          - { include: "#RawContent" }
-      3:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: the begin opens only where _SPAN_CLOSES_AHEAD_ finds the span's
-  # closer (SPAN_CLOSER) before the end of its text on its line (SPAN_END), so a
-  # mark that no closer follows is text (Punctuation); see SPAN_END for the rivals
-  # the span stops before. The begin captures the opener (1) and its mark (2).
-  # The end closes at the closer the scan found; its look for SPAN_END ends the
-  # span with its text, never earlier, as the scan reads each unit as the span's
-  # rules do. A span holds the nested copies of the other marks' spans and never
-  # its own mark's.
-  Underline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#NestedBold" }
-      - { include: "#NestedItalic" }
-      - { include: "#NestedStrikethrough" }
-      - { include: "#NestedCentered" }
-      - { include: "#NestedEmphasisTilde" }
-      - { include: "#NestedEmphasisColon" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's.
-  Bold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#NestedUnderline" }
-      - { include: "#NestedItalic" }
-      - { include: "#NestedStrikethrough" }
-      - { include: "#NestedCentered" }
-      - { include: "#NestedEmphasisTilde" }
-      - { include: "#NestedEmphasisColon" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's.
-  Italic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#NestedUnderline" }
-      - { include: "#NestedBold" }
-      - { include: "#NestedStrikethrough" }
-      - { include: "#NestedCentered" }
-      - { include: "#NestedEmphasisTilde" }
-      - { include: "#NestedEmphasisColon" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's.
-  Strikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#NestedUnderline" }
-      - { include: "#NestedBold" }
-      - { include: "#NestedItalic" }
-      - { include: "#NestedCentered" }
-      - { include: "#NestedEmphasisTilde" }
-      - { include: "#NestedEmphasisColon" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's.
-  Centered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#NestedUnderline" }
-      - { include: "#NestedBold" }
-      - { include: "#NestedItalic" }
-      - { include: "#NestedStrikethrough" }
-      - { include: "#NestedEmphasisTilde" }
-      - { include: "#NestedEmphasisColon" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  Emphasis:
-    patterns:
-      - { include: "#EmphasisTilde" }
-      - { include: "#EmphasisColon" }
-
-  # lookaround: as Underline's.
-  EmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#NestedUnderline" }
-      - { include: "#NestedBold" }
-      - { include: "#NestedItalic" }
-      - { include: "#NestedStrikethrough" }
-      - { include: "#NestedCentered" }
-      - { include: "#NestedEmphasisColon" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's.
-  EmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#NestedUnderline" }
-      - { include: "#NestedBold" }
-      - { include: "#NestedItalic" }
-      - { include: "#NestedStrikethrough" }
-      - { include: "#NestedCentered" }
-      - { include: "#NestedEmphasisTilde" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as Underline's, inside another span: the begin's scan
-  # (_NESTED_SPAN_CLOSES_AHEAD_) also stops at a run of another mark that could
-  # close a span, so a nested span closes before the span around it can, and
-  # holds no span itself.
-  NestedUnderline:
-    tag: link
-    name: markup.other.underline.sd
-    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's.
-  NestedBold:
-    tag: strong
-    name: markup.other.bold.sd
-    begin: ((?=([*])){{STAR_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's.
-  NestedItalic:
-    tag: emphasis
-    name: markup.other.italic.sd
-    begin: ((?=([/])){{SLASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's.
-  NestedStrikethrough:
-    tag: strikethrough
-    name: markup.other.strikethrough.sd
-    begin: ((?=([-])){{DASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's.
-  NestedCentered:
-    tag: monospace
-    name: constant.character.escape.centered.sd
-    begin: ((?=([\^])){{CARET_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's.
-  NestedEmphasisTilde:
-    tag: quote
-    name: markup.emphasis.tilde.sd
-    begin: ((?=([~])){{TILDE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
-
-  # lookaround: as NestedUnderline's.
-  NestedEmphasisColon:
-    tag: quote
-    name: markup.emphasis.colon.sd
-    begin: ((?=([:])){{COLON_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#SpanOpenMark" }
-    patterns:
-      - { include: "#SpanContent" }
-      - { include: "#Raw" }
-      - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#SpanCloseMark" }
 
   ArmInlineText:
     patterns:
@@ -5625,7 +3098,7 @@ repository:
       - { include: "#ArmNestedEmphasisTilde" }
       - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5651,7 +3124,7 @@ repository:
       - { include: "#ArmNestedEmphasisTilde" }
       - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5677,7 +3150,7 @@ repository:
       - { include: "#ArmNestedEmphasisTilde" }
       - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5703,7 +3176,7 @@ repository:
       - { include: "#ArmNestedEmphasisTilde" }
       - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5729,7 +3202,7 @@ repository:
       - { include: "#ArmNestedEmphasisTilde" }
       - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5755,7 +3228,7 @@ repository:
       - { include: "#ArmNestedCentered" }
       - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5781,7 +3254,7 @@ repository:
       - { include: "#ArmNestedCentered" }
       - { include: "#ArmNestedEmphasisTilde" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5801,7 +3274,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5821,7 +3294,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5841,7 +3314,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5861,7 +3334,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5881,7 +3354,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5901,7 +3374,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5921,7 +3394,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5962,7 +3435,7 @@ repository:
       - { include: "#GluedArmNestedEmphasisTilde" }
       - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -5988,7 +3461,7 @@ repository:
       - { include: "#GluedArmNestedEmphasisTilde" }
       - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6014,7 +3487,7 @@ repository:
       - { include: "#GluedArmNestedEmphasisTilde" }
       - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6040,7 +3513,7 @@ repository:
       - { include: "#GluedArmNestedEmphasisTilde" }
       - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6066,7 +3539,7 @@ repository:
       - { include: "#GluedArmNestedEmphasisTilde" }
       - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6092,7 +3565,7 @@ repository:
       - { include: "#GluedArmNestedCentered" }
       - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6118,7 +3591,7 @@ repository:
       - { include: "#GluedArmNestedCentered" }
       - { include: "#GluedArmNestedEmphasisTilde" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6138,7 +3611,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6158,7 +3631,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6178,7 +3651,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6198,7 +3671,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6218,7 +3691,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6238,7 +3711,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6258,7 +3731,7 @@ repository:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6329,7 +3802,7 @@ repository:
       - { include: "#StoryTextNestedEmphasisTilde" }
       - { include: "#StoryTextNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6354,7 +3827,7 @@ repository:
       - { include: "#StoryTextNestedEmphasisTilde" }
       - { include: "#StoryTextNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6379,7 +3852,7 @@ repository:
       - { include: "#StoryTextNestedEmphasisTilde" }
       - { include: "#StoryTextNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6404,7 +3877,7 @@ repository:
       - { include: "#StoryTextNestedEmphasisTilde" }
       - { include: "#StoryTextNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6429,7 +3902,7 @@ repository:
       - { include: "#StoryTextNestedEmphasisTilde" }
       - { include: "#StoryTextNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6454,7 +3927,7 @@ repository:
       - { include: "#StoryTextNestedCentered" }
       - { include: "#StoryTextNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6479,7 +3952,7 @@ repository:
       - { include: "#StoryTextNestedCentered" }
       - { include: "#StoryTextNestedEmphasisTilde" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6498,7 +3971,7 @@ repository:
     patterns:
       - { include: "#StoryTextSpanContent" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6517,7 +3990,7 @@ repository:
     patterns:
       - { include: "#StoryTextSpanContent" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6536,7 +4009,7 @@ repository:
     patterns:
       - { include: "#StoryTextSpanContent" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6555,7 +4028,7 @@ repository:
     patterns:
       - { include: "#StoryTextSpanContent" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6574,7 +4047,7 @@ repository:
     patterns:
       - { include: "#StoryTextSpanContent" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6593,7 +4066,7 @@ repository:
     patterns:
       - { include: "#StoryTextSpanContent" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -6612,26 +4085,11 @@ repository:
     patterns:
       - { include: "#StoryTextSpanContent" }
       - { include: "#SpanRest" }
-    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    end: ({{SPAN_CLOSER_1}})|(?={{STORY_TEXT_SPAN_END}})
     endCaptures:
       1:
         patterns:
           - { include: "#SpanCloseMark" }
-
-  SpanContent:
-    patterns:
-      - { include: "#SparkdownBlockCommentOnLine" }
-      - { include: "#Escape" }
-      - { include: "#InlineLogic" }
-      - { include: "#TextCommand" }
-
-  SpanRest:
-    patterns:
-      - { include: "#PlainText" }
-
-  RawContent:
-    patterns:
-      - { include: "#PlainText" }
 
   PlainText:
     patterns:
@@ -7307,7 +4765,7 @@ repository:
     # lookaround: Tag owns each tag marker; this list opens only at the first marker.
     # See bounded-entry rationale above for the structural alternatives.
     begin: ({{WS}}*)(?={{TAG_START}})
-    captures:
+    beginCaptures:
       1:
         patterns:
           - { include: "#RequiredWhitespace" }

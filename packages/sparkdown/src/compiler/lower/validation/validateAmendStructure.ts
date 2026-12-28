@@ -19,7 +19,7 @@ export function amendStructureProblems(
   const { mode } = header;
   return [
     {
-      message: `This \`${mode}\` is missing its closing \`}\`: ${amendFormOf(header)}. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this \`${mode}\`.`,
+      message: `This \`${mode}\` is missing its closing \`}\`: \`${amendFormOf(header)}\`. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this \`${mode}\`.`,
       severity: ErrorType.Warning,
       source: makeSource(headerLine.from, headerLine.to, ctx),
     },

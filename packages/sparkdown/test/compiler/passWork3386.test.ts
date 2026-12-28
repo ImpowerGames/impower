@@ -9,6 +9,7 @@ import type { PassWork, PassWorkUnit } from "../../src/compiler/types/diagnostic
 import { PICTURE_CYCLES } from "../../src/compiler/validators/statement/pictureLooks";
 import { GROUP_VALIDATORS, PROJECT_CHECKS, SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import { loweredOutsideRebuilt } from "../program/memoLowering";
+import { coded, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -265,11 +266,11 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     expect(looks.size).toBeGreaterThan(64);
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+      .map((d) => (reportText(d)));
     expect(messages).toEqual(
       expect.arrayContaining([
         "Cannot find image named `hero_clam`",
-        expect.stringContaining("No morph named `tlak`"),
+        coded("morph-clause-unknown", { name: "tlak" }),
         expect.stringContaining("No layout element is named `clok`"),
       ]),
     );
