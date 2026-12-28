@@ -2,6 +2,10 @@ import type { SourceMetadata } from "../types/Error";
 import { type AssetCollision, type DiagnosticOrigin, DiagnosticSeverity, type MarkupContent, type Range, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
+import { diagnosticMarkup } from "./defineDiagnostics.ts";
+
+export { diagnosticMarkup } from "./defineDiagnostics.ts";
+export { withMessageLines } from "./upstreamLines.ts";
 
 export const NO_START_SCENE_MESSAGE =
   "no scene named start; the story starts in a scene named start";
@@ -20,20 +24,6 @@ export const closeQuoteMessage = (operand: string): string =>
 
 export const isStartSceneMessage = (message: string): boolean =>
   message === NO_START_SCENE_MESSAGE || message === START_SCENE_PARAMETERS_MESSAGE;
-
-const LINE_REFERENCES = [
-  /^(Expected '[^']*' \(to close '[^']*' at line )(\d+)(\))/,
-  /(; did you forget to close \S+ at line )(\d+)(\?)$/,
-  /^(Redefinition of type '[^']*', previously defined at line )(\d+)()$/,
-  /^(Duplicate identifier .* already exists on line )(\d+)()$/s,
-];
-
-export function withMessageLines(message: string, line: (n: number) => number): string {
-  for (const pattern of LINE_REFERENCES) {
-    message = message.replace(pattern, (_, before: string, n: string, after: string) => `${before}${line(Number(n))}${after}`);
-  }
-  return message;
-}
 
 export function stampOrigin(
   program: SparkProgram,
@@ -134,10 +124,6 @@ export const assetCollisionDiagnostic = (collision: AssetCollision, uri: string)
   ...assetCollisionReport(collision, uri),
   source: LANGUAGE_NAME,
 });
-
-export function diagnosticMarkup(message: string): MarkupContent {
-  return { kind: message.replace(/`[^`]*`/g, "").includes("<") ? "plaintext" : "markdown", value: message };
-}
 
 export function rangeContains(range: Range, position: { line: number; character: number }): boolean {
   const { start, end } = range;

@@ -10,6 +10,7 @@ import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "..
 import { SELECTOR_SYNTAX } from "../../src/compiler/validators/syntax/selectorSyntax";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "../../src/compiler/validators/syntax/sparkleSyntax";
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "../../src/compiler/validators/syntax/storyTextSyntax";
+import { wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const FACTS: ScriptFacts = {
   uri: "file:///test.sd",
@@ -47,12 +48,13 @@ function runRuleStandalone(
     });
     for (const outcome of outcomes) {
       if (outcome.kind !== "diagnostic") continue;
+      const { severity, code, message } = wordingOf(outcome);
       results.push({
         from: offset + outcome.from,
         to: offset + outcome.to,
-        severity: outcome.severity,
-        code: outcome.code,
-        message: typeof outcome.message === "string" ? outcome.message : outcome.message.value,
+        severity,
+        code,
+        message: typeof message === "string" ? message : message.value,
       });
     }
   } while (cursor.next());

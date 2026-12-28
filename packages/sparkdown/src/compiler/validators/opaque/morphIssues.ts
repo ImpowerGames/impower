@@ -1,7 +1,7 @@
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { collectMorphIssues, type LocatedMorphIssue, type MorphCheckMemo, type MorphScript, type WithdrawnDiagnostic } from "../../morph/collectMorphDiagnostics";
 import type { MorphProgramChannel } from "../../../morph/types";
-import { DiagnosticSeverity, type Range } from "../../types/diagnosticTypes";
+import type { Range } from "../../types/diagnosticTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import {
   contextReadsFingerprint,
@@ -15,6 +15,7 @@ import {
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import { evaluatedIn, type PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
+import { publishedDataField, publishedPlaces, severityOfLevel, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
 
 export interface MorphSources {
   scripts: (MorphScript & { uri: string })[];
@@ -132,16 +133,16 @@ export function morphIssuePass(host: MorphIssuesHost): (program: SparkProgram) =
         const range = doc.range(issue.from + shift, issue.to + shift);
         ((program.diagnostics ??= {})[scriptUri] ??= []).push({
           range,
-          code: "morph",
-          severity: issue.severity === "error" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
-          message: { kind: "markdown", value: issue.message },
+          ...(issue.report
+            ? wordingOfReport(issue.report)
+            : { code: "morph", severity: severityOfLevel(issue.severity), message: { kind: "markdown", value: issue.message } }),
+          ...publishedDataField(undefined, issue.report),
           relatedInformation: issue.related
-            ? [
-                {
-                  location: { uri: issue.related.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } },
-                  message: issue.related.message,
-                },
-              ]
+            ? publishedPlaces(
+                [{ location: { uri: issue.related.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } }, message: issue.related.message }],
+                { uri: scriptUri, range },
+                issue.report,
+              )
             : undefined,
           source: LANGUAGE_NAME,
         });

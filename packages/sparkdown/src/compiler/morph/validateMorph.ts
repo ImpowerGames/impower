@@ -43,6 +43,7 @@ import {
   validateInheritedPolicies,
   validateInheritedRest,
 } from "./validateMorphEffective";
+import type { MorphProblem } from "../syntax/morphPoseStates";
 
 export type { MorphDeclaration };
 
@@ -55,10 +56,10 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
   const posesUnread = readsUnreadPoses(decl.unread);
   const startUnread = readsUnreadStart(decl.unread);
   const unread = (...path: string[]) => isUnread(decl.unread, ...path);
-  const push = (span: Span | undefined | null, message: string, severity: MorphIssue["severity"] = "error") => {
+  const push = (span: Span | undefined | null, ...[problem, severity = "error"]: MorphProblem) => {
     const at = span ?? decl.name;
     if (unreadSpans.some(({ from, to }) => from <= at.from && at.to <= to)) return;
-    issues.push({ from: at.from, to: at.to, message, severity });
+    issues.push({ from: at.from, to: at.to, ...(typeof problem === "string" ? { message: problem, severity } : { report: problem }) });
   };
   const src = (obj: unknown): StructSource | undefined => (obj && typeof obj === "object" ? sources.get(obj) : undefined);
   const keySpan = (obj: unknown, key: string): SourceSpan | undefined => src(obj)?.keys.get(key) ?? src(obj)?.lines.get(key);

@@ -2,6 +2,8 @@ import type { File } from "../compiler/types/programTypes";
 import { buildAttributeVocabulary } from "./index";
 import type { AttributeDiagnostic, AttributeLayerInput, AttributeVocabulary } from "./types";
 import { ATTRIBUTE_ROOT } from "./vocabulary";
+import { wordedCode } from "../compiler/diagnostics/wordedDiagnostics";
+import { CONFLICTING_DEFAULTS_CODE } from "./types";
 
 const RASTER_EXTENSION = /^(?:png|webp|jpe?g|gif|avif|bmp)$/i;
 
@@ -147,7 +149,9 @@ const conflictingDefaults = (
   const names = marked.map((layer) => labels.get(layer.key)!.label);
   const where = scope === portrait ? `Portrait folder "${portrait}"` : `Folder "${scope}" in portrait "${portrait}"`;
   return marked.map((layer) => ({
-    ...diagnostic,
+    code: CONFLICTING_DEFAULTS_CODE,
+    severity: "warning",
+    group: diagnostic.group,
     path: labels.get(layer.key)!.firstFile,
     folder: scope,
     message: `${where} marks more than one default for ${diagnostic.group}: ${names.join(", ")}. Keep default on one of them.`,
@@ -214,7 +218,7 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     });
     const vocabulary = buildAttributeVocabulary(inputs);
     vocabulary.diagnostics = vocabulary.diagnostics.flatMap((diagnostic) =>
-      diagnostic.code === "conflicting-defaults"
+      wordedCode(diagnostic) === CONFLICTING_DEFAULTS_CODE
         ? conflictingDefaults(portrait, vocabulary, diagnostic, labels)
         : [diagnostic],
     );
