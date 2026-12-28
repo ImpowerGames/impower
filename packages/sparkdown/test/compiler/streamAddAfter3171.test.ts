@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { addsAfter, templatesReadScope, layoutStreams } from "../../src/compiler/syntax/layoutStreams";
+import { coded, reportText } from "../reportText";
 
 function compile(source: string) {
   const uri = "file:///main.sd";
@@ -20,7 +21,7 @@ function compile(source: string) {
 function diagnostics(source: string): string[] {
   const { program, uri } = compile(source);
   return (program.diagnostics?.[uri] ?? []).map((d) => {
-    const message = typeof d.message === "string" ? d.message : d.message.value;
+    const message = reportText(d);
     return `${d.range.start.line + 1}:${d.range.start.character}: ${message}`;
   });
 }
@@ -29,14 +30,14 @@ function warnings(source: string): string[] {
   const { program, uri } = compile(source);
   return (program.diagnostics?.[uri] ?? [])
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line + 1}:${d.range.start.character}: ${message}`;
     })
     .filter((line) => line.includes("`#add`"));
 }
 
 const VALUE =
-  "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts\n> e.g. `#add=after`";
+  coded("invalid-template-add");
 
 describe("the `#add` prop on a stream template (I-3171)", () => {
   test("`#add=after` on a stream template is accepted and read by the template", () => {
@@ -70,11 +71,11 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
 }
 `),
     ).toEqual([
-      "2:8: `#add` only applies to a `template` inside a stream.",
+      `2:8: ${coded("prop-outside-stream-template", { prop: "add" })}`,
       `4:22: ${VALUE}`,
       `5:20: ${VALUE}`,
       `8:18: ${VALUE}`,
-      "11:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+      `11:19: ${coded("stream-prop-on-cast-template", { prop: "add" })}`,
     ]);
   });
 });
@@ -95,8 +96,8 @@ layout phone {
 }
 `;
       expect(warnings(source), value).toEqual([
-        "4:8: `#add` only applies to a `template` inside a stream.",
-        "9:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+        `4:8: ${coded("prop-outside-stream-template", { prop: "add" })}`,
+        `9:19: ${coded("stream-prop-on-cast-template", { prop: "add" })}`,
       ]);
       const { sparkle } = compile(source).program;
       expect(addsAfter(layoutStreams(sparkle, "phone")[0]!.templates[0]), value).toBe(false);

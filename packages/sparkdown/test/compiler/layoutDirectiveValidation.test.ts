@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, isCoded, reportText } from "../reportText";
 
 function diagnosticsFor(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -22,8 +23,7 @@ function diagnosticsFor(source: string): string[] {
   const out: string[] = [];
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics) {
-      const raw = (d as any).message;
-      out.push(typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d));
+      out.push(reportText(d));
     }
   }
   return out;
@@ -98,7 +98,7 @@ describe("directive validation of a layout opened inside its outer layout ([[ope
 
   test("`to` followed by a layout name does NOT trigger the numeric-`to` error", () => {
     const diags = diagnosticsFor(MENU + inStart("[[open menu to settings]]"));
-    expect(diags.some((m) => m.includes("should be followed by a number"))).toBe(
+    expect(diags.some((m) => isCoded(m, "missing-fade-level"))).toBe(
       false,
     );
   });
@@ -149,7 +149,7 @@ describe("[[open]] and [[close]] on the text box (I-2740)", () => {
 describe("[[clear]] with no layout (#1991)", () => {
   test("warns that clear names no layout", () => {
     expect(diagnosticsFor(inStart("[[clear]]"))).toEqual([
-      "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`",
+      coded("unnamed-clear"),
     ]);
   });
 });

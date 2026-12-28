@@ -8,6 +8,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 import { statementHolding } from "../../src/compiler/syntax/cstTraversal";
+import { coded } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -152,7 +153,7 @@ describe("a store declaration's syntax errors (#3452)", () => {
         "0:8 Expected type, got '1'",
         "0:9 Expected identifier when parsing expression, got '1'",
         "0:11 Expected identifier when parsing expression, got ')'",
-        "0:11 statement must be inside a scene or branch; the top level holds declarations only",
+        `0:11 ${coded("top-level-statement")}`,
         "0:13 Expected identifier when parsing expression, got '3'",
         "0:15 Expected identifier when parsing expression, got '4'",
       ],

@@ -67,7 +67,7 @@ const compile = (main: string): SparkProgram => {
 
 const kindErrors = (text: string) =>
   (compile(text).diagnostics?.[MAIN] ?? []).filter((d) =>
-    (typeof d.message === "string" ? d.message : d.message.value).includes("is an animation: write"),
+    d.code === "animation-in-using-clause",
   );
 
 const scene = (line: string) => `scene start\n  ${line}\n  Hello.\nend\n`;

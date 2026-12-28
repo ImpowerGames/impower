@@ -19,6 +19,29 @@ import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, compileUI, createHarness } from "../ui/harness/uiTestHarness";
 import { choicesOf } from "@impower/sparkdown/test/vmReads";
+import { messageText } from "@impower/sparkdown/test/reportText";
+
+const STRAY_CLAUSE_CODES: ReadonlySet<string> = new Set([
+  "second-layout-name",
+  "in-between-layouts",
+  "missing-to-between-layouts",
+  "unknown-clause",
+  "unread-clause-text",
+  "second-morph-name",
+  "second-clause-value",
+  "value-after-bare-clause",
+]);
+
+const CLAUSE_WITHOUT_VALUE: Readonly<Record<string, string | undefined>> = {
+  "missing-animation-name": "with",
+  "missing-modulation-name": "with",
+  "missing-transition-name": "using",
+  "missing-ease-name": "ease",
+  "missing-clause-time": undefined,
+  "missing-framing-name": undefined,
+  "missing-fade-level": "to",
+  "missing-inner-layout": "to",
+};
 
 type Bracket = "image" | "audio";
 type Row = readonly [label: string, bracket: Bracket, text: string];
@@ -571,31 +594,28 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
   for (const diagnostic of (program.diagnostics?.[MAIN_URI] ?? []) as any[]) {
     const line = diagnostic.range.start.line;
     if (!keep(line, doc.offsetAt(diagnostic.range.start))) continue;
-    const message: string = typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value;
+    const code = String(diagnostic.code);
+    const values = diagnostic.data?.values ?? {};
+    const message = messageText(diagnostic.message);
     const at = doc.read(doc.offsetAt(diagnostic.range.start), doc.offsetAt(diagnostic.range.end));
-    if (message.startsWith("No morph named")) reading(line).pick = at;
-    else if (message.startsWith("`morph` needs the name")) reading(line).pick = "(missing)";
-    else if (message.startsWith("Write the morph's name")) reading(line).pick = at;
-    else if (/ is not (?:a clause|part of a clause)/.test(message)) reading(line).strays.push(at);
-    else if (/should be followed by/.test(message)) {
-      const word = message.match(/^`([^`]+)`/)?.[1] ?? "?";
+    if (code === "morph-clause-unknown" || code === "equals-in-morph-clause") reading(line).pick = at;
+    else if (code === "unnamed-morph-clause") reading(line).pick = "(missing)";
+    else if (STRAY_CLAUSE_CODES.has(code)) reading(line).strays.push(at);
+    else if (Object.hasOwn(CLAUSE_WITHOUT_VALUE, code)) {
+      const word = CLAUSE_WITHOUT_VALUE[code] ?? values.clause;
       reading(line).valueErrors.push(`${word}:${at === word ? "missing" : "invalid"}`);
-    } else if (/is a flag and cannot take an argument/.test(message)) reading(line).flagArguments.push(at.split(/[ \t]+/).join(" "));
-    else if (/^`to` comes right after the layout|^`(?:close|clear)` takes no `to`/.test(message)) reading(line).valueErrors.push(`to:${at === "to" ? "missing" : "invalid"}`);
-    else if (message.endsWith("has no stream to clear.") || message.startsWith("Incomplete `clear`")) reading(line).clearWarning = true;
-    else if (message.startsWith("`play` takes one video name")) reading(line).playArity = true;
-    else if (message.startsWith("Unrecognized")) reading(line).unrecognizedControl = at;
-    else if (/^A (?:`load`|`play`|sound) line takes one `with`/.test(message)) reading(line).extraWiths.push(at);
-    else if (message.startsWith("A line takes one `using`")) reading(line).extraUsings.push(at);
-    else if (/^A (?:`load`|`play`) line names its transition with `using`/.test(message)) {
+    } else if (code === "value-after-flag") reading(line).flagArguments.push(at.split(/[ \t]+/).join(" "));
+    else if (["late-layout-path", "to-on-close", "to-on-clear"].includes(code)) reading(line).valueErrors.push(`to:${at === "to" ? "missing" : "invalid"}`);
+    else if (message.endsWith("has no stream to clear.") || code === "unnamed-clear") reading(line).clearWarning = true;
+    else if (code === "not-one-video") reading(line).playArity = true;
+    else if (code === "unknown-command" || code === "unknown-audio-control") reading(line).unrecognizedControl = at;
+    else if (code === "second-with") reading(line).extraWiths.push(at);
+    else if (code === "second-using") reading(line).extraUsings.push(at);
+    else if (code === "using-line" || code === "using-line-form") {
       const end = doc.offsetAt(diagnostic.range.end);
       const named = /^[ \t]+([^ \t\]]+)/.exec(doc.read(end, end + 64))?.[1];
       reading(line).usingLineWiths.push(`${at} ${named ?? ""}`.trim());
-    } else if (
-      /^`([^`]+)` is a transition(?:: write `using \1`|, and this line takes none: name an animation after `with`|, and `clear` plays no animation: remove `with \1`|, and this line already has `using [^`]+`: keep one transition, after `using`)$/.test(
-        message,
-      )
-    ) {
+    } else if (["transition-in-with-clause", "refused-transition", "transition-on-clear", "second-transition"].includes(code)) {
       reading(line).withTransitions.push(at);
     }
   }
@@ -938,8 +958,7 @@ describe("the grammar colours every directive word as the game reads it (I-2224)
     const { program } = compileUI(markSource);
     const marked = markLines.map((): string[] => []);
     for (const diagnostic of (program.diagnostics?.[MAIN_URI] ?? []) as any[]) {
-      const message: string = typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value;
-      if (message !== "Invalid syntax") continue;
+        if (diagnostic.code !== "invalid-syntax") continue;
       const from = doc.offsetAt(diagnostic.range.start);
       const line = diagnostic.range.start.line;
       marked[(line - 1) / 2]!.push(`${diagnostic.range.start.character - 2}:${doc.read(from, doc.offsetAt(diagnostic.range.end))}`);

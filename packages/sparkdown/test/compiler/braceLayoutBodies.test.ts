@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
+import { coded, reportText } from "../reportText";
 
 
 type UiType = "layout" | "component";
@@ -72,7 +73,7 @@ function diagnosticsOf(text: string): Found[] {
   return (program.diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       line: start.line,
       text:
@@ -636,7 +637,7 @@ layout e {
     const row = lowered(text, "layout", "hud").tree.children[0];
     expect(row.children.map((c: any) => c.content[0].text)).toEqual(["a"]);
     expect(errorsOf(text).map((e) => [e.message, e.text])).toEqual([
-      ["Invalid syntax", "{"],
+      [coded("invalid-syntax"), "{"],
     ]);
   });
 
@@ -748,7 +749,7 @@ layout after {
       expect.objectContaining({
         line: 3,
         text: "{",
-        message: expect.stringContaining("missing its closing `}`"),
+        message: expect.stringContaining("This block is missing its closing `}`"),
       }),
     ]);
     const hud = lowered(text, "layout", "hud").tree;
@@ -775,7 +776,7 @@ layout after {
     expect(errors).toEqual([
       expect.objectContaining({
         line: 2,
-        message: expect.stringContaining("missing its closing `end`"),
+        message: expect.stringContaining("up to the `}` of the block around it"),
       }),
     ]);
     const hud = lowered(text, "layout", "hud").tree;
@@ -798,9 +799,9 @@ layout after {
         .map((e) => [e.message, e.line, e.text])
         .sort((a, b) => (a[1] as number) - (b[1] as number)),
     ).toEqual([
-      ["Invalid syntax", 2, "-"],
+      [coded("invalid-syntax"), 2, "-"],
       [expect.stringMatching(/^A line in a layout or component is an element or a control block:/), 3, ":"],
-      ["Invalid syntax", 4, "{"],
+      [coded("invalid-syntax"), 4, "{"],
     ]);
   });
 });

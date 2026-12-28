@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -34,7 +35,7 @@ type Diagnostic = NonNullable<ReturnType<typeof compile>["program"]["diagnostics
 const messagesOf = (program: ReturnType<typeof compile>["program"], keep: (d: Diagnostic) => boolean = () => true): string[] =>
   (program.diagnostics?.[URI] ?? [])
     .filter(keep)
-    .map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
+    .map((d) => (reportText(d)));
 
 const column = (program: ReturnType<typeof compile>["program"]) =>
   (program.sparkle as any)?.layouts?.["hud"]?.children?.[0];
@@ -122,7 +123,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
       const { program } = compile(header);
       const firstLine = messagesOf(program, (d) => d.range.start.line === 0).join("\n");
       expect(firstLine).toContain(form);
-      expect(firstLine).not.toContain("inside a scene or branch");
+      expect(firstLine).not.toBe("top-level-statement");
     });
   }
 
@@ -185,7 +186,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
 
   test("a selector parameter list a stray quote leaves open is reported", () => {
     const messages = messagesOf(compile('define style.t {\n  (@theme(dark ")) {\n    opacity = 1\n  }\n}\n').program);
-    expect(messages).toContain("Missing ')' to close the selector's parameter list");
+    expect(messages).toContain(coded("unclosed-selector-parameters"));
   });
 
   for (const [prop, name] of [

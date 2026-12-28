@@ -14849,7 +14849,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:9-3:10 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}"
+    "1@3:9-3:10 invalid-syntax"
    ],
    "scopes": "b70e5407"
   },
@@ -14861,7 +14861,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:9-3:10 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}"
+    "1@3:9-3:10 invalid-syntax"
    ],
    "scopes": "f0cdcb22"
   },
@@ -23592,18 +23592,18 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:26-4:27 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -23624,18 +23624,18 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:26-4:27 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:27-4:28 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:28-4:29 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
+    "1@4:26-4:27 invalid-syntax",
+    "1@4:27-4:28 invalid-syntax",
+    "1@4:28-4:29 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:30-4:31 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -23656,18 +23656,18 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -23688,18 +23688,18 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:26-4:27 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:27-4:28 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:28-4:29 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:29-4:30 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
+    "1@4:26-4:27 invalid-syntax",
+    "1@4:27-4:28 invalid-syntax",
+    "1@4:28-4:29 invalid-syntax",
+    "1@4:29-4:30 invalid-syntax",
     "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:31-4:32 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -23737,18 +23737,18 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:26-4:27 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:27-4:28 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:28-4:29 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
+    "1@4:26-4:27 invalid-syntax",
+    "1@4:27-4:28 invalid-syntax",
+    "1@4:28-4:29 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:30-4:31 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -23769,18 +23769,18 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -23886,7 +23886,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "097f1a69"
   },
@@ -23905,7 +23905,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "d5af77db"
   },
@@ -23924,7 +23924,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "95b3e4b1"
   },
@@ -23943,7 +23943,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "f43117a2"
   },
@@ -24030,7 +24030,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "5e7f9fc7"
   },
@@ -24049,12 +24049,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -24075,7 +24075,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "e96e94bb"
   },
@@ -24094,7 +24094,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "d29cfd12"
   },
@@ -24131,9 +24131,9 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "470a28bd"
@@ -24153,9 +24153,9 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "24d9fd8a"
@@ -24264,7 +24264,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "a2627484"
   },
@@ -24283,7 +24283,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "9d64838f"
   },
@@ -24302,7 +24302,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "971c18d0"
   },
@@ -24321,7 +24321,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "5ca0d143"
   },
@@ -24411,7 +24411,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "68859d2b"
   },
@@ -24430,14 +24430,14 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -24458,7 +24458,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "c7b736a7"
   },
@@ -24477,7 +24477,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "8c597fc2"
   },
@@ -24514,14 +24514,14 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -24542,7 +24542,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `[[` opens no directive, because no `]]` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"]]\",\"opener\":\"[[\"}"
    ],
    "scopes": "b1b84659"
   },
@@ -24650,7 +24650,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "a48e4cc0"
   },
@@ -24669,7 +24669,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "20f93f8b"
   },
@@ -24688,7 +24688,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "a12308d4"
   },
@@ -24707,7 +24707,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "49da6c0f"
   },
@@ -24797,7 +24797,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "6ff0fe50"
   },
@@ -24816,16 +24816,16 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:26-4:27 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:30-4:31 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:31-4:32 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
+    "1@4:26-4:27 invalid-syntax",
+    "1@4:30-4:31 invalid-syntax",
+    "1@4:31-4:32 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:33-4:34 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -24846,7 +24846,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "d04060d0"
   },
@@ -24865,7 +24865,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "49ea1f57"
   },
@@ -24902,12 +24902,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "80952ac8"
@@ -24927,12 +24927,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "8723c045"
@@ -25041,7 +25041,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "ef15c459"
   },
@@ -25060,7 +25060,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "029c1604"
   },
@@ -25079,7 +25079,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "43bbebbd"
   },
@@ -25098,7 +25098,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "69b50792"
   },
@@ -25188,12 +25188,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:20-4:21 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25214,12 +25214,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25241,12 +25241,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25267,12 +25267,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
     "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25310,12 +25310,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25337,7 +25337,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `[[` opens no directive, because no `]]` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"]]\",\"opener\":\"[[\"}"
    ],
    "scopes": "639cb573"
   },
@@ -25444,7 +25444,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "f6dc862e"
   },
@@ -25463,7 +25463,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "a538cfde"
   },
@@ -25483,7 +25483,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "d9297eaa"
   },
@@ -25502,7 +25502,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "47a6b3df"
   },
@@ -25592,11 +25592,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:20-4:21 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25617,11 +25617,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25642,11 +25642,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25667,11 +25667,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
     "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25710,11 +25710,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:24-4:25 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -25735,7 +25735,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `[[` opens no directive, because no `]]` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"]]\",\"opener\":\"[[\"}"
    ],
    "scopes": "d0ea61e8"
   },
@@ -25843,7 +25843,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "7fa9fd67"
   },
@@ -25862,7 +25862,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "db7bc737"
   },
@@ -25881,7 +25881,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "b5ae5ecf"
   },
@@ -25900,7 +25900,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "83320afc"
   },
@@ -25990,8 +25990,8 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:17-4:18 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26012,8 +26012,8 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26034,8 +26034,8 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:18-4:19 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26056,8 +26056,8 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
     "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26095,8 +26095,8 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:21-4:22 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26117,8 +26117,8 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:18-4:19 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26224,7 +26224,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "1f31dbed"
   },
@@ -26243,7 +26243,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "e6622ef4"
   },
@@ -26262,7 +26262,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "b965be61"
   },
@@ -26281,7 +26281,7 @@
    ],
    "rt": [],
    "diags": [
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "5a3f6fda"
   },
@@ -26368,10 +26368,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26392,10 +26392,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:26-4:27 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26416,10 +26416,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:23-4:24 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26440,10 +26440,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:25-4:26 invalid-syntax",
     "2@4:16-4:17 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:27-4:28 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26487,10 +26487,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
+    "1@4:24-4:25 invalid-syntax",
     "2@4:15-4:16 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:26-4:27 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26511,10 +26511,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:21-4:22 invalid-syntax",
     "2@4:12-4:13 {\"value\":\"Cannot find image named `a`\",\"kind\":\"markdown\"}",
     "2@4:23-4:24 {\"value\":\"Cannot find image named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -26630,7 +26630,7 @@
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "8f0d135e"
   },
@@ -26653,7 +26653,7 @@
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
-    "2@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "0c4beb84"
   },
@@ -26676,7 +26676,7 @@
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
-    "2@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "ef5ebd5d"
   },
@@ -26699,7 +26699,7 @@
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
-    "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "3c817dcc"
   },
@@ -28550,11 +28550,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:17-4:18 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
     "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
@@ -28724,7 +28724,7 @@
    "rt": [],
    "diags": [
     "1@4:25-4:35 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b)) now` after this divert's target.\"}",
-    "2@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
+    "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "76af4deb"
   },
@@ -28887,12 +28887,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -29049,9 +29049,9 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:17-4:18 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
     "2@4:19-4:20 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
@@ -29209,9 +29209,9 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:17-4:18 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
     "2@4:19-4:20 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
@@ -29369,14 +29369,14 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:22-4:23 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:16-4:17 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:18-4:19 invalid-syntax",
+    "1@4:22-4:23 invalid-syntax",
+    "1@4:23-4:24 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:20-4:21 {\"value\":\"Cannot find audio named `c`\",\"kind\":\"markdown\"}",
     "2@4:25-4:26 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
@@ -29534,12 +29534,12 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
+    "1@4:17-4:18 invalid-syntax",
+    "1@4:19-4:20 invalid-syntax",
+    "1@4:20-4:21 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}",
     "2@4:22-4:23 {\"value\":\"Cannot find audio named `b`\",\"kind\":\"markdown\"}"
    ],
@@ -29696,9 +29696,9 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Invalid syntax\"}",
+    "1@4:13-4:14 invalid-syntax",
+    "1@4:14-4:15 invalid-syntax",
+    "1@4:15-4:16 invalid-syntax",
     "2@4:11-4:12 {\"value\":\"Cannot find audio named `a`\",\"kind\":\"markdown\"}"
    ],
    "scopes": "32b00916"

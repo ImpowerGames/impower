@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
-import { CLEAR_VALUE, onlyOnStream, STREAM_PROP_VALUES } from "../../src/compiler/syntax/entryTemplates";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -46,7 +46,7 @@ function compile(line: string) {
     line: d.range.start.line,
     lastLine: d.range.end.line,
     marked: script(line).split("\n")[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
   }));
   return {
     layout: withoutPlaces(program.sparkle?.layouts?.["hud"]) as any,
@@ -110,7 +110,7 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
   });
 
   test.each([
-    ["a second element", 'row #gap={gap} title "x"', ["row", "title", "text"]],
+    ["another element", 'row #gap={gap} title "x"', ["row", "title", "text"]],
     ["a second element after a class", 'row #gap={gap} .wide title "x"', ["row", "title", "text"]],
     ["a second element after a block", 'row #gap={gap} { text } title "x"', ["row", "title", "text"]],
   ])("%s on the line stays an element of its own", (_place, line, tags) => {
@@ -122,7 +122,7 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
   test("code glued to the end of a value is an error and not an element", () => {
     const { layout, messages } = compile('row #gap={gap}+title(1) .wide "x"');
     expect(layout.children[0].children.map((element: any) => element.tag)).toEqual(["row", "text"]);
-    expect(messages).toContain("Invalid syntax");
+    expect(messages).toContain(coded("invalid-syntax"));
   });
 
   test.each(["{gap}", "{ { 1 } }"])("the checks on the parts after `#gap=%s` are the ones they get after `#gap=8`", (value) => {
@@ -232,23 +232,23 @@ layout hud {
   });
 
   test("the warning on a bound picture covers the value and nothing after it", () => {
-    const bound = "`image` takes a written picture, not a bound value.";
+    const bound = coded("bound-image-prop");
     expect(compile("image #image={gap} #gap=2").messages).toEqual([bound]);
     expect(compile("image #gap={gap} #image=none").messages).toEqual([]);
   });
 
   test("braces that hold nothing are reported", () => {
     expect(compile("row #gap={}").messages).toEqual([
-      "This prop's braces hold no expression; write its value between `{` and `}`.",
+      coded("empty-prop-value"),
     ]);
   });
 
   test.each(["{}", "{ }", "{\n  }"])("empty braces %j are one mistake with one message", (braces) => {
-    const empty = "This prop's braces hold no expression; write its value between `{` and `}`.";
+    const empty = coded("empty-prop-value");
     expect(compile(`image #image=${braces}`).messages).toEqual([empty]);
-    expect(compile(`row #clear=${braces}`).messages).toEqual([CLEAR_VALUE]);
-    expect(compile(`stream #advance=${braces}`).messages).toEqual([STREAM_PROP_VALUES.advance]);
-    expect(compile(`row #advance=${braces}`).messages).toEqual([onlyOnStream("advance")]);
+    expect(compile(`row #clear=${braces}`).messages).toEqual([coded("invalid-clear-prop")]);
+    expect(compile(`stream #advance=${braces}`).messages).toEqual([coded("invalid-stream-advance")]);
+    expect(compile(`row #advance=${braces}`).messages).toEqual([coded("prop-outside-stream", { prop: "advance" })]);
   });
 });
 
@@ -267,7 +267,7 @@ describe("a value that is still being typed (I-4056)", () => {
     ["row #gap={gap[1", ["Expected ']' (to close '[' at line 4), got 'text'"]],
     ["image #image={gap", ["Expected the end of the expression, got 'text'"]],
   ])("`%s` gives the lines after it the errors %j", (line, expected) => {
-    expect(compile(line).elsewhere.filter((message) => !message.includes("missing its closing `}`"))).toEqual(expected);
+    expect(compile(line).elsewhere.filter((message) => !/^unclosed-prop-value$|is missing its closing `}`\./.test(message))).toEqual(expected);
   });
 
   test.each([
@@ -296,6 +296,6 @@ describe("a value that is still being typed (I-4056)", () => {
   test("a note after a value is reported once, also when it holds an apostrophe", () => {
     const messages = compile("row #gap={gap} // don't").messages;
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain("`//` is not read here");
+    expect(messages[0]).toBe(coded("stray-slashes"));
   });
 });

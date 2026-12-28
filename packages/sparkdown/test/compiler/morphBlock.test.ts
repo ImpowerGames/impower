@@ -5,6 +5,7 @@ import { normalizeMorphKeyframes } from "../../src/compiler/morph/normalizeMorph
 import { parseMorphRecipe } from "../../src/morph/recipe";
 import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
+import { reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -148,7 +149,7 @@ function diagnosticsOf(text: string, images?: Image[]): Found[] {
   return (program.diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       code: d.code,
       line: start.line,
@@ -614,7 +615,7 @@ ${CHILD_KEYFRAMES}}
 `);
     expect(found.find((d) => d.text === "nowhere")).toMatchObject({
       severity: 2,
-      message: expect.stringContaining("No morph named `nowhere`"),
+      message: expect.stringContaining("`nowhere` to inherit from"),
     });
   });
 

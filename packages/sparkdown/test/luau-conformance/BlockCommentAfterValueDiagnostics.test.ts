@@ -32,7 +32,7 @@ test("a level-four comment keeps a type union in the type", () => {
 
 describe("a finished block comment after a value reports nothing", () => {
   test.each([
-    ["on its line", "local x = 1 --[[c]] print(x)"],
+    ["on that line", "local x = 1 --[[c]] print(x)"],
     ["spanning lines", "local x = 1 --[[a\n]] print(x)"],
     ["spanning lines, a statement right after the close", "local x = 1 --[[a\n]]print(x)"],
     [

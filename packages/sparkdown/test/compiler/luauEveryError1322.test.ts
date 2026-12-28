@@ -7,6 +7,7 @@ import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { diagnoseFilesDetailed } from "../luau-conformance/diagnosticTestHarness";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const HEADER = "function run()\n  ";
@@ -239,12 +240,12 @@ describe("text after a scene or branch header is reported on the header line (I-
       .map((d) => `${d.range.start.character}-${d.range.end.character} ${messageOf(d)}`);
 
   test.each([
-    ["a word after a scene's parameters", scene("scene intro(n: number) oops"), "23-27 Unexpected text after the scene's header: `oops`. Only tags (`# name`) and a `--` comment can follow a scene's name and parameters on its line."],
-    ["a word after a scene's name", scene("scene intro oops"), "12-16 Unexpected text after the scene's header: `oops`. Only tags (`# name`) and a `--` comment can follow a scene's name and parameters on its line."],
-    ["a word after a branch's name", branch("  branch side oops"), "14-18 Unexpected text after the branch's header: `oops`. Only tags (`# name`) and a `--` comment can follow a branch's name and parameters on its line."],
-    ["a word after a branch's parameters", branch("  branch side(k) oops"), "17-21 Unexpected text after the branch's header: `oops`. Only tags (`# name`) and a `--` comment can follow a branch's name and parameters on its line."],
-    ["a word after a scene named `scene`", scene("scene scene oops"), "12-16 Unexpected text after the scene's header: `oops`. Only tags (`# name`) and a `--` comment can follow a scene's name and parameters on its line."],
-    ["a word after a branch named `branch`", branch("  branch branch oops"), "16-20 Unexpected text after the branch's header: `oops`. Only tags (`# name`) and a `--` comment can follow a branch's name and parameters on its line."],
+    ["a word after a scene's parameters", scene("scene intro(n: number) oops"), `23-27 ${coded("text-after-header", { keyword: "scene", text: "oops" })}`],
+    ["a word after a scene's name", scene("scene intro oops"), `12-16 ${coded("text-after-header", { keyword: "scene", text: "oops" })}`],
+    ["a word after a branch's name", branch("  branch side oops"), `14-18 ${coded("text-after-header", { keyword: "branch", text: "oops" })}`],
+    ["a word after a branch's parameters", branch("  branch side(k) oops"), `17-21 ${coded("text-after-header", { keyword: "branch", text: "oops" })}`],
+    ["a word after a scene named `scene`", scene("scene scene oops"), `12-16 ${coded("text-after-header", { keyword: "scene", text: "oops" })}`],
+    ["a word after a branch named `branch`", branch("  branch branch oops"), `16-20 ${coded("text-after-header", { keyword: "branch", text: "oops" })}`],
   ])("%s is reported", (_name, source, expected) => {
     expect(onHeaderLine(source)).toEqual([expected]);
   });

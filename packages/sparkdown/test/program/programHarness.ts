@@ -8,6 +8,7 @@ import { blockCount } from "../../src/program/ProgramChunk";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { describeRoot, flowRows } from "./describeRoot";
+import { reportText } from "../reportText";
 
 export type { RecordingContext };
 
@@ -79,7 +80,7 @@ function diagnosticsOf(program: SparkProgram, severity: number): [number, string
     .filter((d) => d.severity === severity)
     .map((d) => [
       d.range.start.line,
-      typeof d.message === "string" ? d.message : d.message.value,
+      reportText(d),
     ]);
 }
 
@@ -91,9 +92,9 @@ export function placedErrorsOf(program: SparkProgram): [string, string][] {
   return Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
-    .map(({ range: { start, end }, message }) => [
+    .map(({ range: { start, end }, code, data, message }) => [
       `${start.line}:${start.character}-${end.line}:${end.character}`,
-      typeof message === "string" ? message : message.value,
+      reportText({ code, message, data }),
     ]);
 }
 

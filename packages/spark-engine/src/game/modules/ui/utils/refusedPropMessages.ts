@@ -1,4 +1,4 @@
-import { STREAM_PROPS, type StreamPropName } from "@impower/sparkdown/src/compiler/syntax";
+import { STREAM_PROPS, unknownTemplateFrom, type StreamPropName } from "@impower/sparkdown/src/compiler/syntax";
 
 const STREAM_PROP_TAKES: Readonly<Record<StreamPropName, string>> = {
   advance: "`click`, where each line waits for a click, or `auto`, where each line follows the one before it",
@@ -33,6 +33,6 @@ export const refusedFrom = (got: string | number | boolean, layout: string, word
   const reason =
     word === undefined
       ? "It names the element the entry starts level with, by its name or one of its classes."
-      : `No element in \`${layout}\` has the name or class \`${word}\`.`;
+      : unknownTemplateFrom(layout, word).message.value;
   return `\`#from\` got \`${got}\`. ${reason} This entry arrives as any entry does.`;
 };

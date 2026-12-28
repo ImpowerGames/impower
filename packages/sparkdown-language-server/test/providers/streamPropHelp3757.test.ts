@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { accept, completeAt } from "./braceCompletionHarness";
 import { compileProject } from "./completionHarness";
+import { coded } from "@impower/sparkdown/test/reportText";
 
 const PROPS = {
   advance:
@@ -240,7 +241,7 @@ describe("a stream's props in the editor (I-3757)", () => {
       inOwner("stream", `template.dialogue ${written} { text }`),
     ]) {
       expect(await hoverAt(source, `${name}=`)).toEqual({
-        value: `\`#${name}\` only applies to a \`stream\`.`,
+        value: coded("prop-outside-stream", { prop: name }),
         marked: written,
       });
     }

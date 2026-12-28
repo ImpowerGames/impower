@@ -5,7 +5,7 @@ import { amendKeywordNode, isAmendKeyword } from "./amendSyntax";
 import { flowBlockHolding, isTopLevelNode } from "./cstTraversal";
 import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
-import { EXPLICIT, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, insideFlow, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
+import { EXPLICIT, childEndingWith, findWithin, insideFlow, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
 import { endsOptionBody } from "./alternators";
@@ -17,20 +17,12 @@ export const DECLARATION_PLACEMENT_CODES: readonly string[] = Object.keys(diagno
 
 export const PLACEMENT_CODES: ReadonlySet<string> = new Set([statementDiagnostics["top-level-statement"].code, ...DECLARATION_PLACEMENT_CODES]);
 
-export const LOCAL_OUTSIDE_FLOW_MESSAGE = diagnostics["local-outside-flow"].text;
-
 export const STORE_INSIDE_FLOW_MESSAGE = diagnostics["store-inside-flow"].text;
 
 const hoistedInsideFlow = (keyword: string): Reported =>
   keyword === "define" || isAmendKeyword(keyword) || OWN_KEYWORD_KINDS.has(keyword)
     ? report(diagnostics["definition-inside-flow"], { keyword })
     : report(diagnostics["declaration-inside-flow"], { keyword });
-
-export const isPlacementMessage = (message: string): boolean =>
-  message === TOP_LEVEL_STATEMENT_MESSAGE ||
-  message === LOCAL_OUTSIDE_FLOW_MESSAGE ||
-  message === STORE_INSIDE_FLOW_MESSAGE ||
-  / must be at the top level$/.test(message);
 
 export interface AssignmentFixData {
   assignment: string;

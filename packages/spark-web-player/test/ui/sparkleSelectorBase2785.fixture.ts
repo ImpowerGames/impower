@@ -301,7 +301,7 @@ class SparkleSelectorWriter {
 
   private positionAt(offset: number): string {
     const prelude = this.preludes.find(({ from, to }) => from <= offset && offset < to);
-    return prelude?.where ?? "inside an argument";
+    return prelude?.where ?? "in-argument";
   }
 
   private showing(): string {
@@ -310,7 +310,7 @@ class SparkleSelectorWriter {
     const { text, close } = this.argument(() => this.value());
     const written = `@${SHOWING_STATE}(${text}${close}`;
     const where =
-      this.positions.at(-1) ?? (this.compound > 0 ? "in a compound after a combinator" : undefined);
+      this.positions.at(-1) ?? (this.compound > 0 ? "after-combinator" : undefined);
     if (where) {
       this.refusals.push({ where, from, to: this.i });
       return written;

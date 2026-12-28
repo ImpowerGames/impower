@@ -33,6 +33,8 @@ export const propOutsideStreamTemplate = (prop: string): Reported => report(diag
 
 export const limitInsideTemplate = (prop: string): Reported => report(diagnostics["limit-inside-template"], { prop });
 
+export const unknownTemplateFrom = (layout: string, word: string): Reported => report(diagnostics["unknown-template-from"], { layout, word });
+
 export const propOnCastTemplate = (prop: string): Reported =>
   prop === "variant" ? report(diagnostics["variant-on-cast-template"]) : report(diagnostics["stream-prop-on-cast-template"], { prop });
 
@@ -165,7 +167,7 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
       if (from?.kind === "literal" && !word) {
         warnings.push({ at: from, report: report(diagnostics["invalid-template-from"]) });
       } else if (from && word && !writtenWords(root.children, (seen) => seen === node).has(word)) {
-        warnings.push({ at: from, report: report(diagnostics["unknown-template-from"], { layout: root.name, word }) });
+        warnings.push({ at: from, report: unknownTemplateFrom(root.name, word) });
       }
     } else if (!project) {
       for (const prop of CAST_IGNORED_PROPS) {
@@ -211,9 +213,3 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
   list(root.children, false);
   return warnings;
 }
-
-export const CLEAR_VALUE = diagnostics["invalid-clear-prop"].text;
-
-export const onlyOnStream = (prop: string): string => propOutsideStream(prop).message.value;
-
-export const STREAM_PROP_VALUES = { advance: diagnostics["invalid-stream-advance"].text };

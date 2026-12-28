@@ -6,8 +6,6 @@ import { viewReader } from "../viewReader";
 import diagnostics from "./hyphenatedNames.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
 
-export const HYPHENATED_NAME = diagnostics["hyphenated-name"].text;
-
 export type AuthoredNamePlace = "anywhere" | "style key";
 
 export const AUTHORED_NAME_NODES: Readonly<Partial<Record<SparkdownNodeName, AuthoredNamePlace>>> = {

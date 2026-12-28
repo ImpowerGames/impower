@@ -121,7 +121,7 @@ describe.each(Object.entries(REQUESTS))("the work to %s on a local grows with th
     expectGrowthWithLength(request, shape);
   });
 
-  test.each(["at the top level", "in a function"])("a name used once costs no more than one used many times %s", (place) => {
+  test.each(["in top-level code", "in a function"])("a name used once costs no more than one used many times %s", (place) => {
     const once = SHAPES[`a name used once ${place}`]!;
     const many = SHAPES[`a name used many times ${place}`]!;
     const count = (once.small ?? SMALL) * TIMES;

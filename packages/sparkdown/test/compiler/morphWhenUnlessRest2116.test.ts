@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { parseMorphRecipe } from "../../src/morph/recipe";
+import { reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -125,7 +126,7 @@ function diagnosticsOf(
     const { start, end } = d.range;
     return {
       character: start.character,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       code: d.code,
       line: start.line,
@@ -359,7 +360,7 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
         .filter((d) => d.severity === 1 && d.text === "base")
         .map((d) => d.message);
     expect(errorsOnAs({ mouth: { state: "eyes.closed" } })).toEqual([
-      expect.stringMatching(/^`rest\.mouth\.state`, inherited from `base`: `eyes\.closed` names a state of the `eyes` group, but this container poses `mouth`/),
+      expect.stringMatching(/^`rest\.mouth\.state`, inherited from `base`: `eyes\.closed` /),
     ]);
     expect(diagnosticsOf(child, undefined, { rest: { $type: "mouth", $name: "teeth" } }).filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
       ["base", "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`."],

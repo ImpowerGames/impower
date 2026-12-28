@@ -171,7 +171,7 @@ test.each<[where: string, line: number, body: string[], message?: string]>([
   const script = lines("scene start", ...indented(body), "end");
   expect(compareWithPreSlice(luauCorpusCompile("arm", script)).mismatch).toBeUndefined();
   const { program } = await compileTyped(compilerOf({ [MAIN]: script }), MAIN);
-  const reported = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code !== "declaration-placement");
+  const reported = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code !== "local-outside-flow");
   expect(reported.map(({ range, message }) => `${range.start.line} ${typeof message === "string" ? message : message.value}`)).toEqual([`${line} ${message}`]);
 });
 

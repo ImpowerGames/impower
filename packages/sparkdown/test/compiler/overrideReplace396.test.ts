@@ -3,6 +3,7 @@ import { ChunkStore } from "../../src/program/ChunkStore";
 import { buildDefinesContext, overlayStructs } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, programSession, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 type Tables = Record<string, Record<string, any>>;
 
@@ -289,14 +290,14 @@ ${block}`);
     ["component", "card"],
   ] as const) {
     test(`override on a ${kind}`, () => {
-      const refusal = [`A ${kind} can't be merged. Use ` + "`" + `replace ${kind} ${name} { … }` + "`."];
+      const refusal = [coded("merged-element", { kind, name })];
       expect(tree(`override ${kind} ${name}`)).toEqual(refusal);
       expect(tree(`override ${kind}.${name}`)).toEqual(refusal);
     });
   }
 
   test("replace with a dotted layout", () => {
-    expect(tree("replace layout.main")).toEqual(["Write `replace layout main { … }`."]);
+    expect(tree("replace layout.main")).toEqual([coded("misread-replace-header", { kind: "layout", name: "main" })]);
   });
 
   test("a path target", () => {

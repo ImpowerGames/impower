@@ -3,6 +3,7 @@ import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
 import { loadOfficialLuau } from "./officialLuau";
+import { reportText } from "../reportText";
 
 let official: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => {
@@ -55,7 +56,7 @@ function readDiags(program: {
   for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
     for (const d of docDiagnostics as any[]) {
       diags.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         startLine: d.range?.start?.line,
         startCharacter: d.range?.start?.character,
@@ -67,7 +68,7 @@ function readDiags(program: {
   return diags;
 }
 
-const MISSING_END = "missing its closing `end`";
+const MISSING_END = /^unclosed-(?:function|statement-block|loop|one-line-alternator)\b|^(?:Scene|Branch) is missing its closing `end`/;
 
 const lineStarts = (diags: Diag[]) =>
   diags
@@ -85,7 +86,7 @@ const missingEndErrors = (diags: Diag[]) =>
     (d) =>
       d.severity === 1 &&
       d.message.startsWith("This ") &&
-      d.message.includes(MISSING_END),
+      MISSING_END.test(d.message),
   );
 
 const luauEndErrors = (diags: Diag[]): [number, string][] =>
@@ -261,7 +262,7 @@ describe("Luau block without `end`", () => {
 
   test.for<[string, string[], number]>([
     [
-      "the end of the file",
+      "the last line",
       ["function greet", "  Hello there.", "  How are you?", ""],
       2,
     ],
@@ -512,7 +513,7 @@ describe("Luau block without `end`", () => {
       [3, "Incomplete"],
       [4, "Expected"],
     ]);
-    expect(errs.find((d) => d.startLine === 0)!.message).toContain("missing its closing `end`");
+    expect(errs.find((d) => d.startLine === 0)!.message).toContain("Scene is missing its closing `end`");
   });
 
   test("a `repeat` with no `until` around one that has its own is Luau's error", (context) => {

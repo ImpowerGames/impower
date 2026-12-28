@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 function nestedCall(depth: number): string {
   let value = "1";
@@ -47,7 +48,7 @@ function compile(source: string): {
       errors.push({
         line: d.range?.start?.line,
         character: d.range?.start?.character,
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
       });
     }
   }
@@ -242,7 +243,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     const deep = firstChild(head(7));
     for (const [d, side] of [[1, shallow], [7, deep]] as const) {
       expect(side.errors.length).toBeGreaterThan(0);
-      expect(side.errors.every((e) => e.line === LINE && e.message === "Invalid syntax")).toBe(true);
+      expect(side.errors.every((e) => e.line === LINE && e.message === coded("invalid-syntax"))).toBe(true);
       expect(side.errors[0]!.character).toBe(headColumn(head(d), after) + 1);
       expect(side.child.classes).toEqual(["wide"]);
       expect(side.child.content).toEqual([{ kind: "literal", text: "Over" }]);
@@ -268,7 +269,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     for (const d of [1, 7]) {
       const { errors, child, second } = firstChild(head(d));
       expect(errors).toEqual([
-        { line: LINE, character: headColumn(head(d), "=") + 1 + commaAt(d), message: "Invalid syntax" },
+        { line: LINE, character: headColumn(head(d), "=") + 1 + commaAt(d), message: coded("invalid-syntax") },
       ]);
       expect(child.content).toEqual([{ kind: "literal", text: "Over" }]);
       expect(second.children.map((c: any) => c.tag)).toEqual(["text"]);
