@@ -17,6 +17,8 @@ export const ANY_FIELD = "*";
 
 export const parentKey = (table: string, parent = ""): string => `${table}^${parent}`;
 
+export const blockKey = (table: string): string => `${table}{}`;
+
 const writtenDefinition = (declaration: VariableAssignment) =>
   declaration.isPreludeDeclaration ? null : definitionIn(declaration);
 
@@ -42,9 +44,10 @@ function definitionWrites(declaration: VariableAssignment): string[] {
   if (!definition) return [];
   const { kind, parent, body } = definition;
   const table = tableOf(definition);
-  const fields = writtenFieldsOf(body).flatMap(({ path, holdsUnknownFields }) => {
+  const fields = writtenFieldsOf(body).flatMap(({ path, holdsUnknownFields, isBlock }) => {
     if (path.length === 0) return kind ? [fieldKey(table, ANY_FIELD)] : [];
     const written = [table, ...path].join(".");
+    if (isBlock) return [written, blockKey(written)];
     return holdsUnknownFields ? [written, fieldKey(written, ANY_FIELD)] : [written];
   });
   return parent ? [...fields, parentKey(table), parentKey(table, parent)] : fields;

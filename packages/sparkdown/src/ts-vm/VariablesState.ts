@@ -8,7 +8,7 @@ import {
   ObjectValue,
 } from "./Value";
 import type { GlobalSource } from "./BuiltinValues";
-import { changedDefinitionOf, holdsDefinition, isMemberNamed, setOwnField } from "./typeFields";
+import { holdsDefinition, isMemberNamed, setOwnField } from "./typeFields";
 import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
 import { StoryException } from "./StoryException";
@@ -17,6 +17,7 @@ import { asOrThrows, asOrNull, isEquatable } from "../compiler/types/TypeAsserti
 import { tryGetValueFromMap } from "./TryGetResult";
 import { throwNullException } from "./NullException";
 import { CallStack } from "./CallStack";
+import { blockPlace, definitionNamedBy } from "./definitionBlocks";
 import { SimpleJson } from "./SimpleJson";
 
 function VariablesStateAccessor<T>(): new () => Pick<T, keyof T> {
@@ -717,7 +718,7 @@ export class VariablesState extends VariablesStateAccessor<
           }
         }
       }
-      if (table.metatable) follow("@mt", table.metatable);
+      if (table.metatable && blockPlace(table) === null) follow("@mt", table.metatable);
     }
     const constants: ObjectValue[] = [];
     for (const [name, table] of this._initRoots) {
@@ -802,7 +803,7 @@ export class VariablesState extends VariablesStateAccessor<
     return path.slice(1, -1).some((segment) => {
       const holder = table;
       table = this._initEdges.get(holder.value!)!.get(segment)!;
-      return holdsDefinition(holder, table, segment.slice(1)) || changedDefinitionOf(table) !== null;
+      return holdsDefinition(holder, table, segment.slice(1)) || definitionNamedBy(table) !== null;
     });
   }
 

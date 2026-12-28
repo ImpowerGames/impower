@@ -1,4 +1,4 @@
-import { ANY_FIELD, fieldKey, parentKey } from "../../../../../program/fieldWrites";
+import { ANY_FIELD, blockKey, fieldKey, parentKey } from "../../../../../program/fieldWrites";
 import type { VariableAssignment } from "./VariableAssignment";
 import { definitionIn } from "./definedFields";
 
@@ -20,10 +20,15 @@ function builtinDefinition({ builtins }: DefinitionFacts, kind: string, name: st
 export const isBuiltinDefinition = (facts: DefinitionFacts, kind: string, name: string): boolean =>
   builtinDefinition(facts, kind, name) !== undefined;
 
-function holdsAlong(value: unknown, path: readonly string[]): boolean {
+type Answer = boolean | null;
+
+const INHERITED: Answer = null;
+
+function builtinHolds(value: unknown, path: readonly string[]): Answer {
   let held = value;
   for (const field of path) {
-    if (!held || typeof held !== "object" || !Object.hasOwn(held, field)) return false;
+    if (!held || typeof held !== "object" || Array.isArray(held)) return false;
+    if (!Object.hasOwn(held, field)) return INHERITED;
     held = (held as Record<string, unknown>)[field];
   }
   return true;
@@ -39,6 +44,17 @@ function writesAlong({ writes }: DefinitionFacts, table: string, path: readonly 
   return writes(holder) || holdsUnknownFields;
 }
 
+function scriptHolds(facts: DefinitionFacts, table: string, path: readonly string[]): Answer {
+  if (writesAlong(facts, table, path)) return true;
+  let holder = table;
+  for (const field of path) {
+    holder = fieldKey(holder, field);
+    if (!facts.writes(holder)) return INHERITED;
+    if (!facts.writes(blockKey(holder))) return false;
+  }
+  return INHERITED;
+}
+
 function parentOf(facts: DefinitionFacts, kind: string, name: string): string {
   const table = fieldKey(kind, name);
   const declaration = facts.writes(parentKey(table)) ? facts.declarationOf(kind, name) : null;
@@ -47,20 +63,16 @@ function parentOf(facts: DefinitionFacts, kind: string, name: string): string {
   return parent;
 }
 
-export function definitionHoldsField(
-  facts: DefinitionFacts,
-  kind: string,
-  name: string,
-  path: readonly string[],
-  seen = new Set<string>(),
-): boolean {
+export const definitionHoldsField = (facts: DefinitionFacts, kind: string, name: string, path: readonly string[]): boolean =>
+  definitionHolds(facts, kind, name, path, new Set()) ?? false;
+
+function definitionHolds(facts: DefinitionFacts, kind: string, name: string, path: readonly string[], seen: Set<string>): Answer {
   const table = kind ? fieldKey(kind, name) : name;
-  if (seen.has(table)) return false;
+  if (seen.has(table)) return INHERITED;
   seen.add(table);
   const builtin = kind ? builtinDefinition(facts, kind, name) : builtinDefinition(facts, name, KIND_DEFAULTS);
-  if (writesAlong(facts, table, path.slice(0, 1))) return writesAlong(facts, table, path);
-  if (holdsAlong(builtin, path.slice(0, 1))) return holdsAlong(builtin, path);
-  if (!kind) return false;
+  const own = scriptHolds(facts, table, path) ?? (builtin === undefined ? INHERITED : builtinHolds(builtin, path));
+  if (own !== INHERITED || !kind) return own;
   const parent = parentOf(facts, kind, name);
-  return (parent !== "" && definitionHoldsField(facts, kind, parent, path, seen)) || definitionHoldsField(facts, "", kind, path, seen);
+  return (parent ? definitionHolds(facts, kind, parent, path, seen) : INHERITED) ?? definitionHolds(facts, "", kind, path, seen);
 }

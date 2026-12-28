@@ -1676,7 +1676,7 @@ repository:
       - { include: "#Newline" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
-      - { include: "#ChoiceCue" }
+      - { include: "#ChoiceSpokenText" }
       - { include: "#ChoiceStartText" }
       - { include: "#ChoiceSuppression" }
       - { include: "#ExtraWhitespace" }
@@ -1685,8 +1685,32 @@ repository:
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
 
+  ChoiceSpokenText:
+    begin: \G({{WS}}*{{CHOICE_CUE_HEAD}}[:]{{WS}}+)
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#ChoiceCue" }
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#ChoiceDivertWhitespace" }
+      - { include: "#Divert" }
+      - { include: "#ChoiceStartText" }
+      - { include: "#ChoiceSpokenSuppression" }
+      - { include: "#ExtraWhitespace" }
+    end: (?=$)
+
+  ChoiceSpokenSuppression:
+    variantOf: ChoiceSuppression
+    replace:
+      ChoiceInnerText: ChoiceSpokenInnerText
+
+  ChoiceSpokenInnerText:
+    variantOf: ChoiceInnerText
+    contentName: string.display.dialogue.inline.sd string.display.text.chunk.sd
+
   ChoiceCue:
-    match: \G({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
+    match: ({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
     captures:
       1:
         patterns:
@@ -1759,6 +1783,8 @@ repository:
       1:
         tag: keyword
         name: punctuation.definition.template-expression.end.choice.suppression.sd
+    contentTag: special(string)
+    contentName: string.display.text.chunk.sd
     patterns:
       - { include: "#Carry" }
       - { include: "#ChoiceInnerTextContent" }
