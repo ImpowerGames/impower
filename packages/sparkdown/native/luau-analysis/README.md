@@ -40,7 +40,7 @@ The build also carries three changes of our own, which no Luau release has. `OWN
 When the pin moves, look at each change:
 
 - The type function properties are ours at every release: carry the patch over. `test/typecheck/checkerNames4453.test.ts` fails without it. If a name in `unit-ast.cpp` changes, change it in the patch too.
-- The call of a tested `any` is needed until a release solves it as a call of `any` itself. Build without the patch and run `test/typecheck/testedMisspeltNames4682.test.ts`, which fails without it at the pinned commit: delete the patch and its entry in `OWN_PATCHES` when the file passes, and carry the patch over otherwise.
+- The call of a tested `any` is needed until a release solves it as a call of `any` itself. Build without the patch and run `test/typecheck/testedAnyCalls4494.test.ts`, which fails without it at the pinned commit: delete the patch and its entry in `OWN_PATCHES` when the file passes, and carry the patch over otherwise.
 - The tested missing key is ours for as long as Luau reads such a key as `unknown`. Build without the two patches and run `test/typecheck/testedMisspeltNames4682.test.ts`: delete them and their entries in `OWN_PATCHES` when the file passes, and carry them over otherwise.
 
 `backend.js`, `backend.wasm`, `manifest.json` and `LICENSE.txt` belong together. Every loader verifies the artifact's hash before it compiles it.

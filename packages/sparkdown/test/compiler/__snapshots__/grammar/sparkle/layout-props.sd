@@ -5,5 +5,7 @@ layout panel {
       image #src="icon.png"
       text "{count} items" #opacity=0.5
     }
+    row #color=rgb(1,2,3){ card(count) }
+    row #width=(100){ text }
   }
 }
