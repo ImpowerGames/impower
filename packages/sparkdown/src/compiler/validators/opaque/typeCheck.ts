@@ -3,6 +3,7 @@ import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/St
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
+import { publishedReport, wordedCode } from "../../diagnostics/wordedDiagnostics";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
@@ -227,15 +228,17 @@ function documentInput(
 
 const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
 
-function isAboutMark({ range, isFunction }: KindValue, { code, start, end, undeclared, unknownGlobal }: TypecheckDiagnostic): boolean {
+function isAboutMark({ range, isFunction }: KindValue, diagnostic: TypecheckDiagnostic): boolean {
+  const { start, end, undeclared, unknownGlobal } = diagnostic;
   if (isFunction) return !undeclared && unknownGlobal === undefined && rangeContains(range, start) && rangeContains(range, end);
-  return TABLE_FIT_CODES.has(code) && rangeContains(range, start) && rangeContains({ start, end }, range.end) && rangeContains({ start, end }, range.start);
+  return TABLE_FIT_CODES.has(wordedCode(diagnostic)) && rangeContains(range, start) && rangeContains({ start, end }, range.end) && rangeContains({ start, end }, range.start);
 }
 
-function isReportOf({ name, range, isPath }: UnresolvedRead, { unknownGlobal, code, start, end }: TypecheckDiagnostic): boolean {
+function isReportOf({ name, range, isPath }: UnresolvedRead, diagnostic: TypecheckDiagnostic): boolean {
+  const { unknownGlobal, start, end } = diagnostic;
   if (isPath && rangeContains(range, start) && rangeContains(range, end)) return true;
   if (unknownGlobal !== undefined) return name === unknownGlobal && rangeContains(range, start);
-  return code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end);
+  return wordedCode(diagnostic) === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end);
 }
 
 function typeDiagnosticsOf(
@@ -254,12 +257,16 @@ function typeDiagnosticsOf(
         !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
         !unresolved.some((read) => isReportOf(read, diagnostic)),
     )
-    .flatMap(({ start, end, code, message, undeclared, missed }): SparkDiagnostic[] => {
+    .flatMap((diagnostic): SparkDiagnostic[] => {
+      const { start, end, undeclared, missed } = diagnostic;
+      const code = wordedCode(diagnostic);
       if (missed && request.stores.mayHold(missed.owners, missed.key)) return [];
       const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
       if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
       const reported = !undeclared
-        ? { message }
+        ? diagnostic.report
+          ? publishedReport(diagnostic.report, { uri, range: { start, end } })
+          : { message: diagnostic.message }
         : request.stores.isStore(undeclared.type)
           ? request.stores.report(undeclared, code, written)
           : undeclared.path.length === 0

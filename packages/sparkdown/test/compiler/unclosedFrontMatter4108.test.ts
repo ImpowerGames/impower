@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import frontMatterLines from "../../src/compiler/validators/script/frontMatterLines.diagnostics";
 import { compileTyped } from "../typecheck/compiledTypes";
 
 const URI = "file:///proj/main.sd";
@@ -53,10 +54,8 @@ describe("a front matter with no closing `---` is reported on its opening `---` 
   });
 
   test("the lines it takes in get no report of their own", async () => {
-    const messages = (await diagnostics(compilerFor(["---", "title: The Heist", "typecheck = strict", ...STORY].join("\n")))).map(
-      ({ message }) => message,
-    );
-    expect(messages.filter((message) => message.startsWith("Expected a front matter field"))).toEqual([]);
+    const codes = (await diagnostics(compilerFor(["---", "title: The Heist", "typecheck = strict", ...STORY].join("\n")))).map(({ code }) => code);
+    expect(codes.filter((code) => Object.hasOwn(frontMatterLines, String(code)))).toEqual([]);
   });
 
   test("the report follows an edit that closes and reopens it", async () => {

@@ -6,6 +6,7 @@ import type { SparkdownAnalysis } from "../../src/compiler/typecheck/bridge/Spar
 import { analyzedState, DEADLINE, disposeAnalyses, newAnalysis, newCompiler } from "../analysis-backend/analysisSession";
 import { checkWithOfficialLuau, closeOfficialSession } from "../luau-conformance/officialCheck";
 import type { PortedCase, PortedCheck } from "../luau-conformance/typecheck/portedCases";
+import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
@@ -46,6 +47,7 @@ const once = (lines: string[]): string[] => [...new Set(lines)].sort();
 const ASSIGNED_NAME = "a name the program assigns is known before its assignment, as any";
 const FIXTURE_NAME = "Luau's test fixture declares a name the shipped checker does not have";
 const PLACED = "an unfinished inference is shown where it happened";
+const TESTED_ANY = "a call of a value that may be any is a call of any";
 const KNOWN_DIFFERENCES: Record<string, string> = {
   global_emplacing_steals_type_from_elsewhere: ASSIGNED_NAME,
   fuzzer_pack_check_missing_follow: ASSIGNED_NAME,
@@ -61,13 +63,16 @@ const KNOWN_DIFFERENCES: Record<string, string> = {
   cannot_call_a_function_union: FIXTURE_NAME,
   "table::insert_should_not_report_errors_when_correct_overload_is_picked": FIXTURE_NAME,
   loop_iter_metamethod_not_enough_returns: PLACED,
+  dcr_delays_expansion_of_function_containing_blocked_parameter_type: TESTED_ANY,
 };
 
 async function shipped(analysis: SparkdownAnalysis, uri: string, source: string): Promise<string[]> {
   const { documents, names, definitionNames } = analyzedState(newCompiler({ [uri]: HEADER + source }), [uri]);
   const result = await analysis.check(documents, names, DEADLINE, undefined, definitionNames);
   if (result.status !== "ok") return [`${result.status} ${result.message ?? ""}`];
-  return result.documents[0]!.diagnostics.map(({ start, code, message }) => written(start.line - HEADER_LINES, start.character, code, message));
+  return result.documents[0]!.diagnostics.map((diagnostic) =>
+    written(diagnostic.start.line - HEADER_LINES, diagnostic.start.character, wordedCode(diagnostic), wordedText(diagnostic)),
+  );
 }
 
 function plain(source: string): string[] {
