@@ -192,6 +192,20 @@ describe("an edit elsewhere changes what is missing (I-4597)", () => {
     expect((await step()).found).toEqual([]);
   });
 
+  test("a constant and a variable's empty table, in the file and in an override of another file", async () => {
+    const start = lines("define item {", "  stats { strength = 3, luck = 5 }", "}", "const fixed = { strength = 4 }", "store empty = {}", "define item.axe { stats = fixed }", "define item.cup { stats = empty }");
+    const { edit, step } = livingSession({ [MAIN]: start + inScene("Hi."), [OTHER]: lines("const other = { strength = 4 }", "override item.axe { stats = other }") });
+    expect((await step()).found).toHaveLength(2);
+    edit(OTHER, "strength = 4", "luck = 4");
+    expect((await step()).found).toHaveLength(1);
+    edit(MAIN, "empty = {}", "empty = { strength = 1, luck = 1 }");
+    expect((await step()).found).toEqual([]);
+    edit(OTHER, "luck = 4", "strength = 4");
+    expect((await step()).found).toHaveLength(1);
+    edit(MAIN, "fixed = { strength = 4 }", "fixed = { strength = 4, luck = 4 }");
+    expect((await step()).found).toEqual([]);
+  });
+
   test("a keystroke in a scene checks no definition again", async () => {
     const { edit, step } = livingSession({ [MAIN]: fields + inScene("Hi.", "& local n = 1", "{n}") });
     const { found } = await step();
