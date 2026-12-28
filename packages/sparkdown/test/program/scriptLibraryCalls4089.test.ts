@@ -176,6 +176,22 @@ describe("a `count` call with a divert target when the script has a `count` of i
 
   shows([
     ["calls the builtins until the assignment runs", ["scene start", "C {count.visits(-> start)} {count.visited(-> start)}.", `& count = ${COUNT}`, "C {count.visits(-> start)} {count.visited(-> start)}.", "end"], [], ["C 1 true.", "C V function D function."]],
+    [
+      "calls what the name held before an argument that replaces the library",
+      [
+        "function place()",
+        `  count = ${COUNT}`,
+        "  return -> start",
+        "end",
+        "scene start",
+        "  C {count.visits(place())} {count.visits(-> start)}.",
+        '  & count = { visits = function() return "first" end }',
+        "  C {count.visits(place())} {count.visits(-> start)}.",
+        "end",
+      ],
+      [],
+      ["C 1 V function.", "C first V function."],
+    ],
     ["calls the local a picked choice declares", chosen, [0], OWN_COUNTS],
     ["calls the builtins when another choice is picked", chosen, [1], ["B.", "A 1.", "B 1.", "C 1.", "D true false."]],
     [
@@ -219,6 +235,68 @@ const declarations: [kind: string, declare: (name: string, table: string, ...bod
   ["an assigned global", (name, table, ...body) => ["scene start", `& ${name} = ${table}`, ...body, "end"]],
   ["a local", (name, table, ...body) => ["scene start", `& local ${name} = ${table}`, ...body, "end"]],
 ];
+
+describe("a colon call through a library's name whose argument replaces the library", () => {
+  shows([
+    [
+      "calls the library's function, then the script's",
+      [
+        "function swap()",
+        '  math = { floor = function() return "new" end }',
+        "  return 1.5",
+        "end",
+        "scene start",
+        "  Got {math:floor(swap())} {math:floor(1.5)}.",
+        "end",
+      ],
+      [],
+      ["Got 1 new."],
+    ],
+    [
+      "calls the library's function where the argument leaves no table",
+      ["function swap()", "  math = 42", "  return 1.5", "end", "scene start", "  Got {math:floor(swap())}.", "end"],
+      [],
+      ["Got 1."],
+    ],
+    ...[
+      ["when another choice than the one that declares a local of the name is picked", 1, ["B.", "Got 1 new."]],
+      ["unless the picked choice declares a local of the name", 0, ["Got local local."]],
+    ].map(
+      ([name, pick, shown]): Row => [
+        `calls the library's function ${name}`,
+        [
+          "function swap()",
+          '  math = { floor = function() return "new" end }',
+          "  return 1.5",
+          "end",
+          ...sceneChoosing('& local math = { floor = function() return "local" end }', "B.", ["Got {math:floor(swap())} {math:floor(1.5)}."]),
+        ],
+        [pick as number],
+        shown as string[],
+      ],
+    ),
+    [
+      "counts with the library's function",
+      [
+        "function place()",
+        `  count = ${COUNT}`,
+        "  return -> start",
+        "end",
+        "scene start",
+        "  C {count:visits(place())}.",
+        "end",
+      ],
+      [],
+      ["C 1."],
+    ],
+  ]);
+
+  test("tests what the name held on either side of the arguments", () => {
+    const listed = (line: string) => programListing(compileScript(script(["scene start", "  & type = 1", "  & math = {}", line, "end"])).program.chunks!).join("|");
+    expect(listed("  & local r = type(1)")).toContain("CallValue 1 callee-last");
+    expect(listed("  & local r = math.floor(1)")).not.toContain("callee-last");
+  });
+});
 
 describe("a colon call through a library's name when the script has a table of the name", () => {
   test.for(declarations)("passes the table as `self` (%s)", ([, declare], context) => {

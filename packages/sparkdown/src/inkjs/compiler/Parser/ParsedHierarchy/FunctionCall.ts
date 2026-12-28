@@ -11,7 +11,7 @@ import {
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
-import { emitLibraryMember, emitMemberRead } from "./Expression/LibraryConstant";
+import { emitLibraryMember, emitMembers, emitUnlessReplaced } from "./Expression/LibraryConstant";
 import { Path } from "./Path";
 import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
@@ -20,6 +20,7 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { argumentCount } from "../../../../compiler/types/diagnosticTypes";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
+  CALL_CALLEE_LAST,
   CALL_DISCARD,
   CALL_METHOD,
   CALL_OPEN,
@@ -30,6 +31,7 @@ import {
   NATIVE_CALL_ARGS,
   NATIVE_RECEIVER_LAST,
   Op,
+  SET_DECLARE,
 } from "../../../../program/ProgramInstructions";
 import { COUNT_WITHOUT_TARGET } from "../../../../compiler/story/unsupportedConstructMessage";
 import { displayLeavesLineOpen } from "../../../../program/displayCallFlags";
@@ -281,9 +283,6 @@ export class FunctionCall extends Expression {
   public override EmitExpression(emitter: ProgramEmitter): void {
     if (this._readsScriptValue) {
       emitter.recordResolution(this.resolutionKey!);
-      for (const arg of this.args) {
-        emitter.emitObject(arg);
-      }
       this.emitScriptCall(emitter);
       return;
     }
@@ -376,15 +375,15 @@ export class FunctionCall extends Expression {
     }
   }
 
-  private emitMethodCall(emitter: ProgramEmitter): void {
-    const path = this.libraryPath!;
-    const method = path.at(-1)!;
+  private emitMethodCall(emitter: ProgramEmitter, receiver: number): void {
+    const method = this.libraryPath!.at(-1)!;
     const count = this.args.length + 1;
     const native = builtinMethodNative(method);
+    emitter.emit(Op.GetVar, receiver);
     if (native) {
       emitter.emit(Op.Native, emitter.string(native), count, NATIVE_RECEIVER_LAST);
     } else {
-      emitMemberRead(emitter, path);
+      emitMembers(emitter, receiver, [method]);
       emitter.emit(
         Op.CallValue,
         emitter.string(method),
@@ -397,35 +396,101 @@ export class FunctionCall extends Expression {
     }
   }
 
+  private emitArguments(emitter: ProgramEmitter): void {
+    for (const arg of this.args) {
+      emitter.emitObject(arg);
+    }
+  }
+
+  private emitCallOfValue(emitter: ProgramEmitter, flags = 0): void {
+    emitter.emit(Op.CallValue, 0, this.args.length, flags);
+    if (this.shouldPopReturnedValue) {
+      emitter.emit(Op.Pop);
+    }
+  }
+
+  private emitCallOfKept(emitter: ProgramEmitter, callee: number): void {
+    emitter.emit(Op.GetVar, callee);
+    this.emitCallOfValue(emitter, CALL_CALLEE_LAST);
+  }
+
+  private emitUnkeptBuiltinCall(emitter: ProgramEmitter): void {
+    if (this.isTurnsSince || this.isReadCount) {
+      this.emitCountOfPassedArguments(emitter);
+    } else {
+      this.emitBuiltinCall(emitter);
+    }
+  }
+
+  private keepValue(emitter: ProgramEmitter, emitValue: () => void): number {
+    const kept = emitter.temporary();
+    emitValue();
+    emitter.emit(Op.SetVar, kept, 0, SET_DECLARE);
+    return kept;
+  }
+
+  private keepScriptValue(
+    emitter: ProgramEmitter,
+    [library, ...members]: readonly string[],
+    builtin: string | null = null,
+  ): { library: number; value: number } {
+    const kept = this.keepValue(emitter, () =>
+      emitter.emit(Op.GetVar, emitter.variable(library!)),
+    );
+    const value =
+      members.length === 0 && builtin === null
+        ? kept
+        : this.keepValue(emitter, () =>
+            emitUnlessReplaced(
+              emitter,
+              kept,
+              () =>
+                builtin === null
+                  ? emitter.emit(Op.Const, 0, ConstValue.Nil)
+                  : emitter.emit(Op.GetVar, emitter.variable(builtin)),
+              () => emitMembers(emitter, kept, members),
+            ),
+          );
+    return { library: kept, value };
+  }
+
   private emitScriptCall(emitter: ProgramEmitter): void {
-    const emitCall = () => {
-      emitter.emit(Op.CallValue, 0, this.args.length);
-      if (this.shouldPopReturnedValue) {
-        emitter.emit(Op.Pop);
-      }
-    };
-    const emitLibraryCall = () => {
-      if (this.isTurnsSince || this.isReadCount) {
-        this.emitCountOfPassedArguments(emitter);
-      } else {
-        emitter.emit(Op.GetVar, emitter.variable(this.name));
-        emitCall();
-      }
-    };
+    const path = this.libraryPath ?? [this.name];
+    const counts = this.isTurnsSince || this.isReadCount;
     if (this.isColonCall) {
-      emitLibraryMember(emitter, this.libraryPath!.slice(0, -1), emitLibraryCall, () =>
-        this.emitMethodCall(emitter),
+      const { library, value } = this.keepScriptValue(
+        emitter,
+        path.slice(0, -1),
+        counts ? null : this.name,
       );
-    } else if (this.isTurnsSince || this.isReadCount) {
-      emitLibraryMember(emitter, this.libraryPath!, emitLibraryCall, emitCall);
-    } else if (this.libraryPath) {
-      emitLibraryMember(emitter, this.libraryPath, () =>
+      this.emitArguments(emitter);
+      emitUnlessReplaced(
+        emitter,
+        library,
+        () =>
+          counts
+            ? this.emitUnkeptBuiltinCall(emitter)
+            : this.emitCallOfKept(emitter, value),
+        () => this.emitMethodCall(emitter, value),
+      );
+      return;
+    }
+    if (this.libraryPath && !counts) {
+      emitLibraryMember(emitter, path, () =>
         emitter.emit(Op.GetVar, emitter.variable(this.name)),
       );
-      emitCall();
-    } else {
-      emitLibraryMember(emitter, [this.name], () => this.emitBuiltinCall(emitter), emitCall);
+      this.emitArguments(emitter);
+      this.emitCallOfValue(emitter);
+      return;
     }
+    const { library, value } = this.keepScriptValue(emitter, path);
+    this.emitArguments(emitter);
+    emitUnlessReplaced(
+      emitter,
+      library,
+      () => this.emitUnkeptBuiltinCall(emitter),
+      () => this.emitCallOfKept(emitter, value),
+    );
   }
 
   private mayReadScriptValue(story: Story): boolean {

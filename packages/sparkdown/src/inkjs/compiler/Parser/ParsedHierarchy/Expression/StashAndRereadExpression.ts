@@ -14,9 +14,9 @@ import { Op, SET_DECLARE } from "../../../../../program/ProgramInstructions";
 // The temp write uses the same runtime `VariableAssignment` op that
 // binds function parameters, so re-executing the expression (loops,
 // recursion) simply rebinds the temp in the current frame. The stash
-// MUST generate before any companion read — for
+// MUST generate before any companion read — for a colon call's
 // `CallValueExpression` that means riding in the first generated
-// arg (args generate before the target expression).
+// arg (a method's args generate before the target expression).
 export class StashAndRereadExpression extends Expression {
   public readonly innerExpression: Expression;
 
