@@ -452,10 +452,12 @@ variables:
   LUAU_COLUMN_0_LINE_START: ^(?=\S)(?!{{LUAU_IF_BLOCK_KEYWORDS}}|{{LUAU_EXPRESSION_LINE_CONTINUATION}}|{{LUAU_COMMENT_START}}|[)}\],;])
   LUAU_REASSIGNMENT_END: "(?={{BEAT}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?=\\]=*\\](?:{{LUAU_STATEMENT_CODE_AHEAD}}|[(]))|(?={{WS}}*;)|(?={{WS}}*[)\\]}])|(?={{WS}}+{{LUAU_NAME_START}}(?:if|while|for|repeat|do|function|end|return|local|break|continue|elseif|else|then|until){{LUAU_NAME_END}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|{{LUAU_COLUMN_0_LINE_START}}"
   # lookaround: LuauAssignmentLineBreak begins here, before the line end or
-  # a comment, and LuauAssignmentOperation ends at them anywhere else.
-  LUAU_AFTER_ASSIGNMENT_OPERATOR: (?<=[^=~<>]={{WS}}*)
+  # a comment, and LuauAssignmentOperation ends at them anywhere else. The
+  # second lookbehind keeps a comment that ends in `=` from being taken for
+  # the operator, as in `AFTER_LUAU_THEN`.
+  LUAU_AFTER_ASSIGNMENT_OPERATOR: (?:(?<=[^=~<>]={{WS}}*)(?<!{{LUAU_LINE_COMMENT_BEHIND}}))
   # lookaround: as for LUAU_AFTER_ASSIGNMENT_OPERATOR.
-  LUAU_PAST_ASSIGNMENT_OPERATOR: (?<![^=~<>]={{WS}}*)
+  LUAU_PAST_ASSIGNMENT_OPERATOR: (?!{{LUAU_AFTER_ASSIGNMENT_OPERATOR}})
   # lookaround: LuauVariableDefinition and LuauReassignment read an
   # indented value; the narrative statements end there.
   LUAU_AT_LATER_LINE_TOKEN: (?<=^{{WS}}*)(?!{{LUAU_ASSIGNMENT_OPERATORS}})

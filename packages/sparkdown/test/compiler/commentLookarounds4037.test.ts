@@ -230,6 +230,27 @@ describe("a comment that ends in `then` leaves the line after an if expression t
   });
 });
 
+describe("a comment that ends in `=` leaves the next line to the block around it (I-4037)", () => {
+  const VALUES = ["1 + 1", "function() end", "if z then 1 else 2", "c and 2", "2", "{ 2 }"];
+  const COMMENTS = ["-- x =", "-- x +=", "--=", "--[[ x ]] -- for i =", "-- it's =", "--[=x ="];
+  const write = (value: string, comment: string) => `  local n = 1\n  local v = ${value} ${comment}\n  if v then n = 7 end\n  return n`;
+
+  test("a statement after a declaration is read as after any comment", async () => {
+    for (const value of VALUES) {
+      const plain = shapeOf(functions([write(value, "-- c")]));
+      const bodies = COMMENTS.map((comment) => write(value, comment));
+      expectValid(bodies);
+      await expectSameScopes(bodies);
+      for (const body of bodies) expect(shapeOf(functions([body])), body).toBe(plain);
+    }
+  });
+
+  test("the statement runs, and a value on the line after an operator is still its value", (context) => {
+    const bodies = [...VALUES.map((value) => write(value, "-- x =")), "  local n = -- x =\n    7\n  return n"];
+    expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 7)));
+  });
+});
+
 describe("a comment between `local` and `function` keeps the function with its attribute (I-1755)", () => {
   const MODIFIERS = ["local --[[c]] function", "local--[[c]]function", "local --[[c]] --[=[d]=] function", "local --[=========[c]=========] function"];
   const ATTRIBUTES = ["@native ", "@native\n  ", "@[native] ", "@[native]\n  ", "@native -- c\n  ", "@native @checked "];
