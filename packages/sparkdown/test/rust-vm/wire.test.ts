@@ -124,4 +124,16 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(() => decodeMade(bytes(0, 2))).toThrow("a failure of kind 2");
     expect(() => decodeStanding(bytes(READY_BYTES, 0))).toThrow("its answer ends at byte 17");
   });
+
+  test("an answer that ends before what it says it holds is refused where it ends, before anything is made of it", () => {
+    expect(() => decodeMade(bytes(0, 0, 10, 0, 0, 0, text("AB")))).toThrow(
+      "The Rust VM's answer needs 10 bytes at byte 6, and 2 are left.",
+    );
+    expect(() => decodeStanding(bytes(1, 0, 1, 12, 0))).toThrow(
+      "The Rust VM's answer needs 8 bytes at byte 3, and 2 are left.",
+    );
+    expect(() => decodeMade(bytes(1, 0xff, 0xff, 0xff, 0x7f))).toThrow(
+      "The Rust VM answered with a list of 2147483647 entries at byte 1, and 0 bytes are left.",
+    );
+  });
 });

@@ -74,8 +74,15 @@ class WireReader {
   }
 
   list<T>(entry: () => T): T[] {
-    const entries = new Array<T>(this.u32());
-    for (let index = 0; index < entries.length; index += 1) {
+    const count = this.u32();
+    const left = this._bytes.length - this._at;
+    if (count > left) {
+      throw new Error(
+        `The Rust VM answered with a list of ${count} entries at byte ${this._at - 4}, and ${left} bytes are left.`,
+      );
+    }
+    const entries = new Array<T>(count);
+    for (let index = 0; index < count; index += 1) {
       entries[index] = entry();
     }
     return entries;
@@ -104,6 +111,10 @@ class WireReader {
 
   protected take(size: number): number {
     const at = this._at;
+    const left = this._bytes.length - at;
+    if (size > left) {
+      throw new Error(`The Rust VM's answer needs ${size} bytes at byte ${at}, and ${left} are left.`);
+    }
     this._at = at + size;
     return at;
   }

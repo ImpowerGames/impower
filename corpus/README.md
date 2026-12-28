@@ -430,6 +430,6 @@ node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test
 
 ## The Rust runner
 
-`crates/spark-corpus` replays the cases on the Rust VM, from the areas' files and the build folder and from nothing else. `cargo test -p spark-corpus` plays every case, so the pack step runs before it.
+`crates/spark-corpus` replays the cases on the Rust VM, from the areas' files and the build folder and from nothing else. `cargo test -p spark-corpus` plays every case, so the pack step runs before it. It reads a case as the TypeScript tools wrote it and checks none of what a reader refuses in a case's own text, such as a bare negative zero or a map key with a single leading `$`.
 
 The Rust VM passes some of the cases and not yet the rest, and a list for each area says which: `crates/spark-corpus/ratchet/<area>.txt` names the cases of the area that the Rust VM passes, one name on each line, in order. The runner fails when a listed case fails, and when a case passes that no list names. A new case that the Rust VM already passes therefore joins its area's list in the pull request that records it. `docs/engine/rust-vm.md` describes the runner and the workflow that runs it.
