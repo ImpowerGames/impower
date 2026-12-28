@@ -201,8 +201,6 @@ const GLUED: [before: string, condition: string][] = [
   ["", '("\\"--")'],
   ["", "([[ -- ]])"],
   ["", 'id"--"'],
-  ["", "(`{`--`}`)"],
-  ["", "(`a{id(`{'--'}`)}b`)"],
   ['local s = "--"; ', "(c)"],
   ["--[[ -- ]] ", "(c)"],
   ["--[=========[ x ]=========] ", "(c)"],
@@ -228,7 +226,7 @@ describe("a `then` glued to its condition opens its arm whatever stands before i
   });
 });
 
-const TRAILING = ["-- and then", "-- (and)then", "-- it's then", '-- "then', "--- then", "--[ then", "--[=x then", "--[[ x ]] -- then", "-- ]] then"];
+const TRAILING = ["-- and then", "-- (and)then", "--- then", "--[ then", "--[=x then", "--[[ x ]] -- then", "-- a/b then", "-- (a, b) [c then"];
 const LAST = ["`{`it's`}`", "-[[1]]", "3-[[1]]", "c --[=[ ]==] ]=]", "#[=[ ]] ]==]==]=]", "2", "3-1", "t[1] + 1", 'if id"--" then 2 else 1', "(if id([[ -- ]]) then 2 else 1)", "#'a\\'' "];
 
 describe("a comment that ends in `then` leaves the line after an if expression to the block around it (I-4037)", () => {
@@ -245,26 +243,40 @@ describe("a comment that ends in `then` leaves the line after an if expression t
     }
   });
 
-  test("text that only Sparkdown has is read whole", () => {
-    const regexes = ["@/\"/", "@/--/", "@/a\\/b--/i", "@/it's/"];
-    for (const value of [...regexes, ...regexes.map((regex) => `\`{ ${regex} }\``), "@`hello`", "@`it's --`", "@`a {id(@`b's`)}`", "hero@2", "a.b@old"]) {
-      expect(shapeOf(functions([write(value, "-- and then", "else")])), value).toBe(shapeOf(functions([write(value, "-- c", "else")])));
-      const next = (comment: string) => functions([`  local v = c and ${value} ${comment}\n  if v then n = 7 end\n  return n`]);
-      expect(shapeOf(next("-- x =")), value).toBe(shapeOf(next("-- c")));
-      expect(shapeOf(functions([`  local x = if (${value} ~= nil)then\n1\nelse 2`])), value).toContain("(LuauThenNextLineArm");
-      expect(shapeOf(functions([`  local r = ${value}; local v =\n  if c then 1 else 2`])), value).toContain("(LuauAssignmentLineBreak (LuauCommaLineBreakGap ) (LuauTernaryExpression");
-    }
-  });
-
   test("the block's own arm runs", (context) => {
     const bodies = TRAILING.flatMap((comment) => ["else", "elseif b then"].map((clause) => write("2", comment, clause)));
     expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 2)));
   });
 });
 
+const HELD_DASHES = [
+  "local s = [=====[ ]====] -- ]=====]; ", "local s = [====[ ]=====] -- ]====]; ", "--[=====[ ]====] -- ]=====] ", "local s = [[\n  -- ]]; ", "--[[\n  -- ]] ", "local s = [[\n  it's -- ]]; ", 'local s = "a\\z\n  -- "; ', "local s = 'a\\z\n  --b'; ",
+  "local s = `{`--`}`; ", "local s = `{ { a = '--' } }`; ", 'local s = "\\"--"; ', "local s = [[ it's -- ]]; ", "local s = @/--/; ", "local s = @/a\\/--/i; ", "local s = @`it's --`; ", 'local s = "{id("--")}"; ',
+];
+
+describe("code after a string, a comment or a regex that holds a `--` is never taken for a comment (I-4037)", () => {
+  const lastDeclaration = (body: string) => {
+    const shape = shapeOf(functions([body]));
+    return shape.slice(shape.lastIndexOf("(LuauVariableDefinition"));
+  };
+
+  test.each(HELD_DASHES)("after %j", (held) => {
+    for (const rest of ["local v =\n  if c then 1 else 2\n  return v", "local x = if c then 1 else 2\n  id(7)\n  return x"]) {
+      expect(lastDeclaration(held + rest), held).toBe(lastDeclaration(rest));
+    }
+  });
+
+  test("a comment that may be code leaves the line after it as it was", () => {
+    for (const comment of ["-- it's (c)then", '-- "x" (c)then', "-- t[1] (c)then"]) {
+      const body = (text: string) => `  local x = if z then 1 else 2 ${text}\nid(7)\n  return x`;
+      expect(shapeOf(functions([body(comment)])), comment).toContain("(LuauAccessPath (LuauAccessPart (LuauFunctionCall (LuauFunctionName ) (LuauFunctionCallParameters (PunctuationParenOpen ) (LuauNumericDecimal ) (PunctuationParenClose ) ) ) ) ) (LuauReturnStatement");
+    }
+  });
+});
+
 describe("a comment that ends in `=` leaves the next line to the block around it (I-4037)", () => {
   const VALUES = ["1 + 1", "function() end", "if z then 1 else 2", "c and 2", "2", "{ 2 }"];
-  const COMMENTS = ["-- x =", "--[=", "--[[ x ]] --[=", "--[==", "-- x +=", "--=", "--[[ x ]] -- for i =", "-- it's =", "--[=x ="];
+  const COMMENTS = ["-- x =", "--[=", "--[[ x ]] --[=", "--[==", "-- x +=", "--=", "--[[ x ]] -- for i =", "-- a/b =", "--[=x ="];
   const write = (value: string, comment: string) => `  local n = 1\n  local v = ${value} ${comment}\n  if v then n = 7 end\n  return n`;
 
   test("a statement after a declaration is read as after any comment", async () => {
