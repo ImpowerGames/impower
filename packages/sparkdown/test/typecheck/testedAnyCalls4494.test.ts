@@ -86,7 +86,7 @@ describe("what such a call gives is any", () => {
   test("and its arguments learn nothing from it", async () => {
     const using = (head: string) => inFunction("f: any, x", head, "  f(x)", "end", "x()", "for k in x do", "  print(k)", "end");
     expect(await bothModes(using("if f then"))).toEqual(SILENT);
-    expect((await readFresh(STRICT + inFunction("f: any, x¦", "if f then", "  f(x)", "end"))).type).toMatchObject({ type: "(any, unknown) -> ()" });
+    expect((await readFresh(STRICT + inFunction("f: any, ¦x", "if f then", "  f(x)", "end"))).type).toMatchObject({ type: "unknown" });
   });
 
   test("in completions", async () => {
