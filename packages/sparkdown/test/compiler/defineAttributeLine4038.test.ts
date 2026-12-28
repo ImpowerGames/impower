@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { FIELD_COLON } from "../../src/compiler/syntax/unassignedFields";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
@@ -19,8 +20,8 @@ const configured = (text: string) => {
 const programOf = (compiler: SparkdownCompiler) => compiler.compile({ textDocument: { uri: MAIN } } as never).program;
 
 const reported = (compiler: SparkdownCompiler) =>
-  (programOf(compiler).diagnostics?.[MAIN] ?? []).map(({ message, range, severity }) => ({
-    text: typeof message === "string" ? message : message.value,
+  (programOf(compiler).diagnostics?.[MAIN] ?? []).map(({ code, data, message, range, severity }) => ({
+    text: reportText({ code, message, data }),
     severity,
     from: [range.start.line, range.start.character],
     to: [range.end.line, range.end.character],
@@ -52,7 +53,7 @@ const LAYOUTS: [string, (line: string) => string][] = [
   ["between two properties", (line) => `{\n  n = 1\n  ${line}\n  m = 2\n}`],
   ["before a property", (line) => `{\n  ${line}\n  m = 2\n}`],
   ["after a property on its line", (line) => `{\n  n = 1; ${line}\n}`],
-  ["on one line", (line) => `{ ${line} }`],
+  ["on a single line", (line) => `{ ${line} }`],
 ];
 
 const REFUSED_LINES = [

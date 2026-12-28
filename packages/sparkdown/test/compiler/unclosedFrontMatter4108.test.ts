@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import frontMatterLines from "../../src/compiler/validators/script/frontMatterLines.diagnostics";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///proj/main.sd";
 const STORY = ["", "scene start", '  local x: number = "hello"', "  He walks into the room.", "end", ""];
-const MESSAGE =
-  "This front matter is missing its closing `---`. Without it, the rest of the script is read as part of this front matter.";
+const MESSAGE = coded("unclosed-front-matter");
 
 const compilerFor = (text: string) => {
   const compiler = new SparkdownCompiler();
@@ -18,17 +18,17 @@ const compilerFor = (text: string) => {
 
 const diagnostics = async (compiler: SparkdownCompiler) =>
   ((await compileTyped(compiler, URI)).program.diagnostics?.[URI] ?? []).map(
-    ({ range, severity, code, message }) => ({
+    ({ range, severity, code, data, message }) => ({
       range,
       severity,
       code,
-      message: typeof message === "string" ? message : message.value,
+      message: reportText({ code, message, data }),
     }),
   );
 
 const unclosed = async (compiler: SparkdownCompiler) =>
   (await diagnostics(compiler))
-    .filter(({ message }) => message.includes("missing its closing"))
+    .filter(({ message }) => /^unclosed-|is missing its closing `/.test(message))
     .map(({ range, severity, message }) => ({ range, severity, message }));
 
 const reportAt = (line: number, dashes = 3) => ({

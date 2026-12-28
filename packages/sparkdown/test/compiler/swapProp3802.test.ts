@@ -2,14 +2,15 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { asScript, guideChapters, guideExamples } from "./guideExamples";
 import { ENGINE_PROPS, isReservedAttribute } from "../../src/compiler/syntax/styleConstants";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
 const VALUE =
-  "`#swap` should be `together`, where what arrives starts while the old one leaves, or `wait`, where it starts once the old one is gone";
+  coded("invalid-swap-prop");
 
 const PLACE =
-  "`#swap` only applies to an element whose contents trade places: a `cast`, a `stream`, or an element that directly holds a `slot`, an `if`, a `match`, a `for` or an element with `#clear`.";
+  coded("misplaced-swap-prop");
 
 function reports(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -19,9 +20,9 @@ function reports(source: string): string[] {
     ] as never,
   });
   const { program } = compiler.compile({ textDocument: { uri: URI } });
-  return (program.diagnostics?.[URI] ?? []).map(({ range, message }) => {
+  return (program.diagnostics?.[URI] ?? []).map(({ range, code, data, message }) => {
     const words = source.split("\n")[range.start.line]!.slice(range.start.character, range.end.character);
-    return `${words} | ${typeof message === "string" ? message : message.value}`;
+    return `${words} | ${reportText({ code, message, data })}`;
   });
 }
 
@@ -109,9 +110,7 @@ describe("what `#swap` takes and where it applies (I-3802)", () => {
   });
 
   test("a use whose component has no outer element is reported once, as any prop is", () => {
-    const found = reports(phone("  panel #swap=wait", SEVERAL));
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain("`#swap` is not applied");
+    expect(reports(phone("  panel #swap=wait", SEVERAL))).toEqual([`#swap=wait | ${coded("prop-on-several-elements", { written: "#swap", component: "panel" })}`]);
   });
 
   test("the element around a use counts what the component's body trades", () => {

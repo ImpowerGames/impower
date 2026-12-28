@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import { applyUpstreamPatches } from "../luau-conformance/upstreamPatches";
+import { coded } from "../reportText";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const GRAMMAR_ROOT = join(__dirname, "__snapshots__", "grammar");
@@ -16,7 +17,7 @@ export interface KnownDisagreement {
 }
 
 const INTEGER_LIMITATION = {
-  diagnostic: "Luau 64-bit integer literals are not supported in Sparkdown",
+  diagnostic: coded("unsupported-integer"),
   documentation: "docs/runtime/DIVERGENCES.md#luaus-native-64-bit-integers-are-unsupported",
 };
 

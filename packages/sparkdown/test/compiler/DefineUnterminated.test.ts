@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -40,7 +41,7 @@ function readDiags(program: {
   for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
     for (const d of docDiagnostics as any[]) {
       diags.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         startLine: d.range?.start?.line,
         startCharacter: d.range?.start?.character,
@@ -55,7 +56,7 @@ function readDiags(program: {
 const errors = (source: string) =>
   compile(source).diags.filter((d) => d.severity === 1);
 
-const MISSING_CLOSE = "missing its closing `}`";
+const MISSING_CLOSE = "This define is missing its closing `}`";
 const HEADER = "define header";
 
 describe("define without its `}`", () => {
@@ -209,7 +210,7 @@ describe("define header the grammar cannot read", () => {
     test(`${label} is reported on the header, not as a missing \`}\``, () => {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
-      expect(errs[0]!.message).toContain(`cannot be read past \`${readable}\``);
+      expect(errs[0]!.message).toContain(`This define header cannot be read past \`${readable}\``);
       expect(errs[0]!.message).toContain("A–Z, a–z, 0–9 and `_`");
       expect(errs[0]!.startLine).toBe(0);
       expect(errs[0]!.startCharacter).toBe(0);
@@ -226,7 +227,7 @@ describe("define name", () => {
     ]) {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
-      expect(errs[0]!.message).toContain("has no name");
+      expect(errs[0]!.message).toContain("This define has no name");
       expect(errs[0]!.startLine).toBe(0);
     }
   });
@@ -236,7 +237,7 @@ describe("define name", () => {
       'define 2hero {\n  name = "H"\n}\nscene start\n  Hi.\nend\n',
       "2",
     ],
-    "a quoted name": ['define "hero" {\n}\nscene start\n  Hi.\nend\n', '"hero"'],
+    "a name in quotes": ['define "hero" {\n}\nscene start\n  Hi.\nend\n', '"hero"'],
   };
   for (const [label, [source, token]] of Object.entries(unreadable)) {
     test(`${label} is reported at the token, not as a missing name`, () => {
@@ -250,7 +251,7 @@ describe("define name", () => {
       expect(errs[0]!.startLine).toBe(0);
       expect(errs[0]!.startCharacter).toBe("define ".length);
       expect(
-        errors(source).some((e) => e.message.includes("has no name")),
+        errors(source).some((e) => e.message.includes("This define has no name")),
       ).toBe(false);
     });
   }

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { reportText } from "../reportText";
 import { GUIDE_DIR, guideExamples } from "./guideExamples";
 
 const CHAPTER = "Comments.md";
@@ -28,7 +29,7 @@ function compile(text: string, uri = MAIN) {
   const { program } = compiler.compile({ textDocument: { uri } });
   const diagnostics = (program.diagnostics?.[uri] ?? []).map(
     (d) =>
-      `${d.range.start.line + 1}: [${d.severity}] ${typeof d.message === "string" ? d.message : d.message.value}`,
+      `${d.range.start.line + 1}: [${d.severity}] ${reportText(d)}`,
   );
   return { program, diagnostics };
 }
@@ -137,8 +138,7 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
     ["`//` before a block's `{`", ["row #child_gap=16 // 2 {", '  text "Hi"', "}"], 3],
   ])("in an interface body, %s is reported", (_, body, line) => {
     const { diagnostics } = compile(inLayout(...body));
-    expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toContain(`${line}: [1] \`//\` is not read here.`);
+    expect(diagnostics).toEqual([`${line}: [1] stray-slashes`]);
   });
 
   const inScene = (...body: string[]) =>

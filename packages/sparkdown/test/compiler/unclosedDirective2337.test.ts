@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -8,7 +9,7 @@ const script = (line: string) =>
 
 const displayScript = (line: string) => ["scene start", line, "  done", "end", ""].join("\n");
 
-const NOT_CLOSED = /^This `(\[\[|\(\()` opens no directive, because no `(\]\]|\)\))` closes it before the line ends or a choice's square bracket starts or ends/;
+const NOT_CLOSED = /^unclosed-directive \{/;
 
 const reported = (text: string) => {
   const compiler = testCompiler();
@@ -17,7 +18,7 @@ const reported = (text: string) => {
   });
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? []).flatMap((d: any) => {
-    const message = (typeof d.message === "string" ? d.message : d.message.value) as string;
+    const message = (reportText(d)) as string;
     return NOT_CLOSED.test(message) ? [{ severity: d.severity, range: d.range, message }] : [];
   });
 };
@@ -70,7 +71,7 @@ describe("an opener with no closer in its part of the line is text, and warns th
       {
         severity: 2,
         range: { start: { line: 1, character: 2 }, end: { line: 1, character: 4 } },
-        message: `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`,
+        message: coded("unclosed-directive", { opener, closer }),
       },
     ]);
   });

@@ -1369,8 +1369,10 @@ sparkdown [0..1131]
  │   │   │   │       │   └─ SparkdownInlineComment [508..517]
  │   │   │   │       │       ├─ SparkdownInlineComment_c1 [508..509]
  │   │   │   │       │       │   └─ OptionalWhitespace [508..509]: " "
- │   │   │   │       │       ├─ SparkdownInlineComment_c2 [509..511]: "//"
- │   │   │   │       │       └─ SparkdownInlineComment_c3 [511..517]: " a > b"
+ │   │   │   │       │       ├─ SparkdownInlineComment_c2 [509..511]
+ │   │   │   │       │       │   └─ LineCommentMark [509..511]: "//"
+ │   │   │   │       │       └─ SparkdownInlineComment_c3 [511..517]
+ │   │   │   │       │           └─ LineCommentText [511..517]: " a > b"
  │   │   │   │       └─ LineEnd_end 517
  │   │   │   └─ InlineDialogue_end 517
  │   │   ├─ Newline [517..518]: "\n"
