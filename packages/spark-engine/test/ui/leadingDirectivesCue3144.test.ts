@@ -100,3 +100,26 @@ describe("every directive before a speaker runs when the speaker has a cue (#314
     });
   }
 });
+
+describe("a line or paragraph separator between a speaker's directives keeps both directives and the name (I-3159)", () => {
+  for (const [label, separator] of [
+    ["line", String.fromCharCode(0x2028)],
+    ["paragraph", String.fromCharCode(0x2029)],
+  ] as const) {
+    for (const [cue, variant] of [
+      ["ADA", undefined],
+      ["ADA [angry]", "angry"],
+    ] as const) {
+      test(`a ${label} separator before \`${cue}\``, async () => {
+        const { image, names, variantsOf, speakersOf } = await play(
+          `[[show illustration picture]]${separator}[[animate backdrop with shake]] ${cue}`,
+        );
+        expect((image["illustration"] ?? []).some((record) => record.assets?.includes("picture"))).toBe(true);
+        expect((image["backdrop"] ?? []).filter((record) => record.control === "animate")).toHaveLength(1);
+        expect(names).toContain("ADA");
+        expect(speakersOf("dialogue")).toEqual(["ada"]);
+        expect(variantsOf("dialogue")).toEqual([variant]);
+      });
+    }
+  }
+});

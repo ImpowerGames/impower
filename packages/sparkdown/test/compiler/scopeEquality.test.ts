@@ -63,6 +63,13 @@ const TICKET_INPUTS: Record<string, string[]> = {
       (head) => `scene s\n  queue\n    | ${head}\n        First line.\n      | Other line.\n  end\n  ${head}\n    Line.\n    | Not an arm.\nend\n`,
     ),
   ],
+  "unicode-15-names-2659": [
+    'define style.card {\n  (x\u{1e4d0}y @hovered) { color = "red" }\n}\n',
+    'define style.card {\n  (@supports \u{1e4f0}selector(card)) { color = "red" }\n}\n',
+  ],
+  "line-separator-in-speaker-line-3159": ["\u{2028}", "\u{2029}"].map(
+    (separator) => `scene start\n  [[hide portrait]]${separator}[[hide backdrop]] Mia [<]: Hello.\nend\n`,
+  ),
 };
 
 const TARGETED: Record<string, string> = {

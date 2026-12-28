@@ -10,6 +10,7 @@ import { analyzeCaptureGroups } from "../utils/analyzeCaptureGroups";
 import { anchorsAtMatchStart } from "../utils/anchorsAtMatchStart";
 import { needsInput } from "../utils/needsInput";
 import { escapeRegExpPattern } from "../utils/escapeRegExpPattern";
+import { hasUnsharedCharacter, PROPERTY_RANGES } from "../utils/onigurumaProperties";
 import {
   classBody,
   type CodeRange,
@@ -103,6 +104,7 @@ const codePointsBefore =(str: string, pos: number) => {
 };
 
 interface UnicodeEscapes {
+  bare?: Record<string, string>;
   outside: Record<string, string>;
   afterWord: Record<string, string>;
   beforeWord: Record<string, string>;
@@ -183,11 +185,23 @@ const REWRITE_MARKERS: UnicodeEscapes = {
   inside: { w: "", W: "", d: "", D: "", s: "", S: "" },
 };
 
-const WORD_MARKERS: UnicodeEscapes = {
-  outside: { w: "", W: "", d: "", D: "", b: "", B: "" },
-  afterWord: { b: "", B: "" },
-  beforeWord: { b: "", B: "" },
-  inside: { w: "", W: "", d: "", D: "" },
+const propertyEscapes = (
+  has: (ranges: CodeRange[]) => string,
+  lacks: (ranges: CodeRange[]) => string,
+): Record<string, string> =>
+  Object.fromEntries(
+    Array.from(PROPERTY_RANGES, ([name, ranges]) => [
+      [`p{${name}}`, has(ranges)],
+      [`P{${name}}`, lacks(ranges)],
+    ]).flat(),
+  );
+
+const UNSHARED_MARKERS: UnicodeEscapes = {
+  bare: { ".": "", "^": "", $: "" },
+  outside: propertyEscapes(() => "", () => ""),
+  afterWord: {},
+  beforeWord: {},
+  inside: propertyEscapes(() => "", () => ""),
 };
 
 let spaceEscapesCache: UnicodeEscapes | undefined;
@@ -202,8 +216,8 @@ const spaceEscapes = (): UnicodeEscapes =>
 
 const readsSpaceOnly = (pattern: string, flags: string) =>
   /[uv]/.test(flags) &&
-  resolveUnicodeEscapes(pattern, WORD_MARKERS, flags.includes("v")) === pattern &&
-  resolveUnicodeEscapes(pattern, REWRITE_MARKERS, flags.includes("v")) !== pattern;
+  /\\s/i.test(pattern) &&
+  !/\\[wdb]/i.test(pattern);
 
 let bmpEscapesCache: UnicodeEscapes | undefined;
 
@@ -218,6 +232,36 @@ let fullEscapesCache: UnicodeEscapes | undefined;
 
 const fullEscapes = () =>
   (fullEscapesCache ??= unicodeEscapes(WORD, CLASS_WORD, DIGIT));
+
+const LINE_OPERATORS = {
+  ".": "[^\\n\\r]",
+  "^": "(?<![^\\n\\r])",
+  $: "(?![^\\n\\r])",
+};
+
+let unsharedEscapesCache: UnicodeEscapes | undefined;
+
+const unsharedEscapes = (): UnicodeEscapes => {
+  if (!unsharedEscapesCache) {
+    const full = fullEscapes();
+    unsharedEscapesCache = {
+      ...full,
+      bare: LINE_OPERATORS,
+    outside: {
+        ...full.outside,
+        ...propertyEscapes(
+          (ranges) => `[${classBody(ranges)}]`,
+          (ranges) => `[^${classBody(ranges)}]`,
+        ),
+      },
+      inside: {
+        ...full.inside,
+        ...propertyEscapes(classBody, (ranges) => classBody(complement(ranges))),
+      },
+    };
+  }
+  return unsharedEscapesCache;
+};
 
 const isAsciiWord = (c: number) =>
   (c >= 48 && c <= 57) ||
@@ -296,11 +340,27 @@ const boundaryEscape = (
   return escapes.outside[kind];
 };
 
+const isBareOperator = (c: number, flags: string) =>
+  c === 46
+    ? !flags.includes("s")
+    : (c === 94 || c === 36) && flags.includes("m");
+
+const escapeKind = (pattern: string, at: number) => {
+  const kind = pattern[at]!;
+  const close =
+    (kind === "p" || kind === "P") && pattern[at + 1] === "{"
+      ? pattern.indexOf("}", at)
+      : -1;
+  return close < 0 ? kind : pattern.slice(at, close + 1);
+};
+
 const resolveUnicodeEscapes = (
   pattern: string,
   escapes: UnicodeEscapes,
-  nestedClasses: boolean,
+  flags: string,
 ) => {
+  const nestedClasses = flags.includes("v");
+  const { bare } = escapes;
   let resolved = "";
   let from = 0;
   let classDepth = 0;
@@ -312,9 +372,13 @@ const resolveUnicodeEscapes = (
       classDepth--;
     }
     if (c !== 92) {
+      if (bare && classDepth === 0 && isBareOperator(c, flags)) {
+        resolved += pattern.slice(from, i) + bare[pattern[i]!];
+        from = i + 1;
+      }
       continue;
     }
-    const kind = pattern[i + 1]!;
+    const kind = escapeKind(pattern, i + 1);
     const replacement =
       classDepth > 0
         ? escapes.inside[kind]
@@ -323,9 +387,9 @@ const resolveUnicodeEscapes = (
           : escapes.outside[kind];
     if (replacement !== undefined) {
       resolved += pattern.slice(from, i) + replacement;
-      from = i + 2;
+      from = i + 1 + kind.length;
     }
-    i++;
+    i += kind.length;
   }
   return from === 0 ? pattern : resolved + pattern.slice(from);
 };
@@ -335,6 +399,14 @@ const ASCII_TEXT = 0;
 const BMP_TEXT = 1;
 
 const ASTRAL_WORD_TEXT = 2;
+
+const UNSHARED_TEXT = 3;
+
+const TEXT_ESCAPES: Record<number, () => UnicodeEscapes> = {
+  [BMP_TEXT]: bmpEscapes,
+  [ASTRAL_WORD_TEXT]: fullEscapes,
+  [UNSHARED_TEXT]: unsharedEscapes,
+};
 
 const ASTRAL_WORD = new RegExp(`[${classBody(astralPart(WORD))}]`, "u");
 
@@ -357,6 +429,15 @@ const rememberTextRange = (str: string, range: number) => {
   return range;
 };
 
+const unicodeTextRange = (str: string) => {
+  if (/[\u2028\u2029]/.test(str) || hasUnsharedCharacter(str)) {
+    return UNSHARED_TEXT;
+  }
+  return /[\ud800-\udfff]/.test(str) && ASTRAL_WORD.test(str)
+    ? ASTRAL_WORD_TEXT
+    : BMP_TEXT;
+};
+
 const textRange = (str: string) => {
   for (let i = 0; i < recentTexts.length; i++) {
     if (recentTexts[i] === str) {
@@ -365,11 +446,7 @@ const textRange = (str: string) => {
   }
   return rememberTextRange(
     str,
-    !/[^\x00-\x7f]/.test(str)
-      ? ASCII_TEXT
-      : /[\ud800-\udfff]/.test(str) && ASTRAL_WORD.test(str)
-        ? ASTRAL_WORD_TEXT
-        : BMP_TEXT,
+    /[^\x00-\x7f]/.test(str) ? unicodeTextRange(str) : ASCII_TEXT,
   );
 };
 
@@ -389,7 +466,7 @@ const compile = (
   try {
     return new RegExp(
       escapes
-        ? resolveUnicodeEscapes(pattern, escapes, flags.includes("v"))
+        ? resolveUnicodeEscapes(pattern, escapes, flags)
         : pattern,
       flags,
     );
@@ -523,20 +600,26 @@ export class RegExpMatcher implements Matcher {
 
   private unicodeText: boolean | undefined;
 
-  private get readsUnicodeText(): boolean {
-    return (this.unicodeText ??=
-      !this.escapes &&
-      /[uv]/.test(this._flags) &&
-      resolveUnicodeEscapes(
-        this._pattern,
-        REWRITE_MARKERS,
-        this._flags.includes("v"),
-      ) !== this._pattern);
+  private unsharedText: boolean | undefined;
+
+  private readsOtherwise(range: number) {
+    return (
+      (this.unicodeText ??= !this.escapes && this.rewrites(REWRITE_MARKERS)) ||
+      (range === UNSHARED_TEXT &&
+        (this.unsharedText ??=
+          !this.escapes?.bare && this.rewrites(UNSHARED_MARKERS)))
+    );
   }
 
-  declare private bmpMatcher: RegExpMatcher | undefined;
+  private rewrites(markers: UnicodeEscapes) {
+    return (
+      /[uv]/.test(this._flags) &&
+      resolveUnicodeEscapes(this._pattern, markers, this._flags) !==
+        this._pattern
+    );
+  }
 
-  declare private astralMatcher: RegExpMatcher | undefined;
+  private textMatchers: (RegExpMatcher | undefined)[] | undefined;
 
   private sharesCompiled = true;
 
@@ -582,22 +665,15 @@ export class RegExpMatcher implements Matcher {
         return lineEnd;
       }
     }
-    const range = this.readsUnicodeText ? textRange(str) : ASCII_TEXT;
-    if (range === ASCII_TEXT) {
+    const range = textRange(str);
+    if (range === ASCII_TEXT || !this.readsOtherwise(range)) {
       return this;
     }
-    const matcher =
-      range === BMP_TEXT
-        ? (this.bmpMatcher ??= new RegExpMatcher(
-            this._pattern,
-            this._flags,
-            bmpEscapes(),
-          ))
-        : (this.astralMatcher ??= new RegExpMatcher(
-            this._pattern,
-            this._flags,
-            fullEscapes(),
-          ));
+    const matcher = ((this.textMatchers ??= [])[range] ??= new RegExpMatcher(
+      this._pattern,
+      this._flags,
+      TEXT_ESCAPES[range]!(),
+    ));
     matcher.sharesCompiled = this.sharesCompiled;
     if (matcher._source !== this._source) {
       matcher.backReferences = this._backReferences;
