@@ -540,7 +540,7 @@
     "SPARKLE_VALUE_END": "(?![^\\s;{}\",]|[,](?![\\s;}]|$))",
     "SPARKLE_ENTRY_COMMA": "(?:[,](?:{{WS}}|$|[;}]))",
     "SPARKLE_NO_PART_AFTER_WS": "(?:{{WS}}|[;{}=]|{{SPARKLE_ENTRY_COMMA}}|$)",
-    "_SPARKLE_PAREN_ATTR_END_": "(?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;}\"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))",
+    "_SPARKLE_PAREN_ATTR_END_": "(?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;{}\"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))",
     "SPARKLE_UNQUOTED_VALUE": "(?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\\s;{}\"(,`\\[]|[\\[](?![=]*[\\[])|[,](?![\\s;}]|$))+{{SPARKLE_VALUE_END}})",
     "SPARKLE_EVENT_UNQUOTED_VALUE": "(?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\\[][=]*[\\[])[^\\n]*$|[^\\s;{}\"(,`\\[-]|[-](?![-])|[\\[](?![=]*[\\[])|[,](?![\\s;}]|$))+{{SPARKLE_VALUE_END}})",
     "SPARKLE_ATTR_VALUE": "(?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}}|{{SPARKLE_LINE_CALL}}|{{SPARKLE_OPEN_QUOTE_VALUE}})",
@@ -16764,7 +16764,7 @@
           "include": "#LuauSparkleEventHandlerName"
         },
         {
-          "include": "#LuauSparkleValueCallee"
+          "include": "#LuauSparkleEventValueCallee"
         },
         {
           "include": "#LuauSparkleValueParens"
@@ -16776,7 +16776,7 @@
           "include": "#LuauSparkleElementInvalid"
         }
       ],
-      "end": "(?:((?:[^\\S\\n\\r])+)(?!(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$))|(?=[;}\"]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)|(?=(?:[^\\S\\n\\r])+(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)))",
+      "end": "(?:((?:[^\\S\\n\\r])+)(?!(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$))|(?=[;{}\"]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)|(?=(?:[^\\S\\n\\r])+(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)))",
       "endCaptures": {
         "1": {
           "patterns": [
@@ -16846,7 +16846,7 @@
           "include": "#LuauSparklePropWord"
         }
       ],
-      "end": "(?:((?:[^\\S\\n\\r])+)(?!(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$))|(?=[;}\"]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)|(?=(?:[^\\S\\n\\r])+(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)))",
+      "end": "(?:((?:[^\\S\\n\\r])+)(?!(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$))|(?=[;{}\"]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)|(?=(?:[^\\S\\n\\r])+(?:(?:[^\\S\\n\\r])|[;{}=]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}]))|$)))",
       "endCaptures": {
         "1": {
           "patterns": [
@@ -16858,7 +16858,7 @@
       }
     },
     "LuauSparklePropWord": {
-      "begin": "(?=[^\\s;}\"])",
+      "begin": "(?=[^\\s;{}\"])",
       "patterns": [
         {
           "include": "#LuauSparklePropWordColor"
@@ -16867,19 +16867,16 @@
           "include": "#LuauSparklePropValueParens"
         },
         {
-          "include": "#LuauSparklePropValueBraces"
-        },
-        {
           "include": "#LuauSparkleValueComma"
         },
         {
           "include": "#LuauSparklePropValueRun"
         }
       ],
-      "end": "(?=(?:[^\\S\\n\\r])|[;}\"]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}])))|$"
+      "end": "(?=(?:[^\\S\\n\\r])|[;{}\"]|(?:[,](?:(?:[^\\S\\n\\r])|$|[;}])))|$"
     },
     "LuauSparklePropWordColor": {
-      "match": "\\G([#][0-9a-fA-F]{3,}|(?:rgb|hsl)a?[(][^\\s;\"}]*[)])",
+      "match": "\\G([#][0-9a-fA-F]{3,}|(?:rgb|hsl)a?[(][^\\s;\"{}]*[)])",
       "captures": {
         "1": {
           "patterns": [
@@ -16950,6 +16947,29 @@
           ]
         }
       }
+    },
+    "LuauSparkleEventValueCallee": {
+      "match": "((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))((?:[^\\S\\n\\r])*)(?=[(]|<<)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauStdLibFunctions"
+            },
+            {
+              "include": "#LuauFunctionName"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      },
+      "node": "LuauSparkleValueCallee"
     },
     "LuauSparkleValueParens": {
       "tag": "meta",
