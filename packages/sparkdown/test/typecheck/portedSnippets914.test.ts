@@ -56,7 +56,6 @@ const KNOWN_DIFFERENCES: Record<string, string> = {
   fuzz_missing_follow_table_freeze: ASSIGNED_NAME,
   fuzzer_simplify_table_indexer: ASSIGNED_NAME,
   type_remover_heap_use_after_free: ASSIGNED_NAME,
-  fuzzer_missing_type_pack_follow: ASSIGNED_NAME,
   fuzz_avoid_singleton_union: ASSIGNED_NAME,
   fuzzer_avoid_emplacing_blocked_types_you_dont_own: ASSIGNED_NAME,
   fuzzer_attach_polarity_to_ret_free_type: ASSIGNED_NAME,
