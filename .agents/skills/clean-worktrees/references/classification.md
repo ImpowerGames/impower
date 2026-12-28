@@ -31,6 +31,16 @@ After the worktrees, every local branch no worktree holds gets a row of its own,
 
 The refusals are not to be overridden by hand for a tree with changes in it. Commit or discard the changes so the next run judges the tree, and stop the servers so the next run sees them down. The session's own worktree goes only if its pull request has merged by the time the script runs; otherwise it stays for the next run, which is the reason this is not a step of `resolve-issue`.
 
+### What goes with a worktree removed by name
+
+Once `--remove` has removed a registered worktree, the same call fetches `origin/main`, lists the processes again and judges what that worktree leaves behind, each by the rule the full run applies to it:
+
+- its local branch, which goes when every commit on it is on `origin/main` or a merged pull request carried its tip, and stays while another worktree holds it;
+- the driver directory of its checkout, by its name or by the path its `checkout.json` records;
+- the `pr-<N>` review job directory of every pull request whose head is that branch, looked up on GitHub.
+
+Each prints and logs a row, with the reason when it stays, and the last line names everything that stays. When `origin/main` cannot be fetched the run says so and judges the branch by the last fetch and the pull request lookup; when the pull requests cannot be read the review job directory stays. No other worktree's branch or directory is judged. A detached worktree has only its driver directory, and nothing is judged for a directory that was not a registered worktree or a tree that could not be finished.
+
 ### Review-job ownership
 
 Review-job classification and removal retain any candidate that is or contains a registered worktree, naming each protected absolute path. Ownership compares both named and physical paths, including parent junctions; a missing checkout resolves through its nearest existing ancestor, and resolution uncertainty retains the candidate. Unreadable or uncertain inventory/ownership also retains the candidate. An embedded Git repository retains the directory of an open PR. In the directory of a closed PR, or a `test-*` scratch directory, everything a reviewer or a check made there is scratch by the review contract (findings live on the ticket, journals and plans outside reviewer workspaces), so an embedded repository is judged by whether anything outside the job directory depends on it, read from the file system alone so a damaged or dirty repository is judged the same way: a `.git` directory or a bare layout keeps the directory only when one of its linked worktrees (`<git-dir>/worktrees/*/gitdir`) or its own checkout, judged the same way as above, lies outside the job directory, a `.git` file only when the repository it names (`gitdir:`) lies outside, and a `.git` link, or a record that cannot be read, always. Dirt, local commits, tags, reflogs and unfinished operations in such a repository do not keep it. Inventory is refreshed before link removal and deletion; closed PRs and clean or merged descendants do not override the protection of a registered worktree. Independently handle an explicitly authorized worktree through guarded targeted cleanup before its ancestor can qualify.
