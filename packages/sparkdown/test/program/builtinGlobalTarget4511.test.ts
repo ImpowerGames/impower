@@ -82,8 +82,9 @@ describe("an arrow before a builtin global's name as a value is one error (#4511
 
   test.each(["", GAME_SCENE])("a define's value, followed by %j", (after) => {
     const text = `define character.bob {\n  goes = -> game\n}\n${scene("Hi.")}${after}`;
-    expect(reported(text).filter(([place]) => place === nameIn(text, "game"))).toEqual([
-      [nameIn(text, "game"), after ? captured("game") : variable("game")],
+    expect(reported(text)).toEqual([
+      [placeOf(1, 9, "-> game"), "Initial value must be a number, string, boolean, or reference"],
+      ...(after ? [headerIn(text, "scene game")] : []),
     ]);
   });
 

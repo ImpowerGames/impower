@@ -321,6 +321,56 @@ Text that takes no time to type, such as a line at `<speed=0>` or under a typewr
 
 Pausing the game holds a motion where it is. The editor preview on a line, a step back and a loaded save show the settled look with no motion, and so does a click that shows a whole line at once.
 
+#### One after the other with `#swap=wait`
+
+`#swap` says when what arrives in an element starts, while something else in that element leaves. It takes one of two values:
+
+- `together`, which is what an element does without `#swap`: what arrives starts while the old one leaves.
+- `wait`: what arrives starts once the old one is gone.
+
+```sparkdown
+store alarm = false
+
+define style.quiet {
+  opacity = 1
+  transition_duration = "0.3s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.loud {
+  opacity = 1
+  transition_duration = "0.3s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+layout status {
+  sign #swap=wait {
+    if alarm then
+      loud { text "Alarm" }
+    else
+      quiet { text "All quiet" }
+    end
+  }
+}
+```
+
+When `alarm` turns true, "All quiet" fades out over 0.3 seconds, and "Alarm" then fades in over 0.3 seconds. Without `#swap=wait`, one fades out while the other fades in.
+
+Write `#swap` on an element whose contents trade places: a `cast`, a `stream`, or an element that directly holds a `slot`, an `if`, a `match`, a `for` or an element with `#clear`. Anywhere else it gets a warning, a `slot` included, and so does any value other than the two. On a `stream` it changes nothing yet: the entries of a stream take turns with either value.
+
+- An element's contents are one group. What arrives directly inside the element waits for everything that leaves directly inside it, whatever the two are made of. Two elements with `#swap=wait` each keep their own time.
+- Until the old one is gone, it keeps its room and `@showing` counts its name. Then, in one step, the space closes up and the new one arrives.
+- The rest of the line does not wait: other pictures, other layouts and words outside the element start with the line. Words inside the element start once it is on screen, as their `start_after` says, and the line's sounds start with them.
+- What leaves with no motion makes nothing wait, and a motion that repeats forever is not waited for.
+- One click during either half finishes both.
+- Things written straight inside a layout, with no element around them, always go together. Put them in an element to give it a `#swap`.
+
+`#swap` takes a value in `{ }`, as any prop does. The value is read when something in the element leaves, so `#swap={mode}` can differ from one change to the next. Nil and empty text read as `together`. Any other value plays as `together` too, and is reported while the game runs, as a warning in the Problems panel.
+
+On a component, `#swap` goes to the element the component draws.
+
 #### Pictures that start with the line
 
 A picture written before a line's first word and first pause changes in the frame the line starts, beside the motion the line causes. That covers `[[show]]`, `[[hide]]` and a picture's name on its own, on any element. A speaker's name is a word here only while it types letter by letter. An `[[animate]]` or a sound written there still starts with the words. So does a picture written after a layout, a sound or an `[[animate]]` that says to `wait`: in `[[open inventory wait]] [[show backdrop dusk]] You look inside.` the background changes once the inventory has opened.

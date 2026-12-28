@@ -9,6 +9,7 @@ export interface AnimateElementsParams {
     animations: Animation[];
     lifts?: boolean;
     removed?: boolean;
+    stays?: boolean;
   }[];
 }
 

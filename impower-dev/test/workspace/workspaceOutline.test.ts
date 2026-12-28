@@ -106,6 +106,28 @@ describe("the outline's symbol source", () => {
     await vi.waitFor(() => expect(workspace.outline.value).toBeNull());
   });
 
+  it("keeps the first content line when the script's text cannot be read", async () => {
+    const { outline, opened, getFileText } = setup();
+    current = outline;
+    await vi.waitFor(() => expect(workspace.outline.value?.uri).toBe(MAIN));
+    getFileText.mockRejectedValueOnce(new DOMException("locked", "NotReadableError"));
+    await outline.refresh();
+    expect(workspace.outline.value!.firstContentLine).toBe(2);
+    getFileText.mockResolvedValueOnce("");
+    await outline.refresh();
+    expect(workspace.outline.value!.firstContentLine).toBe(2);
+    getFileText.mockResolvedValueOnce("scene harbor\n");
+    await outline.refresh();
+    expect(workspace.outline.value!.firstContentLine).toBe(0);
+    getFileText.mockResolvedValueOnce("// only\n");
+    await outline.refresh();
+    expect(workspace.outline.value!.firstContentLine).toBeUndefined();
+    getFileText.mockRejectedValueOnce(new Error("unreadable"));
+    opened.value = OTHER;
+    await vi.waitFor(() => expect(workspace.outline.value?.uri).toBe(OTHER));
+    expect(workspace.outline.value!.firstContentLine).toBeUndefined();
+  });
+
   it("does not read the opened script again once it no longer exists", async () => {
     const { outline, publish, getDocumentSymbols, getFileText, files } =
       setup();
