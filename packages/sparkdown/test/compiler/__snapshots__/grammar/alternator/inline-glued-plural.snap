@@ -43,8 +43,7 @@ sparkdown [0..61]
  │   │   │   │       │       │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c4 [19..25]
  │   │   │   │       │       │   │   └─ LuauControlKeyword [19..25]: "plural"
  │   │   │   │       │       │   └─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c5 25
- │   │   │   │       │       │       └─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c5 25
- │   │   │   │       │       │           └─ OptionalWhitespace 25
+ │   │   │   │       │       │       └─ OptionalWhitespace 25
  │   │   │   │       │       ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_content [25..53]
  │   │   │   │       │       │   ├─ LuauConditionalAlternatorCondition [25..28]
  │   │   │   │       │       │   │   ├─ LuauConditionalAlternatorCondition_begin 25
@@ -72,18 +71,15 @@ sparkdown [0..61]
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 28
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [28..29]: "|"
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 29
- │   │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 29
- │   │   │   │       │       │   │   │       └─ OptionalWhitespace 29
+ │   │   │   │       │       │   │   │   └─ OptionalWhitespace 29
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 [29..32]
  │   │   │   │       │       │   │   │   └─ LuauAlternatorAssignmentName [29..32]: "one"
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 32
- │   │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c5 32
- │   │   │   │       │       │   │   │       └─ OptionalWhitespace 32
+ │   │   │   │       │       │   │   │   └─ OptionalWhitespace 32
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 [32..34]
  │   │   │   │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [32..34]: "=>"
  │   │   │   │       │       │   │   └─ LuauAlternatorSeparator_c7 34
- │   │   │   │       │       │   │       └─ LuauAlternatorSeparator_c7 34
- │   │   │   │       │       │   │           └─ OptionalWhitespace 34
+ │   │   │   │       │       │   │       └─ OptionalWhitespace 34
  │   │   │   │       │       │   ├─ LuauSparkdownInlineGluedAlternatorArm [34..39]
  │   │   │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 34
  │   │   │   │       │       │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [34..39]
@@ -93,18 +89,15 @@ sparkdown [0..61]
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 39
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [39..40]: "|"
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 40
- │   │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 40
- │   │   │   │       │       │   │   │       └─ OptionalWhitespace 40
+ │   │   │   │       │       │   │   │   └─ OptionalWhitespace 40
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 [40..45]
  │   │   │   │       │       │   │   │   └─ LuauAlternatorAssignmentName [40..45]: "other"
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 45
- │   │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c5 45
- │   │   │   │       │       │   │   │       └─ OptionalWhitespace 45
+ │   │   │   │       │       │   │   │   └─ OptionalWhitespace 45
  │   │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 [45..47]
  │   │   │   │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [45..47]: "=>"
  │   │   │   │       │       │   │   └─ LuauAlternatorSeparator_c7 47
- │   │   │   │       │       │   │       └─ LuauAlternatorSeparator_c7 47
- │   │   │   │       │       │   │           └─ OptionalWhitespace 47
+ │   │   │   │       │       │   │       └─ OptionalWhitespace 47
  │   │   │   │       │       │   └─ LuauSparkdownInlineGluedAlternatorArm [47..53]
  │   │   │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 47
  │   │   │   │       │       │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [47..53]

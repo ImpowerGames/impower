@@ -145,7 +145,9 @@ import {
 } from "./declaredPropertyHelp";
 import { definitionTypeCompletions } from "./definitionTypeCompletions";
 import { amendTargetCompletions } from "./amendTargetHelp";
-import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
+import { newPropertyCompletions } from "./newPropertyHelp";
+import { asTableEntry } from "./structPropertyCompletion";
+import { addStructPropertyNameCompletions, KEYFRAME_POSITION_KEYWORDS, traverse } from "./structPropertyNames";
 import {
   ALTERNATOR_KEYWORDS,
   alternatorKeywordDocumentation,
@@ -229,7 +231,6 @@ const DECLARATION_WORD_DESCRIPTIONS: Record<string, string> = {
   define: "style, theme, morph…",
   store: "a saved variable",
   layout: "a piece of interface",
-  screen: "a group of layouts",
   component: "a reusable piece",
   override: "change a definition",
   replace: "rewrite a definition",
@@ -289,7 +290,6 @@ const unclosedOpenerBefore = (
 
 const STRUCTURAL_DEFINE_TYPE: Partial<Record<SparkdownNodeName, string>> = {
   LuauLayout: "layout",
-  LuauScreen: "screen",
   LuauComponent: "component",
 };
 
@@ -297,15 +297,14 @@ const STRUCTURAL_DEFINE_TYPES: ReadonlySet<string> = new Set(Object.values(STRUC
 
 const PARENT_HEADER_NAMES: SparkdownNodeName[] = [
   "LuauDefineNameAndInheritance",
-  "LuauLayoutNameAndInheritance",
   "LuauComponentNameAndInheritance",
 ];
 
-const DECLARATION_HEADER_NAMES: SparkdownNodeName[] = [...PARENT_HEADER_NAMES, "LuauScreenNameHeader"];
+const DECLARATION_HEADER_NAMES: SparkdownNodeName[] = [...PARENT_HEADER_NAMES, "LuauLayoutNameHeader"];
 
-const DECLARATION_NAMES = nodeNameSet(["LuauDefine", "LuauLayout", "LuauComponent", "LuauScreen"]);
+const DECLARATION_NAMES = nodeNameSet(["LuauDefine", "LuauLayout", "LuauComponent"]);
 
-const DECLARATION_HEADER_END_NAMES = nodeNameSet(["LuauDefineName", "LuauDefineParentName", "LuauLayoutScreenName"]);
+const DECLARATION_HEADER_END_NAMES = nodeNameSet(["LuauDefineName", "LuauDefineParentName"]);
 
 const HEADER_WORD_NAMES = nodeNameSet(["LuauUnreadName", "LuauAsKeyword", "ERROR_UNRECOGNIZED"]);
 
@@ -392,8 +391,6 @@ const typedKeyAt = (
 
 const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
 
-const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
-
 const defineFieldText = (field: ConfigDefineFieldAt["field"], read: (from: number, to: number) => string): string => {
   if (field.value.kind !== "scalar") return "";
   const { expr, span } = field.value;
@@ -442,33 +439,6 @@ const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 const VALUE_WORD_BEFORE = /[\p{L}\p{N}_@.%-]*$/u;
 
 const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
-const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
-
-const BRACKET_KEY_INSERT = /^(\s*\[".*"\]) \{ \$0 \}$/;
-
-const tableEntryText = (text: string): string => {
-  const bracketKey = BRACKET_KEY_INSERT.exec(text);
-  if (bracketKey) return `${bracketKey[1]} = { $0 }`;
-  if (text.includes("=")) return text;
-  const block = BLOCK_INSERT.exec(text);
-  if (!block) return text;
-  const key = block[2]!.trim();
-  return `${block[1]}${/^[\p{L}_][\p{L}\p{N}_]*$/u.test(key) ? key : `["${key}"]`} = { $0 }`;
-};
-
-const asTableEntry = (item: CompletionItem): CompletionItem => {
-  const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
-  if (edit) {
-    const newText = tableEntryText(edit.newText);
-    return newText === edit.newText ? item : { ...item, textEdit: { ...edit, newText } };
-  }
-  if (typeof item.insertText === "string") {
-    const insertText = tableEntryText(item.insertText);
-    return insertText === item.insertText ? item : { ...item, insertText };
-  }
-  return item;
-};
-
 const defineMorphEntry = (
   cursor: ConfigBodyCursor,
   offset: number,
@@ -711,31 +681,6 @@ const attributeCompletionItem = (
     : { command: Command.create("suggest", "editor.action.triggerSuggest") }),
 });
 
-const traverse = <T>(
-  obj: T,
-  process: (fieldPath: string, fieldValue: any) => void,
-  fieldPath: string = "",
-) => {
-  if (obj) {
-    for (let [k, v] of Object.entries(obj)) {
-      const path = `${fieldPath}.${k}`;
-      if (
-        typeof v === "object" &&
-        v &&
-        !("$name" in v) &&
-        Object.keys(v).length > 0
-      ) {
-        if (Array.isArray(v)) {
-          process(path, v);
-        }
-        traverse(v, process, path);
-      } else {
-        process(path, v);
-      }
-    }
-  }
-};
-
 const rankMostRecentTexts = (
   type: keyof SparkdownAnnotations,
   scripts: Map<string, AnnotatedScript>,
@@ -961,12 +906,11 @@ const addKeywordCompletions = (
 const addLayoutCompletion = (
   completions: Map<string, CompletionItem>,
   name: string,
-  description: string,
 ) => {
   if (!completions.has(name)) {
     completions.set(name, {
       label: name,
-      labelDetails: { description },
+      labelDetails: { description: "layout" },
       kind: CompletionItemKind.Constructor,
     });
   }
@@ -1321,7 +1265,7 @@ const addSelectorAttributeCompletions = (
   }
 };
 
-const addScreenElementReferenceCompletions = (
+const addElementReferenceCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   contentTypes: ("image" | "text" | "animation")[],
@@ -1329,33 +1273,28 @@ const addScreenElementReferenceCompletions = (
   insertTextSuffix = "",
 ) => {
   for (const contentType of contentTypes) {
-    for (const structs of [
-      program?.context?.["layout"],
-      program?.context?.["screen"],
-    ]) {
-      for (const v of Object.values(structs ?? {})) {
-        traverse(v, (fieldPath) => {
-          if (fieldPath.endsWith(`.${contentType}`)) {
-            const layer = fieldPath.split(".").at(-2);
-            if (layer) {
-              const classNames = layer.split(" ");
-              const firstClassName = classNames[0];
-              if (firstClassName) {
-                const completion: CompletionItem = {
-                  label: firstClassName,
-                  insertText:
-                    insertTextPrefix + firstClassName + insertTextSuffix,
-                  labelDetails: { description: "layer" },
-                  kind: CompletionItemKind.Constructor,
-                };
-                if (completion.label && !completions.has(completion.label)) {
-                  completions.set(completion.label, completion);
-                }
+    for (const v of Object.values(program?.context?.["layout"] ?? {})) {
+      traverse(v, (fieldPath) => {
+        if (fieldPath.endsWith(`.${contentType}`)) {
+          const layer = fieldPath.split(".").at(-2);
+          if (layer) {
+            const classNames = layer.split(" ");
+            const firstClassName = classNames[0];
+            if (firstClassName) {
+              const completion: CompletionItem = {
+                label: firstClassName,
+                insertText:
+                  insertTextPrefix + firstClassName + insertTextSuffix,
+                labelDetails: { description: "layer" },
+                kind: CompletionItemKind.Constructor,
+              };
+              if (completion.label && !completions.has(completion.label)) {
+                completions.set(completion.label, completion);
               }
             }
           }
-        });
-      }
+        }
+      });
     }
   }
 };
@@ -1443,85 +1382,7 @@ const getTypeKind = (v: unknown): CompletionItemKind | undefined => {
   return undefined;
 };
 
-const addStructPropertyNameContextCompletions = (
-  completions: Map<string, CompletionItem>,
-  program: SparkProgram | undefined,
-  config: SparkdownCompilerConfig | undefined,
-  typeStruct: any,
-  name: string,
-  modifier: string,
-  path: string,
-  valueAssignmentSeparator: " = " | ": ",
-  includeTypeAsDetail: boolean,
-  lineText: string,
-  cursorPosition: Position,
-  exclude?: string[],
-) => {
-  const textAfterCursor = lineText.slice(cursorPosition.character);
-  if (typeStruct) {
-    const relativePath = path.startsWith(".") ? path : `.${path}`;
-    const accessorPath = relativePath.endsWith(".")
-      ? relativePath
-      : `${relativePath}.`;
-    const pathPrefix = program?.context?.[typeStruct.$type]?.["$default"]?.[
-      "$recursive"
-    ]
-      ? "."
-      : accessorPath.slice(0, accessorPath.lastIndexOf(".") + 1);
-    traverse(typeStruct, (p: string) => {
-      if (p.startsWith(pathPrefix)) {
-        const [propName] = p.slice(pathPrefix.length).split(".");
-        const optionValue = getProperty(typeStruct, pathPrefix + propName);
-        const description = getTypeDescription(optionValue);
-        if (propName && Number.isNaN(Number(propName))) {
-          if (!propName.startsWith("$") && !exclude?.includes(propName)) {
-            const holdsFields = isStructContainer(optionValue);
-            if (modifier !== "optional" || holdsFields) {
-              const container =
-                holdsFields ||
-                modifier === "schema" ||
-                modifier === "random" ||
-                modifier === "description";
-              const completion = structPropertyCompletion(
-                propName,
-                container,
-                textAfterCursor,
-                valueAssignmentSeparator,
-              );
-              if (includeTypeAsDetail) {
-                completion.labelDetails = { description };
-              }
-              const documentationValue =
-                getProperty<Record<string, string>>(
-                  program?.context?.[typeStruct.$type]?.[
-                    `$description:${name}`
-                  ],
-                  p,
-                )?.[""] ||
-                getProperty<Record<string, string>>(
-                  config?.definitions?.descriptions?.[typeStruct.$type]?.[
-                    "$description"
-                  ],
-                  p,
-                )?.[""];
-              if (documentationValue) {
-                completion.documentation = {
-                  kind: MarkupKind.Markdown,
-                  value: documentationValue,
-                };
-              }
-              if (completion.label && !completions.has(completion.label)) {
-                completions.set(completion.label, completion);
-              }
-            }
-          }
-        }
-      }
-    });
-  }
-};
-
-const SPARKLE_BODY_TYPES = new Set(["screen", "layout", "component"]);
+const SPARKLE_BODY_TYPES = new Set(["layout", "component"]);
 
 const elementNamesBesideCursor = (
   declaration: SyntaxNode,
@@ -1554,10 +1415,8 @@ const addSparkleBodyCompletions = (
   if (holdsSlot(type, editedName)) {
     completions.set("slot", slotCompletion());
   }
-  if (type !== "screen") {
-    for (const item of templatedElementCompletions()) {
-      completions.set(item.label, item);
-    }
+  for (const item of templatedElementCompletions()) {
+    completions.set(item.label, item);
   }
   const components = program?.sparkle?.components ?? {};
   for (const name of Object.keys(components)) {
@@ -1597,7 +1456,6 @@ const addSparkleBodyCompletions = (
     }
   };
   visitUnedited("layout", program?.sparkle?.layouts);
-  visitUnedited("screen", program?.sparkle?.screens);
   visitUnedited("component", program?.sparkle?.components);
   tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
@@ -1607,45 +1465,6 @@ const addSparkleBodyCompletions = (
         kind: CompletionItemKind.Property,
         labelDetails: { description: "element" },
       });
-    }
-  }
-};
-
-const addStructPropertyNameCompletions = (
-  completions: Map<string, CompletionItem>,
-  program: SparkProgram | undefined,
-  config: SparkdownCompilerConfig | undefined,
-  modifier: string,
-  type: string,
-  name: string,
-  path: string,
-  valueAssignmentSeparator: " = " | ": ",
-  includeTypeAsDetail: boolean,
-  lineText: string,
-  cursorPosition: Position,
-  exclude: string[],
-) => {
-  if (type) {
-    for (const typeStruct of [
-      program?.context?.[type]?.["$default"],
-      program?.context?.[type]?.[`$optional:${name}`],
-      program?.context?.[type]?.["$optional"],
-      config?.definitions?.optionals?.[type]?.["$optional"],
-    ]) {
-      addStructPropertyNameContextCompletions(
-        completions,
-        program,
-        config,
-        typeStruct,
-        name,
-        modifier,
-        path,
-        valueAssignmentSeparator,
-        includeTypeAsDetail,
-        lineText,
-        cursorPosition,
-        exclude,
-      );
     }
   }
 };
@@ -2452,6 +2271,12 @@ const completionsAt = (
     return [];
   }
 
+  const newProperties = newPropertyCompletions(document, tree, scripts, program, config, position);
+  if (newProperties) {
+    for (const item of newProperties) completions.set(item.label, item);
+    return buildCompletions();
+  }
+
   const slotLayouts = getSlotListCompletions(document, tree, documentCursorOffset, program);
   if (slotLayouts) {
     return slotLayouts;
@@ -2949,7 +2774,7 @@ const completionsAt = (
 
   if (leftStack[0]?.name === "WriteMark") {
     if (isCursorAfterNodeText(leftStack[0])) {
-      addScreenElementReferenceCompletions(completions, program, ["text"], " ");
+      addElementReferenceCompletions(completions, program, ["text"], " ");
     }
     return buildCompletions();
   }
@@ -2965,7 +2790,7 @@ const completionsAt = (
       leftStack,
     );
     if (isCursorAfterNodeText(writeTargetNode)) {
-      addScreenElementReferenceCompletions(completions, program, ["text"]);
+      addElementReferenceCompletions(completions, program, ["text"]);
     }
     return buildCompletions();
   }
@@ -3125,14 +2950,14 @@ const completionsAt = (
           return buildCompletions();
         }
         if (isLayoutVerb(control)) {
-          for (const [name, type] of layoutDirectiveTargetNames(program)) {
+          for (const name of layoutDirectiveTargetNames(program)) {
             if (control === LayoutVerb.clear || !opensByPath(program, name)) {
-              addLayoutCompletion(completions, name, type);
+              addLayoutCompletion(completions, name);
             }
           }
           return buildCompletions();
         }
-        addScreenElementReferenceCompletions(
+        addElementReferenceCompletions(
           completions,
           program,
           control === "animate" ? ["animation", "image"] : ["image"],
@@ -4047,7 +3872,7 @@ const completionsAt = (
       const cueStart = cueStartBeingWritten(contentNode);
       if (cueStart.speakerEndsCue || isCursorAfterNodeText(contentNode)) {
         if (text === "@") {
-          addScreenElementReferenceCompletions(
+          addElementReferenceCompletions(
             completions,
             program,
             ["text"],

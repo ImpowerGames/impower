@@ -35,8 +35,7 @@ sparkdown [0..41]
      │   │   │   │   │               └─ LuauVariableName [16..17]: "x"
      │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [17..18]
      │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [17..18]
-     │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [17..18]
-     │   │   │   │               └─ OptionalWhitespace [17..18]: " "
+     │   │   │   │           └─ OptionalWhitespace [17..18]: " "
      │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [18..37]
      │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 18
      │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 18
@@ -46,8 +45,7 @@ sparkdown [0..41]
      │   │   │       │   │   ├─ LuauAssignmentOperator_begin [18..20]
      │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [18..19]: "="
      │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [19..20]
-     │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [19..20]
-     │   │   │       │   │   │           └─ OptionalWhitespace [19..20]: " "
+     │   │   │       │   │   │       └─ OptionalWhitespace [19..20]: " "
      │   │   │       │   │   └─ LuauAssignmentOperator_end 20
      │   │   │       │   ├─ LuauSparkdownExplicitAccessPath [20..22]
      │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 20
@@ -58,8 +56,7 @@ sparkdown [0..41]
      │   │   │       │   │   │               └─ LuauVariableName [20..21]: "a"
      │   │   │       │   │   └─ LuauSparkdownExplicitAccessPath_end [21..22]
      │   │   │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [21..22]
-     │   │   │       │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [21..22]
-     │   │   │       │   │               └─ OptionalWhitespace [21..22]: " "
+     │   │   │       │   │           └─ OptionalWhitespace [21..22]: " "
      │   │   │       │   └─ LuauSparkdownExplicitCompareOperation [22..37]
      │   │   │       │       ├─ LuauSparkdownExplicitCompareOperation_begin 22
      │   │   │       │       │   └─ LuauSparkdownExplicitCompareOperation_begin_c1 22
@@ -70,8 +67,7 @@ sparkdown [0..41]
      │   │   │       │       │   │   │   │   └─ OptionalWhitespace 22
      │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c2 [22..24]: "=="
      │   │   │       │       │   │   │   └─ LuauSparkdownExplicitCompareOperator_begin_c3 [24..25]
-     │   │   │       │       │   │   │       └─ LuauSparkdownExplicitCompareOperator_begin_c3 [24..25]
-     │   │   │       │       │   │   │           └─ OptionalWhitespace [24..25]: " "
+     │   │   │       │       │   │   │       └─ OptionalWhitespace [24..25]: " "
      │   │   │       │       │   │   └─ LuauSparkdownExplicitCompareOperator_end 25
      │   │   │       │       │   ├─ LuauSparkdownExplicitAccessPath [25..27]
      │   │   │       │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 25
@@ -82,8 +78,7 @@ sparkdown [0..41]
      │   │   │       │       │   │   │               └─ LuauVariableName [25..26]: "b"
      │   │   │       │       │   │   └─ LuauSparkdownExplicitAccessPath_end [26..27]
      │   │   │       │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [26..27]
-     │   │   │       │       │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [26..27]
-     │   │   │       │       │   │               └─ OptionalWhitespace [26..27]: " "
+     │   │   │       │       │   │           └─ OptionalWhitespace [26..27]: " "
      │   │   │       │       │   └─ LuauSparkdownExplicitLogicalOperation [27..37]
      │   │   │       │       │       ├─ LuauSparkdownExplicitLogicalOperation_begin 27
      │   │   │       │       │       │   └─ LuauSparkdownExplicitLogicalOperation_begin_c1 27
@@ -94,8 +89,7 @@ sparkdown [0..41]
      │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace 27
      │   │   │       │       │       │   │   │   ├─ LuauSparkdownExplicitLogicalOperator_begin_c2 [27..30]: "and"
      │   │   │       │       │       │   │   │   └─ LuauSparkdownExplicitLogicalOperator_begin_c3 [30..31]
-     │   │   │       │       │       │   │   │       └─ LuauSparkdownExplicitLogicalOperator_begin_c3 [30..31]
-     │   │   │       │       │       │   │   │           └─ OptionalWhitespace [30..31]: " "
+     │   │   │       │       │       │   │   │       └─ OptionalWhitespace [30..31]: " "
      │   │   │       │       │       │   │   └─ LuauSparkdownExplicitLogicalOperator_end 31
      │   │   │       │       │       │   ├─ LuauSparkdownExplicitAccessPath [31..33]
      │   │   │       │       │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 31
@@ -106,8 +100,7 @@ sparkdown [0..41]
      │   │   │       │       │       │   │   │               └─ LuauVariableName [31..32]: "c"
      │   │   │       │       │       │   │   └─ LuauSparkdownExplicitAccessPath_end [32..33]
      │   │   │       │       │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [32..33]
-     │   │   │       │       │       │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [32..33]
-     │   │   │       │       │       │   │               └─ OptionalWhitespace [32..33]: " "
+     │   │   │       │       │       │   │           └─ OptionalWhitespace [32..33]: " "
      │   │   │       │       │       │   └─ LuauSparkdownExplicitCompareOperation [33..37]
      │   │   │       │       │       │       ├─ LuauSparkdownExplicitCompareOperation_begin 33
      │   │   │       │       │       │       │   └─ LuauSparkdownExplicitCompareOperation_begin_c1 33
@@ -118,8 +111,7 @@ sparkdown [0..41]
      │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace 33
      │   │   │       │       │       │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c2 [33..35]: "=="
      │   │   │       │       │       │       │   │   │   └─ LuauSparkdownExplicitCompareOperator_begin_c3 [35..36]
-     │   │   │       │       │       │       │   │   │       └─ LuauSparkdownExplicitCompareOperator_begin_c3 [35..36]
-     │   │   │       │       │       │       │   │   │           └─ OptionalWhitespace [35..36]: " "
+     │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [35..36]: " "
      │   │   │       │       │       │       │   │   └─ LuauSparkdownExplicitCompareOperator_end 36
      │   │   │       │       │       │       │   └─ LuauSparkdownExplicitAccessPath [36..37]
      │   │   │       │       │       │       │       ├─ LuauSparkdownExplicitAccessPath_begin 36

@@ -78,7 +78,7 @@ describe("other names of builtin functions stay refused", () => {
   test("a store named after a builtin", () => {
     expect(
       errorsOf(compile("store print = 1\n\nscene start\n  Hi.\n  fin\nend\n")).map(([, m]) => m),
-    ).toContain("`print` cannot be used for the name of a var because it's a built in function");
+    ).toContain("`print` cannot be used for the name of a store because it's a built in function");
   });
 
   test("a root define named after a builtin", () => {
@@ -86,6 +86,6 @@ describe("other names of builtin functions stay refused", () => {
       errorsOf(
         compile("define display {\n  letter_pause = 0.04\n}\n\nscene start\n  Hi.\n  fin\nend\n"),
       ).map(([, m]) => m),
-    ).toContain("`display` cannot be used for the name of a var because it's a built in function");
+    ).toContain("`display` cannot be used for the name of a define because it's a built in function");
   });
 });

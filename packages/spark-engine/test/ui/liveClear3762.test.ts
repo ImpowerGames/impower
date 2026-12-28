@@ -492,7 +492,7 @@ layout stage_ui {
     });
   });
 
-  test("in a screen's own body it follows the variable, in play and in the preview", async () => {
+  test("in an outer layout's own body it follows the variable, in play and in the preview", async () => {
     const layouts = `layout desk {
   photo #clear={flag} { image }
   action #clear={flag} { text }
@@ -1063,29 +1063,6 @@ layout stage_ui {
     );
     const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
     expect(play).toEqual({ photo: drawnThen });
-    expect(after).toEqual(play);
-  });
-
-  test("a picture sent to one element of a screen that two layouts share fills no other", async () => {
-    const source = story(
-      `screen frame {
-  for n in { 1, 2 } do
-    photo.s #clear={flag and n == 2} { image }
-  end
-  slot
-}
-layout stage_ui in frame {
-  photo.a #clear={flag} { image }
-  dialogue #clear { text }
-}
-layout extra_ui in frame {
-  photo.b { image }
-}
-`,
-      "[[open extra_ui]]\n[[show photo sky]]\nMIA: One.\nMIA: Two.\nflag = false\n[[show photo#2 sea]]\nMIA: Three.\nMIA: Four.",
-    );
-    const { play, after } = await everyWay(source, "Three.", "Four.", drawn("photo"));
-    expect(play).toEqual({ photo: ["sky", "", "sea", "sky"] });
     expect(after).toEqual(play);
   });
 

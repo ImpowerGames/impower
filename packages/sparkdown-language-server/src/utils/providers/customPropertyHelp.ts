@@ -53,7 +53,7 @@ const insideQuotes = (text: string) => {
 
 const VAR_NAMES = /\bvar\(\s*(__[\p{L}\p{N}_-]*)(?=\s*(?:[,)]|$))/gu;
 
-const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
+const SPARKLE_BODIES = new Set(["LuauLayout", "LuauComponent"]);
 
 const VALUE_HOST_KINDS: ReadonlySet<string> = new Set(["style", "theme", "animation"]);
 
@@ -188,7 +188,6 @@ const getCustomPropertyNames = (program: SparkProgram | undefined): CustomProper
   const sparkle = program?.sparkle;
   for (const [kind, bodies] of [
     ["layout", sparkle?.layouts],
-    ["screen", sparkle?.screens],
     ["component", sparkle?.components],
   ] as const) {
     for (const [name, body] of Object.entries(bodies ?? {})) {
@@ -291,6 +290,16 @@ const NAME_HOSTS: Partial<Record<SparkdownNodeName, (stack: readonly SyntaxNode[
     stack.some((node) => NAMED_PROPS.has(node.name)) && stack.some((node) => SPARKLE_BODIES.has(node.name)),
 };
 
+export const customPropertyText = (written: string, program: SparkProgram | undefined): string | undefined => {
+  const label = authored(written);
+  if (!label.startsWith(PREFIX) || label.length <= PREFIX.length) {
+    return undefined;
+  }
+  const { theme, project } = getCustomPropertyNames(program);
+  const entry = theme.get(label);
+  return entry ? themeDocumentation(label, entry) : projectDocumentation(label, project.get(label));
+};
+
 export const getCustomPropertyHover = (
   document: SparkdownDocument,
   tree: Tree,
@@ -337,17 +346,6 @@ export const getCustomPropertyHover = (
   if (!span) {
     return null;
   }
-  const label = authored(document.read(span.from, span.to));
-  if (label.length <= PREFIX.length) {
-    return null;
-  }
-  const { theme, project } = getCustomPropertyNames(program);
-  const entry = theme.get(label);
-  return {
-    contents: {
-      kind: MarkupKind.Markdown,
-      value: entry ? themeDocumentation(label, entry) : projectDocumentation(label, project.get(label)),
-    },
-    range: document.range(span.from, span.to),
-  };
+  const value = customPropertyText(document.read(span.from, span.to), program);
+  return value ? { contents: { kind: MarkupKind.Markdown, value }, range: document.range(span.from, span.to) } : null;
 };

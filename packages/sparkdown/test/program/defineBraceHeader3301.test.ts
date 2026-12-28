@@ -401,7 +401,6 @@ describe("a define's structure errors state the form", () => {
   it.each([
     ["layout", "A layout is declared with its own keyword: `layout NAME { … }`."],
     ["component", "A component is declared with its own keyword: `component NAME { … }`."],
-    ["screen", "A screen is declared with its own keyword: `screen NAME { … }`."],
   ])("`define %s.NAME { … }` names the kind's own keyword", (kind, message) => {
     const { errors } = compiled(`define ${kind}.box {`, "  color = 1", "}");
     expect(errors).toHaveLength(1);

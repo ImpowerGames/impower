@@ -121,7 +121,10 @@ async function playedChange(program: any, fromLook: string, toLook: string) {
 
 const settleBakes = () => new Promise((resolve) => setTimeout(resolve, 200));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("a change morph's bake diagnostics", () => {
   it("a played pair's bake problem, returned by the player, is published on the artwork naming the morph and the look", async () => {
@@ -277,24 +280,31 @@ describe("a change morph's bake diagnostics", () => {
     expect(morphOn(asset)).toHaveLength(1);
   }, 60_000);
 
-  it("is cleared when a run of a different compiled program reports", async () => {
-    const { compiled, report, morphOn } = setup();
-    const program = compile(`${CHANGE}${shows("mia:mouth.smile", "mia:mouth.frown")}`);
-    compiled(program);
-    report(await playedChange(program, "mia:mouth.smile", "mia:mouth.frown"));
-    expect(morphOn(asset)).toHaveLength(1);
-    report({ program: { uri: main, scripts: { [main]: 2 } }, diagnostics: {} });
-    expect(morphOn(asset)).toEqual([]);
-  }, 60_000);
-
-  it("is cleared when the script changes", async () => {
+  it("is cleared by the compile of an edit whose run reported without it", async () => {
     const { workspace, compiled, report, morphOn } = setup();
     const program = compile(`${CHANGE}${shows("mia:mouth.smile", "mia:mouth.frown")}`);
     compiled(program);
     report(await playedChange(program, "mia:mouth.smile", "mia:mouth.frown"));
     expect(morphOn(asset)).toHaveLength(1);
+    report({ program: { uri: main, scripts: { [main]: 2 } }, diagnostics: {} });
+    expect(morphOn(asset)).toHaveLength(1);
     (workspace as any)._documentVersions.set(main, 2);
     compiled(compile(`${CHANGE}${shows("mia:mouth.smile", "mia:mouth.frown")}\n`, 2));
+    expect(morphOn(asset)).toEqual([]);
+  }, 60_000);
+
+  it("is cleared two seconds after the compile of a script change that no run follows", async () => {
+    const { workspace, compiled, report, morphOn } = setup();
+    const program = compile(`${CHANGE}${shows("mia:mouth.smile", "mia:mouth.frown")}`);
+    compiled(program);
+    report(await playedChange(program, "mia:mouth.smile", "mia:mouth.frown"));
+    expect(morphOn(asset)).toHaveLength(1);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    (workspace as any)._documentVersions.set(main, 2);
+    compiled(compile(`${CHANGE}${shows("mia:mouth.smile", "mia:mouth.frown")}\n`, 2));
+    vi.advanceTimersByTime(1999);
+    expect(morphOn(asset)).toHaveLength(1);
+    vi.advanceTimersByTime(1);
     expect(morphOn(asset)).toEqual([]);
   }, 60_000);
 

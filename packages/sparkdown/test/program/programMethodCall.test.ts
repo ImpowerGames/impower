@@ -27,7 +27,7 @@ const code = (root: ProgramRoot): string[][] =>
     );
 
 describe("a method call", () => {
-  it("emits a colon call as before, with a CallValue that names the method", () => {
+  it("looks a colon call's method up after the arguments and a dot call's function before them", () => {
     expect(code(compiled(SCRIPT))).toEqual([
       ["MakeTable 0", "SetVar t flags 1"],
       [
@@ -41,7 +41,7 @@ describe("a method call", () => {
         'CallValue 2 method "add"',
         "Pop",
       ],
-      ["Int 1", "GetVar t", 'Str "add"', "Index", "CallValue 1", "Pop"],
+      ["GetVar t", 'Str "add"', "Index", "Int 1", "CallValue 1", "Pop"],
       [
         "GetVar t",
         "SetVar __t$0 flags 1",

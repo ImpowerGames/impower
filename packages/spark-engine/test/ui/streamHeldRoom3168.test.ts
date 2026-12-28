@@ -150,7 +150,7 @@ end
 
 ${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #variant={side} #clear {")}`;
 
-const SCREENED = EXAMPLE.replace(
+const NESTED = EXAMPLE.replace(
   `layout phone {
   handset {`,
   `layout handset_screen {
@@ -456,8 +456,8 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(written(h, draft, from)).toEqual([]);
   });
 
-  test("an empty element in the stream layout's host screen holds room as one in the layout does", async () => {
-    const h = await play(SCREENED);
+  test("an empty element in the stream layout's outer layout holds room as one in the layout does", async () => {
+    const h = await play(NESTED);
     const draft = idOf(h, "dialogue draft");
     expect(said(h)).toBe("slight problem");
     expect(look(h, draft)).toBe("held");

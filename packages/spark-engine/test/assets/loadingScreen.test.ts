@@ -60,7 +60,7 @@ describe("the loading layout", () => {
     expect(ui._mountedLayouts.has("loading")).toBe(false);
   });
 
-  it("is spared by an open inside a screen and never recorded into a checkpoint", async () => {
+  it("is spared by an open inside another layout and never recorded into a checkpoint", async () => {
     const h = createHarness(STORY, 0, {
       assets: ASSETS,
       autoOpenAll: false,

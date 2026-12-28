@@ -7,7 +7,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import {randomUUID,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
-import {processIdentity} from '../../../scripts/reviewer-slots.mjs';
+import {processExists,processIdentity} from '../../../scripts/reviewer-slots.mjs';
 import {spawnDetached} from '../../../scripts/detached-launch.mjs';
 import {readTreeProof,runOwnedChild,prepareOwnedChild,prepareOwnedRuntime,assertAttemptBinding} from '../../../scripts/test-suite-child.mjs';
 import {reservationState,acquire,read} from '../../../scripts/test-suite-process.mjs';
@@ -483,6 +483,58 @@ test('blocked capability publication preserves live pipe-holder uncertainty',{sk
     assert.deepEqual(processIdentity(owned.pid),owned,'Publication failure does not manufacture descendant exit');
     assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
   } finally {if(owned)await waitForAbsence([owned],25000);}
+});
+
+const identifyAfterCompilerWork=(finished,observation)=>pid=>{
+  if(observation.compiler)return processIdentity(pid);
+  const pause=()=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);
+  const workDeadline=Date.now()+30000;
+  while(!finished()&&processExists(pid)) {
+    assert.ok(Date.now()<workDeadline,'The compiler must finish its work within the fixture bound');
+    pause();
+  }
+  const exitDeadline=Date.now()+3000;
+  while(processExists(pid)&&Date.now()<exitDeadline)pause();
+  observation.compiler={pid,existed:processExists(pid)};
+  return processIdentity(pid);
+};
+
+test('a compiler that finishes before its identity lookup is still identified',{skip:process.platform!=='win32',timeout:150000},async()=>{
+  for(const compiler of ['success','refusal']) {
+    const directory=scratch(),finishedFile=path.join(directory,'finished'),observation={};
+    const helperScript=path.join(directory,"compiler's ‘own’ $name.ps1");
+    fs.writeFileSync(helperScript,[
+      'param([string]$Configuration)',
+      ...(compiler==='success'?[`& '${path.join(here,'test-suite-child-windows.ps1').replaceAll("'","''")}' $Configuration`]:[]),
+      '[System.IO.File]::WriteAllText((Join-Path (Split-Path -Parent $Configuration) "finished"), "")',
+      `exit ${compiler==='success'?0:7}`,
+    ].join('\n'));
+    const result=await prepareOwnedRuntime({directory,helperScript,
+      identify:identifyAfterCompilerWork(()=>fs.existsSync(finishedFile),observation)});
+    const evidence=JSON.parse(fs.readFileSync(path.join(directory,'preparation-result.json'),'utf8'));
+    console.log('Finished compiler identity evidence: '+JSON.stringify({compiler,observation,evidence}));
+    assert.equal(evidence.preparationProcess?.pid,observation.compiler.pid,JSON.stringify(result));
+    assert.ok(evidence.preparationProcess.start);
+    assert.deepEqual(evidence.preparationClose,{exit:compiler==='success'?0:7,signal:null});
+    assert.equal(evidence.launchError,undefined);
+    assert.equal(result.status,compiler==='success'?'prepared':'unknown',JSON.stringify(result));
+    assert.equal(fs.existsSync(path.join(directory,'runtime.json')),compiler==='success');
+    assert.notDeepEqual(processIdentity(evidence.preparationProcess.pid),evidence.preparationProcess,'The identified compiler exited');
+  }
+});
+
+test('a compiler that dies before its identity lookup is refused even when it exits 0',{skip:process.platform!=='win32',timeout:60000},async()=>{
+  const directory=scratch(),helperScript=path.join(directory,'compile.ps1'),observation={};
+  fs.writeFileSync(helperScript,'[System.Environment]::Exit(0)');
+  const result=await prepareOwnedRuntime({directory,helperScript,identify:identifyAfterCompilerWork(()=>false,observation)});
+  assert.equal(observation.compiler.existed,false);
+  assert.equal(result.status,'unknown',JSON.stringify(result));
+  assert.equal(result.launchError,'Preparation process identity unavailable');
+  assert.equal(result.preparationProcess,null);
+  assert.deepEqual(result.preparationClose,{exit:0,signal:null});
+  assert.equal(result.launchAuthorized,false);
+  assert.equal(result.exitConfirmed,false);
+  for(const file of ['capability-request.json','runtime.json'])assert.equal(fs.existsSync(path.join(directory,file)),false);
 });
 
 test('preparation deadline includes forced synchronous identity capture',{skip:process.platform!=='win32',timeout:15000},async()=>{

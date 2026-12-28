@@ -339,7 +339,7 @@ export class Divert extends ParsedObject {
    *  compile found is called by its symbol (`Call`), with a pointer for each
    *  argument it takes by reference.
    *  A name that is no function the compile found is read as a variable
-   *  when the call runs (`CallVar`), whatever it holds then. Both carry the
+   *  before the arguments, and `CallVar` calls what it held. Both carry the
    *  number of arguments written, and the call arranges those arguments for
    *  the function it enters: its parameters, the surplus dropped and the
    *  missing nil, or for a variadic function its fixed parameters with the
@@ -352,10 +352,12 @@ export class Divert extends ParsedObject {
     }
     emitter.recordResolution(this.callResolutionKey);
     if (variable != null) {
+      const name = emitter.string(variable);
+      emitter.emit(Op.GetVar, name);
       for (const arg of this.args) {
         emitter.emitObject(arg);
       }
-      emitter.emit(Op.CallVar, emitter.string(variable), this.args.length);
+      emitter.emit(Op.CallVar, name, this.args.length);
       return;
     }
     const flow = asOrNull(target, FlowBase);

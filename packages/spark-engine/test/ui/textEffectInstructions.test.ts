@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   action #clear {
     text
   }
@@ -39,7 +39,7 @@ async function runFirstBeat(source: string) {
 
 describe("texteffect instructions on ~~ and :: marks", () => {
   test("letters of ~~ab~~ carry wavy at 0-based positions, spaces count, nested ~~::a::~~ carries both, and no animation_* style prop is written", async () => {
-    const { beat } = await runFirstBeat(`${SCREEN}
+    const { beat } = await runFirstBeat(`${LAYOUT}
 scene start
   ~~ab~~ ~~x y~~ ~~::z::~~
 end
@@ -73,7 +73,7 @@ end
   });
 
   test("author-defined texteffect wavy with a rotate keyframe replaces the built-in wavy for ~~", async () => {
-    const { writeText } = await runFirstBeat(`${SCREEN}
+    const { writeText } = await runFirstBeat(`${LAYOUT}
 define texteffect.wavy {
   keyframes {
     { rotate = "-12deg" }

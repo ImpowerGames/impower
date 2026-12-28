@@ -51,8 +51,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ ImageCommand_end_c2 [24..26]
  │   │   │   │   │       │                   │   └─ ImageEndMark [24..26]: "]]"
  │   │   │   │   │       │                   └─ ImageCommand_end_c3 26
- │   │   │   │   │       │                       └─ ImageCommand_end_c3 26
- │   │   │   │   │       │                           └─ OptionalWhitespace 26
+ │   │   │   │   │       │                       └─ OptionalWhitespace 26
  │   │   │   │   │       ├─ DialogueCharacter_c3 [26..27]
  │   │   │   │   │       │   └─ Whitespace [26..27]: " "
  │   │   │   │   │       ├─ DialogueCharacter_c4 [27..30]
@@ -122,8 +121,7 @@ sparkdown [0..329]
  │   │   │   │   │       │           │       ├─ ImageCommand_end_c2 [51..53]
  │   │   │   │   │       │           │       │   └─ ImageEndMark [51..53]: "]]"
  │   │   │   │   │       │           │       └─ ImageCommand_end_c3 [53..54]
- │   │   │   │   │       │           │           └─ ImageCommand_end_c3 [53..54]
- │   │   │   │   │       │           │               └─ OptionalWhitespace [53..54]: " "
+ │   │   │   │   │       │           │           └─ OptionalWhitespace [53..54]: " "
  │   │   │   │   │       │           └─ AudioCommand [54..68]
  │   │   │   │   │       │               ├─ AudioCommand_begin [54..56]
  │   │   │   │   │       │               │   ├─ AudioCommand_begin_c1 [54..56]
@@ -148,8 +146,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ AudioCommand_end_c2 [66..68]
  │   │   │   │   │       │                   │   └─ AudioEndMark [66..68]: "))"
  │   │   │   │   │       │                   └─ AudioCommand_end_c3 68
- │   │   │   │   │       │                       └─ AudioCommand_end_c3 68
- │   │   │   │   │       │                           └─ OptionalWhitespace 68
+ │   │   │   │   │       │                       └─ OptionalWhitespace 68
  │   │   │   │   │       ├─ DialogueCharacter_c3 [68..69]
  │   │   │   │   │       │   └─ Whitespace [68..69]: " "
  │   │   │   │   │       ├─ DialogueCharacter_c4 [69..72]
@@ -228,8 +225,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ ImageCommand_end_c2 [101..103]
  │   │   │   │   │       │                   │   └─ ImageEndMark [101..103]: "]]"
  │   │   │   │   │       │                   └─ ImageCommand_end_c3 103
- │   │   │   │   │       │                       └─ ImageCommand_end_c3 103
- │   │   │   │   │       │                           └─ OptionalWhitespace 103
+ │   │   │   │   │       │                       └─ OptionalWhitespace 103
  │   │   │   │   │       ├─ DialogueCharacter_c3 [103..104]
  │   │   │   │   │       │   └─ Whitespace [103..104]: " "
  │   │   │   │   │       ├─ DialogueCharacter_c4 [104..107]
@@ -306,8 +302,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ ImageCommand_end_c2 [139..141]
  │   │   │   │   │       │                   │   └─ ImageEndMark [139..141]: "]]"
  │   │   │   │   │       │                   └─ ImageCommand_end_c3 141
- │   │   │   │   │       │                       └─ ImageCommand_end_c3 141
- │   │   │   │   │       │                           └─ OptionalWhitespace 141
+ │   │   │   │   │       │                       └─ OptionalWhitespace 141
  │   │   │   │   │       ├─ DialogueCharacter_c3 141
  │   │   │   │   │       ├─ DialogueCharacter_c4 141
  │   │   │   │   │       ├─ DialogueCharacter_c5 141
@@ -388,8 +383,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ ImageCommand_end_c2 [169..171]
  │   │   │   │   │       │                   │   └─ ImageEndMark [169..171]: "]]"
  │   │   │   │   │       │                   └─ ImageCommand_end_c3 171
- │   │   │   │   │       │                       └─ ImageCommand_end_c3 171
- │   │   │   │   │       │                           └─ OptionalWhitespace 171
+ │   │   │   │   │       │                       └─ OptionalWhitespace 171
  │   │   │   │   │       ├─ DialogueCharacter_c3 171
  │   │   │   │   │       ├─ DialogueCharacter_c4 171
  │   │   │   │   │       ├─ DialogueCharacter_c5 [171..172]
@@ -477,8 +471,7 @@ sparkdown [0..329]
  │   │   │   │       │       │   │       ├─ AudioCommand_end_c2 [214..216]
  │   │   │   │       │       │   │       │   └─ AudioEndMark [214..216]: "))"
  │   │   │   │       │       │   │       └─ AudioCommand_end_c3 [216..217]
- │   │   │   │       │       │   │           └─ AudioCommand_end_c3 [216..217]
- │   │   │   │       │       │   │               └─ OptionalWhitespace [216..217]: " "
+ │   │   │   │       │       │   │           └─ OptionalWhitespace [216..217]: " "
  │   │   │   │       │       │   ├─ Word [217..220]: "ADA"
  │   │   │   │       │       │   ├─ Punctuation [220..221]: ":"
  │   │   │   │       │       │   ├─ Space [221..222]: " "
@@ -522,8 +515,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ ImageCommand_end_c2 [245..247]
  │   │   │   │   │       │                   │   └─ ImageEndMark [245..247]: "]]"
  │   │   │   │   │       │                   └─ ImageCommand_end_c3 247
- │   │   │   │   │       │                       └─ ImageCommand_end_c3 247
- │   │   │   │   │       │                           └─ OptionalWhitespace 247
+ │   │   │   │   │       │                       └─ OptionalWhitespace 247
  │   │   │   │   │       ├─ DialogueCharacter_c3 [247..248]
  │   │   │   │   │       │   └─ Whitespace [247..248]: " "
  │   │   │   │   │       ├─ DialogueCharacter_c4 [248..251]
@@ -593,8 +585,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ ImageCommand_end_c2 [272..274]
  │   │   │   │   │       │                   │   └─ ImageEndMark [272..274]: "]]"
  │   │   │   │   │       │                   └─ ImageCommand_end_c3 274
- │   │   │   │   │       │                       └─ ImageCommand_end_c3 274
- │   │   │   │   │       │                           └─ OptionalWhitespace 274
+ │   │   │   │   │       │                       └─ OptionalWhitespace 274
  │   │   │   │   │       ├─ DialogueCharacter_c3 [274..275]
  │   │   │   │   │       │   └─ Whitespace [274..275]: " "
  │   │   │   │   │       ├─ DialogueCharacter_c4 [275..289]
@@ -672,8 +663,7 @@ sparkdown [0..329]
  │   │   │   │   │       │                   ├─ ImageCommand_end_c2 [314..316]
  │   │   │   │   │       │                   │   └─ ImageEndMark [314..316]: "]]"
  │   │   │   │   │       │                   └─ ImageCommand_end_c3 316
- │   │   │   │   │       │                       └─ ImageCommand_end_c3 316
- │   │   │   │   │       │                           └─ OptionalWhitespace 316
+ │   │   │   │   │       │                       └─ OptionalWhitespace 316
  │   │   │   │   │       ├─ DialogueCharacter_c5 316
  │   │   │   │   │       ├─ DialogueCharacter_c6 316
  │   │   │   │   │       ├─ DialogueCharacter_c7 316

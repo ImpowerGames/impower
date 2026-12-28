@@ -63,6 +63,7 @@ export const MEMO_TRIVIA: ReadonlySet<string> = new Set([
   "RequiredWhitespace",
   "SparkdownBlockComment",
   "SparkdownLineComment",
+  "SparkdownInlineComment",
 ]);
 
 export const previewKept = new WeakMap<StatementShape, StatementMemoEntry>();

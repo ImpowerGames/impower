@@ -15,7 +15,7 @@ const flatten = (messages: any[]): any[] =>
       : [message],
   );
 
-async function screenPlays(line: string, openFirst: boolean): Promise<string[]> {
+async function layoutPlays(line: string, openFirst: boolean): Promise<string[]> {
   const h = createHarness(`${LAYOUTS}scene start\n  Hi.\nend\n`, 0, { reactive: true, autoOpenAll: false });
   await h.ready;
   h.jumpToFlow("start");
@@ -35,19 +35,19 @@ async function screenPlays(line: string, openFirst: boolean): Promise<string[]> 
     .map((animation: any) => animation.$name);
 }
 
-describe("a screen line plays no transition named by a `with` (I-2887)", () => {
+describe("a layout line plays no transition named by a `with` (I-2887)", () => {
   test.each([
     ["open menu with screenfade", false, ["waitin", "waitout", "blackpulse"]],
     ["close menu with screenfade", true, ["waitin", "waitout", "blackpulse"]],
     ["open menu using fade with screenfade", false, ["waitin", "waitout", "blackpulse"]],
   ] as const)("`[[%s]]`", async (line, openFirst, absent) => {
-    const played = await screenPlays(line, openFirst);
+    const played = await layoutPlays(line, openFirst);
     for (const name of absent) {
       expect(played).not.toContain(name);
     }
   });
 
   test("`using` on the same line still plays its transition", async () => {
-    expect(await screenPlays("open menu using fade with screenfade", false)).toContain("fadein");
+    expect(await layoutPlays("open menu using fade with screenfade", false)).toContain("fadein");
   });
 });

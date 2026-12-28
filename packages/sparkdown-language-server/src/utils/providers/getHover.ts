@@ -17,14 +17,13 @@ import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph";
+import { MORPH_CLAUSE_DOC } from "@impower/sparkdown/src/compiler/morph";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/syntax";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
-import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { type SyntaxNode, type Tree } from "@lezer/common";
+import { type Tree } from "@lezer/common";
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
@@ -54,6 +53,8 @@ import { getConfigSettingHover } from "./configSettingHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
 import { getAtLiteralHover } from "./atLiteralHelp";
+import { morphFieldText } from "./morphFieldText";
+import { getNewPropertyHover } from "./newPropertyHelp";
 import { getStoryTagHelp } from "./storyTagHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
@@ -187,43 +188,6 @@ const getLineHover = (
   return null;
 };
 
-export const SCREEN_KEYWORD_DESCRIPTION = [
-  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[open menu to settings]]` shows it in place of the screen's other layouts.",
-  "",
-  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `open … to …` swaps one layout for another, and leave when none is open.",
-  "",
-  "The open layout is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the layout is placed after the screen's own elements.",
-  "",
-  "```sparkdown",
-  "screen menu {",
-  "  panel {",
-  '    header { text "My Game" }',
-  "    slot",
-  "  }",
-  "}",
-  "```",
-].join("\n");
-
-const getScreenKeywordHover = (
-  document: SparkdownDocument,
-  tree: Tree,
-  position: Position,
-): Hover | null => {
-  const offset = document.offsetAt(position);
-  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const keyword = stack.find((node) => node.name === "LuauScreenKeyword");
-  if (!keyword) {
-    return null;
-  }
-  return {
-    contents: {
-      kind: MarkupKind.Markdown,
-      value: SCREEN_KEYWORD_DESCRIPTION,
-    },
-    range: document.range(keyword.from, keyword.to),
-  };
-};
-
 const getStyleValueHover = (
   document: SparkdownDocument,
   tree: Tree,
@@ -330,12 +294,7 @@ const getMorphFieldHover = (
   const name = key.field.key;
   const path = cursor.path;
   const range = document.range(key.from, key.to);
-  if (path[0] === "layers" && path.length === 1) {
-    return null;
-  }
-  const doc =
-    (path[0] === "paints" || path[0] === "clips" || path[0] === "replay" ? own(MORPH_FIELD_DOCS, `${path[0]}.${name}`) : undefined) ??
-    own(MORPH_FIELD_DOCS, name);
+  const doc = morphFieldText(path, name);
   if (!doc) {
     return null;
   }
@@ -524,6 +483,10 @@ export const getHover = async (
     if (alternatorHover) {
       return alternatorHover;
     }
+    const newPropertyHover = getNewPropertyHover(document, tree, position, program, config, annotations, scripts);
+    if (newPropertyHover) {
+      return newPropertyHover;
+    }
     const defineMarkHover = getDefineMarkHover(document, tree, position);
     if (defineMarkHover) {
       return defineMarkHover;
@@ -575,10 +538,6 @@ export const getHover = async (
     const slotListHover = getSlotListHover(document, tree, position, program);
     if (slotListHover) {
       return slotListHover;
-    }
-    const screenKeywordHover = getScreenKeywordHover(document, tree, position);
-    if (screenKeywordHover) {
-      return screenKeywordHover;
     }
     const kindLayoutHover = getKindLayoutHover(document, tree, position, program);
     if (kindLayoutHover) {

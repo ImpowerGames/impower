@@ -247,7 +247,7 @@ const checkSwap = (frames: Sample[], from: number, to: number) => {
   expect(Math.abs(last.frame - to), `the frame settles at the new layout's size (${heights})`).toBeLessThan(0.6);
 };
 
-describe("in Chromium, one layout replacing another in a screen's shared frame (I-3511)", () => {
+describe("in Chromium, one layout replacing another in an outer layout's shared frame (I-3511)", () => {
   test("the frame eases once to the new layout's size while the old layout leaves, then the line types, in both directions", async () => {
     const { page, first } = await open();
     try {

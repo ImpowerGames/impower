@@ -18,8 +18,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │   ├─ LuauVariableDefinition_begin_c2 [10..15]
  │   │   │   └─ LuauScopeModifier [10..15]: "local"
  │   │   └─ LuauVariableDefinition_begin_c3 [15..16]
- │   │       └─ LuauVariableDefinition_begin_c3 [15..16]
- │   │           └─ OptionalWhitespace [15..16]: " "
+ │   │       └─ OptionalWhitespace [15..16]: " "
  │   ├─ LuauVariableDefinition_content [16..29]
  │   │   ├─ LuauVariableAssignment [16..17]
  │   │   │   ├─ LuauVariableAssignment_begin [16..17]
@@ -32,8 +31,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │   │   ├─ LuauCommaSeparator_c1 17
  │   │   │   ├─ LuauCommaSeparator_c2 [17..18]: ","
  │   │   │   └─ LuauCommaSeparator_c3 [18..19]
- │   │   │       └─ LuauCommaSeparator_c3 [18..19]
- │   │   │           └─ OptionalWhitespace [18..19]: " "
+ │   │   │       └─ OptionalWhitespace [18..19]: " "
  │   │   ├─ LuauVariableAssignment [19..24]
  │   │   │   ├─ LuauVariableAssignment_begin [19..21]
  │   │   │   │   ├─ LuauVariableAssignment_begin_c1 [19..20]
@@ -50,8 +48,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [21..23]
  │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [21..22]: "="
  │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [22..23]
- │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [22..23]
- │   │   │   │       │   │   │           └─ OptionalWhitespace [22..23]: " "
+ │   │   │   │       │   │   │       └─ OptionalWhitespace [22..23]: " "
  │   │   │   │       │   │   └─ LuauAssignmentOperator_end 23
  │   │   │   │       │   └─ LuauNumericDecimal [23..24]
  │   │   │   │       │       ├─ LuauNumericDecimal_c1 [23..24]: "1"
@@ -63,8 +60,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │   │   │   ├─ LuauCommaLineBreak_begin_c1 24
  │   │   │   │   ├─ LuauCommaLineBreak_begin_c2 [24..25]: ","
  │   │   │   │   └─ LuauCommaLineBreak_begin_c3 25
- │   │   │   │       └─ LuauCommaLineBreak_begin_c3 25
- │   │   │   │           └─ OptionalWhitespace 25
+ │   │   │   │       └─ OptionalWhitespace 25
  │   │   │   ├─ LuauCommaLineBreak_content [25..28]
  │   │   │   │   └─ LuauCommaLineBreakGap [25..28]
  │   │   │   │       ├─ LuauCommaLineBreakGap_begin 25
@@ -127,13 +123,11 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       │   ├─ LuauFunctionDefinition_begin_c2 [47..52]
  │   │       │   │   └─ LuauScopeModifier [47..52]: "local"
  │   │       │   ├─ LuauFunctionDefinition_begin_c3 [52..53]
- │   │       │   │   └─ LuauFunctionDefinition_begin_c3 [52..53]
- │   │       │   │       └─ OptionalWhitespace [52..53]: " "
+ │   │       │   │   └─ OptionalWhitespace [52..53]: " "
  │   │       │   ├─ LuauFunctionDefinition_begin_c5 [53..61]
  │   │       │   │   └─ LuauFunctionKeyword [53..61]: "function"
  │   │       │   └─ LuauFunctionDefinition_begin_c6 [61..62]
- │   │       │       └─ LuauFunctionDefinition_begin_c6 [61..62]
- │   │       │           └─ OptionalWhitespace [61..62]: " "
+ │   │       │       └─ OptionalWhitespace [61..62]: " "
  │   │       ├─ LuauFunctionDefinition_content [62..111]
  │   │       │   ├─ LuauFunctionDeclarationName [62..65]
  │   │       │   │   ├─ LuauFunctionDeclarationName_c1 [62..65]
@@ -176,8 +170,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       │   │   │   │   ├─ LuauCommaSeparator_c1 75
  │   │       │   │   │   │   ├─ LuauCommaSeparator_c2 [75..76]: ","
  │   │       │   │   │   │   └─ LuauCommaSeparator_c3 [76..77]
- │   │       │   │   │   │       └─ LuauCommaSeparator_c3 [76..77]
- │   │       │   │   │   │           └─ OptionalWhitespace [76..77]: " "
+ │   │       │   │   │   │       └─ OptionalWhitespace [76..77]: " "
  │   │       │   │   │   ├─ LuauFunctionParameter [77..78]: "y"
  │   │       │   │   │   └─ LuauTypeAnnotationOperation [78..86]
  │   │       │   │   │       ├─ LuauTypeAnnotationOperation_begin 78
@@ -214,8 +207,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       │   │   │   ├─ LuauFunctionReturnType_begin_c1 [87..88]
  │   │       │   │   │   │   └─ LuauTypeOperator [87..88]: ":"
  │   │       │   │   │   └─ LuauFunctionReturnType_begin_c2 [88..89]
- │   │       │   │   │       └─ LuauFunctionReturnType_begin_c2 [88..89]
- │   │       │   │   │           └─ OptionalWhitespace [88..89]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [88..89]: " "
  │   │       │   │   ├─ LuauFunctionReturnType_content [89..96]
  │   │       │   │   │   └─ LuauTypeLiteral [89..96]
  │   │       │   │   │       ├─ LuauTypeLiteral_begin 89
@@ -244,8 +236,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       │       │   │   │   ├─ LuauReturnStatement_begin_c2 [98..104]
  │   │       │       │   │   │   │   └─ LuauControlKeyword [98..104]: "return"
  │   │       │       │   │   │   └─ LuauReturnStatement_begin_c3 [104..105]
- │   │       │       │   │   │       └─ LuauReturnStatement_begin_c3 [104..105]
- │   │       │       │   │   │           └─ OptionalWhitespace [104..105]: " "
+ │   │       │       │   │   │       └─ OptionalWhitespace [104..105]: " "
  │   │       │       │   │   ├─ LuauReturnStatement_content [105..110]
  │   │       │       │   │   │   ├─ LuauAccessPath [105..107]
  │   │       │       │   │   │   │   ├─ LuauAccessPath_begin 105
@@ -256,8 +247,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       │       │   │   │   │   │               └─ LuauVariableName [105..106]: "x"
  │   │       │       │   │   │   │   └─ LuauAccessPath_end [106..107]
  │   │       │       │   │   │   │       └─ LuauAccessPath_end_c1 [106..107]
- │   │       │       │   │   │   │           └─ LuauAccessPath_end_c1 [106..107]
- │   │       │       │   │   │   │               └─ OptionalWhitespace [106..107]: " "
+ │   │       │       │   │   │   │           └─ OptionalWhitespace [106..107]: " "
  │   │       │       │   │   │   └─ LuauArithmeticOperation [107..110]
  │   │       │       │   │   │       ├─ LuauArithmeticOperation_begin 107
  │   │       │       │   │   │       │   └─ LuauArithmeticOperation_begin_c1 107
@@ -268,8 +258,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       │       │   │   │       │   │   │   │   └─ OptionalWhitespace 107
  │   │       │       │   │   │       │   │   │   ├─ LuauArithmeticOperator_begin_c2 [107..108]: "+"
  │   │       │       │   │   │       │   │   │   └─ LuauArithmeticOperator_begin_c3 [108..109]
- │   │       │       │   │   │       │   │   │       └─ LuauArithmeticOperator_begin_c3 [108..109]
- │   │       │       │   │   │       │   │   │           └─ OptionalWhitespace [108..109]: " "
+ │   │       │       │   │   │       │   │   │       └─ OptionalWhitespace [108..109]: " "
  │   │       │       │   │   │       │   │   └─ LuauArithmeticOperator_end 109
  │   │       │       │   │   │       │   └─ LuauAccessPath [109..110]
  │   │       │       │   │   │       │       ├─ LuauAccessPath_begin 109
@@ -286,8 +275,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       │       └─ LuauFunctionBody_end 111
  │   │       └─ LuauFunctionDefinition_end [111..114]
  │   │           ├─ LuauFunctionDefinition_end_c1 111
- │   │           │   └─ LuauFunctionDefinition_end_c1 111
- │   │           │       └─ OptionalWhitespace 111
+ │   │           │   └─ OptionalWhitespace 111
  │   │           ├─ LuauFunctionDefinition_end_c2 [111..114]
  │   │           │   └─ LuauEndKeyword [111..114]: "end"
  │   │           ├─ LuauFunctionDefinition_end_c3 114
@@ -324,8 +312,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │           │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [126..131]
  │   │           │       │   │   │   │   └─ LuauScopeModifier [126..131]: "store"
  │   │           │       │   │   │   └─ LuauVariableDefinition_begin_c3 [131..132]
- │   │           │       │   │   │       └─ LuauVariableDefinition_begin_c3 [131..132]
- │   │           │       │   │   │           └─ OptionalWhitespace [131..132]: " "
+ │   │           │       │   │   │       └─ OptionalWhitespace [131..132]: " "
  │   │           │       │   │   ├─ LuauVariableDefinition_content [132..137]
  │   │           │       │   │   │   └─ LuauVariableAssignment [132..137]
  │   │           │       │   │   │       ├─ LuauVariableAssignment_begin [132..134]
@@ -343,8 +330,7 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │           │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [134..136]
  │   │           │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [134..135]: "="
  │   │           │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [135..136]
- │   │           │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [135..136]
- │   │           │       │   │   │       │       │   │   │           └─ OptionalWhitespace [135..136]: " "
+ │   │           │       │   │   │       │       │   │   │       └─ OptionalWhitespace [135..136]: " "
  │   │           │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 136
  │   │           │       │   │   │       │       │   └─ LuauNumericDecimal [136..137]
  │   │           │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [136..137]: "1"

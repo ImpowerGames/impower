@@ -6,15 +6,14 @@ sparkdown [0..181]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..180]
- │   │   ├─ LuauLayoutNameAndInheritance [7..11]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [7..10]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [7..10]
+ │   │   ├─ LuauLayoutNameHeader [7..11]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [7..10]
  │   │   │   │       └─ LuauDefineName [7..10]: "hud"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [10..11]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [10..11]
+ │   │   │   └─ LuauLayoutNameHeader_end [10..11]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [10..11]
  │   │   │           └─ Whitespace [10..11]: " "
  │   │   └─ LuauSparkleBraceBody [11..180]
  │   │       ├─ LuauSparkleBraceBody_begin [11..12]
@@ -28,8 +27,7 @@ sparkdown [0..181]
  │   │       │   │   │   ├─ LuauSparkleBlockIf_begin_c1 [15..17]
  │   │       │   │   │   │   └─ LuauIfKeyword [15..17]: "if"
  │   │       │   │   │   └─ LuauSparkleBlockIf_begin_c2 [17..19]
- │   │       │   │   │       └─ LuauSparkleBlockIf_begin_c2 [17..19]
- │   │       │   │   │           └─ OptionalWhitespace [17..19]: "  "
+ │   │       │   │   │       └─ OptionalWhitespace [17..19]: "  "
  │   │       │   │   ├─ LuauSparkleBlockIf_content [19..76]
  │   │       │   │   │   ├─ LuauIfBlockCondition [19..28]
  │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 19
@@ -44,8 +42,7 @@ sparkdown [0..181]
  │   │       │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 19
  │   │       │   │   │   │   │       │   │   │   ├─ LuauCompareOperator_begin_c2 [19..21]: "=="
  │   │       │   │   │   │   │       │   │   │   └─ LuauCompareOperator_begin_c3 [21..22]
- │   │       │   │   │   │   │       │   │   │       └─ LuauCompareOperator_begin_c3 [21..22]
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace [21..22]: " "
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace [21..22]: " "
  │   │       │   │   │   │   │       │   │   └─ LuauCompareOperator_end 22
  │   │       │   │   │   │   │       │   └─ LuauNumericDecimal [22..23]
  │   │       │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [22..23]: "5"
@@ -53,8 +50,7 @@ sparkdown [0..181]
  │   │       │   │   │   │   │       └─ LuauCompareOperation_end 23
  │   │       │   │   │   │   └─ LuauIfBlockCondition_end [23..28]
  │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 [23..24]
- │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 [23..24]
- │   │       │   │   │   │       │       └─ OptionalWhitespace [23..24]: " "
+ │   │       │   │   │   │       │   └─ OptionalWhitespace [23..24]: " "
  │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [24..28]
  │   │       │   │   │   │           └─ LuauThenKeyword [24..28]: "then"
  │   │       │   │   │   ├─ Newline [28..29]: "\n"
@@ -84,8 +80,7 @@ sparkdown [0..181]
  │   │       │   │   │       │   ├─ LuauSparkleBlockElseif_begin_c1 [44..50]
  │   │       │   │   │       │   │   └─ LuauElseifKeyword [44..50]: "elseif"
  │   │       │   │   │       │   └─ LuauSparkleBlockElseif_begin_c2 [50..51]
- │   │       │   │   │       │       └─ LuauSparkleBlockElseif_begin_c2 [50..51]
- │   │       │   │   │       │           └─ OptionalWhitespace [50..51]: " "
+ │   │       │   │   │       │       └─ OptionalWhitespace [50..51]: " "
  │   │       │   │   │       ├─ LuauSparkleBlockElseif_content [51..76]
  │   │       │   │   │       │   ├─ LuauElseifBlockCondition [51..60]
  │   │       │   │   │       │   │   ├─ LuauElseifBlockCondition_begin 51
@@ -100,8 +95,7 @@ sparkdown [0..181]
  │   │       │   │   │       │   │   │       │   │   │   │   └─ OptionalWhitespace 51
  │   │       │   │   │       │   │   │       │   │   │   ├─ LuauCompareOperator_begin_c2 [51..53]: "=="
  │   │       │   │   │       │   │   │       │   │   │   └─ LuauCompareOperator_begin_c3 [53..54]
- │   │       │   │   │       │   │   │       │   │   │       └─ LuauCompareOperator_begin_c3 [53..54]
- │   │       │   │   │       │   │   │       │   │   │           └─ OptionalWhitespace [53..54]: " "
+ │   │       │   │   │       │   │   │       │   │   │       └─ OptionalWhitespace [53..54]: " "
  │   │       │   │   │       │   │   │       │   │   └─ LuauCompareOperator_end 54
  │   │       │   │   │       │   │   │       │   └─ LuauNumericDecimal [54..55]
  │   │       │   │   │       │   │   │       │       ├─ LuauNumericDecimal_c1 [54..55]: "6"
@@ -109,8 +103,7 @@ sparkdown [0..181]
  │   │       │   │   │       │   │   │       └─ LuauCompareOperation_end 55
  │   │       │   │   │       │   │   └─ LuauElseifBlockCondition_end [55..60]
  │   │       │   │   │       │   │       ├─ LuauElseifBlockCondition_end_c1 [55..56]
- │   │       │   │   │       │   │       │   └─ LuauElseifBlockCondition_end_c1 [55..56]
- │   │       │   │   │       │   │       │       └─ OptionalWhitespace [55..56]: " "
+ │   │       │   │   │       │   │       │   └─ OptionalWhitespace [55..56]: " "
  │   │       │   │   │       │   │       └─ LuauElseifBlockCondition_end_c2 [56..60]
  │   │       │   │   │       │   │           └─ LuauThenKeyword [56..60]: "then"
  │   │       │   │   │       │   ├─ Newline [60..61]: "\n"
@@ -146,8 +139,7 @@ sparkdown [0..181]
  │   │       │   │   │   ├─ LuauSparkleBlockMatch_begin_c1 [82..87]
  │   │       │   │   │   │   └─ LuauMatchKeyword [82..87]: "match"
  │   │       │   │   │   └─ LuauSparkleBlockMatch_begin_c2 [87..89]
- │   │       │   │   │       └─ LuauSparkleBlockMatch_begin_c2 [87..89]
- │   │       │   │   │           └─ OptionalWhitespace [87..89]: "  "
+ │   │       │   │   │       └─ OptionalWhitespace [87..89]: "  "
  │   │       │   │   ├─ LuauSparkleBlockMatch_content [89..128]
  │   │       │   │   │   ├─ LuauSparkleMatchCondition [89..93]
  │   │       │   │   │   │   ├─ LuauSparkleMatchCondition_begin 89
@@ -162,8 +154,7 @@ sparkdown [0..181]
  │   │       │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 89
  │   │       │   │   │   │   │       │   │   │   ├─ LuauCompareOperator_begin_c2 [89..91]: "=="
  │   │       │   │   │   │   │       │   │   │   └─ LuauCompareOperator_begin_c3 [91..92]
- │   │       │   │   │   │   │       │   │   │       └─ LuauCompareOperator_begin_c3 [91..92]
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace [91..92]: " "
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace [91..92]: " "
  │   │       │   │   │   │   │       │   │   └─ LuauCompareOperator_end 92
  │   │       │   │   │   │   │       │   └─ LuauNumericDecimal [92..93]
  │   │       │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [92..93]: "5"
@@ -176,8 +167,7 @@ sparkdown [0..181]
  │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [94..96]
  │   │       │   │   │   │   │   └─ LuauDoKeyword [94..96]: "do"
  │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 96
- │   │       │   │   │   │       └─ LuauSparkleDoMark_c3 96
- │   │       │   │   │   │           └─ OptionalWhitespace 96
+ │   │       │   │   │   │       └─ OptionalWhitespace 96
  │   │       │   │   │   ├─ Newline [96..97]: "\n"
  │   │       │   │   │   ├─ Whitespace [97..101]: "    "
  │   │       │   │   │   └─ LuauSparkleBlockCase [101..128]
@@ -185,8 +175,7 @@ sparkdown [0..181]
  │   │       │   │   │       │   ├─ LuauSparkleBlockCase_begin_c1 [101..105]
  │   │       │   │   │       │   │   └─ LuauCaseKeyword [101..105]: "case"
  │   │       │   │   │       │   └─ LuauSparkleBlockCase_begin_c2 [105..106]
- │   │       │   │   │       │       └─ LuauSparkleBlockCase_begin_c2 [105..106]
- │   │       │   │   │       │           └─ OptionalWhitespace [105..106]: " "
+ │   │       │   │   │       │       └─ OptionalWhitespace [105..106]: " "
  │   │       │   │   │       ├─ LuauSparkleBlockCase_content [106..128]
  │   │       │   │   │       │   ├─ LuauSparkleCaseValue [106..110]
  │   │       │   │   │       │   │   ├─ LuauSparkleCaseValue_begin 106
@@ -225,8 +214,7 @@ sparkdown [0..181]
  │   │       │   ├─ LuauSparkleBlockAssign [132..140]
  │   │       │   │   ├─ LuauSparkleBlockAssign_begin [132..138]
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [132..134]
- │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [132..134]
- │   │       │   │   │   │       └─ OptionalWhitespace [132..134]: "  "
+ │   │       │   │   │   │   └─ OptionalWhitespace [132..134]: "  "
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [134..136]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [134..136]: "if"
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 [136..137]
@@ -241,8 +229,7 @@ sparkdown [0..181]
  │   │       │   ├─ LuauSparkleBlockAssign [141..151]
  │   │       │   │   ├─ LuauSparkleBlockAssign_begin [141..149]
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [141..143]
- │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [141..143]
- │   │       │   │   │   │       └─ OptionalWhitespace [141..143]: "  "
+ │   │       │   │   │   │   └─ OptionalWhitespace [141..143]: "  "
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [143..147]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [143..147]: "iffy"
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 [147..148]
@@ -257,8 +244,7 @@ sparkdown [0..181]
  │   │       │   ├─ LuauSparkleBlockAssign [152..163]
  │   │       │   │   ├─ LuauSparkleBlockAssign_begin [152..160]
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [152..154]
- │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [152..154]
- │   │       │   │   │   │       └─ OptionalWhitespace [152..154]: "  "
+ │   │       │   │   │   │   └─ OptionalWhitespace [152..154]: "  "
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [154..158]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [154..158]: "iffy"
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 [158..159]
@@ -274,8 +260,7 @@ sparkdown [0..181]
  │   │       │   ├─ LuauSparkleBlockAssign [164..178]
  │   │       │   │   ├─ LuauSparkleBlockAssign_begin [164..175]
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [164..166]
- │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [164..166]
- │   │       │   │   │   │       └─ OptionalWhitespace [164..166]: "  "
+ │   │       │   │   │   │   └─ OptionalWhitespace [164..166]: "  "
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [166..173]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [166..173]: "matches"
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 [173..174]
