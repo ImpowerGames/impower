@@ -18,6 +18,7 @@ struct DefinitionLevel {
     std::string type;
     std::vector<std::string> path;
     std::vector<std::string> added;
+    std::vector<std::string> kinds;
     bool holdsDefinitions = false;
 };
 

@@ -84,7 +84,7 @@ describe("a name read or written through a property that holds a definition (I-4
     test("a name that a block adds to the held definition is known there", async () => {
       const text = story + lines("define item.axe {", "  leader {", "    luck = 2", "    charm { size = 1 }", "  }", "}", "define item.pike as axe {}");
       await inBothModes(text + inScene("Got {item.axe.leader.luck}, {item.pike.leader.charm.size}, {item.axe.leader.health}."), []);
-      await inBothModes(text + inScene("Got {item.pike.leader.helth}."), [missing("helth", "pike", "health")]);
+      await inBothModes(text + inScene("Got {item.pike.leader.helth}."), [missing("helth", "hero", "health")]);
     });
 
     test("`nocheck` reports none", async () => {
@@ -128,11 +128,12 @@ describe("a name read or written through a property that holds a definition (I-4
     const typed = HERO + FOE + item("either: hero | foe = hero.ann", "words: hero | string = hero.ann", "maybe: hero? = hero.ann");
     expect(await reports(typed + inScene("Got {item.sword.either.health}, {item.sword.either.size}, {item.sword.either.bow}, {item.sword.words.health}, {item.sword.words.len}, {item.sword.maybe.health}."))).toEqual([]);
     expect(await reports(typed + inScene("Got {item.sword.either.helth}, {item.sword.words.helth}, {item.sword.maybe.helth}."))).toEqual([
-      missing("helth", "sword", "health"),
-      missing("helth", "sword", "health"),
+      missing("helth", "hero | foe", "health"),
+      missing("helth", "hero", "health"),
       missing("helth", "hero", "health"),
     ]);
-    expect(await reports(STRICT + typed + inScene("Got {item.sword.either.helth}, {item.sword.either.bow}."))).toEqual([missing("helth", "sword", "health")]);
+    expect(await reports(STRICT + typed + inScene("Got {item.sword.either.helth}, {item.sword.either.bow}."))).toEqual([missing("helth", "hero | foe", "health")]);
+    await inBothModes(typed + inScene("& item.sword.either.helth = 1"), [added("helth", "hero | foe", "health")]);
   });
 
   test("a kind with an open mark takes any name, and so does a property that starts as `nil`", async () => {

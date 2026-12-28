@@ -400,6 +400,10 @@ struct TableBuilder {
         else if (names && !names->items.empty()) item = namesAlone(kItem, names->items);
         DefinitionLevel place = at;
         if (names) {
+            for (const auto& [kind, definition] : names->definitions) {
+                const std::string& named = definition == kDefaultsName ? kind : definition;
+                if (std::find(place.kinds.begin(), place.kinds.end(), named) == place.kinds.end()) place.kinds.push_back(named);
+            }
             for (const auto& [key, types] : names->keys) {
                 if (table.props.count(key)) continue;
                 table.props[key] = Property::rw(namesAlone(key, types), any);
@@ -428,7 +432,7 @@ struct TableBuilder {
         if (root.made) tables.made = made(kDefaultsName, *root.made);
         for (const auto& [key, inner] : root.inner) table.props[key] = Property::rw(made(key, inner), builtins.anyType);
         fillHeldTables();
-        mark(table, DefinitionLevel{at.type, {}, {}, true});
+        mark(table, DefinitionLevel{at.type, {}, {}, {}, true});
         finish(root, std::move(table));
     }
     void storeFields(const ShapeLevel& root) {
