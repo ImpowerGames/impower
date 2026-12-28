@@ -77,6 +77,25 @@ describe("`.`, letters, numbers and marks read text as Oniguruma does (I-4562)",
 
 });
 
+describe("a pattern reads text with a line separator as it reads other text (I-4562)", () => {
+  test.each([
+    ["(?<a$b>a)", "muy"],
+    ["(?<a$b>(?<c$d>a))", "muy"],
+    ["(?<a$b>a)\\k<a$b>?", "muy"],
+    ["(?<=(?<a$b>a)?)a", "muy"],
+    ["[\\p{L}--[b-z]]", "mvy"],
+    ["[[\\p{L}\\p{N}]&&[^b\\d]]", "mvy"],
+  ])("%s with the flags %s", (pattern, flags) => {
+    const matcher = new RegExpMatcher(pattern, flags);
+    expect(matcher.match("a", 0)?.[0]).toBe("a");
+    expect(matcher.match(`a${LINE_SEPARATOR}`, 0)?.[0]).toBe("a");
+  });
+
+  test.each(["a", `a${LINE_SEPARATOR}`])("a pattern that ends in a lone backslash is reported as invalid in %j", (text) => {
+    expect(() => new RegExpMatcher("\\", "muy").match(text, 0)).toThrow("Invalid RegExp");
+  });
+});
+
 const LINE = (separator: string) =>
   `scene start\n  [[hide portrait]]${separator}[[hide backdrop]] Mia [<]: Hello.\nend\n`;
 

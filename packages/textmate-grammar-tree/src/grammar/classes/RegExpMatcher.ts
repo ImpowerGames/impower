@@ -345,8 +345,15 @@ const isBareOperator = (c: number, flags: string) =>
     ? !flags.includes("s")
     : (c === 94 || c === 36) && flags.includes("m");
 
+const GROUP_NAMES = /(?:(?:\(\?|\\[kg])<[^=!>][^>]*>)+/y;
+
+const groupNamesEnd = (pattern: string, at: number) => {
+  GROUP_NAMES.lastIndex = at;
+  return GROUP_NAMES.test(pattern) ? GROUP_NAMES.lastIndex : at;
+};
+
 const escapeKind = (pattern: string, at: number) => {
-  const kind = pattern[at]!;
+  const kind = pattern.charAt(at);
   const close =
     (kind === "p" || kind === "P") && pattern[at + 1] === "{"
       ? pattern.indexOf("}", at)
@@ -365,6 +372,9 @@ const resolveUnicodeEscapes = (
   let from = 0;
   let classDepth = 0;
   for (let i = 0; i < pattern.length; i++) {
+    if (bare && classDepth === 0) {
+      i = groupNamesEnd(pattern, i);
+    }
     const c = pattern.charCodeAt(i);
     if (c === 91 && (classDepth === 0 || nestedClasses)) {
       classDepth++;
@@ -379,9 +389,12 @@ const resolveUnicodeEscapes = (
       continue;
     }
     const kind = escapeKind(pattern, i + 1);
+    const inside = escapes.inside[kind];
     const replacement =
       classDepth > 0
-        ? escapes.inside[kind]
+        ? nestedClasses && inside !== undefined
+          ? `[${inside}]`
+          : inside
         : kind === "b" || kind === "B"
           ? boundaryEscape(pattern, i, escapes)
           : escapes.outside[kind];
