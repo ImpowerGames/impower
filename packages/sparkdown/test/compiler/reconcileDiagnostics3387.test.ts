@@ -3,10 +3,8 @@ import type { PlacedOutcome } from "../../src/compiler/validators/ProjectValidat
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
 import {
-  DECLARATION_PLACEMENT_CODE,
   NO_START_SCENE_CODE,
   START_SCENE_PARAMETERS_CODE,
-  TOP_LEVEL_STATEMENT_CODE,
   UNRESOLVED_VARIABLE_CODE,
 } from "../../src/compiler/types/diagnosticTypes";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
@@ -14,6 +12,8 @@ import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/
 import type { FastTierDiagnostics } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { reconcileDiagnostics } from "../../src/compiler/diagnostics/reconcileDiagnostics";
 import type { Outcome } from "../../src/compiler/validators/contracts";
+import { PLACEMENT_CODES } from "../../src/compiler/syntax/declarationPlacement";
+import declarationPlacement from "../../src/compiler/syntax/declarationPlacement.diagnostics";
 
 const URI = "file:///main.sd";
 
@@ -138,12 +138,12 @@ describe("the reconciliation step (#3387)", () => {
   });
 
   test("tells start-scene and placement errors from the rest by their code, not their words", () => {
-    for (const code of [TOP_LEVEL_STATEMENT_CODE, DECLARATION_PLACEMENT_CODE, NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]) {
+    for (const code of [...PLACEMENT_CODES, NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]) {
       expect(afterLuau(existing(code, range(0, 20, 3), "parse", DiagnosticSeverity.Error))).toEqual(["SyntaxError", code]);
     }
     const placementWords: SparkDiagnostic = {
       ...existing("lowering", range(0, 20, 3), "parse", DiagnosticSeverity.Error),
-      message: "store declaration must be at the top level; assign it here with & name = value instead",
+      message: declarationPlacement["store-inside-flow"].text,
     };
     expect(afterLuau(placementWords)).toEqual(["lowering"]);
   });
@@ -184,7 +184,7 @@ describe("structured codes on the compile's diagnostics (#3387)", () => {
     const byLine = (line: number) => list.filter((d) => d.range.start.line === line).map((d) => d.code);
     expect(byLine(1)).toContain(UNRESOLVED_VARIABLE_CODE);
     expect(list.find((d) => d.code === UNRESOLVED_VARIABLE_CODE && d.range.start.line === 1)?.data).toEqual({ unresolved: "nowhere" });
-    expect(byLine(2)).toContain(DECLARATION_PLACEMENT_CODE);
+    expect(byLine(2)).toContain("store-inside-flow");
     expect(byLine(9)).toEqual([UNRESOLVED_VARIABLE_CODE]);
   });
 });

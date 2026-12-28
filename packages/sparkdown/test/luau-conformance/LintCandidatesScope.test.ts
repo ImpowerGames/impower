@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { indexProgramNames, lintBuiltinGlobalWrites } from "../../src/compiler/lint/collectLuauLints";
-import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/syntax/declarations";
 import { testCompiler } from "../engineUnderTest";
 import {
   diagnoseWithLints,
@@ -303,7 +302,7 @@ return foo() + baz()
     expect(diagnoseWithLintsInFunction(body)).toEqual([]);
     const chunk = body.replace(/^return (.*)$/m, "{$1}");
     expect(chunk).not.toBe(body);
-    expect(diagnoseWithLints(chunk).filter((m) => m !== TOP_LEVEL_STATEMENT_MESSAGE)).toEqual([]);
+    expect(diagnoseWithLints(chunk).filter((m) => m !== "top-level-statement")).toEqual([]);
   });
 });
 

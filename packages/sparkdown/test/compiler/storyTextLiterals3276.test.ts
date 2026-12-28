@@ -7,6 +7,7 @@ import { shownText, storyTextOf } from "../../src/display/storyParts";
 import { captureProgramAssets } from "../../src/program/programSceneAssets";
 import { programSession } from "../program/programHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -35,8 +36,7 @@ async function typesIn(files: Record<string, string>): Promise<SparkDiagnostic[]
   return (program.diagnostics?.[URI] ?? []).filter((d) => TYPE_ERROR_KINDS.has(String(d.code)));
 }
 
-const messageOf = (d: { message: unknown }): string =>
-  typeof d.message === "string" ? d.message : String((d.message as { value?: unknown }).value);
+const messageOf = reportText;
 
 const diagnosticsAt = (source: string, written: string) => {
   const line = source.split("\n").findIndex((text) => text.includes(written));
@@ -103,7 +103,7 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
   });
 
   const unclosedInStoryText = (opener: string, closer: string) =>
-    `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the story text's closing backtick, so the game shows it as text. Close it inside the same story text.`;
+    coded("unclosed-directive-in-story-text", { opener: opener, closer: closer });
 
   test.each([
     ["an image directive", '& local s = @`a [[b` .. "c]]"', "[[", "]]"],
@@ -118,7 +118,7 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
   ])("an unclosed %s in a stored literal warns as on a story line, naming the story text's backtick", (opener, closer, literal) => {
     expect(reported(`store s = ${literal}\nscene start\n  {s}\nend\n`)).toEqual([`0:14-0:16 ${unclosedInStoryText(opener, closer)}`]);
     expect(reported(`scene start\n  a ${literal.slice(4, -1)}\nend\n`)).toEqual([
-      `1:4-1:6 This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`,
+      `1:4-1:6 ${coded("unclosed-directive", { opener: opener, closer: closer })}`,
     ]);
   });
 

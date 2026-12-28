@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///return.sd";
 function diagnostics(text: string) {
@@ -8,7 +9,7 @@ function diagnostics(text: string) {
   compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
   return Object.values(compiler.compile({ textDocument: { uri: URI } }).program.diagnostics ?? {}).flat();
 }
-const messageOf = (d: { message: unknown }) => typeof d.message === "string" ? d.message : String((d.message as { value?: string })?.value);
+const messageOf = reportText;
 const returns = ["return", "return 5", "return 1, 2", "& return", "& return 5", "& return 1, 2"];
 
 describe("story text and explicitly marked returns", () => {
@@ -50,7 +51,7 @@ describe("returns at the top level of a script", () => {
     ] as const)(`${ret} at %s is a statement outside any scene`, (_scope, source, lines) => {
       const ds = diagnostics(source);
       expect(ds.map((d) => [messageOf(d), d.range.start.line])).toEqual(
-        lines.map((line) => ["statement must be inside a scene or branch; the top level holds declarations only", line]),
+        lines.map((line) => [coded("top-level-statement"), line]),
       );
     });
   }

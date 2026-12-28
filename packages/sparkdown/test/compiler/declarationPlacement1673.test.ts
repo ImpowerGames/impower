@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file://proj/main.sd";
 const OTHER = "file://proj/scripts/other.sd";
@@ -8,11 +9,11 @@ const NEWLINE = String.fromCharCode(10);
 const lines = (...text: string[]) => text.join(NEWLINE) + NEWLINE;
 
 const LOCAL =
-  "local declaration must be inside a scene, branch or function; use store or const at the top level";
+  coded("local-outside-flow");
 const STORE =
-  "store declaration must be at the top level; assign it here with & name = value instead";
+  coded("store-inside-flow");
 const OUTSIDE_SCENE =
-  "statement must be inside a scene or branch; the top level holds declarations only";
+  coded("top-level-statement");
 
 const file = (uri: string, text: string): File => ({
   uri,
@@ -45,7 +46,7 @@ const diagnose = (
   }
   const text = (uri === MAIN ? main : other).split(NEWLINE);
   return (program.diagnostics?.[uri] ?? []).map((d) => {
-    const message = typeof d.message === "string" ? d.message : d.message.value;
+    const message = reportText(d);
     const { start, end } = d.range;
     return {
       message,
@@ -63,7 +64,7 @@ const placementErrors = (
   uri = MAIN,
 ): { message: string; text: string }[] =>
   diagnose(main, other, uri).filter(
-    (d) => d.message.includes("must be at the top level") || d.message === LOCAL,
+    (d) => /^(?:local-outside|store-inside|definition-inside|declaration-inside)-flow\b/.test(d.message),
   );
 
 describe("a local outside a flow", () => {
@@ -156,13 +157,13 @@ describe("a local outside a flow", () => {
 describe("a hoisted declaration inside a flow", () => {
   const cases: [string, string[], string, string][] = [
     ["store", ["store x = 1"], STORE, "store x = 1"],
-    ["const", ["const x = 1"], "const declaration must be at the top level", "const x = 1"],
-    ["define", ["define D {", "  k = 1", "}"], "define must be at the top level", "define D {"],
-    ["layout", ["layout L {", "}"], "layout must be at the top level", "layout L {"],
-    ["component", ["component C() {", "}"], "component must be at the top level", "component C() {"],
-    ["function", ["function f()", "  return 1", "end"], "function declaration must be at the top level", "function f()"],
-    ["type", ["type T = number"], "type declaration must be at the top level", "type T = number"],
-    ["external", ["external f(x)"], "external declaration must be at the top level", "external f(x)"],
+    ["const", ["const x = 1"], coded("declaration-inside-flow", { keyword: "const" }), "const x = 1"],
+    ["define", ["define D {", "  k = 1", "}"], coded("definition-inside-flow", { keyword: "define" }), "define D {"],
+    ["layout", ["layout L {", "}"], coded("definition-inside-flow", { keyword: "layout" }), "layout L {"],
+    ["component", ["component C() {", "}"], coded("definition-inside-flow", { keyword: "component" }), "component C() {"],
+    ["function", ["function f()", "  return 1", "end"], coded("declaration-inside-flow", { keyword: "function" }), "function f()"],
+    ["type", ["type T = number"], coded("declaration-inside-flow", { keyword: "type" }), "type T = number"],
+    ["external", ["external f(x)"], coded("declaration-inside-flow", { keyword: "external" }), "external f(x)"],
   ];
   const indent = (body: string[], by: string) => body.map((l) => by + l);
 
@@ -211,7 +212,7 @@ describe("a hoisted declaration inside a flow", () => {
       ),
     ).toEqual([
       {
-        message: "function declaration must be at the top level",
+        message: coded("declaration-inside-flow", { keyword: "function" }),
         text: "function f() return x end",
       },
     ]);
@@ -223,7 +224,7 @@ describe("a hoisted declaration inside a flow", () => {
         lines("", "scene start", "  store function g() end", "  & store x = 1", "end"),
       ),
     ).toEqual([
-      { message: "function declaration must be at the top level", text: "store function g() end" },
+      { message: coded("declaration-inside-flow", { keyword: "function" }), text: "store function g() end" },
       { message: STORE, text: "store x = 1" },
     ]);
   });

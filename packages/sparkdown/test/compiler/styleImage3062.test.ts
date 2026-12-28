@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -37,7 +38,7 @@ end
     diagnostics: (program.diagnostics?.[URI] ?? []).map((d) => {
       const { start, end } = d.range;
       return {
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         text: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character),
       };
     }),
@@ -255,7 +256,7 @@ define style.frame {
   }
 }
 `);
-    expect(diagnostics.some((d) => d.message.includes("after a combinator"))).toBe(true);
+    expect(diagnostics.some((d) => isCoded(d.message, "showing-state-after-combinator"))).toBe(true);
     expect(program.styleImages).toEqual({ "frame > badge": {} });
   });
 
@@ -482,7 +483,7 @@ define style.frame {
 `);
     expect(diagnostics).toEqual([
       {
-        message: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
+        message: coded("options-on-background-image"),
         text: "ui_box:shape.action",
       },
     ]);
@@ -496,6 +497,6 @@ layout menu {
 
 local look = "ui_box"
 `);
-    expect(diagnostics).toContainEqual({ message: "`image` takes a written picture, not a bound value.", text: "{look}" });
+    expect(diagnostics).toContainEqual({ message: coded("bound-image-prop"), text: "{look}" });
   });
 });

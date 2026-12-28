@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { beforeAll, describe, expect, it } from "vitest";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -35,16 +36,18 @@ const warnings = (selector: string, code: string, source = keyed) =>
   (compile(source(selector)).diagnostics?.[MAIN] ?? [])
     .filter((d: any) => d.code === code)
     .map((d: any) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       line: d.range.start.line,
       from: d.range.start.character,
       to: d.range.end.character,
     }));
 
-const listWarning = (selector: string, written: string, consequence = "this block never applies") => {
+const dead = (consequence: string) => (consequence === "never applies" ? `this block ${consequence}` : "the screen preview drops this block");
+
+const listWarning = (selector: string, written: string, consequence = "never applies") => {
   const from = 3 + selector.indexOf(written);
   return {
-    message: `\`${/^@[\w-]+/.exec(written)![0]}\` is not on every selector of this comma list, so ${consequence}.\n> Write each selector of the list as its own key`,
+    message: `\`${/^@[\w-]+/.exec(written)![0]}\` is not on every selector of this comma list, so ${dead(consequence)}.\n> Write each selector of the list as its own key`,
     line: 7,
     from,
     to: from + written.length,
@@ -65,7 +68,7 @@ describe("a comma list whose selectors hold different at-rule states is reported
     ["@theme(dark), @theme(light)", ["@theme(dark)", "@theme(light)"]],
   ])("says the screen preview drops %s, whose selectors hold different @theme states", (selector, written) => {
     expect(warnings(selector, "at-rule-list")).toEqual(
-      written.map((w) => listWarning(selector, w, "the screen preview drops this block")),
+      written.map((w) => listWarning(selector, w, "is dropped by the screen preview")),
     );
   });
 
@@ -82,10 +85,10 @@ describe("a comma list whose selectors hold different at-rule states is reported
   });
 });
 
-const queryListWarning = (selector: string, state: string, consequence = "this block never applies", column = 3) => {
+const queryListWarning = (selector: string, state: string, consequence = "never applies", column = 3) => {
   const from = column + selector.indexOf(`@${state} `);
   return {
-    message: `\`@${state}\` lists queries with a comma beside a selector or state, so ${consequence}.\n> Nest the blocks, as in \`(@${state} (…), (…)) { (@hovered) { … } }\`, or write each query as its own key`,
+    message: `\`@${state}\` lists queries with a comma beside a selector or state, so ${dead(consequence)}.\n> Nest the blocks, as in \`(@${state} (…), (…)) { (@hovered) { … } }\`, or write each query as its own key`,
     line: 7,
     from,
     to: column + selector.length,
@@ -132,7 +135,7 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
       .filter((d: any) => d.range.start.line === 7)
       .map((d: any) => ({
         code: d.code,
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       }));
 
   it.each([
@@ -146,7 +149,7 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
   it("keeps the warning on a game-wide state written inside a group of a refused query list", () => {
     expect(allDiagnostics("@media (min-width: 1px), print @is(@variant(shout))").map(({ code }) => code).sort()).toEqual([
       "at-rule-query-list",
-      "showing-position",
+      "variant-state-in-prelude",
     ]);
   });
 
@@ -162,7 +165,7 @@ describe("a state written after an at-rule's condition is checked as a state (#2
   const messages = (selector: string) =>
     (compile(keyed(selector)).diagnostics?.[MAIN] ?? []).map((d: any) => ({
       code: d.code,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
 
   it.each([
@@ -175,15 +178,17 @@ describe("a state written after an at-rule's condition is checked as a state (#2
   });
 
   it("warns on an unknown state after the condition", () => {
-    expect(messages("@media (min-width: 1px) @hoverd").filter((d) => d.message.includes("`@hoverd` is not a known state"))).toHaveLength(1);
+    expect(messages("@media (min-width: 1px) @hoverd").filter((d) => d.message === coded("unknown-selector-state", { state: "hoverd" }))).toHaveLength(1);
   });
 });
 
 describe("@showing beside an at-rule state is accepted (#2785)", () => {
+  const codesOf = (selector: string) => (compile(keyed(selector)).diagnostics?.[MAIN] ?? []).map((d: any) => String(d.code));
+
   it.each(["@showing(hud) @media (min-width: 1px)", "@media (min-width: 1px) @showing(hud)", "@showing(hud) @container_size(sm) @hovered"])(
     "does not warn on %s",
     (selector) => {
-      expect(warnings(selector, "showing-position")).toEqual([]);
+      expect(codesOf(selector).filter((code) => code.startsWith("showing-state-"))).toEqual([]);
     },
   );
 });

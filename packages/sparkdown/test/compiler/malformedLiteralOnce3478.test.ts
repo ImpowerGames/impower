@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -13,10 +14,10 @@ const literalErrors = (text: string): string[] => {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === DiagnosticSeverity.Error)
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     })
-    .filter((line) => /Malformed|integer literals/.test(line));
+    .filter((line) => /Malformed|unsupported-integer/.test(line));
 };
 
 describe("a malformed literal is reported once (#3478)", () => {
@@ -30,7 +31,7 @@ describe("a malformed literal is reported once (#3478)", () => {
     [
       "a 64-bit integer literal",
       "define character.hero {\n  size = 16i\n}\n",
-      ["1:9-1:12 Luau 64-bit integer literals are not supported in Sparkdown"],
+      [`1:9-1:12 ${coded("unsupported-integer")}`],
     ],
     ["a function body", "function f()\n  return 16px\nend\n", ["1:9-1:13 Malformed number"]],
   ])("%s", (_label, text, expected) => {

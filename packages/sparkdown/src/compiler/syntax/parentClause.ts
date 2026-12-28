@@ -60,8 +60,7 @@ export function parentWordWithoutName(
   return read(next.from, next.to) === "{" ? word : null;
 }
 
-export function missingParentMessage(declaration: SyntaxNodeLike, keyword: string): string {
-  const header = `${keyword} ${BRACE_HEADERS[declaration.name as SparkdownNodeName]}`;
-  const named = header.replace(PARENT_CLAUSE, "as PARENT ");
-  return `This ${keyword} has no parent name after \`as\`. Write \`${named}\`, or leave out \`as\`: \`${header.replace(PARENT_CLAUSE, "")}\`.`;
+export function missingParentValues(node: SyntaxNodeLike, declaration: string) {
+  const header = `${declaration} ${BRACE_HEADERS[node.name as SparkdownNodeName]}`;
+  return { declaration, header_with_parent: header.replace(PARENT_CLAUSE, "as PARENT "), header: header.replace(PARENT_CLAUSE, "") };
 }
