@@ -279,7 +279,7 @@ class DefinitionValues {
       const expected = type && this.expected([...level, OPEN_KEY]);
       if (expected && !this.isLocal(type)) this.typeFits(type, expected);
     }
-    this.fields(this.reading.fields, [], false);
+    this.fields(this.reading, [], false);
     if (this.found.length === 0) return [];
     const found = inOrder(this.found.map((checked) => ({ ...checked, location: checked.statement.location })));
     const { line } = found[0]!.location.begin;
@@ -291,10 +291,10 @@ class DefinitionValues {
     return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }) }];
   }
 
-  private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind", isInList = false): void {
+  private fields(table: { fields: readonly ConfigField[]; dropsKeys?: true }, path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind", isInList = false): void {
     const open = this.openAt(path);
-    const makesList = isList({ fields });
-    for (const field of fields) {
+    const makesList = isList(table);
+    for (const field of table.fields) {
       if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
       const key = field.kind === "field" ? field.key : ITEM;
       const at = [...path, key];
@@ -329,7 +329,7 @@ class DefinitionValues {
     const isOfKind = held === "kind" || (isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path));
     if (isOfKind) this.keepFromMark(value);
     if (value.kind === "table") {
-      if (!this.table(value, expected, path, isInList)) this.fields(value.fields, path, isOpen, isOfKind ? "kind" : held, isInList);
+      if (!this.table(value, expected, path, isInList)) this.fields(value, path, isOpen, isOfKind ? "kind" : held, isInList);
     } else if (!value.reported && expected) this.value(value.expr, expected, path);
     else if (held && !isOfKind) this.typedValue(value, path, held.type, held.place);
   }

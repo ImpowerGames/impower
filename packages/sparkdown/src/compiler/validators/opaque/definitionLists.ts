@@ -2,7 +2,9 @@ import type { ConfigField, ConfigValue } from "../../lower/define/configDefineRe
 import {
   AstExprCall,
   AstExprConstantNil,
+  AstExprGroup,
   AstExprSparkdownCallShorthand,
+  AstExprTypeAssertion,
   AstExprVarargs,
   type AstExpr,
 } from "../../typecheck/luau/Ast";
@@ -14,7 +16,9 @@ type ListItem = ConfigField & { kind: "item" };
 
 export const LIST_GAP_MESSAGE = "The numbers of a list must run from 1 without a gap.";
 
-export const givesNil = ({ value }: Exclude<ConfigField, { kind: "pending" }>): boolean => value.kind === "scalar" && value.expr instanceof AstExprConstantNil;
+export const withoutBrackets = (value: AstExpr): AstExpr => (value instanceof AstExprGroup || value instanceof AstExprTypeAssertion ? withoutBrackets(value.expr) : value);
+
+export const givesNil = ({ value }: Exclude<ConfigField, { kind: "pending" }>): boolean => value.kind === "scalar" && withoutBrackets(value.expr) instanceof AstExprConstantNil;
 
 const mayGiveSeveral = (expr: AstExpr): boolean =>
   expr instanceof AstExprCall || expr instanceof AstExprSparkdownCallShorthand || expr instanceof AstExprVarargs;
@@ -31,7 +35,7 @@ export function isList({ fields, dropsKeys }: { fields: readonly ConfigField[]; 
     if (field.kind === "item" && field.misread) return false;
     const key = field.kind === "field" ? field.key : String(field.number ?? next++);
     if (givesNil(field)) keys.delete(key);
-    else if (!WHOLE_NUMBER.test(key)) return false;
+    else if (!WHOLE_NUMBER.test(key) && !fields.some((later) => later.kind !== "pending" && givesNil(later))) return false;
     else keys.add(key);
   }
   return !dropsKeys && keys.size > 0 && runsFromOne(keys);

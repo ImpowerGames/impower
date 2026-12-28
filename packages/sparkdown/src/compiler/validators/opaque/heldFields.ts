@@ -1,4 +1,5 @@
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
+import { constantNumber } from "../../lower/define/configDefineEval";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { isStatement } from "../../syntax/cstTraversal";
 import { isLuauFile } from "../../syntax/parser";
@@ -6,7 +7,6 @@ import { readDocumentUnits } from "../../typecheck/bridge/LuauDocumentChecker";
 import { AstStatStoreAssign } from "../../typecheck/bridge/SparkdownReading";
 import {
   AstExprConstantNil,
-  AstExprConstantNumber,
   AstExprConstantString,
   AstExprFunction,
   AstExprGlobal,
@@ -22,7 +22,7 @@ import type { ProjectReadView } from "../contracts";
 import { BUILTIN_VALUE } from "../inputTables";
 import type { ExpectedType } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
-import { runsFromOne } from "./definitionLists";
+import { runsFromOne, withoutBrackets } from "./definitionLists";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import type { FieldDocument } from "./storeFields";
 
@@ -80,8 +80,6 @@ interface HeldTable {
 type Held = HeldTable | "value";
 
 const UNKNOWN: HeldTable = { inPlace: false, isKnown: false, fields: new Map() };
-
-const withoutBrackets = (value: AstExpr): AstExpr => (value instanceof AstExprGroup || value instanceof AstExprTypeAssertion ? withoutBrackets(value.expr) : value);
 
 const isAsserted = (value: AstExpr | undefined): boolean => value instanceof AstExprTypeAssertion || (value instanceof AstExprGroup && isAsserted(value.expr));
 
@@ -191,7 +189,7 @@ class ProgramHeldFields implements HeldFields {
     if (this.statementsFor(type, name).length === 0) return false;
     const around = heldAt(this.recordOf(type, name), path.slice(0, -1));
     const held = isTable(around) ? around.fields.get(path.at(-1)!) : undefined;
-    return held === "value" || held?.isKnown === true;
+    return held === "value" || (held !== undefined && (held.isKnown || held.inPlace));
   }
 
   private statementsFor(type: string, name: string): readonly Statement[] {
@@ -269,8 +267,8 @@ class ProgramHeldFields implements HeldFields {
       let isKnown = true;
       let next = 1;
       for (const { kind, key, value: held } of place.items) {
-        const name = kind === TableItemKind.List ? next++ : key instanceof AstExprConstantNumber || key instanceof AstExprConstantString ? key.value : undefined;
-        if (name === undefined) isKnown = false;
+        const name = kind === TableItemKind.List ? next++ : key instanceof AstExprConstantString ? key.value : key && constantNumber(key);
+        if (name === undefined || name === null) isKnown = false;
         else setHeld(fields, String(name), this.tableOf(held, inPlace, through));
       }
       return listOr({ inPlace, isKnown, fields });

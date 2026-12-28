@@ -367,6 +367,25 @@ struct TableBuilder {
         }
         return level->type;
     }
+    static bool needsField(TypeId type) {
+        type = follow(type);
+        if (auto options = get<UnionType>(type)) return std::all_of(options->options.begin(), options->options.end(), needsField);
+        if (auto parts = get<IntersectionType>(type)) return std::any_of(parts->parts.begin(), parts->parts.end(), needsField);
+        auto table = get<TableType>(type);
+        return !table || std::any_of(table->props.begin(), table->props.end(), [](const auto& entry) { return entry.second.readTy && !isOptional(*entry.second.readTy); });
+    }
+    static bool holdsItems(TypeId type) {
+        type = follow(type);
+        if (auto options = get<UnionType>(type)) return std::any_of(options->options.begin(), options->options.end(), holdsItems);
+        if (auto parts = get<IntersectionType>(type)) return std::any_of(parts->parts.begin(), parts->parts.end(), holdsItems);
+        auto table = get<TableType>(type);
+        return table && (table->indexer || table->state != TableState::Sealed);
+    }
+    static bool takesList(TypeId type) {
+        type = follow(type);
+        if (auto options = get<UnionType>(type)) return std::any_of(options->options.begin(), options->options.end(), takesList);
+        return holdsItems(type) && !needsField(type);
+    }
     TypeId listGiven(const std::string& written, const std::vector<std::string>& inside) {
         std::vector<TypeId> types{typed(written, Use::Value)};
         for (const std::string& key : inside) {
@@ -375,9 +394,7 @@ struct TableBuilder {
             auto found = names.keys.find(key);
             types = found != names.keys.end() ? found->second : key == kItem ? names.items : std::vector<TypeId>{};
         }
-        WrittenNames names = namesOf(types);
-        const bool needsField = names.tables.size() == 1 && std::any_of(names.keys.begin(), names.keys.end(), [](const auto& entry) { return std::none_of(entry.second.begin(), entry.second.end(), isOptional); });
-        return types.empty() || names.unknown || !names.items.empty() || (!names.others.empty() && !needsField) ? builtins.anyType : unionOf(types);
+        return types.empty() || namesOf(types).unknown || std::any_of(types.begin(), types.end(), takesList) ? builtins.anyType : unionOf(types);
     }
     PathTypes valuesOf(const ShapeLevel& level) {
         PathTypes found;

@@ -101,24 +101,41 @@ describe("a list given to a block with named fields is reported (I-4597)", () =>
     ["in a block of the block", { defines: ["define item.axe { stats { deep = { 1, 2 } } }"], reads: "{item.axe.stats.luck} {item.axe.stats.deep.two}", story: "5 nil", reported: "{ 1, 2 }" }],
     ["in place, with a type", { defines: ["define item.axe { stats = { 1, 2 } :: { number } }"], story: "S nil L nil.", reported: "{ 1, 2 } :: { number }" }],
     ["to new, with a type", { defines: [], body: ["& local made = new item { stats = { 1, 2 } :: { number } }"], reads: READS("made"), story: "S nil L nil.", reported: "{ 1, 2 } :: { number }" }],
+    ["in place, with a name whose nil has a type", { defines: ["define item.axe { stats = { 1, 2, strength = nil :: any } }"], story: "S nil L nil.", reported: "{ 1, 2, strength = nil :: any }" }],
+    ["in place, with a sum for a number", { defines: ["define item.axe { stats = { [1] = 1, [1 + 1] = 2 } }"], story: "S nil L nil.", reported: "{ [1] = 1, [1 + 1] = 2 }" }],
+    ["in place, with a sum for a number and a type", { defines: ["define item.axe { stats = { [1] = 1, [1 + 1] = 2 } :: { number } }"], story: "S nil L nil.", reported: "{ [1] = 1, [1 + 1] = 2 } :: { number }" }],
+    ["to new, with a sum for a number and a type", { defines: [], body: ["& local made = new item { stats = { [1] = 1, [1 + 1] = 2 } :: { number } }"], reads: READS("made"), story: "S nil L nil.", reported: "{ [1] = 1, [1 + 1] = 2 } :: { number }" }],
     ["to new", { defines: [], body: ["& local made = new item { stats = { 1, 2 } }"], reads: READS("made"), story: "S nil L nil.", reported: "{ 1, 2 }" }],
     ["by a scene's assignment, in strict", { defines: ["define item.axe { }"], body: ["& item.axe.stats = { 1, 2 }"], story: "S nil L nil.", reported: "{ 1, 2 }", strictOnly: true }],
   ])("%s", (_name, row) => check(row));
 
-  test("in place, with a name that has no value", async () => {
-    const text = KINDS["without a written type"]! + lines("define item.axe { stats = { 1, 2, strength = nil } }") + inScene(READS("item.axe"));
+  test.each([
+    ["{ 1, 2, strength = nil }", []],
+    ["{ strength = 1, strength = nil, 2 }", ["strength"]],
+  ])("in place, with a name that has no value: %s", async (value, others) => {
+    const text = KINDS["without a written type"]! + lines(`define item.axe { stats = ${value} }`) + inScene(READS("item.axe"));
     expect(storyOf(text)).toEqual(["S nil L nil."]);
-    expect((await reports(text)).map((report) => report.split(":")[0])).toEqual(["{ 1, 2, strength = nil }"]);
+    expect((await reports(text)).map((report) => report.split(":")[0])).toEqual([...others, value]);
   });
 });
 
 describe("nothing is reported where the story holds every field (I-4597)", () => {
+  test.each(["steps = { { x = 9 }, [k] = { x = 1, y = 2 } }", "steps { [1] = { x = 9 }, [k] = { x = 1, y = 2 } }"])("an item beside a computed name: %s", async (steps) => {
+    const kind = lines('const k = "extra"', "type Step = { x: number, y: number }", "define item { steps: { [number]: Step, a: Step } = { [1] = { x = 1, y = 2 }, a = { x = 3, y = 4 } } }");
+    const text = kind + lines(`define item.axe { ${steps} }`) + inScene("{item.axe.steps[1].x} {item.axe.steps[1].y}");
+    expect(storyOf(text)).toEqual(["9 2"]);
+    expect(await reports(text)).toEqual([]);
+  });
+
   test.each<[string, Row]>([
     ["a block in place", { defines: ["define item.axe { stats { strength = 1, deep { one = 4 } } }"], story: "S 1 L 5." }],
     ["a table in place", { defines: ["define item.axe { stats = { strength = 1 } }"], story: "S 1 L 5." }],
     ["a table in place with a type", { defines: ["define item.axe { stats = { strength = 1 } :: { strength: number } }"], story: "S 1 L 5." }],
     ["a table in place whose first item is nil", { defines: ["define item.axe { stats = { nil, 2 } }"], story: "S 3 L 5." }],
     ["a table in place whose only item is nil", { defines: ["define item.axe { stats = { nil } }"], story: "S 3 L 5." }],
+    ["a table in place whose first item is a nil with a type", { defines: ["define item.axe { stats = { nil :: any, 2 } }"], story: "S 3 L 5." }],
+    ["a table in place whose only item is a nil with a type", { defines: ["define item.axe { stats = { (nil :: number?) } }"], story: "S 3 L 5." }],
+    ["a table in place with a type and a sum for a number that makes no list", { defines: ["define item.axe { stats = { [1] = 1, [1 + 2] = 2 } :: { number } }"], story: "S 3 L 5." }],
     ["a table in place with an item and a computed name", { defines: ['const k = "strength"', "define item.axe { stats = { 1, [k] = 2 } }"], story: "S 2 L 5." }],
     ["a table in place with a type, over blocks that the definition writes", { defines: ["define item.axe { stats { deep { one = 6 } } }", "override item.axe { stats = { deep = ones } :: { deep: { one: number } } }"], reads: "{item.axe.stats.deep.one} {item.axe.stats.deep.two}", story: "9 2" }],
     ["a variable with a type, over a block that the definition writes", { defines: ["define item.axe { stats { luck = 6 } }", "override item.axe { stats = full :: { strength: number } }"], story: "S 1 L 2." }],
@@ -200,11 +217,16 @@ describe("a block with a function in it, or with a variable (I-4597)", () => {
     expect((await reports(text)).map((report) => report.split(":")[0])).toEqual(["part", "small"]);
   });
 
+  const PARENT = ["define bag.big { stats { size = 9, declare deep { one = 1, DEEP } } }", "define bag.a as big { stats = small }"] as const;
+  const AMENDED = ["override bag { stats { declare deep { one = 1, DEEP } } }", "define bag.a { stats = small }"] as const;
+
   test.each([
-    ["a parent", "define bag.big { stats { size = 9, declare deep { one = 1, DEEP } } }", "define bag.a as big { stats = small }"],
-    ["an override of the kind", "override bag { stats { declare deep { one = 1, DEEP } } }", "define bag.a { stats = small }"],
-  ])("in a block that %s declares", async (_name, declares, gives) => {
-    const text = lines("define bag { stats { size = 1 } }", declares.replace("DEEP", TWICE), "store small = { size = 2 }", gives) + inScene("{bag.a.stats.size} {bag.a.stats.deep}");
+    ["a parent", TWICE, ...PARENT],
+    ["an override of the kind", TWICE, ...AMENDED],
+    ["a parent, with a computed name,", `[k] = 2, ${TWICE}`, ...PARENT],
+    ["an override of the kind, with a computed name,", `[k] = 2, ${TWICE}`, ...AMENDED],
+  ])("in a block that %s declares", async (_name, deep, declares, gives) => {
+    const text = lines('const k = "x"', "define bag { stats { size = 1 } }", declares.replace("DEEP", deep), "store small = { size = 2 }", gives) + inScene("{bag.a.stats.size} {bag.a.stats.deep}");
     expect(storyOf(text)).toEqual(["2 nil"]);
     expect((await reports(text)).map((report) => report.split(":")[0])).toEqual(["small"]);
   });
@@ -230,14 +252,19 @@ describe("a block that has its fields from a written type only (I-4597)", () => 
     ["an empty table, and a kind without a value", "define item { stats: Stats? = nil }", "empty"],
     ["an empty table, and a kind with a variable", "define item { stats: Stats = shared }", "empty"],
     ["a list, and a type with other names", "define item { stats: { [string]: number, strength: number } = { strength = 3 } }", "{ 1, 2 }"],
+    ["a list, and a type with numbers", "define item { stats: { [number]: number, strength: number } = { strength = 3 } }", "{ 1, 2 }"],
+    ["a list, and a type with numbers, which may be nil", "define item { stats: { [number]: number, strength: number }? = { strength = 3 } }", "{ 1, 2 }"],
+    ["a list, and a type with numbers in another part", "define item { stats: { number } & { strength: number } = { strength = 3 } }", "{ 1, 2 }"],
+    ["a list, and a type with other names in another part", "define item { stats: { [string]: number } & { strength: number } = { strength = 3 } }", "{ 1, 2 }"],
+    ["a list, and a type with other names in each of two choices", "define item { stats: { [string]: number, strength: number } | { [string]: number, strength: number, luck: number } = { strength = 3 } }", "{ 1, 2 }"],
   ])("%s", async (_name, kind, value) => {
     const text = lines("type Stats = { strength: number, luck: number }", "store shared = { strength = 3, luck = 5 }", "store empty = {}", kind, `define item.axe { stats = ${value} }`) + inScene("{item.axe.stats.strength}");
     expect(storyOf(text)).toEqual(["nil"]);
     expect((await reports(text)).map((report) => report.split(":")[0])).toEqual([value]);
   });
 
-  test("a list is no mistake where no name is needed", async () => {
-    expect(await reports(lines("define item { stats: { [string]: number, strength: number? } = { strength = 3 } }", "define item.axe { stats = { 1, 2 } }") + inScene("Hi."))).toEqual([]);
+  test.each(["{ [string]: number, strength: number? }", "{ [number]: number, strength: number? }", "{ number } | { strength: number }"])("a list is no mistake where no name is needed: %s", async (type) => {
+    expect(await reports(lines(`define item { stats: ${type} = { strength = 3 } }`, "define item.axe { stats = { 1, 2 } }") + inScene("Hi."))).toEqual([]);
   });
 });
 
