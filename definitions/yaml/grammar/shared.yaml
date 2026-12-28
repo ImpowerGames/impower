@@ -26,6 +26,30 @@ variables:
     - '{{WS}}*$'
     - '{{WS}}*{{TAG_START}}.*$'
 
+  COMMENT_START: '[-][-]'
+
+  EOK_PART:
+    - '[:]'
+    - '{{TAG_START}}'
+    - '{{COMMENT_START}}'
+
+  # lookaround: ColonSeparator, Tags and SparkdownLineComment own what follows a
+  # keyword or mark that ends without a space.
+  EOK:
+    - $
+    - '{{WS}}+'
+    - (?={{EOK_PART}})
+
+  TAG_TEXT_END:
+    - $
+    - '[{]'
+    - '{{TAG_START}}'
+
+  # lookaround: Tags owns the next tag marker; Tag ends before that marker rather than consuming its sibling.
+  LUAU_SHARED_TAG_END:
+    - (?={{TAG_START}})
+    - $
+
   SPARKDOWN_BLOCK_COMMENT_START: '[/][*]'
 
   # lookaround: SparkdownBlockComment's end reads the `*/`. A content token that began before it would take its `*` first, and no ordering lets an end that starts later win.
@@ -49,6 +73,17 @@ variables:
 
   LINE_COMMENT_TO_END: '{{WS}}*{{LINE_COMMENT_MARK}}[^\r\n]*'
 
+  STORY_COMMENT_START:
+    - '{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}}'
+    - '{{WS}}*{{LINE_COMMENT_MARK}}'
+
+  STORY_COMMENT_AFTER_SLASH:
+    - '[/]{{SPACE_OR_LINE_END}}'
+    - '[*]'
+
+  # lookaround: a choice cue and an `override` or `replace` header read a slash unless it opens a SparkdownInlineComment or a SparkdownBlockComment, as DIALOGUE_CHARACTER_NAME_CHARACTER does: the comment rules begin after the cue's or the header's characters are read, so only the slash's own bound keeps a comment out of either.
+  STORY_TEXT_SLASH: '[/](?!{{STORY_COMMENT_AFTER_SLASH}})'
+
   CHAIN: '[\\]'
 
   DISPLAY_CHAIN_SEPARATOR:
@@ -60,6 +95,20 @@ variables:
   DISPLAY_CHAIN_END: '{{WS}}*{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}{{DISPLAY_CHAIN_COMMENTS}}{{EOL}}'
 
   BREAK_MARK: '[>]'
+
+  CARRY_TAIL:
+    - $
+    - '{{TAG_START}}'
+    - '[/]{2}{{SPACE_OR_LINE_END}}'
+
+  CARRY_BLOCK_COMMENT: ({{BLOCK_COMMENT_CLOSED}}{{WS}}*)+{{CARRY_TAIL}}
+
+  CARRY_END:
+    - '{{CARRY_TAIL}}'
+    - '{{CARRY_BLOCK_COMMENT}}'
+
+  # lookaround: DisplayLineText tries Carry before Break at every position, and both begin on the same `>`. Reordering its patterns cannot tell a `>>` that ends the line from two breaks, splitting the Switch cannot since both rules start on that character, DisplayLineText has no end of its own for the line's end to carry, and tightening BREAK_MARK would change a mid-line `>>`, which stays two breaks. So CARRY reads `>>` only where nothing but a tag, a `//` comment or block comments closed on the line follow it, and not after a third `>`, which Break keeps.
+  CARRY: '{{WS}}*(?<![>])[>][>]{{WS}}*(?={{CARRY_END}})'
 
   GLUE_END_PART:
     - $
@@ -289,6 +338,56 @@ variables:
     - '{{CHOICE_PLAIN_DOUBLE_QUOTED}}'
     - '{{CHOICE_PLAIN_SINGLE_QUOTED}}'
 
+  # lookaround: LuauInterpolatedStringExpression's own reading decides where an
+  # interpolation ends. A Luau `--` comment, a regex literal (`@/`), a long string or comment (`[[`,
+  # `[=[`) and a `/*` outside a string can hide or fake its `}` or open a story
+  # comment, so an interpolation holding one is left to that rule as a unit
+  # (CHOICE_INTERPOLATION_UNIT). Any other interpolation, its strings, brackets
+  # and arrows included, reads the same as text or as a unit, so the text segment
+  # (ChoiceStartTextContent) keeps it, as main's choice capture did, and a styled
+  # span, a tag or glue around it reads as on main.
+  CHOICE_PLAIN_CODE_CHARACTER:
+    - '[@](?![/])'
+    - "[^{}@\"'`\\\\\\[\\r\\n/-]"
+    - '[/](?![*])'
+    - '[-](?![-])'
+    - '[\[](?![\[=])'
+    - '{{CHOICE_PLAIN_STRING}}'
+
+  CHOICE_PLAIN_BACKTICK_TEXT:
+    - '[^`{}\\\r\n]'
+    - '[\\][^\r\n]'
+
+  CHOICE_PLAIN_BACKTICK_PART:
+    - '{{CHOICE_PLAIN_BACKTICK_TEXT}}'
+    - '[{]{{CHOICE_PLAIN_CODE_CHARACTER}}*[}]'
+
+  CHOICE_PLAIN_BACKTICK_STRING: '[`]{{CHOICE_PLAIN_BACKTICK_PART}}*[`]'
+
+  CHOICE_PLAIN_INTERPOLATION_CHARACTER:
+    - '{{CHOICE_PLAIN_CODE_CHARACTER}}'
+    - '{{CHOICE_PLAIN_BACKTICK_STRING}}'
+
+  CHOICE_PLAIN_TABLE_1: '[{]{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}*[}]'
+
+  CHOICE_PLAIN_TABLE_2_PART:
+    - '{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}'
+    - '{{CHOICE_PLAIN_TABLE_1}}'
+
+  CHOICE_PLAIN_TABLE_2: '[{]{{CHOICE_PLAIN_TABLE_2_PART}}*[}]'
+
+  CHOICE_PLAIN_TABLE_3_PART:
+    - '{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}'
+    - '{{CHOICE_PLAIN_TABLE_2}}'
+
+  CHOICE_PLAIN_TABLE_3: '[{]{{CHOICE_PLAIN_TABLE_3_PART}}*[}]'
+
+  CHOICE_PLAIN_INTERPOLATION_PART:
+    - '{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}}'
+    - '{{CHOICE_PLAIN_TABLE_3}}'
+
+  CHOICE_PLAIN_INTERPOLATION: '[{]{{CHOICE_PLAIN_INTERPOLATION_PART}}+[}]'
+
   SKIP_REGEX_PART:
     - '[\\][^\r\n]'
     - '[^/\\\r\n]'
@@ -376,6 +475,16 @@ repository:
     name: punctuation.whitespace.optional.sd
     match: '{{WS}}*'
 
+  RequiredWhitespace:
+    tag: definition(content)
+    name: punctuation.whitespace.required.sd
+    match: '{{WS}}+'
+
+  Whitespace:
+    tag: content
+    name: punctuation.whitespace.sd
+    match: '{{WS}}+'
+
   PunctuationParenOpen:
     tag: keyword
     name: punctuation.definition.template-expression.begin.sd
@@ -385,6 +494,11 @@ repository:
     tag: keyword
     name: punctuation.definition.template-expression.end.sd
     match: '[)]'
+
+  ColonSeparator:
+    tag: definition(logicOperator)
+    name: meta.template.expression.operator.colon.sd
+    match: '[:]'
 
   Separator:
     tag: definition(content)
@@ -416,3 +530,54 @@ repository:
 
   SparkdownBlockCommentOnLine:
     match: (?<#SparkdownBlockComment>{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}}.*?[*][/])
+
+  SparkdownInlineComment:
+    tag: lineComment
+    name: comment.line.double-slash.sd
+    match: '{{#OptionalWhitespace}}(?<#LineCommentMark>{{LINE_COMMENT_MARK}})(?<#LineCommentText>[^\r\n]*)'
+
+  LineCommentMark:
+    tag: lineComment
+    name: punctuation.definition.comment.sd
+    match: '[/]{2}'
+
+  LineCommentText:
+    tag: lineComment
+    name: comment.line.double-slash.content.sd
+    match: '[^\r\n]+'
+
+  Annotation:
+    patterns: [Tags]
+
+  Tags:
+    tag: docComment
+    name: comment.line.sd entity.tag.sd
+    # lookaround: Tag owns the tag marker.
+    begin: (?<#RequiredWhitespace>{{WS}}*)(?={{TAG_START}})
+    patterns: [Tag]
+    stopBefore: $
+
+  Tag:
+    tag: docComment
+    name: comment.line.sd entity.tag.sd
+    match: '{{#Whitespace}}?(?<#TagMark>{{TAG_START}})(?<#TagContent>.*?){{LUAU_SHARED_TAG_END}}'
+
+  TagMark:
+    tag: definition(docComment)
+    name: punctuation.definition.comment.sd comment.line.sd entity.tag.begin.sd
+
+  TagContent:
+    tag: definition(docComment)
+    name: punctuation.definition.comment.content.sd
+    # lookaround: TagText and the two Luau rules read the text; an empty tag has none.
+    begin: (?=.)
+    patterns: [LuauFunctionCallShorthand, LuauInterpolatedStringExpression, TagText]
+    stopBefore:
+      - $
+      - '{{TAG_START}}'
+
+  TagText:
+    tag: definition(docComment)
+    name: punctuation.definition.comment.content.sd
+    # lookaround: Tag owns the next tag marker and LuauInterpolatedStringExpression the brace.
+    match: '[^\n{]+?(?={{TAG_TEXT_END}})'
