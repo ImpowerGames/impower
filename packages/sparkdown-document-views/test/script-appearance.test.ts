@@ -175,6 +175,26 @@ describe("speaker names and dialogue", () => {
     expect(styleAt("Hello", "color")).toBe("var(--syntax-dialogue)");
     expect(styleAt("MAYA", "color")).toBe("var(--syntax-speaker)");
   });
+
+  it("draw the text after the `]` of an option with a cue as dialogue, and leave its menu text and code", () => {
+    const doc = [
+      "scene intro",
+      "  choose",
+      "    * MAYA: Wait[ now] outside *with* {count} .. queue | friends | others .. today /* aside */ again // note",
+      "    * MAYA: Read .. queue | aloud | along .. [it]",
+      "    * Leave[] without .. queue | words | sound ..",
+      "  end",
+      "end",
+    ].join("\n");
+    mount({ ...ALL_OFF_APPEARANCE, tintedDialogue: true }, doc);
+    const colorOf = (text: string) => getComputedStyle(innermostAt(doc.indexOf(text))).getPropertyValue("color");
+    for (const text of ["outside", "with*", "friends", "others", "today", "again"]) {
+      expect(colorOf(text), text).toBe("var(--syntax-dialogue)");
+    }
+    for (const text of ["Wait", "now", "count", "queue", "aside", "note", "aloud", "it]", "without", "words"]) {
+      expect(colorOf(text), text).not.toBe("var(--syntax-dialogue)");
+    }
+  });
 });
 
 describe("each appearance option toggles its rendering", () => {

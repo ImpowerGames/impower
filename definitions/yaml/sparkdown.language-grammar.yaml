@@ -1685,7 +1685,7 @@ repository:
       - { include: "#Newline" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
-      - { include: "#ChoiceCue" }
+      - { include: "#ChoiceSpokenText" }
       - { include: "#ChoiceStartText" }
       - { include: "#ChoiceSuppression" }
       - { include: "#ExtraWhitespace" }
@@ -1693,6 +1693,31 @@ repository:
     # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
+
+  # lookaround: ChoiceCue, which reads the cue as this rule's first pattern. The
+  # rule holds the rest of the option, so that its text after a `]` is read as
+  # dialogue. The cue may stand on the line after the mark, which `Choice`'s
+  # begin cannot see, so no rule opened before the cue can hold it.
+  ChoiceSpokenText:
+    begin: \G(?={{WS}}*{{CHOICE_CUE_HEAD}}[:]{{WS}})
+    patterns:
+      - { include: "#ChoiceCue" }
+      - { include: "#Annotation" }
+      - { include: "#ChoiceDivertWhitespace" }
+      - { include: "#Divert" }
+      - { include: "#ChoiceStartText" }
+      - { include: "#ChoiceSpokenSuppression" }
+      - { include: "#ExtraWhitespace" }
+    end: (?=$)
+
+  ChoiceSpokenSuppression:
+    variantOf: ChoiceSuppression
+    replace:
+      ChoiceInnerText: ChoiceSpokenInnerText
+
+  ChoiceSpokenInnerText:
+    variantOf: ChoiceInnerText
+    contentName: string.display.dialogue.inline.sd string.display.text.chunk.sd
 
   ChoiceCue:
     match: \G({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
@@ -1768,6 +1793,8 @@ repository:
       1:
         tag: keyword
         name: punctuation.definition.template-expression.end.choice.suppression.sd
+    contentTag: special(string)
+    contentName: string.display.text.chunk.sd
     patterns:
       - { include: "#Carry" }
       - { include: "#ChoiceInnerTextContent" }

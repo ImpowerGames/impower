@@ -13,7 +13,7 @@ import { getStyleTags, tags, type Tag } from "@lezer/highlight";
 interface ScriptRole {
   readonly className: string;
   readonly nodes: readonly string[];
-  readonly within?: readonly string[];
+  readonly within?: readonly (readonly string[])[];
   readonly except?: readonly { readonly node: string; readonly tag?: Tag }[];
 }
 
@@ -22,16 +22,33 @@ export const SPEAKER_ROLE: ScriptRole = {
   nodes: ["DialogueCharacterName"],
 };
 
+const CODE_IN_DIALOGUE: NonNullable<ScriptRole["except"]> = [
+  { node: "TextDirective", tag: tags.escape },
+  { node: "LuauInterpolatedStringExpression" },
+  { node: "LuauFunctionCallShorthand" },
+  { node: "ArmDivert" },
+  { node: "ArmTag" },
+];
+
 export const DIALOGUE_ROLE: ScriptRole = {
   className: "cm-role-dialogue",
   nodes: ["TextChunk", "LuauSparkdownInlineGluedAlternatorArm"],
-  within: ["BlockDialogue", "InlineDialogue"],
+  within: [["BlockDialogue"], ["InlineDialogue"], ["ChoiceSpokenText", "ChoiceInnerText"]],
+  except: CODE_IN_DIALOGUE,
+};
+
+export const SPOKEN_OPTION_ROLE: ScriptRole = {
+  className: DIALOGUE_ROLE.className,
+  nodes: ["ChoiceInnerText_content"],
+  within: [["ChoiceSpokenText"]],
   except: [
-    { node: "TextDirective", tag: tags.escape },
-    { node: "LuauInterpolatedStringExpression" },
-    { node: "LuauFunctionCallShorthand" },
-    { node: "ArmDivert" },
-    { node: "ArmTag" },
+    ...CODE_IN_DIALOGUE,
+    { node: "LuauSparkdownInlineGluedSequentialAlternatorBlock" },
+    { node: "LuauSparkdownInlineGluedConditionalAlternatorBlock" },
+    { node: "SparkdownBlockComment" },
+    { node: "SparkdownInlineComment" },
+    { node: "Tags" },
+    { node: "Carry" },
   ],
 };
 
@@ -48,18 +65,19 @@ export const DECLARED_NAME_ROLE: ScriptRole = {
 
 export const scriptRole = Facet.define<ScriptRole>();
 
-const isWithin = (node: SyntaxNode, names: readonly string[]) => {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (names.includes(parent.name)) {
-      return true;
+const isWithin = (node: SyntaxNode, outerToInner: readonly string[]) => {
+  let left = outerToInner.length;
+  for (let parent = node.parent; parent && left > 0; parent = parent.parent) {
+    if (parent.name === outerToInner[left - 1]) {
+      left--;
     }
   }
-  return false;
+  return left === 0;
 };
 
 export const roleRanges = (ref: SyntaxNodeRef, role: ScriptRole) => {
   const { nodes, within, except } = role;
-  if (!nodes.includes(ref.name) || (within && !isWithin(ref.node, within))) {
+  if (!nodes.includes(ref.name) || (within && !within.some((names) => isWithin(ref.node, names)))) {
     return [];
   }
   const node = ref.node;
@@ -156,5 +174,6 @@ const scriptRoleMarks = ViewPlugin.fromClass(
 export const scriptRoles = () => [
   scriptRole.of(SPEAKER_ROLE),
   scriptRole.of(DIALOGUE_ROLE),
+  scriptRole.of(SPOKEN_OPTION_ROLE),
   Prec.highest(scriptRoleMarks),
 ];
