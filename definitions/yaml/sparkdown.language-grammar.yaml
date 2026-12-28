@@ -4372,7 +4372,7 @@ repository:
 
   # lookaround: as for `MidLineBlockBody`, for a block whose head ends in a comment that runs on to a later line. The begin captures the indent of the opening line before the comment, since no later line holds it, and leaves the comment to `BlockLineComment`.
   MidLineBlockCommentedBody:
-    begin: (?={{BLOCK_COMMENT_RUNS_ON}})(?<=^({{WS}}*)\S[^\r\n]*)
+    begin: (?={{WS}}*{{BLOCK_COMMENT_RUNS_ON}})(?<=^({{WS}}*)\S[^\r\n]*)
     patterns:
       - { include: "#BlockLineComment" }
       - { include: "#Newline" }

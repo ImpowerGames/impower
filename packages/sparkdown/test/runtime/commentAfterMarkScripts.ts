@@ -43,6 +43,7 @@ export const COMMENTS = [
   " /* note */ # tag",
   " /* note\n      more */",
   " /* note\nmore */ // three",
+  " /* one */ /* two\n              more */",
 ];
 
 export const MARK_SCRIPTS: CommentScript[] = MARKS.flatMap(([name, mark, routing]): CommentScript[] => [
