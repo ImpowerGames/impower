@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { liveDeps, main } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
+import { systemTemp } from "../../../skills/drive-web-editor/worktree-temp.mjs";
 import { leftInScratch } from "../../../skills/orchestrate-issues/integration.mjs";
 
-const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "session-clones-")));
+const base = fs.realpathSync.native(fs.mkdtempSync(path.join(systemTemp(), "session-clones-")));
 console.log(`Scratch repositories for clones in session directories: ${base}`);
 const env = { ...process.env, GIT_AUTHOR_NAME: "check", GIT_AUTHOR_EMAIL: "check@example.invalid", GIT_COMMITTER_NAME: "check", GIT_COMMITTER_EMAIL: "check@example.invalid", GIT_CONFIG_COUNT: "3", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "false", GIT_CONFIG_KEY_1: "init.defaultBranch", GIT_CONFIG_VALUE_1: "main", GIT_CONFIG_KEY_2: "core.autocrlf", GIT_CONFIG_VALUE_2: "false" };
 const git = (cwd, ...args) => {
@@ -90,6 +90,15 @@ try {
   clone("no remote", /which has no remote with a network address/, { source: otherOrigin }, (repo) => git(repo, "remote", "remove", "origin"));
   clone("a repository that cannot be read", /could not be read/, {}, (repo) => fs.writeFileSync(path.join(repo, ".git", "config"), "[core\n"));
   clone("a linked worktree outside the directory", /which something outside the directory uses/, {}, (repo) => git(repo, "worktree", "add", "-q", "--detach", path.join(base, "linked")));
+  clone("a linked worktree that is gone", /which has linked worktrees of its own on record/, {}, (repo, dir) => {
+    git(repo, "worktree", "add", "-q", "--detach", path.join(dir, "gone"));
+    fs.rmSync(path.join(dir, "gone"), { recursive: true });
+  });
+  clone("files git is pointed away from", /whose configuration sets core\.worktree/, {}, (repo, dir) => {
+    fs.mkdirSync(path.join(dir, "empty"));
+    fs.writeFileSync(path.join(repo, "new.txt"), "new\n");
+    git(repo, "config", "core.worktree", path.join(dir, "empty"));
+  });
   clone("a filter that runs a program", /whose configuration sets filter\.own\.clean/, {}, (repo) => git(repo, "config", "filter.own.clean", "cat"));
   clone("a change git was told not to look at", /git was told not to look at file\.txt/, {}, (repo) => {
     git(repo, "update-index", "--assume-unchanged", "file.txt");
@@ -150,7 +159,7 @@ try {
     assert.deepEqual([left.scratch, [...left.folders].sort()], [pad, [...unrecognised].sort()], "the end of a run names each unrecognised folder in its scratch");
     assert.match(left.next, /--remove.*final report/);
   }
-  assert.deepEqual([leftInScratch(path.join(base, "missing", "scratchpad", "writer-1-x", "run.json")).folders, leftInScratch(path.join(os.tmpdir(), "writer-1-x", "run.json")).folders], [null, null], "a scratch directory that cannot be listed, or is the system's own, is reported and not guessed");
+  assert.deepEqual([leftInScratch(path.join(base, "missing", "scratchpad", "writer-1-x", "run.json")).folders, leftInScratch(path.join(systemTemp(), "writer-1-x", "run.json")).folders], [null, null], "a scratch directory that cannot be listed, or is the system's own, is reported and not guessed");
 
   judge("--apply", await run("--apply", "--root", mine), "removed", "kept");
   for (const { name, dir, phrase } of expected) if (fs.existsSync(dir) !== Boolean(phrase)) failures.push(`${name}: the directory ${phrase ? "went" : "is still there"}`);

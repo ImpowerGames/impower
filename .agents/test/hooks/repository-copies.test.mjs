@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decide } from "../../hooks/worktree-cleanup.mjs";
 import { readRepos } from "../../repos.mjs";
+import { systemTemp } from "../../skills/drive-web-editor/worktree-temp.mjs";
 import { create } from "../../scripts/filer-worktree.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "repository-copies-")));
+const base = fs.realpathSync.native(fs.mkdtempSync(path.join(systemTemp(), "repository-copies-")));
 console.log(`Scratch repositories for copies of the repository: ${base}`);
 const at = (...parts) => path.join(base, ...parts).split(path.sep).join("/");
 const git = (cwd, ...args) => {

@@ -10,7 +10,7 @@ A driver directory, a redgreen snapshot, a test-suite run or a session directory
 
 A repository inside a `writer-<N>-*`, `launch-<N>-*` or `resume-<N>-*` directory does not keep that directory when all of this holds:
 
-- Its `.git` is a directory, and nothing outside depends on it: no checkout or linked worktree elsewhere, and the main checkout borrows no objects from it. Another clone made from it with `--shared` or `--reference` is not looked for.
+- Its `.git` is a directory, and nothing outside depends on it: it has no linked worktree on record, present or gone, no checkout elsewhere uses it, and the main checkout borrows no objects from it. Another clone made from it with `--shared` or `--reference` is not looked for.
 - `git status` is clean, untracked files included. Ignored files do not count, and they go.
 - Every commit on its branches, tags, HEAD, stash and reflog is also somewhere that stays. For a clone of this repository that is `origin` as the main checkout last fetched it, since the clone's own remote-tracking refs can name branches GitHub has deleted. For any other repository it is the clone's remote-tracking branches of a remote with a network address; a remote that is a path on this machine does not count.
 - Its configuration names no program or other file that reading it could run or follow.

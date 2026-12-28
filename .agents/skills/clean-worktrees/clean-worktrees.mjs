@@ -1547,7 +1547,7 @@ function itselfReason(dir, ctx, deps, fresh, nesting = nestingIn(dir, ctx, deps,
 }
 
 const OWN_WORK_TIMEOUT_MS = 60_000;
-const RUNS_PROGRAMS = /^(?:core\.(?:fsmonitor|sshcommand)|filter\..*\.(?:clean|smudge|process)|include(?:if)?\..*path)$/i;
+const LEADS_ELSEWHERE = /^(?:core\.(?:fsmonitor|sshcommand|worktree)|extensions\.worktreeconfig|filter\..*\.(?:clean|smudge|process)|include(?:if)?\..*path)$/i;
 const slugOf = (url) => url.replace(/\/+$/, "").replace(/\.git$/i, "").split(/[/:]/).slice(-2).join("/").toLowerCase();
 const isNetworkUrl = (url) => /^(?:https?|ssh|git|ftps?):\/\//i.test(url) || (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && /^[^/\\:]{2,}:(?!:|[/\\]{2})/.test(url));
 
@@ -1607,13 +1607,14 @@ function ownWork(repo, dir, ctx, deps) {
   if (deps.exists(path.join(gitDir, "reftable"))) return "whose reflog is in a format this tool does not read";
   const needed = embeddedRepoDependency(repo, "dir", dir, deps);
   if (needed) return `which something outside the directory uses: ${needed}`;
+  if ((deps.readEntries ?? liveDeps.readEntries)(gitDir).some((entry) => entry.name === "worktrees")) return "which has linked worktrees of its own on record";
   const git = (what, ...args) => {
-    const r = deps.exec("git", ["--no-lazy-fetch", "-c", "core.fsmonitor=false", ...args], repo, OWN_WORK_TIMEOUT_MS);
+    const r = deps.exec("git", ["--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=false", ...args], repo, OWN_WORK_TIMEOUT_MS);
     if (r.status !== 0) die(`${what} could not be read (${(r.err || r.out || "no answer in time").split("\n")[0]})`);
     return r.out;
   };
-  const runs = git("its configuration", "config", "--file", path.join(gitDir, "config"), "--no-includes", "--name-only", "--list").split(/\r?\n/).find((key) => RUNS_PROGRAMS.test(key));
-  if (runs) return `whose configuration sets ${runs}, which can run a program or read another file, so git was not run on its files`;
+  const runs = git("its configuration", "config", "--file", path.join(gitDir, "config"), "--no-includes", "--name-only", "--list").split(/\r?\n/).find((key) => LEADS_ELSEWHERE.test(key));
+  if (runs) return `whose configuration sets ${runs}, which can run a program or point git at other files, so git was not run on its files`;
   if (git("its status", "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")) return "which has uncommitted or untracked files";
   const unchecked = git("its index", "ls-files", "-v").split(/\r?\n/).find((line) => /^[a-z] /.test(line) || (/^S /.test(line) && deps.exists(path.join(repo, line.slice(2)))));
   if (unchecked) return `in which git was told not to look at ${unchecked.slice(2)} for changes`;
@@ -1628,7 +1629,7 @@ function ownWork(repo, dir, ctx, deps) {
   const where = ours ? "origin as the main checkout last fetched it" : "its remote-tracking branches";
   for (let at = 0; at < commits.length; at += 200) {
     const batch = commits.slice(at, at + 200);
-    const count = deps.exec("git", ["--no-lazy-fetch", "rev-list", "--count", ...batch, "--not", ...kept], ours ? ctx.mainRoot : repo, OWN_WORK_TIMEOUT_MS);
+    const count = deps.exec("git", ["--no-lazy-fetch", "--no-replace-objects", "rev-list", "--count", ...batch, "--not", ...kept], ours ? ctx.mainRoot : repo, OWN_WORK_TIMEOUT_MS);
     const missing = ours && /bad object ([0-9a-f]{12})/.exec(count.err)?.[1];
     if (missing) return `which has commit ${missing} not on ${where}`;
     if (count.status !== 0) return `and whether ${where} has all its commits could not be told (${(count.err || count.out || "no answer in time").split("\n")[0]})`;
