@@ -226,6 +226,7 @@ describe("one report for the line (I-4534)", () => {
     ["a scene that a sentence with `done` neither opens nor closes", ["scene start", "  done with that.", "  Hi."], ["unclosed-scene", "scene start"]],
     ["a scene around a closed branch", ["scene start", "  branch b", "    if x then Hello.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["an `if` around a closed menu", ["scene start", "  if x then", "    choose Pick one.", "      * One", "    end", "    Hi.", "end"], ["unclosed-scene", "scene start"]],
+    ["an empty `match` in the option above a `then`", ["scene start", "  choose", "    * One", "      match n", "      end", "  then Hello.", "  end", "end"], ["lowering", "      match n"]],
     ["an empty `match` below a label", ["scene start", "  label spot Hello.", "  match n", "  end", "end"], ["lowering", "  match n"]],
     ["an empty `queue` below an `else`", ["scene start", "  if x then", "    Yes.", "  else No.", "    queue", "    end", "  end", "end"], ["lowering", "    queue"]],
   ])("another mistake keeps its report: %s", (_name, lines, [code, line]) => {
