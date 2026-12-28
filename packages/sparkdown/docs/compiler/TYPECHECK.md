@@ -41,6 +41,8 @@ Every unit sees Luau's builtin globals (Luau's builtin definitions, loaded as Lu
 
 `definitionTypeShape` in `validators/tables/definitionProperties.ts` writes the shape of each kind: which properties the kind and its definitions have, and the type of each. `definition-types.cpp` makes Luau tables of it, one for the kind and one for each definition, and the units that name the kind are checked with them in scope. The mode decides what Luau reports, as for any other type: `strict` reports each mismatch, `nonstrict` what is certain to fail.
 
+Every definition of a kind is accepted where the kind is wanted, as `tool.saw` is for `a: tool`, also when it adds properties to a block or to the items of a list that the kind gives it. Luau's own rule would refuse it, since a script can give the block another table, so `sparkdown-definition-of-kind.patch` compares the two only by what can be read. In `strict`, a table that a script gives to `tool.saw.grip` still needs what `tool.saw` adds there. A table that it gives to the block through a variable of the type `tool` needs only the kind's fields.
+
 A property's type is, in this order:
 
 1. The annotation of the definition that declares it, or of the kind. An annotation is written in the file of the definition, whose aliases it may name, so it is resolved there: `bridge/annotationTypes.ts` adds a `local` without a value to that file's prelude for each annotation, on lines that no message shows (`HIDDEN_LINES`), and the native side reads the local's type for the property. An annotation in a definition inside a function is not resolved this way, and its property is `any` outside the definition. The same goes for a definition inside a scene or a branch, which is an error (`declarationPlacement.ts`).

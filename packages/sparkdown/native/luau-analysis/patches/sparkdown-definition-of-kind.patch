@@ -1,0 +1,60 @@
+Sparkdown's own change to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98. It is
+not in any Luau release.
+A definition may add properties to a block or to the items of a list that its
+kind gives it, and it is still one of that kind. Luau compares the type of a
+property that can be written in both directions, so a definition that takes
+other tables in such a block than its kind would not be one of it. This compares
+two tables of one place in one kind, which definition-types.cpp marks and names,
+only by what can be read from them.
+
+Luau is distributed under the MIT License, in LICENSE.txt beside the built
+artifact. When the pinned commit moves, carry this change over to it.
+
+diff --git a/Analysis/src/Subtyping.cpp b/Analysis/src/Subtyping.cpp
+index 024c21e..71cf8a3 100644
+--- a/Analysis/src/Subtyping.cpp
++++ b/Analysis/src/Subtyping.cpp
+@@ -2022,6 +2022,15 @@ SubtypingResult Subtyping::isCovariantWith(
+     return {*subSingleton == *superSingleton};
+ }
+ 
++static bool isSameLevelOfKind(const TableType& left, const TableType& right)
++{
++    const auto isLevel = [](const TableType& table)
++    {
++        return std::any_of(table.tags.begin(), table.tags.end(), [](const std::string& tag) { return tag.rfind("\x01level ", 0) == 0; });
++    };
++    return left.name && left.name == right.name && isLevel(left) && isLevel(right);
++}
++
+ SubtypingResult Subtyping::isCovariantWith(
+     SubtypingEnvironment& env,
+     const TableType* subTable,
+@@ -2031,6 +2040,7 @@ SubtypingResult Subtyping::isCovariantWith(
+ )
+ {
+     SubtypingResult result{true};
++    const bool comparesReads = isSameLevelOfKind(*subTable, *superTable);
+ 
+     // Either this flag is off or `forceCovariantTest` is false.
+     LUAU_ASSERT(!FFlag::LuauBidirectionalInferenceSimplifyTables || !forceCovariantTest);
+@@ -2081,7 +2091,7 @@ SubtypingResult Subtyping::isCovariantWith(
+         // will do an invariant check).
+         if (auto subIter = subTable->props.find(name); subIter != subTable->props.end())
+         {
+-            record(isCovariantWith(env, subIter->second, superProp, name, forceCovariantTest, scope));
++            record(isCovariantWith(env, subIter->second, superProp, name, forceCovariantTest || comparesReads, scope));
+         }
+         // Otherwise, if the sub table has an indexer where the key type is a
+         // super type of string, then use that as the "property" type, e.g.
+@@ -2162,7 +2172,9 @@ SubtypingResult Subtyping::isCovariantWith(
+             // We say covariant here, but the implementation of
+             // isCovariantWith() properly handles variance of the index
+             // result type.
+-            record(isCovariantWith(env, *subTable->indexer, *superTable->indexer, scope));
++            TableIndexer superIndexer = *superTable->indexer;
++            superIndexer.isReadOnly |= comparesReads;
++            record(isCovariantWith(env, *subTable->indexer, superIndexer, scope));
+         }
+         else if (subTable->state != TableState::Sealed)
+         {
