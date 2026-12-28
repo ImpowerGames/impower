@@ -12,6 +12,7 @@ export interface LuauPosition {
   typed: string;
   names: boolean;
   keywords: string[];
+  continuing?: { names: boolean; keywords: string[] };
 }
 
 const LOGICAL_KEYWORDS = ["and", "or"];
@@ -37,6 +38,7 @@ const ALTERNATOR_NODE = /^Luau\w*Alternator(?:Block|LineStart)$/;
 const FUNCTION_NODE = /^Luau(?:FunctionDefinition|MethodDefinition|FunctionTypeDeclaration)$/;
 const TYPE_DECLARATION_NODE = /^Luau(?:SparkdownExplicit)?DataTypeDeclaration$/;
 const EXPRESSION_NODE = /^LuauSparkdownExplicitUntilCondition$/;
+const LUAU_CODE = new Set<LuauCodeKind>(["code", "function", "method", "parameters", "group"]);
 const PARENTHESES_NODE = /^(?:LuauParenthetical|LuauFunctionCallParameters|DivertArguments)$/;
 const STORY_CONDITION_NODE = /^LuauSparkdownExplicit(?:If|Loop)Condition$/;
 const STORY_HEADER_GAP_NODE =
@@ -407,18 +409,29 @@ const fittingAt = (
     ];
 
     if (slot === "returnValue") return offer(true, [...EXPRESSION_KEYWORDS, ...closing]);
-    const newStatement = () => (endsBlock && closing.includes("else") ? offer(false, closing) : offer(true, starting));
+    const finished = (position: LuauPosition, continuing: string[]): LuauPosition => ({
+      ...position,
+      continuing: { names: false, keywords: continuing },
+    });
+    const newStatement = () => finished(endsBlock && closing.includes("else") ? offer(false, closing) : offer(true, starting), []);
     if (slot === "statement" || slot === "last") return newStatement();
     if (slot === "afterLocalName") return newLine ? newStatement() : nothing;
     if (slot !== "operator") return nothing;
     if (newLine) return newStatement();
     const logical = hasValue ? LOGICAL_KEYWORDS : [];
-    return endsBlock ? offer(false, [...logical, ...closing]) : offer(true, [...logical, ...starting]);
+    return finished(endsBlock ? offer(false, [...logical, ...closing]) : offer(true, [...logical, ...starting]), logical);
   };
 
   const { afterValueHead } = reader;
   const ordinary = asOrdinaryName();
-  return ordinary && afterValueHead && !newLine ? { ...ordinary, names: true } : ordinary;
+  if (!ordinary || !afterValueHead || newLine) return ordinary;
+  const { continuing } = ordinary;
+  return { ...ordinary, names: true, ...(continuing && { continuing: { ...continuing, names: true } }) };
+};
+
+export const isLuauCodeAt = (tree: Tree, offset: number, lineFrom: number, read: Read, luauFile: boolean): boolean => {
+  const region = regionAt(tree, offset, lineFrom, read, luauFile);
+  return !!region && (LUAU_CODE.has(region.kind) || !!fittingAt(tree, offset, lineFrom, read, luauFile));
 };
 
 export const luauPositionAt = (
