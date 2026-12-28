@@ -21,6 +21,7 @@ import {
   isRecursiveType,
   knownDefinitionProperties,
   knownProperty,
+  leavesNamesToChecker,
   type NamedIn,
   propertyOwner,
   suggestedProperty,
@@ -122,7 +123,7 @@ export function undeclaredProperty(
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
-  if (knownProperty(known, type, key) || isNamedByType(known, key) || takesNewKeys(known)) return undefined;
+  if (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known))) return undefined;
   const problem =
     code === WRITE
       ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`

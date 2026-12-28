@@ -41,6 +41,7 @@ export interface KnownDefinitionProperties {
 }
 
 export interface KnownWrittenNames {
+  unknown?: true;
   open: boolean;
   listed: boolean;
   keys: readonly string[];
@@ -201,7 +202,7 @@ const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefi
   if (!names) return undefined;
   const { unknown, keys, items, open } = names;
   if (!unknown && !keys && !items && !open) return undefined;
-  return { open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
+  return { ...(unknown ? { unknown } : {}), open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
 };
 
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
@@ -630,6 +631,8 @@ export const isNamedByType = ({ written }: KnownDefinitionProperties, key: strin
   written !== undefined && (written.keys.includes(key) || (written.listed && isIndex(key)));
 
 export const takesNewKeys = ({ open, written }: KnownDefinitionProperties): boolean => open || written?.open === true;
+
+export const leavesNamesToChecker = ({ open, written }: KnownDefinitionProperties): boolean => !open && written?.unknown === true;
 
 export interface PropertySuggestion {
   key: string;

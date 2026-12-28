@@ -30,13 +30,13 @@ const growth = async (read: (input: string) => unknown, warm: string, text: (n: 
 };
 
 describe("a choice option's cue is looked for in time linear in the line's length (I-3327)", () => {
-  const cue = new RegExp(String(grammar.repository.ChoiceCue.match).replace(/^\\G/, "^"), "u");
+  const cue = new RegExp(String(grammar.repository.ChoiceSpokenText.begin).replace(/^\\G/, "^"), "u");
 
-  test("ChoiceCue reads a cue at the start of an option's text", () => {
-    expect(cue.exec("BUNNY (O.S.) [send]: Pick the lock")?.[2]).toBe("BUNNY (O.S.) [send]");
+  test("ChoiceSpokenText opens at a cue at the start of an option's text", () => {
+    expect(cue.exec("BUNNY (O.S.) [send]: Pick the lock")?.[1]).toBe("BUNNY (O.S.) [send]: ");
   });
 
-  test.each(CUE_TEXTS)("%s, matched against ChoiceCue, grows less than eightfold from 4,000 characters to 16,000", async (_what, text) => {
+  test.each(CUE_TEXTS)("%s, matched against the begin of ChoiceSpokenText, grows less than eightfold from 4,000 characters to 16,000", async (_what, text) => {
     const result = await growth((input) => cue.exec(input), "BUNNY: Hi", text);
     expect(result.ok, result.summary).toBe(true);
   });
