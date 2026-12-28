@@ -1,72 +1,68 @@
 import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 
 export default defineDiagnostics({
-  "missing-argument": {
+  "wrong-argument-count": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires 1 argument, but there weren't any passed to it.",
+    text: "`{{called}}` requires {{needed}} arguments, but this call gives {{given}}.",
   },
-  "missing-arguments": {
+  "wrong-argument-count-one": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments, but there weren't any passed to it.",
+    text: "`{{called}}` requires 1 argument, but this call gives {{given}}.",
+  },
+  "wrong-argument-count-range": {
+    severity: "warning",
+    text: "`{{called}}` requires {{needed_min}} to {{needed_max}} arguments, but this call gives {{given}}.",
   },
   "too-few-arguments": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments, but only got {{given}}.",
+    text: "`{{called}}` requires at least {{needed}} arguments, but this call gives {{given}}.",
   },
-  "too-many-arguments-for-one": {
+  "too-few-arguments-one": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires 1 argument, but got {{given}}.",
+    text: "`{{called}}` requires at least 1 argument, but this call gives {{given}}.",
   },
-  "too-many-arguments": {
+  "wrong-argument-count-self": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments, but got {{given}}.",
+    text: "`{{called}}` requires {{needed}} arguments, `self` first, but this call gives {{given}}.",
   },
-  "missing-argument-at-least": {
+  "wrong-argument-count-self-one": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires at least 1 argument, but there weren't any passed to it.",
+    text: "`{{called}}` requires 1 argument, `self`, but this call gives {{given}}.",
   },
-  "missing-arguments-at-least": {
+  "wrong-argument-count-self-range": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires at least {{needed}} arguments, but there weren't any passed to it.",
-  },
-  "too-few-arguments-at-least": {
-    severity: "warning",
-    text: "Function call to `{{called}}` requires at least {{needed}} arguments, but only got {{given}}.",
+    text: "`{{called}}` requires {{needed_min}} to {{needed_max}} arguments, `self` first, but this call gives {{given}}.",
   },
   "missing-self": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires `self` as its argument, but there weren't any passed to it. Did you mean `:` instead of `.`?",
+    text: "`{{called}}` requires {{needed}} arguments, `self` first, but this call gives {{given}}. Write `:` instead of `.` to pass `self`.",
   },
-  "missing-self-and-arguments": {
+  "missing-self-one": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments with `self` first, but there weren't any passed to it. Did you mean `:` instead of `.`?",
+    text: "`{{called}}` requires 1 argument, `self`, but this call gives {{given}}. Write `:` instead of `.` to pass `self`.",
   },
-  "too-few-arguments-without-self": {
+  "missing-self-range": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments with `self` first, but only got {{given}}. Did you mean `:` instead of `.`?",
+    text: "`{{called}}` requires {{needed_min}} to {{needed_max}} arguments, `self` first, but this call gives {{given}}. Write `:` instead of `.` to pass `self`.",
   },
-  "too-few-arguments-with-self": {
+  "too-few-arguments-colon": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments with `self` first, but only got {{given}}.",
+    text: "`{{called}}` requires {{needed}} arguments, but this call gives {{given}}, because `:` passes the value before it as the first one.",
   },
-  "too-many-arguments-for-self": {
+  "too-few-arguments-colon-range": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires only `self` as its argument, but got {{given}}.",
+    text: "`{{called}}` requires {{needed_min}} to {{needed_max}} arguments, but this call gives {{given}}, because `:` passes the value before it as the first one.",
   },
-  "too-many-arguments-with-self": {
+  "too-many-arguments-colon": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments with `self` first, but got {{given}}.",
+    text: "`{{called}}` requires {{needed}} arguments, but this call gives {{given}}, because `:` passes the value before it as the first one. Write `.` instead of `:` to leave it out.",
   },
-  "too-few-arguments-after-colon": {
+  "too-many-arguments-colon-one": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments, but only got {{given}}, because `:` passes the value before it as the first argument.",
+    text: "`{{called}}` requires 1 argument, but this call gives {{given}}, because `:` passes the value before it as the first one. Write `.` instead of `:` to leave it out.",
   },
-  "too-many-arguments-after-colon-for-one": {
+  "too-many-arguments-colon-range": {
     severity: "warning",
-    text: "Function call to `{{called}}` requires 1 argument, but got {{given}}, because `:` passes the value before it as the first argument. Did you mean `.` instead of `:`?",
-  },
-  "too-many-arguments-after-colon": {
-    severity: "warning",
-    text: "Function call to `{{called}}` requires {{needed}} arguments, but got {{given}}, because `:` passes the value before it as the first argument. Did you mean `.` instead of `:`?",
+    text: "`{{called}}` requires {{needed_min}} to {{needed_max}} arguments, but this call gives {{given}}, because `:` passes the value before it as the first one. Write `.` instead of `:` to leave it out.",
   },
 });

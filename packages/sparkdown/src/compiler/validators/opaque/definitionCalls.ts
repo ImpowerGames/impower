@@ -51,8 +51,8 @@ export interface DefinitionCalls {
 }
 
 interface Expected {
-  needed: number;
-  isTooFew: boolean;
+  least: number;
+  most: number;
 }
 
 interface Receiver {
@@ -65,43 +65,49 @@ const LUAU_COUNT = /expects (at least )?(\d+) (?:to (\d+) )?arguments?, but (?:o
 
 const TAKES_MORE_VALUES = [AstExprCall, AstExprVarargs, AstExprIfElse, AstExprSparkdownConditionalAlternator, AstExprSparkdownSequentialAlternator];
 
-function plainReport(called: string, needed: number, given: number, isTooFew: boolean): Reported {
-  if (!isTooFew) return needed === 1 ? report(diagnostics["too-many-arguments-for-one"], { called, given }) : report(diagnostics["too-many-arguments"], { called, needed, given });
-  if (given > 0) return report(diagnostics["too-few-arguments"], { called, needed, given });
-  return needed === 1 ? report(diagnostics["missing-argument"], { called }) : report(diagnostics["missing-arguments"], { called, needed });
+function plainReport(called: string, { least, most }: Expected, given: number): Reported {
+  if (least < most) return report(diagnostics["wrong-argument-count-range"], { called, needed_min: least, needed_max: most, given });
+  return most === 1 ? report(diagnostics["wrong-argument-count-one"], { called, given }) : report(diagnostics["wrong-argument-count"], { called, needed: most, given });
+}
+
+function selfReport(called: string, { least, most }: Expected, given: number): Reported {
+  if (least < most) return report(diagnostics["wrong-argument-count-self-range"], { called, needed_min: least, needed_max: most, given });
+  return most === 1 ? report(diagnostics["wrong-argument-count-self-one"], { called, given }) : report(diagnostics["wrong-argument-count-self"], { called, needed: most, given });
+}
+
+function missingSelfReport(called: string, { least, most }: Expected, given: number): Reported {
+  if (least < most) return report(diagnostics["missing-self-range"], { called, needed_min: least, needed_max: most, given });
+  return most === 1 ? report(diagnostics["missing-self-one"], { called, given }) : report(diagnostics["missing-self"], { called, needed: most, given });
+}
+
+function colonReport(called: string, { least, most }: Expected, given: number): Reported {
+  const range = { called, needed_min: least, needed_max: most, given };
+  const exact = { called, needed: most, given };
+  if (given < least) return least < most ? report(diagnostics["too-few-arguments-colon-range"], range) : report(diagnostics["too-few-arguments-colon"], exact);
+  if (least < most) return report(diagnostics["too-many-arguments-colon-range"], range);
+  return most === 1 ? report(diagnostics["too-many-arguments-colon-one"], { called, given }) : report(diagnostics["too-many-arguments-colon"], exact);
+}
+
+function countReport({ called, form, takesSelf, writesSelf }: CallWords, needed: Expected, given: number): Reported {
+  if (form === "colon") return takesSelf ? plainReport(called, { least: Math.max(needed.least - 1, 0), most: needed.most - 1 }, given - 1) : colonReport(called, needed, given);
+  if (form === "new" || !takesSelf) return plainReport(called, needed, given);
+  return given < needed.least && !writesSelf ? missingSelfReport(called, needed, given) : selfReport(called, needed, given);
 }
 
 function atLeastReport(called: string, needed: number, given: number): Reported {
-  if (given > 0) return report(diagnostics["too-few-arguments-at-least"], { called, needed, given });
-  return needed === 1 ? report(diagnostics["missing-argument-at-least"], { called }) : report(diagnostics["missing-arguments-at-least"], { called, needed });
-}
-
-function dotReport(called: string, needed: number, given: number, isTooFew: boolean, writesSelf: boolean): Reported {
-  if (!isTooFew) return needed === 1 ? report(diagnostics["too-many-arguments-for-self"], { called, given }) : report(diagnostics["too-many-arguments-with-self"], { called, needed, given });
-  if (writesSelf) return report(diagnostics["too-few-arguments-with-self"], { called, needed, given });
-  if (given > 0) return report(diagnostics["too-few-arguments-without-self"], { called, needed, given });
-  return needed === 1 ? report(diagnostics["missing-self"], { called }) : report(diagnostics["missing-self-and-arguments"], { called, needed });
-}
-
-function passedReport(called: string, needed: number, given: number, isTooFew: boolean): Reported {
-  if (isTooFew) return report(diagnostics["too-few-arguments-after-colon"], { called, needed, given });
-  return needed === 1 ? report(diagnostics["too-many-arguments-after-colon-for-one"], { called, given }) : report(diagnostics["too-many-arguments-after-colon"], { called, needed, given });
-}
-
-function countReport({ called, form, takesSelf, writesSelf }: CallWords, { needed, isTooFew }: Expected, given: number): Reported {
-  if (form === "colon") return takesSelf ? plainReport(called, needed - 1, given - 1, isTooFew) : passedReport(called, needed, given, isTooFew);
-  return form === "dot" && takesSelf ? dotReport(called, needed, given, isTooFew, writesSelf) : plainReport(called, needed, given, isTooFew);
+  return needed === 1 ? report(diagnostics["too-few-arguments-one"], { called, given }) : report(diagnostics["too-few-arguments"], { called, needed, given });
 }
 
 export function reworded(call: DefinitionCall, message: string): Reported | undefined {
   const found = LUAU_COUNT.exec(message);
   if (!found) return undefined;
-  const [, atLeast, least, most, specified] = found;
-  const needed = Number(most ?? least);
+  const [, atLeast, first, last, specified] = found;
+  const least = Number(first);
+  const most = Number(last ?? first);
   const given = specified === "none" ? 0 : Number(specified);
-  if (call.mayTake && !call.mayTake.some((counts) => counts.most === (atLeast ? undefined : needed))) return undefined;
-  if (!atLeast) return countReport(call, { needed, isTooFew: given < Number(least) }, given);
-  return call.form === "colon" && call.takesSelf && needed > 1 ? atLeastReport(call.called, needed - 1, given - 1) : undefined;
+  if (call.mayTake && !call.mayTake.some((counts) => counts.most === (atLeast ? undefined : most))) return undefined;
+  if (!atLeast) return countReport(call, { least, most }, given);
+  return call.form === "colon" && call.takesSelf && least > 1 ? atLeastReport(call.called, least - 1, given - 1) : undefined;
 }
 
 const keyRead = (expr: AstExpr): string | undefined => {
@@ -204,7 +210,7 @@ class CallReader {
     const isTooMany = most !== undefined && given - (last instanceof AstExprVarargs ? 1 : 0) > most;
     const isReported = (isTooFew || isTooMany) && !this.errors.some((error) => rangesMeet(error, range));
     if (this.add({ ...words, judged, isReported }) && isReported) {
-      this.warnings.push({ range, report: countReport(words, { needed: most ?? least, isTooFew }, given) });
+      this.warnings.push({ range, report: countReport(words, { least, most: most ?? least }, given) });
     }
   }
 
