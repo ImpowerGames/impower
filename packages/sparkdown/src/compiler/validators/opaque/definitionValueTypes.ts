@@ -449,7 +449,8 @@ class DefinitionValues {
     const isText = mayBeText && takesText(expected);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
-    const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : withSettledParts(expr, keepsWords);
+    const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.statement, expr) && this.hasNamedFields(path);
+    const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(expr, keepsWords);
     const mayBeNil = (this.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
     const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;

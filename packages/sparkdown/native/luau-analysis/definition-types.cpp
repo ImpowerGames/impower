@@ -27,6 +27,7 @@ constexpr const char* kTableGiven = "\x01table";
 constexpr const char* kListGiven = "\x01list";
 constexpr const char* kWhole = "\x01whole";
 constexpr const char* kHeld = "\x01held";
+constexpr const char* kInPlace = "\x01inPlace";
 constexpr const char* kSomeValue = "x";
 constexpr char kNextType = '\x01';
 constexpr char kNextPart = '\x02';
@@ -43,6 +44,7 @@ std::vector<std::string> split(const std::string& text, char separator) {
 
 struct HeldFields {
     bool all = false;
+    bool inPlace = false;
     std::map<std::string, HeldFields> keys;
 
     const HeldFields* at(const std::string& key) const {
@@ -57,8 +59,12 @@ HeldFields heldIn(const std::string& written) {
     held.all = written.empty();
     for (const std::string& path : split(written, kNextHeld)) {
         HeldFields* level = &held;
-        for (const std::string& key : split(path, kNextPart)) level = &level->keys[key];
-        level->all = true;
+        bool inPlace = false;
+        for (const std::string& key : split(path, kNextPart)) {
+            inPlace = key == kInPlace;
+            if (!inPlace) level = &level->keys[key];
+        }
+        (inPlace ? level->inPlace : level->all) = true;
     }
     return held;
 }
@@ -292,7 +298,8 @@ struct TableBuilder {
             if (!property.readTy) continue;
             const HeldFields* inner = held ? held->at(name) : nullptr;
             TypeId read = loosened(*property.readTy, inner);
-            property = Property::readonly(inner && (inner->all || takesEmpty(read)) ? optional(read) : read);
+            const bool mayLack = held && (held->inPlace || (inner && (inner->all || takesEmpty(read))));
+            property = Property::readonly(mayLack ? optional(read) : read);
         }
         if (next.indexer) next.indexer = TableIndexer{next.indexer->indexType, loosened(next.indexer->indexResultType), true};
         *getMutable<TableType>(copy) = std::move(next);
@@ -307,7 +314,7 @@ struct TableBuilder {
         auto put = [&](const std::string& key, auto build) {
             const HeldFields* inner = held ? held->at(key) : nullptr;
             TypeId type = within(key, [&] { return build(inner); });
-            const bool mayLack = level.absent.count(key) || (inner && (inner->all || takesEmpty(type)));
+            const bool mayLack = level.absent.count(key) || (held && held->inPlace) || (inner && (inner->all || takesEmpty(type)));
             table.props[key] = Property::readonly(mayLack ? optional(type) : type);
         };
         for (const auto& [key, type] : level.leaves) put(key, [&, &type = type](const HeldFields* inner) { return inner ? loosened(valued(type), inner) : valued(type); });

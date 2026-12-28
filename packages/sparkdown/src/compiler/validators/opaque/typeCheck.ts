@@ -342,7 +342,8 @@ export function checkTypes(
     return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
   });
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
-  const stores = readStoreFields(scripts, (name) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name)));
+  const isOtherName = (name: string) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name));
+  const stores = readStoreFields(scripts, isOtherName);
   const definitions = programDefinitions(
     program,
     {
@@ -360,7 +361,7 @@ export function checkTypes(
       ...writtenSignatures(scripts, stores.isAssigned, (type) => setsInit(type)),
     },
     storeValues(scripts),
-    (view) => readHeldFields(scripts, stores, view),
+    (view) => readHeldFields(scripts, isOtherName, view),
   );
   const shapes: DefinitionShapes = {
     isType: (name) => stores.isChecked(name) || definitions.isType(name),
