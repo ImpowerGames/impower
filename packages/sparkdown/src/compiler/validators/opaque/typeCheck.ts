@@ -39,12 +39,13 @@ import type { SparkdownCompilerDefinitions } from "../../types/configTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
+import { REFERENCE_CODES } from "../referenceValidator";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
 import { writtenSignatures } from "./definitionSignatures";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { initsWrittenIn, readGivenProperties } from "./givenProperties";
 import { readStoreFields, type StoreFields } from "./storeFields";
-import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
+import { programDefinitions, undeclaredName, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
 export interface TypeCheckHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
@@ -182,6 +183,7 @@ function unresolvedReads(
 ): UnresolvedRead[] {
   const unresolved: UnresolvedRead[] = [];
   for (const d of program.diagnostics?.[scriptUri] ?? []) {
+    if (d.code === REFERENCE_CODES.unresolvedName) unresolved.push({ name: "", range: d.range, isPath: true });
     const path =
       typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code)
         ? unresolvedNameOf(d.data)
@@ -267,7 +269,9 @@ function typeDiagnosticsOf(
           : { message: diagnostic.message }
         : request.stores.isStore(undeclared.type)
           ? request.stores.report(undeclared, code, written)
-          : undeclaredProperty(request.definitions, undeclared, code, written);
+          : undeclared.path.length === 0
+            ? undeclaredName(request.definitions, request.stores.mayGiveName, undeclared, code, written)
+            : undeclaredProperty(request.definitions, undeclared, code, written);
       if (!reported) return [];
       return [
         {

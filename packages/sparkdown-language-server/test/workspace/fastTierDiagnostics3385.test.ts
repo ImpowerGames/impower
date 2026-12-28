@@ -2,7 +2,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
-import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
+import { endRuns, quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
 const MAIN = "file:///project/main.sd";
 const OTHER = "file:///project/other.sd";
@@ -104,6 +104,7 @@ const UNCLOSED = /opens no directive/;
 const UNKNOWN_TAG = / unknown-tag /;
 
 afterEach(() => {
+  endRuns();
   vi.unstubAllGlobals();
 });
 

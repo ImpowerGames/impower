@@ -67,7 +67,22 @@ export const addConfigSettingCompletions = (
   read: Read,
 ): void => {
   const { name, path, container } = cursor;
-  const entryContinues = /^[^,;}]*/.exec(textAfterCursor(cursor, offset, read))![0].trim() !== "";
+  addConfigSettingsAt(completions, config, name, path, textAfterCursor(cursor, offset, read));
+  for (const field of container.fields) {
+    if (field.kind !== "item" && (offset < field.keySpan.from || offset > field.keySpan.to)) {
+      completions.delete(field.key);
+    }
+  }
+};
+
+export const addConfigSettingsAt = (
+  completions: Map<string, CompletionItem>,
+  config: SparkdownCompilerConfig | undefined,
+  name: string,
+  path: readonly string[],
+  textAfter: string,
+): void => {
+  const entryContinues = /^[^,;}]*/.exec(textAfter)![0].trim() !== "";
   for (const [key, setting] of builtinConfigSettings(name, path) ?? []) {
     completions.set(key, {
       label: key,
@@ -81,11 +96,15 @@ export const addConfigSettingCompletions = (
       },
     });
   }
-  for (const field of container.fields) {
-    if (field.kind !== "item" && (offset < field.keySpan.from || offset > field.keySpan.to)) {
-      completions.delete(field.key);
-    }
-  }
+};
+
+export const configSettingText = (
+  config: SparkdownCompilerConfig | undefined,
+  name: string,
+  path: readonly string[],
+): string | undefined => {
+  const setting = builtinConfigSettings(name, path.slice(0, -1))?.get(path.at(-1)!);
+  return setting && settingDocumentation(config, name, path, setting);
 };
 
 export const getConfigSettingHover = (
@@ -98,13 +117,10 @@ export const getConfigSettingHover = (
   const read = (from: number, to: number) => document.read(from, to);
   const cursor = configSettingCursorAt(tree, offset, read);
   const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
-  const setting = cursor && key ? builtinConfigSettings(cursor.name, cursor.path)?.get(key.field.key) : undefined;
-  if (!cursor || !key || !setting) return null;
+  const value = cursor && key ? configSettingText(config, cursor.name, [...cursor.path, key.field.key]) : undefined;
+  if (!key || !value) return null;
   return {
-    contents: {
-      kind: MarkupKind.Markdown,
-      value: settingDocumentation(config, cursor.name, [...cursor.path, key.field.key], setting),
-    },
+    contents: { kind: MarkupKind.Markdown, value },
     range: document.range(key.from, key.to),
   };
 };

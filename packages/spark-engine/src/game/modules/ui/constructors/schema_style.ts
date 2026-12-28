@@ -118,7 +118,7 @@ export const schema_style: Create<Schema<any>> = () => {
     anchor_left: [GRID_STEP, 0, Math.pow(GRID_STEP, 2), "auto"],
     anchor_right: [GRID_STEP, 0, Math.pow(GRID_STEP, 2), "auto"],
     z: [1, 0, 10],
-    child_layout: ["row", "column"],
+    child_arrangement: ["row", "column"],
     child_gap: [GRID_STEP, 0, Math.pow(GRID_STEP, 2)],
     child_align: ["stretch", "start", "end", "center"],
     child_justify: [
