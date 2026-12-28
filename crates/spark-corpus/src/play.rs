@@ -73,6 +73,8 @@ impl fmt::Display for Failure {
     }
 }
 
+impl core::error::Error for Failure {}
+
 /// Plays `case` on a VM of its own.
 ///
 /// # Errors
