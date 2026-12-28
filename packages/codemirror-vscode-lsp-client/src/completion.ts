@@ -1,4 +1,5 @@
 import {
+  acceptCompletion,
   autocompletion,
   Completion,
   CompletionContext,
@@ -22,6 +23,7 @@ import {
   TransactionSpec,
 } from "@codemirror/state";
 import {
+  Command,
   Direction,
   EditorView,
   Rect,
@@ -37,6 +39,7 @@ import {
   registerCompletionDocs,
   trackExplicitRequest,
   suggestions,
+  TYPED_SUGGESTION_CLASS,
 } from "./suggestions";
 
 const completionTheme = EditorView.baseTheme({
@@ -149,11 +152,14 @@ export function serverCompletions(
     positionInfo,
     filterStrict: true,
     defaultKeymap: false,
+    tooltipClass: (state: EditorState) =>
+      isAlreadyTyped(state) ? TYPED_SUGGESTION_CLASS : "",
   };
   if (config.override) {
     editorExtension = [
       completionTheme,
       suggestions(),
+      forgetClosedList,
       autocompletion({
         ...autocompletionConfig,
         override: [serverCompletionSource],
@@ -164,6 +170,7 @@ export function serverCompletions(
     editorExtension = [
       completionTheme,
       suggestions(),
+      forgetClosedList,
       autocompletion({ ...autocompletionConfig }),
       EditorState.languageData.of(() => data),
     ];
@@ -200,6 +207,33 @@ export function serverCompletions(
       },
     },
   };
+}
+
+interface OpenList {
+  doc: Text;
+  requested: boolean;
+}
+
+const openLists = new WeakMap<EditorView, OpenList>();
+
+const forgetClosedList = EditorView.updateListener.of(({ state, view }) => {
+  if (completionStatus(state) === null) {
+    openLists.delete(view);
+  }
+});
+
+function isRequestedList(
+  view: EditorView,
+  doc: Text,
+  explicit: boolean,
+  afterTrigger: boolean,
+) {
+  const open = openLists.get(view);
+  const requested = open
+    ? open.requested && !(afterTrigger && open.doc !== doc)
+    : explicit;
+  openLists.set(view, { doc, requested });
+  return requested;
 }
 
 interface EmptyAnswer {
@@ -280,6 +314,11 @@ export const serverCompletionSource: CompletionSource = (context) => {
   if (view) {
     emptyAnswers.delete(view);
   }
+  const afterTrigger = !!triggerCharacters?.includes(
+    state.sliceDoc(pos - 1, pos),
+  );
+  const requested =
+    !!view && isRequestedList(view, state.doc, explicit, afterTrigger);
   const answered =
     explicit && view ? trackExplicitRequest(view, pos) : () => {};
   return getCompletions(plugin, pos, serverContext, context).then(
@@ -319,6 +358,7 @@ export const serverCompletionSource: CompletionSource = (context) => {
           result: range,
           item: ranges[index] ?? range,
           before: additionalChanges(item, state.doc),
+          requested,
         }),
       );
       const floor = Math.max(
@@ -362,6 +402,7 @@ interface CompletionRequestRange {
   result: OffsetRange;
   item: OffsetRange;
   before?: ChangeSpec[];
+  requested?: boolean;
 }
 
 const additionalChanges = (
@@ -472,13 +513,13 @@ export function serverCompletionOption(
   } else if (item.detail) {
     option.info = () => renderDocInfo("", item.detail);
   }
+  const isSnippet =
+    insertTextFormat === (2 satisfies typeof lsp.InsertTextFormat.Snippet);
   const edit: CompletionEdit = (view, completion, listFrom, listTo) => {
     const from =
       listFrom + (request ? request.item.from - request.result.from : 0);
     const to = listTo + (request ? request.item.to - request.result.to : 0);
-    if (
-      insertTextFormat === (2 satisfies typeof lsp.InsertTextFormat.Snippet)
-    ) {
+    if (isSnippet) {
       snippet(snippetTemplate(applyText))(
         view as EditorView,
         completion,
@@ -517,10 +558,16 @@ export function serverCompletionOption(
       edit(view, completion, from, to);
     }
     if (item.command?.command === "editor.action.triggerSuggest") {
+      openLists.set(view, { doc: view.state.doc, requested: false });
       startCompletion(view);
     }
   };
-  previewableCompletions.set(option, { validFor, edit, request });
+  previewableCompletions.set(option, {
+    validFor,
+    edit,
+    request,
+    plainText: isSnippet || request?.before ? undefined : applyText,
+  });
   return option;
 }
 
@@ -565,8 +612,27 @@ const recordedEdit = (
 
 const previewableCompletions = new WeakMap<
   Completion,
-  { validFor: RegExp; edit: CompletionEdit; request?: CompletionRequestRange }
+  {
+    validFor: RegExp;
+    edit: CompletionEdit;
+    request?: CompletionRequestRange;
+    plainText?: string;
+  }
 >();
+
+function isAlreadyTyped(state: EditorState) {
+  const highlighted = selectedCompletion(state);
+  const { request, plainText } =
+    (highlighted && previewableCompletions.get(highlighted)) || {};
+  return (
+    !!request &&
+    !request.requested &&
+    state.sliceDoc(request.item.from, state.selection.main.head) === plainText
+  );
+}
+
+export const chooseCompletion: Command = (view) =>
+  !isAlreadyTyped(view.state) && acceptCompletion(view);
 
 export function completionChanges(
   state: EditorState,
