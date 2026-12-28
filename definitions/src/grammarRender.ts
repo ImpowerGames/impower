@@ -50,6 +50,7 @@ type Place = "whole" | "item" | "repeated";
 export interface RenderOptions {
   begin?: LabelScope;
   usedLabels?: UsedLabels;
+  takenNames?: ReadonlySet<string>;
   wordText(node: PatternNode & { type: "words" }, behind: boolean): string;
 }
 
@@ -65,6 +66,8 @@ class PatternWriter {
   private repeated = 0;
 
   private behind = 0;
+
+  private looks = 0;
 
   private readonly options: RenderOptions;
 
@@ -118,7 +121,9 @@ class PatternWriter {
   private writeLook(node: PatternNode & { type: "look" }, place: Place, scope: LabelScope): string {
     const behind = node.kind.startsWith("?<") ? 1 : 0;
     this.behind += behind;
+    this.looks++;
     const text = `(${node.kind}${this.unwrapped(node.content, scope)})`;
+    this.looks--;
     this.behind -= behind;
     return place === "repeated" ? `(?:${text})` : text;
   }
@@ -135,8 +140,13 @@ class PatternWriter {
   private writeCapture(node: PatternNode & { type: "capture" }, scope: LabelScope): string {
     const index = ++this.groups;
     if (node.readers.length > 0) {
+      const names = node.readers.join(", ");
+      if (this.looks > 0) {
+        fail(
+          `lets \`${names}\` read text inside a look-around, which takes no text; write that place without the \`#\` and let the rule that takes the text read it`,
+        );
+      }
       if (this.repeated > 0) {
-        const names = node.readers.join(", ");
         fail(
           `lets \`${names}\` read a group inside a repeat, which keeps only its last round; give the repeated part a rule of its own and let \`(?<#Rule>…)\` read the whole repeat`,
         );
@@ -152,7 +162,8 @@ class PatternWriter {
   private unusedName(label: string): string {
     const wanted = label.replace(/^#/, "group_");
     let name = wanted;
-    for (let count = 2; this.names.has(name); count++) name = `${wanted}_${count}`;
+    const isTaken = (each: string) => this.names.has(each) || !!this.options.takenNames?.has(each);
+    for (let count = 2; isTaken(name); count++) name = `${wanted}_${count}`;
     this.names.add(name);
     return name;
   }

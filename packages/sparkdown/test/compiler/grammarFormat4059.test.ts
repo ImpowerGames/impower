@@ -209,6 +209,11 @@ repository:
     expect(rulesOf("repository: { Root: { begin: a, stopBefore: b } }").Root.end).toBe("(?=b)");
   });
 
+  test("a `|` that is a character of the closer is no alternative", () => {
+    const endOf = (end: string) => build(`repository: { Root: { begin: a, end: '${end}' } }`).repository.Root.end;
+    for (const end of [String.raw`\|(?=[a-z])`, String.raw`\|$`, "[|]$", "[|](?=b)"]) expect(endOf(end)).toBe(end);
+  });
+
   test("a rule with only `patterns` lists bare names", () => {
     expect(
       rulesOf("repository: { Root: { patterns: [A, B] }, A: { match: a }, B: { match: b } }").Root,
@@ -242,6 +247,26 @@ repository:
     );
     expect(Root.match).toBe("(?<=(?:show|hide) )x");
     expect(OldRoot.match).toBe("(?<=(?:show|hide) )y");
+  });
+
+  test("in a look-behind a word list of the old files is bare words too", async () => {
+    const grammar = build("repository: { Root: { name: r, match: '(?<={{VERBS}} )x' } }", { variables: { VERBS: ["show", "hide"] } });
+    expect(grammar.repository.Root.match).toBe("(?<=(?:show|hide) )x");
+    expect((await readBoth(grammar, "show x"))[5]).toBe("r");
+  });
+
+  test("a backslash before `g<` in a pattern is text, and calls no group", async () => {
+    const grammar = build(String.raw`
+variables:
+  PARENS: '[(]{{PARENS}}?[)]'
+repository:
+  Root: { patterns: [Text, Call] }
+  Text: { name: t, match: '\\g<PARENS>' }
+  Call: { name: c, match: '\\g<NONE>{{PARENS}}' }
+`);
+    expect(grammar.repository.Text.match).toBe(String.raw`\\g<PARENS>`);
+    expect(await readBoth(grammar, String.raw`\g<PARENS>`)).toEqual(Array(10).fill("t"));
+    expect(await readBoth(grammar, String.raw`\g<NONE>(())`)).toEqual(Array(12).fill("c"));
   });
 
   test("a variable in a character class is its characters", () => {
@@ -286,6 +311,17 @@ repository:
       const text = `x${nested(levels)}y()`;
       expect((await readBoth(grammar, text))[0], `${levels} levels`).toBe(reads ? "r" : "");
     }
+  });
+
+  test("a label with the variable's name keeps a name of its own", async () => {
+    const grammar = build(String.raw`
+variables:
+  PARENS: '[(]{{PARENS}}?[)]'
+repository:
+  Root: { name: r, begin: s, end: '(?<PARENS>a)\k<PARENS>{{PARENS}}' }
+`);
+    expect(grammar.repository.Root.end).toBe(String.raw`(?<PARENS_2>a)\k<PARENS_2>\g<PARENS>(?<PARENS>[(]\g<PARENS>?[)]){0}`);
+    expect(await readBoth(grammar, "s a() aa()x")).toEqual([...Array(10).fill("r"), ""]);
   });
 
   test("an old rule and an old variable that use it get the group too", async () => {
@@ -445,6 +481,36 @@ variants:
 
 const refusals: [what: string, yaml: string, message: string][] = [
   [
+    "a field left empty",
+    "repository: { Root: { begin: a, end: } }",
+    "a.yaml: rule `Root` has `end` without a value; write one, or remove the field",
+  ],
+  [
+    "a rule's name in `stopBefore`",
+    "repository: { Root: { begin: a, stopBefore: '{{#Mark}}' }, Mark: { name: m, match: b } }",
+    "a.yaml: rule `Root` (`end`) lets `Mark` read text inside a look-around, which takes no text; write that place without the `#` and let the rule that takes the text read it",
+  ],
+  [
+    "a group that a rule reads in a look-ahead",
+    "repository: { Root: { match: 'a(?=(?<#Mark>b))' }, Mark: { name: m } }",
+    "a.yaml: rule `Root` (`match`) lets `Mark` read text inside a look-around, which takes no text",
+  ],
+  [
+    "an inserted rule that ends in `??`",
+    "repository: { Root: { match: '{{#Word}}b' }, Word: { match: 'a??' } }",
+    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a lazy repeat, so it would match differently here",
+  ],
+  [
+    "an inserted rule whose look-ahead refuses the end of the text",
+    "repository: { Root: { match: '{{#Word}}b' }, Word: { match: 'a(?!$)' } }",
+    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a look-ahead, so it would match differently here",
+  ],
+  [
+    "variables of a character class that include each other",
+    "{ variables: { ONE: '{{TWO}}', TWO: '{{ONE}}' }, repository: { Root: { match: '[{{ONE}}]' } } }",
+    "a.yaml: variable `ONE` uses `{{ONE}}` inside a character class, but it includes itself (ONE → TWO → ONE); write its characters out",
+  ],
+  [
     "`captures`",
     "repository: { Root: { match: a, captures: {} } }",
     "a.yaml: rule `Root` has `captures`, which the new format does not use; write `{{#Rule}}` or `(?<#Rule>…)` in the pattern",
@@ -572,7 +638,7 @@ const refusals: [what: string, yaml: string, message: string][] = [
   [
     "an inserted pattern that ends in a look-ahead",
     "repository: { Root: { match: '{{#Word}};' }, Word: { match: a(?=;) } }",
-    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a look-ahead, so it would match differently here; write the text it reads on the spot, `(?<#Word>…)`, and since `Word` then reads that text alone, where its look-ahead finds nothing, leave it only `tag` and `name` or give it a `match` that fits the text by itself",
+    "a.yaml: rule `Root` (`match`) inserts `{{#Word}}`, whose pattern ends in a look-ahead, so it would match differently here; write the text it reads on the spot, `(?<#Word>…)`, and since `Word` then reads that text alone, where its look-ahead cannot hold, leave it only `tag` and `name` or give it a `match` that fits the text by itself",
   ],
   [
     "a rule with only `tag` and `name` in a list of rules",
@@ -632,6 +698,22 @@ describe("the build refuses what the short format does not allow and says what t
       expect(() => build(`repository: { Root: { match: 'a{{${name}}}' } }`, { variables })).toThrow(
         `a.yaml: rule \`Root\` (\`match\`) uses \`{{${name}}}\`, a variable of the old format that holds a numbered group or refers back to one; declare your own variable under another name, with a label or a rule's name in place of the number`,
       );
+    }
+  });
+
+  test("a word list in a character class, of a topic file or of the old files", () => {
+    const old = { variables: { OLD_VERBS: ["show"] } };
+    for (const list of ["VERBS", "OLD_VERBS"]) {
+      const text = `{ variables: { VERBS: { words: [show] } }, repository: { Root: { match: '[{{${list}}}]' } } }`;
+      expect(() => build(text, old)).toThrow(`uses \`{{${list}}}\` inside a character class, but it is a list; only a variable that holds plain characters goes there`);
+    }
+  });
+
+  test("a new and an old variable that include each other, in a pattern and in a character class", () => {
+    for (const match of ["{{NEW}}", "[{{NEW}}]"]) {
+      expect(() =>
+        build(`{ variables: { NEW: 'a{{OLD}}' }, repository: { Root: { match: '${match}' } } }`, { variables: { OLD: "b{{NEW}}" } }),
+      ).toThrow("which includes itself through a variable of the old format");
     }
   });
 

@@ -163,6 +163,7 @@ export class GrammarExpansion {
   render(node: PatternNode, reader: PatternReader, usedLabels: UsedLabels, begin?: RenderedPattern): RenderedPattern {
     const rendered = renderPattern(this.expand(node, reader, []), {
       usedLabels,
+      takenNames: this.cuts(),
       wordText: ({ words, luau }, isBehind) => this.wordText(words, luau, isBehind),
       ...(begin ? { begin: begin.labels } : {}),
     });
@@ -193,10 +194,11 @@ export class GrammarExpansion {
         this.pasted(used, inside, isInClass || isUsedInClass, isOverride ? trail : [...trail, name]);
       const value = this.valueOf(name, reader);
       if (value !== undefined) {
-        if (isInClass) return this.classText(name, reader);
+        if (isInClass) return this.classText(name, reader, trail);
         if (isWordList(value)) return this.wordText(value.words, name.startsWith("LUAU_"), false);
+        const text = replaceVariablesByPlace(this.textWithNames(name, value, reader), inner);
         this.refuseGroups(name, reader);
-        return replaceVariablesByPlace(this.textWithNames(name, value, reader), inner);
+        return text;
       }
       if (!Object.hasOwn(this.old.variables, name)) throw this.missingVariable(name);
       const old = this.old.variables[name]!;
@@ -227,15 +229,21 @@ export class GrammarExpansion {
     return asUnit(this.plainText(keepNames(fieldPattern(value), false)).text);
   }
 
-  private classText(name: string, reader: PatternReader): string {
+  private classText(name: string, reader: PatternReader, trail: string[] = []): string {
+    if (trail.includes(name)) {
+      throw new PatternError(
+        `uses \`{{${name}}}\` inside a character class, but it includes itself (${[...trail, name].join(" → ")}); write its characters out`,
+      );
+    }
     const value = this.valueOf(name, reader);
-    if (value === undefined) return this.pasted(name, reader, true);
+    if (value === undefined && !Array.isArray(this.old.variables[name])) return this.pasted(name, reader, true, trail);
     if (typeof value !== "string") {
       throw new PatternError(
         `uses \`{{${name}}}\` inside a character class, but it is a list; only a variable that holds plain characters goes there`,
       );
     }
-    return replaceVariables(value, (used) => this.classText(used, this.readerInside(name, reader)));
+    const inside = this.readerInside(name, reader);
+    return replaceVariables(value, (used) => this.classText(used, inside, inside === reader ? [...trail, name] : trail));
   }
 
   private cuts(): Set<string> {
@@ -275,6 +283,8 @@ export class GrammarExpansion {
   private expandVariable(name: string, reader: PatternReader, trail: string[]): PatternNode {
     const value = this.valueOf(name, reader);
     if (value === undefined) {
+      const old = this.old.variables[name];
+      if (Array.isArray(old)) return { type: "words", words: old, luau: this.old.luauLists.has(name) };
       const content = readOldPattern(this.pasted(name, reader));
       if (someNode(content, ({ type }) => type === "numbered" || type === "numberedReference")) {
         throw new PatternError(
@@ -342,7 +352,7 @@ export class GrammarExpansion {
     if (open) {
       const alone =
         open === "look-ahead"
-          ? `, and since \`${name}\` then reads that text alone, where its look-ahead finds nothing, leave it only \`tag\` and \`name\` or give it a \`match\` that fits the text by itself`
+          ? `, and since \`${name}\` then reads that text alone, where its look-ahead cannot hold, leave it only \`tag\` and \`name\` or give it a \`match\` that fits the text by itself`
           : "";
       throw new PatternError(
         `inserts \`{{#${name}}}\`, whose pattern ends in a ${open}, so it would match differently here; write the text it reads on the spot, \`(?<#${name}>…)\`${alone}`,

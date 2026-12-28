@@ -139,7 +139,10 @@ class GrammarFormat {
       this.copySets.push({ name, file, raw: value });
       return;
     }
-    this.rules.set(name, { name, file, fields: readFields(value), ...PLAIN_READER });
+    const fields = readFields(value);
+    const empty = Object.keys(fields).find((key) => fields[key] === null);
+    if (empty) throw new PatternError(`has \`${empty}\` without a value; write one, or remove the field`);
+    this.rules.set(name, { name, file, fields, ...PLAIN_READER });
   }
 
   build(): GrammarFormatResult {

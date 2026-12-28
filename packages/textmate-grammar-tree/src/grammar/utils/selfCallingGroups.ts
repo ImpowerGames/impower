@@ -6,13 +6,11 @@ export const MAX_CALL_LEVELS = 20;
 
 const LEVEL_STEPS = [4, 8, MAX_CALL_LEVELS];
 
-const CALL = /\\(?:g<([A-Za-z_][A-Za-z0-9_]*)>|[^])/g;
+const CALL = /\\(?:g<([A-Za-z_][A-Za-z0-9_]*)>|[^])|\[(?:\\[^]|[^\]\\])*\]/g;
 
 const DEFINITION = /\(\?<([A-Za-z_][A-Za-z0-9_]*)>/y;
 
 const NEVER = "(?:(?!))";
-
-const callsItself = (pattern: string): boolean => pattern.includes("\\g<");
 
 const endOfClass = (source: string, from: number): number => {
   for (let i = from + 1; i < source.length; i++) {
@@ -54,6 +52,12 @@ const splitDefinitions = (pattern: string) => {
     i = from - 1;
   }
   return { bodies, rest: rest + pattern.slice(from) };
+};
+
+const callsItself = (pattern: string): boolean => {
+  if (!pattern.includes("\\g<")) return false;
+  const { bodies } = splitDefinitions(pattern);
+  return Array.from(pattern.matchAll(CALL)).some(([, name]) => name !== undefined && bodies.has(name));
 };
 
 export const writeOutCalls = (pattern: string, levels = MAX_CALL_LEVELS): string => {
@@ -100,12 +104,11 @@ const firstAtoms = (source: string): string[] | undefined => {
       i = end;
       continue;
     }
-    const end = c === "[" ? endOfClass(source, i) : c === "\\" ? i + 2 : i + 1;
+    const end = c === "[" ? endOfClass(source, i) : c === "\\" ? i + 2 : i + String.fromCodePoint(source.codePointAt(i)!).length;
     if (isOpen) {
-      if (/[\^$.]/.test(c) || (c === "\\" && /[A-Za-z0-9]/.test(source[i + 1] ?? "")) || /[?*{]/.test(source[end] ?? "")) {
-        return undefined;
-      }
-      atoms.push(source.slice(i, end));
+      const atom = source.slice(i, end);
+      if (/[\^$.]/.test(c) || /\\[A-Za-z0-9]/.test(atom) || /[?*{]/.test(source[end] ?? "")) return undefined;
+      atoms.push(atom);
       isOpen = false;
     }
     i = end;
@@ -115,13 +118,21 @@ const firstAtoms = (source: string): string[] | undefined => {
 
 interface Openers {
   regexp: RegExp;
-  text: string;
+  text: string | undefined;
   levels: number;
 }
 
 const openersBySource = new Map<string, Openers>();
 
-const readOpeners = (pattern: string): Openers | undefined => {
+const regexpOf = (source: string, flags: string): RegExp | undefined => {
+  try {
+    return new RegExp(source, flags);
+  } catch {
+    return undefined;
+  }
+};
+
+const readOpeners = (pattern: string, matcherFlags: string): Openers | undefined => {
   const atoms: string[] = [];
   for (const body of splitDefinitions(pattern).bodies.values()) {
     const first = firstAtoms(body);
@@ -129,10 +140,14 @@ const readOpeners = (pattern: string): Openers | undefined => {
     atoms.push(...first);
   }
   const source = [...new Set(atoms)].sort().join("|");
-  let openers = openersBySource.get(source);
+  const flags = `${matcherFlags.replace(/[gy]/g, "")}g`;
+  const key = `${flags}/${source}`;
+  let openers = openersBySource.get(key);
   if (!openers) {
-    openers = { regexp: new RegExp(source, "gu"), text: "", levels: 0 };
-    openersBySource.set(source, openers);
+    const regexp = regexpOf(source, flags);
+    if (!regexp) return undefined;
+    openers = { regexp, text: undefined, levels: 0 };
+    openersBySource.set(key, openers);
   }
   return openers;
 };
@@ -163,10 +178,10 @@ export class SelfCalls<Reader> {
 
   private readonly create: (pattern: string) => Reader;
 
-  constructor(pattern: string, create: (pattern: string) => Reader) {
+  constructor(pattern: string, flags: string, create: (pattern: string) => Reader) {
     this.pattern = pattern;
     this.create = create;
-    this.openers = readOpeners(pattern);
+    this.openers = readOpeners(pattern, flags);
   }
 
   writtenOut(levels: number): string {
@@ -193,5 +208,6 @@ export class SelfCalls<Reader> {
 
 export const readSelfCalls = <Reader>(
   pattern: string,
+  flags: string,
   create: (pattern: string) => Reader,
-): SelfCalls<Reader> | undefined => (callsItself(pattern) ? new SelfCalls(pattern, create) : undefined);
+): SelfCalls<Reader> | undefined => (callsItself(pattern) ? new SelfCalls(pattern, flags, create) : undefined);

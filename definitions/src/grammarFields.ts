@@ -131,6 +131,8 @@ const readPatternsList = (value: unknown): string[] => {
 const STOPS_ELSEWHERE =
   "holds a place where the rule stops without its closer; keep the closer in `end` and write that place in `stopBefore`, without the look-ahead";
 
+const ESCAPE_OR_CLASS = /\\[^]|\[(?:\\[^]|[^\]\\])*\]/g;
+
 const ENDS_WITHOUT_CLOSER = /\|(?:\(\?=|\$$)|^\$\|/;
 
 const checkEnd = (node: PatternNode) => {
@@ -153,7 +155,9 @@ export const readFields = (raw: Record<string, unknown>): Record<string, unknown
       if (value === null) return null;
       if (key === "patterns") return readPatternsList(value);
       if (!PATTERN_FIELDS.includes(key)) return value;
-      if (key === "end" && typeof value === "string" && ENDS_WITHOUT_CLOSER.test(value)) throw new PatternError(STOPS_ELSEWHERE);
+      if (key === "end" && typeof value === "string" && ENDS_WITHOUT_CLOSER.test(value.replace(ESCAPE_OR_CLASS, "x"))) {
+        throw new PatternError(STOPS_ELSEWHERE);
+      }
       const pattern = readPatternField(value);
       if (key === "end") checkEnd(pattern);
       return pattern;

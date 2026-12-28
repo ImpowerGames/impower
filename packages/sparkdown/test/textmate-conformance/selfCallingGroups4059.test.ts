@@ -25,6 +25,17 @@ describe("a group that calls itself is written out for the parser (I-4059)", () 
   test("the group's own capturing number is gone, and an escaped backslash before `g` calls nothing", () => {
     const pattern = String.raw`(x)\\g<P>\g<P>(y)(?<P>[(]\g<P>?[)]){0}`;
     expect(writeOutCalls(pattern, 1)).toBe(String.raw`(x)\\g<P>(?:[(](?:(?!))?[)])(y)`);
+    expect(new RegExpMatcher(pattern).match(String.raw`x\g<P>(())y`, 0)?.slice(1)).toEqual(["x", "y"]);
+  });
+
+  test("an escaped backslash before `g<` in a pattern without a group is text", () => {
+    expect(new RegExpMatcher(String.raw`a\\g<P>`).test(String.raw`a\g<P>`, 0)).toBe(true);
+  });
+
+  test("a call of a group the pattern does not hold is an invalid pattern, beside a call that is written out too", () => {
+    for (const pattern of [String.raw`a\g<NONE>`, String.raw`a\g<P>\g<NONE>(?<P>[(]\g<P>?[)]){0}`]) {
+      expect(() => new RegExpMatcher(pattern).test("a()", 0), pattern).toThrow("Invalid RegExp: ");
+    }
   });
 });
 
@@ -75,10 +86,24 @@ describe("a group that calls itself reads 20 levels in both engines and 21 in ne
     }
   });
 
-  test("a group whose first character the parser cannot tell is read at every depth", async () => {
-    const grammar = grammarOf({ match: String.raw`x\g<A>(?<A>\S\g<A>?;){0}` });
-    for (const levels of [1, 5, 20, 21]) {
-      expect((await readBoth(grammar, `x${nested(levels, "a", ";", "")}`))[0]).toBe(levels <= 20 ? "r" : "");
+  test.each([
+    ["any character but whitespace", String.raw`\S`, "a"],
+    ["a word character outside ASCII", String.raw`[\w]`, "é"],
+    ["an emoji", "😀", "😀"],
+    ["an escaped bracket", String.raw`\[`, "["],
+  ])("a group that opens with %s is read at every depth", async (_, opener, open) => {
+    const grammar = grammarOf({ match: String.raw`x\g<A>(?<A>${opener}\g<A>?;){0}` });
+    for (const levels of [1, 5, 9, 20, 21]) {
+      expect((await readBoth(grammar, `x${nested(levels, open, ";", "")}`))[0], `${levels} levels`).toBe(levels <= 20 ? "r" : "");
+    }
+  });
+
+  test("the matcher's flags hold for the group's opener too", () => {
+    const ignoringCase = new RegExpMatcher(String.raw`x\g<A>(?<A>a\g<A>?;){0}`, "muyi");
+    const withoutUnicode = new RegExpMatcher(String.raw`x\g<A>(?<A>\<\g<A>?;){0}`, "my");
+    for (const levels of [1, 5, 9, 20, 21]) {
+      expect(ignoringCase.test(`x${nested(levels, "A", ";", "")}`, 0), `${levels} levels`).toBe(levels <= 20);
+      expect(withoutUnicode.test(`x${nested(levels, "<", ";", "")}`, 0), `${levels} levels`).toBe(levels <= 20);
     }
   });
 });
@@ -100,7 +125,7 @@ describe("the parser compiles only the levels a text can nest (I-4059)", () => {
   };
 
   test("a text with no opener, with a few and with many", () => {
-    expect(compiledFor(["yes", `y${nested(4)}`, `y${nested(5)}`, `y${nested(3)}`, `y${nested(30)}`])).toEqual([4, 0, 8, 0, 20]);
+    expect(compiledFor(["", "yes", `y${nested(4)}`, `y${nested(5)}`, `y${nested(3)}`, `y${nested(30)}`])).toEqual([4, 0, 0, 8, 0, 20]);
   });
 });
 

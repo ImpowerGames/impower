@@ -296,12 +296,15 @@ const mayBeEmpty = (node: PatternNode, atEnd = false): boolean => {
 
 type OpenEnd = "lazy repeat" | "look-ahead";
 
+const isOpenLook = ({ kind, content }: PatternNode & { type: "look" }): boolean =>
+  (kind === "?=" && !mayBeEmpty(content, true)) || (kind === "?!" && mayBeEmpty(content, true));
+
 export const openEnd = (node: PatternNode): OpenEnd | null => {
   switch (node.type) {
     case "look":
-      return node.kind === "?=" && !mayBeEmpty(node.content, true) ? "look-ahead" : null;
+      return isOpenLook(node) ? "look-ahead" : null;
     case "repeat":
-      return /[^?]\?$/.test(node.times) ? "lazy repeat" : openEnd(node.item);
+      return node.times.length > 1 && node.times.endsWith("?") ? "lazy repeat" : openEnd(node.item);
     case "options": {
       const found = node.options.map(openEnd);
       if (found.includes("lazy repeat")) return "lazy repeat";

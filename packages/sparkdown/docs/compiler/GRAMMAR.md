@@ -114,6 +114,8 @@ repository:
 
 The `#` is only for rule names inside a pattern. In a list of rules the names are bare. `$self` in such a list stands for the rules a script starts on.
 
+A rule reads text that the pattern takes. A look-around and `stopBefore` take none, so no rule's name goes in them; write the text they look for with variables.
+
 A rule that only gives a colour to text another rule's pattern spells out needs no `match`: `tag` and `name` are enough, as long as every use is `(?<#Rule>…)`.
 
 ##### Where a rule ends
@@ -398,7 +400,7 @@ LuauDoBlock:
 
 Walk-through:
 
-- **`begin:`** fires when the parser sees `do` at a valid position. It names three rules: `OptionalWhitespace` reads the leading whitespace (the formatter detects the line-start position and treats it as indent), `LuauDoKeyword` the keyword, and `OptionalWhitespace` again the whitespace after it, which the formatter makes one space. The `!` keeps that last node even when no whitespace is there (§6.2). These named children are what the formatter, highlighter, and lowerer address.
+- **`begin:`** fires when the parser sees `do` at a valid position. It names three rules: `OptionalWhitespace` reads the leading whitespace (the formatter detects the line-start position and treats it as indent), `LuauDoKeyword` the keyword, and `OptionalWhitespace` again the whitespace after it, which the formatter makes one space. These named children are what the formatter, highlighter, and lowerer address.
 - **`patterns:`** is the set of rules the parser tries inside the body, in the order they are listed, until one matches.
 - **`end:`** is the rule's own closer, the `end` keyword with the whitespace before it.
 - **`stopBefore:`** lists the places where the rule ends without its closer and takes no text. `BEAT` is a grammar variable meaning "start of the next scene or branch" — see the worked use in §11.

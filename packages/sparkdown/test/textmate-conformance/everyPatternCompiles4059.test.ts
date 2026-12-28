@@ -119,7 +119,7 @@ describe("every pattern of the built grammars compiles in both engines and every
   test("a call of a group the pattern does not hold is named", () => {
     const [vscode, parser] = broken((rules) => (rules["ExtraWhitespace"]!["match"] = String.raw`a\g<NONE>`));
     expect(vscode).toMatch(/^ExtraWhitespace\.match does not compile in VS Code's engine: /);
-    expect(parser).toMatch(/^ExtraWhitespace\.match does not compile in our parser: /);
+    expect(parser).toMatch(/^ExtraWhitespace\.match does not compile in our parser: Invalid RegExp: /);
   });
 
   test("an `end` that refers back to `begin` compiles, and a broken one is named", () => {

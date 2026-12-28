@@ -63,10 +63,13 @@ declare interface TmTheme {
 const wordList = (words: string[], boundary: "STORY_NAME" | "LUAU_NAME") =>
   `{{${boundary}_START}}(?:${words.join("|")}){{${boundary}_END}}`;
 
+const CALL = /\\(?:g<([A-Za-z_][A-Za-z0-9_]*)>|[^])|\[(?:\\[^]|[^\]\\])*\]/g;
+
 export const withCalledGroups = (pattern: string, calledGroups: ReadonlyMap<string, string>): string => {
   let text = pattern;
-  for (const [, name] of text.matchAll(/\\g<([A-Za-z_][A-Za-z0-9_]*)>/g)) {
-    if (!text.includes(`(?<${name}>`)) text = withCalledGroups(text + (calledGroups.get(name!) ?? ""), calledGroups);
+  for (const [, name] of pattern.matchAll(CALL)) {
+    const definition = name === undefined ? undefined : calledGroups.get(name);
+    if (definition && !text.includes(`(?<${name}>`)) text = withCalledGroups(text + definition, calledGroups);
   }
   return text;
 };
