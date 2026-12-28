@@ -247,7 +247,7 @@ const unsharedEscapes = (): UnicodeEscapes => {
     unsharedEscapesCache = {
       ...full,
       bare: LINE_OPERATORS,
-    outside: {
+      outside: {
         ...full.outside,
         ...propertyEscapes(
           (ranges) => `[${classBody(ranges)}]`,
