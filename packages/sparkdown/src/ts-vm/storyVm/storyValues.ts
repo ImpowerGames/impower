@@ -1,6 +1,7 @@
 import { tableFromPairs } from "../evaluation";
 import type { InkObject } from "../Object";
-import { changedDefinitionOf, changedFields, changesWithin, definitionNameField, definitionOf, isDefinition, isDefinitionField } from "../typeFields";
+import { blockFields, continues, definitionNamedBy, fieldChanges, fieldOf } from "../definitionBlocks";
+import { changedDefinitionOf, definitionNameField, isDefinitionField } from "../typeFields";
 import type { VmContext } from "../VmContext";
 import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
 import { PartsValue } from "../PartsValue";
@@ -57,7 +58,7 @@ export const scalarOf = (value: InkObject | null | undefined): Scalar | undefine
   return undefined;
 };
 
-const isList = (map: Map<string, unknown>): boolean => {
+const isList = (map: ReadonlyMap<string, unknown>): boolean => {
   if (map.size === 0) {
     return false;
   }
@@ -72,20 +73,17 @@ const isList = (map: Map<string, unknown>): boolean => {
 const copyName = (definition: ObjectValue): ValueMap =>
   Object.fromEntries(["$type", "$name"].map((field) => [field, scalarOf(definitionNameField(definition, field)) ?? null]));
 
-const isRecord = (value: InkObject | undefined): value is ObjectValue =>
-  isStoryTable(value) && (!value.metatable || changedDefinitionOf(value) !== null) && !isList(value.value!);
-
-const isCopyOf = (value: InkObject, source: InkObject | undefined): boolean =>
-  isRecord(value) && (isRecord(source) || isDefinition(source)) && definitionOf(value) === definitionOf(source);
-
 const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectValue | null, within: Set<ObjectValue>): ValueMap => {
   const path = new Set(within).add(record);
   const fields: [string, Value][] = [];
-  for (const [key, value] of changedFields(record, source, changes)) {
-    const original = source.value!.get(key);
-    const field = isCopyOf(value, original) && !path.has(value as ObjectValue)
-      ? copyChanges(value as ObjectValue, original as ObjectValue, changesWithin(changes?.value!.get(key)), path)
-      : copyEntry(record, key, value, path);
+  for (const [key, { value, isWritten, within }] of fieldChanges(record, source, changes)) {
+    if (isKeyedByReference(key)) continue;
+    if (within && !path.has(within.record)) {
+      const nested = copyChanges(within.record, within.source, within.changes, path);
+      if (isWritten || Object.keys(nested).length > 0) fields.push([key, nested]);
+      continue;
+    }
+    const field = copyEntry(record, key, value, path);
     if (field !== undefined) fields.push([key, field]);
   }
   return Object.fromEntries(fields);
@@ -96,27 +94,33 @@ const copyEntry = (
   key: string,
   value: InkObject | undefined,
   path: Set<ObjectValue>,
+  above: ObjectValue | null = null,
 ): Value | undefined => {
   const one = single(value);
   if (isDefinitionField(holder, one, key)) return copyName(one);
-  const isMet = one instanceof ObjectValue && path.has(one);
-  const changed = one instanceof ObjectValue && !isMet ? changedDefinitionOf(one) : null;
-  if (changed) return { ...copyName(changed.definition), ...copyChanges(one as ObjectValue, changed.definition, changed.changes, path) };
-  return isMet ? undefined : copyOutOrUndefined(one, path);
+  if (!(one instanceof ObjectValue)) return copyOutOrUndefined(one, path);
+  if (path.has(one)) return undefined;
+  const held = above ? fieldOf(above, key) : undefined;
+  if (continues(one, held)) return copyChanges(one, held, null, path);
+  const definition = definitionNamedBy(one);
+  return definition && definition !== one
+    ? { ...copyName(definition), ...copyChanges(one, definition, changedDefinitionOf(one)?.changes ?? null, path) }
+    : copyOutOrUndefined(one, path);
 };
 
 const copyMap = (
   table: ObjectValue,
   path: Set<ObjectValue>,
   keep: (field: InkObject, key: string) => boolean,
-  entries = table.value as ReadonlyMap<string, InkObject>,
+  entries: ReadonlyMap<string, InkObject>,
+  above: ObjectValue | null = null,
 ): ValueMap => {
   const fields: [string, Value][] = [];
   for (const [key, value] of entries) {
     if (isKeyedByReference(key) || !keep(value, key)) {
       continue;
     }
-    const field = copyEntry(table, key, value, path);
+    const field = copyEntry(table, key, value, path, above);
     if (field !== undefined) {
       fields.push([key, field]);
     }
@@ -125,7 +129,7 @@ const copyMap = (
 };
 
 const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
-  const map = table.value as Map<string, InkObject>;
+  const map = blockFields(table);
   const path = new Set(within).add(table);
   if (isList(map)) {
     const list: Value[] = [];
@@ -134,14 +138,15 @@ const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
     }
     return list;
   }
-  return copyMap(table, path, () => true);
+  return copyMap(table, path, () => true, map);
 };
 
 export const copyFields = (
   table: ObjectValue,
   keep: (field: InkObject, key: string) => boolean,
-  entries?: ReadonlyMap<string, InkObject>,
-): ValueMap => copyMap(table, new Set([table]), keep, entries);
+  entries: ReadonlyMap<string, InkObject> = table.value!,
+  above: ObjectValue | null = null,
+): ValueMap => copyMap(table, new Set([table]), keep, entries, above);
 
 export const copyParts = (runs: readonly StoryPart[]): StoryPart[] => JSON.parse(JSON.stringify(runs)) as StoryPart[];
 

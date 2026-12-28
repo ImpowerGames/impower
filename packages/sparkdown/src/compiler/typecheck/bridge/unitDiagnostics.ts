@@ -1,4 +1,7 @@
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { mapReportedLines } from "../../diagnostics/defineDiagnostics.ts";
+import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
+import type { PlainText, Reported, Worded } from "../../types/diagnosticTypes";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
@@ -24,30 +27,33 @@ export interface MissedField {
   owners: readonly FieldOwner[];
 }
 
-export interface TypecheckDiagnostic {
+export type TypecheckDiagnostic = {
   start: { line: number; character: number };
   end: { line: number; character: number };
-  code: string;
-  message: string;
   unknownGlobal?: string;
   displayed?: true;
   definitionValue?: true;
   undeclared?: UndeclaredProperty;
   missed?: MissedField;
-}
+} & Worded<{ code: string; message: PlainText }>;
 
-export interface UnitDiagnostic {
+export type UnitDiagnostic = {
   begin: Pick<Position, "line" | "column">;
   end: Pick<Position, "line" | "column">;
-  code: string;
-  message: string;
   unknownGlobal?: string;
   undeclared?: UndeclaredProperty;
   missed?: MissedField;
-}
+} & Worded<{ code: string; message: PlainText }>;
 
 export function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
+}
+
+function wordedIn(unit: LuauUnit, found: UnitDiagnostic, authored: Reported | PlainText | undefined): Worded<{ code: string; message: PlainText }> {
+  if (authored !== undefined) return typeof authored === "string" ? { code: wordedCode(found), message: authored } : { report: authored };
+  return found.report
+    ? { report: mapReportedLines(found.report, (line) => documentLine(unit, line - 1) + 1) }
+    : { code: found.code, message: inDocumentLines(unit, found.message) };
 }
 
 function failureMessage({ kind, header, reportedIn, failureSubject }: LuauUnit, failure: string): string {
@@ -147,20 +153,21 @@ export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Map<string, TypecheckDiagnostic>();
 
-  add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared, missed }: UnitDiagnostic): void {
+  add(unit: LuauUnit, found: UnitDiagnostic): void {
+    const { begin, end, unknownGlobal, undeclared, missed } = found;
+    const code = wordedCode(found);
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
-      code,
-      message: unit.messages?.get(messagePlace(begin)) ?? inDocumentLines(unit, message),
+      ...wordedIn(unit, found, unit.messages?.get(messagePlace(begin))),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
       ...(undeclared === undefined ? {} : { undeclared }),
       ...(missed === undefined ? {} : { missed }),
     };
     const { start, end: last } = diagnostic;
-    const key = `${start.line}:${start.character}-${last.line}:${last.character} ${diagnostic.message}`;
+    const key = `${start.line}:${start.character}-${last.line}:${last.character} ${wordedText(diagnostic)}`;
     const reported = this.reported.get(key) ?? diagnostic;
     if (unit.kind === "definitionValue") reported.definitionValue = true;
     if (reported !== diagnostic) return;

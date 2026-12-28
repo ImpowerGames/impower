@@ -8,6 +8,7 @@ import { evaluateDefineReading } from "../lowerers/lowerConfigDefine";
 import { lowerDefineMembers } from "../lowerers/lowerLuauDefine";
 import { type ConfigField, configDefineCursor, type ConfigDefineContainer, defineReadingContext, readConfigDefine, readDefine } from "./configDefineReading";
 import { isReportedUnseparated } from "./defineScalars";
+import { wordedCode } from "../../diagnostics/wordedDiagnostics";
 
 export interface DefineFieldStart {
   path: string[];
@@ -48,10 +49,10 @@ function keepsConfigField(define: SyntaxNode, from: number, ctx: LowerContext): 
   return !(
     besideItems &&
     diagnostics.some(
-      ({ code, source }) =>
-        code === IGNORED_LIST_FIELD_CODE &&
-        source?.startLineNumber === line &&
-        source.startCharacterNumber === character,
+      (diagnostic) =>
+        wordedCode(diagnostic) === IGNORED_LIST_FIELD_CODE &&
+        diagnostic.source?.startLineNumber === line &&
+        diagnostic.source.startCharacterNumber === character,
     )
   );
 }

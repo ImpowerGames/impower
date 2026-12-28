@@ -45,7 +45,7 @@ describe("the language server publishes the unknown-tag warning both editors sho
       .at(-1);
     const line = source.split("\n")[1]!;
     const tags = (published?.diagnostics ?? [])
-      .filter((d: any) => String(d.message?.value ?? d.message).startsWith("Unknown tag"))
+      .filter((d: any) => d.code === "unknown-tag")
       .map((d: any) => ({
         severity: d.severity,
         text: line.slice(d.range.start.character, d.range.end.character),

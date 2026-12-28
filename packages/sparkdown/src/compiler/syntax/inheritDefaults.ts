@@ -1,6 +1,7 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { setStructField } from "../../program/StructDefinition";
 import { ResolvedContextValue } from "./contextEntries";
+import { mergedBlock } from "../types/mergedBlock";
 
 export const isStructMap = (value: unknown): value is Record<string, any> =>
   value != null && typeof value === "object" && !Array.isArray(value);
@@ -132,7 +133,7 @@ export const inheritDefaults = (base: any, override: any, styled = false): any =
     const bv = inherited !== null ? base[inherited] : undefined;
     if (isStructMap(bv) && isStructMap(v)) {
       delete result[k];
-      setStructField(result, k, inheritDefaults(bv, v, styled));
+      setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled)));
     } else {
       setStructField(result, k, v);
     }
