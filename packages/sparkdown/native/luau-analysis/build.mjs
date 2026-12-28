@@ -16,6 +16,9 @@ const BACKPORTS = [
 ];
 const OWN_PATCHES = [
   { patch: "patches/sparkdown-type-function-properties.patch", target: "Analysis/src/TypeFunctionRuntimeBuilder.cpp" },
+  { patch: "patches/sparkdown-tested-any-call.patch", target: "Analysis/src/ConstraintSolver.cpp" },
+  { patch: "patches/sparkdown-tested-missing-key.patch", target: "Analysis/src/ConstraintSolver.cpp" },
+  { patch: "patches/sparkdown-tested-key-mark.patch", target: "Analysis/src/ConstraintGenerator.cpp" },
 ];
 const PATCHES = [...BACKPORTS, ...OWN_PATCHES];
 const BYTES_PER_COMPILER = 1024 ** 3;
