@@ -135,6 +135,47 @@ test("a test's own words, its script text and a source file are not quotes", asy
   });
 });
 
+const LABEL = "The player removes it";
+
+test("a string that only names a test's case is not a quote", async () => {
+  for (const source of [
+    `test.each([["${LABEL}", 1]])("%s", (_label, n) => { expect(n).toBe(1); });`,
+    `test.each([[1, "${LABEL}"]])("%s: %s", (n) => { expect(n).toBe(1); });`,
+    `test.each([["${LABEL}", 1]] as const)("%s", (label, n) => { expect(n, label).toBe(1); });`,
+    `test.each([{ name: "${LABEL}", n: 1 }])("$name", ({ n }) => { expect(n).toBe(1); });`,
+    `test.each([{ name: "${LABEL}", n: 1 }])("$name", (row) => { expect(row.n).toBe(1); });`,
+    `test.each(["${LABEL}"])("%s", () => { expect(1).toBe(1); });`,
+    `const CASES = [["${LABEL}", 1]];\ndescribe.each(CASES)("%s", (_, n) => { test("runs", () => expect(n).toBe(1)); });`,
+    `const CASES = { "${LABEL}": { n: 1 } };\ntest.each(Object.entries(CASES))("%s", (_, { n }) => { expect(n).toBe(1); });`,
+    `const CASES = { "${LABEL}": 1 };\nfor (const name of Object.keys(CASES)) test(name, () => {});`,
+    `for (const [name, n] of [["${LABEL}", 1]]) test(\`\${name} twice\`, () => { expect(n).toBe(1); });`,
+    `for (const { name, n } of [{ name: "${LABEL}", n: 1 }]) expect(n, "at " + name).toBe(1);`,
+  ]) {
+    await passes({ ...TAG_TABLE, [TEST]: source });
+  }
+});
+
+test("a case's string that the test reads is a quote", async () => {
+  for (const source of [
+    `test.each([["b2", "${LABEL}"]])("%s", (_label, text) => { expect(message).toContain(text); });`,
+    `test.each([["${LABEL}", 1]])("%s", (label, n) => { expect(messages[n]).toContain(label); });`,
+    `test.each([["${LABEL}", 1]])("%s", (...row) => { expect(message).toContain(row[0]); });`,
+    `test.each([["${LABEL}", 1]])("%s", check);`,
+    `test.each([{ text: "${LABEL}" }])("$text", ({ text }) => { expect(message).toContain(text); });`,
+    `test.each([{ text: "${LABEL}" }])("$text", (row) => { expect(message).toContain(row.text); });`,
+    `test.each([{ text: "${LABEL}" }])("$text", ({ ...row }) => { expect(message).toContain(row.text); });`,
+    `test.each([["b2", ["${LABEL}"]]])("%s", (_label, texts) => { expect(messages).toEqual(texts); });`,
+    `const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});\ntest("all", () => { expect(messages).toEqual(CASES.map(([text]) => text)); });`,
+    `export const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});`,
+    `const CASES = { "${LABEL}": 1 };\ntest.each(Object.entries(CASES))("%s", (text) => { expect(message).toContain(text); });`,
+    `for (const text of ["${LABEL}"]) test(text, () => { expect(message).toContain(text); });`,
+    `const text = "${LABEL}";\ntest("b2", () => { expect(message).toBe(text); });`,
+    `expect(message, "b2").toBe("${LABEL}");`,
+  ]) {
+    await refuses({ ...TAG_TABLE, [TEST]: source }, [/tags\.test\.ts:1 quotes the text of `unknown-tag`/]);
+  }
+});
+
 const worded = (entry) => ({ [TABLE]: table({ "unknown-tag": { severity: "error", ...entry } }) });
 
 test("the wording switch refuses a text that breaks rule 1, 2, 3 or 4, and the check without it does not", async () => {
