@@ -704,19 +704,19 @@ sparkdown [0..753]
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead [399..401]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 399
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_content [399..400]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitConditionalAlternatorCondition [399..400]
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_begin 399
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_content [399..400]
- │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPath [399..400]
- │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 399
- │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [399..400]
- │   │   │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [399..400]
+ │   │   │   │   │   │   └─ LuauConditionalAlternatorCondition [399..400]
+ │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_begin 399
+ │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_content [399..400]
+ │   │   │   │   │   │       │   └─ LuauAccessPath [399..400]
+ │   │   │   │   │   │       │       ├─ LuauAccessPath_begin 399
+ │   │   │   │   │   │       │       ├─ LuauAccessPath_content [399..400]
+ │   │   │   │   │   │       │       │   └─ LuauAccessPart [399..400]
  │   │   │   │   │   │       │       │       └─ LuauVariable [399..400]
  │   │   │   │   │   │       │       │           └─ LuauVariable_c1 [399..400]
  │   │   │   │   │   │       │       │               └─ LuauVariableName [399..400]: "b"
- │   │   │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 400
- │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 400
- │   │   │   │   │   │       └─ LuauSparkdownExplicitConditionalAlternatorCondition_end 400
+ │   │   │   │   │   │       │       └─ LuauAccessPath_end 400
+ │   │   │   │   │   │       │           └─ LuauAccessPath_end_c1 400
+ │   │   │   │   │   │       └─ LuauConditionalAlternatorCondition_end 400
  │   │   │   │   │   └─ LuauSparkdownConditionalAlternatorHead_end [400..401]
  │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 [400..401]
  │   │   │   │   │           └─ Newline [400..401]: "\n"
@@ -1048,19 +1048,19 @@ sparkdown [0..753]
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead [597..598]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 597
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_content [597..598]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitConditionalAlternatorCondition [597..598]
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_begin 597
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_content [597..598]
- │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPath [597..598]
- │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 597
- │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [597..598]
- │   │   │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [597..598]
+ │   │   │   │   │   │   └─ LuauConditionalAlternatorCondition [597..598]
+ │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_begin 597
+ │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_content [597..598]
+ │   │   │   │   │   │       │   └─ LuauAccessPath [597..598]
+ │   │   │   │   │   │       │       ├─ LuauAccessPath_begin 597
+ │   │   │   │   │   │       │       ├─ LuauAccessPath_content [597..598]
+ │   │   │   │   │   │       │       │   └─ LuauAccessPart [597..598]
  │   │   │   │   │   │       │       │       └─ LuauVariable [597..598]
  │   │   │   │   │   │       │       │           └─ LuauVariable_c1 [597..598]
  │   │   │   │   │   │       │       │               └─ LuauVariableName [597..598]: "x"
- │   │   │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 598
- │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 598
- │   │   │   │   │   │       └─ LuauSparkdownExplicitConditionalAlternatorCondition_end 598
+ │   │   │   │   │   │       │       └─ LuauAccessPath_end 598
+ │   │   │   │   │   │       │           └─ LuauAccessPath_end_c1 598
+ │   │   │   │   │   │       └─ LuauConditionalAlternatorCondition_end 598
  │   │   │   │   │   └─ LuauSparkdownConditionalAlternatorHead_end 598
  │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 598
  │   │   │   │   └─ LuauSparkdownSingleLineAlternatorArms [598..649]

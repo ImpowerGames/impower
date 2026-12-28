@@ -1,5 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
@@ -57,7 +57,7 @@ function headValueNodes(node: SyntaxNode): SyntaxNode[] {
   const headContent = head ? findChildByName(head, `${STORY_CONDITIONAL_HEAD}_content`) : null;
   const nodes: SyntaxNode[] = [];
   for (let child = headContent?.firstChild ?? null; child; child = child.nextSibling) {
-    if (isExplicitRuleName(child.name, "LuauConditionalAlternatorCondition")) nodes.push(...containerValueNodes(child));
+    if (child.name === "LuauConditionalAlternatorCondition") nodes.push(...containerValueNodes(child));
     else if (!isTrivia(child)) nodes.push(child);
   }
   return nodes;

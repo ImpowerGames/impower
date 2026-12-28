@@ -30,19 +30,19 @@ sparkdown [0..348]
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead [20..22]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 20
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_content [20..21]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitConditionalAlternatorCondition [20..21]
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_begin 20
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitConditionalAlternatorCondition_content [20..21]
- │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPath [20..21]
- │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 20
- │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [20..21]
- │   │   │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [20..21]
+ │   │   │   │   │   │   └─ LuauConditionalAlternatorCondition [20..21]
+ │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_begin 20
+ │   │   │   │   │   │       ├─ LuauConditionalAlternatorCondition_content [20..21]
+ │   │   │   │   │   │       │   └─ LuauAccessPath [20..21]
+ │   │   │   │   │   │       │       ├─ LuauAccessPath_begin 20
+ │   │   │   │   │   │       │       ├─ LuauAccessPath_content [20..21]
+ │   │   │   │   │   │       │       │   └─ LuauAccessPart [20..21]
  │   │   │   │   │   │       │       │       └─ LuauVariable [20..21]
  │   │   │   │   │   │       │       │           └─ LuauVariable_c1 [20..21]
  │   │   │   │   │   │       │       │               └─ LuauVariableName [20..21]: "n"
- │   │   │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 21
- │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 21
- │   │   │   │   │   │       └─ LuauSparkdownExplicitConditionalAlternatorCondition_end 21
+ │   │   │   │   │   │       │       └─ LuauAccessPath_end 21
+ │   │   │   │   │   │       │           └─ LuauAccessPath_end_c1 21
+ │   │   │   │   │   │       └─ LuauConditionalAlternatorCondition_end 21
  │   │   │   │   │   └─ LuauSparkdownConditionalAlternatorHead_end [21..22]
  │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 [21..22]
  │   │   │   │   │           └─ Newline [21..22]: "\n"

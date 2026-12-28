@@ -3,7 +3,6 @@ import grammar from "../../language/sparkdown.language-grammar.json";
 import { compileScript, programSession } from "../program/programHarness";
 import {
   COMMENTS,
-  DIVISION_SCRIPTS,
   INLINE_SCRIPTS,
   KEYWORD_SCRIPTS,
   LINE_COMMENT,
@@ -34,7 +33,7 @@ describe("a comment after a mark or a keyword has the colour of a comment in bot
     });
   }
 
-  for (const { name, written } of [...KEYWORD_SCRIPTS, ...DIVISION_SCRIPTS]) {
+  for (const { name, written } of KEYWORD_SCRIPTS) {
     test(name, async () => {
       await expectCommentColour(written(LINE_COMMENT), LINE_COMMENT);
     });

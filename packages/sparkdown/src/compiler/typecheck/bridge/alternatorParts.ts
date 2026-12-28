@@ -219,6 +219,6 @@ export function armsOf(candidate: SyntaxNode, text: string): ArmNodes[] {
 
 export function conditionNodesOf(candidate: SyntaxNode): SyntaxNode[] {
   return alternatorHeadNodes(candidate)
-    .flatMap((node) => (isExplicitRuleName(node.name, "LuauConditionalAlternatorCondition") ? containerValueNodes(node) : [node]))
+    .flatMap((node) => (node.name === "LuauConditionalAlternatorCondition" ? containerValueNodes(node) : [node]))
     .filter((node) => !isTrivia(node));
 }

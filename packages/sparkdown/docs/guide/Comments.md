@@ -94,8 +94,6 @@ end
 
 This shows "You board the train." and "The whistle blows." A `--` after `then` is a dash, and what follows it is shown to the player.
 
-The same marker follows the value of `until`, `match` or `plural`, as in `match mood // note: the reaction`. To divide in such a value, leave out the space after `//` or put the division in brackets: `match coins//2` or `match (coins // 2)`.
-
 ### First lines of scenes, functions and defines
 
 After the first line of a scene, a function or a `define`, write `--`. The same goes for the `end` of a function and the `}` of a `define`. After the `end` of a scene, write `//`.
