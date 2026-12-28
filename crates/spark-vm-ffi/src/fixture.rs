@@ -71,12 +71,13 @@ pub(crate) fn host(heard: *mut Heard) -> SparkHost {
 }
 
 unsafe extern "C" fn log(user_data: *mut c_void, level: u32, text: *const u8, text_len: usize) {
-    // SAFETY: the VM hands back the `Heard` its host was made with, and gives `text_len` bytes of UTF-8.
-    let (heard, text) = unsafe {
-        (
-            &mut *user_data.cast::<Heard>(),
-            slice::from_raw_parts(text, text_len),
-        )
+    // SAFETY: the VM hands back the `Heard` its host was made with.
+    let heard = unsafe { &mut *user_data.cast::<Heard>() };
+    let text = if text.is_null() {
+        &[]
+    } else {
+        // SAFETY: the VM gives `text_len` bytes of UTF-8 at a pointer that is not null.
+        unsafe { slice::from_raw_parts(text, text_len) }
     };
     heard
         .logged

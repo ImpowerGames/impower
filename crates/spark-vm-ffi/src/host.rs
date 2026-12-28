@@ -7,6 +7,8 @@ use core::ffi::c_void;
 use spark_program::Address;
 use spark_vm::{Host, LogLevel};
 
+use crate::bytes::SparkBytes;
+
 /// The level of a line that `print` wrote, as `log` is given it.
 pub const SPARK_LOG_INFO: u32 = 0;
 
@@ -18,7 +20,7 @@ pub const SPARK_LOG_INFO: u32 = 0;
 pub struct SparkHost {
     /// The caller's own pointer, which the VM hands back and never reads.
     pub user_data: *mut c_void,
-    /// Takes a line the script printed: its level, and its text as `text_len` bytes of UTF-8 that are the VM's and last for the call.
+    /// Takes a line the script printed: its level, and its text as `text_len` bytes of UTF-8 that are the VM's and last for the call. `text` is null when the line is empty.
     pub log: Option<
         unsafe extern "C" fn(user_data: *mut c_void, level: u32, text: *const u8, text_len: usize),
     >,
@@ -66,8 +68,9 @@ impl Host for Callbacks {
         let level = match level {
             LogLevel::Info => SPARK_LOG_INFO,
         };
-        // SAFETY: whoever made these callbacks promised that each may be called with `user_data`, and the text is `text.len()` bytes that live for the call.
-        unsafe { (self.log)(self.user_data, level, text.as_ptr(), text.len()) }
+        let text = SparkBytes::of(text.as_bytes());
+        // SAFETY: whoever made these callbacks promised that each may be called with `user_data`, and the text is `text.len` bytes that live for the call, or null and none.
+        unsafe { (self.log)(self.user_data, level, text.data, text.len) }
     }
 
     fn unix_time(&mut self) -> f64 {
@@ -95,6 +98,9 @@ impl Host for Callbacks {
 
 #[cfg(test)]
 mod tests {
+    use core::ffi::c_void;
+    use core::ptr;
+
     use spark_program::{Address, ChunkId};
     use spark_vm::{Host, LogLevel};
 
@@ -121,6 +127,27 @@ mod tests {
         assert_eq!(heard.logged, [(SPARK_LOG_INFO, "a line".to_owned())]);
         assert_eq!(heard.offsets_asked, [86_400.0]);
         assert_eq!(heard.progress, [Some(2 * 2_097_152), None]);
+    }
+
+    #[test]
+    fn an_empty_line_is_handed_over_as_no_bytes() {
+        type Kept = (bool, usize);
+        unsafe extern "C" fn keep(place: *mut c_void, _level: u32, text: *const u8, len: usize) {
+            // SAFETY: the test gives its own pair as the host's pointer.
+            unsafe { place.cast::<Kept>().write((text.is_null(), len)) };
+        }
+        let mut kept: Kept = (false, 99);
+        let host = SparkHost {
+            user_data: (&raw mut kept).cast(),
+            log: Some(keep),
+            ..host(ptr::null_mut())
+        };
+        // SAFETY: `keep` may be called with `kept` for as long as this test runs.
+        let mut callbacks = unsafe { Callbacks::of(&host) }.unwrap();
+
+        callbacks.log(LogLevel::Info, "");
+
+        assert_eq!(kept, (true, 0));
     }
 
     #[test]
