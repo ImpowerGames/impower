@@ -245,11 +245,14 @@ describe("a comment that ends in `then` leaves the line after an if expression t
     }
   });
 
-  test("a regex that holds a quote or two dashes is not Luau, and is read whole", () => {
-    for (const regex of ["@/\"/", "@/--/", "@/a\\/b--/i", "@/it's/"]) {
-      expect(shapeOf(functions([write(regex, "-- and then", "else")])), regex).toBe(shapeOf(functions([write(regex, "-- c", "else")])));
-      expect(shapeOf(functions([`  local x = if (${regex} ~= nil)then\n1\nelse 2`])), regex).toContain("(LuauThenNextLineArm");
-      expect(shapeOf(functions([`  local r = ${regex}; local v =\n  if c then 1 else 2`])), regex).toContain("(LuauAssignmentLineBreak (LuauCommaLineBreakGap ) (LuauTernaryExpression");
+  test("text that only Sparkdown has is read whole", () => {
+    const regexes = ["@/\"/", "@/--/", "@/a\\/b--/i", "@/it's/"];
+    for (const value of [...regexes, ...regexes.map((regex) => `\`{ ${regex} }\``), "@`hello`", "@`it's --`", "@`a {id(@`b's`)}`", "hero@2", "a.b@old"]) {
+      expect(shapeOf(functions([write(value, "-- and then", "else")])), value).toBe(shapeOf(functions([write(value, "-- c", "else")])));
+      const next = (comment: string) => functions([`  local v = c and ${value} ${comment}\n  if v then n = 7 end\n  return n`]);
+      expect(shapeOf(next("-- x =")), value).toBe(shapeOf(next("-- c")));
+      expect(shapeOf(functions([`  local x = if (${value} ~= nil)then\n1\nelse 2`])), value).toContain("(LuauThenNextLineArm");
+      expect(shapeOf(functions([`  local r = ${value}; local v =\n  if c then 1 else 2`])), value).toContain("(LuauAssignmentLineBreak (LuauCommaLineBreakGap ) (LuauTernaryExpression");
     }
   });
 
