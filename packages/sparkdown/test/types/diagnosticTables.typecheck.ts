@@ -6,6 +6,7 @@ declare const accept: (reported: Reported) => void;
 accept(report(diagnostics["unknown-mark"], { mark: "shwo", marks: ["show", "hide"] }));
 accept(report(diagnostics["unclosed-mark"], { line_first: lineNumber(3) }));
 accept(report(diagnostics["stray-mark"]));
+accept(report(diagnostics["braced-mark"], { name: "x", given: "y" }));
 
 // @ts-expect-error a plain string
 accept("Unknown mark.");
@@ -31,5 +32,7 @@ report(diagnostics["stray-mark"], { mark: "shwo" });
 report(diagnostics["unknown-marks"], { mark: "shwo" });
 // @ts-expect-error a line built by hand
 report(diagnostics["unclosed-mark"], { line_first: { line: 3 } });
+// @ts-expect-error a blank named with the brace before it
+report(diagnostics["braced-mark"], { "{name": "x", given: "y" });
 // @ts-expect-error a severity that is not a level
 defineDiagnostics({ "stray-mark": { severity: "info", text: "Stray mark." } });

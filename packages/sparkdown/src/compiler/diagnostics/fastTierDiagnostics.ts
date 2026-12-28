@@ -29,7 +29,7 @@ import {
   rangesStartTogether,
 } from "./compilerDiagnostics";
 import { diagnosticMarkup } from "./defineDiagnostics.ts";
-import { publishedDataField, publishedPlaces, withWordedLines, wordedText, wordingOfReport } from "./wordedDiagnostics";
+import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordedText, wordingOfReport } from "./wordedDiagnostics";
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -278,7 +278,7 @@ export function fastTierDiagnostics(
   }
   const ofRules = [...validationDiagnostics(uri, document, validations, relations), ...(rules?.diagnostics ?? [])];
   const marks = [...lowering, ...ofRules];
-  const { replaced, luauSyntax } = settleLuauSyntax(document, sources.luauSyntax, marks, relations);
+  const { replaced, luauSyntax } = settleLuauSyntax(uri, document, sources.luauSyntax, marks, relations);
   const syntaxErrors = luauSyntax.filter((entry) => !entry.held).map((entry) => entry.diagnostic);
   const held = luauSyntax.filter((entry) => entry.held).map((entry) => entry.diagnostic);
   const stands = (d: SparkDiagnostic) => !replaced.has(d);
@@ -290,6 +290,7 @@ export function fastTierDiagnostics(
 }
 
 function settleLuauSyntax(
+  uri: string,
   document: DiagnosticDocument,
   syntaxReads: readonly LuauSyntaxDiagnostic[] | undefined,
   marks: readonly SparkDiagnostic[],
@@ -301,10 +302,10 @@ function settleLuauSyntax(
   const luauSyntax: LuauSyntaxEntry[] = [];
   for (const read of syntaxReads) {
     const text = wordedText(read);
+    const range = { start: read.start, end: read.end };
     const diagnostic: SparkDiagnostic = {
-      range: { start: read.start, end: read.end },
-      ...(read.report ? wordingOfReport(read.report) : { code: SYNTAX_ERROR_CODE, severity: DiagnosticSeverity.Error, message: read.message }),
-      ...publishedDataField(undefined, read.report),
+      range,
+      ...(read.report ? publishedReport(read.report, { uri, range }) : { code: SYNTAX_ERROR_CODE, severity: DiagnosticSeverity.Error, message: read.message }),
       source: LANGUAGE_NAME,
       origin: FAST_TIER_ORIGIN,
     };

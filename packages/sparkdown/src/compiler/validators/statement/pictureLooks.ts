@@ -4,7 +4,7 @@ import { shownLook, shownLookStruct } from "../../../morph/channel";
 import { resolvePictureLook } from "../../../morph/look";
 import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types";
 import type { Reference } from "../../documents/annotators/ReferenceAnnotator";
-import { publishedDataField, wordedCode, wordedText, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
+import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
 import { DiagnosticSeverity, type PlainText, type Worded } from "../../types/diagnosticTypes";
 import { defineHeader, headerKindNode } from "../../syntax/defineSyntax";
 import { resolveImageAttributes } from "../../syntax/imageResolution";
@@ -321,13 +321,18 @@ export const PICTURE_VOCABULARY: ProjectCheck<string> = {
         place: { uri },
         from: 0,
         to: 0,
-        ...(diagnostic.report ? { ...wordingOfReport(diagnostic.report), ...publishedDataField(undefined, diagnostic.report) } : { code: "", severity: severityOf(diagnostic.severity) }),
-        message: {
-          kind: "markdown",
-          value:
-            wordedText(diagnostic) +
-            (diagnostic.path && resolved.image?.$type !== "layeredimage" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
-        },
+        ...(diagnostic.report
+          ? { report: diagnostic.report }
+          : {
+              code: "",
+              severity: severityOf(diagnostic.severity),
+              message: {
+                kind: "markdown",
+                value:
+                  diagnostic.message +
+                  (diagnostic.path && resolved.image?.$type !== "layeredimage" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
+              },
+            }),
       });
     }
     return outcomes;

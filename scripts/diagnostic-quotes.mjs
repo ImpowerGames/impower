@@ -20,6 +20,11 @@ const runsOf = (words, length) => Array.from({ length: Math.max(words.length - l
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+function shortPattern(whole) {
+  const filled = whole.split(FILLED).map(escaped).join("[^]{0,200}?");
+  return new RegExp(wordsOf(whole).length > 1 ? filled : `^${filled}$`);
+}
+
 function readText(entry, text) {
   const filled = text.replace(BLANK, FILLED);
   const whole = plain(filled);
@@ -31,7 +36,7 @@ function readText(entry, text) {
     whole,
     long,
     probes: long.length > 0 ? long.flatMap((piece) => runsOf(wordsOf(piece), RUN)) : longest.length > 0 ? [longest.join(" ")] : [],
-    pattern: long.length > 0 ? undefined : new RegExp(`^${whole.split(FILLED).map(escaped).join("[^]*")}$`),
+    pattern: long.length > 0 ? undefined : shortPattern(whole),
   };
 }
 

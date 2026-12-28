@@ -10,7 +10,7 @@ import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "..
 import { SELECTOR_SYNTAX } from "../../src/compiler/validators/syntax/selectorSyntax";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "../../src/compiler/validators/syntax/sparkleSyntax";
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "../../src/compiler/validators/syntax/storyTextSyntax";
-import { wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { wordedText, wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const FACTS: ScriptFacts = {
   uri: "file:///test.sd",
@@ -210,7 +210,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       const messages: string[] = [];
       const iter = target.annotations(uri).validations.iter();
       while (iter.value) {
-        messages.push(iter.value.type.message ?? "");
+        messages.push(wordedText(iter.value.type) ?? "");
         iter.next();
       }
       return messages;
@@ -283,7 +283,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       const messages: { from: number; to: number; message: string }[] = [];
       const iter = registry.annotations(uri).validations.iter();
       while (iter.value) {
-        messages.push({ from: iter.from, to: iter.to, message: iter.value.type.message ?? "" });
+        messages.push({ from: iter.from, to: iter.to, message: wordedText(iter.value.type) ?? "" });
         iter.next();
       }
       return messages;

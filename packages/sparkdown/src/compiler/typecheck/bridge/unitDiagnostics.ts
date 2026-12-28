@@ -1,7 +1,7 @@
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { mapReportedLines } from "../../diagnostics/defineDiagnostics.ts";
 import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
-import type { PlainText, Worded } from "../../types/diagnosticTypes";
+import type { PlainText, Reported, Worded } from "../../types/diagnosticTypes";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
@@ -49,10 +49,11 @@ export function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
 }
 
-function wordedIn(unit: LuauUnit, found: UnitDiagnostic, authored: string | undefined): Worded<{ code: string; message: PlainText }> {
+function wordedIn(unit: LuauUnit, found: UnitDiagnostic, authored: Reported | PlainText | undefined): Worded<{ code: string; message: PlainText }> {
+  if (authored !== undefined) return typeof authored === "string" ? { code: wordedCode(found), message: authored } : { report: authored };
   return found.report
     ? { report: mapReportedLines(found.report, (line) => documentLine(unit, line - 1) + 1) }
-    : { code: found.code, message: authored ?? inDocumentLines(unit, found.message) };
+    : { code: found.code, message: inDocumentLines(unit, found.message) };
 }
 
 function failureMessage({ kind, header, reportedIn, failureSubject }: LuauUnit, failure: string): string {

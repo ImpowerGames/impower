@@ -67,7 +67,7 @@ A test that only recognises a diagnostic, to skip it or to count it, compares it
 ## Commands
 
 - `npm run list:diagnostics` prints every entry with its code, severity, text, example, note and file, then the files that call `reportUpstream`.
-- `npm run check:diagnostics` runs in the Typecheck workflow. It refuses a code declared twice, two entries with the same severity and text, a blank name in another form, and a test or fixture that quotes a table's text. A quote is a string that holds a whole piece of the text between two blanks, or three or more consecutive words of it. It does not see a quote of one or two words, or the title of a test.
+- `npm run check:diagnostics` runs in the Typecheck workflow. It refuses a code declared twice, two entries with the same severity and text, a blank name in another form, and a test or fixture that quotes a table's text. A quote is a string that holds a whole piece of the text between two blanks, or that is itself three or more consecutive words of it. A text whose pieces are all shorter than three words is quoted by a string that holds the whole of it, with any values. The check does not see one or two words taken from a longer text, or the title of a test.
 - `npm run check:diagnostics -- --wording <folder>` also applies wording rules 1 to 4 to the tables under that folder.
 
 `npm run typecheck` refuses plain text or a hand-built object where a `Reported` is required, an entry written outside a table, a code the table does not hold, and a missing, extra or misspelt blank. `eslint.config.js` refuses a `defineDiagnostics` call outside a `*.diagnostics.ts` file, a table that is not one literal, and `reportUpstream` in a file that is not listed.

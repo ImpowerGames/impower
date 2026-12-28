@@ -1,4 +1,4 @@
-import { DiagnosticSeverity, type DiagnosticLevel, type DiagnosticRelatedInformation, type Location, type MarkupContent, type RelatedPlace, type Reported, type UnconvertedText, type Worded } from "../types/diagnosticTypes";
+import { DiagnosticSeverity, type DiagnosticLevel, type DiagnosticRelatedInformation, type Location, type MarkupContent, type RelatedPlace, type Reported, type SparkDiagnostic, type UnconvertedText, type Worded } from "../types/diagnosticTypes";
 import { mapReportedLines } from "./defineDiagnostics.ts";
 import { withMessageLines } from "./upstreamLines.ts";
 
@@ -26,7 +26,11 @@ export const wordingOfReport = ({ code, severity, message }: Reported): Wording 
 export const wordingOf = (diagnostic: Worded<Wording>): Wording =>
   diagnostic.report ? wordingOfReport(diagnostic.report) : diagnostic;
 
-export const wordedText = ({ report, message }: Worded<{ message: string }>): string => (report ? report.message.value : message);
+export function wordedText(diagnostic: Worded<{ message: string }>): string;
+export function wordedText(diagnostic: Worded<{ message?: string }>): string | undefined;
+export function wordedText({ report, message }: Worded<{ message?: string }>): string | undefined {
+  return report ? report.message.value : message;
+}
 
 export function wordedCode(diagnostic: Worded<{ code: string }>): string;
 export function wordedCode(diagnostic: Worded<{ code?: string }>): string | undefined;
@@ -56,3 +60,9 @@ export const publishedDataField = (data: object | undefined, report?: Reported):
 
 export const publishedPlaces = (places: readonly RelatedPlace[] | undefined, own: Location, report?: Reported): DiagnosticRelatedInformation[] =>
   (places ?? [{ location: own }]).map((place) => ({ location: place.location, message: place.message ?? report?.note ?? "" }));
+
+export const publishedReport = (report: Reported, own: Location): Wording & Pick<SparkDiagnostic, "data" | "relatedInformation"> => ({
+  ...wordingOfReport(report),
+  ...publishedDataField(undefined, report),
+  ...(report.note === undefined ? {} : { relatedInformation: publishedPlaces(undefined, own, report) }),
+});

@@ -3,7 +3,7 @@ import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/St
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
-import { publishedDataField, wordedCode, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
+import { publishedReport, wordedCode } from "../../diagnostics/wordedDiagnostics";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
@@ -265,7 +265,7 @@ function typeDiagnosticsOf(
       if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
       const reported = !undeclared
         ? diagnostic.report
-          ? { ...wordingOfReport(diagnostic.report), ...publishedDataField(undefined, diagnostic.report) }
+          ? publishedReport(diagnostic.report, { uri, range: { start, end } })
           : { message: diagnostic.message }
         : request.stores.isStore(undeclared.type)
           ? request.stores.report(undeclared, code, written)

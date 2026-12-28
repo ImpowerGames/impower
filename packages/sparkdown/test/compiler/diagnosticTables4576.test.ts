@@ -113,6 +113,10 @@ describe("each reporting type publishes a report's code, text and values (I-4576
     const [found] = fastTierDiagnostics(URI, {} as never, RangeSet.empty as RangeSet<Mark>, { luauSyntax: [{ ...range(1, 0, 4), report: upstreamAt(3) }] }).diagnostics;
     expect(found).toMatchObject({ code: "SyntaxError", severity: DiagnosticSeverity.Error, message: upstreamAt(3).message });
     expect(found).not.toHaveProperty("data");
+    const noted = { ...range(1, 0, 4), report: report(diagnostics["noted-mark"], { name: "hero" }) };
+    expect(fastTierDiagnostics(URI, {} as never, RangeSet.empty as RangeSet<Mark>, { luauSyntax: [noted] }).diagnostics[0]!.relatedInformation).toMatchObject([
+      { location: { uri: URI }, message: "`hero` is written here first." },
+    ]);
   });
 
   test("a type-check diagnostic, whose line is the document's", () => {
@@ -128,6 +132,9 @@ describe("each reporting type publishes a report's code, text and values (I-4576
       const [shown] = [...morphEditorDiagnostics([{ variant: "hero", uri: "file:///proj/hero.svg", diagnostics: [diagnostic] }]).values()].flat();
       expect(shown).toMatchObject({ code: "unknown-mark", severity: 2, message: `Morph \`blink\` on \`hero\`: ${UNKNOWN.message.value}`, data: UNKNOWN.data });
     }
+    const uri = "file:///proj/hero.svg";
+    const [noted] = [...morphEditorDiagnostics([{ variant: "hero", uri, diagnostics: [{ morphs: ["blink"], report: report(diagnostics["noted-mark"], { name: "hero" }) }] }]).values()].flat();
+    expect(noted!.relatedInformation).toMatchObject([{ location: { uri }, message: "`hero` is written here first." }]);
   });
 });
 

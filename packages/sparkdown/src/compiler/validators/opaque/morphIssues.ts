@@ -15,7 +15,7 @@ import {
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import { evaluatedIn, type PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
-import { publishedDataField, publishedPlaces, severityOfLevel, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
+import { publishedPlaces, publishedReport, severityOfLevel } from "../../diagnostics/wordedDiagnostics";
 
 export interface MorphSources {
   scripts: (MorphScript & { uri: string })[];
@@ -134,16 +134,17 @@ export function morphIssuePass(host: MorphIssuesHost): (program: SparkProgram) =
         ((program.diagnostics ??= {})[scriptUri] ??= []).push({
           range,
           ...(issue.report
-            ? wordingOfReport(issue.report)
+            ? publishedReport(issue.report, { uri: scriptUri, range })
             : { code: "morph", severity: severityOfLevel(issue.severity), message: { kind: "markdown", value: issue.message } }),
-          ...publishedDataField(undefined, issue.report),
-          relatedInformation: issue.related
-            ? publishedPlaces(
-                [{ location: { uri: issue.related.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } }, message: issue.related.message }],
-                { uri: scriptUri, range },
-                issue.report,
-              )
-            : undefined,
+          ...(issue.related
+            ? {
+                relatedInformation: publishedPlaces(
+                  [{ location: { uri: issue.related.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } }, message: issue.related.message }],
+                  { uri: scriptUri, range },
+                  issue.report,
+                ),
+              }
+            : {}),
           source: LANGUAGE_NAME,
         });
       }

@@ -10,7 +10,7 @@ function structOf(source: string, type: string, name: string): any {
 
 function messagesOf(source: string): string[] {
   return compileSource(source).flatMap((e) =>
-    (e.block?.diagnostics ?? []).map(wordedText),
+    (e.block?.diagnostics ?? []).map((d) => wordedText(d)),
   );
 }
 

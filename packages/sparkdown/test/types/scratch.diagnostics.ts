@@ -23,4 +23,8 @@ export default defineDiagnostics({
     text: "This mark repeats.",
     note: "`{{name}}` is written here first.",
   },
+  "braced-mark": {
+    severity: "error",
+    text: "Write `{{{name}}}` for `{{` here, not `{ {{given}} }`.",
+  },
 });

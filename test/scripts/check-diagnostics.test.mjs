@@ -96,7 +96,8 @@ test("a test that quotes a table's text is refused with the test, its line and t
     ["expect(message).toMatch(/removes it from the text/);", "unknown-tag"],
     ['expect(message).toBe("Unknown tag `<b2>`. The player " + "removes it from the text.");', "unknown-tag"],
     ['expect(message).toBe("`<b2>` is stray.");', "stray-tag"],
-    ["expect(message).toBe(`${tag} is stray.`.replace(tag, `\\`${tag}\\``)); expect(note).toBe('The tag before this one opens here.');", "stray-tag"],
+    ['expect(lines).toEqual(["1: `<b2>` is stray."]);', "stray-tag"],
+    ["expect(note).toBe('The tag before this one opens here.');", "stray-tag"],
   ]) {
     await refuses({ ...TAG_TABLE, [TEST]: `import { x } from "./x";\n${quote}\n` }, [
       new RegExp(`packages/a/test/tags\\.test\\.ts:2 quotes the text of \`${code}\` in packages/a/src/tags\\.diagnostics\\.ts`),
@@ -105,13 +106,17 @@ test("a test that quotes a table's text is refused with the test, its line and t
 });
 
 test("a fixture that quotes a table's text is refused, inside nested JSON too", async () => {
-  const message = "Unknown tag `<b2>`. The player removes it from the text.";
-  for (const [file, content] of [
-    ["packages/a/test/fixtures/tags.json", JSON.stringify({ at: 1, diagnostics: [JSON.stringify({ value: message })] }, null, 1)],
-    ["packages/a/test/__snapshots__/tags.test.ts.snap", `exports[\`tags 1\`] = \`\n"${message.replaceAll("`", "\\`")}"\n\`;\n`],
-    ["packages/a/src/tags.test.ts", `const message = ${JSON.stringify(message)};\n`],
+  for (const [code, message] of [
+    ["unknown-tag", "Unknown tag `<b2>`. The player removes it from the text."],
+    ["stray-tag", "`<b2>` is stray."],
   ]) {
-    await refuses({ ...TAG_TABLE, [file]: content }, [/quotes the text of `unknown-tag`/]);
+    for (const [file, content] of [
+      ["packages/a/test/fixtures/tags.json", JSON.stringify({ at: 1, diagnostics: [JSON.stringify({ value: message })] }, null, 1)],
+      ["packages/a/test/__snapshots__/tags.test.ts.snap", `exports[\`tags 1\`] = \`\n"${message.replaceAll("`", "\\`")}"\n\`;\n`],
+      ["packages/a/src/tags.test.ts", `const message = ${JSON.stringify(message)};\n`],
+    ]) {
+      await refuses({ ...TAG_TABLE, [file]: content }, [new RegExp(`quotes the text of \`${code}\``)]);
+    }
   }
 });
 

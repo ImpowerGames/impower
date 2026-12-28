@@ -1,7 +1,7 @@
 import { getContextEntry } from "../compiler/syntax/contextEntries";
 import { layeredMorphArtwork } from "./layered";
-import { publishedDataField, severityOfLevel, wordedText } from "../compiler/diagnostics/wordedDiagnostics";
-import type { DiagnosticSeverity, PlainText, Worded } from "../compiler/types/diagnosticTypes";
+import { publishedDataField, publishedPlaces, severityOfLevel, wordedText } from "../compiler/diagnostics/wordedDiagnostics";
+import type { DiagnosticRelatedInformation, DiagnosticSeverity, PlainText, Worded } from "../compiler/types/diagnosticTypes";
 import type { MorphDiagnosticPlace, MorphRef } from "./types";
 
 type Context = { [type: string]: { [name: string]: any } };
@@ -25,6 +25,7 @@ export interface MorphEditorDiagnostic {
   source: "sparkdown";
   message: string;
   data?: object;
+  relatedInformation?: DiagnosticRelatedInformation[];
 }
 
 export function morphArtworkFiles(context: Context | undefined, ref: Pick<MorphRef, "image" | "layered">): MorphArtworkFiles | undefined {
@@ -74,13 +75,15 @@ export function morphEditorDiagnostics(consumers: Iterable<MorphDiagnosticConsum
     const more = variants.length > 3 ? ` and ${variants.length - 3} more` : "";
     const where = d.layer ? ` (layer "${d.layer}")` : "";
     const list = out.get(uri) ?? [];
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
     list.push({
-      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+      range,
       severity: severityOfLevel((d.report ?? d).severity),
       code: d.report ? d.report.code : `morph-${d.code}`,
       source: "sparkdown",
       message: `${d.morphs.length > 1 ? "Morphs" : "Morph"} ${d.morphs.map((m) => `\`${m}\``).join(" and ")} on ${shown}${more}${where}: ${wordedText(d)}`,
       ...publishedDataField(undefined, d.report),
+      ...(d.report?.note === undefined ? {} : { relatedInformation: publishedPlaces(undefined, { uri, range }, d.report) }),
     });
     out.set(uri, list);
   }

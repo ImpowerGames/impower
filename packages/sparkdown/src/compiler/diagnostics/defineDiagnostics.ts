@@ -37,7 +37,9 @@ export const lineNumber = (line: number): LineNumber => new LineNumber(line);
 
 export type BlankInput = BlankValue | LineNumber;
 
-type BlanksIn<Text> = Text extends `${string}{{${infer Name}}}${infer Rest}` ? Name | BlanksIn<Rest> : never;
+type AfterLastBrace<Name> = Name extends `${string}{${infer Rest}` ? AfterLastBrace<Rest> : Name;
+
+type BlanksIn<Text> = Text extends `${string}{{${infer Name}}}${infer Rest}` ? AfterLastBrace<Name> | BlanksIn<Rest> : never;
 
 type BlanksOf<Declaration extends DiagnosticDeclaration> = BlanksIn<Declaration["text"] | Declaration["example"] | Declaration["note"]>;
 

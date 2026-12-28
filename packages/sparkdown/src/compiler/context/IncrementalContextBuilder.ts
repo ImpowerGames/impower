@@ -19,7 +19,7 @@ import type { DefinitionAmendment } from "../types/definitionTypes";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { styleOriginsOf } from "./styleOrigins";
-import { publishedDataField, wordedCode, wordingOfReport } from "../diagnostics/wordedDiagnostics";
+import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
 type Diagnostics = { [uri: string]: SparkDiagnostic[] };
@@ -154,12 +154,16 @@ const bindingsSignature = (bindings: ContextSources["bindings"]): string => {
 const ownTable = (context: Context, type: string): { [name: string]: any } | undefined =>
   Object.hasOwn(context, type) ? context[type] : undefined;
 
-const fileWarning = (worded: Worded<{ message: PlainText }>): SparkDiagnostic => ({
-  range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-  ...(worded.report ? wordingOfReport(worded.report) : { severity: DiagnosticSeverity.Warning, message: { kind: "markdown", value: worded.message } }),
-  ...publishedDataField(undefined, worded.report),
-  source: LANGUAGE_NAME,
-});
+const fileWarning = (worded: { uri: string } & Worded<{ message: PlainText }>): SparkDiagnostic => {
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+  return {
+    range,
+    ...(worded.report
+      ? publishedReport(worded.report, { uri: worded.uri, range })
+      : { severity: DiagnosticSeverity.Warning, message: { kind: "markdown", value: worded.message } }),
+    source: LANGUAGE_NAME,
+  };
+};
 
 const FONT_KEYS = ["font_family", "font_weight", "font_style", "font_stretch", "font_display"];
 const NO_KEYS: readonly string[] = [];

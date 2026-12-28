@@ -123,9 +123,12 @@ ${wrap("A <mark=#ff0000>bc</mark> d.")}`;
     const warnings = warningsOf(source);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.text).toBe("mark");
-    expect(warnings[0]!.code).toBe("builtin-conflict");
 
     const program = compile(source);
+    const clash = program.diagnostics?.[URI]?.find(({ severity }) => severity === 2)?.message;
+    const text = typeof clash === "string" ? clash : clash?.value;
+    expect(text).toContain("built-in");
+    expect(text).toContain("mark");
     const openMark = (program.chunks?.table.tags ?? []).find(
       (tag) => !tag.closes && tag.name === "mark",
     );
