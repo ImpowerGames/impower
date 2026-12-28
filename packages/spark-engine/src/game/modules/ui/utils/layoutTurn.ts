@@ -19,31 +19,29 @@ const rootsOf = (layouts: readonly OpenLayout[], tree: LayoutTree) =>
 
 export function layoutTurn(
   before: OpenLayout[],
-  runs: readonly (readonly LayoutInstruction[])[],
+  instructions: readonly LayoutInstruction[],
   restored: boolean,
   tree: LayoutTree,
 ): LayoutTurn {
   const opened = new Set<string>();
   let after = before;
   let reached = before;
-  for (const run of runs) {
-    for (const event of run) {
-      if (!isLayoutVerb(event.control)) {
-        continue;
-      }
-      reached = nextOpenLayouts(reached, event, tree) ?? [];
-      if (restored && event.auto) {
-        continue;
-      }
-      const next = nextOpenLayouts(after, event, tree) ?? [];
-      const shown = rootsOf(after, tree);
-      for (const root of rootsOf(next, tree)) {
-        if (!shown.has(root)) {
-          opened.add(root);
-        }
-      }
-      after = next;
+  for (const event of instructions) {
+    if (!isLayoutVerb(event.control)) {
+      continue;
     }
+    reached = nextOpenLayouts(reached, event, tree) ?? [];
+    if (restored && event.auto) {
+      continue;
+    }
+    const next = nextOpenLayouts(after, event, tree) ?? [];
+    const shown = rootsOf(after, tree);
+    for (const root of rootsOf(next, tree)) {
+      if (!shown.has(root)) {
+        opened.add(root);
+      }
+    }
+    after = next;
   }
   const standing = new Set(["layout:main"]);
   const fresh = new Set<string>();

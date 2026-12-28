@@ -59,7 +59,7 @@ export interface Instructions {
   image?: Record<string, ImageInstruction[]>;
   imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
-  layout?: Record<string, LayoutInstruction[]>;
+  layout?: LayoutInstruction[];
   choices?: string[];
   uuids?: string[];
   auto?: boolean;

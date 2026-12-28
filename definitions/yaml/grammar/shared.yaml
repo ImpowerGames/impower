@@ -461,6 +461,221 @@ variables:
 
   SPAN_SCAN_CHARACTER: '[^\r\n{<\[(]'
 
+  LUAU_NAME_AT_PART_START: '[@][a-zA-Z0-9_]'
+
+  LUAU_NAME_AT_PART: '[@][a-zA-Z0-9_]+'
+
+  LUAU_NAME_GOES_ON:
+    - '[a-zA-Z0-9_]'
+    - '{{LUAU_NAME_AT_PART_START}}'
+
+  # lookaround: a name character after a word, or an `@` before one, makes
+  # it a longer name, which `LuauAccessPath` and `LuauUnreadName` read whole
+  # (`ending`, `end_x`, `end@x`), so a keyword ends here only where no name
+  # goes on. It is spelled as a class rather than `\b`, which VS Code's
+  # Oniguruma reads as Unicode-aware and JavaScript as ASCII-only and which
+  # ends a word at an `@`, so both engines end the word at the same
+  # character. Every keyword rule ends its word here.
+  LUAU_NAME_END: (?!{{LUAU_NAME_GOES_ON}})
+
+  LUAU_NAME_START_BEHIND_AT:
+    - ^
+    - '[^a-zA-Z0-9_]'
+
+  LUAU_NAME_START_BEHIND:
+    - ^
+    - '[^a-zA-Z0-9_@]'
+    - '{{LUAU_NAME_START_BEHIND_AT}}[@]'
+
+  LUAU_WORD: '[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_AT_PART}}*{{LUAU_NAME_END}}'
+
+  LUAU_KEYWORD_TEXT:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - and
+    - break
+    - do
+    - else
+    - elseif
+    - end
+    - 'false'
+    - for
+    - function
+    - if
+    - in
+    - local
+    - nil
+    - not
+    - or
+    - repeat
+    - return
+    - then
+    - 'true'
+    - until
+    - while
+
+  LUAU_KEYWORD: '{{LUAU_KEYWORD_TEXT}}{{LUAU_NAME_END}}'
+
+  # lookaround: a reserved word is a keyword the rules that own it read
+  # (`LuauKeyword`, `LuauBoolean`, `LuauNil`, `LuauLogicalOperator`, the
+  # blocks' begins and the closers in their ends), never a name. Excluding
+  # it here, once, keeps every rule built on the class from reading it
+  # (§10.1, "tighten what a variable matches").
+  LUAU_IDENTIFIER: (?!{{LUAU_KEYWORD}}){{LUAU_WORD}}
+
+  # lookaround: LuauConcatOperation owns consecutive dots; LuauChainedPropertyAccess accepts only a single member dot.
+  LUAU_SHARED_SINGLE_DOT_GUARD: (?![.])
+
+  END: '{{WS}}*end{{LUAU_NAME_END}}'
+
+  LOAD_CONTROL_KEYWORDS:
+    words: [load]
+
+  TEXT_DIRECTIVE_CONTROL_KEYWORDS:
+    words: [write, erase]
+
+  DIRECTIVE_SPACE: '[ \t]'
+
+  DIRECTIVE_SEPARATOR: '{{DIRECTIVE_SPACE}}+'
+
+  TEXT_DIRECTIVE_TARGET: '[^() \t\r\n]+'
+
+  # lookaround: matches an isolated 1-backtick run opening or closing a Raw span inside TextDirective so `)` inside the span never closes TextDirective early.
+  TEXT_DIRECTIVE_RAW_1_MARK: (?<![`])[`](?![`])
+
+  # lookaround: matches an isolated 2-backtick run opening or closing a Raw span inside TextDirective.
+  TEXT_DIRECTIVE_RAW_2_MARK: (?<![`])[`]{2}(?![`])
+
+  # lookaround: matches an isolated 3-backtick run opening or closing a Raw span inside TextDirective.
+  TEXT_DIRECTIVE_RAW_3_MARK: (?<![`])[`]{3}(?![`])
+
+  # lookaround: body unit of a 1-backtick Raw span inside TextDirective; anchors 2+-backtick runs at both ends so a run is consumed atomically without splitting or exponential backtracking.
+  TEXT_DIRECTIVE_RAW_1_CHAR:
+    - '[^`\r\n]'
+    - (?<![`])[`]{2,}(?![`])
+
+  # lookaround: body unit of a 2-backtick Raw span inside TextDirective; anchors single-backtick and 3+-backtick runs at both ends so inner runs are consumed atomically without splitting a closing 2-backtick run.
+  TEXT_DIRECTIVE_RAW_2_CHAR:
+    - '[^`\r\n]'
+    - (?<![`])[`](?![`])
+    - (?<![`])[`]{3,}(?![`])
+
+  # lookaround: body unit of a 3-backtick Raw span inside TextDirective; anchors 1-2 and 4+-backtick runs at both ends so inner runs are consumed atomically without splitting a closing 3-backtick run.
+  TEXT_DIRECTIVE_RAW_3_CHAR:
+    - '[^`\r\n]'
+    - (?<![`])[`]{1,2}(?![`])
+    - (?<![`])[`]{4,}(?![`])
+
+  TEXT_DIRECTIVE_RAW:
+    - '{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_CHAR}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}'
+    - '{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}'
+    - '{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}}'
+
+  TEXT_DIRECTIVE_BACKTICK_PART:
+    - '[^`\\\r\n]'
+    - '[\\][^\r\n]'
+
+  TEXT_DIRECTIVE_CODE_CHARACTER:
+    - '{{CHOICE_PLAIN_STRING}}'
+    - '[`]{{TEXT_DIRECTIVE_BACKTICK_PART}}*[`]'
+    - "[^{}\"'`\\r\\n]"
+
+  TEXT_DIRECTIVE_BRACES_PART:
+    - '{{TEXT_DIRECTIVE_CODE_CHARACTER}}'
+    - '[{]{{TEXT_DIRECTIVE_CODE_CHARACTER}}*[}]'
+
+  TEXT_DIRECTIVE_SKIP:
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - '{{TEXT_DIRECTIVE_RAW}}'
+    - '[{]{{TEXT_DIRECTIVE_BRACES_PART}}*[}]'
+
+  # lookaround: a comment, a raw span or a `{ }` closed on its line is one step, so a `)` inside it closes no TextDirective; a character that opens one is no step of its own, so the text is split in one way.
+  TEXT_DIRECTIVE_ATOM:
+    - '[\\][^\r\n]'
+    - '{{TEXT_DIRECTIVE_SKIP}}'
+    - (?!{{TEXT_DIRECTIVE_SKIP}})[^()\\\r\n]
+
+  TEXT_DIRECTIVE_PARENS_1: '[(]{{TEXT_DIRECTIVE_ATOM}}*[)]'
+
+  TEXT_DIRECTIVE_PARENS_2_PART:
+    - '{{TEXT_DIRECTIVE_ATOM}}'
+    - '{{TEXT_DIRECTIVE_PARENS_1}}'
+
+  TEXT_DIRECTIVE_PARENS_2: '[(]{{TEXT_DIRECTIVE_PARENS_2_PART}}*[)]'
+
+  TEXT_DIRECTIVE_PARENS_3_PART:
+    - '{{TEXT_DIRECTIVE_ATOM}}'
+    - '{{TEXT_DIRECTIVE_PARENS_2}}'
+
+  TEXT_DIRECTIVE_PARENS_3: '[(]{{TEXT_DIRECTIVE_PARENS_3_PART}}*[)]'
+
+  TEXT_DIRECTIVE_PARENS_4_PART:
+    - '{{TEXT_DIRECTIVE_ATOM}}'
+    - '{{TEXT_DIRECTIVE_PARENS_3}}'
+
+  TEXT_DIRECTIVE_PARENS_4: '[(]{{TEXT_DIRECTIVE_PARENS_4_PART}}*[)]'
+
+  TEXT_DIRECTIVE_UNIT:
+    - '{{TEXT_DIRECTIVE_ATOM}}'
+    - '{{TEXT_DIRECTIVE_PARENS_4}}'
+
+  TEXT_DIRECTIVE_BODY: '{{TEXT_DIRECTIVE_UNIT}}*'
+
+  TEXT_DIRECTIVE_CONTENT: '{{TEXT_DIRECTIVE_UNIT}}+'
+
+  FLOW_BEAT_KEYWORDS:
+    words: [scene, branch]
+
+  IDENTIFIER_START_CHAR: _\p{L}
+
+  IDENTIFIER_END_CHAR: 0-9_\p{L}-
+
+  IDENTIFIER_START: '[{{IDENTIFIER_START_CHAR}}]'
+
+  IDENTIFIER_END: '[{{IDENTIFIER_END_CHAR}}]*'
+
+  IDENTIFIER_AT_PART_START: '[@][0-9_\p{L}]'
+
+  IDENTIFIER_AT_PART: '{{IDENTIFIER_AT_PART_START}}{{IDENTIFIER_END}}'
+
+  IDENTIFIER_GOES_ON:
+    - '[{{IDENTIFIER_END_CHAR}}]'
+    - '{{IDENTIFIER_AT_PART_START}}'
+
+  # lookaround: a trailing `-` is left to what follows the name: the `--`
+  # of a comment (`LuauComment`), or the `-` of an arrow
+  # (`DivertMark`) or of an operation (`LuauArithmeticOperation`). The
+  # class must take `-` inside a name (`bg-color`), so it cannot refuse it.
+  IDENTIFIER: '{{IDENTIFIER_START}}{{IDENTIFIER_END}}{{IDENTIFIER_AT_PART}}*(?<![-])'
+
+  # lookaround: LuauCompareOperator reads `==`, so the assignment's `=` is
+  # one that no second `=` follows. Some lists of rules that read a comparison
+  # and an assignment try the assignment first, so order cannot decide it.
+  LUAU_ASSIGNMENT_OPERATORS:
+    - \+=
+    - -=
+    - \/=
+    - \/\/=
+    - \*=
+    - '%='
+    - \^=
+    - \.\.=
+    - =(?!=)
+
+  # lookaround: LuauReassignment reads a variable named `scene` or `branch`
+  # that a line assigns to (`scene = 1`), so such a line opens no scene or
+  # branch. A rule left open by a missing closer ends at this pattern, and only
+  # what follows the word tells the two lines apart.
+  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{EOK}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})
+
+  LUAU_CLOSING_WORD:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - end
+    - else
+    - elseif
+    - until
+
+  LUAU_CLOSER: '{{LUAU_CLOSING_WORD}}{{LUAU_NAME_END}}'
+
 repository:
   Newline:
     tag: content
@@ -538,6 +753,25 @@ repository:
     name: comment.line.double-slash.sd
     match: '{{#OptionalWhitespace}}(?<#LineCommentMark>{{LINE_COMMENT_MARK}})(?<#LineCommentText>[^\r\n]*)'
 
+  # lookaround: BlockLineBlank owns the whitespace of a blank line. EndOfLine and BlockLineComment list this rule for whitespace after text, and neither has an end that could leave a blank line out.
+  TrailingWhitespace:
+    tag: local(content)
+    name: punctuation.whitespace.trailing.sd
+    match: (?<!^){{WS}}+$
+
+  EndOfLine:
+    patterns: [Annotation, TrailingWhitespace]
+
+  ColonOperator:
+    tag: logicOperator
+    name: meta.template.expression.operator.colon.sd
+    match: '[:]'
+
+  SparkdownLineComment:
+    tag: lineComment
+    name: comment.line.double-slash.sd
+    match: ^{{#OptionalWhitespace}}(?<#LineCommentMark>{{LINE_COMMENT_MARK}})(?<#LineCommentText>[^\n]*)$
+
   LineCommentMark:
     tag: lineComment
     name: punctuation.definition.comment.sd
@@ -590,3 +824,13 @@ repository:
     # LuauInterpolatedStringExpression the brace. A `#` before a letter is the tag's
     # text and one before a space is a marker, so no character class tells them apart.
     match: '[^\n{]+?(?={{TAG_TEXT_END}})'
+
+  PunctuationAccessor:
+    tag: separator
+    name: meta.template.expression.accessor.sd
+    match: '[.]'
+
+  Punctuation:
+    tag: content
+    name: markup.raw.punctuation.sd
+    match: .

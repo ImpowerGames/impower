@@ -15,17 +15,19 @@ import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { type TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { FormatType } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { Text } from "@codemirror/state";
 import { type SyntaxNode, Tree } from "@lezer/common";
 import {
   type FormattingOptions,
   type Position,
   type TextEdit,
 } from "vscode-languageserver";
-import { type Range } from "vscode-languageserver-textdocument";
+import { type Range, TextDocument } from "vscode-languageserver-textdocument";
 
 const WHITESPACE_REGEX = /\s*/;
 const INDENT_REGEX: RegExp = /^[ \t]*/;
@@ -39,6 +41,8 @@ function isWordChar(c: string): boolean {
   return /[a-zA-Z0-9_]/.test(c);
 }
 
+const DOT_LED_VALUE_REGEX = /^\.(?:\.\.|[0-9])/;
+
 const FORMATTER_ONLY_JOINING_PAIRS = new Set([".="]);
 
 const NUMBER_NODE_REGEX = /^(?:LuauNumeric[A-Za-z]*|NumberLiteral|NumberValue)(?:_|$)/;
@@ -46,6 +50,8 @@ const NUMBER_NODE_REGEX = /^(?:LuauNumeric[A-Za-z]*|NumberLiteral|NumberValue)(?
 const VERBATIM_LINES_NODE_REGEX = /String$|^SparkdownBlockComment$/;
 const LITERAL_NODE_REGEX = /(?:String|Comment)$/;
 const COMMENT_NODE_REGEX = /Comment$/;
+const STRING_NODE_REGEX = /String$/;
+const DIVERT_NODE_REGEX = /^(?:Divert|Tunnel)$/;
 
 function insideNode(tree: Tree, pos: number, regex: RegExp): boolean {
   for (let n: SyntaxNode | null = tree.resolveInner(pos, 1); n; n = n.parent) {
@@ -319,7 +325,37 @@ interface IndentedReading {
   statements: Map<number, SyntaxNode>;
 }
 
-let listParser: TextmateGrammarParser | undefined;
+let fragmentParser: TextmateGrammarParser | undefined;
+
+function parseFragment(text: string): Tree {
+  fragmentParser ??= createSparkdownParser();
+  return fragmentParser.parse(text);
+}
+
+const HEADER_CLOSERS = { while: "do", for: "do", if: "then" };
+
+function formatHeaderOnOneLine(
+  keyword: keyof typeof HEADER_CLOSERS,
+  header: string,
+  options: FormattingOptions,
+): string | undefined {
+  const before = `function f()\n  ${keyword}`;
+  const after = ` ${HEADER_CLOSERS[keyword]}\n  end\nend\n`;
+  const text = `${before} ${header}${after}`;
+  const tree = parseFragment(text);
+  const document = new SparkdownDocument("fragment://header.sd", "sparkdown", 1, text);
+  const annotator = new SparkdownCombinedAnnotator();
+  annotator.create(tree, Text.of(text.split("\n")));
+  const edits = getDocumentFormattingEdits(document, tree, annotator.get(), {
+    ...options,
+    tabSize: 2,
+    insertSpaces: true,
+    insertFinalNewline: false,
+  });
+  const formatted = TextDocument.applyEdits(document, edits ?? []);
+  if (!formatted.startsWith(before) || !formatted.endsWith(after)) return undefined;
+  return formatted.slice(before.length, -after.length);
+}
 
 function beginsListEndingStatement(node: SyntaxNode): boolean {
   if (node.name === "LuauFunctionDefinition") return functionHeaderName(node) !== null;
@@ -382,8 +418,7 @@ function readIndented(text: string, from: number, to: number): IndentedReading {
     sourceAt += line.length + 1;
   });
   indented += "end\n";
-  listParser ??= createSparkdownParser();
-  const tree = listParser.parse(indented);
+  const tree = parseFragment(indented);
   const statements = new Map<number, SyntaxNode>();
   const body = topLevelNodes(tree)
     .find(({ name }) => name === "LuauFunctionDefinition")
@@ -532,6 +567,45 @@ function isDisplayText(document: SparkdownDocument, tree: Tree, pos: number): bo
   return false;
 }
 
+function followsDisplayText(tree: Tree, pos: number): boolean {
+  let node: SyntaxNode | null = tree.resolveInner(pos, 1);
+  while (node && node.from >= pos) node = node.parent;
+  for (; node; node = node.parent) {
+    if (DISPLAY_TEXT.has(node.name)) return true;
+    if (DIVERT_NODE_REGEX.test(node.name) || TEXTLESS_NODE_REGEX.test(node.name)) return false;
+  }
+  return false;
+}
+
+function dividesSilentOptionFromDivert(document: SparkdownDocument, tree: Tree, from: number, to: number): boolean {
+  if (document.read(to, to + 2) !== "->") return false;
+  let bracket: SyntaxNode | null = tree.resolveInner(from, -1);
+  while (bracket && bracket.to === from && bracket.name !== "ChoiceInnerText_begin") bracket = bracket.parent;
+  if (bracket?.name !== "ChoiceInnerText_begin" || bracket.to !== from) return false;
+  let suppression: SyntaxNode | null = bracket;
+  while (suppression && suppression.name !== "ChoiceSuppression") suppression = suppression.parent;
+  return !!suppression && nodeBefore(suppression)?.name !== "ChoiceStartText";
+}
+
+function displayBlockOf(inner: SyntaxNode | null | undefined): SyntaxNode | undefined {
+  for (let node = inner; node; node = node.parent) {
+    if (DISPLAY_BLOCKS.has(node.name)) return node;
+    if (TEXTLESS_NODE_REGEX.test(node.name)) return undefined;
+  }
+  return undefined;
+}
+
+function displayBlockAround(tree: Tree, pos: number): SyntaxNode | undefined {
+  return displayBlockOf(tree.resolveInner(pos, 1));
+}
+
+function lastLineEnd(document: SparkdownDocument, block: SyntaxNode): number {
+  const text = document.read(block.from, block.to);
+  let end = text.length;
+  while (" \t\r\n".includes(text[end - 1]!)) end -= 1;
+  return block.from + end;
+}
+
 function commentEndingAt(tree: Tree, pos: number): SyntaxNode | undefined {
   let comment: SyntaxNode | undefined;
   for (let node: SyntaxNode | null = tree.resolveInner(pos, -1); node; node = node.parent) {
@@ -550,6 +624,13 @@ function followsOnlyComments(document: SparkdownDocument, tree: Tree, pos: numbe
     if (!comment) return false;
     start = comment.from;
   }
+}
+
+function endsBlockAfterComment(document: SparkdownDocument, tree: Tree, line: number): boolean {
+  if (line === 0 || displayBlockAround(tree, document.offsetAt({ line, character: 0 }))) return false;
+  const textBefore = document.getLineText(line - 1).trimEnd();
+  const end = document.offsetAt({ line: line - 1, character: textBefore.length });
+  return !!displayBlockOf(commentEndingAt(tree, end)?.parent) && followsOnlyComments(document, tree, end);
 }
 
 function playedBlanksEnd(document: SparkdownDocument, tree: Tree, from: number, to: number): number {
@@ -814,7 +895,7 @@ export const getFormatting = (
   formattingOnType?: Position,
   incrementalDirtyRange?: { from: number; to: number },
 ) => {
-  const edits: (TextEdit & {
+  let edits: (TextEdit & {
     lineNumber: number;
     oldText: string;
     type: string;
@@ -855,6 +936,20 @@ export const getFormatting = (
     }
   };
 
+  const dropEditsInside = (spans: Span[]) => {
+    if (spans.length === 0) return;
+    edits = edits.filter((edit) => {
+      const from = document.offsetAt(edit.range.start);
+      const to = document.offsetAt(edit.range.end);
+      return !spans.some(
+        (span) =>
+          span.from <= from &&
+          to <= span.to &&
+          !(edit.type === "opener_join" && span.from === from && span.to === to),
+      );
+    });
+  };
+
   const ensureBlankLineBefore = (pos: number) => {
     const line = document.positionAt(pos).line;
     if (line <= 0) return;
@@ -883,6 +978,18 @@ export const getFormatting = (
       newText: "",
       type: "trailing",
     });
+  };
+
+  const lastLineEnds = new Map<number, number>();
+  const isPlayedLine = (pos: number) => {
+    const block = tree && displayBlockAround(tree, pos);
+    if (!block) return false;
+    let end = lastLineEnds.get(block.from);
+    if (end === undefined) {
+      end = lastLineEnd(document, block);
+      lastLineEnds.set(block.from, end);
+    }
+    return pos < end;
   };
 
   const processIndent = (from: number, to: number) => {
@@ -919,6 +1026,7 @@ export const getFormatting = (
         character: 0,
       });
       if (insideNode(tree, lineStart, VERBATIM_LINES_NODE_REGEX)) return;
+      if (firstNonWs < 0 && endsBlockAfterComment(document, tree, range.start.line)) return;
       const lineText = document.read(lineStart, lineEnd);
       const stackPos = firstNonWs >= 0 ? lineStart + firstNonWs : from;
       const stack = outsideEndedBlock(
@@ -1131,7 +1239,7 @@ export const getFormatting = (
   };
   const charAfter = (to: number) => {
     const char = Array.from(document.read(to, to + 2))[0] ?? "";
-    return char === "." && document.read(to, to + 3) === "..." ? "_" : char;
+    return DOT_LED_VALUE_REGEX.test(document.read(to, to + 3)) ? "_" : char;
   };
   const opensAction = (at: number) =>
     !!tree && getStack<SparkdownNodeName>(tree, at, 1).some((node) => node && ACTION_OPENINGS.has(node.name));
@@ -1199,7 +1307,18 @@ export const getFormatting = (
       aheadCur.next();
       continue;
     }
-    if (cur.value.type === "indent") {
+    if (SPACING_MARKS.has(cur.value.type) && tree && followsDisplayText(tree, cur.from) && !dividesSilentOptionFromDivert(document, tree, cur.from, cur.to)) {
+      const oldText = document.getText(range);
+      if (oldText !== "" && oldText !== " ") {
+        pushIfInRange({
+          lineNumber: range.start.line + 1,
+          range,
+          oldText,
+          newText: " ",
+          type: cur.value.type,
+        });
+      }
+    } else if (cur.value.type === "indent") {
       if (!matchNextIndentLevel || cur.from >= matchNextIndentLevel.to) {
         for (const indent of indentsToProcessLater) {
           processIndent(indent.from, indent.to);
@@ -1301,7 +1420,7 @@ export const getFormatting = (
       const prevLine = lines.at(-1);
       if (blank) {
         if (formattingOnType?.line !== range.start.line) {
-          if (prevLine?.blank) {
+          if (prevLine?.blank && !isPlayedLine(document.offsetAt(lineRange.start))) {
             const deleteRange: Range = {
               start: lineRange.start,
               end: { line: lineRange.start.line + 1, character: 0 },
@@ -1322,47 +1441,9 @@ export const getFormatting = (
     aheadCur.next();
   }
 
-  const lastPosition = document.positionAt(Number.MAX_VALUE);
-
-  if (
-    reachesDocEnd &&
-    options.insertFinalNewline &&
-    formattingOnType?.line !== lastPosition.line
-  ) {
-    const lastChar =
-      document.length > 0
-        ? document.read(document.length - 1, document.length)
-        : "";
-    if (/\S/.test(document.getText()) && lastChar !== "\n" && lastChar !== "\r") {
-      const editRange = {
-        start: lastPosition,
-        end: lastPosition,
-      };
-      pushIfInRange({
-        lineNumber: editRange.start.line + 1,
-        range: editRange,
-        oldText: document.getText(editRange),
-        newText: "\n",
-        type: "newline",
-      });
-    }
-
-    if (options.trimFinalNewlines) {
-      let lastLine = lines.pop();
-      while (lastLine?.blank) {
-        const editRange: Range = {
-          start: lastLine.range.start,
-          end: { line: lastLine.range.start.line + 1, character: 0 },
-        };
-        pushIfInRange({
-          lineNumber: editRange.start.line + 1,
-          range: editRange,
-          oldText: document.getText(editRange),
-          newText: "",
-          type: "newline",
-        });
-        lastLine = lines.pop();
-      }
+  if (!cur.value) {
+    for (const indent of indentsToProcessLater) {
+      processIndent(indent.from, indent.to);
     }
   }
 
@@ -1378,6 +1459,26 @@ export const getFormatting = (
   };
   const inFormattingRange = ({ from, to }: Span) =>
     !!formattingOnType || !formattingRange || isInRange(document, document.range(from, to), formattingRange);
+
+  const lastLine = document.positionAt(document.length).line;
+  if (reachesDocEnd && formattingOnType?.line !== lastLine) {
+    if (options.insertFinalNewline && !isBlankLine(lastLine)) {
+      pushSpan({ from: document.length, to: document.length }, "\n", "final_newline");
+    }
+    if (options.trimFinalNewlines) {
+      const lineStart = (line: number) => document.offsetAt({ line, character: 0 });
+      const endsText = (line: number) =>
+        !isBlankLine(line) || (!!tree && insideNode(tree, lineStart(line), STRING_NODE_REGEX));
+      let line = lastLine;
+      while (line >= 0 && !endsText(line)) line -= 1;
+      const blanks: Span = { from: line < lastLine ? lineStart(line + 1) : document.length, to: document.length };
+      const typesInBlanks = formattingOnType && formattingOnType.line > line;
+      if (blanks.from < blanks.to && !typesInBlanks && inFormattingRange(blanks)) {
+        edits = edits.filter((edit) => document.offsetAt(edit.range.start) < blanks.from);
+        pushSpan(blanks, "", "newline");
+      }
+    }
+  }
 
   if (tree) {
     const droppedEnds: Span[] = [];
@@ -1593,15 +1694,16 @@ export const getFormatting = (
       }
       return false;
     };
-    const afterKeywordOrOperator = (from: number, to: number) => {
-      for (
-        let n: SyntaxNode | null = tree.resolveInner(from, -1);
-        n && n.to <= to;
-        n = n.parent
-      ) {
-        if (/(?:Keyword|Operator)$/.test(n.name)) return true;
+    const joinedHeaders: (Span & { oneLine: boolean })[] = [];
+    const readJoined = (from: number, to: number) => {
+      let text = document.read(from, to);
+      for (const header of joinedHeaders) {
+        if (!header.oneLine || header.from < from || header.to > to) continue;
+        const start = header.from - from;
+        const end = header.to - from;
+        text = text.slice(0, start) + text.slice(start, end).replace(/[\r\n]/g, " ") + text.slice(end);
       }
-      return false;
+      return text;
     };
     const LOOP_CONTENT_NAMES = nodeNameSet([
       "LuauSparkdownForLoop_content",
@@ -1637,6 +1739,7 @@ export const getFormatting = (
           if (isChooseThen) return;
         }
         const kwFrom = nodeRef.from;
+        let keyword: keyof typeof HEADER_CLOSERS = "if";
         let headerStart: number | undefined;
         if (nodeRef.name === "LuauThenKeyword") {
           let walker = nodeRef.node.parent;
@@ -1696,6 +1799,7 @@ export const getFormatting = (
           ) {
             return;
           }
+          keyword = loop.name === "LuauForLoop" ? "for" : "while";
           headerStart = loop.getChild(header.begin)?.to;
         }
         if (headerStart == null) return;
@@ -1704,21 +1808,19 @@ export const getFormatting = (
         const between = document.read(headerStart, kwFrom);
         if (!between.includes("\n")) return;
 
-        const breaks: { from: number; to: number; newText: string }[] = [];
+        let header = "";
+        let readTo = headerStart;
         for (const run of between.matchAll(/\s+/g)) {
           if (!run[0].includes("\n")) continue;
           const from = headerStart + run.index;
           const to = from + run[0].length;
           if (insideNode(tree, from, LITERAL_NODE_REGEX)) continue;
           if (afterLineComment(from)) return;
-          const spaced =
-            afterKeywordOrOperator(from, to) ||
-            ["..", "::"].includes(document.read(to, to + 2)) ||
-            insertsSeparatorSpace(from, to) ||
-            keepsJoiningSpace(from, to);
-          breaks.push({ from, to, newText: spaced ? " " : "" });
+          header += document.read(readTo, from) + " ";
+          readTo = to;
         }
-        if (breaks.length === 0) return;
+        if (readTo === headerStart) return;
+        header += document.read(readTo, kwFrom);
 
         const HEADER_LINE_BUDGET = 100;
         const headerKwLine = document.positionAt(headerStart).line;
@@ -1732,19 +1834,15 @@ export const getFormatting = (
           .replace(/\s+/g, " ");
         if (wouldBe.length > HEADER_LINE_BUDGET) return;
 
-        for (const { from, to, newText } of breaks) {
-          const range: Range = {
-            start: document.positionAt(from),
-            end: document.positionAt(to),
-          };
-          pushIfInRange({
-            lineNumber: range.start.line + 1,
-            range,
-            oldText: document.getText(range),
-            newText,
-            type: "opener_join",
-          });
-        }
+        const span = {
+          from: headerStart - (/\s*$/.exec(document.read(headerLineStart, headerStart))?.[0].length ?? 0),
+          to: kwFrom,
+        };
+        if (!inFormattingRange(span)) return;
+        const formatted = formatHeaderOnOneLine(keyword, header.trim(), options);
+        if (formatted == null) return;
+        joinedHeaders.push({ ...span, oneLine: !formatted.includes("\n") });
+        pushSpan(span, formatted + " ", "opener_join");
       },
     });
     tree.iterate({
@@ -1792,6 +1890,12 @@ export const getFormatting = (
         const contentText = document.read(contentFrom, contentTo);
         if (!contentText.trim()) return;
         const isMultiline = contentText.includes("\n");
+        const joinedBraces = isMultiline ? oneLineTableBraces(tableNode, readJoined) : null;
+        if (joinedBraces) {
+          pushSpan({ from: contentFrom, to: contentFrom + contentText.search(/\S/) }, " ", "table_join");
+          pushSpan({ from: contentFrom + contentText.replace(/\s*,?\s*$/, "").length, to: contentTo }, " ", "table_join");
+          return;
+        }
         const lastNonWs = contentText.trimEnd().length - 1;
         const hasTrailingComma = contentText[lastNonWs] === ",";
         if (isMultiline) {
@@ -1817,6 +1921,7 @@ export const getFormatting = (
         }
       },
     });
+    dropEditsInside(joinedHeaders);
   }
 
   edits.sort(
@@ -1839,6 +1944,7 @@ const PRECEDENCE: Record<string, number> = {
   crlf_normalize: 100,
   empty_block_compact: 100,
   opener_join: 110,
+  table_join: 110,
   elseif_join: 110,
   elseif_drop_end: 110,
   choice_mark: 100,
@@ -1914,6 +2020,19 @@ export const resolveFormattingConflicts = (
 
   const start = (e: TextEdit) => document.offsetAt(e.range.start);
   const end = (e: TextEdit) => document.offsetAt(e.range.end);
+
+  const finalNewline = edits.find((e) => e.type === "final_newline");
+  if (finalNewline) {
+    const rest = resolveFormattingConflicts(
+      edits.filter((e) => e !== finalNewline),
+      document,
+      formattingOnType,
+    );
+    const last = rest.at(-1);
+    if (last && end(last) === start(finalNewline)) last.newText += finalNewline.newText;
+    else rest.push(finalNewline);
+    return rest;
+  }
 
   if (edits.some((e) => e.type === "quote_normalize")) {
     const rest = resolveFormattingConflicts(
