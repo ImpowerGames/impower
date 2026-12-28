@@ -6,8 +6,7 @@ sparkdown [0..232]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..150]
  │   │   ├─ LuauLayoutNameHeader [7..12]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..11]
@@ -27,8 +26,7 @@ sparkdown [0..232]
  │   │       │   │   │   ├─ LuauSparkleBlockIf_begin_c1 [14..16]
  │   │       │   │   │   │   └─ LuauIfKeyword [14..16]: "if"
  │   │       │   │   │   └─ LuauSparkleBlockIf_begin_c2 [16..17]
- │   │       │   │   │       └─ LuauSparkleBlockIf_begin_c2 [16..17]
- │   │       │   │   │           └─ OptionalWhitespace [16..17]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [16..17]: " "
  │   │       │   │   ├─ LuauSparkleBlockIf_content [17..41]
  │   │       │   │   │   ├─ LuauIfBlockCondition [17..26]
  │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 17
@@ -44,8 +42,7 @@ sparkdown [0..232]
  │   │       │   │   │   │   │           └─ LuauAccessPath_end_c1 21
  │   │       │   │   │   │   └─ LuauIfBlockCondition_end [21..26]
  │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 [21..22]
- │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 [21..22]
- │   │       │   │   │   │       │       └─ OptionalWhitespace [21..22]: " "
+ │   │       │   │   │   │       │   └─ OptionalWhitespace [21..22]: " "
  │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [22..26]
  │   │       │   │   │   │           └─ LuauThenKeyword [22..26]: "then"
  │   │       │   │   │   ├─ Newline [26..27]: "\n"
@@ -81,8 +78,7 @@ sparkdown [0..232]
  │   │       │   │   │   ├─ LuauSparkleBlockFor_begin_c1 [45..48]
  │   │       │   │   │   │   └─ LuauForKeyword [45..48]: "for"
  │   │       │   │   │   └─ LuauSparkleBlockFor_begin_c2 [48..49]
- │   │       │   │   │       └─ LuauSparkleBlockFor_begin_c2 [48..49]
- │   │       │   │   │           └─ OptionalWhitespace [48..49]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [48..49]: " "
  │   │       │   │   ├─ LuauSparkleBlockFor_content [49..80]
  │   │       │   │   │   ├─ LuauForCondition [49..60]
  │   │       │   │   │   │   ├─ LuauForCondition_begin 49
@@ -115,8 +111,7 @@ sparkdown [0..232]
  │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [61..63]
  │   │       │   │   │   │   │   └─ LuauDoKeyword [61..63]: "do"
  │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 63
- │   │       │   │   │   │       └─ LuauSparkleDoMark_c3 63
- │   │       │   │   │   │           └─ OptionalWhitespace 63
+ │   │       │   │   │   │       └─ OptionalWhitespace 63
  │   │       │   │   │   ├─ Newline [63..64]: "\n"
  │   │       │   │   │   ├─ Whitespace [64..66]: "  "
  │   │       │   │   │   ├─ LuauSparkleElement [66..79]
@@ -163,8 +158,7 @@ sparkdown [0..232]
  │   │       │   │   │   ├─ LuauSparkleBlockMatch_begin_c1 [84..89]
  │   │       │   │   │   │   └─ LuauMatchKeyword [84..89]: "match"
  │   │       │   │   │   └─ LuauSparkleBlockMatch_begin_c2 [89..90]
- │   │       │   │   │       └─ LuauSparkleBlockMatch_begin_c2 [89..90]
- │   │       │   │   │           └─ OptionalWhitespace [89..90]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [89..90]: " "
  │   │       │   │   ├─ LuauSparkleBlockMatch_content [90..122]
  │   │       │   │   │   ├─ LuauSparkleMatchCondition [90..94]
  │   │       │   │   │   │   ├─ LuauSparkleMatchCondition_begin 90
@@ -185,8 +179,7 @@ sparkdown [0..232]
  │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [95..97]
  │   │       │   │   │   │   │   └─ LuauDoKeyword [95..97]: "do"
  │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 97
- │   │       │   │   │   │       └─ LuauSparkleDoMark_c3 97
- │   │       │   │   │   │           └─ OptionalWhitespace 97
+ │   │       │   │   │   │       └─ OptionalWhitespace 97
  │   │       │   │   │   ├─ Newline [97..98]: "\n"
  │   │       │   │   │   ├─ Whitespace [98..100]: "  "
  │   │       │   │   │   └─ LuauSparkleBlockCase [100..122]
@@ -194,8 +187,7 @@ sparkdown [0..232]
  │   │       │   │   │       │   ├─ LuauSparkleBlockCase_begin_c1 [100..104]
  │   │       │   │   │       │   │   └─ LuauCaseKeyword [100..104]: "case"
  │   │       │   │   │       │   └─ LuauSparkleBlockCase_begin_c2 [104..105]
- │   │       │   │   │       │       └─ LuauSparkleBlockCase_begin_c2 [104..105]
- │   │       │   │   │       │           └─ OptionalWhitespace [104..105]: " "
+ │   │       │   │   │       │       └─ OptionalWhitespace [104..105]: " "
  │   │       │   │   │       ├─ LuauSparkleBlockCase_content [105..122]
  │   │       │   │   │       │   ├─ LuauSparkleCaseValue [105..106]
  │   │       │   │   │       │   │   ├─ LuauSparkleCaseValue_begin 105
@@ -292,8 +284,7 @@ sparkdown [0..232]
  │   │   ├─ LuauComponent_begin_c2 [151..160]
  │   │   │   └─ LuauComponentKeyword [151..160]: "component"
  │   │   └─ LuauComponent_begin_c3 [160..161]
- │   │       └─ LuauComponent_begin_c3 [160..161]
- │   │           └─ OptionalWhitespace [160..161]: " "
+ │   │       └─ OptionalWhitespace [160..161]: " "
  │   ├─ LuauComponent_content [161..231]
  │   │   ├─ LuauComponentNameAndInheritance [161..173]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [161..165]
@@ -323,8 +314,7 @@ sparkdown [0..232]
  │   │       │   │   │   ├─ LuauSparkleBlockIf_begin_c1 [175..177]
  │   │       │   │   │   │   └─ LuauIfKeyword [175..177]: "if"
  │   │       │   │   │   └─ LuauSparkleBlockIf_begin_c2 [177..178]
- │   │       │   │   │       └─ LuauSparkleBlockIf_begin_c2 [177..178]
- │   │       │   │   │           └─ OptionalWhitespace [177..178]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [177..178]: " "
  │   │       │   │   ├─ LuauSparkleBlockIf_content [178..206]
  │   │       │   │   │   ├─ LuauIfBlockCondition [178..188]
  │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 178
@@ -340,8 +330,7 @@ sparkdown [0..232]
  │   │       │   │   │   │   │           └─ LuauAccessPath_end_c1 183
  │   │       │   │   │   │   └─ LuauIfBlockCondition_end [183..188]
  │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 [183..184]
- │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 [183..184]
- │   │       │   │   │   │       │       └─ OptionalWhitespace [183..184]: " "
+ │   │       │   │   │   │       │   └─ OptionalWhitespace [183..184]: " "
  │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [184..188]
  │   │       │   │   │   │           └─ LuauThenKeyword [184..188]: "then"
  │   │       │   │   │   ├─ Newline [188..189]: "\n"

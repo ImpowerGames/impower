@@ -24,8 +24,7 @@ sparkdown [0..52]
      │   │   │   ├─ LuauSparkdownVariableDefinition_begin_c2 [13..18]
      │   │   │   │   └─ LuauScopeModifier [13..18]: "local"
      │   │   │   └─ LuauSparkdownVariableDefinition_begin_c3 [18..19]
-     │   │   │       └─ LuauSparkdownVariableDefinition_begin_c3 [18..19]
-     │   │   │           └─ OptionalWhitespace [18..19]: " "
+     │   │   │       └─ OptionalWhitespace [18..19]: " "
      │   │   ├─ LuauSparkdownVariableDefinition_content [19..48]
      │   │   │   └─ LuauSparkdownVariableAssignment [19..48]
      │   │   │       ├─ LuauSparkdownVariableAssignment_begin [19..28]
@@ -43,8 +42,7 @@ sparkdown [0..52]
      │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [28..30]
      │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [28..29]: "="
      │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [29..30]
-     │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [29..30]
-     │   │   │       │       │   │   │           └─ OptionalWhitespace [29..30]: " "
+     │   │   │       │       │   │   │       └─ OptionalWhitespace [29..30]: " "
      │   │   │       │       │   │   └─ LuauAssignmentOperator_end 30
      │   │   │       │       │   ├─ LuauSparkdownExplicitAccessPath [30..45]
      │   │   │       │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 30
