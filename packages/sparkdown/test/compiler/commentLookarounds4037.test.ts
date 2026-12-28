@@ -246,7 +246,7 @@ describe("a comment that ends in `then` leaves the line after an if expression t
   });
 
   test("a regex that holds a quote or two dashes is not Luau, and is read whole", () => {
-    for (const regex of ["@/\"/", "@/--/", "@/a[/]b--/i", "@/it's/"]) {
+    for (const regex of ["@/\"/", "@/--/", "@/a\\/b--/i", "@/it's/"]) {
       expect(shapeOf(functions([write(regex, "-- and then", "else")])), regex).toBe(shapeOf(functions([write(regex, "-- c", "else")])));
       expect(shapeOf(functions([`  local x = if (${regex} ~= nil)then\n1\nelse 2`])), regex).toContain("(LuauThenNextLineArm");
       expect(shapeOf(functions([`  local r = ${regex}; local v =\n  if c then 1 else 2`])), regex).toContain("(LuauAssignmentLineBreak (LuauCommaLineBreakGap ) (LuauTernaryExpression");
