@@ -313,14 +313,19 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A *a {f(x)[1]} c* d")).toEqual(both("A [bold: a {f(x)[1]} c] d"));
   });
 
-  test("a number's tail, `new`, an arrow or a colon outside a method call opens no index, so the bold ends at the beat break after it", async () => {
+  test("a number's tail, an arrow or a colon outside a method call opens no index, so the bold ends at the beat break after it", async () => {
     expect(await readings("A *a {1e2[1] > b} c*")).toEqual(both("A [bold: a {1e2[1]] > b} c*"));
     expect(await readings("A *a {0x1[1] > b} c*")).toEqual(both("A [bold: a {0x1[1]] > b} c*"));
-    expect(await readings("A *a {new Foo[1] > b} c*")).toEqual(both("A [bold: a {new Foo[1]] > b} c*"));
     expect(await readings("A *a {-> foo[1] > b} c*")).toEqual(both("A [bold: a {-> foo[1]] > b} c*"));
     expect(await readings("A *a {:b[1] > c} d*")).toEqual(both("A [bold: a {:b[1]] > c} d*"));
     expect(await readings("A *a {: (x > b) > c} d*")).toEqual(both("A [bold: a {: (x > b)] > c} d*"));
     expect(await readings("A *a {x:upper()} c* d")).toEqual(both("A [bold: a {x:upper()} c] d"));
+  });
+
+  test("an index or a member after `new` and a name is part of the value, so a `>` after it compares", async () => {
+    for (const value of ["foo[1]", "new Foo[1]", "new Foo[1 > 2]", "new item.sword[1]", "new item.sword.sharpness"]) {
+      expect(await readings(`A *a {${value} > b} c*`)).toEqual(both(`A [bold: a {${value} > b} c]`));
+    }
   });
 
   test("a number is read whole, as Luau reads it, so no part of it opens an index", async () => {
