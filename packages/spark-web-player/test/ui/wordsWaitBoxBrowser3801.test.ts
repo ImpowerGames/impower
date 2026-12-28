@@ -264,7 +264,9 @@ end
     const sounds = followed.told.filter(({ method, params }) => method === "audio/batch" && params.updates.some((update: any) => update.control === "start"));
     expect(sounds, told).toHaveLength(1);
     const appears = seen.findIndex(({ places }) => places.length === 1 && places[0]!.words < old && places[0]!.shown > 0);
-    return { told, typed, moves, appears, heard: followed.heard[0]! + latency, at: (i: number) => seen[i]!.at };
+    const heard = followed.heard[0]! + latency;
+    const busy = Math.max(0, seen.findLast(({ at }) => at <= heard)!.ran - heard);
+    return { told, typed, moves, appears, heard, busy, at: (i: number) => seen[i]!.at };
   };
 
   test.each([
@@ -494,15 +496,25 @@ end
       ["turns the text box's slot to a layout that moves on later lines", { words: MOVES_LATER }, ".dialogue"],
       ["turns the text box's slot to a layout that fades in", { words: FADES_IN }, ".dialogue"],
     ])("a line that %s types from its first frame", async (_, look, places) => {
-      const { told, typed, appears, moves, heard, at } = read(await follow(BOX(look), latency, undefined, undefined, places), latency);
+      const { told, typed, appears, moves, heard, busy, at } = read(await follow(BOX(look), latency, undefined, undefined, places), latency);
       expect(moves, told).toEqual([]);
       expect(appears, told).toBeGreaterThan(0);
       expect(typed, told).toBeGreaterThanOrEqual(appears);
       expect(typed - appears, told).toBeLessThanOrEqual(2);
       expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
-      expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
+      expect(at(typed - 1), told).toBeLessThan(heard + busy + TOGETHER_MS);
     }, 120_000);
   });
+
+  test("a line that types from its first frame, due while the page is busy for 80 ms, types once the page is free", async () => {
+    const followed = await follow(BOX({}), 250, undefined, { behind: 80 }, ".dialogue");
+    const { told, typed, appears, heard, busy, at } = read(followed, 250);
+    expect(followed.framesBehind, told).toBe(1);
+    expect(busy, told).toBeGreaterThan(TOGETHER_MS);
+    expect(typed, told).toBe(appears);
+    expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
+    expect(at(typed - 1), told).toBeLessThan(heard + busy + TOGETHER_MS);
+  }, 120_000);
 
   describe.each([
     ["with no pause", 0, undefined],
@@ -534,16 +546,19 @@ end
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
 
+  const BENDS_AND_GROWS = {
+    shape: `image = "ui_box:shape.speech"
+  (@showing(dialogue)) { image = "ui_box:shape.action" }`,
+    words: `transition = "width 0.2s linear"
+  (@initial) { width = "60px" }`,
+  };
+
   test.each([
     [0, 0],
     [1200, 0],
     [1200, 250],
   ])("a line that turns the text box's slot to a layout that grows, and bends the box's picture, bends it in step and types after both where the page was busy for %i ms just before (%i ms of sound delay)", async (stall, latency) => {
-    const shape = `image = "ui_box:shape.speech"
-  (@showing(dialogue)) { image = "ui_box:shape.action" }`;
-    const words = `transition = "width 0.2s linear"
-  (@initial) { width = "60px" }`;
-    const followed = await follow(BOX({ shape, words }), latency, undefined, { stall }, ".dialogue", { ui_box: UI_BOX });
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { stall }, ".dialogue", { ui_box: UI_BOX });
     const { told, typed, appears, moves, heard, at } = read(followed, latency);
     const whole = followed.seen.at(-1)!.places[0]!.width;
     const resizing = moves.slice(1, -1).map((i) => followed.seen[i]!);
@@ -559,17 +574,21 @@ end
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
 
+  test.each([0, 250])("letters that waited for their box come with their sounds where the page ran the last frame before them 80 ms late (%i ms of sound delay)", async (latency) => {
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { behind: 80 }, ".dialogue", { ui_box: UI_BOX });
+    const { told, typed, heard, at } = read(followed, latency);
+    expect(followed.framesBehind, told).toBe(1);
+    expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
+    expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
+  }, 120_000);
+
   test.each([
     [400, 0],
     [1200, 0],
     [400, 250],
     [1200, 250],
   ])("a line that was due before the page was busy for %i ms, and bends the box's picture, types with its sounds once that has its shape (%i ms of sound delay)", async (overdue, latency) => {
-    const shape = `image = "ui_box:shape.speech"
-  (@showing(dialogue)) { image = "ui_box:shape.action" }`;
-    const words = `transition = "width 0.2s linear"
-  (@initial) { width = "60px" }`;
-    const followed = await follow(BOX({ shape, words }), latency, undefined, { overdue }, ".dialogue", { ui_box: UI_BOX });
+    const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { overdue }, ".dialogue", { ui_box: UI_BOX });
     const { told, typed, appears, heard, at } = read(followed, latency);
     expect(appears, told).toBeGreaterThan(0);
     expect(Math.max(...followed.seen.map(({ bends }) => bends)), told).toBeGreaterThan(200);
@@ -621,14 +640,14 @@ scene start
 end
 `;
     const followed = await follow(source, latency, undefined, undefined, ".bubble:last-child");
-    const { told, typed, appears, heard, at } = read(followed, latency);
+    const { told, typed, appears, heard, busy, at } = read(followed, latency);
     const left = (i: number) => followed.seen[i]!.places[0]!.left;
     expect(appears, told).toBeGreaterThan(0);
     expect(typed, told).toBeGreaterThan(0);
     expect(left(typed) - left(followed.seen.length - 1), told).toBeGreaterThan(30);
-    expect(at(typed - 1), told).toBeLessThan(latency + 70);
+    expect(at(typed - 1), told).toBeLessThan(latency + busy + 70);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
-    expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
+    expect(at(typed - 1), told).toBeLessThan(heard + busy + TOGETHER_MS);
   }, 120_000);
 
   test.each([
