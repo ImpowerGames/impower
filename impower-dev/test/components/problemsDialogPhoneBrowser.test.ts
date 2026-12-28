@@ -65,7 +65,7 @@ const markupFor = async (count: number, playing: boolean) => {
         i % 3 === 0 ? 2 : 1,
         `Main problem number ${i + 1}: statement must be inside a scene or branch; the top level holds declarations only, so move it into a scene`,
       ),
-      data: [{ name: "Wrap in scene start", done: "Wrapped.", changes: [{ from: 0, to: 1, insert: "a" }] }],
+      data: [{ name: "Add scene start", done: "Added scene start.", changes: [{ from: 0, to: 1, insert: "a" }] }],
     })),
   });
   problems.record({

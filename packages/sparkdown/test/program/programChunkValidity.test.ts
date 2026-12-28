@@ -1,3 +1,4 @@
+import { labelBetweenOptionsMessage } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { describe, expect, it } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
@@ -121,18 +122,21 @@ describe("a label inserted between choices an `if` gates (#1632)", () => {
     "",
   ].join("\n");
 
-  it("is refused as a cold compile refuses it, with choices that have bodies", () => {
+  const expectReported = ({ diagnostics }: { diagnostics: string[] }) =>
+    expect(diagnostics.filter((line) => line.endsWith(labelBetweenOptionsMessage("dup")))).toHaveLength(1);
+
+  it("is reported as a cold compile reports it, with choices that have bodies", () => {
     const { incremental, cold } = editOnce(
       GATED,
       offsetOf(GATED, 8, 0),
       0,
       "      label dup\n",
     );
-    expect(cold.chunks).toBeNull();
+    expectReported(cold);
     expect(incremental).toEqual(cold);
   });
 
-  it("is refused as a cold compile refuses it, in the fuzz's reduction", () => {
+  it("is reported as a cold compile reports it, in the fuzz's reduction", () => {
     const before =
       "scene start\n    choose\n      if has_key then\n        * Unlock door 0\n      Anoth\n      if gold < 9 then\n        * [Take a coin] and pocket it\n      end\nend\n";
     const { incremental, cold } = editOnce(
@@ -141,11 +145,11 @@ describe("a label inserted between choices an `if` gates (#1632)", () => {
       0,
       "\n    label dup\n",
     );
-    expect(cold.chunks).toBeNull();
+    expectReported(cold);
     expect(incremental).toEqual(cold);
   });
 
-  it("is refused as a cold compile refuses it, with bodiless choices", () => {
+  it("is reported as a cold compile reports it, with bodiless choices", () => {
     const bodiless = GATED.replace("        The lock gives.\n", "").replace(
       "        It cracks.\n",
       "",
@@ -156,7 +160,7 @@ describe("a label inserted between choices an `if` gates (#1632)", () => {
       0,
       "      label dup\n",
     );
-    expect(cold.chunks).toBeNull();
+    expectReported(cold);
     expect(incremental).toEqual(cold);
   });
 
@@ -178,7 +182,7 @@ describe("a label inserted between choices an `if` gates (#1632)", () => {
     ],
   ];
 
-  it.each(preambles)("is refused as a cold compile refuses it, in %s", (_, before, choice) => {
+  it.each(preambles)("is reported as a cold compile reports it, in %s", (_, before, choice) => {
     const indent = choice.slice(0, choice.indexOf("*"));
     const { incremental, cold } = editOnce(
       before,
@@ -186,7 +190,7 @@ describe("a label inserted between choices an `if` gates (#1632)", () => {
       0,
       `${indent}label dup\n`,
     );
-    expect(cold.chunks).toBeNull();
+    expectReported(cold);
     expect(incremental).toEqual(cold);
   });
 
