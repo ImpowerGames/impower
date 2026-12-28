@@ -75,8 +75,6 @@ variables:
   # lookaround: LuauTypeAnnotationOperation and LuauAssignmentOperation own annotations and values; LuauVariableAssignment must yield before either.
   LUAU_SHARED_VARIABLE_HEAD_END: "(?:[,]|[=](?![=])|[:](?![:])(?!{{WS}}*{{LUAU_SHARED_NOT_TYPEOF}}{{LUAU_IDENTIFIER}}{{WS}}*[(])|--|\\n|\\r|$)"
   LUAU_SHARED_DIVERT_DOTTED_PART: "(?:[.]{{IDENTIFIER}})"
-  # lookaround: Tags owns the next tag marker; Tag ends before that marker rather than consuming its sibling.
-  LUAU_SHARED_TAG_END: "(?:(?={{TAG_START}})|$)"
   # lookaround: LuauIfBlock, LuauRepeatLoop and the bodies' end patterns
   # own the four closers, which can close a block the unread run cannot
   # see, so LuauUnreadName and LuauUnreadCharacter leave them to those

@@ -211,7 +211,8 @@ sparkdown [0..371]
  │   │   │   │       │   │   └─ ChoiceOnlyText_end 106
  │   │   │   │       │   ├─ ChoiceInnerText [106..107]
  │   │   │   │       │   │   ├─ ChoiceInnerText_begin [106..107]
- │   │   │   │       │   │   │   └─ ChoiceInnerText_begin_c1 [106..107]: "]"
+ │   │   │   │       │   │   │   └─ ChoiceInnerText_begin_c1 [106..107]
+ │   │   │   │       │   │   │       └─ ChoiceSuppressionClose [106..107]: "]"
  │   │   │   │       │   │   └─ ChoiceInnerText_end 107
  │   │   │   │       │   ├─ ChoiceDivertWhitespace [107..108]
  │   │   │   │       │   │   └─ ChoiceDivertWhitespace_c1 [107..108]
@@ -366,8 +367,10 @@ sparkdown [0..371]
  │   │   │   │       │       │       │   └─ SparkdownInlineComment [182..190]
  │   │   │   │       │       │       │       ├─ SparkdownInlineComment_c1 [182..183]
  │   │   │   │       │       │       │       │   └─ OptionalWhitespace [182..183]: " "
- │   │   │   │       │       │       │       ├─ SparkdownInlineComment_c2 [183..185]: "//"
- │   │   │   │       │       │       │       └─ SparkdownInlineComment_c3 [185..190]: " note"
+ │   │   │   │       │       │       │       ├─ SparkdownInlineComment_c2 [183..185]
+ │   │   │   │       │       │       │       │   └─ LineCommentMark [183..185]: "//"
+ │   │   │   │       │       │       │       └─ SparkdownInlineComment_c3 [185..190]
+ │   │   │   │       │       │       │           └─ LineCommentText [185..190]: " note"
  │   │   │   │       │       │       └─ Divert_end 190
  │   │   │   │       │       └─ TextChunk_end 190
  │   │   │   │       └─ ActionLineEnd_end 190
@@ -395,8 +398,10 @@ sparkdown [0..371]
  │   │   │   │   └─ SparkdownInlineComment [201..209]
  │   │   │   │       ├─ SparkdownInlineComment_c1 [201..202]
  │   │   │   │       │   └─ OptionalWhitespace [201..202]: " "
- │   │   │   │       ├─ SparkdownInlineComment_c2 [202..204]: "//"
- │   │   │   │       └─ SparkdownInlineComment_c3 [204..209]: " note"
+ │   │   │   │       ├─ SparkdownInlineComment_c2 [202..204]
+ │   │   │   │       │   └─ LineCommentMark [202..204]: "//"
+ │   │   │   │       └─ SparkdownInlineComment_c3 [204..209]
+ │   │   │   │           └─ LineCommentText [204..209]: " note"
  │   │   │   └─ Divert_end 209
  │   │   ├─ Newline [209..210]: "\n"
  │   │   ├─ InlineDialogue [210..237]
@@ -458,8 +463,10 @@ sparkdown [0..371]
  │   │   │   │       │       │       │   └─ SparkdownInlineComment [229..237]
  │   │   │   │       │       │       │       ├─ SparkdownInlineComment_c1 [229..230]
  │   │   │   │       │       │       │       │   └─ OptionalWhitespace [229..230]: " "
- │   │   │   │       │       │       │       ├─ SparkdownInlineComment_c2 [230..232]: "//"
- │   │   │   │       │       │       │       └─ SparkdownInlineComment_c3 [232..237]: " note"
+ │   │   │   │       │       │       │       ├─ SparkdownInlineComment_c2 [230..232]
+ │   │   │   │       │       │       │       │   └─ LineCommentMark [230..232]: "//"
+ │   │   │   │       │       │       │       └─ SparkdownInlineComment_c3 [232..237]
+ │   │   │   │       │       │       │           └─ LineCommentText [232..237]: " note"
  │   │   │   │       │       │       └─ Divert_end 237
  │   │   │   │       │       └─ TextChunk_end 237
  │   │   │   │       └─ LineEnd_end 237
@@ -488,7 +495,8 @@ sparkdown [0..371]
  │   │   │   │       │   │   └─ ChoiceOnlyText_end 245
  │   │   │   │       │   ├─ ChoiceInnerText [245..246]
  │   │   │   │       │   │   ├─ ChoiceInnerText_begin [245..246]
- │   │   │   │       │   │   │   └─ ChoiceInnerText_begin_c1 [245..246]: "]"
+ │   │   │   │       │   │   │   └─ ChoiceInnerText_begin_c1 [245..246]
+ │   │   │   │       │   │   │       └─ ChoiceSuppressionClose [245..246]: "]"
  │   │   │   │       │   │   └─ ChoiceInnerText_end 246
  │   │   │   │       │   ├─ ChoiceDivertWhitespace [246..247]
  │   │   │   │       │   │   └─ ChoiceDivertWhitespace_c1 [246..247]
@@ -515,8 +523,10 @@ sparkdown [0..371]
  │   │   │   │       │       │   └─ SparkdownInlineComment [255..263]
  │   │   │   │       │       │       ├─ SparkdownInlineComment_c1 [255..256]
  │   │   │   │       │       │       │   └─ OptionalWhitespace [255..256]: " "
- │   │   │   │       │       │       ├─ SparkdownInlineComment_c2 [256..258]: "//"
- │   │   │   │       │       │       └─ SparkdownInlineComment_c3 [258..263]: " note"
+ │   │   │   │       │       │       ├─ SparkdownInlineComment_c2 [256..258]
+ │   │   │   │       │       │       │   └─ LineCommentMark [256..258]: "//"
+ │   │   │   │       │       │       └─ SparkdownInlineComment_c3 [258..263]
+ │   │   │   │       │       │           └─ LineCommentText [258..263]: " note"
  │   │   │   │       │       └─ Divert_end 263
  │   │   │   │       └─ ChoiceSuppression_end 263
  │   │   │   └─ Choice_end 263

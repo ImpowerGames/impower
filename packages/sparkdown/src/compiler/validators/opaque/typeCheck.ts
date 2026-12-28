@@ -46,7 +46,7 @@ import { writtenSignatures } from "./definitionSignatures";
 import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { initsWrittenIn, readGivenProperties } from "./givenProperties";
 import { readStoreFields, type StoreFields } from "./storeFields";
-import { programDefinitions, undeclaredName, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
+import { isFilePropertyOfKind, programDefinitions, undeclaredName, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
 export interface TypeCheckHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
@@ -266,6 +266,7 @@ function typeDiagnosticsOf(
       const { start, end, undeclared, missed } = diagnostic;
       const code = wordedCode(diagnostic);
       if (missed && request.stores.mayHold(missed.owners, missed.key)) return [];
+      if (undeclared && isFilePropertyOfKind(undeclared)) return [];
       const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
       if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
       const call = COUNT_CODES.has(code) ? definitionCalls.find(({ judged }) => sameRange(judged, { start, end })) : undefined;

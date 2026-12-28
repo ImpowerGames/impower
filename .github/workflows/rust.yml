@@ -5,16 +5,38 @@ on:
     paths: &paths
       - crates/**
       - corpus/**
+      - packages/jsonrpc/**
+      - packages/spark-morph/**
+      - packages/sparkle-style-transformer/**
+      - packages/textmate-grammar-tree/**
+      - packages/sparkdown/language/**
+      - packages/sparkdown/src/analysis-backend/**
+      - packages/sparkdown/src/attributes/**
+      - packages/sparkdown/src/compiler/**
+      - packages/sparkdown/src/display/**
+      - packages/sparkdown/src/filters/**
+      - packages/sparkdown/src/inkjs/**
+      - packages/sparkdown/src/morph/**
       - packages/sparkdown/src/program/**
       - packages/sparkdown/src/rust-vm/**
+      - packages/sparkdown/src/thumbnails/**
+      - packages/sparkdown/src/ts-vm/**
+      - packages/sparkdown/src/txml/**
       - packages/sparkdown/src/vm/**
       - packages/sparkdown/test/rust-vm/**
       - packages/sparkdown/test/corpus/**
+      - packages/sparkdown/test/textPositions.ts
+      - packages/sparkdown/test/vmReads.ts
       - packages/sparkdown/test/vmUnderTest.ts
       - packages/sparkdown/scripts/packCorpus.mjs
       - packages/sparkdown/scripts/corpusBuild.ts
+      - packages/sparkdown/package.json
+      - packages/sparkdown/tsconfig.json
       - packages/sparkdown/vitest.config.ts
+      - package-lock.json
       - scripts/bench/benchLauncher.mjs
+      - test/scripts/pack-corpus-paths.test.mjs
+      - .github/scripts/changed-paths.mjs
       - .github/scripts/vitest-packages.sh
       - Cargo.toml
       - Cargo.lock
@@ -86,6 +108,8 @@ jobs:
         run: npm ci
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - name: Check that this workflow's paths cover what the corpus is packed from
+        run: node --test test/scripts/pack-corpus-paths.test.mjs
       - name: Pack the corpus
         run: node packages/sparkdown/scripts/packCorpus.mjs
       - name: Test
