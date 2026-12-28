@@ -1,6 +1,6 @@
 //! Reading the packed bytes of a program with every length and offset checked.
 //!
-//! A [`Reader`] is a cursor over one part of a file. Every read first checks that the part still holds the bytes it takes, and a read that would pass the part's end is [`ProgramError::Truncated`], so no read reaches outside its part and none can panic. Every number is little-endian, and a position is counted from the start of the file, which is what the format aligns to.
+//! A [`Reader`] is a cursor over one part of a file. Every read first checks that the part still holds the bytes it takes, and a read that would pass the part's end is [`ProgramError::Truncated`], so no read reaches outside its part and none can panic. Every number is little-endian, and a position is counted from the start of the file, which is what the format aligns to. A reader holds its part to the format's shapes as it reads them: padding is zero, an id is in range, a text is UTF-8, a byte string holds a byte above `7f`, a list starts at its first entry, a keyed section removes no key and lists its keys in ascending order, and a part holds no byte after its last field.
 
 use alloc::vec::Vec;
 
@@ -9,11 +9,35 @@ use crate::error::{Part, ProgramError};
 /// The size of a `u32` or an `i32` in a file.
 pub(crate) const WORD: usize = 4;
 
+/// The largest id a file holds.
+pub(crate) const MAX_ID: u32 = 0x7fff_ffff;
+
+/// What a field that holds an id or none holds for none.
+pub(crate) const NO_ID: i32 = -1;
+
 /// The bytes a string or a record is padded to a multiple of.
 const BODY_ALIGNMENT: usize = 4;
 
 /// The bit of a string's length that says its bytes are a byte string and not a text.
 const BYTE_STRING: u32 = 1 << 31;
+
+/// A string of a string table. A text and a byte string of the same bytes are two strings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Packed<'bytes> {
+    /// A text: its bytes are UTF-8.
+    Text(&'bytes [u8]),
+    /// A byte string: any bytes, one of them above `7f`.
+    Bytes(&'bytes [u8]),
+}
+
+impl<'bytes> Packed<'bytes> {
+    /// The string's bytes.
+    pub(crate) const fn bytes(self) -> &'bytes [u8] {
+        match self {
+            Self::Text(bytes) | Self::Bytes(bytes) => bytes,
+        }
+    }
+}
 
 /// A cursor over the bytes of one part of a packed program.
 #[derive(Clone, Debug)]
@@ -26,7 +50,7 @@ pub(crate) struct Reader<'bytes> {
 
 impl<'bytes> Reader<'bytes> {
     /// A reader over the whole of `bytes`, whose errors name `part`.
-    pub(crate) fn new(bytes: &'bytes [u8], part: Part) -> Self {
+    pub(crate) const fn new(bytes: &'bytes [u8], part: Part) -> Self {
         Self {
             bytes,
             part,
@@ -35,31 +59,23 @@ impl<'bytes> Reader<'bytes> {
         }
     }
 
-    /// The reader of the section that a directory entry places at `offset` with `size` bytes.
-    ///
-    /// # Errors
-    ///
-    /// [`ProgramError::MissingSection`] when the entry places no section, and [`ProgramError::Truncated`] when the section runs past the end of the file.
-    pub(crate) fn section(
-        bytes: &'bytes [u8],
-        part: Part,
-        offset: u32,
-        size: u32,
-    ) -> Result<Self, ProgramError> {
-        if size == 0 {
-            return Err(ProgramError::MissingSection { part });
-        }
-        let mut file = Self {
+    /// A reader over the bytes of the file `bytes` from `start` up to `end`, whose errors name `part`.
+    pub(crate) const fn over(bytes: &'bytes [u8], part: Part, start: usize, end: usize) -> Self {
+        Self {
             bytes,
             part,
-            at: offset as usize,
-            end: bytes.len().max(offset as usize),
-        };
-        file.record(size as usize)
+            at: start,
+            end,
+        }
+    }
+
+    /// The byte of the file the next read takes.
+    pub(crate) const fn position(&self) -> usize {
+        self.at
     }
 
     /// How many bytes the part has left.
-    pub(crate) fn left(&self) -> usize {
+    pub(crate) const fn left(&self) -> usize {
         self.end.saturating_sub(self.at)
     }
 
@@ -98,6 +114,42 @@ impl<'bytes> Reader<'bytes> {
         self.u32().map(u32::cast_signed)
     }
 
+    /// Takes an id.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::IdOutOfRange`] for a number past the largest id, and [`ProgramError::Truncated`] when the part has fewer than four bytes left.
+    pub(crate) fn id(&mut self) -> Result<u32, ProgramError> {
+        let at = self.at;
+        let id = self.u32()?;
+        if id > MAX_ID {
+            return Err(ProgramError::IdOutOfRange {
+                part: self.part,
+                at,
+                id,
+            });
+        }
+        Ok(id)
+    }
+
+    /// Takes an id, or [`NO_ID`] where the field holds none.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::IdOutOfRange`] for a number below -1, and [`ProgramError::Truncated`] when the part has fewer than four bytes left.
+    pub(crate) fn id_or_none(&mut self) -> Result<i32, ProgramError> {
+        let at = self.at;
+        let id = self.i32()?;
+        if id < NO_ID {
+            return Err(ProgramError::IdOutOfRange {
+                part: self.part,
+                at,
+                id: id.cast_unsigned(),
+            });
+        }
+        Ok(id)
+    }
+
     /// Takes a count of entries that are each at least `entry_bytes` long.
     ///
     /// # Errors
@@ -112,16 +164,36 @@ impl<'bytes> Reader<'bytes> {
         }
     }
 
+    /// Takes the bytes of a text, and the padding after them.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::Text`] when the bytes are no text, [`ProgramError::Padding`] when a byte of the padding is not zero, and [`ProgramError::Truncated`] when the part ends inside the text or its padding, as it does for a length whose top bit is set, which only a byte string has.
+    pub(crate) fn text(&mut self) -> Result<&'bytes [u8], ProgramError> {
+        let len = self.u32()?;
+        self.text_of(len as usize)
+    }
+
     /// Takes the bytes of a text or of a byte string, and the padding after them.
     ///
     /// # Errors
     ///
-    /// [`ProgramError::Truncated`] when the part ends inside the string or its padding.
-    pub(crate) fn string(&mut self) -> Result<&'bytes [u8], ProgramError> {
-        let len = self.u32()? & !BYTE_STRING;
-        let string = self.bytes(len as usize)?;
+    /// [`ProgramError::Text`] when a text's bytes are no text, [`ProgramError::ByteString`] when a byte string holds no byte above `7f`, [`ProgramError::Padding`] when a byte of the padding is not zero, and [`ProgramError::Truncated`] when the part ends inside the string or its padding.
+    pub(crate) fn packed_string(&mut self) -> Result<Packed<'bytes>, ProgramError> {
+        let len = self.u32()?;
+        if len & BYTE_STRING == 0 {
+            return self.text_of(len as usize).map(Packed::Text);
+        }
+        let at = self.at;
+        let string = self.bytes((len & !BYTE_STRING) as usize)?;
+        if string.is_ascii() {
+            return Err(ProgramError::ByteString {
+                part: self.part,
+                at,
+            });
+        }
         self.align()?;
-        Ok(string)
+        Ok(Packed::Bytes(string))
     }
 
     /// Takes the next `size` bytes as a part of their own, with the same name.
@@ -140,11 +212,11 @@ impl<'bytes> Reader<'bytes> {
         })
     }
 
-    /// Takes a list: the entries a program holds of a table that only grows, each read by `entry`.
+    /// Takes a list: the entries a program holds of a table that only grows, each read by `entry`, up to the end of the part.
     ///
     /// # Errors
     ///
-    /// [`ProgramError::ListBase`] when the list starts at another entry than its first, whatever `entry` returns, and [`ProgramError::Truncated`] when the part cannot hold the entries it counts, each of which is at least `entry_bytes` long.
+    /// [`ProgramError::ListBase`] when the list starts at another entry than its first, whatever `entry` returns, [`ProgramError::Truncated`] when the part cannot hold the entries it counts, each of which is at least `entry_bytes` long, and [`ProgramError::TrailingBytes`] when the part goes on after the last entry.
     pub(crate) fn list<T>(
         mut self,
         entry_bytes: usize,
@@ -162,22 +234,28 @@ impl<'bytes> Reader<'bytes> {
         for _ in 0..count {
             entries.push(entry(&mut self)?);
         }
+        self.finish()?;
         Ok(entries)
     }
 
-    /// Takes a keyed section: every record's key, in ascending order, with a reader over its body.
+    /// Takes a keyed section: every record's key, in ascending order, with a reader over its body, up to the end of the part.
     ///
     /// # Errors
     ///
-    /// [`ProgramError::KeysOutOfOrder`] when a key does not ascend, and [`ProgramError::Truncated`] when the part ends inside its directory or a record.
+    /// [`ProgramError::Removed`] when the section removes a key, [`ProgramError::IdOutOfRange`] for a key past the largest id, [`ProgramError::KeysOutOfOrder`] when a key does not ascend, [`ProgramError::Padding`] when a byte of the padding after a record is not zero, [`ProgramError::Truncated`] when the part ends inside its directory or a record, and [`ProgramError::TrailingBytes`] when it goes on after the last record.
     pub(crate) fn records(mut self) -> Result<Vec<(u32, Self)>, ProgramError> {
         let removed = self.count(WORD)?;
+        if removed != 0 {
+            return Err(ProgramError::Removed {
+                part: self.part,
+                count: removed,
+            });
+        }
         let count = self.count(2 * WORD)?;
-        self.bytes(removed.saturating_mul(WORD))?;
         let mut directory = Vec::with_capacity(count);
         let mut before = None;
         for _ in 0..count {
-            let key = self.u32()?;
+            let key = self.id()?;
             let size = self.u32()?;
             if let Some(after) = before.filter(|after| key <= *after) {
                 return Err(ProgramError::KeysOutOfOrder {
@@ -194,19 +272,54 @@ impl<'bytes> Reader<'bytes> {
             records.push((key, self.record(size as usize)?));
             self.align()?;
         }
+        self.finish()?;
         Ok(records)
     }
 
-    /// Skips the padding that brings the position to a multiple of four bytes.
-    fn align(&mut self) -> Result<(), ProgramError> {
-        let padding = self
-            .at
-            .next_multiple_of(BODY_ALIGNMENT)
-            .saturating_sub(self.at);
-        self.bytes(padding).map(|_| ())
+    /// Checks that the part holds no byte after what was read.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::TrailingBytes`] when it does.
+    pub(crate) const fn finish(&self) -> Result<(), ProgramError> {
+        match self.left() {
+            0 => Ok(()),
+            left => Err(ProgramError::TrailingBytes {
+                part: self.part,
+                at: self.at,
+                left,
+            }),
+        }
     }
 
-    fn truncated(&self, needed: usize) -> ProgramError {
+    /// Takes `len` bytes as a text, and the padding after them.
+    fn text_of(&mut self, len: usize) -> Result<&'bytes [u8], ProgramError> {
+        let at = self.at;
+        let text = self.bytes(len)?;
+        if !is_text(text) {
+            return Err(ProgramError::Text {
+                part: self.part,
+                at,
+            });
+        }
+        self.align()?;
+        Ok(text)
+    }
+
+    /// Skips the padding that brings the position to a multiple of four bytes, which is zero.
+    fn align(&mut self) -> Result<(), ProgramError> {
+        let at = self.at;
+        let padding = at.next_multiple_of(BODY_ALIGNMENT).saturating_sub(at);
+        match self.bytes(padding)?.iter().position(|byte| *byte != 0) {
+            None => Ok(()),
+            Some(byte) => Err(ProgramError::Padding {
+                part: self.part,
+                at: at.saturating_add(byte),
+            }),
+        }
+    }
+
+    const fn truncated(&self, needed: usize) -> ProgramError {
         ProgramError::Truncated {
             part: self.part,
             at: self.at,
@@ -216,11 +329,43 @@ impl<'bytes> Reader<'bytes> {
     }
 }
 
+/// Whether `bytes` are a text: UTF-8 in which a lone surrogate takes the three bytes of its code point, and a surrogate pair never takes two such forms side by side.
+fn is_text(bytes: &[u8]) -> bool {
+    let mut rest = bytes;
+    let mut after_high = false;
+    while let Some((lead, tail)) = rest.split_first() {
+        let (continuations, bits, least) = match *lead {
+            0x00..=0x7f => (0, 0x7f, 0),
+            0xc2..=0xdf => (1, 0x1f, 0x80),
+            0xe0..=0xef => (2, 0x0f, 0x800),
+            0xf0..=0xf4 => (3, 0x07, 0x1_0000),
+            0x80..=0xc1 | 0xf5..=0xff => return false,
+        };
+        let Some((continuation, after)) = tail.split_at_checked(continuations) else {
+            return false;
+        };
+        let mut point = u32::from(lead & bits);
+        for byte in continuation {
+            if byte & 0xc0 != 0x80 {
+                return false;
+            }
+            point = point << 6 | u32::from(byte & 0x3f);
+        }
+        let low = (0xdc00..0xe000).contains(&point);
+        if point < least || point > 0x10_ffff || (low && after_high) {
+            return false;
+        }
+        after_high = (0xd800..0xdc00).contains(&point);
+        rest = after;
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use alloc::vec;
 
-    use super::Reader;
+    use super::{Packed, Reader, is_text};
     use crate::error::{Part, ProgramError};
 
     #[test]
@@ -252,6 +397,33 @@ mod tests {
     }
 
     #[test]
+    fn an_id_is_at_most_the_largest_and_a_field_for_one_or_none_is_at_least_minus_one() {
+        let bytes = [
+            0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0x80, 0xff, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff,
+        ];
+        let mut reader = Reader::new(&bytes, Part::Header);
+
+        assert_eq!(reader.id(), Ok(0x7fff_ffff));
+        assert_eq!(
+            reader.id(),
+            Err(ProgramError::IdOutOfRange {
+                part: Part::Header,
+                at: 4,
+                id: 0x8000_0000
+            })
+        );
+        assert_eq!(reader.id_or_none(), Ok(-1));
+        assert_eq!(
+            reader.id_or_none(),
+            Err(ProgramError::IdOutOfRange {
+                part: Part::Header,
+                at: 12,
+                id: 0xffff_fffe
+            })
+        );
+    }
+
+    #[test]
     fn a_count_the_bytes_cannot_back_is_refused_before_anything_is_allocated() {
         let mut reader = Reader::new(&[0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0], Part::Symbols);
 
@@ -267,7 +439,7 @@ mod tests {
     }
 
     #[test]
-    fn a_string_is_its_bytes_without_the_padding_that_follows() {
+    fn a_text_is_its_bytes_without_the_padding_that_follows() {
         let mut reader = Reader::new(
             &[
                 5, 0, 0, 0, b'h', b'e', b'l', b'l', b'o', 0, 0, 0, 9, 0, 0, 0,
@@ -275,16 +447,91 @@ mod tests {
             Part::Strings,
         );
 
-        assert_eq!(reader.string(), Ok(&b"hello"[..]));
+        assert_eq!(reader.text(), Ok(&b"hello"[..]));
         assert_eq!(reader.u32(), Ok(9));
+    }
+
+    #[test]
+    fn padding_that_is_not_zero_is_refused_at_its_byte() {
+        let mut reader = Reader::new(&[1, 0, 0, 0, b'h', 0, 7, 0], Part::Symbols);
+
+        assert_eq!(
+            reader.text(),
+            Err(ProgramError::Padding {
+                part: Part::Symbols,
+                at: 6
+            })
+        );
+    }
+
+    #[test]
+    fn a_text_is_utf_8_and_may_hold_a_lone_surrogate() {
+        for text in [
+            &b""[..],
+            b"Hi.",
+            "h\u{e9}llo \u{1f600}".as_bytes(),
+            &[0xed, 0xa0, 0x80],
+            &[0xed, 0xb0, 0x80, 0xed, 0xa0, 0x80],
+            &[0],
+            &[0xef, 0xbb, 0xbf],
+        ] {
+            assert!(is_text(text), "{text:?}");
+        }
+        for bytes in [
+            &[0xff][..],
+            &[0x80],
+            &[0xc3],
+            &[0xc0, 0x80],
+            &[0xe0, 0x80, 0x80],
+            &[0xf4, 0x90, 0x80, 0x80],
+            &[0xe9, 0x41, 0x80],
+            &[0xed, 0xa0, 0x80, 0xed, 0xb0, 0x80],
+        ] {
+            assert!(!is_text(bytes), "{bytes:?}");
+        }
+    }
+
+    #[test]
+    fn bytes_that_are_no_text_are_refused_where_they_begin() {
+        let mut reader = Reader::new(&[1, 0, 0, 0, 0xff, 0, 0, 0], Part::Strings);
+
+        assert_eq!(
+            reader.text(),
+            Err(ProgramError::Text {
+                part: Part::Strings,
+                at: 4
+            })
+        );
     }
 
     #[test]
     fn a_byte_string_is_read_by_its_length_without_the_mark() {
         let mut reader = Reader::new(&[1, 0, 0, 0x80, 0xff, 0, 0, 0], Part::Strings);
 
-        assert_eq!(reader.string(), Ok(&[0xff][..]));
+        assert_eq!(reader.packed_string(), Ok(Packed::Bytes(&[0xff])));
         assert_eq!(reader.left(), 0);
+    }
+
+    #[test]
+    fn a_byte_string_with_no_byte_above_7f_is_refused_and_a_text_takes_no_byte_string() {
+        let ascii = [2, 0, 0, 0x80, b'h', b'i', 0, 0];
+
+        assert_eq!(
+            Reader::new(&ascii, Part::Strings).packed_string(),
+            Err(ProgramError::ByteString {
+                part: Part::Strings,
+                at: 4
+            })
+        );
+        assert_eq!(
+            Reader::new(&[1, 0, 0, 0x80, 0xff, 0, 0, 0], Part::Symbols).text(),
+            Err(ProgramError::Truncated {
+                part: Part::Symbols,
+                at: 4,
+                needed: 0x8000_0001,
+                left: 4
+            })
+        );
     }
 
     #[test]
@@ -306,6 +553,20 @@ mod tests {
             Err(ProgramError::ListBase {
                 part: Part::Strings,
                 base: 3
+            })
+        );
+    }
+
+    #[test]
+    fn a_part_that_goes_on_after_its_last_field_is_refused() {
+        let list = [0, 0, 0, 0, 1, 0, 0, 0, 7, 0, 0, 0, 9, 0, 0, 0];
+
+        assert_eq!(
+            Reader::new(&list, Part::Symbols).list(4, Reader::u32),
+            Err(ProgramError::TrailingBytes {
+                part: Part::Symbols,
+                at: 12,
+                left: 4
             })
         );
     }
@@ -346,19 +607,31 @@ mod tests {
     }
 
     #[test]
-    fn a_section_the_file_ends_inside_is_refused() {
+    fn a_keyed_section_of_a_program_removes_no_key_and_ends_with_its_last_record() {
+        let removes = [1, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0];
+        let goes_on = [
+            0, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 9, 9, 0, 0, 0, 0, 0, 0,
+        ];
+        let lengths = |section: &[u8]| {
+            Reader::new(section, Part::Chunks)
+                .records()
+                .map(|records| records.len())
+        };
+
         assert_eq!(
-            Reader::section(&[0; 16], Part::Chunks, 8, 12).map(|reader| reader.left()),
-            Err(ProgramError::Truncated {
+            lengths(&removes),
+            Err(ProgramError::Removed {
                 part: Part::Chunks,
-                at: 8,
-                needed: 12,
-                left: 8
+                count: 1
             })
         );
         assert_eq!(
-            Reader::section(&[0; 16], Part::Chunks, 0, 0).map(|reader| reader.left()),
-            Err(ProgramError::MissingSection { part: Part::Chunks })
+            lengths(&goes_on),
+            Err(ProgramError::TrailingBytes {
+                part: Part::Chunks,
+                at: 20,
+                left: 4
+            })
         );
     }
 }

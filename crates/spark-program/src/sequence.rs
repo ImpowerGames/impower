@@ -74,23 +74,24 @@ pub(crate) struct Row {
 }
 
 impl Row {
-    /// Reads the row that the record with the key `id` holds.
+    /// Reads the row that the record with the key `id` holds, which is the whole of the record.
     ///
     /// # Errors
     ///
-    /// [`ProgramError::Truncated`] when the record ends inside the row.
+    /// [`ProgramError::Truncated`] when the record ends inside the row, [`ProgramError::TrailingBytes`] when it goes on after the row, [`ProgramError::IdOutOfRange`] for a chunk id past the largest id, and what [`Reader::text`] returns for a script's uri that is no text.
     pub(crate) fn read(id: u32, mut row: Reader<'_>) -> Result<Self, ProgramError> {
         let flow = row.i32()?;
         let kind = row.i32()?;
         let owner = row.i32()?;
         row.bytes(3 * WORD)?;
-        row.string()?;
+        row.text()?;
         let entries = row.count(2 * WORD)?;
         let mut chunks = Vec::with_capacity(entries);
         for _ in 0..entries {
-            chunks.push(ChunkId::new(row.u32()?));
+            chunks.push(ChunkId::new(row.id()?));
             row.i32()?;
         }
+        row.finish()?;
         Ok(Self {
             id: SequenceId(id),
             chunks,
@@ -150,6 +151,35 @@ mod tests {
                 at: 36,
                 needed: 16,
                 left: 12
+            })
+        );
+    }
+
+    #[test]
+    fn a_record_that_goes_on_after_its_row_is_refused() {
+        let mut bytes = row(0, 1, -1, &[1]);
+        bytes.extend([0; 4]);
+
+        assert_eq!(
+            Row::read(0, Reader::new(&bytes, Part::Sequences)).map(|read| read.chunks.len()),
+            Err(ProgramError::TrailingBytes {
+                part: Part::Sequences,
+                at: 44,
+                left: 4
+            })
+        );
+    }
+
+    #[test]
+    fn a_chunk_id_past_the_largest_id_is_refused() {
+        let bytes = row(0, 1, -1, &[0x8000_0000]);
+
+        assert_eq!(
+            Row::read(0, Reader::new(&bytes, Part::Sequences)).map(|read| read.chunks.len()),
+            Err(ProgramError::IdOutOfRange {
+                part: Part::Sequences,
+                at: 36,
+                id: 0x8000_0000
             })
         );
     }
