@@ -424,11 +424,11 @@ const writeMaker = (lines: string[], types: PropertyTypes, type: string, name: s
   if (maker !== undefined) lines.push(`C${maker}`);
 };
 
-const mayLack = ({ read }: PropertyTypes, type: string, { owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
+const mayLack = ({ read }: PropertyTypes, type: string, { key, owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
   if (!nested && !path.includes(ITEM)) return false;
   const declaredIn = owner.name ?? KIND_DEFAULTS;
   const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
-  return valuesAt(written, path).length < valuesAt(written, path.slice(0, -1)).length;
+  return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined);
 };
 
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
@@ -445,10 +445,10 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
       continue;
     }
     const found = propertyType(types, type, name, property, at, nested, open);
-    const isFunction = !nested && types.isFunctionAt(type, property.owner.name ?? KIND_DEFAULTS, at, property.amended ?? false);
-    const written = nested || (found && found !== ANY_TYPE) ? found : functionType(types, type, name, at) || found || (isFunction ? ANY_TYPE : "");
+    const isFunction = () => types.isFunctionAt(type, property.owner.name ?? KIND_DEFAULTS, at, property.amended ?? false);
+    const written = nested || (found && found !== ANY_TYPE) ? found : functionType(types, type, name, at) || found || (isFunction() ? ANY_TYPE : "");
     if (written) lines.push(`T${written}`);
-    if (mayLack(types, type, property, at, nested)) lines.push("Q");
+    if (mayLack(types, type, property, path, nested)) lines.push("Q");
     lines.push(`${nested ? "N" : "P"}${key}`);
     if (nested) writeShape(lines, types, inner, type, name, at);
   }

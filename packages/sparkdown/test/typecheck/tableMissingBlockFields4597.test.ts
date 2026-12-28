@@ -96,6 +96,7 @@ describe("nothing is reported where the story holds every field (I-4597)", () =>
     ["a table in place given to new", { defines: [], body: ["& local made = new item { stats = { strength = 1 } }"], reads: READS("made"), story: "S 1 L 5." }],
     ["a variable that has every field", { defines: ["define item.axe { stats = full }"], story: "S 1 L 2." }],
     ["an override of a block that the definition writes", { defines: ["define item.axe { stats { strength = 6 } }", "override item.axe { stats = mine }"], story: "S 1 L 5." }],
+    ["an override of a block that the definition writes, as its parent does", { defines: ["define item.big { stats { strength = 6 } }", "define item.axe as big { stats { strength = 7 } }", "override item.axe { stats = mine }"], story: "S 1 L 5." }],
     ["an override of a block that the kind writes", { defines: ["override item { stats = mine }", "define item.axe { }"], story: "S 1 L 5." }],
     ["an override in place of the field that is missing", { defines: ["define item.axe { stats = mine }", "override item.axe { stats { luck = 4 } }"], story: "S 1 L 4." }],
     ["an override with a table that has the field that is missing", { defines: ["define item.axe { stats = mine }", "override item.axe { stats = other }"], story: "S 1 L 9." }],
@@ -111,6 +112,17 @@ describe("nothing is reported where the story holds every field (I-4597)", () =>
       expect(storyOf(text)).toEqual(["2"]);
       expect(await reports(text)).toEqual([]);
       expect(await reports(STRICT + text + inScene("& hero.ann.bag = small").replace("start", "after"))).toEqual([]);
+    }
+  });
+});
+
+describe("a misspelt name in a block in place keeps its one message (I-4597)", () => {
+  test.each(Object.entries(KINDS))("in a kind %s", async (_name, kind) => {
+    for (const define of ["define item.axe { stats { strenght = 1 } }", "define item.axe { stats = { strenght = 1 } }", "define item.axe { stats { deep { onne = 1 } } }", "define item.axe { }\noverride item.axe { stats { strenght = 1 } }"]) {
+      const text = kind + lines(define) + inScene("Hi.");
+      const found = await messagesOf(text);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatch(/^(strenght|onne) \| .*Did you mean .*(strength|one)/);
     }
   });
 });
