@@ -1,0 +1,624 @@
+variables:
+  CHOICE_CUE_NAME_CHARACTER:
+    - \\.
+    - '{{STORY_TEXT_SLASH}}'
+    - '[^\s\[\]{}<>#:/\\]'
+
+  CHOICE_CUE_FIRST_CHARACTER:
+    - \\.
+    - '{{STORY_TEXT_SLASH}}'
+    - '[^\s\[\]{}<>#:/\\(]'
+
+  CHOICE_CUE_FIRST_WORD: '{{CHOICE_CUE_FIRST_CHARACTER}}{{CHOICE_CUE_NAME_CHARACTER}}*'
+
+  CHOICE_CUE_NEXT_NAME_WORD: '{{WS}}+{{CHOICE_CUE_NAME_CHARACTER}}+'
+
+  CHOICE_CUE_VARIANT_CHARACTER:
+    - '{{STORY_TEXT_SLASH}}'
+    - '[^\[\]{}<>#:/\\\r\n]'
+
+  CHOICE_CUE_VARIANT_SHORTHAND: '{{WS}}*[<>]{{WS}}*'
+
+  CHOICE_CUE_VARIANT_PART:
+    - '{{CHOICE_CUE_VARIANT_SHORTHAND}}'
+    - '{{CHOICE_CUE_VARIANT_CHARACTER}}*'
+
+  CHOICE_CUE_VARIANT: '{{WS}}+\[{{CHOICE_CUE_VARIANT_PART}}\]'
+
+  CHOICE_CUE_HEAD: '{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?'
+
+  # lookaround: `Choice` refuses the spot where a header's begin took its line
+  # break and the line's input ends. The label on the next line owns the
+  # choice's remaining text, `ChoiceStartText`, and both engines try the `end:`
+  # and the patterns once more at that spot, where `(?=$)` would close the
+  # choice before the label. Reordering cannot help, since the `end:` is the
+  # only rule that matches there (`ChoiceStartText` refuses a line's end).
+  # The enclosing
+  # `LuauSparkdownChooseBlock` and `SparkdownStatement` have no terminator here
+  # to carry, and a begin that left the line break would read the label line as
+  # display text. No consumed character marks the spot, so only
+  # the anchor with nothing after it does.
+  CHOICE_HEADER_LINE_BREAK_TAKEN: \G(?![\s\S])
+
+  CHOICE_ONLY_TEXT_END:
+    - \]
+    - $
+    - '{{WS}}*[-][>]'
+
+  # lookaround: as CHOICE_START_REGION_CHARACTER, in ChoiceOnlyText.
+  CHOICE_ONLY_REGION_CHARACTER: (?!{{CHOICE_ONLY_TEXT_END}})[^\r\n]
+
+  CHOICE_ONLY_TEXT_TAG: '{{TAG_START}}{{CHOICE_ONLY_REGION_CHARACTER}}*'
+
+  # lookaround: ChoiceOnlyText reads a tag to its end (CHOICE_ONLY_TEXT_TAG), so the
+  # scan takes a tag only where it runs to that end and the scan splits a line
+  # in one way.
+  CHOICE_SUPPRESSION_TAG: '{{CHOICE_ONLY_TEXT_TAG}}(?={{CHOICE_ONLY_TEXT_END}})'
+
+  # lookaround: ChoiceOnly's own end, CHOICE_ONLY_TEXT_END, where the backslash stands alone.
+  CHOICE_SUPPRESSION_ESCAPE_PART:
+    - '{{CHOICE_ONLY_REGION_CHARACTER}}'
+    - \]
+    - (?={{CHOICE_ONLY_TEXT_END}})
+
+  # lookaround: ChoiceOnlyText's end, which a backslash does not escape. The
+  # suppression's text reads a backslash with the character after it
+  # (CHOICE_START_TEXT_ESCAPE, as ChoiceOnly reads it), so an escaped comment
+  # opener, brace or tag marker is text there and the scan reads it the same way.
+  CHOICE_SUPPRESSION_ESCAPE: '[\\]{{CHOICE_SUPPRESSION_ESCAPE_PART}}'
+
+  CHOICE_SUPPRESSION_SCAN_PAST_BRACE_END:
+    - \]
+    - '{{WS}}*[-][>]'
+    - '{{STORY_COMMENT_START}}'
+    - '{{TAG_START}}'
+    - '[\\]'
+
+  CHOICE_SUPPRESSION_SCAN_END:
+    - '[{`]'
+    - '{{CHOICE_SUPPRESSION_SCAN_PAST_BRACE_END}}'
+
+  # lookaround: ChoiceOnlyText reads a suppression's text up to a `]`, an arrow
+  # or the line's end, and readChoiceText reads a `[` that meets no `]` as
+  # literal text (ChoiceStartText's). The scan follows ChoiceOnlyText's reading:
+  # it reads a tag to ChoiceOnlyText's end as CHOICE_ONLY_TEXT_TAG does, skips an
+  # interpolation CHOICE_PLAIN_INTERPOLATION keeps and a block comment closed
+  # on the line, and it stops at an arrow, a line comment
+  # (SparkdownInlineComment) or the line's end, where the `[` stays text. A tag
+  # runs to ChoiceOnlyText's end and a character never starts a tag, so the scan
+  # splits a line in one way. It stops at an unclosed brace too, which
+  # CHOICE_SUPPRESSION_PAST_BRACE reads once. It takes a code span whole as
+  # CODE_SPAN does, so nothing inside one ends the scan.
+  CHOICE_SUPPRESSION_SCAN_CHARACTER: (?!{{CHOICE_SUPPRESSION_SCAN_END}})[^\r\n]
+
+  CHOICE_SUPPRESSION_SCAN:
+    - '{{CHOICE_SUPPRESSION_TAG}}'
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{BLOCK_COMMENT_ON_LINE}}'
+    - '{{CHOICE_SUPPRESSION_ESCAPE}}'
+    - '{{CODE_SPAN}}'
+    - '{{CHOICE_SUPPRESSION_SCAN_CHARACTER}}'
+
+  # lookaround: the same ends as CHOICE_SUPPRESSION_SCAN_CHARACTER, past an unclosed brace
+  # (CHOICE_OPEN_BRACE), where no brace is a unit and none needs asking about. A backtick
+  # there is text, as CHOICE_START_PAST_OPEN_BRACE reads it: the open interpolation claims
+  # the rest of the suppression's text, so no code span starts inside it.
+  CHOICE_SUPPRESSION_SCAN_PAST_BRACE:
+    - '{{CHOICE_SUPPRESSION_TAG}}'
+    - '{{BLOCK_COMMENT_ON_LINE}}'
+    - '{{CHOICE_SUPPRESSION_ESCAPE}}'
+    - (?!{{CHOICE_SUPPRESSION_SCAN_PAST_BRACE_END}})[^\r\n]
+
+  CHOICE_SUPPRESSION_PAST_BRACE: '{{CHOICE_OPEN_BRACE}}{{CHOICE_SUPPRESSION_SCAN_PAST_BRACE}}*'
+
+  CHOICE_SUPPRESSION_RUNS_ON: '{{WS}}*{{BLOCK_COMMENT_RUNS_ON}}'
+
+  # lookaround: ChoiceOnlyText reads the suppression to a `]`, which a comment
+  # running on (SparkdownBlockComment) or an interpolation the scan cannot keep
+  # (LuauInterpolatedStringExpression, CHOICE_READ_INTERPOLATION) may hide, so
+  # the suppression opens there when a `]` follows on the line.
+  CHOICE_SUPPRESSION_BRACKET_AHEAD: (?=[^\r\n]*?\])
+
+  # lookaround: LuauInterpolatedStringExpression reads a `{` with a `}` later on
+  # its line as one unit before the choice line is split at a bracket or an
+  # arrow, and it never opens at `{}`. A `{` with no `}` after it stays in the
+  # text segment (ChoiceStartTextContent), whose capture keeps an unclosed
+  # interpolation on its line as main's choice capture did; opened as a unit it
+  # would read on into the lines after the choice.
+  CHOICE_INTERPOLATION_UNIT: '[{](?![}])(?=[^\r\n]*?[}])'
+
+  # lookaround: LuauInterpolatedStringExpression reads a `{` as a unit
+  # (ChoiceTextUnit) only where CHOICE_PLAIN_INTERPOLATION cannot keep it in the
+  # text segment.
+  CHOICE_READ_INTERPOLATION: (?!{{CHOICE_PLAIN_INTERPOLATION}}){{CHOICE_INTERPOLATION_UNIT}}
+
+  CHOICE_SUPPRESSION_CLOSE_PAST_BRACE:
+    - \]
+    - '{{CHOICE_SUPPRESSION_RUNS_ON}}'
+
+  CHOICE_SUPPRESSION_CLOSE:
+    - \]
+    - '{{CHOICE_SUPPRESSION_RUNS_ON}}'
+    - '{{CHOICE_READ_INTERPOLATION}}{{CHOICE_SUPPRESSION_BRACKET_AHEAD}}'
+    - '{{CHOICE_SUPPRESSION_PAST_BRACE}}{{CHOICE_SUPPRESSION_CLOSE_PAST_BRACE}}'
+
+  CHOICE_SUPPRESSION_CLOSES_AT_BRACKET: '{{CHOICE_SUPPRESSION_BRACKET_AHEAD}}{{CHOICE_SUPPRESSION_SCAN}}*{{CHOICE_SUPPRESSION_CLOSE}}'
+
+  # lookaround: CHOICE_SUPPRESSION_BRACKET_AHEAD. With no `]` on the rest of the
+  # line only a comment that runs on can close the suppression, so the scan asks
+  # for nothing else.
+  CHOICE_SUPPRESSION_CLOSES_RUNNING_ON: (?![^\r\n]*?\]){{CHOICE_SUPPRESSION_SCAN}}*{{CHOICE_SUPPRESSION_PAST_BRACE}}?{{CHOICE_SUPPRESSION_RUNS_ON}}
+
+  CHOICE_SUPPRESSION_CLOSES_PART:
+    - '{{CHOICE_SUPPRESSION_CLOSES_AT_BRACKET}}'
+    - '{{CHOICE_SUPPRESSION_CLOSES_RUNNING_ON}}'
+
+  # lookaround: ChoiceSuppression's begin colours a `[` that ChoiceOnlyText will
+  # close (CHOICE_SUPPRESSION_SCAN, CHOICE_SUPPRESSION_CLOSE) as a suppression
+  # bracket and any other as the literal text readChoiceText reads it as. Only
+  # the text after the `[` tells them apart, and the suppression must still open
+  # at either, as CHOICE_SUPPRESSION_OPEN decides, to keep its reading.
+  CHOICE_SUPPRESSION_CLOSES: (?={{CHOICE_SUPPRESSION_CLOSES_PART}})
+
+  CHOICE_SUPPRESSION_OPEN_PART:
+    - \]
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+
+  # lookaround: ChoiceSuppression opens at the first `[` that a `]` or a `/*`
+  # follows on its line. One it does not open is literal text and keeps the
+  # choice text's scope, as on main. A suppression that never meets its `]` is
+  # read as literal text too (`readChoiceText` in lowerChoice.ts), and
+  # CHOICE_SUPPRESSION_CLOSES colours its `[` as text. The `]` may stand on a
+  # later line past a comment, which no rule sees from the `[`.
+  CHOICE_SUPPRESSION_OPEN: \[(?=[^\r\n]*?{{CHOICE_SUPPRESSION_OPEN_PART}})
+
+  CHOICE_TEXT_UNIT:
+    - '{{STORY_COMMENT_START}}'
+    - '{{CHOICE_INTERPOLATION_UNIT}}'
+
+  CHOICE_TEXT_ESCAPED_BRACE: '[\\][{]'
+
+  # lookaround: the span copies and ChoiceSpanMarkText begin at a mark, which a
+  # text segment (CHOICE_START_TEXT_CHARACTER) leaves to them;
+  # the dash of an arrow is the region's end (CHOICE_START_TEXT_END) and stays
+  # in the segment for that end to read. The segment and ChoiceSpanMarkText
+  # are each one Match whose character class reads this variable, so no
+  # patterns order, Switch split or parent end reaches inside them to stop at
+  # the arrow, and no tighter class says "a dash not before `>`" without
+  # looking at the next character.
+  CHOICE_SPAN_MARK:
+    - '[*_`^/]'
+    - '[-](?![>])'
+    - '[~][~]'
+    - '[:][:]'
+
+  # lookaround: as SPAN_SCAN_PIECE, in a choice region, whose text reads an
+  # interpolation CHOICE_PLAIN_INTERPOLATION keeps whole as one unit before any
+  # other reading (CHOICE_START_SPAN_CHARACTER), and leaves
+  # one it cannot keep to the Luau rules (CHOICE_READ_INTERPOLATION), which
+  # SCAN_INTERPOLATION reads.
+  CHOICE_SPAN_SCAN_PIECE:
+    - '{{SCAN_WORD}}'
+    - '{{WS}}+'
+    - '[\\](?![-][>])[^\s]'
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{SCAN_INTERPOLATION}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - '{{SCAN_TEXT_COMMAND}}'
+    - '{{SCAN_IMAGE_COMMAND}}'
+    - '{{SCAN_AUDIO_COMMAND}}'
+    - '{{SCAN_NOT_A_COMMAND}}'
+
+  CHOICE_TEXT_DOTS_PART:
+    - '{{CHOICE_SPAN_MARK}}'
+    - '{{CHOICE_READ_INTERPOLATION}}'
+    - '{{DISPLAY_CHAIN_END}}'
+
+  # lookaround: Glue reads a `..` at its capture's end as glue (GLUE_END), and
+  # a text segment now also ends before a span mark, an interpolation read as a
+  # unit and a chain mark, where main's one capture went on and the `..` was
+  # text. ChoiceTextDots takes those dots as text. `(?<![.])` is GLUE's own.
+  CHOICE_TEXT_DOTS: (?<![.])[.][.](?={{WS}}*{{CHOICE_TEXT_DOTS_PART}})
+
+  CHOICE_START_TEXT_END:
+    - '{{WS}}*$'
+    - '{{WS}}*[-][>]'
+    - '{{CHOICE_SUPPRESSION_OPEN}}'
+
+  CHOICE_INNER_TEXT_END:
+    - '{{WS}}*$'
+    - '{{WS}}*[-][>]'
+
+  CHOICE_START_TEXT_FREE_PART:
+    - '{{CHOICE_START_TEXT_END}}'
+    - '{{CHOICE_TEXT_UNIT}}'
+
+  # lookaround: ChoiceStartText's end, CHOICE_START_TEXT_END, and ChoiceTextUnit's rules
+  # (SparkdownBlockComment, SparkdownInlineComment, LuauFunctionCallShorthand,
+  # LuauInterpolatedStringExpression); a character before neither is the text
+  # segment's own. A segment is one capture, so ordering ChoiceStartText's patterns
+  # cannot stop a run that began earlier, the region's end cannot claim text
+  # inside it, and splitting the region's Switch leaves the same run; only the
+  # segment's character can refuse the next unit or end.
+  CHOICE_START_TEXT_FREE: (?!{{CHOICE_START_TEXT_FREE_PART}})[^\r\n]
+
+  # lookaround: Tag reads a tag to ChoiceStartText's end, as in main's choice
+  # capture, so an interpolation and a comment opener inside a tag are the tag's
+  # text, as on a display line; the tag stops at the same end as the segment. A command past a comment
+  # opener that no `*/` closes reads the same way.
+  CHOICE_START_REGION_CHARACTER: (?!{{CHOICE_START_TEXT_END}})[^\r\n]
+
+  CHOICE_START_RUN_ESCAPE_PART:
+    - '{{WS}}'
+    - '{{CHOICE_START_TEXT_END}}'
+
+  # lookaround: ChoiceStartText's end and the glue that ends a glued alternator
+  # (the end of LuauSparkdownInlineGluedSequentialAlternatorBlock), which starts at
+  # whitespace. Escape reads a backslash with the character after it, a comment
+  # opener's first character included, so a backslash takes any character but
+  # whitespace or the region's end, and stands alone before them.
+  CHOICE_START_RUN_ESCAPE:
+    - '[\\](?!{{WS}}){{CHOICE_START_REGION_CHARACTER}}'
+    - '[\\](?={{CHOICE_START_RUN_ESCAPE_PART}})'
+
+  # lookaround: CHOICE_START_RUN_ESCAPE reads every backslash, so the run's own
+  # character never starts at one and the run splits in one way.
+  CHOICE_START_TEXT_RUN:
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{CHOICE_START_RUN_ESCAPE}}'
+    - (?![\\]){{CHOICE_START_TEXT_FREE}}
+
+  CHOICE_START_TEXT_ESCAPE_PART:
+    - '{{CHOICE_START_REGION_CHARACTER}}'
+    - \[
+
+  CHOICE_START_TEXT_ESCAPE: '[\\]{{CHOICE_START_TEXT_ESCAPE_PART}}'
+
+  CHOICE_START_COMMAND_CHARACTER_PART:
+    - '{{CHOICE_START_TEXT_END}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+
+  # lookaround: ChoiceStartText's end, CHOICE_START_TEXT_END. TextCommand, AudioCommand
+  # and ImageCommand read a brace and a comment opener inside them as their own
+  # text, as on main and on a display line, so neither an interpolation nor a
+  # comment there is a unit, and the command is one capture. A block comment
+  # closed on the line is taken whole, so a bracket or an arrow inside it ends
+  # nothing. The run is one capture, so no order can stop it at the region's end.
+  # A closed comment is always taken whole and a character never starts one. A
+  # comment opener left open on the line means none later closes, so the run
+  # past it (BLOCK_COMMENT_RUNS_ON) is read with CHOICE_START_REGION_CHARACTER,
+  # which never asks again.
+  CHOICE_START_COMMAND_CHARACTER:
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{CHOICE_START_COMMAND_CHARACTER_PART}})[^\r\n]
+
+  CHOICE_START_COMMAND_ESCAPE: '[\\]{{CHOICE_START_REGION_CHARACTER}}'
+
+  # lookaround: TextCommand's end, a `>` that no backslash escapes, which a run
+  # of the command's text must leave to it; a run started earlier cannot be
+  # interrupted by order.
+  CHOICE_START_TEXT_COMMAND_UNIT:
+    - '{{CHOICE_START_COMMAND_ESCAPE}}'
+    - (?![\\>]){{CHOICE_START_COMMAND_CHARACTER}}
+
+  # lookaround: as for CHOICE_START_TEXT_COMMAND_UNIT, past a comment opener that no
+  # `*/` closes on the line.
+  CHOICE_START_TEXT_COMMAND_REST:
+    - '{{CHOICE_START_COMMAND_ESCAPE}}'
+    - (?![\\>]){{CHOICE_START_REGION_CHARACTER}}
+
+  # lookaround: TextCommand's end, whose `(?<![-])` keeps an arrow's `>` from
+  # closing the command. TextCommand reads a backslash with the character after
+  # it first, so an escaped `>` closes nothing while a later `>` does.
+  CHOICE_START_TEXT_COMMAND_WALK: '{{CHOICE_START_TEXT_COMMAND_UNIT}}*({{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_TEXT_COMMAND_REST}}*)?(?<![-])[>]'
+
+  CHOICE_START_TEXT_COMMAND_ESCAPED_UNIT_PART:
+    - '[>]'
+    - '{{CHOICE_START_TEXT_END}}'
+
+  # lookaround: TextCommand's end when only escaped `>`s follow, a `>` that a
+  # backslash leaves unpaired so it can end the command; elsewhere a backslash
+  # takes the character after it, as in CHOICE_START_TEXT_COMMAND_UNIT, and the
+  # region's end stops it.
+  CHOICE_START_TEXT_COMMAND_ESCAPED_UNIT:
+    - '[\\](?![>]){{CHOICE_START_REGION_CHARACTER}}'
+    - '[\\](?={{CHOICE_START_TEXT_COMMAND_ESCAPED_UNIT_PART}})'
+    - (?![\\]){{CHOICE_START_COMMAND_CHARACTER}}
+
+  # lookaround: TextCommand's end when only escaped `>`s follow: TextCommand then
+  # gives the last of them back as its end. The backslash before that `>` is
+  # the only sign of it.
+  CHOICE_START_TEXT_COMMAND_ESCAPED_END: '{{CHOICE_START_TEXT_COMMAND_ESCAPED_UNIT}}*({{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_REGION_CHARACTER}}*)?(?<=[\\])[>]'
+
+  CHOICE_START_TEXT_COMMAND_PART:
+    - '{{CHOICE_START_TEXT_COMMAND_WALK}}'
+    - '{{CHOICE_START_TEXT_COMMAND_ESCAPED_END}}'
+
+  # lookaround: TextCommand's own begin and end; DisplayText reads a span mark
+  # inside a text command as its text, so ChoiceStartTextContent takes the command
+  # whole, up to where the segment ends anyway.
+  CHOICE_START_TEXT_COMMAND: '[<](?!{{WS}}){{CHOICE_START_TEXT_COMMAND_PART}}'
+
+  CHOICE_START_AUDIO_ESCAPE_PART:
+    - '[)][)]'
+    - '{{CHOICE_START_TEXT_END}}'
+
+  # lookaround: AudioCommand's end and ChoiceStartText's end, CHOICE_START_TEXT_END. AudioCommand
+  # reads a backslash with the character after it (AUDIO_COMMAND_CHAR) but still
+  # ends at its closer, so a backslash takes the next character unless the
+  # closer or the region's end starts there, and an escaped comment opener is
+  # text.
+  CHOICE_START_AUDIO_ESCAPE:
+    - '[\\](?![)][)]){{CHOICE_START_REGION_CHARACTER}}'
+    - '[\\](?={{CHOICE_START_AUDIO_ESCAPE_PART}})'
+
+  # lookaround: CHOICE_START_AUDIO_ESCAPE owns the backslash.
+  CHOICE_START_AUDIO_CHARACTER_PART:
+    - '{{CHOICE_START_AUDIO_ESCAPE}}'
+    - (?![\\]){{CHOICE_START_COMMAND_CHARACTER}}
+
+  # lookaround: AudioCommand's end; DisplayText reads a span mark inside an
+  # audio command as its text, so ChoiceStartTextContent takes the command whole.
+  CHOICE_START_AUDIO_CHARACTER: (?!{{WS}}*[)][)]){{CHOICE_START_AUDIO_CHARACTER_PART}}
+
+  # lookaround: CHOICE_START_AUDIO_ESCAPE owns the backslash.
+  CHOICE_START_AUDIO_REST_PART:
+    - '{{CHOICE_START_AUDIO_ESCAPE}}'
+    - (?![\\]){{CHOICE_START_REGION_CHARACTER}}
+
+  # lookaround: AudioCommand's end, as for CHOICE_START_AUDIO_CHARACTER, past a
+  # comment opener that no `*/` closes on the line.
+  CHOICE_START_AUDIO_REST: (?!{{WS}}*[)][)]){{CHOICE_START_AUDIO_REST_PART}}
+
+  CHOICE_START_AUDIO_COMMAND: '[(][(]{{CHOICE_START_AUDIO_CHARACTER}}*({{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_AUDIO_REST}}*)?{{WS}}*[)][)]'
+
+  CHOICE_START_IMAGE_ESCAPE_PART:
+    - \]\]
+    - '{{CHOICE_START_TEXT_END}}'
+
+  # lookaround: ImageCommand's end and ChoiceStartText's end, CHOICE_START_TEXT_END. ImageCommand
+  # reads a backslash with the character after it (IMAGE_COMMAND_CHAR) but still
+  # ends at its closer, so a backslash takes the next character unless the
+  # closer or the region's end starts there, and an escaped comment opener is
+  # text.
+  CHOICE_START_IMAGE_ESCAPE:
+    - '[\\](?!\]\]){{CHOICE_START_REGION_CHARACTER}}'
+    - '[\\](?={{CHOICE_START_IMAGE_ESCAPE_PART}})'
+
+  # lookaround: CHOICE_START_IMAGE_ESCAPE owns the backslash.
+  CHOICE_START_IMAGE_CHARACTER_PART:
+    - '{{CHOICE_START_IMAGE_ESCAPE}}'
+    - (?![\\]){{CHOICE_START_COMMAND_CHARACTER}}
+
+  # lookaround: ImageCommand's end; DisplayText reads a span mark inside an
+  # image command as its text, so ChoiceStartTextContent takes the command whole.
+  CHOICE_START_IMAGE_CHARACTER: (?!{{WS}}*\]\]){{CHOICE_START_IMAGE_CHARACTER_PART}}
+
+  # lookaround: CHOICE_START_IMAGE_ESCAPE owns the backslash.
+  CHOICE_START_IMAGE_REST_PART:
+    - '{{CHOICE_START_IMAGE_ESCAPE}}'
+    - (?![\\]){{CHOICE_START_REGION_CHARACTER}}
+
+  # lookaround: ImageCommand's end, as for CHOICE_START_IMAGE_CHARACTER, past a
+  # comment opener that no `*/` closes on the line.
+  CHOICE_START_IMAGE_REST: (?!{{WS}}*\]\]){{CHOICE_START_IMAGE_REST_PART}}
+
+  CHOICE_START_IMAGE_COMMAND: \[\[{{CHOICE_START_IMAGE_CHARACTER}}*({{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_IMAGE_REST}}*)?{{WS}}*\]\]
+
+  # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
+  # LuauSparkdownInlineGluedConditionalAlternatorBlock; their arms read span
+  # marks, so ChoiceStartTextContent takes the block whole.
+  CHOICE_START_GLUED_ALTERNATOR: '{{INLINE_GLUED_ALTERNATOR_START}}((?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_TEXT_RUN}})*'
+
+  CHOICE_START_PAST_OPEN_BRACE_PART:
+    - '{{CHOICE_START_TEXT_END}}'
+    - '{{STORY_COMMENT_START}}'
+    - '[\\]'
+
+  # lookaround: ChoiceStartText's end, CHOICE_START_TEXT_END, and the comment rules of
+  # ChoiceTextUnit (SparkdownBlockComment, SparkdownInlineComment). Past an
+  # unclosed brace no interpolation is a unit (CHOICE_OPEN_BRACE), so only they
+  # stop the run, and a run started earlier cannot be interrupted by order. A
+  # backslash takes the character after it, as Escape reads it, so an escaped
+  # comment opener stops nothing.
+  CHOICE_START_PAST_OPEN_BRACE:
+    - '{{CHOICE_START_TEXT_ESCAPE}}'
+    - '[\\](?={{CHOICE_START_TEXT_END}})'
+    - (?!{{CHOICE_START_PAST_OPEN_BRACE_PART}})[^\r\n]
+
+  CHOICE_START_OPEN_INTERPOLATION: '{{CHOICE_OPEN_BRACE}}{{CHOICE_START_PAST_OPEN_BRACE}}*'
+
+  CHOICE_START_TEXT_PIECE:
+    - '{{CHOICE_START_TEXT_ESCAPE}}'
+    - '{{CHOICE_START_TEXT_COMMAND}}'
+    - '{{CHOICE_START_AUDIO_COMMAND}}'
+    - '{{CHOICE_START_IMAGE_COMMAND}}'
+    - '{{CHOICE_START_GLUED_ALTERNATOR}}'
+    - '{{CHOICE_START_OPEN_INTERPOLATION}}'
+    - '{{CHOICE_START_TEXT_FREE}}'
+
+  CHOICE_START_TEXT_TAG: '{{TAG_START}}{{CHOICE_START_REGION_CHARACTER}}*'
+
+  CHOICE_START_TEXT_CHARACTER_END:
+    - '{{CHOICE_SPAN_MARK}}'
+    - '{{CHOICE_TEXT_DOTS}}'
+    - '{{CHOICE_START_TEXT_END}}'
+
+  # lookaround: ChoiceStartSpans and ChoiceTextDots begin where the segment stops:
+  # at a span mark outside a construct DisplayText reads whole, and at the
+  # `..` before one, which Glue would read at the capture's end. A span then
+  # reads past an interpolation or comment that ChoiceTextUnit reads as a unit.
+  CHOICE_START_TEXT_CHARACTER:
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{CHOICE_TEXT_ESCAPED_BRACE}}'
+    - '{{CHOICE_START_TEXT_TAG}}'
+    - (?!{{CHOICE_START_TEXT_CHARACTER_END}}){{CHOICE_START_TEXT_PIECE}}
+
+  CHOICE_START_SPAN_END:
+    - '{{SPAN_END}}'
+    - '{{WS}}*{{CHOICE_START_TEXT_END}}'
+
+  CHOICE_START_SPAN_CHARACTER_END:
+    - '{{CHOICE_SPAN_MARK}}'
+    - '{{CHOICE_TEXT_DOTS}}'
+    - '{{CHOICE_START_SPAN_END}}'
+
+  # lookaround: ChoiceStartSpans, ChoiceTextDots and the end of each span copy
+  # (CHOICE_START_SPAN_END), which ChoiceStartSpanText must leave to them, as Italic's
+  # end and Glue see them in DisplayText.
+  CHOICE_START_SPAN_CHARACTER:
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{CHOICE_TEXT_ESCAPED_BRACE}}'
+    - (?!{{CHOICE_START_SPAN_CHARACTER_END}}){{CHOICE_START_TEXT_PIECE}}
+
+repository:
+  Choice:
+    tag: meta
+    name: entity.choice.sd
+    begin: '{{#OptionalWhitespace}}{{#ChoiceMark}}(?<#Label>[(][^()\r\n]*[)]{{WS}}*)?{{#Newline}}?'
+    patterns: [
+      Annotation, Newline, ChoiceDivertWhitespace, Divert, ChoiceSpokenText, ChoiceStartText, ChoiceSuppression,
+      ExtraWhitespace
+    ]
+    # lookaround: `ChoiceStartText` owns the label line after a
+    # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
+    # says why only the anchor at the input's end shows that spot.
+    end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
+
+  ChoiceSpokenText:
+    begin: \G{{#ChoiceCue}}
+    patterns: [Annotation, ChoiceDivertWhitespace, Divert, ChoiceStartText, ChoiceSpokenSuppression, ExtraWhitespace]
+    stopBefore: $
+
+  ChoiceCue:
+    match: '{{#OptionalWhitespace}}(?<#Annotation|#DialogueCharacter>{{CHOICE_CUE_HEAD}}){{#ColonSeparator}}{{#RequiredWhitespace}}'
+
+  ChoiceMark:
+    tag: keyword
+    name: keyword.operator.expression.list.sd
+    match:
+      - ([*]{{EOK}})+
+      - ([+]{{EOK}})+
+
+  # lookaround: ChoiceStartText's own end, CHOICE_START_TEXT_END. The begin reads nothing, so it
+  # refuses where the end would match at once: a scope that opens and closes at
+  # one position stays open in vscode-textmate (GRAMMAR.md §17.1) and would read
+  # the lines after the choice as its text. No consumed text marks the spot.
+  ChoiceStartText:
+    tag: string
+    name: string.choice.sd
+    begin: (?!{{CHOICE_START_TEXT_END}})
+    patterns: [ChoiceStartTextContent, ChoiceTextUnit, ChoiceTextDots, ChoiceStartSpans, ChoiceSpanMarkText]
+    stopBefore: '{{CHOICE_START_TEXT_END}}'
+
+  ChoiceSuppression:
+    begin:
+      - (?<#ChoiceSuppressionOpen>{{CHOICE_SUPPRESSION_OPEN}}){{CHOICE_SUPPRESSION_CLOSES}}
+      - (?<#ChoiceSuppressionRaw>{{CHOICE_SUPPRESSION_OPEN}})
+    patterns: [ChoiceOnlyText, ChoiceInnerText, ChoiceDivertWhitespace, Divert, ExtraWhitespace]
+    stopBefore: $
+
+  ChoiceSuppressionOpen:
+    tag: keyword
+    name: punctuation.definition.template-expression.begin.choice.suppression.sd
+
+  ChoiceSuppressionRaw:
+    tag: string
+    name: string.choice.sd markup.raw.punctuation.sd
+
+  ChoiceSuppressionClose:
+    tag: keyword
+    name: punctuation.definition.template-expression.end.choice.suppression.sd
+    match: \]
+
+  ChoiceTextUnit:
+    patterns: [SparkdownBlockComment, SparkdownInlineComment, LuauFunctionCallShorthand, LuauInterpolatedStringExpression]
+
+  ChoiceStartTextContent:
+    match: (?<#Annotation|#NonDirectiveDisplayText>{{CHOICE_START_TEXT_CHARACTER}}+)
+
+  ChoiceTextDots:
+    match: (?<#PlainText>{{CHOICE_TEXT_DOTS}})
+
+  ChoiceSpanMarkText:
+    tag: content
+    name: markup.raw.punctuation.sd
+    match: '{{CHOICE_SPAN_MARK}}'
+
+  ChoiceStartSpans:
+    patterns: [ChoiceStartRaw, ChoiceStartMarks]
+
+  ChoiceStartSpanContent:
+    patterns: [ChoiceStartSpanText, ChoiceTextUnit, ChoiceTextDots]
+
+  ChoiceStartSpanRest:
+    patterns: [ChoiceSpanMarkText]
+
+  ChoiceStartSpanText:
+    match: (?<#NonDirectiveDisplayText>{{CHOICE_START_SPAN_CHARACTER}}+)
+
+  # lookaround: Divert's begin would take the whitespace before a choice's arrow
+  # as OptionalWhitespace; RequiredWhitespace keeps main's scope for it, and the
+  # arrow after it is the Divert's.
+  ChoiceDivertWhitespace:
+    match: '{{#RequiredWhitespace}}(?=[-][>])'
+
+variants:
+  ChoiceStart:
+    of: [...Marks, Nested*, Raw, RawContent]
+    with:
+      SPAN_END: '{{CHOICE_START_SPAN_END}}'
+      OUTER_SPAN_STEP_PART:
+        - '{{CHOICE_SPAN_SCAN_PIECE}}'
+        - '{{CODE_SPAN}}'
+        - '{{NESTED_SPAN}}'
+        - '{{SPAN_SCAN_CHARACTER}}'
+    replace:
+      SpanContent: ChoiceStartSpanContent
+      SpanRest: ChoiceStartSpanRest
+
+  ChoiceOnly:
+    from: ChoiceStart
+    of: ChoiceStart*
+    with:
+      CHOICE_START_TEXT_END: '{{CHOICE_ONLY_TEXT_END}}'
+      CHOICE_START_TEXT_ESCAPE_PART:
+        - '{{CHOICE_START_REGION_CHARACTER}}'
+        - \]
+    replace:
+      # lookaround: as ChoiceStartText's: `[]` and `[` before an arrow open no
+      # only-text.
+      ChoiceStartText:
+        begin: \G{{$original}}
+
+  ChoiceInner:
+    from: ChoiceStart
+    of: ChoiceStart*
+    with:
+      CHOICE_START_TEXT_END: '{{CHOICE_INNER_TEXT_END}}'
+      CHOICE_START_TEXT_ESCAPE_PART: '{{CHOICE_START_REGION_CHARACTER}}'
+      # lookaround: Carry begins where the segment stops at a `>>` that ends the
+      # chosen output, which the segment's single match would otherwise take as
+      # text.
+      CHOICE_START_TEXT_CHARACTER_END:
+        - '{{CHOICE_START_TEXT_CHARACTER_END}}'
+        - '{{CARRY}}'
+    replace:
+      ChoiceStartText:
+        tag: ~
+        name: ~
+        begin: '{{#ChoiceSuppressionClose}}'
+        contentTag: special(string)
+        contentName: string.display.text.chunk.sd
+        patterns: [Carry, ChoiceStartTextContent, ChoiceTextUnit, ChoiceTextDots, ChoiceStartSpans, ChoiceSpanMarkText]
+      ChoiceStartTextContent:
+        replace:
+          Annotation: ~
+
+  ChoiceSpoken:
+    from: Choice
+    node: $original
+    of: ChoiceSuppression
+    replace:
+      ChoiceInnerText:
+        contentName: string.display.dialogue.inline.sd string.display.text.chunk.sd

@@ -48,7 +48,6 @@ export const LOCAL_SCOPE_NODES = {
   untilConditions: nodeNameSet(["LuauUntilCondition"]),
   eventHandlers: nodeNameSet([
     "LuauSparkleHandlerClosure",
-    "LuauEventAttribute_content",
     "LuauSparkleEventHandler",
     "LuauSparkleEventParenAttribute_content",
   ]),

@@ -5,7 +5,9 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use spark_program::{Address, Instruction, StrForm, StringIndex};
+use spark_program::{
+    Address, CallResult, DoneForm, Instruction, LastValue, StrForm, StringIndex, TableForm,
+};
 
 use super::flow::Standing;
 use super::output::Beat;
@@ -157,14 +159,77 @@ impl Story {
     /// Runs the handler of `instruction`.
     fn execute(&mut self, instruction: Instruction) -> Result<(), Fault> {
         match instruction {
-            Instruction::LineStart => Ok(()),
+            Instruction::LineStart(_) => Ok(()),
             Instruction::Str { string, form } => self.push_string(string, form),
-            Instruction::MakeTable { pairs } => self.make_table(pairs),
-            Instruction::CallStd { name, arity } => self.call_library(name, arity),
-            Instruction::Done => {
+            Instruction::MakeTable {
+                pairs,
+                last: LastValue::One,
+                form: TableForm::Plain,
+            } => self.make_table(pairs),
+            Instruction::CallStd {
+                name,
+                arity,
+                result: CallResult::Discard,
+            } => self.call_library(name, arity),
+            Instruction::Done(DoneForm::Always) => {
                 self.stop();
                 Ok(())
             }
+            Instruction::Text(_)
+            | Instruction::Newline
+            | Instruction::Out
+            | Instruction::BeginTag
+            | Instruction::EndTag
+            | Instruction::Tag(_)
+            | Instruction::BeginString
+            | Instruction::EndString(_)
+            | Instruction::Run(_)
+            | Instruction::Int(_)
+            | Instruction::Num(_)
+            | Instruction::Const(_)
+            | Instruction::Sym(_)
+            | Instruction::VarPtr { .. }
+            | Instruction::MakeTable { .. }
+            | Instruction::MakeClosure { .. }
+            | Instruction::Dup
+            | Instruction::Pop
+            | Instruction::Pack(_)
+            | Instruction::Unpack(_)
+            | Instruction::DeclareValue(_)
+            | Instruction::GuardValue { .. }
+            | Instruction::Index
+            | Instruction::StoreIndex
+            | Instruction::GetVar(_)
+            | Instruction::SetVar { .. }
+            | Instruction::GetCount(_)
+            | Instruction::CountOf(_)
+            | Instruction::VisitIndex(_)
+            | Instruction::ShuffleIndex(_)
+            | Instruction::Visit(_)
+            | Instruction::BeginScope
+            | Instruction::EndScope
+            | Instruction::Intrinsic(_)
+            | Instruction::Native { .. }
+            | Instruction::CallStd { .. }
+            | Instruction::Jump { .. }
+            | Instruction::JumpIfFalse { .. }
+            | Instruction::JumpIfKeep { .. }
+            | Instruction::JumpSym { .. }
+            | Instruction::JumpVar(_)
+            | Instruction::Call { .. }
+            | Instruction::CallVar { .. }
+            | Instruction::Tunnel { .. }
+            | Instruction::TunnelVar(_)
+            | Instruction::CallValue { .. }
+            | Instruction::CallMethod { .. }
+            | Instruction::Return
+            | Instruction::TunnelReturn
+            | Instruction::Thread { .. }
+            | Instruction::EnterBlock(_)
+            | Instruction::Leave(_)
+            | Instruction::Choice { .. }
+            | Instruction::Done(DoneForm::WhenChoicesWait)
+            | Instruction::End => Err(Fault::Unlinked),
         }
     }
 

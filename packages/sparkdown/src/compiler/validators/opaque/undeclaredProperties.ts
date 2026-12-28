@@ -21,6 +21,7 @@ import {
   knownDefinitionProperties,
   knownProperty,
   leavesNamesToChecker,
+  mayComeFromFile,
   type NamedIn,
   propertyOwner,
   suggestedProperty,
@@ -108,20 +109,24 @@ export function undeclaredName(
   return reported(problem, key, written !== key ? near : near.filter(isLuauName), written);
 }
 
+export const isFilePropertyOfKind = ({ type, path, key }: UndeclaredProperty): boolean =>
+  path.length === 1 && path[0] === KIND_DEFAULTS && mayComeFromFile(type, key);
+
 export function undeclaredProperty(
   { view }: ProgramDefinitions,
   undeclared: UndeclaredProperty,
   code: string,
   written: string,
 ): Pick<SparkDiagnostic, "message" | "data"> | undefined {
-  const { type, path, key } = undeclared;
+  const { type, path, key, kinds } = undeclared;
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
   if (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known))) return undefined;
+  const held = kinds?.join(" | ");
   const problem =
     code === WRITE
-      ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`
-      : `Key \`${key}\` not found in table \`${name === KIND_DEFAULTS ? type : name}\``;
+      ? `Cannot add property \`${key}\` to ${held ?? ownerText({ type, name })}`
+      : `Key \`${key}\` not found in table \`${held ?? (name === KIND_DEFAULTS ? type : name)}\``;
   return reported(problem, key, suggestedKeys(view, undeclared, written !== key, known.written?.keys), written);
 }

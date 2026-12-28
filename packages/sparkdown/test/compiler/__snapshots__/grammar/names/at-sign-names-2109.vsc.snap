@@ -82,12 +82,11 @@ text.source.sparkdown [0..460]
  ├─ meta.function.luau [162..186]
  │   └─ meta.embedded.block.luau [162..186]
  │       ├─ punctuation.whitespace.optional.sd [162..164]: "  "
- │       ├─ string.unquoted.paren-key.luau [164..173]
+ │       ├─ string.unquoted.paren-key.luau [164..184]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [164..165]: "("
  │       │   ├─ entity.name.function.attribute.name.view.sd [165..166]: "@"
- │       │   └─ entity.name.function.attribute.name.view.sd [166..173]: "hovered"
- │       ├─ string.unquoted.paren-key.luau [173..174]: ","
- │       ├─ string.unquoted.paren-key.luau [174..184]
+ │       │   ├─ entity.name.function.attribute.name.view.sd [166..173]: "hovered"
+ │       │   ├─ keyword.operator.comma.sd [173..174]: ","
  │       │   ├─ markup.raw.whitespace.separator.sd [174..175]: " "
  │       │   ├─ entity.name.function.attribute.name.view.sd [175..176]: "@"
  │       │   ├─ entity.name.function.attribute.name.view.sd [176..183]: "focused"
