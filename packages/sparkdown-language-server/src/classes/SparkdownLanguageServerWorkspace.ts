@@ -39,7 +39,7 @@ import { editsOnlyStoryText, isLuauFile, type ParsedStory } from "@impower/spark
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { projectRootUri } from "@impower/sparkdown/src/compiler/syntax";
-import { hasLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
+import { hasLuauExtension, withoutLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
 import { isInProject, projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   findRunName,
@@ -439,23 +439,22 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const text = operand.trim();
     const quoted = /^(["']).*\1$/.test(text) && text.length > 1;
     const written = quoted ? text.slice(1, -1) : text;
-    const path = written.endsWith(".luau") ? written.slice(0, -".luau".length) : written;
-    if (!path.trim()) {
+    if (!withoutLuauExtension(written).trim()) {
       return undefined;
     }
     if (quoted) {
       return findRunPath(
         uri,
-        `${path}.luau`,
+        written,
         [...this._watchedFiles.keys()].filter(hasLuauExtension),
         this.compilerConfig?.uriPathsAsWritten,
       );
     }
-    if (path.includes("/")) {
+    if (written.includes("/")) {
       return undefined;
     }
     const { matches } = findRunName(
-      path,
+      written,
       this.runLuauFiles(uri),
       this.compilerConfig?.uriPathsAsWritten,
     );
