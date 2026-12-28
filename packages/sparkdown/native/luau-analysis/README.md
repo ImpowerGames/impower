@@ -29,16 +29,19 @@ The build carries two backports, the two changes Luau 0.750 (commit `d87dca357ec
 
 When the pin moves to Luau 0.750 or later, delete the first patch and its entry in `BACKPORTS`, and reduce the second to its two exceptions. The test fixture (`test/luau-conformance/upstream/VENDORING.md`) carries neither.
 
-The build also carries two changes of our own, which no Luau release has. `OWN_PATCHES` in `build.mjs` lists them apart from the backports, and the build applies them after those and stops if one does not apply.
+The build also carries three changes of our own, which no Luau release has. `OWN_PATCHES` in `build.mjs` lists their patches apart from the backports, and the build applies them after those, in the order of the list, and stops if one does not apply.
 
 - `patches/sparkdown-type-function-properties.patch`, to `TypeFunctionRuntimeBuilder.cpp`: the copy of a table that a type function is given leaves out the three properties the checker puts on the table of a define's kind for itself (`kMakeName`, `kValueName` and `kNewName` in `unit-ast.cpp`). Without it, a script's type function that walks the properties of `typeof(item)` meets three names nobody wrote, and builds a wrong type from them.
 
 - `patches/sparkdown-tested-any-call.patch`, to `ConstraintSolver.cpp`, on top of the two backports: a call of a union with an error type in it is solved as a call of `any`. Luau reads `any` as `*error-type* | unknown`, so a test narrows it to `*error-type* | ~(false?)`. Without the patch, `strict` reports a call of such a value, though it accepts an index, an operator, a loop or an argument with it, and in both modes the call's result is `never`, so `strict` also reports correct code after it. It is ours because Luau 0.751, like the pinned commit, solves such a call this way; `OverloadResolver::testFunctionOrUnion` in 0.751 marks its report of a union with `FIXME CLI-234745`. Dropping the report on our side would leave the result `never`.
 
+- `patches/sparkdown-tested-missing-key.patch`, to `ConstraintSolver.cpp`, on top of the patch before it, and `patches/sparkdown-tested-key-mark.patch`, to `ConstraintGenerator.cpp`: a key that a table lacks is read as `any` in a test and inside it, as it is everywhere else. Luau reads it as `unknown` in a test, so inside `if t.gret then t.gret() end` it is `~(false?)`, and `strict` reports each use of it beside the missing key. The key a test adds to the table it narrows is marked, so that a function inside the test, or a branch of an `if` expression, reads it as missing too.
+
 When the pin moves, look at each change:
 
 - The type function properties are ours at every release: carry the patch over. `test/typecheck/checkerNames4453.test.ts` fails without it. If a name in `unit-ast.cpp` changes, change it in the patch too.
 - The call of a tested `any` is needed until a release solves it as a call of `any` itself. Build without the patch and run `test/typecheck/testedAnyCalls4494.test.ts`, which fails without it at the pinned commit: delete the patch and its entry in `OWN_PATCHES` when the file passes, and carry the patch over otherwise.
+- The tested missing key is ours for as long as Luau reads such a key as `unknown`. Build without the two patches and run `test/typecheck/testedMisspeltNames4682.test.ts`: delete them and their entries in `OWN_PATCHES` when the file passes, and carry them over otherwise.
 
 `backend.js`, `backend.wasm`, `manifest.json` and `LICENSE.txt` belong together. Every loader verifies the artifact's hash before it compiles it.
 

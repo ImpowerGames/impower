@@ -1,0 +1,30 @@
+Sparkdown's own change to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98. It is
+not in any Luau release.
+A test of t.a narrows t to a table that has the key a. This marks that key, so
+sparkdown-tested-missing-key.patch can tell a key that only a test names from
+one the table has. A property that the table has is not marked.
+
+Luau is distributed under the MIT License, in LICENSE.txt beside the built
+artifact. When the pinned commit moves, carry this change over to it.
+
+diff --git a/Analysis/src/ConstraintGenerator.cpp b/Analysis/src/ConstraintGenerator.cpp
+index f60ec9a..ffdf9a8 100644
+--- a/Analysis/src/ConstraintGenerator.cpp
++++ b/Analysis/src/ConstraintGenerator.cpp
+@@ -736,6 +736,7 @@ void ConstraintGenerator::computeRefinement(
+             TypeId nextDiscriminantTy = arena->addType(TableType{});
+             NotNull<TableType> table{getMutable<TableType>(nextDiscriminantTy)};
+             table->props[*key->propName] = Property::readonly(discriminantTy);
++            table->props[*key->propName].tags.push_back("*tested*");
+             table->scope = scope.get();
+             table->state = TableState::Sealed;
+ 
+@@ -3403,7 +3404,7 @@ Inference ConstraintGenerator::checkIndexName(
+     if (tt)
+     {
+         auto it = tt->props.find(index);
+-        if (it != tt->props.end() && it->second.readTy.has_value())
++        if (it != tt->props.end() && it->second.readTy.has_value() && it->second.tags.empty())
+             result = *it->second.readTy;
+     }
+ 

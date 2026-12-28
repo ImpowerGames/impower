@@ -36,13 +36,15 @@ sparkdown [0..212]
  │   │   │   │       │       │   │   ├─ Bold_begin [17..18]
  │   │   │   │       │       │   │   │   └─ Bold_begin_c1 [17..18]
  │   │   │   │       │       │   │   │       └─ SpanOpenMark [17..18]
- │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [17..18]: "*"
+ │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [17..18]
+ │   │   │   │       │       │   │   │               └─ SpanMarkText [17..18]: "*"
  │   │   │   │       │       │   │   ├─ Bold_content [18..22]
  │   │   │   │       │       │   │   │   └─ Word [18..22]: "bold"
  │   │   │   │       │       │   │   └─ Bold_end [22..23]
  │   │   │   │       │       │   │       └─ Bold_end_c1 [22..23]
  │   │   │   │       │       │   │           └─ SpanCloseMark [22..23]
- │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [22..23]: "*"
+ │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [22..23]
+ │   │   │   │       │       │   │                   └─ SpanMarkText [22..23]: "*"
  │   │   │   │       │       │   ├─ Space [23..24]: " "
  │   │   │   │       │       │   ├─ Word [24..27]: "now"
  │   │   │   │       │       │   └─ Punctuation [27..28]: "."
@@ -69,13 +71,15 @@ sparkdown [0..212]
  │   │   │   │       │       │   │   ├─ Italic_begin [34..35]
  │   │   │   │       │       │   │   │   └─ Italic_begin_c1 [34..35]
  │   │   │   │       │       │   │   │       └─ SpanOpenMark [34..35]
- │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [34..35]: "/"
+ │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [34..35]
+ │   │   │   │       │       │   │   │               └─ SpanMarkText [34..35]: "/"
  │   │   │   │       │       │   │   ├─ Italic_content [35..41]
  │   │   │   │       │       │   │   │   └─ Word [35..41]: "italic"
  │   │   │   │       │       │   │   └─ Italic_end [41..42]
  │   │   │   │       │       │   │       └─ Italic_end_c1 [41..42]
  │   │   │   │       │       │   │           └─ SpanCloseMark [41..42]
- │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [41..42]: "/"
+ │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [41..42]
+ │   │   │   │       │       │   │                   └─ SpanMarkText [41..42]: "/"
  │   │   │   │       │       │   ├─ Space [42..43]: " "
  │   │   │   │       │       │   ├─ Word [43..46]: "now"
  │   │   │   │       │       │   └─ Punctuation [46..47]: "."
@@ -102,23 +106,27 @@ sparkdown [0..212]
  │   │   │   │       │       │   │   ├─ Bold_begin [53..54]
  │   │   │   │       │       │   │   │   └─ Bold_begin_c1 [53..54]
  │   │   │   │       │       │   │   │       └─ SpanOpenMark [53..54]
- │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [53..54]: "*"
+ │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [53..54]
+ │   │   │   │       │       │   │   │               └─ SpanMarkText [53..54]: "*"
  │   │   │   │       │       │   │   ├─ Bold_content [54..60]
  │   │   │   │       │       │   │   │   └─ NestedItalic [54..60]
  │   │   │   │       │       │   │   │       ├─ NestedItalic_begin [54..55]
  │   │   │   │       │       │   │   │       │   └─ NestedItalic_begin_c1 [54..55]
  │   │   │   │       │       │   │   │       │       └─ SpanOpenMark [54..55]
- │   │   │   │       │       │   │   │       │           └─ SpanOpenMark_c1 [54..55]: "/"
+ │   │   │   │       │       │   │   │       │           └─ SpanOpenMark_c1 [54..55]
+ │   │   │   │       │       │   │   │       │               └─ SpanMarkText [54..55]: "/"
  │   │   │   │       │       │   │   │       ├─ NestedItalic_content [55..59]
  │   │   │   │       │       │   │   │       │   └─ Word [55..59]: "both"
  │   │   │   │       │       │   │   │       └─ NestedItalic_end [59..60]
  │   │   │   │       │       │   │   │           └─ NestedItalic_end_c1 [59..60]
  │   │   │   │       │       │   │   │               └─ SpanCloseMark [59..60]
- │   │   │   │       │       │   │   │                   └─ SpanCloseMark_c1 [59..60]: "/"
+ │   │   │   │       │       │   │   │                   └─ SpanCloseMark_c1 [59..60]
+ │   │   │   │       │       │   │   │                       └─ SpanMarkText [59..60]: "/"
  │   │   │   │       │       │   │   └─ Bold_end [60..61]
  │   │   │   │       │       │   │       └─ Bold_end_c1 [60..61]
  │   │   │   │       │       │   │           └─ SpanCloseMark [60..61]
- │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [60..61]: "*"
+ │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [60..61]
+ │   │   │   │       │       │   │                   └─ SpanMarkText [60..61]: "*"
  │   │   │   │       │       │   ├─ Space [61..62]: " "
  │   │   │   │       │       │   ├─ Word [62..65]: "now"
  │   │   │   │       │       │   └─ Punctuation [65..66]: "."
@@ -145,13 +153,15 @@ sparkdown [0..212]
  │   │   │   │       │       │   │   ├─ Underline_begin [72..74]
  │   │   │   │       │       │   │   │   └─ Underline_begin_c1 [72..74]
  │   │   │   │       │       │   │   │       └─ SpanOpenMark [72..74]
- │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [72..74]: "__"
+ │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [72..74]
+ │   │   │   │       │       │   │   │               └─ SpanMarkText [72..74]: "__"
  │   │   │   │       │       │   │   ├─ Underline_content [74..83]
  │   │   │   │       │       │   │   │   └─ Word [74..83]: "underline"
  │   │   │   │       │       │   │   └─ Underline_end [83..85]
  │   │   │   │       │       │   │       └─ Underline_end_c1 [83..85]
  │   │   │   │       │       │   │           └─ SpanCloseMark [83..85]
- │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [83..85]: "__"
+ │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [83..85]
+ │   │   │   │       │       │   │                   └─ SpanMarkText [83..85]: "__"
  │   │   │   │       │       │   ├─ Space [85..86]: " "
  │   │   │   │       │       │   ├─ Word [86..89]: "now"
  │   │   │   │       │       │   └─ Punctuation [89..90]: "."
@@ -177,12 +187,14 @@ sparkdown [0..212]
  │   │   │   │       │       │   ├─ Raw [96..101]
  │   │   │   │       │       │   │   ├─ Raw_c1 [96..97]
  │   │   │   │       │       │   │   │   └─ SpanOpenMark [96..97]
- │   │   │   │       │       │   │   │       └─ SpanOpenMark_c1 [96..97]: "`"
+ │   │   │   │       │       │   │   │       └─ SpanOpenMark_c1 [96..97]
+ │   │   │   │       │       │   │   │           └─ SpanMarkText [96..97]: "`"
  │   │   │   │       │       │   │   ├─ Raw_c2 [97..100]
  │   │   │   │       │       │   │   │   └─ Word [97..100]: "raw"
  │   │   │   │       │       │   │   └─ Raw_c3 [100..101]
  │   │   │   │       │       │   │       └─ SpanCloseMark [100..101]
- │   │   │   │       │       │   │           └─ SpanCloseMark_c1 [100..101]: "`"
+ │   │   │   │       │       │   │           └─ SpanCloseMark_c1 [100..101]
+ │   │   │   │       │       │   │               └─ SpanMarkText [100..101]: "`"
  │   │   │   │       │       │   ├─ Space [101..102]: " "
  │   │   │   │       │       │   ├─ Word [102..105]: "now"
  │   │   │   │       │       │   └─ Punctuation [105..106]: "."
@@ -232,25 +244,29 @@ sparkdown [0..212]
  │   │   │   │       │       │   │   ├─ Bold_begin [118..119]
  │   │   │   │       │       │   │   │   └─ Bold_begin_c1 [118..119]
  │   │   │   │       │       │   │   │       └─ SpanOpenMark [118..119]
- │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [118..119]: "*"
+ │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [118..119]
+ │   │   │   │       │       │   │   │               └─ SpanMarkText [118..119]: "*"
  │   │   │   │       │       │   │   ├─ Bold_content [119..123]
  │   │   │   │       │       │   │   │   └─ Word [119..123]: "bold"
  │   │   │   │       │       │   │   └─ Bold_end [123..124]
  │   │   │   │       │       │   │       └─ Bold_end_c1 [123..124]
  │   │   │   │       │       │   │           └─ SpanCloseMark [123..124]
- │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [123..124]: "*"
+ │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [123..124]
+ │   │   │   │       │       │   │                   └─ SpanMarkText [123..124]: "*"
  │   │   │   │       │       │   ├─ Space [124..125]: " "
  │   │   │   │       │       │   ├─ Word [125..128]: "and"
  │   │   │   │       │       │   ├─ Space [128..129]: " "
  │   │   │   │       │       │   ├─ Raw [129..134]
  │   │   │   │       │       │   │   ├─ Raw_c1 [129..130]
  │   │   │   │       │       │   │   │   └─ SpanOpenMark [129..130]
- │   │   │   │       │       │   │   │       └─ SpanOpenMark_c1 [129..130]: "`"
+ │   │   │   │       │       │   │   │       └─ SpanOpenMark_c1 [129..130]
+ │   │   │   │       │       │   │   │           └─ SpanMarkText [129..130]: "`"
  │   │   │   │       │       │   │   ├─ Raw_c2 [130..133]
  │   │   │   │       │       │   │   │   └─ Word [130..133]: "raw"
  │   │   │   │       │       │   │   └─ Raw_c3 [133..134]
  │   │   │   │       │       │   │       └─ SpanCloseMark [133..134]
- │   │   │   │       │       │   │           └─ SpanCloseMark_c1 [133..134]: "`"
+ │   │   │   │       │       │   │           └─ SpanCloseMark_c1 [133..134]
+ │   │   │   │       │       │   │               └─ SpanMarkText [133..134]: "`"
  │   │   │   │       │       │   ├─ Space [134..135]: " "
  │   │   │   │       │       │   ├─ Word [135..138]: "now"
  │   │   │   │       │       │   └─ Punctuation [138..139]: "."
@@ -300,13 +316,15 @@ sparkdown [0..212]
  │   │   │   │   │   │       │   │   ├─ Italic_begin [155..156]
  │   │   │   │   │   │       │   │   │   └─ Italic_begin_c1 [155..156]
  │   │   │   │   │   │       │   │   │       └─ SpanOpenMark [155..156]
- │   │   │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [155..156]: "/"
+ │   │   │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [155..156]
+ │   │   │   │   │   │       │   │   │               └─ SpanMarkText [155..156]: "/"
  │   │   │   │   │   │       │   │   ├─ Italic_content [156..162]
  │   │   │   │   │   │       │   │   │   └─ Word [156..162]: "italic"
  │   │   │   │   │   │       │   │   └─ Italic_end [162..163]
  │   │   │   │   │   │       │   │       └─ Italic_end_c1 [162..163]
  │   │   │   │   │   │       │   │           └─ SpanCloseMark [162..163]
- │   │   │   │   │   │       │   │               └─ SpanCloseMark_c1 [162..163]: "/"
+ │   │   │   │   │   │       │   │               └─ SpanCloseMark_c1 [162..163]
+ │   │   │   │   │   │       │   │                   └─ SpanMarkText [162..163]: "/"
  │   │   │   │   │   │       │   ├─ Space [163..164]: " "
  │   │   │   │   │   │       │   ├─ Word [164..167]: "and"
  │   │   │   │   │   │       │   ├─ Space [167..168]: " "
@@ -314,13 +332,15 @@ sparkdown [0..212]
  │   │   │   │   │   │       │   │   ├─ Underline_begin [168..170]
  │   │   │   │   │   │       │   │   │   └─ Underline_begin_c1 [168..170]
  │   │   │   │   │   │       │   │   │       └─ SpanOpenMark [168..170]
- │   │   │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [168..170]: "__"
+ │   │   │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [168..170]
+ │   │   │   │   │   │       │   │   │               └─ SpanMarkText [168..170]: "__"
  │   │   │   │   │   │       │   │   ├─ Underline_content [170..179]
  │   │   │   │   │   │       │   │   │   └─ Word [170..179]: "underline"
  │   │   │   │   │   │       │   │   └─ Underline_end [179..181]
  │   │   │   │   │   │       │   │       └─ Underline_end_c1 [179..181]
  │   │   │   │   │   │       │   │           └─ SpanCloseMark [179..181]
- │   │   │   │   │   │       │   │               └─ SpanCloseMark_c1 [179..181]: "__"
+ │   │   │   │   │   │       │   │               └─ SpanCloseMark_c1 [179..181]
+ │   │   │   │   │   │       │   │                   └─ SpanMarkText [179..181]: "__"
  │   │   │   │   │   │       │   ├─ Space [181..182]: " "
  │   │   │   │   │   │       │   ├─ Word [182..185]: "now"
  │   │   │   │   │   │       │   └─ Punctuation [185..186]: "."
@@ -348,13 +368,15 @@ sparkdown [0..212]
  │   │   │   │       │       │   │   ├─ Centered_begin [192..193]
  │   │   │   │       │       │   │   │   └─ Centered_begin_c1 [192..193]
  │   │   │   │       │       │   │   │       └─ SpanOpenMark [192..193]
- │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [192..193]: "^"
+ │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [192..193]
+ │   │   │   │       │       │   │   │               └─ SpanMarkText [192..193]: "^"
  │   │   │   │       │       │   │   ├─ Centered_content [193..201]
  │   │   │   │       │       │   │   │   └─ Word [193..201]: "centered"
  │   │   │   │       │       │   │   └─ Centered_end [201..202]
  │   │   │   │       │       │   │       └─ Centered_end_c1 [201..202]
  │   │   │   │       │       │   │           └─ SpanCloseMark [201..202]
- │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [201..202]: "^"
+ │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [201..202]
+ │   │   │   │       │       │   │                   └─ SpanMarkText [201..202]: "^"
  │   │   │   │       │       │   ├─ Space [202..203]: " "
  │   │   │   │       │       │   ├─ Word [203..206]: "now"
  │   │   │   │       │       │   └─ Punctuation [206..207]: "."
