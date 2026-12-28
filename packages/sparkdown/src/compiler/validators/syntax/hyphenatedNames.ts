@@ -23,6 +23,7 @@ export const AUTHORED_NAME_NODES: Readonly<Partial<Record<SparkdownNodeName, Aut
   LuauSparkleSlotLayoutName: "anywhere",
   CustomComponentName: "style key",
   BuiltinComponentName: "style key",
+  SelectorHyphenatedName: "style key",
 };
 
 export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeName[]>> = {
@@ -87,7 +88,6 @@ export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeNam
   ],
   "CSS, written as CSS": ["SelectorPseudoClassName", "StylingFunctionName"],
   "a keyframe position": ["LuauKeyframeSelector"],
-  "a parenthesised key's name, which CustomComponentName, tried first, always reads": ["PropertyName"],
 };
 
 const COMMENT_NODES: ReadonlySet<string> = new Set<SparkdownNodeName>([

@@ -1,7 +1,6 @@
-import { GAME_WIDE_STATES } from "../../syntax/styleConstants";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { selectorRefusalAt } from "../../syntax/styleSyntax";
-import type { LocalSyntaxRule, NodeView } from "../contracts";
+import { selectorKeyRefusals } from "../../syntax/styleSyntax";
+import type { LocalSyntaxRule } from "../contracts";
 import { statementReader } from "../viewReader";
 
 export const SHOWING_POSITION_CODE = "showing-position";
@@ -12,29 +11,25 @@ const GAME_WIDE_EXAMPLES: Readonly<Record<string, { name: string; otherwise: str
   speaker: { name: "bunny", otherwise: "someone else speaks the newest line" },
 };
 
-const gameWideRefusal = (node: NodeView) =>
-  GAME_WIDE_STATES.has(node.text()) ? selectorRefusalAt(node, statementReader(node)) : undefined;
-
 export const SHOWING_POSITION: LocalSyntaxRule = {
   name: "showingPosition",
-  nodes: ["SelectorStateName"],
+  nodes: ["LuauDefineParenKeyText"],
   check(node) {
-    const refusal = gameWideRefusal(node);
-    if (!refusal) return [];
-    const state = node.text();
-    const example = GAME_WIDE_EXAMPLES[state]!;
-    return [
-      {
-        kind: "diagnostic",
-        from: refusal.from,
-        to: refusal.to,
-        code: SHOWING_POSITION_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown",
-          value: `\`@${state}\` cannot be written ${refusal.where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@${state}(${example.name}) @hovered)\`; the style's own properties are its look while ${example.otherwise}`,
-        },
-      },
-    ];
+    return selectorKeyRefusals(node, statementReader(node))
+      .filter(({ kind }) => kind === "game-wide")
+      .map(({ state, where, from, to }) => {
+        const example = GAME_WIDE_EXAMPLES[state]!;
+        return {
+          kind: "diagnostic",
+          from,
+          to,
+          code: SHOWING_POSITION_CODE,
+          severity: DiagnosticSeverity.Warning,
+          message: {
+            kind: "markdown",
+            value: `\`@${state}\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@${state}(${example.name}) @hovered)\`; the style's own properties are its look while ${example.otherwise}`,
+          },
+        };
+      });
   },
 };

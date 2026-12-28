@@ -79,6 +79,7 @@ const KINDS: Record<string, [template: string, plain: string, hyphen: string]> =
   LuauSparkleSlotLayoutName: ["layout hud {\n  slot { NAME }\n}", "my_page", "my-page"],
   CustomComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "my_el", "my-el"],
   BuiltinComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "text", "-text"],
+  SelectorHyphenatedName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "-my_el", "-my_el"],
 };
 
 describe("one rule reports a hyphen in every authored name (I-3308)", () => {

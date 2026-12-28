@@ -1134,7 +1134,7 @@ variables:
   # lookaround: LuauComment reads `--` and LuauSparkleStraySlash a `//`; a header's text must leave the whitespace before either to them.
   STRUCT_BLOCK_WS_IN_TEXT: (?:{{WS}}(?!{{WS}}*{{STRUCT_BLOCK_TEXT_STOP}}))
   STRUCT_BLOCK_SQUOTED: (?:'(?:\\.|[^'\\\n])*')
-  STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[^\]\s"'{}])*
+  STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[\\].|[^\]\\\s"'{}])*
   STRUCT_BLOCK_BRACKET: (?:[\[]{{STRUCT_BLOCK_BRACKET_BODY}}[\]])
   STRUCT_BLOCK_LONE_BRACKET: (?:[\[](?!{{STRUCT_BLOCK_BRACKET_BODY}}[\]]))
   # lookaround: LuauSparkleBraceBody reads the `}` of a layout or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
@@ -6642,12 +6642,6 @@ repository:
     name: invalid.illegal.unknown-statement.sd
     match: (.+$)
 
-  ComponentName:
-    patterns:
-      - { include: "#BuiltinComponentName" }
-      - { include: "#CustomComponentName" }
-      - { include: "#FunctionCallParameters" }
-
   BuiltinComponentName:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
@@ -6658,11 +6652,6 @@ repository:
     tag: className
     name: entity.name.type.class.view.sd
     match: ({{IDENTIFIER}})
-
-  PropertyName:
-    tag: propertyName
-    name: variable.other.property.sd
-    match: ({{IDENTIFIER}})(?![(])
 
   ParenPropertyIdentifierString:
     brackets: true
@@ -6675,12 +6664,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#LuauStructBlockKeyString" }
-      - { include: "#SelectorCssWord" }
-      - { include: "#SelectorPropertyNamePart" }
-      - { include: "#LuauSparkleElementClass" }
-      - { include: "#PunctuationComma" }
-      - { include: "#SelectorCssPunctuation" }
+      - { include: "#SelectorRawPart" }
     end: $|({{WS}}*)([)])
     endCaptures:
       1:
@@ -6701,10 +6685,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#LuauStructBlockKeyString" }
-      - { include: "#SelectorCssWord" }
-      - { include: "#SelectorPropertyNamePart" }
-      - { include: "#SelectorCssPunctuation" }
+      - { include: "#SelectorOpaquePart" }
     end: $|({{WS}}*)(\])
     endCaptures:
       1:
@@ -6713,28 +6694,6 @@ repository:
       2:
         patterns:
           - { include: "#PunctuationBracketClose" }
-
-  BracePropertyIdentifierString:
-    brackets: true
-    begin: (\{)({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBraceOpen" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#SelectorPropertyNamePart" }
-    end: $|({{WS}}*)(\})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationBraceClose" }
 
   UnitValue:
     match: ([-]?(?:\d*[.])?\d+)([%]|[a-zA-Z]+)
@@ -6834,11 +6793,6 @@ repository:
       - { include: "#NumberLiteral" }
       - { include: "#NumericConstantLiteral" }
 
-  BooleanLiteral:
-    patterns:
-      - { include: "#BooleanTrue" }
-      - { include: "#BooleanFalse" }
-
   PunctuationStringOpen:
     match: (["])
     tag: string
@@ -6873,35 +6827,6 @@ repository:
       - { include: "#AssignedUnquotedStyleAttribute" }
       - { include: "#UnassignedStyleAttribute" }
 
-  LabelAttribute:
-    emit: true
-    patterns:
-      - { include: "#StringLiteral" }
-
-  FunctionCallParameters:
-    brackets: true
-    begin: ([(])({{WS}}*)
-    beginCaptures:
-      1:
-        tag: keyword
-        name: punctuation.definition.template-expression.begin.sd
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#Separator" }
-      - { include: "#PunctuationComma" }
-      - { include: "#Parameter" }
-    end: $|({{WS}}*)([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        tag: keyword
-        name: punctuation.definition.template-expression.end.sd
-
   EqualOperator:
     tag: updateOperator
     name: keyword.operator.assignment.sd
@@ -6926,16 +6851,6 @@ repository:
     patterns:
       - { include: "#Infinity" }
       - { include: "#NaN" }
-
-  BooleanTrue:
-    tag: bool
-    name: constant.language.boolean.true.sd
-    match: "{{BEFORE_KEYWORD}}true{{AFTER_KEYWORD}}"
-
-  BooleanFalse:
-    tag: bool
-    name: constant.language.boolean.false.sd
-    match: "{{BEFORE_KEYWORD}}false{{AFTER_KEYWORD}}"
 
   StringEscape:
     match: (\\)(.)
@@ -7131,31 +7046,6 @@ repository:
         patterns:
           - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
-
-  StringLiteral:
-    tag: string
-    name: string.quoted.double.sd
-    begin: (["])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationStringOpen" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#StringContent" }
-    end: (["])|($)
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationStringClose" }
-
-  Parameter:
-    tag: meta
-    name: meta.parameter.sd
-    begin: (?=.+$)
-    patterns:
-      - { include: "#LuauComment" }
-    end: $|(?={{WS}}*(?:[)]|[,]))
 
   Infinity:
     tag: atom

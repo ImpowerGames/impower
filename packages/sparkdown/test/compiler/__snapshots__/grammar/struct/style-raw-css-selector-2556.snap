@@ -192,8 +192,10 @@ sparkdown [0..499]
  │   │       │   │   │       │   │       │               │       ├─ SelectorSupportsSelectorFunction_begin [124..132]
  │   │       │   │   │       │   │       │               │       │   ├─ SelectorSupportsSelectorFunction_begin_c1 124
  │   │       │   │   │       │   │       │               │       │   ├─ SelectorSupportsSelectorFunction_begin_c2 124
- │   │       │   │   │       │   │       │               │       │   └─ SelectorSupportsSelectorFunction_begin_c3 [124..132]
- │   │       │   │   │       │   │       │               │       │       └─ SelectorCssWord [124..132]: "selector"
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorSupportsSelectorFunction_begin_c3 [124..132]
+ │   │       │   │   │       │   │       │               │       │   │   └─ SelectorCssWord [124..132]: "selector"
+ │   │       │   │   │       │   │       │               │       │   ├─ SelectorSupportsSelectorFunction_begin_c4 132
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorSupportsSelectorFunction_begin_c5 132
  │   │       │   │   │       │   │       │               │       ├─ SelectorSupportsSelectorFunction_content [132..138]
  │   │       │   │   │       │   │       │               │       │   └─ RecursiveSelectorFunctionParameters [132..138]
  │   │       │   │   │       │   │       │               │       │       ├─ RecursiveSelectorFunctionParameters_begin [132..133]
@@ -497,9 +499,14 @@ sparkdown [0..499]
  │   │       │   │   │       │   │       │               ├─ SelectorAtRule_content [295..307]
  │   │       │   │   │       │   │       │               │   ├─ Separator [295..296]: " "
  │   │       │   │   │       │   │       │               │   ├─ SelectorCssWord [296..300]: "base"
- │   │       │   │   │       │   │       │               │   ├─ PunctuationComma [300..301]: ","
- │   │       │   │   │       │   │       │               │   ├─ Separator [301..302]: " "
- │   │       │   │   │       │   │       │               │   └─ SelectorCssWord [302..307]: "theme"
+ │   │       │   │   │       │   │       │               │   └─ SelectorAtRuleList [300..307]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_begin [300..301]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorAtRuleList_begin_c1 [300..301]
+ │   │       │   │   │       │   │       │               │       │       └─ PunctuationComma [300..301]: ","
+ │   │       │   │   │       │   │       │               │       ├─ SelectorAtRuleList_content [301..307]
+ │   │       │   │   │       │   │       │               │       │   ├─ Separator [301..302]: " "
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorCssWord [302..307]: "theme"
+ │   │       │   │   │       │   │       │               │       └─ SelectorAtRuleList_end 307
  │   │       │   │   │       │   │       │               └─ SelectorAtRule_end 307
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [307..308]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [307..308]: ")"

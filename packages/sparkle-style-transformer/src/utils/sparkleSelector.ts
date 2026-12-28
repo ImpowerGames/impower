@@ -46,6 +46,12 @@ export interface GameWideState {
   item: number;
 }
 
+export interface SelectorName {
+  kind: "component" | "state";
+  from: number;
+  to: number;
+}
+
 export interface SelectorRefusal {
   kind: "game-wide" | "at-rule-list" | "query-list" | "escape";
   state: string;
@@ -307,6 +313,8 @@ class SparkleSelectorWriter {
 
   readonly gameWideStates: GameWideState[] = [];
 
+  readonly names: SelectorName[] = [];
+
   readonly presenceStates: { presence: Presence; item: number }[] = [];
 
   atRules: string[] = [];
@@ -488,7 +496,11 @@ class SparkleSelectorWriter {
       const word = this.match(WORD(this.src));
       if (word) {
         const name = word[0];
-        out += (classNext && NAME_START(name).test(name) ? "." : "") + escapeAts(name);
+        const component = classNext && NAME_START(name).test(name);
+        if (component) {
+          this.names.push({ kind: "component", from: this.i - name.length, to: this.i });
+        }
+        out += (component ? "." : "") + escapeAts(name);
         classNext = false;
         continue;
       }
@@ -498,6 +510,7 @@ class SparkleSelectorWriter {
         const state = this.match(STATE(this.src));
         if (state) {
           const name = state[1]!;
+          this.names.push({ kind: "state", from: start + 1, to: this.i });
           if (GAME_WIDE_STATES.has(name) && this.src[this.i] === "(") {
             out += this.gameWide(name);
             continue;
@@ -989,6 +1002,12 @@ export const readSparkleSelector = (selector: string, afterCombinator = false): 
         afterCombinator: after,
         refused: false,
       };
+};
+
+export const readSparkleSelectorNames = (selector: string): SelectorName[] => {
+  const writer = new SparkleSelectorWriter(selector, { breakpoints: {}, colorScheme: "attribute" });
+  writer.write();
+  return writer.names;
 };
 
 export const writeSparkleSelector = (selector: string, options: SparkleSelectorOptions): string => {

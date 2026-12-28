@@ -268,7 +268,7 @@ sparkdown [0..460]
  │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [165..166]: "@"
  │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [166..173]
  │   │       │   │   │       │   │       │           │           └─ SelectorStateName [166..173]: "hovered"
- │   │       │   │   │       │   │       │           ├─ LuauStructBlockKeyChar [173..174]: ","
+ │   │       │   │   │       │   │       │           ├─ PunctuationComma [173..174]: ","
  │   │       │   │   │       │   │       │           ├─ Separator [174..175]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [175..183]
  │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [175..183]
