@@ -1,3 +1,4 @@
+import type { PlacedName } from "../program/localPlaces";
 import { PushPopType } from "./PushPop";
 import { JsonSerialisation } from "./JsonSerialisation";
 import { VariablePointerValue } from "./Value";
@@ -261,6 +262,15 @@ export class CallStack {
       if (scopes[i]!.has(name)) return scopes[i]!;
     }
     return null;
+  }
+
+  public BoundKey({ name, keys, isGlobal }: PlacedName): string {
+    if (isGlobal) return name;
+    const scopes = this.currentElement!.temporaryScopes;
+    for (let i = scopes.length - 1; i >= 0; i--) {
+      for (const key of keys) if (scopes[i]!.has(key)) return key;
+    }
+    return name;
   }
 
   public ContextForVariableNamed(name: string) {

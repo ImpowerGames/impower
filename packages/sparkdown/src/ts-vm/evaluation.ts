@@ -1,3 +1,4 @@
+import { authoredPath, readPlacedName } from "../program/localPlaces";
 import { InkObject } from "./Object";
 import type { CallStack } from "./CallStack";
 import { ControlCommand } from "./ControlCommand";
@@ -220,8 +221,10 @@ export function isFunctionReference(v: unknown): boolean {
 
 export function openVariablePointer(
   callStack: CallStack,
-  name: string,
+  written: string,
 ): VariablePointerValue {
+  const placed = readPlacedName(written);
+  const name = placed ? callStack.BoundKey(placed) : written;
   let contextIdx = callStack.ContextForVariableNamed(name);
   const slotValue =
     contextIdx > 0 ? callStack.GetTemporaryVariableWithName(name, contextIdx) : null;
@@ -801,11 +804,11 @@ export function callVariableTarget(
 ): FunctionTarget | null {
   if (
     varContents instanceof NullValue &&
-    story.state.variablesState.GetVariableWithName(varName) == null
+    story.state.variablesState.GetPlacedVariable(varName) == null
   ) {
     story.Error(
       "Tried to divert using a target from a variable that could not be found (" +
-        varName +
+        authoredPath(varName) +
         ")",
     );
   }
@@ -844,7 +847,7 @@ export function callVariableTarget(
     }
     story.Error(
       "Tried to divert to a target from a variable, but the variable (" +
-        varName +
+        authoredPath(varName) +
         ") contained '" +
         varContents +
         "'.",
@@ -857,7 +860,7 @@ export function callVariableTarget(
     let intContent = asOrNull(varContents, IntValue);
     let errorMessage =
       "Tried to divert to a target from a variable, but the variable (" +
-      varName +
+      authoredPath(varName) +
       ") didn't contain a divert target, it ";
     if (intContent instanceof IntValue && intContent.value == 0) {
       errorMessage += "was empty/null (the value 0).";
@@ -1178,7 +1181,11 @@ export function storeIndex(
   }
 }
 
-export function readVariable(story: any, name: string | null): InkObject {
+export function readVariable(story: any, written: string | null): InkObject {
+  const placed = written ? readPlacedName(written) : null;
+  const name = placed ? authoredPath(written!) : written;
+  const contextIndex = placed?.isGlobal ? 0 : -1;
+  const key = placed ? story.state.callStack.BoundKey(placed) : null;
   let foundValue: InkObject | null = null;
   if (name === "_G") {
     const proxyMap = new Map<string, AbstractValue>();
@@ -1186,7 +1193,7 @@ export function readVariable(story: any, name: string | null): InkObject {
     return new ObjectValue(proxyMap);
   }
 
-  foundValue = story.state.variablesState.GetVariableWithName(name);
+  foundValue = story.state.variablesState.GetVariableWithName(placed ? `${key}${placed.members}` : name, contextIndex);
 
   let dottedIndexError: string | null = null;
   let dottedResolvedToNil = false;
@@ -1205,7 +1212,7 @@ export function readVariable(story: any, name: string | null): InkObject {
         }
       }
     } else {
-      cur = story.state.variablesState.GetVariableWithName(segs[0]!);
+      cur = story.state.variablesState.GetVariableWithName(key ?? segs[0]!, contextIndex);
     }
     if (cur != null) {
       for (let i = walkStart; i < segs.length; i++) {

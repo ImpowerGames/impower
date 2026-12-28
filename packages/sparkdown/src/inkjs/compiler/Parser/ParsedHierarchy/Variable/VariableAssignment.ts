@@ -28,6 +28,14 @@ export class VariableAssignment extends ParsedObject {
   get variableName(): string {
     return this.identifier?.name!;
   }
+  get place(): string {
+    return this.identifier?.place ?? "";
+  }
+
+  get placedName(): string {
+    return `${this.variableName}${this.place}`;
+  }
+
   public readonly expression: Expression | null = null;
   public readonly structDefinition: StructDefinition | null = null;
   public readonly isGlobalDeclaration: boolean;
@@ -244,7 +252,7 @@ export class VariableAssignment extends ParsedObject {
     emitter.emitObject(this.expression!);
     emitter.emit(
       Op.SetVar,
-      emitter.variable(this.variableName),
+      emitter.variable(this.placedName),
       0,
       (this.isNewTemporaryDeclaration ? SET_DECLARE : 0) |
         (this.isDeclarationInitializer ? SET_INITIALIZE : 0),
@@ -261,7 +269,7 @@ export class VariableAssignment extends ParsedObject {
   get resolutionKey(): string {
     const name = NUMBERED_SYNTHETIC_NAME.test(this.variableName)
       ? "__synth"
-      : this.variableName;
+      : this.placedName;
     return `set:${name}:${this.isNewTemporaryDeclaration ? "local" : "assign"}`;
   }
 
@@ -374,6 +382,7 @@ export class VariableAssignment extends ParsedObject {
       const resolvedVarAssignment = context.ResolveVariableWithName(
         this.variableName,
         this,
+        this.place,
       );
 
       if (!resolvedVarAssignment.found) {

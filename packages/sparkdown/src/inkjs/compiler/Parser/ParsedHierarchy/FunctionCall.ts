@@ -100,6 +100,10 @@ export class FunctionCall extends Expression {
 
   public mayReadLocal: boolean = false;
 
+  get place(): string {
+    return this._proxyDivert.variableDivertPlace;
+  }
+
   public isColonCall: boolean = false;
 
   public countsAnyVisit: boolean = false;
@@ -122,7 +126,7 @@ export class FunctionCall extends Expression {
     if (this.isUserCall) {
       return this._proxyDivert.callResolutionKey;
     }
-    return this._readsScriptValue ? `call:${this.name}:value` : null;
+    return this._readsScriptValue ? `call:${this.name}:value${this.place}` : null;
   }
 
   constructor(functionName: Identifier, args: Expression[]) {
@@ -435,7 +439,7 @@ export class FunctionCall extends Expression {
     builtin: string | null = null,
   ): { library: number; value: number } {
     const kept = this.keepValue(emitter, () =>
-      emitter.emit(Op.GetVar, emitter.variable(library!)),
+      emitter.emit(Op.GetVar, emitter.variable(`${library}${this.place}`)),
     );
     const value =
       members.length === 0 && builtin === null
@@ -476,7 +480,7 @@ export class FunctionCall extends Expression {
       return;
     }
     if (this.libraryPath && !counts) {
-      emitLibraryMember(emitter, path, () =>
+      emitLibraryMember(emitter, path, this.place, () =>
         emitter.emit(Op.GetVar, emitter.variable(this.name)),
       );
       this.emitArguments(emitter);

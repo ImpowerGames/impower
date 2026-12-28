@@ -1,3 +1,4 @@
+import { readPlacedName } from "../program/localPlaces";
 import {
   AbstractValue,
   Value,
@@ -342,6 +343,13 @@ export class VariablesState extends VariablesStateAccessor<
     return varValue;
   }
 
+  public GetPlacedVariable(name: string): InkObject | null {
+    const placed = readPlacedName(name);
+    return placed
+      ? this.GetVariableWithName(this._callStack.BoundKey(placed), placed.isGlobal ? 0 : -1)
+      : this.GetVariableWithName(name);
+  }
+
   public TryGetDefaultVariableValue(name: string | null): InkObject | null {
     let val = tryGetValueFromMap(this._defaultGlobalVariables, name, null);
     return val.exists ? val.result : null;
@@ -434,6 +442,11 @@ export class VariablesState extends VariablesStateAccessor<
     let contextIndex = -1;
     let scopeIndex = -1;
     let cell: VariablePointerValue | null = null;
+    const placed = varAss.isNewDeclaration ? null : readPlacedName(name);
+    if (placed) {
+      name = this._callStack.BoundKey(placed);
+      if (placed.isGlobal) contextIndex = 0;
+    }
 
     let setGlobal = false;
     if (varAss.isNewDeclaration) {

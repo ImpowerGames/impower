@@ -27,6 +27,8 @@ import {
   VARARGS_LOCAL_NAME,
 } from "../../../../../program/ProgramSymbols";
 
+import { placedPath } from "../../../../../program/localPlaces";
+
 export const GLOBALS_TABLE_NAME = "_G";
 
 export class VariableReference extends Expression {
@@ -39,6 +41,14 @@ export class VariableReference extends Expression {
 
   get path(): string[] {
     return this.pathIdentifiers.map((id) => id.name!).filter(filterUndef);
+  }
+
+  get place(): string {
+    return this.pathIdentifiers[0]?.place ?? "";
+  }
+
+  get placedName(): string {
+    return placedPath(this.path, this.place);
   }
 
   get readsVarargs(): boolean {
@@ -209,7 +219,7 @@ export class VariableReference extends Expression {
     if (name === GLOBALS_TABLE_NAME) return true;
     const struct = context.ResolveStruct(name);
     return (
-      context.ResolveVariableWithName(name, this).found &&
+      context.ResolveVariableWithName(name, this, this.place).found &&
       this.IsFoundNameInScope(name, context) &&
       !context.variableDeclarations.get(name)?.isConstantDeclaration &&
       (!struct || struct.variableAssignment?.expression != null)
@@ -243,14 +253,14 @@ export class VariableReference extends Expression {
   // scope.
   private IsResolvedVariable(context: Story): boolean {
     return (
-      context.ResolveVariableWithName(this.name, this).found &&
+      context.ResolveVariableWithName(this.name, this, this.place).found &&
       (this.unresolvedMember === null ||
         this.IsFoundNameInScope(this.name, context))
     );
   }
 
   public NamesFunction(context: Story): boolean {
-    const variable = context.ResolveVariableWithName(this.name, this);
+    const variable = context.ResolveVariableWithName(this.name, this, this.place);
     const isDeclaredGlobal =
       context.variableDeclarations.get(this.name)?.isDeclaration ?? false;
     if (variable.found && (!variable.isGlobal || isDeclaredGlobal)) {
@@ -326,7 +336,7 @@ export class VariableReference extends Expression {
       emitter.emit(Op.GetCount, symbol);
       return;
     }
-    emitter.emit(Op.GetVar, emitter.variable(this.name));
+    emitter.emit(Op.GetVar, emitter.variable(this.placedName));
   }
 
   /** The name and what it resolved to, as a chunk records it: for a count,
@@ -334,7 +344,7 @@ export class VariableReference extends Expression {
    *  numbers by document order, is recorded without its number, since the
    *  chunk names it by its own. */
   get resolutionKey(): string {
-    const name = NUMBERED_SYNTHETIC_NAME.test(this.name) ? "__synth" : this.name;
+    const name = NUMBERED_SYNTHETIC_NAME.test(this.name) ? "__synth" : this.placedName;
     if (this.resolvedAs === "count") {
       return `${name}:count:${this.countTarget?.programSymbolName ?? ""}`;
     }

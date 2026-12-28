@@ -1,3 +1,4 @@
+import type { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { LOCAL_MAYBE, LOCAL_OUT_OF_SCOPE, type BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import type { AstLocal } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
@@ -20,6 +21,30 @@ export function bodyDeclarationAnswer(name: string, at: number, ctx: LowerContex
   const answer = ctx.bodyLocals?.declared(name, at) ?? "";
   ctx.recordRead?.({ kind: "bodyDeclaration", value: `${name}=${answer}`, node: name, from: at });
   return answer;
+}
+
+export function localPlace(name: string, at: number, ctx: LowerContext): string {
+  if (ctx.functionScopeStack?.length) return "";
+  const place = ctx.bodyLocals?.place(name, at) ?? "";
+  ctx.recordRead?.({ kind: "localPlace", value: `${name}=${place}`, node: name, from: at });
+  return place;
+}
+
+export function declaredPlace(name: string, at: number, ctx: LowerContext): string {
+  if (ctx.functionScopeStack?.length) return "";
+  const place = ctx.bodyLocals?.declaredPlace(name, at) ?? "";
+  ctx.recordRead?.({ kind: "declaredPlace", value: `${name}=${place}`, node: name, from: at });
+  return place;
+}
+
+export function placedAt(identifier: Identifier, at: number, ctx: LowerContext, local?: AstLocal): Identifier {
+  if (!local || listsLocal(local, ctx)) identifier.place = localPlace(identifier.name, at, ctx);
+  return identifier;
+}
+
+export function declaredAt(identifier: Identifier, at: number, ctx: LowerContext): Identifier {
+  identifier.place = declaredPlace(identifier.name, at, ctx);
+  return identifier;
 }
 
 export function listsLocal({ name, location }: AstLocal, ctx: LowerContext): boolean {

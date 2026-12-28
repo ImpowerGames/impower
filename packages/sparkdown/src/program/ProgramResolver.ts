@@ -1,3 +1,4 @@
+import { GLOBAL_PLACE } from "./localPlaces";
 import { ErrorType } from "../inkjs/compiler/Parser/ErrorType";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import {
@@ -916,7 +917,7 @@ export class ProgramResolver {
             continue;
           }
           const story = obj.story;
-          const bound = story.IsBoundLocallyAt(obj.variableName, obj, (flow) => {
+          const bound = obj.place !== GLOBAL_PLACE && story.IsBoundLocallyAt(obj.variableName, obj, (flow) => {
             const around = flow.parent ? ClosestFlowBase(flow) : null;
             const name = flowName(flow);
             const candidates =
@@ -1596,6 +1597,7 @@ export class ProgramResolver {
             !story.ResolveVariableWithName(
               event.assignment.variableName,
               event.assignment,
+              event.assignment.place,
             ).found
           ) {
             event.assignment.RegisterAutoGlobal();
@@ -1883,7 +1885,7 @@ export class ProgramResolver {
       if (
         phase === "resolve" &&
         made.autoGlobals.includes(assignment.variableName) &&
-        !this._story.ResolveVariableWithName(assignment.variableName, assignment).found
+        !this._story.ResolveVariableWithName(assignment.variableName, assignment, assignment.place).found
       ) {
         this.event({ kind: "autoGlobal", assignment }, assignment.RegisterAutoGlobal);
       }

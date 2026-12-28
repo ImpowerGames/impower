@@ -304,21 +304,26 @@ scene forest
 end
 ```
 
-A name read or assigned in a scene or a branch takes the newest binding that has run, where Luau takes the one in scope where the name is written, and a closure written there captures that same newest binding. The two differ where a scene declares a name again below a branch, or a jump goes back above a second declaration:
+A name read, assigned or captured in a scene or a branch means the variable declared above the place where the name is written, as in Luau, however often the scene declares the name and in whatever order the declarations run:
 
 ```sparkdown
 scene start
   local a = 1
   branch middle
-    {a}                              -- 2 today, 1 in Luau
-    {(function() return a end)()}    -- 2 today, 1 in Luau
+    {a}                              -- 1
+    {(function() return a end)()}    -- 1
+    & a = 5                          -- writes the first
+    ->->
   end
   local a = 2
-  -> middle
+  -> middle ->
+  {a}                                -- 2
 end
 ```
 
-This is what happens today, not a rule of the language (I-4026).
+A name with no declaration above it in its scene is the global of that name, even where the scene declares it further down, so with no `store` of the name the compiler warns that it cannot find the variable.
+
+Luau has no jump past a declaration, and a scene does: a jump to a label or to a branch can skip the `local` a name means. The name then means the nearest one declared above that has run, and the global where none has.
 
 Each pass of a loop (`for`, `for in`, `while`, `repeat`) opens a scope of its own, as in Luau, so a name above a local of the loop reads the outer one on every pass, and so does a closure written there. The `until` of a `repeat` is in its pass's scope and reads the body's locals:
 

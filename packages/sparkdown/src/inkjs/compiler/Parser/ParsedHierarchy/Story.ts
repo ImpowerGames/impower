@@ -1,3 +1,4 @@
+import { GLOBAL_PLACE } from "../../../../program/localPlaces";
 import { AuthorWarning } from "./AuthorWarning";
 import { bumpCompileEpoch } from "./CompileEpoch";
 import {
@@ -454,7 +455,7 @@ export class Story extends FlowBase {
     if (assignment.isDeclaration) {
       return false;
     }
-    return !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
+    return assignment.place === GLOBAL_PLACE || !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
   }
 
   public BindsLocally(name: string, node: ParsedObject): boolean {
