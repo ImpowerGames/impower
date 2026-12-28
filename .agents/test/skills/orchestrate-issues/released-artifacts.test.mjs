@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
+import { observedFrom } from "../../../skills/orchestrate-issues/checkpoint.mjs";
 import { watchFingerprint } from "../../../skills/orchestrate-issues/watch.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "released-artifacts-")));
@@ -39,10 +40,13 @@ try {
 
   {
     const dir = artifactDir("writer-101-a", 300, 101);
+    const ran = artifactDir("launch-101-ran", 40);
+    fs.writeFileSync(path.join(ran, "out.jsonl"), "{}");
     for (const [what, own] of [
       ["no report at all", slot({ history: [released()] })],
       ["a report older than the last resume", slot({ history: [released({ resumes: [{ id: "r", time: later }] })], results: [{ time: early, report: {} }] })],
-      ["a start that ran and ended without an owner", slot({ history: [{ pending: { launchId: "L2", artifactParent: parent, time: later }, ended: "the process census found none" }] })],
+      ["a report older than an unconfirmed resume", slot({ history: [released({ unconfirmedResume: { id: "r", time: last } })], results: [{ time: later, report: {} }] })],
+      ["a later start that wrote a stream and never became an owner", slot({ history: [released(), { pending: { launchId: "ran", artifactParent: parent, time: last }, ended: "the process census found none" }], results: [{ time: later, report: {} }] })],
     ]) {
       const record = recordOf({ 101: own });
       assert.throws(() => clean(record), /has no report recorded since it started/, `${what} keeps the artifacts`);
@@ -50,7 +54,7 @@ try {
       assert.ok(fs.existsSync(dir), `${what}: the directory was removed`);
     }
     const reported = recordOf({ 101: slot({ history: [released({ resumes: [{ id: "r", time: later }] })], results: [{ time: last, report: {} }] }) });
-    assert.deepEqual(clean(reported), { removed: [dir], kept: [] });
+    assert.deepEqual(clean(reported), { removed: [ran, dir], kept: [] });
     assert.equal(reported.log.at(-1).unreported, undefined);
   }
 
@@ -70,8 +74,27 @@ try {
   }
 
   {
+    const launchId = "00000000-0000-4000-8000-000000000009";
+    const record = recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }], pending: { operation: "dispatch", route: "claude-cli", launchId, artifactParent: parent, time: last, host: os.hostname() } }) });
+    assert.equal(run.reconcile(record, { ticket: 101 }).outcome, "not started");
+    assert.deepEqual(clean(record), { removed: [], kept: [] }, "a start that never ran leaves the earlier report standing");
+  }
+
+  {
+    const id = "00000000-0000-4000-8000-000000000010";
+    const launchDir = artifactDir(`resume-101-${id}`, 40);
+    fs.writeFileSync(path.join(launchDir, "out.jsonl"), `${JSON.stringify({ type: "init", conversation_id: "11111111-1111-4111-8111-111111111111" })}\n`);
+    const record = recordOf({ 101: slot({ results: [{ time: later, report: {} }], owner: owner({ route: "agy-cli", sessionId: "s", handle: { kind: "process", pid: null, start: null, host: os.hostname(), launchDir }, resuming: { id, launchDir, route: "agy-cli", time: last } }) }) });
+    assert.equal(run.reconcile(record, { ticket: 101, census: () => [] }).outcome, "unconfirmed");
+    record.tickets[101].history.push({ owner: record.tickets[101].owner, released: "exited", time: last });
+    record.tickets[101].owner = null;
+    assert.throws(() => clean(record), /has no report recorded/, "a resume whose outcome is unconfirmed keeps its stream");
+    assert.deepEqual(clean(record, { evidence: "read: it did nothing" }).removed, [launchDir]);
+  }
+
+  {
     const stuck = artifactDir("writer-101-c", 300, 101);
-    const record = recordOf({ 101: slot({ history: [released()], results: [{ time: later, report: {} }] }) });
+    const record = recordOf({ 101: slot({ history: [released(), released({ artifactParent: parent + path.sep })], results: [{ time: later, report: {} }] }) });
     const { kept } = clean(record, { remove: () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); } });
     assert.deepEqual(kept.map((k) => [k.dir, k.bytes]), [[stuck, 300]], "a remnant is named with its size");
     assert.match(kept[0].reason, /EBUSY/);
@@ -83,11 +106,14 @@ try {
     fs.symlinkSync(outside, path.join(finished, "link"), "junction");
     artifactDir("launch-101-L1", 500);
     artifactDir("writer-102-a", 700, 102);
-    artifactDir("loose", 50);
+    artifactDir("loose", 30);
+    fs.writeFileSync(path.join(parent, "launch-102-note"), Buffer.alloc(20));
+    const file = path.join(tmp, "a-file");
+    fs.writeFileSync(file, "");
     const record = recordOf({
       101: slot({ history: [released()], results: [{ time: later, report: {} }] }),
       102: slot({ owner: owner({ launchId: "L9", handle: { kind: "session", id: "local_w" } }) }),
-      103: slot({ history: [released({ artifactParent: path.join(tmp, "gone") })] }),
+      103: slot({ history: [released({ artifactParent: path.join(tmp, "gone") }), released({ artifactParent: file })] }),
     });
     const ticket = (number) => ({ number, title: `T${number}`, state: "open", effort: "Medium", blockers: [], prs: [], worktrees: [], children: [], labels: [] });
     const plan = (freeBytes) => run.planDispatch({
@@ -98,11 +124,12 @@ try {
     const full = plan(7 * GB);
     const waiting = full.tickets.find((t) => t.number === 104);
     assert.equal(waiting.action, "wait-capacity", JSON.stringify(waiting));
-    assert.deepEqual(full.disk, { free: 7 * GB, artifacts: [{ parent, bytes: 4250, tickets: [{ ticket: 101, bytes: 3500, held: false }, { ticket: 102, bytes: 700, held: true }] }] });
+    assert.deepEqual(full.disk, { free: 7 * GB, artifacts: [{ parent, bytes: 4250, tickets: [{ ticket: 101, bytes: 3500, held: false }, { ticket: 102, bytes: 700, held: true }] }, { parent: file, unlisted: "ENOTDIR" }] });
     artifactDir("writer-101-e", 900, 101);
     const grown = plan(7 * GB);
     assert.equal(grown.disk.artifacts[0].bytes, 5150);
     assert.equal(watchFingerprint(grown), watchFingerprint(full), "a size change alone wakes no watch");
+    assert.deepEqual({ ...observedFrom(grown), at: null }, { ...observedFrom(full), at: null }, "a size change alone saves no checkpoint");
     const roomy = plan(100 * GB);
     assert.equal(roomy.tickets.find((t) => t.number === 104).action, "dispatch");
     assert.equal(roomy.disk, undefined, "nothing is measured while disk admits a writer");

@@ -2321,7 +2321,8 @@ export function filedActions(record) {
 }
 
 const ARTIFACT_DIR = /^(writer|launch|resume)-(\d+)-/;
-const artifactParentsOf = (own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)].map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p));
+const artifactParentsOf = (owns) => owns.flatMap((own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)]).map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p)).reduce((seen, p) => (seen.some((q) => samePath(q, p)) ? seen : [...seen, p]), []);
+const isArtifactDir = (entry) => entry.isDirectory() && !entry.isSymbolicLink() && ARTIFACT_DIR.test(entry.name);
 
 function treeSize(root) {
   let bytes = 0, unread = 0;
@@ -2338,20 +2339,18 @@ function treeSize(root) {
 }
 
 export function artifactUsage(record) {
-  const parents = [];
-  for (const own of Object.values(record.tickets ?? {})) for (const parent of artifactParentsOf(own)) if (!parents.some((p) => samePath(p, parent))) parents.push(parent);
   const usage = [];
-  for (const parent of parents) {
-    let names;
-    try { names = fs.readdirSync(parent); }
+  for (const parent of artifactParentsOf(Object.values(record.tickets ?? {}))) {
+    let entries;
+    try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
     catch (error) { if (error.code !== "ENOENT") usage.push({ parent, unlisted: error.code ?? error.message }); continue; }
     let bytes = 0, unread = 0;
     const perTicket = new Map();
-    for (const name of names) {
-      const size = treeSize(path.join(parent, name));
+    for (const entry of entries) {
+      const size = treeSize(path.join(parent, entry.name));
       bytes += size.bytes;
       unread += size.unread;
-      const number = Number(ARTIFACT_DIR.exec(name)?.[2]);
+      const number = isArtifactDir(entry) ? Number(ARTIFACT_DIR.exec(entry.name)[2]) : null;
       if (record.tickets[number]) perTicket.set(number, (perTicket.get(number) ?? 0) + size.bytes);
     }
     const tickets = [...perTicket].map(([number, size]) => ({ ticket: number, bytes: size, held: Boolean(record.tickets[number].owner || record.tickets[number].pending) })).sort((a, b) => b.bytes - a.bytes);
@@ -2360,20 +2359,26 @@ export function artifactUsage(record) {
   return usage;
 }
 
-function unreportedWriter(ticket) {
-  const last = (ticket.history ?? []).findLast((h) => h.owner || h.ended);
-  if (!last) return null;
-  const started = last.owner ? latestWriterStart(last.owner) : Date.parse(last.pending?.time);
-  return (ticket.results ?? []).some((r) => Date.parse(r.time) >= started) ? null : last.owner?.launchId ?? last.pending?.launchId ?? "adopted";
+function streamed(pending, number) {
+  if (!pending?.artifactParent) return false;
+  try { return fs.statSync(path.join(launchDirOf(pending, number), "out.jsonl")).size > 0; } catch (error) { return error.code !== "ENOENT"; }
+}
+
+function unreportedWriter(ticket, number) {
+  const starts = (ticket.history ?? []).flatMap(({ owner, pending }) => (owner
+    ? [latestWriterStart(owner), Date.parse(owner.unconfirmedResume?.time)].map((time) => ({ time, id: owner.launchId ?? "adopted" }))
+    : streamed(pending, number) ? [{ time: Date.parse(pending.time), id: pending.launchId }] : []));
+  const last = starts.filter((s) => !Number.isNaN(s.time)).reduce((a, b) => (a && a.time > b.time ? a : b), null);
+  return !last || (ticket.results ?? []).some((r) => Date.parse(r.time) >= last.time) ? null : last.id;
 }
 
 export function cleanArtifacts(record, { ticket: number, evidence, processes = liveDeps.processes, remove = removeJobDir }) {
   const ticket = ticketOf(record, number);
   if (ticket.owner) throw new Error(`#${number} still has a writer; release it before its artifacts go`);
   if (ticket.pending) throw new Error(`#${number} has a pending start; settle it before its artifacts go`);
-  const unreported = unreportedWriter(ticket);
+  const unreported = unreportedWriter(ticket, number);
   if (unreported && !evidence?.trim()) throw new Error(`#${number}'s last writer (${unreported}) has no report recorded since it started, and its artifacts may hold the only copy; record the report with result, or pass --evidence saying where its outcome is kept`);
-  const parents = new Set(artifactParentsOf(ticket));
+  const parents = artifactParentsOf([ticket]);
   const listing = processes();
   const removed = [], kept = [];
   for (const parent of parents) {
@@ -2381,9 +2386,9 @@ export function cleanArtifacts(record, { ticket: number, evidence, processes = l
     try { entries = fs.readdirSync(parent, { withFileTypes: true }); }
     catch (error) { if (error.code === "ENOENT") continue; kept.push({ dir: parent, reason: `could not be listed (${error.code ?? error.message})` }); continue; }
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      if (!isArtifactDir(entry)) continue;
       const kind = ARTIFACT_DIR.exec(entry.name);
-      if (!kind || Number(kind[2]) !== number) continue;
+      if (Number(kind[2]) !== number) continue;
       const dir = path.join(parent, entry.name);
       if (kind[1] === "writer") {
         let owner;
@@ -2788,7 +2793,7 @@ export function reconcile(record, { ticket: number, host = os.hostname(), census
 }
 
 function reconcileResume(record, owner, number, { host, census, identify }) {
-  const { id, launchDir, contactTo } = owner.resuming;
+  const { id, launchDir, contactTo, time } = owner.resuming;
   if (owner.handle.host && owner.handle.host !== host) throw new Error(`Resume ${id} ran on ${owner.handle.host}; reconcile it on that host`);
   const processes = census();
   if (!Array.isArray(processes)) throw new Error("The process census failed; the resume stays unsettled");
@@ -2815,6 +2820,7 @@ function reconcileResume(record, owner, number, { host, census, identify }) {
       log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId });
       return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner };
     }
+    if (stream.outcome === "unconfirmed") owner.unconfirmedResume = { id, time, launchDir };
     log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, ...(stream.conversationId && { conversationId: stream.conversationId }) });
     return stream.outcome === "unconfirmed" ? { outcome: "unconfirmed", conversationId: stream.conversationId } : { outcome: "not running" };
   }
