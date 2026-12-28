@@ -1700,14 +1700,13 @@ repository:
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
 
-  # lookaround: ChoiceCue, which reads the cue as this rule's first pattern. The
-  # rule holds the rest of the option, so that its text after a `]` is read as
-  # dialogue. The cue may stand on the line after the mark, which `Choice`'s
-  # begin cannot see, so no rule opened before the cue can hold it.
   ChoiceSpokenText:
-    begin: \G(?={{WS}}*{{CHOICE_CUE_HEAD}}[:]{{WS}})
+    begin: \G({{WS}}*{{CHOICE_CUE_HEAD}}[:]{{WS}}+)
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#ChoiceCue" }
     patterns:
-      - { include: "#ChoiceCue" }
       - { include: "#Annotation" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
@@ -1726,7 +1725,7 @@ repository:
     contentName: string.display.dialogue.inline.sd string.display.text.chunk.sd
 
   ChoiceCue:
-    match: \G({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
+    match: ({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
     captures:
       1:
         patterns:
