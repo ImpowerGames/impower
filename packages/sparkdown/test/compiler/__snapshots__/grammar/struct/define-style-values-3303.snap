@@ -366,17 +366,21 @@ sparkdown [0..310]
  │   │       │   │   │       │   │       │               │   └─ SelectorSizeAtRule_begin_c2 [215..226]
  │   │       │   │   │       │   │       │               │       └─ SelectorStateName [215..226]: "screen_size"
  │   │       │   │   │       │   │       │               ├─ SelectorSizeAtRule_content [226..230]
- │   │       │   │   │       │   │       │               │   └─ SelectorValueParameters [226..230]
- │   │       │   │   │       │   │       │               │       ├─ SelectorValueParameters_begin [226..227]
- │   │       │   │   │       │   │       │               │       │   ├─ SelectorValueParameters_begin_c1 [226..227]
- │   │       │   │   │       │   │       │               │       │   │   └─ PunctuationParenOpen [226..227]: "("
- │   │       │   │   │       │   │       │               │       │   └─ SelectorValueParameters_begin_c2 227
- │   │       │   │   │       │   │       │               │       ├─ SelectorValueParameters_content [227..229]
- │   │       │   │   │       │   │       │               │       │   └─ ParameterStringIdentifier [227..229]: "sm"
- │   │       │   │   │       │   │       │               │       └─ SelectorValueParameters_end [229..230]
- │   │       │   │   │       │   │       │               │           ├─ SelectorValueParameters_end_c1 229
- │   │       │   │   │       │   │       │               │           └─ SelectorValueParameters_end_c2 [229..230]
- │   │       │   │   │       │   │       │               │               └─ PunctuationParenClose [229..230]: ")"
+ │   │       │   │   │       │   │       │               │   └─ SelectorSizeArgument [226..230]
+ │   │       │   │   │       │   │       │               │       ├─ SelectorSizeArgument_begin 226
+ │   │       │   │   │       │   │       │               │       ├─ SelectorSizeArgument_content [226..230]
+ │   │       │   │   │       │   │       │               │       │   └─ SelectorValueParameters [226..230]
+ │   │       │   │   │       │   │       │               │       │       ├─ SelectorValueParameters_begin [226..227]
+ │   │       │   │   │       │   │       │               │       │       │   ├─ SelectorValueParameters_begin_c1 [226..227]
+ │   │       │   │   │       │   │       │               │       │       │   │   └─ PunctuationParenOpen [226..227]: "("
+ │   │       │   │   │       │   │       │               │       │       │   └─ SelectorValueParameters_begin_c2 227
+ │   │       │   │   │       │   │       │               │       │       ├─ SelectorValueParameters_content [227..229]
+ │   │       │   │   │       │   │       │               │       │       │   └─ ParameterStringIdentifier [227..229]: "sm"
+ │   │       │   │   │       │   │       │               │       │       └─ SelectorValueParameters_end [229..230]
+ │   │       │   │   │       │   │       │               │       │           ├─ SelectorValueParameters_end_c1 229
+ │   │       │   │   │       │   │       │               │       │           └─ SelectorValueParameters_end_c2 [229..230]
+ │   │       │   │   │       │   │       │               │       │               └─ PunctuationParenClose [229..230]: ")"
+ │   │       │   │   │       │   │       │               │       └─ SelectorSizeArgument_end 230
  │   │       │   │   │       │   │       │               └─ SelectorSizeAtRule_end 230
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [230..231]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [230..231]: ")"

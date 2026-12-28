@@ -75,6 +75,8 @@ const PLACES: ((text: string) => string)[] = [
   (text) => `@theme(${text})`,
   (text) => `@showing(${text})`,
   (text) => `@container_size(sm) ${text}`,
+  (text) => `@container_size(sm) (${text})`,
+  (text) => `@container_size((${text}))`,
   (text) => `@hovered(${text})`,
   (text) => `@unknown(${text})`,
   (text) => `@state(${text})`,
@@ -129,6 +131,9 @@ function generatedKeys(): string[] {
   put(`\\) @scope(${MARKER})`);
   put(`\\] @scope(${MARKER})`);
   put(`{@hover} ${MARKER}`);
+  for (const name of ["@hover", MARKER, `@is(${MARKER})`]) {
+    for (const held of ["[)]", '")"', "')'", '\\" )', "\\' )", "\\)"]) put(`${held} ${name}`);
+  }
   put(`a > ${MARKER} + ${MARKER}, ${MARKER}`);
   for (const glue of GLUE) {
     for (const lead of ["", "x", "1px", "x@", "²", "selector(a)", "(x:y)", "(x)"]) {

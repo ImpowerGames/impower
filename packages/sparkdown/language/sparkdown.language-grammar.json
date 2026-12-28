@@ -30695,7 +30695,10 @@
       },
       "patterns": [
         {
-          "include": "#SelectorValueParameters"
+          "include": "#SelectorSizeArgument"
+        },
+        {
+          "include": "#SelectorAtRuleGroup"
         },
         {
           "include": "#SelectorKeyUnnamedWord"
@@ -30706,6 +30709,15 @@
       ],
       "applyEndPatternLast": true,
       "end": "(?:(?=[),@])|(?=$))"
+    },
+    "SelectorSizeArgument": {
+      "begin": "\\G(?=[(])",
+      "patterns": [
+        {
+          "include": "#SelectorValueParameters"
+        }
+      ],
+      "end": "(?:(?=$)|(?=(?<=[)])))"
     },
     "SelectorAtRuleList": {
       "begin": "((?:[,]))",

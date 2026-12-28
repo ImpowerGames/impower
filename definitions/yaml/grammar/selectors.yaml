@@ -212,16 +212,26 @@ repository:
 
   SelectorSizeAtRule:
     # lookaround: as for `RecursiveSelectorFunction`, a state name with no `(`
-    # after it stays `SelectorAttribute`'s, and
-    # `SelectorValueParameters` reads the `(`. The prelude ends where
-    # `SelectorScopeAtRule`'s does, or before a comma, which starts the key's
-    # next selector.
+    # after it stays `SelectorAttribute`'s, and `SelectorSizeArgument` reads
+    # the `(`. The prelude ends where `SelectorScopeAtRule`'s does, or before
+    # a comma, which starts the key's next selector.
     begin: '{{#SelectorStateOperator}}(?<#SelectorStateName>{{SELECTOR_SIZE_AT_RULE_NAMES}})(?=[(])'
-    patterns: [SelectorValueParameters, SelectorKeyUnnamedWord, SelectorAtRulePreludeText]
+    patterns: [SelectorSizeArgument, SelectorAtRuleGroup, SelectorKeyUnnamedWord, SelectorAtRulePreludeText]
     applyEndPatternLast: true
     stopBefore:
       - '[),@]'
       - $
+
+  SelectorSizeArgument:
+    # lookaround: only the group right after the state's name is its size,
+    # which `SelectorValueParameters` reads from its `(`. `SelectorAtRuleGroup`
+    # reads any later group (`@container_size(sm) ([)])`) as the writer's
+    # prelude does. The end is right after the `)` of that one group.
+    begin: \G(?=[(])
+    patterns: [SelectorValueParameters]
+    stopBefore:
+      - $
+      - (?<=[)])
 
   SelectorAtRuleList:
     begin: '{{#PunctuationComma}}'
