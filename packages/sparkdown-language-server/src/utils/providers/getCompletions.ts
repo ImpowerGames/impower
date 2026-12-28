@@ -2757,12 +2757,15 @@ const completionsAt = (
         read(dialogueCharacterNode.from, documentCursorOffset),
         read(documentCursorOffset, dialogueCharacterNode.to),
       );
-    const cueStart =
-      getDescendent("DialogueCharacterDirectives", dialogueCharacterNode)?.to ??
-      dialogueCharacterNode?.from;
     const isAfterCueMark =
-      cueStart != null &&
-      /[)\]~]\s*$/.test(read(cueStart, documentCursorOffset));
+      dialogueCharacterNode &&
+      /[)\]~]\s*$/.test(
+        read(
+          getDescendent("DialogueCharacterDirectives", dialogueCharacterNode)?.to ??
+            dialogueCharacterNode.from,
+          documentCursorOffset,
+        ),
+      );
     if (written) {
       addSpeakerCompletions(
         completions,
