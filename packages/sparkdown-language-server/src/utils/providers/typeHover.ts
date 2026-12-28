@@ -12,10 +12,10 @@ interface Hovered {
 
 const HOVER_TYPE_LENGTH = 600;
 const NODE_PART = /(?:_(?:begin|content|end|c\d+))+$/;
-const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|FunctionParameter|SelfKeyword|StdLib\w+)$/;
+const NAME_NODE = /^Luau(?:VariableName|PropertyName|FunctionName|KeywordMethodName|FunctionParameter|SelfKeyword|StdLib\w+)$/;
 const NEW_NAME_NODE = /^LuauNew(?:Kind|Class)Name$/;
 const TYPE_NODE = /^LuauTypeName$/;
-const OPERATOR_NODE = /^Luau(?:SparkdownExplicit)?(?:Arithmetic|Compare|Concat|Logical|Unary)Operator$/;
+const OPERATOR_NODE = /^Luau(?:SparkdownExplicit)?(?:Arithmetic|Compare|Concat|Length|Logical|TypeCast)Operator$/;
 const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
 const hoveredAt = (document: SparkdownDocument, tree: Tree, offset: number): Hovered | undefined => {

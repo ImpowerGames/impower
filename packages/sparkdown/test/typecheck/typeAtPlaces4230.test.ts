@@ -65,6 +65,19 @@ describe("the type at a place (I-4230)", () => {
     ).toEqual({ parameter: "{ next: Point?, x: number }", local: "{ next: Point?, x: number }", literals: '"fast" | "slow"', kind: "item" });
   }, LIMIT);
 
+  it("is none for a type name that nothing declares", async () => {
+    expect(
+      await typesAt({
+        name: lines("function run(p: ¦Missing)", "  return p.x", "end"),
+        "name, not read": lines("function run(p: ¦Missing)", "end"),
+        "in a table": lines("function run(p: { ¦Missing })", "end"),
+        qualified: lines("function run(p: tools.¦Point)", "  return p.x", "end"),
+        generic: lines("function run<T>(p: ¦T)", "end"),
+        builtin: lines("function run(p: ¦string)", "end"),
+      }),
+    ).toEqual({ name: "none", "name, not read": "none", "in a table": "none", qualified: "none", generic: "T", builtin: "string" });
+  }, LIMIT);
+
   it("is that of the smallest name or operation", async () => {
     expect(
       await typesAt({

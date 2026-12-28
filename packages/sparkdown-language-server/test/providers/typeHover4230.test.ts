@@ -53,6 +53,24 @@ describe("hover shows the inferred type (I-4230)", () => {
     expect((await hover("2"))?.value).toBe(typeCode("type item"));
   });
 
+  test("of every kind of operator, in code and in a story line", async () => {
+    const operators = ["@1#list", "1 @2+ 1", "@3-n", '"a" @4.. "b"', "n @5< 2", "@6not n", "n @7and 2", "n @8:: number"];
+    for (const place of [(expression: string) => `local x = ${expression}`, (expression: string) => `A {${expression}}.`]) {
+      const { hover } = await typedDocument(`scene start\n  local list = { 1 }\n  local n = 1\n${operators.map((expression) => `  ${place(expression)}\n`).join("")}end\n`);
+      const shown = [];
+      for (const marker of "12345678") shown.push((await hover(marker))?.value);
+      expect(shown).toEqual(["number", "number", "number", "string", "boolean", "boolean", "number", "number"].map(code));
+    }
+  });
+
+  test("and nothing for a type name that nothing declares", async () => {
+    const { hover } = await typedDocument(
+      "function run(p: @1Missing, q: tools.@2Point, r: { @3Missing })\n  return p.x + q.y\nend\ntype Known<T> = { value: T }\nfunction read<T>(k: @4Known<T>, v: @5T)\nend\n",
+    );
+    for (const marker of "123") expect(await hover(marker), marker).toBeNull();
+    for (const marker of "45") expect((await hover(marker))?.value, marker).toMatch(/^```sparkdown\ntype (?:Known = \{ value: T \}|T)\n```$/);
+  });
+
   test("of what `new` makes, on the kind and on the definition", async () => {
     const { hover } = await typedDocument(`${DEFINITIONS}\nscene start\n  local a = new @1item()\n  local b = new @2item.@3sword { sharpness = 3 }\n  A {new @4item.@5sword()}, {new item.@6swrd()}.\nend\n`);
     const shown: Record<string, string | undefined> = {};

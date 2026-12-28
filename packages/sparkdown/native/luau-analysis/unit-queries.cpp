@@ -83,10 +83,18 @@ AstNode* readAt(const Unit& unit, Position position) {
     return unit.source->root;
 }
 
+bool isDeclared(const Module& module, const AstTypeReference& reference) {
+    const Name name = reference.name.value;
+    return std::any_of(module.scopes.begin(), module.scopes.end(), [&](const auto& placed) {
+        const Scope& scope = *placed.second;
+        return (reference.prefix ? scope.lookupImportedType(reference.prefix->value, name) : scope.lookupType(name)).has_value();
+    });
+}
+
 std::optional<TypeId> writtenType(const Module& module, const Scope* kinds, TypeArena& arena, AstType* type) {
     auto reference = type->as<AstTypeReference>();
     auto resolved = reference ? module.astResolvedTypes.find(type) : nullptr;
-    if (!resolved) return std::nullopt;
+    if (!resolved || !isDeclared(module, *reference)) return std::nullopt;
     auto table = get<TableType>(follow(*resolved));
     if (!table || (kinds && kinds->privateTypeBindings.count(reference->name.value))) return *resolved;
     TableType shown = *table;
