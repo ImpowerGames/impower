@@ -103,7 +103,7 @@ export class CastRecorder {
     protected readonly _page: Pick<PageChannel, "state">,
     protected readonly _pictures: Pick<ImageChannel, "recorded" | "viewAfter">,
     protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "placesOf">,
-    protected readonly _scopes: Pick<TemplatedScopes, "envOf" | "labelOf">,
+    protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "envOf" | "labelOf">,
     protected readonly _port: CastRecorderPort,
   ) {}
 
@@ -615,6 +615,10 @@ export class CastRecorder {
   }
 
   protected takers(template: ElementNode | undefined, target: string, key: string, content: CastContent): CastElement[] {
-    return castTakers(this._port.sparkle(), showingName(streamAt(key).layout), template, target, content);
+    const { layout, index } = streamAt(key);
+    const sparkle = this._port.sparkle();
+    return castTakers(sparkle, showingName(layout), template, target, content, () =>
+      this._scopes.drawnTimes(layout, layoutCasts(sparkle, showingName(layout))[index]!),
+    );
   }
 }

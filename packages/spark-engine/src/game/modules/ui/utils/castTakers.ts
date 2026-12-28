@@ -1,12 +1,12 @@
 import {
   controlFlowBodies,
+  isCast,
   isTemplated,
   matchesSelector,
   walkLayoutTree,
   writtenName,
   type LayoutTreeElement,
   type LayoutTreePath,
-  type LayoutTreeStep,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, IfNode, MatchNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { CONTENT_TAGS, placeName } from "../inspect/LayoutCatalog";
@@ -24,7 +24,7 @@ interface Condition {
 export interface CastElement extends Pick<LayoutTreeElement, "node" | "path"> {
   name: string;
   written: string;
-  outer: LayoutTreePath;
+  drawing: number;
   conditions: readonly Condition[];
 }
 
@@ -32,14 +32,8 @@ type ByTemplate = ReadonlyMap<ElementNode, readonly CastElement[]>;
 
 const elementsBySparkle = new WeakMap<object, Map<string, ByTemplate>>();
 
-const sameList = <T>(a: readonly T[], b: readonly T[], same: (one: T, other: T) => boolean = Object.is): boolean =>
-  a.length === b.length && a.every((item, index) => same(item, b[index]!));
-
-const branchOf = (step: LayoutTreeStep): number | undefined =>
-  step.kind === "branch" ? step.branch : step.kind === "loop" ? (step.empty ? -1 : 0) : undefined;
-
-const sameStep = (a: LayoutTreeStep, b: LayoutTreeStep): boolean =>
-  a.kind === b.kind && (a.kind === "slot" || (b.kind !== "slot" && a.node === b.node)) && branchOf(a) === branchOf(b);
+const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((item, index) => item === b[index]);
 
 const sameCondition = (a: Condition, b: Condition): boolean => a.node === b.node && sameList(a.calls, b.calls);
 
@@ -52,7 +46,8 @@ const conditionsOf = (path: LayoutTreePath): Condition[] => {
     } else if (step.kind === "slot") {
       calls = calls.slice(0, -1);
     } else {
-      conditions.push({ node: step.node, branch: branchOf(step)!, calls });
+      const branch = step.kind === "branch" ? step.branch : step.empty ? -1 : 0;
+      conditions.push({ node: step.node, branch, calls });
     }
   }
   return conditions;
@@ -60,10 +55,14 @@ const conditionsOf = (path: LayoutTreePath): Condition[] => {
 
 const findElements = (sparkle: Sparkle | undefined, layout: string): ByTemplate => {
   const found = new Map<ElementNode, CastElement[]>();
-  let outer: LayoutTreePath = [];
+  const drawings = new Map<ElementNode, number>();
+  let depth = 0;
   walkLayoutTree(sparkle, layout, ({ node, path, around, cast, template }) => {
     if (!template) {
-      outer = path;
+      if (isCast(node)) {
+        depth = path.length;
+        drawings.set(node, (drawings.get(node) ?? 0) + 1);
+      }
     } else if (cast && !isTemplated(node)) {
       const elements = found.get(template.choice) ?? [];
       found.set(template.choice, elements);
@@ -72,8 +71,8 @@ const findElements = (sparkle: Sparkle | undefined, layout: string): ByTemplate 
         path,
         name: placeName(node, around),
         written: writtenName(node, around),
-        outer,
-        conditions: conditionsOf(path.slice(outer.length)),
+        drawing: drawings.get(template.owner)! - 1,
+        conditions: conditionsOf(path.slice(depth)),
       });
     }
   });
@@ -122,9 +121,14 @@ export function castTakers(
   template: ElementNode | undefined,
   target: string,
   content: CastContent,
+  drawn: () => ReadonlySet<number>,
 ): CastElement[] {
-  const matches = (template ? elementsOf(sparkle, layout, template) : []).filter(
-    ({ name, written }) => matchesSelector(written, target) || (content === "image" && matchesSelector(name, target)),
+  const elements = template ? elementsOf(sparkle, layout, template) : [];
+  const shown = elements.some(({ drawing }) => drawing > 0) ? drawn() : undefined;
+  const matches = elements.filter(
+    ({ name, written, drawing }) =>
+      (!shown || shown.has(drawing)) &&
+      (matchesSelector(written, target) || (content === "image" && matchesSelector(name, target))),
   );
   const isNamed = ({ name, written }: CastElement) => name === target || written === target;
   const named = matches.filter(isNamed);
@@ -133,7 +137,7 @@ export function castTakers(
       !isNamed(element) &&
       !element.name.split(" ").some((word) => CONTENT_TAGS.has(word)) &&
       !alwaysDrawn(
-        named.filter(({ outer }) => sameList(outer, element.outer, sameStep)).map(({ conditions }) => conditions),
+        named.filter(({ drawing }) => drawing === element.drawing).map(({ conditions }) => conditions),
         element.conditions,
       ),
   );

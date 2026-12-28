@@ -57,6 +57,7 @@ function recorderOf(sparkle = PLAIN) {
       catalog: () => new LayoutCatalog({ sparkle: () => now.sparkle, context: () => undefined }),
     } as never),
     {
+      drawnTimes: () => new Set([0]),
       envOf: (_layout, _node, mounted) => mounted ?? {},
       labelOf: (_layout, template, key, envOf) => (template.props[key]?.kind === "binding" ? String(envOf()["who"]) : writtenTemplateLabel(template, key)),
     },

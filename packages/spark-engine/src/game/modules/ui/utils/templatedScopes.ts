@@ -4,6 +4,7 @@ import {
   componentBody,
   controlFlowBodies,
   fillsOf,
+  isCast,
   isStream,
   isTemplated,
   liveEntryProps,
@@ -116,6 +117,7 @@ interface LineReads {
   branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
   props: Map<ElementNode, { key: LiveKey; env: ScopeEnv; value?: LiveValue }[]>;
   shows: Map<string, Map<StreamNode, boolean>>;
+  drawn: Map<string, Map<StreamNode, ReadonlySet<number>>>;
   bound: ScopeEnv[];
   decided: Map<object, { branch: number; replaced: boolean }>;
   throughReplaced: boolean;
@@ -128,6 +130,7 @@ const noReads = (): LineReads => ({
   branches: new Map(),
   props: new Map(),
   shows: new Map(),
+  drawn: new Map(),
   bound: [],
   decided: new Map(),
   throughReplaced: false,
@@ -389,6 +392,18 @@ export class TemplatedScopes {
     );
   }
 
+  drawnTimes(layout: string, node: StreamNode): ReadonlySet<number> {
+    return this.kept(this.now.drawn, layout, node, () => {
+      const paths = this.pathsTo(layout, node);
+      const every = [...paths.keys()];
+      if (paths.length < 2) {
+        return new Set(every);
+      }
+      const drawn = this._reads.trapped(() => every.filter((index) => this.showsAt(paths[index]!))).value;
+      return new Set(drawn?.length ? drawn : every);
+    });
+  }
+
   showsAt(path: LayoutTreePath): boolean {
     return this.firstFrame(path, "showing") !== undefined;
   }
@@ -449,6 +464,7 @@ export class TemplatedScopes {
       of.some(({ names }) => names.length > 0) ? scalarsOf(this.envOf(layout, node, undefined)) : {},
     );
     const shows = branches.length > 0 ? { shows: live.map(({ node }) => this.shows(layout, node)) } : {};
+    live.filter(({ node }) => isCast(node)).forEach(({ node }) => this.drawnTimes(layout, node));
     return branches.length > 0 || props.some((of) => of.length > 0)
       ? { branches, props, params, ...shows }
       : undefined;

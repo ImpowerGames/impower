@@ -10,6 +10,7 @@ import {
   kindWithin,
   matchesSelector,
   namesElement,
+  walkLayoutTree,
   writtenKind,
   writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -53,6 +54,16 @@ export const slotPlace = (slot: SlotNode): ElementPlace => ({
   ...(slot.entries?.length ? { lists: true } : {}),
   children: [],
 });
+
+interface Placement {
+  outside: boolean;
+  arounds: Set<string>;
+}
+
+interface Inside {
+  layout: string;
+  around: string;
+}
 
 interface ShownRoot {
   root: string;
@@ -192,6 +203,8 @@ export class LayoutCatalog {
 
   protected _roots = new Map<string, string>();
 
+  protected _placements = new Map<string, ReadonlyMap<ElementNode, Placement>>();
+
   protected _showingStyles?: unknown;
 
   protected _showingWatched: ReadonlySet<string> = new Set();
@@ -288,6 +301,7 @@ export class LayoutCatalog {
     this._slotPaths = new Set();
     this._ownPaths = { text: new Set(), image: new Set() };
     this._roots = new Map();
+    this._placements = new Map();
     const sparkle = this.sparkle;
     const components = sparkle?.components ?? {};
     this._placesOf = new Map();
@@ -305,6 +319,22 @@ export class LayoutCatalog {
         collect(this.rootsOf(name), layout.children, name);
       }
     }
+  }
+
+  protected placementOf(node: ElementNode, layout: string): Placement | undefined {
+    let placements = this._placements.get(layout);
+    if (!placements) {
+      const found = new Map<ElementNode, Placement>();
+      walkLayoutTree(this.sparkle, layout, ({ node: element, around, template }) => {
+        const placement = found.get(element) ?? { outside: false, arounds: new Set() };
+        placement.outside ||= !template;
+        placement.arounds.add(around);
+        found.set(element, placement);
+      });
+      placements = found;
+      this._placements.set(layout, placements);
+    }
+    return placements.get(node);
   }
 
   protected rootsOf(name: string): string[] {
@@ -339,9 +369,10 @@ export class LayoutCatalog {
           }
         } else {
           const name = writtenName(node, around);
+          const outside = this.placementOf(node, around)?.outside;
           if (node.children.some(isEmptyContent)) {
             this._slotPaths.add(`${base}${here}`);
-            if (isContent(node)) {
+            if (isContent(node) && outside) {
               this._contentSlots.add(name);
             }
           }
@@ -350,7 +381,7 @@ export class LayoutCatalog {
               this._ownPaths[kind].add(`${base}${here}`);
             }
           }
-          const mark = clearMarkOf(node);
+          const mark = outside ? clearMarkOf(node) : undefined;
           if (mark) {
             (isContent(node) ? this._mayClearKinds : this._mayClear).add(name);
           }
@@ -374,14 +405,14 @@ export class LayoutCatalog {
     path: string,
     calls: readonly string[],
     certain: boolean,
-    around: string,
+    at: Inside,
   ): ElementPlace[] {
     const components = this.sparkle?.components ?? {};
     return (nodes ?? []).flatMap((node, index): ElementPlace[] => {
       const here = `${path}/${index}`;
       const inside = (known: boolean) =>
         bodyChildLists(node).flatMap(([suffix, children]) =>
-          this.elementPlaces(children, base, `${here}${suffix}`, calls, known, kindWithin(node, around)),
+          this.elementPlaces(children, base, `${here}${suffix}`, calls, known, { ...at, around: kindWithin(node, at.around) }),
         );
       if (node.kind === "slot") {
         return calls.length === 0 ? [{ ...slotPlace(node), certain }] : [];
@@ -390,7 +421,7 @@ export class LayoutCatalog {
         return inside(false);
       }
       if (isTemplated(node)) {
-        return this.elementPlaces(node.templates, undefined, "", calls, false, around);
+        return this.elementPlaces(node.templates, undefined, "", calls, false, at);
       }
       const comp = ownEntry(components, node.tag);
       if (comp) {
@@ -404,16 +435,18 @@ export class LayoutCatalog {
                 "",
                 [...calls, comp.name],
                 certain && fills.length === 0,
-                around,
+                at,
               ),
               ...fills,
             ];
       }
+      const placement = this.placementOf(node, at.layout);
+      const around = !placement || placement.arounds.has(at.around) ? at.around : [...placement.arounds][0]!;
       return [
         {
           name: placeName(node, around),
           written: writtenName(node, around),
-          ...(base === undefined ? {} : { path: `${base}${here}` }),
+          ...(base === undefined || !placement?.outside ? {} : { path: `${base}${here}` }),
           certain,
           children: inside(certain),
         },
@@ -494,7 +527,7 @@ export class LayoutCatalog {
   }
 
   protected placeTrees(): ReadonlyMap<string, readonly ElementPlace[]> {
-    this._placeTrees ??= this.treesOf((nodes, root, layout) => this.elementPlaces(nodes, root, "", [], true, layout));
+    this._placeTrees ??= this.treesOf((nodes, root, layout) => this.elementPlaces(nodes, root, "", [], true, { layout, around: layout }));
     return this._placeTrees;
   }
 

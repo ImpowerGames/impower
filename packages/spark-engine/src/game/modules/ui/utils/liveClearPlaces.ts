@@ -5,7 +5,6 @@ import {
   isTemplated,
   limitsLine,
   templateSignature,
-
   writtenName,
   layoutCasts,
   layoutStreams,
@@ -30,7 +29,6 @@ export interface ClearPlace {
   layouts: Set<string>;
   prop: PropValue;
   name: string;
-
   owner?: string;
   limited: boolean;
   readsScope: boolean;
@@ -182,10 +180,11 @@ export class ClearPlaces {
     const { name: layout, key: at, root } = showing;
     const standing = this.standing(root ?? "", path);
     const found = { showing, root: root ?? "", node, around: element.around, path, calls: standing.calls };
-    if (template && owner && !this.leaves(path, owner)) {
+    if (template && owner) {
       if (isCast(owner.node)) {
         const cast = layoutCasts(this._sparkle, layout).indexOf(owner.node);
-        const key = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}`;
+        const from = this.leaves(path, owner) ? `${standing.base.slice(root?.length)}${this._catalog.nodePath(node) ?? ""}` : "";
+        const key = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}${from}`;
         this.note({ ...found, key, kind: "cast", owner: streamKey(at, cast), from: owner.length });
       }
       return;
@@ -225,9 +224,7 @@ export class ClearPlaces {
       layouts: new Set<string>(),
       prop,
       name: writtenName(node, around),
-
       ...(owner === undefined ? {} : { owner }),
-
       limited: limitsLine(node),
       readsScope: readsScope(prop),
       byPass: false,

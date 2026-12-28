@@ -242,6 +242,7 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
   const emptied = { speakers: ["MARA", "TOM"], words: ["Two."] };
   const none = { speakers: [], words: undefined };
   const troupe = (template: string) => `component troupe {\n  cast {\n    ${template}\n  }\n}\n\n`;
+  const either = (fancy: string, plain: string) => `if fancy then\n troupe { ${fancy} }\n else\n troupe { ${plain} }\n end`;
 
   const CASTS: [string, string, { speakers: string[]; words: string[] | undefined }][] = [
     ["an unmarked template beside a marked content that is not drawn", inCast("template #kind=dialogue { if fancy then\n content #clear { text }\n else\n text\n end }"), both],
@@ -253,6 +254,10 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     ["a marked content in a component's slot", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear { text } }"), last],
     ["a content in a component's slot whose #clear is computed", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear={wipe} { text } }"), last],
     ["a content in a component's slot that names the kind itself", inCast("", troupe("template { slot }"), "troupe { content #kind=dialogue { text } }"), both],
+    ["a marked content beside another use of the component that is not drawn", inCast("", troupe("template #kind=dialogue { slot }"), either("content { text }", "content #clear { text }")), last],
+    ["a content whose #clear is computed beside another use that is not drawn", inCast("", troupe("template #kind=dialogue { slot }"), either("content #clear={wipe} { text }", "content #clear={fancy} { text }")), both],
+    ["nothing where only another use of the component, not drawn, holds a content", inCast("", troupe("template { slot }"), either("content #kind=dialogue { text }", "box { text }")), none],
+    ["the entries of a component of which no use is drawn", inCast("", troupe("template { slot }"), "if fancy then\n troupe { content #kind=dialogue { text } }\n end"), { speakers: ["MARA", "TOM"], words: undefined }],
   ];
 
   test.each(CASTS)("a cast keeps and empties %s", async (_name, defs, expected) => {
@@ -265,6 +270,23 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     const loaded = await started(source, h.game.saveHere()!.data);
     const preview = await previewed(source, "Two.");
     expect({ played: now(h), loaded: now(loaded), preview: now(preview) }).toEqual({ played: expected, loaded: expected, preview: expected });
+  });
+
+  test.each(["cast", "stream"])("a content in the slot of a component's %s is no place for its layout's own lines", async (holder) => {
+    const defs = `component troupe {\n  ${holder} {\n    template #kind=dialogue { slot }\n  }\n}\n\nlayout note {\n  troupe { content #clear { text } }\n  text\n}\n`;
+    const h = await playTo(await started(story(defs, "[[open note]]\n@note: Remember.\nAction.")), "Remember.");
+    expect(stepOf(h).words["note"]).toEqual(["Remember."]);
+    await playTo(h, "Action.");
+    expect(stepOf(h).words["note"]).toEqual(["Remember."]);
+  });
+
+  test.each([
+    ["with no #clear", "content #kind=dialogue { text }"],
+    ["whose #clear is computed", "content #kind=dialogue #clear={fancy} { text }"],
+  ])("a content in the slot of a component's cast, %s, is no place outside casts that keeps its words", async (_name, content) => {
+    const fully = async (defs: string) => (await started(story(defs, "MARA: One."))).game.module.ui.clears.fully("dialogue");
+    expect(await fully(inCast("", "", content))).toBe(false);
+    expect(await fully(inCast("", troupe("template { slot }"), `troupe { ${content} }`))).toBe(true);
   });
 
   test("a class on a content takes no picture, and each entry of a cast is marked for the kind it shows", async () => {
