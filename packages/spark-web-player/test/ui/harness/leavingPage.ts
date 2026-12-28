@@ -105,11 +105,17 @@ async function pressInParts(selectors: string[], old: string, next: string, part
   await Promise.all(held.map((animation) => animation.ready));
   const starts = held.map((animation) => Number(animation.startTime));
   held.forEach((animation) => animation.pause());
-  for (const part of parts) {
-    held.forEach((animation) => (animation.currentTime = part * endOf(animation)));
+  const longest = Math.max(...held.map(endOf));
+  for (const time of [...parts.map((part) => part * longest), longest]) {
+    for (const animation of held) {
+      if (time < endOf(animation)) {
+        animation.currentTime = time;
+      } else {
+        animation.finish();
+      }
+    }
     await look();
   }
-  held.forEach((animation) => animation.finish());
   await lookUntil(() => !leaves(), `${old} never left the page`);
   await settled();
   await look();
