@@ -378,6 +378,14 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     return this.flowLevel === FlowLevel.Stitch ? "branch" : super.authoredKind;
   }
 
+  override get hidesLibraryFunction(): boolean {
+    return this.isFunction;
+  }
+
+  override get hidesBuiltinGlobal(): boolean {
+    return this.isFunction || this.parent === this.story;
+  }
+
   get childFlows(): FlowBase[] {
     return (this.content ?? []).filter((obj) => obj instanceof FlowBase);
   }
@@ -1118,7 +1126,6 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
           this,
           arg.identifier,
           SymbolType.Arg,
-          "argument",
         );
       }
     }

@@ -4,13 +4,16 @@ import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
 
 export const NO_START_SCENE_MESSAGE =
-  "no scene named start; the story starts in a scene named start";
+  "no scene named start; add one for the story to begin in";
 
 export const START_SCENE_PARAMETERS_MESSAGE =
   "scene start cannot take parameters; the story starts there with none";
 
 export const CHOICE_OUTSIDE_CHOOSE_MESSAGE =
   "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.";
+
+export const labelBetweenOptionsMessage = (name: string): string =>
+  `Inside a block of a \`choose\`, a label can't stand between two options at their own level. To name the option above it, indent \`label ${name}\` further than that option.`;
 
 export const quotePathMessage = (operand: string): string =>
   `Quote a path: run "${operand}"`;

@@ -171,7 +171,7 @@ describe("one resolver owns each name and its value", () => {
     ["color", " Inherit ", [["color", "inherit"]]],
     ["filter", "Revert-Layer", [["filter", "revert-layer"]]],
     ["flex-direction", "inherit", [["flex-direction", "inherit"]]],
-    ["child-layout", "unset", [["flex-direction", "unset"]]],
+    ["child-arrangement", "unset", [["flex-direction", "unset"]]],
   ])("%s = %j keeps its CSS-wide keyword", (key, value, expected) => {
     expect(getCssEquivalent(key, value, theme)).toEqual(expected);
   });
@@ -233,6 +233,18 @@ describe("one resolver owns each name and its value", () => {
     "%s = %s keeps its native keyword or theme meaning",
     (key, value, expected) => {
       expect(getCssEquivalent(key, value, theme)).toEqual(expected);
+    },
+  );
+
+  test.each(["row", "column"])(
+    "child_arrangement = %s sets the flex direction and the former name sets none",
+    (direction) => {
+      const formerName = ["child", "layout"].join("_");
+      expect(getCssEquivalent("child_arrangement", direction, theme)).toEqual([
+        ["flex-direction", direction],
+      ]);
+      expect(getCssEquivalent(formerName, direction, theme, false)).toEqual([]);
+      expect(getCssPropertyNames(formerName)).not.toContain("flex-direction");
     },
   );
 

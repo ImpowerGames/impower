@@ -44,6 +44,7 @@ export interface LuauGlobalDefinition extends NameRange {
   function?: AstExprFunction;
   scope?: AstStatBlock;
   inType?: boolean;
+  inFunction?: boolean;
 }
 export interface LuauFunctionDefinition extends NameRange {
   name: string;
@@ -56,6 +57,7 @@ export interface LuauFunctionDefinition extends NameRange {
   scope?: AstStatBlock;
   enclosingFunction?: AstExprFunction;
   inType?: boolean;
+  inFunction?: boolean;
 }
 export interface LuauNameFacts {
   declarations: LuauNameDeclaration[];
@@ -125,6 +127,10 @@ function resolveBinding(state: RootWalkState, node: AstExprLocal | AstExprGlobal
   return local === state.syntheticFunction?.name ? undefined : local;
 }
 
+function isInFunction({ enclosingFunction, functionBody }: RootWalkState): boolean {
+  return !!enclosingFunction || !!functionBody;
+}
+
 function recordDeclaration(
   state: RootWalkState,
   local: AstLocal,
@@ -135,7 +141,7 @@ function recordDeclaration(
 ): void {
   if (!isAuthoredLuauName(local.name) || state.locals.has(local)) return;
   state.locals.add(local);
-  const outermost = !state.enclosingFunction && !state.functionBody;
+  const outermost = !isInFunction(state);
   if (local.isConst && outermost) {
     state.published.add(local);
     state.facts.globals.push({
@@ -223,6 +229,7 @@ function visitWriteTarget(
         function: fn,
         scope: state.scope,
         inType: state.inType || undefined,
+        inFunction: isInFunction(state) || undefined,
       });
     }
     return;
@@ -298,7 +305,7 @@ function visitStatementOrExpr(state: RootWalkState, visitor: { visit(node: AstNo
   } else if (node instanceof AstStatLocalFunction && node !== state.syntheticFunction) {
     recordDeclaration(state, node.name, "function", node.func, node);
     if (isAuthoredLuauName(node.name.name)) {
-      const publishedConst = node.name.isConst && !state.enclosingFunction && !state.functionBody;
+      const publishedConst = node.name.isConst && !isInFunction(state);
       state.facts.functions.push({
         name: node.name.name,
         target: node.name,
@@ -331,6 +338,7 @@ function visitStatementOrExpr(state: RootWalkState, visitor: { visit(node: AstNo
         local: node.name instanceof AstExprLocal ? resolveBinding(state, node.name) : undefined,
         receiver: node.name instanceof AstExprIndexName ? node.name.expr : undefined,
         inType: state.inType || undefined,
+        inFunction: isInFunction(state) || undefined,
         method: !!node.func.self,
         function: node.func,
         node,

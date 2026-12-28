@@ -47,7 +47,7 @@ export const properties_style = () => ({
   anchor_left: { $type: "[auto | <length> | <percentage>]" },
   anchor_right: { $type: "[auto | <length> | <percentage>]" },
   z: 0,
-  child_layout: { $type: "[column | row]" },
+  child_arrangement: { $type: "[column | row]" },
   child_gap: { $type: "<length>" },
   child_align: { $type: "[stretch | start | end | center]" },
   child_justify: {

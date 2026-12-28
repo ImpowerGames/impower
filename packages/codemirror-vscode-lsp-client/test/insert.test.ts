@@ -631,7 +631,7 @@ describe("structure read from the language server", () => {
     expect(diagnosticsOf(scene.text)).toEqual([]);
   });
 
-  it("recognizes a cue with a trailing comment as the speaker", () => {
+  it("adds dialogue after the block of a cue with a trailing comment, for its speaker", () => {
     const source = lines(
       "define character.IMANI {",
       '  name = "Imani"',
@@ -648,11 +648,11 @@ describe("structure read from the language server", () => {
     const dialogue = apply(source, caretAt(source, "IMANI: //"), "dialogue")!;
     expect(dialogue.text).toBe(
       source.replace(
-        "  IMANI: // speaker note" + LF,
+        "    Second." + LF,
         lines(
-          "  IMANI: // speaker note",
-          "    IMANI:",
-          "      What do they say?",
+          "    Second.",
+          "  IMANI:",
+          "    What do they say?",
           "",
         ),
       ),

@@ -18,7 +18,7 @@ const lines = (...text: string[]) => text.join(NEWLINE) + NEWLINE;
 
 const TOP_LEVEL =
   "statement must be inside a scene or branch; the top level holds declarations only";
-const NO_START = "no scene named start; the story starts in a scene named start";
+const NO_START = "no scene named start; add one for the story to begin in";
 const START_PARAMS =
   "scene start cannot take parameters; the story starts there with none";
 
@@ -253,6 +253,27 @@ describe("the scene named start", () => {
     expect((program.diagnostics?.[MAIN] ?? []).filter((d) => d.code === "no-start-scene").map((d) => d.range)).toEqual([
       { start: { line: 2, character: 2 }, end: { line: 2, character: 13 } },
     ]);
+  });
+
+  it.each([
+    ["an empty script", "", [0, 0, 0, 0]],
+    ["a script whose first lines are blank", lines("", "  ", "store x = 0"), [2, 0, 2, 11]],
+    ["a script whose first line is a comment", lines("// My story", "store x = 0"), [0, 0, 0, 11]],
+    ["a script with a scene named Start", lines("scene Start", "  Begin.", "end"), [0, 0, 0, 11]],
+  ])("reports %s once, with the whole message, and refuses to play it with the same text", (_what, main, range) => {
+    const { program } = quiet(() => programCompiler({ [MAIN]: main }).compile(MAIN));
+    const found = Object.entries(program.diagnostics ?? {}).flatMap(([uri, diagnostics]) =>
+      diagnostics.map((d) => ({
+        uri,
+        code: d.code,
+        message: typeof d.message === "string" ? d.message : d.message.value,
+        range: [d.range.start.line, d.range.start.character, d.range.end.line, d.range.end.character],
+      })),
+    );
+    expect(found).toEqual([
+      { uri: MAIN, code: "no-start-scene", message: "no scene named start; add one for the story to begin in", range },
+    ]);
+    expect(program.playRefusal).toBe("no scene named start; add one for the story to begin in");
   });
 
   it("finds a start scene another script declares", () => {

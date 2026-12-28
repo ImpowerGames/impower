@@ -8,8 +8,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [0..8]
  │   │   │   └─ LuauFunctionKeyword [0..8]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [8..9]
- │   │       └─ LuauFunctionDefinition_begin_c6 [8..9]
- │   │           └─ OptionalWhitespace [8..9]: " "
+ │   │       └─ OptionalWhitespace [8..9]: " "
  │   ├─ LuauFunctionDefinition_content [9..27]
  │   │   ├─ LuauFunctionDeclarationName [9..10]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [9..10]
@@ -59,8 +58,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [19..25]
  │   │       │       │   │   └─ LuauControlKeyword [19..25]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [25..26]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [25..26]
- │   │       │       │           └─ OptionalWhitespace [25..26]: " "
+ │   │       │       │       └─ OptionalWhitespace [25..26]: " "
  │   │       │       ├─ LuauReturnStatement_content [26..27]
  │   │       │       │   └─ LuauNumericDecimal [26..27]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [26..27]: "1"
@@ -69,8 +67,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 27
  │   └─ LuauFunctionDefinition_end [27..31]
  │       ├─ LuauFunctionDefinition_end_c1 [27..28]
- │       │   └─ LuauFunctionDefinition_end_c1 [27..28]
- │       │       └─ OptionalWhitespace [27..28]: " "
+ │       │   └─ OptionalWhitespace [27..28]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [28..31]
  │       │   └─ LuauEndKeyword [28..31]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 31
@@ -85,8 +82,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [32..40]
  │   │   │   └─ LuauFunctionKeyword [32..40]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [40..41]
- │   │       └─ LuauFunctionDefinition_begin_c6 [40..41]
- │   │           └─ OptionalWhitespace [40..41]: " "
+ │   │       └─ OptionalWhitespace [40..41]: " "
  │   ├─ LuauFunctionDefinition_content [41..67]
  │   │   ├─ LuauFunctionDeclarationName [41..42]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [41..42]
@@ -104,8 +100,7 @@ sparkdown [0..464]
  │   │   │   │   ├─ LuauFunctionReturnType_begin_c1 [44..45]
  │   │   │   │   │   └─ LuauTypeOperator [44..45]: ":"
  │   │   │   │   └─ LuauFunctionReturnType_begin_c2 [45..46]
- │   │   │   │       └─ LuauFunctionReturnType_begin_c2 [45..46]
- │   │   │   │           └─ OptionalWhitespace [45..46]: " "
+ │   │   │   │       └─ OptionalWhitespace [45..46]: " "
  │   │   │   ├─ LuauFunctionReturnType_content [46..52]
  │   │   │   │   └─ LuauTypeLiteral [46..52]
  │   │   │   │       ├─ LuauTypeLiteral_begin 46
@@ -159,8 +154,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [59..65]
  │   │       │       │   │   └─ LuauControlKeyword [59..65]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [65..66]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [65..66]
- │   │       │       │           └─ OptionalWhitespace [65..66]: " "
+ │   │       │       │       └─ OptionalWhitespace [65..66]: " "
  │   │       │       ├─ LuauReturnStatement_content [66..67]
  │   │       │       │   └─ LuauNumericDecimal [66..67]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [66..67]: "1"
@@ -169,8 +163,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 67
  │   └─ LuauFunctionDefinition_end [67..71]
  │       ├─ LuauFunctionDefinition_end_c1 [67..68]
- │       │   └─ LuauFunctionDefinition_end_c1 [67..68]
- │       │       └─ OptionalWhitespace [67..68]: " "
+ │       │   └─ OptionalWhitespace [67..68]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [68..71]
  │       │   └─ LuauEndKeyword [68..71]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 71
@@ -185,8 +178,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [72..80]
  │   │   │   └─ LuauFunctionKeyword [72..80]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [80..81]
- │   │       └─ LuauFunctionDefinition_begin_c6 [80..81]
- │   │           └─ OptionalWhitespace [80..81]: " "
+ │   │       └─ OptionalWhitespace [80..81]: " "
  │   ├─ LuauFunctionDefinition_content [81..101]
  │   │   ├─ LuauFunctionDeclarationName [81..83]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [81..82]
@@ -239,8 +231,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [93..99]
  │   │       │       │   │   └─ LuauControlKeyword [93..99]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [99..100]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [99..100]
- │   │       │       │           └─ OptionalWhitespace [99..100]: " "
+ │   │       │       │       └─ OptionalWhitespace [99..100]: " "
  │   │       │       ├─ LuauReturnStatement_content [100..101]
  │   │       │       │   └─ LuauAccessPath [100..101]
  │   │       │       │       ├─ LuauAccessPath_begin 100
@@ -255,8 +246,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 101
  │   └─ LuauFunctionDefinition_end [101..105]
  │       ├─ LuauFunctionDefinition_end_c1 [101..102]
- │       │   └─ LuauFunctionDefinition_end_c1 [101..102]
- │       │       └─ OptionalWhitespace [101..102]: " "
+ │       │   └─ OptionalWhitespace [101..102]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [102..105]
  │       │   └─ LuauEndKeyword [102..105]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 105
@@ -271,8 +261,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [106..114]
  │   │   │   └─ LuauFunctionKeyword [106..114]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [114..115]
- │   │       └─ LuauFunctionDefinition_begin_c6 [114..115]
- │   │           └─ OptionalWhitespace [114..115]: " "
+ │   │       └─ OptionalWhitespace [114..115]: " "
  │   ├─ LuauFunctionDefinition_content [115..141]
  │   │   ├─ LuauFunctionDeclarationName [115..116]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [115..116]
@@ -380,8 +369,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [133..139]
  │   │       │       │   │   └─ LuauControlKeyword [133..139]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [139..140]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [139..140]
- │   │       │       │           └─ OptionalWhitespace [139..140]: " "
+ │   │       │       │       └─ OptionalWhitespace [139..140]: " "
  │   │       │       ├─ LuauReturnStatement_content [140..141]
  │   │       │       │   └─ LuauAccessPath [140..141]
  │   │       │       │       ├─ LuauAccessPath_begin 140
@@ -396,8 +384,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 141
  │   └─ LuauFunctionDefinition_end [141..145]
  │       ├─ LuauFunctionDefinition_end_c1 [141..142]
- │       │   └─ LuauFunctionDefinition_end_c1 [141..142]
- │       │       └─ OptionalWhitespace [141..142]: " "
+ │       │   └─ OptionalWhitespace [141..142]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [142..145]
  │       │   └─ LuauEndKeyword [142..145]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 145
@@ -410,8 +397,7 @@ sparkdown [0..464]
  │   │   ├─ LuauSparkdownVariableDefinition_begin_c2 [146..151]
  │   │   │   └─ LuauScopeModifier [146..151]: "store"
  │   │   └─ LuauSparkdownVariableDefinition_begin_c3 [151..152]
- │   │       └─ LuauSparkdownVariableDefinition_begin_c3 [151..152]
- │   │           └─ OptionalWhitespace [151..152]: " "
+ │   │       └─ OptionalWhitespace [151..152]: " "
  │   ├─ LuauSparkdownVariableDefinition_content [152..187]
  │   │   └─ LuauSparkdownVariableAssignment [152..187]
  │   │       ├─ LuauSparkdownVariableAssignment_begin [152..154]
@@ -429,8 +415,7 @@ sparkdown [0..464]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [154..156]
  │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [154..155]: "="
  │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [155..156]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [155..156]
- │   │       │       │   │   │           └─ OptionalWhitespace [155..156]: " "
+ │   │       │       │   │   │       └─ OptionalWhitespace [155..156]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 156
  │   │       │       │   └─ LuauFunctionDefinition [156..187]
  │   │       │       │       ├─ LuauFunctionDefinition_begin [156..165]
@@ -441,8 +426,7 @@ sparkdown [0..464]
  │   │       │       │       │   ├─ LuauFunctionDefinition_begin_c5 [156..164]
  │   │       │       │       │   │   └─ LuauFunctionKeyword [156..164]: "function"
  │   │       │       │       │   └─ LuauFunctionDefinition_begin_c6 [164..165]
- │   │       │       │       │       └─ LuauFunctionDefinition_begin_c6 [164..165]
- │   │       │       │       │           └─ OptionalWhitespace [164..165]: " "
+ │   │       │       │       │       └─ OptionalWhitespace [164..165]: " "
  │   │       │       │       ├─ LuauFunctionDefinition_content [165..183]
  │   │       │       │       │   ├─ LuauFunctionParameters [165..168]
  │   │       │       │       │   │   ├─ LuauFunctionParameters_begin [165..166]
@@ -490,8 +474,7 @@ sparkdown [0..464]
  │   │       │       │       │       │       │   ├─ LuauReturnStatement_begin_c2 [175..181]
  │   │       │       │       │       │       │   │   └─ LuauControlKeyword [175..181]: "return"
  │   │       │       │       │       │       │   └─ LuauReturnStatement_begin_c3 [181..182]
- │   │       │       │       │       │       │       └─ LuauReturnStatement_begin_c3 [181..182]
- │   │       │       │       │       │       │           └─ OptionalWhitespace [181..182]: " "
+ │   │       │       │       │       │       │       └─ OptionalWhitespace [181..182]: " "
  │   │       │       │       │       │       ├─ LuauReturnStatement_content [182..183]
  │   │       │       │       │       │       │   └─ LuauAccessPath [182..183]
  │   │       │       │       │       │       │       ├─ LuauAccessPath_begin 182
@@ -506,8 +489,7 @@ sparkdown [0..464]
  │   │       │       │       │       └─ LuauFunctionBody_end 183
  │   │       │       │       └─ LuauFunctionDefinition_end [183..187]
  │   │       │       │           ├─ LuauFunctionDefinition_end_c1 [183..184]
- │   │       │       │           │   └─ LuauFunctionDefinition_end_c1 [183..184]
- │   │       │       │           │       └─ OptionalWhitespace [183..184]: " "
+ │   │       │       │           │   └─ OptionalWhitespace [183..184]: " "
  │   │       │       │           ├─ LuauFunctionDefinition_end_c2 [184..187]
  │   │       │       │           │   └─ LuauEndKeyword [184..187]: "end"
  │   │       │       │           ├─ LuauFunctionDefinition_end_c3 187
@@ -525,8 +507,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [188..196]
  │   │   │   └─ LuauFunctionKeyword [188..196]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [196..197]
- │   │       └─ LuauFunctionDefinition_begin_c6 [196..197]
- │   │           └─ OptionalWhitespace [196..197]: " "
+ │   │       └─ OptionalWhitespace [196..197]: " "
  │   ├─ LuauFunctionDefinition_content [197..214]
  │   │   ├─ LuauFunctionDeclarationName [197..198]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [197..198]
@@ -575,8 +556,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [206..212]
  │   │       │       │   │   └─ LuauControlKeyword [206..212]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [212..213]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [212..213]
- │   │       │       │           └─ OptionalWhitespace [212..213]: " "
+ │   │       │       │       └─ OptionalWhitespace [212..213]: " "
  │   │       │       ├─ LuauReturnStatement_content [213..214]
  │   │       │       │   └─ LuauNumericDecimal [213..214]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [213..214]: "1"
@@ -585,8 +565,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 214
  │   └─ LuauFunctionDefinition_end [214..218]
  │       ├─ LuauFunctionDefinition_end_c1 [214..215]
- │       │   └─ LuauFunctionDefinition_end_c1 [214..215]
- │       │       └─ OptionalWhitespace [214..215]: " "
+ │       │   └─ OptionalWhitespace [214..215]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [215..218]
  │       │   └─ LuauEndKeyword [215..218]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 218
@@ -601,8 +580,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [219..227]
  │   │   │   └─ LuauFunctionKeyword [219..227]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [227..228]
- │   │       └─ LuauFunctionDefinition_begin_c6 [227..228]
- │   │           └─ OptionalWhitespace [227..228]: " "
+ │   │       └─ OptionalWhitespace [227..228]: " "
  │   ├─ LuauFunctionDefinition_content [228..247]
  │   │   ├─ LuauAccessPath [228..231]
  │   │   │   ├─ LuauAccessPath_begin 228
@@ -665,8 +643,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [239..245]
  │   │       │       │   │   └─ LuauControlKeyword [239..245]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [245..246]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [245..246]
- │   │       │       │           └─ OptionalWhitespace [245..246]: " "
+ │   │       │       │       └─ OptionalWhitespace [245..246]: " "
  │   │       │       ├─ LuauReturnStatement_content [246..247]
  │   │       │       │   └─ LuauNumericDecimal [246..247]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [246..247]: "1"
@@ -675,8 +652,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 247
  │   └─ LuauFunctionDefinition_end [247..251]
  │       ├─ LuauFunctionDefinition_end_c1 [247..248]
- │       │   └─ LuauFunctionDefinition_end_c1 [247..248]
- │       │       └─ OptionalWhitespace [247..248]: " "
+ │       │   └─ OptionalWhitespace [247..248]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [248..251]
  │       │   └─ LuauEndKeyword [248..251]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 251
@@ -691,8 +667,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [252..260]
  │   │   │   └─ LuauFunctionKeyword [252..260]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [260..261]
- │   │       └─ LuauFunctionDefinition_begin_c6 [260..261]
- │   │           └─ OptionalWhitespace [260..261]: " "
+ │   │       └─ OptionalWhitespace [260..261]: " "
  │   ├─ LuauFunctionDefinition_content [261..280]
  │   │   ├─ LuauAccessPath [261..264]
  │   │   │   ├─ LuauAccessPath_begin 261
@@ -755,8 +730,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [272..278]
  │   │       │       │   │   └─ LuauControlKeyword [272..278]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [278..279]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [278..279]
- │   │       │       │           └─ OptionalWhitespace [278..279]: " "
+ │   │       │       │       └─ OptionalWhitespace [278..279]: " "
  │   │       │       ├─ LuauReturnStatement_content [279..280]
  │   │       │       │   └─ LuauNumericDecimal [279..280]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [279..280]: "1"
@@ -765,8 +739,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 280
  │   └─ LuauFunctionDefinition_end [280..284]
  │       ├─ LuauFunctionDefinition_end_c1 [280..281]
- │       │   └─ LuauFunctionDefinition_end_c1 [280..281]
- │       │       └─ OptionalWhitespace [280..281]: " "
+ │       │   └─ OptionalWhitespace [280..281]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [281..284]
  │       │   └─ LuauEndKeyword [281..284]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 284
@@ -781,8 +754,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [285..293]
  │   │   │   └─ LuauFunctionKeyword [285..293]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [293..294]
- │   │       └─ LuauFunctionDefinition_begin_c6 [293..294]
- │   │           └─ OptionalWhitespace [293..294]: " "
+ │   │       └─ OptionalWhitespace [293..294]: " "
  │   ├─ LuauFunctionDefinition_content [294..314]
  │   │   ├─ LuauFunctionDeclarationName [294..295]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [294..295]
@@ -856,8 +828,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [306..312]
  │   │       │       │   │   └─ LuauControlKeyword [306..312]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [312..313]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [312..313]
- │   │       │       │           └─ OptionalWhitespace [312..313]: " "
+ │   │       │       │       └─ OptionalWhitespace [312..313]: " "
  │   │       │       ├─ LuauReturnStatement_content [313..314]
  │   │       │       │   └─ LuauNumericDecimal [313..314]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [313..314]: "1"
@@ -866,8 +837,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 314
  │   └─ LuauFunctionDefinition_end [314..318]
  │       ├─ LuauFunctionDefinition_end_c1 [314..315]
- │       │   └─ LuauFunctionDefinition_end_c1 [314..315]
- │       │       └─ OptionalWhitespace [314..315]: " "
+ │       │   └─ OptionalWhitespace [314..315]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [315..318]
  │       │   └─ LuauEndKeyword [315..318]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 318
@@ -880,8 +850,7 @@ sparkdown [0..464]
  │   │   ├─ LuauSparkdownVariableDefinition_begin_c2 [319..324]
  │   │   │   └─ LuauScopeModifier [319..324]: "store"
  │   │   └─ LuauSparkdownVariableDefinition_begin_c3 [324..325]
- │   │       └─ LuauSparkdownVariableDefinition_begin_c3 [324..325]
- │   │           └─ OptionalWhitespace [324..325]: " "
+ │   │       └─ OptionalWhitespace [324..325]: " "
  │   ├─ LuauSparkdownVariableDefinition_content [325..357]
  │   │   └─ LuauSparkdownVariableAssignment [325..357]
  │   │       ├─ LuauSparkdownVariableAssignment_begin [325..327]
@@ -899,8 +868,7 @@ sparkdown [0..464]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [327..329]
  │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [327..328]: "="
  │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [328..329]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [328..329]
- │   │       │       │   │   │           └─ OptionalWhitespace [328..329]: " "
+ │   │       │       │   │   │       └─ OptionalWhitespace [328..329]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 329
  │   │       │       │   └─ LuauFunctionDefinition [329..357]
  │   │       │       │       ├─ LuauFunctionDefinition_begin [329..337]
@@ -911,8 +879,7 @@ sparkdown [0..464]
  │   │       │       │       │   ├─ LuauFunctionDefinition_begin_c5 [329..337]
  │   │       │       │       │   │   └─ LuauFunctionKeyword [329..337]: "function"
  │   │       │       │       │   └─ LuauFunctionDefinition_begin_c6 337
- │   │       │       │       │       └─ LuauFunctionDefinition_begin_c6 337
- │   │       │       │       │           └─ OptionalWhitespace 337
+ │   │       │       │       │       └─ OptionalWhitespace 337
  │   │       │       │       ├─ LuauFunctionDefinition_content [337..353]
  │   │       │       │       │   ├─ LuauFunctionParameters [337..339]
  │   │       │       │       │   │   ├─ LuauFunctionParameters_begin [337..338]
@@ -957,8 +924,7 @@ sparkdown [0..464]
  │   │       │       │       │       │       │   ├─ LuauReturnStatement_begin_c2 [345..351]
  │   │       │       │       │       │       │   │   └─ LuauControlKeyword [345..351]: "return"
  │   │       │       │       │       │       │   └─ LuauReturnStatement_begin_c3 [351..352]
- │   │       │       │       │       │       │       └─ LuauReturnStatement_begin_c3 [351..352]
- │   │       │       │       │       │       │           └─ OptionalWhitespace [351..352]: " "
+ │   │       │       │       │       │       │       └─ OptionalWhitespace [351..352]: " "
  │   │       │       │       │       │       ├─ LuauReturnStatement_content [352..353]
  │   │       │       │       │       │       │   └─ LuauNumericDecimal [352..353]
  │   │       │       │       │       │       │       ├─ LuauNumericDecimal_c1 [352..353]: "1"
@@ -967,8 +933,7 @@ sparkdown [0..464]
  │   │       │       │       │       └─ LuauFunctionBody_end 353
  │   │       │       │       └─ LuauFunctionDefinition_end [353..357]
  │   │       │       │           ├─ LuauFunctionDefinition_end_c1 [353..354]
- │   │       │       │           │   └─ LuauFunctionDefinition_end_c1 [353..354]
- │   │       │       │           │       └─ OptionalWhitespace [353..354]: " "
+ │   │       │       │           │   └─ OptionalWhitespace [353..354]: " "
  │   │       │       │           ├─ LuauFunctionDefinition_end_c2 [354..357]
  │   │       │       │           │   └─ LuauEndKeyword [354..357]: "end"
  │   │       │       │           ├─ LuauFunctionDefinition_end_c3 357
@@ -986,8 +951,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [358..366]
  │   │   │   └─ LuauFunctionKeyword [358..366]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [366..367]
- │   │       └─ LuauFunctionDefinition_begin_c6 [366..367]
- │   │           └─ OptionalWhitespace [366..367]: " "
+ │   │       └─ OptionalWhitespace [366..367]: " "
  │   ├─ LuauFunctionDefinition_content [367..378]
  │   │   ├─ LuauFunctionDeclarationName [367..368]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [367..368]
@@ -1010,8 +974,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [370..376]
  │   │       │       │   │   └─ LuauControlKeyword [370..376]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [376..377]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [376..377]
- │   │       │       │           └─ OptionalWhitespace [376..377]: " "
+ │   │       │       │       └─ OptionalWhitespace [376..377]: " "
  │   │       │       ├─ LuauReturnStatement_content [377..378]
  │   │       │       │   └─ LuauNumericDecimal [377..378]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [377..378]: "1"
@@ -1020,8 +983,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 378
  │   └─ LuauFunctionDefinition_end [378..382]
  │       ├─ LuauFunctionDefinition_end_c1 [378..379]
- │       │   └─ LuauFunctionDefinition_end_c1 [378..379]
- │       │       └─ OptionalWhitespace [378..379]: " "
+ │       │   └─ OptionalWhitespace [378..379]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [379..382]
  │       │   └─ LuauEndKeyword [379..382]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 382
@@ -1036,8 +998,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [383..391]
  │   │   │   └─ LuauFunctionKeyword [383..391]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [391..392]
- │   │       └─ LuauFunctionDefinition_begin_c6 [391..392]
- │   │           └─ OptionalWhitespace [391..392]: " "
+ │   │       └─ OptionalWhitespace [391..392]: " "
  │   ├─ LuauFunctionDefinition_content [392..418]
  │   │   ├─ LuauFunctionDeclarationName [392..393]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [392..393]
@@ -1071,8 +1032,7 @@ sparkdown [0..464]
  │   │       │   │       ├─ LuauBlockComment_end_c3 [402..403]
  │   │       │   │       │   └─ LuauCommentMark [402..403]: "]"
  │   │       │   │       └─ LuauBlockComment_end_c4 [403..404]
- │   │       │   │           └─ LuauBlockComment_end_c4 [403..404]
- │   │       │   │               └─ OptionalWhitespace [403..404]: " "
+ │   │       │   │           └─ OptionalWhitespace [403..404]: " "
  │   │       │   ├─ LuauParenthetical [404..407]
  │   │       │   │   ├─ LuauParenthetical_begin [404..405]
  │   │       │   │   │   └─ LuauParenthetical_begin_c1 [404..405]
@@ -1106,8 +1066,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [410..416]
  │   │       │       │   │   └─ LuauControlKeyword [410..416]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [416..417]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [416..417]
- │   │       │       │           └─ OptionalWhitespace [416..417]: " "
+ │   │       │       │       └─ OptionalWhitespace [416..417]: " "
  │   │       │       ├─ LuauReturnStatement_content [417..418]
  │   │       │       │   └─ LuauNumericDecimal [417..418]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [417..418]: "1"
@@ -1116,8 +1075,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 418
  │   └─ LuauFunctionDefinition_end [418..422]
  │       ├─ LuauFunctionDefinition_end_c1 [418..419]
- │       │   └─ LuauFunctionDefinition_end_c1 [418..419]
- │       │       └─ OptionalWhitespace [418..419]: " "
+ │       │   └─ OptionalWhitespace [418..419]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [419..422]
  │       │   └─ LuauEndKeyword [419..422]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 422
@@ -1132,8 +1090,7 @@ sparkdown [0..464]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [423..431]
  │   │   │   └─ LuauFunctionKeyword [423..431]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [431..432]
- │   │       └─ LuauFunctionDefinition_begin_c6 [431..432]
- │   │           └─ OptionalWhitespace [431..432]: " "
+ │   │       └─ OptionalWhitespace [431..432]: " "
  │   ├─ LuauFunctionDefinition_content [432..459]
  │   │   ├─ LuauFunctionDeclarationName [432..433]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [432..433]
@@ -1151,8 +1108,7 @@ sparkdown [0..464]
  │   │   │   │   ├─ LuauFunctionReturnType_begin_c1 [435..436]
  │   │   │   │   │   └─ LuauTypeOperator [435..436]: ":"
  │   │   │   │   └─ LuauFunctionReturnType_begin_c2 [436..437]
- │   │   │   │       └─ LuauFunctionReturnType_begin_c2 [436..437]
- │   │   │   │           └─ OptionalWhitespace [436..437]: " "
+ │   │   │   │       └─ OptionalWhitespace [436..437]: " "
  │   │   │   ├─ LuauFunctionReturnType_content [437..443]
  │   │   │   │   └─ LuauTypeLiteral [437..443]
  │   │   │   │       ├─ LuauTypeLiteral_begin 437
@@ -1176,8 +1132,7 @@ sparkdown [0..464]
  │   │       │   │   ├─ LuauSemicolonSeparator_c1 443
  │   │       │   │   ├─ LuauSemicolonSeparator_c2 [443..444]: ";"
  │   │       │   │   └─ LuauSemicolonSeparator_c3 [444..445]
- │   │       │   │       └─ LuauSemicolonSeparator_c3 [444..445]
- │   │       │   │           └─ OptionalWhitespace [444..445]: " "
+ │   │       │   │       └─ OptionalWhitespace [444..445]: " "
  │   │       │   ├─ LuauParenthetical [445..448]
  │   │       │   │   ├─ LuauParenthetical_begin [445..446]
  │   │       │   │   │   └─ LuauParenthetical_begin_c1 [445..446]
@@ -1211,8 +1166,7 @@ sparkdown [0..464]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [451..457]
  │   │       │       │   │   └─ LuauControlKeyword [451..457]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [457..458]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [457..458]
- │   │       │       │           └─ OptionalWhitespace [457..458]: " "
+ │   │       │       │       └─ OptionalWhitespace [457..458]: " "
  │   │       │       ├─ LuauReturnStatement_content [458..459]
  │   │       │       │   └─ LuauNumericDecimal [458..459]
  │   │       │       │       ├─ LuauNumericDecimal_c1 [458..459]: "1"
@@ -1221,8 +1175,7 @@ sparkdown [0..464]
  │   │       └─ LuauFunctionBody_end 459
  │   └─ LuauFunctionDefinition_end [459..463]
  │       ├─ LuauFunctionDefinition_end_c1 [459..460]
- │       │   └─ LuauFunctionDefinition_end_c1 [459..460]
- │       │       └─ OptionalWhitespace [459..460]: " "
+ │       │   └─ OptionalWhitespace [459..460]: " "
  │       ├─ LuauFunctionDefinition_end_c2 [460..463]
  │       │   └─ LuauEndKeyword [460..463]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 463
