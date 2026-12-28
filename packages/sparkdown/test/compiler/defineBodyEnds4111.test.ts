@@ -183,7 +183,7 @@ describe("a definition whose closing `}` is missing", () => {
 
   test.each(["{ end", "{ size = 1 end", "{ hover { end", "{ hover { size = 1 end", "{ hover { size = 1 } end", "{ end -- }", '{ size = "}" end --[[ } ]]'])("an `end` on the line of the `{` belongs to the block around it: %s", (body) => {
     for (const kind of ["gadget", "style"]) {
-      const { reports } = read(`scene two\n  if true then define ${kind}.mine ${body}\n  Hi.\nend\n`, kind);
+      const { reports } = read(`scene two\n  if true then\n    define ${kind}.mine ${body}\n  Hi.\nend\n`, kind);
       expect(reports.filter((report) => /This define is missing/.test(report))).toHaveLength(1);
       expect(reports.some((report) => /closing `end`|got 'end'/.test(report))).toBe(false);
     }

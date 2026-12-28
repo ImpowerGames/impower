@@ -5,7 +5,8 @@ A comment is a note to yourself that the game never shows. A script holds two la
 | Where the line sits | To comment out the line | After something on the line | Over a span |
 | --- | --- | --- | --- |
 | Story: the top level, a scene, a story `if` body, dialogue | `//` | `//` | `/* */` |
-| A story line that opens or closes a block, such as `if x then`, `else`, `for i = 1, 3 do`, `choose`, `cycle` or their `end` | `//` | `//` | `/* */` |
+| A story line that starts with a keyword, such as `if x then`, `else`, `for i = 1, 3 do`, `choose`, `label inn`, `done` or `end` | `//` | `//` | `/* */` around whole lines |
+| A story line that ends with the value of an `until`, a `match` or a `plural` | `//` | `--` | `/* */` around whole lines |
 | A statement on a story line, such as `& x = 1` or `store x = 1` | `//` | `--` | `/* */` around whole statements, `--[[ ]]` inside one |
 | The first line of a scene, a function or a `define` | `//` | `--` | `/* */` around the whole block |
 | Inside a function body, a `define` body or a table that runs over lines | `--` | `--` | `--[[ ]]` |
@@ -75,7 +76,7 @@ This shows "You have 3 coins."
 
 ### Lines that open and close a block
 
-After a word that opens or closes a block of the story, such as `then`, `else`, `do`, `choose`, `cycle` or `end`, and after an arm's `|` or `=>`, the marker is `//`:
+After a word that opens or closes a block of the story, such as `then`, `else`, `do`, `choose`, `cycle` or `end`, and after an arm's `|` or `=>`, the marker is `//`. After a [keyword](./Keywords.md) nothing else can follow on the line:
 
 ```sparkdown
 store coins = 5
@@ -92,7 +93,7 @@ scene start
 end
 ```
 
-This shows "You board the train." and "The whistle blows." A `--` after `then` is a dash, and what follows it is shown to the player.
+This shows "You board the train." and "The whistle blows." A `--` or a `/* */` after a keyword is an error, and its message shows the comment written with `//`.
 
 ### First lines of scenes, functions and defines
 

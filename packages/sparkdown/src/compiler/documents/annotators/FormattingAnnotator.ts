@@ -360,7 +360,8 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     }
     const nextChar = this.read(nodeRef.to, nodeRef.to + 1);
     if (nextChar === "\n" || nextChar === "\r" || nextChar === "") {
-      this.mark(annotations, "trailing", nodeRef.from, nodeRef.to);
+      const from = ancestorNamed(nodeRef.node, "ChoiceCue") ? nodeRef.from + 1 : nodeRef.from;
+      if (from < nodeRef.to) this.mark(annotations, "trailing", from, nodeRef.to);
       return true;
     }
     return false;

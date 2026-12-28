@@ -2,32 +2,42 @@ sparkdown [0..403]
  ├─ SparkdownLineComment [0..74]
  │   ├─ SparkdownLineComment_c1 0
  │   │   └─ OptionalWhitespace 0
- │   ├─ SparkdownLineComment_c2 [0..2]: "//"
- │   └─ SparkdownLineComment_c3 [2..74]: " #1907 reverses #1344 at story scope, on the maintainer's instruction: a"
+ │   ├─ SparkdownLineComment_c2 [0..2]
+ │   │   └─ LineCommentMark [0..2]: "//"
+ │   └─ SparkdownLineComment_c3 [2..74]
+ │       └─ LineCommentText [2..74]: " #1907 reverses #1344 at story scope, on the maintainer's instruction: a"
  ├─ Newline [74..75]: "\n"
  ├─ SparkdownLineComment [75..148]
  │   ├─ SparkdownLineComment_c1 75
  │   │   └─ OptionalWhitespace 75
- │   ├─ SparkdownLineComment_c2 [75..77]: "//"
- │   └─ SparkdownLineComment_c3 [77..148]: " story loop's header ends at its line, so each condition below is story"
+ │   ├─ SparkdownLineComment_c2 [75..77]
+ │   │   └─ LineCommentMark [75..77]: "//"
+ │   └─ SparkdownLineComment_c3 [77..148]
+ │       └─ LineCommentText [77..148]: " story loop's header ends at its line, so each condition below is story"
  ├─ Newline [148..149]: "\n"
  ├─ SparkdownLineComment [149..215]
  │   ├─ SparkdownLineComment_c1 149
  │   │   └─ OptionalWhitespace 149
- │   ├─ SparkdownLineComment_c2 [149..151]: "//"
- │   └─ SparkdownLineComment_c3 [151..215]: " and each loop is missing it. In a function (the sibling fixture"
+ │   ├─ SparkdownLineComment_c2 [149..151]
+ │   │   └─ LineCommentMark [149..151]: "//"
+ │   └─ SparkdownLineComment_c3 [151..215]
+ │       └─ LineCommentText [151..215]: " and each loop is missing it. In a function (the sibling fixture"
  ├─ Newline [215..216]: "\n"
  ├─ SparkdownLineComment [216..288]
  │   ├─ SparkdownLineComment_c1 216
  │   │   └─ OptionalWhitespace 216
- │   ├─ SparkdownLineComment_c2 [216..218]: "//"
- │   └─ SparkdownLineComment_c3 [218..288]: " loop-condition-next-line-in-function-1344) the condition still begins"
+ │   ├─ SparkdownLineComment_c2 [216..218]
+ │   │   └─ LineCommentMark [216..218]: "//"
+ │   └─ SparkdownLineComment_c3 [218..288]
+ │       └─ LineCommentText [218..288]: " loop-condition-next-line-in-function-1344) the condition still begins"
  ├─ Newline [288..289]: "\n"
  ├─ SparkdownLineComment [289..309]
  │   ├─ SparkdownLineComment_c1 289
  │   │   └─ OptionalWhitespace 289
- │   ├─ SparkdownLineComment_c2 [289..291]: "//"
- │   └─ SparkdownLineComment_c3 [291..309]: " on the next line."
+ │   ├─ SparkdownLineComment_c2 [289..291]
+ │   │   └─ LineCommentMark [289..291]: "//"
+ │   └─ SparkdownLineComment_c3 [291..309]
+ │       └─ LineCommentText [291..309]: " on the next line."
  ├─ Newline [309..310]: "\n"
  ├─ SceneBlock [310..402]
  │   ├─ SceneBlock_begin 310

@@ -303,7 +303,7 @@ const kinds: Kind[] = [
     words: "Leaving.",
     beat: (words) => ({
       text: { dialogue: typed("Hi."), action: typed(words) },
-      layout: { menu: [{ control: "close", name: "menu" }] },
+      layout: [{ control: "close", name: "menu" }],
       audio: sound,
       image: shake,
     }),
@@ -328,7 +328,7 @@ const kinds: Kind[] = [
     words: "Menu.",
     beat: (words) => ({
       text: { dialogue: typed("Hi."), action: typed(words) },
-      layout: { menu: [{ control: "open", name: "menu", using: "fade" }] },
+      layout: [{ control: "open", name: "menu", using: "fade" }],
       audio: sound,
       image: shake,
     }),
@@ -390,7 +390,7 @@ const kinds: Kind[] = [
     words: "Menu.",
     beat: (words) => ({
       text: { dialogue: typed("Hi."), action: typed(words) },
-      layout: { menu: [{ control: "open", name: "menu", with: [{ name: "shake" }] }] },
+      layout: [{ control: "open", name: "menu", with: [{ name: "shake" }] }],
       audio: sound,
       image: shake,
     }),
@@ -413,7 +413,7 @@ const kinds: Kind[] = [
     words: "Closing.",
     beat: (words) => ({
       text: { dialogue: typed("Hi."), action: typed(words) },
-      layout: { menu: [{ control: "close", name: "menu", with: [{ name: "shake" }] }] },
+      layout: [{ control: "close", name: "menu", with: [{ name: "shake" }] }],
       audio: sound,
       image: shake,
     }),
@@ -441,7 +441,7 @@ const kinds: Kind[] = [
     words: "Closing.",
     beat: (words) => ({
       text: { dialogue: typed("Hi."), action: typed(words) },
-      layout: { menu: [{ control: "close", name: "menu", using: "fade" }] },
+      layout: [{ control: "close", name: "menu", using: "fade" }],
       audio: sound,
       image: shake,
     }),
@@ -625,7 +625,7 @@ describe("a line orders its departures, its moves and its arrivals (#2739)", () 
       end: 0,
       text: { action: typed(words), caption: typed("Caption.") },
       image: { portrait: [{ control: "show", assets: ["SPRITE"] }] },
-      layout: { menu: [{ control: "close", name: "menu" }], notes: [{ control: "open", name: "notes" }] },
+      layout: [{ control: "close", name: "menu" }, { control: "open", name: "notes" }],
       audio: sound,
     } as any);
     await tick(coordinator);

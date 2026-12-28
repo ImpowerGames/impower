@@ -64,7 +64,7 @@ end
     expect(h.errors).toEqual([]);
     const beat = h.game.module.interpreter.parse(partsOf("[[open inventory wait]] Hello"), "main", {} as any);
     h.reset();
-    await h.game.module.ui.applyLayoutInstructions(beat.layout!["inventory"]!, false);
+    await h.game.module.ui.applyLayoutInstructions(beat.layout!, false);
     await flushMicrotasks();
     const animations = wire(h.messages)
       .filter((m) => m.method === "ui/animate")
@@ -153,7 +153,7 @@ end
     await ui.applyLayoutInstructions([{ control: "open", name: "inventory" }], true);
     const beat = h.game.module.interpreter.parse(partsOf("[[close inventory using mixed over 2s wait]] Hello"), "main", {} as any);
     h.reset();
-    await ui.applyLayoutInstructions(beat.layout!["inventory"]!, false);
+    await ui.applyLayoutInstructions(beat.layout!, false);
     await flushMicrotasks();
     const animations = wire(h.messages)
       .filter((m) => m.method === "ui/animate")

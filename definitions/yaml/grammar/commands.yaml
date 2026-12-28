@@ -1,0 +1,26 @@
+variables:
+  TEXT_DIRECTIVE_CONTROLLED_BODY: (?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#TextDirectiveBody>{{TEXT_DIRECTIVE_BODY}})
+
+  TEXT_DIRECTIVE_INSIDE:
+    - (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)(?<#AssetCommandControl>{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}})(?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#AssetCommandTarget>{{TEXT_DIRECTIVE_TARGET}}){{TEXT_DIRECTIVE_CONTROLLED_BODY}}?
+    - (?<#TextDirectiveBody>{{TEXT_DIRECTIVE_CONTENT}})
+
+repository:
+  TextDirective:
+    tag: macroName
+    name: meta.text-directive.sd
+    brackets: true
+    match: '{{#TextDirectiveBeginMark}}{{TEXT_DIRECTIVE_INSIDE}}{{#TextDirectiveEndMark}}'
+
+  TextDirectiveBody:
+    match: (?<#SparkdownBlockComment|#Escape|#LuauFunctionCallShorthand|#LuauInterpolatedStringExpression|#Raw|#TextCommand|#Marks|#PlainText>.+)
+
+  TextDirectiveBeginMark:
+    tag: keyword
+    name: keyword.operator.expression.begin.text.sd
+    match: '[(]'
+
+  TextDirectiveEndMark:
+    tag: keyword
+    name: keyword.operator.expression.end.text.sd
+    match: '[)]'

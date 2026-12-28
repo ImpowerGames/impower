@@ -173,14 +173,14 @@ end
     expect(timing(plain).at(-1)).toBeGreaterThan(0);
   });
 
-  test.each(["constructor", "toString", "__proto__"])("merging beats keeps a %s target in every list", async (name) => {
+  test.each(["constructor", "toString", "__proto__"])("merging beats keeps a %s target in every record", async (name) => {
     const h = await start(`${CHARACTERS}\nscene start\n  BUNNY: Hi.\nend\n`);
     const interpreter: any = (h.game.module as any).interpreter;
     const entry = (text: string) => ({ [name]: [{ control: "show", text }] });
     const a: any = { end: 0 };
-    interpreter.merge(a, { text: entry("1"), image: entry("1"), audio: entry("1"), layout: entry("1"), end: 0 });
-    interpreter.merge(a, { text: entry("2"), image: entry("2"), audio: entry("2"), layout: entry("2"), end: 0 });
-    for (const kind of ["text", "image", "audio", "layout"]) {
+    interpreter.merge(a, { text: entry("1"), image: entry("1"), audio: entry("1"), end: 0 });
+    interpreter.merge(a, { text: entry("2"), image: entry("2"), audio: entry("2"), end: 0 });
+    for (const kind of ["text", "image", "audio"]) {
       expect(Object.hasOwn(a[kind], name)).toBe(true);
       expect(a[kind][name].map((e: any) => e.text)).toEqual(["1", "2"]);
     }

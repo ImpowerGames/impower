@@ -205,7 +205,7 @@ export class StreamRecorder {
   }
 
   record(instructions: Instructions, run?: StreamRun): StreamStackWrite[] {
-    const events = Object.values(instructions.layout ?? {}).flat();
+    const events = instructions.layout ?? [];
     const number = this._page.state.shown ?? 0;
     const states = this._state.streams ?? {};
     const ending = new Map(

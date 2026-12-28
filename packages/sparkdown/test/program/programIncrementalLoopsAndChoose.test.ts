@@ -106,9 +106,9 @@ describe("the oracles over loops and `choose` blocks in long bodies, served from
 
 describe("an edit of a loop's kind around a `break` and a `continue` (I-4159)", () => {
   const KINDS: Record<string, [open: string, close: string]> = {
-    while: ["while n < 9 do", "end -- loop"],
-    for: ["for i = 1, 9 do", "end -- loop"],
-    "for in": ["for i, v in {7, 8, 9} do", "end -- loop"],
+    while: ["while n < 9 do", "end // loop"],
+    for: ["for i = 1, 9 do", "end // loop"],
+    "for in": ["for i, v in {7, 8, 9} do", "end // loop"],
     repeat: ["repeat", "until n >= 9"],
   };
   const pairs = Object.keys(KINDS).flatMap((from) =>
