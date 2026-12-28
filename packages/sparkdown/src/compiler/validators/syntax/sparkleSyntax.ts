@@ -16,11 +16,13 @@ import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { FIELD_COLON } from "../../syntax/unassignedFields";
 import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
-import { DiagnosticSeverity, SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
 import diagnostics from "./sparkleSyntax.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
+
+export const COLON_FIELD_CODE = "colon-in-field";
 
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent"]);
 const LAYOUT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauLayout"]);
@@ -102,7 +104,7 @@ const colonField = ({ from, to }: NodeView): Outcome => ({
   kind: "diagnostic",
   from,
   to,
-  code: SYNTAX_ERROR_CODE,
+  code: COLON_FIELD_CODE,
   severity: DiagnosticSeverity.Error,
   message: diagnosticMarkup(FIELD_COLON),
 });

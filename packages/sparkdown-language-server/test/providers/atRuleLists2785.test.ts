@@ -149,7 +149,7 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
   it("keeps the warning on a game-wide state written inside a group of a refused query list", () => {
     expect(allDiagnostics("@media (min-width: 1px), print @is(@variant(shout))").map(({ code }) => code).sort()).toEqual([
       "at-rule-query-list",
-      "variant-state-in-function",
+      "variant-state-in-prelude",
     ]);
   });
 

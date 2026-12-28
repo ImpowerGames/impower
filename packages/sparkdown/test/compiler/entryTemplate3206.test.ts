@@ -8,6 +8,7 @@ import type { StreamNode } from "../../src/compiler/types/sparkleTypes";
 import { chooseCastTemplate, chooseTemplate, findTemplate, templateKinds, templateSignature } from "../../src/compiler/syntax/layoutStreams";
 import { holdsLine } from "../../src/compiler/syntax/variantLayouts";
 import { compileSource } from "./compileSnapshot";
+import entryTemplates from "../../src/compiler/syntax/entryTemplates.diagnostics";
 import { coded, reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -250,7 +251,7 @@ layout phone {
     const program = compiler.compile({ textDocument: { uri: URI } }).program;
     const lines = text.split("\n");
     return ((program.diagnostics as any)?.[URI] ?? [])
-      .filter((d: any) => typeof d.code === "string" && d.code.startsWith("template-"))
+      .filter((d: any) => Object.hasOwn(entryTemplates, String(d.code)))
       .map((d: any) => `${d.range.start.line}:${lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character)}`)
       .sort();
   };

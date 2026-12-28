@@ -9,10 +9,12 @@ import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
 import type { LocalSyntaxRule } from "../contracts";
 import directiveDiagnostics from "./directiveSyntax.diagnostics.ts";
 import selectorDiagnostics from "./selectorSyntax.diagnostics.ts";
+import { COLON_FIELD_CODE } from "./sparkleSyntax";
 import sparkleDiagnostics from "./sparkleSyntax.diagnostics.ts";
 import storyTextDiagnostics from "./storyTextSyntax.diagnostics.ts";
 
 const REPORTS_THE_SAME: readonly string[] = [
+  COLON_FIELD_CODE,
   DUPLICATE_NAME_CODE,
   LOWERING_CODE,
   SYNTAX_ERROR_CODE,
