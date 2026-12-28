@@ -3,6 +3,7 @@ import { diagnoseDetailed } from "./diagnosticTestHarness";
 import { checkLuau, describeDiagnostic, type LuauDiagnostic } from "./typecheckTestHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { inPositionOrder } from "../compiler/officialSyntax";
+import { coded } from "../reportText";
 
 const TYPE_ERROR = /^Expected type, got |, got '::'$|^Expected identifier when parsing (?:variable name|table field), got ':'$/;
 
@@ -160,10 +161,10 @@ describe("the reported layouts", () => {
     ["scene s\n  local x --[[c]] :: number\nend", ["1:18-1:20 Expected identifier when parsing expression, got '::'", "1:21-1:27 Incomplete statement: expected assignment or a function call"]],
     ["store x: = 1", ["0:8-0:10 Expected type, got '='"]],
     ["store x:", ["0:8-1:0 Expected type, got <eof>"]],
-    ["store x:\nStory.", ["1:0-1:6 statement must be inside a scene or branch; the top level holds declarations only", "0:8-1:0 Expected type, got <eof>"]],
-    ["store x: -- note\nStory.", ["1:0-1:6 statement must be inside a scene or branch; the top level holds declarations only", "0:8-1:0 Expected type, got <eof>"]],
+    ["store x:\nStory.", [`1:0-1:6 ${coded("top-level-statement")}`, "0:8-1:0 Expected type, got <eof>"]],
+    ["store x: -- note\nStory.", [`1:0-1:6 ${coded("top-level-statement")}`, "0:8-1:0 Expected type, got <eof>"]],
     ["store x:\nstore y = 1", ["0:8-1:0 Expected type, got <eof>"]],
-    ["scene s\n  store x:\nend", ["1:2-1:10 store declaration must be at the top level; assign it here with & name = value instead", "1:10-2:0 Expected type, got <eof>"]],
+    ["scene s\n  store x:\nend", [`1:2-1:10 ${coded("store-inside-flow")}`, "1:10-2:0 Expected type, got <eof>"]],
     ["scene s(a: )\nend", ["0:10-0:12 Expected type, got ')'"]],
     ["scene s(a: --[[c]] ?)\nend", ["0:10-0:20 Expected type, got '?'"]],
     ["scene s(: number)\nend", ["0:8-0:9 Expected identifier when parsing variable name, got ':'"]],
@@ -171,7 +172,7 @@ describe("the reported layouts", () => {
     ["scene s(a :: number)\nend", ["0:10-0:12 Expected ')' (to close '(' at column 8), got '::'"]],
     ["scene s(a --[[c]] :: number)\nend", ["0:18-0:20 Expected ')' (to close '(' at column 8), got '::'"]],
     ['scene s\n  local marker = "--[["\n  local x --[[c]] :: number\nend', ["2:18-2:20 Expected identifier when parsing expression, got '::'", "2:21-2:27 Incomplete statement: expected assignment or a function call"]],
-    ["scene s\n  -- --[[\n  local x --[[real]] :: number\nend", ["1:7-1:9 This `[[` opens no directive, because no `]]` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.", "2:21-2:23 Expected identifier when parsing expression, got '::'", "2:24-2:30 Incomplete statement: expected assignment or a function call"]],
+    ["scene s\n  -- --[[\n  local x --[[real]] :: number\nend", [`1:7-1:9 ${coded("unclosed-directive", { opener: "[[", closer: "]]" })}`, "2:21-2:23 Expected identifier when parsing expression, got '::'", "2:24-2:30 Incomplete statement: expected assignment or a function call"]],
     ["store x: --[[ unfinished\nlocal y = 1", ["0:9-2:0 Expected identifier when parsing expression, got unfinished comment"]],
     ["scene s(a: 123)\nend", ["0:10-0:14 Expected type, got '123'"]],
     ["scene s(a: ..)\nend", ["0:10-0:13 Expected type, got '..'"]],

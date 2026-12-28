@@ -8,6 +8,7 @@ import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
 import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { reportText } from "../reportText";
 
 const scene = (body: readonly string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end"];
 
@@ -17,7 +18,7 @@ describe("a local of an arm in braces, below the arm (I-4024)", () => {
       const { compiler } = programCompiler({ [MAIN_URI]: textOf(scene([...body, "& local below = a", "After {a} {below}."])) });
       const { program } = await compileTyped(compiler, MAIN_URI);
       return (program.diagnostics?.[MAIN_URI] ?? [])
-        .map(({ range, message }) => `${range.start.line - body.length}:${range.start.character} ${typeof message === "string" ? message : message.value}`)
+        .map(({ range, code, data, message }) => `${range.start.line - body.length}:${range.start.character} ${reportText({ code, message, data })}`)
         .filter((line) => /named|Unknown/.test(line));
     };
     const belowIf = await unknown("if true then", "  & local a = 1", "  Shown {a}.", "end");
@@ -37,7 +38,7 @@ describe("a `|` after an `until` condition (I-4024)", () => {
     const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...loop, "After."])]));
     const messages = errorsOf(program).map(([, message]) => message);
     expect(messages).toContain("Expected identifier when parsing expression, got '|'");
-    expect(messages.join()).not.toContain("missing its closing");
+    expect(messages.join()).not.toMatch(/unclosed-|is missing its/);
     expect(programListing(program.chunks!).join("|")).not.toContain("| y");
   });
 });

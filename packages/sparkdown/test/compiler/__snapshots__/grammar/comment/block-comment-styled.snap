@@ -546,8 +546,10 @@ sparkdown [0..731]
  │   │   │   │       │   └─ SparkdownInlineComment [312..326]
  │   │   │   │       │       ├─ SparkdownInlineComment_c1 [312..313]
  │   │   │   │       │       │   └─ OptionalWhitespace [312..313]: " "
- │   │   │   │       │       ├─ SparkdownInlineComment_c2 [313..315]: "//"
- │   │   │   │       │       └─ SparkdownInlineComment_c3 [315..326]: " note* home"
+ │   │   │   │       │       ├─ SparkdownInlineComment_c2 [313..315]
+ │   │   │   │       │       │   └─ LineCommentMark [313..315]: "//"
+ │   │   │   │       │       └─ SparkdownInlineComment_c3 [315..326]
+ │   │   │   │       │           └─ LineCommentText [315..326]: " note* home"
  │   │   │   │       └─ ActionLineEnd_end 326
  │   │   │   └─ ImplicitAction_end 326
  │   │   ├─ Newline [326..327]: "\n"

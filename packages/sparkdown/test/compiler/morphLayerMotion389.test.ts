@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { MORPH_FIELD_DOCS } from "../../src/compiler/morph/morphSchema";
 import { parseMorphRecipe } from "../../src/morph/recipe";
+import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
 
@@ -29,7 +30,7 @@ function compile(text: string) {
 function morphIssues(text: string) {
   const lines = text.split("\n");
   return (compile(text).diagnostics?.[URI] ?? [])
-    .filter((d) => d.code === "morph")
+    .filter((d) => isMorphReport(d))
     .map((d) => ({
       message: typeof d.message === "string" ? d.message : d.message.value,
       severity: d.severity,

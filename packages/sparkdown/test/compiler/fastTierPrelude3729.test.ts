@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { FastTier } from "../../src/compiler/documents/FastTier";
-import { SYNTAX_ERROR_CODE, TOP_LEVEL_STATEMENT_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { BUILTINS_PRELUDE_URI } from "../../src/compiler/builtins/preludeTypes";
 
 const USER_URI = "file:///proj/main.sd";
@@ -25,7 +25,7 @@ describe("the fast tier on the builtins prelude", () => {
 
   test("skips lowering diagnostics that a user script reports", () => {
     const source = ["print(1)", ""].join("\n");
-    expect(fastTierOf(USER_URI, source).codes).toEqual([TOP_LEVEL_STATEMENT_CODE]);
+    expect(fastTierOf(USER_URI, source).codes).toEqual(["top-level-statement"]);
     expect(fastTierOf(BUILTINS_PRELUDE_URI, source).codes).toEqual([]);
   });
 });

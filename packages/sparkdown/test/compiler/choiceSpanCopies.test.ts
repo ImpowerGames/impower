@@ -1,13 +1,26 @@
-import { dirname } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import { describe, expect, test } from "vitest";
+import YAML from "yaml";
 import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
-import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
+import { buildGrammarTopics } from "../../../../definitions/src/grammarFormat";
 import { readGrammarSource as readBuiltSource } from "../../../../definitions/src/grammarSource";
-import { GRAMMAR_SOURCE_PATHS, readGrammarSource } from "./grammarSource";
+import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
+import { expandGrammarVariants } from "../../../../definitions/src/grammarVariants";
+import { GRAMMAR_SOURCE_PATHS, readGrammarSource, readTopicSources } from "./grammarSource";
 
 const SOURCE = readGrammarSource();
 const repository = SOURCE.repository as Record<string, any>;
 const variables = SOURCE.variables as Record<string, string>;
+
+const TOPICS = readTopicSources();
+const TOPIC_VARIABLES = Object.assign({}, ...TOPICS.map((topic) => topic["variables"])) as Record<string, string | string[]>;
+const TOPIC_SETS = Object.assign({}, ...TOPICS.map((topic) => topic["variants"])) as Record<
+  string,
+  { with?: Record<string, string | string[]> }
+>;
+
+const LUAU_LISTS = readBuiltSource(dirname(GRAMMAR_SOURCE_PATHS[0]!)).luauLists ?? new Set<string>();
 
 const PATTERN_KEYS = ["match", "begin", "end"];
 
@@ -21,10 +34,26 @@ const withForms = (value: unknown, key = ""): unknown => {
 };
 
 const rulesWith = (changed: Record<string, string>): Record<string, any> => {
-  const { grammar, ...names } = readBuiltSource(dirname(GRAMMAR_SOURCE_PATHS[0]!));
-  const missing = Object.keys(changed).filter((name) => grammar.variables[name] === undefined);
+  const files = GRAMMAR_SOURCE_PATHS.map((path) => {
+    const source = YAML.parse(readFileSync(path, "utf8"));
+    const own = Object.entries(changed).filter(([name]) => source.variables?.[name] !== undefined);
+    return { file: basename(path), source: { ...source, variables: { ...source.variables, ...Object.fromEntries(own) } } };
+  });
+  const missing = Object.keys(changed).filter((name) => files.every(({ source }) => source.variables[name] === undefined));
   if (missing.length > 0) throw new Error(`the grammar has no variable ${missing.join(", ")}`);
-  Object.assign(grammar.variables, changed);
+  const [story, luau, ...topics] = files;
+  const old = {
+    variables: { ...story!.source.variables, ...luau!.source.variables },
+    repository: { ...story!.source.repository, ...luau!.source.repository },
+  };
+  const built = buildGrammarTopics(topics, { ...old, luauLists: LUAU_LISTS, fileOf: () => story!.file });
+  const grammar = {
+    ...story!.source,
+    variables: { ...old.variables, ...built.variables },
+    repository: { ...old.repository, ...built.repository },
+  };
+  expandGrammarVariants(grammar.repository);
+  const names = { luauLists: LUAU_LISTS, calledGroups: built.calledGroups };
   return withForms(updateGrammarVariables(grammar, names).repository) as Record<string, any>;
 };
 
@@ -40,17 +69,17 @@ const SPAN_CONTENTS = ["SpanContent", "SpanRest", "RawContent"];
 
 interface Region {
   rule: string;
-  variable: string;
+  end: string;
 }
 
 const REGIONS: Region[] = [
-  { rule: "ChoiceStart", variable: "CHOICE_START_" },
-  { rule: "ChoiceOnly", variable: "CHOICE_ONLY_" },
-  { rule: "ChoiceInner", variable: "CHOICE_INNER_" },
+  { rule: "ChoiceStart", end: "{{CHOICE_START_TEXT_END}}" },
+  { rule: "ChoiceOnly", end: "{{CHOICE_ONLY_TEXT_END}}" },
+  { rule: "ChoiceInner", end: "{{CHOICE_INNER_TEXT_END}}" },
 ];
 
 const REGION_RULES = rulesWith({
-  ...Object.fromEntries(REGIONS.map(({ variable }) => [`${variable}SPAN_END`, "{{SPAN_END}}"])),
+  CHOICE_START_SPAN_END: "{{SPAN_END}}",
   CHOICE_SPAN_SCAN_PIECE: "{{SPAN_SCAN_PIECE}}",
 });
 
@@ -92,47 +121,32 @@ describe("each choice region's span rules are the display span rules with the re
     "%sSpans lists every span copy in the order display text tries the spans",
     (_name, region) => {
       expect([...displaySpanOrder()].sort()).toEqual([...SPANS].sort());
-      expect(includes(`${region.rule}Spans`)).toEqual(displaySpanOrder().map((span) => `#${region.rule}${span}`));
-    },
-  );
-
-  test.each(REGIONS.map((region) => [region.rule, region] as const))(
-    "%s's span rules read the display span variables and no region copy of one but their end",
-    (_name, region) => {
-      const used = new Set<string>();
-      const visit = (value: unknown) => {
-        for (const [, name] of JSON.stringify(value).matchAll(/\{\{([A-Z_0-9]+)\}\}/g)) {
-          if (used.has(name!)) continue;
-          used.add(name!);
-          visit(variables[name!]);
-        }
-      };
-      SPANS.forEach((span) => visit(repository[`${region.rule}${span}`]));
-      const copies = [...used].filter(
-        (name) =>
-          name.startsWith(region.variable) &&
-          name !== `${region.variable}SPAN_END` &&
-          variables[name.slice(region.variable.length)] !== undefined,
-      );
-      expect(used.has(`${region.variable}SPAN_END`)).toBe(true);
-      expect(copies).toEqual([]);
+      const marks = `${region.rule}Marks`;
+      const spans = includes(`${region.rule}Spans`).flatMap((include) => (include === `#${marks}` ? includes(marks) : [include]));
+      expect(spans).toEqual(displaySpanOrder().map((span) => `#${region.rule}${span}`));
     },
   );
 
   test("a choice region's scan reads a unit as the display scan does, and first an interpolation its text keeps whole", () => {
-    expect(variables["CHOICE_SPAN_SCAN_PIECE"]).toBe(
-      variables["SPAN_SCAN_PIECE"]!.replace("|{{SCAN_INTERPOLATION}}|", "|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|"),
-    );
+    const display = TOPIC_VARIABLES["SPAN_SCAN_PIECE"] as string[];
+    const at = display.indexOf("{{SCAN_INTERPOLATION}}");
+    expect(at).toBeGreaterThan(0);
+    expect(TOPIC_VARIABLES["CHOICE_SPAN_SCAN_PIECE"]).toEqual([
+      ...display.slice(0, at),
+      "{{CHOICE_PLAIN_INTERPOLATION}}",
+      ...display.slice(at),
+    ]);
   });
 
-  test.each(REGIONS.map((region) => [region.variable, region] as const))(
-    "%sSPAN_END ends a span where display text does or before the whitespace that ends the region's text",
-    (_name, region) => {
-      expect(variables[`${region.variable}SPAN_END`]).toBe(
-        `(?:{{SPAN_END}}|{{WS}}*{{${region.variable}TEXT_END}})`,
-      );
-    },
-  );
+  test("a span ends where display text does or before the whitespace that ends the region's text", () => {
+    expect(TOPIC_VARIABLES["CHOICE_START_SPAN_END"]).toEqual(["{{SPAN_END}}", "{{WS}}*{{CHOICE_START_TEXT_END}}"]);
+  });
+
+  test.each(REGIONS.map((region) => [region.rule, region] as const))("%s's copies end at that region's own end", (_name, region) => {
+    expect(TOPIC_SETS[region.rule]!.with!["CHOICE_START_TEXT_END"] ?? "{{CHOICE_START_TEXT_END}}").toBe(region.end);
+    const others = REGIONS.filter((other) => other !== region).map((other) => BUILT[`${other.rule}Bold`].end);
+    expect(others).not.toContain(BUILT[`${region.rule}Bold`].end);
+  });
 });
 
 const ARM_SPANS = [...SPANS.filter((span) => span !== "Raw"), ...NESTED_SPANS];

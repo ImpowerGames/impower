@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -16,7 +17,7 @@ function compile(source: string): { program: SparkProgram; diags: Diag[] } {
   for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
     for (const d of docDiagnostics as any[]) {
       diags.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         startLine: d.range?.start?.line,
         endLine: d.range?.end?.line,
@@ -118,7 +119,7 @@ describe("an unindented entry named like a declaration keyword", () => {
       const braceForm = compile(`${COMPONENT}${extra}layout main    {\n${body}}\n${SCENE}`);
       const layout = compiled(braceForm.program, "layout", "main");
       expect((layout.sparkle as any)?.children?.length).toBeGreaterThanOrEqual(entries.length);
-      expect(braceForm.diags.filter((d) => d.message.includes("missing its closing"))).toEqual([]);
+      expect(braceForm.diags.filter((d) => /^unclosed-|^This .* is missing its closing /.test(d.message))).toEqual([]);
     });
   }
 });
@@ -149,7 +150,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
       );
       expect(messages(columnZero.diags)).toEqual(messages(indented.diags));
       expect(
-        columnZero.diags.filter((d) => d.message.includes("missing its closing `}`")),
+        columnZero.diags.filter((d) => /^unclosed-prop-value$|^This .* is missing its closing `}`\./.test(d.message)),
       ).toEqual([]);
     });
   }
@@ -190,7 +191,7 @@ describe("a brace body opened in the wrong place", () => {
 
   test("an unreadable header names the brace form", () => {
     const errs = errors(`layout panel: {\n  box {\n  }\n}\n${SCENE}`).filter((e) =>
-      e.message.includes("cannot be read past"),
+      e.message.includes("layout header cannot be read past"),
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.message).toContain("`layout NAME {`");
@@ -201,7 +202,7 @@ describe("an unclosed brace body", () => {
   const MESSAGE = (keyword: string) =>
     `This ${keyword} is missing its closing \`}\`. Without it, every line up to the next \`scene\` or \`branch\`, line that starts with \`end\`, \`else\`, \`elseif\` or \`case\`, or the end of the file is read as part of this ${keyword}.`;
   const missing = (source: string) =>
-    errors(source).filter((e) => e.message.includes("missing its closing `}`"));
+    errors(source).filter((e) => /^This .* is missing its closing `}`\./.test(e.message));
 
   test("is an error on its header line that says where the block runs to", () => {
     const sparkle = missing(`layout list {\n  row {\n    text "a"\n  }\n${SCENE}`);

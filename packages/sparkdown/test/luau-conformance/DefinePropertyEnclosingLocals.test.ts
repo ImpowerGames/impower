@@ -266,10 +266,10 @@ describe("a property of a define written in a function", () => {
   });
 
   const VARIABLE_ARGUMENTS: [name: string, define: string[], read: string, expected: string][] = [
-    ["in a list", ["define thing {", "  n = { ... }", "}"], "#thing.n * 10 + thing.n[2]", "28"],
+    ["as a list item", ["define thing {", "  n = { ... }", "}"], "#thing.n * 10 + thing.n[2]", "28"],
     ["at the end of a list", ["define thing {", "  n = { 1, ... }", "}"], "#thing.n * 10 + thing.n[3]", "38"],
     ["in an operation", ["define thing {", "  n = ... or 1", "}"], "thing.n", "7"],
-    ["in a block", ["define thing {", "  n {", "    a = ...", "  }", "}"], "thing.n.a", "7"],
+    ["in a nested block", ["define thing {", "  n {", "    a = ...", "  }", "}"], "thing.n.a", "7"],
     ["in a bracketed key", ["define thing {", "  [...] = 5", "}"], "thing[7]", "5"],
     ["for a define of a kind", ["define robot.rob {", "  n = ...", "}"], "robot.rob.n", "7"],
     ["in a list for a define of a kind", ["define robot.rob {", "  n = { ... }", "}"], "robot.rob.n[2]", "8"],

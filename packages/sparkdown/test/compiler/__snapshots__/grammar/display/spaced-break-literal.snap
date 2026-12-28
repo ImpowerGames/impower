@@ -44,7 +44,8 @@ sparkdown [0..197]
  │   │   │   │       │   │   └─ ChoiceOnlyText_end 27
  │   │   │   │       │   └─ ChoiceInnerText [27..44]
  │   │   │   │       │       ├─ ChoiceInnerText_begin [27..28]
- │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [27..28]: "]"
+ │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [27..28]
+ │   │   │   │       │       │       └─ ChoiceSuppressionClose [27..28]: "]"
  │   │   │   │       │       ├─ ChoiceInnerText_content [28..44]
  │   │   │   │       │       │   └─ ChoiceInnerTextContent [28..44]
  │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [28..44]

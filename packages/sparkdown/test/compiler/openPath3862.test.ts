@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { canonicalDirective } from "../../src/display/storyParts";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const story = (line: string) => `layout menu {
   slot { pause | settings }
@@ -34,7 +35,7 @@ const reported = (line: string): string[] =>
     .flat()
     .map((d) => {
       const word = story(line).split("\n")[d.range.start.line]!.slice(d.range.start.character, d.range.end.character);
-      return `${d.severity === 1 ? "error" : "warning"} ${word}: ${d.message.value ?? d.message}`;
+      return `${d.severity === 1 ? "error" : "warning"} ${word}: ${reportText(d)}`;
     });
 
 describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", () => {
@@ -63,29 +64,29 @@ describe("`[[open menu to settings]]` opens a layout inside another (I-3862)", (
   });
 
   test.each([
-    ["[[open menu to 3]]", "error to 3: `to` should be followed by the name of a layout that shows inside `menu`, as `[[open menu to settings]]`"],
-    ["[[open menu to]]", "error to: `to` should be followed by the name of a layout that shows inside `menu`, as `[[open menu to settings]]`"],
-    ["[[close menu to settings]]", "error to settings: `close` takes no `to`: it closes the whole layout, as `[[close menu]]`"],
-    ["[[clear textstream to settings]]", "error to settings: `clear` takes no `to`: it clears the layout wherever it shows, as `[[clear textstream]]`"],
+    ["[[open menu to 3]]", `error to 3: ${coded("missing-inner-layout", { layout: "menu", line: "open menu to settings" })}`],
+    ["[[open menu to]]", `error to: ${coded("missing-inner-layout", { layout: "menu", line: "open menu to settings" })}`],
+    ["[[close menu to settings]]", `error to settings: ${coded("to-on-close", { layout: "menu" })}`],
+    ["[[clear textstream to settings]]", `error to settings: ${coded("to-on-clear", { layout: "textstream" })}`],
     ["[[open menu to hud]]", "warning hud: `menu` does not list `hud` in its slot"],
     ["[[open menu to attic]]", "warning attic: Cannot find layout named `attic`"],
     ["[[open menu to settings to hud]]", "warning hud: `settings` does not list `hud` in its slot"],
     [
       "[[open menu settings]]",
-      "error settings: `settings` is not a clause. To open a layout inside `menu`, write `to` before its name: `[[open menu to settings]]`",
+      `error settings: ${coded("missing-to-between-layouts", { word: "settings", layout: "menu" })}`,
     ],
     ...["[[open menu in settings]]", "[[open settings in menu]]"].map((line) => [
       line,
-      "error in: `in` is not a clause. To open a layout inside another, write the outer one first and then `to`, as `[[open menu to settings]]`",
+      `error in: ${coded("in-between-layouts")}`,
       ...(line.includes("open settings") ? ["warning settings: `settings` shows inside `menu`: open it by its path, as `[[open menu to settings]]`"] : []),
     ]),
-    ["[[close menu settings]]", "error settings: `settings` is not a clause: `close` takes one layout."],
-    ["[[open menu mia:happy]]", "error mia:happy: `mia:happy` is not a clause."],
-    ["[[open menu 3]]", "error 3: Invalid syntax"],
-    ["[[open menu to settings extra]]", "error extra: `extra` is not a clause."],
+    ["[[close menu settings]]", `error settings: ${coded("second-layout-name", { word: "settings", control: "close" })}`],
+    ["[[open menu mia:happy]]", `error mia:happy: ${coded("unknown-clause", { word: "mia:happy" })}`],
+    ["[[open menu 3]]", `error 3: ${coded("invalid-syntax")}`],
+    ["[[open menu to settings extra]]", `error extra: ${coded("unknown-clause", { word: "extra" })}`],
     [
       "[[open menu using fade to settings]]",
-      "error to settings: `to` comes right after the layout it opens inside, before the line's other words\n> e.g. `[[open menu to settings]]`",
+      `error to settings: ${coded("late-layout-path", { line: "open menu to settings" })}`,
     ],
   ])("%s is reported", (line, ...reports) => {
     expect(reported(line!)).toEqual(reports);

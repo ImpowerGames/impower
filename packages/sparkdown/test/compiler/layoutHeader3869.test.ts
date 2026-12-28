@@ -30,7 +30,7 @@ describe("a layout is declared by `layout NAME { … }` and nothing else (I-3869
     expect(namesOf(program.sparkle?.layouts)).toEqual(namesOf(plain.sparkle?.layouts));
     expect(namesOf(program.context)).toEqual(namesOf(plain.context));
     expect(namesOf(program.context?.["layout"])).toEqual(namesOf(plain.context?.["layout"]));
-    expect(errorsOf(program)).toEqual([[0, expect.stringContaining("statement must be inside a scene or branch")]]);
+    expect(errorsOf(program)).toEqual([[0, "top-level-statement"]]);
   });
 
   test.each(["in frame", "as base", "in frame as base", "as main"])("`%s` after a layout's name joins it to nothing and gives it no parent", (words) => {

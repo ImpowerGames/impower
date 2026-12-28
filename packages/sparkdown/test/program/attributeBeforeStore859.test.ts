@@ -2,14 +2,15 @@ import { describe, expect, test } from "vitest";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { FastTierCompiler } from "../compiler/luauSyntaxParity";
 import { MAIN_URI, scriptFiles } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const START = "\n\nscene start\n  Hi.\nend\n";
 
 const shownErrors = (diagnostics: readonly SparkDiagnostic[]): string[] =>
   diagnostics
     .filter((d) => d.severity === DiagnosticSeverity.Error)
-    .map(({ range: { start, end }, message }) => {
-      const words = typeof message === "string" ? message : message.value;
+    .map(({ range: { start, end }, code, data, message }) => {
+      const words = reportText({ code, message, data });
       return `${start.line}:${start.character}-${end.line}:${end.character} ${words}`;
     })
     .sort();
@@ -31,7 +32,7 @@ const declared = (at: string, got: string) =>
 const followed = (at: string, got: string) =>
   `${at} Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got ${got} instead`;
 
-const MISPLACED_STORE = "store declaration must be at the top level; assign it here with & name = value instead";
+const MISPLACED_STORE = coded("store-inside-flow");
 
 describe("an attribute before a store declaration is reported in both compile tiers (#859)", () => {
   test.each<[string, string[]]>([

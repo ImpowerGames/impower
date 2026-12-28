@@ -12,9 +12,10 @@ import {
 } from "../program/programHarness";
 import type { PlayedStory } from "../program/storyRun";
 import { programListing } from "../programListing";
+import { coded } from "../reportText";
 
 const LOCAL_PLACEMENT =
-  "local declaration must be inside a scene, branch or function; use store or const at the top level";
+  coded("local-outside-flow");
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;

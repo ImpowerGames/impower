@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
+import { coded, reportText } from "../reportText";
+import { isTableCode } from "./tableCodes";
 
 const URI = "inmemory:///main.sd";
 
@@ -11,9 +13,9 @@ const OUTSIDE =
   "Branches are only allowed inside a `scene` block. Move this branch inside an enclosing `scene ... end`, or change it to a scene.";
 const STRAY = "Expected <eof>, got 'end'";
 const IF =
-  "This `if` block is missing its closing `end` keyword. Without it, the lines below it are read as part of this `if` block, up to the next `scene`, `branch` or the end of the file.";
+  coded("unclosed-statement-block", { keyword: "if" });
 const REPEAT =
-  "This `repeat` loop is missing its closing `until`. Without it, the lines below it are read as part of this loop, up to the next `scene`, `branch` or the end of the file.";
+  coded("unclosed-repeat-loop");
 
 const open = (text: string) => {
   const compiler = testCompiler();
@@ -26,8 +28,8 @@ const open = (text: string) => {
 const errorsOf = (compiler: ReturnType<typeof testCompiler>): string[] =>
   (Object.values(compiler.compile({ textDocument: { uri: URI } }).program.diagnostics ?? {}).flat() as any[])
     .filter((d) => d.severity === 1 && d.code !== "no-start-scene")
-    .map(({ code, message, range: { start, end } }) =>
-      `${start.line}:${start.character}-${end.line}:${end.character} ${code} ${typeof message === "string" ? message : message.value}`);
+    .map(({ code, data, message, range: { start, end } }) =>
+      `${start.line}:${start.character}-${end.line}:${end.character} ${isTableCode(code) ? "" : `${code} `}${reportText({ code, message, data })}`);
 
 const errors = (text: string) => errorsOf(open(text));
 
@@ -59,10 +61,10 @@ describe("a scene or branch without its `end`, and an `end` without a scene or b
   });
 
   test("a block left open is reported before the scene and branch headers around it", () => {
-    expect(errors("scene a\n  if true then\n    A.\n  branch x\n    X.\n  end\nend\n")).toEqual([`1:2-1:14 unclosed-block ${IF}`]);
+    expect(errors("scene a\n  if true then\n    A.\n  branch x\n    X.\n  end\nend\n")).toEqual([`1:2-1:14 ${IF}`]);
     expect(errors("scene a\n  if true then\n    A.\nend\n")).toEqual([`0:0-0:7 unclosed-scene ${SCENE}`]);
     expect(errors("scene a\n  repeat\n    A.\n  branch x\n    X.\n")).toEqual([
-      `1:2-1:8 unclosed-block ${REPEAT}`,
+      `1:2-1:8 ${REPEAT}`,
       `0:0-0:7 unclosed-scene ${SCENE}`,
       `3:2-3:10 unclosed-branch ${BRANCH}`,
     ]);

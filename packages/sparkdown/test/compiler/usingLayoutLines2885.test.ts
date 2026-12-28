@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { coded, reportText } from "../reportText";
 
 const URI = "file://proj/main.sd";
 
@@ -29,7 +30,7 @@ function diagnosticsOn(line: string): { text: string; character: number }[] {
   return (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.range.start.line === lineIndex)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const from = doc.offsetAt(d.range.start);
       return {
         text: `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`,
@@ -52,11 +53,11 @@ describe("`using` on `open`, `close` and `open … to …` (I-2885)", () => {
   });
 
   test.each([
-    ["[[open inventory using fade with shake using screenfade]]", "open inventory using fade with shake"],
-    ["[[close inventory using fade using screenfade]]", "close inventory using fade with shake"],
-    ["[[open menu to page using fade using screenfade]]", "open inventory using fade with shake"],
+    ["[[open inventory using fade with shake using screenfade]]", "open inventory"],
+    ["[[close inventory using fade using screenfade]]", "close inventory"],
+    ["[[open menu to page using fade using screenfade]]", "open inventory"],
   ])("a second `using` on `%s` is an error on the second `using`", (line, example) => {
-    expect(issuesOn(line)).toEqual([`error using: A line takes one \`using\`\n> e.g. \`[[${example}]]\``]);
+    expect(issuesOn(line)).toEqual([`error using: ${coded("second-using", { line: example })}`]);
     expect(diagnosticsOn(line).map((d) => d.character)).toEqual(["  ".length + line.lastIndexOf("using")]);
   });
 
@@ -64,12 +65,12 @@ describe("`using` on `open`, `close` and `open … to …` (I-2885)", () => {
     "`using` on `%s` is an error on `using`, since `clear` opens and closes no layout",
     (line) => {
       expect(issuesOn(line).filter((issue) => issue.startsWith("error using:"))).toEqual([
-        "error using: `using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
+        `error using: ${coded("using-on-clear")}`,
       ]);
     },
   );
 
   test("an animation after `using` on a layout line is an error on its name", () => {
-    expect(issuesOn("[[open inventory using shake]]")).toEqual(["error shake: `shake` is an animation: write `with shake`"]);
+    expect(issuesOn("[[open inventory using shake]]")).toEqual([`error shake: ${coded("animation-in-using-clause", { name: "shake", word: "with" })}`]);
   });
 });

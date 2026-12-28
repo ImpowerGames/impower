@@ -7,10 +7,11 @@ import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { testCompiler } from "../engineUnderTest";
+import { reportText } from "../reportText";
 import { namesRun, onlyRunIsWrapper } from "./wrapperRun";
 
 export function diagnosticMessage(d: SparkDiagnostic): string {
-  return typeof d.message === "string" ? d.message : d.message.value;
+  return reportText(d);
 }
 
 export interface DetailedDiagnostic {
