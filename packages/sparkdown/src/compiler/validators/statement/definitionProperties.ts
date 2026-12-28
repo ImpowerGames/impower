@@ -151,7 +151,7 @@ function checkNil(
 ): void {
   const path = [...levels[0]!.path, key];
   if (declared || value.kind !== "scalar" || value.reported || !isNil(value.expr)) return;
-  if (name === KIND_DEFAULTS || isConfigDefineKind(type) || path.includes(ITEM) || levels.some(({ isHeld }) => isHeld)) return;
+  if (name === KIND_DEFAULTS || isConfigDefineKind(type) || path.includes(ITEM) || levels.some(({ isHeld, known }) => isHeld && known.described)) return;
   if (overrides && (hasOwnValue(read, type, name, path) || fallsOnWhole(read, type, name, path))) return;
   const property = knownProperty(levels[0]!.known, type, key);
   const written = path.map(luauKeyText).join(".");
