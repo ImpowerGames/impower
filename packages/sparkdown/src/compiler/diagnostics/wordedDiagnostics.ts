@@ -59,7 +59,9 @@ export const publishedDataField = (data: object | undefined, report?: Reported):
 };
 
 export const publishedPlaces = (places: readonly RelatedPlace[] | undefined, own: Location, report?: Reported): DiagnosticRelatedInformation[] =>
-  (places ?? [{ location: own }]).map((place) => ({ location: place.location, message: place.message ?? report?.note ?? "" }));
+  places
+    ? places.map((place) => ({ location: place.location, message: place.message ?? report?.note ?? "" }))
+    : [{ location: own, message: "" }];
 
 export const publishedReport = (report: Reported, own: Location): Wording & Pick<SparkDiagnostic, "data" | "relatedInformation"> => ({
   ...wordingOfReport(report),

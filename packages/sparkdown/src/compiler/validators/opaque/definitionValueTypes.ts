@@ -1,7 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { encodeUnitAst } from "../../../analysis-backend/encodeUnitAst";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
-import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFormatting";
+import { report, reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { timeValue } from "../../../display/storyParts";
@@ -44,15 +44,17 @@ import {
   type AstType,
 } from "../../typecheck/luau/Ast";
 import { Location, Position } from "../../typecheck/luau/Location";
-import { LIST_GAP_CODE, OUT_OF_RANGE_CODE, type Range } from "../../types/diagnosticTypes";
+import type { Range } from "../../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
-import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
-import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
+import { listGaps } from "./definitionLists";
+import listDiagnostics from "./definitionLists.diagnostics.ts";
+import { numbersOutOfRange, outOfRangeReport, type Schemas } from "./definitionRanges";
+import diagnostics from "./definitionValueTypes.diagnostics.ts";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { inOrder, statementsUnit } from "../../lint/statementsUnit";
 
@@ -233,7 +235,7 @@ const movedUp = ({ begin, end }: Location, lines: number): Location => new Locat
 
 interface CheckedValue {
   statement: AstStat;
-  message: string | undefined;
+  report: Reported | undefined;
 }
 
 export interface KindValue {
@@ -242,9 +244,8 @@ export interface KindValue {
 }
 
 export interface DefinitionWarning {
-  code: string;
   range: Range;
-  message: string;
+  report: Reported;
 }
 
 export interface CheckedDocument {
@@ -279,10 +280,10 @@ class DefinitionValues {
     if (this.found.length === 0) return [];
     const found = inOrder(this.found.map((checked) => ({ ...checked, location: checked.statement.location })));
     const { line } = found[0]!.location.begin;
-    const messages = new Map(found.flatMap(({ location, message }): [string, string][] => (message ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), message]] : [])));
+    const messages = new Map(found.flatMap(({ location, report }): [string, Reported][] => (report ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), report]] : [])));
     const written = statementsUnit("definitionValue", found.map(({ statement }) => statement), []);
     const unit = { ...written, lines: written.lines.map((at) => this.places.documentLine(at)) };
-    const key = [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flat()].join(NEXT_TYPE);
+    const key = [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flatMap(([place, { code, message }]) => [place, code, message.value])].join(NEXT_TYPE);
     const functionBodies = functionBodiesIn(unit.root).map((body) => movedUp(body, line));
     return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }) }];
   }
@@ -406,11 +407,11 @@ class DefinitionValues {
     const written = this.textAt(expr.location);
     if (time !== undefined) {
       const key = path.at(-1)!;
-      return this.add(expr, typeNamed("number"), takesTimeMessage(key, "0.5"));
+      return this.add(expr, typeNamed("number"), report(diagnostics["text-as-time"], { property: key, time: "0.5" }));
     }
     if (expected.written === "" && this.isString(expr, path, written)) {
       const block = expected.path.reduce((name, key) => (key === ITEM ? `${name}[1]` : `${name}.${key}`), this.target.type);
-      return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), wantsBlockMessage(block));
+      return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), reportUpstream("TypeMismatch", "warning", `Expected this to be '${block}', but got 'string'`));
     }
     const place = typeAt(this.target.type, expected);
     const elsewhere = this.typeOfValue(expr, path, written);
@@ -491,10 +492,10 @@ class DefinitionValues {
     this.add(value, typeAt(this.target.type, expected));
   }
 
-  private add(value: AstExpr, type: AstType, message?: string): void {
+  private add(value: AstExpr, type: AstType, report?: Reported): void {
     const { location } = value;
     const local = new AstLocal("_", new Location(location.begin, location.begin), undefined, 0, 0, type);
-    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), message });
+    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), report });
   }
 }
 
@@ -521,17 +522,17 @@ function warningsIn(reading: PlacedReading, target: DefinedTarget, { text, error
     const { line, column } = cache.lineIndex(text).position(at + offset);
     return { line, character: column };
   };
-  const warning = (code: string, { from, to }: { from: number; to: number }, message: string): DefinitionWarning[] => {
+  const warning = ({ from, to }: { from: number; to: number }, report: Reported): DefinitionWarning[] => {
     const range = { start: positionOf(from), end: positionOf(to) };
-    return errors.some((error) => rangesMeet(error, range)) ? [] : [{ code, range, message }];
+    return errors.some((error) => rangesMeet(error, range)) ? [] : [{ range, report }];
   };
   const outOfRange = numbersOutOfRange(reading.fields, target, schemas).flatMap((found) => {
     const { field } = found;
     const type = reading.annotations.get(field)?.type;
     if (type && field.value.kind === "scalar" && isMistakenFor(field.value.expr, type)) return [];
-    return warning(OUT_OF_RANGE_CODE, field.value.span, outOfRangeMessage(found));
+    return warning(field.value.span, outOfRangeReport(found));
   });
-  const gaps = listGaps(reading.fields, target, definitions.view).flatMap(({ line, numberKey }) => warning(LIST_GAP_CODE, numberKey?.span ?? line, LIST_GAP_MESSAGE));
+  const gaps = listGaps(reading.fields, target, definitions.view).flatMap(({ line, numberKey }) => warning(numberKey?.span ?? line, report(listDiagnostics["list-gap"])));
   return [...outOfRange, ...gaps];
 }
 

@@ -2,7 +2,6 @@ import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
-import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
@@ -112,8 +111,4 @@ export function configTypecheckSettings<Script extends SettingScript>(
     else if (amendModeOf(node, script.read) === "replace") settings = [];
   }
   return settings;
-}
-
-export function unknownModeMessage(value: string): string {
-  return `Unknown type checking mode ${JSON.stringify(value)}; the modes are ${TYPECHECK_MODE_NAMES.map((m) => `"${m}"`).join(", ")}`;
 }

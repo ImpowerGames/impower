@@ -201,5 +201,3 @@ export const missingAssetOf = (data: unknown): MissingAsset | undefined =>
   );
 
 export const takesTimeMessage = (key: string, example: string): string => `\`${key}\` takes a time in seconds or \`ms\`/\`s\` (e.g. \`${key} = ${example}\`).`;
-
-export const wantsBlockMessage = (block: string): string => `Expected this to be '${block}', but got 'string'`;

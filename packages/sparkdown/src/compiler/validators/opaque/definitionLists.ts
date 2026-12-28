@@ -12,8 +12,6 @@ import type { DefinedTarget } from "./definitionReadings";
 
 type ListItem = ConfigField & { kind: "item" };
 
-export const LIST_GAP_MESSAGE = "The numbers of a list must run from 1 without a gap.";
-
 const givesNil = ({ value }: Exclude<ConfigField, { kind: "pending" }>): boolean => value.kind === "scalar" && value.expr instanceof AstExprConstantNil;
 
 const mayGiveSeveral = (expr: AstExpr): boolean =>

@@ -1,9 +1,9 @@
 import { START_FLOW_NAME } from "../../../program/ProgramSymbols";
-import { NO_START_SCENE_CODE } from "../../types/diagnosticTypes";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { diagnosticMarkup, NO_START_SCENE_MESSAGE } from "../../diagnostics/compilerDiagnostics";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { DerivedTable, ProjectItem, ProjectReadView, StatementValidator } from "../contracts";
 import { SCENE_LOCATIONS } from "../inputTables";
+import { validationDiagnostic } from "../syntax/validationOutcome";
+import diagnostics from "./startScene.diagnostics.ts";
 
 export const SCENE_DECLARED: DerivedTable<string, boolean> = {
   name: "sceneDeclared",
@@ -11,23 +11,12 @@ export const SCENE_DECLARED: DerivedTable<string, boolean> = {
 };
 
 export const playRefusalIn = (read: ProjectReadView): string | undefined =>
-  read.get(SCENE_DECLARED, START_FLOW_NAME) ? undefined : NO_START_SCENE_MESSAGE;
+  read.get(SCENE_DECLARED, START_FLOW_NAME) ? undefined : diagnostics["no-start-scene"].text;
 
 export const START_SCENE: StatementValidator<ProjectItem> = {
   name: "start-scene",
   items: "project",
   check({ from, to }, read) {
-    const refusal = playRefusalIn(read);
-    if (refusal === undefined) return [];
-    return [
-      {
-        kind: "diagnostic",
-        from,
-        to,
-        code: NO_START_SCENE_CODE,
-        severity: DiagnosticSeverity.Error,
-        message: diagnosticMarkup(refusal),
-      },
-    ];
+    return playRefusalIn(read) === undefined ? [] : [validationDiagnostic(report(diagnostics["no-start-scene"]), from, to)];
   },
 };

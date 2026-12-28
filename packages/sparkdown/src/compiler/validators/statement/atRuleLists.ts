@@ -1,15 +1,34 @@
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { isAtRuleState } from "../../syntax/styleConstants";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { selectorRefusalAt } from "../../syntax/styleSyntax";
 import type { DerivedTable, NodeView, StatementValidator } from "../contracts";
 import { sameJson } from "../inputTables";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { statementReader } from "../viewReader";
+import diagnostics from "./atRuleLists.diagnostics.ts";
 
-export const AT_RULE_CODES = {
-  "query-list": "at-rule-query-list",
-  escape: "at-rule-escape",
-  list: "at-rule-list",
+type Refusal = NonNullable<ReturnType<typeof selectorRefusalAt>>;
+
+const ESCAPES = {
+  " ": { player: diagnostics["at-rule-escape-before-space"], preview: diagnostics["at-rule-escape-before-space-in-preview"] },
+  "\t": { player: diagnostics["at-rule-escape-before-tab"], preview: diagnostics["at-rule-escape-before-tab-in-preview"] },
+  "\r": { player: diagnostics["at-rule-escape-before-line-break"], preview: diagnostics["at-rule-escape-before-line-break-in-preview"] },
+  "\n": { player: diagnostics["at-rule-escape-before-line-break"], preview: diagnostics["at-rule-escape-before-line-break-in-preview"] },
+  "\f": { player: diagnostics["at-rule-escape-before-form-feed"], preview: diagnostics["at-rule-escape-before-form-feed-in-preview"] },
 } as const;
+
+const isNamedEscape = (character: string): character is keyof typeof ESCAPES => Object.hasOwn(ESCAPES, character);
+
+function refusalReport(refusal: Exclude<Refusal, { kind: "game-wide" }>, drops: "player" | "preview"): Reported {
+  const { state } = refusal;
+  const inPreview = drops === "preview";
+  if (refusal.kind === "query-list") return report(diagnostics[inPreview ? "at-rule-query-list-in-preview" : "at-rule-query-list"], { state });
+  if (refusal.kind !== "escape") return report(diagnostics[inPreview ? "at-rule-list-in-preview" : "at-rule-list"], { state });
+  if (refusal.character === undefined) return report(diagnostics[inPreview ? "at-rule-escape-at-key-end-in-preview" : "at-rule-escape-at-key-end"], { state });
+  const { character } = refusal;
+  if (isNamedEscape(character)) return report(ESCAPES[character][drops], { state });
+  return report(diagnostics[inPreview ? "at-rule-escape-in-preview" : "at-rule-escape"], { state, character });
+}
 
 export const BREAKPOINTS: DerivedTable<"", Record<string, number>> = {
   name: "breakpoints",
@@ -28,22 +47,6 @@ export const AT_RULE_LISTS: StatementValidator<NodeView> = {
     const player = selectorRefusalAt(node, text, "attribute", breakpoints);
     const refusal = player ?? selectorRefusalAt(node, text, "media", breakpoints);
     if (!refusal || refusal.kind === "game-wide") return [];
-    const consequence = player ? "this block never applies" : "the screen preview drops this block";
-    const value =
-      refusal.kind === "query-list"
-        ? `\`@${state}\` lists queries with a comma beside a selector or state, so ${consequence}.\n> Nest the blocks, as in \`(@${state} (…), (…)) { (@hovered) { … } }\`, or write each query as its own key`
-        : refusal.kind === "escape"
-          ? `\`@${state}\` sits beside a selector or state in a key with a backslash ${refusal.where}, which a block header does not read as an escape, so ${consequence}.\n> Nest the blocks, as in \`(@${state} …) { (@hovered) { … } }\`, or write the key without that backslash`
-          : `\`@${state}\` is not on every selector of this comma list, so ${consequence}.\n> Write each selector of the list as its own key`;
-    return [
-      {
-        kind: "diagnostic",
-        from: refusal.from,
-        to: refusal.to,
-        code: refusal.kind === "query-list" || refusal.kind === "escape" ? AT_RULE_CODES[refusal.kind] : AT_RULE_CODES.list,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value },
-      },
-    ];
+    return [validationDiagnostic(refusalReport({ ...refusal, state }, player ? "player" : "preview"), refusal.from, refusal.to)];
   },
 };

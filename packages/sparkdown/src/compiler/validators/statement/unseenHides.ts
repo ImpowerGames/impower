@@ -1,16 +1,13 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "../../syntax/styleSyntax";
 import { cueVariant } from "../../syntax/dialogue";
 import { directiveOwners, readSourceDirective } from "../../syntax/directives";
-import type { NodeView, Outcome, StatementValidator } from "../contracts";
+import type { NodeView, StatementValidator } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { ELEMENT_LABEL } from "../tables/layoutElements";
 import { viewReader } from "../viewReader";
-
-export const UNSEEN_HIDE_CODE = "unseen-hide";
-
-const UNSEEN_HIDE_WITH =
-  "This `with` is not seen: the picture is hidden at once. Give the hide a length (`over 1s`), a delay (`after 1s`) or a transition (`using fade`).";
+import diagnostics from "./unseenHides.diagnostics.ts";
 
 const isZero = (value: unknown) => parseFloat(String(value ?? 0)) === 0;
 
@@ -51,15 +48,6 @@ export const UNSEEN_HIDES: StatementValidator<NodeView> = {
         (played.keyframes ?? []).some((keyframe: any) => keyframe?.opacity != null),
     );
     if (setsOpacity) return [];
-    return playing.map(
-      ({ word, to }): Outcome => ({
-        kind: "diagnostic",
-        from: word.from,
-        to,
-        code: UNSEEN_HIDE_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: UNSEEN_HIDE_WITH },
-      }),
-    );
+    return playing.map(({ word, to }) => validationDiagnostic(report(diagnostics["unseen-hide"]), word.from, to));
   },
 };

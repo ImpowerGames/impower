@@ -6,4 +6,5 @@ export * from "./messageFormatting";
 export * from "./passWork";
 export * from "./profile";
 export * from "./reconcileDiagnostics";
+export * from "./unresolvedNames";
 export * from "./wordedDiagnostics";

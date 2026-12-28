@@ -69,7 +69,7 @@ export class DefinitionReference extends VariableReference {
     this._isDefined = this._namesDefinition && context.HoldsDefinition($type, $name);
     if (this.libraryRefusal !== null && !this._namesDefinition && !context.HidesLibrary($type)) {
       if (isStdLibFunctionName(this.name)) this.Error(this.libraryRefusal, this.diagnosticSource);
-      else this.ReportMissingPath(this.name, this.diagnosticSource, false);
+      else this.ReportMissingPath(this.name, this.diagnosticSource, true);
       return;
     }
     super.ResolveWith(context);

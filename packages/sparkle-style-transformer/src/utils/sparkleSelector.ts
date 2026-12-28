@@ -56,7 +56,7 @@ export type SelectorRefusal = {
   state: string;
   from: number;
   to: number;
-} & ({ kind: "game-wide"; place: SelectorPlace } | { kind: "at-rule-list" | "query-list" | "escape"; where: string });
+} & ({ kind: "game-wide"; place: SelectorPlace } | { kind: "at-rule-list" | "query-list" } | { kind: "escape"; character?: string });
 
 const table = (entries: Record<string, string>): ReadonlyMap<string, string> => new Map(Object.entries(entries));
 
@@ -336,7 +336,6 @@ class SparkleSelectorWriter {
         this.refusals.push({
           kind: "query-list",
           state,
-          where: "in a style key whose at-rule lists queries with a comma beside a selector or state",
           from,
           to,
         });
@@ -344,7 +343,7 @@ class SparkleSelectorWriter {
       const backslash = headerReadBackslash(this.src);
       if (backslash !== undefined) {
         for (const { state, from, to } of this.itemAtRules.flat()) {
-          this.refusals.push({ kind: "escape", state, where: backslash, from, to });
+          this.refusals.push({ kind: "escape", state, ...backslash, from, to });
         }
       }
     }
@@ -362,7 +361,6 @@ class SparkleSelectorWriter {
         this.refusals.push({
           kind: "at-rule-list",
           state,
-          where: "in a comma list whose selectors hold different at-rule states",
           from,
           to,
         });
@@ -866,9 +864,7 @@ const gameWideOccurrences = (selector: string): { state: string; from: number; t
   return found;
 };
 
-const HEADER_READ_NAMES: Readonly<Record<string, string>> = { " ": "a space", "\t": "a tab", "\r": "a line break", "\n": "a line break", "\f": "a form feed" };
-
-const headerReadBackslash = (selector: string): string | undefined => {
+const headerReadBackslash = (selector: string): { character?: string } | undefined => {
   let quote = "";
   for (let i = 0; i < selector.length; i++) {
     const char = selector[i]!;
@@ -878,7 +874,7 @@ const headerReadBackslash = (selector: string): string | undefined => {
     } else if (char === "\\") {
       const next = selector[i + 1];
       if (next === undefined || HEADER_READ.test(next)) {
-        return next === undefined ? "at the end of the key" : `before ${HEADER_READ_NAMES[next] ?? `\`${next}\``}`;
+        return next === undefined ? {} : { character: next };
       }
       i++;
     } else if (char === '"' || char === "'") {

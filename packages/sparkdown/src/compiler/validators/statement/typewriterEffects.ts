@@ -1,10 +1,10 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { defineMemberContent, defineWrittenKindNode, propertyAssignment } from "../../syntax/defineSyntax";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
-
-export const TYPEWRITER_EFFECT_CODE = "typewriter-effect";
+import { validationDiagnostic } from "../syntax/validationOutcome";
+import diagnostics from "./typewriterEffects.diagnostics.ts";
 
 const EFFECT_PROPERTIES = new Set(["tilde_effect", "colon_effect"]);
 
@@ -60,16 +60,10 @@ export const TYPEWRITER_EFFECTS: StatementValidator<NodeView> = {
       const effectName = unquoteStringLiteral(valueNode.text());
       if (effectName === undefined) continue;
       if (effectName && read.has("texteffect", effectName)) continue;
-      outcomes.push({
-        kind: "diagnostic",
-        from: valueNode.from,
-        to: valueNode.to,
-        code: TYPEWRITER_EFFECT_CODE,
-        severity: DiagnosticSeverity.Error,
-        message: effectName
-          ? `No \`texteffect\` is named \`${effectName}\`.`
-          : `\`${propName}\` must name a \`texteffect\`.`,
-      });
+      const refused = effectName
+        ? report(diagnostics["typewriter-effect"], { name: effectName })
+        : report(diagnostics["unnamed-typewriter-effect"], { property: propName });
+      outcomes.push(validationDiagnostic(refused, valueNode.from, valueNode.to));
     }
     return outcomes;
   },

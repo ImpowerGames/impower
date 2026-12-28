@@ -1,9 +1,11 @@
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { ATTRIBUTE_WORD } from "./parseLayerName";
 import type {
   AttributeDiagnostic,
   AttributeSelection,
   AttributeVocabulary,
 } from "./types";
+import entries from "./resolveAttributes.diagnostics.ts";
 
 export const resolveAttributes = (
   vocabulary: AttributeVocabulary,
@@ -53,23 +55,14 @@ export const resolveAttributes = (
               groups.includes("eyebrows")
             )
           ) {
-            diagnostics.push({
-              code: "ambiguous-attribute",
-              severity: "warning",
-              attribute,
-              message: `Attribute "${attribute}" selects unrelated groups ${groups.join(", ")}; write ${groups.map((group) => `${group}.${option}`).join(" or ")} explicitly.`,
-            });
+            const choices = groups.map((group) => `${group}.${option}`).join(" or ");
+            diagnostics.push({ attribute, report: report(entries["ambiguous-attribute"], { attribute, groups: groups.join(", "), choices }) });
           }
         }
       }
     }
     if (!groups.length) {
-      diagnostics.push({
-        code: "unknown-attribute",
-        severity: "warning",
-        attribute,
-        message: `This image has no attribute "${attribute}". The attribute is ignored.`,
-      });
+      diagnostics.push({ attribute, report: report(entries["unknown-attribute"], { attribute }) });
     }
     for (const group of groups) selection[group] = option;
   }

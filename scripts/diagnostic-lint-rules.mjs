@@ -8,7 +8,8 @@ const UPSTREAM_FILES = [
   "packages/sparkdown/src/compiler/documents/annotators/validation/luauControlValidation.ts",
   "packages/sparkdown/src/compiler/lower/define/defineProperties.ts",
   "packages/sparkdown/src/compiler/lower/expression/lowerFunction.ts",
-  "packages/sparkdown/src/compiler/validators/opaque/typeCheck.ts",
+  "packages/sparkdown/src/compiler/validators/opaque/{definitionValueTypes,typeCheck}.ts",
+  "packages/sparkdown/src/compiler/validators/script/openBlocks.ts",
   "packages/sparkdown/src/compiler/validators/syntax/storeSyntax.ts",
 ];
 

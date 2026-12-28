@@ -1,6 +1,7 @@
 import type ts from "typescript";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { DiagnosticSeverity, REDEFINITION_CODE, redefinitionEdit, redefinitionOf } from "@impower/sparkdown/src/compiler/types";
+import { DiagnosticSeverity, redefinitionEdit, redefinitionOf } from "@impower/sparkdown/src/compiler/types";
+import { REDEFINITION_CODES } from "@impower/sparkdown/src/compiler/validators";
 import { applyEdits, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
 import { jsonReadings, scriptReadings, type Reading } from "./readings";
 
@@ -40,7 +41,7 @@ export function redefinitionsIn(text: string): Redefinitions {
   const edits: Edit[] = [];
   const unread: number[] = [];
   for (const { code, data, range, severity } of program.diagnostics?.[MAIN] ?? []) {
-    if (code !== REDEFINITION_CODE) continue;
+    if (typeof code !== "string" || !REDEFINITION_CODES.has(code)) continue;
     const at = offsetOf(range.start);
     const written = severity === DiagnosticSeverity.Warning ? redefinitionOf(data) : undefined;
     const move = written && redefinitionEdit(written, text, at);

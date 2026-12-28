@@ -1,3 +1,4 @@
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { ConfigField } from "../../lower/define/configDefineReading";
 import {
   AstExprConstantNumber,
@@ -10,6 +11,7 @@ import {
 import type { SparkdownCompilerDefinitions } from "../../types/configTypes";
 import { ITEM } from "../tables/definitionProperties";
 import type { DefinedTarget } from "./definitionReadings";
+import diagnostics from "./definitionRanges.diagnostics.ts";
 
 export type Schemas = SparkdownCompilerDefinitions["schemas"];
 
@@ -67,5 +69,5 @@ export function numbersOutOfRange(fields: readonly ConfigField[], { type }: Defi
   return read(fields, []);
 }
 
-export const outOfRangeMessage = ({ field, value, min, max }: NumberOutOfRange): string =>
-  `\`${field.key}\` is ${value}, outside its range of ${min} to ${max}.`;
+export const outOfRangeReport = ({ field, value, min, max }: NumberOutOfRange): Reported =>
+  report(diagnostics["out-of-range"], { property: field.key, value, value_min: min, value_max: max });

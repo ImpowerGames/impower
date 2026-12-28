@@ -12,7 +12,7 @@ export class DefinitionFieldReference extends VariableReference {
     super.ResolveWith(context);
     const readsFlow = this.resolvedAs === "count" || this.resolvedAs === "function";
     this._readsValue = readsFlow || context.ReadsFieldAlong(this.path);
-    if (!this._readsValue) this.ReportMissingPath(this.name, this.diagnosticSource, false);
+    if (!this._readsValue) this.ReportMissingPath(this.name, this.diagnosticSource, true);
   }
 
   protected override get reportsUnresolvedPath(): boolean {

@@ -1,0 +1,48 @@
+import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
+
+export default defineDiagnostics({
+  "write-outside-layout": {
+    severity: "warning",
+    text: "This writes to `{{target}}`, which the `{{layout}}` layout does not hold, so it is written off screen. Escape with `\\(` for literal parentheses, or add `{{target}}` to the `{{layout}}` layout.",
+  },
+  "unknown-write-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Name a layout element after it, such as `{{target}} { text }`.",
+  },
+  "unknown-write-target-with-match": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Did you mean `{{match}}`?",
+  },
+  "class-as-write-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. `{{element}}` makes an element of class `{{target}}`, not one named `{{target}}`; name it `{{target}} { text }` to write to it.",
+  },
+  "path-as-write-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. A write target is one element name, not a path; write to `{{element}}`.",
+  },
+  "unknown-line-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this line draws nothing. Name a layout element after it, such as `{{target}} { text }`.",
+  },
+  "unknown-line-target-with-match": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this line draws nothing. Did you mean `{{match}}`?",
+  },
+  "class-as-line-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this line draws nothing. `{{element}}` makes an element of class `{{target}}`, not one named `{{target}}`; name it `{{target}} { text }` to write to it.",
+  },
+  "path-as-line-target": {
+    severity: "warning",
+    text: "No layout element is named `{{target}}`, so this line draws nothing. A write target is one element name, not a path; write to `{{element}}`.",
+  },
+  "empty-write": {
+    severity: "warning",
+    text: "`(write {{target}})` has no text to write. Use `(erase {{target}})` to empty `{{target}}`, or add text after `{{target}}`.",
+  },
+  "text-after-erase": {
+    severity: "warning",
+    text: "`(erase {{target}})` takes no text after `{{target}}`, so this stays text. Remove the extra text to erase `{{target}}`, or use `(write {{target}} ...)` to write to it.",
+  },
+});

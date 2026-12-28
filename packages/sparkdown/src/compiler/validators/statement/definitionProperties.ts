@@ -1,4 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
 import { type ConfigField, type ConfigValue, readDefine } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
@@ -6,17 +7,13 @@ import type { SourceSpan } from "../../lower/define/structSource";
 import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { defineHeader, defineWrittenKindNode, LIST_ITEM, nestedBlocks, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { luauKeyText, quoteLuauString } from "../../syntax/ruleNames";
-import {
-  DiagnosticSeverity,
-  REDUNDANT_DECLARE_CODE,
-  type RedundantDeclareData,
-  UNKNOWN_PROPERTY_CODE,
-  type UnknownPropertyData,
-} from "../../types/diagnosticTypes";
+import type { RedundantDeclareData, UnknownPropertyData } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { isRemovedUiSetting } from "../script/configUiScaling";
 import { amendHeaderProblem } from "../syntax/amendHeaderForm";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { amendsWholeKind, isDefined } from "./amendTargets";
+import diagnostics from "./definitionProperties.diagnostics.ts";
 import {
   hasFixedFields,
   isNamedByType,
@@ -56,8 +53,7 @@ const checkedTarget = (node: NodeView): Required<PropertyOwner> | undefined => {
   return amendsWholeKind(node) ? { type: name, name: KIND_DEFAULTS } : undefined;
 };
 
-export const oneOf = (names: readonly string[]): string =>
-  `${names.length > 1 ? "one of " : ""}${names.map((name) => `\`${name}\``).join(", ")}`;
+export const listedMatches = (names: readonly string[]): string => names.map((name) => `\`${name}\``).join(", ");
 
 export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
   name: "definition-properties",
@@ -153,15 +149,8 @@ function redundantDeclare(
     redundantDeclare: { name: field.key },
     expect: definition.text(at.from, at.to),
   };
-  return {
-    kind: "diagnostic",
-    from: at.from - definition.base,
-    to: at.to - definition.base,
-    code: REDUNDANT_DECLARE_CODE,
-    severity: DiagnosticSeverity.Warning,
-    message: `Property \`${field.key}\` is already declared by ${ownerText(owner)}; remove \`declare\` to override it.`,
-    data,
-  };
+  const declared = report(diagnostics["redundant-declare"], { property: field.key, owner: ownerText(owner) });
+  return { ...validationDiagnostic(declared, at.from - definition.base, at.to - definition.base), data };
 }
 
 function unknownProperty(
@@ -188,18 +177,31 @@ function unknownProperty(
     },
     expect: written,
   };
-  const problem = `Cannot add property \`${key}\` to ${ownerText({ type, name })}.`;
-  const question = placed.length > 0 ? ` Did you mean ${oneOf(placed)}?` : "";
-  const remedy = tables.length
-    ? `write it in a block instead of a table: \`${nestedBlocks(tables, `declare ${luauKeyText(key)} = …`)}\`.`
-    : `write \`declare ${modifiers}${written}\`.`;
-  return {
-    kind: "diagnostic",
-    from: keySpan.from - definition.base,
-    to: keySpan.to - definition.base,
-    code: UNKNOWN_PROPERTY_CODE,
-    severity: DiagnosticSeverity.Warning,
-    message: `${problem}${question} To add it on purpose, ${remedy}`,
-    data,
-  };
+  const unknown = unknownReport(
+    { property: key, owner: ownerText({ type, name }) },
+    placed,
+    tables.length > 0 ? { block: nestedBlocks(tables, `declare ${luauKeyText(key)} = …`) } : { declaration: `${modifiers}${written}` },
+  );
+  return { ...validationDiagnostic(unknown, keySpan.from - definition.base, keySpan.to - definition.base), data };
+}
+
+function unknownReport(
+  unknown: { property: string; owner: string },
+  suggested: readonly string[],
+  remedy: { block: string } | { declaration: string },
+): Reported {
+  const [match] = suggested;
+  const matches = listedMatches(suggested);
+  if ("block" in remedy) {
+    const values = { ...unknown, ...remedy };
+    if (match === undefined) return report(diagnostics["unknown-property-in-table"], values);
+    return suggested.length === 1
+      ? report(diagnostics["unknown-property-in-table-with-match"], { ...values, match })
+      : report(diagnostics["unknown-property-in-table-with-matches"], { ...values, matches });
+  }
+  const values = { ...unknown, ...remedy };
+  if (match === undefined) return report(diagnostics["unknown-property"], values);
+  return suggested.length === 1
+    ? report(diagnostics["unknown-property-with-match"], { ...values, match })
+    : report(diagnostics["unknown-property-with-matches"], { ...values, matches });
 }

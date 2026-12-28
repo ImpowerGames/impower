@@ -1,5 +1,5 @@
 import type { Tree } from "@lezer/common";
-import { closeMatchDataOf, closeMatches } from "../../diagnostics/messageFormatting";
+import { closeMatches } from "../../diagnostics/messageFormatting";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { isAuthoredLuauName } from "../../lint/luauNames";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
@@ -48,8 +48,8 @@ import {
   type AstType,
   type AstVisitor,
 } from "../../typecheck/luau/Ast";
-import type { SparkDiagnostic } from "../../types/diagnosticTypes";
-import { oneOf } from "../statement/definitionProperties";
+import { ownerText } from "../statement/definitionProperties";
+import { undeclaredReport, type PropertyUse, type UndeclaredReport } from "./undeclaredProperties";
 import { ITEM } from "../tables/definitionProperties";
 import { definedTarget } from "./definitionReadings";
 
@@ -94,7 +94,7 @@ export interface StoreFields {
   isAssigned(name: string, keys: readonly string[]): boolean;
   mayHold(owners: readonly FieldOwner[], key: string): boolean;
   mayGiveName(type: string, key: string): boolean;
-  report(undeclared: UndeclaredProperty, code: string, written: string): Pick<SparkDiagnostic, "message" | "data"> | undefined;
+  undeclared(property: UndeclaredProperty, use: PropertyUse, written: string): UndeclaredReport | undefined;
 }
 
 const UNWRITABLE = /[\0\r\n]/;
@@ -411,15 +411,12 @@ export function readStoreFields(documents: readonly FieldDocument[], isOtherName
       const isWritten = names.has(key) || computedStores.has(type) || (hasComputedElsewhere && handedStores.has(type));
       return isWritten || documents.some((document) => definitionsIn(document).has(`${type}.${key}`));
     },
-    report: ({ type: name, path, key }, code, text) => {
+    undeclared: ({ type: name, path, key }, use, text) => {
       if (!isAuthoredLuauName(key) || mayTake(name, path, key)) return undefined;
-      const problem = code === "CannotExtendTable" ? `Cannot add property \`${key}\` to store \`${pathText(name, path)}\`` : `Key \`${key}\` not found in table \`${pathText(name, path)}\``;
       const inBrackets = text !== key;
       const near = closeMatches(key, levelAt(only(name)?.level, path)?.fields.keys() ?? []);
-      const [match, ...others] = inBrackets ? near.map(quoteLuauString) : near.filter(isLuauName);
-      if (match === undefined) return { message: problem };
-      const keys = inBrackets ? near : [match, ...others];
-      return { message: `${problem}. Did you mean ${oneOf(keys)}?`, data: { ...closeMatchDataOf(key, match, others), expect: text } };
+      const table = pathText(name, path);
+      return undeclaredReport(use, key, { owner: ownerText({ type: "store", name: table }), table }, inBrackets ? near : near.filter(isLuauName), text);
     },
   };
 }

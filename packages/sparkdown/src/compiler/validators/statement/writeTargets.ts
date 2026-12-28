@@ -1,12 +1,12 @@
 import { readStoryTag } from "../../../display/storyTags";
 import { classifyTextDirective } from "../../syntax/directives";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { lineTargetKey } from "../inputTables";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
 import { LINE_LAYOUT_HOLDS_ELEMENT, TEXT_FALLBACK } from "../tables/layoutTrees";
-
-export const WRITE_TARGET_CODE = "write-target";
+import diagnostics from "./writeTargets.diagnostics.ts";
 
 const LINE_TARGET_OF_NODE: Readonly<Record<string, string>> = {
   BlockDialogue: "dialogue",
@@ -90,18 +90,30 @@ const isHiddenBySuppressTag = (node: NodeView): boolean => {
   return hidden;
 };
 
-const hintFor = (target: string, read: ProjectReadView): string => {
+const UNKNOWN_TARGETS = {
+  parenthetical: {
+    unknown: diagnostics["unknown-write-target"],
+    match: diagnostics["unknown-write-target-with-match"],
+    class: diagnostics["class-as-write-target"],
+    path: diagnostics["path-as-write-target"],
+  },
+  line: {
+    unknown: diagnostics["unknown-line-target"],
+    match: diagnostics["unknown-line-target-with-match"],
+    class: diagnostics["class-as-line-target"],
+    path: diagnostics["path-as-line-target"],
+  },
+} as const;
+
+function unknownTarget(target: string, writtenAs: keyof typeof UNKNOWN_TARGETS, read: ProjectReadView): Reported {
+  const entries = UNKNOWN_TARGETS[writtenAs];
   const declared = read.get(ELEMENT_OF_CLASS, target);
-  if (declared) {
-    return ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`;
-  }
+  if (declared) return report(entries.class, { target, element: declared });
   const leaf = target.split(".").at(-1) ?? "";
-  if (leaf !== target && read.get(ELEMENT_NAMED, leaf)) {
-    return ` A write target is one element name, not a path; write to \`${leaf}\`.`;
-  }
+  if (leaf !== target && read.get(ELEMENT_NAMED, leaf)) return report(entries.path, { target, element: leaf });
   const match = read.get(ELEMENT_CLOSE_MATCH, target);
-  return match ? ` Did you mean \`${match}\`?` : ` Name a layout element after it, such as \`${target} { text }\`.`;
-};
+  return match ? report(entries.match, { target, match }) : report(entries.unknown, { target });
+}
 
 const checkTextDirective = (
   node: NodeView,
@@ -122,70 +134,22 @@ const checkTextDirective = (
     if (isHiddenBySuppressTag(node)) return [];
     const lineTarget = lineTargetOf(node);
     if (lineTarget && !read.get(LINE_LAYOUT_HOLDS_ELEMENT, [lineTarget, fallback])) {
-      return [
-        {
-          kind: "diagnostic" as const,
-          from: node.from,
-          to: node.to,
-          code: WRITE_TARGET_CODE,
-          severity: DiagnosticSeverity.Warning,
-          message: {
-            kind: "markdown" as const,
-            value: `This writes to \`${fallback}\`, which the \`${lineTarget}\` layout does not hold, so it is written off screen. Escape with \`\\(\` for literal parentheses, or add \`${fallback}\` to the \`${lineTarget}\` layout.`,
-          },
-        },
-      ];
+      return [validationDiagnostic(report(diagnostics["write-outside-layout"], { target: fallback, layout: lineTarget }), node.from, node.to)];
     }
     return [];
   }
   const written = classified.target!.text;
   if (classified.baseTarget) emit(classified.baseTarget, true);
   if (classified.kind === "undeclared") {
-    return [
-      {
-        kind: "diagnostic" as const,
-        from: classified.target!.from,
-        to: classified.target!.to,
-        code: WRITE_TARGET_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown" as const,
-          value: `No layout element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read)}`,
-        },
-      },
-    ];
+    return [validationDiagnostic(unknownTarget(classified.baseTarget, "parenthetical", read), classified.target!.from, classified.target!.to)];
   }
   if (classified.kind === "empty-write") {
-    return [
-      {
-        kind: "diagnostic" as const,
-        from: node.from,
-        to: node.to,
-        code: WRITE_TARGET_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown" as const,
-          value: `\`(write ${written})\` has no text to write. Use \`(erase ${written})\` to empty \`${written}\`, or add text after \`${written}\`.`,
-        },
-      },
-    ];
+    return [validationDiagnostic(report(diagnostics["empty-write"], { target: written }), node.from, node.to)];
   }
   if (classified.kind === "erase-with-body" && classified.body) {
     const lead = classified.bodyText.length - classified.bodyText.trimStart().length;
     const trail = classified.bodyText.length - classified.bodyText.trimEnd().length;
-    return [
-      {
-        kind: "diagnostic" as const,
-        from: classified.body.from + lead,
-        to: classified.body.to - trail,
-        code: WRITE_TARGET_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown" as const,
-          value: `\`(erase ${written})\` takes no text after \`${written}\`, so this stays text. Remove the extra text to erase \`${written}\`, or use \`(write ${written} ...)\` to write to it.`,
-        },
-      },
-    ];
+    return [validationDiagnostic(report(diagnostics["text-after-erase"], { target: written }), classified.body.from + lead, classified.body.to - trail)];
   }
   return [];
 };
@@ -206,18 +170,6 @@ export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
     }
     if (!target || read.get(ELEMENT_NAMED, target)) return [];
     const from = node.from + text.indexOf(written);
-    return [
-      {
-        kind: "diagnostic",
-        from,
-        to: from + written.length,
-        code: WRITE_TARGET_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown",
-          value: `No layout element is named \`${target}\`, so this line draws nothing.${hintFor(target, read)}`,
-        },
-      },
-    ];
+    return [validationDiagnostic(unknownTarget(target, "line", read), from, from + written.length)];
   },
 };

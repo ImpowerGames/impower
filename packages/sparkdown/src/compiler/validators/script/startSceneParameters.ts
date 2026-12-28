@@ -1,9 +1,9 @@
 import { START_FLOW_NAME } from "../../types/programAddress";
-import { START_SCENE_PARAMETERS_CODE } from "../../types/diagnosticTypes";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { findWithin } from "../../syntax/declarations";
-import { diagnosticMarkup, START_SCENE_PARAMETERS_MESSAGE } from "../../diagnostics/compilerDiagnostics";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
+import diagnostics from "./startSceneParameters.diagnostics.ts";
 
 const takesParameters = (scene: NodeView): boolean => {
   const parameters = findWithin(scene, "LuauFunctionParameters");
@@ -22,14 +22,7 @@ export const START_SCENE_PARAMETERS: ScriptRule = {
       const lineEnd = rest.indexOf("\n");
       const line = lineEnd < 0 ? rest : rest.slice(0, lineEnd);
       const from = node.from + line.length - line.trimStart().length;
-      outcomes.push({
-        kind: "diagnostic",
-        from,
-        to: from + line.trim().length,
-        code: START_SCENE_PARAMETERS_CODE,
-        severity: DiagnosticSeverity.Error,
-        message: diagnosticMarkup(START_SCENE_PARAMETERS_MESSAGE),
-      });
+      outcomes.push(validationDiagnostic(report(diagnostics["start-scene-parameters"]), from, from + line.trim().length));
     }
     return outcomes;
   },

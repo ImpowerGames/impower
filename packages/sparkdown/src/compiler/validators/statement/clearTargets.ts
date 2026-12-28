@@ -1,11 +1,11 @@
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { readSourceDirective } from "../../syntax/directives";
 import type { NodeView, StatementValidator } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { CLEARS_NO_STREAM } from "../tables/layoutTrees";
 import { viewReader } from "../viewReader";
-
-export const CLEAR_TARGET_CODE = "clear-target";
+import diagnostics from "./clearTargets.diagnostics.ts";
 
 const TEXT_STREAM = "textstream";
 
@@ -17,15 +17,6 @@ export const CLEAR_TARGETS: StatementValidator<NodeView> = {
     const target = directive?.target;
     if (directive?.kind !== "layout" || directive.control?.text !== LayoutVerb.clear || !target) return [];
     if (target.text === TEXT_STREAM || !read.get(CLEARS_NO_STREAM, target.text)) return [];
-    return [
-      {
-        kind: "diagnostic",
-        from: target.from,
-        to: target.to,
-        code: CLEAR_TARGET_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: `\`${target.text}\` has no stream to clear.` },
-      },
-    ];
+    return [validationDiagnostic(report(diagnostics["clear-target"], { layout: target.text }), target.from, target.to)];
   },
 };

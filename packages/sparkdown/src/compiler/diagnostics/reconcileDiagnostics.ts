@@ -48,15 +48,17 @@ interface ReconcileEntry {
 const isSupersededBy = ({ outcome: { supersedes }, range }: DiagnosticOutcome, d: SparkDiagnostic): boolean =>
   typeof d.code === "string" && !!supersedes?.includes(d.code) && rangesStartTogether(d.range, range);
 
-const severityAmong = (placed: DiagnosticOutcome, earlier: readonly SparkDiagnostic[]): DiagnosticSeverity => {
-  const { severity } = wordingOf(placed.outcome);
-  return placed.outcome.keepsSupersededSeverity
-    ? Math.min(severity, ...earlier.flatMap((d) => (isSupersededBy(placed, d) ? [d.severity ?? DiagnosticSeverity.Error] : [])))
-    : severity;
+const isError = ({ severity }: SparkDiagnostic): boolean => (severity ?? DiagnosticSeverity.Error) === DiagnosticSeverity.Error;
+
+const reportedAmong = (placed: DiagnosticOutcome, earlier: readonly SparkDiagnostic[]): DiagnosticOutcome => {
+  const { outcome } = placed;
+  return outcome.report && outcome.reportOverError && earlier.some((d) => isError(d) && isSupersededBy(placed, d))
+    ? { ...placed, outcome: { ...outcome, report: outcome.reportOverError } }
+    : placed;
 };
 
-const diagnosticOf = ({ uri, range, validator, outcome }: DiagnosticOutcome, severity: DiagnosticSeverity): SparkDiagnostic => {
-  const { code, message } = wordingOf(outcome);
+const diagnosticOf = ({ uri, range, validator, outcome }: DiagnosticOutcome): SparkDiagnostic => {
+  const { code, severity, message } = wordingOf(outcome);
   return {
     range,
     severity,
@@ -195,7 +197,7 @@ function reconcileUri(
   const entries = buildReconcileEntries(earlier, left, fast, relations);
   const reported = resolveReportedEntries(entries, relations);
   const kept = earlier.filter((_, i) => reported[i] !== false);
-  const accepted = left.filter((_, k) => reported[earlier.length + k] !== false).map((p) => diagnosticOf(p, severityAmong(p, earlier)));
+  const accepted = left.filter((_, k) => reported[earlier.length + k] !== false).map((p) => diagnosticOf(reportedAmong(p, earlier)));
   for (const p of placed) {
     if (p.outcome.kind === "color") (colors[uri] ??= []).push(p.range);
   }
