@@ -1,0 +1,2 @@
+compiles-and-runs-a-minimal-dialogue-line
+scenes-without-explicit-done-auto-terminate-cleanly

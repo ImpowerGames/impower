@@ -10,5 +10,9 @@ repository.workspace = true
 [dependencies]
 spark-program.workspace = true
 
+[dev-dependencies]
+spark-corpus.workspace = true
+spark-stdlib.workspace = true
+
 [lints]
 workspace = true

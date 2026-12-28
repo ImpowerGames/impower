@@ -13,7 +13,7 @@
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:9:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value 2.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value 2."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:10:1","previous":"main.sd:9:1","restsAfter":"main.sd:9:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
-{"case":"a-call-statement-with-a-comment-before-its-arguments-on-its-line","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > a call statement with a comment before its arguments, on its line"}}}
+{"case":"a-call-statement-with-a-comment-before-its-arguments-on-that-line","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > a call statement with a comment before its arguments, on that line"}}}
 {"file":"main.sd","text":"function f()\n  local w = 0\n  local g = function(v) w = v end\n  g --[[c]] (2)\n  return w\nend\nscene start\n  Value {f()}.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:8:1","previous":null,"restsAfter":null,"callDepth":1}}
@@ -393,11 +393,6 @@
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:7:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value 15.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value 15."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:8:1","previous":"main.sd:7:1","restsAfter":"main.sd:7:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
-{"case":"no-space-before","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > no space before"}}}
-{"file":"main.sd","text":"function f()\n  local w = 5--[[c]] display(1)\n  return w\nend\nscene start\n  Value {f()}.\nend\n"}
-{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value 15.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value 15."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:7:1","previous":"main.sd:6:1","restsAfter":"main.sd:6:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"parenthesized","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > parenthesized"}}}
 {"file":"main.sd","text":"function f()\n  local w = (5) --[[c]] display(1)\n  return w\nend\nscene start\n  Value {f()}.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
@@ -513,13 +508,18 @@
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:7:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value 6.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value 6."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:8:1","previous":"main.sd:7:1","restsAfter":"main.sd:7:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
-{"case":"vararg-value-no-space-before","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > vararg value, no space before"}}}
+{"case":"vararg-value-spaced","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > vararg value, spaced"}}}
+{"file":"main.sd","text":"function f(...)\n  local w = ... --[[c]] display(1)\n  return w\nend\nscene start\n  Value {f(5)}.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value 15.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value 15."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:7:1","previous":"main.sd:6:1","restsAfter":"main.sd:6:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"vararg-value-without-a-space-before","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > vararg value, without a space before"}}}
 {"file":"main.sd","text":"function f(...)\n  local w = ...--[[c]] display(1)\n  return w\nend\nscene start\n  Value {f(5)}.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value 15.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value 15."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:7:1","previous":"main.sd:6:1","restsAfter":"main.sd:6:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
-{"case":"vararg-value-spaced","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > vararg value, spaced"}}}
-{"file":"main.sd","text":"function f(...)\n  local w = ... --[[c]] display(1)\n  return w\nend\nscene start\n  Value {f(5)}.\nend\n"}
+{"case":"without-a-space-before","marks":{"area":"block-comment-after-value","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts","test":"a statement after a same-line block comment after a value runs > without a space before"}}}
+{"file":"main.sd","text":"function f()\n  local w = 5--[[c]] display(1)\n  return w\nend\nscene start\n  Value {f()}.\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value 15.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value 15."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:7:1","previous":"main.sd:6:1","restsAfter":"main.sd:6:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}

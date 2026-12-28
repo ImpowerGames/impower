@@ -30,7 +30,7 @@ describe("a statement after a same-line block comment after a value runs", () =>
       "Value 15.\n",
     ],
     ["leveled comment", "  local w = 5 --[==[c]==] display(1)", "Value 15.\n"],
-    ["no space before", "  local w = 5--[[c]] display(1)", "Value 15.\n"],
+    ["without a space before", "  local w = 5--[[c]] display(1)", "Value 15.\n"],
     [
       "assignment after",
       "  local w = 5 --[[c]] w = w + 1",
@@ -87,7 +87,7 @@ describe("a statement after a same-line block comment after a value runs", () =>
 
   test.for([
     ["spaced", "  local w = ... --[[c]] display(1)"],
-    ["no space before", "  local w = ...--[[c]] display(1)"],
+    ["without a space before", "  local w = ...--[[c]] display(1)"],
   ] as const)("vararg value, %s", ([_name, body], context) => {
     const source = `function f(...)\n${body}\n  return w\nend\nscene start\n  Value {f(5)}.\nend\n`;
     expect(makeRuntimeStoryFromSource(source, context).story.Continue()).toBe(
@@ -156,7 +156,7 @@ describe("a statement after a same-line block comment after a value runs", () =>
   });
 
   test.for([
-    ["on its line", "  g --[[c]] (2)"],
+    ["on that line", "  g --[[c]] (2)"],
     ["with no spaces", "  g--[[c]](2)"],
     ["with a dotted callee", "  local t = {g = g}\n  t.g --[[c]] (2)"],
   ] as const)("a call statement with a comment before its arguments, %s", ([_name, call], context) => {

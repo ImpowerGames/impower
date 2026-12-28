@@ -1,0 +1,195 @@
+//! Writing what an operation returned as the record `corpus/README.md` gives it.
+//!
+//! A record holds what the operation returned by the names the VM's surface gives, with an address written as its position in the source and a value written as JSON. Each function here writes one result, and fails with [`Unplaced`] when the case's positions file has no position for an address the VM returned.
+
+use serde_json::{Map, Value, json};
+use spark_program::Address;
+use spark_vm::{
+    Beat, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic, Ending, RunResult, Severity,
+    Standing, Status, Stop, StoryPart, SurfaceValue,
+};
+
+use crate::case::Case;
+
+/// An address the VM returned that the case's positions file gives no position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Unplaced(pub(crate) Address);
+
+/// The record of a `createVm` step that made a VM.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn created(declared: &Declared, case: &Case) -> Result<Value, Unplaced> {
+    let diagnostics = declared
+        .diagnostics
+        .iter()
+        .map(|diagnostic| declaration_diagnostic(diagnostic, case));
+    Ok(
+        json!({ "op": "createVm", "ok": true, "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()? }),
+    )
+}
+
+/// The record of a `start` step with no preset that placed the story.
+#[must_use]
+pub(crate) fn started() -> Value {
+    json!({ "op": "start", "ok": true })
+}
+
+/// The record of a `standing` step.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn stood(standing: &Standing, case: &Case) -> Result<Value, Unplaced> {
+    let mut record = standing_fields(standing, case)?;
+    record.insert("op".to_owned(), json!("standing"));
+    Ok(Value::Object(record))
+}
+
+/// The record of a `run` step that set no option.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn ran(run: &RunResult, case: &Case) -> Result<Value, Unplaced> {
+    let diagnostics = run
+        .diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
+    let conditions = run
+        .conditions
+        .iter()
+        .map(|condition| condition_taken(condition, case));
+    Ok(json!({
+        "op": "run",
+        "stop": stop(&run.stop, case)?,
+        "standing": standing_fields(&run.standing, case)?,
+        "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()?,
+        "conditions": conditions.collect::<Result<Vec<_>, _>>()?,
+        "draws": run.draws,
+        "ambientReads": run.ambient_reads,
+    }))
+}
+
+fn position(address: Address, case: &Case) -> Result<Value, Unplaced> {
+    case.position(address)
+        .map(Value::from)
+        .ok_or(Unplaced(address))
+}
+
+fn optional_position(address: Option<Address>, case: &Case) -> Result<Value, Unplaced> {
+    address.map_or(Ok(Value::Null), |address| position(address, case))
+}
+
+fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value>, Unplaced> {
+    let status = match standing.status {
+        Status::Stopped => "stopped",
+        Status::Ready => "ready",
+    };
+    let mut fields = Map::new();
+    fields.insert("status".to_owned(), json!(status));
+    fields.insert("untouched".to_owned(), json!(standing.untouched));
+    fields.insert("at".to_owned(), optional_position(standing.at, case)?);
+    fields.insert(
+        "previous".to_owned(),
+        optional_position(standing.previous, case)?,
+    );
+    fields.insert(
+        "restsAfter".to_owned(),
+        optional_position(standing.rests_after, case)?,
+    );
+    fields.insert("callDepth".to_owned(), json!(standing.call_depth));
+    Ok(fields)
+}
+
+fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
+    Ok(match stop {
+        Stop::Beat { beat: shown } => json!({ "kind": "beat", "beat": beat(shown) }),
+        Stop::Ended {
+            ending,
+            last,
+            address,
+            tunnel_return,
+        } => json!({
+            "kind": "ended",
+            "ending": ending.map(|ending| match ending {
+                Ending::Out => "out",
+                Ending::Error => "error",
+            }),
+            "last": last.as_ref().map(beat),
+            "address": optional_position(*address, case)?,
+            "tunnelReturn": tunnel_return,
+        }),
+    })
+}
+
+fn beat(beat: &Beat) -> Value {
+    json!({
+        "parts": beat.parts.iter().map(part).collect::<Vec<_>>(),
+        "tags": beat.tags.iter().map(|tag| text(tag)).collect::<Vec<_>>(),
+        "display": beat.display.iter().map(value).collect::<Vec<_>>(),
+    })
+}
+
+fn part(part: &StoryPart) -> Value {
+    let StoryPart::Text { text: shown } = part;
+    json!({ "kind": "text", "text": text(shown) })
+}
+
+/// A value as the JSON of the same shape, where a map's key that begins with `$` is written with one more `$` before it.
+fn value(value: &SurfaceValue) -> Value {
+    match value {
+        SurfaceValue::String(string) => text(string),
+        SurfaceValue::List(values) => values.iter().map(self::value).collect(),
+        SurfaceValue::Map(entries) => {
+            let written = entries.iter().map(|(key, entry)| {
+                let key = String::from_utf8_lossy(key);
+                (
+                    if key.starts_with('$') {
+                        format!("${key}")
+                    } else {
+                        key.into_owned()
+                    },
+                    self::value(entry),
+                )
+            });
+            Value::Object(written.collect())
+        }
+    }
+}
+
+fn text(bytes: &[u8]) -> Value {
+    Value::from(String::from_utf8_lossy(bytes))
+}
+
+fn diagnostic_fields(diagnostic: &Diagnostic, case: &Case) -> Result<Map<String, Value>, Unplaced> {
+    let severity = match diagnostic.severity {
+        Severity::Error => "error",
+    };
+    let mut fields = Map::new();
+    fields.insert("severity".to_owned(), json!(severity));
+    fields.insert("message".to_owned(), json!(diagnostic.message));
+    fields.insert(
+        "address".to_owned(),
+        optional_position(diagnostic.address, case)?,
+    );
+    Ok(fields)
+}
+
+fn declaration_diagnostic(
+    diagnostic: &DeclarationDiagnostic,
+    case: &Case,
+) -> Result<Value, Unplaced> {
+    let mut fields = diagnostic_fields(&diagnostic.diagnostic, case)?;
+    fields.insert(
+        "declaration".to_owned(),
+        position(diagnostic.declaration, case)?,
+    );
+    fields.insert("global".to_owned(), json!(diagnostic.global));
+    Ok(Value::Object(fields))
+}
+
+fn condition_taken(condition: &ConditionTaken, case: &Case) -> Result<Value, Unplaced> {
+    Ok(json!({ "site": position(condition.site, case)?, "value": condition.value }))
+}

@@ -1,19 +1,16 @@
 import { type AmendRejection, amendRejection, type RefusedKind } from "../../syntax/amendHeaders";
-import { DECLARATION_PLACEMENT_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
+import { DiagnosticSeverity, type PlainText, type Reported } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
-
-export const AMEND_HEADER_CODE = "amend-header";
 
 export const AMENDMENT_NODES: readonly string[] = ["LuauDefine", "LuauLayout", "LuauComponent"];
 
-export const amendWarning = (at: { from: number; to: number }, code: string, message: string, data?: unknown): Outcome => ({
+export const amendWarning = (at: { from: number; to: number }, worded: Reported | { code: string; message: PlainText }, data?: unknown): Outcome => ({
   kind: "diagnostic",
   from: at.from,
   to: at.to,
-  code,
-  severity: DiagnosticSeverity.Warning,
-  message,
-  suppressedBy: [DECLARATION_PLACEMENT_CODE],
+  ...("severity" in worded ? { report: worded } : { ...worded, severity: DiagnosticSeverity.Warning }),
+  suppressedBy: DECLARATION_PLACEMENT_CODES,
   ...(data ? { data } : {}),
 });
 
@@ -29,6 +26,6 @@ export const AMEND_HEADER_FORM: LocalSyntaxRule = {
   nodes: AMENDMENT_NODES,
   check(node) {
     const problem = amendHeaderProblem(node);
-    return problem && "message" in problem ? [amendWarning(problem, AMEND_HEADER_CODE, problem.message)] : [];
+    return problem && "report" in problem ? [amendWarning(problem, problem.report)] : [];
   },
 };

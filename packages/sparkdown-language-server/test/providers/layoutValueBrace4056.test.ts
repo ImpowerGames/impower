@@ -118,6 +118,11 @@ describe("Format Document spaces a block's `{` from the value before it (I-4056)
     ["button @click=go{ text }", "button @click=go { text }"],
     ["row #child_gap=8{ slot{ hud } }", "row #child_gap=8 { slot { hud } }"],
     ["row #child_gap=8{\n    text\n  }", "row #child_gap=8 {\n    text\n  }"],
+    ['button @click=go(1){ text "x" }', 'button @click=go(1) { text "x" }'],
+    ["button @click=go({ id = 3 }, f(2)){text}", "button @click=go({ id = 3 }, f(2)) { text }"],
+    ["row #color=rgb(1,2,3){ text }", "row #color=rgb(1,2,3) { text }"],
+    ["row #width=(100){ card(gap) }", "row #width=(100) { card(gap) }"],
+    ["row #width=(100){\n    text\n  }", "row #width=(100) {\n    text\n  }"],
   ])("`%s` becomes `%s`", (written, expected) => {
     const formatted = formatSource(script(written));
     expect(formatted).toBe(script(expected));

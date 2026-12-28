@@ -58,13 +58,15 @@ sparkdown [0..360]
  │   │       │       │       │   │   ├─ StoryTextBold_begin [32..33]
  │   │       │       │       │   │   │   └─ StoryTextBold_begin_c1 [32..33]
  │   │       │       │       │   │   │       └─ SpanOpenMark [32..33]
- │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [32..33]: "*"
+ │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [32..33]
+ │   │       │       │       │   │   │               └─ SpanMarkText [32..33]: "*"
  │   │       │       │       │   │   ├─ StoryTextBold_content [33..39]
  │   │       │       │       │   │   │   └─ Word [33..39]: "WANTED"
  │   │       │       │       │   │   └─ StoryTextBold_end [39..40]
  │   │       │       │       │   │       └─ StoryTextBold_end_c1 [39..40]
  │   │       │       │       │   │           └─ SpanCloseMark [39..40]
- │   │       │       │       │   │               └─ SpanCloseMark_c1 [39..40]: "*"
+ │   │       │       │       │   │               └─ SpanCloseMark_c1 [39..40]
+ │   │       │       │       │   │                   └─ SpanMarkText [39..40]: "*"
  │   │       │       │       │   └─ TextCommand [40..48]
  │   │       │       │       │       ├─ TextCommand_c1 [40..41]: "<"
  │   │       │       │       │       ├─ TextCommand_c2 [41..47]
@@ -184,12 +186,9 @@ sparkdown [0..360]
  │   │       │       │       │   ├─ Word [111..114]: "out"
  │   │       │       │       │   ├─ Space [114..115]: " "
  │   │       │       │       │   ├─ Escape [115..117]
- │   │       │       │       │   │   ├─ Escape_c1 115
- │   │       │       │       │   │   ├─ Escape_c2 115
- │   │       │       │       │   │   ├─ Escape_c3 115
- │   │       │       │       │   │   ├─ Escape_c4 115
- │   │       │       │       │   │   ├─ Escape_c5 [115..116]: "\\"
- │   │       │       │       │   │   └─ Escape_c6 [116..117]: "`"
+ │   │       │       │       │   │   ├─ Escape_c1 [115..116]
+ │   │       │       │       │   │   │   └─ EscapeMark [115..116]: "\\"
+ │   │       │       │       │   │   └─ Escape_c2 [116..117]: "`"
  │   │       │       │       │   ├─ Space [117..118]: " "
  │   │       │       │       │   ├─ AudioCommand [118..138]
  │   │       │       │       │   │   ├─ AudioCommand_begin [118..120]
@@ -281,13 +280,15 @@ sparkdown [0..360]
  │   │       │       │       │   │   │       │       ├─ StoryTextBold_begin [165..166]
  │   │       │       │       │   │   │       │       │   └─ StoryTextBold_begin_c1 [165..166]
  │   │       │       │       │   │   │       │       │       └─ SpanOpenMark [165..166]
- │   │       │       │       │   │   │       │       │           └─ SpanOpenMark_c1 [165..166]: "*"
+ │   │       │       │       │   │   │       │       │           └─ SpanOpenMark_c1 [165..166]
+ │   │       │       │       │   │   │       │       │               └─ SpanMarkText [165..166]: "*"
  │   │       │       │       │   │   │       │       ├─ StoryTextBold_content [166..167]
  │   │       │       │       │   │   │       │       │   └─ Word [166..167]: "b"
  │   │       │       │       │   │   │       │       └─ StoryTextBold_end [167..168]
  │   │       │       │       │   │   │       │           └─ StoryTextBold_end_c1 [167..168]
  │   │       │       │       │   │   │       │               └─ SpanCloseMark [167..168]
- │   │       │       │       │   │   │       │                   └─ SpanCloseMark_c1 [167..168]: "*"
+ │   │       │       │       │   │   │       │                   └─ SpanCloseMark_c1 [167..168]
+ │   │       │       │       │   │   │       │                       └─ SpanMarkText [167..168]: "*"
  │   │       │       │       │   │   │       └─ LuauStoryTextLiteral_end [168..169]
  │   │       │       │       │   │   │           ├─ LuauStoryTextLiteral_end_c1 [168..169]
  │   │       │       │       │   │   │           │   └─ PunctuationStringBacktickQuoteClose [168..169]: "`"
@@ -304,73 +305,85 @@ sparkdown [0..360]
  │   │       │       │       │   │   ├─ StoryTextItalic_begin [173..174]
  │   │       │       │       │   │   │   └─ StoryTextItalic_begin_c1 [173..174]
  │   │       │       │       │   │   │       └─ SpanOpenMark [173..174]
- │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [173..174]: "/"
+ │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [173..174]
+ │   │       │       │       │   │   │               └─ SpanMarkText [173..174]: "/"
  │   │       │       │       │   │   ├─ StoryTextItalic_content [174..175]
  │   │       │       │       │   │   │   └─ Word [174..175]: "d"
  │   │       │       │       │   │   └─ StoryTextItalic_end [175..176]
  │   │       │       │       │   │       └─ StoryTextItalic_end_c1 [175..176]
  │   │       │       │       │   │           └─ SpanCloseMark [175..176]
- │   │       │       │       │   │               └─ SpanCloseMark_c1 [175..176]: "/"
+ │   │       │       │       │   │               └─ SpanCloseMark_c1 [175..176]
+ │   │       │       │       │   │                   └─ SpanMarkText [175..176]: "/"
  │   │       │       │       │   ├─ Space [176..177]: " "
  │   │       │       │       │   ├─ StoryTextUnderline [177..180]
  │   │       │       │       │   │   ├─ StoryTextUnderline_begin [177..178]
  │   │       │       │       │   │   │   └─ StoryTextUnderline_begin_c1 [177..178]
  │   │       │       │       │   │   │       └─ SpanOpenMark [177..178]
- │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [177..178]: "_"
+ │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [177..178]
+ │   │       │       │       │   │   │               └─ SpanMarkText [177..178]: "_"
  │   │       │       │       │   │   ├─ StoryTextUnderline_content [178..179]
  │   │       │       │       │   │   │   └─ Word [178..179]: "e"
  │   │       │       │       │   │   └─ StoryTextUnderline_end [179..180]
  │   │       │       │       │   │       └─ StoryTextUnderline_end_c1 [179..180]
  │   │       │       │       │   │           └─ SpanCloseMark [179..180]
- │   │       │       │       │   │               └─ SpanCloseMark_c1 [179..180]: "_"
+ │   │       │       │       │   │               └─ SpanCloseMark_c1 [179..180]
+ │   │       │       │       │   │                   └─ SpanMarkText [179..180]: "_"
  │   │       │       │       │   ├─ Space [180..181]: " "
  │   │       │       │       │   ├─ StoryTextStrikethrough [181..184]
  │   │       │       │       │   │   ├─ StoryTextStrikethrough_begin [181..182]
  │   │       │       │       │   │   │   └─ StoryTextStrikethrough_begin_c1 [181..182]
  │   │       │       │       │   │   │       └─ SpanOpenMark [181..182]
- │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [181..182]: "-"
+ │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [181..182]
+ │   │       │       │       │   │   │               └─ SpanMarkText [181..182]: "-"
  │   │       │       │       │   │   ├─ StoryTextStrikethrough_content [182..183]
  │   │       │       │       │   │   │   └─ Word [182..183]: "f"
  │   │       │       │       │   │   └─ StoryTextStrikethrough_end [183..184]
  │   │       │       │       │   │       └─ StoryTextStrikethrough_end_c1 [183..184]
  │   │       │       │       │   │           └─ SpanCloseMark [183..184]
- │   │       │       │       │   │               └─ SpanCloseMark_c1 [183..184]: "-"
+ │   │       │       │       │   │               └─ SpanCloseMark_c1 [183..184]
+ │   │       │       │       │   │                   └─ SpanMarkText [183..184]: "-"
  │   │       │       │       │   ├─ Space [184..185]: " "
  │   │       │       │       │   ├─ StoryTextEmphasisTilde [185..190]
  │   │       │       │       │   │   ├─ StoryTextEmphasisTilde_begin [185..187]
  │   │       │       │       │   │   │   └─ StoryTextEmphasisTilde_begin_c1 [185..187]
  │   │       │       │       │   │   │       └─ SpanOpenMark [185..187]
- │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [185..187]: "~~"
+ │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [185..187]
+ │   │       │       │       │   │   │               └─ SpanMarkText [185..187]: "~~"
  │   │       │       │       │   │   ├─ StoryTextEmphasisTilde_content [187..188]
  │   │       │       │       │   │   │   └─ Word [187..188]: "g"
  │   │       │       │       │   │   └─ StoryTextEmphasisTilde_end [188..190]
  │   │       │       │       │   │       └─ StoryTextEmphasisTilde_end_c1 [188..190]
  │   │       │       │       │   │           └─ SpanCloseMark [188..190]
- │   │       │       │       │   │               └─ SpanCloseMark_c1 [188..190]: "~~"
+ │   │       │       │       │   │               └─ SpanCloseMark_c1 [188..190]
+ │   │       │       │       │   │                   └─ SpanMarkText [188..190]: "~~"
  │   │       │       │       │   ├─ Space [190..191]: " "
  │   │       │       │       │   ├─ StoryTextEmphasisColon [191..196]
  │   │       │       │       │   │   ├─ StoryTextEmphasisColon_begin [191..193]
  │   │       │       │       │   │   │   └─ StoryTextEmphasisColon_begin_c1 [191..193]
  │   │       │       │       │   │   │       └─ SpanOpenMark [191..193]
- │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [191..193]: "::"
+ │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [191..193]
+ │   │       │       │       │   │   │               └─ SpanMarkText [191..193]: "::"
  │   │       │       │       │   │   ├─ StoryTextEmphasisColon_content [193..194]
  │   │       │       │       │   │   │   └─ Word [193..194]: "h"
  │   │       │       │       │   │   └─ StoryTextEmphasisColon_end [194..196]
  │   │       │       │       │   │       └─ StoryTextEmphasisColon_end_c1 [194..196]
  │   │       │       │       │   │           └─ SpanCloseMark [194..196]
- │   │       │       │       │   │               └─ SpanCloseMark_c1 [194..196]: "::"
+ │   │       │       │       │   │               └─ SpanCloseMark_c1 [194..196]
+ │   │       │       │       │   │                   └─ SpanMarkText [194..196]: "::"
  │   │       │       │       │   ├─ Space [196..197]: " "
  │   │       │       │       │   ├─ StoryTextCentered [197..200]
  │   │       │       │       │   │   ├─ StoryTextCentered_begin [197..198]
  │   │       │       │       │   │   │   └─ StoryTextCentered_begin_c1 [197..198]
  │   │       │       │       │   │   │       └─ SpanOpenMark [197..198]
- │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [197..198]: "^"
+ │   │       │       │       │   │   │           └─ SpanOpenMark_c1 [197..198]
+ │   │       │       │       │   │   │               └─ SpanMarkText [197..198]: "^"
  │   │       │       │       │   │   ├─ StoryTextCentered_content [198..199]
  │   │       │       │       │   │   │   └─ Word [198..199]: "i"
  │   │       │       │       │   │   └─ StoryTextCentered_end [199..200]
  │   │       │       │       │   │       └─ StoryTextCentered_end_c1 [199..200]
  │   │       │       │       │   │           └─ SpanCloseMark [199..200]
- │   │       │       │       │   │               └─ SpanCloseMark_c1 [199..200]: "^"
+ │   │       │       │       │   │               └─ SpanCloseMark_c1 [199..200]
+ │   │       │       │       │   │                   └─ SpanMarkText [199..200]: "^"
  │   │       │       │       │   ├─ Space [200..201]: " "
  │   │       │       │       │   ├─ Punctuation [201..202]: "*"
  │   │       │       │       │   └─ Word [202..210]: "unclosed"
@@ -419,13 +432,15 @@ sparkdown [0..360]
  │   │       │       │   │   │       ├─ StoryTextBold_begin [229..230]
  │   │       │       │   │   │       │   └─ StoryTextBold_begin_c1 [229..230]
  │   │       │       │   │   │       │       └─ SpanOpenMark [229..230]
- │   │       │       │   │   │       │           └─ SpanOpenMark_c1 [229..230]: "*"
+ │   │       │       │   │   │       │           └─ SpanOpenMark_c1 [229..230]
+ │   │       │       │   │   │       │               └─ SpanMarkText [229..230]: "*"
  │   │       │       │   │   │       ├─ StoryTextBold_content [230..231]
  │   │       │       │   │   │       │   └─ Word [230..231]: "x"
  │   │       │       │   │   │       └─ StoryTextBold_end [231..232]
  │   │       │       │   │   │           └─ StoryTextBold_end_c1 [231..232]
  │   │       │       │   │   │               └─ SpanCloseMark [231..232]
- │   │       │       │   │   │                   └─ SpanCloseMark_c1 [231..232]: "*"
+ │   │       │       │   │   │                   └─ SpanCloseMark_c1 [231..232]
+ │   │       │       │   │   │                       └─ SpanMarkText [231..232]: "*"
  │   │       │       │   │   └─ LuauStoryTextLiteral_end [232..234]
  │   │       │       │   │       ├─ LuauStoryTextLiteral_end_c1 [232..233]
  │   │       │       │   │       │   └─ PunctuationStringBacktickQuoteClose [232..233]: "`"
@@ -586,13 +601,15 @@ sparkdown [0..360]
  │   │   │   │       │       │   │   │       │   │   ├─ StoryTextBold_begin [295..296]
  │   │   │   │       │       │   │   │       │   │   │   └─ StoryTextBold_begin_c1 [295..296]
  │   │   │   │       │       │   │   │       │   │   │       └─ SpanOpenMark [295..296]
- │   │   │   │       │       │   │   │       │   │   │           └─ SpanOpenMark_c1 [295..296]: "*"
+ │   │   │   │       │       │   │   │       │   │   │           └─ SpanOpenMark_c1 [295..296]
+ │   │   │   │       │       │   │   │       │   │   │               └─ SpanMarkText [295..296]: "*"
  │   │   │   │       │       │   │   │       │   │   ├─ StoryTextBold_content [296..298]
  │   │   │   │       │       │   │   │       │   │   │   └─ Word [296..298]: "hi"
  │   │   │   │       │       │   │   │       │   │   └─ StoryTextBold_end [298..299]
  │   │   │   │       │       │   │   │       │   │       └─ StoryTextBold_end_c1 [298..299]
  │   │   │   │       │       │   │   │       │   │           └─ SpanCloseMark [298..299]
- │   │   │   │       │       │   │   │       │   │               └─ SpanCloseMark_c1 [298..299]: "*"
+ │   │   │   │       │       │   │   │       │   │               └─ SpanCloseMark_c1 [298..299]
+ │   │   │   │       │       │   │   │       │   │                   └─ SpanMarkText [298..299]: "*"
  │   │   │   │       │       │   │   │       │   ├─ Space [299..300]: " "
  │   │   │   │       │       │   │   │       │   └─ LuauStoryTextInterpolation [300..305]
  │   │   │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_begin [300..301]

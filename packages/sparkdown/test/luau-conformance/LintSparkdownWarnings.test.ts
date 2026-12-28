@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { diagnoseWithLints, diagnoseDetailed } from "./diagnosticTestHarness";
+import { coded } from "../reportText";
 
 const WARNING = 2;
 
@@ -8,7 +9,7 @@ describe("an unknown Sparkle event name", () => {
     const found = diagnoseDetailed("layout s {\n  button @clik=go\n}\n");
     expect(found.map((d) => [d.severity, d.message])).toContainEqual([
       WARNING,
-      "Unrecognized event `@clik` — Sparkle dispatches a fixed set of events, so this handler never fires\n> e.g. `@click`, `@input`, `@change`, `@keydown`",
+      coded("unknown-event", { event: "clik" }),
     ]);
   });
 });
@@ -21,7 +22,7 @@ describe("an unknown Sparkle prop name", () => {
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
         WARNING,
-        "Unrecognized prop `#colr` — not a known style property, so it has no effect\n> Sparkle props are style property names (`background_color`, `gap`, `padding`) or short aliases; use `#__colr` for a custom CSS variable",
+        coded("unknown-prop", { prop: "colr", variable: "colr" }),
       ],
     ]);
   });
@@ -40,7 +41,7 @@ describe("an unknown Sparkle prop name", () => {
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
         WARNING,
-        "Unrecognized prop `#_accent` — not a known style property, so it has no effect\n> Sparkle props are style property names (`background_color`, `gap`, `padding`) or short aliases; use `#__accent` for a custom CSS variable",
+        coded("unknown-prop", { prop: "_accent", variable: "accent" }),
       ],
     ]);
   });
@@ -52,7 +53,7 @@ describe("an unknown Sparkle prop name", () => {
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
         WARNING,
-        "Unrecognized prop `#__` — not a known style property, so it has no effect\n> Sparkle props are style property names (`background_color`, `gap`, `padding`) or short aliases; use `#__name` for a custom CSS variable",
+        coded("unknown-prop", { prop: "__", variable: "name" }),
       ],
     ]);
   });
@@ -66,7 +67,7 @@ describe("an unrecognized rich text tag", () => {
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
         WARNING,
-        "Unrecognized rich text tag `<notatag>` — not a known inline tag, so it renders literally instead of styling anything\n> Styling tags are `<b>`, `<i>`, `<u>`, `<s>`, `<sub>`, `<sup>`, `<mark=…>`, `<color=…>`, `<size=…>`; wrap text in `<noparse>…</noparse>` to keep angle brackets literal",
+        coded("unknown-rich-text-tag", { tag: "notatag" }),
       ],
     ]);
   });

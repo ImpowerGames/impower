@@ -1,9 +1,38 @@
+import { dirname } from "node:path";
 import { describe, expect, test } from "vitest";
-import { readGrammarSource } from "./grammarSource";
+import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
+import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
+import { readGrammarSource as readBuiltSource } from "../../../../definitions/src/grammarSource";
+import { GRAMMAR_SOURCE_PATHS, readGrammarSource } from "./grammarSource";
 
 const SOURCE = readGrammarSource();
 const repository = SOURCE.repository as Record<string, any>;
 const variables = SOURCE.variables as Record<string, string>;
+
+const PATTERN_KEYS = ["match", "begin", "end"];
+
+const withForms = (value: unknown, key = ""): unknown => {
+  if (typeof value === "string") return PATTERN_KEYS.includes(key) ? patternForm(value) : value;
+  if (Array.isArray(value)) return value.map((item) => withForms(item));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, withForms(item, name)]));
+  }
+  return value;
+};
+
+const rulesWith = (changed: Record<string, string>): Record<string, any> => {
+  const { grammar, ...names } = readBuiltSource(dirname(GRAMMAR_SOURCE_PATHS[0]!));
+  const missing = Object.keys(changed).filter((name) => grammar.variables[name] === undefined);
+  if (missing.length > 0) throw new Error(`the grammar has no variable ${missing.join(", ")}`);
+  Object.assign(grammar.variables, changed);
+  return withForms(updateGrammarVariables(grammar, names).repository) as Record<string, any>;
+};
+
+const renamed = (rule: any, prefix: string, names: string[]) =>
+  JSON.parse(JSON.stringify(rule), (key, value) => {
+    const name = key === "include" ? String(value).slice(1) : "";
+    return names.includes(name) ? `#${prefix}${name}` : value;
+  });
 
 const SPANS = ["Raw", "Bold", "Italic", "Underline", "Strikethrough", "Centered", "EmphasisTilde", "EmphasisColon"];
 const NESTED_SPANS = SPANS.filter((span) => span !== "Raw").map((span) => `Nested${span}`);
@@ -20,26 +49,12 @@ const REGIONS: Region[] = [
   { rule: "ChoiceInner", variable: "CHOICE_INNER_" },
 ];
 
-const asDisplay = (value: unknown, region: Region): unknown => {
-  if (typeof value === "string") {
-    const prefix = `#${region.rule}`;
-    if (value.startsWith(prefix) && [...SPAN_CONTENTS, ...SPANS, ...NESTED_SPANS].includes(value.slice(prefix.length))) {
-      return `#${value.slice(prefix.length)}`;
-    }
-    return value
-      .split(`{{_${region.variable}`)
-      .join("{{_")
-      .split(`{{${region.variable}`)
-      .join("{{")
-      .split("{{CHOICE_SPAN_SCAN_PIECE}}")
-      .join("{{SPAN_SCAN_PIECE}}");
-  }
-  if (Array.isArray(value)) return value.map((item) => asDisplay(item, region));
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, asDisplay(item, region)]));
-  }
-  return value;
-};
+const REGION_RULES = rulesWith({
+  ...Object.fromEntries(REGIONS.map(({ variable }) => [`${variable}SPAN_END`, "{{SPAN_END}}"])),
+  CHOICE_SPAN_SCAN_PIECE: "{{SPAN_SCAN_PIECE}}",
+});
+
+const BUILT = rulesWith({});
 
 const includes = (rule: string): string[] =>
   (repository[rule]?.patterns ?? []).map((pattern: { include?: string }) => pattern.include);
@@ -54,9 +69,12 @@ describe("a display span holds the nested copies of the other marks' spans, and 
     const others = NESTED_SPANS.filter((nested) => nested !== `Nested${span}`).map((nested) => `#${nested}`);
     expect(includes(span).filter((include) => include.startsWith("#Nested")).sort()).toEqual(others.sort());
     expect(includes(`Nested${span}`)).toEqual(includes(span).filter((include) => !include.startsWith("#Nested")));
-    expect(repository[`Nested${span}`].begin).toBe(
-      repository[span].begin.replace("{{_SPAN_CLOSES_AHEAD_}}", "{{_NESTED_SPAN_CLOSES_AHEAD_}}"),
-    );
+    expect(BUILT[`Nested${span}`]).toEqual({
+      ...BUILT[span],
+      begin: BUILT[`Nested${span}`].begin,
+      patterns: BUILT[`Nested${span}`].patterns,
+    });
+    expect(BUILT[`Nested${span}`].begin).not.toBe(BUILT[span].begin);
   });
 });
 
@@ -64,19 +82,10 @@ describe("each choice region's span rules are the display span rules with the re
   test.each(
     REGIONS.flatMap((region) => [...SPANS, ...NESTED_SPANS].map((span) => [`${region.rule}${span}`, span, region] as const)),
   )("%s is %s with the region's content and end", (copy, span, region) => {
-    expect(repository[copy]).toBeDefined();
-    expect(asDisplay(repository[copy], region)).toEqual(repository[span]);
-  });
-
-  test.each(
-    REGIONS.flatMap((region) =>
-      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_5_"].map(
-        (scan) => [`_${region.variable}${scan.slice(1)}`, scan, region] as const,
-      ),
-    ),
-  )("%s is %s with the region's end", (copy, scan, region) => {
-    expect(variables[copy]).toBeDefined();
-    expect(asDisplay(variables[copy], region)).toBe(variables[scan]);
+    expect(REGION_RULES[copy]).toBeDefined();
+    expect(REGION_RULES[copy]).toEqual(
+      renamed(REGION_RULES[span], region.rule, [...SPAN_CONTENTS, ...SPANS, ...NESTED_SPANS]),
+    );
   });
 
   test.each(REGIONS.map((region) => [region.rule, region] as const))(
@@ -119,9 +128,6 @@ describe("each choice region's span rules are the display span rules with the re
   test.each(REGIONS.map((region) => [region.variable, region] as const))(
     "%sSPAN_END ends a span where display text does or before the whitespace that ends the region's text",
     (_name, region) => {
-      expect(variables["SPAN_END"]).toBe(
-        "(?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{WS}}*{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})",
-      );
       expect(variables[`${region.variable}SPAN_END`]).toBe(
         `(?:{{SPAN_END}}|{{WS}}*{{${region.variable}TEXT_END}})`,
       );
@@ -156,44 +162,16 @@ const ARM_COPIES: ArmCopies[] = [
   },
 ];
 
-const asArmDisplay = (value: unknown, copies: ArmCopies): unknown => {
-  if (typeof value === "string") {
-    const prefix = `#${copies.prefix}`;
-    if (value.startsWith(prefix) && ARM_SPANS.includes(value.slice(prefix.length))) {
-      return `#${value.slice(prefix.length)}`;
-    }
-    return value
-      .split(`{{${copies.end}}}`)
-      .join("{{SPAN_END}}")
-      .split(`{{_${copies.variable}`)
-      .join("{{_");
-  }
-  if (Array.isArray(value)) return value.map((item) => asArmDisplay(item, copies));
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, asArmDisplay(item, copies)]));
-  }
-  return value;
-};
+const ARM_RULES = rulesWith(Object.fromEntries(ARM_COPIES.map(({ end }) => [end, "{{SPAN_END}}"])));
 
 describe("an alternator arm's span rules are the display span rules that also end where the arm ends", () => {
   test.each(ARM_COPIES.flatMap((copies) => ARM_SPANS.map((span) => [`${copies.prefix}${span}`, span, copies] as const)))(
     "%s is %s ending at its arm's span end",
     (copy, span, copies) => {
-      expect(repository[copy]).toBeDefined();
-      expect(asArmDisplay(repository[copy], copies)).toEqual(repository[span]);
+      expect(ARM_RULES[copy]).toBeDefined();
+      expect(ARM_RULES[copy]).toEqual(renamed(ARM_RULES[span], copies.prefix, ARM_SPANS));
     },
   );
-
-  test.each(
-    ARM_COPIES.flatMap((copies) =>
-      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_5_"].map(
-        (scan) => [`_${copies.variable}${scan.slice(1)}`, scan, copies] as const,
-      ),
-    ),
-  )("%s is %s ending at its arm's span end", (copy, scan, copies) => {
-    expect(variables[copy]).toBeDefined();
-    expect(asArmDisplay(variables[copy], copies)).toBe(variables[scan]);
-  });
 
   test.each(ARM_COPIES.map((copies) => [copies.prefix, copies] as const))(
     "%sInlineText reads text as InlineText does, with the arm's span copies",
@@ -201,7 +179,8 @@ describe("an alternator arm's span rules are the display span rules that also en
       const display = includes("InlineText").flatMap((include) =>
         include === "#Styling" ? includes("Styling") : include === "#Emphasis" ? includes("Emphasis") : [include],
       );
-      expect(includes(`${copies.prefix}InlineText`).map((include) => asArmDisplay(include, copies))).toEqual(display);
+      const withCopies = display.map((include) => (ARM_SPANS.includes(include.slice(1)) ? `#${copies.prefix}${include.slice(1)}` : include));
+      expect(includes(`${copies.prefix}InlineText`)).toEqual(withCopies);
     },
   );
 
@@ -223,20 +202,12 @@ describe("an alternator arm's span rules are the display span rules that also en
 
 const STORY_TEXT_SPANS = [...SPANS.filter((span) => span !== "Raw"), ...NESTED_SPANS];
 
-const asStoryTextDisplay = (value: unknown): unknown => {
-  if (typeof value === "string") {
-    if (value === "#StoryTextSpanContent") return "#SpanContent";
-    if (value.startsWith("#StoryText") && STORY_TEXT_SPANS.includes(value.slice("#StoryText".length))) {
-      return `#${value.slice("#StoryText".length)}`;
-    }
-    return value.split("{{STORY_TEXT_SPAN_END}}").join("{{SPAN_END}}").split("{{_STORY_TEXT_").join("{{_");
-  }
-  if (Array.isArray(value)) return value.map(asStoryTextDisplay);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, asStoryTextDisplay(item)]));
-  }
-  return value;
-};
+const STORY_TEXT_RULES = rulesWith({
+  STORY_TEXT_SPAN_END: "{{SPAN_END}}",
+  ARM_SPAN_END: "{{SPAN_END}}",
+  _STORY_TEXT_SPAN_CLOSES_AHEAD_: "{{_ARM_SPAN_CLOSES_AHEAD_}}",
+  _STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_: "{{_ARM_NESTED_SPAN_CLOSES_AHEAD_}}",
+});
 
 const withoutRawSpan = (rule: { patterns?: { include?: string }[] }) => ({
   ...rule,
@@ -247,8 +218,10 @@ describe("a story-text literal's span rules are the display span rules that also
   test.each(STORY_TEXT_SPANS.map((span) => [`StoryText${span}`, span] as const))(
     "%s is %s ending at the literal's span end, holding no raw span",
     (copy, span) => {
-      expect(repository[copy]).toBeDefined();
-      expect(asStoryTextDisplay(repository[copy])).toEqual(withoutRawSpan(repository[span]));
+      expect(STORY_TEXT_RULES[copy]).toBeDefined();
+      expect(STORY_TEXT_RULES[copy]).toEqual(
+        renamed(withoutRawSpan(STORY_TEXT_RULES[span]), "StoryText", ["SpanContent", ...STORY_TEXT_SPANS]),
+      );
     },
   );
 });

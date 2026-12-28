@@ -77,7 +77,7 @@ describe("a type annotation whose colon begins a line is the declaration's (I-40
     ["for each of two names", (at: string) => `  local a\n${at}: number, g\n${at}: any = 1, function() return 5 end\n  return g()\n`],
     ["of a constant", (at: string) => `  const g\n${at}: any = function() return 5 end\n  return g()\n`],
     ["with a table type over lines", (at: string) => `  local g\n${at}: {\n${at}x: number\n${at}} = { x = 5 }\n  return g.x\n`],
-    ["with no value", (at: string) => `  local g\n${at}: number?\n  g = 5\n  return g\n`],
+    ["without a value", (at: string) => `  local g\n${at}: number?\n  g = 5\n  return g\n`],
   ] as const)("%s", ([_name, body], context) => {
     const { story, errorMessages } = makeRuntimeStoryFromSource(twins(body), context);
     expect(errorMessages).toEqual([]);

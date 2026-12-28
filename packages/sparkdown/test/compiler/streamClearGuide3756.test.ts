@@ -43,7 +43,7 @@ test.each([
   const messages = (prop: string) =>
     diagnosticsOf(`layout phone {\n  ${body.replace("PROP", prop)}\n}\n`)
       .map((diagnostic) => JSON.stringify(diagnostic))
-      .filter((diagnostic) => diagnostic.includes("should be written with no value"));
+      .filter((diagnostic) => diagnostic.includes('"code":"invalid-clear-prop"'));
   for (const prop of ["#clear=run", '#clear="run"', "#clear=1", "#clear={}"]) {
     expect(messages(prop), prop).toHaveLength(1);
   }
@@ -54,7 +54,7 @@ test.each([
 
 test("a `#clear=` with nothing after it is warned about (I-3756)", () => {
   const messages = JSON.stringify(diagnosticsOf("layout phone {\n  portrait #clear=\n}\n"));
-  expect(messages).toContain("should be written with no value");
+  expect(messages).toContain('"code":"invalid-clear-prop"');
 });
 
 test.each(["#clear", "#clear=true", "#clear=false"])("`%s` on a stream's own head has no warning, and on an element inside its template keeps its warning (I-3756)", (prop) => {

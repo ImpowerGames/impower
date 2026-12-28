@@ -1,0 +1,2 @@
+a-glued-keyword-with-no-separator-stays-text-instead-of-opening-ce1ddb79
+a-glued-keyword-with-no-separator-stays-text-instead-of-opening-ce1ddb79-2

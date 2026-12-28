@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 import { parseSource } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -27,7 +28,7 @@ function reports(body: string): [text: string, message: string][] {
     lines.slice(0, at.line).reduce((sum, line) => sum + line.length + 1, 0) + at.character;
   return (program.diagnostics?.[URI] ?? []).map((d) => [
     text.slice(offset(d.range.start), offset(d.range.end)),
-    typeof d.message === "string" ? d.message : d.message.value,
+    reportText(d),
   ]);
 }
 
@@ -156,7 +157,7 @@ describe("anything but a name on a `slot` or `fill` line is reported (I-3853)", 
         const block = head.startsWith("fill") ? " { text }" : "";
         const found = reports(`  ${head} ${written}${block}`);
         expect(found.filter(([, m]) => m === message)).toEqual([[written, message]]);
-        expect(found.filter(([, m]) => m === "Invalid syntax")).toEqual([]);
+        expect(found.filter(([, m]) => m === coded("invalid-syntax"))).toEqual([]);
         expect(treeOf(`  ${head} ${written}${block}`)[0].name).toBe(head.split(" ")[1]);
       }
     });

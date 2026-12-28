@@ -10,6 +10,7 @@ import { buildMorphRecipe } from "../../src/morph/recipe";
 import { MorphTimeline, morphRandom } from "../../src/morph/timeline";
 import type { MorphArtifact, MorphTiming } from "../../src/morph/types";
 import { blink, maskedBlink, maskedPortrait, MASKED_VARIANTS, partnerPortrait, portrait, spreadBlink, spreadPortrait } from "../morph/fixtures";
+import { coded, reportText } from "../reportText";
 
 const GUIDE = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide");
 const CHAPTER = resolve(GUIDE, "PortraitMorphs.md");
@@ -80,7 +81,7 @@ function diagnosticsOf(text: string, portraits = [PORTRAIT, SPLIT_LASHES], shown
   } as any);
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? []).map((d) => ({
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
     severity: d.severity,
     line: d.range.start.line,
   }));
@@ -100,7 +101,7 @@ function talkingDiagnostics(text: string) {
   } as any);
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? []).map((d) => ({
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
     severity: d.severity,
   }));
 }
@@ -140,7 +141,7 @@ describe("the talking section of the portrait morphs guide chapter", () => {
       expect.stringContaining("this morph is not a speech morph"),
     );
     expect(messages(text.replace("morph talk_gritted]]", "morph blink]]"))).toEqual([expect.stringContaining("`blink` is not a speech morph")]);
-    expect(messages(text.replace("morph talk_gritted]]", "morph talk_grin]]"))).toEqual([expect.stringContaining("No morph named `talk_grin`")]);
+    expect(messages(text.replace("morph talk_gritted]]", "morph talk_grin]]"))).toEqual([coded("morph-clause-unknown", { name: "talk_grin" })]);
     expect(messages(text.replace("morph talk_gritted]]", "morph talk_smile]]"))).toEqual([expect.stringContaining("`talk_smile` plays on no image in this directive")]);
     expect(messages(text.replace("  default = true\n", ""))).toContainEqual(expect.stringContaining("none is marked `default = true`"));
   });
@@ -495,7 +496,7 @@ describe("the portraits made of image files section of the portrait morphs guide
   };
 
   const diagnostics = (program: ReturnType<typeof compilePainted>) =>
-    (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    (program.diagnostics?.[URI] ?? []).map((d) => (reportText(d)));
 
   test("the overlay blink and the talk compile against the painted files with no diagnostics and play on the picture", () => {
     const ava = imageFilesExamples().find((text) => text.includes("define character.ava"))!;

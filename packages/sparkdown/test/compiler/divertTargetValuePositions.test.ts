@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testCompiler } from "../engineUnderTest";
+import { reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -25,7 +26,7 @@ function compile(text: string) {
 function matching(program: any, pattern: RegExp) {
   return (program.diagnostics?.[URI] ?? [])
     .map((d: any) => ({
-      message: typeof d.message === "string" ? d.message : d.message?.value,
+      message: reportText(d),
       severity: d.severity,
       line: d.range.start.line,
       start: d.range.start.character,
@@ -54,7 +55,7 @@ describe("a divert target misused as a value", () => {
       3,
     ],
     [
-      "at the top level",
+      "in top-level code",
       "store r = (-> other) + 1\n\nHello.\n\nscene other\n  Hi.\nend\n",
       0,
     ],
@@ -67,7 +68,7 @@ describe("a divert target misused as a value", () => {
 
 describe("a variable preceded by '->'", () => {
   it.each([
-    ["at the top level", "store x = 1\nstore r = -> x\n\nHello.\n", 1],
+    ["in top-level code", "store x = 1\nstore r = -> x\n\nHello.\n", 1],
     [
       "in a scene",
       "\n\nscene start\n  store x = 1\n  local r = -> x\n  Hello.\nend\n",

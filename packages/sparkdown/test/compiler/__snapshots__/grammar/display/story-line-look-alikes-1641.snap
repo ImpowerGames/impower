@@ -230,11 +230,13 @@ sparkdown [0..753]
  │   │   │   ├─ SparkdownBlockComment_begin [158..162]
  │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [158..160]
  │   │   │   │   │   └─ OptionalWhitespace [158..160]: "  "
- │   │   │   │   └─ SparkdownBlockComment_begin_c2 [160..162]: "/*"
+ │   │   │   │   └─ SparkdownBlockComment_begin_c2 [160..162]
+ │   │   │   │       └─ BlockCommentOpen [160..162]: "/*"
  │   │   │   ├─ SparkdownBlockComment_content [162..168]
  │   │   │   │   └─ SparkdownBlockCommentContent [162..168]: " note "
  │   │   │   └─ SparkdownBlockComment_end [168..170]
- │   │   │       └─ SparkdownBlockComment_end_c1 [168..170]: "*/"
+ │   │   │       └─ SparkdownBlockComment_end_c1 [168..170]
+ │   │   │           └─ BlockCommentClose [168..170]: "*/"
  │   │   ├─ ImplicitAction [170..182]
  │   │   │   ├─ ImplicitAction_begin [170..171]
  │   │   │   │   └─ ImplicitAction_begin_c1 [170..171]

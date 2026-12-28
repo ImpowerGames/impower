@@ -1,12 +1,12 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia as isTrivia, lineTextSpan, loopBodyBlock } from "../../syntax/luauTreeHelpers";
-import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { asBlock, LOOPS, MISSING_UNTIL, missingEndMessage, openChain, skippable, type OpenBlock } from "../../syntax/storyBlocks";
+import { asBlock, blockLabel, LOOPS, openChain, skippable, unclosedBlockReport, type OpenBlock } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 
 export const UNEXPECTED_END_CODE = "unexpected-end";
 export const END_IN_STORY_TEXT_CODE = "end-in-story-text";
@@ -31,7 +31,7 @@ export const OPEN_BLOCKS: ScriptRule = {
     const outcomes: Outcome[] = [];
     const documentText = () => read(0, statements.at(-1)?.to ?? 0);
     const open: OpenBlock[] = [];
-    const report = (
+    const push = (
       node: { from: number; to: number },
       code: string,
       message: string,
@@ -41,9 +41,11 @@ export const OPEN_BLOCKS: ScriptRule = {
       if (line) outcomes.push({ kind: "diagnostic", from: line.from, to: line.to, code, severity, message: diagnosticMarkup(message) });
     };
     const reportOpen = () => {
-      for (const { header, label, closer } of open.splice(0).reverse()) {
+      for (const block of open.splice(0).reverse()) {
+        const { header } = block;
         if (luauReportsOpenBlockAt(header, script.uri, read, documentText)) continue;
-        report(header, UNCLOSED_BLOCK_CODE, closer === "until" ? MISSING_UNTIL : missingEndMessage(label));
+        const line = lineTextSpan(header.from, header.to, { read });
+        if (line) outcomes.push(validationDiagnostic(unclosedBlockReport(block), line.from, line.to));
       }
     };
     let afterStrayCloser = false;
@@ -54,7 +56,7 @@ export const OPEN_BLOCKS: ScriptRule = {
         reportOpen();
       } else if (node.name === "LuauEndKeyword") {
         if (open.length === 0 && isOutsideFlows(node)) {
-          if (!afterStrayCloser) report(node, UNEXPECTED_END_CODE, "Expected <eof>, got 'end'");
+          if (!afterStrayCloser) push(node, UNEXPECTED_END_CODE, "Expected <eof>, got 'end'");
           afterStrayCloser = true;
         }
         reportOpen();
@@ -65,10 +67,10 @@ export const OPEN_BLOCKS: ScriptRule = {
         const endKeyword = block && holder ? endKeywordOf(holder) : null;
         const rest = endKeyword ? textAfterEnd(node, endKeyword, read) : null;
         if (block && endKeyword && rest !== null) {
-          report(
+          push(
             endKeyword,
             END_IN_STORY_TEXT_CODE,
-            `The text after this \`end\`, \`${rest}\`, is read as a line of story text, not as code. If this \`end\` is a word in that line, the ${block.label} above it has no closing \`end\` keyword of its own.`,
+            `The text after this \`end\`, \`${rest}\`, is read as a line of story text, not as code. If this \`end\` is a word in that line, the ${blockLabel(block.kind)} above it has no closing \`end\` keyword of its own.`,
             DiagnosticSeverity.Warning,
           );
         }
