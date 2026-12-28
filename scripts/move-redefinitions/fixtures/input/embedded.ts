@@ -26,3 +26,9 @@ export const JOINED = [
 ].join("\n");
 
 export const CUT = "define config {";
+
+export const MARKED = `layout hud {\n  text "\u{1F600} \x41"\n}\nlayout main {\n}\n`;
+
+export const RAW = String.raw`layout main { text "a\n" }`;
+
+export const NESTED = `${[width].map((each) => `layout main { text "${each}" }`).join("\n")}`;
