@@ -240,7 +240,7 @@ const SET = (body: string) => `variables:
   STOP: '[;]'
 repository:
   Start:
-    patterns: [Span, Word, CopySpan, CopyWord]
+    patterns: [Span, Word, CopySpan]
   Span:
     begin: '[(]'
     end: '[)]'
@@ -269,7 +269,7 @@ test("the patterns written in a set are read by every rule that reads patterns",
     ["no-line-crossing-class", "    begin: b[^c]+\n", [17]],
     ["no-line-crossing-class", "    with:\n      STOP: '[^c]+'\n", [15]],
     ["no-newline-in-lookaround", "    begin: b(?=\\n+)\n", [17]],
-    ["no-zero-width-in-patterns", "    replace:\n      Word: { match: b? }\n", [6]],
+    ["no-zero-width-in-patterns", "    replace:\n      Word: { match: b? }\n", [15]],
     ["parse-tag-valid", "    tag: 'noSuchTag({{$original}})'\n    name: b\n", [17]],
     ["parse-tag-valid", "    tag: 'definition({{$original}})'\n    name: b\n", []],
   ];
@@ -283,6 +283,88 @@ test("a finding of the original is not repeated at each copy", () => {
   const source = SET("    begin: b\n").replace("    stopBefore: $\n", "").replace("a{{STOP}}{{SPACE}}", "'[^a]+'");
   assert.deepEqual(lintTopic(source, "scoped-end-has-bailout").map((m) => m.line), [9]);
   assert.deepEqual(lintTopic(source, "no-line-crossing-class").map((m) => m.line), [12]);
+});
+
+test("a copy that includes a zero-width rule is reported at its set, once", () => {
+  const source = (body: string, start = "Span, CopySpan") => `variables:
+  PIECE: a
+repository:
+  # referenced-from: a fixture
+  Start:
+    patterns: [${start}]
+  Span:
+    begin: '[(]'
+    end: '[)]'
+    stopBefore: $
+    patterns: [Word]
+  Word:
+    match: '{{PIECE}}'
+  Zero:
+    match: z?
+variants:
+  Copy:
+    of: [Span, Word]
+${body}`;
+  const zeroWidth = (text: string) => {
+    assert.deepEqual(lintTopic(text, "topic-file-builds"), []);
+    return found(text, "no-zero-width-in-patterns").map((m) => m.match(/^(\d+): Rule `(\w+)`/)!.slice(1).join(" "));
+  };
+  assert.deepEqual(zeroWidth(source("    begin: b\n")), []);
+  assert.deepEqual(zeroWidth(source("    replace: { Word: Zero }\n")), ["17 Zero"]);
+  assert.deepEqual(zeroWidth(source("    with: { PIECE: a? }\n")), ["17 CopyWord"]);
+  assert.deepEqual(zeroWidth(source("    replace:\n      Word: { match: b? }\n")), ["17 CopyWord"]);
+  assert.deepEqual(zeroWidth(source("    patterns: [Zero]\n")), ["19 Zero"]);
+  assert.deepEqual(zeroWidth(source("    replace:\n      Span: { patterns: [Zero] }\n")), ["20 Zero"]);
+  assert.deepEqual(zeroWidth(source("    begin: b\n").replace("PIECE: a", "PIECE: a?")), ["11 Word"]);
+  assert.deepEqual(zeroWidth(source("    begin: b\n").replace("[Word]\n", "[Zero]\n")), ["11 Zero"]);
+});
+
+test("a topic file that holds no map is refused, as in the build", () => {
+  for (const source of ["- Word\n- Other\n", "Word\n", "# only a comment\n", ""]) {
+    const findings = lintTopic(source, "topic-file-builds");
+    assert.deepEqual(findings.map((m) => [m.line, m.messageId]), [[1, "refused"]], source);
+    assert.match(findings[0]!.message, /must be a map that holds `variables`, `repository`, `variants`/);
+  }
+});
+
+test("a set that takes away only one of `tag` and `name` is reported", () => {
+  const source = (body: string) => `repository:
+  # referenced-from: a fixture
+  Start:
+    patterns: [Word, CopyWord]
+  Word:
+    tag: keyword
+    name: keyword.sd
+    match: a
+variants:
+  Copy:
+    of: [Word]
+${body}`;
+  const symmetry = (body: string) => lintTopic(source(body), "tag-name-symmetry").map((m) => [m.line, m.messageId]);
+  assert.deepEqual(symmetry("    name: ~\n"), [[10, "missingName"]]);
+  assert.deepEqual(symmetry("    replace:\n      Word: { tag: ~ }\n"), [[10, "missingTag"]]);
+  assert.deepEqual(symmetry("    tag: ~\n    name: ~\n"), []);
+  assert.deepEqual(symmetry("    match: b\n"), []);
+});
+
+test("a copy that nothing reaches is reported at its set", () => {
+  const source = `repository:
+  # referenced-from: a fixture
+  Start:
+    patterns: [Word, Other, CopyWord]
+  Word:
+    match: a
+  Other:
+    match: b
+variants:
+  Copy:
+    of: [Word, Other]
+`;
+  assert.deepEqual(lintTopic(source, "topic-file-builds"), []);
+  assert.deepEqual(
+    found(source, "no-unreferenced-rule").map((m) => m.match(/^(\d+): Rule `(\w+)`/)!.slice(1).join(" ")),
+    ["10 CopyOther"],
+  );
 });
 
 const lintFolder = (files: Record<string, string>, linted: string): string[] => {

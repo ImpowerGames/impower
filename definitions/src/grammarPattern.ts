@@ -148,6 +148,7 @@ class PatternReader {
 
   private template([whole, hash, name, mark]: RegExpExecArray): PatternNode {
     this.at += whole!.length;
+    if (this.old && (hash || name === "$original")) fail(`holds \`${whole}\`, which only the new format may hold`);
     if (mark) fail(`writes \`${whole}\`; remove the \`!\`, which means nothing after a name`);
     if (hash) return { type: "rule", name: name! };
     return name === "$original" ? { type: "original" } : { type: "variable", name: name! };

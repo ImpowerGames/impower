@@ -1,6 +1,6 @@
 import type { Rule } from "eslint";
 import { getGrammarIndex } from "../utils/grammar-index.ts";
-import { isSwitch, resolveVariables, ruleReadings, writtenOut, type RuleReading } from "../utils/rule-readings.ts";
+import { copyReadingsOf, isSwitch, namedReading, resolveVariables, ruleReadings, writtenOut, type RuleReading } from "../utils/rule-readings.ts";
 import {
   getStringValue,
   isMapping,
@@ -75,6 +75,16 @@ const rule: Rule.RuleModule = {
   create(context) {
     let effectivelyZW: Set<string> | null = null;
 
+    const reported = new Set<string>();
+
+    const report = (node: YAMLNode, target: string) =>
+      context.report({ loc: node.loc, messageId: "zeroWidthInPatterns", data: { target } });
+
+    const setOf = (pair: YAMLPair): string | undefined => {
+      const { copySets } = getGrammarIndex(context);
+      return copySets.find(({ mapping }) => mapping.range[0] <= pair.range[0] && pair.range[1] <= mapping.range[1])?.owner.id;
+    };
+
     function ensureComputed(): void {
       if (effectivelyZW !== null) return;
       const index = getGrammarIndex(context);
@@ -124,8 +134,24 @@ const rule: Rule.RuleModule = {
         ensureComputed();
         if (!effectivelyZW || effectivelyZW.size === 0) return;
         for (const { name, node } of includedNames(seq, getGrammarIndex(context).isTopic)) {
-          if (effectivelyZW.has(name)) {
-            context.report({ loc: node.loc, messageId: "zeroWidthInPatterns", data: { target: name } });
+          if (!effectivelyZW.has(name)) continue;
+          reported.add(`${setOf(pair)}/${name}`);
+          report(node, name);
+        }
+      },
+      "Program:exit"() {
+        const index = getGrammarIndex(context);
+        if (index.copySets.length === 0) return;
+        ensureComputed();
+        for (const { owner, copyOf, includes } of copyReadingsOf(index)) {
+          const before = namedReading(index, copyOf)?.includes ?? [];
+          for (const name of includes) {
+            const original = namedReading(index, name)?.copyOf ?? name;
+            const key = `${owner.id}/${name}`;
+            if (!effectivelyZW!.has(name) || reported.has(key)) continue;
+            if (before.some((each) => effectivelyZW!.has(each) && (each === name || each === original))) continue;
+            reported.add(key);
+            report(owner.pair!.key ?? owner.pair!, name);
           }
         }
       },

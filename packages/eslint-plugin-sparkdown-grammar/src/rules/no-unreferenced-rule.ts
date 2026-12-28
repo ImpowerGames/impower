@@ -1,6 +1,6 @@
 import { replacementsIn } from "../../../../definitions/src/grammarCopies.ts";
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
-import { hasBuiltRule, rulesReachedFrom } from "../utils/rule-readings.ts";
+import { copyReadingsOf, hasBuiltRule, rulesReachedFrom } from "../utils/rule-readings.ts";
 import { findPair, getStringValue, isMapping, stringsUnder, valueOf } from "../utils/yaml-ast.ts";
 import {
   getGrammarIndex,
@@ -63,6 +63,10 @@ const { rule, find } = defineBaselinedRule(
         messageId: "unreachable",
         data: { name },
       });
+    }
+    for (const { owner, name } of index.copySets.length > 0 ? copyReadingsOf(index) : []) {
+      if (reached.has(name)) continue;
+      findings.push({ owner: owner.id, loc: owner.pair!.key?.loc ?? owner.pair!.loc, messageId: "unreachable", data: { name } });
     }
     return findings;
   },

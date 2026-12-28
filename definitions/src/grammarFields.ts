@@ -164,7 +164,17 @@ const STOPS_ELSEWHERE =
 
 const ESCAPE_OR_CLASS = /\\[^]|\[(?:\\[^]|[^\]\\])*\]/g;
 
-const ENDS_WITHOUT_CLOSER = /\|(?:\(\?=|\$$)|^(?:\$|\(\?=[^()]*(?:\([^()]*\)[^()]*)*\))\|/;
+const INNERMOST_GROUP = /\((\?=)?[^()]*\)/g;
+
+const hasStopAmongAlternatives = (end: string): boolean => {
+  let text = end.replace(ESCAPE_OR_CLASS, "x");
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text.replace(INNERMOST_GROUP, (_, ahead) => (ahead ? "$" : "x"));
+  }
+  const alternatives = text.split("|");
+  return alternatives.length > 1 && alternatives.includes("$");
+};
 
 const checkEnd = (node: PatternNode) => {
   for (const option of optionsOf(node)) {
@@ -186,9 +196,7 @@ export const readFields = (raw: Record<string, unknown>): Record<string, unknown
       if (value === null) return null;
       if (key === "patterns") return readPatternsList(value);
       if (!PATTERN_FIELDS.includes(key)) return value;
-      if (key === "end" && typeof value === "string" && ENDS_WITHOUT_CLOSER.test(value.replace(ESCAPE_OR_CLASS, "x"))) {
-        throw new PatternError(STOPS_ELSEWHERE);
-      }
+      if (key === "end" && typeof value === "string" && hasStopAmongAlternatives(value)) throw new PatternError(STOPS_ELSEWHERE);
       const pattern = readPatternField(value);
       if (key === "end") checkEnd(pattern);
       return pattern;

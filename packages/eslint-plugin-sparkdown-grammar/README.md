@@ -34,7 +34,7 @@ pointer back to the rationale.
 | `luau-unread-token`              | error            | §3.2, §17.2. A pure-Luau body or bracket tiles with `LuauUnreadToken`. A `Luau` rule whose `end:` consumes a closer (`end`, `until`, `)`, `]`, `}`, `>>`, a type's `>`) and no ordinary token, or that holds `#LuauBlockBody`, ends its `patterns:` with `#LuauUnreadToken`; a rule whose `end:` consumes nothing, or that has `applyEndPatternLast`, includes it neither directly nor through a `Switch` rule. The rule's `EXEMPT` list names the closer-bounded rules that are not pure Luau (story-scope rules, struct and interface blocks, Sparkdown's interpolations, a regex's character class) with the reason. |
 | `luau-foreign-closer`            | error            | §3.2, §17.2. A closer-bounded `Luau` rule (as `luau-unread-token` finds them) ends, with nothing in its `_end`, before a closer it did not open, written at once or after whitespace: `end` and `until` for every such rule, and `)`, `]` and `}` for a bracket (an `end:` that consumes a bracket closer, a type's `>` or `>>`), so the rule that owns the closer reads it and the converter reports Luau's error for what is missing. A block is not checked at a bracket closer, which Luau's block parser does not stop at. Exempt: the rules `luau-unread-token` exempts, the outermost bodies of Luau code (a function's, a method's, a define's, a type function's and a sparkle handler's), which take only their own closer, and `applyEndPatternLast` rules. |
 | `prefix-matches-file`            | error            | §1.4. A rule whose name starts with `Luau`, and a variable whose name starts with `LUAU_` once a leading underscore is set aside, lives in the Luau source; every other rule and variable lives in the story source. |
-| `topic-file-builds`              | error            | §1.4. A topic file holds nothing the build refuses. The finding is the build's own message. Until it is fixed, the rules that read what the build writes report nothing. |
+| `topic-file-builds`              | error            | §1.4. The build can read every topic file. The finding is the build's own message. Until it is fixed, the rules that read what the build writes report nothing. |
 
 The root `eslint.config.js` enables every rule at the level shown, which
 is also the plugin's `recommended` configuration.
@@ -47,7 +47,7 @@ rule's own pattern, a list for its alternatives, and `stopBefore` for the
 part of the end that takes nothing. So a rule that names `end:` above
 covers `stopBefore` too, and names in a `patterns:` list count as includes.
 They read a set under `variants:` the same way: the patterns written in it,
-and each copy's patterns that differ from its original's.
+and what differs between each copy and its original.
 
 - `no-handwritten-alternation` reports any `|` between alternatives, which a
   topic file writes as a list, and a list of three or more alternatives that

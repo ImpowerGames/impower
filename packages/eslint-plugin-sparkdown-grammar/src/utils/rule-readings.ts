@@ -1,8 +1,9 @@
 import type { AST as ESTreeAST, Rule } from "eslint";
+import YAML from "yaml";
 import { buildGrammarTopics, includedIn, type GrammarFormatResult } from "../../../../definitions/src/grammarFormat.ts";
 import { GrammarTopicsError, type GrammarProblem } from "../../../../definitions/src/grammarFields.ts";
 import { withCalledGroups } from "../../../../definitions/src/grammarVariables.ts";
-import { writeOutCalls } from "../../../textmate-grammar-tree/src/grammar/utils/selfCallingGroups.ts";
+import { writeOutEveryGroup } from "../../../textmate-grammar-tree/src/grammar/utils/selfCallingGroups.ts";
 import {
   includesUnder,
   PATTERN_KEYS,
@@ -31,7 +32,8 @@ export interface RuleReading {
   mapping: YAMLMapping;
   name: string;
   sites: Partial<Record<PatternKey, PatternSite>>;
-  isAsOriginal?: (key: PatternKey) => boolean;
+  copyOf?: string;
+  built?: Record<string, any>;
   includes: string[];
   isEndLast: boolean;
 }
@@ -74,6 +76,14 @@ function topicsOf(index: GrammarIndex): GrammarFormatResult {
   return topics;
 }
 
+function readYaml(file: string, text: string): unknown {
+  try {
+    return YAML.parse(text);
+  } catch (error) {
+    throw new UnreadGrammarError(`could not parse the grammar source ${file}: ${(error as Error).message}`);
+  }
+}
+
 function buildTopics(index: GrammarIndex): GrammarFormatResult {
   const { documents, luauFile } = index.grammar;
   const old = documents.filter((document) => !document.isTopic);
@@ -92,7 +102,7 @@ function buildTopics(index: GrammarIndex): GrammarFormatResult {
     .filter(({ file }) => file === luauFile)
     .flatMap(({ variables }) => [...variables].flatMap(([name, pair]) => (isSequence(pair.value) ? [name] : [])));
   return buildGrammarTopics(
-    documents.filter((document) => document.isTopic).map(({ file, root }) => ({ file, source: valueOf(root) ?? {} })),
+    documents.filter((document) => document.isTopic).map(({ file, text }) => ({ file, source: readYaml(file, text) })),
     {
       variables: merged("variables"),
       repository: merged("repository"),
@@ -132,8 +142,7 @@ export function resolveVariables(
 
 export function writtenOut(index: GrammarIndex, pattern: string, levels: number): string {
   if (!pattern.includes("\\g<")) return pattern;
-  const { calledGroups } = topicsOf(index);
-  return writeOutCalls(withCalledGroups(pattern, calledGroups), Math.max(levels, calledGroups.size));
+  return writeOutEveryGroup(withCalledGroups(pattern, topicsOf(index).calledGroups), levels);
 }
 
 function variantIncludes(mapping: YAMLMapping, rules: Rules, read: (original: YAMLMapping) => string[]): string[] {
@@ -198,7 +207,7 @@ const readBuilt = (built: Record<string, any>, owner: Owner, mapping: YAMLMappin
     sites[key] = { owner, key, scalar, source, mapping, anchorLines: [scalar.loc.start.line], isTopic: true };
   }
   const isEndLast = built["applyEndPatternLast"] === true;
-  return { owner, mapping, name: owner.name, sites, includes: includedIn(built["patterns"]), isEndLast };
+  return { owner, mapping, name: owner.name, sites, built, includes: includedIn(built["patterns"]), isEndLast };
 };
 
 const changesTo = (set: YAMLMapping, original: string): YAMLMapping[] => {
@@ -215,7 +224,7 @@ const copyReadings = (index: GrammarIndex, document: GrammarDocument): RuleReadi
     const copy = repository[name];
     if (!owner || !mapping || !copy) return [];
     const reading = readBuilt(copy, { ...owner, name, kind: "rule" }, mapping, [...changesTo(mapping, original), mapping]);
-    return [{ ...reading, isAsOriginal: (key: PatternKey) => copy[key] === repository[original]?.[key] }];
+    return [{ ...reading, copyOf: original }];
   });
 };
 
@@ -255,9 +264,15 @@ export function namedReading(index: GrammarIndex, name: string): RuleReading | u
 export const isSwitch = ({ sites, mapping }: RuleReading): boolean =>
   Object.keys(sites).length === 0 && !findPair(mapping, "variantOf");
 
+export const copyReadingsOf = (index: GrammarIndex): (RuleReading & { copyOf: string; built: Record<string, any> })[] =>
+  ruleReadings(index).filter((reading): reading is RuleReading & { copyOf: string; built: Record<string, any> } => reading.copyOf !== undefined);
+
+export const isAsOriginal = (index: GrammarIndex, { copyOf, built }: RuleReading, key: string): boolean =>
+  copyOf !== undefined && built?.[key] === namedReading(index, copyOf)?.built?.[key];
+
 export const readSites = (index: GrammarIndex): PatternSite[] =>
-  ruleReadings(index).flatMap(({ sites, isAsOriginal }) =>
-    PATTERN_KEYS.flatMap((key) => (sites[key] && !isAsOriginal?.(key) ? [sites[key]] : [])),
+  ruleReadings(index).flatMap((reading) =>
+    PATTERN_KEYS.flatMap((key) => (reading.sites[key] && !isAsOriginal(index, reading, key) ? [reading.sites[key]] : [])),
   );
 
 const reachedByOld = (mapping: YAMLMapping, rules: Rules): string[] => [

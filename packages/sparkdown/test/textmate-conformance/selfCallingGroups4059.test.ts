@@ -1,5 +1,5 @@
 import { RegExpMatcher } from "@impower/textmate-grammar-tree/src/grammar/classes/RegExpMatcher";
-import { writeOutCalls } from "@impower/textmate-grammar-tree/src/grammar/utils/selfCallingGroups";
+import { writeOutCalls, writeOutEveryGroup } from "@impower/textmate-grammar-tree/src/grammar/utils/selfCallingGroups";
 import { describe, expect, test, vi } from "vitest";
 import GRAMMAR from "../../language/sparkdown.language-grammar.json";
 import { treeScopes, vscodeScopes } from "./engineScopes";
@@ -26,6 +26,16 @@ describe("a group that calls itself is written out for the parser (I-4059)", () 
     const pattern = String.raw`(x)\\g<P>\g<P>(y)(?<P>[(]\g<P>?[)]){0}`;
     expect(writeOutCalls(pattern, 1)).toBe(String.raw`(x)\\g<P>(?:[(](?:(?!))?[)])(y)`);
     expect(new RegExpMatcher(pattern).match(String.raw`x\g<P>(())y`, 0)?.slice(1)).toEqual(["x", "y"]);
+  });
+
+  test("a pattern is written out to as many levels as it holds groups, so each group's text is in it", () => {
+    const one = String.raw`\g<P>(?<P>[(]\g<P>?[)]){0}`;
+    const two = String.raw`\g<P>(?<P>[(]\g<Q>?\g<P>?[)]){0}(?<Q><\g<Q>?>){0}`;
+    expect(writeOutEveryGroup(one)).toBe(writeOutCalls(one, 1));
+    expect(writeOutEveryGroup(two)).toBe(writeOutCalls(two, 2));
+    expect(writeOutEveryGroup(two)).toContain("(?:<");
+    expect(writeOutEveryGroup(one, 3)).toBe(writeOutCalls(one, 3));
+    expect(writeOutEveryGroup("a(b)")).toBe("a(b)");
   });
 
   test("an escaped backslash before `g<` in a pattern without a group is text", () => {

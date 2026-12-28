@@ -40,6 +40,7 @@ export interface PatternSite {
 export interface GrammarDocument {
   file: string;
   isTopic: boolean;
+  text: string;
   root: YAMLMapping | null;
   rules: Map<string, YAMLPair>;
   variables: Map<string, YAMLPair>;
@@ -304,6 +305,7 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"], file: string, is
   return {
     file: basename(file),
     isTopic,
+    text: sourceCode.text,
     root,
     rules,
     variables,

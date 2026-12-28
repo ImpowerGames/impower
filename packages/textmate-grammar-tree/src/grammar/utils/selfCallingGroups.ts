@@ -80,6 +80,12 @@ export const writeOutCalls = (pattern: string, levels = MAX_CALL_LEVELS): string
   return write(rest, levels);
 };
 
+export const writeOutEveryGroup = (pattern: string, levels = 1): string => {
+  if (!callsItself(pattern)) return pattern;
+  const groups = Math.min(splitDefinitions(pattern).bodies.size, MAX_CALL_LEVELS);
+  return writeOutCalls(pattern, Math.max(levels, groups));
+};
+
 const firstAtoms = (source: string): string[] | undefined => {
   const atoms: string[] = [];
   let i = 0;
@@ -183,9 +189,8 @@ export class SelfCalls<Reader> {
   constructor(pattern: string, flags: string, create: (pattern: string) => Reader) {
     this.pattern = pattern;
     this.create = create;
-    const { bodies } = splitDefinitions(pattern);
-    this.openers = readOpeners(bodies.values(), flags);
-    this.withEveryGroup = writeOutCalls(pattern, Math.min(bodies.size, MAX_CALL_LEVELS));
+    this.openers = readOpeners(splitDefinitions(pattern).bodies.values(), flags);
+    this.withEveryGroup = writeOutEveryGroup(pattern);
   }
 
   readerOf(text: string): Reader {

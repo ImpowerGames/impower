@@ -2,7 +2,7 @@ import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/basel
 import { isScalar, isSequence } from "../utils/yaml-ast.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
 import { regexGroups, scanRegex } from "../utils/regex-scan.ts";
-import { resolveVariables, ruleReadings, writtenOut } from "../utils/rule-readings.ts";
+import { isAsOriginal, resolveVariables, ruleReadings, writtenOut } from "../utils/rule-readings.ts";
 
 const NESTED_LEVELS = 2;
 
@@ -134,8 +134,9 @@ const { rule, find } = defineBaselinedRule(
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
-    for (const { owner, name, sites, isAsOriginal } of ruleReadings(index)) {
-      if (!sites.begin || !sites.end || isAsOriginal?.("end") || hasBailOut(index, sites.end.source)) continue;
+    for (const reading of ruleReadings(index)) {
+      const { owner, name, sites } = reading;
+      if (!sites.begin || !sites.end || isAsOriginal(index, reading, "end") || hasBailOut(index, sites.end.source)) continue;
       findings.push({ owner: owner.id, loc: sites.end.scalar.loc, messageId: "noBailOut", data: { name } });
     }
     return findings;

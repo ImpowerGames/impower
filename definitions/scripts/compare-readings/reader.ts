@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import grammar from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { expandedScopeOf } from "@impower/textmate-grammar-tree/src/tree/utils/expandedScope";
 import type { SyntaxNode, Tree } from "@lezer/common";

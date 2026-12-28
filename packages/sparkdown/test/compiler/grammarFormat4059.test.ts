@@ -321,6 +321,22 @@ describe("a named group of an old rule works like a numbered one (I-4059)", () =
     expect((await readBoth(grammar, "x==a=bccbx"))[1]).toBe("");
   });
 
+  test("an inserted rule whose alternatives give their groups one name refers back within each", async () => {
+    const old = { Quoted: { name: "q", match: "(?:(?<q>')a\\k<q>|(?<q>[*])b\\k<q>)" } };
+    const grammar = build("repository: { Root: { match: '{{#Quoted}}' } }", { repository: old });
+    expect(grammar.repository.Root.match).toBe("((?:(')a\\2|([*])b\\3))");
+  });
+
+  test.each([
+    ["(?:(?<q>a)|(?<q>b))\\k<q>", "refers back with `\\k<q>`, but more than one group before it has that name; give each a name of its own"],
+    ["\\k<q>(?<q>a)", "refers back with `\\k<q>`, but no group before it has that name or number"],
+    ["\\2(a)", "refers back with `\\2`, but no group before it has that name or number"],
+  ])("inserting the old `match` %s is refused", (match, reason) => {
+    expect(() => build("repository: { Root: { match: '{{#Old}}' } }", { repository: { Old: { match } } })).toThrow(
+      `a.yaml: rule \`Root\` (\`match\`) inserts \`{{#Old}}\`, a rule of the old format whose \`match\` ${reason}`,
+    );
+  });
+
   test("a built `end` that refers back to its own group can be read for its meaning", () => {
     const { Root } = rulesOf("repository: { Root: { begin: a, end: '(?<quote>[xy])b\\k<quote>' } }");
     expect(meaningOf(Root).closers).toEqual(["[xy] 'b' (=[xy])"]);
@@ -506,6 +522,44 @@ variants:
     expect(rules.LinePlain).toEqual({ begin: "p", end: "q" });
     expect(rules.LineQuote).toEqual(rules.Quote);
     expect(rules.LineMarks).toEqual(includes("LineBold", "LineQuote"));
+  });
+
+  test("a copy reads its own `with` variables in a group that an old variable calls", async () => {
+    const source = (match: string) => `
+variables:
+  INNER: '[a]'
+  PARENS: '[(]{{PIECE}}*[)]'
+  PIECE: ['{{INNER}}', '{{PARENS}}']
+repository:
+  Root: { patterns: [Nest, OtherNest] }
+  Nest: { name: n, match: '${match}' }
+variants:
+  Other: { of: [Nest], name: o, with: { INNER: '[b]' } }
+`;
+    const old = { variables: { WRAP: "(?:x|{{PARENS}})" } };
+    const wrapped = build(source("{{WRAP}}"), old);
+    expect(wrapped.repository.Nest.match).toBe("(?:x|\\g<PARENS>)(?<PARENS>[(](?:[a]|\\g<PARENS>)*[)]){0}");
+    expect(wrapped.repository.OtherNest.match).toBe("(?:x|\\g<PARENS>)(?<PARENS>[(](?:[b]|\\g<PARENS>)*[)]){0}");
+    expect(await readBoth(wrapped, "(a(a))(b)")).toEqual(["n", "n", "n", "n", "n", "n", "o", "o", "o"]);
+    const both = build(source("{{PARENS}}{{WRAP}}"), old);
+    expect(both.repository.OtherNest.match).toBe("\\g<PARENS>(?:x|\\g<PARENS>)(?<PARENS>[(](?:[b]|\\g<PARENS>)*[)]){0}");
+  });
+
+  test.each(["{{OUTER}}", "{{WRAP}}"])("a `with` value that uses the variable around it, reached by %s", async (match) => {
+    const grammar = build(
+      `
+variables:
+  OUTER: ['{{INNER}}', '[ab]']
+  INNER: x
+repository:
+  Root: { patterns: [OtherWord, Word] }
+  Word: { name: w, match: '${match}' }
+variants:
+  Other: { of: [Word], name: o, with: { INNER: '[(]{{OUTER}}[)]' } }
+`,
+      { variables: { WRAP: "(?:{{OUTER}})" } },
+    );
+    expect(await readBoth(grammar, "(x)ax(b)")).toEqual(["o", "o", "o", "o", "w", "o", "o", "o"]);
   });
 
   test.each([
@@ -788,12 +842,26 @@ describe("the build refuses what the short format does not allow and says what t
     );
   });
 
+  test("a rule's name or `{{$original}}` in an old rule's pattern or an old variable", () => {
+    for (const written of ["{{#Word}}", "{{$original}}"]) {
+      const old = { variables: { HELD: `a${written}` }, repository: { Old: { match: `b${written}` }, Uses: { match: "{{HELD}}" } } };
+      const start = "a.yaml: rule `Root` (`match`)";
+      const reason = `holds \`${written}\`, which only the new format may hold`;
+      const inserted = (name: string) => () => build(`repository: { Root: { match: '{{${name}}}' }, Word: { match: a } }`, old);
+      expect(inserted("#Old")).toThrow(`${start} inserts \`{{#Old}}\`, a rule of the old format whose \`match\` ${reason}`);
+      expect(inserted("#Uses")).toThrow(`${start} inserts \`{{#Uses}}\`, a rule of the old format whose \`match\` ${reason}`);
+      expect(inserted("HELD")).toThrow(`${start} uses \`{{HELD}}\`, a variable of the old format whose pattern ${reason}`);
+    }
+  });
+
   test("an `end` that writes a stop and a closer with `|`, in either order", () => {
-    for (const end of ["b|(?=c)", "(?=c)|b", "(?={{SPACE}}*(c|d))|b", "$|b", "b|$"]) {
+    for (const end of ["b|(?=c)", "(?=c)|b", "(?={{SPACE}}*(c|d))|b", "(?=(a(b)))|c", "$|b", "b|$", "b|$|c", "b|(?=c)|d"]) {
       const source = JSON.stringify({ variables: { SPACE: " " }, repository: { Root: { begin: "a", end } } });
       expect(() => build(source), end).toThrow("write that place in `stopBefore`, without the look-ahead");
     }
-    expect(() => build("repository: { Root: { begin: a, end: b|c } }")).toThrow("writes alternatives with `|`");
+    for (const end of ["b|c", "x(a|(?=b))y", "x(a|$)y", "a|b$", "a|(?=b)c"]) {
+      expect(() => build(JSON.stringify({ repository: { Root: { begin: "a", end } } })), end).toThrow("writes alternatives with `|`");
+    }
   });
 
   test("an old rule that uses a variable holding a label or a rule's name", () => {

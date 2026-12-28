@@ -170,7 +170,7 @@ class GrammarFormat {
     this.problems.throwIfAny();
     const names = [...this.variables].filter(([name]) => !this.expansion.holdsGroups(name));
     return {
-      variables: Object.fromEntries(names.map(([name, value]) => [name, isWordList(value) ? value.words : this.expansion.pastedText(name)])),
+      variables: Object.fromEntries(names.map(([name, value]) => [name, isWordList(value) ? value.words : this.expansion.textForOldRules(name)])),
       repository,
       luauLists: names.flatMap(([name, value]) => (isWordList(value) && name.startsWith("LUAU_") ? [name] : [])),
       calledGroups: this.expansion.calledGroupsForOldRules(),

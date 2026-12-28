@@ -1,7 +1,9 @@
 import { isWordList, type OldGrammar, type SourceRule, type VariableValue } from "./grammarFields.ts";
 import {
   alwaysReaches,
+  childrenOf,
   countNodes,
+  fail,
   fieldPattern,
   mapChildren,
   openEnd,
@@ -65,6 +67,15 @@ const loopIn = (names: string[], uses: Map<string, string[]>, cuts: ReadonlySet<
   return start === undefined ? null : open.filter((name) => name === start || (reaches(start, name) && reaches(name, start)));
 };
 
+const reasonsAfter = <T>(place: string, run: () => T): T => {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof PatternError) throw new PatternError(`${place} ${error.message}`);
+    throw error;
+  }
+};
+
 const asUnit = (text: string): string => {
   const { type } = readOldPattern(text);
   return ["text", "class", "look", "group", "call", "variable"].includes(type) ? text : `(?:${text})`;
@@ -72,33 +83,50 @@ const asUnit = (text: string): string => {
 
 const groupDefinition = (name: string, body: string) => `(?<${name}>${body}){0}`;
 
+type NamedGroups = ReadonlyMap<string, readonly number[]>;
+
+const withGroupLabels = (pattern: PatternNode): PatternNode => {
+  const groups = new Set<number>();
+  const labelOf = new Map<PatternNode, string>();
+  const refer = (reference: PatternNode, text: string, indices: readonly number[]) => {
+    if (indices.length === 0) fail(`refers back with \`${text}\`, but no group before it has that name or number`);
+    if (indices.length > 1) fail(`refers back with \`${text}\`, but more than one group before it has that name; give each a name of its own`);
+    labelOf.set(reference, `#${indices[0]}`);
+  };
+  const walk = (node: PatternNode, named: NamedGroups): NamedGroups => {
+    if (node.type === "numberedReference") refer(node, `\\${node.index}`, groups.has(node.index) ? [node.index] : []);
+    if (node.type === "reference") refer(node, `\\k<${node.label}>`, named.get(node.label) ?? []);
+    if (node.type === "options") {
+      const after = new Map<string, readonly number[]>();
+      for (const option of node.options) {
+        for (const [label, indices] of walk(option, named)) after.set(label, [...new Set([...(after.get(label) ?? []), ...indices])]);
+      }
+      return after;
+    }
+    const inside = childrenOf(node).reduce((seen, child) => walk(child, seen), named);
+    if (node.type !== "numbered") return inside;
+    groups.add(node.index);
+    const { label, index } = node;
+    return label === undefined ? inside : new Map([...inside, [label, [...(inside.get(label) ?? []), index]]]);
+  };
+  walk(pattern, new Map());
+  const change = (node: PatternNode): PatternNode => {
+    const label = labelOf.get(node);
+    if (label !== undefined) return { type: "reference", label };
+    const changed = mapChildren(node, change);
+    return changed.type === "numbered" ? { type: "capture", label: `#${changed.index}`, readers: [], content: changed.content } : changed;
+  };
+  return change(pattern);
+};
+
 const withoutReaders = (node: PatternNode): PatternNode => {
-  const numberOf = new Map<string, number>();
-  const numbers = new Set<number>();
   const labels = new Set<string>();
   someNode(node, (inner) => {
-    if (inner.type === "numbered" && inner.label !== undefined) numberOf.set(inner.label, inner.index);
-    return false;
-  });
-  const numberIn = (inner: PatternNode): number | undefined => {
-    if (inner.type === "numberedReference") return inner.index;
-    return inner.type === "reference" ? numberOf.get(inner.label) : undefined;
-  };
-  someNode(node, (inner) => {
-    const number = numberIn(inner);
-    if (number !== undefined) numbers.add(number);
-    else if (inner.type === "reference") labels.add(inner.label);
+    if (inner.type === "reference") labels.add(inner.label);
     return false;
   });
   const change = (inner: PatternNode): PatternNode => {
-    const number = numberIn(inner);
-    if (number !== undefined) return { type: "reference", label: `#${number}` };
     const changed = mapChildren(inner, change);
-    if (changed.type === "numbered") {
-      return numbers.has(changed.index)
-        ? { type: "capture", label: `#${changed.index}`, readers: [], content: changed.content }
-        : { type: "group", content: changed.content };
-    }
     if (changed.type !== "capture") return changed;
     return changed.label !== undefined && labels.has(changed.label)
       ? { ...changed, readers: [] }
@@ -114,7 +142,7 @@ export class GrammarExpansion {
 
   private readonly earlierReaders = new Memo<Variables>();
 
-  private readonly pastedLists = new Map<string, PatternNode>();
+  private readonly pastedNodes = new Map<string, PatternNode>();
 
   private loopCuts: Set<string> | undefined;
 
@@ -198,35 +226,34 @@ export class GrammarExpansion {
     return `${this.pasted(`${edge}_START`, PLAIN_READER)}${list}${this.pasted(`${edge}_END`, PLAIN_READER)}`;
   }
 
-  private pastedList(words: string[], luau: boolean): string {
-    const mark = `__list_${this.pastedLists.size}`;
-    this.pastedLists.set(mark, { type: "words", words, luau });
+  private pastedNode(node: PatternNode): string {
+    const mark = `__pasted_${this.pastedNodes.size}`;
+    this.pastedNodes.set(mark, node);
     return `{{${mark}}}`;
   }
 
   private readPasted(text: string): PatternNode {
-    const withLists = (node: PatternNode): PatternNode =>
-      node.type === "variable" ? this.pastedLists.get(node.name)! : mapChildren(node, withLists);
-    return withLists(readOldPattern(text));
+    const withNodes = (node: PatternNode): PatternNode =>
+      node.type === "variable" ? this.pastedNodes.get(node.name)! : mapChildren(node, withNodes);
+    return withNodes(readOldPattern(text));
   }
 
   private pasted(name: string, reader: PatternReader, isInClass = false, trail: string[] = []): string {
     if (trail.includes(name)) throw this.loopThroughOld(name, [...trail, name]);
     return this.pastedTexts.get(reader.variables, `${name}/${isInClass}`, () => {
       const inside = this.readerInside(name, reader);
-      const isOverride = inside !== reader;
       const inner = (used: string, isUsedInClass: boolean) =>
-        this.pasted(used, inside, isInClass || isUsedInClass, isOverride ? trail : [...trail, name]);
+        this.pasted(used, inside, isInClass || isUsedInClass, inside === reader ? [...trail, name] : []);
       const value = this.valueOf(name, reader);
       if (value !== undefined) {
         if (isInClass) return this.classText(name, reader, trail);
-        if (isWordList(value)) return this.pastedList(value.words, name.startsWith("LUAU_"));
-        return replaceVariablesByPlace(this.textWithNames(name, value, reader), inner);
+        if (isWordList(value) || this.isGroupCall(name, reader)) return this.pastedNode(this.variable(name, reader, []));
+        return replaceVariablesByPlace(this.textWithNames(name, value), inner);
       }
       if (!Object.hasOwn(this.old.variables, name)) throw this.missingVariable(name);
       const old = this.old.variables[name]!;
       if (!Array.isArray(old)) return replaceVariablesByPlace(old, inner);
-      return isInClass ? this.classText(name, reader, trail) : this.pastedList(old, this.old.luauLists.has(name));
+      return isInClass ? this.classText(name, reader, trail) : this.pastedNode(this.variable(name, reader, []));
     });
   }
 
@@ -238,18 +265,11 @@ export class GrammarExpansion {
     }
   }
 
-  private textWithNames(name: string, value: string | string[], reader: PatternReader): string {
-    if (this.isGroupCall(name, reader)) return `\\g<${name}>`;
+  private textWithNames(name: string, value: string | string[], writtenOut?: (used: string) => PatternNode | undefined): string {
     const pattern = fieldPattern(value);
     this.refuseGroups(name, pattern);
-    const inside = this.readerInside(name, reader);
     const keepNames = (node: PatternNode, isBehind: boolean): PatternNode => {
-      if (node.type === "variable") {
-        const written = isBehind ? this.variable(node.name, inside, []) : undefined;
-        if (!written || !someNode(written, isWords)) return { type: "text", text: `{{${node.name}}}` };
-        this.refuseGroups(node.name, written);
-        return written;
-      }
+      if (node.type === "variable") return (isBehind && writtenOut?.(node.name)) || { type: "text", text: `{{${node.name}}}` };
       return mapChildren(node, (child) => keepNames(child, isBehind || (node.type === "look" && node.kind.startsWith("?<"))));
     };
     return asUnit(this.plainText(keepNames(pattern, false)).text);
@@ -269,7 +289,7 @@ export class GrammarExpansion {
       );
     }
     const inside = this.readerInside(name, reader);
-    return replaceVariables(value, (used) => this.classText(used, inside, inside === reader ? [...trail, name] : trail));
+    return replaceVariables(value, (used) => this.classText(used, inside, inside === reader ? [...trail, name] : []));
   }
 
   private cuts(): Set<string> {
@@ -338,7 +358,8 @@ export class GrammarExpansion {
     if (value === undefined) {
       const old = this.old.variables[name];
       if (Array.isArray(old)) return { type: "words", words: old, luau: this.old.luauLists.has(name) };
-      const content = this.readPasted(this.pasted(name, reader));
+      const text = this.pasted(name, reader);
+      const content = reasonsAfter(`uses \`{{${name}}}\`, a variable of the old format whose pattern`, () => this.readPasted(text));
       if (someNode(content, isGroupOrReference)) {
         throw new PatternError(
           `uses \`{{${name}}}\`, a variable of the old format that holds a numbered or named group or refers back to one; declare your own variable under another name, with a label or a rule's name on the group`,
@@ -398,9 +419,7 @@ export class GrammarExpansion {
         `inserts \`{{#${name}}}\`, but \`${name}\` has no \`match\` of its own to insert; write the text it reads on the spot, \`(?<#${name}>…)\``,
       );
     }
-    const content = rule
-      ? this.expand(match as PatternNode, rule, [...trail, name])
-      : this.readPasted(replaceVariablesByPlace(match as string, (used, isInClass) => this.pasted(used, PLAIN_READER, isInClass)));
+    const content = rule ? this.expand(match as PatternNode, rule, [...trail, name]) : this.oldMatch(name, match as string);
     const open = openEnd(content);
     if (open) {
       const alone =
@@ -412,6 +431,11 @@ export class GrammarExpansion {
       );
     }
     return { type: "scope", content: withoutReaders(content) };
+  }
+
+  private oldMatch(name: string, match: string): PatternNode {
+    const text = replaceVariablesByPlace(match, (used, isInClass) => this.pasted(used, PLAIN_READER, isInClass));
+    return reasonsAfter(`inserts \`{{#${name}}}\`, a rule of the old format whose \`match\``, () => withGroupLabels(this.readPasted(text)));
   }
 
   private calledGroups(calls: readonly GroupCall[]): string {
@@ -488,9 +512,14 @@ export class GrammarExpansion {
     return !isWordList(value) && !this.isClassText(name) && someNode(this.variable(name, PLAIN_READER, []), isCaptureOrReference);
   }
 
-  pastedText(name: string): string {
+  textForOldRules(name: string): string {
     const value = this.variables.get(name) as string | string[];
-    return this.isClassText(name) && typeof value === "string" ? value : this.textWithNames(name, value, PLAIN_READER);
+    if (this.isClassText(name) && typeof value === "string") return value;
+    if (this.cuts().has(name)) return `\\g<${name}>`;
+    return this.textWithNames(name, value, (used) => {
+      const written = this.variable(used, PLAIN_READER, []);
+      return someNode(written, isWords) ? written : undefined;
+    });
   }
 
   calledGroupsForOldRules(): Map<string, string> {
