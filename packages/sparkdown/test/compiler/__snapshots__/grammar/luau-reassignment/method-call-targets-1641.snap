@@ -79,6 +79,7 @@ sparkdown [0..267]
  │   │       │   │   │       │   │           └─ LuauPropertyIndexer_end_c1 [23..24]
  │   │       │   │   │       │   │               └─ PunctuationBracketClose [23..24]: "]"
  │   │       │   │   │       │   └─ LuauChainedPropertyAccess_end 24
+ │   │       │   │   │       │       └─ LuauChainedPropertyAccess_end_c1 24
  │   │       │   │   │       ├─ LuauCommaSeparator [24..26]
  │   │       │   │   │       │   ├─ LuauCommaSeparator_c1 24
  │   │       │   │   │       │   ├─ LuauCommaSeparator_c2 [24..25]: ","
@@ -167,6 +168,7 @@ sparkdown [0..267]
  │   │       │   │   │           │           └─ LuauPropertyIndexer_end_c1 [44..45]
  │   │       │   │   │           │               └─ PunctuationBracketClose [44..45]: "]"
  │   │       │   │   │           └─ LuauChainedPropertyAccess_end 45
+ │   │       │   │   │               └─ LuauChainedPropertyAccess_end_c1 45
  │   │       │   │   ├─ LuauReassignment_content [45..49]
  │   │       │   │   │   └─ LuauAssignmentOperation [45..49]
  │   │       │   │   │       ├─ LuauAssignmentOperation_begin [45..46]
@@ -268,6 +270,7 @@ sparkdown [0..267]
  │   │       │   │   │           │       └─ LuauPropertyAccessor_c4 [67..68]
  │   │       │   │   │           │           └─ LuauPropertyName [67..68]: "c"
  │   │       │   │   │           └─ LuauChainedPropertyAccess_end 68
+ │   │       │   │   │               └─ LuauChainedPropertyAccess_end_c1 68
  │   │       │   │   ├─ LuauReassignment_content [68..72]
  │   │       │   │   │   └─ LuauAssignmentOperation [68..72]
  │   │       │   │   │       ├─ LuauAssignmentOperation_begin [68..69]
@@ -349,6 +352,7 @@ sparkdown [0..267]
  │   │       │   │   │           │       └─ LuauPropertyAccessor_c4 [84..85]
  │   │       │   │   │           │           └─ LuauPropertyName [84..85]: "d"
  │   │       │   │   │           └─ LuauChainedPropertyAccess_end 85
+ │   │       │   │   │               └─ LuauChainedPropertyAccess_end_c1 85
  │   │       │   │   ├─ LuauReassignment_content [85..90]
  │   │       │   │   │   └─ LuauAssignmentOperation [85..90]
  │   │       │   │   │       ├─ LuauAssignmentOperation_begin [85..86]
@@ -412,6 +416,7 @@ sparkdown [0..267]
  │   │       │   │   │           │       └─ LuauPropertyAccessor_c4 [101..102]
  │   │       │   │   │           │           └─ LuauPropertyName [101..102]: "c"
  │   │       │   │   │           └─ LuauChainedPropertyAccess_end 102
+ │   │       │   │   │               └─ LuauChainedPropertyAccess_end_c1 102
  │   │       │   │   ├─ LuauReassignment_content [102..106]
  │   │       │   │   │   └─ LuauAssignmentOperation [102..106]
  │   │       │   │   │       ├─ LuauAssignmentOperation_begin [102..103]
@@ -487,6 +492,7 @@ sparkdown [0..267]
  │   │       │   │   │           │       └─ LuauPropertyAccessor_c4 [118..119]
  │   │       │   │   │           │           └─ LuauPropertyName [118..119]: "d"
  │   │       │   │   │           └─ LuauChainedPropertyAccess_end 119
+ │   │       │   │   │               └─ LuauChainedPropertyAccess_end_c1 119
  │   │       │   │   ├─ LuauReassignment_content [119..126]
  │   │       │   │   │   ├─ LuauAssignmentOperation [119..123]
  │   │       │   │   │   │   ├─ LuauAssignmentOperation_begin [119..120]
@@ -688,6 +694,7 @@ sparkdown [0..267]
  │   │   │   │       │   │           └─ LuauPropertyIndexer_end_c1 [175..176]
  │   │   │   │       │   │               └─ PunctuationBracketClose [175..176]: "]"
  │   │   │   │       │   └─ LuauChainedPropertyAccess_end 176
+ │   │   │   │       │       └─ LuauChainedPropertyAccess_end_c1 176
  │   │   │   │       ├─ LuauCommaSeparator [176..178]
  │   │   │   │       │   ├─ LuauCommaSeparator_c1 176
  │   │   │   │       │   ├─ LuauCommaSeparator_c2 [176..177]: ","
@@ -776,6 +783,7 @@ sparkdown [0..267]
  │   │   │   │           │           └─ LuauPropertyIndexer_end_c1 [196..197]
  │   │   │   │           │               └─ PunctuationBracketClose [196..197]: "]"
  │   │   │   │           └─ LuauChainedPropertyAccess_end 197
+ │   │   │   │               └─ LuauChainedPropertyAccess_end_c1 197
  │   │   │   ├─ LuauSparkdownReassignment_content [197..201]
  │   │   │   │   └─ LuauSparkdownAssignmentOperation [197..201]
  │   │   │   │       ├─ LuauSparkdownAssignmentOperation_begin [197..198]
@@ -877,6 +885,7 @@ sparkdown [0..267]
  │   │   │   │           │       └─ LuauPropertyAccessor_c4 [219..220]
  │   │   │   │           │           └─ LuauPropertyName [219..220]: "c"
  │   │   │   │           └─ LuauChainedPropertyAccess_end 220
+ │   │   │   │               └─ LuauChainedPropertyAccess_end_c1 220
  │   │   │   ├─ LuauSparkdownReassignment_content [220..224]
  │   │   │   │   └─ LuauSparkdownAssignmentOperation [220..224]
  │   │   │   │       ├─ LuauSparkdownAssignmentOperation_begin [220..221]
@@ -960,6 +969,7 @@ sparkdown [0..267]
  │   │   │   │           │       └─ LuauPropertyAccessor_c4 [236..237]
  │   │   │   │           │           └─ LuauPropertyName [236..237]: "d"
  │   │   │   │           └─ LuauChainedPropertyAccess_end 237
+ │   │   │   │               └─ LuauChainedPropertyAccess_end_c1 237
  │   │   │   ├─ LuauSparkdownReassignment_content [237..242]
  │   │   │   │   └─ LuauSparkdownAssignmentOperation [237..242]
  │   │   │   │       ├─ LuauSparkdownAssignmentOperation_begin [237..238]
@@ -1035,6 +1045,7 @@ sparkdown [0..267]
  │   │   │   │           │       └─ LuauPropertyAccessor_c4 [254..255]
  │   │   │   │           │           └─ LuauPropertyName [254..255]: "d"
  │   │   │   │           └─ LuauChainedPropertyAccess_end 255
+ │   │   │   │               └─ LuauChainedPropertyAccess_end_c1 255
  │   │   │   ├─ LuauSparkdownReassignment_content [255..262]
  │   │   │   │   ├─ LuauSparkdownAssignmentOperation [255..259]
  │   │   │   │   │   ├─ LuauSparkdownAssignmentOperation_begin [255..256]

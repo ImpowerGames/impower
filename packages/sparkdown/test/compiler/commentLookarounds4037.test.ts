@@ -206,9 +206,9 @@ const GLUED: [before: string, condition: string][] = [
   ["--[=========[ x ]=========] ", "(c)"],
 ];
 
-const BEFORE_COMMA = ["(t).k :: any", "(t)--[[c]].k :: any", "5\n    - 3", "5 -- c\n    - -- c\n    3", "5 - -- c\n    3"];
+const BEFORE_COMMA = ["(t).k :: any", "(t)--[[c]].k :: any", "(t)[1] + 1", "(t)--[[c]][1] + 1", "5 - -- c\n    3"];
 
-describe("an `if` after a comma is a value of the list, also where the declaration ends before the comma (I-4037)", () => {
+describe("an operator after a member or a comment keeps the declaration open for a later `if` value (I-4037)", () => {
   const bodiesOf = (value: string) => [", ", " ,--[[c]]", ",\n    ", ", -- c\n    ", ",\n"].map((comma, i) =>
     `${i % 2 ? "  local v, w\n  v, w" : "  local v, w"} = ${value}${comma}if c then 1 else 2\n  if c then w += 6 end\n  return w`,
   );
@@ -217,6 +217,12 @@ describe("an `if` after a comma is a value of the list, also where the declarati
     const bodies = bodiesOf(value);
     expectValid(bodies);
     expect(shapeOf(functions([bodies[0]!]))).toMatch(/LuauTernaryExpression.*LuauIfBlock.*LuauReturnStatement/);
+  });
+
+  test("and the block's own arm after it opens a statement", () => {
+    const wrap = (list: string) => `  local n = 1\n  if c then local v, w = ${list}, if n == 1 then 1 else 2 else while n == 9 do n = 1 end end\n  return n`;
+    const bodies = ["(t)--[[c]].k :: any", "(t).k :: any", "(t).k == 1", "(t)[1] + 1", "(t)[1] .. 's'"].map(wrap);
+    expectValid(bodies);
   });
 
   test("and the list has its value", (context) => {

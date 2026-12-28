@@ -292,7 +292,7 @@ text.source.sparkdown [0..1253]
  │           │   ├─ markup.raw.text.sd [345..346]: "k"
  │           │   └─ punctuation.definition.string.double.end.sd [346..347]: "\""
  │           ├─ punctuation.definition.template-expression.end.sd [347..348]: "]"
- │           ├─ punctuation.whitespace.extra.sd [348..349]: " "
+ │           ├─ punctuation.whitespace.optional.sd [348..349]: " "
  │           ├─ keyword.operator.comparison.luau [349..351]: "=="
  │           ├─ punctuation.whitespace.optional.sd [351..352]: " "
  │           ├─ constant.numeric.decimal.luau [352..353]: "7"

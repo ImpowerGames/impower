@@ -717,7 +717,7 @@ sparkdown [0..1253]
  │   │       │   │   │   │   │   │       │   └─ PunctuationParenClose [335..336]: ")"
  │   │       │   │   │   │   │   │       └─ LuauParenthetical_end_c2 336
  │   │       │   │   │   │   │   │           └─ OptionalWhitespace 336
- │   │       │   │   │   │   │   ├─ LuauChainedPropertyAccess [336..348]
+ │   │       │   │   │   │   │   ├─ LuauChainedPropertyAccess [336..349]
  │   │       │   │   │   │   │   │   ├─ LuauChainedPropertyAccess_begin 336
  │   │       │   │   │   │   │   │   ├─ LuauChainedPropertyAccess_content [336..348]
  │   │       │   │   │   │   │   │   │   ├─ LuauBlockComment [336..343]
@@ -757,11 +757,12 @@ sparkdown [0..1253]
  │   │       │   │   │   │   │   │   │       └─ LuauPropertyIndexer_end [347..348]
  │   │       │   │   │   │   │   │   │           └─ LuauPropertyIndexer_end_c1 [347..348]
  │   │       │   │   │   │   │   │   │               └─ PunctuationBracketClose [347..348]: "]"
- │   │       │   │   │   │   │   │   └─ LuauChainedPropertyAccess_end 348
- │   │       │   │   │   │   │   └─ LuauCompareOperation [348..353]
- │   │       │   │   │   │   │       ├─ LuauCompareOperation_begin [348..349]
- │   │       │   │   │   │   │       │   └─ LuauCompareOperation_begin_c1 [348..349]
- │   │       │   │   │   │   │       │       └─ ExtraWhitespace [348..349]: " "
+ │   │       │   │   │   │   │   │   └─ LuauChainedPropertyAccess_end [348..349]
+ │   │       │   │   │   │   │   │       └─ LuauChainedPropertyAccess_end_c1 [348..349]
+ │   │       │   │   │   │   │   │           └─ OptionalWhitespace [348..349]: " "
+ │   │       │   │   │   │   │   └─ LuauCompareOperation [349..353]
+ │   │       │   │   │   │   │       ├─ LuauCompareOperation_begin 349
+ │   │       │   │   │   │   │       │   └─ LuauCompareOperation_begin_c1 349
  │   │       │   │   │   │   │       ├─ LuauCompareOperation_content [349..353]
  │   │       │   │   │   │   │       │   ├─ LuauCompareOperator [349..352]
  │   │       │   │   │   │   │       │   │   ├─ LuauCompareOperator_begin [349..352]
@@ -894,6 +895,7 @@ sparkdown [0..1253]
  │   │       │   │   │   │   │       │       │           └─ LuauPropertyIndexer_end_c1 [394..395]
  │   │       │   │   │   │   │       │       │               └─ PunctuationBracketClose [394..395]: "]"
  │   │       │   │   │   │   │       │       └─ LuauChainedPropertyAccess_end 395
+ │   │       │   │   │   │   │       │           └─ LuauChainedPropertyAccess_end_c1 395
  │   │       │   │   │   │   │       └─ LuauAssignmentOperation_end 395
  │   │       │   │   │   │   └─ LuauReassignment_end 395
  │   │       │   │   │   └─ Newline [395..396]: "\n"
@@ -2489,6 +2491,7 @@ sparkdown [0..1253]
  │   │   │   │       │       │   │   │       │       └─ LuauPropertyAccessor_c4 [1205..1206]
  │   │   │   │       │       │   │   │       │           └─ LuauPropertyName [1205..1206]: "k"
  │   │   │   │       │       │   │   │       └─ LuauChainedPropertyAccess_end 1206
+ │   │   │   │       │       │   │   │           └─ LuauChainedPropertyAccess_end_c1 1206
  │   │   │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [1206..1207]
  │   │   │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [1206..1207]
  │   │   │   │       │       │   │           └─ PunctuationBraceClose [1206..1207]: "}"
