@@ -208,7 +208,7 @@ describe("a `then` glued to its condition opens its arm whatever stands before i
 });
 
 const TRAILING = ["-- and then", "-- (and)then", "-- it's then", '-- "then', "--- then", "--[ then", "--[=x then", "--[[ x ]] -- then", "-- ]] then"];
-const LAST = ["2", "3-1", "t[1] + 1", 'if id"--" then 2 else 1', "(if id([[ -- ]]) then 2 else 1)", "#'a\\'' "];
+const LAST = ["-[[1]]", "3-[[1]]", "c --[=[ ]==] ]=]", "#[=[ ]] ]==]==]=]", "2", "3-1", "t[1] + 1", 'if id"--" then 2 else 1', "(if id([[ -- ]]) then 2 else 1)", "#'a\\'' "];
 
 describe("a comment that ends in `then` leaves the line after an if expression to the block around it (I-4037)", () => {
   const write = (value: string, comment: string, clause: string) =>
