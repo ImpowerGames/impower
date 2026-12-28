@@ -81,12 +81,11 @@ text.source.sparkdown [0..380]
  ├─ meta.function.luau [150..174]
  │   └─ meta.embedded.block.luau [150..174]
  │       ├─ punctuation.whitespace.optional.sd [150..152]: "  "
- │       ├─ string.unquoted.paren-key.luau [152..161]
+ │       ├─ string.unquoted.paren-key.luau [152..172]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [152..153]: "("
  │       │   ├─ entity.name.function.attribute.name.view.sd [153..154]: "@"
- │       │   └─ entity.name.function.attribute.name.view.sd [154..161]: "hovered"
- │       ├─ string.unquoted.paren-key.luau [161..162]: ","
- │       ├─ string.unquoted.paren-key.luau [162..172]
+ │       │   ├─ entity.name.function.attribute.name.view.sd [154..161]: "hovered"
+ │       │   ├─ keyword.operator.comma.sd [161..162]: ","
  │       │   ├─ markup.raw.whitespace.separator.sd [162..163]: " "
  │       │   ├─ entity.name.function.attribute.name.view.sd [163..164]: "@"
  │       │   ├─ entity.name.function.attribute.name.view.sd [164..171]: "pressed"

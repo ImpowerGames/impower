@@ -77,7 +77,8 @@ n is {n}.`,
   ],
   [
     "a while loop with an empty body still evaluates its condition",
-    `while tick() do end
+    `while tick() do
+end
 n is {n}.`,
     "n is 1.\n",
   ],

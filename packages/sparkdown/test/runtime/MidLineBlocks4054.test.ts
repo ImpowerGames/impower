@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import {
   AFTER_CUE_WITHOUT_BLOCK,
   AFTER_EMPTY_BLOCK,
-  AFTER_LABEL,
   AFTER_OPENING_BLOCK,
   AFTER_OTHER_TEXT,
   INSIDE_OPENING_BLOCK,
@@ -22,7 +21,6 @@ const SCRIPTS = [
   ...INSIDE_OPENING_BLOCK,
   ...AFTER_OTHER_TEXT,
   ...AFTER_EMPTY_BLOCK,
-  ...AFTER_LABEL,
 ];
 
 const expectPlay = (

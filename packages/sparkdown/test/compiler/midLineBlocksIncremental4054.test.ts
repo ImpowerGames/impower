@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { compileScript, programSession } from "../program/programHarness";
 import {
   AFTER_EMPTY_BLOCK,
-  AFTER_LABEL,
   AFTER_OPENING_BLOCK,
   CUES_AFTER_OTHER_TEXT,
   INSIDE_OPENING_BLOCK,
@@ -20,7 +19,6 @@ const SCRIPTS = [
   ...INSIDE_OPENING_BLOCK,
   ...CUES_AFTER_OTHER_TEXT,
   ...AFTER_EMPTY_BLOCK,
-  ...AFTER_LABEL,
 ].map(({ name, formatted }): [string, string] => [name, formatted(LEVEL!)]);
 
 const editing = (text: string) => {

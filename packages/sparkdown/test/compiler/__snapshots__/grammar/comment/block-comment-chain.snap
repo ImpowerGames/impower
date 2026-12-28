@@ -91,7 +91,8 @@ sparkdown [0..175]
  │   │   │   │   │   │       ├─ ActionLineChainTail_c2 [69..70]
  │   │   │   │   │   │       │   └─ Chain [69..70]
  │   │   │   │   │   │       │       ├─ Chain_c1 69
- │   │   │   │   │   │       │       ├─ Chain_c2 [69..70]: "\\"
+ │   │   │   │   │   │       │       ├─ Chain_c2 [69..70]
+ │   │   │   │   │   │       │       │   └─ ChainMark [69..70]: "\\"
  │   │   │   │   │   │       │       ├─ Chain_c3 70
  │   │   │   │   │   │       │       └─ Chain_c4 70
  │   │   │   │   │   │       ├─ ActionLineChainTail_c3 70
@@ -160,7 +161,8 @@ sparkdown [0..175]
  │   │   │   │   │   │       ├─ ActionLineChainTail_c2 [105..106]
  │   │   │   │   │   │       │   └─ Chain [105..106]
  │   │   │   │   │   │       │       ├─ Chain_c1 105
- │   │   │   │   │   │       │       ├─ Chain_c2 [105..106]: "\\"
+ │   │   │   │   │   │       │       ├─ Chain_c2 [105..106]
+ │   │   │   │   │   │       │       │   └─ ChainMark [105..106]: "\\"
  │   │   │   │   │   │       │       ├─ Chain_c3 106
  │   │   │   │   │   │       │       └─ Chain_c4 106
  │   │   │   │   │   │       ├─ ActionLineChainTail_c3 106

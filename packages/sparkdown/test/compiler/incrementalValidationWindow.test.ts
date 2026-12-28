@@ -278,10 +278,10 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
     [
       "a repeat block that opens with an island",
       [
-        ["hero:\n", "repeat trust = {1\nhero:\n"],
+        ["hero:\n", "repeat\ntrust = {1\nhero:\n"],
         ["Quiet words", "Louder words"],
         ["The lamps go out.", "The lamps go out slowly."],
-        ["repeat trust = {1\n", "repeat trust = {1}\n"],
+        ["trust = {1\n", "trust = {1}\n"],
       ],
     ],
     [
