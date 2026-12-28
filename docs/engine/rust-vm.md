@@ -272,7 +272,7 @@ cargo build -p spark-vm-wasm --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir <folder> target/wasm32-unknown-unknown/debug/spark_vm_wasm.wasm
 ```
 
-`packages/sparkdown/test/rust-vm/wasmCase.test.ts` plays a corpus case through that build. It compiles the module with `WebAssembly.compile`, instantiates it, and replays the case with the TypeScript corpus runner. A case's records leave out what belongs to one build of the compiler, so the file also holds each run's whole result, its count of steps among it, and the host's progress calls to what the TypeScript VM gives for the same program, and it plays a host that calls the VM back and a host that throws on both VMs. It runs when `SPARK_VM_WASM_DIR` names the folder, as the Rust workflow sets it, and is skipped where there is no build.
+`packages/sparkdown/test/rust-vm/wasmCase.test.ts` plays a corpus case through that build. It compiles the module with `WebAssembly.compile`, instantiates it, and replays the case with the TypeScript corpus runner. A case's records leave out what belongs to one build of the compiler, so the file also holds each run's whole result, its count of steps included, and the host's progress calls to what the TypeScript VM gives for the same program, and it plays a host that calls the VM back and a host that throws on both VMs. It runs when `SPARK_VM_WASM_DIR` names the folder, as the Rust workflow sets it, and is skipped where there is no build.
 
 ### The C ABI
 
