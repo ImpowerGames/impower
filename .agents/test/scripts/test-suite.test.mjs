@@ -1,4 +1,5 @@
 // agent-tooling-timeout-ms: 900000
+import "./fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -1793,7 +1794,7 @@ async function ownedBoundaries() {
   const { runVitest, execute, notRunExit, status } = await import("../../../scripts/test-suite.mjs");
   const { runOwnedChild, readTreeProof } = await import("../../../scripts/test-suite-child.mjs");
   const { read, acquire, acquireWaiting } = await import("../../../scripts/test-suite-process.mjs");
-  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-owned-boundaries-")));
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "boundaries-")));
   console.log("Owned boundary scratch repository: " + base);
   const discoveryOnly = process.argv.includes("--discovery-status");
   const publicationOnly = process.argv.includes("--publication-replay");
@@ -2133,7 +2134,7 @@ async function ownedProgressBoundaries() {
   const {runVitest}=await import("../../../scripts/test-suite.mjs");
   const {readTreeProof}=await import("../../../scripts/test-suite-child.mjs");
   const {read}=await import("../../../scripts/test-suite-process.mjs");
-  const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),"impower-owned-progress-")));
+  const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),"progress-")));
   console.log("Owned progress scratch repository: "+base);
   for(const outcome of [0,7,124])for(const boundary of ["reservation","journal"]) {
     const packageRoot=path.join(base,outcome+"-"+boundary);fs.mkdirSync(packageRoot);
