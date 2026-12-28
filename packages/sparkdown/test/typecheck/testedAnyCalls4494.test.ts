@@ -61,6 +61,10 @@ describe("a value of type any may be called inside a test for it", () => {
   });
 });
 
+test("a method of an any with a default may be called", async () => {
+  expect(await bothModes(inFunction("t: any", 'local name = t[1] or "Ann"', "print(name:sub(1, 2))"))).toEqual(SILENT);
+});
+
 describe("what such a call gives is any", () => {
   test.each([
     ["one value", ["local x = f()", "local n: number = x", "x.a = 5", "x.a.b += 1", "print(x:go(), #x, x + 1)"]],
