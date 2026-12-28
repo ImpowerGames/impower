@@ -13,6 +13,7 @@ import type { OpenLayout } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
 import {
+  animationsEnd,
   beatOffset,
   layoutAnimations,
   layoutArrivesByStyle,
@@ -123,7 +124,17 @@ export class LayoutNavigator {
       motions: Pick<BeatMotions, "own">;
       timeline: Pick<
         PresenceTimeline,
-        "animateElements" | "arrive" | "isLeavingRoot" | "looksOf" | "moving" | "noteLeavingRoot" | "retireLayout"
+        | "animateElements"
+        | "arrive"
+        | "arrivesInGroup"
+        | "dropHeldBack"
+        | "isLeavingRoot"
+        | "leavesAtOnce"
+        | "looksOf"
+        | "moving"
+        | "noteLeavingRoot"
+        | "retireLayout"
+        | "waitsForLeaving"
       >;
       styleImages: { forgetStyleImagePlaces(): void };
       elements: Pick<ElementTree, "attached" | "findElements"> & { screenEdits: number };
@@ -695,6 +706,9 @@ export class LayoutNavigator {
     const { element } = mounted[0]!;
     const restored = Promise.all(this._port.restoreIn(element));
     const styled = this.movesByStyle("enter", mounted, clauses, instant);
+    if (!instant) {
+      timeline.arrivesInGroup([element]);
+    }
     const enter = routed ? [] : layoutAnimations(this._port.context(), "enter", clauses, instant, styled);
     const own = enter.length ? [{ element, animations: enter }] : [];
     const accompanying = instant ? [] : parts;
@@ -760,9 +774,7 @@ export class LayoutNavigator {
     styleImages.forgetStyleImagePlaces();
     const travels = inside.flatMap(({ key }) => this._port.joinBeforeClose(key, instant) ?? []);
     const travel = travels.length > 1 ? Promise.all(travels) : travels[0];
-    const styled = this.movesByStyle("exit", inside, clauses, instant);
-    const exit = routed ? [] : layoutAnimations(this._port.context(), "exit", clauses, instant, styled);
-    const effects = exit.length ? [{ element, animations: exit }] : [];
+    const { styled, effects } = this.departureOf(element, inside, { clauses, instant, routed });
     const assets = this._port.assets();
     const plays = effects.length > 0 && !instant;
     if (!travel && !styled && !plays) {
@@ -773,7 +785,7 @@ export class LayoutNavigator {
     }
     this._mounted.delete(...inside);
     const pins = inside.flatMap(({ name, key }) => assets?.retireLayout(name, key) ?? []);
-    if (travel || styled || composer.composing) {
+    if (travel || styled || composer.composing || timeline.waitsForLeaving(element)) {
       timeline.retireLayout(element, { pins, styled, effects, ...(travel ? { after: travel } : {}) });
       return;
     }
@@ -781,6 +793,23 @@ export class LayoutNavigator {
     this._leaving.add(layout);
     await timeline.animateElements(effects);
     this.gone(layout);
+  }
+
+  protected departureOf(
+    element: Element,
+    inside: readonly MountedLayout[],
+    { clauses, instant = false, routed = false }: LayoutMove,
+  ): { styled: boolean; effects: ElementEffect[] } {
+    const { timeline } = this._stage;
+    if (timeline.dropHeldBack([element])) {
+      return { styled: false, effects: [] };
+    }
+    const styled = this.movesByStyle("exit", inside, clauses, instant);
+    const exit = routed ? [] : layoutAnimations(this._port.context(), "exit", clauses, instant, styled);
+    if (animationsEnd(exit) === 0 && timeline.leavesAtOnce([element])) {
+      return { styled: false, effects: [] };
+    }
+    return { styled, effects: exit.length ? [{ element, animations: exit }] : [] };
   }
 
   protected finishAtOnce(leaving: readonly LeavingLayout[], { instant }: LayoutMove): void {

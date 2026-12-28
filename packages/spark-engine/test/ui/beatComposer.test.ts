@@ -12,6 +12,7 @@ import { SettledPictures } from "../../src/game/modules/ui/compose/SettledPictur
 import { UIStateStore, type LineLabels } from "../../src/game/modules/ui/state/UIStateStore";
 import type { OwnedMotion } from "../../src/game/modules/ui/types/OwnedMotion";
 import type { StandingScreen } from "../../src/game/modules/ui/types/StandingScreen";
+import { NO_SWAPS } from "./harness/noSwaps";
 
 interface Sent {
   method: string;
@@ -115,6 +116,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       turnsWords: () => false,
       settledStoryLag: () => 0,
       removedIds: () => new Set(),
+      swaps: () => NO_SWAPS,
       showingClaims: (settled) => (settled ? now.settledClaims : now.claims),
       settlingElements: () => now.settling,
       markDisplayTargets: () => {
