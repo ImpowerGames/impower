@@ -33,8 +33,9 @@ export const isDefineTable = (value: unknown): value is ObjectValue =>
   value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
 
 const isList = (fields: Fields): boolean => {
-  for (let i = 1; i <= fields.size; i += 1) {
-    if (!fields.has(String(i))) return false;
+  for (const key of fields.keys()) {
+    const position = Number(key);
+    if (!Number.isInteger(position) || position < 1 || position > fields.size || String(position) !== key) return false;
   }
   return fields.size > 0;
 };
