@@ -10,6 +10,12 @@ import { costsNothing } from "./routeTrail";
 import type { RoutePlan, SearchOptions } from "./routeTypes";
 import { resetSearchStats } from "./searchRunner";
 
+const resetStory = (vm: Vm): void => {
+  if (!vm.standing().untouched) {
+    vm.reset();
+  }
+};
+
 const searchRoute = (
   vm: Vm,
   root: ProgramRoot,
@@ -20,9 +26,7 @@ const searchRoute = (
   if (to === TOP_LEVEL_START) {
     resetSearchStats();
     vm.setDecisions([]);
-    if (!vm.standing().untouched) {
-      vm.reset();
-    }
+    resetStory(vm);
     return null;
   }
   if (options?.resumeFrom && !options.resumeFrom.charge) {
@@ -49,6 +53,7 @@ export const planRoute = (
     return route;
   }
   if (options.resumeFrom?.costless && !costsNothing(route, options.played)) {
+    resetStory(vm);
     return null;
   }
   const pins = options.pins?.key;

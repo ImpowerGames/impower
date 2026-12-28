@@ -5,6 +5,7 @@ import {
   faithfulBudget,
   lastSearchStats,
   planRoute,
+  type SearchOptions,
 } from "@impower/sparkdown/src/route";
 import type {
   PreviewRoute,
@@ -534,6 +535,58 @@ describe("the fallback planner and the choices last played", () => {
   }, 120_000);
 });
 
+describe("the order among the routes that leave fewer played choices than the usual one", () => {
+  for (const planner of ["first", "fallback"] as const) {
+    test(`a route that forces nothing is taken over one that follows another played choice by forcing a condition (${planner} planner)`, () => {
+      const lines = [
+        "store ok = false",
+        "store done = false",
+        "",
+        "scene start",
+        "  choose",
+        "    + [Skip.]",
+        "      choose",
+        "        + [Ask.]",
+        "          if ok then",
+        "            & done = true",
+        "          end",
+        "        + [Listen.]",
+        "      end",
+        "    + [Take.]",
+        "      choose",
+        "        + [Push.]",
+        "          if ok then",
+        "            & done = true",
+        "          end",
+        "        + [Wait.]",
+        "          choose",
+        "            + [Step.]",
+        "          end",
+        "          & done = true",
+        "      end",
+        "  end",
+        "  if done then",
+        "    Target.",
+        "  end",
+        "end",
+        "",
+      ];
+      if (planner === "fallback") {
+        faithfulBudget.nodes = 0;
+      }
+      const { route, fallback } = preview(lines, 28, {
+        played: [at(12), at(14), at(16)],
+      });
+      expect(fallback).toBe(planner === "fallback");
+      expect(entries(route)).toEqual([
+        ["played", 14, undefined],
+        ["auto", 20, "route"],
+        ["auto", 22, undefined],
+      ]);
+    }, 120_000);
+  }
+});
+
 describe("the fallback planner's order among the routes that leave as few played choices", () => {
   test("a played route that forces nothing is taken over a shorter one that forces a condition", () => {
     const lines = [
@@ -600,6 +653,79 @@ describe("the fallback planner's order among the routes that leave as few played
       })!.choices.map((choice) => choice.options[choice.selected]);
     expect(taken(undefined)).toEqual(["B1", "B2"]);
     expect(taken(game.playedOptions)).toEqual(["A1", "A2"]);
+  }, 120_000);
+});
+
+describe("a search resumed from picks already made", () => {
+  const lines = [
+    "store ok = false",
+    "",
+    "scene start",
+    "  choose",
+    "    + [A]",
+    "      Beat A.",
+    "    + [B]",
+    "      Beat B.",
+    "  end",
+    "  choose",
+    "    + [C]",
+    "    + [D]",
+    "  end",
+    "  After.",
+    "  if ok then",
+    "    Target.",
+    "  end",
+    "end",
+    "",
+  ];
+  const resumedAfterA = (played: Offer, line: number) => {
+    const { program } = compileSrc(lines.join("\n"));
+    const game = newGame(program);
+    game.setPlayedChoices([played]);
+    game.setStartFrom({ file: URI, line: 5 });
+    game.simulate();
+    const { steps, decisions, conditions, choices } = game.plannedRoute!;
+    const state = game.vm.capture("keyframe");
+    game.setStartFrom({ file: URI, line: line - 1 });
+    const to = game.startAddress!;
+    const from = game.routeStartOf(to);
+    return {
+      game,
+      search: (costless: boolean, options: SearchOptions) =>
+        planRoute(game.vm, program.chunks!, from, to, {
+          ...options,
+          played: game.playedOptions,
+          resumeFrom: {
+            state,
+            steps,
+            decisions,
+            conditions,
+            choices,
+            ...(costless ? { costless } : {}),
+          },
+        }),
+    };
+  };
+
+  test("does not search again for a played choice those picks left, and reports no limit for it", () => {
+    const { search } = resumedAfterA(at(7), 14);
+    const route = search(false, { maxNodes: 2 })!;
+    expect(route.fallback).toBe(true);
+    expect(route.choices.map((choice) => choice.selected)).toEqual([0, 0]);
+    expect(route.playedCut).toBeUndefined();
+    expect(lastSearchStats.playedSearch).toEqual({
+      nodesExpanded: 0,
+      stepsUsed: 0,
+      cut: false,
+    });
+  }, 120_000);
+
+  test("leaves the story reset where the picks were to cost nothing and the route forces a condition", () => {
+    const { game, search } = resumedAfterA(at(5), 16);
+    expect(search(false, { callerResetsStory: true })).not.toBeNull();
+    expect(game.vm.standing().untouched).toBe(false);
+    expect(search(true, { callerResetsStory: true })).toBeNull();
+    expect(game.vm.standing().untouched).toBe(true);
   }, 120_000);
 });
 

@@ -116,6 +116,32 @@ const MENUS = `scene start
 end
 `;
 
+const UNDECIDED = `store flag = false
+store barred = false
+store shut = false
+
+scene start
+  if flag then
+    & barred = true
+  end
+  Between.
+  choose
+    * [Stay.]
+      Stayed.
+    * [Leave.]
+      Left.
+      if shut then
+        -> away
+      end
+  end
+  Target.
+end
+
+scene away
+  Away.
+end
+`;
+
 const pinOf = (text: string, source = SOURCE) => ({
   uri: URI,
   line: source.split("\n").findIndex((line) => line.includes(text)),
@@ -142,6 +168,7 @@ class Session {
   readonly compiler = new SparkdownCompiler();
   readonly resumedAfter: (number | undefined)[] = [];
   game?: Game;
+  undecided = false;
   version = 1;
 
   constructor(
@@ -177,6 +204,9 @@ class Session {
         return search(from, to, options);
       };
       game.setPlayedChoices(this.played);
+      if (this.undecided) {
+        this.leaveFirstConditionUndecided(game);
+      }
       this.game = game;
     } else {
       this.game.updateProgram(program);
@@ -188,6 +218,22 @@ class Session {
       new RouteSearchLog(),
       {},
     );
+  }
+
+  protected leaveFirstConditionUndecided(game: Game) {
+    const run = game.vm.run.bind(game.vm);
+    let first: number | undefined;
+    game.vm.run = (options) => {
+      const result = run(options);
+      const { stop } = result;
+      if (stop.kind !== "decision") {
+        return result;
+      }
+      first ??= stop.site;
+      return stop.site === first
+        ? { ...result, stop: { ...stop, value: null } }
+        : result;
+    };
   }
 
   edit(find: string, replace: string) {
@@ -367,6 +413,23 @@ describe("a resumed search and the choices last played", () => {
       ["played", "Leave.", undefined],
     ]);
     expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  test("takes the other side of an earlier condition the search cannot decide where an edit bars the played choice after the one kept", () => {
+    const played = [pinOf("[Leave.]", UNDECIDED)];
+    const session = new Session(played, UNDECIDED);
+    session.undecided = true;
+    const taken = () => {
+      const { choices } = session.compile();
+      const [first] = session.game!.plannedRoute!.decisions;
+      return { choices, first: first!.value };
+    };
+    const followed = [["played", "Leave.", undefined]];
+    expect(taken()).toMatchObject({ choices: followed, first: true });
+    session.edit("if shut then", "if barred then");
+    expect(taken()).toMatchObject({ choices: followed, first: false });
+    expect(session.resumedAfter).toHaveLength(2);
+    expect(session.resumedAfter.at(-1)).toBeUndefined();
   }, 120_000);
 
   test("is cut short by the limit exactly where a search from the top is", () => {

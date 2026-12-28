@@ -85,8 +85,7 @@ const resumePointAt = (
   ).length;
   const choices = route.choices.slice(0, decisions.length - conditions);
   const costless =
-    played.offers.size > 0 &&
-    choices.some((choice) => choice.options.length > 1);
+    played.offers.size > 0 && stepsBeforeTargetDecision(route) < at;
   return {
     state,
     steps: route.steps.slice(0, at),

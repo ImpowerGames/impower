@@ -235,7 +235,10 @@ const makeStartNode = (
   };
 };
 
-const makeResumeNode = (resumeFrom: RouteResumePoint): FallbackNode => ({
+const makeResumeNode = (
+  resumeFrom: RouteResumePoint,
+  played: PinnedOptions = NO_PINS,
+): FallbackNode => ({
   state: resumeFrom.state,
   seq: resumeFrom.steps.at(-1)?.seq ?? "",
   steps: [...resumeFrom.steps],
@@ -245,7 +248,7 @@ const makeResumeNode = (resumeFrom: RouteResumePoint): FallbackNode => ({
   menuGates: resumeFrom.choices.map(() => []),
   gates: [],
   overrides: [],
-  playedLeft: 0,
+  playedLeft: playedLeftOn(resumeFrom.choices, played),
 });
 
 const forkCondition = (
@@ -594,6 +597,16 @@ const runUntilDecisionOrBranch = (
   };
 };
 
+type FallbackCost = Pick<UsualPlan, "forced" | "playedLeft">;
+
+const compareCosts = (a: FallbackCost, b: FallbackCost): number =>
+  a.forced - b.forced || a.playedLeft - b.playedLeft;
+
+const costOf = ({ decisions, playedLeft }: FallbackNode): FallbackCost => ({
+  forced: forcedOn(decisions),
+  playedLeft,
+});
+
 const enqueueBranch = (
   { usual, states }: FallbackSearch,
   queue: FallbackNode[],
@@ -601,16 +614,9 @@ const enqueueBranch = (
 ): void => {
   if (!usual) {
     queue.push(branch);
-  } else if (
-    branch.playedLeft < usual.playedLeft &&
-    forcedOn(branch.decisions) <= usual.forced
-  ) {
-    enqueueInOrder(
-      queue,
-      branch,
-      (a, b) =>
-        a.playedLeft - b.playedLeft ||
-        forcedOn(a.decisions) - forcedOn(b.decisions),
+  } else if (compareCosts(costOf(branch), usual) < 0) {
+    enqueueInOrder(queue, branch, (a, b) =>
+      compareCosts(costOf(a), costOf(b)),
     );
   } else {
     states.drop(branch.state);
@@ -633,8 +639,9 @@ const runFallbackQueue = (
   startNode: FallbackNode,
 ): { found: FallbackPlan | null; nodeErrored: boolean } => {
   const { budget } = search;
-  const queue: FallbackNode[] = [startNode];
+  const queue: FallbackNode[] = [];
   let nodeErrored = false;
+  enqueueBranch(search, queue, startNode);
 
   while (queue.length) {
     if (searchBudgetExhausted(budget)) {
@@ -808,7 +815,7 @@ export const planRouteFallback = (
   };
   const startNode = () =>
     options?.resumeFrom
-      ? makeResumeNode(options.resumeFrom)
+      ? makeResumeNode(options.resumeFrom, options.played)
       : makeStartNode(vm, states, from, options?.start);
 
   try {
@@ -831,6 +838,7 @@ export const planRouteFallback = (
         budget,
         (usual) => {
           budget.visited = new Set();
+          budget.cut = null;
           return runFallbackQueue({ ...search, usual }, from, to, isBfs, startNode()).found;
         },
       );
