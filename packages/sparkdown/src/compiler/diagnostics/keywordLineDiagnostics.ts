@@ -1,5 +1,6 @@
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { flowBlocksAt } from "../syntax/cstTraversal";
+import { nodeNameSet } from "../syntax/ruleNames";
 import { CLOSER_WORD, FIRST_KEYWORD } from "../syntax/storyBlocks";
 import {
   DiagnosticSeverity,
@@ -17,23 +18,16 @@ import {
 } from "../types/diagnosticTypes";
 import type { DiagnosticDocument } from "../types/documentTypes";
 
-const THEN_LINE = /^then(?![\p{L}\p{N}_])/u;
 const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATION_CODE]);
 
-export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined, document?: DiagnosticDocument): ReadonlySet<number> =>
-  new Set((diagnostics ?? []).flatMap(({ code, range }) => (code === KEYWORD_LINE_CODE ? linesOfHeader(range.start.line, document) : [])));
+const headerLinesAbove = (data: unknown): number => (data as { headerLinesAbove?: number } | undefined)?.headerLinesAbove ?? 0;
 
-function startsKeywordLine(line: string): boolean {
-  const text = line.slice(LEADING_COMMENTS.exec(line)![0].length);
-  return FIRST_KEYWORD.test(text) || THEN_LINE.test(text);
-}
-
-function linesOfHeader(line: number, document: DiagnosticDocument | undefined): number[] {
-  const lines = [line];
-  if (!document) return lines;
-  for (let above = line; above > 0 && !startsKeywordLine(document.getLineText(above)); ) lines.push(--above);
-  return startsKeywordLine(document.getLineText(lines.at(-1)!)) ? lines : [line];
-}
+export const keywordLinesIn = (diagnostics: readonly SparkDiagnostic[] | undefined): ReadonlySet<number> =>
+  new Set(
+    (diagnostics ?? []).flatMap(({ code, range: { start }, data }) =>
+      code === KEYWORD_LINE_CODE ? Array.from({ length: headerLinesAbove(data) + 1 }, (_, above) => start.line - above) : [],
+    ),
+  );
 
 export function isLineInFlow(offset: number, document: DiagnosticDocument, tree: Tree): boolean {
   const line = document.lineAt(offset);
@@ -56,7 +50,7 @@ interface Misread {
 }
 
 const LEADING_COMMENTS = /^(?:(?:(?!\/\*).)*\*\/)?(?:\s*\/\*.*?\*\/)*\s*/;
-const SCENE_HEADER = /^\s*scene\s+[\p{L}_]/u;
+const SCENE_WORD = /^\s*scene(?![\p{L}\p{N}_])/u;
 const BLOCK_PART = /^\s*[*+|]/;
 const LUAU_READING = /^Expected /;
 
@@ -73,27 +67,55 @@ const KEEPS_BLOCKS =
 
 function isSceneHeader(line: number, document: DiagnosticDocument, tree: Tree | undefined): boolean {
   const text = document.getLineText(line);
-  if (!SCENE_HEADER.test(text)) return false;
-  let node = tree?.resolveInner(document.offsetAt({ line, character: text.search(/\S/) }), 1) ?? null;
-  while (node && !node.name.includes("Comment")) node = node.parent;
-  return node === null;
+  if (!SCENE_WORD.test(text)) return false;
+  if (!tree) return true;
+  for (let node: SyntaxNode | null = tree.resolveInner(document.offsetAt({ line, character: text.search(/\S/) }), 1); node; node = node.parent) {
+    if (node.name === "SceneKeyword") return true;
+  }
+  return false;
 }
 
-function mayMisreadScene({ code, range: { start, end } }: SparkDiagnostic, document: DiagnosticDocument): "always" | "beside a stray end" | undefined {
+const BLOCK_WORDS = nodeNameSet([
+  "LuauIfKeyword",
+  "LuauElseifKeyword",
+  "LuauElseKeyword",
+  "LuauForKeyword",
+  "LuauWhileKeyword",
+  "LuauRepeatKeyword",
+  "LuauDoKeyword",
+  "LuauChooseKeyword",
+  "LuauThenKeyword",
+  "LuauControlKeyword",
+  "LuauEndKeyword",
+  "LuauUntilKeyword",
+]);
+
+function holdsBlockWord({ start, end }: SparkDiagnostic["range"], document: DiagnosticDocument, tree: Tree | undefined): boolean {
+  if (!tree) return true;
+  let holds = false;
+  const from = document.offsetAt(start);
+  const to = document.offsetAt(end);
+  tree.iterate({ from, to, enter: (node) => !holds && !(holds = node.from >= from && node.to <= to && BLOCK_WORDS.has(node.name)) });
+  return holds;
+}
+
+const ENDS_A_BLOCK = /^(?:end|until|match|plural)(?![\p{L}\p{N}_])/u;
+
+function mayMisreadScene({ code, range }: SparkDiagnostic, document: DiagnosticDocument, tree: Tree | undefined): "always" | "beside a stray end" | undefined {
   if (code !== KEYWORD_LINE_CODE) return undefined;
+  const { start, end } = range;
   const text = document.getLineText(start.line);
   const marked = text.slice(start.character, end.character);
   const keywordAt = LEADING_COMMENTS.exec(text)![0].length;
-  if (marked.startsWith("|") && !CLOSER_WORD.test(marked)) return "always";
-  if (KEEPS_BLOCKS.test(text.slice(keywordAt))) return undefined;
-  return keywordAt === start.character ? "always" : "beside a stray end";
+  if (keywordAt === start.character && FIRST_KEYWORD.test(marked)) return holdsBlockWord(range, document, tree) ? "always" : undefined;
+  return marked.startsWith("|") || ENDS_A_BLOCK.test(text.slice(keywordAt)) || CLOSER_WORD.test(marked) ? "beside a stray end" : undefined;
 }
 
 function misreadScenes(diagnostics: readonly SparkDiagnostic[], document: DiagnosticDocument, tree: Tree | undefined): Misread[] {
   const strayEnds = diagnostics.flatMap(({ code, range }) => (code === UNEXPECTED_END_CODE ? [range.start.line] : []));
   const marks = diagnostics
     .flatMap((d) => {
-      const when = mayMisreadScene(d, document);
+      const when = mayMisreadScene(d, document, tree);
       return when && (when === "always" || strayEnds.length > 0) ? [{ line: d.range.start.line, when }] : [];
     })
     .sort((a, b) => a.line - b.line);
@@ -128,7 +150,7 @@ export function oneReportPerKeywordLine(
   document: DiagnosticDocument | undefined,
   tree?: Tree,
 ): SparkDiagnostic[] {
-  const lines = keywordLinesIn(diagnostics, document);
+  const lines = keywordLinesIn(diagnostics);
   if (lines.size === 0) return diagnostics;
   const tokensAfter = new Map(document ? [...lines].flatMap((line) => firstTokenAfter(line, document) ?? []).map(({ line, character }) => [line, character]) : []);
   const misread = document ? misreadScenes(diagnostics, document, tree) : [];

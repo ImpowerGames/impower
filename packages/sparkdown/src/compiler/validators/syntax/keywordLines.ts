@@ -60,7 +60,7 @@ function place({ keyword, part }: KeywordLine): string {
 
 function remedy({ keyword, is, rest }: KeywordLine): string {
   if (is === "comment") {
-    const note = rest.text.startsWith("/*") ? rest.text.slice(2).replace(/\*\/.*$/, "") : rest.text.replace(/^--\[(=*)\[(.*)\]\1\].*$/, "$2").replace(/^-+/, "");
+    const note = rest.text.startsWith("/*") ? rest.text.replace(/\/\*|\*\//g, "").replace(/\s+/g, " ") : rest.text.replace(/^--\[(=*)\[(.*)\]\1\].*$/, "$2").replace(/^-+/, "");
     return `Write it as ${quote(`// ${note.trim()}`)}.`;
   }
   if (is === "elseif") return "Write `elseif`, as one word, to test another condition.";
@@ -79,12 +79,14 @@ function messageOf(line: KeywordLine, written: string): string {
   return `${is === "comment" ? "Only a `//` comment" : "Nothing"} can follow ${place(line)} on its line. ${remedy(line)}`;
 }
 
+const linesIn = (text: string): number => text.split("\n").length - 1;
+
 export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
   name: "textAfterKeyword",
   nodes: [...KEYWORD_LINES],
-  check(node) {
+  check(node, _script, place) {
     return node.inTree((syntax, read) => {
-      const line = readKeywordLine(syntax, read);
+      const line = readKeywordLine(syntax, read, place.noteRead);
       if (!line) return [];
       const start = syntax.from - node.from;
       const from = line.is === "prose" ? line.from : line.rest.from;
@@ -96,6 +98,7 @@ export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
           code: KEYWORD_LINE_CODE,
           severity: DiagnosticSeverity.Error,
           message: diagnosticMarkup(messageOf(line, read(line.from, line.to))),
+          ...(line.is !== "prose" && linesIn(read(line.from, from)) > 0 ? { data: { headerLinesAbove: linesIn(read(line.from, from)) } } : {}),
         },
       ];
     });

@@ -392,7 +392,7 @@ export function checkTypes(
     kindValues,
     given,
     counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
-    keywordLines: new Map(userScripts.map((scriptUri) => [scriptUri, keywordLinesIn(program.diagnostics?.[scriptUri], host.documents.get(scriptUri))])),
+    keywordLines: new Map(userScripts.map((scriptUri) => [scriptUri, keywordLinesIn(program.diagnostics?.[scriptUri])])),
     assignedGlobals: throughGlobals === "any" ? "any" : new Set([...throughGlobals, ...assigned]),
   };
   profile("end", host.profilerId, "validateTypes", uri);

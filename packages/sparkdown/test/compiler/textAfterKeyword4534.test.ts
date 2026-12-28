@@ -17,6 +17,12 @@ const errorsIn = (text: string) =>
     .filter(({ severity }) => severity === 1)
     .map((d) => ({ line: d.range.start.line, text: spanOf(text, d), message: messageOf(d) }));
 
+const errorsOf = (text: string) =>
+  allOf(compileScript(text).program)
+    .filter(({ severity }) => severity === 1)
+    .map(({ code }) => String(code))
+    .sort();
+
 const spanOf = (text: string, { range: { start, end } }: SparkDiagnostic) =>
   start.line === end.line ? text.split("\n")[start.line]!.slice(start.character, end.character) : "several lines";
 
@@ -224,6 +230,7 @@ describe("one report for the line (I-4534)", () => {
     ["a scene below a closed menu", ["scene start", "  choose Pick one.", "    * One", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["a scene below an `else if` with its own `end`", ["scene start", "  if x then", "    Yes.", "  else if n == 1 then", "    One.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["a scene that a sentence with `done` neither opens nor closes", ["scene start", "  done with that.", "  Hi."], ["unclosed-scene", "scene start"]],
+    ["a scene that a sentence with `done` and `end` neither opens nor closes", ["scene start", "  done at the end.", "  Hi."], ["unclosed-scene", "scene start"]],
     ["a scene around a closed branch", ["scene start", "  branch b", "    if x then Hello.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["an `if` around a closed menu", ["scene start", "  if x then", "    choose Pick one.", "      * One", "    end", "    Hi.", "end"], ["unclosed-scene", "scene start"]],
     ["an empty `match` in the option above a `then`", ["scene start", "  choose", "    * One", "      match n", "      end", "  then Hello.", "  end", "end"], ["lowering", "      match n"]],
@@ -288,7 +295,14 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a comment after an arm on the line of a `match`", ["match n | 0 => One. // note", "  | other => Two.", "end"], "| 0 => One.", "Put each part of the block on a line of its own."],
     ["a comment after the text of an `until`", ["repeat", "  Once.", "until x Hello. // note"], "Hello.", "Write `Hello.` on the next line."],
     ["a division by a name", ["repeat", "  Once.", "until n // n == 3 Hello."], "Hello.", "Write `Hello.` on the next line."],
-    ["a division by brackets", ["repeat", "  Once.", "until n // (2) == 0 Hello."], "Hello.", "Write `Hello.` on the next line."],
+    ["a division by brackets", ["repeat", "  Once.", "until n // (n) Hello."], "Hello.", "Write `Hello.` on the next line."],
+    ["a division by a call", ["match n // math.abs(n) Hello.", "  | 0 => One.", "end"], "Hello.", "Write each arm on a line of its own, as `| ...`."],
+    ["a division by a negative name", ["repeat", "  Once.", "until n // -n Hello."], "Hello.", "Write `Hello.` on the next line."],
+    ["a comment over lines before the text", ["repeat", "  Once.", "until x --[[", "  note", "]] Hello."], "Hello.", "Write `Hello.` on the next line."],
+    ["a comment over lines before the text of a `match`", ["match n --[[", "  note", "]] Hello.", "  | 0 => One.", "end"], "Hello.", "Write each arm on a line of its own, as `| ...`."],
+    ["an open bracket in a comment after the text", ["repeat", "  Once.", "until x Hello. -- (note"], "Hello. -- (note", "Write `Hello. -- (note` on the next line."],
+    ["two comments and no text", ["if x then /* a */ /* b */", ...YES], "/* a */ /* b */", "Write it as `// a b`."],
+    ["the name of a `then`", ["choose", "  * One", "then (spot) Hello.", "end"], "Hello.", "Write `Hello.` on the next line."],
     ["a value over two lines before a sentence", ["match math.max(1,", "  n) is great.", "  | 0 => One.", "end"], "is great.", "Write each arm on a line of its own, as `| ...`."],
     ["a `break` after `else`", ["repeat", "  if x then", "    Yes.", "  else break", "  end", "until x"], "break", "Write `break` on the next line."],
     ["a comment after the text", ["if x then Hello. // note", ...YES], "Hello.", "Write `Hello.` on the next line."],
@@ -312,9 +326,20 @@ describe("the text the report marks and shows (I-4534)", () => {
     expect(errorsIn(inScene("/*", "  scene two", "*/", "do not go.", "After."))).toEqual([expect.objectContaining({ text: "do not go." })]);
   });
 
-  test("the type checker says nothing about the other lines of the keyword's value", async () => {
-    const { program } = await compileTyped(programSession(inScene("if missing(", "  1) then Hello.", "  Yes.", "end")).compiler, MAIN_URI);
+  test.each([
+    [["if missing(", "  1) then Hello.", "  Yes.", "end"]],
+    [["if missing(", "  if x then 1", "  else 2", ") then Hello.", "  Yes.", "end"]],
+    [["match missing([[", "do not", "]]) Hello.", "  | other => One.", "end"]],
+  ])("nothing else is said about the lines of the keyword's value: %j", async (lines) => {
+    const { program } = await compileTyped(programSession(inScene(...lines)).compiler, MAIN_URI);
     expect(allOf(program).map(({ code }) => code)).toEqual([KEYWORD_LINE_CODE]);
+  });
+
+  test("a stray `end` keeps its report beside a closed block with text after its opener", () => {
+    const codes = (...lines: string[]) => errorsOf(`${[...PRELUDE, "scene start", ...lines].join("\n")}\n`);
+    const STRAY = ["text-after-keyword", "top-level-statement", "unexpected-end"];
+    expect(codes("  if x then Hello.", "  end", "  After.", "  end", "  Outside.", "end")).toEqual(STRAY);
+    expect(codes("  if x then", "    Yes.", "  else No.", "  end", "  end", "  Outside.", "end")).toEqual(STRAY);
   });
 
   test("a comment above an arm's block is no start of a line", () => {
@@ -415,8 +440,19 @@ describe("an edit leaves the reports a new compile gives (I-4534)", () => {
     ["the scene closed above its lines", "Hello there.", "end"],
     ["the header of the scene taken away", "scene start\n", "\n"],
     ["a line moved out of a dialogue block", "GUIDE:\n    if it rains", "GUIDE:\n  if it rains"],
+    ["text typed after a string over lines", "]]\n  Between.", "]] Hello.\n  Between."],
+    ["text typed after a function over lines", "end)()", "end)() Hello."],
+    ["a bar taken away before a comment over lines", "  | /* note", "    /* note"],
   ])("%s", (_name, before, after) => {
-    const session = programSession(inScene("Hello there.", "label spot", "do not go.", "\\done with that.", "GUIDE:", "  if it rains, stay.", "Bye."));
+    const LINES = ["line 1", "line 2", "line 3", "line 4"];
+    const session = programSession(
+      inScene(
+        ...["Hello there.", "label spot", "do not go.", "\\done with that.", "GUIDE:", "  if it rains, stay.", "Bye."],
+        ...["repeat", "  Once.", "until [[", ...LINES, "]]", "Between."],
+        ...["repeat", "  Once.", "until (function()", "  local a = 1", "  local b = 2", "  local c = 3", "  return a + b + c > 0", "end)()"],
+        ...["queue", "  | /* note", ...LINES, "  */ if x then n = 0 end", "end"],
+      ),
+    );
     session.edit(before, after);
     expect(keyed(session.program)).toEqual(keyed(compileScript(session.text).program));
   });
