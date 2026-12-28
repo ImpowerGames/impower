@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { asScript, guideExamples } from "./guideExamples";
+import { coded, reportText } from "../reportText";
 
 const STREAM_CLEAR_IGNORED =
   "A stream entry keeps its content for as long as the entry stays, so `#clear` has no effect inside a stream.";
 
 const CLEAR_VALUE =
-  "`#clear` should be written with no value, as `#clear=true` or `#clear=false`, or with a value in `{ }`, such as `#clear={flag}`; any other value is ignored\n> e.g. `#clear`";
+  coded("invalid-clear-prop");
 
 const URI = "file:///main.sd";
 
@@ -17,7 +18,7 @@ const diagnosticsOf = (text: string): string[] => {
   } as never);
   return Object.values(compiler.compile({ textDocument: { uri: URI } }).program.diagnostics ?? {})
     .flat()
-    .map(({ message }) => (typeof message === "string" ? message : message.value));
+    .map(({ code, data, message }) => (reportText({ code, message, data })));
 };
 
 const phone = (body: string) => `store flag = true
@@ -63,7 +64,7 @@ describe("a live `#clear` (I-3762)", () => {
   test.each([
     ["over several lines", "#clear={\n    not flag\n  }", [STREAM_CLEAR_IGNORED]],
     ["inside quotes", '#clear="{flag}"', [STREAM_CLEAR_IGNORED]],
-    ["inside parentheses", "#clear=(not flag)", [STREAM_CLEAR_IGNORED, CLEAR_VALUE, "Invalid syntax"]],
+    ["inside parentheses", "#clear=(not flag)", [STREAM_CLEAR_IGNORED, CLEAR_VALUE, coded("invalid-syntax")]],
     ["as a call", "#clear=lower(flag)", [STREAM_CLEAR_IGNORED, CLEAR_VALUE]],
   ])("warns inside a stream's template about a value written %s", (_form, prop, expected) => {
     const source = `store flag = true\nlayout phone {\n  stream { template.dialogue ${prop} { text } }\n}\nscene start\n  Hello.\nend\n`;
@@ -72,7 +73,7 @@ describe("a live `#clear` (I-3762)", () => {
 
   test.each([
     ["no braces around a variable", "#clear=flag", [CLEAR_VALUE]],
-    ["parentheses for braces", "#clear=(not flag)", [CLEAR_VALUE, "Invalid syntax"]],
+    ["parentheses for braces", "#clear=(not flag)", [CLEAR_VALUE, coded("invalid-syntax")]],
     ["empty braces", "#clear={}", [CLEAR_VALUE]],
     ["a quoted word", '#clear="false"', [CLEAR_VALUE]],
     ["no value before the element's own block", "#clear=", ["Cannot find variable named `text`"]],

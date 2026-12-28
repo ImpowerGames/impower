@@ -5,6 +5,7 @@ import { diagnosticMessage } from "./diagnosticTestHarness";
 import { checkLuau, describeDiagnostic } from "./typecheckTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { functionSpans } from "../programListing";
+import { coded } from "../reportText";
 
 function luauFirstError(source: string): string[] {
   const error = officialSyntaxErrors(source)[0];
@@ -357,12 +358,12 @@ describe("the reported layouts", () => {
     ["scene start\n  local a, b = 1,\n  Hello there.\n  local c = 3\nend", ["1:17-2:0 Expected identifier when parsing expression, got <eof>"]],
     ["store hp = 100,\nThe hero has {hp} health.\nstore mp = 50,\nscene s\n  Hi.\nend", [
       "0:14-0:15 Expected identifier when parsing expression, got <eof>",
-      "1:0-1:25 statement must be inside a scene or branch; the top level holds declarations only",
+      `1:0-1:25 ${coded("top-level-statement")}`,
       "2:13-2:14 Expected identifier when parsing expression, got <eof>",
     ]],
     ["store a, b = 1,\n  2", [
       "0:14-0:15 Expected identifier when parsing expression, got <eof>",
-      "1:2-1:3 statement must be inside a scene or branch; the top level holds declarations only",
+      `1:2-1:3 ${coded("top-level-statement")}`,
     ]],
     ["store x = 1 +;", [
       "0:13-0:14 Expected identifier when parsing expression, got ';'",

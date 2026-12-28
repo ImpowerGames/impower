@@ -2,8 +2,9 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { diagnose, diagnoseDetailed, diagnoseInFunction } from "./diagnosticTestHarness";
 import { loadOfficialLuau } from "../compiler/officialLuau";
 import { KNOWN_DISAGREEMENTS } from "../compiler/luauFixtures";
+import { coded } from "../reportText";
 
-const UNSUPPORTED = "Luau 64-bit integer literals are not supported in Sparkdown";
+const UNSUPPORTED = coded("unsupported-integer");
 const ZERO_DIGIT_HEX = ["0xi", "0x_i", "0x__i", "0Xi", "0X_i", "0_x_i", "0__x__i__", "-0xi"];
 
 describe("unsupported Luau integer literals (#1309)", () => {

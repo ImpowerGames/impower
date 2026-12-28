@@ -2,6 +2,8 @@ import { ASSET_VALUE_CLAUSE_WORDS } from "../../../language/sparkdown.clause-wor
 import { LayoutVerb, isLayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { MORPH_PICK_NONE } from "../../morph/types";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./directives.diagnostics.ts";
 import { sortFilteredName } from "./imageResolution";
 
 export const DIRECTIVE_CONTROL_WORDS: readonly string[] = [
@@ -519,8 +521,6 @@ export function keywordOfValue(node: SyntaxNode | null | undefined): SyntaxNode 
   return clause ? clauseKeywordNode(clause) : null;
 }
 
-const article = (kind: string): string => (/^[aeiou]/.test(kind) ? "an" : "a");
-
 const CLAUSE_WORD_SWAPS: Readonly<Record<string, string>> = { with: "using", using: "with" };
 
 export type UsingRefusal = "sound" | "clear" | "animate";
@@ -539,42 +539,55 @@ export const usingRefusalOf = (directive: {
         ? "animate"
         : undefined;
 
-export const clauseWordKindMessage = (name: string, kind: string, word: string): string =>
-  `\`${name}\` is ${article(kind)} ${kind}: write \`${word} ${name}\``;
+export interface OtherClauseKind {
+  word: string;
+  kind: "transition" | "animation";
+  refusal?: Exclude<UsingRefusal, "sound">;
+  beside?: string;
+}
 
-export const animationOnClearMessage = (name: string): string =>
-  `\`${name}\` is an animation, and \`clear\` plays no animation: remove \`with ${name}\``;
+export function otherClauseKindReport(name: string, { word, kind, refusal, beside }: OtherClauseKind): Reported {
+  if (refusal) return report(diagnostics[refusal === "clear" ? "transition-on-clear" : "refused-transition"], { name });
+  if (beside !== undefined) return report(diagnostics["second-transition"], { name, using: beside ? `using ${beside}` : "using" });
+  return report(diagnostics[kind === "transition" ? "transition-in-with-clause" : "animation-in-using-clause"], { name, word });
+}
 
-export const transitionBesideUsingMessage = (name: string, written: string): string =>
-  `\`${name}\` is a transition, and this line already has \`${written ? `using ${written}` : "using"}\`: keep one transition, after \`using\``;
+const USING_LINE_EXAMPLES = { load: "load chapter2", play: "play intro" } as const;
 
-export const transitionWithoutUsingMessage = (name: string, refusal: Exclude<UsingRefusal, "sound">): string =>
-  refusal === "clear"
-    ? `\`${name}\` is a transition, and \`clear\` plays no animation: remove \`with ${name}\``
-    : `\`${name}\` is a transition, and this line takes none: name an animation after \`with\``;
-
-const CLAUSE_WORD_KIND_MESSAGE = /^`([^`]+)` is an? [_a-z]+: write `([a-z]+) \1`$/;
-
-const USING_LINE_EXAMPLES: Readonly<Record<string, string>> = { load: "load chapter2", play: "play intro" };
-
-export const usingLineMessage = (control: "load" | "play", transition?: string): string =>
+export const usingLineReport = (control: "load" | "play", transition?: string): Reported =>
   transition
-    ? `A \`${control}\` line names its transition with \`using\`: write \`using ${transition}\``
-    : `A \`${control}\` line names its transition with \`using\`\n> e.g. \`[[${USING_LINE_EXAMPLES[control]} using fade]]\``;
+    ? report(diagnostics["using-line"], { control, transition })
+    : report(diagnostics["using-line-form"], { control, line: USING_LINE_EXAMPLES[control] });
 
-const USING_LINE_MESSAGE = /^A `(?:load|play)` line names its transition with `using`: write `using ([^`]+)`$/;
+const SPECIAL_CHARACTER = /[.*+?^${}()|[\]\\]/g;
+
+function readerOf(text: string): (message: string) => Readonly<Record<string, string>> | undefined {
+  const named = new Set<string>();
+  const parts = text.split(/\{\{(\w+)\}\}/).map((part, index) => {
+    if (index % 2 === 0) return part.replace(SPECIAL_CHARACTER, "\\$&");
+    if (named.has(part)) return `\\k<${part}>`;
+    named.add(part);
+    return `(?<${part}>[^\`]+)`;
+  });
+  const pattern = new RegExp(`^${parts.join("")}$`);
+  return (message) => pattern.exec(message)?.groups;
+}
+
+const readUsingLine = readerOf(diagnostics["using-line"].text);
+
+const CLAUSE_KIND_READERS = [diagnostics["transition-in-with-clause"], diagnostics["animation-in-using-clause"]].map(({ text }) => readerOf(text));
 
 export const usingLineFixOf = (message: string): { transition: string } | undefined => {
-  const match = USING_LINE_MESSAGE.exec(message);
-  return match ? { transition: match[1]! } : undefined;
+  const transition = readUsingLine(message)?.["transition"];
+  return transition ? { transition } : undefined;
 };
 
 export const clauseWordKindFixOf = (
   message: string,
 ): { name: string; word: string; written: string } | undefined => {
-  const match = CLAUSE_WORD_KIND_MESSAGE.exec(message);
-  const written = match ? CLAUSE_WORD_SWAPS[match[2]!] : undefined;
-  return match && written ? { name: match[1]!, word: match[2]!, written } : undefined;
+  const { name, word = "" } = CLAUSE_KIND_READERS.map((read) => read(message)).find((values) => values) ?? {};
+  const written = CLAUSE_WORD_SWAPS[word];
+  return name && written ? { name, word, written } : undefined;
 };
 
 export interface MorphClause {
@@ -589,9 +602,6 @@ export function morphClauseOf(directive: SourceDirective): MorphClause | undefin
 }
 
 export const isBuiltinMorphName = (name: string): boolean => name.startsWith("$");
-
-export const unknownMorphMessage = (name: string): string =>
-  `No morph named \`${name}\`. A \`morph\` clause names a speech morph, or \`${MORPH_PICK_NONE}\` to play none.`;
 
 export const directiveOwnLookPick = (
   tree: Tree,

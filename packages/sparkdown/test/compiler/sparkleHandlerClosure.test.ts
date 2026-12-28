@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 function diagnosticsFor(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -22,15 +23,14 @@ function diagnosticsFor(source: string): string[] {
   const out: string[] = [];
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics) {
-      const raw = (d as any).message;
-      out.push(typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d));
+      out.push(reportText(d));
     }
   }
   return out;
 }
 
 const unterminated = (source: string): string[] =>
-  diagnosticsFor(source).filter((m) => m.includes("missing its closing `}`"));
+  diagnosticsFor(source).filter((m) => /^unclosed-prop-value$|^This .* is missing its closing `}`/.test(m));
 
 describe("inline handler closure termination", () => {
   test("a single-line closure compiles cleanly (no diagnostic)", () => {

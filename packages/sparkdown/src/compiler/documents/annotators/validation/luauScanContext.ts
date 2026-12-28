@@ -6,6 +6,7 @@ import { findExplicitChild, LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } fro
 import { checkerReadsOnTo, isReadInOption, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
 import { nextLuauToken, readLuauExpressionAfter } from "../../../typecheck/bridge/readLuauAst";
 import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
+import type { PlainText, Reported } from "../../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
 
 export interface LoweredReadingError {
@@ -21,7 +22,7 @@ export interface LuauValidationHost {
   readonly luauCache?: LuauDocumentCache;
   read(from: number, to: number): string;
   documentText(): string;
-  error(message: string, from: number, to: number): void;
+  error(worded: Reported | PlainText, from: number, to: number): void;
   markError(message: string, from: number, to: number): void;
   loweredReadingErrors(node: SyntaxNode | null): readonly LoweredReadingError[] | undefined;
   noteRead(from: number, to: number): void;

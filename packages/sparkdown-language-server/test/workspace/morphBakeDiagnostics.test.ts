@@ -9,6 +9,7 @@ import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLan
 import { getHover } from "../../src/utils/providers/getHover";
 import { createImageCompositeOptions } from "../../src/utils/providers/imagePreviewOptions";
 import { resolveCompletion } from "../../src/utils/providers/resolveCompletion";
+import { isMorphReport } from "@impower/sparkdown/test/compiler/morphReports";
 
 const main = "file:///project/main.sd";
 const asset = "file:///project/bunny.svg";
@@ -153,7 +154,7 @@ describe("morph bake diagnostics", () => {
       '  paints {\n    { targets { "eyelash-left", "eyelash-right" }, state = "eyes.closed", fill = "#c9c9c9", span = "40%" }\n  }\n  clips {',
     );
     const program = compileServed(`${painted}\n[[bunny:eyes.open]]\n`);
-    expect(program.diagnostics?.[main]?.filter((d: any) => d.code === "morph" && d.severity === 1) ?? []).toEqual([]);
+    expect(program.diagnostics?.[main]?.filter((d: any) => isMorphReport(d) && d.severity === 1) ?? []).toEqual([]);
     workspace.onCompiledTextDocument({ textDocument: { uri: main }, program });
     await until(() => publishes().some((p) => p.uri === asset));
     const diagnostics = publishes().filter((p) => p.uri === asset).at(-1).diagnostics;

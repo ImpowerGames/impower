@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isCoded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -16,7 +17,7 @@ const compile = (text: string) => {
   const messages: string[] = [];
   for (const list of Object.values(result.program.diagnostics ?? {})) {
     for (const d of list as any[]) {
-      messages.push(typeof d.message === "string" ? d.message : d.message?.value ?? "");
+      messages.push(reportText(d));
     }
   }
   return { program: result.program, messages };
@@ -37,7 +38,7 @@ describe("the load verb in every arrow and directive shape", () => {
     const { program, messages } = compile(
       `scene A\n  [[load B C using fade]]\n  Hi.\nend\n${SCENES}`,
     );
-    expect(messages.filter((m) => m.includes("Unrecognized command"))).toEqual([]);
+    expect(messages.filter((m) => isCoded(m, "unknown-command"))).toEqual([]);
     expect(program.sceneAssets?.["A"]?.loads).toEqual(["B", "C"]);
   });
 

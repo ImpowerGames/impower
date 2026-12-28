@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 interface Found {
   severity: number | undefined;
@@ -21,7 +22,7 @@ function compiled(text: string) {
         severity: d.severity,
         line: start.line,
         word: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : "",
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       };
     })
     .filter((d) => !/^Cannot find (?:image|audio|channel|layeredaudio)/.test(d.message) && !d.message.startsWith(NO_END));
@@ -141,44 +142,44 @@ describe("the at and to clauses (I-2479)", () => {
 
   test("a value after at or to that is not a name is a diagnostic at the value", () => {
     expect(diagnosticsOf("[[show backdrop bg at 5]]", "[[animate backdrop to 0.5]]")).toEqual([
-      [1, 1, "5", "`at` should be followed by the name of a framing"],
-      [1, 2, "0.5", "`to` should be followed by the name of a framing"],
+      [1, 1, "5", coded("missing-framing-name", { clause: "at" })],
+      [1, 2, "0.5", coded("missing-framing-name", { clause: "to" })],
     ]);
   });
 
   test("at on animate or hide is a diagnostic at the at", () => {
     expect(diagnosticsOf("[[animate backdrop at left]]", "[[hide backdrop at left]]")).toEqual([
-      [2, 1, "at", "`at` places a picture as it is shown, so it belongs on `show` or a bare picture line, not on `animate`"],
-      [2, 2, "at", "`at` places a picture as it is shown, so it belongs on `show` or a bare picture line, not on `hide`"],
+      [2, 1, "at", coded("at-without-show", { control: "animate" })],
+      [2, 2, "at", coded("at-without-show", { control: "hide" })],
     ]);
   });
 
   test("to on show, hide or the bare shorthand is a diagnostic at the to", () => {
     expect(diagnosticsOf("[[show backdrop bg to left]]", "[[hide backdrop to left]]", "[[bunny to left]]")).toEqual([
-      [2, 1, "to", "`to` moves a layer's picture, so it belongs on `animate`, not on `show`"],
-      [2, 2, "to", "`to` moves a layer's picture, so it belongs on `animate`, not on `hide`"],
-      [2, 3, "to", "`to` moves a layer's picture, so it belongs on `animate`, not on a bare picture line"],
+      [2, 1, "to", coded("to-without-animate", { control: "show" })],
+      [2, 2, "to", coded("to-without-animate", { control: "hide" })],
+      [2, 3, "to", coded("to-on-bare-picture-line")],
     ]);
   });
 
   test("at on a show that names no picture is a diagnostic at the at", () => {
     expect(diagnosticsOf("[[show backdrop at left]]", "[[at left]]")).toEqual([
-      [2, 1, "at", "`at` places the picture this line shows, and this line names no picture"],
-      [2, 2, "at", "`at` places the picture this line shows, and this line names no picture"],
+      [2, 1, "at", coded("at-without-picture")],
+      [2, 2, "at", coded("at-without-picture")],
     ]);
   });
 
   test("a picture name on an animate … to line is a diagnostic at the name", () => {
     expect(diagnosticsOf("[[animate backdrop bg to left over 1s]]", "[[animate backdrop bg + bg2 to left]]")).toEqual([
-      [2, 1, "bg", "`to` moves the picture the layer already shows, so an `animate … to` line names no picture"],
-      [2, 2, "bg + bg2", "`to` moves the picture the layer already shows, so an `animate … to` line names no picture"],
+      [2, 1, "bg", coded("picture-on-animate-to")],
+      [2, 2, "bg + bg2", coded("picture-on-animate-to")],
     ]);
   });
 
   test("at outside a picture line is a diagnostic, and to keeps its audio volume meaning", () => {
     expect(diagnosticsOf("((play music theme at left))", "((fade music theme to 0.5 over 1s))", "((fade music theme to loud))")).toEqual([
-      [2, 1, "at", "`at` places a picture as it is shown, so it belongs on `show` or a bare picture line"],
-      [1, 3, "loud", "`to` should be followed by a number greater than 0"],
+      [2, 1, "at", coded("at-outside-picture-line")],
+      [1, 3, "loud", coded("missing-fade-level")],
     ]);
   });
 });

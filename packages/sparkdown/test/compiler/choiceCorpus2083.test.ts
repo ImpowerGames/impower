@@ -5,6 +5,7 @@ import { compareEngines, vscodeScopeStacksPerChar } from "./scopeEquality";
 import { continueShown, shownParts } from "../runtime/runtimeTestHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { isTableCode } from "./tableCodes";
+import { reportText } from "../reportText";
 
 interface Run {
   out: string;
@@ -56,7 +57,7 @@ const compile = async (text: string) => {
   const diags: string[] = [];
   for (const ds of Object.values(result.program.diagnostics ?? {})) {
     for (const d of ds as any[]) {
-      const message = isTableCode(d.code) ? `${d.code} ${JSON.stringify(d.data?.values ?? {})}` : typeof d.message === "string" ? d.message : JSON.stringify(d.message);
+      const message = isTableCode(d.code) ? reportText(d) : typeof d.message === "string" ? d.message : JSON.stringify(d.message);
       diags.push(
         `${d.severity}@${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`,
       );
