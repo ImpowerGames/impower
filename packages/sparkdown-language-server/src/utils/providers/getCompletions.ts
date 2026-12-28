@@ -145,7 +145,9 @@ import {
 } from "./declaredPropertyHelp";
 import { definitionTypeCompletions } from "./definitionTypeCompletions";
 import { amendTargetCompletions } from "./amendTargetHelp";
-import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
+import { newPropertyCompletions } from "./newPropertyHelp";
+import { asTableEntry } from "./structPropertyCompletion";
+import { addStructPropertyNameCompletions, KEYFRAME_POSITION_KEYWORDS, traverse } from "./structPropertyNames";
 import {
   ALTERNATOR_KEYWORDS,
   alternatorKeywordDocumentation,
@@ -389,8 +391,6 @@ const typedKeyAt = (
 
 const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
 
-const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
-
 const defineFieldText = (field: ConfigDefineFieldAt["field"], read: (from: number, to: number) => string): string => {
   if (field.value.kind !== "scalar") return "";
   const { expr, span } = field.value;
@@ -439,33 +439,6 @@ const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 const VALUE_WORD_BEFORE = /[\p{L}\p{N}_@.%-]*$/u;
 
 const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
-const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
-
-const BRACKET_KEY_INSERT = /^(\s*\[".*"\]) \{ \$0 \}$/;
-
-const tableEntryText = (text: string): string => {
-  const bracketKey = BRACKET_KEY_INSERT.exec(text);
-  if (bracketKey) return `${bracketKey[1]} = { $0 }`;
-  if (text.includes("=")) return text;
-  const block = BLOCK_INSERT.exec(text);
-  if (!block) return text;
-  const key = block[2]!.trim();
-  return `${block[1]}${/^[\p{L}_][\p{L}\p{N}_]*$/u.test(key) ? key : `["${key}"]`} = { $0 }`;
-};
-
-const asTableEntry = (item: CompletionItem): CompletionItem => {
-  const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
-  if (edit) {
-    const newText = tableEntryText(edit.newText);
-    return newText === edit.newText ? item : { ...item, textEdit: { ...edit, newText } };
-  }
-  if (typeof item.insertText === "string") {
-    const insertText = tableEntryText(item.insertText);
-    return insertText === item.insertText ? item : { ...item, insertText };
-  }
-  return item;
-};
-
 const defineMorphEntry = (
   cursor: ConfigBodyCursor,
   offset: number,
@@ -707,31 +680,6 @@ const attributeCompletionItem = (
     ? { data: data(choice.attribute) }
     : { command: Command.create("suggest", "editor.action.triggerSuggest") }),
 });
-
-const traverse = <T>(
-  obj: T,
-  process: (fieldPath: string, fieldValue: any) => void,
-  fieldPath: string = "",
-) => {
-  if (obj) {
-    for (let [k, v] of Object.entries(obj)) {
-      const path = `${fieldPath}.${k}`;
-      if (
-        typeof v === "object" &&
-        v &&
-        !("$name" in v) &&
-        Object.keys(v).length > 0
-      ) {
-        if (Array.isArray(v)) {
-          process(path, v);
-        }
-        traverse(v, process, path);
-      } else {
-        process(path, v);
-      }
-    }
-  }
-};
 
 const rankMostRecentTexts = (
   type: keyof SparkdownAnnotations,
@@ -1434,84 +1382,6 @@ const getTypeKind = (v: unknown): CompletionItemKind | undefined => {
   return undefined;
 };
 
-const addStructPropertyNameContextCompletions = (
-  completions: Map<string, CompletionItem>,
-  program: SparkProgram | undefined,
-  config: SparkdownCompilerConfig | undefined,
-  typeStruct: any,
-  name: string,
-  modifier: string,
-  path: string,
-  valueAssignmentSeparator: " = " | ": ",
-  includeTypeAsDetail: boolean,
-  lineText: string,
-  cursorPosition: Position,
-  exclude?: string[],
-) => {
-  const textAfterCursor = lineText.slice(cursorPosition.character);
-  if (typeStruct) {
-    const relativePath = path.startsWith(".") ? path : `.${path}`;
-    const accessorPath = relativePath.endsWith(".")
-      ? relativePath
-      : `${relativePath}.`;
-    const pathPrefix = program?.context?.[typeStruct.$type]?.["$default"]?.[
-      "$recursive"
-    ]
-      ? "."
-      : accessorPath.slice(0, accessorPath.lastIndexOf(".") + 1);
-    traverse(typeStruct, (p: string) => {
-      if (p.startsWith(pathPrefix)) {
-        const [propName] = p.slice(pathPrefix.length).split(".");
-        const optionValue = getProperty(typeStruct, pathPrefix + propName);
-        const description = getTypeDescription(optionValue);
-        if (propName && Number.isNaN(Number(propName))) {
-          if (!propName.startsWith("$") && !exclude?.includes(propName)) {
-            const holdsFields = isStructContainer(optionValue);
-            if (modifier !== "optional" || holdsFields) {
-              const container =
-                holdsFields ||
-                modifier === "schema" ||
-                modifier === "random" ||
-                modifier === "description";
-              const completion = structPropertyCompletion(
-                propName,
-                container,
-                textAfterCursor,
-                valueAssignmentSeparator,
-              );
-              if (includeTypeAsDetail) {
-                completion.labelDetails = { description };
-              }
-              const documentationValue =
-                getProperty<Record<string, string>>(
-                  program?.context?.[typeStruct.$type]?.[
-                    `$description:${name}`
-                  ],
-                  p,
-                )?.[""] ||
-                getProperty<Record<string, string>>(
-                  config?.definitions?.descriptions?.[typeStruct.$type]?.[
-                    "$description"
-                  ],
-                  p,
-                )?.[""];
-              if (documentationValue) {
-                completion.documentation = {
-                  kind: MarkupKind.Markdown,
-                  value: documentationValue,
-                };
-              }
-              if (completion.label && !completions.has(completion.label)) {
-                completions.set(completion.label, completion);
-              }
-            }
-          }
-        }
-      }
-    });
-  }
-};
-
 const SPARKLE_BODY_TYPES = new Set(["layout", "component"]);
 
 const elementNamesBesideCursor = (
@@ -1595,45 +1465,6 @@ const addSparkleBodyCompletions = (
         kind: CompletionItemKind.Property,
         labelDetails: { description: "element" },
       });
-    }
-  }
-};
-
-const addStructPropertyNameCompletions = (
-  completions: Map<string, CompletionItem>,
-  program: SparkProgram | undefined,
-  config: SparkdownCompilerConfig | undefined,
-  modifier: string,
-  type: string,
-  name: string,
-  path: string,
-  valueAssignmentSeparator: " = " | ": ",
-  includeTypeAsDetail: boolean,
-  lineText: string,
-  cursorPosition: Position,
-  exclude: string[],
-) => {
-  if (type) {
-    for (const typeStruct of [
-      program?.context?.[type]?.["$default"],
-      program?.context?.[type]?.[`$optional:${name}`],
-      program?.context?.[type]?.["$optional"],
-      config?.definitions?.optionals?.[type]?.["$optional"],
-    ]) {
-      addStructPropertyNameContextCompletions(
-        completions,
-        program,
-        config,
-        typeStruct,
-        name,
-        modifier,
-        path,
-        valueAssignmentSeparator,
-        includeTypeAsDetail,
-        lineText,
-        cursorPosition,
-        exclude,
-      );
     }
   }
 };
@@ -2438,6 +2269,12 @@ const completionsAt = (
 
   if (insideComment(tree, documentCursorOffset, read)) {
     return [];
+  }
+
+  const newProperties = newPropertyCompletions(document, tree, scripts, program, config, position);
+  if (newProperties) {
+    for (const item of newProperties) completions.set(item.label, item);
+    return buildCompletions();
   }
 
   const slotLayouts = getSlotListCompletions(document, tree, documentCursorOffset, program);

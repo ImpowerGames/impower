@@ -56,7 +56,7 @@ vi.mock("../src/managers/SparkProgramManager", () => ({
 import { activateDebugger } from "../src/debugger/activateDebugger";
 
 const MAIN = "vscode-test-web://mount/main.sd";
-const NO_START = "no scene named start; the story starts in a scene named start";
+const NO_START = "no scene named start; add one for the story to begin in";
 
 const launch = () => {
   if (state.providers.length === 0) {

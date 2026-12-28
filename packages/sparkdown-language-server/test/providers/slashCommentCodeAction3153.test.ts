@@ -62,7 +62,6 @@ const markerFixes = (text: string, uri: string, diagnostics: Diagnostic[]): Code
     TextDocument.create(uri, "sparkdown", 1, text),
     diagnostics,
     undefined,
-    undefined,
     treeOf(text, uri),
   ).filter((action) => action.title === SLASH_COMMENT_FIX_TITLE);
 
@@ -373,7 +372,7 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
       ...diagnostic,
       data: { closeMatch: { name: "totel", match: "total" }, expect: "totel" },
     }));
-    const actions = getCodeActions(document, diagnostics, undefined, undefined, treeOf(text, MAIN));
+    const actions = getCodeActions(document, diagnostics, undefined, treeOf(text, MAIN));
     expect(actions.map(({ title, isPreferred }) => [title, isPreferred])).toEqual([
       ["Use total instead", true],
       [SLASH_COMMENT_FIX_TITLE, false],

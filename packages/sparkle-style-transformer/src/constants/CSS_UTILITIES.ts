@@ -199,7 +199,7 @@ export const CSS_UTILITIES = {
     "": { "padding-right": "" },
   },
 
-  "child-layout": {
+  "child-arrangement": {
     row: { "flex-direction": "row" },
     column: { "flex-direction": "column" },
     grid: { display: "grid" },
