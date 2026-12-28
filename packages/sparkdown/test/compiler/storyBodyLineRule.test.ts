@@ -273,13 +273,13 @@ describe("a story `if` header ends at its line", () => {
     expect(errorsOf(source)).toEqual([`${line}:${lineText.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`]);
   });
 
-  test.each([
+  test.each<[string, string, string, string[]?]>([
     ["a trailing operator", "store a = 1\nscene start\n  if a == 1 and\n    a == 1\n  then\n    Text.\n  end\nend\n", "  if a == 1 and"],
-    ["an if expression's `then`", "store c = true\nscene start\n  if if c then\n    false\n  else true then\n    Text.\n  end\nend\n", "  if if c then"],
+    ["an if expression's `then`", "store c = true\nscene start\n  if if c then\n    false\n  else true then\n    Text.\n  end\nend\n", "  if if c then", ["4:2-4:16 `else` opens the last part of a block here, and nothing can follow it on its line. To show this line as text, write `\\else true then`."]],
     ["an `elseif` comparison", "store a = 1\nscene start\n  if a == 2 then\n    Two.\n  elseif a ==\n    1 then\n    One.\n  end\nend\n", "  elseif a =="],
-  ])("a condition that ends its line with %s is missing its expression there", (_name, source, header) => {
+  ])("a condition that ends its line with %s is missing its expression there", (_name, source, header, others = []) => {
     const line = source.split("\n").indexOf(header);
-    expect(errorsOf(source)).toEqual([`${line}:${header.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`]);
+    expect(errorsOf(source)).toEqual([`${line}:${header.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`, ...others]);
   });
 
   test("a message naming `<eof>` is plain text, so the tooltip shows the token", () => {
@@ -298,9 +298,9 @@ describe("a story `if` header ends at its line", () => {
     expect(messageOf("scene start\n  & if true then\n  Text.\nend\n", "This `if` block")).toEqual(expect.objectContaining({ kind: "markdown" }));
   });
 
-  test("a whole condition followed by a token on its line is missing its `then` before that token", () => {
+  test("a whole condition followed by a token on its line is no header, and its error names `then`", () => {
     expect(errorsOf("store flag = true\nscene start\n  if flag print(1)\n    Text.\n  end\nend\n")).toEqual([
-      "2:10-2:15 Expected 'then' when parsing if statement, got 'print'",
+      "2:2-2:18 `if` opens a block here, and only a condition and `then` can follow it on its line. To show this line as text, write `\\if flag print(1)`.",
     ]);
   });
 });
@@ -308,7 +308,7 @@ describe("a story `if` header ends at its line", () => {
 describe("a story loop header ends at its line", () => {
   test.for<[string, string, string]>([
     ["a `for` with its body on later lines", "store x = 0\nscene start\n  for i = 1, 3 do\n    x = i\n  end\n  Value {x}.\nend\n", "Value 3.\n"],
-    ["a one-line `for`", "store x = 0\nscene start\n  for i = 1, 3 do x = i end\n  Value {x}.\nend\n", "Value 3.\n"],
+    ["a one-line `for` after `&`", "store x = 0\nscene start\n  & for i = 1, 3 do x = i end\n  Value {x}.\nend\n", "Value 3.\n"],
     ["a `while`", "store x = 3\nscene start\n  while x > 0 do\n    x = x - 1\n  end\n  Value {x}.\nend\n", "Value 0.\n"],
     ["a `repeat` with its `until` condition on its line", "store x = 0\nscene start\n  repeat\n    x = x + 1\n  until x > 2\n  Value {x}.\nend\n", "Value 3.\n"],
     [
@@ -371,10 +371,9 @@ describe("a story loop header ends at its line", () => {
   });
 
   test.each([
-    ["while true print(1)", "1:13-1:18 Expected 'do' when parsing while loop, got 'print'"],
-    ["for i = 1, 3 print(i)", "1:15-1:20 Expected 'do' when parsing for loop, got 'print'"],
-  ])("`%s`, with a token where its `do` should be, reports Luau's error at that token", (header, error) => {
-    expect(parseOfficialTree(`${header}\n`).errors[0]!.message).toBe(error.slice(error.indexOf(" ") + 1));
+    ["while true print(1)", "1:2-1:21 `while` opens a loop here, and only a condition and `do` can follow it on its line. To show this line as text, write `\\while true print(1)`."],
+    ["for i = 1, 3 print(i)", "1:2-1:23 `for` opens a loop here, and only a loop's values and `do` can follow it on its line. To show this line as text, write `\\for i = 1, 3 print(i)`."],
+  ])("`%s`, with a token where its `do` should be, is no header, and its error names `do`", (header, error) => {
     expect(errorsOf(inScene(`${header}\nStory.\n`))).toEqual([error]);
   });
 
@@ -425,7 +424,7 @@ describe("a statement later on the line keeps its own continuation", () => {
     ["an `&` after an if expression", inScene("local a = if true then 1 else 2 & a = a + 1\nValue {a}.\n"), "Value 2.\n"],
     [
       "an `&` after an `until` condition",
-      inScene("local n = 0\nlocal done = false\nrepeat\n  & n = n + 1\nuntil n > 2 & done = true\nValue {n} {done}.\n"),
+      inScene("local n = 0\nlocal done = false\n& repeat n = n + 1 until n > 2 & done = true\nValue {n} {done}.\n"),
       "Value 3 true.\n",
     ],
     ["a story `if`", inScene("local a = 0 if true then\n  Yes.\nend\n"), "Yes.\n"],

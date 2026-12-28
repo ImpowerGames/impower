@@ -1,3 +1,5 @@
 scene start
-  chain | a | | b end
+  queue
+    | chain | a | | b end
+  end
 end

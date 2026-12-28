@@ -178,6 +178,7 @@ const nestedSpan = (span: string, mark: string) => {
 
 const ONLY_INSIDE: Record<string, { option: string; parent: string }> = {
   Whitespace: { option: "[Say nothing] .. -> next", parent: "Glue" },
+  GlueMark: { option: "[Say nothing] .. -> next", parent: "Glue" },
   ChoiceSuppressionClose: { option: "[Say nothing] -> next", parent: "ChoiceInnerText" },
   EscapeMark: { option: "[Say nothing] \\: -> next", parent: "Escape" },
   SpanMarkText: { option: "[Say nothing] *now* -> next", parent: "ChoiceInnerBold" },

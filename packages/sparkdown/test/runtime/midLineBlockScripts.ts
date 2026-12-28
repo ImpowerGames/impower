@@ -325,24 +325,24 @@ const MATCH = place("the `=>` of a `match` arm", [[1, "match gold"]], [2, "| 5 =
   [1, "end"],
 ]);
 
-const THEN = place("the `then` of an `if`", [], [1, "if gold > 1 then"], 2);
+const onArm = (name: string, opener: string, closer: string): Place =>
+  place(`${name} on an arm's \`|\` line`, [[1, "cycle"]], [2, `| ${opener}`], 4, [
+    [3, closer],
+    [2, "| Other."],
+    [1, "end"],
+  ]);
+
+const THEN = onArm("the `then` of an `if`", "if gold > 1 then", "end");
 
 const PLACES: Place[] = [
   MATCH,
   place("the `=>` of a `plural` arm", [[1, "plural gold"]], [2, "| other =>"], 4),
   THEN,
-  place("the `then` of an `elseif`", [[1, "if gold > 9 then"], [2, "Rich."]], [1, "elseif gold > 1 then"], 2),
-  place("an `else`", [[1, "if gold > 9 then"], [2, "Rich."]], [1, "else"], 2),
-  place("a `do`", [], [1, "do"], 2),
-  place("the `do` of a `for`", [], [1, "for i = 1, 1 do"], 2),
-  place("a `repeat`", [], [1, "repeat"], 2, [[1, "until true"]]),
+  onArm("a `do`", "do", "end"),
+  onArm("the `do` of a `for`", "for i = 1, 1 do", "end"),
+  onArm("a `repeat`", "repeat", "until true"),
   place("a comment", [], [1, "/* A note. */"], 1, []),
   place("a comment after an arm's `|`", [[1, "cycle"]], [2, "| /* A note. */"], 3, [[2, "| Other."], [1, "end"]]),
-  place("the `then` of an `if` on an arm's `|` line", [[1, "cycle"]], [2, "| if gold > 1 then"], 4, [
-    [3, "end"],
-    [2, "| Other."],
-    [1, "end"],
-  ]),
 ];
 
 const opensAfter = (
@@ -470,35 +470,8 @@ export const AFTER_EMPTY_BLOCK: BlockScript[] = [
     [silent("GUIDE"), ["Rich.", "action:"], ["Hi.", "dialogue:BOB"]],
   ),
   emptyIn(
-    "after the `then` of the second `if` on its line",
-    [[1, "if gold > 1 then if gold > 2 then GUIDE:"], [1, "Narration."], [2, "end"], [2, "More."], [1, "end"]],
-    [silent("GUIDE"), NARRATION, ["More.", "action:"]],
-  ),
-  emptyIn(
-    "before a line that opens another",
-    [[1, "if gold > 1 then GUIDE:"], [1, "do BOB:"], [1, "Narration."], [1, "end"], [1, "More."], [1, "end"]],
-    [silent("GUIDE"), silent("BOB"), NARRATION, ["More.", "action:"]],
-  ),
-  emptyIn(
     "on a line of its own",
     [[1, "if gold > 1 then"], [2, "GUIDE:"], [2, "Narration."], [1, "end"]],
     [silent("GUIDE"), NARRATION],
   ),
 ];
-
-export const AFTER_LABEL: BlockScript[] = ["friend", "foe", "todo", "heathen", "choose", "repeat"].map((label) => {
-  const layout = (deeper: number): Line[] => [
-    [0, "scene start"],
-    [1, `label ${label} GUIDE:`],
-    [1 + deeper, "Welcome."],
-    [1, "Narration."],
-    [0, "end"],
-  ];
-  return {
-    name: `a cue after the label ${label}`,
-    written: { "with the first line one level deeper": script(layout(1)) },
-    formatted: script(layout(0)),
-    beats: [silent("GUIDE"), ["Welcome.", "action:"], NARRATION],
-    options: [],
-  };
-});

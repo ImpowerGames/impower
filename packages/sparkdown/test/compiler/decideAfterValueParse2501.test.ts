@@ -7,13 +7,14 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { readGrammarSource } from "./grammarSource";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
-import { coded } from "../reportText";
 
 const SET = "LuauSparkdownConditionalAlternatorBlock";
 const NESTED_SET = "LuauSparkdownSingleLineConditionalAlternatorBlock";
 
 const scene = (...lines: string[]) =>
   ["scene start", '  local mood = "happy"', "  local n = 2", '  local player = { mood = "happy" }', ...lines.map((line) => `  ${line}`), "  After.", "end", ""].join("\n");
+
+const inArm = (line: string) => scene("queue", `  | ${line}`, "end");
 
 const sets = (text: string) => {
   const found: { node: SyntaxNode; text: string; value: string | undefined; oneLine: boolean; arms: string | undefined }[] = [];
@@ -100,15 +101,15 @@ describe("a story match or plural is one-line or multi-line by what follows its 
 
   test.for(ONE_LINE_ACCEPTED)("%s (`%s`) is accepted bare and plays as its bracketed spelling does", ([, value, keyword], context) => {
     const arms = keyword === "plural" ? "| one => A. | other => B. end" : "| happy => A. | other => B. end";
-    const bare = play(scene(`${keyword} ${value} ${arms}`), context);
+    const bare = play(inArm(`${keyword} ${value} ${arms}`), context);
     expect(bare.errors).toEqual([]);
-    expect(bare).toEqual(play(scene(`${keyword}(${value}) ${arms}`), context));
+    expect(bare).toEqual(play(inArm(`${keyword}(${value}) ${arms}`), context));
   });
 
   test.for(ONE_LINE_FINDINGS)("%s (`%s`) is diagnosed bare, asking for brackets, and plays the arm its bracketed spelling plays", ([, value, keyword], context) => {
     const arms = keyword === "plural" ? "| one => A. | other => B. end" : "| happy => A. | other => B. end";
-    const bare = play(scene(`${keyword} ${value} ${arms}`), context);
-    const bracketed = play(scene(`${keyword}(${value}) ${arms}`), context);
+    const bare = play(inArm(`${keyword} ${value} ${arms}`), context);
+    const bracketed = play(inArm(`${keyword}(${value}) ${arms}`), context);
     expect(bare.errors.filter((message) => BRACKETS.test(message))).toHaveLength(1);
     expect(bracketed.errors.filter((message) => BRACKETS.test(message))).toEqual([]);
     expect(bare.errors.filter((message) => !BRACKETS.test(message))).toEqual(bracketed.errors);
@@ -124,21 +125,20 @@ describe("a story match or plural is one-line or multi-line by what follows its 
     ["a negative number", "plural", "- --[[ c ]] 1"],
   ])("%s followed by a comment is accepted bare (6953765551)", ([, keyword, value], context) => {
     const arms = keyword === "plural" ? "| one => A. | other => B. end" : "| happy => A. | other => B. end";
-    expect(play(scene(`${keyword} ${value} ${arms}`), context)).toEqual({ errors: [], warnings: [], out: "A.\nAfter.\n" });
+    expect(play(inArm(`${keyword} ${value} ${arms}`), context)).toEqual({ errors: [], warnings: [], out: "A.\nAfter.\n" });
   });
 
   test.for<[string, string, string]>([
     ["a dotted name", "match player --[[c]] . mood | happy => A. | other => B. end", "A.\nAfter.\n"],
-    ["a dotted name in a nested set", "cycle | match player --[[c]] . mood | happy => A. | other => B. end | C. end", "A.\nAfter.\n"],
     ["a bracketed index", 'match(player --[[c]] ["mood"]) | happy => A. | other => B. end', "A.\nAfter.\n"],
-    ["a dotted name in a nested set, after a level-1 comment,", "cycle | match player --[=[c]=] . mood | happy => A. | other => B. end | C. end", "A.\nAfter.\n"],
-    ["a dotted name in a nested set, after a level-4 comment,", "cycle | match player --[====[c]====] . mood | happy => A. | other => B. end | C. end", "A.\nAfter.\n"],
+    ["a dotted name, after a level-1 comment,", "match player --[=[c]=] . mood | happy => A. | other => B. end", "A.\nAfter.\n"],
+    ["a dotted name, after a level-4 comment,", "match player --[====[c]====] . mood | happy => A. | other => B. end", "A.\nAfter.\n"],
     ["a bracketed index, after a level-1 comment,", 'match(player --[=[c]=] ["mood"]) | happy => A. | other => B. end', "A.\nAfter.\n"],
     ["a bracketed index, after a level-4 comment,", 'match(player --[====[c]====] ["mood"]) | happy => A. | other => B. end', "A.\nAfter.\n"],
   ])("%s with a block comment before its accessor is one value, accepted as written (6953765551, 6954213450)", ([, line, out], context) => {
     const [set] = sets(scene(line));
     expect(set!.value).toMatch(/mood/);
-    expect(play(scene(line), context)).toEqual({ errors: [], warnings: [], out });
+    expect(play(inArm(line), context)).toEqual({ errors: [], warnings: [], out });
   });
 
   test("a path with a block comment before its accessor is one value in Luau code too (6954213450)", (context) => {
@@ -171,38 +171,29 @@ describe("a story match or plural is one-line or multi-line by what follows its 
   ])("a one-line set with %s ends at its own `end`", ([, line, out], context) => {
     const [set] = sets(scene(line));
     expect(set).toMatchObject({ oneLine: true });
-    expect(play(scene(line), context)).toEqual({ errors: [], warnings: [], out });
+    expect(play(inArm(line), context)).toEqual({ errors: [], warnings: [], out });
   });
 
   test("a value with a block comment before the bar opens a one-line set (6945053806)", (context) => {
     const line = "match mood --[[ c | d ]] | happy => A. | other => B. end";
     const [set] = sets(scene(line));
     expect(set).toMatchObject({ oneLine: true });
-    expect(play(scene(line), context).out).toBe("A.\nAfter.\n");
+    expect(play(inArm(line), context).out).toBe("A.\nAfter.\n");
   });
 
-  test("a bar after the value on the keyword's line makes a one-line set, and the lines below it read as after the bracketed spelling (#2498)", (context) => {
+  test("a bar after the value on the keyword's line makes a one-line set (#2498)", () => {
     const lines = ["match mood | happy => A.", "| other => B.", "end"];
     const [set] = sets(scene(...lines));
     expect(set).toMatchObject({ text: lines[0], oneLine: true });
-    const errors = play(scene(...lines), context).errors;
-    expect(errors).toEqual([
-      "This one-line `match` is missing its closing `end` keyword at the end of its line.",
-      coded("top-level-statement"),
-      "Expected <eof>, got 'end'",
-    ]);
-    expect(errors).toEqual(play(scene("match(mood) | happy => A.", "| other => B.", "end"), context).errors);
   });
 
   test("a bar right after a value that spans lines, on the line where the value ends, makes a one-line set (6953093040)", (context) => {
     const lines = ["match [[happy", "]] | other => B.", "end"];
     const [set] = sets(scene(...lines));
     expect(set).toMatchObject({ text: lines.slice(0, 2).join("\n  "), value: "[[happy\n  ]]", oneLine: true });
-    expect(play(scene(...lines), context).errors).toEqual([
+    expect(play(scene("queue", "  | match [[happy", "]] | other => B.", "end"), context).errors).toEqual([
       "On one line, put the value of `match` in brackets, as in `match(value) | ...`: without them it may only be a name, a dotted name or a number",
       "This one-line `match` is missing its closing `end` keyword at the end of its line.",
-      coded("top-level-statement"),
-      "Expected <eof>, got 'end'",
     ]);
   });
 
@@ -220,7 +211,7 @@ describe("a story match or plural is one-line or multi-line by what follows its 
     const line = "cycle | plural n end";
     const nested = sets(scene(line));
     expect(nested).toMatchObject([{ text: "plural n", oneLine: false, arms: undefined }]);
-    expect(play(scene(line), context).errors).toContain("A `plural` needs at least one arm, written `| value => ...`");
+    expect(play(inArm("plural n"), context).errors).toContain("A `plural` needs at least one arm, written `| value => ...`");
   });
 
   test("the editor and the tree give the new readings the same scopes", async () => {

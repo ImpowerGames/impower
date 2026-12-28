@@ -30,9 +30,9 @@ describe("a story match or plural read after its value", () => {
   });
 
   it.each([
-    "scene start\n  match mood | happy => A. | other => B. end\nend\n",
-    'scene start\n  match "very happy" | other => B. end\nend\n',
-    "scene start\n  plural .5 | one => A. | other => B. end\nend\n",
+    "scene start\n  match mood\n    | happy => A.\n    | other => B.\n  end\nend\n",
+    'scene start\n  match "very happy"\n    | other => B.\n  end\nend\n',
+    "scene start\n  queue\n    | plural .5 | one => A. | other => B. end\n  end\nend\n",
     "scene start\n  match [[a | b]]\n    | other => B.\n  end\nend\n",
     "scene start\n  match mood -- a | b\n    | happy => A.\n  end\nend\n",
   ])("formats %j as written", (source) => {

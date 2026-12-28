@@ -1,0 +1,781 @@
+variables:
+  DISPLAY_CHAIN_TEXT_BEFORE_TAG_END:
+    - '{{STORY_COMMENT_START}}'
+    - '{{TAG_START}}'
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+
+  # lookaround: Annotation's Tag reads a tag from its first marker to the line's
+  # end, comment openers included, so the chain text before a tag stops at the
+  # first tag marker and DISPLAY_CHAIN_TAG takes the rest once. Letting the text
+  # run past a marker would let each tag start at many places, and a line of
+  # tags with no chain mark would take exponential time to refuse. For the same
+  # reason a character never starts what CHOICE_PLAIN_INTERPOLATION takes whole.
+  DISPLAY_CHAIN_TEXT_BEFORE_TAG:
+    - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - (?!{{DISPLAY_CHAIN_TEXT_BEFORE_TAG_END}})[^\r\n]
+
+  DISPLAY_CHAIN_TAG: '{{TAG_START}}[^\r\n]*?'
+
+  DISPLAY_CHAIN_TEXT: '{{DISPLAY_CHAIN_TEXT_BEFORE_TAG}}*?{{DISPLAY_CHAIN_TAG}}?'
+
+  # lookaround: Annotation's Tag reads a tag to the line's end, comment openers
+  # and a chain mark included, so ActionLineEnd and LineEnd end before it
+  # (EOL); a tag that ends in a chain mark is the chain's text, which
+  # ActionLineChainTail and LineChainTail read. Only the rest of the line tells
+  # the two tags apart, and the end is tried before the tail at every position.
+  DISPLAY_LINE_END: (?!{{WS}}*{{DISPLAY_CHAIN_TAG}}{{DISPLAY_CHAIN_MARK}}{{DISPLAY_CHAIN_COMMENTS}}{{EOL}}){{EOL}}
+
+  DISPLAY_CHAIN_COMMENT_START:
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+    - '{{LINE_COMMENT_MARK}}'
+
+  # lookaround: SparkdownBlockComment and SparkdownInlineComment take the
+  # whitespace before them, as an inline comment drops it everywhere; `Chain`
+  # would take it as the chain mark's separator, which leaves a blank line in
+  # the chained text. Only the comment after the whitespace tells them apart.
+  DISPLAY_CHAIN_COMMENT_AHEAD: (?={{WS}}+{{DISPLAY_CHAIN_COMMENT_START}})
+
+  DISPLAY_CHAIN_MARK_END:
+    - '{{DISPLAY_CHAIN_COMMENT_AHEAD}}'
+    - '{{DISPLAY_CHAIN_SEPARATOR}}'
+
+  DISPLAY_CHAIN_MARK: '{{CHAIN}}{{DISPLAY_CHAIN_MARK_END}}'
+
+  CHAIN_TAIL:
+    - '{{#ExtraWhitespace}}$'
+    - '{{#RequiredWhitespace}}?'
+
+  NOT_TAG_HASH: '[#]+[^#\s]'
+
+  NOT_TAG_HASH_TEXT_BEFORE:
+    - '[^\s.]'
+    - '[^\s.][.]'
+    - '[^\s.][.][.]'
+
+  # lookaround: ActionLineEnd and LineEnd own a `#x` the line begins with,
+  # as display text. The line rules that end here (ImplicitAction,
+  # InlineAction, InlineTitle, InlineHeading, InlineTransitional) begin at
+  # the line's first non-space character, and a rule's end is tried before
+  # its body at every position, so no reordering of the body hands it the
+  # `#x` there: the end would close the rule empty where it began and the
+  # tokenizer would loop to its empty-match backstop (#1614). This is the
+  # parent's own end already, there is no Switch to split, and the text
+  # before the run is outside anything `NOT_TAG_HASH` can match. Text is a
+  # non-space character other than `.`, with at most the `..` after it: the
+  # leading glue a begin takes (`^: ..#x`, `..#x`) is not text. Each
+  # alternative has a fixed width, which VS Code's Oniguruma requires.
+  NOT_TAG_HASH_AFTER_TEXT: (?<={{NOT_TAG_HASH_TEXT_BEFORE}}){{NOT_TAG_HASH}}
+
+  INLINE_DISPLAY_END:
+    - ^{{WS}}*$
+    - '{{NL}}'
+
+  BREAK: '{{WS}}*{{BREAK_MARK}}{{WS}}*'
+
+  LEADING_GLUE: '[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}'
+
+  # lookaround: `(?!{{INLINE_GLUED_ALTERNATOR_START}})` leaves an opening `..` to LuauSparkdownInlineGluedSequentialAlternatorBlock and LuauSparkdownInlineGluedConditionalAlternatorBlock; GRAMMAR.md §10.1 gives why neither ordering nor `\G` replaces it.
+  INLINE_LEADING_GLUE: (?!{{INLINE_GLUED_ALTERNATOR_START}}){{LEADING_GLUE}}
+
+  # lookaround: a colon after a backslash is a character of WriteTarget or DialogueCharacter. The begin reads both before any rule inside it is tried, so only the character before the colon tells the two apart.
+  DISPLAY_COLON: (?<!\\)[:]
+
+  WRITE_TARGET_CHARACTER:
+    - \\.
+    - '[^:\r\n]'
+
+  # lookaround: SparkdownInlineComment owns a `//` followed by whitespace or the line end, and SparkdownBlockComment a `/*`. BlockDialogue and InlineDialogue begin at the line's first character, or right after an arm's bar, and the comment after the display text, so the dialogue begin matches first under every order of DisplayStatements, and a begin that reads to a colon cannot be stopped by any rule's `end:`. The name's character is the variable to tighten: a slash is a name character unless it opens one of those comments (STORY_TEXT_SLASH).
+  DIALOGUE_CHARACTER_NAME_CHARACTER:
+    - \\.
+    - '{{STORY_TEXT_SLASH}}'
+    - '[^{}:/\\(\r\n]'
+
+  DIALOGUE_CHARACTER_SEPARATOR_END:
+    - '{{WS}}'
+    - $
+    - '{{TAG_START}}'
+
+  # lookaround: TextDirective owns a `(...)` that holds a cue's separator, such as `(Score: 42)`. The dialogue begin reads its cue before any other rule runs, so only the bracket's own characters can keep that colon out of it: a colon is one of them only where it could not end a cue, as in `(at 10:30)`.
+  DIALOGUE_CHARACTER_PAREN_CHARACTER:
+    - \\.
+    - '[^:()\\\r\n]'
+    - '[(][^()\r\n]*[)]'
+    - '[:](?!{{DIALOGUE_CHARACTER_SEPARATOR_END}})'
+
+  DIALOGUE_CHARACTER_PAREN: '[(]{{DIALOGUE_CHARACTER_PAREN_CHARACTER}}*[)]{{DIALOGUE_CHARACTER_NAME_CHARACTER}}*'
+
+  # lookaround: AudioCommand owns a `((`. DIALOGUE_CHARACTER_LEAD reads the sounds that lead a cue; the others, such as `((stop music # wait) here)) ADA: Hello.`, are left to it. The dialogue begin is tried first and takes its whole cue at once, so no rule's `end:` can stop it, and trying AudioCommand first would take the sounds that lead a cue. The start cannot be tightened by its characters alone, since a bracket may hold another further on (`(V.O. (tired)) BUNNY:`).
+  DIALOGUE_CHARACTER_NAME_START:
+    - '{{DIALOGUE_CHARACTER_NAME_CHARACTER}}+'
+    - (?![(][(]){{DIALOGUE_CHARACTER_PAREN}}
+
+  # lookaround: TextDirective owns a `(...)` that closes on its line, as in `BUNNY (Score: 42)`. A bracket that no `)` closes is part of the cue, so that `BUNNY (quiet: hello` stays one while its `)` is still to be typed. Up to the colon the two are the same characters, so no order of the rules, no `end:` and no tighter character tells them apart, only the rest of the line.
+  DIALOGUE_CHARACTER_UNCLOSED_PAREN: '[(][^:)\r\n]*(?=:[^)\r\n]*$)'
+
+  DIALOGUE_CHARACTER_SEPARATOR: '{{DISPLAY_COLON}}{{DIALOGUE_CHARACTER_SEPARATOR_END}}'
+
+  # lookaround: a leading directive holds no closing bracket and reads a backslash as plain text, as the interpreter does when it closes the directive at the first closer, and no character of it may begin the cue's separator: a colon followed by whitespace, a tag or the line end, which BlockDialogue and InlineDialogue end their cue on. The begin reads its cue before any child rule or `end:` runs, so only this bound keeps a directive from reaching past the cue into the body (GRAMMAR.md §10.1).
+  DIALOGUE_CHARACTER_IMAGE_CHAR: (?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^\]\r\n]
+
+  # lookaround: as DIALOGUE_CHARACTER_IMAGE_CHAR, for an audio directive.
+  DIALOGUE_CHARACTER_AUDIO_CHAR: (?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^)\r\n]
+
+  DIALOGUE_CHARACTER_TEXT_DIRECTIVE_BODY: '{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_BODY}}'
+
+  DIALOGUE_CHARACTER_TEXT_DIRECTIVE: '[(]{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_TARGET}}{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE_BODY}}?[)]'
+
+  DIALOGUE_CHARACTER_DIRECTIVE:
+    - \[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]
+    - '[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)]'
+    - '{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE}}'
+
+  DIALOGUE_CHARACTER_DIRECTIVES: '{{DIALOGUE_CHARACTER_DIRECTIVE}}({{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*'
+
+  DIALOGUE_CHARACTER_DIRECTIVES_END:
+    - '{{TAG_START}}'
+    - '{{DIALOGUE_CHARACTER_DIRECTIVE}}'
+
+  # lookaround: leading directives lead a cue only when neither a tag nor another directive the cue can read follows them. A line whose directives are followed by a tag is an AssetLine, which the dialogue begin is tried before and cannot yield to once it has read on to a colon; trying AssetLine first would also take lines such as `[[show a]] # note: later`, which are dialogue on main, so the order stays. Refusing a following readable directive keeps a backtracking sequence from stopping short of the tag, while an opener that cannot close before the separator begins the cue's name.
+  DIALOGUE_CHARACTER_LEAD: '{{DIALOGUE_CHARACTER_DIRECTIVES}}(?!{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVES_END}}){{WS}}*'
+
+  # lookaround: OptionalWhitespace takes all the whitespace before a cue; without the check the begin could give some back to the cue, whose name may hold a space, and no order or parent's end reaches inside the begin.
+  DIALOGUE_CHARACTER_HEAD: (?=\S){{DIALOGUE_CHARACTER_LEAD}}?{{DIALOGUE_CHARACTER_NAME_START}}{{DIALOGUE_CHARACTER_PAREN}}*{{DIALOGUE_CHARACTER_UNCLOSED_PAREN}}?
+
+  DIALOGUE_CHARACTER_NAME_TEXT: (\S.*?)?
+
+  DIALOGUE_CHARACTER_POSITION_GAP:
+    - $
+    - '{{WS}}*'
+
+  BLOCK_START: ^(?<indent#OptionalWhitespace>{{WS}}*)
+
+  BLOCK_HEAD_COMMENT_END:
+    - '[*][/]{{WS}}*'
+    - $
+
+  BLOCK_HEAD_COMMENT: '{{SPARKDOWN_BLOCK_COMMENT_START}}{{BLOCK_COMMENT_CHARACTER}}*{{BLOCK_HEAD_COMMENT_END}}'
+
+  BLOCK_HEAD_LINE_END:
+    - $
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{TAG_START}}'
+
+  # lookaround: a block display line holds only its mark, comments and tags, which `BlockLineComment` and `Annotation` read in the block's body. Text after the last comment leaves the line to the `Inline…` rule of the same mark. A comment that runs on to a later line has no text after it on this one.
+  BLOCK_HEAD_END: (?={{BLOCK_HEAD_COMMENT}}*{{BLOCK_HEAD_LINE_END}})
+
+  BLOCK_DISPLAY_LINE_INSIDE:
+    - $
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+    - \k<indent>{{WS}}
+
+  # lookaround: a block keeps a line that is blank, a comment (a `//` that whitespace or the line's end follows, as SparkdownInlineComment reads one, so `//italic//` is text), or indented past `indent`, the indent of the line it opened on (BLOCK_START), and leaves any other line to its parent.
+  BLOCK_DISPLAY_END: ^(?!{{BLOCK_DISPLAY_LINE_INSIDE}})
+
+  BLOCK_DIALOGUE_STATEMENT_START:
+    - '[*+]{{EOK}}'
+    - '[-][>]'
+    - '[&%$^]'
+    - scene{{LUAU_NAME_END}}
+    - branch{{LUAU_NAME_END}}
+    - function{{LUAU_NAME_END}}
+    - define{{LUAU_NAME_END}}
+    - const{{LUAU_NAME_END}}
+    - store{{LUAU_NAME_END}}
+    - local{{LUAU_NAME_END}}
+    - '{{LUAU_AMEND_HEADER_START}}'
+
+  # lookaround: a block of dialogue also ends at an option, an arrow, a statement or a declaration, whatever its indent, so that `BlockLineContinue` does not read the line as dialogue.
+  BLOCK_DIALOGUE_STATEMENT_END: ^{{WS}}*{{BLOCK_DIALOGUE_STATEMENT_START}}
+
+  MID_LINE_BLOCK_KEYWORD:
+    words: [then, else, do, repeat, choose, end]
+
+  MID_LINE_BLOCK_OPENER:
+    - '[|]'
+    - =>
+    - '[*][/]'
+    - '{{LUAU_NAME_START_BEHIND}}{{MID_LINE_BLOCK_KEYWORD}}'
+
+  MID_LINE_BLOCK_NEAR_OPENER_TEXT:
+    - '{{MID_LINE_BLOCK_OPENER}}{{WS}}?'
+    - '{{WS}}{{WS}}'
+
+  # lookaround: true wherever `MID_LINE_BLOCK_AFTER_OPENER` is, and false at almost every word of a text, which it tells from one or two characters.
+  MID_LINE_BLOCK_NEAR_OPENER: (?<={{MID_LINE_BLOCK_NEAR_OPENER_TEXT}})
+
+  # lookaround: as for `MID_LINE_BLOCK_START`. It reads back over the blanks that the opener's rule took with it, to a longest length, because Oniguruma tries a lookbehind without one at every length back to the line's start (GRAMMAR.md §16.5).
+  MID_LINE_BLOCK_AFTER_OPENER: (?<={{MID_LINE_BLOCK_OPENER}}{{WS}}{0,40})
+
+  # lookaround: `LabelAnchor` reads `label` and its name before the cue, and that name may be spelled as one of the keywords (`label choose GUIDE:`).
+  MID_LINE_BLOCK_NOT_AFTER_LABEL: (?<!{{LUAU_NAME_START_BEHIND}}label{{WS}}{1,40}{{MID_LINE_BLOCK_KEYWORD}}{{WS}}{0,40})
+
+  # lookaround: a block's mark or cue after other text on its line follows text that other rules read: `LuauAlternatorSeparator` (an arm's `|`, with its name and `=>`), the control keywords, `SparkdownBlockComment`. `^` cannot match there and a begin that took the text would take it from those rules, so the begin asks for the end of it before the position. At a line's start the `Block…` rule of the same mark reads it.
+  MID_LINE_BLOCK_START: '{{MID_LINE_BLOCK_NEAR_OPENER}}{{MID_LINE_BLOCK_AFTER_OPENER}}{{MID_LINE_BLOCK_NOT_AFTER_LABEL}}{{#OptionalWhitespace}}'
+
+  MID_LINE_BLOCK_NO_CODE:
+    - $
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{BLOCK_COMMENT_RUNS_ON}}'
+
+  # lookaround: a blank line or one that holds only comments, at any indent, neither sets the indent of a block opened mid-line nor ends the block; `MidLineBlockLines`, MID_LINE_BLOCK_BODY_END and MID_LINE_BLOCK_LINES_END read it.
+  MID_LINE_BLOCK_CODE_LINE: (?!{{BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{MID_LINE_BLOCK_NO_CODE}})
+
+  # lookaround: `\G` holds at a line's start only while `MidLineBlockBody` has had no line, since its begin takes the line break, so this holds where `MidLineBlockLines` ended.
+  MID_LINE_BLOCK_LINES_ENDED: (?!\G)
+
+  # lookaround: before `MidLineBlockLines` opens, a line no deeper than `indent`, the indent of the line the block opened on, belongs to the rule that holds that line, not to the block.
+  MID_LINE_BLOCK_NOT_PAST_OPENING_LINE: (?!\k<indent>{{WS}})
+
+  # lookaround: a line indented less than `indent`, the first line's indent that `MidLineBlockLines` captures, belongs to the rule that holds the block.
+  MID_LINE_BLOCK_NOT_PAST_FIRST_LINE: (?!\k<indent>)
+
+  # lookaround: a line that opens the next arm belongs to `LuauAlternatorSeparator`.
+  MID_LINE_BLOCK_NEXT_ARM: '{{WS}}*[|]'
+
+  MID_LINE_BLOCK_LINE_REST_END:
+    - $
+    - '{{LINE_COMMENT_MARK}}'
+
+  MID_LINE_BLOCK_LINE_REST_BLANK: '{{WS}}*{{MID_LINE_BLOCK_LINE_REST_END}}'
+
+  # lookaround: a line whose text starts with a block comment and ends in one that runs on to a later line; `MidLineBlockCommentLines` opens there. The lookahead keeps blanks before the first comment out of the match, so that MID_LINE_BLOCK_JUDGED_LINE excepts only a comment at column 0 and `MidLineBlockCommentLines` captures the whole indent.
+  MID_LINE_BLOCK_COMMENT_LINE: (?={{SPARKDOWN_BLOCK_COMMENT_START}}){{BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{BLOCK_COMMENT_RUNS_ON}}
+
+  MID_LINE_BLOCK_UNJUDGED_LINE:
+    - '{{BLOCK_COMMENT_ON_LINE}}*{{MID_LINE_BLOCK_LINE_REST_BLANK}}'
+    - '{{MID_LINE_BLOCK_COMMENT_LINE}}'
+
+  # lookaround: a line whose indent decides whether the block goes on. A comment that runs on is judged by the line it starts on, since the text after it has no line start; at column 0 it stays in the block, as BLOCK_DISPLAY_END has it.
+  MID_LINE_BLOCK_JUDGED_LINE: ^(?!{{MID_LINE_BLOCK_UNJUDGED_LINE}})
+
+  MID_LINE_BLOCK_BODY_LEFT:
+    - '{{MID_LINE_BLOCK_LINES_ENDED}}'
+    - '{{MID_LINE_BLOCK_NOT_PAST_OPENING_LINE}}'
+    - '{{MID_LINE_BLOCK_NEXT_ARM}}'
+
+  MID_LINE_BLOCK_BODY_END: '{{MID_LINE_BLOCK_JUDGED_LINE}}{{MID_LINE_BLOCK_BODY_LEFT}}'
+
+  MID_LINE_BLOCK_COMMENTED_BODY_LEFT:
+    - '{{MID_LINE_BLOCK_NOT_PAST_OPENING_LINE}}'
+    - '{{MID_LINE_BLOCK_NEXT_ARM}}'
+
+  MID_LINE_BLOCK_COMMENTED_BODY_END: '{{MID_LINE_BLOCK_JUDGED_LINE}}{{MID_LINE_BLOCK_COMMENTED_BODY_LEFT}}'
+
+  MID_LINE_BLOCK_LINES_LEFT:
+    - '{{MID_LINE_BLOCK_NOT_PAST_FIRST_LINE}}'
+    - '{{MID_LINE_BLOCK_NEXT_ARM}}'
+
+  MID_LINE_BLOCK_LINES_END: '{{MID_LINE_BLOCK_JUDGED_LINE}}{{MID_LINE_BLOCK_LINES_LEFT}}'
+
+  # lookaround: no text follows the line's last block comment, so the block still has no line and `MidLineBlockCommentLines` leaves its indent to `MidLineBlockLines`. A block comment that follows is read first, so that a run of them is read once.
+  MID_LINE_BLOCK_COMMENT_ALONE: (?<=[*][/]){{MID_LINE_BLOCK_LINE_REST_BLANK}}
+
+  MID_LINE_BLOCK_NO_TEXT_AFTER_COMMENT:
+    - '{{MID_LINE_BLOCK_LINE_REST_BLANK}}'
+    - '{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}}'
+
+  # lookaround: text follows the comment on its line. The rival is SparkdownBlockComment, which reads a comment that follows. It can't come first in MidLineBlockCommentLines instead: a later comment that runs on has to open MidLineBlockCommentText, or MID_LINE_BLOCK_COMMENT_ALONE would end the block after it.
+  MID_LINE_BLOCK_TEXT_AFTER_COMMENT: (?<=[*][/])(?!{{MID_LINE_BLOCK_NO_TEXT_AFTER_COMMENT}})
+
+  INLINE_ACTION_MARK:
+    - (?<#LeadingGlue>{{LEADING_GLUE}})
+    - '{{#ColonOperator}}(?<#RequiredWhitespace>{{DISPLAY_CHAIN_SEPARATOR}})'
+
+  PARENTHETICAL_CHUNK_COMMAND:
+    - '{{WS}}'
+    - '[<]{{TEXT_COMMAND_AFTER_OPEN}}'
+
+  # lookaround: TextChunk owns a `(write TARGET ...)` or `(erase TARGET)` alone
+  # on its line. ParentheticalTextChunk is tried first and its content reads any
+  # text, a control keyword included, so order and a character class cannot
+  # leave these to TextChunk.
+  PARENTHETICAL_CHUNK_OPEN: (?!{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE}})[(]
+
+  PARENTHETICAL_CHUNK_END:
+    - '{{EOL}}'
+    - '{{CHAIN}}{{SPACE_OR_LINE_END}}'
+    - '{{GLUE}}'
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+    - '{{BREAK_MARK}}'
+
+  # lookaround: TextChunk owns text that follows an interpolation or a function
+  # call on its line, and a parenthetical with other text beside it.
+  # ParentheticalTextChunk is tried first and must refuse both: a Switch cannot
+  # see what came before the chunk or how the line ends, and the text must
+  # remain unconsumed for the body.
+  PARENTHETICAL_CHUNK_AHEAD: (?<![})])(?={{PARENTHETICAL_CHUNK_COMMAND}}*{{PARENTHETICAL_CHUNK_OPEN}}{{TEXT_DIRECTIVE_CONTENT}}[)]{{PARENTHETICAL_CHUNK_COMMAND}}*{{PARENTHETICAL_CHUNK_END}})
+
+repository:
+  DisplayStatements:
+    patterns: [
+      SparkdownBlockComment, SparkdownLineComment, SparkdownInlineComment, Title, Heading, Transitional, Write,
+      Dialogue, AssetLine, Action
+    ]
+
+  Break:
+    tag: special(content)
+    name: meta.break.sd
+    match: '{{#BreakMark}}'
+
+  BreakMark:
+    tag: keyword
+    name: keyword.other.break.sd
+    match: '{{BREAK}}'
+
+  Carry:
+    tag: special(content)
+    name: meta.carry.sd
+    match: (?<#CarryMark>{{CARRY}})
+
+  CarryMark:
+    tag: keyword
+    name: keyword.other.carry.sd
+    match: '{{WS}}*[>][>]{{WS}}*'
+
+  # lookaround: Break reads the mark at the line's end, where no text follows for the glue to join.
+  BreakLeadingGlue:
+    match: '{{#Break}}(?<#LeadingGlue>{{LEADING_GLUE}})(?={{WS}}*\S)'
+
+  Chain:
+    tag: special(meta)
+    name: meta.chain.sd
+    match: '{{#Whitespace}}?{{#ChainMark}}{{CHAIN_TAIL}}'
+
+  ChainMark:
+    tag: keyword
+    name: keyword.other.chain.sd
+    match: '{{CHAIN}}'
+
+  Glue:
+    tag: meta
+    name: meta.glue.sd
+    match: '{{#Whitespace}}?(?<#GlueMark>{{GLUE}})'
+
+  LeadingGlue:
+    tag: meta
+    name: meta.glue.leading.sd
+    match: (?<#GlueMark>{{LEADING_GLUE}})
+
+  GlueMark:
+    tag: keyword
+    name: keyword.other.glue.sd
+    match: '[.][.]'
+
+  Title:
+    patterns: [BlockTitle, MidLineBlockTitle, InlineTitle]
+
+  BlockTitle:
+    tag: monospace
+    name: string.display.title.block.sd
+    begin: '{{BLOCK_START}}{{#TitleMark}}{{#ColonSeparator}}{{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
+    stopBefore: '{{BLOCK_DISPLAY_END}}'
+
+  InlineTitle:
+    tag: monospace
+    name: string.display.title.inline.sd
+    begin: '{{#OptionalWhitespace}}{{#TitleMark}}{{#ColonOperator}}(?<#RequiredWhitespace>{{DISPLAY_CHAIN_SEPARATOR}})(?<#LeadingGlue>{{INLINE_LEADING_GLUE}})?'
+    patterns: [Annotation, Newline, LineChain, AssetLine, LineEnd, ExtraWhitespace]
+    stopBefore:
+      - '{{INLINE_DISPLAY_END}}'
+      - '{{NOT_TAG_HASH_AFTER_TEXT}}'
+
+  TitleMark:
+    tag: definition(punctuation)
+    name: punctuation.title.mark.sd
+    match: \^
+
+  Heading:
+    patterns: [BlockHeading, MidLineBlockHeading, InlineHeading]
+
+  BlockHeading:
+    tag: regexp
+    name: string.display.heading.block.sd
+    begin: '{{BLOCK_START}}{{#HeadingMark}}{{#ColonSeparator}}{{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
+    stopBefore: '{{BLOCK_DISPLAY_END}}'
+
+  InlineHeading:
+    tag: regexp
+    name: string.display.heading.inline.sd
+    begin: '{{#OptionalWhitespace}}{{#HeadingMark}}{{#ColonOperator}}(?<#RequiredWhitespace>{{DISPLAY_CHAIN_SEPARATOR}})(?<#LeadingGlue>{{INLINE_LEADING_GLUE}})?'
+    patterns: [Annotation, Newline, LineChain, AssetLine, LineEnd, ExtraWhitespace]
+    stopBefore:
+      - '{{INLINE_DISPLAY_END}}'
+      - '{{NOT_TAG_HASH_AFTER_TEXT}}'
+
+  HeadingMark:
+    tag: definition(punctuation)
+    name: punctuation.heading.mark.sd
+    match: '[$]'
+
+  Transitional:
+    patterns: [BlockTransitional, MidLineBlockTransitional, InlineTransitional]
+
+  BlockTransitional:
+    tag: labelName
+    name: string.display.transitional.block.sd
+    begin: '{{BLOCK_START}}{{#TransitionalMark}}{{#ColonSeparator}}{{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
+    stopBefore: '{{BLOCK_DISPLAY_END}}'
+
+  InlineTransitional:
+    tag: labelName
+    name: string.display.transitional.inline.sd
+    begin: '{{#OptionalWhitespace}}{{#TransitionalMark}}{{#ColonOperator}}(?<#RequiredWhitespace>{{DISPLAY_CHAIN_SEPARATOR}})(?<#LeadingGlue>{{INLINE_LEADING_GLUE}})?'
+    patterns: [Annotation, Newline, LineChain, AssetLine, LineEnd, ExtraWhitespace]
+    stopBefore:
+      - '{{INLINE_DISPLAY_END}}'
+      - '{{NOT_TAG_HASH_AFTER_TEXT}}'
+
+  TransitionalMark:
+    tag: definition(punctuation)
+    name: punctuation.transitional.mark.sd
+    match: '[%]'
+
+  Write:
+    patterns: [BlockWrite, MidLineBlockWrite, InlineWrite]
+
+  BlockWrite:
+    tag: definition(string)
+    name: string.display.write.block.sd
+    begin: '{{BLOCK_START}}{{#WriteMark}}{{#OptionalWhitespace}}(?<#WriteTarget>{{WRITE_TARGET_CHARACTER}}*)(?<#ColonSeparator>{{DISPLAY_COLON}}){{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
+    stopBefore: '{{BLOCK_DISPLAY_END}}'
+
+  InlineWrite:
+    tag: definition(string)
+    name: string.display.write.inline.sd
+    begin: '{{#OptionalWhitespace}}{{#WriteMark}}{{#OptionalWhitespace}}(?<#WriteTarget>{{WRITE_TARGET_CHARACTER}}*)(?<#ColonSeparator>{{DISPLAY_COLON}})(?<#RequiredWhitespace>{{DISPLAY_CHAIN_SEPARATOR}})(?<#LeadingGlue>{{INLINE_LEADING_GLUE}})?'
+    patterns: [Annotation, Newline, LineChain, AssetLine, LineEnd]
+    stopBefore: '{{INLINE_DISPLAY_END}}'
+
+  WriteMark:
+    tag: keyword
+    name: keyword.action.mark.sd
+    match: '[@]'
+
+  WriteTarget:
+    tag: propertyName
+    name: variable.other.property.write.target.sd
+    match: '{{WRITE_TARGET_CHARACTER}}+'
+
+  Dialogue:
+    patterns: [BlockDialogue, MidLineBlockDialogue, InlineDialogue]
+
+  BlockDialogue:
+    tag: definition(string)
+    name: string.display.dialogue.block.sd
+    begin: '{{BLOCK_START}}(?<#Annotation|#DialogueCharacter>{{DIALOGUE_CHARACTER_HEAD}})(?<#ColonSeparator>{{DISPLAY_COLON}}){{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
+    stopBefore:
+      - '{{BLOCK_DISPLAY_END}}'
+      - '{{BLOCK_DIALOGUE_STATEMENT_END}}'
+
+  InlineDialogue:
+    tag: definition(string)
+    name: string.display.dialogue.inline.sd
+    begin: '{{#OptionalWhitespace}}(?<#Annotation|#DialogueCharacter>{{DIALOGUE_CHARACTER_HEAD}})(?<#ColonSeparator>{{DISPLAY_COLON}})(?<#RequiredWhitespace>{{DISPLAY_CHAIN_SEPARATOR}})(?<#LeadingGlue>{{INLINE_LEADING_GLUE}})?'
+    patterns: [Annotation, Newline, LineChain, AssetLine, LineEnd]
+    stopBefore: '{{INLINE_DISPLAY_END}}'
+
+  DialogueCharacter:
+    match: '{{#ExtraWhitespace}}?(?<#DialogueCharacterDirectives>{{DIALOGUE_CHARACTER_DIRECTIVES}}?)(?<#Whitespace>{{WS}}*?)(?<#DialogueCharacterName>{{DIALOGUE_CHARACTER_NAME_TEXT}})({{#Whitespace}}{{#DialogueCharacterAsKeyword}}{{#Whitespace}}(?<#DialogueCharacterSpeaker>{{LUAU_IDENTIFIER}}))?{{#ExtraWhitespace}}?(?<#DialogueCharacterParenthetical>{{WS}}[(][^()\r\n]*?[)])?(?<#ExtraWhitespace>{{DIALOGUE_CHARACTER_POSITION_GAP}})(?<#DialogueCharacterPosition>{{WS}}\[([^\[\r\n][^\r\n]*?)?\])?(?<#EndOfLine>{{EOL}})'
+
+  DialogueCharacterDirectives:
+    match: (?<#DisplayText>.+$)
+
+  DialogueCharacterAsKeyword:
+    tag: controlKeyword
+    name: keyword.control.as.sd
+    match: as
+
+  DialogueCharacterSpeaker:
+    tag: variableName
+    name: variable.other.character.speaker.sd
+    match: .+
+
+  DialogueCharacterName:
+    tag: typeName
+    name: entity.name.type.dialogue.character.name.sd
+    match: (?<#NonDirectiveDisplayText>.+$)
+
+  DialogueCharacterParenthetical:
+    tag: escape
+    name: constant.character.escape.dialogue.character.parenthetical.sd
+    match: (?<#Whitespace>{{WS}}){{#DialogueCharacterParenOpen}}{{#ExtraWhitespace}}?(?<#DialogueCharacterParentheticalContent>[^()\r\n]*?){{#ExtraWhitespace}}?{{#DialogueCharacterParenClose}}{{#ExtraWhitespace}}?
+
+  DialogueCharacterParenOpen:
+    tag: paren
+    name: meta.brace.round.open.sd
+    match: '[(]'
+
+  DialogueCharacterParenClose:
+    tag: paren
+    name: meta.brace.round.close.sd
+    match: '[)]'
+
+  DialogueCharacterParentheticalContent:
+    match: (?<#DisplayText>[^\r\n]+)
+
+  DialogueCharacterPosition:
+    tag: meta
+    name: constant.character.escape.dialogue.character.position.sd
+    match: (?<#Whitespace>{{WS}})(?<#DialogueCharacterPositionMark>\[){{#ExtraWhitespace}}?(?<#DialogueCharacterPositionContent>[^\r\n]*?){{#ExtraWhitespace}}?(?<#DialogueCharacterPositionMark>\])
+
+  DialogueCharacterPositionMark:
+    tag: bracket
+    name: punctuation.definition.position.sd
+    match: '[\[\]]'
+
+  DialogueCharacterPositionContent:
+    tag: labelName
+    name: entity.name.label.dialogue.character.variant.sd
+    match: '[^\r\n]+$'
+
+  Action:
+    patterns: [BlockAction, MidLineBlockAction, InlineAction, ImplicitAction]
+
+  BlockAction:
+    begin: '{{BLOCK_START}}{{#ColonSeparator}}{{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockActionLineContinue]
+    stopBefore: '{{BLOCK_DISPLAY_END}}'
+
+  InlineAction:
+    # lookaround: ImplicitAction reads the text after an interpolation, a `..`
+    # or a colon included. It is tried after this rule, and trying it first would
+    # take every action line, since any text begins one.
+    begin: (?<![}]){{#OptionalWhitespace}}{{INLINE_ACTION_MARK}}
+    patterns: [Annotation, Newline, ActionLineChain, AssetLine, ActionLineEnd, ExtraWhitespace]
+    stopBefore:
+      - '{{INLINE_DISPLAY_END}}'
+      - '{{NOT_TAG_HASH_AFTER_TEXT}}'
+
+  ImplicitAction:
+    # lookaround: the block that holds the line reads its `end`, such as
+    # LuauSparkdownDoBlock, and the line's first display token has to remain for
+    # the body, so the begin takes only the whitespace before it. A blank line has
+    # no token, and a begin that read one would open and close at one position.
+    begin: '{{#OptionalWhitespace}}(?!{{END}})(?=\S)'
+    patterns: [Annotation, Newline, ActionLineChain, AssetLine, ActionLineEnd, ExtraWhitespace]
+    stopBefore:
+      - '{{INLINE_DISPLAY_END}}'
+      - '{{NOT_TAG_HASH_AFTER_TEXT}}'
+
+  BlockActionLineContinue:
+    # lookaround: BlockLineBlank owns empty lines. Ordering already tries it
+    # first, but this nullable begin can reopen at its end; splitting a Switch
+    # does not prevent that. The parent's end bounds indentation, not emptiness.
+    # No variable consumes the first display token, which must remain in the body.
+    begin: '{{#OptionalWhitespace}}(?=\S)(?<#LeadingGlue>{{LEADING_GLUE}})?'
+    patterns: [ActionDisplayLine]
+    end: '{{#Whitespace}}?(?={{EOL}})'
+
+  ActionLineChain:
+    match: '{{#OptionalWhitespace}}(?<#ActionLoadKeyword|#DisplayLine>{{DISPLAY_CHAIN_TEXT}})(?<#Chain>{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}})(?<#EndOfLine>{{EOL}}){{#Newline}}?'
+
+  ActionLineChainTail:
+    match: (?<#ActionLoadKeyword|#DisplayLine>{{DISPLAY_CHAIN_TEXT}})(?<#Chain>{{DISPLAY_CHAIN_MARK}})(?<#SparkdownBlockComment|#SparkdownInlineComment>{{DISPLAY_CHAIN_COMMENTS}})(?<#EndOfLine>{{EOL}}){{#Newline}}?
+
+  ActionLineEnd:
+    # lookaround: Annotation and ExtraWhitespace own the EOL suffix. They
+    # cannot win merely by reordering while this nullable begin can reopen;
+    # splitting a Switch has the same issue. The parent's end leaves whitespace
+    # before tags to children. Tightening WS would lose indentation captures;
+    # the first nonspace display token must remain unconsumed for the body.
+    # The end leaves a tag that ends in a chain mark to ActionLineChainTail
+    # (DISPLAY_LINE_END).
+    begin: '{{#OptionalWhitespace}}(?!{{EOL}})(?=\S)'
+    patterns: [ActionLineChainTail, ActionDisplayLine]
+    stopBefore: '{{DISPLAY_LINE_END}}'
+
+  ActionDisplayLine:
+    patterns: [ActionLoadKeyword, DisplayLine]
+
+  ActionLoadKeyword:
+    match: '{{#OptionalWhitespace}}(?<#DisplayLoadKeyword>{{LOAD_CONTROL_KEYWORDS}}{{WS}})'
+
+  # lookaround: the begin takes the line break after a block display line that opened mid-line, so `\G` holds at each line's start until MidLineBlockLines opens, and captures the indent of that line for MID_LINE_BLOCK_BODY_END; the rules before the block already read the line's text. `(?={{NL}})` comes first so that no other position reads back to the line's start.
+  MidLineBlockBody:
+    begin: (?={{NL}})(?<=^(?<indent>{{WS}}*)\S[^\r\n]*){{#Newline}}
+    patterns: [
+      MidLineBlockLines, MidLineBlockCommentLines, BlockLineComment, Newline, BlockLineBlank, Annotation, AssetLine,
+      BlockLineContinue
+    ]
+    stopBefore: '{{MID_LINE_BLOCK_BODY_END}}'
+
+  # lookaround: as for `MidLineBlockBody`, for a block whose head ends in a comment that runs on to a later line. The begin captures the indent of the opening line before the comment, since no later line holds it, and leaves the comment to `BlockLineComment`.
+  MidLineBlockCommentedBody:
+    begin: (?={{WS}}*{{BLOCK_COMMENT_RUNS_ON}})(?<=^(?<indent>{{WS}}*)\S[^\r\n]*)
+    patterns: [BlockLineComment, Newline, BlockLineBlank, Annotation, AssetLine, BlockLineContinue]
+    stopBefore: '{{MID_LINE_BLOCK_COMMENTED_BODY_END}}'
+
+  # lookaround: the begin only captures the indent of the block's first line and leaves the line to `BlockLineContinue` and the other patterns.
+  MidLineBlockLines:
+    begin: \G{{MID_LINE_BLOCK_CODE_LINE}}(?=(?<indent>{{WS}}+)[^\s|])
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
+    stopBefore: '{{MID_LINE_BLOCK_LINES_END}}'
+
+  # lookaround: as for `MidLineBlockLines`, for a block whose first text follows a comment of several lines on the comment's last line. The indent is that of the line the comment starts on. A comment with no text after it ends the rule, which leaves the indent to a later line.
+  MidLineBlockCommentLines:
+    begin: \G(?=(?<indent>{{WS}}+){{MID_LINE_BLOCK_COMMENT_LINE}})
+    patterns: [MidLineBlockCommentText, SparkdownBlockComment]
+    stopBefore:
+      - '{{MID_LINE_BLOCK_COMMENT_ALONE}}'
+      - '{{MID_LINE_BLOCK_LINES_END}}'
+
+  # lookaround: one line of text, or a later comment that runs on and the text after it, with the blanks and comments that follow. It ends before the next such line, where `MidLineBlockCommentLines` compares the indent; `(?!\G)` keeps it from ending where it begins, and leaves the comment before the block's first text to `SparkdownBlockComment`. A comment inside it can't end that rule.
+  MidLineBlockCommentText:
+    begin:
+      - ^{{MID_LINE_BLOCK_CODE_LINE}}
+      - '{{MID_LINE_BLOCK_TEXT_AFTER_COMMENT}}'
+      - (?!\G)^(?={{WS}}+{{MID_LINE_BLOCK_COMMENT_LINE}})
+    patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
+    stopBefore: (?!\G){{MID_LINE_BLOCK_JUDGED_LINE}}
+
+  BlockLineContinue:
+    # lookaround: as BlockActionLineContinue's, whose comment names the rival.
+    begin: '{{#OptionalWhitespace}}(?=\S)(?<#LeadingGlue>{{LEADING_GLUE}})?'
+    patterns: [DisplayLine]
+    end: '{{#Whitespace}}?(?={{EOL}})'
+
+  BlockLineComment:
+    patterns: [SparkdownBlockComment, SparkdownLineComment, SparkdownInlineComment, TrailingWhitespace]
+
+  BlockLineBlank:
+    match: ^(?<#OptionalWhitespace>{{WS}}+)$
+
+  LineChain:
+    match: '{{#OptionalWhitespace}}(?<#DisplayLine>{{DISPLAY_CHAIN_TEXT}})(?<#Chain>{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}})(?<#EndOfLine>{{EOL}}){{#Newline}}?'
+
+  LineChainTail:
+    match: (?<#DisplayLine>{{DISPLAY_CHAIN_TEXT}})(?<#Chain>{{DISPLAY_CHAIN_MARK}})(?<#SparkdownBlockComment|#SparkdownInlineComment>{{DISPLAY_CHAIN_COMMENTS}})(?<#EndOfLine>{{EOL}}){{#Newline}}?
+
+  LineEnd:
+    # lookaround: as ActionLineEnd's, whose comment names the rivals of the
+    # begin; the end leaves a tag that ends in a chain mark to LineChainTail
+    # (DISPLAY_LINE_END).
+    begin: '{{#OptionalWhitespace}}(?!{{EOL}})(?=\S)'
+    patterns: [LineChainTail, DisplayLine]
+    stopBefore: '{{DISPLAY_LINE_END}}'
+
+  DisplayLine:
+    patterns: [DisplayLineCode, SparkdownBlockComment, DisplayLineText]
+
+  DisplayLineCode:
+    patterns: [
+      Annotation, Escape, LuauFunctionCallShorthand, LuauInterpolatedStringExpression, Chain,
+      LuauSparkdownInlineGluedSequentialAlternatorBlock, LuauSparkdownInlineGluedConditionalAlternatorBlock
+    ]
+
+  DisplayLineText:
+    patterns: [SparkdownInlineComment, Carry, BreakLeadingGlue, Break, Glue, ParentheticalTextChunk, TextChunk]
+
+  DisplayLoadKeyword:
+    match: (?<#AssetCommandControl>{{LOAD_CONTROL_KEYWORDS}})(?<#RequiredWhitespace>{{WS}})
+
+  TextChunk:
+    tag: special(string)
+    name: string.display.text.chunk.sd
+    # lookaround: DisplayText reads the text from its first character, so the
+    # begin takes none. At the line's end it refuses, or it would open and close
+    # at one position (GRAMMAR.md §17.1).
+    begin: (?=.+)
+    patterns: [DisplayText]
+    stopBefore:
+      - $
+      - '{{WS}}*{{CHAIN}}{{SPACE_OR_LINE_END}}'
+      - '{{GLUE}}'
+      - '{{INLINE_GLUED_ALTERNATOR_START}}'
+      - '{{EOL}}'
+      - '{{STORY_COMMENT_START}}'
+      - '{{WS}}*{{BREAK_MARK}}'
+
+  DisplayText:
+    patterns: [Annotation, Escape, ImageCommand, AudioCommand, TextDirective, InlineTextAndLogic]
+
+  NonDirectiveDisplayText:
+    patterns: [Annotation, Escape, ImageCommand, AudioCommand, InlineTextAndLogic]
+
+  InlineTextAndLogic:
+    patterns: [Escape, InlineLogic, InlineText]
+
+  InlineLogic:
+    patterns: [
+      Divert, Thread, LuauFunctionCallShorthand, LuauInterpolatedStringExpression,
+      LuauSparkdownInlineGluedSequentialAlternatorBlock, LuauSparkdownInlineGluedConditionalAlternatorBlock,
+      AudioCommand, ImageCommand, LiteralDirectiveOpener
+    ]
+
+  InlineText:
+    patterns: [Escape, Raw, Styling, Emphasis, PlainText]
+
+  Space:
+    tag: content
+    name: markup.raw.space.sd
+    match: '[ ]'
+
+  Word:
+    tag: content
+    name: markup.raw.text.sd
+    match: '{{WORD}}'
+
+  Unknown:
+    tag: invalid
+    name: invalid.illegal.unknown-statement.sd
+    match: .+$
+
+variants:
+  MidLine:
+    node: $original
+    of: [BlockTitle, BlockHeading, BlockTransitional, BlockWrite, BlockDialogue, BlockAction]
+    with:
+      BLOCK_START: '{{MID_LINE_BLOCK_START}}'
+    patterns: [
+      MidLineBlockCommentedBody, SparkdownBlockComment, SparkdownInlineComment, Annotation, MidLineBlockBody
+    ]
+    stopBefore: ^
+    replace:
+      BlockDialogue:
+        replace:
+          MidLineBlockCommentedBody: MidLineDialogueCommentedBody
+          MidLineBlockBody: MidLineDialogueBody
+      BlockAction:
+        replace:
+          MidLineBlockCommentedBody: MidLineActionCommentedBody
+          MidLineBlockBody: MidLineActionBody
+
+  MidLineAction:
+    from: MidLineBlock
+    node: $original
+    of: [
+      MidLineBlockBody, MidLineBlockCommentedBody, MidLineBlockLines, MidLineBlockCommentLines, MidLineBlockCommentText
+    ]
+    replace:
+      BlockLineContinue: BlockActionLineContinue
+
+  MidLineDialogue:
+    from: MidLineBlock
+    node: $original
+    of: [MidLineBlockBody, MidLineBlockCommentedBody, MidLineBlockLines, MidLineBlockCommentLines]
+    stopBefore:
+      - '{{$original}}'
+      - '{{BLOCK_DIALOGUE_STATEMENT_END}}'
+
+  Parenthetical:
+    node: $original
+    of: DisplayText
+    replace:
+      TextChunk:
+        begin: '{{PARENTHETICAL_CHUNK_AHEAD}}'
+      TextDirective:
+        tag: escape
+        name: constant.character.escape.sd
+      TextDirectiveBeginMark:
+        tag: paren
+        name: meta.brace.round.open.sd
+      TextDirectiveEndMark:
+        tag: paren
+        name: meta.brace.round.close.sd

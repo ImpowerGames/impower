@@ -41,7 +41,7 @@ describe("the two declaration rules", () => {
     const narrative = repository["LuauSparkdownVariableDefinition"]!;
     const ws = "([^\\S\\n\\r]*)";
     const start = "(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)";
-    const end = "(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))";
+    const end = "(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))";
     expect(luau.begin!.startsWith(`${ws}((?:local${end}|(?:(?:(?:store|const)${end})(?:(?=`)).toBe(true);
     expect(luau.begin!.endsWith(`)${ws}`)).toBe(true);
     expect(narrative.begin!.startsWith(`${ws}(${start}(?:store|local|const)${end})${end}${ws.slice(0, -1)}`)).toBe(true);

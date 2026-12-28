@@ -306,35 +306,6 @@ end`,
       reason:
         "Sparkdown has no runtime compiler; the escape-scanning round trip reduces to the value it checks",
     },
-    {
-      find: `  assert(utf8.codepoint("\\u{D7FF}") == 0xD800 - 1)
-  assert(utf8.codepoint("\\u{E000}") == 0xDFFF + 1)
-  assert(pcall(utf8.codepoint, "\\u{D800}") == false) -- allowed in Luau 5.4 when called with lax=true
-  assert(pcall(utf8.codepoint, "\\u{DFFF}") == false) -- allowed in Luau 5.4 when called with lax=true`,
-      replace: `  assert(utf8.codepoint("\\xED\\x9F\\xBF") == 0xD800 - 1)
-  assert(utf8.codepoint("\\xEE\\x80\\x80") == 0xDFFF + 1)
-  assert(pcall(utf8.codepoint, "\\xED\\xA0\\x80") == false) -- allowed in Luau 5.4 when called with lax=true
-  assert(pcall(utf8.codepoint, "\\xED\\xBF\\xBF") == false) -- allowed in Luau 5.4 when called with lax=true`,
-      reason:
-        "Sparkdown has no \\u{...} escapes; the bytes Luau's scanner produces are written as \\x escapes",
-    },
-    {
-      find: `invalid("\\u{D800}")
-invalid("\\u{DFFF}")`,
-      replace: `invalid("\\xED\\xA0\\x80")
-invalid("\\xED\\xBF\\xBF")`,
-      reason:
-        "Sparkdown has no \\u{...} escapes; the bytes Luau's scanner produces are written as \\x escapes",
-    },
-    {
-      find: `s = "\\0 \\x7F\\z
-     \\xC2\\x80 \\xDF\\xBF\\z
-     \\xE0\\xA0\\x80 \\xEF\\xBF\\xBF\\z
-     \\xF0\\x90\\x80\\x80  \\xF4\\x8F\\xBF\\xBF"`,
-      replace: `s = "\\0 \\x7F \\xC2\\x80 \\xDF\\xBF \\xE0\\xA0\\x80 \\xEF\\xBF\\xBF \\xF0\\x90\\x80\\x80  \\xF4\\x8F\\xBF\\xBF"`,
-      reason:
-        "Sparkdown has no \\z escape; the string is written on one line, and the gsub below strips the spaces",
-    },
   ],
   "tables.luau": [
     {
