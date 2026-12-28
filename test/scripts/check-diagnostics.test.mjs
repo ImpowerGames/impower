@@ -150,6 +150,12 @@ test("a string that only names a test's case is not a quote", async () => {
     `const CASES = { "${LABEL}": 1 };\nfor (const name of Object.keys(CASES)) test(name, () => {});`,
     `for (const [name, n] of [["${LABEL}", 1]]) test(\`\${name} twice\`, () => { expect(n).toBe(1); });`,
     `for (const { name, n } of [{ name: "${LABEL}", n: 1 }]) expect(n, "at " + name).toBe(1);`,
+    `test.each([["${LABEL}", 1]])("%s", (label, n) => { expect.soft(n, label).toBe(1); });`,
+    `const label = "${LABEL}";\ntest(label, () => {});`,
+    `const name = "${LABEL}";\ntest.each([{ name, n: 1 }])("$name", ({ n }) => { expect(n).toBe(1); });`,
+    `describe.each([["${LABEL}", 1]])("%s", (_, n) => { test.each([["b2", 2]])("%s", (_, m) => { expect(n + m).toBe(3); }); });`,
+    `test.each([["${LABEL}", [1, 2]]])("%s", (_, items) => { expect(items.map((_, i) => i)).toEqual([0, 1]); });`,
+    `test("a", () => { const CASES = [["${LABEL}", 1]]; for (const [name, n] of CASES) expect(n, name).toBe(1); });\ntest("b", () => { const CASES = [1]; expect(CASES).toEqual([1]); });`,
   ]) {
     await passes({ ...TAG_TABLE, [TEST]: source });
   }
@@ -174,6 +180,11 @@ test("a case's string that the test reads is a quote", async () => {
     `test.each([["b2", ["${LABEL}"]]])("%s", (_label, texts) => { expect(messages).toEqual(texts); });`,
     `const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});\ntest("all", () => { expect(messages).toEqual(CASES.map(([text]) => text)); });`,
     `export const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});`,
+    `const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});\nexport { CASES };`,
+    `const text = "${LABEL}";\ntest(text, () => { expect(diagnostic).toMatchObject({ text }); });`,
+    `test.each([["${LABEL}", 1]])("%s", (text, n) => { expect(diagnostics[n]).toMatchObject({ text }); });`,
+    `test.each([{ text: "${LABEL}" }])("$text", ({ [KEY]: text }) => { expect(message).toContain(text); });`,
+    `test.each([["${LABEL}", 1]])("%s", function () { expect(message).toContain(arguments[0]); });`,
     `const CASES = { "${LABEL}": 1 };\ntest.each(Object.entries(CASES))("%s", (text) => { expect(message).toContain(text); });`,
     `for (const text of ["${LABEL}"]) test(text, () => { expect(message).toContain(text); });`,
     `const text = "${LABEL}";\ntest("b2", () => { expect(message).toBe(text); });`,

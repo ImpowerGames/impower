@@ -16,11 +16,11 @@ const isEach = (node) => ts.isPropertyAccessExpression(node) && node.name.text =
 
 const isTitle = (node) => isTestCall(node.parent) && !isEach(node.parent.expression) && node.parent.arguments[0] === node;
 
-const isExpectMessage = (node) =>
-  ts.isCallExpression(node.parent) &&
-  node.parent.arguments[1] === node &&
-  ts.isIdentifier(node.parent.expression) &&
-  node.parent.expression.text === "expect";
+const isExpect = (node) =>
+  (ts.isIdentifier(node) && node.text === "expect") ||
+  (ts.isPropertyAccessExpression(node) && node.name.text === "soft" && ts.isIdentifier(node.expression) && node.expression.text === "expect");
+
+const isExpectMessage = (node) => ts.isCallExpression(node.parent) && node.parent.arguments[1] === node && isExpect(node.parent.expression);
 
 const isWrapper = (node) =>
   ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node);
@@ -37,20 +37,50 @@ function isWrittenInName(node) {
   return isTitle(written) || isExpectMessage(written);
 }
 
-const isPropertyName = (node) =>
-  (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) ||
-  (ts.isPropertyAssignment(node.parent) && node.parent.name === node) ||
-  (ts.isBindingElement(node.parent) && node.parent.propertyName === node);
-
-function referencesTo(name, scope) {
+const identifiersIn = (scope) => {
   const found = [];
   const visit = (node) => {
-    if (ts.isIdentifier(node) && node.text === name.text && node !== name && !isPropertyName(node)) found.push(node);
+    if (ts.isIdentifier(node)) found.push(node);
     ts.forEachChild(node, visit);
   };
   visit(scope);
   return found;
+};
+
+function checkerOf(file) {
+  const options = { allowJs: true, noLib: true, noResolve: true, target: ts.ScriptTarget.Latest };
+  const host = {
+    ...ts.createCompilerHost(options),
+    getSourceFile: (name) => (name === file.fileName ? file : undefined),
+    fileExists: (name) => name === file.fileName,
+    getCurrentDirectory: () => "",
+  };
+  return ts.createProgram([file.fileName], options, host).getTypeChecker();
 }
+
+const symbolRead = (checker, node) => {
+  if (ts.isShorthandPropertyAssignment(node.parent)) return checker.getShorthandAssignmentValueSymbol(node.parent);
+  if (ts.isExportSpecifier(node.parent)) return checker.getExportSpecifierLocalTargetSymbol(node.parent);
+  return checker.getSymbolAtLocation(node);
+};
+
+const readsByFile = new WeakMap();
+
+function readsIn(file) {
+  const known = readsByFile.get(file);
+  if (known) return known;
+  const checker = checkerOf(file);
+  const bySymbol = new Map();
+  for (const node of identifiersIn(file)) {
+    const symbol = symbolRead(checker, node);
+    if (symbol) bySymbol.set(symbol, [...(bySymbol.get(symbol) ?? []), node]);
+  }
+  const reads = (name) => bySymbol.get(checker.getSymbolAtLocation(name)).filter((node) => node !== name);
+  readsByFile.set(file, reads);
+  return reads;
+}
+
+const readsOf = (name) => readsIn(name.getSourceFile())(name);
 
 function onlyNamesAt(reference, path) {
   if (path.length === 0) return isWrittenInName(reference);
@@ -59,24 +89,25 @@ function onlyNamesAt(reference, path) {
   return parent.name.text !== path[0] || onlyNamesAt(parent, path.slice(1));
 }
 
-function onlyNamesThrough(binding, path, scope) {
-  if (ts.isIdentifier(binding)) return referencesTo(binding, scope).every((reference) => onlyNamesAt(reference, path));
+function onlyNamesThrough(binding, path) {
+  if (ts.isIdentifier(binding)) return readsOf(binding).every((reference) => onlyNamesAt(reference, path));
   const [step, ...rest] = path;
   if (ts.isArrayBindingPattern(binding) ? typeof step !== "number" : typeof step !== "string") return false;
+  if (binding.elements.some(({ propertyName }) => propertyName && ts.isComputedPropertyName(propertyName))) return false;
   const named = binding.elements.find((element, index) =>
     ts.isArrayBindingPattern(binding) ? index === step : !element.dotDotDotToken && (element.propertyName ?? element.name).text === step,
   );
   const bound = named ?? binding.elements.find((element) => element.dotDotDotToken);
   if (!bound || ts.isOmittedExpression(bound)) return true;
-  return !bound.dotDotDotToken && onlyNamesThrough(bound.name, rest, scope);
+  return !bound.dotDotDotToken && onlyNamesThrough(bound.name, rest);
 }
 
 function onlyNamesInCases(each, path) {
   const run = each.parent.arguments.find((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
-  if (!run) return false;
+  if (!run || (ts.isFunctionExpression(run) && identifiersIn(run).some(({ text }) => text === "arguments"))) return false;
   const [at, rest] = typeof path[0] === "number" ? [path[0], path.slice(1)] : [0, path];
   const parameter = run.parameters[at];
-  if (parameter) return !parameter.dotDotDotToken && onlyNamesThrough(parameter.name, rest, run);
+  if (parameter) return !parameter.dotDotDotToken && onlyNamesThrough(parameter.name, rest);
   return !run.parameters.at(-1)?.dotDotDotToken;
 }
 
@@ -99,6 +130,7 @@ const isPrivateConstant = (declaration) =>
   !declaration.parent.parent.modifiers?.length;
 
 function onlyNamesFrom(node, path) {
+  if (path.length === 0 && isWrittenInName(node)) return true;
   const { parent } = node;
   if (isWrapper(parent)) return onlyNamesFrom(parent, path);
   if (ts.isArrayLiteralExpression(parent)) {
@@ -109,15 +141,16 @@ function onlyNamesFrom(node, path) {
     if (parent.name === node) return onlyNamesFrom(parent.parent, [KEY]);
     return !ts.isComputedPropertyName(parent.name) && onlyNamesFrom(parent.parent, [parent.name.text, ...path]);
   }
+  if (ts.isShorthandPropertyAssignment(parent)) return onlyNamesFrom(parent.parent, [node.text, ...path]);
   if (ts.isVariableDeclaration(parent)) {
     if (!ts.isIdentifier(parent.name) || !isPrivateConstant(parent)) return false;
-    const references = referencesTo(parent.name, parent.getSourceFile());
-    return references.length > 0 && references.every((reference) => onlyNamesFrom(reference, path));
+    const reads = readsOf(parent.name);
+    return reads.length > 0 && reads.every((read) => onlyNamesFrom(read, path));
   }
   const [row, ...rest] = path;
   const isRow = typeof row === "number" || row === VALUE;
   if (ts.isForOfStatement(parent) && parent.expression === node && isRow) {
-    return ts.isVariableDeclarationList(parent.initializer) && onlyNamesThrough(parent.initializer.declarations[0].name, rest, parent.statement);
+    return ts.isVariableDeclarationList(parent.initializer) && onlyNamesThrough(parent.initializer.declarations[0].name, rest);
   }
   if (!ts.isCallExpression(parent) || parent.arguments[0] !== node) return false;
   if (isEach(parent.expression)) return isRow && ts.isCallExpression(parent.parent) && onlyNamesInCases(parent, rest);
@@ -125,4 +158,4 @@ function onlyNamesFrom(node, path) {
   return through !== undefined && onlyNamesFrom(parent, through);
 }
 
-export const namesCase = (node) => isWrittenInName(node) || onlyNamesFrom(node, []);
+export const namesCase = (node) => onlyNamesFrom(node, []);
