@@ -2375,6 +2375,99 @@ async function cleanBranchesAsync(ctx, deps, apply, record, entries, stranded = 
   return settleBranches(rows, ctx, deps, apply, record);
 }
 
+const REMOTE_BRANCHES_QUERY = "query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:\"refs/heads/\",first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{name target{oid} branchProtectionRule{id} associatedPullRequests(first:50,states:[OPEN,MERGED]){nodes{number state headRefOid baseRefName}}}}}}";
+const REMOTE_BRANCH_ROWS = ".data.repository.refs.nodes[] | {name, tip: .target.oid, protected: (.branchProtectionRule != null), pulls: [.associatedPullRequests.nodes[] | {number, state, head: .headRefOid, base: .baseRefName}]}";
+const OPEN_PULL_ROWS = ".[] | {number, head: .head.ref, headRepo: (.head.repo.full_name // null), base: .base.ref}";
+
+const jsonLines = (out) => out.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line));
+
+export function classifyRemoteBranch({ name, tip, ahead, listed, bases, defaultBranches }) {
+  const keep = (reason) => ({ remove: false, reason });
+  if (!listed) return keep("GitHub's branch list does not hold it; left for a person");
+  if (listed.tip !== tip) return keep(`it moved to ${listed.tip} during this run`);
+  if (listed.protected) return keep("it is a protected branch");
+  const open = [...new Set([...listed.pulls.filter((p) => p.state === "OPEN").map((p) => p.number), ...(bases.get(name) ?? [])])];
+  if (open.length) return keep(`open ${open.map((p) => `pull request #${p}`).join(", ")} uses it`);
+  if (ahead === null) return keep("whether its commits are on origin/main could not be read; left for a person");
+  const merged = listed.pulls.find((p) => p.state === "MERGED" && p.head === tip && defaultBranches.has(p.base));
+  if (merged) return { remove: true, pr: merged.number, reason: `its tip is the head of merged pull request #${merged.number}${ahead ? ", squashed or rebased onto origin/main" : ", and every commit on it is on origin/main"}` };
+  if (ahead) return keep(`${n(ahead, "commit")} not on origin/main that no pull request merged into it carried; the remote holds ${ahead === 1 ? "it" : "them"}; left for a person`);
+  return keep("every commit on it is on origin/main, but no pull request merged into it came from this tip, which the approval to delete merged branches does not cover; left for a person");
+}
+
+function remoteBranchUse(name, tip, ctx, deps) {
+  const { owner } = githubRepo(ctx, deps);
+  for (const filter of [`head=${encodeURIComponent(`${owner}:${name}`)}`, `base=${encodeURIComponent(name)}`]) {
+    const r = tryExec(deps, "gh", ["api", `repos/{owner}/{repo}/pulls?state=open&per_page=100&${filter}`, "--jq", ".[].number"], ctx.mainRoot, 60_000);
+    if (r.status !== 0) return `whether an open pull request uses it could not be read (${r.err || r.out})`;
+    if (r.out) return `open pull request #${r.out.split(/\s+/)[0]} uses it`;
+  }
+  return mergedPullRequest(name, tip, ctx, deps, { fresh: true }) ? null : "no merged pull request with this tip was found";
+}
+
+export async function cleanRemoteBranches(ctx, deps, apply, record) {
+  const log = deps.log;
+  const repo = githubRepo(ctx, deps);
+  if (!repo) return { failed: 0, rows: [] };
+  log("");
+  const none = (why) => {
+    log(`remote branches were not judged: ${why}`);
+    return { failed: 0, rows: [] };
+  };
+  const [list, listing, pulls] = await Promise.all([
+    tryExecAsync(deps, "git", ["for-each-ref", "--format=%(refname:lstrip=3)%09%(objectname)%09%(symref)", "refs/remotes/origin"], ctx.mainRoot),
+    tryExecAsync(deps, "gh", ["api", "graphql", "--paginate", "-f", `owner=${repo.owner}`, "-f", `name=${repo.name}`, "-f", `query=${REMOTE_BRANCHES_QUERY}`, "--jq", REMOTE_BRANCH_ROWS], ctx.mainRoot, 120_000),
+    tryExecAsync(deps, "gh", ["api", "--paginate", "repos/{owner}/{repo}/pulls?state=open&per_page=100", "--jq", OPEN_PULL_ROWS], ctx.mainRoot, 60_000),
+  ]);
+  for (const [what, r] of [["origin's branches", list], ["GitHub's branch list", listing], ["the open pull requests", pulls]]) if (r.status !== 0) return none(`${what} could not be read (${r.err || r.out})`);
+  let listed, bases;
+  try {
+    listed = new Map(jsonLines(listing.out).map((b) => [b.name, b]));
+    bases = new Map();
+    for (const p of jsonLines(pulls.out)) {
+      const sameRepo = p.headRepo?.toLowerCase() === `${repo.owner}/${repo.name}`.toLowerCase();
+      for (const name of [p.base, ...(sameRepo ? [p.head] : [])]) bases.set(name, [...(bases.get(name) ?? []), p.number]);
+    }
+  } catch (err) {
+    return none(`GitHub's answer could not be read (${err.message})`);
+  }
+  const candidates = list.out.split(/\r?\n/).filter(Boolean).map((line) => line.split("\t")).filter(([name, , symref]) => name && !symref && !ctx.defaultBranches.has(name));
+  const rows = await mapLimit(candidates, GIT_CONCURRENCY, async ([name, tip]) => {
+    const own = await tryExecAsync(deps, "git", ["rev-list", "--count", tip, "^refs/remotes/origin/main"], ctx.mainRoot);
+    return { branch: name, tip, ...classifyRemoteBranch({ name, tip, ahead: own.status === 0 ? Number(own.out) : null, listed: listed.get(name), bases, defaultBranches: ctx.defaultBranches }) };
+  });
+  if (!rows.length) return { failed: 0, rows };
+  log(`branches on origin (${repo.owner}/${repo.name}):`);
+  const width = Math.max(...rows.map((r) => r.branch.length));
+  let failed = 0;
+  for (const r of rows) {
+    r.decision = r.remove ? "remove" : "keep";
+    if (apply) {
+      if (!r.remove) r.decision = "kept";
+      else {
+        const used = remoteBranchUse(r.branch, r.tip, ctx, deps);
+        if (used) {
+          r.decision = "kept";
+          r.reason = `changed since it was classified: ${used}`;
+        } else {
+          record({ decision: "removing", remoteBranch: r.branch, tip: r.tip, why: r.reason });
+          const del = tryExec(deps, "git", ["push", "-q", `--force-with-lease=refs/heads/${r.branch}:${r.tip}`, "origin", `:refs/heads/${r.branch}`], ctx.mainRoot, 60_000);
+          r.decision = del.status === 0 ? "removed" : "failed";
+          if (del.status !== 0) {
+            failed++;
+            r.reason = `the remote did not delete it (${del.err || del.out}); ${r.reason}`;
+          }
+        }
+        record({ decision: r.decision, remoteBranch: r.branch, tip: r.tip, why: r.reason });
+      }
+    }
+    log(`${r.decision.padEnd(DECISION_WIDTH)}  ${r.branch.padEnd(width)}  ${r.reason}`);
+  }
+  const gone = rows.filter((r) => r.decision === "remove" || r.decision === "removed").length;
+  log(`${n(rows.length, "remote branch", "remote branches")}: ${gone} ${apply ? "removed" : "to remove"}, ${rows.length - gone} kept${failed ? `, ${failed} failed` : ""}.`);
+  return { failed, rows };
+}
+
 const ROOT_FILE_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function classifyRootFile(file, deps, ctx) {
@@ -2899,6 +2992,7 @@ export async function main(argv, deps = liveDeps) {
   const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
   const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;
   const branches = await cleanBranchesAsync(ctx, deps, apply, record, branchEntries, [...unfinishedRemovals(postLog), ...strandedBranches(postLog)].map((r) => r.branch));
+  const remoteBranches = await cleanRemoteBranches(ctx, deps, apply, record);
   const rootFiles = cleanRootFiles(ctx, deps, apply, record);
   ctx.worktreeInventory = worktreeInventory(ctx, deps);
   const going = apply ? [] : [...leaving, ...removable.map((r) => r.entry)];
@@ -2909,7 +3003,7 @@ export async function main(argv, deps = liveDeps) {
   const filerJobs = await cleanFilerJobs(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
-  return failed || branches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;
+  return failed || branches.failed || remoteBranches.failed || rootFiles.failed || drivers.failed || jobs.failed || filerJobs.failed || scratch.failed || artifacts.failed ? 1 : 0;
 }
 
 if (process.argv[1] && samePath(fs.realpathSync(fileURLToPath(import.meta.url)), fs.realpathSync(process.argv[1]))) {

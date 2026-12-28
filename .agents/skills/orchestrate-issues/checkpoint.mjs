@@ -13,6 +13,7 @@ import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, apply
 
 export const CHECKPOINT_VERSION = 2;
 export const stateBranch = (issue) => `orchestrate-state/issue-${issue}`;
+export const archiveTag = (issue) => `refs/tags/${stateBranch(issue)}`;
 const beforeRename = (issue, what) => new Error(`Issue #${issue} was orchestrated under ${BEFORE_RENAME.skill}: ${what}; ${BEFORE_RENAME.how}`);
 export { statusMarker } from "../../scripts/checkpoint-blocks.mjs";
 const POINTER_LINE = /<!-- orchestrate-issues checkpoint seq=(\d+) commit=([0-9a-f]{40}) -->/;
@@ -38,6 +39,11 @@ export function remoteHeads(checkout, remote, pattern) {
   return new Map(out.split(/\r?\n/).filter(Boolean).map((line) => { const [sha, ref] = line.split("\t"); return [ref.replace(/^refs\/heads\//, ""), sha]; }));
 }
 
+function remoteRefs(checkout, remote, refs) {
+  const found = new Map(git(checkout, ["ls-remote", remote, ...refs]).split(/\r?\n/).filter(Boolean).map((line) => { const [sha, ref] = line.split("\t"); return [ref, sha]; }));
+  return refs.map((ref) => found.get(ref) ?? null);
+}
+
 const localStateRef = (branch, repository, tickets = repository) => (sameRepository(tickets, repository) ? `refs/orchestrate-issues/${branch}` : `refs/orchestrate-issues/${tickets}/${branch}`);
 
 function readCheckpointAt(checkout, commit) {
@@ -49,14 +55,15 @@ function readCheckpointAt(checkout, commit) {
 
 export function fetchState(checkout, remote, repository, issue, tickets = repository) {
   const branch = stateBranch(issue), ref = localStateRef(branch, repository, tickets);
-  const head = remoteHeads(checkout, remote, `refs/heads/${branch}`).get(branch);
-  if (!head) {
+  const [head, tag] = remoteRefs(checkout, remote, [`refs/heads/${branch}`, archiveTag(issue)]);
+  const archived = !head && Boolean(tag);
+  if (!head && !tag) {
     const old = BEFORE_RENAME.stateBranch(issue);
     if (remoteHeads(checkout, remote, `refs/heads/${old}`).has(old)) throw beforeRename(issue, `its state branch on ${remote} is ${old}`);
     return null;
   }
-  git(checkout, ["fetch", "-q", "--no-write-fetch-head", remote, `+refs/heads/${branch}:${ref}`]);
-  const commit = git(checkout, ["rev-parse", ref]);
+  git(checkout, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", remote, archived ? archiveTag(issue) : `+refs/heads/${branch}:${ref}`]);
+  const commit = archived ? tag : git(checkout, ["rev-parse", ref]);
   const checkpoint = readCheckpointAt(checkout, commit);
   if (checkpoint.repository !== repository || checkpoint.issue !== issue) throw new Error(`${branch} holds a checkpoint of ${checkpoint.repository}#${checkpoint.issue}, not ${repository}#${issue}`);
   if (!sameRepository(repositoriesOf(checkpoint).tickets, tickets)) throw new Error(`${branch} holds a checkpoint of a run whose tickets live in ${repositoriesOf(checkpoint).tickets}, not ${tickets}; it is another tracker's issue #${issue}`);
@@ -64,7 +71,87 @@ export function fetchState(checkout, remote, repository, issue, tickets = reposi
   const expected = [...(checkpoint.previous ? [checkpoint.previous] : []), ...(checkpoint.snapshotParents ?? [])];
   if (parents.join(" ") !== expected.join(" ")) throw new Error(`Checkpoint ${commit} names parents ${expected.join(", ") || "none"} (previous ${checkpoint.previous}), but its parents are ${parents.join(", ") || "none"}; inspect ${branch}`);
   if (checkpoint.previous && readCheckpointAt(checkout, checkpoint.previous).seq !== checkpoint.seq - 1) throw new Error(`Checkpoint ${commit} (seq ${checkpoint.seq}) does not follow its previous checkpoint; inspect ${branch}`);
-  return { commit, checkpoint, brief: git(checkout, ["show", `${commit}:brief.md`]), branch };
+  return { commit, checkpoint, brief: git(checkout, ["show", `${commit}:brief.md`]), branch, ...(archived && { archived }) };
+}
+
+export function archiveState({ checkout, remote, repository, tickets = repository, issue, commit }) {
+  const branch = `refs/heads/${stateBranch(issue)}`, tag = archiveTag(issue);
+  const read = () => remoteRefs(checkout, remote, [branch, tag]);
+  const [head, before] = read();
+  if (head !== null || before !== commit) {
+    if (head !== commit) throw new Error(`${stateBranch(issue)} is ${head ? `at ${head}` : "missing"} on ${remote}, not at the last checkpoint ${commit}; nothing was archived`);
+    if (before && !spawnOk(checkout, ["merge-base", "--is-ancestor", before, commit])) throw new Error(`The tag ${stateBranch(issue)} on ${remote} holds ${before}, which checkpoint ${commit} does not continue; nothing was archived`);
+    let pushError = null;
+    try { git(checkout, ["push", "-q", "--atomic", `--force-with-lease=${branch}:${commit}`, `--force-with-lease=${tag}:${before ?? ""}`, remote, `${commit}:${tag}`, `:${branch}`]); } catch (error) { pushError = error; }
+    const [left, saved] = read();
+    if (left !== null || saved !== commit) throw new Error(`${stateBranch(issue)} was not archived: on ${remote} its branch reads back ${left ?? "gone"} and its tag ${saved ?? "missing"}${pushError ? ` (${pushError.message})` : ""}`);
+  }
+  const ref = localStateRef(stateBranch(issue), repository, tickets);
+  const local = spawnOk(checkout, ["show-ref", "--verify", "--quiet", ref]);
+  if (local) git(checkout, ["update-ref", "-d", ref]);
+  return { archived: true, tag: stateBranch(issue), commit, url: `https://github.com/${tickets}/tree/${commit}`, branch: "deleted", localRef: local ? "deleted" : "absent" };
+}
+
+export function archiveRun(file, commit) {
+  const record = readRecord(file);
+  return archiveState({ checkout: record.checkout, remote: record.checkpoints.remote, repository: record.repository, tickets: repositoriesOf(record).tickets, issue: record.issue, commit });
+}
+
+export const RETIRING = "retiring the run";
+const FINISHED_AGE_MS = 24 * 60 * 60 * 1000;
+export function parentStates(tickets, checkout, issues) {
+  const [owner, name] = tickets.split("/"), states = new Map();
+  for (let i = 0; i < issues.length; i += 100) {
+    const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${issues.slice(i, i + 100).map((n) => `i${n}:issue(number:${n}){number state closedAt} b${n}:ref(qualifiedName:"refs/heads/${stateBranch(n)}"){target{oid ... on Commit{message}}}`).join(" ")}}}`;
+    const out = JSON.parse(execFileSync("gh", ["api", "graphql", "-f", `owner=${owner}`, "-f", `name=${name}`, "-f", `query=${query}`], { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }));
+    const found = out.data.repository;
+    for (const n of issues.slice(i, i + 100)) {
+      const issue = found[`i${n}`], last = found[`b${n}`]?.target;
+      if (issue) states.set(n, { state: issue.state.toLowerCase(), closedAt: issue.closedAt, commit: last?.oid ?? null, message: last?.message ?? null });
+    }
+  }
+  return states;
+}
+
+export function archiveFinished({ repository, tickets = repository, checkout, remote, apply = false, statesOf = parentStates, now = Date.now() }) {
+  const heads = [...remoteHeads(checkout, remote, "refs/heads/orchestrate-state/issue-*")].map(([branch, commit]) => ({ branch, commit, issue: Number(/^orchestrate-state\/issue-(\d+)$/.exec(branch)?.[1]) })).filter((h) => Number.isSafeInteger(h.issue)).sort((a, b) => a.issue - b.issue);
+  const states = statesOf(tickets, checkout, heads.map((h) => h.issue));
+  const rows = heads.map(({ branch, commit, issue }) => {
+    const parent = states.get(issue), row = { issue, branch, commit };
+    if (!parent) return { ...row, decision: "keep", reason: `#${issue} could not be read` };
+    if (parent.state === "closed") {
+      const age = now - Date.parse(parent.closedAt);
+      return age > FINISHED_AGE_MS ? { ...row, decision: "archive", reason: `#${issue} has been closed since ${parent.closedAt}` } : { ...row, decision: "keep", reason: `#${issue} closed at ${parent.closedAt}, within 24 hours; its own coordinator may still retire the run` };
+    }
+    if (parent.commit !== commit) return { ...row, decision: "keep", reason: "it moved while it was read, so its run is active" };
+    return parent.message?.trim().endsWith(`: ${RETIRING}`) ? { ...row, decision: "archive", reason: "its last checkpoint records the run's retirement" } : { ...row, decision: "keep", reason: `#${issue} is open and its run is not retired` };
+  });
+  if (apply) {
+    for (const row of rows.filter((r) => r.decision === "archive")) {
+      try {
+        git(checkout, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", remote, `refs/heads/${row.branch}`]);
+        const { localRef } = archiveState({ checkout, remote, repository, tickets, issue: row.issue, commit: row.commit });
+        Object.assign(row, { decision: "archived", tag: row.branch, localRef });
+      } catch (error) { Object.assign(row, { decision: "failed", reason: `${briefReason(error.message)}; ${row.reason}` }); }
+    }
+  }
+  const prefix = localStateRef("orchestrate-state/issue-", repository, tickets);
+  const live = new Set(heads.map((h) => h.issue));
+  const leftovers = git(checkout, ["for-each-ref", "--format=%(refname) %(objectname)", prefix.slice(0, prefix.lastIndexOf("/"))]).split(/\r?\n/).filter((line) => line.startsWith(prefix)).map((line) => { const [ref, commit] = line.split(" "); return { ref, commit, issue: Number(ref.slice(prefix.length)) }; }).filter((r) => Number.isSafeInteger(r.issue) && !live.has(r.issue));
+  const tags = leftovers.length ? remoteRefs(checkout, remote, leftovers.map((r) => archiveTag(r.issue))) : [];
+  const localRefs = leftovers.map((r, i) => {
+    const tag = tags[i];
+    let kept = null;
+    if (!tag) kept = `${remote} holds neither its branch nor its tag, so this ref may be the only copy`;
+    else {
+      try { git(checkout, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", remote, archiveTag(r.issue)]); } catch (error) { kept = `its tag could not be fetched: ${briefReason(error.message)}`; }
+      if (!kept && !spawnOk(checkout, ["merge-base", "--is-ancestor", r.commit, tag])) kept = "it holds a commit its tag does not";
+    }
+    if (kept) return { ...r, decision: "keep", reason: kept };
+    if (apply) git(checkout, ["update-ref", "-d", r.ref, r.commit]);
+    return { ...r, decision: apply ? "deleted" : "delete", reason: `the tag ${stateBranch(r.issue)} on ${remote} holds it` };
+  });
+  return { applied: apply, rows, localRefs };
 }
 
 export function writeCommit(checkout, files, parents, message) {
@@ -389,7 +476,7 @@ export function renderSummary(state, repository) {
     `<!-- orchestrate-issues checkpoint seq=${c.seq} commit=${commit} -->`,
     "## Orchestration status",
     "",
-    `Checkpoint ${c.seq} is [\`${short(commit)}\`](${link}) on \`${stateBranch(c.issue)}\`, saved ${c.time} after ${c.transition}. The [takeover brief](https://github.com/${repository}/blob/${commit}/brief.md) and the full record are in that commit; this comment summarizes it and may lag it.`,
+    `Checkpoint ${c.seq} is [\`${short(commit)}\`](${link}) on \`${stateBranch(c.issue)}\`${c.retired ? " (the run retired, so this name is a tag once its branch is archived)" : ""}, saved ${c.time} after ${c.transition}. The [takeover brief](https://github.com/${repository}/blob/${commit}/brief.md) and the full record are in that commit; this comment summarizes it and may lag it.`,
     "",
     `Coordinator: session ${c.coordinator.session} on ${c.coordinator.host} (${c.coordinator.harness}, ${c.coordinator.model} at ${c.coordinator.effort}) since ${c.coordinator.since}.${prior ? ` Previous: ${prior}.` : ""}`,
     `Handoff: ${c.handoff ? `${c.handoff.state} since ${c.handoff.since}; new dispatch is stopped` : "none; dispatch continues"}.`,
@@ -516,6 +603,7 @@ export function publish(file, { coordinator, kind = "auto", transition = "an exp
     const side = readSidecar(file);
     const head = fetchState(record.checkout, remote, record.repository, record.issue, tickets);
     let previous = head?.commit ?? null;
+    const branchTip = head?.archived ? null : previous;
     if (head && head.checkpoint.coordinator.session !== coordinator && head.commit !== takeoverFrom) throw new CoordinatorChanged(`Issue #${record.issue} has been taken over: checkpoint ${head.checkpoint.seq} (${head.commit}) names coordinator ${head.checkpoint.coordinator.session} on ${head.checkpoint.coordinator.host}. This coordinator must stop; nothing was published`);
     if (!head && side.saved) throw new Error(`${stateBranch(record.issue)} is missing although checkpoint ${side.saved.seq} (${side.saved.commit}) was saved; inspect the remote before publishing again`);
     if (head && head.checkpoint.coordinator.session === coordinator) {
@@ -555,7 +643,7 @@ export function publish(file, { coordinator, kind = "auto", transition = "an exp
     try { now = remoteHeads(record.checkout, remote, `refs/heads/${stateBranch(record.issue)}`).get(stateBranch(record.issue)) ?? null; }
     catch (error) { side.attempt = { ...side.attempt, state: "uncertain", reason: `the push ${pushError ? `failed (${pushError.message})` : "ran"} and the remote could not be read back (${error.message})` }; writeSidecar(file, side); return { saved: false, state: "uncertain", seq, commit, reason: side.attempt.reason }; }
     if (now !== commit) {
-      const competing = now !== previous;
+      const competing = now !== branchTip;
       side.attempt = { ...side.attempt, state: competing ? "refused" : "failed", reason: competing ? `the remote moved to ${now} while this checkpoint was built on ${previous}` : `the push failed: ${pushError?.message ?? "no error, but the remote is unchanged"}` };
       writeSidecar(file, side);
       if (competing) {
@@ -564,7 +652,7 @@ export function publish(file, { coordinator, kind = "auto", transition = "an exp
       }
       return { saved: false, state: side.attempt.state, seq, commit, reason: side.attempt.reason };
     }
-    git(record.checkout, ["fetch", "-q", "--no-write-fetch-head", remote, `+refs/heads/${stateBranch(record.issue)}:${localStateRef(stateBranch(record.issue), record.repository, tickets)}`]);
+    git(record.checkout, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", remote, `+refs/heads/${stateBranch(record.issue)}:${localStateRef(stateBranch(record.issue), record.repository, tickets)}`]);
     if (git(record.checkout, ["show", `${commit}:checkpoint.json`]) !== content.trim()) throw new Error(`Checkpoint ${commit} did not read back as written`);
     side.saved = { seq, commit, recordRevision: record.revision, runId: record.runId, time: checkpoint.time };
     side.attempt = null;
@@ -905,7 +993,7 @@ function parse(argv) {
 const int = (v, name) => { const n = Number(v); if (!Number.isSafeInteger(n)) throw new Error(`--${name} must be an integer`); return n; };
 const abs = (v, name) => { if (typeof v !== "string" || !path.isAbsolute(v)) throw new Error(`--${name} must be an absolute path`); return v; };
 
-export function main(argv, { github: injected, repos, commentsFor = githubComments } = {}) {
+export function main(argv, { github: injected, repos, commentsFor = githubComments, statesOf = parentStates } = {}) {
   const { command, o } = parse(argv);
   const githubFor = (tickets, checkout) => injected ?? commentsFor(tickets, checkout);
   const fromRecord = () => { const file = abs(o.record, "record"); const r = readRecord(file); return { file, r, github: githubFor(repositoriesOf(r).tickets, r.checkout) }; };
@@ -931,6 +1019,11 @@ export function main(argv, { github: injected, repos, commentsFor = githubCommen
       return resume({ record: o.record, checkout, repository: o.repo, ticketsRepository, issue: int(o.issue, "issue"), coordinator: o.coordinator, harness: o.harness, coordinatorModel: o.coordinatorModel, coordinatorEffort: o.coordinatorEffort, coordinatorMode: o.coordinatorMode, slug: o.slug, invocation: o.invocation, evidence: o.evidence, writerModel: o.writerModel, merging: o.merging ?? "(missing)", concurrency: o.concurrency === undefined ? undefined : int(o.concurrency, "concurrency"), remote }, { github });
     }
     case "prepare-handoff": { const { file, github } = fromRecord(); return prepareHandoff(file, { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), step: o.step, observations: o.observations ? readJson(abs(o.observations, "observations")) : {}, github }); }
+    case "archive-finished": {
+      if (o.apply !== undefined && o.apply !== "yes") throw new Error("--apply takes yes; without it nothing is changed");
+      const checkout = abs(o.checkout, "checkout"), { tickets, remote } = named(checkout);
+      return archiveFinished({ repository: o.repo, tickets, checkout, remote, apply: o.apply === "yes", statesOf });
+    }
     case "retrieve": { const checkout = abs(o.checkout, "checkout"); const { tickets, remote } = named(checkout); return retrieve({ repository: o.repo, tickets, issue: int(o.issue, "issue"), checkout, remote, ticket: int(o.ticket, "ticket"), worktree: o.worktree }); }
     case "intent": return mutate((r) => intent(r, { kind: o.kind, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), expectHead: o.expectHead, evidence: o.evidence }), `the intent to ${o.kind} PR #${o.pr}`);
     case "outcome": return mutate((r) => outcome(r, { id: o.id, state: o.state, evidence: o.evidence }), `the outcome of operation ${o.id}`);
@@ -941,7 +1034,7 @@ export function main(argv, { github: injected, repos, commentsFor = githubCommen
     }
     case "reference": return mutate((r) => reference(r, { pr: int(o.pr, "pr"), url: o.url, kind: o.kind }), `a reference to a ${o.kind} on PR #${o.pr}`);
     case "recover-lock": return { result: recoverLock(sidecarOf(abs(o.record, "record"))) };
-    default: throw new Error("Usage: checkpoint.mjs enable|publish|sync-summary|discover|resume|prepare-handoff|retrieve|intent|outcome|reconcile-operations|reference|recover-lock --option value ...");
+    default: throw new Error("Usage: checkpoint.mjs enable|publish|sync-summary|discover|resume|prepare-handoff|retrieve|archive-finished|intent|outcome|reconcile-operations|reference|recover-lock --option value ...");
   }
 }
 
@@ -954,6 +1047,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
       for (const x of output.notSnapshotted) console.error(`  #${x.ticket}: ${x.reason}`);
       process.exitCode = 4;
     }
+    if (output?.rows?.some((r) => r.decision === "failed")) process.exitCode = 1;
     if (output?.checkpoint && output.checkpoint.saved === false) { console.error(`The record changed locally, but its checkpoint was not saved: ${output.checkpoint.reason}`); process.exitCode = 3; }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

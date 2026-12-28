@@ -7,7 +7,7 @@ import { readJson } from "../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
-import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
+import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch, archiveRun, RETIRING } from "./checkpoint.mjs";
 import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
 import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, collectPriorFailedSuiteAttempts, countedChecks, foreignReason, priorAttemptBlockers, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import { readRepos } from "../../repos.mjs";
@@ -304,6 +304,28 @@ export function mergeScope(snapshot, ticket, record = {}) {
   return { slices, acceptanceSha256: null };
 }
 
+export function deleteMergedBranch({ pr, back, head, onMain, client, git }) {
+  const branch = back.branch, said = (state, reason) => ({ name: branch ?? null, state, reason });
+  if (!branch) return said("kept", `PR #${pr} names no head branch`);
+  if (back.crossRepository) return said("kept", "it is in another repository");
+  if (branch === back.base || branch === TARGET) return said("kept", "it is a base branch");
+  try {
+    const tip = git.remoteTip(branch);
+    if (tip === null) return said("gone", "it was already deleted on the remote");
+    if (tip !== head) return said("kept", `its tip ${tip} is not the admitted head ${head}`);
+    if (onMain !== true || !git.isAncestor(head, git.main())) return said("kept", `the admitted head ${head} is not known to be on origin/${TARGET}`);
+    const using = client.openPullsUsing(branch);
+    if (using.length) return said("kept", `open ${using.map((n) => `PR #${n}`).join(", ")} still uses it`);
+  } catch (error) { return said("kept", `whether it may go could not be read: ${norm(error.stderr || error.message)}`); }
+  let refusal = null;
+  try { git.deleteRemoteBranch(branch, head); } catch (error) { refusal = norm(error.stderr || error.message); }
+  try {
+    const left = git.remoteTip(branch);
+    if (left === null) return refusal ? said("gone", `it was deleted on the remote, though this deletion failed: ${refusal}`) : said("deleted", `its tip was the admitted head ${head}, which is on origin/${TARGET}`);
+    return said("failed", `it reads back at ${left}${refusal ? `: ${refusal}` : ""}`);
+  } catch (error) { return said("uncertain", `it could not be read back: ${norm(error.stderr || error.message)}`); }
+}
+
 export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, expectHead, takeSnapshot, readScope, client, git, afterIntent, ownership = remoteOwnership, checkWatch = () => {} }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not merge for it`);
@@ -360,7 +382,17 @@ export function mergeAdmitted(file, { coordinator, expectRevision, ticket, pr, e
   else if (refused) { state = "failed"; evidence = `the merge call ${said}, and PR #${pr} reads back ${back.state} at ${back.head}; nothing was merged`; }
   else { state = "uncertain"; evidence = `the merge call ${said}, and PR #${pr} reads back ${back.state} at ${back.head}; the request may still land, so reconcile-operations settles it`; }
   const settled = updateRecord(file, { expectRevision: planned.record.revision, coordinator }, (r) => { const o = outcome(r, { id: op.id, state, evidence }); o.gate = gateSummary(gate); if (merged) Object.assign(o, merged); });
-  return { admitted: true, merged: state === "confirmed", operation: op.id, state, evidence, ...(merged ?? {}), revision: settled.record.revision, gate };
+  let revision = settled.record.revision, headBranch = null;
+  if (state === "confirmed") {
+    headBranch = deleteMergedBranch({ pr, back, head: gate.head, onMain: merged.onMain, client, git });
+    try {
+      revision = updateRecord(file, { expectRevision: revision, coordinator }, (r) => {
+        r.operations.find((o) => o.id === op.id).headBranch = headBranch;
+        r.log.push({ time: new Date().toISOString(), event: "head-branch", id: op.id, pr, ...headBranch });
+      }).record.revision;
+    } catch (error) { headBranch = { ...headBranch, unrecorded: error.message }; }
+  }
+  return { admitted: true, merged: state === "confirmed", operation: op.id, state, evidence, ...(merged ?? {}), ...(headBranch && { headBranch }), revision, gate };
 }
 
 function slices(record, snapshot) {
@@ -672,7 +704,7 @@ export function retireBlockers(record, snapshot) {
   return blockers;
 }
 
-export function retireRun(file, { coordinator, expectRevision, evidence, snapshot, save, removeDir = removeJobDir }) {
+export function retireRun(file, { coordinator, expectRevision, evidence, snapshot, save, archive = () => null, removeDir = removeJobDir }) {
   const record = readRecord(file);
   if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session}; ${coordinator} may not retire its run`);
   if (!evidence) throw new Error("--evidence must say why the run is finished");
@@ -703,6 +735,11 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
     const late = now.retired ? retireBlockers(now, snapshot) : ["the record is no longer marked retired"];
     if (now.revision !== revision || late.length) throw new Error(`The run record changed during retirement (revision ${now.revision}, retired at ${revision}${late.length ? `; ${late.join("; ")}` : ""}); the pointer and the record folder stay`);
   } finally { releaseRecord(); }
+  let archived = null;
+  if (checkpoint) {
+    try { archived = archive(checkpoint.commit); }
+    catch (error) { throw new Error(`The retirement is saved at revision ${revision}, but its state branch was not archived (${norm(error.message)}); the pointer and the record folder stay. Run retire again once that is settled`); }
+  }
   if (named) {
     const release = acquire(pointer);
     try {
@@ -721,7 +758,7 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
       else fs.unlinkSync(target);
     }
   } catch (error) { removed = false; reason = `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
-  return { retired: true, revision, ...(checkpoint && { checkpoint }), pointer, folder: dir, removed, ...(reason && { reason }) };
+  return { retired: true, revision, ...(checkpoint && { checkpoint }), ...(archived && { archive: archived }), pointer, folder: dir, removed, ...(reason && { reason }) };
 }
 
 export const GITHUB_REFUSAL = /GraphQL:|HTTP 4[0-9][0-9]/;
@@ -733,11 +770,11 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
   const shape = (c) => ({ id: c.id, body: c.body ?? "", url: c.html_url });
   return {
     pull: (pr) => {
-      const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup"]));
+      const p = JSON.parse(run(["pr", "view", String(pr), "--repo", repository, "--json", "state,isDraft,headRefOid,headRefName,isCrossRepository,baseRefName,mergeable,mergeStateStatus,mergeCommit,closingIssuesReferences,statusCheckRollup"]));
       const reviews = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/pulls/${pr}/reviews?per_page=100`])).flat();
       const runs = suiteRunsOf(p.statusCheckRollup, (id) => JSON.parse(run(["api", `repos/${repository}/actions/runs/${id}`])));
       return {
-        state: p.state, isDraft: p.isDraft, head: p.headRefOid, approver, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null, branch: p.headRefName, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
+        state: p.state, isDraft: p.isDraft, head: p.headRefOid, approver, approved: approvalOf(reviews, { login: approver, head: p.headRefOid }) !== null, branch: p.headRefName, crossRepository: p.isCrossRepository === true, base: p.baseRefName, mergeable: p.mergeable, mergeState: p.mergeStateStatus, mergeCommit: p.mergeCommit?.oid ?? null,
         closes: (split ? closingIn(p.closingIssuesReferences, tickets, repository) : p.closingIssuesReferences ?? []).map((r) => r.number),
         checks: rollupChecks(p.statusCheckRollup, runs),
       };
@@ -747,6 +784,10 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
       return { state: read.state, isDraft: read.isDraft, head: read.head, approved: read.approval !== null };
     },
     comments: (n, ticket) => { const t = ticket === undefined ? { repo: tickets, number: n } : thread(n, ticket); return JSON.parse(run(["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
+    openPullsUsing: (branch) => {
+      const owner = repository.split("/")[0], named = encodeURIComponent(branch);
+      return [...new Set([`head=${encodeURIComponent(`${owner}:`)}${named}`, `base=${named}`].flatMap((filter) => JSON.parse(run(["api", `repos/${repository}/pulls?state=open&per_page=100&${filter}`])).map((p) => p.number)))];
+    },
     protection: (branch) => {
       const required = new Set(), sources = [];
       try {
@@ -809,6 +850,8 @@ export function integrationGit(checkout, { fetch, main } = {}) {
   return {
     ...localGit(checkout, { fetch, base: main }), fetch, main, isAncestor,
     firstParent: (sha) => git("rev-parse", `${sha}^1`),
+    remoteTip: (branch) => git("ls-remote", "origin", `refs/heads/${branch}`).split(/\r?\n/).map((line) => line.split("\t")).find(([, ref]) => ref === `refs/heads/${branch}`)?.[0] ?? null,
+    deleteRemoteBranch: (branch, tip) => { execFileSync("git", ["push", "-q", `--force-with-lease=refs/heads/${branch}:${tip}`, "origin", `:refs/heads/${branch}`], { cwd: checkout, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); },
     mergeBase: (a, b) => git("merge-base", a, b),
     cleanChain(head, target) {
       const chain = [head];
@@ -873,7 +916,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
   const file = () => abs(o.record, "record");
   const context = () => { const record = readRecord(file()); return { record, client: clientFor(record, record.checkout), git: gitFor(record.checkout), snapshotNow: snapshotFor(record), scopeNow: scopeFor(record) }; };
   const saved = () => ensureSaved(file(), { coordinator: o.coordinator, github });
-  const retireSave = () => autoCheckpoint(file(), { coordinator: o.coordinator, transition: "retiring the run", github });
+  const retireSave = () => autoCheckpoint(file(), { coordinator: o.coordinator, transition: RETIRING, github });
   const checkpointAfter = (transition) => { const c = autoCheckpoint(file(), { coordinator: o.coordinator, transition, github }); return c ? { checkpoint: c } : {}; };
   switch (command) {
     case "gate": {
@@ -910,7 +953,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
       const result = closeIssue(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), verification: o.verification, takeSnapshot: snapshotNow, readScope: scopeNow, client, git, afterIntent: saved });
       const closed = { ...result, ...checkpointAfter(`closing the parent issue (${result.state})`) };
       if (!result.closed || closed.checkpoint?.saved === false) return closed;
-      try { return { ...closed, retire: retireRun(file(), { coordinator: o.coordinator, expectRevision: result.revision, evidence: closed.evidence, snapshot: snapshotNow(), save: retireSave }) }; }
+      try { return { ...closed, retire: retireRun(file(), { coordinator: o.coordinator, expectRevision: result.revision, evidence: closed.evidence, snapshot: snapshotNow(), save: retireSave, archive: (commit) => archiveRun(file(), commit) }) }; }
       catch (error) { return { ...closed, retire: { retired: false, reason: error.message } }; }
     }
     case "close-container": {
@@ -920,7 +963,7 @@ export function main(argv, { clientFor = integrationClient, gitFor = integration
     }
     case "retire": {
       const { snapshotNow } = context();
-      return retireRun(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), evidence: o.evidence, snapshot: snapshotNow(), save: retireSave });
+      return retireRun(file(), { coordinator: o.coordinator, expectRevision: int(o.expectRevision, "expect-revision"), evidence: o.evidence, snapshot: snapshotNow(), save: retireSave, archive: (commit) => archiveRun(file(), commit) });
     }
     default: throw new Error("Usage: integration.mjs gate|merge|criteria|close-container|verify-issue|close-issue|retire --option value ...");
   }
