@@ -23,9 +23,9 @@ interface Found {
   values: unknown;
 }
 
-const found = (text: string): Found[] => {
+const found = (text: string, program: SparkProgram = compile(text)): Found[] => {
   const lines = text.split("\n");
-  return (compile(text).diagnostics?.[URI] ?? []).map(({ range: { start, end }, code, data }) => ({
+  return (program.diagnostics?.[URI] ?? []).map(({ range: { start, end }, code, data }) => ({
     code,
     at: `${start.line + 1} ${lines[start.line]!.slice(start.character, start.line === end.line ? end.character : undefined)}`,
     values: (data as { values?: unknown } | undefined)?.values,
@@ -233,6 +233,84 @@ ${START}`;
     expect(codes(`${DUEL}\nreplace layout exchange {\n  dialogue #variant=left { text }\n}\n`)).toEqual([
       "variant-layouts 2 #variant=left",
       "variant-layouts 6 #variant=left",
+    ]);
+  });
+});
+
+describe("the marks after an edit are those of a fresh compile (I-3604)", () => {
+  const SOURCE = `scene start
+  @note: Remember.
+  Hello. (write memo Hi.)
+end
+
+component said {
+  content { text }
+}
+
+layout phone {
+  said #kind=note
+  box { content #kind=memo #variant=left { text } }
+}
+
+layout duel {
+  content #kind=dialogue #variant=left { text }
+}
+`;
+
+  const EDITS: readonly (readonly [name: string, before: string, after: string])[] = [
+    ["a kind is renamed", "said #kind=note", "said #kind=title"],
+    ["it is named back", "said #kind=title", "said #kind=note"],
+    ["the component stops holding a content", "  content { text }\n", "  box { text }\n"],
+    ["it holds one again", "  box { text }\n", "  content { text }\n"],
+    ["the story above gains a line", "  Hello.", "  Good morning.\n  Hello."],
+    ["a second layout is limited to the word", "#kind=memo #variant", "#kind=dialogue #variant"],
+    ["#kind moves to the box", "box { content #kind=dialogue #variant=left", "box #kind=memo { content #variant=left"],
+    ["a kind becomes an expression", "content #kind=dialogue", "content #kind={shown}"],
+    ["the component takes the name content", "component said", "component content"],
+    ["the layout takes the name of the line", "layout duel", "layout note"],
+  ];
+
+  test("through a run of edits", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: SOURCE, version: 1, languageId: "sparkdown" }],
+    } as never);
+    let text = SOURCE;
+    const marks = () => found(text, compiler.compile({ textDocument: { uri: URI } }).program);
+    expect(marks()).toEqual([]);
+    const seen = EDITS.map(([name, before, after], index) => {
+      const from = text.indexOf(before);
+      expect(from, name).toBeGreaterThanOrEqual(0);
+      const position = (offset: number) => {
+        const above = text.slice(0, offset).split("\n");
+        return { line: above.length - 1, character: above.at(-1)!.length };
+      };
+      const range = { start: position(from), end: position(from + before.length) };
+      compiler.updateDocument({ textDocument: { uri: URI, version: index + 2 }, contentChanges: [{ range, text: after }] });
+      text = text.slice(0, from) + after + text.slice(from + before.length);
+      const edited = marks();
+      expect(edited, name).toEqual(found(text));
+      return edited.map(({ code }) => code);
+    });
+    expect(seen).toEqual([
+      ["undeclared-line-target"],
+      [],
+      ["undeclared-line-target", "kind-prop-place"],
+      [],
+      [],
+      ["write-target", "variant-layouts", "variant-layouts"],
+      ["write-target", "kind-prop-place"],
+      ["unresolved-variable", "write-target", "kind-prop-place", "kind-prop-value"],
+      [
+        "unresolved-variable",
+        "content-component-name",
+        "undeclared-line-target",
+        "write-target",
+        "kind-prop-place",
+        "kind-prop-place",
+        "kind-prop-value",
+      ],
+      ["unresolved-variable", "content-component-name", "write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
     ]);
   });
 });
