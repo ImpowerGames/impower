@@ -51,6 +51,12 @@ const TICKET_INPUTS: Record<string, string[]> = {
     "scene start\n  Hello. \\",
     "scene start\n  HERO: Hi. \\\nend\n",
   ],
+  "new-name-suffix-4506": ["item", "item.sword"].flatMap((name) =>
+    ['["a"]', ' ["a"]', " .a", ". a", '["a"].b:c()', " --[[note]] .a"].flatMap((suffix) => [
+      `function f()\n  local x = new ${name}${suffix}\n  return x\nend\n`,
+      `scene start\n  & local x = new ${name}${suffix}\n  Hello.\nend\n`,
+    ]),
+  ),
   "alternator-arm-block-dialogue-2402": [
     "scene s\n  queue\n    | GUIDE (softly):\n        Welcome back.\n        It has been a while.\n    | Other line.\n  end\nend\n",
     "scene s\n  cycle\n    | GUIDE:\n        Welcome back.\n    Narration after.\n    |GUIDE:\n      Hi.\n  end\nend\n",

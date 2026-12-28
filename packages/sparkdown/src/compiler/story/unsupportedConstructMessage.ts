@@ -58,8 +58,6 @@ export const unsupportedConstructMessage = (construct: string): string => {
       return "This label has the same name as a branch or another label here: give one of them another name.";
     case "a break or continue inside a choice's body":
       return "A `break` or `continue` can't stand in a choice's body when the loop offers the choice: the loop has ended by the time the player picks it.";
-    case "a label between choices an if gates":
-      return "A label can't stand between two choices inside a block of a `choose`.";
     default:
       return "This statement cannot be compiled as it is written.";
   }
