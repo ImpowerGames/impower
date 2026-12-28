@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { withoutErrorTypes } from "../../src/compiler/typecheck/bridge/errorTypeText";
 import type { SparkdownAnalysis } from "../../src/compiler/typecheck/bridge/SparkdownAnalysis";
 import { analyzedState, DEADLINE, disposeAnalyses, newAnalysis, newCompiler } from "../analysis-backend/analysisSession";
 import { checkWithOfficialLuau, closeOfficialSession } from "../luau-conformance/officialCheck";
@@ -80,7 +81,7 @@ function plain(source: string): string[] {
   try {
     return result.diagnostics
       .filter(({ code }) => code !== "UnknownRequire")
-      .map(({ line, column, code, message }) => written(line, column, code, inScriptLines(message)));
+      .map(({ line, column, code, message }) => written(line, column, code, inScriptLines(withoutErrorTypes(message))));
   } finally {
     result.dispose!();
   }
