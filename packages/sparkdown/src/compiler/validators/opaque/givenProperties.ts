@@ -40,6 +40,8 @@ import {
   AstStatExpr,
   AstStatFunction,
   AstStatLocal,
+  AstStatTypeAlias,
+  AstStatTypeFunction,
   AstTypeReference,
   QuoteStyle,
   TableItemKind,
@@ -84,6 +86,7 @@ interface PlaceWrite {
 interface NamesWritten {
   made: readonly AstExprSparkdownNew[];
   calls: readonly AstExprCall[];
+  types: ReadonlySet<string>;
   values: ReadonlyMap<AstLocal, AstExpr>;
   assigned: ReadonlySet<string>;
   owners: ReadonlyMap<AstLocal, AstExpr>;
@@ -109,6 +112,7 @@ export function namesWrittenIn(root: AstNode): NamesWritten {
   if (known) return known;
   const made: AstExprSparkdownNew[] = [];
   const calls: AstExprCall[] = [];
+  const types = new Set<string>();
   const values = new Map<AstLocal, AstExpr>();
   const assigned = new Set<string>();
   const inits: InitWrite[] = [];
@@ -124,6 +128,8 @@ export function namesWrittenIn(root: AstNode): NamesWritten {
     visit(node: AstNode) {
       if (node instanceof AstExprSparkdownNew) made.push(node);
       else if (node instanceof AstExprCall) calls.push(node);
+      else if (node instanceof AstExprFunction) for (const { name } of node.generics) types.add(name);
+      else if (node instanceof AstStatTypeAlias || node instanceof AstStatTypeFunction) types.add(node.name);
       else if (node instanceof AstStatLocal) node.vars.forEach((local, at) => node.values[at] && values.set(local, node.values[at]));
       else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => write(target, node.values[at]));
       else if (node instanceof AstStatCompoundAssign) write(node.variable);
@@ -136,7 +142,7 @@ export function namesWrittenIn(root: AstNode): NamesWritten {
     },
   };
   visitAst(root, visitor);
-  const found = { made, calls, values, assigned, owners, inits, writes };
+  const found = { made, calls, types, values, assigned, owners, inits, writes };
   written.set(root, found);
   return found;
 }

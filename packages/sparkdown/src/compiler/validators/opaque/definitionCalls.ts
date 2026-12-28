@@ -1,6 +1,5 @@
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
-import { fileDeclarationsOf } from "../../lower/luau/fileDeclarations";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import type { LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import { type AnalysisDocumentInput, unitMode, unitsToCheck } from "../../typecheck/bridge/SparkdownAnalysis";
@@ -126,8 +125,7 @@ class CallReader {
     private readonly errors: readonly Range[],
     private readonly mayGiveName: (type: string, key: string) => boolean,
     private readonly textAt: (range: Range) => string,
-    private readonly isAlias: (name: string) => boolean,
-    parts: readonly ReadPart[],
+    private readonly parts: readonly ReadPart[],
   ) {
     this.kinds = new KindsNamed(definitions, parts);
     for (const part of parts) {
@@ -196,7 +194,7 @@ class CallReader {
 
   private kindAnnotated({ annotation }: AstLocal): string | undefined {
     const name = annotation instanceof AstTypeReference && !annotation.prefix ? annotation.name : undefined;
-    return name !== undefined && this.definitions.isType(name) && !this.isAlias(name) ? name : undefined;
+    return name !== undefined && this.definitions.isType(name) && !this.parts.some(({ node }) => namesWrittenIn(node).types.has(name)) ? name : undefined;
   }
 
   private isSame(one: AstExpr, other: AstExpr, part: ReadPart): boolean {
@@ -233,8 +231,6 @@ export function readDefinitionCalls(
   mayGiveName: (type: string, key: string) => boolean,
 ): DefinitionCalls {
   if (!definitions.givesFunctions()) return { calls: [], warnings: [] };
-  const declarations = fileDeclarationsOf(input.tree, () => input.text, input.cache);
-  const isAlias = (name: string): boolean => declarations.find("typeDeclaration", name) !== undefined;
   const parts = partsOf(unitsToCheck(input).units.filter((unit) => isChecked(unit, input)));
   const lines = input.text.split("\n");
   const textAt = ({ start, end }: Range): string =>
@@ -242,5 +238,5 @@ export function readDefinitionCalls(
       .slice(start.line, end.line + 1)
       .map((line, at, { length }) => line.slice(at === 0 ? start.character : 0, at === length - 1 ? end.character : undefined))
       .join("\n");
-  return new CallReader(definitions, errors, mayGiveName, textAt, isAlias, parts);
+  return new CallReader(definitions, errors, mayGiveName, textAt, parts);
 }
