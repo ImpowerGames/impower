@@ -1,39 +1,7 @@
 import type { Rule } from "eslint";
-import {
-  findPair,
-  isMapping,
-  isRuleMapping,
-  isScalar,
-  rangeInScalar,
-  scalarKey,
-  type YAMLMapping,
-  type YAMLScalar,
-} from "../utils/yaml-ast.ts";
+import { getGrammarIndex } from "../utils/grammar-index.ts";
+import { rangeInScalar } from "../utils/yaml-ast.ts";
 import { scanRegex } from "../utils/regex-scan.ts";
-
-const PATTERN_KEYS = ["match", "begin", "end"] as const;
-
-function findRawWhitespaceEscapes(source: string): number[] {
-  const hits: number[] = [];
-  for (const tok of scanRegex(source)) {
-    if (tok.text === "\\s" && !tok.inCharClass) hits.push(tok.index);
-  }
-  return hits;
-}
-
-function reportOnScalar(
-  context: Rule.RuleContext,
-  scalar: YAMLScalar,
-  source: string,
-): void {
-  const hits = findRawWhitespaceEscapes(source);
-  for (const offset of hits) {
-    context.report({
-      loc: rangeInScalar(context, scalar, offset, 2),
-      messageId: "rawWhitespace",
-    });
-  }
-}
 
 const rule: Rule.RuleModule = {
   meta: {
@@ -50,40 +18,11 @@ const rule: Rule.RuleModule = {
   },
   create(context) {
     return {
-      YAMLMapping(node: unknown) {
-        const mapping = node as YAMLMapping;
-        if (!isMapping(mapping)) return;
-
-        const containerPair = mapping.parent;
-        if (
-          containerPair?.type === "YAMLPair" &&
-          scalarKey(containerPair) === "variables"
-        ) {
-          for (const pair of mapping.pairs) {
-            if (isScalar(pair.value) && typeof pair.value.value === "string") {
-              reportOnScalar(
-                context,
-                pair.value as YAMLScalar,
-                pair.value.value,
-              );
-            }
-          }
-          return;
-        }
-
-        if (!isRuleMapping(mapping)) return;
-        for (const key of PATTERN_KEYS) {
-          const pair = findPair(mapping, key);
-          if (
-            pair &&
-            isScalar(pair.value) &&
-            typeof pair.value.value === "string"
-          ) {
-            reportOnScalar(
-              context,
-              pair.value as YAMLScalar,
-              pair.value.value,
-            );
+      "Program:exit"() {
+        for (const { source, scalar } of getGrammarIndex(context).patternSites) {
+          for (const { text, inCharClass, index } of scanRegex(source)) {
+            if (text !== "\\s" || inCharClass) continue;
+            context.report({ loc: rangeInScalar(context, scalar, index, 2), messageId: "rawWhitespace" });
           }
         }
       },

@@ -1,5 +1,6 @@
 import type { Rule } from "eslint";
 import { getGrammarIndex } from "../utils/grammar-index.ts";
+import { variableText } from "../utils/rule-readings.ts";
 import {
   isMapping,
   isScalar,
@@ -111,6 +112,7 @@ const rule: Rule.RuleModule = {
     },
   },
   create(context) {
+    if (getGrammarIndex(context).isTopic) return {};
     const resolvedByMapping = new Map<
       YAMLMapping,
       { raw: Map<string, string>; memo: Map<string, string> }
@@ -140,11 +142,11 @@ const rule: Rule.RuleModule = {
         let cache = resolvedByMapping.get(parent);
         if (!cache) {
           const index = getGrammarIndex(context);
-          const pairs =
+          const raw =
             index.variables.get(name) === pair
-              ? [...index.grammar.variables.values()]
-              : parent.pairs;
-          cache = { raw: rawVariables(pairs), memo: new Map() };
+              ? new Map([...index.grammar.variables.keys()].map((each) => [each, variableText(index, each) ?? ""]))
+              : rawVariables(parent.pairs);
+          cache = { raw, memo: new Map() };
           resolvedByMapping.set(parent, cache);
         }
         const rawPattern = resolve(name, cache.raw, cache.memo, new Set());

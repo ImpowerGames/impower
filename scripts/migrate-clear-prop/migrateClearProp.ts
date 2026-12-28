@@ -36,7 +36,7 @@ const TRIVIA_PARTS = new Set([
 
 const parser = createSparkdownParser();
 
-export function descendants(node: SyntaxNode, name: string): SyntaxNode[] {
+function descendants(node: SyntaxNode, name: string): SyntaxNode[] {
   const found: SyntaxNode[] = [];
   const walk = (parent: SyntaxNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
@@ -171,7 +171,7 @@ function withShared(text: string, shared: ReadonlySet<string>): Set<string> {
 
 export function rewriteFences(
   source: string,
-  rewrite: (block: string, language: string, line: number) => string,
+  rewrite: (block: string, line: number) => string,
 ): string {
   const lines = source.split("\n");
   for (let i = 0; i < lines.length; i += 1) {
@@ -187,7 +187,7 @@ export function rewriteFences(
         line.startsWith(indent!) ? indent! : /^[ \t]*/.exec(line)![0],
       );
       const block = body.map((line, k) => line.slice(prefixes[k]!.length)).join("\n");
-      const rewritten = rewrite(block, language!.toLowerCase(), i + 1);
+      const rewritten = rewrite(block, i + 1);
       if (rewritten !== block) {
         rewritten.split("\n").forEach((line, k) => {
           lines[i + 1 + k] = prefixes[k] + line;

@@ -104,8 +104,6 @@
     "repository.PlainStringContent": 1,
     "repository.PlainStringContentSingleQuoted": 1,
     "repository.PropertyName": 1,
-    "repository.RecursiveSelectorFunction": 1,
-    "repository.SimpleSelectorFunction": 1,
     "repository.SparkdownInlineComment": 1,
     "repository.SparkdownLineComment": 1,
     "repository.StringContent": 1,
