@@ -33,6 +33,7 @@ enum EmphasisType {
   WAVY = "~~",
   SHAKY = "::",
 }
+const STYLED_WORD = /[\p{L}\p{N}\p{Mn}]+(?:[_'@][\p{L}\p{N}\p{Mn}]+)*/u;
 type IModifier = "ctrl" | "shift";
 
 export const activateAutoFormatting = (context: ExtensionContext) => {
@@ -497,7 +498,10 @@ const styleByWrapping = (startPattern: string, endPattern = startPattern) => {
           endPattern,
         );
       } else {
-        let wordRange = editor.document.getWordRangeAtPosition(cursorPos);
+        let wordRange = editor.document.getWordRangeAtPosition(
+          cursorPos,
+          STYLED_WORD,
+        );
         if (wordRange == undefined) {
           wordRange = selection;
         }

@@ -5,11 +5,11 @@ import {
   type AstArgumentName,
   type AstAttr,
   type AstExprBinary,
-  type AstExprCall,
+  AstExprCall,
   type AstExprConstantBool,
   type AstExprConstantNumber,
   type AstExprConstantString,
-  type AstExprError,
+  AstExprError,
   type AstExprFunction,
   AstExprGlobal,
   AstExprGroup,
@@ -62,13 +62,19 @@ import {
   type AstTypeTypeof,
   type AstTypeUnion,
 } from "../compiler/typecheck/luau/Ast";
-import type { ForgottenLocals, StoryRead, StoryStatements } from "./contract";
+import type { StoryRead, StoryStatement, StoryStatements, UnfinishedStoryRead } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
 import { isHiddenLine } from "../compiler/typecheck/bridge/LuauDocumentChecker";
 import { armFlowOf } from "../compiler/typecheck/luau/DataFlowGraph";
 import { Location, type Position } from "../compiler/typecheck/luau/Location";
 
-export const UNIT_AST_FORMAT = 3;
+export const UNIT_AST_FORMAT = 4;
+
+const enum StoryUse {
+  ForDefinitions,
+  ForTypes,
+  ForLists,
+}
 
 export const UNIT_AST_TAGS = [
   "Absent",
@@ -201,7 +207,8 @@ class UnitAstEncoder {
   private readonly strings: Uint8Array[] = [];
   private readonly localIds = new Map<AstLocal, number>();
 
-  private storyRead: StoryRead | undefined;
+  private storyRead: StoryRead | UnfinishedStoryRead | undefined;
+  private readonly holes = new Set<AstNode>();
 
   constructor(
     private readonly firstLine: number,
@@ -256,7 +263,7 @@ class UnitAstEncoder {
   private readonly writeNode = (value: AstNode): void => this.node(value);
   private readonly writeLocal = (value: AstLocal): void => this.local(value);
 
-  private readonly writeStoryStatement = (statement: StoryRead | ForgottenLocals): void => {
+  private readonly writeStoryStatement = (statement: StoryStatement): void => {
     this.body.number(statement.at);
     if ("forgotten" in statement) {
       this.node(undefined);
@@ -264,9 +271,11 @@ class UnitAstEncoder {
       return;
     }
     this.storyRead = statement;
-    this.node(statement.expr);
+    const isUnfinished = "unfinished" in statement;
+    if (isUnfinished) for (const member of statement.members) this.holes.add(member);
+    this.node(isUnfinished ? statement.unfinished : statement.expr);
     this.storyRead = undefined;
-    this.flag(statement.displayed);
+    this.body.number(isUnfinished ? StoryUse.ForLists : statement.displayed ? StoryUse.ForTypes : StoryUse.ForDefinitions);
   };
 
   private list<T>(values: readonly T[], write: (value: T) => void): void {
@@ -351,6 +360,11 @@ class UnitAstEncoder {
     const flow = node instanceof AstStatExpr ? luauFlowOfArms(node) : undefined;
     if (flow) {
       this.node(flow);
+      return;
+    }
+    const member = node instanceof AstExprCall && node.self ? node.func : node;
+    if (this.holes.delete(member)) {
+      this.node(new AstExprError(node.location, [member as AstExprIndexName], 0));
       return;
     }
     const tag = TAG_NUMBERS.get(node.kind);
