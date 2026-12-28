@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import YAML from "yaml";
+import { grammarFilesIn, mergeGrammarFiles, readGrammarTopics } from "../../../../definitions/src/grammarSource";
 
 export function findUp(rel: string): string {
   let dir = resolve(process.cwd());
@@ -13,21 +13,14 @@ export function findUp(rel: string): string {
   }
 }
 
-export const GRAMMAR_SOURCE_FILES = [
-  join("definitions", "yaml", "sparkdown.language-grammar.yaml"),
-  join("definitions", "yaml", "sparkdown-luau.language-grammar.yaml"),
-];
+const YAML_DIR = findUp(join("definitions", "yaml"));
 
-export function readGrammarSource() {
-  const [story, luau] = GRAMMAR_SOURCE_FILES.map((rel) =>
-    YAML.parse(readFileSync(findUp(rel), "utf8")),
-  );
-  return {
-    ...story,
-    variables: { ...story.variables, ...luau.variables },
-    repository: { ...story.repository, ...luau.repository },
-  };
-}
+export const GRAMMAR_SOURCE_PATHS = grammarFilesIn(YAML_DIR).map((file) => join(YAML_DIR, file));
+
+export const readGrammarSource = (): any => mergeGrammarFiles(YAML_DIR).grammar;
+
+export const readTopicSources = () =>
+  readGrammarTopics(YAML_DIR).map(({ source }) => source as Record<string, Record<string, unknown> | undefined>);
 
 export function withoutDivertStop(end: string): string {
   const arrow = "(?=(?:[^\\S\\n\\r])*[-][>])";

@@ -26,6 +26,7 @@ import {
   ONIGURUMA_WORD_RANGES,
   parseRanges,
 } from "../utils/onigurumaRanges";
+import { readSelfCalls, type SelfCalls } from "../utils/selfCallingGroups";
 
 export type RegExpMatchResult = (string | undefined)[] & {
   indices?: ([number, number] | undefined)[];
@@ -611,7 +612,11 @@ export class RegExpMatcher implements Matcher {
 
   private sharesCompiled = true;
 
-  constructor(pattern: string, flags = "muy", escapes?: UnicodeEscapes) {
+  private readonly selfCalls: SelfCalls<RegExpMatcher> | undefined;
+
+  constructor(source: string, flags = "muy", escapes?: UnicodeEscapes) {
+    this.selfCalls = readSelfCalls(source, flags, (written) => new RegExpMatcher(written, flags));
+    const pattern = this.selfCalls ? this.selfCalls.withEveryGroup : source;
     this._pattern = pattern;
     this._source = pattern;
     this._flags = flags;
@@ -646,7 +651,18 @@ export class RegExpMatcher implements Matcher {
     }
   }
 
+  private atLevelsOf(str: string, selfCalls: SelfCalls<RegExpMatcher>): RegExpMatcher {
+    const matcher = selfCalls.readerOf(str);
+    if (this._source !== this._pattern && matcher._backReferences !== this._backReferences) {
+      matcher.backReferences = this._backReferences;
+    }
+    return matcher;
+  }
+
   private delegate(str: string, pos: number): RegExpMatcher {
+    if (this.selfCalls) {
+      return this.atLevelsOf(str, this.selfCalls);
+    }
     if (isExhaustedLineEnd(str, pos)) {
       const lineEnd = this.atLineEnd();
       if (lineEnd !== this) {

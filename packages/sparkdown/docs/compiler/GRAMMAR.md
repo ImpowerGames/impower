@@ -1,6 +1,6 @@
 # Sparkdown Grammar Guide
 
-This guide is for anyone adding, modifying, or debugging a rule in the grammar's source, `definitions/yaml/sparkdown.language-grammar.yaml` and `definitions/yaml/sparkdown-luau.language-grammar.yaml` (§1.4) — the files that tell sparkdown's parser how to turn `.sd` source into a syntax tree. It assumes no prior experience with TextMate grammars, Lezer, or this codebase's pipeline.
+This guide is for anyone adding, modifying, or debugging a rule in the grammar's source, the YAML files in `definitions/yaml/grammar/` and the two older files beside that folder (§1.4) — the files that tell sparkdown's parser how to turn `.sd` source into a syntax tree. It assumes no prior experience with TextMate grammars, Lezer, or this codebase's pipeline.
 
 > **Companion docs:** [`LOWERING.md`](./LOWERING.md) covers the next stage (tree → ParsedObject). [`RUNTIME.md`](../runtime/RUNTIME.md) covers the binary-program interpreter.
 
@@ -65,73 +65,234 @@ The same grammar file is consumed by five different systems. If the grammar name
 | **Auto-close brackets, smart indent**      | `brackets: true`, `openedBy` / `closedBy` properties                                                                                                                |
 | **Lowerer** (compile pipeline)             | The tree shape — every meaningful construct gets its own named node                                                                                                 |
 
-### 1.4 Tour of the YAML files
+### 1.4 The grammar format, in short
 
-The grammar's source is two files, which the build (`definitions/src/language.ts`) merges into the one generated grammar, `sparkdown.language-grammar.json`:
+The grammar is one YAML file per topic in `definitions/yaml/grammar/`: `selectors.yaml` holds the selectors, and so on. The build (`definitions/src/language.ts`) turns the files into one generated grammar, `sparkdown.language-grammar.json`. Each file has up to three sections, in this order:
 
-- **`definitions/yaml/sparkdown-luau.language-grammar.yaml`**, the Luau file, holds every rule whose name starts with `Luau` and every variable whose name starts with `LUAU_` once a leading underscore is set aside (`LUAU_IDENTIFIER`, `_LUAU_TRIVIA_AHEAD_`). That includes the Luau forms read in story context (`LuauSparkdown*`) and the Sparkle and struct rules (`LuauSparkle*`, `LuauStruct*`).
-- **`definitions/yaml/sparkdown.language-grammar.yaml`**, the story file, holds the top-level keys, the root `patterns:` and every other rule and variable, `AFTER_LUAU_*` among them.
+| Section       | Holds                                 |
+| ------------- | ------------------------------------- |
+| `variables:`  | pieces of pattern, and lists of words |
+| `repository:` | the rules                             |
+| `variants:`   | copies of rules, with changes         |
 
-The prefix alone decides the file, and the `prefix-matches-file` lint fails a rule or variable in the other one. Rules share one namespace across the two files and so do variables, so a `#Rule` include or a `{{VAR}}` reference in either file reaches a name defined in the other, and a name defined in both fails the build. A comment above a rule or variable stays with it.
+A variable or rule that more than one file uses goes in `shared.yaml`. Any file may use a name from any other file. The build refuses a name that two files declare.
 
-Every TextMate grammar follows the same skeleton. Here's the story file cut down to its frame:
+Topics move to this format one at a time. The rules that have not moved yet are in two older files, and [the old format](#the-old-format) at the end of this section says how to read those.
+
+#### A rule
 
 ```yaml
-fileTypes: ["sd"]
-keyEquivalent: ^~S
-indentUnit: "  "
-name: Sparkdown
-scopeName: text.source.sparkdown
-uuid: ...
-flags: mu                    # documentary only — see note below
-
-luauFile:                    # the second root, a `.luau` document's (§1.5)
-  rule: LuauFile
-  ...
-
-variables:                   # shared regex fragments and keyword lists (§7)
-  WS: (?:[^\S\n\r])
-  NL: (?:\r\n|\r|\n)
-  IDENTIFIER: (?:[_\p{L}][0-9_\p{L}-]*(?<![-]))
-  FLOW_BEAT_KEYWORDS: ["scene", "branch"] # arrays auto-wrap to {{STORY_NAME_START}}(?:scene|branch){{STORY_NAME_END}}
-
-patterns:                    # root dispatch — what a top-level line can start with
-  - { include: "#Newline" }
-  - { include: "#Annotation" }
-  - { include: "#Scene" }
-  ...
-
-repository:                  # every named rule lives here
-  Scene:
+repository:
+  Include:
     tag: meta
-    name: meta.scene.sd
-    begin: ({{WS}}*)(scene){{STORY_NAME_END}}({{WS}}+)
-    beginCaptures: { ... }
-    patterns: [ ... ]
-    end: (?={{BEAT}})|$
-    endCaptures: { ... }
+    name: meta.import.include.sd
+    begin: ^{{#OptionalWhitespace}}{{#IncludeKeyword}}(?<#RequiredWhitespace>{{EOK}})
+    patterns: [Annotation, IncludeContent]
+    stopBefore: $
+
+  IncludeKeyword:
+    tag: controlKeyword
+    name: keyword.control.definition.include.sd
+    match: include
 ```
 
-The Luau file has the same `variables:` and `repository:` sections and nothing else:
+- `{{EOK}}` is a variable.
+- `{{#IncludeKeyword}}` is a rule. Its own pattern is inserted here, and the rule reads the text it matched, so `include` gets its colour and its own node in the tree.
+- `(?<#RequiredWhitespace>…)` is also read by a rule, but its pattern is written here instead of taken from the rule.
+
+##### Inside a pattern
+
+| Write                                 | Meaning                                                                           |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| `{{NAME}}`                            | Insert a variable. It counts as one unit, so `{{WS}}*` repeats all of it.         |
+| `{{#Rule}}`                           | Insert that rule's own pattern, and let the rule read the text.                   |
+| `(?<#Rule>…)`                         | Let a rule read text whose pattern you write here.                                |
+| `(?<#RuleA\|#RuleB>…)`                | The same, with the rules tried in order.                                          |
+| `{{#Rule}}?`                          | A part that may be missing.                                                       |
+| `(?<level#Rule>…)`, later `\k<level>` | Label a piece of text, then match the same text again.                            |
+| `(…)`                                 | Group without capturing. The build writes it as `(?:…)`.                          |
+
+The `#` is only for rule names inside a pattern. In a list of rules the names are bare. `$self` in such a list stands for the rules a script starts on.
+
+A rule reads text that the pattern takes. A look-around and `stopBefore` take none, so no rule's name goes in them; write the text they look for with variables.
+
+A rule that only gives a colour to text another rule's pattern spells out needs no `match`: `tag` and `name` are enough, as long as every use is `(?<#Rule>…)`.
+
+##### Where a rule ends
+
+```yaml
+repository:
+  LuauDoBlock:
+    begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace}}'
+    patterns: [LuauBlockBody, LuauUnreadToken]
+    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{WS}}*{{LUAU_BRANCH_OR_UNTIL}}'
+```
+
+`end` is the rule's own closer. `stopBefore` lists the places where the rule gives up without one and leaves the text to the rules around it.
+
+`end` and `stopBefore` are tried before the rules in `patterns`. A rule that has to read its contents first sets `applyEndPatternLast: true` (§9.2).
+
+#### Variables and lists
 
 ```yaml
 variables:
-  LUAU_END_KEYWORDS: ["end"]
-  ...
+  EOL:
+    - $
+    - '{{WS}}*$'
+    - '{{WS}}*{{TAG_START}}.*$'
 
-repository:
-  LuauFile:
-    patterns: [ ... ]
-  ...
+  LUAU_FLOW_BLOCK_KEYWORDS:
+    words: [do, if, for, while, repeat]
+
+  IMAGE_CLAUSE_KEYWORDS:
+    words: [over, after, with, using, wait, ease, morph, at]
 ```
 
-Three sections to know:
+- **Alternatives** are always a list with `-`, one per line. That goes for variables and for `match`, `begin`, `end` and `stopBefore`.
+- **`words:`** is a list of whole words. The build adds the checks that keep `over` from matching inside `overlay`. It uses Luau's rules for names when the list's own name starts with `LUAU_`, and the story's rules otherwise. Inside a look-behind the build writes only the words, because VS Code's engine refuses those checks there, so the pattern around the list checks the words' edges.
+- `patterns`, `of` and `words` are written with `[ ]`.
 
-- **`variables:`** — shared regex fragments. Covered in §7.
-- **`patterns:` (top-level)** — the root dispatch. Adding a brand-new top-level construct means adding it here.
-- **`repository:`** — every named rule lives here. References use `#Name`. New rules go here.
+Write every list that holds only words as `words:`. The one exception stays a list of alternatives: words that may follow a number directly, as `then` does in `1then`.
 
-> **About `flags: mu`.** This field is documentary only. Neither parser actually reads it. It tells human authors what regex flags every pattern is implicitly run under: `u` for Unicode-aware matching, `m` for multiline `^`/`$`. Changing it doesn't change parse behavior.
+##### Nesting
+
+A rule with `begin` and an ending nests as deep as the script does, so use one wherever a rule can start. Only a pattern that has to look ahead past nested brackets, before any rule has started, needs a variable that includes itself:
+
+```yaml
+variables:
+  SKIP_BRACES: '[{]{{SKIP_BRACES_PIECE}}*[}]'
+
+  SKIP_BRACES_PIECE:
+    - '{{SKIP_BRACES_CHARACTER}}'
+    - '{{SKIP_BRACES}}'
+```
+
+The build writes this as a group that calls itself. It follows 20 levels of brackets, in VS Code and in our own parser alike. The levels of all the self-including variables open at one place count together.
+
+#### Groups of rules
+
+```yaml
+repository:
+  Marks:
+    patterns: [Underline, Bold, Italic, Strikethrough, Centered, EmphasisTilde, EmphasisColon]
+```
+
+A rule that has only `patterns` stands for the rules it lists. Include `Marks` like any other rule.
+
+#### Copies of rules
+
+TextMate can't tell a rule which place included it. When a rule's contents have to read differently in one place, that place needs its own copy, and `variants:` makes it:
+
+```yaml
+variants:
+  StoryText:
+    of: [...Marks, Nested*]
+    with:
+      SPAN_END: '{{STORY_TEXT_SPAN_END}}'
+      SPAN_SCAN_PIECE: '{{STORY_TEXT_SCAN_PIECE}}'
+    replace:
+      SpanContent: StoryTextSpanContent
+      Raw: ~
+```
+
+This makes `StoryTextMarks`, `StoryTextBold`, `StoryTextNestedItalic` and the rest. Copies in one set include each other without being told to: where `Bold` includes `NestedItalic`, `StoryTextBold` includes `StoryTextNestedItalic`.
+
+| Field                | Meaning                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `of`                 | The rules to copy: names, `Prefix*`, or `...Umbrella` for a group rule and every rule it lists.                      |
+| `from`               | The start of each original's name that the set's name takes the place of. Without it, the set's name goes in front. |
+| `with`               | Variables that the copies read differently.                                                                         |
+| `replace`            | What the copies include instead: another rule, `~` for nothing, or changed fields for a copy of that rule.          |
+| `node: $original`    | The copies build the original's nodes, so the compiler reads both alike.                                            |
+| any other rule field | That field for every copy. `{{$original}}` stands for the original's text.                                          |
+
+A set that uses the other fields:
+
+```yaml
+variants:
+  LuauConfig:
+    from: Luau
+    node: $original
+    of: [
+      LuauPropertyDefinition, LuauHyphenatedKeyAssignment, LuauDefineBlockAssignment, LuauDefineBlock,
+      LuauBracketKeyAssignment, LuauVariableAssignment, LuauAssignmentOperation
+    ]
+    replace:
+      LuauDefineVariableAssignment: LuauConfigVariableAssignment
+      LuauDefineAssignmentOperation: LuauConfigAssignmentOperation
+      LuauTypeAnnotationOperation: LuauDefineTypeAnnotationOperation
+      LuauExpression: LuauConfigValue
+```
+
+`LuauPropertyDefinition` gets the copy `LuauConfigPropertyDefinition`, and so on. A `replace` that changes fields looks like `LuauDoubleQuotedString: { begin: '{{$original}}{{LUAU_CONFIG_QUOTED_VALUE_AHEAD}}' }`.
+
+These two sets and `Marks` come with the topics they belong to. Until then the old files write each of their copies out.
+
+#### Which one to use
+
+| You have                                          | Use                                                |
+| ------------------------------------------------- | -------------------------------------------------- |
+| the same piece of pattern in two places           | a variable                                         |
+| text that only one rule ever reads                | that rule's own `match`, inserted with `{{#Rule}}` |
+| the same rule in two places                       | its name in both lists                             |
+| the same rule with different contents in one place | a copy, under `variants:`                          |
+
+#### Coming from a TextMate grammar
+
+| Instead of                                 | Write                                       |
+| ------------------------------------------ | ------------------------------------------- |
+| `captures`, `beginCaptures`, `endCaptures` | `{{#Rule}}` or `(?<#Rule>…)` in the pattern |
+| `- { include: "#Rule" }`                   | `Rule` in the `patterns` list               |
+| `(?:a\|b)`                                 | a list of alternatives                      |
+| `(?:…)`                                    | `(…)`                                       |
+| `end: closer\|(?=next)`                    | `end: closer` with `stopBefore: next`       |
+| `\1`                                       | a label, then `\k<label>`                   |
+
+The build refuses everything in the left column, and its message says what to write instead.
+
+#### Building
+
+Run `npm run language` in `definitions/`, then commit the YAML together with the JSON it writes to `packages/sparkdown/language/` and `vscode-sparkdown/language/`.
+
+To check that a change to the YAML changed no reading, run `node definitions/scripts/compare-readings.mjs <base revision>`. It reads every script of the repository, and pairs of lines from `compare-readings/lines.txt`, with the grammar of that revision and with yours, in both engines, and lists each script that is coloured or compiled differently or that has other nodes in our parser's tree. A rule's node that stands where the other tree has a numbered group's (`…_c1`) is no difference; those names are listed once, each with its count. `node definitions/scripts/compare-grammar.mjs <base revision>` lists the rules and variables whose built text differs.
+
+#### The old format
+
+Rules that have not moved to a topic file yet are in two files, which the build merges with the topic files:
+
+- **`definitions/yaml/sparkdown-luau.language-grammar.yaml`**, the Luau file, holds every rule whose name starts with `Luau` and every variable whose name starts with `LUAU_` once a leading underscore is set aside.
+- **`definitions/yaml/sparkdown.language-grammar.yaml`**, the story file, holds the top-level keys, the root `patterns:` (what a script's line can start with, so a new top-level construct is added there) and every other rule and variable.
+
+The `prefix-matches-file` lint fails a rule or variable that is in the wrong one of the two. A topic file has no such rule: its names go by topic.
+
+An old rule is written as TextMate reads it:
+
+```yaml old
+repository:
+  ExampleStatement:
+    begin: ^({{WS}}*)(example)({{EOK}})
+    beginCaptures:
+      1: { patterns: [{ include: "#OptionalWhitespace" }] }
+      2: { patterns: [{ include: "#ExampleKeyword" }] }
+      3: { patterns: [{ include: "#RequiredWhitespace" }] }
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#ExampleContent" }
+    end: (?={{BEAT}})|$
+```
+
+- **A capture** is a numbered group in the pattern and an entry with that number in `captures`, `beginCaptures` or `endCaptures`. Every plain group is written `(?:…)`, or the numbers shift (§7.3, §7.4).
+- **`end`** holds the closer and the stops in one pattern, `(?=stop)|closer`.
+- **A variable** is one string, so alternatives are `(?:a|b)`. A list, `["scene", "branch"]`, is what `words:` is in a topic file.
+- **A copy** of a rule names its original in `variantOf` and the includes it changes in `replace` (§9.3).
+- **Both formats use each other's names.** A new rule may use an old variable or rule, and an old rule a new one. Two things don't cross. An old rule can't use a new variable that holds a label or a rule's name, and a new rule can't use an old variable that holds a numbered or named group or refers back to one. The build says so and names both.
+
+Move a rule together with the rest of its topic, and write new rules of a topic that has moved in its topic file.
+
+> **About `flags: mu`.** This top-level key is documentary only. Neither parser reads it. It tells human authors what regex flags every pattern is implicitly run under: `u` for Unicode-aware matching, `m` for multiline `^`/`$`. Changing it doesn't change parse behavior.
 
 ### 1.5 Two roots: `.sd` scripts and `.luau` files
 
@@ -162,7 +323,7 @@ Each of the next three sections walks through one shape with a worked example. T
 
 ## 2. `Match` — a single token
 
-A `match` rule fires once at its match position and produces a single node spanning the match. If you want to break the match into sub-tokens, attach a `captures:` map (see §6).
+A `match` rule fires once at its match position and produces a single node spanning the match. If you want to break the match into sub-tokens, name the rules that read its parts inside the pattern (see §6).
 
 **Source:**
 
@@ -182,7 +343,7 @@ LuauEndKeyword [13..16]: "end"
 LuauEndKeyword:
   tag: controlKeyword # → CodeMirror highlighting (§8)
   name: keyword.control.end.luau # → VS Code highlighting (§8)
-  match: (end){{LUAU_NAME_END}} # so `endless`, `end_x` and `end@x` don't false-match
+  match: end{{LUAU_NAME_END}} # so `endless`, `end_x` and `end@x` don't false-match
 ```
 
 Use `Match`s for atomic tokens — keywords, operators, literals, anything that's a single named blip in the source.
@@ -193,74 +354,69 @@ A `Scoped` rule is the right tool **when you need to match a region bounded by t
 
 Canonical examples: an `if … end` block, a `( … )` parenthesized expression, a `[[ … ]]` multiline string, a function body.
 
-**Source:**
+**Source**, the `do` block in this function:
 
 ```sparkdown
-if globalVal > 0 then
-  You have something.
+function tally()
+  do
+    count = 1
+  end
 end
 ```
 
-**Tree (positions abbreviated):**
+**Tree:**
 
 ```
-LuauSparkdownIfBlock [0..47]
- ├─ LuauSparkdownIfBlock_begin [0..3]
- │   ├─ LuauSparkdownIfBlock_begin_c1 0
- │   ├─ LuauSparkdownIfBlock_begin_c2 [0..2]
- │   │   └─ LuauIfKeyword [0..2]: "if"
- │   └─ LuauSparkdownIfBlock_begin_c3 [2..3]
- │       └─ OptionalWhitespace [2..3]: " "
- ├─ LuauSparkdownIfBlock_content [3..44]
- │   ├─ LuauIfBlockCondition [3..21]
+LuauDoBlock [17..41]
+ ├─ LuauDoBlock_begin [17..21]
+ │   ├─ OptionalWhitespace [17..19]: "  "
+ │   └─ LuauDoKeyword [19..21]: "do"
+ ├─ LuauDoBlock_content [21..36]
  │   ├─ Newline [21..22]: "\n"
- │   └─ ImplicitAction [22..43]
- └─ LuauSparkdownIfBlock_end [44..47]
-     └─ LuauEndKeyword [44..47]: "end"
+ │   ├─ LuauReassignment [22..35]
+ │   └─ Newline [35..36]: "\n"
+ └─ LuauDoBlock_end [36..41]
+     ├─ OptionalWhitespace [36..38]: "  "
+     └─ LuauEndKeyword [38..41]: "end"
 ```
 
 **Rule:**
 
 ```yaml
-LuauSparkdownIfBlock:
-  # Opens at `if` with leading indent and trailing separator captured.
-  begin: ({{WS}}*)(if){{LUAU_NAME_END}}({{WS}}*)
-  beginCaptures:
-    1: { patterns: [{ include: "#OptionalWhitespace" }] }
-    2: { patterns: [{ include: "#LuauIfKeyword" }] }
-    3: { patterns: [{ include: "#OptionalWhitespace" }] }
-  # Tried in declaration order against the body. `LuauSparkdownBlockBody`
-  # (§13.2) holds the narrative body's statements, display lines and
-  # whitespace, the `&` statement (`LuauSparkdownExplicitStatement`) first.
-  patterns:
-    - { include: "#LuauIfBlockCondition" }
-    - { include: "#LuauSparkdownBlockBody" }
-  # Closes at `end`, OR bails at the next BEAT (next scene/branch) so a
-  # forgotten `end` doesn't eat the rest of the document.
-  end: (?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}
-  endCaptures:
-    1: { patterns: [{ include: "#OptionalWhitespace" }] }
-    2: { patterns: [{ include: "#LuauEndKeyword" }] }
+LuauDoBlock:
+  # Opens at `do`, with the indent before it and the whitespace after it.
+  begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace}}'
+  # Tried in this order against the body. `LuauBlockBody` (§13.2) holds the
+  # statements, comments and whitespace of a Luau body.
+  patterns: [LuauBlockBody, LuauUnreadToken]
+  # Closes at `end`.
+  end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
+  # Gives up at the next scene or branch, so a forgotten `end` doesn't take the
+  # rest of the document, and at a closer that belongs to a block around it.
+  stopBefore:
+    - '{{BEAT}}'
+    - '{{WS}}*{{LUAU_BRANCH_OR_UNTIL}}'
 ```
 
 Walk-through:
 
-- **`begin:`** fires when the parser sees `if` at a valid position. Three capture groups: leading whitespace, the keyword itself, trailing whitespace.
-- **`beginCaptures:`** attaches sub-rules to each capture group by index. Capture 1 → `OptionalWhitespace` (leading WS; the formatter detects line-start position and treats it as indent), capture 2 → `LuauIfKeyword` node, capture 3 → `OptionalWhitespace` node (mid-line, normalized to one space). These named children are what the formatter, highlighter, and lowerer address.
-- **`patterns:`** is the set of rules the parser tries inside the body, in declaration order, until one matches.
-- **`end:`** has two alternatives: `(?={{BEAT}})` (zero-width lookahead — bail out if the next scene/branch is starting) and `({{WS}}*)(end){{LUAU_NAME_END}}` (consume the actual `end` keyword). `BEAT` is a grammar variable meaning "start of the next scene or branch" — see the worked use in §11.
-- **`endCaptures:`** does for end captures what `beginCaptures` did for begin captures.
+- **`begin:`** fires when the parser sees `do` at a valid position. It names three rules: `OptionalWhitespace` reads the leading whitespace (the formatter detects the line-start position and treats it as indent), `LuauDoKeyword` the keyword, and `OptionalWhitespace` again the whitespace after it, which the formatter makes one space. These named children are what the formatter, highlighter, and lowerer address.
+- **`patterns:`** is the set of rules the parser tries inside the body, in the order they are listed, until one matches.
+- **`end:`** is the rule's own closer, the `end` keyword with the whitespace before it.
+- **`stopBefore:`** lists the places where the rule ends without its closer and takes no text. `BEAT` is a grammar variable meaning "start of the next scene or branch" — see the worked use in §11.
 
-> **About the auto-named `_begin_c2` / `_begin_c3` / `_content` wrappers in the tree.** These are auto-generated structural wrappers — `_begin_cN` for the Nth begin capture, `_end_cN` for end captures, `_content` for the inter-begin/end body. They are visible in `printTree` but **they are not a stable contract**. Don't reference them from the lowerer. The lowerer should reach for `LuauIfKeyword` or `OptionalWhitespace`, not `LuauSparkdownIfBlock_begin_c2`. See §6.4 for the rationale.
+> **About the auto-named `_begin` / `_content` / `_end` wrappers in the tree.** These are structural wrappers the parser adds: `_begin` and `_end` for what those patterns took, `_content` for the body between them, and `_begin_cN` for the Nth part of a pattern that a rule reads. `printTree` shows them, but **they are not a stable contract**. Don't reference the `_cN` ones from the lowerer. The lowerer should reach for `LuauDoKeyword` or `OptionalWhitespace`, not `LuauDoBlock_begin_c2`. See §6.4 for the rationale.
 
 ### 3.1 Two critical properties of `Scoped` rules
 
-**Property 1: Once `begin:` matches, the parser commits.** There's no backtracking. The parser doesn't try alternative rules if the body misbehaves or if the close doesn't show up where expected. It will keep consuming input as body content until `end:` matches (or until end-of-input — the failure case in §3.2).
+**Property 1: Once `begin:` matches, the parser commits.** There's no backtracking. The parser doesn't try alternative rules if the body misbehaves or if the close doesn't show up where expected. It will keep consuming input as body content until `end:` or `stopBefore:` matches (or until end-of-input — the failure case in §3.2).
 
 Two consequences flow from this:
 
 - Make your `begin:` pattern **specific enough** that it doesn't false-match input that wasn't meant to open this scope. A loose opener locks the parser into the wrong scope for a long stretch of input.
-- Make your `end:` pattern cover **every plausible legitimate close**, including bail-outs. Most existing `Scoped` rules use `(?={{BEAT}})` as a bail-out so a forgotten closer doesn't cause the rule to eat the rest of the document.
+- Make your `stopBefore:` list cover **every place where the scope must end without its closer**. Most existing `Scoped` rules list `{{BEAT}}` there, so a forgotten closer doesn't cause the rule to eat the rest of the document.
+
+The rest of this guide calls the pattern that ends a rule its `end:`, and means both fields: the build writes them as one pattern, the closer first and each stop as a lookahead after it.
 
 **Property 2: An edit that moves where the scope closes re-reads the text whose scope changes.** Typing a character inside a scope re-reads the lines around it, whatever the scope's size. Adding or removing an opener or a closer re-reads as far as the scope's new or old end, because everything up to there now sits in a different scope. The compiler also lowers each statement of a script as one unit, and a `Scoped` rule at the document root is one statement unless `cstTraversal.ts` reads through it. See §16 for both costs.
 
@@ -332,21 +488,16 @@ Two kinds of rule never include it. A rule whose `end:` is zero-width (an operat
 
 ## 4. `Switch` — pure dispatch
 
-A `Switch` rule has no `begin`, `end`, or `match`. It's just a list of `include`s — a named bag of alternatives.
+A `Switch` rule has no `begin`, `end`, or `match`. It's just a list of rules — a named bag of alternatives.
 
 ```yaml
-LuauImplicitStatement:
-  patterns:
-    - { include: "#LuauComment" }
-    - { include: "#LuauFunctionDefinition" }
-    - { include: "#LuauVariableDefinition" }
-    - { include: "#LuauReturnStatement" }
-    ...
+LuauComment:
+  patterns: [LuauBlockComment, LuauDocLineComment, LuauLineComment]
 ```
 
-The parser tries each include in declaration order; first match wins.
+The parser tries each rule in the order it is listed; first match wins.
 
-**It doesn't emit a tree node.** The matching inner rule appears directly under whatever parent included the `Switch`. So `printTree` won't show `LuauImplicitStatement` — only the rule inside it that actually matched. This is usually what you want (the dispatcher is implementation detail), but it has two consequences worth knowing:
+**It doesn't emit a tree node.** The matching inner rule appears directly under whatever parent included the `Switch`. So `printTree` won't show `LuauComment` — only the rule inside it that actually matched. This is usually what you want (the dispatcher is implementation detail), but it has two consequences worth knowing:
 
 - **`getDescendent` walks transparently through them.** A lookup like `getDescendent("LuauFunctionName", parent)` doesn't care whether `LuauFunctionName` was an immediate child of `parent` or several levels deep through skipped Switch wrappers. Usually what you want — but when position-in-parent matters (e.g. "the LuauFunctionName must be the first significant child"), walk children manually with `firstChild` / `nextSibling`.
 - **The grammar tree and the printed tree don't visually match the YAML hierarchy.** A reader of `printTree` output sees `Scene → SceneDeclarationName → LuauFunctionName` even when the YAML routes through several `Switch` includes along the way. When debugging by tree-staring, expect this — the absent intermediate levels are pure-`patterns` includes that did their dispatch and got out of the way.
@@ -354,14 +505,12 @@ The parser tries each include in declaration order; first match wins.
 **If you want a `Switch` to _also_ appear as a wrapper node**, set `emit: true`:
 
 ```yaml
-LuauAccessorOperator:
+Color:
   emit: true
-  patterns:
-    - { include: "#LuauDotOperator" }
-    - { include: "#LuauColonOperator" }
+  patterns: [HEXColor, RGBColor, HSLColor]
 ```
 
-Now whichever inner rule fires, the result is wrapped in a `LuauAccessorOperator` parent. Useful when the lowerer wants to find "any accessor" without enumerating dot/colon separately.
+Now whichever inner rule fires, the result is wrapped in a `Color` parent. Useful when a reader wants to find "any colour" without enumerating the three forms separately.
 
 ---
 
@@ -414,59 +563,57 @@ Now that the three rule shapes and the Golden Rule are in place, the rest of thi
 
 ## 6. Captures
 
-A **capture** is a parenthesized group in a regex — like the `(scene)` in `({{WS}}*)(scene){{STORY_NAME_END}}`. TextMate grammars extend regex captures with a powerful idea: you can attach a _sub-rule_ to a capture, so the captured text gets parsed by another rule and produces its own tree node.
+A **capture** is a part of a pattern that a rule reads. In `^{{#OptionalWhitespace}}{{#SceneKeyword}}(?<#RequiredWhitespace>{{EOK}})` there are three: the text each part matched is parsed by the rule it names and produces its own tree node. `{{#Rule}}` takes the part's pattern from the rule, and `(?<#Rule>…)` spells it out (§1.4).
 
 Captures are how you avoid the anti-pattern of "one big regex blob that the lowerer has to re-parse." If the grammar can name a piece of text, name it.
 
 ### 6.1 Why captures matter for the lowerer
 
-The lowerer often needs to find a specific piece of text. The cleanest way is to capture it as its own named node:
+The lowerer often needs to find a specific piece of text. The cleanest way is to give it its own named node:
 
 ```yaml
-LuauFunctionDeclarationName:
-  patterns:
-    - { include: "#LuauFunctionName" }
+LuauFunctionName:
+  tag: function(name)
+  name: entity.name.function.luau
+  match: '{{LUAU_IDENTIFIER}}'
 ```
 
-Now the lowerer does `getDescendent("LuauFunctionName", node)` and trusts the grammar to have isolated the right text. Without the capture, the lowerer would have to scan tokens — and any other consumer (formatter, highlighter, etc.) would have no way to find the name at all.
+A rule that reads a function's name writes `{{#LuauFunctionName}}` in its pattern. The lowerer does `getDescendent("LuauFunctionName", node)` and trusts the grammar to have isolated the right text. Without the capture, the lowerer would have to scan tokens — and any other consumer (formatter, highlighter, etc.) would have no way to find the name at all.
 
-### 6.2 `emit: true` for invisible captures
+### 6.2 Captures that may be empty
 
-A capture with an entry in `captures`, `beginCaptures` or `endCaptures` gets one wrapper node, `_cN`, around whatever its patterns read. The wrapper is there even when the capture is invisible in the text: when it matches an empty string, and, at the top level of the regex, when it takes no part in the match (§6.5 has the exception for a group inside another group). `emit: true` in the capture's pattern bag states that the empty node is wanted; the capture has the same single wrapper without it. Only on a `Switch` rule (§4) does `emit: true` decide whether there is a node:
+A captured part always has one wrapper node, `_cN`, around whatever its rule reads. The wrapper is there even when the part's text is empty and, at the top level of the pattern, when the part takes no part in the match (§6.5 has the exception for a group inside another group).
 
-```yaml
-beginCaptures:
-  3:
-    emit: true # the node is wanted even when there is no whitespace
-    patterns:
-      - { include: "#OptionalWhitespace" }
-```
+The rule's own node is inside the wrapper if the rule's pattern matches the text, and an empty text is no exception: `OptionalWhitespace` reads `{{WS}}*`, so it leaves an empty node where there is no whitespace, and `ExtraWhitespace` reads `{{WS}}+`, so it leaves none. Use `{{#OptionalWhitespace}}` for the whitespace after a keyword, as `LuauDoBlock`'s `begin` in §3 does, and the formatter can normalize it to one space even when the author wrote none.
 
-Common use: capturing the trailing whitespace after a keyword as an `OptionalWhitespace` node so the formatter can normalize it to one space — even when the user wrote zero spaces.
+`emit: true` is a field of a rule that has only `patterns`, and gives it a node of its own (§4). Many captures of the old format carry one, where it changes nothing.
 
 ### 6.3 Don't lump captures together
 
 Bad:
 
 ```yaml
-begin: ({{WS}}*scene{{STORY_NAME_END}}{{WS}}+) # one capture for indent + keyword + separator
+LumpedScene:
+  begin: (?<#SceneLine>{{WS}}*scene{{STORY_NAME_END}}{{WS}}+) # one capture for indent + keyword + separator
+  stopBefore: $
+
+SceneLine:
+  match: .+
 ```
 
 Good:
 
 ```yaml
-begin: ({{WS}}*)(scene){{STORY_NAME_END}}({{WS}}+) # three captures the formatter and highlighter can address
-beginCaptures:
-  1: { patterns: [{ include: "#OptionalWhitespace" }] }
-  2: { patterns: [{ include: "#SceneKeyword" }] }
-  3: { patterns: [{ include: "#RequiredWhitespace" }] }
+NamedScene:
+  begin: '{{#OptionalWhitespace}}(?<#SceneKeyword>scene){{STORY_NAME_END}}{{#RequiredWhitespace}}' # three captures the formatter and highlighter can address
+  stopBefore: $
 ```
 
 The first form makes the leading indent and the trailing separator invisible to the formatter. The second gives each piece its own named node.
 
 ### 6.4 Never reference auto-generated `_cN` names from the lowerer
 
-The parser emits structural wrapper nodes for each capture position: `{RuleName}_begin_cN` for the Nth begin capture, `{RuleName}_end_cN` for end captures, and `{RuleName}_content` for the inter-begin/end body. **These exist for the parser's bookkeeping; they are visible in `printTree` but they are not a stable contract.** Their indices shift the moment you add, remove, or reorder a capture group.
+The parser emits structural wrapper nodes for each capture position: `{RuleName}_begin_cN` for the Nth begin capture, `{RuleName}_end_cN` for end captures, and `{RuleName}_content` for the inter-begin/end body. **These exist for the parser's bookkeeping; they are visible in `printTree` but they are not a stable contract.** Their indices shift the moment you add, remove, or reorder a capture.
 
 Code like `getDescendent("LuauFunctionDefinition_begin_c4", node)` is broken-on-arrival — the next person who adds a capture before that one will silently break your lowerer.
 
@@ -474,23 +621,21 @@ Code like `getDescendent("LuauFunctionDefinition_begin_c4", node)` is broken-on-
 
 ```yaml
 Include:
-  begin: ^({{WS}}*)(include)({{EOK}})
-  beginCaptures:
-    1: { patterns: [{ include: "#OptionalWhitespace" }] }
-    2: { patterns: [{ include: "#IncludeKeyword" }] } # ← named wrapper
-    3: { patterns: [{ include: "#RequiredWhitespace" }] }
-  patterns:
-    - { include: "#IncludeContent" }
-  end: (?=$)
+  tag: meta
+  name: meta.import.include.sd
+  begin: ^{{#OptionalWhitespace}}{{#IncludeKeyword}}(?<#RequiredWhitespace>{{EOK}}) # ← named keyword
+  patterns: [Annotation, IncludeContent]
+  stopBefore: $
 
 IncludeKeyword:
   tag: controlKeyword
   name: keyword.control.definition.include.sd
+  match: include
 
 IncludeContent:
-  tag: string
-  name: string.include.sd
-  match: (.+?)(?={{EOL}})
+  tag: invalid
+  name: invalid.deprecated.include.sd
+  match: .+?(?={{EOL}})
 ```
 
 Now the lowerer does `getDescendent("IncludeKeyword", node)` or `getDescendent("IncludeContent", node)` — names that won't drift if you later add an annotation capture in front of the include keyword.
@@ -499,96 +644,110 @@ Now the lowerer does `getDescendent("IncludeKeyword", node)` or `getDescendent("
 
 ### 6.5 An optional part costs a node only when it is there
 
-A capture group at the top level of a regex always gets its wrapper node, even when it took no part in the match, so `(store)?` leaves an empty `_cN` node in every match without the word. A capture group that sits inside another capturing group gets no node when it takes no part in the match. An optional part that is usually absent is therefore written inside a capturing group of its own that carries no capture entry and always takes part: `LuauPropertyDefinition`'s begin puts its modifier, the whitespace after the modifier and its keyword key inside its second group, so a field written without them gets only its indent node. A rule with nested groups is matched through the regex's `d` flag (`RegExpMatcher.flatGroups` is false), which costs a little more per match than the flat path, so nest only where an absent part is the common case and the rule's nodes are many. A group the regex never leaves empty gains nothing from this, and a part that is always empty where its rule is reached is better removed: `LuauAssignmentOperator` is reached only where the operation's begin has already taken the whitespace before the operator, so its begin starts at the operator.
+A capture at the top level of a pattern always gets its wrapper node, even when it took no part in the match, so `{{#LuauScopeModifier}}?` leaves an empty `_cN` node in every match without the word. A capture that sits inside another capturing group gets no node when it takes no part in the match. An optional part that is usually absent is therefore written inside a capturing group of its own that no rule reads and that always takes part: `LuauPropertyDefinition`'s begin puts its modifier, the whitespace after the modifier and its keyword key inside its second group, so a field written without them gets only its indent node. The short format has no spelling for such a group, since its `(…)` never captures. A rule with nested groups is matched through the regex's `d` flag (`RegExpMatcher.flatGroups` is false), which costs a little more per match than the flat path, so nest only where an absent part is the common case and the rule's nodes are many. A group the regex never leaves empty gains nothing from this, and a part that is always empty where its rule is reached is better removed: `LuauAssignmentOperator` is reached only where the operation's begin has already taken the whitespace before the operator, so its begin starts at the operator.
 
 ## 7. Variables
 
 Real grammars repeat the same regex fragments everywhere — whitespace patterns, identifier shapes, keyword lists. Without a way to share them, you'd copy-paste the same regex into a hundred rules and silently drift out of sync the first time one of them needed to change.
 
-The `variables:` blocks of the two source files (§1.4) solve this: every fragment defined in either can be referenced as `{{NAME}}` from any rule's `begin`, `end`, or `match` pattern in either file, and the build pipeline expands the reference before the grammar runs.
+The `variables:` sections of the grammar files (§1.4) solve this: every fragment defined in one file can be referenced as `{{NAME}}` from any pattern in any file, and the build pipeline expands the reference before the grammar runs.
 
 **Rule of thumb: every regex fragment used in more than one place should be a variable.** Don't repeat patterns inline.
 
-### 7.1 Two kinds of variable
+### 7.1 Three kinds of variable
 
-**A. String values** are inserted verbatim:
-
-```yaml
-variables:
-  WS: (?:[^\S\n\r]) # one whitespace char (not newline)
-  NL: (?:\r\n|\r|\n) # any newline form
-  IDENTIFIER: (?:[_\p{L}][0-9_\p{L}-]*(?<![-]))
-```
-
-Reference with `{{NAME}}`:
-
-```yaml
-Scene:
-  begin: ({{WS}}*)(scene){{STORY_NAME_END}}({{WS}}+)
-```
-
-After substitution, that becomes `((?:[^\S\n\r])*)(scene)(?![0-9_\p{L}]|[@][0-9_\p{L}])((?:[^\S\n\r])+)`.
-
-**B. Array values** auto-wrap to `{{LUAU_NAME_START}}(?:item1|item2|...){{LUAU_NAME_END}}` in `sparkdown-luau.language-grammar.yaml` and to `{{STORY_NAME_START}}(?:item1|item2|...){{STORY_NAME_END}}` in `sparkdown.language-grammar.yaml`:
+**A. A pattern** is inserted as one unit:
 
 ```yaml
 variables:
-  LUAU_END_KEYWORDS: ["end"]
-  LUAU_FLOW_BLOCK_KEYWORDS: ["do", "if", "for", "while", "repeat"]
+  WS: '[^\S\n\r]' # one whitespace char (not newline)
 ```
 
-`{{LUAU_FLOW_BLOCK_KEYWORDS}}` expands to `(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:do|if|for|while|repeat)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))`, so a name character, or an `@` and one, on either side makes the word part of a longer name (`do_x`, `x@if`). Use an array whenever you mean "any of these keywords" outside a lookbehind. Inside a lookbehind, where VS Code's engine refuses a lookaround, write the list as a string variable (`LUAU_TERNARY_PRECEDING_KEYWORDS: "(?:return|and|...)"`) and start it with `{{LUAU_NAME_START_BEHIND}}`, which consumes the character before the word instead of looking at it. Every keyword boundary is one of these variables; never write `\b`.
+Reference it with `{{NAME}}`:
+
+```yaml
+RequiredWhitespace:
+  tag: definition(content)
+  name: punctuation.whitespace.required.sd
+  match: '{{WS}}+'
+```
+
+**B. A list of alternatives** matches any one of them, tried in order:
+
+```yaml
+variables:
+  NL: # any newline form
+    - \r\n
+    - \r
+    - \n
+```
+
+**C. A list of words** matches any one of them as a whole word:
+
+```yaml
+variables:
+  FLOW_BEAT_KEYWORDS:
+    words: [scene, branch]
+
+  LUAU_FLOW_BLOCK_KEYWORDS:
+    words: [do, if, for, while, repeat]
+```
+
+The build puts the checks for a name's edges around the words: `{{LUAU_NAME_START}}` and `{{LUAU_NAME_END}}` when the variable's name starts with `LUAU_`, and `{{STORY_NAME_START}}` and `{{STORY_NAME_END}}` otherwise. `{{LUAU_FLOW_BLOCK_KEYWORDS}}` expands to `(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:do|if|for|while|repeat)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))`, so a name character, or an `@` and one, on either side makes the word part of a longer name (`do_x`, `x@if`). Use `words:` whenever you mean "any of these keywords". Inside a lookbehind, where VS Code's engine refuses a lookaround, the build writes the words alone; start the lookbehind with `{{LUAU_NAME_START_BEHIND}}`, which consumes the character before the word instead of looking at it. Every keyword boundary is one of these variables; never write `\b`.
 
 ### 7.2 Composing variables
 
-Variables can reference other variables, regardless of declaration order — the build pipeline runs a fixed-point substitution until no `{{...}}` tokens remain. Circular references and undefined names are build errors, not silently-passed literals.
+Variables can reference other variables, regardless of declaration order. An undefined name is a build error, not a silently-passed literal. A variable may include itself only to follow nested brackets (§1.4, "Nesting").
 
 ```yaml
-LUAU_VALUE_BINARY_OPERATORS: (?:{{LUAU_LOGICAL_KEYWORDS}}|{{LUAU_ASSIGNMENT_OPERATORS}}|{{LUAU_COMPARE_OPERATORS}}|...)
-LUAU_BINARY_OPERATORS: (?:{{LUAU_TYPE_OPTIONAL_OPERATOR}}|{{LUAU_TYPE_BINARY_OPERATORS}}|{{LUAU_VALUE_BINARY_OPERATORS}}|{{LUAU_ALTERNATOR_OPERATOR}})
+LUAU_VALUE_BINARY_OPERATORS:
+  - '{{LUAU_LOGICAL_KEYWORDS}}'
+  - '{{LUAU_ASSIGNMENT_OPERATORS}}'
+  - '{{LUAU_COMPARE_OPERATORS}}'
+  - '{{LUAU_ARITHMETIC_OPERATORS}}'
+  - '{{LUAU_CONCAT_OPERATOR}}'
+  - '{{LUAU_TYPECAST_OPERATOR}}'
+
+LUAU_BINARY_OPERATORS:
+  - '{{LUAU_TYPE_OPTIONAL_OPERATOR}}'
+  - '{{LUAU_TYPE_BINARY_OPERATORS}}'
+  - '{{LUAU_VALUE_BINARY_OPERATORS}}'
+  - '{{LUAU_ALTERNATOR_OPERATOR}}'
 ```
 
-Build small named pieces, then compose them. A long regex like `EOL: "(?:$|{{WS}}*$|{{WS}}*{{TAG_START}}.*$)"` is readable at this level; spelled out inline it's noise.
+Build small named pieces, then compose them.
 
-**If a regex is too long to read in one go, give its parts names — even if those names are only used once.** A good rule: if the regex has more than two `(?:...)` groups or any nested lookahead, name something.
+**If a regex is too long to read in one go, give its parts names — even if those names are only used once.** A good rule: if the regex has more than two `(...)` groups or any nested lookahead, name something.
 
-### 7.3 Always use non-capturing groups inside variables
+### 7.3 A variable is one unit
 
-Variables expand inline, which means **any capture groups they contain become capture groups of the host rule**. If `WS` were defined as `([^\S\n\r])` (capturing), then `begin: ({{WS}}*)(scene){{STORY_NAME_END}}({{WS}}+)` would expand to a regex with _five_ capture groups instead of three — the `WS` variable would steal two index slots, throwing off the `beginCaptures` mapping and the lowerer's expectations.
+In a topic file a variable keeps its own edges: `{{WS}}*` repeats all of `WS`, and a list of alternatives stays together, so its text needs no group around it. A group in it does not count as a capture of the rule that uses it.
 
-Always wrap variable contents in a non-capturing group `(?:...)`:
+In the old format a variable's text is pasted as it is. Its **capture groups become capture groups of the host rule**, which shifts the numbers in `beginCaptures`, and an alternative without a group around it splits the host's pattern. Always wrap an old variable's text in a non-capturing group:
 
-```yaml
+```yaml old
 variables:
   # GOOD — non-capturing; rule authors decide capture themselves
-  WS: (?:[^\S\n\r])
-  NL: (?:\r\n|\r|\n)
-  IDENTIFIER: (?:[_\p{L}][0-9_\p{L}-]*(?<![-]))
+  EXAMPLE_SPACE: (?:[^\S\n\r])
 
-  # BAD — capturing groups inside a variable steal capture-index slots
-  WS: ([^\S\n\r])
+  # BAD — a capturing group inside a variable takes a number of its own
+  EXAMPLE_SPACE_CAPTURED: ([^\S\n\r])
 ```
 
-Array variables already follow this rule automatically (they expand to `{{LUAU_NAME_START}}(?:a|b|c){{LUAU_NAME_END}}`, not `{{LUAU_NAME_START}}(a|b|c){{LUAU_NAME_END}}`). String variables are author-written, so it's on you.
-
-**The rule of thumb:** a variable is a transparent regex fragment; capturing is a decision the _host rule_ makes by wrapping the reference in its own `(...)`, not something the variable should impose.
+**The rule of thumb:** a variable is a transparent regex fragment. What a capture reads is the decision of the rule that uses it.
 
 ### 7.4 The capturing exception: underscore-wrapped names
 
-Sometimes a variable genuinely needs to contain a capture — the captured text is meaningful at every use site and inlining the whole pattern would mean duplicating it dozens of times. We handle this with a naming convention plus a build-time check:
+This section is about the old format alone. A topic file writes a part that a rule reads as `(?<#Rule>…)`, in a variable as in a rule, and the build counts nothing by hand.
+
+An old variable that has to hold a capture shows it in its name:
 
 - **Naming convention:** any variable whose value contains a capturing group `(...)` must have its name wrapped in underscores: `_NAME_`. The underscore brackets are a visible flag at every `{{_NAME_}}` reference that this variable adds capture group(s) to the host rule's regex.
-- **Build-time check:** `definitions/src/language.ts` walks every resolved variable, counts unescaped capturing groups, and refuses to build if a capturing variable doesn't follow the naming convention (or if an underscore-wrapped variable has no captures). You can't accidentally introduce a footgun-named variable.
+- **Build-time check:** `definitions/src/language.ts` counts the unescaped capturing groups of every resolved variable, and refuses to build if a capturing variable doesn't follow the naming convention, or if an underscore-wrapped variable has no captures.
 
-The one current exception is `_LUAU_BINARY_OPERATOR_AHEAD_`:
+`_LUAU_BINARY_OPERATOR_AHEAD_` is one: its `({{WS}}*)` is appended to the end of nearly every Luau expression rule, so the trailing whitespace can be picked up as an `OptionalWhitespace` by the host.
 
-```yaml
-_LUAU_BINARY_OPERATOR_AHEAD_: (?:({{WS}}*)(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))
-```
-
-The inner `({{WS}}*)` is a real capture group. The pattern is appended to the end of nearly every Luau expression rule so the trailing whitespace can be picked up as an `OptionalWhitespace` by the host. Writing it inline at each use site would mean copy-pasting `(?:({{WS}}*)(?={{LUAU_BINARY_OPERATOR_AHEAD_LOOKAHEAD}})|(?=$|.))` dozens of times. The variable wins on maintenance, and the underscored name flags every use site so authors know to budget a capture-index slot for it.
-
-**If you add a new capturing variable:** underscore-wrap the name, count exactly how many captures it contains, and adjust `beginCaptures` / `endCaptures` indices at every use site by that amount. The build check refuses to compile if you forget the naming. A named group (`(?<level>=*)` in `_LUAU_LEVEL_BLOCK_COMMENT_`) counts too: it takes a number in source order in both engines. Its backreference `\k<level>` needs no index, and an `end` keeps it as its own (§11.5), but a regex may hold the variable only once.
+**If you add a new capturing variable:** underscore-wrap the name, count exactly how many captures it contains, and adjust `beginCaptures` / `endCaptures` indices at every use site by that amount. A named group (`(?<level>=*)` in `_LUAU_LEVEL_BLOCK_COMMENT_`) counts too: it takes a number in source order in both engines. Its backreference `\k<level>` needs no index, and an `end` keeps it as its own (§11.5), but a regex may hold the variable only once.
 
 ## 8. `tag` vs `name` — the two highlighters
 
@@ -709,9 +868,13 @@ Marks the rule as a highlighted bracket. Used by CodeMirror to highlight matchin
 
 ```yaml
 ImageCommand:
+  tag: macroName
+  name: meta.image.sd
   brackets: true
-  begin: (\[\[)({{WS}}*)
-  end: $|({{WS}}*)(\]\])({{WS}}*)
+  begin: (?<#ImageBeginMark>\[\[)(?={{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])(?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)
+  patterns: [ImageCommandContent]
+  end: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)(?<#ImageEndMark>\]\]){{#OptionalWhitespace}}
+  stopBefore: $
 ```
 
 Don't set it on rules whose "begin" isn't actually a bracket-style delimiter that should be highlighted.
@@ -729,11 +892,20 @@ Real example:
 
 ```yaml
 LuauTypeofFunction:
-  begin: (typeof|type){{LUAU_NAME_END}}({{WS}}*)(?=[(])
-  patterns:
-    - { include: "#LuauTypeofFunctionParameters" }
+  begin: '{{#LuauTypeofFunctionName}}{{LUAU_NAME_END}}{{#ExtraWhitespace}}?(?=[(])'
+  patterns: [LuauTypeofFunctionParameters]
   applyEndPatternLast: true
-  end: (?={{BEAT}})|(?=$|.)
+  stopBefore:
+    - '{{BEAT}}'
+    - $
+    - .
+
+LuauTypeofFunctionName:
+  tag: function(typeName)
+  name: support.function.luau
+  match:
+    - typeof
+    - type
 ```
 
 The end pattern matches at every position. Checked first, it would close the rule straight after its `begin:`. Checked last, the parameters are read first, and the rule closes as soon as they have closed.
@@ -744,23 +916,15 @@ The end pattern matches at every position. Checked first, it would close the rul
 
 **A value on a later line (#1247).** An assignment's operator may be the last token of its line, or have only comments after it; Luau reads the value from the next token, on any line. No pattern can tell that from the line it stands on: whether a comment ends the line, or what a multi-line comment closes before, is known only once the comment has been read. So the scope that knows a value is pending is opened at the `=`: right after the operator, `LuauAssignmentOperation` reads the line end and any comments with `LuauAssignmentLineBreak`, a begin/end scope that `LuauComment` reads the comments in and that ends at the value's first token, on that line or a later one. The operation stays open meanwhile, so neither tokenizer ever stands at a line end with the value pending, and the statement around it sees a line end only once the operation has closed: `local x = 0 -- note =` ends at its line, since its `=` is the comment's. On a later line an `if` begins the if expression the operation reads, at any indentation; before any other token the operation ends (`LUAU_AT_LATER_LINE_TOKEN`), and the statement decides: the Luau declaration and reassignment read an indented value and end at an unindented line. This scope exists only in Luau bodies. A narrative declaration or reassignment ends at its line, so it reads its names and `=` with its own rules, `LuauSparkdownVariableAssignment` and `LuauSparkdownAssignmentOperation`: the Luau ones without `LuauAssignmentLineBreak` and without the ends it needs, so an `=` that ends a narrative line is missing its value there (#1906; a block comment carrying a narrative statement on is #1907's). Consumers read the twins as the Luau rules (`explicitRuleNames`), and `luauVariableDefinitionValue.test.ts` holds them together. The same holds wherever `LuauAssignmentOperation` stands (a table field, a `define` property), so an `=` with no value before a `define`'s `}` leaves the `}` to the `define`.
 
-### 9.3 A variant of a rule: `variantOf` and `node`
+### 9.3 A copy of a rule: `variants:` and `node`
 
-TextMate gives a rule context only through the rules around it: an `include` resolves to the same rule wherever it is written, so a construct read differently inside one body needs its own copy of every rule between that body and the construct. A **variant** is such a copy, written as the rule it copies and the includes and keys it changes:
+TextMate gives a rule context only through the rules around it: a name in a `patterns:` list means the same rule wherever it is written, so a construct read differently inside one body needs its own copy of every rule between that body and the construct. `variants:` makes such a set of copies (§1.4, "Copies of rules"). A copy follows every later edit of its original and cannot drift from it.
 
-```yaml
-LuauConfigPropertyDefinition:
-  variantOf: LuauPropertyDefinition
-  replace:
-    LuauDefineVariableAssignment: LuauConfigVariableAssignment
-    LuauAssignmentOperation: LuauConfigAssignmentOperation
-```
+With `node: $original` the copies carry `node: <original>`. The tree parser names every node a rule with `node` builds after that name instead of its own: the rule's node, its `_begin`, `_content` and `_end`, and their `_cN` captures. A copy's tree is therefore its original's, and every reader of the original reads the copy without knowing it exists; only what its replacements build differs. vscode-textmate ignores `node`, and both engines give a copy's tokens the same scopes. A copy that overrides `name` or `tag` keeps its original's node name and takes its own scope and editor colour, as `ParentheticalTextDirective` does for a parenthetical alone on its line, so read a node's scope from its type, not its name. The reachability lint (`no-unreferenced-rule`) and `grammarReachability.test.ts` follow a copy through its original's rules with its replacements.
 
-The grammar build (`expandGrammarVariants` in `definitions/src/grammarVariants.ts`) writes each variant out as a copy of its original in which every `include` of a `replace` key names its value instead. Any other key the variant gives (`begin`, say) replaces the original's, and a variant that changes only such keys needs no `replace`. The build refuses a variant whose original is missing or is a variant itself, a variant that changes nothing, a `replace` key the original does not include, a replacement that is no rule, and an override of a key the original lacks, so a variant follows every later edit of its original and cannot drift from it.
+A define whose header names one of the seven config kinds reads its body with copies (`LuauConfigDefineBody` and the member rules below it, down to `LuauConfigQuotedValue`), so a quoted value there colours its shapes (§11.9). A definition's field reads its type with copies (`LuauDefineTypeAnnotationOperation` and the type rules beside it), so a bracket left open there ends at the field's `=` (§11.9).
 
-The copy carries `node: <original>`. The tree parser names every node a rule with `node` builds after that name instead of its own: the rule's node, its `_begin`, `_content` and `_end`, and their `_cN` captures. A variant's tree is therefore its original's, and every reader of the original reads the variant without knowing it exists; only what its replacements build differs. vscode-textmate ignores `node`, and both engines give a variant's tokens the same scopes. A variant that overrides `name` or `tag` keeps its original's node name and takes its own scope and editor colour, as `ParentheticalTextDirective` does for a parenthetical alone on its line, so read a node's scope from its type, not its name. The reachability lint (`no-unreferenced-rule`) and `grammarReachability.test.ts` follow a variant through its original's includes with its replacements.
-
-A define whose header names one of the seven config kinds reads its body with variants (`LuauConfigDefineBody` and the member rules below it, down to `LuauConfigQuotedValue`), so a quoted value there colours its shapes (§11.9). A definition's field reads its type with variants (`LuauDefineTypeAnnotationOperation` and the type rules beside it), so a bracket left open there ends at the field's `=` (§11.9).
+**In the old format** a copy is a rule of its own, called a **variant**: `variantOf` names the original, `replace` maps each included rule to the one that takes its place, and any other key (`begin`, say) replaces the original's. The build (`expandGrammarVariants` in `definitions/src/grammarVariants.ts`) writes it out, and gives it `node: <original>` always. It refuses a variant whose original is missing or is a variant itself, a variant that changes nothing, a `replace` key the original does not include, a replacement that is no rule, and an override of a key the original lacks.
 
 The full list of rule properties lives in `packages/textmate-grammar-tree/src/grammar/types/GrammarDefinition.ts`.
 
@@ -778,20 +942,30 @@ There are two ways to disambiguate, and one is much better than the other.
 Bad — disambiguate with a lookahead:
 
 ```yaml
-patterns:
-  - { include: "#GenericExpression" } # would also match `foo()`
-  - { include: "#FunctionCall" } # needs lookahead to win
+ExampleExpressions:
+  patterns: [ExampleExpression, ExampleCall] # the first also matches `foo()`, so the second needs a lookahead to win
+
+ExampleExpression:
+  match: '{{LUAU_IDENTIFIER}}'
+
+ExampleCall:
+  match: '{{LUAU_IDENTIFIER}}[(][)]'
 ```
 
 Good — reorder:
 
 ```yaml
-patterns:
-  - { include: "#FunctionCall" } # most specific first
-  - { include: "#GenericExpression" } # general fallback
+ExampleExpressions:
+  patterns: [ExampleCall, ExampleExpression] # most specific first, then the general fallback
+
+ExampleExpression:
+  match: '{{LUAU_IDENTIFIER}}'
+
+ExampleCall:
+  match: '{{LUAU_IDENTIFIER}}[(][)]'
 ```
 
-**The wider lesson:** the order of `include`s in a `patterns:` list is a parsing decision. Specific before general, statement before expression, declaration before reassignment. When grammar rules conflict, almost always the fix is to reorder, not to add a lookahead.
+**The wider lesson:** the order of the names in a `patterns:` list is a parsing decision. Specific before general, statement before expression, declaration before reassignment. When grammar rules conflict, almost always the fix is to reorder, not to add a lookahead.
 
 ### 10.1 Structural fixes come in more shapes than "reorder a list"
 
@@ -887,24 +1061,28 @@ BlockDialogue [0..…]              ← contains the body lines
 This is a new line outside…       ← sibling of BlockDialogue
 ```
 
-**Rule:**
+**Rule**, cut down to its shape and with made-up names:
 
 ```yaml
-BlockDialogue:
-  begin: ^({{WS}}*)(@)({{WS}}+)(.*)({{WS}}*)([:])({{WS}}*)$
-  ...
-  end: (?=^(?!$|\1{{WS}}))
+ExampleBlock:
+  begin: ^(?<indent#OptionalWhitespace>{{WS}}*){{#ExampleMark}}{{#ExtraWhitespace}}?$
+  patterns: [Newline, BlockLineContinue]
+  stopBefore: ^(?!$)(?!\k<indent>{{WS}})
+
+ExampleMark:
+  match: ':'
 ```
 
-Reading the end pattern:
+Reading the stop:
 
-- `(?=^` — anchored at start of a line (lookahead — doesn't consume).
-- `(?!$|\1{{WS}}` — but **not** if the line is empty or starts with at least `\1` followed by whitespace.
-- `\1` is a **back-reference** to capture group 1 of the begin pattern — the leading indent the block opened at.
+- `^` — only at the start of a line.
+- `(?!$)` — but **not** if the line is empty.
+- `(?!\k<indent>{{WS}})` — and **not** if it starts with the text that `indent` labels, followed by more whitespace.
+- `\k<indent>` is a **back-reference** to the part of the begin pattern labelled `indent` — the leading indent the block opened at.
 
-In plain English: "this block stays open as long as every following non-blank line has at least the same indent as the line that opened it." The first under-indented line ends the block (and crucially, doesn't consume that line — the parent rule gets it).
+In plain English: "this block stays open as long as every following non-blank line is indented deeper than the line that opened it." The first line that is not ends the block (and crucially, doesn't consume that line — the parent rule gets it).
 
-This is the **canonical way** to express "indented block" in a TextMate grammar. Every block construct in sparkdown that needs indentation scoping (`BlockHeading`, `BlockAction`, `BlockTitle`, `BlockWrite`, `BlockTransitional`, `BlockDialogue`) uses this exact shape when it opens at a line's start. **Copy it; don't invent variations.**
+This is the **canonical way** to express "indented block" in a TextMate grammar. Every block construct in sparkdown that needs indentation scoping (`BlockHeading`, `BlockAction`, `BlockTitle`, `BlockWrite`, `BlockTransitional`, `BlockDialogue`) uses this shape when it opens at a line's start, and shares its stop (`BLOCK_DISPLAY_END`, which also lets a line that begins with a comment stay). **Copy it; don't invent variations.**
 
 **A block that opens after other text on its line (I-4054).** A cue or mark that ends its line also opens a block after an arm's `|` or `=>`, after `then`, `else`, `do` or `repeat`, after a comment, and after `choose` and a block's `end`. It does not open after a `label` on the same line, whatever the label's name (`label friend GUIDE:`, `label choose GUIDE:`), or after more than 40 blanks. Without such a block, the `Inline*` rule of the same mark would read a line with no text. The lines after such a block are often indented past the line it opened on, so that line's indent cannot end it:
 
@@ -917,7 +1095,7 @@ cycle
 end
 ```
 
-The first line under the cue sets the block's indent instead, and a line indented less than it ends the block. A begin cannot see the next line, so `MidLineBlockDialogue` and its siblings (each a `variantOf` the `Block*` rule of the same mark, whose node name it keeps) read only the cue's line, and these rules read the rest:
+The first line under the cue sets the block's indent instead, and a line indented less than it ends the block. A begin cannot see the next line, so `MidLineBlockDialogue` and its siblings (each a copy of the `Block*` rule of the same mark, whose node name it keeps, §9.3) read only the cue's line, and these rules read the rest:
 
 - `MidLineBlockBody` begins at the line break after the cue and captures the indent of the cue's line. Until the block has a line, `\G` holds at each line's start, and a line no deeper than the cue's line ends the block without any.
 - `MidLineBlockLines` begins at the first line that is not blank and holds more than comments, and captures its indent in a lookahead. It ends before a line that lacks that indent. `\G` no longer holds there, which ends the body and the block too.
@@ -930,26 +1108,20 @@ A blank line or one that holds only comments, at any indent, neither sets the in
 
 ### 11.2 Back-references for bracket balancing
 
-The same back-reference trick works for any pair of delimiters that come in matching-length variants. Luau's `[==[ ... ]==]` multiline strings (the number of `=`s must match):
+The same back-reference trick works for any pair of delimiters that come in matching-length variants. Luau's `--[==[ ... ]==]` block comments (the number of `=`s must match):
 
 ```yaml
-LuauMultilineString:
-  begin: (\[)([=]*)(\[)
-  beginCaptures:
-    1: { patterns: [{ include: "#PunctuationStringBracketQuoteOpen" }] }
-    2: { patterns: [{ include: "#PunctuationStringEqualQuoteOpen" }] }
-    3: { patterns: [{ include: "#PunctuationStringBracketQuoteOpen" }] }
-  ...
-  end: (\])(\2)(\])...
-  endCaptures:
-    1: { patterns: [{ include: "#PunctuationStringBracketQuoteClose" }] }
-    2: { patterns: [{ include: "#PunctuationStringEqualQuoteClose" }] }
-    3: { patterns: [{ include: "#PunctuationStringBracketQuoteClose" }] }
+LuauBlockComment:
+  tag: blockComment
+  name: comment.block.luau
+  begin: '{{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>=*)(?<#LuauCommentMark>\[)'
+  patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
+  end: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\]){{#OptionalWhitespace}}
 ```
 
-`\2` in the end pattern back-references the `[=]*` captured by the begin. For a well-formed `[==[hello]==]`, the back-reference forces the parser to close on `]==]` (two `=`s — matching the begin) and not on `]=]` (one) or `]]` (zero).
+`\k<level>` in the end pattern back-references the `=*` that the begin labels `level`. For a well-formed `--[==[hello]==]`, the back-reference forces the parser to close on `]==]` (two `=`s — matching the begin) and not on `]=]` (one) or `]]` (zero).
 
-> **Caveat (same property as §3.1, viewed differently):** once `[==[` matches as begin, the parser commits to `LuauMultilineString`. A source like `[==[hello]=]` does not "fail to match" — `hello]=]` and everything after it is consumed as body text until the parser finds `]==]` somewhere ahead (or hits end-of-file and emits an incomplete scope, §3.2). A `Scoped` rule that opens _will_ close somewhere, and how aggressively it eats input depends entirely on what the `end` pattern matches.
+> **Caveat (same property as §3.1, viewed differently):** once `--[==[` matches as begin, the parser commits to `LuauBlockComment`. A source like `--[==[hello]=]` does not "fail to match" — `hello]=]` and everything after it is consumed as body text until the parser finds `]==]` somewhere ahead (or hits end-of-file and emits an incomplete scope, §3.2). A `Scoped` rule that opens _will_ close somewhere, and how aggressively it eats input depends entirely on what the `end` pattern matches.
 
 ### 11.3 Leave whitespace for the parent
 
@@ -978,40 +1150,43 @@ The compiler's parser is handed far more than one line, but textmate-grammar-tre
 
 **Once `begin:` opens a scope, the rule's `patterns:` list is iterated line by line.** Inside the open scope, a `Newline` include consumes the line terminator; the next iteration starts at the next line; a whitespace include consumes the leading indent there; and the next pattern picks up content on whatever line it sits on. This is the trick that lets a scope span newlines even though no individual regex ever crosses one.
 
-Sparkdown uses this pattern wherever a Luau construct needs to tolerate `\n` between its keyword and the next token — `if\n  cond\n  then`, `for\n  k, v in iter()\n  do`, `and\n  rhs`. The cleanest expression of it is the two-rule **Operation / Operator** split, used by every binary-operator rule in the grammar:
+Sparkdown uses this pattern wherever a Luau construct needs to tolerate `\n` between its keyword and the next token — `if\n  cond\n  then`, `for\n  k, v in iter()\n  do`, `and\n  rhs`. The cleanest expression of it is the two-rule **Operation / Operator** split, used by every binary-operator rule in the grammar. Cut down to what carries the operand over the line, and with made-up names, it is:
 
 ```yaml
-LuauLogicalOperation:
+ExampleOperation:
   # Lookahead-only begin — opens a scope without consuming the keyword.
-  begin: ({{WS}}*)(?={{LUAU_LOGICAL_KEYWORDS}})
-  beginCaptures:
-    1: { patterns: [{ include: "#ExtraWhitespace" }] }
-  patterns:
-    - { include: "#LuauLogicalOperator" } # actually consumes the keyword
-    - { include: "#LuauComment" }
-    - { include: "#LuauExpression" } # the RHS operand
-  end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}])
+  begin: '{{#ExtraWhitespace}}?(?={{LUAU_LOGICAL_KEYWORDS}})'
+  patterns: [ExampleOperator, LuauComment, LuauExpression] # keyword, then the RHS operand
+  stopBefore:
+    - '{{BEAT}}'
+    - $
+    - '{{WS}}'
+    - '[,;)\]}]'
 
-LuauLogicalOperator:
-  begin: ({{WS}}*)({{LUAU_LOGICAL_KEYWORDS}})({{WS}}*)
-  beginCaptures: { ... }
-  # The keyword's trailing whitespace plus the next line's leading
-  # whitespace get consumed iteratively here.
-  patterns:
-    - { include: "#OptionalWhitespace" }
-    - { include: "#Newline" }
-  # End at the first non-WS / non-EOL character — that's the RHS.
-  end: (?={{BEAT}})|(?!$|{{WS}})
+ExampleOperator:
+  begin: '{{#OptionalWhitespace}}(?<#ExampleWord>{{LUAU_LOGICAL_KEYWORDS}}){{#OptionalWhitespace}}'
+  # The next line's leading whitespace gets consumed iteratively here.
+  patterns: [ExtraWhitespace, Newline]
+  # Ends at the first character that is no whitespace — that's the RHS.
+  stopBefore:
+    - '{{BEAT}}'
+    - (?!$)(?!{{WS}})
+
+ExampleWord:
+  tag: keyword
+  name: keyword.operator.logical.luau
 ```
+
+`LuauLogicalOperation` and `LuauLogicalOperator` are this pair in the source, with more stops and the comments that may stand between the operator and its operand.
 
 Walk through `and\n  rhs`:
 
-1. `LuauLogicalOperation`'s lookahead-only `begin:` fires (no consumption).
-2. Its first inner pattern, `LuauLogicalOperator`, matches `and` + trailing WS (single-line).
-3. Inside the Operator's scope we sit at end-of-line.
-4. Operator patterns iterate: `Newline` consumes `\n` (advance to next line), `OptionalWhitespace` consumes `  ` (the next line's indent), and we land on `r` of `rhs`.
-5. Operator's `end:` fires (`(?!$|{{WS}})` — we're at non-WS) and the scope closes.
-6. Back in `LuauLogicalOperation`, the next pattern `LuauExpression` matches `rhs`.
+1. The operation's lookahead-only `begin:` fires (it takes only the whitespace before the keyword).
+2. Its first inner pattern, the operator, matches `and` + trailing WS (single-line).
+3. Inside the operator's scope we sit at end-of-line.
+4. The operator's patterns iterate: `Newline` consumes `\n` (advance to next line), `ExtraWhitespace` consumes `  ` (the next line's indent), and we land on `r` of `rhs`.
+5. The operator stops (`(?!$)(?!{{WS}})` — we're at non-WS) and the scope closes.
+6. Back in the operation, the next pattern `LuauExpression` matches `rhs`.
 
 The same trick works inside a single rule when you don't need a separate Operator-level node. `LuauIfBlockCondition` is the simpler shape:
 
@@ -1020,12 +1195,15 @@ LuauIfBlockCondition:
   # Opens where the `if` block's begin ended, whether the condition
   # starts on the same line or on a continuation.
   begin: \G
-  patterns:
-    - { include: "#LuauExpression" }
-    - { include: "#LuauCommaSeparator" }
-    - { include: "#ExtraWhitespace" }
-    - { include: "#Newline" } # ← spans lines once the scope is open
-  end: ({{WS}}*)((?:then){{LUAU_NAME_END}})|(?={{BEAT}}|{{END}})
+  # `Newline` and `ExtraWhitespace` span lines once the scope is open.
+  patterns: [..., LuauExpression, LuauCommaSeparator, ExtraWhitespace, Newline]
+  end: '{{#OptionalWhitespace}}{{#LuauThenKeyword}}'
+  stopBefore:
+    - '{{BEAT}}'
+    - '{{END}}'
+    - '[)\]}]'
+    # A line that neither goes on with the condition nor holds only a comment.
+    - ^(?!{{WS}}*then{{LUAU_NAME_END}})(?!{{LUAU_EXPRESSION_LINE_CONTINUATION}})(?!{{WS}}*$)(?!{{WS}}*{{LUAU_COMMENT_START}})
 ```
 
 For `if\n  a == 1 and\n  b == 2\n  then …`, the begin fires right after `if`, the body iterates `Newline` → `ExtraWhitespace` → `LuauExpression` → `Newline` → `ExtraWhitespace` → ... until `then` matches the end. No single regex ever crossed a newline.
@@ -1061,18 +1239,7 @@ An `&` line follows the rule like any other story statement. Before #1907 it end
 
 **Ending at the next line's start.** In Luau code, to stop before a line that begins with something, a rule takes the line break and ends at the start of that line, with an end anchored there (`^(?=…)`), which every tokenizer decides on that line alone. An if expression whose condition, `then`, then arm or `else` ends its line takes the break and ends at the next line's start unless that line goes on with its next clause (`LuauTernaryExpression`). The statement around it then stands at that line start too and must end there, or it reads the line into itself (`x = if c then 1` followed by `print(x)`). A declaration ends at the start of any line it reaches; a reassignment ends at the start of a column-0 line that does not go on with an if expression's clause, a continuation, a comment or a closer (`LUAU_COLUMN_0_LINE_START`, part of `LUAU_REASSIGNMENT_END`), and an if expression's else arm ends at a column-0 reassignment (`else` then `y = 6`). A line-start end needs a rule that is never at that position when it opens. A rule whose begin matches no text opens at the line start, its end closes it there at once, and it opens again at the same position until the parser stops on its empty-match limit. So the reassignment rules (`LuauReassignment`, `LuauSparkdownReassignment` and the marked `LuauSparkdownExplicitReassignment`) begin by consuming their targets (`LuauReassignmentTargets`) and look ahead only for what follows them; a reassignment written at column 0 has passed its line start before its end is tried. The unindented line after a comma that ends a reassignment's line (`a,` then `g = 1, 2`, or `x = 1,` then `2`) ends it too, as it ends a declaration, and the converter reads that line as the rest of the statement, as Luau does.
 
-**A construct that may go on at the next line.** The Operation / Operator split works because the line ends on the operator, which says the construct goes on. A Luau type in Luau code is the harder case: `local v: number?` may be the whole type, or the next line may start with `| string` and continue it as a union. Nothing on the first line decides it, and no pattern may look past the line break to find out. So the type does not end at the line break; it takes the break in and lets the next line decide:
-
-```yaml
-LuauTypeLiteral:
-  patterns:
-    - ...
-    - { include: "#LuauTypeBinaryOperation" } # `| string` on the next line
-    - ...
-    - { include: "#ExtraWhitespace" }
-    - { include: "#Newline" }
-  end: (?={{BEAT}})|(?=[,;)\]}>=]|{{LUAU_TYPE_LINE_BREAK}})|(?<=\S)(?={{LUAU_TYPE_WHITESPACE_END}}{{WS}}*\S)
-```
+**A construct that may go on at the next line.** The Operation / Operator split works because the line ends on the operator, which says the construct goes on. A Luau type in Luau code is the harder case: `local v: number?` may be the whole type, or the next line may start with `| string` and continue it as a union. Nothing on the first line decides it, and no pattern may look past the line break to find out. So the type does not end at the line break; it takes the break in and lets the next line decide. `LuauTypeLiteral` lists `Newline` and `ExtraWhitespace` among its patterns, beside the `LuauTypeBinaryOperation` that reads `| string` on the next line, and one of the places it stops before is `{{LUAU_TYPE_LINE_BREAK}}`.
 
 `LUAU_TYPE_LINE_BREAK` is `^{{WS}}*[^|\s]`: the start of a line with text that does not begin with `|`. Each pattern looks only at the line it is on. A line starting with `|` continues the type, a blank line is taken in as well, and any other line ends the type at its first column, before its indentation. An annotation's own `:` may begin a line in column 0, where `LuauTypeAnnotationOperation` opens having read no text, so that rule ends at `LUAU_ANNOTATION_LINE_BREAK`, which leaves out a line that begins with `:` as well. A `--` line ends the type too, since outside Luau code `--` begins display text, and so does an `&` line, since in a narrative body `&` marks a Luau statement. In Luau code (`LuauBlockBody`), a `|` line after a `--` line still continues the type, and every `&` line continues it as an intersection member (#1374), each as its own `LuauTypeOperatorLineContinuation` node, which the lowerer skips (reporting one that continues no type) and whose `= value` a declaration ending in its type takes; `LuauFunctionParameters` includes it too. That rule's begin takes the `&` itself, as `LuauTypeIntersectionLineOperator`: a type beginning at the `&` would begin at the line's start, where `LUAU_TYPE_LINE_BREAK` ends it at once. The grammar cannot see whether a type comes before the line, so the converter reads that `&` as it reads an unread token (§13.2): after a type it is the intersection operator, and where none comes before it Luau reads it as the start of a statement and reports it, its recovery's errors included. A function body has no `&` statement marker, so a written `& print(1)` there is Luau's `Expected identifier when parsing expression, got '&'`. A `|` line that continues no type is reported by the lowerer instead. A block comment after a type or value that closes on its line and that code follows (`function f(): number --[[c]] g()`, `local w: number --[[a]b]] print(w)`) ends the type, the rules around it, and a declaration and its assignment when a statement follows, before the comment (`LUAU_BLOCK_COMMENT_ON_LINE`), so the body opens there after a return type. Each use checks that a type or value ends before the comment, so a comment right after an operator or comma leaves the rule going. A block comment right after a type that spans lines is read into the type as `LuauTypeTrailingBlockComment`, since its opening line cannot see what follows its close. That rule leaves the whitespace after its close when code follows there (`local w: number --[[a` then `b]] print(1)`), so the type and the rules around it end at that whitespace as they would after the type itself; before a type operator, a `?`, a `=`, a comma or the line's end it takes the whitespace in, and the type goes on. Only `LuauTypeLiteral` includes it, since a comment that the literal reads always follows type text; a comment after an operator, a comma or a `:` is read by the rule that holds that token. Before code right after the close (`b]]print(1)`) there is no whitespace to leave, so the rule ends before its closing brackets instead; the type and every rule around it end before a `]` (`LuauVariableAssignment` and `LuauFunctionReturnType` include `]` in their ends for this, and `LuauFunctionBody` opens there after a return type), and the statement body or parameter list reads the brackets as `LuauTypeTrailingBlockCommentClose`, which the lowerer passes over. That rule cannot see whether a comment opened before it, so it also matches stray brackets before code (`]]print(1)` with no comment); `ValidationAnnotator` reports any that no `LuauTypeTrailingBlockComment` ends right before, with Luau's error for the first `]`. Whitespace in the middle of a line ends the type through `LUAU_TYPE_WHITESPACE_END`, which leaves out whitespace followed by the optional-type `?` (`number ?`), since that `?` still belongs to the type.
 
@@ -1202,7 +1369,7 @@ The rules:
 - The scan also stops at a run that would open a span of the opener's own mark, whatever its length (`SAME_SPAN_OPEN`, whose `\2` is the opener's mark). So a closer closes the nearest opener of its mark before it, and only where the two runs have one length: `*a *b* c*` is `*a `, then bold `b`, then ` c*`; `**a *b* c**` is `**a `, then bold `b`, then ` c**`; and in `**a *b** c*` the `**` closes nothing, so the line is `**a `, then bold `b** c`. An escape keeps such an opener inside the span as its text (`**a \*b c**` is bold `a *b c`).
 - A span never holds a span or an opener of its own mark. It holds the nested copies of the other marks' spans (`NestedBold` and the rest), whose scan (`_NESTED_SPAN_CLOSES_AHEAD_`) also stops at a run of another mark that could close a span (`OTHER_RUN_CLOSES`). So a nested span closes before the span around it can, and holds no span itself. Where marks cross, the first closer wins and the other mark is text: `*a /b* c/` is bold `a /b`, then ` c/`. `*/bold italic/*` is bold over italic, and in `*/_x_/*` the italic holds the underline and the stars are text. A `/*` opens a block comment, so bold italic is written with the star outside.
 - The scan takes one unit at each step and never reads it another way (`_SPAN_STEP_3_`), so a line that holds no closer is refused in one pass. A unit the span reads whole is one step, so a mark inside it closes nothing: a code span, an escape of any character but whitespace (`\]` in a suppression too), an interpolation, a block comment closed on its line, and a text, image or audio command holding no bracket, backslash, block comment opener, parenthesis or other command, which the three choice regions read the same way as a display line. A nested italic the span holds is one step too (`_NESTED_SPAN_5_`, which stops at an opener of the outer span's mark as the outer scan does, so `*/a *b/*` is `*`, italic `a *b`, `*`), since the span's end is not tried while it is open and its closing slash could read as a comment's start with what follows (`*/x/*`). A nested span of another mark is read unit by unit: it closes before any closer of another mark, so nothing the scan finds inside it is a closer or a region end the span's rules miss. A `<`, `[[` or `((` before no closer of its command is text. At a command the scan does not read whole, the scan stops and the mark is text: in `*1 <b c* d>` the stars are text, since `<b c* d>` is a text command.
-- An interpolation is one step (`SCAN_INTERPOLATION`), found by its brackets and quotes alone (`SKIP_BRACES`): from its `{` to the `}` that matches it, past nested braces up to eight levels, and past quoted text, regex literals (`@/…/`) and long brackets of level 0 to 3 closed on the line, whose braces are text. A backtick string interpolates, so a `{ }` in one is read as code too (`SKIP_BACKTICK_CODE`), with the strings it holds and one level of braces. The scan reads no other Luau, so a keyword, a call in a call or an assignment inside hides nothing: `*{if won then "yes" else "no"}*`, `*{f(g(x))}*` and `*{"}"}*` are bold, and in `*a /{f(x)}/ b*` the italic nests in the bold. A `{` that matches no `}` this way (`{"}`, `{[[}`, `{@/}`, nine levels, a long bracket above level 3, or a regex literal, a long bracket or an interpolating string in a backtick string's code), and `{}`, stop the scan, and the mark is text. `LuauInterpolatedStringExpression` still decides where the interpolation ends. In broken code it can end earlier than the scan's `}`, at a stray `)` or `]`, and then the span ends at the next place its text ends: `*a {) > b} c*` is bold up to the `)`, since the `>` after it is a beat break. A `--` comment that takes the `}` leaves the interpolation, and the span around it, open into the lines below, and the error is reported on the `{`. In choice text the region's text keeps an interpolation whole as one unit wherever `CHOICE_PLAIN_INTERPOLATION` reads it, tables of any depth and keywords included but no regex literal, and leaves only the rest to the Luau rules (`CHOICE_READ_INTERPOLATION`), so the choice regions' outer scans read that unit first and `SCAN_INTERPOLATION` after it (`CHOICE_SPAN_SCAN_PIECE`): `+ Go *a {) > b} c*` is bold to the last star, and `+ Go *a {) /*c*/ > b} c*`, which `CHOICE_PLAIN_INTERPOLATION` cannot keep, is bold up to the `)`. A bracketed direction in display text (`TEXT_DIRECTIVE_ATOM`) skips a `{ }` by a shorter rule (`TEXT_DIRECTIVE_BRACES`), since its pattern holds the skip many times over: past quoted text of all three kinds, whose braces are text, and past one level of braces, so a `)` inside one closes nothing (`(softly {f(")")} now)`). That rule reads a long bracket or a regex literal as plain code, so an unmatched brace or quote in one counts: `(a {[[ } ) ]]} b)` ends at its first `)`.
+- An interpolation is one step (`SCAN_INTERPOLATION`), found by its brackets and quotes alone (`SKIP_BRACES`): from its `{` to the `}` that matches it, past nested braces up to 20 levels, and past quoted text, regex literals (`@/…/`) and long brackets of level 0 to 3 closed on the line, whose braces are text. A backtick string interpolates, so a `{ }` in one is read as code too (`SKIP_BACKTICK_CODE`), with the strings it holds and one level of braces. The scan reads no other Luau, so a keyword, a call in a call or an assignment inside hides nothing: `*{if won then "yes" else "no"}*`, `*{f(g(x))}*` and `*{"}"}*` are bold, and in `*a /{f(x)}/ b*` the italic nests in the bold. A `{` that matches no `}` this way (`{"}`, `{[[}`, `{@/}`, more than 20 levels, a long bracket above level 3, or a regex literal, a long bracket or an interpolating string in a backtick string's code), and `{}`, stop the scan, and the mark is text. `LuauInterpolatedStringExpression` still decides where the interpolation ends. In broken code it can end earlier than the scan's `}`, at a stray `)` or `]`, and then the span ends at the next place its text ends: `*a {) > b} c*` is bold up to the `)`, since the `>` after it is a beat break. A `--` comment that takes the `}` leaves the interpolation, and the span around it, open into the lines below, and the error is reported on the `{`. In choice text the region's text keeps an interpolation whole as one unit wherever `CHOICE_PLAIN_INTERPOLATION` reads it, tables of any depth and keywords included but no regex literal, and leaves only the rest to the Luau rules (`CHOICE_READ_INTERPOLATION`), so the choice regions' outer scans read that unit first and `SCAN_INTERPOLATION` after it (`CHOICE_SPAN_SCAN_PIECE`): `+ Go *a {) > b} c*` is bold to the last star, and `+ Go *a {) /*c*/ > b} c*`, which `CHOICE_PLAIN_INTERPOLATION` cannot keep, is bold up to the `)`. A bracketed direction in display text (`TEXT_DIRECTIVE_ATOM`) skips a `{ }` by a shorter rule (`TEXT_DIRECTIVE_BRACES`), since its pattern holds the skip many times over: past quoted text of all three kinds, whose braces are text, and past one level of braces, so a `)` inside one closes nothing (`(softly {f(")")} now)`). That rule reads a long bracket or a regex literal as plain code, so an unmatched brace or quote in one counts: `(a {[[ } ) ]]} b)` ends at its first `)`.
 - A mark that opens nothing is text: `foo_bar`, `Strong-willed`, `word--word`, `a -- b`, `50/50`, `2 * 3`, `Sign here: _____` and a lone `***` read as written, and punctuation on either side of a span does not stop it (`"*qualms*"`, `/Moonlight/.`, `_BANG_.`).
 - A `//` is a comment only where whitespace or the line's end follows it (`LINE_COMMENT_MARK`, which `BLOCK_DISPLAY_LINE_OUTSIDE` reads too), so `//italic//` may begin a line of a block.
 - A backtick run is raw only where the next run of exactly its length closes it on the line; otherwise its backticks are text. Raw text is literal and stops only at the line's end or a chain mark that ends it (`RAW_END`), so a `>`, a comment opener or a bar inside a code span is its text. An interpolation after an unclosed backtick is read and evaluated (`` A `far {x} now `` prints the value of `x`).
@@ -1320,10 +1487,10 @@ When wiring up a parent block's `patterns:`, you typically want the bundles for 
 This is the order to follow when introducing a new construct to the language. It's the most useful single page in this guide once you've done the orientation pass.
 
 1. **Sketch the desired parse tree.** Write the source on the left, draw the node hierarchy on the right. This is where you decide what nodes you need. (Apply the Golden Rule, §5: every meaningful piece gets its own named node.)
-2. **Add variables** for any new keywords or operator patterns. Use arrays for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
-3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin`/`end` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
+2. **Add variables** for any new keywords or operator patterns, in the topic's file under `definitions/yaml/grammar/` (§1.4). Use `words:` for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
+3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin` with `end` and `stopBefore` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
    - **For region-shaped constructs, ask "how much of the document will this capture?"** An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. If it will capture a very large region (a scene, a branch, a top-level section) whose statements should each be lowered on their own, teach its nodes to `cstTraversal.ts`, as `SceneBlock` and `BranchBlock` are. (§16.3)
-4. **Add captures** for every sub-token the lowerer or formatter might want to address. (§6)
+4. **Name the rule that reads each sub-token** the lowerer or formatter might want to address, inside the pattern (`{{#Rule}}`). (§6)
 5. **Decide where this rule plugs in.** Add it to the relevant parent's `patterns:` list. **Order matters** — put it before any rule it might conflict with. (§10) For block-shaped constructs in two contexts, write both `LuauX` and `LuauSparkdownX` variants. (§13)
 6. **Build the JSON** — `cd definitions && npm run build`. (Or `npm run watch` while iterating.)
 7. **Write a `dumpTree` snapshot test** for at least one minimal example. Add it to `test/compiler/__snapshots__/grammar/<category>/<name>.sd` plus a matching `.snap` and `.vsc.snap`. (§15.2, §15.3)
@@ -1435,12 +1602,9 @@ When picking a shape for a new region-shaped construct, ask: **would a user ever
 ```yaml
 SceneBlock:
   begin: (?={{SCENE_HEADER}}) # opens before the header and takes nothing
-  patterns:
-    - { include: "#Scene" } # the header
-    - { include: "$self" } # then whatever the document root holds
-  end: (end){{LUAU_NAME_END}}|(?!\G)(?={{SCENE_HEADER}})
-  endCaptures:
-    1: { patterns: [{ include: "#LuauEndKeyword" }] }
+  patterns: [Scene, $self] # the header, then whatever the document root holds
+  end: '{{#LuauEndKeyword}}'
+  stopBefore: (?!\G){{SCENE_HEADER}}
 ```
 
 - **The header is the first node of the block's `_content`, and `_begin` is empty.** `Scene` reads the header, and its parameter list can take several lines. A begin that took the header line and read it again through a capture would cut the list at the line's end, since a capture's rules see only the captured text.
@@ -1455,20 +1619,18 @@ A `branch` header or a stray `end` typed near the top of a long scene re-reads t
 
 ```yaml
 Scene:
-  begin: ^({{WS}}*)(scene)({{EOK}}) # opens at the `scene` keyword
-  beginCaptures: { ... }
-  patterns:
-    - { include: "#SceneWithParametersDeclaration" }
-    - { include: "#SceneWithoutParametersDeclaration" }
-    # Tile the REST of the declaration line so stray text is read as
-    # `Unknown` instead of passed over unread — see §17.2.
-    - { include: "#SparkdownLineComment" } # trailing `// comment`
-    - { include: "#Annotation" } #            trailing `# annotation`
-    - { include: "#Unknown" } #               anything else → invalid
-  end: $ # closes at end-of-line
+  begin: ^{{#OptionalWhitespace}}(?<#SceneKeyword>scene)(?<#RequiredWhitespace>{{EOK}}) # opens at the `scene` keyword
+  # After the two declarations the list tiles the REST of the line (a trailing
+  # comment or annotation, then `Unknown` for anything else), so stray text is
+  # read as `Unknown` instead of passed over unread — see §17.2.
+  patterns: [
+    SceneWithParametersDeclaration, SceneWithoutParametersDeclaration, SparkdownLineComment, Annotation,
+    LuauLineComment, Unknown
+  ]
+  stopBefore: $ # closes at end-of-line
 ```
 
-The content `patterns:` deliberately **tile the entire declaration line** — any trailing comment, annotation, or stray text is consumed — so the rule reaches `end: $` having read every character, and stray text is highlighted and reported as `Unknown` rather than passed over unread (§17.2).
+The content `patterns:` deliberately **tile the entire declaration line** — any trailing comment, annotation, or stray text is consumed — so the rule reaches the line's end having read every character, and stray text is highlighted and reported as `Unknown` rather than passed over unread (§17.2).
 
 ### 16.4 The compromise: `LuauFunctionDefinition`
 
@@ -1631,30 +1793,31 @@ A span's text ends before a `{` that no `}` closes on the line (`CHOICE_OPEN_BRA
 A condensed list of the things that bite hardest in practice. Each line links back to the section that explains it in depth.
 
 - **Don't update one regex in two places.** Put it in `variables:`. (§7)
-- **Don't put capturing groups inside variables.** Variables expand inline, so a `(...)` group inside a variable definition becomes a capture group of every host rule that uses it — throwing off the host's capture-index mapping. Always wrap variable bodies in `(?:...)`. The host rule decides what to capture, not the variable. (§7.3)
-- **Don't pile keywords into a hand-written alternation.** Use an array variable; word boundaries are free. (§7.1)
+- **Don't put capturing groups inside a variable of the old format.** Its text is pasted, so a `(...)` group inside it becomes a capture group of every host rule that uses it — throwing off the host's capture-index mapping. Wrap it in `(?:...)`. A topic file has no such trap. (§7.3)
+- **Don't pile keywords into a hand-written alternation.** Use a `words:` variable; word boundaries are free. (§7.1)
 - **Don't disambiguate via lookahead** when a rule reorder works. (§10)
 - **Don't lump captures together.** One capture per meaningful sub-token. (§6.3)
 - **Don't let a potentially-large region become one statement by accident.** The compiler lowers a region at the root of the tree as one unit, on every edit inside it, unless `cstTraversal.ts` reads through it to its statements, as it does for `SceneBlock` and `BranchBlock`. An edit that moves the region's end also re-reads the text up to that end. (§16)
 - **Don't write a loose `begin` pattern on a `Scoped` rule.** Once `begin` matches, the parser commits to the scope and won't back out. (§3.1)
-- **Don't forget the `(?={{BEAT}})` bail-out in `Scoped` rule `end:` patterns.** Without it, a forgotten closer lets the rule eat the rest of the document. (§3.1)
+- **Don't forget `{{BEAT}}` in the `stopBefore:` of a `Scoped` rule.** Without it, a forgotten closer lets the rule eat the rest of the document. (§3.1)
 - **Don't reference `_cN` node names from the lowerer.** Capture-index names shift whenever the begin/end regex gains or loses a capture group. Wrap semantically-important captures in named rules instead. (§6.4)
 - **Don't leave a block's `patterns:` list incomplete.** Anything the parser can't match inside a body silently closes the block at that position. There is no inheritance — each block's `patterns:` list must include the new rule explicitly. (§3.2)
-- **End every pure-Luau body and bracket with `#LuauUnreadToken`.** A body or bracket never closes before its closer, a bail-out its `end:` has, or the end of the input; the catch-all takes what its patterns cannot read, and the converter reports Luau's errors for it. Never put the catch-all in a rule whose `end:` is zero-width or that has `applyEndPatternLast`: the first would eat the construct after it, the second its own closer. The `luau-unread-token` lint checks both. (§3.2, §13.2, §17.2)
+- **End the `patterns:` of every pure-Luau body and bracket with `LuauUnreadToken`.** A body or bracket never closes before its closer, a bail-out its `end:` has, or the end of the input; the catch-all takes what its patterns cannot read, and the converter reports Luau's errors for it. Never put the catch-all in a rule whose `end:` is zero-width or that has `applyEndPatternLast`: the first would eat the construct after it, the second its own closer. The `luau-unread-token` lint checks both. (§3.2, §13.2, §17.2)
 - **Don't forget the `Sparkdown`-prefixed variant.** If you add a new block-shaped construct in pure-Luau context, the sparkdown context usually needs its own variant. (§13.1)
 - **Don't set only `tag` or only `name`.** Both, or syntax highlighting breaks in one editor. (§8)
 - **Don't use `Whitespace` where `RequiredWhitespace` belongs** (or vice versa). The formatter cares. (§12)
-- **Don't infer block scopes from line content alone.** Use the `\1`-back-reference indentation pattern. (§11.1)
+- **Don't infer block scopes from line content alone.** Label the indent and refer back to it, `\k<indent>`. (§11.1)
 - **Don't extend a `begin:`, `end:`, or `match:` pattern past the trailing `\n`.** Matching the `\n` itself is fine; consuming into the _next line's_ content (or referencing it via a cross-line lookbehind/lookahead) is not. VS Code tokenizes one line at a time and won't follow the pattern across, and textmate-grammar-tree matches each regex against its line alone (I-1283), so the pattern fails in both. To span newlines, open the scope on a single line and let `Newline` + a whitespace class inside the `patterns:` array consume the intervening whitespace. To stop before a line, take the break and end at that line's start (`^(?=…)`), in a rule whose begin consumes text, so it never stands at that line start when it opens. (§11.5)
-- **Don't have the child rule consume what belongs to the parent.** Use `(?=...)` lookaheads in child end patterns when the terminator is part of the parent's structure. (§11.3)
+- **Don't have the child rule consume what belongs to the parent.** List the terminator under `stopBefore:` when the terminator is part of the parent's structure. (§11.3)
 - **Don't ship without checking VS Code.** Always add a matching `.vsc.snap` for new fixtures so engine divergence shows up as a diff at fixture-add time. If the diff shows divergence, restructure the rule until both engines agree. (§15.3)
 - **Don't let a `Scoped` rule pass over text.** Fully tile every line a rule covers (trailing comments, annotations, then `Unknown`). A rule that cannot read a character passes over it in both engines and stays open until its `end` matches, so it runs on past where it should close and its patterns start again mid-word; the tree shows it as `ERROR_UNRECOGNIZED` inside the rule. (§3.2, §17.2)
 - **Don't forget to rebuild.** `cd definitions && npm run build`. (§15.4)
 
 ## 19. Useful files to read
 
-- `definitions/yaml/sparkdown.language-grammar.yaml` and `definitions/yaml/sparkdown-luau.language-grammar.yaml` — the grammar itself, its story half and its Luau half (§1.4).
-- `definitions/src/language.ts` — the build pipeline (merging the two YAML files, YAML → JSON, variable substitution, capturing-variable check).
+- `definitions/yaml/grammar/` — the grammar itself, one file per topic, and `definitions/yaml/sparkdown.language-grammar.yaml` and `definitions/yaml/sparkdown-luau.language-grammar.yaml` for the topics that have not moved yet (§1.4).
+- `definitions/src/language.ts` — the build pipeline (YAML → JSON). `grammarSource.ts` beside it merges the files, `grammarFormat.ts` turns the topic files into plain rules, and `grammarVariables.ts` substitutes the variables.
+- `definitions/scripts/compare-readings.mjs` — reads every script with the grammar of two revisions and lists what differs.
 - `packages/textmate-grammar-tree/src/grammar/types/GrammarDefinition.ts` — the full schema of allowed rule properties.
 - `packages/textmate-grammar-tree/src/grammar/classes/rules/ScopedRule.ts` — `applyEndPatternLast` logic.
 - `packages/textmate-grammar-tree/src/tree/utils/printTree.ts` — the tree printer.

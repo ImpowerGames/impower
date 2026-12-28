@@ -1,6 +1,6 @@
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
-import { isScalar, isSequence, rangeInScalar, type YAMLNode } from "../utils/yaml-ast.ts";
+import { rangeInSite, readSites, variableText, writtenOut } from "../utils/rule-readings.ts";
 import { type RegexGroup, regexGroups, scanRegex } from "../utils/regex-scan.ts";
 import { siteLabel } from "./lookaround-needs-rival-comment.ts";
 
@@ -103,17 +103,6 @@ export interface Expanded {
 
 const REFERENCE = /\{\{([A-Za-z0-9_]+)\}\}/g;
 
-function variableValue(value: YAMLNode | null): string | null {
-  if (isScalar(value) && typeof value.value === "string") return value.value;
-  if (isSequence(value)) {
-    const entries = value.entries.map((entry) =>
-      isScalar(entry) && entry.value !== null ? String(entry.value) : "",
-    );
-    return `\\b(?:${entries.join("|")})\\b`;
-  }
-  return null;
-}
-
 export function expand(source: string, index: GrammarIndex): Expanded {
   const out: Expanded = { text: "", rawOffset: [], variables: [] };
   const visit = (text: string, chain: string[], top: boolean) => {
@@ -130,7 +119,7 @@ export function expand(source: string, index: GrammarIndex): Expanded {
       const at = match.index!;
       push(last, at);
       last = at + match[0].length;
-      const value = chain.includes(name) ? null : variableValue(index.grammar.variables.get(name)?.value ?? null);
+      const value = chain.includes(name) ? null : variableText(index, name);
       if (value === null) {
         push(at, last);
       } else {
@@ -140,7 +129,9 @@ export function expand(source: string, index: GrammarIndex): Expanded {
     push(last, text.length);
   };
   visit(source, [], true);
-  return out;
+  const text = writtenOut(index, out.text, 1);
+  if (text === out.text) return out;
+  return { text, rawOffset: Array.from(text, () => -1), variables: Array.from(text, () => []) };
 }
 
 const { rule, find } = defineBaselinedRule(
@@ -157,8 +148,7 @@ const { rule, find } = defineBaselinedRule(
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
-    for (const site of index.patternSites) {
-      if (site.owner.kind === "variable") continue;
+    for (const site of readSites(index)) {
       const expanded = expand(site.source, index);
       const groups = regexGroups(expanded.text);
       for (const cls of charClasses(expanded.text)) {
@@ -169,7 +159,7 @@ const { rule, find } = defineBaselinedRule(
           owner: site.owner.id,
           loc:
             raw >= 0
-              ? rangeInScalar(context, site.scalar, raw, cls.text.length)
+              ? rangeInSite(context, site, raw, cls.text.length)
               : site.scalar.loc,
           messageId: "crosses",
           data: {

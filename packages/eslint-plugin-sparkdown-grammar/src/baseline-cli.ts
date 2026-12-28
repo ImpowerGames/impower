@@ -3,7 +3,7 @@ import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Linter, type Rule } from "eslint";
 import yml from "eslint-plugin-yml";
-import { BASELINED_RULES, BASELINE_FILE, GRAMMAR_SOURCES } from "./index.ts";
+import { BASELINED_RULES, BASELINE_FILE, GRAMMAR_FILES, GRAMMAR_SOURCES, TOPIC_FILES } from "./index.ts";
 import type { BaselinedRule, Finding } from "./utils/baseline.ts";
 import { SETTINGS_KEY, type GrammarSources } from "./utils/grammar-index.ts";
 import { find as tagNameSymmetry } from "./rules/tag-name-symmetry.ts";
@@ -80,9 +80,9 @@ export function countByOwner(findings: Record<string, Finding[]>): Baseline {
   return baseline;
 }
 
-export function collectGrammarFindings(): Record<string, Finding[]> {
+export function collectGrammarFindings(files: readonly string[] = GRAMMAR_FILES): Record<string, Finding[]> {
   const findings: Record<string, Finding[]> = {};
-  for (const file of Object.values(GRAMMAR_SOURCES)) {
+  for (const file of files) {
     const found = collectFindings(readFileSync(file, "utf8"), file, GRAMMAR_SOURCES);
     for (const [name, list] of Object.entries(found)) {
       findings[name] = [...(findings[name] ?? []), ...list];
@@ -92,7 +92,7 @@ export function collectGrammarFindings(): Record<string, Finding[]> {
 }
 
 function main(): number {
-  const findings = collectGrammarFindings();
+  const findings = collectGrammarFindings(GRAMMAR_FILES.filter((file) => !TOPIC_FILES.includes(file)));
   const current = countByOwner(findings);
   if (process.argv.includes("--write")) {
     writeFileSync(BASELINE_FILE, `${JSON.stringify(current, null, 2)}\n`);
@@ -121,6 +121,12 @@ function main(): number {
       } else if (n < a) {
         console.log(`  fell:  ${owner} has ${n}, baseline allows ${a}`);
       }
+    }
+  }
+  for (const [name, list] of Object.entries(collectGrammarFindings(TOPIC_FILES))) {
+    for (const { owner } of list) {
+      over++;
+      console.log(`${name}: ${owner} is in a topic file, which has no baseline`);
     }
   }
   return over > 0 ? 1 : 0;
