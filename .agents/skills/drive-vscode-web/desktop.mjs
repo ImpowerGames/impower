@@ -5,7 +5,7 @@ import net from "node:net";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { spawnDetached } from "../../../scripts/detached-launch.mjs";
+import { spawnOwned } from "./owned-process.mjs";
 import { checkBuild, liveDeps, parseFlags, buildRule } from "./driver.mjs";
 import { connectCDP } from "./cdp.mjs";
 import { processStartedMs, pidAlive, stopLinuxTree } from "../drive-web-editor/driver.mjs";
@@ -267,7 +267,7 @@ export async function desktop(args) {
     const port = await freePort();
     const endpoint = `http://127.0.0.1:${port}`;
     const hostLog = fs.openSync(path.join(evidence, "desktop.log"), "a");
-    child = spawnDetached(report.executable, [mode === "f5" ? root : project,
+    child = await spawnOwned(report.executable, [mode === "f5" ? root : project,
       ...(mode === "full" ? [`--extensionDevelopmentPath=${path.join(root, "vscode-sparkdown")}`] : []),
       "--new-window", "--user-data-dir", profile, "--extensions-dir", extensions,
       `--remote-debugging-port=${port}`, "--disable-updates", "--disable-workspace-trust",

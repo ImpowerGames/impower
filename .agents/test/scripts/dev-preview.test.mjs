@@ -8,6 +8,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { linuxProcesses, treeStopped, treeSurvivors, windowsProcessTable } from "../../skills/drive-web-editor/driver.mjs";
 import { sessionDir } from "../../skills/drive-web-editor/session-dir.mjs";
+import { probeServers, serverRows } from "../../skills/clean-worktrees/clean-worktrees.mjs";
 
 const here = fileURLToPath(new URL("../../../scripts", import.meta.url));
 const skill = path.join(here, "..", ".agents", "skills", "drive-web-editor");
@@ -56,7 +57,7 @@ for (const [dir, role] of [["impower-dev", "editor"], ["sparkdown-player-app", "
 }
 
 const baseEnv = { ...process.env };
-for (const name of ["EDITOR_PORT", "PLAYER_PORT", "HMR_PORT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"]) delete baseEnv[name];
+for (const name of ["EDITOR_PORT", "PLAYER_PORT", "HMR_PORT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "CLAUDE_PID", "IMPOWER_DRIVER_OWNER_PID"]) delete baseEnv[name];
 const driverEnv = { ...baseEnv, IMPOWER_DRIVER_HOME: path.join(scratch, "home"), IMPOWER_DRIVER_SESSION: "dev-preview-test" };
 const stateFile = path.join(sessionDir({ root: repo, session: "dev-preview-test", env: driverEnv }), "state.json");
 const record = () => JSON.parse(fs.readFileSync(stateFile, "utf8"));
@@ -360,6 +361,46 @@ try {
       } finally {
         if (!IS_WIN) try { process.kill(-run.child.pid, "SIGKILL"); } catch {}
         else if (run.child.exitCode === null && !censused(run.child.pid)) stopTree(run.child.pid);
+      }
+    });
+    await check("servers started with up --keep stay while their launcher runs, and stop themselves once it is killed", async () => {
+      const file = rowsFile();
+      const table = path.join(repo, "scripts", "process-table.mjs");
+      const source = fs.readFileSync(table, "utf8");
+      const shortened = source.replace("OWNER_EXIT_SECONDS = 30 * 60", "OWNER_EXIT_SECONDS = 8");
+      const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
+      let pid = null;
+      try {
+        fs.writeFileSync(table, shortened);
+        const result = spawnSync(process.execPath, [driver, "up", "--keep"], { cwd: repo, encoding: "utf8", windowsHide: true, timeout: 180_000, env: { ...driverEnv, DEV_PREVIEW_ROWS: file, IMPOWER_DRIVER_OWNER_PID: String(owner.pid) } });
+        const out = `${result.stdout}${result.stderr}`;
+        pid = Number(out.match(/launching dev servers \(same-origin\) pid (\d+)/)?.[1]);
+        assert.ok(pid > 0, `up --keep named no launcher pid:\n${out}`);
+        await serving(file);
+        const before = await census(pid);
+        const kept = () => serverRows(probeServers(repo, {
+          exists: fs.existsSync,
+          readFile: (from) => fs.readFileSync(from, "utf8"),
+          pidAlive: (id) => { try { process.kill(id, 0); return true; } catch { return false; } },
+          sessionStates: () => [stateFile],
+          exec: (command, args, cwd) => { const run = spawnSync(command, args, { cwd, encoding: "utf8", windowsHide: true, env: driverEnv }); return { status: run.status, out: run.stdout, err: run.stderr }; },
+        }));
+        await sleep(20_000);
+        assert.equal(kept().length, 1, "the servers stopped while their launcher ran");
+        const gone = exitOf(owner);
+        owner.kill("SIGKILL");
+        await gone;
+        for (let i = 0; i < 40 && kept().length; i++) await sleep(1000);
+        assert.deepEqual(kept(), [], "clean-worktrees still keeps the checkout for servers whose launcher was killed");
+        await assertTreeGone(before, pid, out);
+      } finally {
+        fs.writeFileSync(table, source);
+        if (owner.exitCode === null && owner.signalCode === null) owner.kill("SIGKILL");
+        if (pid > 0) {
+          if (IS_WIN) { if (!censused(pid)) stopTree(pid); }
+          else try { process.kill(-pid, "SIGKILL"); } catch {}
+        }
+        fs.rmSync(stateFile, { force: true });
       }
     });
   } else {

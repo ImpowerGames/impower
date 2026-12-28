@@ -18,7 +18,9 @@ inspect the live game DOM from the editor page via `window.__preview`. Add
 `--idle-exit-seconds <n>` (`node scripts/dev-preview.mjs --mode same-origin
 --idle-exit-seconds 900`) to have both servers stop themselves once no process
 other than the two servers has held a TCP connection to them for that long; the
-driver's `up` passes it, a hand launch gets none by default.
+driver's `up` passes it, a hand launch gets none by default. The driver also
+passes `--owners-file` and `--owner-exit-seconds`, which stop the servers once
+the sessions that file lists are gone and no client is connected.
 
 **Do NOT hand-launch the editor (`impower-dev`) and player (`sparkdown-player-app`)
 separately** unless you fully understand the handshake below — it's a footgun.

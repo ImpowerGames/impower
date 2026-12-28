@@ -1,6 +1,78 @@
 import fs from "node:fs";
 import { spawn } from "node:child_process";
 
+export const OWNER_VARIABLE = "IMPOWER_DRIVER_OWNER_PID";
+export const OWNER_EXIT_SECONDS = 30 * 60;
+const START_TOLERANCE_MS = 2_000;
+const IDENTITY_RECHECK_MS = 5 * 60_000;
+
+export function pidAlive(pid, kill = process.kill) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === "EPERM";
+  }
+}
+
+export function processStartedMs(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return Promise.resolve(null);
+  const win = process.platform === "win32";
+  const [cmd, args] = win
+    ? ["powershell", ["-NoProfile", "-Command", `([DateTimeOffset](Get-Process -Id ${pid}).StartTime).ToUnixTimeMilliseconds()`]]
+    : ["ps", ["-o", "lstart=", "-p", String(pid)]];
+  return new Promise((resolve) => {
+    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+    let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.on("error", () => resolve(null));
+    p.on("close", (code) => {
+      const text = out.trim();
+      const ms = win ? Number(text) : Date.parse(text);
+      resolve(code === 0 && text !== "" && Number.isFinite(ms) ? ms : null);
+    });
+  });
+}
+
+function ownerIdentity(session, env, alive) {
+  const pid = Number(env[OWNER_VARIABLE] || env.CLAUDE_PID) || null;
+  if (pid && alive(pid)) return { pid };
+  return session ? { session } : { person: true };
+}
+
+export async function joinOwners(owners, { session, env = process.env, alive = pidAlive, started = processStartedMs } = {}) {
+  const mine = ownerIdentity(session, env, alive);
+  if (owners.some((owner) => owner.pid === mine.pid && owner.session === mine.session && owner.person === mine.person)) return null;
+  return [...owners, mine.pid ? { ...mine, startedMs: await started(mine.pid) } : mine];
+}
+
+export function ownerWatch(file, { alive = pidAlive, started = processStartedMs, now = Date.now, read = (from) => JSON.parse(fs.readFileSync(from, "utf8")).owners } = {}) {
+  let owners = [];
+  const verified = new Map();
+  const present = async (owner) => {
+    if (owner.person) return true;
+    if (!owner.pid || !alive(owner.pid)) return false;
+    if (!owner.startedMs) return true;
+    const key = `${owner.pid}:${owner.startedMs}`;
+    const last = verified.get(key);
+    if (last !== undefined && now() - last < IDENTITY_RECHECK_MS) return true;
+    const current = await started(owner.pid);
+    if (current === null) return alive(owner.pid);
+    if (Math.abs(current - owner.startedMs) > START_TOLERANCE_MS) return false;
+    verified.set(key, now());
+    return true;
+  };
+  return async () => {
+    try {
+      const recorded = read(file);
+      if (Array.isArray(recorded)) owners = recorded;
+    } catch {}
+    for (const owner of owners) if (await present(owner)) return true;
+    return false;
+  };
+}
+
 export function windowsProcessTable() {
   const script = "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $(if ($_.CreationDate) { $_.CreationDate.ToUniversalTime().Ticks } else { '-' }) }";
   return new Promise((resolve, reject) => {

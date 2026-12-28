@@ -57,6 +57,7 @@ import {
   settleState,
   sharedBuildUsers,
   sourceFiles,
+  selfStopArgs,
   spawnServer,
   stampGap,
   status,
@@ -72,6 +73,7 @@ import {
 } from "../../../skills/drive-vscode-web/driver.mjs";
 
 const FIXTURE_ROOT = path.parse(process.cwd()).root;
+const REPO = path.resolve(import.meta.dirname, "..", "..", "..", "..");
 
 let failures = 0;
 const check = async (name, fn) => {
@@ -736,6 +738,7 @@ const upDeps = (over = {}) => {
       return { artifacts: 3, oldest: "o", builtAt: "t" };
     },
     pickPort: async () => 34123,
+    joinOwners: async (owners) => (owners.length ? null : [{ session: "check" }]),
     otherWorktreeRecords: () => [],
     unpackedCommit: () => "c".repeat(40),
     missingBuildEntries: (builds, commit) => ({ dir: path.join(builds, `vscode-web-stable-${commit}`), missing: [] }),
@@ -775,7 +778,7 @@ await check("up checks the build, then spawns exactly the launch plan for the un
   assert.deepEqual(spawned(deps)[0].args, expected.args);
   assert.deepEqual(deps.calls[2], ["writeProjectSd", expected.project, "repro.sd"]);
   assert.deepEqual(deps.calls.slice(3, 5), [["mkdirp", expected.builds], ["mkdirp", path.dirname(expected.logPath)]]);
-  assert.deepEqual(deps.state, { url: "http://localhost:34123", pid: 99, port: 34123, data: DATA, builds: expected.builds, project: expected.project, ownProject: true, quality: "stable", commit: "c".repeat(40), log: expected.logPath, startedAt: 1000 });
+  assert.deepEqual(deps.state, { url: "http://localhost:34123", pid: 99, port: 34123, data: DATA, builds: expected.builds, project: expected.project, ownProject: true, quality: "stable", commit: "c".repeat(40), log: expected.logPath, startedAt: 1000, owners: [{ session: "check" }] });
   assert.deepEqual(deps.calls.at(-1), ["waitReady", "http://localhost:34123", expected.builds]);
 });
 
@@ -1985,7 +1988,7 @@ await check("the server is spawned detached and unreferenced, in the extension d
   assert.equal(spawnServer(plan, io), 77);
   assert.deepEqual(calls, [
     ["open", plan.logPath, "a"],
-    ["spawnDetached", process.execPath, plan.args, { cwd: plan.cwd, stdio: ["ignore", 5, 5], linger: true }],
+    ["spawnDetached", process.execPath, [...selfStopArgs(path.join(REPO, ".agents", "skills", "drive-vscode-web", ".state.json")), ...plan.args], { cwd: plan.cwd, stdio: ["ignore", 5, 5], linger: true }],
     ["unref"],
     ["close", 5],
   ]);

@@ -1,5 +1,5 @@
 import { execFile, spawn, spawnSync } from "node:child_process";
-import { linuxProcesses, treeSurvivors, windowsProcessTable } from "./process-table.mjs";
+import { linuxProcesses, ownerWatch, treeSurvivors, windowsProcessTable } from "./process-table.mjs";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -186,12 +186,17 @@ function parseMode() {
   return mode;
 }
 
-function parseIdleExitSeconds() {
-  const i = process.argv.indexOf("--idle-exit-seconds");
+function parseOwnersFile() {
+  const i = process.argv.indexOf("--owners-file");
+  return i < 0 ? null : process.argv[i + 1];
+}
+
+function parseSeconds(flag) {
+  const i = process.argv.indexOf(flag);
   if (i < 0) return null;
   const seconds = Number(process.argv[i + 1]);
   if (!Number.isFinite(seconds) || seconds <= 0) {
-    process.stderr.write(`--idle-exit-seconds needs a positive number of seconds, not "${process.argv[i + 1]}".\n`);
+    process.stderr.write(`${flag} needs a positive number of seconds, not "${process.argv[i + 1]}".\n`);
     process.exit(1);
   }
   return seconds;
@@ -270,16 +275,25 @@ function clientConnections(table, ports, owned) {
   return table.established.filter((row) => localClient(row) || remoteClient(row));
 }
 
-function stopWhenIdle(seconds, ports) {
+const nothingListens = (table, ports, owned) => Boolean(owned?.size) && !table.listeners.some((row) => ports.includes(row.port));
+
+function stopWhenIdle(seconds, ports, inUse = null) {
+  let cancelled = false;
   const pollMs = Math.max(250, Math.min(30_000, (seconds * 1000) / 4));
   let idleSince = Date.now();
   let censusFailed = false;
   const poll = async () => {
-    if (shuttingDown) return;
+    if (shuttingDown || cancelled) return;
+    if (inUse && (await inUse())) {
+      idleSince = Date.now();
+      setTimeout(poll, pollMs);
+      return;
+    }
     const before = await readOwnedProcesses();
     const table = await readConnections();
     const owned = stableOwnership(before, await readOwnedProcesses());
-    const clients = table === null ? null : clientConnections(table, ports, owned);
+    if (shuttingDown || cancelled) return;
+    const clients = table === null ? null : inUse && nothingListens(table, ports, owned) ? [] : clientConnections(table, ports, owned);
     if (clients === null) {
       if (!censusFailed) process.stdout.write(`\n  ! Idle exit suspended: the process/connection census (${CENSUS ? CENSUS.command : process.platform}) cannot establish the servers' ownership and connections.\n\n`);
       censusFailed = true;
@@ -287,18 +301,21 @@ function stopWhenIdle(seconds, ports) {
     } else if (clients.length) {
       idleSince = Date.now();
     } else if (Date.now() - idleSince >= seconds * 1000) {
-      process.stdout.write(`\n  Idle exit: no client held a connection to the servers for ${seconds} s; stopping both.\n\n`);
+      process.stdout.write(`\n  Idle exit: no client held a connection to the servers for ${seconds} s${inUse ? " and no session that used them is running" : ""}; stopping both.\n\n`);
       shutdown(0);
       return;
     }
     setTimeout(poll, pollMs);
   };
   setTimeout(poll, pollMs);
+  return () => { cancelled = true; };
 }
 
 async function main() {
   const mode = parseMode();
-  const idleExitSeconds = parseIdleExitSeconds();
+  const idleExitSeconds = parseSeconds("--idle-exit-seconds");
+  const ownerExitSeconds = parseSeconds("--owner-exit-seconds");
+  const ownersFile = parseOwnersFile();
   if (IS_WIN) {
     const problem = joinKillOnCloseJob();
     if (problem) {
@@ -350,6 +367,8 @@ async function main() {
     });
   }
 
+  const ports = [editorPort, playerPort, hmrPort];
+  const stopOwnerWatch = ownersFile && ownerExitSeconds !== null ? stopWhenIdle(ownerExitSeconds, ports, ownerWatch(ownersFile)) : null;
   const ready = await waitForHttp(editorOrigin + "/", idleExitSeconds === null ? {} : { timeoutMs: Infinity });
   if (ready) {
     process.stdout.write(
@@ -361,7 +380,10 @@ async function main() {
         `    (Ctrl+C stops both servers.)\n` +
         (idleExitSeconds === null ? "\n" : `    (They stop themselves after ${idleExitSeconds} s without a client connection.)\n\n`),
     );
-    if (idleExitSeconds !== null) stopWhenIdle(idleExitSeconds, [editorPort, playerPort, hmrPort]);
+    if (idleExitSeconds !== null) {
+      stopOwnerWatch?.();
+      stopWhenIdle(idleExitSeconds, ports);
+    }
   } else {
     process.stdout.write(
       `\n  ! Editor did not become ready within the timeout — check the logs above.\n\n`,
