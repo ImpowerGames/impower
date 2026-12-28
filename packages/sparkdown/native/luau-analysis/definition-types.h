@@ -4,6 +4,7 @@
 #include "Luau/Scope.h"
 #include "Luau/Type.h"
 #include "Luau/TypeArena.h"
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -60,7 +61,8 @@ using AnnotationInputs = std::vector<std::shared_ptr<const UnitExports>>;
 
 struct DefinitionTables {
     Luau::TypeArena arena;
-    std::map<Luau::TypeId, DefinitionLevel> levels;
+    std::size_t serial = 0;
+    std::deque<DefinitionLevel> levels;
     std::set<Luau::TypeId> functions;
     std::vector<Luau::TypeId> wholes;
     std::map<Luau::TypeId, Luau::TypeId> blocks;
@@ -106,7 +108,8 @@ private:
         AnnotationInputs inputs(const AnnotationTypes& written) const;
     };
     std::map<std::string, Kind> kinds;
-    std::map<const Luau::TypeArena*, std::weak_ptr<const DefinitionTables>> arenas;
+    std::size_t nextSerial = 0;
+    std::map<std::size_t, std::weak_ptr<const DefinitionTables>> made;
 
     bool isDefinitionFunction(Luau::TypeId type) const;
     std::shared_ptr<DefinitionTables> tablesOf(const std::string& name, Kind& kind, const AnnotationTypes& written, bool typed, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);

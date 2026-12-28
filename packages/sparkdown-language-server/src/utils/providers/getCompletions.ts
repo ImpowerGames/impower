@@ -124,6 +124,7 @@ import {
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
+import { definitionsAfterNew } from "./newDefinitions";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   getSlotListCompletions,
@@ -2289,6 +2290,11 @@ const completionsAt = (
       completions.set(item.label, item);
     }
     return buildCompletions();
+  }
+
+  const madeByNew = definitionsAfterNew(tree, documentCursorOffset, read, program);
+  if (madeByNew) {
+    return madeByNew;
   }
 
   const tagBeingTyped = storyTagBeingTyped(document, tree, position);

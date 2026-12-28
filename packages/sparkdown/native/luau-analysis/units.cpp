@@ -503,6 +503,12 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
         ReadForTypes withStoryLines(unit.reading, typed ? typed->kinds : std::set<std::string>{});
         unit.missed = definitions.missedFields(*module, *unit.source, environment.get());
     }
+    for (const StoryBlock& story : unit.reading.storyBlocks)
+        for (const auto& [hole, member] : story.unfinished)
+            if (auto expected = module->astExpectedTypes.find(hole)) {
+                const TypeId type = *expected;
+                module->astExpectedTypes[member] = type;
+            }
     unit.held.clear();
     if (typed) unit.held = std::move(typed->tables);
     unit.kinds = typed ? typed->scope : nullptr;
