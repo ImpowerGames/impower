@@ -4,6 +4,7 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { describeRoot, errorsOf, MAIN_URI, programCompiler, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const PROJECT = `define ware {
   price = 1
@@ -147,8 +148,8 @@ describe("a header that cannot be used", () => {
     ["replace view.main {", "`view` is not a known kind of definition."],
     ["override view {", "`view` is not a known kind of definition."],
     ["replace view {", "`view` is not a known kind of definition."],
-    ["replace view main {", "header cannot be read past `replace view`."],
-    ["override view main {", "header cannot be read past `override view`."],
+    ["replace view main {", coded("unread-amend-header", { mode: "replace", header: "replace view", form: "replace view.main { … }" })],
+    ["override view main {", coded("unread-amend-header", { mode: "override", header: "override view", form: "override view.main { … }" })],
     ["override script.main {", "`script` is not a known kind of definition."],
     ["replace script.main {", "`script` is not a known kind of definition."],
   ])("%j names no kind and changes nothing", (header, report) => {
