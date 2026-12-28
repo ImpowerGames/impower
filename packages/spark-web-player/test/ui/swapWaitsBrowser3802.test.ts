@@ -87,8 +87,6 @@ interface Place {
   source: (swap: string, looks?: { out?: string; into?: string; hide?: string }) => string;
 }
 
-const CAPTION = "caption #clear { text }";
-
 const PLACES: Place[] = [
   {
     name: "a `cast`",
