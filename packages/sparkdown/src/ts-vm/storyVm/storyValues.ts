@@ -1,6 +1,7 @@
 import { tableFromPairs } from "../evaluation";
 import type { InkObject } from "../Object";
-import { changedDefinitionOf, changedFields, changesWithin, definitionNameField, definitionOf, isDefinition, isDefinitionField } from "../typeFields";
+import { isList, numberedItems } from "../tableEntries";
+import { changedDefinitionOf, changedFields, changesWithin, definitionNameField, definitionOf, entryThrough, isDefinition, isDefinitionField } from "../typeFields";
 import type { VmContext } from "../VmContext";
 import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
 import { PartsValue } from "../PartsValue";
@@ -57,18 +58,6 @@ export const scalarOf = (value: InkObject | null | undefined): Scalar | undefine
   return undefined;
 };
 
-const isList = (map: Map<string, unknown>): boolean => {
-  if (map.size === 0) {
-    return false;
-  }
-  for (let i = 1; i <= map.size; i += 1) {
-    if (!map.has(String(i))) {
-      return false;
-    }
-  }
-  return true;
-};
-
 const copyName = (definition: ObjectValue): ValueMap =>
   Object.fromEntries(["$type", "$name"].map((field) => [field, scalarOf(definitionNameField(definition, field)) ?? null]));
 
@@ -78,17 +67,13 @@ const isRecord = (value: InkObject | undefined): value is ObjectValue =>
 const isCopyOf = (value: InkObject, source: InkObject | undefined): boolean =>
   isRecord(value) && (isRecord(source) || isDefinition(source)) && definitionOf(value) === definitionOf(source);
 
-const lacksItem = (table: ObjectValue, changes: ObjectValue | null): boolean =>
-  [...(changes?.value!.keys() ?? [])].some((key) => Number.isInteger(Number(key)) && !table.value!.has(key));
-
 const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectValue | null, within: Set<ObjectValue>): ValueMap => {
   const path = new Set(within).add(record);
   const fields: [string, Value][] = [];
   for (const [key, value] of changedFields(record, source, changes)) {
-    const original = source.value!.get(key);
-    const within = changesWithin(changes?.value!.get(key));
-    const field = isCopyOf(value, original) && !path.has(value as ObjectValue) && !lacksItem(value as ObjectValue, within)
-      ? copyChanges(value as ObjectValue, original as ObjectValue, within, path)
+    const original = entryThrough(source, key);
+    const field = isCopyOf(value, original) && !path.has(value as ObjectValue)
+      ? copyChanges(value as ObjectValue, original as ObjectValue, changesWithin(changes?.value!.get(key)), path)
       : copyEntry(record, key, value, path);
     if (field !== undefined) fields.push([key, field]);
   }
@@ -136,9 +121,7 @@ const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
   const path = new Set(within).add(table);
   if (isList(map)) {
     const list: Value[] = [];
-    for (let i = 1; i <= map.size; i += 1) {
-      list.push(copyEntry(table, String(i), map.get(String(i)), path) ?? null);
-    }
+    for (const [i, item] of numberedItems(map).entries()) list.push(copyEntry(table, String(i + 1), item, path) ?? null);
     return list;
   }
   return copyMap(table, path, () => true);

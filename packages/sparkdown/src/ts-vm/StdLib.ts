@@ -14,6 +14,7 @@ import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { NamedDefinitions } from "./NamedDefinitions";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
+import { holdsValue, isList, keysOf, valueIn } from "./tableEntries";
 import {
   changedDefinitionMeta,
   changedDefinitionOf,
@@ -257,10 +258,10 @@ function requireTableArg(
 
 function findTableBorder(x: Map<string, any>): number {
   const cap: number = (x as any).__luauCapacity ?? 0;
-  const least = cap > 0 && x.has(String(cap)) ? cap : 0;
+  const least = cap > 0 && holdsValue(x, String(cap)) ? cap : 0;
   let b: number = Math.max((x as any).__luauBoundary ?? 0, least);
-  while (b > least && !x.has(String(b))) b--;
-  while (x.has(String(b + 1))) b++;
+  while (b > least && !holdsValue(x, String(b))) b--;
+  while (holdsValue(x, String(b + 1))) b++;
   return b;
 }
 
@@ -1578,7 +1579,7 @@ function unpackImpl(story: any, args: any[], fnName: string): any[] {
   }
   const out: any[] = [];
   for (let k = i; k <= j; k++) {
-    out.push(map.get(String(k)) ?? null);
+    out.push(valueIn(map, String(k)) ?? null);
   }
   return out;
 }
@@ -1664,9 +1665,6 @@ type IterStep = (
 
 const ITER_KEY_SNAPSHOT = "__iter_key_snapshot";
 
-const holdsValue = (map: ReadonlyMap<string, AbstractValue>, key: string): boolean =>
-  map.has(key) && !(map.get(key) instanceof NullValue);
-
 const BUILTIN_ITERATORS: Record<string, IterStep> = {
   pairs: (state, cursor, scratch, read) => {
     if (!(state instanceof ObjectValue)) return null;
@@ -1723,9 +1721,8 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
         ? 0
         : Number((cursor as any).value);
     const i = prev + 1;
-    if (!map.has(String(i))) return null;
-    const v = map.get(String(i))! as AbstractValue;
-    if (v instanceof NullValue) return null;
+    const v = valueIn(map, String(i));
+    if (v === undefined) return null;
     return { values: [new IntValue(i), v], nextCursor: new IntValue(i) };
   },
   instances: (state, cursor, scratch, read) => {
@@ -2277,11 +2274,7 @@ function isRecordTable(v: AbstractValue | null | undefined): v is ObjectValue {
   if (!isPlainTable(v)) return false;
   const map = v.value;
   if (!map || isDefineTable(v)) return false;
-  if (map.size === 0) return true;
-  for (let i = 1; i <= map.size; i++) {
-    if (!holdsValue(map, String(i))) return true;
-  }
-  return false;
+  return !isList(map);
 }
 
 function isMergeable(v: AbstractValue | null | undefined): v is ObjectValue {
@@ -2360,6 +2353,21 @@ function takeNestedNils(changes: ObjectValue, levels: readonly AbstractValue[]):
   return cleared;
 }
 
+const holdsNil = (value: AbstractValue): boolean =>
+  value instanceof NullValue || (isPlainTable(value) && !value.metatable && [...value.value!.values()].some(holdsNil));
+
+function addInheritedBeforeNils(record: ObjectValue, changes: ObjectValue, levels: readonly AbstractValue[]): void {
+  for (const [key, change] of changes.value!) {
+    const under = entriesUnder(levels, key);
+    if (under.length === 0 || !isPlainTable(change) || !holdsNil(change)) continue;
+    const held = record.value!.get(key) ?? under[0]!;
+    const isBlock = isPlainRecord(held);
+    const kept = isBlock ? newRecord(held, held, held) : held;
+    if (isBlock) addInheritedBeforeNils(kept as ObjectValue, change, under);
+    record.value!.set(key, kept);
+  }
+}
+
 function clearEntry(table: ObjectValue, key: string, written: Written): void {
   if (table.metatable) setOwnField(table, key, new NullValue(), written);
   else table.value!.delete(key);
@@ -2384,12 +2392,13 @@ function changedDefinition(
     if (!isDefinition(definition)) return mergedRecord(definition, changes, written, active, definitions);
     const record = new ObjectValue(new Map());
     const levels = defineChain(definition);
-    const applied = copyRecords(changes) as ObjectValue;
-    const cleared = takeNestedNils(applied, levels);
     for (const key of changes.value!.keys()) {
-      const held = definition.value!.get(key) ?? (cleared.has(key) ? entriesUnder(levels, key)[0] : undefined);
+      const held = definition.value!.get(key);
       if (held !== undefined) record.value!.set(key, held);
     }
+    addInheritedBeforeNils(record, changes, levels);
+    const applied = copyRecords(changes) as ObjectValue;
+    const cleared = takeNestedNils(applied, levels);
     active.add(definition);
     mergeEntries(record, applied, written, active, definitions);
     clearNested(record, cleared);
@@ -3906,8 +3915,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     readTable(story, t);
     let max = 0;
-    for (const k of map.keys()) {
-      if (!holdsValue(map, k)) continue;
+    for (const k of keysOf(map)) {
       const n = Number(k);
       if (Number.isFinite(n) && n > max) max = n;
     }
@@ -3928,7 +3936,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const i = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
     const j = (args.length > 3 ? coerceNumber(args[3]) : null) ?? findTableBorder(map);
     const items: unknown[] = [];
-    for (let k = i; k <= j; k++) items.push(map.get(String(k)));
+    for (let k = i; k <= j; k++) items.push(valueIn(map, String(k)));
     if (args.length > 1 && args[1] != null && !(args[1] instanceof NullValue) && !(args[1] instanceof PartsValue)) {
       const s = coerceString(args[1]);
       if (s === null) {
@@ -3948,7 +3956,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const parts: string[] = [];
     for (let k = i; k <= j; k++) {
-      const v = map.get(String(k));
+      const v = valueIn(map, String(k));
       const sv = coerceString(v);
       if (sv !== null) {
         parts.push(sv);
@@ -4016,8 +4024,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       );
     };
     let k = init;
-    while (map.has(String(k))) {
-      const v = map.get(String(k));
+    for (let v = valueIn(map, String(k)); v !== undefined; v = valueIn(map, String(k))) {
       const raw =
         v != null && typeof v === "object" && "value" in v
           ? (v as any).value
@@ -4102,7 +4109,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       if (pos >= 1 && pos <= len) {
         writtenIn(story)(t);
         for (let k = len; k >= pos; k--) {
-          const existing = map.get(String(k));
+          const existing = valueIn(map, String(k));
           if (existing !== undefined) {
             map.set(String(k + 1), existing);
           } else {
@@ -4148,9 +4155,9 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     if (pos < 1 || pos > len) return null;
     writtenIn(story)(t);
-    const removed = map.get(String(pos)) ?? null;
+    const removed = valueIn(map, String(pos)) ?? null;
     for (let k = pos; k < len; k++) {
-      const next = map.get(String(k + 1));
+      const next = valueIn(map, String(k + 1));
       if (next !== undefined) {
         map.set(String(k), next);
       } else {
@@ -4422,7 +4429,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       return new NullValue();
     }
     readTable(story, t);
-    const keys = Array.from(map.keys());
+    const keys = keysOf(map);
     const kArg = args[1];
     const isNilKey =
       kArg == null ||
@@ -4439,7 +4446,6 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const i = keys.indexOf(kStr);
       idx = i < 0 ? keys.length : i + 1;
     }
-    while (idx < keys.length && !holdsValue(map, keys[idx]!)) idx++;
     if (idx >= keys.length) return new NullValue();
     const nextKey = keys[idx]!;
     const nextValue = map.get(nextKey)!;

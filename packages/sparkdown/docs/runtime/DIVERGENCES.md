@@ -645,7 +645,9 @@ the kind's defaults, so a definition that has no value of its own reads `nil`. T
 table that the block becomes has a mark in the place of each `nil`, which the story
 takes out before it merges the table. In an `override KIND.NAME { … }`, `nil` removes the
 definition's own value, so the value of its parent or its kind shows again. In a
-`define KIND.NAME` or a `replace KIND.NAME` it has nothing to remove. Where the
+`define KIND.NAME` or a `replace KIND.NAME` it has nothing to remove. In a nested block,
+`nil` gives what leaving its line out gives, so `marks { [1] = 99, [3] = nil }` replaces a
+table as `marks { [1] = 99 }` does. Where the
 property holds a definition, `equipped { power = nil }` clears `power` in what that
 property holds, and the definition itself keeps its value. Where a definition only
 inherits the property that holds the other one, the context that the compiler makes does

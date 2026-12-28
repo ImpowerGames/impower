@@ -59,7 +59,7 @@ function convertValue(value: Value): unknown {
 
 function convertTable(map: ValueMap): unknown {
   const keys = Object.keys(map).filter((k) => !META_PROP_KEYS.has(k));
-  if (keys.length > 0 && keys.every((k, i) => k === String(i + 1))) {
+  if (keys.length > 0 && keys.every((k, i) => k === String(i + 1) && map[k] !== null)) {
     return keys.map((k) => convertValue(map[k]!));
   }
   const obj: Record<string, unknown> = {};

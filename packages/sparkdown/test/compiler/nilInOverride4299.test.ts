@@ -741,10 +741,34 @@ end
     expect(told(text + scene, context)).toEqual(["3 1 1 1 1 1 1 1 (5) (1=5) 3"]);
   });
 
-  test("while the story's context holds what is left of a table with a gap", () => {
+  test("and a new value beside it counts as if the `nil` was not written", (context) => {
+    for (const [at, define, change] of PLACES) {
+      const scene = `scene start\n  {walk(${at})} | {measure(${at})}\nend\n`;
+      const shown = (body: string) => told(`${WALK}${define(GAP)}${change(body)}${scene}`, context);
+      expect([at, shown("[1] = 99, [3] = nil")]).toEqual([at, [`${same("1", "99", "1=99", 1)} | 1 1 1 1 1 1 (99) (1=99)`]]);
+      expect([at, shown("[1] = 99")]).toEqual([at, [`${same("1", "99", "1=99", 1)} | 1 1 1 1 1 1 (99) (1=99)`]]);
+    }
+  });
+
+  test("and in a definition that a held one only inherits, the other values stay", (context) => {
+    const definitions = `define gem {\n  color: any = "red"\n  marks: any = ${GAP}\n}\ndefine gem.ruby { }\ndefine weapon {\n  socket: any = gem.ruby\n  tray: any = { best = gem.ruby, size = 2 }\n}\ndefine weapon.axe { }\ndefine bag { item = weapon.axe }\ndefine bag.one { item = weapon.axe }\n`;
+    const change = block("override bag.one", "item { socket { marks { [1] = nil } }, tray { best { color = nil } } }");
+    const read = "{bag.one.item.socket.color} {measure(bag.one.item.socket.marks)}; {bag.one.item.tray.best.color} {bag.one.item.tray.best.marks[3]} {bag.one.item.tray.size}; {gem.ruby.color} {gem.ruby.marks[1]}";
+    for (const text of [definitions + change, change + definitions]) {
+      expect(told(`${WALK}${text}scene start\n  ${read}.\nend\n`, context)).toEqual(["red 0 0 0 5 0 0 () (); nil 30 2; red 10."]);
+    }
+  });
+
+  test("and a numbered property of the definition is not counted either", (context) => {
+    const definitions = "define weapon {\n  [1] = 10\n  [2] = 20\n}\ndefine weapon.axe { }\ndefine bag { item = weapon.axe }\ndefine bag.one { item = weapon.axe }\n";
+    const text = `${WALK}${definitions}${block("override bag.one", "item { [1] = nil }")}scene start\n  {bag.one.item[1]} {bag.one.item[2]} {measure(bag.one.item)} {bag.one.item:len()} {bag.one.item:remove():len()} {weapon.axe[1]}.\nend\n`;
+    expect(told(text, context)).toEqual(["nil 20 0 0 0 0 0 0 () () 0 0 10."]);
+  });
+
+  test("while the story's context names an item that is gone from a table with a gap", () => {
     const [, define, change] = PLACES[2];
     const { program } = compileScript(`${define(GAP)}${change("[1] = nil")}scene start\n  Hi.\nend\n`);
-    expect(live(program)["bag"]!["one"]["item"]).toEqual({ $type: "weapon", $name: "axe", marks: { "3": 30, "5": 50 } });
+    expect(live(program)["bag"]!["one"]["item"]).toEqual({ $type: "weapon", $name: "axe", marks: { "1": null } });
     expect(program.context?.["bag"]?.["one"]?.["item"]).toEqual({ $type: "weapon", $name: "axe", marks: {} });
     const list = compileScript(`${define("{ 10, 20 }")}${change("[2] = nil")}scene start\n  Hi.\nend\n`).program;
     expect(live(list)["bag"]!["one"]["item"]).toEqual({ $type: "weapon", $name: "axe", marks: {} });

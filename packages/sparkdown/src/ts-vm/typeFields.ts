@@ -206,6 +206,18 @@ export const inheritedEntry = (level: ObjectValue, key: string): AbstractValue |
   return field === undefined ? held : field instanceof NullValue ? undefined : field;
 };
 
+export const entryThrough = (table: ObjectValue, key: string): AbstractValue | undefined => {
+  const seen = new Set<ObjectValue>();
+  let level: AbstractValue | undefined = table;
+  while (level instanceof ObjectValue && !seen.has(level)) {
+    const entry = inheritedEntry(level, key);
+    if (entry !== undefined) return entry;
+    seen.add(level);
+    level = metaEntry(level, INDEX_MARKER);
+  }
+  return undefined;
+};
+
 export const inheritedEntries = (level: ObjectValue): ReadonlyMap<string, AbstractValue> => {
   const entries: Entries = new Map();
   for (const key of level.value!.keys()) {
