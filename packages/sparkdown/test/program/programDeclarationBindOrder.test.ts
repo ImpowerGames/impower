@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { STORE_INSIDE_FUNCTION_MESSAGE } from "../../src/compiler/syntax/declarationPlacement";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
@@ -14,9 +15,12 @@ import {
   type RecordingContext,
 } from "./programHarness";
 
+const errorsBesidePlacement = (program: Parameters<typeof errorsOf>[0]) =>
+  errorsOf(program).filter(([, message]) => message !== STORE_INSIDE_FUNCTION_MESSAGE);
+
 const play = (text: string, context: RecordingContext) => {
   const { program } = compileScript(text);
-  expect(errorsOf(program)).toEqual([]);
+  expect(errorsBesidePlacement(program)).toEqual([]);
   return storyBeats(recordedScript(text, context)).beats.map((b) => b.text);
 };
 
@@ -190,13 +194,13 @@ describe("an issue a store's value raises", () => {
   const errorLinesOf = (text: string) => {
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
-    return errorsOf(program).map(([line]) => line);
+    return errorsBesidePlacement(program).map(([line]) => line);
   };
 
   const warningLinesOf = (text: string) => {
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
-    expect(errorsOf(program)).toEqual([]);
+    expect(errorsBesidePlacement(program)).toEqual([]);
     return warningsOf(program)
       .filter(([, message]) => message === JOIN_WARNING)
       .map(([line]) => line);

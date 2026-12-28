@@ -1,12 +1,12 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
-import { amendKeywordNode, isAmendKeyword } from "./amendSyntax";
+import { AMEND_KEYWORDS, amendKeywordNode, isAmendKeyword } from "./amendSyntax";
 import { flowBlockHolding, isTopLevelNode } from "./cstTraversal";
 import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import { EXPLICIT, childEndingWith, findWithin, insideFlow, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
-import { isExplicitRuleName } from "./ruleNames";
+import { COMMENT, isExplicitRuleName, luauNameAtStart, NEUTRAL, RESERVED } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
 import { endsOptionBody } from "./alternators";
 import { asBlock, blockLabel, REPEAT_LOOPS } from "./storyBlocks";
@@ -18,6 +18,8 @@ export const DECLARATION_PLACEMENT_CODES: readonly string[] = Object.keys(diagno
 export const PLACEMENT_CODES: ReadonlySet<string> = new Set([...Object.keys(statementDiagnostics), ...DECLARATION_PLACEMENT_CODES]);
 
 export const STORE_INSIDE_FLOW_MESSAGE = diagnostics["store-inside-flow"].text;
+
+export const STORE_INSIDE_FUNCTION_MESSAGE = diagnostics["store-inside-function"].text;
 
 const hoistedInsideFlow = (keyword: string): Reported =>
   keyword === "define" || isAmendKeyword(keyword) || OWN_KEYWORD_KINDS.has(keyword)
@@ -66,6 +68,8 @@ const FUNCTIONS = nodeNameSet([
 ]);
 
 const FUNCTION_BODIES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition"]);
+
+const CODE_BODIES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition", "LuauSparkleHandlerClosure"]);
 
 const DEFINES = nodeNameSet(["LuauDefine"]);
 
@@ -123,12 +127,54 @@ const holdsStatements = (name: string): boolean =>
   !name.endsWith("Comment") &&
   !name.endsWith("Whitespace");
 
+const STORE_WORD = /\bstore\b/;
+
+const DECLARING_WORD = new RegExp(
+  `\\b(?:${["store", "const", "function", "type", "external", "define", ...OWN_KEYWORD_KINDS, ...AMEND_KEYWORDS].join("|")})\\b`,
+);
+
 type NoteMisplaced = (
   node: SyntaxNodeLike,
   report: Reported,
   statement: number | undefined,
   assignment?: (to: number) => string | undefined,
 ) => void;
+
+const firstRead = (from: SyntaxNodeLike | null): SyntaxNodeLike | null => {
+  let node = from;
+  while (node && (NEUTRAL.test(node.name) || COMMENT.test(node.name))) node = node.nextSibling;
+  return node;
+};
+
+const declaresStore = (
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): boolean => {
+  if (!VARIABLE_DEFINITION_NAMES.has(node.name) || scopeOf(node, read) !== "store") return false;
+  const first = firstRead(childEndingWith(node, "_content")?.firstChild ?? null);
+  if (first) return isExplicitRuleName(first.name, "LuauVariableAssignment");
+  const next = firstRead(node.nextSibling);
+  const name = next && luauNameAtStart(read(next.from, next.to).trimStart());
+  return !!name && !RESERVED.has(name);
+};
+
+function scanFunctionBodies(
+  node: SyntaxNodeLike,
+  inFunction: boolean,
+  read: (from: number, to: number) => string,
+  note: NoteMisplaced,
+): void {
+  if (!STORE_WORD.test(read(node.from, node.to))) return;
+  const inBody = inFunction || CODE_BODIES.has(node.name);
+  if (inBody && declaresStore(node, read)) {
+    note(node, report(diagnostics["store-inside-function"]), undefined, (to) =>
+      asAssignment(node, to, true, read),
+    );
+  }
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    scanFunctionBodies(child, inBody, read, note);
+  }
+}
 
 function scanTopLevelMisplaced(
   node: SyntaxNodeLike,
@@ -153,12 +199,14 @@ function scanTopLevelMisplaced(
     TYPES.has(node.name) ||
     EXTERNALS.has(node.name)
   ) {
+    scanFunctionBodies(node, false, read, note);
     return;
   }
   let inChoice = false;
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (CHOICES.has(child.name)) {
       inChoice = true;
+      scanFunctionBodies(child, false, read, note);
       continue;
     }
     if (inChoice && endsOptionBody(child)) {
@@ -166,6 +214,8 @@ function scanTopLevelMisplaced(
     }
     if (!inChoice && holdsStatements(child.name)) {
       scanTopLevelMisplaced(child, undefined, read, note);
+    } else {
+      scanFunctionBodies(child, false, read, note);
     }
   }
 }
@@ -183,7 +233,13 @@ function scanFlowMisplaced(
         : node;
     if (findOwnDeclarationName(definition) && scopeOf(node, read) !== "local") {
       note(node, hoistedInsideFlow("function"), undefined);
+    } else {
+      scanFunctionBodies(node, false, read, note);
     }
+    return;
+  }
+  if (CODE_BODIES.has(node.name)) {
+    scanFunctionBodies(node, true, read, note);
     return;
   }
   const keyword =
@@ -214,7 +270,7 @@ function scanFlowMisplaced(
   }
   const marks = marked || EXPLICIT.has(node.name);
   for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (holdsStatements(child.name)) {
+    if (holdsStatements(child.name) || DECLARING_WORD.test(read(child.from, child.to))) {
       scanFlowMisplaced(child, marks, read, note);
     }
   }
@@ -244,9 +300,11 @@ export function misplacedDeclarations(
     });
   };
   for (const node of statements) {
-    if (!holdsStatements(node.name)) continue;
+    const statement = holdsStatements(node.name);
+    if (!statement && !DECLARING_WORD.test(read(node.from, node.to))) continue;
     if (node.inTree(flowBlockHolding)) scanFlowMisplaced(node, false, read, note);
-    else scanTopLevelMisplaced(node, node.from, read, note);
+    else if (statement) scanTopLevelMisplaced(node, node.from, read, note);
+    else scanFunctionBodies(node, false, read, note);
   }
   return found;
 }
