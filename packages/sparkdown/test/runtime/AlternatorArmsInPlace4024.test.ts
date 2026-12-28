@@ -34,13 +34,13 @@ describe("an arm's statements are read as Luau reads them (I-4024)", () => {
 
 describe("a story line's block with its condition on the line (I-4024)", () => {
   test.for([
-    ["a `repeat` on one line, above a line with a `|`", ["repeat x = true until x", "Shown | too."], ["Shown | too."]],
+    ["a `repeat` above a line with a `|`", ["repeat\n  x = true\nuntil x", "Shown | too."], ["Shown | too."]],
     ["a `repeat` with a `|` in its text", ["repeat", "  Shown | too.", "until x"], ["Shown | too."]],
-    ["a `while` on one line, above a line with a `|`", ["while x do x = false end", "Shown | too."], ["Shown | too."]],
+    ["a `while` above a line with a `|`", ["while x do\n  x = false\nend", "Shown | too."], ["Shown | too."]],
     ["a `while` with a `|` in its text", ["while x do", "  Shown | too.", "  & x = false", "end"], ["Shown | too."]],
-    ["an `if` on one line, above a line with a `|`", ["if x then end", "Shown | too."], ["Shown | too."]],
+    ["an `if` above a line with a `|`", ["if x then\nend", "Shown | too."], ["Shown | too."]],
     ["an `if` with a `|` in its text", ["if x then", "  Shown | too.", "end"], ["Shown | too."]],
-    ["a `match` on one line, above a line with a `|`", ["match x | true => Shown. | false => No. end", "Then | this."], ["Shown.", "Then | this."]],
+    ["a `match` above a line with a `|`", ["match x\n  | true => Shown.\n  | false => No.\nend", "Then | this."], ["Shown.", "Then | this."]],
     ["a `match` with a `|` in its text", ["match x", "  | true => Shown | too.", "  | false => No.", "end"], ["Shown | too."]],
   ] as const)("%s", ([, block, texts], context) => {
     expect(play(scene([...block, "After."], ["store x = true"]), context)).toEqual(plays(...texts, "After."));

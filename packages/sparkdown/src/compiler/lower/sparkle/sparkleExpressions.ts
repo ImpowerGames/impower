@@ -68,7 +68,6 @@ const PLAIN_CONTENT_NODES = nodeNameSet([
 ]);
 
 const ATTRIBUTE_NODES = nodeNameSet([
-  "LuauEventAttribute",
   "LuauSparkleEventAttribute",
   "LuauSparklePropAttribute",
   "LuauSparkleEventClosureAttribute",
@@ -244,13 +243,11 @@ function lowerComponentArg(argNodes: SyntaxNode[], ctx: LowerContext): PropValue
 }
 
 const EVENT_ATTR = nodeNameSet([
-  "LuauEventAttribute",
   "LuauSparkleEventAttribute",
   "LuauSparkleEventClosureAttribute",
   "LuauSparkleEventParenAttribute",
 ]);
 const EVENT_CONTENT = nodeNameSet([
-  "LuauEventAttribute_content",
   "LuauSparkleEventHandler",
   "LuauSparkleEventParenAttribute_content",
 ]);

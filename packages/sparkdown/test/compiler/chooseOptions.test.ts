@@ -586,7 +586,7 @@ describe("statements that share a line in an option", () => {
     ["an assignment and a call", ["n = 1; add(n)"], ["n = 5; add(n); n += 1"], ["1 4", "6 8"]],
     ["a marked assignment and a call", ["& n = 1; add(n)"], ["Text."], ["1 4", "0 3"]],
     ["a local and a call", ["local a = 4; add(a)", "n = a"], ["local a = 5; add(a); n = a"], ["4 7", "5 8"]],
-    ["a statement after a block's end", ["n = 1", "if yes then", "  n = 7; add(n)", "end; n += 1"], ["n = 2;"], ["8 10", "2 3"]],
+    ["a statement after a block", ["n = 1", "if yes then", "  n = 7; add(n)", "end", "n += 1"], ["n = 2;"], ["8 10", "2 3"]],
     ["a cycle whose arm holds them", ["cycle", "  | n = 1; add(n)", "  | Two.", "end"], ["n = 2; add(n)"], ["1 4", "2 5"]],
   ];
 

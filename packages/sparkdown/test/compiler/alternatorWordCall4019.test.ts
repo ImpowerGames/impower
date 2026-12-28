@@ -97,7 +97,7 @@ const SCENE_HEADERS: Place[] = [
   ["Arm lines", (c) => `  cycle\n  |\n    if ${c} then\n      Hi.\n    end\n    for i = 1, ${c} do\n      Ho {i}.\n    end\n  | Other.\n  end`, 0, "Hi.\nHo 1.\nHo 2.\nHo 3.\n"],
   ["A keyed arm", (c) => `  match s\n  | 0 => & if ${c} then s = 4 end\n  end`, 4],
   ["A block with a code line", (c) => `  if s == 0 then\n    & for i = 1, ${c} do s += i end\n  end`, 6],
-  ["A one-line block", (c) => `  if s == 0 then & if ${c} then s = 1 end end`, 1],
+  ["A one-line block", (c) => `  if s == 0 then\n    & if ${c} then s = 1 end\n  end`, 1],
 ];
 
 const FOLLOWED: Place[] = [
