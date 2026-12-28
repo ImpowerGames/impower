@@ -1,8 +1,8 @@
-import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
+import type { LineEdit } from "../utils/lineEdits";
 
 export interface DocumentEdit {
   version: number;
-  changes: SparkdownDocumentContentChangeEvent[];
+  lines: LineEdit[];
 }
 
 export const KEPT_EDITS = 512;
@@ -12,8 +12,8 @@ export class DocumentEdits {
 
   constructor(public floor: number) {}
 
-  add(version: number, changes: SparkdownDocumentContentChangeEvent[]): void {
-    this.edits.push({ version, changes });
+  add(version: number, lines: LineEdit[]): void {
+    this.edits.push({ version, lines });
     if (this.edits.length > KEPT_EDITS) this.floor = this.edits.shift()!.version;
   }
 

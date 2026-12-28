@@ -47,7 +47,7 @@ const EXAMPLES: { teaches: string; holds: string; shown: string[]; declared?: Re
   {
     teaches: "`//` and `/* */` in the story",
     holds: "define character.RAFFLES {\n  name",
-    shown: ["The stairs creak.", "Mind your head.", "The door is locked."],
+    shown: ["The stairs creak.", "Mind your head.", "The door is locked.", "I have the key."],
   },
   {
     teaches: "`--` in the story is a dash",
