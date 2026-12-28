@@ -26,6 +26,12 @@ function nodeStartingAt(
   return found;
 }
 
+function fileEnd(node: SyntaxNode): number {
+  let top = node;
+  while (top.parent) top = top.parent;
+  return top.to;
+}
+
 function endsLineText(node: SyntaxNode): boolean {
   let pos = node.to;
   for (;;) {
@@ -33,7 +39,7 @@ function endsLineText(node: SyntaxNode): boolean {
     if (!after || after.to === pos) break;
     pos = after.to;
   }
-  return !!nodeStartingAt(node, pos, LINE_END);
+  return pos === fileEnd(node) || !!nodeStartingAt(node, pos, LINE_END);
 }
 
 export function blanksEndingLineAfterChain(chain: SyntaxNode): SyntaxNode | undefined {

@@ -26,6 +26,14 @@ describe("a chain mark plays the same whatever blanks or comments end its line (
     }
   });
 
+  test("on the last line of a file with no line break after it", { timeout: 60_000 }, (context) => {
+    for (const after of ["", ...AFTER_THE_MARK, " # tag"]) {
+      const text = `scene start\n  GUIDE:\n    A. \\${after}`;
+      const { beats } = storyRun(recordedScript(text, context as unknown as RecordingContext));
+      expect(beats.map((beat) => beat.text), JSON.stringify(after)).toEqual(["A.\n"]);
+    }
+  });
+
   test("a chain mark before a tag that ends its line breaks the line once", (context) => {
     expect(played("  GUIDE:\n    A. \\ # tag\n    B.", context)).toEqual(["A.\nB.\n"]);
   });

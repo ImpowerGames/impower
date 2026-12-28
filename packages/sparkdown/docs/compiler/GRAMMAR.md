@@ -1419,7 +1419,7 @@ That position-based dispatch is why the grammar has no dedicated `Indent` rule a
 **Position-based override.** When _any_ whitespace-class node lands at the start or end of a line, the position check wins:
 
 - At line start → "indent" (`FormattingAnnotator` normalizes the run to the current block-indent depth).
-- At line end → "trailing" (trimmed when the LSP `trimTrailingWhitespace` option is on). After an option's speaker cue (`ChoiceCue`) the mark starts at the second character, because the menu shows `* GUIDE: ` as `GUIDE: ` and `* GUIDE:` as `GUIDE:`.
+- At line end → "trailing" (trimmed when the LSP `trimTrailingWhitespace` option is on). After an option's speaker cue (`ChoiceCue`) the mark starts at the second character, because the first blank is what makes the text a cue. `* GUIDE: ` is an option with a cue and no text, which the menu leaves out, and `* GUIDE:` is an option whose text is `GUIDE:`.
 - Otherwise → mid-line dispatch per the table above.
 
 So if you write `({{WS}}*)` somewhere a value can sit at line start AND mid-line (`name: type` vs `\n  name: type`), reach for `#OptionalWhitespace` and let the formatter do the right thing for each case — the position check covers both.
