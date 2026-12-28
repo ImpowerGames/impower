@@ -7,7 +7,7 @@ import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { LINE_TARGET } from "../inputTables";
 import { LAYOUT_VARIANT_CLAIMS } from "../project/layoutChecks";
-import { LAYOUT_LIST_CYCLE, LAYOUT_PATHS_TO, LAYOUT_SCREEN } from "../tables/slotLists";
+import { LAYOUT_LIST_CYCLE, LAYOUT_PATHS_TO } from "../tables/slotLists";
 
 export const SLOT_CYCLE_CODE = "slot-cycle";
 
@@ -64,7 +64,7 @@ export const SLOT_KINDS: GroupValidator<SlotEntry> = {
   name: "slot-kinds",
   facts: SLOT_CYCLES,
   check(layout, entries, read) {
-    if (!showsText(layout, read) || read.get(LAYOUT_SCREEN, layout)) return [];
+    if (!showsText(layout, read)) return [];
     const paths = read.get(LAYOUT_PATHS_TO, layout);
     const [first] = paths;
     if (!first || paths.length < 2 || paths.some((path) => path.slice(0, -1).includes(TEXT_BOX))) return [];

@@ -37,7 +37,7 @@ const HEADER_SHAPED_ENTRIES = [
   "}",
 ];
 
-const PINNED = ["layout", "component", "screen"].flatMap(
+const PINNED = ["layout", "component"].flatMap(
   (keyword) => [
     bodyProbe("header-shaped entries", keyword, HEADER_SHAPED_ENTRIES),
     ...HEADER_SHAPED_ENTRIES.filter((entry) => entry !== "}" && !entry.endsWith("{")).map(
@@ -58,7 +58,7 @@ beforeAll(() => {
 const described = (failures: { path: string; text: string }[]) =>
   failures.map((failure) => `${failure.path}\n${failure.text}`);
 
-describe("a layout, component or screen brace body whose entries all start at column 0", () => {
+describe("a layout or component brace body whose entries all start at column 0", () => {
   test("the corpus supplies at least the closed bodies the repository holds today", () => {
     expect(corpusCount).toBeGreaterThanOrEqual(CORPUS_BODIES);
   });

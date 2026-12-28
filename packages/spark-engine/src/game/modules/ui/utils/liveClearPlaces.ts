@@ -14,7 +14,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ElementNode, PropValue, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { callBase, type LayoutCatalog } from "../inspect/LayoutCatalog";
-import { MANAGED_LAYOUTS, type ShownLayout } from "../navigation/layoutTree";
+import { MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import { bodyChildLists } from "./bodyChildren";
 import { streamKey } from "./streamTemplate";
 
@@ -49,7 +49,6 @@ interface Showing {
   name: string;
   key: string;
   root: string | undefined;
-  frame: string | undefined;
 }
 
 const sitsIn = (root: string, base: string): boolean => base === root || base.startsWith(`${root}/`);
@@ -105,7 +104,7 @@ const rootHoldsLive = (root: { children?: readonly BodyNode[] } | undefined): bo
 };
 
 const programHoldsLive = (sparkle: Sparkle): boolean =>
-  [sparkle?.layouts, sparkle?.screens, sparkle?.components].some((roots) => Object.values(roots ?? {}).some(rootHoldsLive));
+  [sparkle?.layouts, sparkle?.components].some((roots) => Object.values(roots ?? {}).some(rootHoldsLive));
 
 export class ClearPlaces {
   protected _all = new Map<string, ClearPlace>();
@@ -122,7 +121,10 @@ export class ClearPlaces {
       const { tree } = _catalog;
       Object.keys(_sparkle.layouts ?? {})
         .flatMap((name) => (MANAGED_LAYOUTS.has(name) ? [tree.placeOf(name)] : tree.pathsTo(name)))
-        .forEach((path) => this.collect(this.showingAt(tree.showings(path))));
+        .forEach((path) => {
+          const { name, key, root } = tree.showings(path).at(-1)!;
+          this.collect({ name, key, root: _catalog.rootOf(root) });
+        });
     }
   }
 
@@ -156,12 +158,6 @@ export class ClearPlaces {
     return spots.find((spot) => spot.place.layouts.has(showing) && sameList(spot.calls, calls))?.place;
   }
 
-  protected showingAt(shown: readonly ShownLayout[]): Showing {
-    const { name, key, root } = shown.at(-1)!;
-    const frame = shown.find((layout) => layout.frame);
-    return { name, key, root: this._catalog.rootOf(root), frame: frame && this._catalog.rootOf(frame.root) };
-  }
-
   protected collect(showing: Showing): void {
     let owner: TemplatedOwner | undefined;
     walkLayoutTree(this._sparkle, showing.name, (element) => {
@@ -183,13 +179,12 @@ export class ClearPlaces {
   }
 
   protected add(showing: Showing, element: LayoutTreeElement, owner: TemplatedOwner | undefined): void {
-    const { node, screen, path, template } = element;
-    const { name: layout, key: at } = showing;
-    const root = screen ? showing.frame : showing.root;
+    const { node, path, template } = element;
+    const { name: layout, key: at, root } = showing;
     const standing = this.standing(root ?? "", path);
     const found = { showing, root: root ?? "", node, path, calls: standing.calls };
     if (template && owner && !this.leaves(path, owner)) {
-      if (isCast(owner.node) && !screen) {
+      if (isCast(owner.node)) {
         const cast = layoutCasts(this._sparkle, layout).indexOf(owner.node);
         const key = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}`;
         this.note({ ...found, key, kind: "cast", owner: streamKey(at, cast), template: template.choice, from: owner.length });
@@ -197,7 +192,7 @@ export class ClearPlaces {
       return;
     }
     if (isTemplated(node)) {
-      if (isStream(node) && !screen && !template) {
+      if (isStream(node) && !template) {
         const stream = layoutStreams(this._sparkle, layout).indexOf(node);
         const key = `${root}:stream/${stream}`;
         this.note({ ...found, key, kind: "stream", owner: streamKey(at, stream), from: path.length });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, animations, type TimedAnimation, useTimedAnimations } from "./timedAnimation";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   action #clear {
     text
   }
@@ -25,7 +25,7 @@ function textEffectSheet(h: { overlay: HTMLElement }): string {
 
 describe("one-time texteffect playback (#3245)", () => {
   test("on a typed line each letter's one-time effect starts at typed time + delay + position * stagger_delay, runs iterations times, and rests per fill", async () => {
-    const source = `${SCREEN}
+    const source = `${LAYOUT}
 define texteffect.bounce {
   keyframes {
     { scale = "0", opacity = 0 }
@@ -118,7 +118,7 @@ end
   });
 
   test("on a <speed=0> line stagger_delay alone spaces one-time effects", async () => {
-    const source = `${SCREEN}
+    const source = `${LAYOUT}
 define texteffect.drop {
   keyframes {
     { translate = "0 -1em", opacity = 0 }
@@ -160,7 +160,7 @@ end
   });
 
   test("revealAtOnce leaves every one-time effect in its end state", async () => {
-    const source = `${SCREEN}
+    const source = `${LAYOUT}
 define texteffect.settle {
   keyframes {
     { scale = "0", opacity = 0 }
@@ -212,7 +212,7 @@ end
   });
 
   test("stopped preview and instant display show one-time effects in their end state, and replay beat plays them", async () => {
-    const source = `${SCREEN}
+    const source = `${LAYOUT}
 define texteffect.rise {
   keyframes {
     { translate = "0 10px", opacity = 0 }
@@ -274,7 +274,7 @@ end
   });
 
   test("paused play holds one-time effects and resumes from the paused point", async () => {
-    const source = `${SCREEN}
+    const source = `${LAYOUT}
 define texteffect.grow {
   keyframes {
     { scale = "0", opacity = 0 }
@@ -332,7 +332,7 @@ end
   });
 
   test("a letter under one looping and one one-time effect keeps looping after the one-time effect ends", async () => {
-    const source = `${SCREEN}
+    const source = `${LAYOUT}
 scene start
   ~~<pop>hi</pop>~~
 end
@@ -381,7 +381,7 @@ end
   });
 
   test("restoring a saved line via onRestore leaves one-time effects in their end state", async () => {
-    const source = `${SCREEN}
+    const source = `${LAYOUT}
 scene start
   <pop>hi</pop>
 end

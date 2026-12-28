@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, useTimedAnimations } from "./timedAnimation";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   action #clear {
     text
   }
@@ -42,7 +42,7 @@ function textEffectSheet(h: { overlay: HTMLElement }): string {
 describe("web player CSS-class texteffect playback", () => {
   test("~~ab~~ emits .texteffect-wavy with negative infinite stagger and sets only --letter-index on letter spans", async () => {
     const { h, restore } = await renderBeat(
-      `${SCREEN}
+      `${LAYOUT}
 scene start
   ~~ab~~
 end
@@ -89,7 +89,7 @@ end
 
   test("~~a ::b::~~ renders nested effect spans with independent --letter-index and both effect classes", async () => {
     const { h, restore } = await renderBeat(
-      `${SCREEN}
+      `${LAYOUT}
 define texteffect.wavy {
   keyframes {
     { translate = "0 -15%", opacity = 0.4, color = "#ff0000" }
@@ -154,7 +154,7 @@ end
 
   test("looping opacity texteffect yields to author style overrides and reveals cleanly, while finite effect omits CSS animation rules", async () => {
     const { h, restore } = await renderBeat(
-      `${SCREEN}
+      `${LAYOUT}
 define style.action {
   (>> .texteffect-wavy) {
     animation_duration = "2s"
@@ -236,7 +236,7 @@ end
   });
 
   test("editing a texteffect with identical text instructions updates stylesheet and rebuilds letters without duplication in batched and unbatched paths", async () => {
-    const initialSource = `${SCREEN}
+    const initialSource = `${LAYOUT}
 define texteffect.wavy {
   keyframes {
     { translate = "0 -15%" }

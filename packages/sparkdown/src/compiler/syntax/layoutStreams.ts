@@ -280,8 +280,8 @@ const samePath = (a: LayoutTreePath, b: LayoutTreePath): boolean =>
 function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): TemplatedPaths {
   const owners = new Map<ElementNode, LayoutTreePath[]>();
   const regions = new Map<object, LayoutTreePath[]>();
-  walkLayoutTree(sparkle, layoutName, ({ node, template, screen, path }) => {
-    if (template || screen || !isTemplated(node)) {
+  walkLayoutTree(sparkle, layoutName, ({ node, template, path }) => {
+    if (template || !isTemplated(node)) {
       return;
     }
     owners.set(node, [...(owners.get(node) ?? []), path]);
@@ -334,10 +334,7 @@ const wordsBySparkle = new WeakMap<object, Map<string, LayoutWords>>();
 
 function findLayoutWords(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): LayoutWords {
   const words: LayoutWords = new Map();
-  walkLayoutTree(sparkle, layoutName, ({ node, template, screen }) => {
-    if (screen) {
-      return;
-    }
+  walkLayoutTree(sparkle, layoutName, ({ node, template }) => {
     const names = template?.choice === node ? (node.classes ?? []) : [node.tag, ...(node.classes ?? [])];
     for (const name of names) {
       words.set(name, (words.get(name) ?? new Set()).add(template?.choice));
@@ -377,8 +374,8 @@ function layoutTemplated(
   callers?: (TemplateCaller | undefined)[],
 ): StreamNode[] {
   const found: StreamNode[] = [];
-  walkLayoutTree(sparkle, layoutName, ({ node, template, screen, slots }) => {
-    if (!template && !screen && isTemplated(node) && wanted(node) && !found.includes(node)) {
+  walkLayoutTree(sparkle, layoutName, ({ node, template, slots }) => {
+    if (!template && isTemplated(node) && wanted(node) && !found.includes(node)) {
       found.push(node);
       callers?.push(slots);
     }

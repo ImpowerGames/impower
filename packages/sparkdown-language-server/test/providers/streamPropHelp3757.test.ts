@@ -118,7 +118,7 @@ describe("a stream's props in the editor (I-3757)", () => {
     expect(accept(source, items[0]!).text).toBe(inLayout("stream.thread #replace=run"));
   });
 
-  test.each(["component thread", "screen chat"])("the six props are offered on a stream in a `%s`", (owner) => {
+  test.each(["component thread", "layout chat"])("the six props are offered on a stream in a `%s`", (owner) => {
     expect(labels(`${owner} {\n  stream.thread #|\n}\n`, "#").slice(0, 6)).toEqual(NAMES);
   });
 

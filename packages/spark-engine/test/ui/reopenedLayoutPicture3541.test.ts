@@ -330,7 +330,7 @@ end
   for (const swap of [
     "[[close box]] [[open box to b]]",
   ]) {
-    test(`forgets a screen's picture when ${swap} takes the screen down and brings it back`, async () => {
+    test(`forgets an outer layout's picture when ${swap} takes that layout down and brings it back`, async () => {
       const h = await start(`layout box {
   badge { image }
   slot { a | b }
@@ -353,25 +353,6 @@ end
       expect(drawn(h, "badge")).toEqual([]);
     });
   }
-
-  test("keeps a screen's picture when one line closes its layout and opens it again", async () => {
-    const h = await start(`screen box {
-  badge { image }
-  slot
-}
-layout a in box { note { text } }
-
-scene start
-  [[open a]] [[show badge SEAL]] First.
-  [[close a]] [[open a]] Second.
-end
-`);
-    await play(h, "First.");
-    const [badge] = h.game.module.ui.textElements("badge");
-    await play(h, "Second.");
-    expect(h.game.module.ui.textElements("badge")[0] === badge).toBe(true);
-    expect(saved(h).image).toEqual(["badge"]);
-  });
 
   test("draws a picture the line that opens it shows", async () => {
     const h = await start(`${HOLDER}
@@ -601,7 +582,7 @@ end
     expect(last(inLayout("board"))).toBeUndefined();
   });
 
-  test("keeps the picture of a screen that stays while its layouts take turns", async () => {
+  test("keeps the picture of an outer layout that stays while its slot's layouts take turns", async () => {
     const h = await start(`layout box {
   badge { image }
   slot { dialogue | action }

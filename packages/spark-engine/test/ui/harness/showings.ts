@@ -21,7 +21,6 @@ export const close = (name: string): LayoutInstruction => ({ control: "close", n
 export const keys = (h: Harness): string[] =>
   [...ui(h)._mountedLayouts.keys()].filter((key) => key !== "main" && !key.startsWith("textbox")).sort();
 
-export const frames = (h: Harness): string[] => ui(h)._mountedLayouts.frames().map(({ name }: any) => name);
 
 export const elementOf = (h: Harness, key: string): any => ui(h)._mountedLayouts.get(key)?.element;
 

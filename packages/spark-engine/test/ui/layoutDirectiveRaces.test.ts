@@ -46,7 +46,7 @@ end
   });
 });
 
-describe("an open inside a screen is a barrier across DIFFERENT layout names", () => {
+describe("an open inside another layout is a barrier across DIFFERENT layout names", () => {
   const SOURCE = `layout main {
   textbox {
     dialogue #clear {
@@ -70,7 +70,7 @@ scene start
 end
 `;
 
-  test("an open before an open inside the same screen settles first and is then replaced by it", async () => {
+  test("an open before an open inside the same outer layout settles first and is then replaced by it", async () => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");

@@ -53,7 +53,7 @@ describe("completion of the builtin elements", () => {
     HANG_GUARD,
   );
 
-  test.each(["layout", "component", "screen"])(
+  test.each(["layout", "component"])(
     "a %s body offers every builtin element once, with its documentation",
     (keyword) => {
       const source = typedIn(keyword, "");
@@ -218,7 +218,7 @@ describe("hover on a builtin element", () => {
     HANG_GUARD,
   );
 
-  test.each(["layout", "component", "screen"])(
+  test.each(["layout", "component"])(
     "a nested element in a %s body is described",
     async (keyword) => {
       const hover = await hoverOn(

@@ -34,30 +34,16 @@ export class MountedLayouts {
     return this._showings.get(key);
   }
 
-  *values(): Generator<MountedLayout> {
-    for (const showing of this._showings.values()) {
-      if (!showing.frame) {
-        yield showing;
-      }
-    }
+  values(): MapIterator<MountedLayout> {
+    return this._showings.values();
   }
 
-  *keys(): Generator<string> {
-    for (const { key } of this.values()) {
-      yield key;
-    }
-  }
-
-  frames(): MountedLayout[] {
-    return [...this._showings.values()].filter(({ frame }) => frame);
+  keys(): MapIterator<string> {
+    return this._showings.keys();
   }
 
   ahead(): MountedLayout[] {
-    return [...this._showings.values()].filter(({ ahead }) => ahead);
-  }
-
-  frame(name: string): MountedLayout | undefined {
-    return this._showings.get(`screen:${name}`);
+    return [...this.values()].filter(({ ahead }) => ahead);
   }
 
   named(name: string): MountedLayout[] {

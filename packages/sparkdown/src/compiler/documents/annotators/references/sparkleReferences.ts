@@ -192,16 +192,5 @@ export function collectSparkleStructureReferences(
       }).range(nodeRef.from, nodeRef.to),
     ];
   }
-  if (nodeRef.name === "LuauLayoutScreenName") {
-    const name = read(nodeRef.from, nodeRef.to).trim();
-    return [
-      SparkdownAnnotation.mark<Reference>({
-        selectors: [{ types: ["screen"], name, displayType: "screen" }],
-        symbolIds: [`screen.${name}`],
-        kind: "read",
-        linkable: true,
-      }).range(nodeRef.from, nodeRef.to),
-    ];
-  }
   return undefined;
 }

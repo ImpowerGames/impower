@@ -21,10 +21,6 @@ component card(title) {
   text title
 }
 
-screen menu {
-  slot
-}
-
 define crate {
   stages {
     {
@@ -56,8 +52,8 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     expect(override).toEqual(expect.arrayContaining(["gadget", "config", "style", "color"]));
     for (const kind of ["layout", "screen", "component", "view"]) expect(override).not.toContain(kind);
     const replace = at("replace @1\n").labels;
-    expect(replace).toEqual(expect.arrayContaining(["gadget", "config", "layout", "screen", "component"]));
-    expect(replace).not.toContain("view");
+    expect(replace).toEqual(expect.arrayContaining(["gadget", "config", "layout", "component"]));
+    for (const word of ["view", "screen"]) expect(replace).not.toContain(word);
     expect(at("override gad@1 {\n}\n").labels).toContain("gadget");
     for (const labels of [override, replace]) expect(labels).not.toContain("script");
     expect(at("override script.@1\n").labels).toEqual([]);
@@ -78,9 +74,8 @@ describe("`override` and `replace` in the editor (#396)", { timeout: 60000 }, ()
     });
   });
 
-  it("offers layouts, screens and components after a space", () => {
+  it("offers layouts and components after a space", () => {
     expect(at("replace layout @1\n").labels).toEqual(expect.arrayContaining(["main", "dialogue"]));
-    expect(at("replace screen me@1\n").labels).toContain("menu");
     expect(at("replace component @1\n").labels).toContain("card");
     expect(at("replace layout.@1\n").labels).toEqual([]);
   });
@@ -102,8 +97,8 @@ define view.hud {
     expect(layouts).not.toContain("hud");
   });
 
-  it("offers neither a parent nor a brace after a property target or a screen", () => {
-    for (const header of ["override gadget.phone", "replace gadget.phone", "replace screen menu"]) {
+  it("offers neither a parent nor a brace after a property target or a layout", () => {
+    for (const header of ["override gadget.phone", "replace gadget.phone", "replace layout main"]) {
       for (const rest of ["@1\n", "@1 {\n}\n", "a@1 {\n}\n", "as @1 {\n}\n"]) {
         expect(at(`${header} ${rest}`).labels, header + rest).toEqual([]);
       }
@@ -111,15 +106,14 @@ define view.hud {
     expect(at("define gadget.watch @1 {\n}\n").labels).toEqual(["as"]);
   });
 
-  it("offers after a replaced layout or component what its own header offers", () => {
-    for (const header of ["layout main", "layout dialogue in menu", "component card", "component card(title)"]) {
+  it("offers after a replaced component what its own header offers", () => {
+    for (const header of ["component card", "component card(title)"]) {
       for (const rest of ["@1\n", "@1 {\n}\n", "a@1\n", "a@1 {\n}\n", "as @1\n", "as @1 {\n}\n"]) {
         const { labels } = at(`replace ${header} ${rest}`);
         expect(labels, header + rest).toEqual(at(`${header} ${rest}`).labels);
         if (!rest.startsWith("as")) expect(labels, header + rest).toEqual(["as"]);
       }
     }
-    expect(at("replace layout main as @1\n").labels).toContain("dialogue");
   });
 
   it("offers the same targets on an indented line", () => {

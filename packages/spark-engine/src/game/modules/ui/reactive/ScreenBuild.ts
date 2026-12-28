@@ -44,12 +44,10 @@ const sameTrees = (a: Record<string, unknown> | undefined, b: Record<string, unk
 
 const sameInterface = (before: SparkProgram, after: SparkProgram): boolean =>
   sameTrees(before.sparkle?.layouts, after.sparkle?.layouts) &&
-  sameTrees(before.sparkle?.screens, after.sparkle?.screens) &&
   sameTrees(before.sparkle?.components, after.sparkle?.components) &&
   before.styles === after.styles &&
   before.layouts === after.layouts &&
-  before.components === after.components &&
-  before.screens === after.screens;
+  before.components === after.components;
 
 export class ScreenBuild {
   protected _builds = 0;

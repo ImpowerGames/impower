@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { useTimedAnimations } from "./timedAnimation";
 
-const SCREEN = `layout main {
+const LAYOUT = `layout main {
   action #clear {
     text
   }
@@ -35,7 +35,7 @@ function textEffectSheet(h: { overlay: HTMLElement }): string {
 
 describe("web player DOM playback for inline effect tags (#3242)", () => {
   test("nested effect tags compose movement additively via nested spans and apply inner color directly to the glyph", async () => {
-    const { h, restore } = await renderBeat(`${SCREEN}
+    const { h, restore } = await renderBeat(`${LAYOUT}
 define texteffect.outer {
   keyframes {
     { translate = "10px 0", rotate = "10deg", color = "#ff0000" }
@@ -91,7 +91,7 @@ end
   });
 
   test("<rainbow>text</rainbow> emits rainbow keyframes and staggered letter spans", async () => {
-    const { h, restore } = await renderBeat(`${SCREEN}
+    const { h, restore } = await renderBeat(`${LAYOUT}
 scene start
   <rainbow>text</rainbow>
 end
