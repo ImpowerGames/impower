@@ -235,15 +235,25 @@ function withoutTrailingCommas(list: Unit[]): Unit[] {
 
 const TABLE = /^Luau(?:SparkdownExplicit)?Table$/;
 
+function afterCommentsAndBlanks(tree: Tree, text: string, from: number): number {
+  let at = from;
+  for (;;) {
+    while (at < text.length && /\s/.test(text[at]!)) at++;
+    let node: SyntaxNode | null = tree.resolveInner(at, 1);
+    while (node && !(node.name.endsWith("Comment") && !text.slice(node.from, at).trim())) node = node.parent;
+    if (!node || node.to <= at) return at;
+    at = node.to;
+  }
+}
+
 function isTrailingComma(tree: Tree, text: string, at: number): boolean {
   let before = at - 1;
   while (before >= 0 && /\s/.test(text[before]!)) before--;
   if (text[before] === "{") return false;
-  const close = text.slice(at + 1).search(/\S/);
-  if (close < 0 || text[at + 1 + close] !== "}") return false;
-  const brace = at + 1 + close;
+  const brace = afterCommentsAndBlanks(tree, text, at + 1);
+  if (text[brace] !== "}") return false;
   for (let n: SyntaxNode | null = tree.resolveInner(at, 1); n; n = n.parent) {
-    if (TABLE.test(n.name)) return n.to === brace + 1;
+    if (TABLE.test(n.name)) return n.getChild(`${n.name}_end`)?.from === brace;
   }
   return false;
 }
