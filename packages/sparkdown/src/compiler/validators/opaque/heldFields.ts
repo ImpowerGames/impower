@@ -115,6 +115,11 @@ function placesIn(held: Held | undefined): Path[] {
   return [...held.fields].flatMap(([key, field]) => within(key, placesIn(field)));
 }
 
+function blocksIn(held: Held | undefined): Path[] {
+  if (!isTable(held) || !held.inPlace) return [];
+  return [[IN_PLACE], ...[...held.fields].flatMap(([key, field]) => within(key, blocksIn(field)))];
+}
+
 function placesBefore(before: Held | undefined, path: Path, given: Held | undefined): Path[] {
   if (!isTable(before)) return [];
   if (!before.isKnown) return [[]];
@@ -146,8 +151,9 @@ class ProgramHeldFields implements HeldFields {
   ) {}
 
   placeOf(statement: StatementPlace | undefined, target: DefinedTarget, path: Path, value: AstExpr, { declaredIn, path: place, inner }: ExpectedType): Path | undefined {
-    const held = withoutBrackets(value) instanceof AstExprTable ? [[]] : statement && this.heldBeside(statement, target, path, value);
-    if (!held || held.length === 0) return undefined;
+    const inPlace = withoutBrackets(value) instanceof AstExprTable ? blocksIn(this.tableOf(value, true)) : [];
+    const held = [...inPlace, ...(statement ? this.heldBeside(statement, target, path, value) : [])];
+    if (held.length === 0) return undefined;
     const written = [...new Set(held.map((at) => [...inner, ...at].join(NEXT_PART)))].sort();
     const text = written.includes("") ? "" : written.join(NEXT_HELD);
     this.addLine(target.type, declaredIn, `H${place.join(NEXT_PART)}${HELD_AT}${text}`);
@@ -171,7 +177,7 @@ class ProgramHeldFields implements HeldFields {
   }
 
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean {
-    const place = withoutBrackets(value);
+    const place = isAsserted(value) ? undefined : withoutBrackets(value);
     const start = statement && place instanceof AstExprGlobal ? this.startOf(place.name) : undefined;
     const table = start?.value && withoutBrackets(start.value);
     return start?.uri === statement?.uri && !start?.isAnnotated && table instanceof AstExprTable && table.items.length === 0;
@@ -182,6 +188,7 @@ class ProgramHeldFields implements HeldFields {
   }
 
   holdsValue(type: string, name: string, path: Path): boolean {
+    if (this.statementsFor(type, name).length === 0) return false;
     const around = heldAt(this.recordOf(type, name), path.slice(0, -1));
     const held = isTable(around) ? around.fields.get(path.at(-1)!) : undefined;
     return held === "value" || held?.isKnown === true;
@@ -287,6 +294,7 @@ class ProgramHeldFields implements HeldFields {
   }
 
   private isAnnotated(value: AstExpr): boolean {
+    if (isAsserted(value)) return true;
     const place = withoutBrackets(value);
     if (place instanceof AstExprIndexName) return this.isAnnotated(place.expr);
     return place instanceof AstExprGlobal && this.startOf(place.name)?.isAnnotated === true;

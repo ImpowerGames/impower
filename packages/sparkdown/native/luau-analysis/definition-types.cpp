@@ -376,7 +376,8 @@ struct TableBuilder {
             types = found != names.keys.end() ? found->second : key == kItem ? names.items : std::vector<TypeId>{};
         }
         WrittenNames names = namesOf(types);
-        return types.empty() || names.unknown || !names.items.empty() || !names.others.empty() ? builtins.anyType : unionOf(types);
+        const bool needsField = names.tables.size() == 1 && std::any_of(names.keys.begin(), names.keys.end(), [](const auto& entry) { return std::none_of(entry.second.begin(), entry.second.end(), isOptional); });
+        return types.empty() || names.unknown || !names.items.empty() || (!names.others.empty() && !needsField) ? builtins.anyType : unionOf(types);
     }
     PathTypes valuesOf(const ShapeLevel& level) {
         PathTypes found;

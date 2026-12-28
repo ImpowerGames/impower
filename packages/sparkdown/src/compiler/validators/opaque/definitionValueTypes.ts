@@ -51,7 +51,7 @@ import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, knownDefinitionProperties, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
-import { LIST_GAP_MESSAGE, listGaps, runsFromOne } from "./definitionLists";
+import { givesNil, isList, LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
 import type { StatementPlace } from "./heldFields";
 import { numbersOutOfRange, outOfRangeMessage, type Schemas } from "./definitionRanges";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
@@ -126,13 +126,6 @@ const isListOfScalars = ({ written, inner }: ExpectedType): boolean => inner.len
 
 const hasOnlyNames = (fields: readonly ConfigField[]): boolean => fields.length > 0 && fields.every((field) => field.kind === "field" && Number.isNaN(Number(field.key)));
 
-function makesList(fields: readonly ConfigField[]): boolean {
-  let next = 1;
-  return runsFromOne(new Set(fields.flatMap((field) => (field.kind === "item" ? [String(field.number ?? next++)] : []))));
-}
-
-const isListGiven = (fields: readonly ConfigField[]): boolean => fields.length > 0 && fields.every((field) => field.kind === "item" && !field.misread) && makesList(fields);
-
 const takesText = (expected: ExpectedType): boolean => writtenType(expected.written) === undefined && typesOf(expected).includes("s");
 
 const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !written.startsWith(`a${uri}${NEXT_PART}`);
@@ -173,7 +166,7 @@ function namedTableType(fields: readonly ConfigField[]): AstTypeTable {
 }
 
 function listType(fields: readonly ConfigField[]): AstTypeTable {
-  const names = new Set(fields.map((field) => (field.kind === "item" && field.value.kind === "scalar" && SCALAR_NAMES[literalType(field.value.expr) ?? ""]) || "any"));
+  const names = new Set(fields.filter((field) => field.kind !== "pending" && !givesNil(field)).map((field) => (field.kind === "item" && field.value.kind === "scalar" && SCALAR_NAMES[literalType(field.value.expr) ?? ""]) || "any"));
   const types = names.has("any") ? [typeNamed("any")] : [...names].sort().map(typeNamed);
   const resultType = types.length === 1 ? types[0]! : new AstTypeUnion(HIDDEN, types);
   return new AstTypeTable(HIDDEN, [], { indexType: typeNamed("number"), resultType, location: HIDDEN, access: AstTableAccess.ReadWrite });
@@ -300,7 +293,7 @@ class DefinitionValues {
 
   private fields(fields: readonly ConfigField[], path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind", isInList = false): void {
     const open = this.openAt(path);
-    const isList = makesList(fields);
+    const makesList = isList({ fields });
     for (const field of fields) {
       if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
       const key = field.kind === "field" ? field.key : ITEM;
@@ -310,7 +303,7 @@ class DefinitionValues {
       else {
         const isUnderMark = field.kind === "field" && open !== undefined;
         const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && around !== "kind" && { type: around.type, place: within(around.place, key) };
-        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && isList));
+        this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && makesList));
       }
     }
   }
@@ -387,7 +380,7 @@ class DefinitionValues {
     if (field.value.kind === "scalar" && isMistakenFor(field.value.expr, type) && isKnownToFit(field.value.expr, expected, this.reading.readsNumbers)) return;
     const { value } = field;
     const isUntyped = expected.written === "";
-    if (isUntyped && value.kind === "table" && isListGiven(value.fields)) this.add(valueOfType(type.location, type), this.wholeType(expected));
+    if (isUntyped && value.kind === "table" && isList(value)) this.add(valueOfType(type.location, type), this.wholeType(expected));
     else if (isUntyped && value.kind === "scalar") this.add(valueOfType(type.location, type), this.typeGiven(value.expr, expected, path));
     else this.typeFits(type, expected);
   }
@@ -452,7 +445,7 @@ class DefinitionValues {
     const isText = mayBeText && takesText(expected);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
-    const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.statement, expr) && this.hasNamedFields(path);
+    const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.statement, expr);
     const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(expr, keepsWords);
     const mayBeNil = (this.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
@@ -476,14 +469,14 @@ class DefinitionValues {
   private table(value: ConfigValue & { kind: "table" }, expected: ExpectedType | undefined, path: readonly string[], isInList: boolean): boolean {
     if (!expected) return false;
     const { fields } = value;
-    if (expected.written === "" && isListGiven(fields) && this.hasNamedFields(path)) {
+    if (expected.written === "" && isList(value) && this.hasNamedFields(path)) {
       if (!this.isReplaced(path)) this.add(valueOfType(this.places.locationOf(value), listType(fields)), this.wholeType(expected));
       return true;
     }
     const isWrong = takesNoTable(expected) || (isListOfScalars(expected) && hasOnlyNames(fields));
     const isAnnotated = writtenType(expected.written) !== undefined;
     if (!isWrong && isAnnotated && !isInList) {
-      if (isListGiven(fields)) this.listGiven(this.places.locationOf(value), fields, expected, path);
+      if (isList(value)) this.listGiven(this.places.locationOf(value), fields, expected, path);
       else if (expected.inner.length === 0) this.tableGiven(this.places.locationOf(value), fields, expected);
     }
     const isRead = fields.every((field) => field.kind === "field" || (field.kind === "item" && !field.misread));

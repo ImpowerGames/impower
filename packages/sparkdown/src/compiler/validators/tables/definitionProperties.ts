@@ -424,11 +424,11 @@ const writeMaker = (lines: string[], types: PropertyTypes, type: string, name: s
   if (maker !== undefined) lines.push(`C${maker}`);
 };
 
-const mayLack = ({ read }: PropertyTypes, type: string, { key, owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
+const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
   if (!nested && !path.includes(ITEM)) return false;
   const declaredIn = owner.name ?? KIND_DEFAULTS;
   const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
-  return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined);
+  return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
 };
 
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
