@@ -34,7 +34,7 @@ const NAMES: Record<string, string | null> = {
   "@native": "native",
   "@click": "click",
   "@/a+/": "a",
-  _x: "x",
+  _x: "_x",
   a_b: "a_b",
 };
 

@@ -138,3 +138,12 @@ describe("typing an identifier opens the completion list (#1829)", () => {
     expect(effectiveQuickSuggestions().comments).toBe("off");
   });
 });
+
+describe("the completion list offers no words from open files (I-4614)", () => {
+  it.each(
+    manifest.contributes.languages.map(({ id }: { id: string }) => id) as string[],
+  )("in %s, the language VS Code reads at the cursor", (id) => {
+    const defaults = manifest.contributes.configurationDefaults[`[${id}]`];
+    expect(defaults?.["editor.wordBasedSuggestions"]).toBe("off");
+  });
+});

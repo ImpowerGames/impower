@@ -52,7 +52,7 @@ async function choiceReadings(text: string) {
   const hidden = new Set<number>();
   const cursor = tree.cursor();
   do {
-    if (/^Span(?:Open|Close)Mark$/.test(cursor.name) || /^Escape_c[135]$/.test(cursor.name)) {
+    if (/^Span(?:Open|Close)Mark$/.test(cursor.name) || cursor.name === "EscapeMark") {
       for (let i = cursor.from; i < cursor.to; i++) hidden.add(i);
     }
   } while (cursor.next());

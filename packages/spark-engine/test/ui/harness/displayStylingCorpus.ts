@@ -252,7 +252,7 @@ export function treeReading(source: string): GrammarReading {
     const from = name === "Chain" ? source.indexOf("\\", cursor.from) : cursor.from;
     if (
       /^Span(Open|Close)Mark$/.test(name) ||
-      /^Escape_c[135]$/.test(name) ||
+      name === "EscapeMark" ||
       /^SparkdownBlockComment(OnLine)?$/.test(name) ||
       name === "TextCommand" ||
       name === "Chain"
