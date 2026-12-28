@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { hasFiniteHideMotion } from "../../src/game/core/utils/presenceStyleBlocks";
+import { WriteImageMessage } from "../../src/game/modules/ui/classes/messages/WriteImageMessage";
 import { atRest, branchSource, destroyed, fades, finish, ids, letters, lineBatches, looks, marked, NO_BOX, openStage, play, settle, wire, written } from "./harness/swapStage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
@@ -23,6 +24,9 @@ const asked = (messages: any[], method: string, key: "effects" | "choices") =>
   wire(messages)
     .filter((m: any) => m?.method === method)
     .map((m: any) => m.params[key].map(({ element }: any) => element as string));
+
+const named = (h: UIHarness): string[] =>
+  h.messages.flatMap((m: any) => (m?.params?.waitsForPictures ?? []).flatMap(({ params }: any) => params.elements)).sort();
 
 const ONE = (old: string, next: string) => `
   if shown then
@@ -208,7 +212,7 @@ layout main {
     expect(writes().filter((m: any) => m.params.elements?.length === 0)).toEqual([]);
     expect(sent("ui/write-text")).toEqual([]);
     expect(sent("ui/write-image")).toEqual([]);
-    expect((lineBatches(h)[0] as any).params.waitsForPictures).toHaveLength(1);
+    expect(named(h)).toEqual([...photo].sort());
     await finish(h, "hide", lamp);
     expect(sent("ui/write-image")).toEqual([[photo[1]]]);
     await finish(h, "hide", plate);
@@ -216,7 +220,35 @@ layout main {
     await settle(h);
     expect(writes().filter((m: any) => m.method === "ui/write-text" && m.params.instructions.length > 0).flatMap((m: any) => m.params.elements).sort()).toEqual([...said].sort());
     expect(writes().filter((m: any) => m.params.elements?.length === 0)).toEqual([]);
+    expect(named(h)).toEqual([...photo].sort());
     expect(atRest(h)).toEqual([]);
+  });
+
+  test("names its picture for a group and for an element outside", async () => {
+    const h = await begin(twice.replace("  caption #clear", "  photo { image }\n  caption #clear"));
+    await turn(h);
+    h.reset();
+    await play(h, { text: caption.text, image: { photo: [{ control: "show", assets: ["tree"] }] } });
+    const photo = ids(h, "photo");
+    expect(photo).toHaveLength(3);
+    const sent = wire(h.messages).filter((m: any) => m?.method === "ui/write-image").flatMap((m: any) => m.params.elements);
+    expect([...new Set([...sent, ...named(h)])].sort()).toEqual([...photo].sort());
+    await settle(h);
+    expect(atRest(h)).toEqual([]);
+  });
+
+  test("names a picture that is all its batch holds", async () => {
+    const h = await begin(twice);
+    const [plate] = ids(h, "plate");
+    await turn(h);
+    h.reset();
+    const photo = ids(h, "photo");
+    const request = WriteImageMessage.type.request({ target: "photo", elements: photo, instructions: [], instant: false });
+    void (h.game.module.ui as any).parts.composer.sendBend(request);
+    expect(named(h)).toEqual([...photo].sort());
+    expect(wire(h.messages).filter((m: any) => m?.method === "ui/write-image")).toEqual([]);
+    await finish(h, "hide", plate);
+    expect(wire(h.messages).filter((m: any) => m?.method === "ui/write-image").map((m: any) => m.params.elements)).toEqual([[photo[0]]]);
   });
 });
 

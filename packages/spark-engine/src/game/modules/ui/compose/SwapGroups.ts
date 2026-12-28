@@ -313,6 +313,12 @@ export class SwapGroups {
     return whole !== undefined;
   }
 
+  keptPictures(): IMessage[] {
+    return [...this._groups.values()].flatMap(({ kept }) =>
+      kept.flatMap(({ message }) => (WriteImageMessage.type.isRequest(message as RequestMessage) ? [message] : [])),
+    );
+  }
+
   holdsWords(beat: BeatWait): boolean {
     return [...this._groups.values()].some(({ words }) => words.some((each) => each.beat === beat));
   }

@@ -55,7 +55,6 @@ export interface Composition {
   beat?: BeatWait;
   adopted?: BeatWait;
   messages: IMessage[];
-  kept?: IMessage[];
   realizing: { done: boolean }[];
   afterSent: (() => void)[];
   starts: LineStart;

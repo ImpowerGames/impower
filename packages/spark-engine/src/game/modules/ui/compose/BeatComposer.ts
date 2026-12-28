@@ -66,6 +66,8 @@ export class BeatComposer {
 
   protected _beatTimed = new WeakSet<IMessage>();
 
+  protected readonly _named = new WeakSet<IMessage>();
+
   protected _beatRemovals = false;
 
   protected readonly _words: WordWaits;
@@ -240,10 +242,12 @@ export class BeatComposer {
   }
 
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void {
-    const messages = this._port.swaps().keep(params.messages);
-    const pictures = params.messages.filter((m) => !messages.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage));
+    const swaps = this._port.swaps();
+    const messages = swaps.keep(params.messages);
+    const pictures = swaps.keptPictures().filter((message) => !this._named.has(message));
+    pictures.forEach((message) => this._named.add(message));
     const waitsForPictures = [...(params.waitsForPictures ?? []), ...structuredClone(pictures)];
-    if (messages.length > 0 || params.messages.length === 0) {
+    if (messages.length > 0 || params.messages.length === 0 || pictures.length > 0) {
       this._port.wire.send(
         BatchElementsMessage.type.notification({ ...params, messages, beat, ...(waitsForPictures.length > 0 ? { waitsForPictures } : {}) }),
       );
@@ -287,6 +291,9 @@ export class BeatComposer {
     const { reportsExit: _reportsExit, ...params } = written.params;
     const inside = { ...params, elements: [...ids] };
     const part = WriteTextMessage.type.isRequest(written) ? WriteTextMessage.type.request(inside) : WriteImageMessage.type.request(inside);
+    if (this._named.has(write)) {
+      this._named.add(part);
+    }
     written.params = { ...written.params, elements: written.params.elements!.filter((id) => !ids.includes(id)) };
     this._words.split(write, part, ids);
     if (beat?.held.includes(write)) {
@@ -743,9 +750,7 @@ export class BeatComposer {
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
     const swaps = this._port.swaps();
-    const written = c.messages;
-    c.messages = swaps.keep(written, holder);
-    c.kept = written.filter((message) => !c.messages.includes(message));
+    c.messages = swaps.keep(c.messages, holder);
     swaps.sent(c.number);
     const ask = holder && this._words.askWith(c, holder);
     const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || swaps.holdsWords(holder));
@@ -765,9 +770,10 @@ export class BeatComposer {
   ): Omit<BatchElementsParams, "beat"> {
     const waiting = holder && beat;
     const swaps = waiting != null && swapsAfterLeave(waiting.motions);
-    const waitsForPictures = [...(holder ? c.messages.filter((m) => holder.held.includes(m)) : []), ...(c.kept ?? [])].filter((m) =>
-      WriteImageMessage.type.isRequest(m as RequestMessage),
-    );
+    const waitsForPictures = holder
+      ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
+      : [];
+    waitsForPictures.forEach((message) => this._named.add(message));
     const settling = waiting && !swaps && !waiting.settledBySent ? waiting : undefined;
     const settled = c.settled ?? this._port.endsTransitions();
     const styled = !settling && settled ? this.settledStyleElements(c) : [];

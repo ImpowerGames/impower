@@ -12,6 +12,7 @@ export const NO_SWAPS = {
   idle: () => undefined,
   keep: (messages) => [...messages],
   keeps: () => false,
+  keptPictures: () => [],
   leave: () => undefined,
   leavers: () => [],
   release: () => false,
