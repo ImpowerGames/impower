@@ -136,6 +136,7 @@ import {
 } from "./slotListHelp";
 import { standardLibraryGlobals } from "./standardLibraryCompletions";
 import { branchKeywordsBefore, insideComment, luauPositionAt } from "./luauPositionAt";
+import { isAfterSpace, staysClosedAt } from "./unaskedCompletions";
 import {
   addDeclaredPropertyCompletions,
   isInDefineMethod,
@@ -3286,7 +3287,8 @@ const completionsAt = (
     ? undefined
     : luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
   if (luauPosition) {
-    const { typed, names, keywords } = luauPosition;
+    const { typed } = luauPosition;
+    const { names, keywords } = (isAfterSpace(context) && luauPosition.continuing) || luauPosition;
     if (names) {
       addNames(typed, typed.length);
     }
@@ -3998,6 +4000,9 @@ export const getCompletions = (
     return completionsAt(document, tree, scripts, program, config, position, context);
   }
   const offset = document.offsetAt(position);
+  if (staysClosedAt(document, tree, offset, context)) {
+    return [];
+  }
   const typed = typedAtName(document, tree, offset);
   if (!typed) {
     return completionsAt(document, tree, scripts, program, config, position, context);

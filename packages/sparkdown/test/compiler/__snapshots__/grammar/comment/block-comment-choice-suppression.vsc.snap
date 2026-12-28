@@ -25,8 +25,9 @@ text.source.sparkdown [0..250]
  │   │   ├─ markup.raw.space.sd [57..58]: " "
  │   │   └─ markup.raw.text.sd [58..62]: "here"
  │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [62..63]: "]"
- │   ├─ markup.raw.space.sd [63..64]: " "
- │   └─ markup.raw.text.sd [64..67]: "now"
+ │   └─ string.display.text.chunk.sd [63..67]
+ │       ├─ markup.raw.space.sd [63..64]: " "
+ │       └─ markup.raw.text.sd [64..67]: "now"
  ├─ Newline [67..68]: "\n"
  ├─ punctuation.whitespace.optional.sd [68..74]: "      "
  ├─ keyword.control.divert.done.sd [74..78]: "done"
@@ -62,8 +63,9 @@ text.source.sparkdown [0..250]
  │   │   ├─ markup.raw.space.sd [136..137]: " "
  │   │   └─ markup.raw.text.sd [137..141]: "side"
  │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [141..142]: "]"
- │   ├─ markup.raw.space.sd [142..143]: " "
- │   └─ markup.raw.text.sd [143..146]: "way"
+ │   └─ string.display.text.chunk.sd [142..146]
+ │       ├─ markup.raw.space.sd [142..143]: " "
+ │       └─ markup.raw.text.sd [143..146]: "way"
  ├─ Newline [146..147]: "\n"
  ├─ punctuation.whitespace.optional.sd [147..153]: "      "
  ├─ keyword.control.divert.done.sd [153..157]: "done"

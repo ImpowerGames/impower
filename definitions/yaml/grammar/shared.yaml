@@ -1,0 +1,31 @@
+variables:
+  SPARKLE_ANY_NAME:
+    - '{{SPARKLE_HYPHEN_JOINED}}'
+    - '{{SPARKLE_NAME}}'
+
+  SKIP_BRACES: '[{]{{SKIP_BRACES_PIECE}}*[}]'
+
+  SKIP_BRACES_PIECE:
+    - '{{SKIP_BRACES_CHARACTER}}'
+    - '{{SKIP_BRACES}}'
+
+repository:
+  ExtraWhitespace:
+    tag: content
+    name: punctuation.whitespace.extra.sd
+    match: '{{WS}}+'
+
+  PunctuationParenOpen:
+    tag: keyword
+    name: punctuation.definition.template-expression.begin.sd
+    match: '[(]'
+
+  PunctuationParenClose:
+    tag: keyword
+    name: punctuation.definition.template-expression.end.sd
+    match: '[)]'
+
+  Separator:
+    tag: definition(content)
+    name: markup.raw.whitespace.separator.sd
+    match: '{{WS}}+'

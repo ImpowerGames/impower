@@ -3,13 +3,14 @@ import { isLuauFile, processLuauEscapes, RESERVED } from "@impower/sparkdown/src
 import { SPARKDOWN_ONLY, storyLevelPath } from "@impower/sparkdown/src/compiler/typecheck";
 import type { CompletionsAt, CompletionsAtResult, TypedCompletion } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
+import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionContext, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
 import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 import { isMemberOperator, PLAIN_FIELD } from "./getMemberCompletions";
 import { isKindAfterNew } from "./newDefinitions";
 import { isInStoryBraces } from "./storyBraces";
 import { ERROR_TYPE, readableType } from "./typeText";
 import { typeNameItem } from "./typeNamesInScope";
+import { takesTypesAt } from "./unaskedCompletions";
 
 type Operator = "." | ":";
 
@@ -61,7 +62,13 @@ const isInTypeFunction = (node: SyntaxNode): boolean => {
   return false;
 };
 
-export const typedCompletionSiteAt = (document: SparkdownDocument, tree: Tree, offset: number): TypedCompletionSite | undefined => {
+export const typedCompletionSiteAt = (
+  document: SparkdownDocument,
+  tree: Tree,
+  offset: number,
+  context: CompletionContext | undefined,
+): TypedCompletionSite | undefined => {
+  if (!takesTypesAt(document, tree, offset, context)) return undefined;
   const node = tree.resolveInner(offset, -1);
   if (!isLuauFile(document.uri) && !isCheckedLuau(node) && !isInStoryBraces(node)) return undefined;
   const before = document.read(Math.max(0, offset - LINE_READ), offset);

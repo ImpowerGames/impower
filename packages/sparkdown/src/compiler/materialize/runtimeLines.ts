@@ -15,6 +15,12 @@ const MERGED = "  -- keeps the rest";
 
 interface Write extends WrittenValue {
   unknown: boolean;
+  target: string;
+  isOverride: boolean;
+}
+
+interface LastWrite extends Write {
+  merged: boolean;
 }
 
 const isUnknown = (value: unknown, literals: VariableLiterals): boolean => {
@@ -29,7 +35,12 @@ function writesByTarget(written: readonly WrittenValues[], literals: VariableLit
   for (const { type, name, mode, values } of inOrder) {
     const key = `${type}/${name}`;
     const before = mode === "replace" ? [] : (byTarget.get(key) ?? []);
-    const writes = values.map((entry) => ({ ...entry, unknown: entry.runtime === true || isUnknown(entry.value, literals) }));
+    const writes = values.map((entry) => ({
+      ...entry,
+      unknown: entry.runtime === true || isUnknown(entry.value, literals),
+      target: key,
+      isOverride: mode === "override",
+    }));
     byTarget.set(key, [...before, ...writes]);
   }
   return byTarget;
@@ -37,8 +48,14 @@ function writesByTarget(written: readonly WrittenValues[], literals: VariableLit
 
 const spellingOf = (type: string, key: string): string => (type === "style" && styleSpelling(key)) || key;
 
-function lastWrites(type: string, writes: readonly Write[], builtin: (key: string) => unknown): Map<string, Write & { merged: boolean }> {
-  const last = new Map<string, Write & { merged: boolean }>();
+function keepsRest(write: Write, before: LastWrite | undefined, builtin: (key: string) => unknown): boolean {
+  if (write.table === true) return before ? before.table === true || before.unknown : isStructMap(builtin(write.key));
+  const isNamedTable = write.unknown && write.value instanceof ContextVariable;
+  return write.isOverride && isNamedTable && before?.target === write.target && (before.table === true || before.merged);
+}
+
+function lastWrites(type: string, writes: readonly Write[], builtin: (key: string) => unknown): Map<string, LastWrite> {
+  const last = new Map<string, LastWrite>();
   for (const write of writes) {
     const spelling = spellingOf(type, write.key);
     const before = last.get(spelling);
@@ -46,7 +63,7 @@ function lastWrites(type: string, writes: readonly Write[], builtin: (key: strin
       if (before) before.unknown = true;
       continue;
     }
-    const merged = write.table === true && (before ? before.table === true : isStructMap(builtin(write.key)));
+    const merged = keepsRest(write, before, builtin);
     last.set(spelling, { ...write, merged, unknown: write.unknown || (merged && before?.unknown === true) });
   }
   return last;

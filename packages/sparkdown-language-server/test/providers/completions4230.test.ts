@@ -51,3 +51,15 @@ test.each([
   const list = await (await typedDocument(GREET + inScene("local sword = new item()", line))).at("1");
   expect(list.ranks("label", "sharpness")).toEqual({ label: "matches", sharpness: "ordinary" });
 });
+
+test.each([
+  ["a call", ")", "Hello {greet(sword.label)@1}.", []],
+  ["a string", '"', 'Hello {"a"@1}.', []],
+  ["a new line", "\n", "Hello {\n@1", []],
+  ["a value and a space", " ", "Hello {greet(sword.label) @1}.", ["and", "or"]],
+  ["a condition and a space", " ", "Hello {if sword @1}.", ["and", "or", "then"]],
+  ["a dot", ".", "Hello {sword.@1}.", ["label", "sharpness"]],
+])("a list that opens by itself in a story line's braces offers after %s only what fits there, as in other code (I-4613)", async (_place, trigger, line, expected) => {
+  const { at } = await typedDocument(GREET + inScene("local sword = new item()", line));
+  expect((await at("1", trigger)).labels.sort()).toEqual(expected);
+});

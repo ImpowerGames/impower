@@ -55,7 +55,7 @@ export interface TypedDocument {
   tree: Tree;
   offsetOf(marker: string): number;
   hover(marker: string): Promise<ShownHover | null>;
-  at(marker: string): Promise<TypedList>;
+  at(marker: string, trigger?: string): Promise<TypedList>;
 }
 
 const insertedText = ({ insertTextFormat }: CompletionItem, text: string) =>
@@ -117,11 +117,12 @@ export async function typedDocument(marked: string, uri = SCRIPT, others: Record
     return found && { value: (found.contents as MarkupContent).value, marked: found.range ? document.getText(found.range) : "" };
   };
 
-  const at = async (marker: string): Promise<TypedList> => {
+  const at = async (marker: string, trigger?: string): Promise<TypedList> => {
     const offset = offsetOf(marker);
     const position = document.positionAt(offset);
-    const untyped = getCompletions(document, tree, scripts, program, undefined, position, undefined);
-    const site = typedCompletionSiteAt(document, tree, offset);
+    const context = trigger === undefined ? undefined : { triggerKind: 2 as const, triggerCharacter: trigger };
+    const untyped = getCompletions(document, tree, scripts, program, undefined, position, context);
+    const site = typedCompletionSiteAt(document, tree, offset, context);
     const answers: CompletionsAtResult[] = [];
     const result = await completionsWithTypes(untyped, site, async () => {
       const answered = await checks!.completionsAt({ program: main, textDocument: { uri, version: 1 }, position });
