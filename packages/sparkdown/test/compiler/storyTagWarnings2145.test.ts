@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { writtenParts, type StoryPart } from "../../src/display/storyParts";
+import storyTags from "../../src/compiler/validators/statement/storyTags.diagnostics";
 import { flowListings } from "../programListing";
 import { vmOf } from "../vm/storyVmHarness";
 
@@ -33,29 +34,28 @@ const shownParts = (source: string): readonly StoryPart[] => {
 
 const tagWarnings = (body: string) => {
   const source = `scene main\n  ${body}\nend\n`;
-  const lineStart = source.indexOf(body);
   return (compile(source).diagnostics?.[URI] ?? [])
-    .filter((d: any) => String(d.message?.value ?? d.message).includes("tag `<"))
-    .map((d: any) => ({
-      message: String(d.message?.value ?? d.message),
+    .filter((d) => Object.hasOwn(storyTags, String(d.code)))
+    .map((d) => ({
+      code: d.code,
+      values: d.data?.values,
       severity: d.severity,
       text: body.slice(d.range.start.character - 2, d.range.end.character - 2),
-      line: d.range.start.line,
-      lineStart,
-    }))
-    .map(({ message, severity, text }) => ({ message, severity, text }));
+    }));
 };
 
 describe("an unknown tag gets a warning that names it (#2145, #193 decision 11)", () => {
   test("<b2> in a story line", () => {
     expect(tagWarnings("A <b2>word</b2> here.")).toEqual([
       {
-        message: "Unknown tag `<b2>`; the player removes it from the text and does nothing else",
+        code: "unknown-tag",
+        values: { tag: "b2" },
         severity: 2,
         text: "<b2>",
       },
       {
-        message: "Unknown tag `</b2>`; the player removes it from the text and does nothing else",
+        code: "unknown-tag",
+        values: { tag: "/b2" },
         severity: 2,
         text: "</b2>",
       },
@@ -63,24 +63,24 @@ describe("an unknown tag gets a warning that names it (#2145, #193 decision 11)"
   });
 
   test("a tag written with a colon is told the equals form (#2391)", () => {
-    expect(tagWarnings("A <speed:0.5>word here.").map((w) => w.message)).toEqual([
-      "Unknown tag `<speed:0.5>`; the player removes it from the text and does nothing else\n> A tag's value follows an equals sign: `<speed=0.5>`",
+    expect(tagWarnings("A <speed:0.5>word here.").map(({ code, values }) => ({ code, values }))).toEqual([
+      { code: "colon-before-tag-value", values: { tag: "speed:0.5", tag_equals: "speed=0.5" } },
     ]);
-    expect(tagWarnings("A <color:red>word</color>.").map((w) => w.message)).toEqual([
-      "Unknown tag `<color:red>`; the player removes it from the text and does nothing else\n> A tag's value follows an equals sign: `<color=red>`",
+    expect(tagWarnings("A <color:red>word</color>.").map(({ code, values }) => ({ code, values }))).toEqual([
+      { code: "colon-before-tag-value", values: { tag: "color:red", tag_equals: "color=red" } },
     ]);
   });
 
   test("a tag written with spaces around its colon is told the equals form (#2391)", () => {
-    expect(tagWarnings("MIA:\n    Go <speed : 0.5>slow <wait :1>now.").map((w) => w.message)).toEqual([
-      "Unknown tag `<speed : 0.5>`; the player removes it from the text and does nothing else\n> A tag's value follows an equals sign: `<speed = 0.5>`",
-      "Unknown tag `<wait :1>`; the player removes it from the text and does nothing else\n> A tag's value follows an equals sign: `<wait =1>`",
+    expect(tagWarnings("MIA:\n    Go <speed : 0.5>slow <wait :1>now.").map(({ code, values }) => ({ code, values }))).toEqual([
+      { code: "colon-before-tag-value", values: { tag: "speed : 0.5", tag_equals: "speed = 0.5" } },
+      { code: "colon-before-tag-value", values: { tag: "wait :1", tag_equals: "wait =1" } },
     ]);
   });
 
   test("an unknown tag written with a colon gets no equals hint (#2391)", () => {
-    expect(tagWarnings("A <b2:x>word here.").map((w) => w.message)).toEqual([
-      "Unknown tag `<b2:x>`; the player removes it from the text and does nothing else",
+    expect(tagWarnings("A <b2:x>word here.").map(({ code, values }) => ({ code, values }))).toEqual([
+      { code: "unknown-tag", values: { tag: "b2:x" } },
     ]);
   });
 
@@ -98,10 +98,10 @@ describe("an unknown tag gets a warning that names it (#2145, #193 decision 11)"
   test("in a dialogue line, a choice line and a span", () => {
     expect(tagWarnings("NOVA: Hi <x>there").map((w) => w.text)).toEqual(["<x>"]);
     expect(
-      tagWarnings("choose\n    + Go <y>far [<z>a] now\n      Done.\n  end").map((w) => w.message),
+      tagWarnings("choose\n    + Go <y>far [<z>a] now\n      Done.\n  end").map(({ code, values }) => ({ code, values })),
     ).toEqual([
-      "Unknown tag `<y>`; the player removes it from the text and does nothing else",
-      "Unknown tag `<z>`; the player removes it from the text and does nothing else",
+      { code: "unknown-tag", values: { tag: "y" } },
+      { code: "unknown-tag", values: { tag: "z" } },
     ]);
     expect(tagWarnings("A *b <q>c* d").map((w) => w.text)).toEqual(["<q>"]);
   });

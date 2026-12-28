@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { main, ROOT } from "../../scripts/diagnostics.mjs";
+
+const HELPER = pathToFileURL(path.join(ROOT, "packages/sparkdown/src/compiler/diagnostics/defineDiagnostics.ts")).href;
+
+const scratch = [];
+after(() => scratch.forEach((root) => rmSync(root, { recursive: true, force: true })));
+
+function project(files) {
+  const root = mkdtempSync(path.join(os.tmpdir(), "check-diagnostics-"));
+  scratch.push(root);
+  for (const [file, content] of Object.entries(files)) {
+    const target = path.join(root, file);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+  return root;
+}
+
+const table = (entries) => `import { defineDiagnostics } from ${JSON.stringify(HELPER)};\n\nexport default defineDiagnostics(${JSON.stringify(entries)});\n`;
+
+const TAG = { severity: "warning", text: "Unknown tag `<{{tag}}>`. The player removes it from the text." };
+const TABLE = "packages/a/src/tags.diagnostics.ts";
+const OTHER = "packages/a/src/marks/marks.diagnostics.ts";
+const TEST = "packages/a/test/tags.test.ts";
+
+async function run(args, files) {
+  const lines = [];
+  const print = (line) => lines.push(...line.split("\n"));
+  const status = await main(args, { root: project(files), print, printError: print });
+  return { status, lines };
+}
+
+const check = async (files, ...args) => {
+  const { status, lines } = await run(["check", ...args], files);
+  return { status, problems: status === 1 ? lines.slice(0, lines.indexOf("")) : lines };
+};
+
+const refuses = async (files, expected, ...args) => {
+  const { status, problems } = await check(files, ...args);
+  assert.equal(status, 1, problems.join("\n"));
+  assert.equal(problems.length, expected.length, problems.join("\n"));
+  expected.forEach((pattern, i) => assert.match(problems[i], pattern));
+};
+
+const passes = async (files, ...args) => {
+  const { status, problems } = await check(files, ...args);
+  assert.equal(status, 0, problems.join("\n"));
+};
+
+test("tables that follow the rules pass, and a table in a test folder is not read", async () => {
+  await passes({
+    [TABLE]: table({ "unknown-tag": TAG }),
+    [OTHER]: table({ "unknown-mark": { severity: "warning", text: "Unknown mark." }, "known-mark": { severity: "error", text: "Unknown mark." } }),
+    "packages/a/test/scratch.diagnostics.ts": table({ "unknown-tag": TAG }),
+  });
+});
+
+test("a code declared twice is refused and names both files", async () => {
+  await refuses({ [TABLE]: table({ "unknown-tag": TAG }), [OTHER]: table({ "unknown-tag": { severity: "error", text: "Another text." } }) }, [
+    /`unknown-tag` is declared 2 times: packages\/a\/src\/marks\/marks\.diagnostics\.ts, packages\/a\/src\/tags\.diagnostics\.ts/,
+  ]);
+});
+
+test("two entries with one severity and text are refused", async () => {
+  await refuses({ [TABLE]: table({ "unknown-tag": TAG }), [OTHER]: table({ "stray-tag": TAG }) }, [
+    /`stray-tag` in .*marks\.diagnostics\.ts and `unknown-tag` in .*tags\.diagnostics\.ts have the same severity and text/,
+  ]);
+});
+
+test("a blank name in another form is refused in the text, the example and the note", async () => {
+  const entry = {
+    severity: "error",
+    text: "`{{tagName}}` and `{{tag-name}}` and `{{ tag }}` and `{{line_first}}`.",
+    example: "{{Tag}}",
+    note: "`{{tag_}}` is here.",
+  };
+  await refuses(
+    { [TABLE]: table({ "unknown-tag": entry }) },
+    ["{{tagName}}", "{{tag-name}}", "{{ tag }}", "{{Tag}}", "{{tag_}}"].map((blank) => new RegExp(`the blank \`${blank}\` is not lower-case words`)),
+  );
+});
+
+const TAG_TABLE = { [TABLE]: table({ "unknown-tag": TAG, "stray-tag": { severity: "error", text: "`{{tag}}` is stray.", note: "The tag before this one opens here." } }) };
+
+test("a test that quotes a table's text is refused with the test, its line and the code", async () => {
+  for (const [quote, code] of [
+    ['expect(message).toBe("Unknown tag `<b2>`. The player removes it from the text.");', "unknown-tag"],
+    ["expect(message).toBe(`Unknown tag \\`<${tag}>\\`. The player removes it from the text.`);", "unknown-tag"],
+    ['expect(message).toContain("The player removes it");', "unknown-tag"],
+    ["expect(message).toMatch(/removes it from the text/);", "unknown-tag"],
+    ['expect(message).toBe("Unknown tag `<b2>`. The player " + "removes it from the text.");', "unknown-tag"],
+    ['expect(message).toBe("`<b2>` is stray.");', "stray-tag"],
+    ["expect(message).toBe(`${tag} is stray.`.replace(tag, `\\`${tag}\\``)); expect(note).toBe('The tag before this one opens here.');", "stray-tag"],
+  ]) {
+    await refuses({ ...TAG_TABLE, [TEST]: `import { x } from "./x";\n${quote}\n` }, [
+      new RegExp(`packages/a/test/tags\\.test\\.ts:2 quotes the text of \`${code}\` in packages/a/src/tags\\.diagnostics\\.ts`),
+    ]);
+  }
+});
+
+test("a fixture that quotes a table's text is refused, inside nested JSON too", async () => {
+  const message = "Unknown tag `<b2>`. The player removes it from the text.";
+  for (const [file, content] of [
+    ["packages/a/test/fixtures/tags.json", JSON.stringify({ at: 1, diagnostics: [JSON.stringify({ value: message })] }, null, 1)],
+    ["packages/a/test/__snapshots__/tags.test.ts.snap", `exports[\`tags 1\`] = \`\n"${message.replaceAll("`", "\\`")}"\n\`;\n`],
+    ["packages/a/src/tags.test.ts", `const message = ${JSON.stringify(message)};\n`],
+  ]) {
+    await refuses({ ...TAG_TABLE, [file]: content }, [/quotes the text of `unknown-tag`/]);
+  }
+});
+
+test("a test's own words, its script text and a source file are not quotes", async () => {
+  await passes({
+    ...TAG_TABLE,
+    [OTHER]: table({ "open-list": { severity: "error", text: "Write `define a list {{name}}` here." } }),
+    [TEST]: [
+      'describe("the player removes it from the text", () => {});',
+      'test.each([["b2"]])("the player removes it from the text", () => {});',
+      'expect(d).toMatchObject({ code: "unknown-tag", data: { values: { tag: "b2" } } });',
+      'compile("define a list");',
+      'expect(message).toBe("Unknown tag");',
+    ].join("\n"),
+    "packages/a/src/tags.ts": 'export const text = "The player removes it from the text.";\n',
+  });
+});
+
+const worded = (entry) => ({ [TABLE]: table({ "unknown-tag": { severity: "error", ...entry } }) });
+
+test("the wording switch refuses a text that breaks rule 1, 2, 3 or 4, and the check without it does not", async () => {
+  for (const [entry, problem] of [
+    [{ text: "unknown tag." }, /`unknown-tag` in .* starts with neither a capital letter nor a code span/],
+    [{ text: "Unknown tag" }, /has a sentence that ends without a full stop/],
+    [{ text: "Unknown tag.\nThe player removes it" }, /has a sentence that ends without a full stop/],
+    [{ text: 'Unknown tag "{{tag}}".' }, /quotes script text with quotation marks/],
+    [{ text: "Unknown tag '{{tag}}'." }, /quotes script text with quotation marks/],
+    [{ text: "Unknown tag. Write a known one, e.g. `<b>`." }, /holds an example outside `example`/],
+    [{ text: "Unknown tag.\n> `<b>` is known." }, /holds an example outside `example`/],
+    [{ text: "Unknown tag.", example: "<b>\n<i>" }, /holds an example outside `example`, or more than one/],
+  ]) {
+    await refuses(worded(entry), [problem], "--wording");
+    await passes(worded(entry));
+  }
+  await passes(worded({ text: "`<{{tag}}>` isn't known. The player's text loses it, and `\"x\"` stays.", example: "<b>" }), "--wording");
+});
+
+test("the wording switch reads the tables of one folder", async () => {
+  const files = { [TABLE]: table({ "unknown-tag": { severity: "error", text: "unknown tag" } }), [OTHER]: table({ "unknown-mark": { severity: "error", text: "Unknown mark." } }) };
+  await passes(files, "--wording", "packages/a/src/marks");
+  await refuses(files, [/`unknown-tag`.*capital letter/, /`unknown-tag`.*full stop/], "--wording", "packages/a/src");
+  const { status, problems } = await check(files, "--wording", "packages/b");
+  assert.equal(status, 2);
+  assert.match(problems[0], /No \*\.diagnostics\.ts table under packages\/b/);
+});
+
+test("list prints a row for each entry and the files that call reportUpstream", async () => {
+  const { status, lines } = await run(["list"], {
+    [TABLE]: table({ "unknown-tag": { ...TAG, example: "a | b", note: "The tag." } }),
+    "packages/a/src/luau.ts": 'export const found = reportUpstream("SyntaxError", "error", message);\n',
+    "packages/a/test/luau.test.ts": 'export const found = reportUpstream("SyntaxError", "error", message);\n',
+  });
+  assert.equal(status, 0);
+  assert.deepEqual(lines, [
+    "| Code | Severity | Text | Example | Note | File |",
+    "| --- | --- | --- | --- | --- | --- |",
+    `| \`unknown-tag\` | warning | ${TAG.text} | a \\| b | The tag. | ${TABLE} |`,
+    "",
+    "Files that call `reportUpstream`:",
+    "- packages/a/src/luau.ts",
+  ]);
+});
+
+test("another argument prints the usage", async () => {
+  for (const args of [[], ["lists"], ["list", "x"], ["check", "packages/a"], ["check", "--words"], ["check", "--wording", "a", "b"]]) {
+    const { status, lines } = await run(args, {});
+    assert.equal(status, 2, args.join(" "));
+    assert.equal(lines[0], "Usage:");
+  }
+});

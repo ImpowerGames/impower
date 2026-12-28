@@ -3,7 +3,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { TreeNodeView } from "../../src/compiler/documents/TreeNodeView";
 import { sharedSparkdownParser } from "../../src/compiler/syntax/parser";
 import { NO_NAMES } from "../../src/compiler/syntax/ruleNames";
-import { DiagnosticSeverity, VALIDATION_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity, VALIDATION_CODE, type BlankValues } from "../../src/compiler/types/diagnosticTypes";
 import type { LocalSyntaxRule, Outcome, ScriptFacts } from "../../src/compiler/validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../src/compiler/validators/registry";
 import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "../../src/compiler/validators/syntax/directiveSyntax";
@@ -18,17 +18,26 @@ const FACTS: ScriptFacts = {
   builtinTypes: NO_NAMES,
 };
 
+interface RuleReport {
+  from: number;
+  to: number;
+  severity: DiagnosticSeverity;
+  code: string;
+  values?: BlankValues;
+  message: string;
+}
+
 function runRuleStandalone(
   rule: LocalSyntaxRule,
   source: string,
   facts: ScriptFacts = FACTS,
   placed = false,
-): { from: number; to: number; severity: DiagnosticSeverity; code: string; message: string }[] {
+): RuleReport[] {
   const parser = sharedSparkdownParser(facts.uri);
   const tree = parser.parse(source);
   const read = (from: number, to: number) => source.slice(from, to);
   const nodes = new Set(rule.nodes);
-  const results: { from: number; to: number; severity: DiagnosticSeverity; code: string; message: string }[] = [];
+  const results: RuleReport[] = [];
   const cursor = tree.cursor();
   do {
     if (!nodes.has(cursor.name)) continue;
@@ -54,6 +63,7 @@ function runRuleStandalone(
         to: offset + outcome.to,
         severity,
         code,
+        values: outcome.report?.values,
         message: typeof message === "string" ? message : message.value,
       });
     }
@@ -174,8 +184,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
   test("STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT, and HEADER_TRAILING_TEXT run standalone on NodeView", () => {
     const tagOutcomes = runRuleStandalone(STORY_TAG_SYNTAX, "scene intro\n  Hello <speed:2> world\nend\n");
     expect(tagOutcomes).toHaveLength(1);
-    expect(tagOutcomes[0]?.message).toContain("Unknown tag `<speed:2>`");
-    expect(tagOutcomes[0]?.message).toContain("<speed=2>");
+    expect(tagOutcomes[0]).toMatchObject({ code: "colon-before-tag-value", values: { tag: "speed:2", tag_equals: "speed=2" } });
 
     const commentOutcomes = runRuleStandalone(UNCLOSED_BLOCK_COMMENT, "/* never closed\n");
     expect(commentOutcomes).toHaveLength(1);

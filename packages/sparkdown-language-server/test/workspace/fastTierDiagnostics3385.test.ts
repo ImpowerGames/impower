@@ -101,7 +101,7 @@ function coldDiagnostics(workspace: HeldWorkspace, texts: Record<string, string>
 
 const UNCLOSED = /opens no directive/;
 
-const UNKNOWN_TAG = /Unknown tag/;
+const UNKNOWN_TAG = / unknown-tag /;
 
 afterEach(() => {
   vi.unstubAllGlobals();
