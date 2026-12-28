@@ -28,6 +28,25 @@ describe("a property that a file gives the definitions of its kind", () => {
     expect(await inBothModes(text)).toEqual([`extt: Key \`extt\` not found in table \`${kind}\``]);
   });
 
+  test("is known on an image when only pictures have it", async () => {
+    const text = inScene("& local held: image = image.portrait", "& print(held.width, held.height, held.data, held.attribute_vocabulary, image.portrait.width)");
+    expect(await inBothModes(text)).toEqual([]);
+  });
+
+  test.each(KINDS.slice(1))("is still reported on a value typed %s, and on its file, when only pictures have it", async (kind, file) => {
+    const text = inScene(`& local held: ${kind} = ${kind}.${file}`, `& print(held.width, held.attribute_vocabulary, ${kind}.${file}.width)`);
+    expect(await inBothModes(text)).toEqual([
+      `width: Key \`width\` not found in table \`${kind}\``,
+      `attribute_vocabulary: Key \`attribute_vocabulary\` not found in table \`${kind}\``,
+      `width: Key \`width\` not found in table \`${file}\``,
+    ]);
+  });
+
+  test("is still reported on an image when only sounds have it", async () => {
+    const text = inScene("& local held: image = image.portrait", "Got {held.volume}.");
+    expect(await inBothModes(text)).toEqual(["volume: Key `volume` not found in table `image`"]);
+  });
+
   test("is known on a parameter", async () => {
     const text = lines("function show(picture: image)", "  print(picture.ext)", "end") + inScene("& show(image.portrait)");
     expect(await inBothModes(text)).toEqual([]);

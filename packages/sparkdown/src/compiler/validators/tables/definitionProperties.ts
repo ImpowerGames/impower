@@ -1,6 +1,6 @@
 import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
-import { LIST_ITEM } from "../../syntax/defineSyntax";
+import { isPictureKind, LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
@@ -506,29 +506,36 @@ export const propertyOwner = (read: ProjectReadView, type: string, name: string,
 
 const OWN: DefinitionShape = { declares: "own" };
 
-const FILE_KEYS: Required<Record<Exclude<keyof File, "text">, DefinitionShape>> = {
+type PictureFileKey = "data" | "width" | "height" | "attribute_vocabulary";
+
+const FILE_KEYS: Required<Record<Exclude<keyof File, "text" | PictureFileKey>, DefinitionShape>> = {
   uri: OWN,
   type: OWN,
   name: OWN,
   ext: OWN,
   src: OWN,
-  data: OWN,
-  width: OWN,
-  height: OWN,
-  attribute_vocabulary: OWN,
   version: OWN,
   languageId: OWN,
 };
 
-const FILE_SHAPE: DefinitionShape = { keys: FILE_KEYS };
+const PICTURE_FILE_KEYS: typeof FILE_KEYS & Record<PictureFileKey, DefinitionShape> = {
+  ...FILE_KEYS,
+  data: OWN,
+  width: OWN,
+  height: OWN,
+  attribute_vocabulary: OWN,
+};
 
-export const mayComeFromFile = (type: string, key: string): boolean => isFileAssetType(type) && Object.hasOwn(FILE_KEYS, key);
+const fileKeysOf = (type: string): Readonly<Record<string, DefinitionShape>> =>
+  isFileAssetType(type) && !isPictureKind(type) ? FILE_KEYS : PICTURE_FILE_KEYS;
+
+export const mayComeFromFile = (type: string, key: string): boolean => isFileAssetType(type) && Object.hasOwn(fileKeysOf(type), key);
 
 const readableLayers = (read: ProjectReadView, type: string, name: string): Layer[] => {
   const layers = chainOf(read, true, type, name);
   const src = ownValue(read.entry(type, name), "src");
   if (layers.length === 0 || typeof src !== "string" || !read.get(PROGRAM_FILE, src)) return layers;
-  return [...layers, { owner: { type, name }, own: false, shape: FILE_SHAPE, introduced: true }];
+  return [...layers, { owner: { type, name }, own: false, shape: { keys: fileKeysOf(type) }, introduced: true }];
 };
 
 export const definitionTypeShape = (types: PropertyTypes, type: string): string | undefined => {
