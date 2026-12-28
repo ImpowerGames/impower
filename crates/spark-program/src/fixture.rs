@@ -2,6 +2,8 @@
 
 use alloc::vec::Vec;
 
+use crate::program::VERSION;
+
 /// The byte of a file at which its directory begins.
 pub(crate) const DIRECTORY: usize = 36;
 
@@ -118,7 +120,7 @@ impl File {
             instruction(12, 1, 1, 0),
         ];
         Self {
-            version: 6,
+            version: VERSION,
             id: 0,
             since: -1,
             base: -1,

@@ -31,7 +31,7 @@ use crate::table::{self, StringTable};
 use crate::validate;
 
 /// The version of the format that this reader reads.
-pub(crate) const VERSION: u32 = 6;
+pub(crate) const VERSION: u32 = 7;
 
 /// The bytes every packed program and every update begins with.
 const SIGNATURE: &[u8] = b"SPARKPGM";
@@ -308,11 +308,11 @@ mod tests {
     #[test]
     fn another_version_of_the_format_is_refused_by_its_number() {
         let file = File {
-            version: 7,
+            version: 6,
             ..File::story()
         };
 
-        assert_eq!(read(&file), Err(ProgramError::UnknownVersion { found: 7 }));
+        assert_eq!(read(&file), Err(ProgramError::UnknownVersion { found: 6 }));
     }
 
     #[test]
