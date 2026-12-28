@@ -1664,7 +1664,7 @@ define style.choice {
 define style.button {
   pointer_events = "auto"
   display = "inline-flex"
-  child_layout = "row"
+  child_arrangement = "row"
   child_align = "center"
   child_justify = "center"
   text_align = "center"
@@ -2638,7 +2638,7 @@ define style.menu {
     top = "100%"
     left = 0
     z_index = 10
-    child_layout = "column"
+    child_arrangement = "column"
     min_width = "100%"
     shadow = "0 12px 24px rgb(0 0 0 / 30%)"
     padding = "6px"
@@ -2663,7 +2663,7 @@ define style.menu {
   }
   (> foldoutlabel) {
     display = "flex"
-    child_layout = "row"
+    child_arrangement = "row"
     child_align = "center"
     text_leading = 1.5
     padding = "9px 12px"
@@ -2885,7 +2885,7 @@ define style.modal {
 
 define style.card {
   display = "flex"
-  child_layout = "column"
+  child_arrangement = "column"
   child_gap = "24px"
   background_color = "slate30"
   text_color = "slate80"
@@ -2898,12 +2898,12 @@ define style.card {
 
 define style.nav {
   display = "flex"
-  child_layout = "row"
+  child_arrangement = "row"
   child_align = "center"
   child_gap = "24px"
   (> list) {
     display = "flex"
-    child_layout = "row"
+    child_arrangement = "row"
     child_align = "center"
     child_gap = "24px"
   }
@@ -2920,7 +2920,7 @@ define style.nav {
 
 define style.badge {
   display = "flex"
-  child_layout = "row"
+  child_arrangement = "row"
   child_align = "center"
   child_justify = "center"
   padding = "3px 12px"
@@ -2934,7 +2934,7 @@ define style.badge {
 define style.group {
   width = "100%"
   display = "inline-flex"
-  child_layout = "row"
+  child_arrangement = "row"
   child_gap = 0
   (> input, > dropdown, > textarea, > button) {
     margin_bottom = 0
@@ -2961,7 +2961,7 @@ define style.group {
 }
 
 define style.grid {
-  child_layout = "grid"
+  child_arrangement = "grid"
   child_columns = "repeat(auto-fit, minmax(0, 1fr))"
   child_gap = "24px"
 }
