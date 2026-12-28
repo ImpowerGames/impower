@@ -28,6 +28,7 @@ export const wireStyleImages = (host: UIHost, ui: UICollaborators): void => {
     attached: (element) => ui.elementTree.attached(element),
     leaving: (element) => ui.timeline.insideLeavingRoot(element),
     keepsLook: (element) => ui.timeline.keepsLook(element),
+    waitsWith: (element) => ui.swaps.waitsWith(element),
     moves: (element, presence) => ui.timeline.moves(element, presence),
     ownsPresence: (bend, element) => ui.timeline.ownsPresence(bend, element),
     pictureEmptied: (element, emptied) => ui.savedContent.pictureEmptied(element, emptied),

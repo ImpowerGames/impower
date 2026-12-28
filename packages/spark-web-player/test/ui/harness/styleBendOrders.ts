@@ -230,6 +230,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       attached: (element) => tree.attached(element),
       leaving: (element) => timeline.insideLeavingRoot(element),
       keepsLook: (element) => timeline.keepsLook(element),
+      waitsWith: () => undefined,
       moves: (element, presence) => timeline.moves(element, presence),
       ownsPresence: (bend, element) => timeline.ownsPresence(bend, element),
       pictureEmptied: () => false,

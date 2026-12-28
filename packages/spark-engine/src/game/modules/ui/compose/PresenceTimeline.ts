@@ -79,7 +79,7 @@ export class PresenceTimeline {
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
     protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "askSoon" | "carried" | "ended" | "moving" | "owned" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
-    protected readonly _swaps: Pick<SwapGroups, "arrive" | "forget" | "leave" | "holdsBack" | "leavers" | "release" | "settle" | "still" | "waits">,
+    protected readonly _swaps: Pick<SwapGroups, "arrive" | "forget" | "leave" | "holdsBack" | "leavers" | "release" | "settle" | "still" | "waits" | "waitsWith">,
     protected readonly _port: PresencePort,
   ) {}
 
@@ -512,10 +512,9 @@ export class PresenceTimeline {
     }
     this._tree.screenEdits += 1;
     this._composer.flush();
-    const waiting = leaving ? [] : effects.filter(({ element }) => this._swaps.waits(element));
-    if (waiting.length > 0 && waiting.length < effects.length) {
-      const others = effects.filter((effect) => !waiting.includes(effect));
-      return (await Promise.all([this.animateElements(others), this.animateElements(waiting)])).flatMap((played) => played ?? []);
+    const groups = leaving ? [effects] : grouped(effects, ({ element }) => this._swaps.waitsWith(element));
+    if (groups.length > 1) {
+      return (await Promise.all(groups.map((group) => this.animateElements(group)))).flatMap((played) => played ?? []);
     }
     const played = this._port.emitSettled(
       AnimateElementsMessage.type.request({

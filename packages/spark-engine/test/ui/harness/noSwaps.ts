@@ -18,4 +18,5 @@ export const NO_SWAPS = {
   settle: () => {},
   still: () => false,
   waits: () => false,
+  waitsWith: () => undefined,
 } satisfies Partial<SwapGroups>;

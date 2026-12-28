@@ -223,6 +223,10 @@ export class SwapGroups {
     return this.groupOf(element) !== undefined;
   }
 
+  waitsWith(element: Element): object | undefined {
+    return this.groupOf(element);
+  }
+
   leavers(): Element[] {
     return [...this._groups.values()].flatMap(({ holder, turns }) =>
       [...turns].flatMap((turn) => (this.live(turn) ? [turn.empties ? turn.element : holder] : [])),

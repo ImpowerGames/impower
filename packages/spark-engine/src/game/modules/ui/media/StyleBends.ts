@@ -98,10 +98,11 @@ export class StyleBends<B extends LineBeat> {
     }
   }
 
-  own(beat: B, elements: readonly Element[], phase: MotionPhase): void {
+  own(beat: B, elements: readonly Element[], phase: MotionPhase, together = false): void {
     const bend = this.open({ beat, elements: new Set(elements) });
     this._port.own(beat, {
       phase,
+      ...(together ? { together } : {}),
       start: () => this.play(bend),
       finish: () => void this.end(bend),
       settle: () => {

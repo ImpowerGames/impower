@@ -744,7 +744,7 @@ export class BeatComposer {
     c.kept = written.filter((message) => !c.messages.includes(message));
     swaps.sent(c.number);
     const ask = holder && this._words.askWith(c, holder);
-    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0);
+    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || c.kept.length > 0);
     const batch = this.batchOf(c, beat, waits ? holder : undefined);
     this.sendBatch(ask ? { ...batch, messages: [...batch.messages, ask] } : batch, c.number);
     this.keepStanding(c);
