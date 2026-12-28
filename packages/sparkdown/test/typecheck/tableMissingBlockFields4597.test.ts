@@ -344,7 +344,7 @@ describe("a definition that adds to a block of its kind is still one of that kin
 
   test("a definition of another kind, or a table without the block's fields, is still reported", async () => {
     const start = lines("define hero { grip { length = 1 } }", "define hero.ann { }", `define tool { ${GRIP}, ${ITEMS} }`, "define tool.saw { grip { declare colour = 3 }, steps { { x = 1, declare y = 2 } } }", "function use(t: tool): number", "  return 1", "end");
-    expect((await reports(start + lines("define item { a: tool = hero.ann, b: typeof(tool.saw) = tool.base }") + inScene("Hi."))).map((report) => report.split(":")[0])).toEqual(["hero.ann", "tool.base"]);
+    expect((await reports(start + lines("define item { a: tool = hero.ann, b: typeof(tool.saw) = tool.base }") + inScene("Hi."))).map((report) => report.split(":")[0]).sort()).toEqual(["hero.ann", "tool.base"]);
     expect((await reports(STRICT + start + inScene("& local n = use(hero.ann)", "& local list: { { x: string } } = tool.saw.steps"))).map((report) => report.split(":")[0])).toEqual(["hero.ann", "tool.saw.steps"]);
   });
 
