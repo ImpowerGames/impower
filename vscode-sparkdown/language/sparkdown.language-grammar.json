@@ -9738,7 +9738,7 @@
       "tag": "docComment",
       "name": "comment.line.sd entity.tag.sd",
       "begin": "([^\\S\\n\\r]*)(?=(?:[#]+(?=(?:$|[^\\S\\n\\r]))))",
-      "captures": {
+      "beginCaptures": {
         "1": {
           "patterns": [
             {

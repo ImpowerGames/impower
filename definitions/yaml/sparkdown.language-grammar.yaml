@@ -4768,7 +4768,7 @@ repository:
     # lookaround: Tag owns each tag marker; this list opens only at the first marker.
     # See bounded-entry rationale above for the structural alternatives.
     begin: ({{WS}}*)(?={{TAG_START}})
-    captures:
+    beginCaptures:
       1:
         patterns:
           - { include: "#RequiredWhitespace" }
