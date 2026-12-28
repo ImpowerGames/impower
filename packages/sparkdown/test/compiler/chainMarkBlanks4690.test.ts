@@ -16,6 +16,10 @@ const SCRIPTS = [
   { name: "a line of a block before an empty line", body: "  GUIDE:\n    A. \\~\n\n    B.", beats: ["A.\n\nB.\n"] },
   { name: "a line of a block that ends in bold text", body: "  GUIDE:\n    **A.** \\~\n    B.", beats: ["A.\nB.\n"] },
   { name: "a line of a block that ends in a value", body: "  GUIDE:\n    A {1} \\~\n    B.", beats: ["A 1\nB.\n"] },
+  { name: "a line of a block with no blank before the mark", body: "  GUIDE:\n    A.\\~\n    B.", beats: ["A.\nB.\n"] },
+  { name: "a line of a block that holds only the mark", body: "  GUIDE:\n    A.\n    \\~\n    B.", beats: ["A.\n\nB.\n"] },
+  { name: "a line that ends in two marks", body: "  A. \\ \\~\n  B.", beats: ["A.\n\nB.\n"] },
+  { name: "a line of a block that ends in two marks", body: "  GUIDE:\n    A. \\ \\~\n    B.", beats: ["A.\n\nB.\n"] },
 ];
 
 describe("a chain mark plays the same whatever blanks or comments end its line (I-4690)", () => {

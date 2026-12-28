@@ -2,6 +2,8 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { nodeNameSet } from "../../syntax/ruleNames";
 
+type Blanks = { readonly from: number; readonly to: number };
+
 const LINE_END: ReadonlySet<string> = nodeNameSet(["Newline"]);
 
 const PLAYS_NO_TEXT: ReadonlySet<string> = nodeNameSet([
@@ -13,6 +15,10 @@ const PLAYS_NO_TEXT: ReadonlySet<string> = nodeNameSet([
   "OptionalWhitespace",
   "RequiredWhitespace",
 ]);
+
+const BLANK_AFTER_ESCAPE: ReadonlySet<string> = nodeNameSet(["Whitespace"]);
+
+const BLANKS: ReadonlySet<string> = new Set([" ", "\t"]);
 
 function nodeStartingAt(
   within: SyntaxNode,
@@ -42,9 +48,21 @@ function endsLineText(node: SyntaxNode): boolean {
   return pos === fileEnd(node) || !!nodeStartingAt(node, pos, LINE_END);
 }
 
-export function blanksEndingLineAfterChain(chain: SyntaxNode): SyntaxNode | undefined {
+function blanksOfChain(chain: SyntaxNode): Blanks | undefined {
+  return getDescendent("ExtraWhitespace", chain) ?? getDescendent("RequiredWhitespace", chain) ?? undefined;
+}
+
+function blanksOfEscape(escape: SyntaxNode, read: (from: number, to: number) => string): Blanks | undefined {
+  const mark = getDescendent("EscapeMark", escape);
+  if (!mark || !BLANKS.has(read(mark.to, escape.to))) return undefined;
+  return { from: mark.to, to: nodeStartingAt(escape, escape.to, BLANK_AFTER_ESCAPE)?.to ?? escape.to };
+}
+
+export function blanksEndingLineAfterChainMark(
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+): Blanks | undefined {
   const blanks =
-    getDescendent("ExtraWhitespace", chain) ??
-    (endsLineText(chain) ? getDescendent("RequiredWhitespace", chain) : undefined);
-  return blanks ?? undefined;
+    node.name === "Chain" ? blanksOfChain(node) : node.name === "Escape" ? blanksOfEscape(node, read) : undefined;
+  return blanks && endsLineText(node) ? blanks : undefined;
 }

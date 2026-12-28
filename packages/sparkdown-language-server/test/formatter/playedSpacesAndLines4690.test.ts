@@ -66,6 +66,8 @@ const EMPTY_LINES_WITHOUT_MEANING: Script[] = [
 const LINE_ENDS: Script[] = [
   { name: "trims it after a chain mark in a block", written: inDialogue("    A. \\ \n    B."), formatted: inDialogue("    A. \\\n    B.") },
   { name: "trims it after a chain mark with no cue", written: inScene("  A. \\ \n  B."), formatted: inScene("  A. \\\n  B.") },
+  { name: "keeps it after a chain mark with no blank before it in a block", written: inDialogue("    A.\\ \n    B.") },
+  { name: "keeps it after a chain mark alone on a line of a block", written: inDialogue("    A.\n    \\ \n    B.") },
   { name: "keeps it after an option's cue", written: inChoose("* GUIDE: ") },
   { name: "keeps it after the cue of an option with a label", written: inChoose("+ (again) GUIDE: ") },
   { name: "keeps one of several after an option's cue", written: inChoose("* GUIDE:   "), formatted: inChoose("* GUIDE: ") },
