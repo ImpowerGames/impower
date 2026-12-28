@@ -33,8 +33,10 @@ variables:
     - '{{TAG_START}}'
     - '{{COMMENT_START}}'
 
-  # lookaround: ColonSeparator, Tags and SparkdownLineComment own what follows a
-  # keyword or mark that ends without a space.
+  # lookaround: ColonSeparator, Tags and LuauLineComment own the `:`, the `#` and
+  # the `--` that may follow a keyword or mark with no space between. EOK sees
+  # them without taking them. Order cannot replace it: with no end of its own a
+  # keyword would match at the start of a longer word.
   EOK:
     - $
     - '{{WS}}+'
@@ -552,7 +554,9 @@ repository:
   Tags:
     tag: docComment
     name: comment.line.sd entity.tag.sd
-    # lookaround: Tag owns the tag marker.
+    # lookaround: Tag owns every tag marker, the first one too, so the begin takes
+    # only the whitespace before it. Without the marker the begin would open
+    # anywhere, since the whitespace may be empty.
     begin: (?<#RequiredWhitespace>{{WS}}*)(?={{TAG_START}})
     patterns: [Tag]
     stopBefore: $
@@ -569,7 +573,10 @@ repository:
   TagContent:
     tag: definition(docComment)
     name: punctuation.definition.comment.content.sd
-    # lookaround: TagText and the two Luau rules read the text; an empty tag has none.
+    # lookaround: LuauFunctionCallShorthand, LuauInterpolatedStringExpression and
+    # TagText read the text from its first character, so the begin takes none. In an
+    # empty tag it refuses, or it would open and close at one position (GRAMMAR.md
+    # §17.1).
     begin: (?=.)
     patterns: [LuauFunctionCallShorthand, LuauInterpolatedStringExpression, TagText]
     stopBefore:
@@ -579,5 +586,7 @@ repository:
   TagText:
     tag: definition(docComment)
     name: punctuation.definition.comment.content.sd
-    # lookaround: Tag owns the next tag marker and LuauInterpolatedStringExpression the brace.
+    # lookaround: Tag owns the next tag marker, and LuauFunctionCallShorthand and
+    # LuauInterpolatedStringExpression the brace. A `#` before a letter is the tag's
+    # text and one before a space is a marker, so no character class tells them apart.
     match: '[^\n{]+?(?={{TAG_TEXT_END}})'
