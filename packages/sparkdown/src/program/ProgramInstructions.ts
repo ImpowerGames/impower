@@ -70,6 +70,7 @@ export const ConstValue = {
 export const NUM_FLOAT = 1;
 
 export const TABLE_SPREAD = 1;
+export const TABLE_WRITTEN = 2;
 
 export const CALL_DISCARD = 1;
 export const CALL_OPEN = 2;
