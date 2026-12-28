@@ -29,16 +29,19 @@ The build carries two backports, the two changes Luau 0.750 (commit `d87dca357ec
 
 When the pin moves to Luau 0.750 or later, delete the first patch and its entry in `BACKPORTS`, and reduce the second to its two exceptions. The test fixture (`test/luau-conformance/upstream/VENDORING.md`) carries neither.
 
-The build also carries two changes of our own, which no Luau release has. `OWN_PATCHES` in `build.mjs` lists them apart from the backports, and the build applies them after those and stops if one does not apply.
+The build also carries three changes of our own, which no Luau release has. `OWN_PATCHES` in `build.mjs` lists them apart from the backports, and the build applies them after those and stops if one does not apply.
 
 - `patches/sparkdown-type-function-properties.patch`, to `TypeFunctionRuntimeBuilder.cpp`: the copy of a table that a type function is given leaves out the three properties the checker puts on the table of a define's kind for itself (`kMakeName`, `kValueName` and `kNewName` in `unit-ast.cpp`). Without it, a script's type function that walks the properties of `typeof(item)` meets three names nobody wrote, and builds a wrong type from them.
 
 - `patches/sparkdown-tested-any-call.patch`, to `ConstraintSolver.cpp`, on top of the two backports: a call of a union with an error type in it is solved as a call of `any`. Luau reads `any` as `*error-type* | unknown`, so a test narrows it to `*error-type* | ~(false?)`. Without the patch, `strict` reports a call of such a value, though it accepts an index, an operator, a loop or an argument with it, and in both modes the call's result is `never`, so `strict` also reports correct code after it. It is ours because Luau 0.751, like the pinned commit, solves such a call this way; `OverloadResolver::testFunctionOrUnion` in 0.751 marks its report of a union with `FIXME CLI-234745`. Dropping the report on our side would leave the result `never`.
 
+- `patches/sparkdown-last-declaration.patch`, to `AutocompleteCore.cpp`: for a name that a block declares more than once, the completions have the declaration that ends last before the cursor, both where a statement starts and in an expression. Luau goes through `Scope::bindings`, an unordered map keyed by the address of each local, and keeps the first binding it meets for a name, so without the patch the entry has the type of any of the declarations. It is ours because Luau 0.751 has the same two loops. The entry carries no position, so our side could not choose the declaration afterwards.
+
 When the pin moves, look at each change:
 
 - The type function properties are ours at every release: carry the patch over. `test/typecheck/checkerNames4453.test.ts` fails without it. If a name in `unit-ast.cpp` changes, change it in the patch too.
 - The call of a tested `any` is needed until a release solves it as a call of `any` itself. Build without the patch and run `test/typecheck/testedAnyCalls4494.test.ts`, which fails without it at the pinned commit: delete the patch and its entry in `OWN_PATCHES` when the file passes, and carry the patch over otherwise.
+- The last declaration is needed until Luau's own loops choose the declaration in scope. Build without the patch and run `test/typecheck/currentCompletions4705.test.ts`, which declares twelve names several times over, so that a list that follows the order of the map fails it: delete the patch and its entry in `OWN_PATCHES` when the file passes, and carry the patch over otherwise.
 
 `backend.js`, `backend.wasm`, `manifest.json` and `LICENSE.txt` belong together. Every loader verifies the artifact's hash before it compiles it.
 
@@ -99,6 +102,8 @@ A unit has no text, so three things that upstream reads from it arrive another w
 - **Comments.** The caller asks nothing inside one.
 - **The program's names.** The names that a unit reads as `any`, the kinds it has the tables of, and the name of a scene's own function, are taken out of their scopes for the length of the call, so no entry has them. Other names that only the reading uses, such as the one that holds an annotated store's value, hold a control character, and an entry named so is dropped. `StoryText` stays, since an annotation can name it.
 
+A unit keeps the exports it was checked against until a name it mentions changes, so its scopes can be older than the program. For the length of the call, `CurrentScopes` puts the values and the type aliases that its prelude exports now in the place of those, so the list has a store, a function or an alias that an edit elsewhere added, without a new check of the unit. The names the unit mentions are the same in both, since a change to one of them makes the unit out of date.
+
 Upstream leaves the second argument of an unclosed call (`f(x, `) without an expected type, because its search for the node at the cursor ends at the call. The bridge adds the missing argument to the path, so the locals that fit it are marked.
 
 ## Hosts
@@ -136,6 +141,6 @@ Timing totals and deadlines begin when the serialized operation starts; queue wa
 Run focused production tests with:
 
 ```
-node scripts/test-suite.mjs run packages/sparkdown test/analysis-backend/cache-lifecycle.test.ts test/analysis-backend/missing-modules.test.ts test/analysis-backend/analysis-backend.test.ts test/analysis-backend/unitAst.test.ts test/analysis-backend/unitLifecycle.test.ts test/analysis-backend/unitReuse.test.ts test/typecheck/completionForms4050.test.ts test/typecheck/upstreamCompletions4050.test.ts --wait 600
+node scripts/test-suite.mjs run packages/sparkdown test/analysis-backend/cache-lifecycle.test.ts test/analysis-backend/missing-modules.test.ts test/analysis-backend/analysis-backend.test.ts test/analysis-backend/unitAst.test.ts test/analysis-backend/unitLifecycle.test.ts test/analysis-backend/unitReuse.test.ts test/typecheck/completionForms4050.test.ts test/typecheck/currentCompletions4705.test.ts test/typecheck/upstreamCompletions4050.test.ts --wait 600
 node scripts/typecheck.mjs packages/sparkdown/
 ```
