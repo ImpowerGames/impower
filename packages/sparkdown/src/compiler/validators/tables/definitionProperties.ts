@@ -522,6 +522,8 @@ const FILE_KEYS: Required<Record<Exclude<keyof File, "text">, DefinitionShape>> 
 
 const FILE_SHAPE: DefinitionShape = { keys: FILE_KEYS };
 
+export const mayComeFromFile = (type: string, key: string): boolean => isFileAssetType(type) && Object.hasOwn(FILE_KEYS, key);
+
 const readableLayers = (read: ProjectReadView, type: string, name: string): Layer[] => {
   const layers = chainOf(read, true, type, name);
   const src = ownValue(read.entry(type, name), "src");
