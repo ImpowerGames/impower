@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { reportText } from "../reportText";
 import { continueBeats, makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
 import { compileTyped } from "./compiledTypes";
 import { inScene, livingSession, reports, STRICT, withoutUnused, written, wrong } from "./typeReports";
@@ -33,7 +34,7 @@ const READS = (owner: string) => `S {${owner}.stats.strength} L {${owner}.stats.
 
 const messagesOf = async (text: string): Promise<string[]> => {
   const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-  return withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => `${written(text, diagnostic)} | ${typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value}`);
+  return withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => `${written(text, diagnostic)} | ${reportText(diagnostic)}`);
 };
 
 const storyOf = (text: string): string[] => {
