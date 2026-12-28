@@ -2103,7 +2103,8 @@ sparkdown [0..1382]
  │   │   │   │       │       │   │   ├─ Bold_begin [1297..1299]
  │   │   │   │       │       │   │   │   └─ Bold_begin_c1 [1297..1299]
  │   │   │   │       │       │   │   │       └─ SpanOpenMark [1297..1299]
- │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [1297..1299]: "**"
+ │   │   │   │       │       │   │   │           └─ SpanOpenMark_c1 [1297..1299]
+ │   │   │   │       │       │   │   │               └─ SpanMarkText [1297..1299]: "**"
  │   │   │   │       │       │   │   ├─ Bold_content [1299..1325]
  │   │   │   │       │       │   │   │   ├─ Word [1299..1303]: "Hold"
  │   │   │   │       │       │   │   │   ├─ Space [1303..1304]: " "
@@ -2150,7 +2151,8 @@ sparkdown [0..1382]
  │   │   │   │       │       │   │   └─ Bold_end [1325..1327]
  │   │   │   │       │       │   │       └─ Bold_end_c1 [1325..1327]
  │   │   │   │       │       │   │           └─ SpanCloseMark [1325..1327]
- │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [1325..1327]: "**"
+ │   │   │   │       │       │   │               └─ SpanCloseMark_c1 [1325..1327]
+ │   │   │   │       │       │   │                   └─ SpanMarkText [1325..1327]: "**"
  │   │   │   │       │       │   ├─ Space [1327..1328]: " "
  │   │   │   │       │       │   ├─ Word [1328..1331]: "and"
  │   │   │   │       │       │   ├─ Space [1331..1332]: " "
@@ -2158,7 +2160,8 @@ sparkdown [0..1382]
  │   │   │   │       │       │       ├─ Underline_begin [1332..1333]
  │   │   │   │       │       │       │   └─ Underline_begin_c1 [1332..1333]
  │   │   │   │       │       │       │       └─ SpanOpenMark [1332..1333]
- │   │   │   │       │       │       │           └─ SpanOpenMark_c1 [1332..1333]: "_"
+ │   │   │   │       │       │       │           └─ SpanOpenMark_c1 [1332..1333]
+ │   │   │   │       │       │       │               └─ SpanMarkText [1332..1333]: "_"
  │   │   │   │       │       │       ├─ Underline_content [1333..1353]
  │   │   │   │       │       │       │   ├─ LuauInterpolatedStringExpression [1333..1349]
  │   │   │   │       │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [1333..1334]
@@ -2199,7 +2202,8 @@ sparkdown [0..1382]
  │   │   │   │       │       │       └─ Underline_end [1353..1354]
  │   │   │   │       │       │           └─ Underline_end_c1 [1353..1354]
  │   │   │   │       │       │               └─ SpanCloseMark [1353..1354]
- │   │   │   │       │       │                   └─ SpanCloseMark_c1 [1353..1354]: "_"
+ │   │   │   │       │       │                   └─ SpanCloseMark_c1 [1353..1354]
+ │   │   │   │       │       │                       └─ SpanMarkText [1353..1354]: "_"
  │   │   │   │       │       └─ TextChunk_end 1354
  │   │   │   │       └─ ActionLineEnd_end 1354
  │   │   │   └─ ImplicitAction_end 1354

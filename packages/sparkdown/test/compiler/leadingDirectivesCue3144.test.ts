@@ -3,6 +3,7 @@ import { readCueNode } from "../../src/compiler/lower/display/cueSource";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { plainText, type StoryPart } from "../../src/display/storyParts";
 import { compileScript, errorsOf, MAIN_URI, recordedScript, storyBeats, type RecordingContext } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const DEFS = `define character.ada {
   name = "ADA"
@@ -77,7 +78,7 @@ end
     const { program } = compileScript(source);
     const lineIndex = source.split("\n").indexOf(`  ${line}`);
     const warnings = (program.diagnostics?.[MAIN_URI] ?? [])
-      .filter((d) => (typeof d.message === "string" ? d.message : d.message.value) === "A variant uses letters, digits and `_`.")
+      .filter((d) => (reportText(d)) === coded("cue-variant"))
       .map((d) => ({ line: d.range.start.line, text: line.slice(d.range.start.character - 2, d.range.end.character - 2) }));
     expect(warnings).toEqual([{ line: lineIndex, text: written }]);
   });

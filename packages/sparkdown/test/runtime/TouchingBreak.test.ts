@@ -75,7 +75,7 @@ describe("a `>` break that touches the words around it", () => {
     ["touching both words", `A>B\n`],
     ["touching the word after", `A >B\n`],
     ["touching the word before", `A> B\n`],
-    ["in a block", `:\n  A>B\n`],
+    ["in a nested block", `:\n  A>B\n`],
     ["in a dialogue block", `HERO:\n  A>B\n`],
   ] as const)("%s shows the beats `A > B` shows", ([_label, source], context) => {
     const spaced = source.replace(/ ?> ?/, " > ");

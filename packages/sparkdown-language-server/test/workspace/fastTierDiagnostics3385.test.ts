@@ -99,7 +99,7 @@ function coldDiagnostics(workspace: HeldWorkspace, texts: Record<string, string>
   }
 }
 
-const UNCLOSED = /opens no directive/;
+const UNCLOSED = /(?:^| )unclosed-directive(?: |$)/;
 
 const UNKNOWN_TAG = / unknown-tag /;
 
@@ -456,7 +456,7 @@ describe("the project baseline of an open script follows its own session, progra
     await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
     workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: { uri: MAIN, scripts: { [MAIN]: 2 }, files: {}, diagnostics: {} } });
     expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
-    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(String(d.code)))).toBe(true);
     const fast = vi.spyOn(workspace as any, "publishFastTier");
     workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: { uri: MAIN, scripts: { [MAIN]: 3 }, files: {}, diagnostics: {} } });
     expect(fast.mock.calls.filter(([uri]) => uri === OTHER)).toEqual([]);
@@ -473,13 +473,13 @@ describe("the project baseline of an open script follows its own session, progra
     await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: "scene next\n  Changed.\nend\n" } }));
     await edit(workspace, OTHER, 2, point(1, 10), "\n  Typing [[ here.");
     await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
-    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(String(d.code)))).toBe(true);
     const count = published(OTHER).length;
     workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
     const sent = published(OTHER).slice(count);
     workspace.open();
-    expect(sent.every((p) => p.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message))))).toBe(true);
-    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    expect(sent.every((p) => p.diagnostics.some((d) => UNCLOSED.test(String(d.code))))).toBe(true);
+    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(String(d.code)))).toBe(true);
   }, 60_000);
 
   it("sends one publish, without an empty one first, for an open script whose baseline a deleted entry gave", async () => {
@@ -493,7 +493,7 @@ describe("the project baseline of an open script follows its own session, progra
     const sent = published(OTHER).slice(count);
     workspace.open();
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    expect(sent[0]!.diagnostics.some((d) => UNCLOSED.test(String(d.code)))).toBe(true);
     expect(shows(sent[0]!.diagnostics, "missing_a")).toBe(false);
   }, 60_000);
 
@@ -595,7 +595,7 @@ describe("the project baseline of an open script follows its own session, progra
     await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
     const shown = latest(OTHER)!.diagnostics;
     workspace.open();
-    expect(shown.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    expect(shown.some((d) => UNCLOSED.test(String(d.code)))).toBe(true);
     expect(shows(shown, "missing_a")).toBe(false);
   }, 60_000);
 
@@ -852,7 +852,7 @@ describe("the project baseline of an open script follows its own session, progra
 });
 
 describe("the script and syntax rules are published from the language server's own parse while the compile is held (I-3392)", () => {
-  const RULE = /^\S+ \d* (builtin-global-name|unnamed-clear|declaration-placement|top-level-statement|unclosed-scene) /;
+  const RULE = /^\S+ \d* (builtin-global-name|unnamed-clear|local-outside-flow|top-level-statement|unclosed-scene) /;
   const RULES = "local x = 1\nscene game\n  Ho.\nend\nlocal function mixer()\n  return 2\nend\nscene start\n  Hello.\n  [[clear]]\nend\n";
   const TYPED = "local x = 1\nscene game\n  Ho.\nend\nlocal function mixer()\n  return 2\nend\nscene start\n  Hello.\n  [[clear]]\nend\nscene config\n  Open.\n";
   const ruled = (shown: string[]) => shown.filter((d) => RULE.test(d)).sort();
@@ -874,7 +874,7 @@ describe("the script and syntax rules are published from the language server's o
     ]);
     expect(shown.filter((d) => / unnamed-clear /.test(d))).toEqual([expect.stringMatching(/^9:/)]);
     expect(shown.filter((d) => / unclosed-scene /.test(d))).toEqual([expect.stringMatching(/^11:/)]);
-    expect(shown.filter((d) => d.startsWith("0:")).map((d) => d.split(" ")[2])).toEqual(["declaration-placement"]);
+    expect(shown.filter((d) => d.startsWith("0:")).map((d) => d.split(" ")[2])).toEqual(["local-outside-flow"]);
     workspace.open();
   }, 60_000);
 

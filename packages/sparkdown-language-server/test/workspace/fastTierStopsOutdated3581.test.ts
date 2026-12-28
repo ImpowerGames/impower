@@ -7,10 +7,8 @@ const TEXT = "scene start\n  Hello [[ here.\nend\n";
 const SKIPS_IN_A_ROW = 2;
 
 type Range = { start: { line: number; character: number }; end: { line: number; character: number } };
-type Published = { uri: string; version?: number; diagnostics: { range: Range; message: unknown }[] };
+type Published = { uri: string; version?: number; diagnostics: { range: Range; message: unknown; code?: unknown }[] };
 
-const messageOf = (message: unknown) => (typeof message === "string" ? message : (message as { value: string }).value);
-const UNCLOSED = /opens no directive/;
 
 class HeldWorkspace extends TestWorkspace {
   held: Promise<void> | undefined;
@@ -59,7 +57,7 @@ async function start() {
 }
 
 const unclosedAt = (published: Published) =>
-  published.diagnostics.filter((d) => UNCLOSED.test(messageOf(d.message))).map((d) => d.range.start.character);
+  published.diagnostics.filter((d) => d.code === "unclosed-directive").map((d) => d.range.start.character);
 
 afterEach(() => {
   vi.unstubAllGlobals();

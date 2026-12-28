@@ -1,8 +1,9 @@
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { amendRejection } from "../../syntax/amendHeaders";
 import { definitionAnnotations, isRepeatedOpenType, untypedDefinitionKind } from "../../syntax/definitionAnnotations";
-import { DiagnosticSeverity, IGNORED_ANNOTATION_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
+import diagnostics from "./ignoredAnnotations.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
 export const IGNORED_ANNOTATIONS: LocalSyntaxRule = {
   name: "ignoredAnnotations",
@@ -14,18 +15,9 @@ export const IGNORED_ANNOTATIONS: LocalSyntaxRule = {
     return (kind ? annotations : annotations.filter(isRepeatedOpenType)).map((annotation) => {
       const written = annotation.text();
       const from = annotation.from + (written.length - written.trimStart().length);
-      return {
-        kind: "diagnostic",
-        from,
-        to: from + written.trim().length,
-        code: IGNORED_ANNOTATION_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: diagnosticMarkup(
-          kind
-            ? `A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written.trim()}\`.`
-            : `A \`...\` above already gives a type to the properties added here, so this one does nothing. Remove \`...${written.trim()}\`.`,
-        ),
-      };
+      const type = written.trim();
+      const ignored = kind ? report(diagnostics["type-in-untyped-definition"], { kind, type }) : report(diagnostics["repeated-open-type"], { type });
+      return validationDiagnostic(ignored, from, from + type.length);
     });
   },
 };

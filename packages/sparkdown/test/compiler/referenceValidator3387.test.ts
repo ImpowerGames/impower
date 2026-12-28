@@ -3,6 +3,7 @@ import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.m
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { resolveSelector } from "../../src/compiler/validators/resolveSelector";
 import { finishedProgramView } from "../../src/compiler/validators/programView";
+import { reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -102,7 +103,7 @@ const compile = (compiler: SparkdownCompiler, uri = URI) => quiet(() => compiler
 
 const work = (compiler: SparkdownCompiler) => compiler.validationWorkStats["references"]!;
 
-const message = (d: any): string => (typeof d?.message === "string" ? d.message : (d?.message?.value ?? ""));
+const message = (d: any): string => (reportText(d));
 
 const diagnostics = (program: ReturnType<typeof compile>) =>
   Object.keys(program.diagnostics ?? {})
@@ -260,7 +261,7 @@ describe("the reference validator's statements and items (#3387)", () => {
     const compiler = compilerFor(text);
     const before = compile(compiler);
     const conflicts = (program: ReturnType<typeof compile>) =>
-      diagnostics(program).filter((d) => d.includes("Conflicts with builtin type `mia`")).length;
+      diagnostics(program).filter((d) => d.includes("constant-named-as-builtin-type")).length;
     expect(conflicts(before)).toBe(0);
     compiler.configure({ definitions: { builtins: { mia: {} } } } as never);
     const program = compile(compiler);

@@ -1,10 +1,11 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import GRAMMAR from "../../../../language/sparkdown.language-grammar.json";
-import { DECLARATION_PLACEMENT_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { skippedHeaderToken } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS, ownKeywordNode } from "../../syntax/defineSyntax";
+import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
 import { headerParentNode } from "../../syntax/parentClause";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY } from "../inputTables";
@@ -43,7 +44,7 @@ function keywordParentProblems(node: NodeView, keyword: string, read: ProjectRea
       message: self
         ? `\`${keyword} ${parent}\` is never its own parent. Name another ${keyword} after \`as\`, or remove \`as ${parent}\`.`
         : `No ${keyword} is named \`${parent}\`. The \`as\` parent of \`${keyword} NAME as PARENT { … }\` is declared as \`${keyword} PARENT { … }\`.`,
-      suppressedBy: [DECLARATION_PLACEMENT_CODE],
+      suppressedBy: DECLARATION_PLACEMENT_CODES,
     },
   ];
 }

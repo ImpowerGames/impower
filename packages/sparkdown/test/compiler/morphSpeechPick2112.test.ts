@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { channelRefs } from "../../src/morph/channel";
+import directiveSyntax from "../../src/compiler/validators/syntax/directiveSyntax.diagnostics";
+import strayClauses from "../../src/compiler/validators/syntax/strayClauses.diagnostics";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -106,7 +109,7 @@ function diagnosticsOf(text: string, images?: Record<string, string>) {
   return (program.diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       line: start.line,
       text:
@@ -169,7 +172,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("a clause naming an unknown morph is an error on the clause", () => {
     const text = story(TALK, "  [[bunny morph nope]]");
-    expect(about(text, /No morph named `nope`/)).toEqual([
+    expect(about(text, /^morph-clause-unknown \{"name":"nope"\}$/)).toEqual([
       expect.objectContaining({ severity: 1, text: "nope" }),
     ]);
   });
@@ -178,7 +181,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const text = story(`${TALK}\n${GRITTED}`, "  [[bunny morph talk gritted]]\n  [[bunny morph talk_gritted with shake]]\n  [[bunny morph none wait]]");
     const scene = text.split("\n").indexOf("scene start");
     expect(diagnosticsOf(text).filter((d) => d.line > scene)).toEqual([
-      expect.objectContaining({ severity: 1, text: "gritted", message: expect.stringContaining("`gritted` is not a clause: `morph` takes one morph name") }),
+      expect.objectContaining({ severity: 1, text: "gritted", message: coded("second-morph-name", { word: "gritted" }) }),
     ]);
   });
 
@@ -188,8 +191,8 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const all = text.split("\n");
     const scene = all.indexOf("scene start");
     expect(diagnosticsOf(text).filter((d) => d.line > scene)).toEqual([
-      expect.objectContaining({ severity: 1, line: all.indexOf(lines[1]!), text: "garbage", message: "`garbage` is not a clause, and `wait` takes no value." }),
-      expect.objectContaining({ severity: 1, line: all.indexOf(lines[2]!), text: "extra", message: "`extra` is not a clause: `with` takes one value." }),
+      expect.objectContaining({ severity: 1, line: all.indexOf(lines[1]!), text: "garbage", message: coded("value-after-bare-clause", { word: "garbage", clause: "wait" }) }),
+      expect.objectContaining({ severity: 1, line: all.indexOf(lines[2]!), text: "extra", message: coded("second-clause-value", { word: "extra", clause: "with" }) }),
     ]);
   });
 
@@ -200,7 +203,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const all = text.split("\n");
     const scene = all.indexOf("scene start");
     expect(diagnosticsOf(text).filter((d) => d.line > scene)).toEqual([
-      expect.objectContaining({ severity: 1, line: all.indexOf(lines[2]!), text: "morph", message: expect.stringContaining("`morph` needs the name of a speech morph") }),
+      expect.objectContaining({ severity: 1, line: all.indexOf(lines[2]!), text: "morph", message: coded("unnamed-morph-clause") }),
     ]);
   });
 
@@ -208,8 +211,8 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const text = story(`${TALK}\n${GRITTED}`, "  [[bunny morph = talk_gritted]]");
     const scene = text.split("\n").indexOf("scene start");
     expect(diagnosticsOf(text).filter((d) => d.line > scene)).toEqual([
-      expect.objectContaining({ severity: 1, text: "=", message: expect.stringContaining("with no `=`: `morph talk_gritted`") }),
-      expect.objectContaining({ severity: 1, text: "talk_gritted", message: expect.stringContaining("`morph` takes one morph name") }),
+      expect.objectContaining({ severity: 1, text: "=", message: coded("equals-in-morph-clause") }),
+      expect.objectContaining({ severity: 1, text: "talk_gritted", message: coded("second-morph-name", { word: "talk_gritted" }) }),
     ]);
   });
 
@@ -231,10 +234,10 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const text = story(TALK, lines.join("\n"));
     const all = text.split("\n");
     const scene = all.indexOf("scene start");
-    const tail = diagnosticsOf(text).filter((d) => d.line > scene && /is not a clause|not part of a clause/.test(d.message));
+    const tail = diagnosticsOf(text).filter((d) => d.line > scene && isCoded(d.message, ...Object.keys(strayClauses)));
     expect(tail).toEqual([
-      expect.objectContaining({ severity: 1, line: all.indexOf(lines[0]!), text: "garbage", message: "`garbage` is not a clause, and `wait` takes no value." }),
-      expect.objectContaining({ severity: 1, line: all.indexOf(lines[1]!), text: "garbage", message: "`garbage` is not a clause: `with` takes one value." }),
+      expect.objectContaining({ severity: 1, line: all.indexOf(lines[0]!), text: "garbage", message: coded("value-after-bare-clause", { word: "garbage", clause: "wait" }) }),
+      expect.objectContaining({ severity: 1, line: all.indexOf(lines[1]!), text: "garbage", message: coded("second-clause-value", { word: "garbage", clause: "with" }) }),
     ]);
   });
 
@@ -242,7 +245,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const text = story(TALK, "  [[bunny with wait]]\n  [[bunny ease ease over 1s]]\n  [[bunny with over]]");
     const scene = text.split("\n").indexOf("scene start");
     const after = diagnosticsOf(text).filter((d) => d.line > scene);
-    expect(after.filter((d) => /should be followed by|is not a clause|is a flag/.test(d.message))).toEqual([]);
+    expect(after.filter((d) => isCoded(d.message, ...Object.keys(strayClauses), ...Object.keys(directiveSyntax)))).toEqual([]);
   });
 
   test("a clause naming a morph that is not a speech morph is an error on the clause", () => {

@@ -23,6 +23,7 @@ import {
   storyBeats,
   type RecordingContext,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const programBeats = (text: string, context: RecordingContext) => {
   const { program } = compileScript(text);
@@ -178,19 +179,19 @@ describe("functions on the program engine", () => {
     const cases: { text: string; errors: [number, string][] }[] = [
       {
         text: "do\n  function run(n)\n    return n * 2\n  end\nend\nscene start\n  Hello.\nend\n",
-        errors: [[0, "statement must be inside a scene or branch; the top level holds declarations only"]],
+        errors: [[0, coded("top-level-statement")]],
       },
       {
         text: "scene start\n  do\n    function run(n)\n      return n * 2\n    end\n  end\n  Hello.\nend\n",
-        errors: [[2, "function declaration must be at the top level"]],
+        errors: [[2, coded("declaration-inside-flow", { keyword: "function" })]],
       },
       {
         text: "store y = 0\nscene start\n  if true then\n    function run()\n      y = 5\n    end\n  end\n  Hello {y}.\nend\n",
-        errors: [[3, "function declaration must be at the top level"]],
+        errors: [[3, coded("declaration-inside-flow", { keyword: "function" })]],
       },
       {
         text: "store n = 0\nscene start\n  for i = 1, 2 do\n    function run()\n      n = n + i\n    end\n  end\n  Hello {n}.\nend\n",
-        errors: [[3, "function declaration must be at the top level"]],
+        errors: [[3, coded("declaration-inside-flow", { keyword: "function" })]],
       },
     ];
     for (const { text, errors } of cases) {

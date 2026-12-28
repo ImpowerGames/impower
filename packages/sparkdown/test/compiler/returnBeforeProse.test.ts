@@ -29,7 +29,7 @@ describe("bare return and its following line are narrative prose", () => {
     ["a choose block's then body", `scene a\n  choose\n    * A\n  then\n    return\n    Hello there.\n  end\nend\n`],
     ["if x then return in a scene", `scene a\n  if x then return\n  Hello there.\n  end\n`],
     ["while x do return in a scene", `scene a\n  while x do return\n  Hello there.\n  end\n`],
-    ["the top level", `return\nHello there.\n`],
+    ["top-level code", `return\nHello there.\n`],
   ])("%s", (_name, source) => {
     expect(returnEnd(source)).toBeUndefined();
     expect(nodeNamesFor(source, "return")).toContain("Word");

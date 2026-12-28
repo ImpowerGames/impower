@@ -343,7 +343,7 @@ describe("Sparkle handler closures", () => {
 
 describe("Luau code: a target whose key is a string holding a bracket", () => {
   test.for([
-    ["on one line", '  t["["], g = 1, 2', 'return t["["] * 10 + g'],
+    ["on a single line", '  t["["], g = 1, 2', 'return t["["] * 10 + g'],
     ["continued after a trailing comma", '  t["["], g = 1,\n    2', 'return t["["] * 10 + g'],
     ["a closing bracket", '  t["]"], g = 1, 2', 'return t["]"] * 10 + g'],
     ["single quotes", "  t['['], g = 1, 2", "return t['['] * 10 + g"],

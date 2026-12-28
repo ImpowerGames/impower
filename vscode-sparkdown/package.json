@@ -90,6 +90,7 @@
         "files.trimTrailingWhitespace": false
       },
       "[sparkdown-luau]": {
+        "editor.wordBasedSuggestions": "off",
         "editor.acceptSuggestionOnEnter": "smart"
       },
       "editor.semanticHighlighting.enabled": true,

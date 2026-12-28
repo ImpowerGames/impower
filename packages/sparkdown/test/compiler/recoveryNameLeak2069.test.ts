@@ -145,7 +145,7 @@ describe("a name the author left out (I-2069)", () => {
   });
 
   test.for<[kind: string, header: string]>([
-    ["on one line", "function greet:go()"],
+    ["on a single line", "function greet:go()"],
     ["with its method on the next line", "function greet:\n  go()"],
   ])("a complete header %s still fails on a receiver that does not exist", ([, header], context) => {
     const luau = `function run()\n  ${header}\n  end\n  return 1\nend\n`;

@@ -25,17 +25,12 @@ export const REDUNDANT_DECLARE_CODE = "redundant-declare";
 export const REDEFINITION_CODE = "redefinition";
 export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
 export const IGNORED_STATEMENT_CODE = "ignored-statement";
-export const IGNORED_ANNOTATION_CODE = "ignored-annotation";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
 
-export const TOP_LEVEL_STATEMENT_CODE = "top-level-statement";
-export const DECLARATION_PLACEMENT_CODE = "declaration-placement";
 export const NO_START_SCENE_CODE = "no-start-scene";
 export const START_SCENE_PARAMETERS_CODE = "start-scene-parameters";
 
 export const UNRESOLVED_NAME_CODES: ReadonlySet<string> = new Set([UNRESOLVED_VARIABLE_CODE, UNRESOLVED_PATH_CODE]);
-
-export const PLACEMENT_CODES: ReadonlySet<string> = new Set([TOP_LEVEL_STATEMENT_CODE, DECLARATION_PLACEMENT_CODE]);
 
 export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
 

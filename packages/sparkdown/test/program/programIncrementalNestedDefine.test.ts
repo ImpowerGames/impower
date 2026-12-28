@@ -131,7 +131,7 @@ describe("a declaration nested in a block or a function, compiled incrementally"
 
   it.each([
     ["alone", "n = ...", "holder.n"],
-    ["in a list", "n = { ... }", "holder.n[1]"],
+    ["as a list item", "n = { ... }", "holder.n[1]"],
   ])("matches the cold compile when the function around a define's `...` %s stops taking it, and takes it again", (_, property, read) => {
     let text = [
       "function outer(...)",

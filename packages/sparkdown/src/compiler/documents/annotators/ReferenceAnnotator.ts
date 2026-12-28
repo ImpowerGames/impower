@@ -1,7 +1,7 @@
 import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { isBuiltInTagName, parseStoryTag } from "../../../display/storyTags";
-import { DIRECTIVE_NODE_BRACKETS, readSourceDirective, type UsingRefusal } from "../../syntax/directives";
+import { DIRECTIVE_NODE_BRACKETS, readSourceDirective, type OtherClauseKind } from "../../syntax/directives";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -56,7 +56,7 @@ export interface Reference {
   colorKeyword?: boolean;
   asset?: { types: string[]; name: string };
   member?: { kind: string; name: string };
-  otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
+  otherKind?: OtherClauseKind;
   root?: number;
   look?: string;
 }

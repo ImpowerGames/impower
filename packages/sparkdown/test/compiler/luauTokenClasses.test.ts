@@ -255,7 +255,7 @@ describe("a reserved word is never a name", () => {
   });
 
   test.each([
-    ["the next line", "function f()\n  local a,\n    nil = 1, 2\nend\n", "2:4-2:7 Expected identifier when parsing variable name, got 'nil'"],
+    ["the following line", "function f()\n  local a,\n    nil = 1, 2\nend\n", "2:4-2:7 Expected identifier when parsing variable name, got 'nil'"],
     ["a line after a blank one", "function f()\n  local a,\n\n    nil = 1, 2\nend\n", "3:4-3:7 Expected identifier when parsing variable name, got 'nil'"],
     ["a line after a comment", "function f()\n  local a, -- c\n    true = 1, 2\nend\n", "2:4-2:8 Expected identifier when parsing variable name, got 'true'"],
     ["a third line of names", "function f()\n  local a,\n    b,\n    nil = 1, 2, 3\nend\n", "3:4-3:7 Expected identifier when parsing variable name, got 'nil'"],

@@ -1,0 +1,117 @@
+//! The VM as a JavaScript caller holds it, and the function that makes one.
+//!
+//! Every call answers with one buffer in the wire form of `spark-wire`, which the caller decodes into the result of the VM's surface. A program that is refused is an answer like any other, and [`Made`] carries the VM only when one was made. A call throws in two cases, each time after the VM's own call has returned, so that no exception unwinds a frame of the VM: a call on a VM that is in the middle of another call, which only a host function can make, and a call during which a host function threw, which throws what that function threw. The VM plays on after either. `packages/sparkdown/test/rust-vm/wasmCase.test.ts` is the example that runs: it makes a VM of a corpus case's program, plays it, and plays a host that calls back and a host that throws.
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "wasm-bindgen holds each exported struct in an `Rc`, and the guard that answers a call from inside a call is a `RefCell` whose borrow is only ever tried, so it cannot panic; a JavaScript value never leaves its thread"
+)]
+
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::cell::RefCell;
+
+use spark_program::Program;
+use spark_vm::Vm;
+use spark_wire::{ProgramFailure, result};
+use wasm_bindgen::prelude::wasm_bindgen;
+use wasm_bindgen::{JsError, JsValue};
+
+use crate::host::{CatchingHost, JsHost};
+
+/// What a call throws when a host function made it from inside another call of the same VM.
+const NOT_REENTRANT: &str =
+    "A host function called the story VM that is calling it, and a VM is not re-entrant.";
+
+/// A story VM over one program.
+#[wasm_bindgen]
+pub struct WasmVm {
+    vm: RefCell<Vm<CatchingHost>>,
+}
+
+impl WasmVm {
+    /// Makes one call on the VM, which is in that call until it returns.
+    fn call<T>(&self, call: impl FnOnce(&mut Vm<CatchingHost>) -> T) -> Result<T, JsValue> {
+        let Ok(mut vm) = self.vm.try_borrow_mut() else {
+            return Err(JsError::new(NOT_REENTRANT).into());
+        };
+        let answer = call(&mut vm);
+        vm.host_mut().take_thrown().map_or(Ok(answer), Err)
+    }
+}
+
+#[wasm_bindgen]
+impl WasmVm {
+    /// Places the story at its beginning with nothing on its stack.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn start(&self) -> Result<(), JsValue> {
+        self.call(Vm::start)
+    }
+
+    /// Where the story stands, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn standing(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::standing(&vm.standing()))
+    }
+
+    /// Runs the story until it finishes a line or stops, and gives the run's result in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw during the run, once the run has returned.
+    pub fn run(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::run(&vm.run()))
+    }
+}
+
+/// What [`create_vm`] made of a program.
+#[wasm_bindgen]
+pub struct Made {
+    vm: Option<WasmVm>,
+    answer: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl Made {
+    /// What making the VM returned, in wire form: what the program's declarations raised, or why no VM was made.
+    #[must_use]
+    pub fn answer(&self) -> Vec<u8> {
+        self.answer.clone()
+    }
+
+    /// Takes the VM. There is none when the answer is a failure, and none once it has been taken.
+    pub fn vm(&mut self) -> Option<WasmVm> {
+        self.vm.take()
+    }
+}
+
+/// Makes a VM that plays the packed program `program` and reaches its environment through `host`. Making a VM calls no function of the host.
+#[wasm_bindgen(js_name = createVm)]
+#[must_use]
+pub fn create_vm(program: &[u8], host: JsHost) -> Made {
+    let made = Program::from_bytes(program)
+        .map_err(ProgramFailure::from)
+        .and_then(|program| {
+            let library = Arc::new(spark_stdlib::library());
+            Vm::new(Arc::new(program), library, CatchingHost::new(host))
+                .map_err(ProgramFailure::from)
+        });
+    match made {
+        Ok((vm, declared)) => Made {
+            vm: Some(WasmVm {
+                vm: RefCell::new(vm),
+            }),
+            answer: result::made(Ok(&declared)),
+        },
+        Err(failure) => Made {
+            vm: None,
+            answer: result::made(Err(&failure)),
+        },
+    }
+}

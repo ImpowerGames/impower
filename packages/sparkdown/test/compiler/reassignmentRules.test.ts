@@ -13,7 +13,7 @@ describe("the two reassignment rules", () => {
   const narrative = repository["LuauSparkdownReassignment"]!;
 
   test("share their begin and captures, except the Luau rule's target list that ends its line and its spaces around a method's colon", () => {
-    const method = (begin: string) => begin.replaceAll("(?:[^\\S\\n\\r])*[:](?:[^\\S\\n\\r])*", "[:]");
+    const method = (begin: string) => begin.replaceAll("[^\\S\\n\\r]*[:][^\\S\\n\\r]*", "[:]");
     expect(method(luau.begin!)).not.toBe(luau.begin!);
     expect(method(narrative.begin!)).toBe(narrative.begin!);
     const narrativeStart = narrative.begin!.slice(0, -2);
@@ -38,12 +38,12 @@ describe("the two reassignment rules", () => {
   });
 
   test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&`", () => {
-    const statementMarkStop = "|(?=(?:[^\\S\\n\\r])*[&])";
+    const statementMarkStop = "|(?=[^\\S\\n\\r]*[&])";
     const narrativeEnd = withoutDivertStop(narrative.end!);
     expect(narrativeEnd.endsWith(statementMarkStop)).toBe(true);
     expect(luau.end!).not.toContain(statementMarkStop);
     expect(luau.end!.startsWith(`${narrativeEnd.slice(0, -statementMarkStop.length)}|(?<=^`)).toBe(true);
-    const separatorStop = "|(?=(?:[^\\S\\n\\r])*[|])";
+    const separatorStop = "|(?=[^\\S\\n\\r]*[|])";
     expect(luau.end!.endsWith(separatorStop)).toBe(true);
     expect(narrative.end!).not.toContain(separatorStop);
   });
