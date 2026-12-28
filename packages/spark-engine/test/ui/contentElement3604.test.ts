@@ -381,6 +381,17 @@ describe("a bracketed word takes a line to the author's layout limited to it (I-
     expect(stepOf(await previewed(source, "After."))).toEqual({ open: ["textbox/dialogue"], words: { dialogue: ["After."] } });
   });
 
+  test.each(["", "[[open textbox]]\n"])("and keeps the words of its other word beside them, in a saved game and in the stopped preview too (%j)", async (held) => {
+    const duel = "layout duel {\n  content.first #kind=dialogue #variant=left { text }\n  content.second #kind=dialogue #variant=right { text }\n}\n";
+    const source = story(duel, `${held}MARA: Before.\nMARA [left]: Taken.\nTOM [right]: Answered.\nMARA: After.`);
+    const h = await started(source);
+    await playTo(h, "Answered.");
+    const both = { duel: ["Taken.", "Answered."] };
+    expect(drawnInLayouts(h)).toEqual(both);
+    expect({ way: "loaded", words: drawnInLayouts(await started(source, h.game.saveHere()!.data)) }).toEqual({ way: "loaded", words: both });
+    expect({ way: "previewed", words: drawnInLayouts(await previewed(source, "Answered.")) }).toEqual({ way: "previewed", words: both });
+  });
+
   test("in the text box when the author's own text box lists it", async () => {
     const defs = `replace layout textbox {
   textbox { slot { dialogue | duel } }

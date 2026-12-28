@@ -170,7 +170,9 @@ export class TextChannel {
             delete this._state.lineText?.[target];
           }
           delete this._state.textPassed?.[target];
-          delete this._state.textWritten?.[target];
+          if (!ownEntry(this._state.lineText, target)) {
+            delete this._state.textWritten?.[target];
+          }
           this.#presented.delete(target);
         }
         if (rule.reach === "line" || rule.reach === "marked") {
