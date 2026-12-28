@@ -71,6 +71,7 @@ function fixture(base) {
     const lines = args[3].includes(".head.sha") ? found.filter((p) => p.merged).map((p) => `${p.number} ${p.sha}`) : found.map((p) => `${p.number} ${p.ref}`);
     return { status: 0, out: lines.join("\n"), err: "" };
   };
+  f.gh = gh;
   f.remove = async (target, over = {}) => {
     const lines = [];
     const deps = {
@@ -229,6 +230,31 @@ await check("a pull request lookup that fails keeps every review job directory a
   assert.deepEqual(standing(f, "fix/22-signed-out", 22), { ...none, job: true }, r.out);
   assert.ok(rowOf(r.out, "kept", "its review job directory").includes("gh: not signed in"), r.out);
   assert.match(r.last, /its review job directory, if it has one\.$/);
+});
+
+await check("each pull request of the branch has its review job judged by its own state", async (f) => {
+  const tree = f.ticket("fix/27-reopened", 27);
+  f.pulls.push({ ...pullOf(f, 27), number: 28, merged: false, state: "open" });
+  fs.mkdirSync(f.job(28));
+  const r = await f.remove(tree);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(standing(f, "fix/27-reopened", 27), none, r.out);
+  assert.ok(fs.existsSync(f.job(28)), r.out);
+  rowOf(r.out, "kept", "pr-28  PR #28 is open");
+  assert.match(r.last, /still there, for the reasons above: its review job directory pr-28\.$/);
+});
+
+await check("nothing is removed after the tree while the worktree list cannot be read", async (f) => {
+  const tree = f.ticket("fix/29-unlisted", 29);
+  const exec = (cmd, args, ...rest) => {
+    if (cmd === "gh") return f.gh(args);
+    if (args.join(" ") === "worktree list --porcelain" && !fs.existsSync(tree)) return { status: 128, out: "", err: "fatal: unreadable" };
+    return liveDeps.exec(cmd, args, ...rest);
+  };
+  const r = await f.remove(tree, { exec, removeEmptyDir: () => {} });
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(standing(f, "fix/29-unlisted", 29), { ...all, tree: false }, r.out);
+  for (const name of ["its branch fix/29-unlisted", path.basename(f.driver("fix/29-unlisted")), "pr-29"]) rowOf(r.out, "kept", name);
 });
 
 await check("a leftover that cannot be deleted is a failed row, a nonzero exit, and does not stop the ones after it", async (f) => {
