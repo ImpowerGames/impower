@@ -205,3 +205,67 @@ test.for([
   expect(other.loadSave(saved)).toMatchObject({ ok: true });
   expect(runToStop(other).texts).toEqual([shown]);
 });
+
+describe("display", () => {
+  const KIND = "text = 'Hello!', target = 'dialogue', tags = { 'urgent' }";
+
+  test.for<[string, string, string, string]>([
+    ["the kind's text and tags", KIND, "target = 'action'", "text = 'Hello!', target = 'action', tags = { 'urgent' }"],
+    ["the kind's fields beside its own text", KIND, "text = 'Hi!'", "text = 'Hi!', target = 'dialogue', tags = { 'urgent' }"],
+    ["everything from the kind when it is empty", KIND, "", KIND],
+    ["the kind's glue", "text = 'Hello ', glue = true", "text = 'Hi '", "text = 'Hi ', glue = true"],
+    ["the kind's parts", "parts { [1] = 'One', [2] = ' two', size = 1 }", "parts { [2] = ' three' }", "parts = { [1] = 'One', [2] = ' three', size = 1 }"],
+    ["the kind's tags in a block of tags", "text = 'A', tags { [1] = 'one', [2] = 'two', size = '1' }", "tags { [2] = 'three' }", "text = 'A', tags = { [1] = 'one', [2] = 'three', size = '1' }"],
+  ])("of a block written in part shows %s, each time as a plain table does", ([, kind, own, whole]) => {
+    const beats = (shown: string) => {
+      const { vm } = vmOf(
+        script(
+          `define card { line { ${kind} } }`,
+          `define card.intro { line { ${own} } }`,
+          `store plain = { ${whole} }`,
+          "scene start",
+          `  & display(${shown})`,
+          "  world.",
+          `  & display(${shown})`,
+          "  world.",
+          "end",
+        ),
+      );
+      const stops = [];
+      for (let result = vm.run(); result.stop.kind === "beat"; result = vm.run()) stops.push(result.stop.beat);
+      return stops;
+    };
+    const expected = beats("plain");
+    expect(expected.length).toBeGreaterThan(1);
+    expect(beats("card.intro.line")).toEqual(expected);
+  });
+});
+
+test("a held definition's block that two definitions share loads as one table, and into a script that no longer writes it", () => {
+  const source = (max: string) =>
+    script(
+      "define weapon { power = 1, speed = 5 }",
+      "define weapon.axe { power = 4 }",
+      "define weapon.bow { power = 29 }",
+      "define soldier { store held = weapon.axe }",
+      `define soldier.max { ${max} }`,
+      "define knight { store held = weapon.bow }",
+      "define knight.kim { held = soldier.max.held }",
+      "scene start",
+      "  One.",
+      "  & knight.kim.held.speed = 9",
+      "  Two.",
+      "  {knight.kim.held == soldier.max.held} {knight.kim.held['$name']} {knight.kim.held.power} {soldier.max.held.speed} {weapon.axe.speed}",
+      "end",
+    );
+  const { vm } = vmOf(source("held { power = 7 }"));
+  vm.run();
+  vm.run();
+  const saved = savedBy(vm);
+  const { vm: other } = vmOf(source("held { power = 7 }"));
+  expect(other.loadSave(saved)).toMatchObject({ ok: true });
+  for (const story of [vm, other]) expect(runToStop(story).texts).toEqual(["true axe 7 9 5"]);
+  const { vm: edited } = vmOf(source("rank = 2"));
+  expect(edited.loadSave(saved)).toMatchObject({ ok: true });
+  expect(runToStop(edited).texts).toHaveLength(1);
+});

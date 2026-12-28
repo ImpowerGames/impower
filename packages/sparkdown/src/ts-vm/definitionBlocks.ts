@@ -87,8 +87,13 @@ const blockMeta = ({ holder, field }: BlockPlace): ObjectValue =>
     ]),
   );
 
-export const blockIn = (holder: ObjectValue, field: string, fields: Fields): ObjectValue => {
-  const block = new ObjectValue(new Map(fields));
+export const blockIn = (
+  holder: ObjectValue,
+  field: string,
+  fields: Fields,
+  block = new ObjectValue(new Map()),
+): ObjectValue => {
+  for (const [key, value] of fields) block.value!.set(key, value);
   block.metatable = blockMeta({ holder, field });
   return block;
 };

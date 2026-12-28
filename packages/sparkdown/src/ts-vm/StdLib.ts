@@ -2091,6 +2091,7 @@ interface Inheritance {
   readonly written: Written;
   readonly definitions: NamedDefinitions;
   readonly made: Map<ObjectValue, Map<ObjectValue, ObjectValue>>;
+  readonly earlier: Map<ObjectValue, ReadonlyMap<string, AbstractValue>>;
   readonly mergesGiven: boolean;
 }
 
@@ -2098,7 +2099,27 @@ const inheritance = (
   definitions: NamedDefinitions,
   written: Written = () => {},
   mergesGiven = false,
-): Inheritance => ({ written, definitions, made: new Map(), mergesGiven });
+): Inheritance => ({ written, definitions, made: new Map(), earlier: new Map(), mergesGiven });
+
+function noteEarlier(table: ObjectValue, { earlier }: Inheritance): void {
+  if (!earlier.has(table)) earlier.set(table, new Map(table.value!));
+}
+
+function emptied(table: ObjectValue, from: Inheritance): ObjectValue {
+  from.written(table);
+  from.definitions.release(table);
+  noteEarlier(table, from);
+  storeCopies.delete(table);
+  table.value!.clear();
+  table.metatable = null;
+  return table;
+}
+
+function earlierTableAt(holder: ObjectValue, key: string, { definitions, earlier }: Inheritance): ObjectValue | null {
+  if (!definitions.declaring) return null;
+  const table = earlier.get(holder)?.get(key) ?? holder.value!.get(key);
+  return isPlacedAt(table, holder, key) || definitions.changeAt(holder, key, table) ? (table as ObjectValue) : null;
+}
 
 function madeOver(stated: ObjectValue, held: ObjectValue, record: ObjectValue, { made }: Inheritance): ObjectValue {
   const records = made.get(stated) ?? new Map<ObjectValue, ObjectValue>();
@@ -2128,7 +2149,7 @@ function copyInPlace(table: ObjectValue): ObjectValue {
 }
 
 function statedIn(holder: ObjectValue, key: string, value: AbstractValue, definitions: NamedDefinitions): AbstractValue {
-  const stated = definitions.changeOf(value)?.stated ?? value;
+  const stated = definitions.changeAt(holder, key, value)?.stated ?? value;
   if (!isPlacedAt(stated, holder, key)) return stated;
   const fields = writtenFields(stated);
   for (const [name, field] of fields) fields.set(name, statedIn(stated, name, field, definitions));
@@ -2218,16 +2239,17 @@ function inheritedBlock(
   const known = held && made.get(stated)?.get(held);
   if (known) return known;
   const definition = held && definitionNamedBy(held);
+  const earlier = earlierTableAt(holder, key, from);
   if (definition && isStored) {
     const own = isPlacedAt(stated, holder, key) ? (statedIn(holder, key, stated, definitions) as ObjectValue) : copyInPlace(stated);
     const inherited = () => heldChanges(held, definition, changedDefinitionOf(held)?.changes ?? null);
     const changes = held === definition ? own : () => inheritChanges(inherited(), own, from);
-    const record = changedDefinition(definition, changes, from, { stated, held });
-    definitions.noteChange(record, { stated: own, held });
+    const record = changedDefinition(definition, changes, from, { stated, held, earlier });
+    definitions.noteChange(record, { stated: own, held, holder, field: key });
     return record;
   }
   const isPlaced: boolean = isPlacedAt(stated, holder, key);
-  const block = isPlaced ? stated : blockIn(holder, key, stated.value!);
+  const block = isPlaced ? stated : blockIn(holder, key, stated.value!, earlier ? emptied(earlier, from) : undefined);
   if (held) madeOver(stated, held, block, from);
   if (definition) {
     inheritHeld(block, from);
@@ -2253,7 +2275,7 @@ function inheritBlocks(
       if (isWrittenInPlace(value)) settleWritten(value);
       continue;
     }
-    const change = definitions.changeOf(value);
+    const change = definitions.changeAt(holder, key, value);
     const stated = change?.stated ?? value;
     if (!isRecordTable(stated)) continue;
     const field = above && fieldOf(above, key);
@@ -2545,11 +2567,11 @@ function changedDefinition(
   definition: ObjectValue,
   source: ObjectValue | (() => ObjectValue),
   from: Inheritance,
-  over?: HeldChange,
+  over?: Pick<HeldChange, "stated" | "held"> & { readonly earlier: ObjectValue | null },
 ): ObjectValue {
   const { definitions, mergesGiven } = from;
-  const { stated, held } = over ?? { stated: source as ObjectValue, held: definition };
-  const record = madeOver(stated, held, new ObjectValue(new Map()), from);
+  const { stated, held, earlier } = over ?? { stated: source as ObjectValue, held: definition, earlier: null };
+  const record = madeOver(stated, held, earlier ? emptied(earlier, from) : new ObjectValue(new Map()), from);
   const change = (within: Inheritance): void => {
     for (const level of [held, ...defineChain(definition)]) definitions.follow(level, record, update);
     const fields = typeof source === "function" ? source() : source;
@@ -2557,6 +2579,7 @@ function changedDefinition(
     const { value, metatable } = isNamed
       ? { value: fields.value, metatable: changedDefinitionMeta(definition, copyRecords(fields) as ObjectValue) }
       : mergedRecord(definition, fields, within.written, new Set(), definitions);
+    noteEarlier(record, within);
     record.value!.clear();
     for (const [key, field] of value!) record.value!.set(key, field);
     record.metatable = metatable;
@@ -2826,6 +2849,8 @@ function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKey
   return keys;
 }
 
+const ownMetatable = (table: ObjectValue | null): ObjectValue | null => (table && blockPlace(table) === null ? table.metatable : null);
+
 function styleName(table: ObjectValue | null, key: string): string {
   const spelling = styleSpelling(key);
   if (!table || spelling === null || table.value!.has(key)) return key;
@@ -2855,6 +2880,13 @@ function withLiteralKeys(keys: StyleKeys, literals: StyleKeys): StyleKeys {
   return all;
 }
 
+interface StyleSource {
+  readonly held: ObjectValue | null;
+  readonly given: ObjectValue | null;
+  readonly literals: ObjectValue | null;
+  readonly ofKind: boolean;
+}
+
 function holdsStyle(table: ObjectValue, keys: StyleKeys, values: readonly AbstractValue[]): boolean {
   const [fields, entries] = [blockFields(table), Object.entries(keys)];
   return fields.size === entries.length && entries.every(([key, entry]) => {
@@ -2864,23 +2896,28 @@ function holdsStyle(table: ObjectValue, keys: StyleKeys, values: readonly Abstra
   });
 }
 
-function styleTable(keys: StyleKeys, values: readonly AbstractValue[], held: ObjectValue | null, given: ObjectValue | null, ofKind: boolean): ObjectValue {
+function styleTable(keys: StyleKeys, values: readonly AbstractValue[], { held, given, literals, ofKind }: StyleSource): ObjectValue {
   const map = new Map<string, AbstractValue>();
   for (const [key, entry] of Object.entries(keys)) {
     if (typeof entry === "number") {
       map.set(key, values[entry]!);
     } else if (entry !== true) {
       const name = styleName(held, key);
-      const [above, own] = [styleBlock(held, name), styleBlock(given, key)];
+      const [above, own, literal] = [styleBlock(held, name), styleBlock(given, key), styleBlock(literals, key)];
       const source = above ?? own;
       const isFilled = source === null || isWrittenInPlace(source) || (held !== null && isPlacedAt(above, held, name));
-      if (!isFilled && holdsStyle(source, entry, values)) {
+      const isWritten = above !== null && (own ?? literal) !== null;
+      if (!isFilled && !isWritten && holdsStyle(source, entry, values)) {
         map.set(key, source);
         continue;
       }
-      const inner = styleTable(entry, values, above, own, ofKind);
-      if (isFilled) markWritten(inner);
-      else settleWritten(inner);
+      const inner = styleTable(entry, values, { held: above, given: own, literals: literal, ofKind });
+      if (isFilled) {
+        markWritten(inner);
+      } else {
+        settleWritten(inner);
+        inner.metatable = ownMetatable(own) ?? ownMetatable(above);
+      }
       if (source || !ofKind || inner.value!.size > 0) map.set(key, inner);
     }
   }
@@ -2896,7 +2933,7 @@ function mergedStyle(
   const values: AbstractValue[] = [];
   const base = styleKeys(held, values);
   const changed = withLiteralKeys(styleKeys(table, values), literalStyleKeys(literals));
-  return styleTable(inheritDefaults(base, changed, true), values, held, table, ofKind);
+  return styleTable(inheritDefaults(base, changed, true), values, { held, given: table, literals: literals instanceof ObjectValue ? literals : null, ofKind });
 }
 
 function mergeStyleDefaults(
@@ -2948,12 +2985,12 @@ const displayedText = (
   return joinedStoryTextList(texts, new StringValue(" "), luauNumberToString)!;
 };
 
-function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
+function joinDisplayParts(story: any, table: Map<string, AbstractValue>): boolean {
   const parts = table.get("parts");
   if (!(parts instanceof ObjectValue) || !parts.value) return false;
   const runs: StoryPart[] = [];
   const tags = new Map<string, AbstractValue>();
-  const ordered = [...parts.value.entries()].sort(
+  const ordered = [...readFields(story, parts)].sort(
     ([a], [b]) => Number(a) - Number(b),
   );
   for (const [, part] of ordered) {
@@ -2962,7 +2999,7 @@ function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
     } else if (part instanceof StringValue) {
       appendPart(runs, valuePart(part.value ?? ""));
     } else if (part instanceof ObjectValue) {
-      const tag = part.value?.get("tag");
+      const tag = readFields(story, part).get("tag");
       if (tag instanceof StringValue) {
         tags.set(String(tags.size + 1), tag);
       }
@@ -3254,10 +3291,12 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const payload = text
       ? new ObjectValue(new Map<string, AbstractValue>([["text", text]]))
-      : shown;
+      : isBlock(shown)
+        ? new ObjectValue(new Map(readFields(story, shown)))
+        : shown;
     if (payload instanceof ObjectValue && payload.value) {
       story.state.variablesState.PrepareTableWrite?.(payload);
-      if (joinDisplayParts(payload.value)) {
+      if (joinDisplayParts(story, payload.value)) {
         story.state.variablesState.BookkeepingBarrier(payload);
       }
     }
@@ -3284,7 +3323,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const tags =
       payload instanceof ObjectValue ? payload.value?.get("tags") : null;
     if (tags instanceof ObjectValue && tags.value) {
-      const ordered = [...tags.value.entries()].sort(
+      const ordered = [...readFields(story, tags)].sort(
         ([a], [b]) => Number(a) - Number(b),
       );
       for (const [, tag] of ordered) {

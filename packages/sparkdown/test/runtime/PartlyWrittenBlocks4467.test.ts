@@ -292,6 +292,64 @@ describe("a table from a variable that an override gives to a block of a held de
   });
 });
 
+describe("a block for a held definition that another definition is given", () => {
+  const READ = "{knight.kim.held == soldier.max.held} {knight.kim.held['$name']} {knight.kim.held.power} {knight.kim.held.speed} {knight.kim.held.edge.width}";
+  const of = (store: string) => [WEAPONS, `define soldier { ${store}held = weapon.axe }`, "define soldier.max { held { power = 7 } }", `define knight { ${store}held = weapon.bow }`, "define knight.kim { held = soldier.max.held }"];
+
+  test.for<[string, string[], string]>([
+    ["is that very block", of(""), "true axe 7 5 2"],
+    ["is that very block when both properties are stored", of("store "), "true axe 7 5 2"],
+    ["is that very block when the kinds come last", [2, 4, 3, 1, 0].map((at) => of("store ")[at]!), "true axe 7 5 2"],
+    ["is that very block when its kind holds another definition later", [...of("store "), "override soldier { held = weapon.bow }"], "true bow 7 7 1"],
+    ["is that very block when its kind's own is changed later", [...of("store "), "override soldier { held { speed = 6, edge { width = 3 } } }"], "true axe 7 6 3"],
+    ["is that very block after an override of another property", [...of("store "), "override knight.kim { rank = 2 }"], "true axe 7 5 2"],
+    ["is changed in a copy by an override that writes into it", [...of("store "), "override knight.kim { held { speed = 9 } }"], "false axe 7 9 2"],
+    ["is that very block after a replace of the definition that writes it", [...of("store "), "replace soldier.max { held { power = 8 } }"], "true axe 8 5 2"],
+  ])("%s", ([, definitions, shown], context) => {
+    expect(play(definitions, [READ, "{weapon.axe.speed} {weapon.axe.power}"], context)).toEqual([shown, "5 4"]);
+  });
+
+  test.for<[string, number[]]>([
+    ["the kinds come first", [0, 1, 2, 3, 4]],
+    ["the kinds come last", [3, 4, 2, 1, 0]],
+    ["its kind comes last", [0, 1, 3, 4, 2]],
+    ["the kind of the held definition comes last", [2, 3, 4, 1, 0]],
+    ["the held definitions come between", [3, 4, 0, 2, 1]],
+  ])("is one table with the block inside it when %s", ([, order], context) => {
+    const definitions = [
+      "define stone { }\ndefine stone.ruby { cut = 1, hue = 3 }",
+      "define weapon { power = 1, store gem = stone.ruby, store edge { width = 1, height = 6 } }\ndefine weapon.axe { power = 4 }",
+      "define soldier { store held = weapon.axe }",
+      "define soldier.max { held { gem { cut = 7 }, edge { width = 9 } } }",
+      "define knight { }\ndefine knight.kim { gem = soldier.max.held.gem, edge = soldier.max.held.edge }",
+    ];
+    const body = [
+      "{knight.kim.gem == soldier.max.held.gem} {knight.kim.gem.cut} {knight.kim.gem.hue} {knight.kim.edge == soldier.max.held.edge} {knight.kim.edge.width} {knight.kim.edge.height}",
+      "& knight.kim.gem.hue = 50",
+      "& soldier.max.held.edge.height = 60",
+      "{soldier.max.held.gem.hue} {stone.ruby.hue} {knight.kim.edge.height} {weapon.edge.height}",
+    ];
+    expect(play(order.map((at) => definitions[at]!), body, context)).toEqual(["true 7 3 true 9 6", "50 3 60 6"]);
+  });
+
+  test("keeps its name and is not filled in a property whose kind writes a block", (context) => {
+    const definitions = [WEAPONS, "define soldier { store held = weapon.axe }", "define soldier.max { held { power = 7 } }", ITEM, axe("stats = soldier.max.held")];
+    expect(play(definitions, ["{item.axe.stats == soldier.max.held} {item.axe.stats['$name']} {item.axe.stats.power} {item.axe.stats.luck}"], context)).toEqual(["true axe 7 nil"]);
+  });
+});
+
+describe("a block over a held definition whose own block is a table from a variable", () => {
+  test.for<[string, string[]]>([
+    ["that an override writes", ["define soldier { held = weapon.bow }", "define soldier.kim { held = weapon.cut }", "override soldier.kim { held { edge { color = 'red' } } }"]],
+    ["that an override gives the kind from another variable", ["store mine = { color = 'red' }", "define soldier { held = weapon.cut }", "define soldier.kim { }", "override soldier { held { edge = mine } }"]],
+    ["that a definition writes", ["define soldier { held = weapon.cut }", "define soldier.kim { held { edge { color = 'red' } } }"]],
+  ])("%s reads the other fields as they are now and never writes to that table", ([, definitions], context) => {
+    const read = "{soldier.kim.held.edge.height} {soldier.kim.held.edge.color} {soldier.kim.held.edge.length} {soldier.kim.held.power}";
+    const body = [read, "& other.height = 77", "& weapon.cut.power = 66", read, "& soldier.kim.held.edge.height = 1", "{soldier.kim.held.edge.height} {other.height} {other.color} {weapon.cut.edge == other}"];
+    expect(play(["store other = { height = 5 }", WEAPONS, "define weapon.cut { edge = other }", ...definitions], body, context)).toEqual(["5 red nil 1", "77 red nil 66", "1 77 nil true"]);
+  });
+});
+
 describe("a block of a style", () => {
   const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "define style { hover { color = blue, opacity = 1, focus { color = thin } } }");
   const HOVER = "{style.card_like.hover == mine} {style.card_like.hover == style.hover} {style.card_like.hover.color} {style.card_like.hover.opacity}";
@@ -315,6 +373,18 @@ describe("a block of a style", () => {
   test("from another style stays that style's block after an override of another property", (context) => {
     const definitions = ["define style.other { hover { border = thin } }", card("hover = style.other.hover"), change("size = blue")];
     expect(play([STYLE, ...definitions], ["{style.card_like.hover == style.other.hover} {style.card_like.hover.border} {style.card_like.hover.color}"], context)).toEqual(["true 1px blue"]);
+  });
+
+  test.for<[string, string, string]>([
+    ["an empty block", "hover { }", "false green nil nil 7"],
+    ["the value that it has", "hover { color = green }", "false green nil nil 7"],
+    ["a constant", "hover { opacity = 3 }", "false green nil nil 7"],
+    ["an equal table from another variable", "hover = equal", "false green nil nil 7"],
+    ["another field", "hover { border = thin }", "false green nil 1px 7"],
+  ])("is a copy of a variable's table when an override writes %s", ([, block, shown], context) => {
+    const definitions = ["store green = 'green'", "store given = setmetatable({ color = green }, { __index = { extra = 7 } })", "store equal = { color = green }", card("hover = given"), change(block)];
+    const body = ["{style.card_like.hover == given} {style.card_like.hover.color} {style.card_like.hover.opacity} {style.card_like.hover.border} {style.card_like.hover.extra}", "& style.card_like.hover.color = 'new'", "{given.color} {equal.color} {style.card_like.hover.color}"];
+    expect(play([STYLE, ...definitions], body, context)).toEqual([shown, "green green new"]);
   });
 
   test("in a block that an override writes empty is the definition's own", (context) => {
