@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { drawnInLayouts } from "./harness/drawnElements";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { wire } from "./harness/wireMessages";
 
 const DEFS = `define character.MARA {
   name = "MARA"
@@ -164,6 +166,59 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     const h = await started(story("layout note {\n  content { text }\n}\n", "[[open note]]\n(write note Written.)\nMARA: Speech."));
     await playTo(h, "Speech.");
     expect(stepOf(h).words["note"]).toEqual(["Written."]);
+  });
+
+  test("a line goes to the copy of a layout that opens while the one before it leaves", async () => {
+    const source = story(
+      `layout note {
+  content { text }
+}
+
+define style.note {
+  opacity = 1
+  transition = "opacity 0.3s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+`,
+      "Begin.",
+    );
+    const h = createHarness(source, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const shown = async (line: Record<string, unknown>) => {
+      const beat = new Coordinator(h.game, { end: 0, ...line } as never);
+      for (let i = 0; i < 10; i += 1) {
+        await flushMicrotasks(10);
+        beat.onUpdate({ deltaMS: 100 } as never);
+      }
+      await flushMicrotasks(20);
+    };
+    const reached = (words: string) =>
+      wire(h.messages)
+        .filter(({ method, params }) => method === "ui/write-text" && !params.held && params.instructions.some(({ text }: any) => text === words))
+        .map(({ params }) => params.elements);
+    const contentOf = () => h.game.module.ui.textElements("note").map(({ id }) => id);
+    const directive = (control: string) => ({ control, name: "note" });
+    await shown({ layout: { note: [directive("open")] }, text: { note: [{ text: "One." }] } });
+    const first = contentOf();
+    while (h.releasePresence() > 0) {
+      await flushMicrotasks(40);
+    }
+    await shown({ layout: { note: [directive("close"), directive("open")] }, text: { note: [{ text: "Two." }] } });
+    const second = contentOf();
+    expect([first.length, second.length]).toEqual([1, 1]);
+    expect(second).not.toEqual(first);
+    expect(reached("One.")).toEqual([first]);
+    expect(reached("Two.")).toEqual([second]);
   });
 
   test("a saved game and the stopped preview show the line as play does", async () => {

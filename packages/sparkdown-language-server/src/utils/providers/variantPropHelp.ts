@@ -3,7 +3,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { notOnCastTemplate, onlyOnTemplateItself } from "@impower/sparkdown/src/compiler/syntax";
 import { TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
-import { variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
+import { BUILT_IN_LAYOUTS, variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -12,6 +12,8 @@ import { enclosingElementNames } from "./addPropHelp";
 
 export const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md#a-layout-that-opens-for-a-variant";
+
+export const BOX_GIVES_WAY = "The built-in text box gives way to it, even while the story holds the box open.";
 
 const VALUE = /^#variant=(["']?)([\p{L}\p{N}_]+)\1$/u;
 
@@ -34,7 +36,7 @@ export const variantPropDocumentation = (
       : `\`#variant=${variant}\` limits this element to lines labelled \`${variant}\` in their cue's brackets, as \`BUNNY [${variant}]:\` is labelled \`${variant}\`.`,
     ...(kinds.length > 0 && layout
       ? [
-          `\`${layout}\` opens by itself for a \`${variant}\` line written to ${listed(kinds)}, as \`BUNNY [${variant}]:\` writes to \`dialogue\`, unless a layout you opened already holds that line, and closes at the first line that belongs in a different layout.`,
+          `\`${layout}\` opens by itself for a \`${variant}\` line written to ${listed(kinds)}, as \`BUNNY [${variant}]:\` writes to \`dialogue\`, unless a layout you opened already holds that line, and closes at the first line that belongs in a different layout.${BUILT_IN_LAYOUTS.has(layout) ? "" : ` ${BOX_GIVES_WAY}`}`,
         ]
       : []),
     `[Variants](${VARIANTS_GUIDE})`,

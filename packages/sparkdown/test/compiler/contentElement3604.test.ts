@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { layoutStreams, chooseTemplate } from "../../src/compiler/syntax/layoutStreams";
 import { holdsElement, holdsLine, variantLayoutKinds, variantLayouts, type LineLabels } from "../../src/compiler/syntax/variantLayouts";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { guideExamples } from "./guideExamples";
 
 const URI = "file:///main.sd";
 
@@ -121,6 +122,21 @@ ${START}`);
   });
 });
 
+describe("the guide's examples of content (I-3604)", () => {
+  const examples = ["Layouts.md", "Streams.md", "Variants.md"].flatMap((chapter) =>
+    guideExamples(chapter).filter(({ code }) => /^\s*content\b/m.test(code)),
+  );
+
+  test("are read", () => {
+    expect(examples.length).toBeGreaterThanOrEqual(5);
+  });
+
+  test.each(examples.map(({ chapter, line, code }) => [`${chapter}:${line}`, code] as const))("%s compiles without a warning", (_at, code) => {
+    const people = 'define character.RAFFLES {\n  name = "RAFFLES"\n}\n\ndefine character.BUNNY {\n  name = "BUNNY"\n}\n\n';
+    expect(found(`${people}${code}${/^scene /m.test(code) ? "" : START}`)).toEqual([]);
+  });
+});
+
 describe("the layouts limited to a variant stand in one order (I-3604)", () => {
   const DUEL = "layout duel {\n  content #kind=dialogue #variant=left { text }\n}\n";
 
@@ -190,6 +206,19 @@ ${START}`;
     expect(templated("phone", "template.bubble { content { text } }")).toEqual(["template-kind"]);
     expect(templated("phone", "template.bubble #kind=dialogue { content { text } }")).toEqual([]);
     expect(templated("phone", "template.bubble { content #kind=dialogue { text } }")).toEqual([]);
+  });
+
+  test("a component named content", () => {
+    const source = `component content {\n  box { text }\n}\n\nlayout note {\n  content { text }\n}\n${START}`;
+    expect(found(source)).toEqual([{ code: "content-component-name", at: "1 content", values: undefined }]);
+    expect(taken(source, "note")).toEqual(["note"]);
+  });
+
+  test("no direct write to a kind that a content takes, whatever names it", () => {
+    const line = "\nscene start\n  Hello. (write note Hi.) (write memo Hi.)\nend\n";
+    const source = `component said {\n  content { text }\n}\n\nlayout note {\n  said\n}\n\nlayout phone {\n  content #kind=memo { text }\n}\n`;
+    expect(found(source + line)).toEqual([]);
+    expect(found(`layout phone {\n  said\n}\n${line}`).length).toBeGreaterThan(0);
   });
 
   test("two of an author's layouts limited to one word, and not one beside a built-in", () => {

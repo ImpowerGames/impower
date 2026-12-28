@@ -200,7 +200,7 @@ export interface VariantLimit {
   variant: string;
 }
 
-const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
+export const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
   "speakername",
   "speakerparen",
   "choice",

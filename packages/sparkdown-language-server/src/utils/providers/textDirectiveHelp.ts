@@ -1,6 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import {
   classifyTextDirective,
+  layoutKinds,
   readTextDirectiveNode,
   sparkleElementNames,
   structElementNames,
@@ -139,6 +140,9 @@ const declaredElementLayouts = (
         if (ownerName.startsWith("$")) continue;
         for (const name of sparkleElementNames(tree).named) {
           if (name.startsWith("$")) continue;
+          addOwner(map, name, { kind, name: ownerName });
+        }
+        for (const name of group === "layouts" ? layoutKinds(sparkle, ownerName) : []) {
           addOwner(map, name, { kind, name: ownerName });
         }
       }

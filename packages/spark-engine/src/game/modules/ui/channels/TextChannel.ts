@@ -69,7 +69,7 @@ export class TextChannel {
     protected readonly _store: UIStateStore,
     protected readonly _tree: Pick<
       ElementTree,
-      "admits" | "clearReach" | "forgetSlots" | "limited" | "lineTargets" | "noteSlots" | "textElements"
+      "admits" | "clearReach" | "forgetSlots" | "limited" | "lineTargets" | "noteSlots" | "passedBy" | "textElements"
     >,
     protected readonly _clears: Pick<LiveClears, "empty" | "fully" | "livePaths" | "marks" | "paths">,
     protected readonly _timeline: Pick<

@@ -24,7 +24,7 @@ import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { StatementMemoRetry, type StatementMemoEntry, type StatementMemoHost } from "../lower/memo";
 import { hasLuauExtension } from "../syntax/parser";
-import { markPreludeTree } from "../syntax/preludeTrees";
+import { preludeTreeCopy } from "../syntax/preludeTrees";
 import { debugFileName } from "../syntax/serialization";
 import type { SparkdownCompilerConfig, SparkdownCompilerState } from "../types/configTypes";
 import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnosticTypes";
@@ -894,13 +894,7 @@ export class StoryAssembler {
         program.sparkle ??= {};
         program.sparkle[kind] ??= {};
         for (const [name, tree] of Object.entries(trees) as [string, object][]) {
-          let clone = this._preludeSparkle.get(tree);
-          if (!clone) {
-            clone = structuredClone(tree);
-            this._preludeSparkle.set(tree, clone);
-            markPreludeTree(clone);
-          }
-          program.sparkle[kind]![name] = clone as any;
+          program.sparkle[kind]![name] = preludeTreeCopy(this._preludeSparkle, tree) as any;
         }
       }
     }

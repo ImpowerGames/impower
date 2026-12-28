@@ -27,8 +27,8 @@ The built-in `main` layout holds the stage. The text box is a layout of its own,
 
 You don't have to open the box: a line opens it by itself. Three rules decide where a line shows:
 
-1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md). Where the layout named after the kind is in the list of an open layout, the `slot` turns to it, so the box shows `dialogue` for one line and `action` for the next.
-2. If no open layout takes it, the layout named after the kind opens by itself, inside the layout that lists it: a dialogue line opens `textbox` with `dialogue` in its slot. A layout in the list of several others opens inside `textbox` if that is one of them, and inside the first one declared if not; a layout in no list opens alone. What opened by itself closes when the next line belongs in a different layout, and when a layout you opened takes the line. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
+1. A line goes to every open layout that holds its kind, which means a [`content`](#where-a-lines-text-goes-content) that takes the kind or an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md). Where the layout named after the kind is in the list of an open layout, the `slot` turns to it, so the box shows `dialogue` for one line and `action` for the next.
+2. If no open layout takes it, the layout named after the kind opens by itself, inside the layout that lists it: a dialogue line opens `textbox` with `dialogue` in its slot. A layout in the list of several others opens inside `textbox` if that is one of them, and inside the first one declared if not; a layout in no list opens alone. What opened by itself closes when the next line belongs in a different layout, and when a layout you opened takes the line. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind. A layout of your own limited to the variant takes the line even from a text box you opened ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
 3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. The box opens again with the next line.
 
 A beat that only runs directives and moves on at once, such as a line holding only `[[open hud]]`, leaves the box where it is.
@@ -82,6 +82,62 @@ layout phone {
 
 A [stream](./Streams.md) entry works the same way: in `stream { template.bubble { framed { dialogue { text } } } }` the template holds an element named after the kind, so dialogue lines make entries, and each line shows in that `dialogue`, inside `framed`.
 
+#### Where a line's text goes: `content`
+
+`content` marks the place where a line's text is written. It takes the lines of the kind its layout is named after, so a layout for a kind of your own needs nothing else:
+
+```sparkdown
+layout note {
+  paper {
+    content #clear { text }
+  }
+}
+
+scene start
+  @note: Buy milk
+end
+```
+
+`#kind` names the kind instead. A layout named after no kind needs it, and so does a layout that shows more than one:
+
+```sparkdown
+layout phone {
+  content.said #kind=dialogue #clear { text }
+  content.told #kind=action #clear { text }
+}
+```
+
+A `content` finds its kind in this order:
+
+1. its own `#kind`;
+2. the `#kind` of the stream's `template` it is in ([Streams](./Streams.md#a-stream-adds-an-entry-for-each-line));
+3. the name of the layout it is written in. In a component, that is the layout the component is used in.
+
+The layout is always the one the `content` is written in, not one that its `slot` lists. In the box below, the first `content` takes only lines written with `@textbox:`, and the second takes dialogue lines:
+
+```sparkdown
+replace layout textbox {
+  content.notice #clear { text }
+  content.echo #kind=dialogue #clear { text }
+  slot { dialogue | action }
+}
+```
+
+Every `content` of the line's kind in an open layout takes the line, whatever classes it carries. A class on a `content` is only for its style: `content.dialogue` in `layout phone` takes no dialogue lines. The line's words go into the `text` directly inside the `content`; a `content` that holds no `text` shows and hides with the line and draws no words. `#variant`, `#speaker` and `#clear` work on a `content` as on an element named after a kind.
+
+A layout's style reaches its `content` by name, and `(#kind=dialogue)` picks the ones written with that `#kind`:
+
+```sparkdown
+define style.phone {
+  (>> content) {
+    text_color = "white"
+    (#kind=action) { font_style = "italic" }
+  }
+}
+```
+
+`#kind` takes one written name, and works only on a `content` and on a stream's `template`. Anywhere else it does nothing, and the editor warns "`#kind` has no effect here. It names the lines that a `content` or a `template` takes." When a line is written to a name that nothing takes, such as `@note:` with no `note` anywhere, the editor suggests the layout to write.
+
 #### Keeping the box on screen
 
 A box that opened by itself is still a layout, and you can open and close it like any other:
@@ -99,6 +155,7 @@ end
 
 - `[[open textbox]]` keeps the box open until `[[close textbox]]`, through beats with no text too. If the box was closed, it opens with the first layout in its list, empty until a line comes. If a line had already opened it, nothing on screen changes and the box stays.
 - `[[close textbox]]` closes the box, whoever opened it. The next line opens it again.
+- A line labelled with a variant that one of your own layouts is limited to opens that layout beside the box, and the box shows none of the line's words ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
 - A layout of your own that lists `dialogue` takes the dialogue lines while it is open, and the box closes. While your layout is closed, the box takes them.
 
 `ui.layouts_initial` names the layouts that are open when a run or a preview starts, besides `main`. It is empty unless you fill it. With `"textbox"` in it, the box is up from the start, as if the story began with `[[open textbox]]`:

@@ -36,6 +36,7 @@ import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getAmendHover } from "./amendTargetHelp";
 import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
+import { getKindPropHover } from "./contentHelp";
 import { getStreamPropHover } from "./streamPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
@@ -514,6 +515,10 @@ export const getHover = async (
     const addPropHover = getAddPropHover(document, tree, position);
     if (addPropHover) {
       return addPropHover;
+    }
+    const kindPropHover = getKindPropHover(document, tree, position);
+    if (kindPropHover) {
+      return kindPropHover;
     }
     const fromPropHover = getFromPropHover(document, tree, position);
     if (fromPropHover) {

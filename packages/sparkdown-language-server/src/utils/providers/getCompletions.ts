@@ -112,6 +112,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getPropValueCompletions, innermostElement } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { contentElementCompletion, getKindValueCompletions, kindCompletions, takesKindAt } from "./contentHelp";
 import { getSparkleEventCompletions, sparkleAttributeTypingAt, sparkleHandlerTypingAt } from "./sparkleAttributeHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
@@ -174,7 +175,7 @@ import {
   selectorAttributeDocumentation,
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
-import { DATA_ATTRIBUTE_PROPS, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
+import { DATA_ATTRIBUTE_PROPS, KIND_PROP, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
 import { getTextDirectiveCompletions } from "./textDirectiveHelp";
 
 const IMAGE_CONTROL_KEYWORDS =
@@ -1234,9 +1235,15 @@ const addSelectorAttributeCompletions = (
 ) => {
   const [, opener, name = "", operator] = typed;
   if (operator) {
-    const kind = labelKindOfProp(opener === "#" ? name : propOfAttribute(name));
+    const prop = opener === "#" ? name : propOfAttribute(name);
+    const kind = labelKindOfProp(prop);
     if (kind) {
       addLineLabelCompletions(completions, kind, scripts, program);
+    }
+    if (prop === KIND_PROP) {
+      for (const item of kindCompletions(program, scripts)) {
+        completions.set(item.label, item);
+      }
     }
     return;
   }
@@ -1416,6 +1423,8 @@ const addSparkleBodyCompletions = (
   if (holdsSlot(type, editedName)) {
     completions.set("slot", slotCompletion());
   }
+  const content = contentElementCompletion();
+  completions.set(content.label, content);
   for (const item of templatedElementCompletions()) {
     completions.set(item.label, item);
   }
@@ -2592,6 +2601,20 @@ const completionsAt = (
     }
     return buildCompletions();
   }
+  const kindValues = getKindValueCompletions(
+    () => takesKindAt(leftStack, read, program),
+    () => kindCompletions(program, scripts),
+    propLineBefore,
+    propLineAfter,
+    documentCursorOffset,
+    (from, to) => document.range(from, to),
+  );
+  if (kindValues.length > 0) {
+    for (const value of kindValues) {
+      completions.set(value.label, value);
+    }
+    return buildCompletions();
+  }
   const fromValues = getFromValueCompletions(
     propPlace,
     () => layoutWords(program?.sparkle, leftStack, read, innermostElement(leftStack)),
@@ -2611,7 +2634,7 @@ const completionsAt = (
     const attributes =
       attributeTyping.sigil === "@"
         ? getSparkleEventCompletions(attributeTyping, attributeRange)
-        : getLayoutPropCompletions(attributeTyping, attributeRange, propPlace);
+        : getLayoutPropCompletions(attributeTyping, attributeRange, propPlace, takesKindAt(leftStack, read, program));
     for (const attribute of attributes) {
       completions.set(attribute.label, attribute);
     }
