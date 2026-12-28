@@ -195,6 +195,52 @@ impl Case {
     pub fn position(&self, address: Address) -> Option<&str> {
         self.positions.get(&address.to_number()).map(String::as_str)
     }
+
+    /// The text a player shows that plays the case's story from its beginning to its end and shows text alone: the text of each beat, one after another.
+    ///
+    /// `None` when the case's steps are no such play, so that its records do not say what that player shows. They are one when the first step is a `createVm`, every other step is a `standing` or a `run`, no step sets an option, every run but the last stops with a beat whose parts are all text, and the last run ends a story that ran out and left no last beat.
+    #[must_use]
+    pub fn played_text(&self) -> Option<String> {
+        let mut steps = self.steps.iter();
+        if !steps.next()?.performs("createVm") {
+            return None;
+        }
+        let mut text = String::new();
+        let mut ended = false;
+        for step in steps.filter(|step| !step.performs("standing")) {
+            if ended || !step.performs("run") {
+                return None;
+            }
+            let stop = step.expected.get("stop")?;
+            match stop.get("kind")?.as_str()? {
+                "beat" => {
+                    for part in stop.pointer("/beat/parts")?.as_array()? {
+                        if part.get("kind")?.as_str()? != "text" {
+                            return None;
+                        }
+                        text.push_str(part.get("text")?.as_str()?);
+                    }
+                }
+                "ended" => {
+                    if stop.get("ending")?.as_str()? != "out" || !stop.get("last")?.is_null() {
+                        return None;
+                    }
+                    ended = true;
+                }
+                _ => return None,
+            }
+        }
+        ended.then_some(text)
+    }
+}
+
+impl Step {
+    /// Whether the step performs the operation `op` and sets no option of it.
+    fn performs(&self, op: &str) -> bool {
+        self.step.as_object().is_some_and(|step| {
+            step.len() == 1 && step.get("op").and_then(Value::as_str) == Some(op)
+        })
+    }
 }
 
 /// Reads a file of the build folder.
@@ -237,5 +283,133 @@ fn format_error(path: &Path, problem: &str) -> CorpusError {
     CorpusError::Format {
         path: path.to_owned(),
         problem: problem.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::collections::BTreeMap;
+
+    use serde_json::{Value, json};
+
+    use super::{Case, Step};
+
+    fn case_of(steps: &[(Value, Value)]) -> Case {
+        let steps = steps.iter().cloned();
+        Case {
+            area: "area".to_owned(),
+            name: "name".to_owned(),
+            program: Vec::new(),
+            steps: steps
+                .map(|(step, expected)| Step { step, expected })
+                .collect(),
+            positions: BTreeMap::new(),
+        }
+    }
+
+    fn made() -> (Value, Value) {
+        (
+            json!({ "op": "createVm" }),
+            json!({ "op": "createVm", "ok": true, "diagnostics": [] }),
+        )
+    }
+
+    fn stood() -> (Value, Value) {
+        (
+            json!({ "op": "standing" }),
+            json!({ "op": "standing", "status": "ready" }),
+        )
+    }
+
+    fn text(text: &str) -> Value {
+        json!({ "kind": "text", "text": text })
+    }
+
+    fn beat(parts: &[Value]) -> (Value, Value) {
+        let beat = json!({ "parts": parts, "tags": [], "display": [] });
+        (
+            json!({ "op": "run" }),
+            json!({ "op": "run", "stop": { "kind": "beat", "beat": beat } }),
+        )
+    }
+
+    fn ended(ending: &Value, last: &Value) -> (Value, Value) {
+        let stop = json!({ "kind": "ended", "ending": ending, "last": last, "address": null, "tunnelReturn": false });
+        (json!({ "op": "run" }), json!({ "op": "run", "stop": stop }))
+    }
+
+    fn ran_out() -> (Value, Value) {
+        ended(&json!("out"), &Value::Null)
+    }
+
+    #[test]
+    fn a_story_played_to_its_end_gives_the_text_of_its_beats() {
+        let case = case_of(&[
+            made(),
+            stood(),
+            beat(&[text("One "), text("line.\n")]),
+            stood(),
+            beat(&[text("Two.\n")]),
+            ran_out(),
+        ]);
+
+        assert_eq!(case.played_text().as_deref(), Some("One line.\nTwo.\n"));
+    }
+
+    #[test]
+    fn steps_that_stop_before_the_story_ends_give_no_text() {
+        let stops_early = case_of(&[made(), beat(&[text("One.\n")])]);
+        let runs_nothing = case_of(&[made(), stood()]);
+
+        assert_eq!(stops_early.played_text(), None);
+        assert_eq!(runs_nothing.played_text(), None);
+    }
+
+    #[test]
+    fn a_story_that_did_not_run_out_or_left_a_last_beat_gives_no_text() {
+        let last = json!({ "parts": [text("Got")], "tags": [], "display": [] });
+        let ends = [
+            ended(&json!("error"), &Value::Null),
+            ended(&Value::Null, &Value::Null),
+            ended(&json!("out"), &last),
+        ];
+
+        for end in ends {
+            assert_eq!(case_of(&[made(), end]).played_text(), None);
+        }
+    }
+
+    #[test]
+    fn a_part_that_is_no_text_gives_no_text() {
+        let parts = [
+            json!({ "kind": "raw", "text": "<b>" }),
+            json!({ "kind": "tag", "name": "b" }),
+        ];
+
+        for part in parts {
+            let case = case_of(&[made(), beat(&[text("One."), part]), ran_out()]);
+            assert_eq!(case.played_text(), None);
+        }
+    }
+
+    #[test]
+    fn a_step_that_is_no_plain_createvm_standing_or_run_gives_no_text() {
+        let started = (
+            json!({ "op": "start", "target": { "kind": "beginning" } }),
+            json!({ "op": "start", "ok": true }),
+        );
+        let limited = (json!({ "op": "run", "stepLimit": 1 }), ran_out().1);
+        let seeded = (json!({ "op": "createVm", "seed": 1 }), made().1);
+        let plays = [
+            vec![made(), started, ran_out()],
+            vec![made(), limited],
+            vec![seeded, ran_out()],
+            vec![stood(), made(), ran_out()],
+            vec![made(), ran_out(), ran_out()],
+        ];
+
+        for steps in plays {
+            assert_eq!(case_of(&steps).played_text(), None);
+        }
     }
 }
