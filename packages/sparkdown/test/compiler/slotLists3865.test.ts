@@ -280,7 +280,7 @@ describe("what `open` and `close` report for a listed layout (I-3865)", () => {
     const found = Object.values<any[]>(compile(story("  slot { home | settings | hub }", HUB, line)).diagnostics ?? {}).flat();
     const listed = found.filter(({ code }) => code === "listed-layout");
     expect(listed, line).toHaveLength(1);
-    return listed[0].data?.listedLayout.paths;
+    return listed[0].data?.listedLayout?.paths;
   };
 
   test.each([

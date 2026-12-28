@@ -131,7 +131,7 @@ const warmed = (misspelled: string) => {
   return { compiler, text };
 };
 
-const missing = (name: string) => ({ missingAsset: { name, type: "image" } });
+const missing = (name: string) => ({ missingAsset: { name, type: "image" }, values: { name, type: "image" } });
 
 describe("close match after an edit", () => {
   test("follows names a define in another chunk adds and removes, as a cold compile does", () => {

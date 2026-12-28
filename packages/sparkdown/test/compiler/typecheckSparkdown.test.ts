@@ -203,7 +203,7 @@ end
 `);
     const diagnostics = [...describeDiagnostics(program, true), ...describeDiagnostics(program, false)];
     const lines = (name: string) =>
-      diagnostics.filter((d) => d.includes(`\`${name}\``) || d.includes(`'${name}'`)).map((d) => Number(d.split(":")[0]));
+      diagnostics.filter((d) => d.includes(`"name":"${name}"`) || d.includes(`'${name}'`)).map((d) => Number(d.split(":")[0]));
     expect({
       missingInFunction: lines("missingInFunction"),
       missingAtTop: lines("missingAtTop"),

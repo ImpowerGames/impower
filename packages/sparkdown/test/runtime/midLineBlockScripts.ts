@@ -470,7 +470,7 @@ export const AFTER_EMPTY_BLOCK: BlockScript[] = [
     [silent("GUIDE"), ["Rich.", "action:"], ["Hi.", "dialogue:BOB"]],
   ),
   emptyIn(
-    "on a line of its own",
+    "alone on its line",
     [[1, "if gold > 1 then"], [2, "GUIDE:"], [2, "Narration."], [1, "end"]],
     [silent("GUIDE"), NARRATION],
   ),

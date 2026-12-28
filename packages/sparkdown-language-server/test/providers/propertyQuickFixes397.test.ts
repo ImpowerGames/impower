@@ -91,9 +91,10 @@ describe("the quick fixes of an unknown property", { timeout: 600000 }, () => {
   });
 
   test("offer each close name, the closest preferred", () => {
-    expect(only(spell("  timing {", "    durction = 2", "  }")).message).toContain(
-      "Did you mean one of `duration`, `direction`?",
-    );
+    expect(only(spell("  timing {", "    durction = 2", "  }"))).toMatchObject({
+      code: "unknown-property-with-matches",
+      data: { values: { matches: "`duration`, `direction`" } },
+    });
     expect(offered("  timing {", "    durction = 2", "  }")).toEqual([
       quickfix("Use duration instead", true, spell("  timing {", "    duration = 2", "  }")),
       quickfix("Use direction instead", false, spell("  timing {", "    direction = 2", "  }")),
@@ -121,7 +122,7 @@ describe("the quick fixes of an unknown property", { timeout: 600000 }, () => {
   test.each(["store", "read", "write", "const", "local"])("write `declare` ahead of `%s`", (word) => {
     const [fix] = offered(`  ${word} mood = 1`);
     expect(fix).toEqual(quickfix(`Write \`declare ${word} mood\``, true, spell(`  declare ${word} mood = 1`)));
-    expect(only(spell(`  ${word} mood = 1`)).message).toContain(`write \`declare ${word} mood\`.`);
+    expect(only(spell(`  ${word} mood = 1`)).data.values.declaration).toBe(`${word} mood`);
     expect(reported(fix!.text)).toEqual([]);
   });
 

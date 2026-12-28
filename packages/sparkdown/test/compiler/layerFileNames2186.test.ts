@@ -43,7 +43,7 @@ const collisions = (program: SparkProgram) =>
     diagnostics
       .map((d) => (reportText(d)))
       .filter((message) => isCoded(message, "asset-collision", "asset-collision-in-file"))
-      .map((message) => `${uri.slice(uri.lastIndexOf("/") + 1)}: ${/`([^`]+)`/.exec(message)![1]}`),
+      .map((message) => `${uri.slice(uri.lastIndexOf("/") + 1)}: ${/"name":"([^"]+)"/.exec(message)![1]}`),
   );
 
 const STACK = [`${P}/ava.png`, `${P}/ava@night.png`, `${P}/ava face.happy.png`, `${P}/ava face.sad.png`];

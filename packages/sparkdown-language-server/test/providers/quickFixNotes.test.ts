@@ -133,7 +133,7 @@ describe("the close-match quick fix", () => {
     const text = show(name);
     const diagnostics = cannotFind(compile(text, images));
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]!.data).toEqual({ missingAsset: { name, type: "image" } });
+    expect(diagnostics[0]!.data).toEqual({ missingAsset: { name, type: "image" }, values: { name, type: "image" } });
     expect(summary(text, diagnostics)).toEqual([]);
   });
 
@@ -153,6 +153,7 @@ describe("the close-match quick fix", () => {
     const first = compiler.compile({ textDocument: { uri: MAIN } }).program;
     expect(cannotFind(first)[0]?.data).toEqual({
       missingAsset: { name: "alcie", type: "image" },
+      values: { name: "alcie", type: "image" },
     });
     compiler.addFile({ file: image("alice") as never });
     const second = compiler.compile({ textDocument: { uri: MAIN } }).program;

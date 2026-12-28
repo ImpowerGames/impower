@@ -308,7 +308,7 @@ ${block}`);
   test("replace on a kind", () => {
     const [message, ...rest] = price("replace ware");
     expect(rest).toEqual([]);
-    expect(message).toContain("override ware { … }");
+    expect(message).toBe(coded("amend-header", { kind: "ware" }));
   });
 
   test("an unknown name, with a suggestion", () => {
@@ -368,7 +368,7 @@ ${mode} ware.torch {
   test("a name only a block declares is still reported in the definition", () => {
     const torch = "define ware.torch {\n  glow = 1\n}\n";
     const plain = messages(torch);
-    expect(plain).toEqual([expect.stringContaining(coded("undeclared-property", { property: "glow", owner: "ware `torch`." }))]);
+    expect(plain).toEqual([coded("unknown-property", { property: "glow", owner: "ware `torch`", declaration: "glow" })]);
     for (const mode of ["override", "replace"]) {
       expect(messages(`${torch}\n${mode} ware.torch {\n  declare glow = 2\n}\n`), mode).toEqual(plain);
       expect(messages(`${torch}\n${mode} ware.torch {\n  declare gloe = 2\n}\n`), mode).toEqual(plain);

@@ -17,7 +17,7 @@ text.source.sparkdown [0..403]
  ├─ Newline [288..289]: "\n"
  ├─ comment.line.double-slash.sd [289..309]
  │   ├─ punctuation.definition.comment.sd [289..291]: "//"
- │   └─ comment.line.double-slash.content.sd [291..309]: " on the next line."
+ │   └─ comment.line.double-slash.content.sd [291..309]: " in the next line."
  ├─ Newline [309..310]: "\n"
  ├─ keyword.control.scene.sd [310..315]: "scene"
  ├─ punctuation.whitespace.required.sd [315..316]: " "

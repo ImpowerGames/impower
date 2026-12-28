@@ -217,7 +217,7 @@ const typedReports = async (block: string) => {
 
 describe("a value a definition cannot hold", () => {
   test.each([
-    ["price = ware.lamp.prcie", coded("unresolved-path-with-match", { path: "ware.lamp.prcie", match: "ware.lamp.price" })],
+    ["price = ware.lamp.prcie", coded("refused-path-with-match", { path: "ware.lamp.prcie", match: "ware.lamp.price" })],
     ["price = 1 + 2", REFUSED_VALUE],
     ['price = "tall"', "Expected this to be 'number', but got 'string'"],
     ["price = ware.stand", coded("unresolved-path", { path: "ware.stand" })],

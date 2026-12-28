@@ -15,7 +15,7 @@ const END = inScene("Hi.");
 const soldier = (...body: string[]) => lines("define soldier {", ...body.map((line) => `  ${line}`), "}");
 const kim = (...body: string[]) => lines("define soldier.kim {", ...body.map((line) => `  ${line}`), "}");
 
-const unknown = (key: string, kind: string, meant?: string) => `${key}: ${unknownProperty(key, kind, `declare ${key}`, meant)}`;
+const unknown = (key: string, kind: string, meant?: string) => `${key}: ${unknownProperty(key, kind, key, meant)}`;
 const inTable = (key: string, kind: string, block: string, meant?: string) => `${key}: ${unknownPropertyInTable(key, kind, block, meant)}`;
 const redundant = (property: string, owner: string) => `declare: ${coded("redundant-declare", { property, owner })}`;
 

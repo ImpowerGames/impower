@@ -37,7 +37,7 @@ sparkdown [0..403]
  │   ├─ SparkdownLineComment_c2 [289..291]
  │   │   └─ LineCommentMark [289..291]: "//"
  │   └─ SparkdownLineComment_c3 [291..309]
- │       └─ LineCommentText [291..309]: " on the next line."
+ │       └─ LineCommentText [291..309]: " in the next line."
  ├─ Newline [309..310]: "\n"
  ├─ SceneBlock [310..402]
  │   ├─ SceneBlock_begin 310

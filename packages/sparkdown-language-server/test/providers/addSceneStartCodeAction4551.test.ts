@@ -1,7 +1,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { TOP_LEVEL_STATEMENT_MESSAGE, sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, test, vi } from "vitest";
 import type { CodeAction, Diagnostic } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -147,13 +147,13 @@ describe("the Add scene start quick fix", { timeout: 60000 }, () => {
       "story lines outside a scene",
       lines("Hello.", "BUNNY: Hi.", ""),
       lines("Hello.", "BUNNY: Hi.", "", "scene start", "  ", "end", ""),
-      [`1: ${TOP_LEVEL_STATEMENT_MESSAGE}`, `2: ${TOP_LEVEL_STATEMENT_MESSAGE}`],
+      [`1: top-level-statement`, `2: top-level-statement`],
     ],
     [
       "declarations and a block of dialogue outside a scene",
       lines("store gold = 1", "BUNNY:", "  Hi.", ""),
       lines("store gold = 1", "BUNNY:", "  Hi.", "", "scene start", "  ", "end", ""),
-      [`2: ${TOP_LEVEL_STATEMENT_MESSAGE}`],
+      [`2: top-level-statement`],
     ],
     [
       "a first scene that takes no parameters",
@@ -208,7 +208,7 @@ describe("the Add scene start quick fix", { timeout: 60000 }, () => {
       "story lines above the first scene",
       lines("Hello.", "", ...INTRO),
       lines("Hello.", "", "scene start", "  -> intro", "end", "", ...INTRO),
-      [`1: ${TOP_LEVEL_STATEMENT_MESSAGE}`],
+      [`1: top-level-statement`],
     ],
     [
       "four spaces of indent",
@@ -355,7 +355,7 @@ describe("the Add scene start quick fix", { timeout: 60000 }, () => {
 
 describe("a story line outside a scene", { timeout: 60000 }, () => {
   const topLevel = (program: SparkProgram, uri: string) => {
-    const found = (program.diagnostics?.[uri] ?? []).filter((d) => messageOf(d) === TOP_LEVEL_STATEMENT_MESSAGE);
+    const found = (program.diagnostics?.[uri] ?? []).filter((d) => d.code === "top-level-statement");
     expect(found).toHaveLength(1);
     return found as Diagnostic[];
   };

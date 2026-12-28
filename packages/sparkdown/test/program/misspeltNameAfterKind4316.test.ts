@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
 import { coded } from "../reportText";
-import { refusedPath } from "../missingNames";
+import { unresolvedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
 
@@ -12,7 +12,7 @@ const messagesOf = (lines: string[], seedBuiltinsIntoStory = true) => {
   return [...errorsOf(program), ...warningsOf(program)];
 };
 
-const missing = refusedPath;
+const missing = unresolvedPath;
 
 const WARES = [
   "define ware { price = 1, box = { deep = 3 } }",

@@ -37,8 +37,7 @@ function compiled(files: Array<{ uri: string; text: string }>, context: Recordin
   const warnings: string[] = [];
   for (const diagnostics of Object.values(program.program.diagnostics ?? {})) {
     for (const d of diagnostics) {
-      const raw = (d as any).message;
-      const message = typeof raw === "string" ? raw : (raw?.value ?? JSON.stringify(d));
+      const message = reportText(d);
       if ((d as any).severity === 1) errors.push(message);
       else if ((d as any).severity === 2) warnings.push(message);
     }

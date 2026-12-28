@@ -8,7 +8,7 @@ import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
 import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const scene = (body: readonly string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end"];
 
@@ -29,7 +29,7 @@ describe("a local of an arm in braces, below the arm (I-4024)", () => {
 
 describe("a `|` after an `until` condition (I-4024)", () => {
   test.each([
-    ["that begins its line", ["repeat", "  Shown.", "until x | y"], "Nothing can follow the condition of `until` on its line. Write `| y` on the next line."],
+    ["that begins its line", ["repeat", "  Shown.", "until x | y"], coded("text-after-keyword-condition", { keyword: "until", text: "`| y`" })],
     ["after an `&`", ["& repeat x = true until x | y"], "Expected identifier when parsing expression, got '|'"],
   ])("%s, outside an alternator, is an error and no text", (_name, loop, message) => {
     const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...loop, "After."])]));
@@ -42,7 +42,7 @@ describe("a `|` after an `until` condition (I-4024)", () => {
 
 describe("a `|` or text after the condition of a story line's block (I-4024)", () => {
   const INCOMPLETE = "Incomplete statement: expected assignment or a function call";
-  const AFTER_UNTIL = (text: string) => `Nothing can follow the condition of \`until\` on its line. Write \`${text}\` on the next line.`;
+  const AFTER_UNTIL = (text: string) => coded("text-after-keyword-condition", { keyword: "until", text: `\`${text}\`` });
   const DO = "Expected 'do' when parsing while loop, got '|'";
   const THEN = ["Expected 'then' when parsing if statement, got '|'", INCOMPLETE, "Expected identifier when parsing expression, got 'then'"];
   test.each([
@@ -50,7 +50,7 @@ describe("a `|` or text after the condition of a story line's block (I-4024)", (
     ["`until`, then text with a `|`", ["repeat", "  Shown.", "until x Then | this."], [AFTER_UNTIL("Then | this.")], ["Shown"]],
     ["`while` over lines", ["while x | y do", "  Shown.", "  & x = false", "end"], [DO, INCOMPLETE], []],
     ["`if` over lines", ["if x | y then", "  Shown.", "end"], THEN, ["Shown"]],
-    ["`match` with two values", ["match x y", "  | true => Shown.", "  | false => No.", "end"], ["`match` opens a block here, and only a value can follow it on its line. To show this line as text, write `\\match x y`."], ["Shown", "No."]],
+    ["`match` with two values", ["match x y", "  | true => Shown.", "  | false => No.", "end"], [coded("text-starts-with-value-keyword", { keyword: "match", escaped: "`\\match x y`" })], ["Shown", "No."]],
   ])("%s", (_name, block, messages, texts) => {
     const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...block, "After."])]));
     expect(errorsOf(program).map(([, message]) => message.split("\n")[0])).toEqual(messages);

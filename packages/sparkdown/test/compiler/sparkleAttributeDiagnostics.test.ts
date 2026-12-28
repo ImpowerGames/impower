@@ -54,14 +54,14 @@ const has = (ds: Diag[], sub: string) =>
 describe("Sparkle @event name validation", () => {
   test("an unrecognized event name warns", () => {
     const ds = diagnose(`layout main {\n  button "x" @clik=foo\n}\n`);
-    expect(has(ds, "Unrecognized event")).toBe(true);
+    expect(has(ds, "unknown-event")).toBe(true);
   });
 
   test("a recognized event name does not warn about the event", () => {
     const ds = diagnose(
       `function foo()\nend\nlayout main {\n  button "x" @click=foo\n}\n`,
     );
-    expect(has(ds, "Unrecognized event")).toBe(false);
+    expect(has(ds, "unknown-event")).toBe(false);
   });
 
   const selectors = [
@@ -73,7 +73,7 @@ describe("Sparkle @event name validation", () => {
       const ds = diagnose(
         `define style.card {\n  (${sel}) {\n    color = "blue"\n  }\n}\n`,
       );
-      expect(has(ds, "Unrecognized event")).toBe(false);
+      expect(has(ds, "unknown-event")).toBe(false);
     });
   }
 });
@@ -218,7 +218,7 @@ describe("Sparkle binding diagnostic range", () => {
   test("an undefined single-name iterable reports at the binding", () => {
     const src = `layout main {\n  for item in missingList do\n    text "{item}"\n  end\n}\n`;
     const ds = diagnose(src);
-    const d = ds.find((x) => x.message.includes("`missingList`"));
+    const d = ds.find((x) => x.message.includes('"missingList"'));
     expect(d).toBeDefined();
     expect(d!.line).toBe(1);
     expect(src.split("\n")[d!.line]!.slice(d!.from, d!.to)).toBe(

@@ -124,6 +124,12 @@ test("a fixture that quotes a table's text is refused, inside nested JSON too", 
   }
 });
 
+test("a short piece of a text is a quote only beside the text's other pieces", async () => {
+  const files = { [TABLE]: table({ "text-after-end": { severity: "error", text: "Nobody may follow `{{keyword}}` on this street. Send {{text}} home by a quieter road." } }) };
+  await passes({ ...files, [TEST]: 'expect(message).toBe("`shop` is far. Send `Bye.` home by a quieter road.");\n' });
+  await refuses({ ...files, [TEST]: 'expect(message).toBe("Nobody may follow `fin` on this street. Send `Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
+});
+
 test("a name joined by `_` is one word, and a ported Luau case quotes Luau", async () => {
   const files = { [TABLE]: table({ "removed-size": { severity: "warning", text: "`config.root_text_size` is gone. Set the size of a style instead." } }) };
   await passes({ ...files, [TEST]: 'expect(marked).toEqual(["root_text_size"]);\n' });

@@ -370,7 +370,7 @@ describe("what the pickers insert", () => {
       .filter((message) => isCoded(message, "asset-collision", "asset-collision-in-file"));
     const warned = files
       .map((candidate) => candidate.path)
-      .filter((path) => collisions.some((message) => message.includes("`" + path + "`")));
+      .filter((path) => collisions.some((message) => message.includes("`" + path + "`") || message.includes(`"${path}"`)));
     const leftOut = ADD_MENU_KINDS.flatMap((kind) => {
       const offered = new Set(pickerItems(kind, files, FOLDERS).map((item) => item.path));
       return files.filter((candidate) => addMenuFiles([candidate], kind, FOLDERS).length && !offered.has(candidate.path)).map((candidate) => candidate.path);

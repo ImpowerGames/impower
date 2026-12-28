@@ -88,7 +88,7 @@ describe.each(WORDS)("`%s` before an index is a name (I-4014)", (word) => {
     }
     const text = place("WORD[1]");
     if (name === STORY_LINE) {
-      expect(errorsOf(spell(text, word))).toEqual([expect.stringContaining(`To show this line as text, write \`\\${word}[1]\`.`)]);
+      expect(errorsOf(spell(text, word))).toEqual([expect.stringContaining(`"escaped":"\`\\\\${word}[1]\`"`)]);
     } else {
       expect(errorsOf(spell(text, word))).toEqual(errorsOf(spell(text, control)).map(asWord));
     }

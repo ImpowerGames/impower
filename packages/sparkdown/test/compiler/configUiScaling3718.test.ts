@@ -152,7 +152,7 @@ describe("static config.ui scaling validation (#3718)", () => {
       '"yes"',
       '"1920x1080"',
     ]);
-    expect(warnings[0]!.message).toContain("reference_resolution");
+    expect(warnings[0]!.code).toBe("removed-root-text-size");
   });
 
   test("validates block-form reference_resolution direct properties only", () => {

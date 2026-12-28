@@ -120,15 +120,15 @@ describe("a property no definition declares", { timeout: LIMIT }, () => {
     );
     expect(await check(DEFINITIONS + definitions)).toEqual([missing("mood", "hero")]);
     expect(await missingPaths(DEFINITIONS + definitions)).toEqual([
-      coded("unresolved-path", { path: "layer.self.zzqx" }),
-      coded("unresolved-path-with-match", { path: "animation.glide.timing.durration", match: "animation.glide.timing.duration" }),
+      coded("refused-path", { path: "layer.self.zzqx" }),
+      coded("refused-path-with-match", { path: "animation.glide.timing.durration", match: "animation.glide.timing.duration" }),
     ]);
   });
 
   test("is reported in a definition a function holds, as a path that names nothing", async () => {
     const body = ["define character.guest {", "  name = character.hero.mood", "}"];
     expect(await found(...body)).toEqual([]);
-    expect(await missingPaths(DEFINITIONS + inFunction(...body))).toEqual([coded("unresolved-path", { path: "character.hero.mood" })]);
+    expect(await missingPaths(DEFINITIONS + inFunction(...body))).toEqual([coded("refused-path", { path: "character.hero.mood" })]);
   });
 
   test("carries its close names, as they are to be written there", async () => {

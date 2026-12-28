@@ -14,7 +14,6 @@ import {
   surface,
   update,
 } from "./incrementalOracleHarness";
-import { coded } from "../reportText";
 
 const AUTO_LINES = [
   "tally = 4",
@@ -31,7 +30,7 @@ describe("the oracles over auto-globals and functions of their names", () => {
   it("compiles the fixture cold to its chunks, with auto-globals read before their assignments", () => {
     const cold = coldSurface(autoGlobalScreenplay(4));
     expect(cold.chunks).not.toBeNull();
-    expect(cold.diagnostics.some((d) => d.includes(coded("unresolved-variable", { name: "tally" })))).toBe(true);
+    expect(cold.diagnostics.some((d) => d.includes('"code":"unresolved-variable"') && d.includes('"name":"tally"'))).toBe(true);
   });
 
   it("incremental == cold under randomized edits (fuzz, one edit per compiler)", () => {

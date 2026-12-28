@@ -59,7 +59,7 @@ const messageOf = reportText;
 
 const cannotFind = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).filter((d) =>
-    isUnresolved(messageOf(d)),
+    isUnresolved(messageOf(d)) || d.code === "missing-handler",
   ) as Diagnostic[];
 
 const actionsFor = (text: string, diagnostics: Diagnostic[]) =>

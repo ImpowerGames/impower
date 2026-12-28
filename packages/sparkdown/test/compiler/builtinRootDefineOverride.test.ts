@@ -290,8 +290,8 @@ end
         },
         seeded,
       );
-      expect(errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]])).toEqual([
-        [4, "Redefinition of `game`"],
+      expect(errorsOf(program)).toEqual([
+        [4, coded("redefinition", { definition: "`game`", form: "override game { … }", line: 1 })],
       ]);
     },
   );
@@ -397,8 +397,8 @@ end
         true,
       );
       expect(
-        errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]]),
-      ).toEqual([[4, `Redefinition of \`${type}\``]]);
+        errorsOf(program),
+      ).toEqual([[4, coded("redefinition", { definition: `\`${type}\``, form: `override ${type} { … }`, line: 1 })]]);
     },
   );
 

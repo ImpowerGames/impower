@@ -145,7 +145,7 @@ describe("re-deriving when an input changes", () => {
     expect(resolveImageAttributes(context, look).diagnostics).toEqual([]);
     look.attributes = [""];
     expect(resolveImageAttributes(context, look).diagnostics).toEqual([
-      expect.objectContaining({ code: "unknown-attribute", attribute: "" }),
+      expect.objectContaining({ report: expect.objectContaining({ code: "unknown-attribute" }), attribute: "" }),
     ]);
     look.attributes = [];
     expect(resolveImageAttributes(context, look).diagnostics).toEqual([]);

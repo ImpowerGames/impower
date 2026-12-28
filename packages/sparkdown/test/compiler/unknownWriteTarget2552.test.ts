@@ -68,7 +68,6 @@ describe("write lines to a target no layout element is named after (#2552)", () 
   it("warns on a dotted target, which no element is named after", () => {
     const found = targetDiagnostics(compile(script("clock { text }", "@hud.clock: 12:00")));
     expect(found).toHaveLength(1);
-    expect(found[0]!.message).toContain("`hud.clock`");
     expect(found[0]!.message).toBe(coded("path-as-line-target", { target: "hud.clock", element: "clock" }));
   });
 });

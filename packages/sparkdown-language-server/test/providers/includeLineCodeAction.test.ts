@@ -131,7 +131,7 @@ describe("the include line's quick fix", () => {
       _clientCapabilities: { textDocument: { codeAction: {} } },
     });
     expect(
-      workspace.getDiagnostics(program, MAIN).every((d) => d.data === undefined),
+      workspace.getDiagnostics(program, MAIN).every((d) => Object.keys(d.data ?? {}).every((key) => key === "values")),
     ).toBe(true);
   });
 });

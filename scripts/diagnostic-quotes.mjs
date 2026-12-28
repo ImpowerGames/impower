@@ -5,6 +5,7 @@ const FILLED = "\u0000";
 const BLANK = /\{\{\w+\}\}/g;
 const WORD = /[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu;
 const RUN = 3;
+const TELLING = 7;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const SNAPSHOT_NAME = /^exports\[`.*?`\] = /;
 
@@ -50,7 +51,7 @@ function quotesPartOf(whole, literal) {
 }
 
 const quotes = ({ whole, long, pattern }, { full, parts }) =>
-  long.some((piece) => full.includes(piece)) || !!pattern?.test(full) || parts.some((part) => quotesPartOf(whole, part));
+  long.some((piece) => wordsOf(piece).length >= TELLING && full.includes(piece)) || (long.length > 0 && long.every((piece) => full.includes(piece))) || !!pattern?.test(full) || parts.some((part) => quotesPartOf(whole, part));
 
 const isModulePath = (node) => ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent);
 

@@ -88,12 +88,11 @@ describe("a second definition is reported by the code of its severity (I-4578)",
 });
 
 test("a path that names nothing has one code where the program can be made and another where it can not (I-4578)", () => {
-  const WARE = 'define ware { price = 1 }\nlayout shop { text "x" }\n';
+  const SHOP = 'layout shop { text "x" }\n';
   const pathsIn = (text: string) => reportsOf(text).filter(({ code }) => /^(?:unresolved|refused)-path/.test(String(code)));
-  expect(leveled(pathsIn(`${WARE}function _f()\n  return layout.shop\nend\n${SCENE}`))).toEqual([[DiagnosticSeverity.Warning, coded("unresolved-path", { path: "layout.shop" })]]);
-  expect(leveled(pathsIn(`${WARE}define tool { declare cost = ware.prcie }\n${SCENE}`))).toEqual([
-    [DiagnosticSeverity.Error, coded("refused-path-with-match", { path: "ware.prcie", match: "ware.price" })],
-  ]);
+  expect(leveled(pathsIn(`${SHOP}function _f()\n  return layout.shop\nend\n${SCENE}`))).toEqual([[DiagnosticSeverity.Warning, coded("unresolved-path", { path: "layout.shop" })]]);
+  const WARES = "define ware { box = { deep = 3 } }\ndefine ware.lamp { box = { 1 } }\n";
+  expect(leveled(pathsIn(`${WARES}define tool { declare c = ware.lamp.box.deep }\n${SCENE}`))).toEqual([[DiagnosticSeverity.Error, coded("refused-path", { path: "ware.lamp.box.deep" })]]);
 });
 
 test("a name that two files share notes the other file, worded for the place it is reported at (I-4578)", () => {

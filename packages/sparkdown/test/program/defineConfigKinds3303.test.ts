@@ -303,10 +303,10 @@ describe("the editor's readers of a define of the six kinds", () => {
       Object.values(compiled("layout hud {", "  column {", "  }", "}", ...lines).program.diagnostics ?? {})
         .flat()
         .map((d) => String(d.code ?? ""))
-        .filter((code) => code === "at-rule-list" || code === "showing-state-after-combinator")
+        .filter((code) => code.startsWith("at-rule-") || code === "showing-state-after-combinator")
         .sort();
     expect(codes("define style.card {", "  (@hovered, @theme(dark)) { opacity = 1 }", "  (> text @showing(hud)) { opacity = 1 }", "}")).toEqual([
-      "at-rule-list",
+      "at-rule-list-in-preview",
       "showing-state-after-combinator",
     ]);
   });

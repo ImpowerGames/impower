@@ -152,12 +152,12 @@ describe("where a written type can stand (I-4343)", { timeout: LIMIT }, () => {
   test("a path in a definition's value: a key that the type allows gets no warning in a list, and one error where a value is needed", async () => {
     const places = TYPES + lines("define lamp {", "  look: { size: number, tone: Tone? } = { size = 1 }", "  map: { [string]: Point } = {}", "}", "define lamp.red {}", "define item {", "  list: { any } = {}", "  other: any = 1", "}");
     const given = (value: string) => reports(places + lines("define item.sword {", `  ${value}`, "}") + SCENE);
-    const missing = (path: string) => `${path}: ${coded("unresolved-path", { path })}`;
+    const missing = (path: string, code = "unresolved-path") => `${path}: ${coded(code, { path })}`;
     for (const path of ["lamp.red.look.tone", "lamp.red.map.a"]) expect(await given(`list = { ${path} }`), path).toEqual([]);
     const unfound = (value: string) => given(value).then((found) => found.filter((report) => isUnresolved(report)));
     for (const path of ["lamp.red.look.tone", "lamp.red.look.tone.hue", "lamp.red.map.a", "lamp.red.map.a.x"]) {
       expect(await unfound(`list = { ${path} }`), path).toEqual([]);
-      expect(await unfound(`other = ${path}`), path).toEqual([`severity 1 ${missing(path)}`]);
+      expect(await unfound(`other = ${path}`), path).toEqual([`severity 1 ${missing(path, "refused-path")}`]);
     }
     expect(await unfound("list = { lamp.red.look.zzz }")).toEqual([missing("lamp.red.look.zzz")]);
   });

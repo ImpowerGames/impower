@@ -33,7 +33,7 @@ const reportsIn = ({ diagnostics }: SparkProgram, text: string, uri = MAIN) => w
 const reports = async (text: string, others: Record<string, string> = {}) =>
   reportsIn((await compileTyped(compilerOf({ [MAIN]: text, ...others }), MAIN)).program, text);
 
-const outside = (value: string, key: string, min: number, max: number, shownAs = value) => `${value}: ${coded("out-of-range", { property: key, value: shownAs, value_min: min, value_max: max })}`;
+const outside = (value: string, key: string, min: number, max: number, shownAs = value) => `${value}: ${coded("out-of-range", { property: key, value: Number(shownAs), value_min: min, value_max: max })}`;
 
 const define = (header: string, ...body: string[]) => lines(`define ${header} {`, ...body.map((line) => `  ${line}`), "}");
 
@@ -179,7 +179,7 @@ describe("the warning follows the edits of a script (I-4229)", { timeout: LIMIT 
       expect(living).toEqual(found(compilerOf({ [MAIN]: textOf(compiler, MAIN) })));
       return living.map(({ range, message }) => `${range.start.line}:${range.start.character} ${String(message)}`);
     };
-    const message = (value: string) => coded("out-of-range", { property: "volume", value, value_min: 0, value_max: 1 });
+    const message = (value: string) => coded("out-of-range", { property: "volume", value: Number(value), value_min: 0, value_max: 1 });
     expect(found(compiler)).toHaveLength(1);
     expect(after("volume = 1.5", "volume = 0.5")).toEqual([]);
     expect(after("volume = 0.5", "volume = 7")).toEqual([`4:11 ${message("7")}`]);

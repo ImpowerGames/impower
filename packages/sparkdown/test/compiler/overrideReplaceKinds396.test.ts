@@ -548,7 +548,7 @@ define style.other_box {
       const block = (header: string) => compile(`${FAMILY}\n${word} ${header} {\n  ${property}\n}\n`);
       const written = block(`${target} as ${parent}`);
       const plain = block(target);
-      expect(messagesOf(written)).toEqual([expect.stringContaining(`as ${parent}`)]);
+      expect(messagesOf(written)).toEqual([expect.stringMatching(new RegExp(`^amend-parent .*"parent":"${parent}"`))]);
       expect(messagesOf(plain)).toEqual([]);
       expect((written.context as Tables)[type]![name]).toEqual((plain.context as Tables)[type]![name]);
       expect(live(plain)[type]![name]).toBeDefined();

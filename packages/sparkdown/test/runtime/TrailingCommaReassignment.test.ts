@@ -93,7 +93,7 @@ describe("Luau code: a reassignment list continues after a trailing comma", () =
 
   const bump = "  local calls = 0\n  local function bump() calls = calls + 1 return 9 end\n";
   test.for([
-    ["on the next line", `${bump}  g = 1,\n    bump()`, "return g * 10 + calls"],
+    ["one line down", `${bump}  g = 1,\n    bump()`, "return g * 10 + calls"],
     ["on the same line", `${bump}  g = 1, bump()`, "return g * 10 + calls"],
     ["to a field target", `${bump}  t.g = 1,\n    bump()`, "return t.g * 10 + calls"],
   ] as const)("an extra value for a single target is still evaluated (%s)", ([_name, body, ret], context) => {
