@@ -1800,19 +1800,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!report) {
       return false;
     }
-    const uris = [...Object.keys(report.params.diagnostics ?? {}), ...this.runtimeMorphDiagnostics(report.params).keys()];
     const previous = this._keptRun;
     this.dropKeptRun();
-    this._keptRun = new KeptRun(
-      report.params.program.uri,
-      report.files,
-      new Map(
-        [...new Set([...uris, ...(previous?.uris() ?? [])])].map((uri) => {
-          const reported = this.reportedIn(report, uri);
-          return [uri, reported.length > 0 && this.tracksFastTier(uri) ? (previous?.in(uri) ?? []) : reported];
-        }),
-      ),
-    );
+    const run = new KeptRun(report.params.program.uri, report.files);
+    for (const uri of [...Object.keys(report.params.diagnostics ?? {}), ...this.runtimeMorphDiagnostics(report.params).keys()]) {
+      const reported = this.reportedIn(report, uri);
+      run.replace(uri, reported.length > 0 && this.tracksFastTier(uri) ? (previous?.in(uri) ?? []) : reported);
+    }
+    this._keptRun = run;
     return true;
   }
 

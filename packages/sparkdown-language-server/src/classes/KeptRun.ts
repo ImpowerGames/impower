@@ -3,10 +3,11 @@ import type { LineEdit } from "../utils/lineEdits";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
 
 export class KeptRun {
+  private readonly diagnostics = new Map<string, SparkDiagnostic[]>();
+
   constructor(
     readonly entry: string,
     readonly files: number,
-    private readonly diagnostics: Map<string, SparkDiagnostic[]>,
   ) {}
 
   uris(): string[] {
@@ -18,12 +19,12 @@ export class KeptRun {
   }
 
   replace(uri: string, diagnostics: SparkDiagnostic[]): void {
-    this.diagnostics.set(uri, diagnostics);
+    if (diagnostics.length > 0) this.diagnostics.set(uri, diagnostics);
+    else this.diagnostics.delete(uri);
   }
 
   edited(uri: string, lines: LineEdit[]): void {
-    const own = this.diagnostics.get(uri);
-    if (own) this.diagnostics.set(uri, moveDiagnostics(own, uri, lines));
+    this.replace(uri, moveDiagnostics(this.in(uri), uri, lines));
   }
 
   forget(uri: string): void {
