@@ -17,6 +17,16 @@ pub enum LinkError {
         /// The name the program calls the function by.
         name: String,
     },
+    /// The program holds an instruction, or a form of one, that this VM does not run yet.
+    Instruction {
+        /// Where the first of them is.
+        address: Address,
+    },
+    /// The program runs declarations when a story is made of it, which this VM does not do yet.
+    Declarations {
+        /// How many it runs.
+        count: usize,
+    },
 }
 
 impl fmt::Display for LinkError {
@@ -28,6 +38,16 @@ impl fmt::Display for LinkError {
                     "The program calls the library function `{name}`, which this VM does not have."
                 )
             }
+            Self::Instruction { address } => write!(
+                f,
+                "The program holds, at offset {} of chunk {}, an instruction that this VM does not run yet.",
+                address.offset(),
+                address.chunk()
+            ),
+            Self::Declarations { count } => write!(
+                f,
+                "The program runs {count} declarations, and this VM does not run a declaration yet."
+            ),
         }
     }
 }
@@ -65,7 +85,7 @@ pub struct DeclarationDiagnostic {
 
 /// Why the VM stops a story whose program does not fit it.
 ///
-/// A program its reader accepted names only strings it holds, and linking resolves every function it calls. What no reader checks is what an instruction finds on the stack when it runs. A fault that a table raised is worded as Luau words it.
+/// A program its reader accepted names only strings it holds, and linking resolves every function it calls and refuses every instruction the VM does not run. What no reader checks is what an instruction finds on the stack when it runs. A fault that a table raised is worded as Luau words it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Fault {
     /// An instruction takes more values off the stack than the stack holds.
@@ -75,7 +95,7 @@ pub(crate) enum Fault {
         /// How many values the stack holds.
         held: usize,
     },
-    /// An instruction names a string or a function that linking did not resolve.
+    /// An instruction is one that linking refuses, or names a string or a function that linking did not resolve.
     Unlinked,
     /// An instruction builds a table with a key that no table holds, or one too large to hold.
     Table(SetError),
@@ -89,7 +109,7 @@ impl fmt::Display for Fault {
                 "The instruction takes {needed} values off the stack, and the stack holds {held}."
             ),
             Self::Unlinked => f.write_str(
-                "The instruction names a string or a library function that the VM did not link.",
+                "The instruction is one that the VM did not link, or names a string or a library function that it did not.",
             ),
             Self::Table(error) => error.fmt(f),
         }

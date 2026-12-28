@@ -244,8 +244,6 @@ export const getSymbol = (
         n.name === "LuauSparkleClassName" ||
         n.name === "LuauSparkleSlotName" ||
         n.name === "LuauSparkleSlotLayoutName" ||
-        n.name === "ComponentName" ||
-        n.name === "PropertyName" ||
         n.name === "SelectorPropertyNamePart" ||
         n.name === "LuauKeyframeSelector" ||
         n.name === "SelectorStateName" ||

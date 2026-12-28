@@ -13,7 +13,9 @@ use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use spark_program::{Address, Instruction, Program, StrForm, StringIndex};
+use spark_program::{
+    Address, CallResult, DoneForm, Instruction, LastValue, Program, StrForm, StringIndex, TableForm,
+};
 
 use crate::error::{DeclarationDiagnostic, LinkError};
 use crate::heap::{Heap, Marker, StringId, TextId, Trace};
@@ -100,12 +102,18 @@ impl<H: Host> Vm<H> {
     ///
     /// # Errors
     ///
-    /// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold.
+    /// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold, [`LinkError::Instruction`] when it holds an instruction this VM does not run yet, and [`LinkError::Declarations`] when it runs declarations, which this VM does not run yet.
     pub fn new(
         program: Arc<Program>,
         library: Arc<Library>,
         host: H,
     ) -> Result<(Self, Declared), LinkError> {
+        let declarations = program.initialization().len();
+        if declarations > 0 {
+            return Err(LinkError::Declarations {
+                count: declarations,
+            });
+        }
         let mut heap = Heap::default();
         let links = link(&program, &library, &mut heap)?;
         let mut story = Story {
@@ -184,6 +192,10 @@ impl Trace for Roots<'_> {
 }
 
 /// Resolves what the instructions of `program` name: every string as a string of `heap`, every string an instruction pushes as story text as that story text, and every function an instruction calls as its place in `library`.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the match lists every instruction, those this VM does not run among them"
+)]
 fn link(program: &Program, library: &Library, heap: &mut Heap) -> Result<Box<[Link]>, LinkError> {
     let strings = program.strings().iter();
     let mut links: Vec<Link> = strings
@@ -193,7 +205,11 @@ fn link(program: &Program, library: &Library, heap: &mut Heap) -> Result<Box<[Li
             builtin: None,
         })
         .collect();
-    for instruction in program.chunks().flat_map(|chunk| chunk.code()) {
+    let code = program.chunks().flat_map(|chunk| {
+        let addresses = (0..).map(|index| chunk.address(index));
+        addresses.zip(chunk.code())
+    });
+    for (address, instruction) in code {
         match *instruction {
             Instruction::Str {
                 string,
@@ -212,7 +228,11 @@ fn link(program: &Program, library: &Library, heap: &mut Heap) -> Result<Box<[Li
                     link.text = Some(heap.new_text(parts));
                 }
             }
-            Instruction::CallStd { name, .. } => {
+            Instruction::CallStd {
+                name,
+                result: CallResult::Discard,
+                ..
+            } => {
                 if let Some(link) = links.get_mut(name.get()) {
                     let name = heap.string(link.string).unwrap_or_default();
                     let unknown = || LinkError::UnknownFunction {
@@ -221,13 +241,72 @@ fn link(program: &Program, library: &Library, heap: &mut Heap) -> Result<Box<[Li
                     link.builtin = Some(library.find(name).ok_or_else(unknown)?);
                 }
             }
-            Instruction::LineStart
+            Instruction::LineStart(_)
             | Instruction::Str {
                 form: StrForm::String,
                 ..
             }
+            | Instruction::MakeTable {
+                last: LastValue::One,
+                form: TableForm::Plain,
+                ..
+            }
+            | Instruction::Done(DoneForm::Always) => {}
+            Instruction::Text(_)
+            | Instruction::Newline
+            | Instruction::Out
+            | Instruction::BeginTag
+            | Instruction::EndTag
+            | Instruction::Tag(_)
+            | Instruction::BeginString
+            | Instruction::EndString(_)
+            | Instruction::Run(_)
+            | Instruction::Int(_)
+            | Instruction::Num(_)
+            | Instruction::Const(_)
+            | Instruction::Sym(_)
+            | Instruction::VarPtr { .. }
             | Instruction::MakeTable { .. }
-            | Instruction::Done => {}
+            | Instruction::MakeClosure { .. }
+            | Instruction::Dup
+            | Instruction::Pop
+            | Instruction::Pack(_)
+            | Instruction::Unpack(_)
+            | Instruction::DeclareValue(_)
+            | Instruction::GuardValue { .. }
+            | Instruction::Index
+            | Instruction::StoreIndex
+            | Instruction::GetVar(_)
+            | Instruction::SetVar { .. }
+            | Instruction::GetCount(_)
+            | Instruction::CountOf(_)
+            | Instruction::VisitIndex(_)
+            | Instruction::ShuffleIndex(_)
+            | Instruction::Visit(_)
+            | Instruction::BeginScope
+            | Instruction::EndScope
+            | Instruction::Intrinsic(_)
+            | Instruction::Native { .. }
+            | Instruction::CallStd { .. }
+            | Instruction::Jump { .. }
+            | Instruction::JumpIfFalse { .. }
+            | Instruction::JumpIfKeep { .. }
+            | Instruction::JumpSym { .. }
+            | Instruction::JumpVar(_)
+            | Instruction::Call { .. }
+            | Instruction::CallVar { .. }
+            | Instruction::Tunnel { .. }
+            | Instruction::TunnelVar(_)
+            | Instruction::CallValue { .. }
+            | Instruction::CallMethod { .. }
+            | Instruction::Return
+            | Instruction::TunnelReturn
+            | Instruction::Thread { .. }
+            | Instruction::EnterBlock(_)
+            | Instruction::Leave(_)
+            | Instruction::Choice { .. }
+            | Instruction::Done(DoneForm::WhenChoicesWait)
+            | Instruction::End => return Err(LinkError::Instruction { address }),
         }
     }
     Ok(links.into_boxed_slice())

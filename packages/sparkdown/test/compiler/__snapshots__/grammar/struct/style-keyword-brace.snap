@@ -242,11 +242,10 @@ sparkdown [0..259]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [146..154]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [146..154]
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [146..154]
- │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [146..154]
- │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [146..147]
- │   │       │   │   │       │   │       │                   │   └─ SelectorStateOperator [146..147]: "@"
- │   │       │   │   │       │   │       │                   └─ UnassignedSelectorAttribute_c2 [147..154]
- │   │       │   │   │       │   │       │                       └─ SelectorStateName [147..154]: "hovered"
+ │   │       │   │   │       │   │       │               ├─ SelectorAttribute_c1 [146..147]
+ │   │       │   │   │       │   │       │               │   └─ SelectorStateOperator [146..147]: "@"
+ │   │       │   │   │       │   │       │               └─ SelectorAttribute_c2 [147..154]
+ │   │       │   │   │       │   │       │                   └─ SelectorStateName [147..154]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [154..155]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [154..155]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [155..156]

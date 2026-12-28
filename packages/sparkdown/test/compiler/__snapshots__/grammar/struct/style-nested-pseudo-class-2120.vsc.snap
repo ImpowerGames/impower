@@ -159,7 +159,7 @@ text.source.sparkdown [0..370]
  ├─ meta.function.luau [289..335]
  │   └─ meta.embedded.block.luau [289..335]
  │       ├─ punctuation.whitespace.optional.sd [289..291]: "  "
- │       ├─ string.unquoted.paren-key.luau [291..312]
+ │       ├─ string.unquoted.paren-key.luau [291..333]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [291..292]: "("
  │       │   ├─ keyword.other.selector.operator.sd [292..293]: "&"
  │       │   ├─ entity.name.function.attribute.name.view.sd [293..294]: ":"
@@ -170,9 +170,8 @@ text.source.sparkdown [0..370]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [304..305]: "("
  │       │   ├─ string.unquoted.css.sd [305..310]: "label"
  │       │   ├─ punctuation.definition.template-expression.end.sd [310..311]: ")"
- │       │   └─ punctuation.definition.template-expression.end.sd [311..312]: ")"
- │       ├─ string.unquoted.paren-key.luau [312..313]: ","
- │       ├─ string.unquoted.paren-key.luau [313..333]
+ │       │   ├─ punctuation.definition.template-expression.end.sd [311..312]: ")"
+ │       │   ├─ keyword.operator.comma.sd [312..313]: ","
  │       │   ├─ markup.raw.whitespace.separator.sd [313..314]: " "
  │       │   ├─ keyword.other.selector.operator.sd [314..315]: ">"
  │       │   ├─ markup.raw.whitespace.separator.sd [315..316]: " "
