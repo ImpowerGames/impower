@@ -1,3 +1,4 @@
+import { type LuauDocumentCache } from "@impower/sparkdown/src/compiler/typecheck";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
@@ -14,6 +15,7 @@ export type AnnotatedScript = {
   annotations: SparkdownAnnotations;
   tree: Tree | undefined;
   read: (from: number, to: number) => string;
+  luauCache?: LuauDocumentCache | undefined;
 };
 
 const BINDING_TYPES: DeclarationType[] = [
