@@ -1,13 +1,10 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
-import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
-import { pathStartsWith, samePath, sameTop, topOf, type LayoutPath } from "../navigation/layoutPaths";
+import { pathStartsWith, samePath, sameTop, type LayoutPath } from "../navigation/layoutPaths";
 import type { LayoutTree } from "../navigation/layoutTree";
 import { askedPath, nextOpenLayouts } from "../navigation/openLayouts";
 import type { OpenLayout } from "../state/UIStateStore";
 import { openedTo } from "./openPath";
-
-type LayoutLists = Readonly<Record<string, LayoutInstruction[]>>;
 
 const shows = (open: readonly OpenLayout[] | undefined, place: LayoutPath): boolean =>
   open?.some(({ path }) => pathStartsWith(path, place)) ?? false;
@@ -37,48 +34,22 @@ const turned = (
 
 export const turnedOnTheWay = (
   tree: LayoutTree,
-  written: LayoutLists | undefined,
+  written: LayoutInstruction[] | undefined,
   places: readonly LayoutPath[],
   before: readonly OpenLayout[],
-): { layout: LayoutLists | undefined; turning: LayoutInstruction[] } => {
+): { layout: LayoutInstruction[] | undefined; turning: LayoutInstruction[] } => {
   const ends = places.filter((place, at) => !places.slice(at + 1).some((later) => sameTop(later, place)));
-  const own = Object.values(written ?? {}).flat();
+  const own = written ?? [];
   const asked = own.reduce<OpenLayout[] | undefined>((open, e) => nextOpenLayouts(open, e, tree), [...before]);
   const reached = ends.filter((place) => !(shows(before, place) && shows(asked, place)));
   let open: OpenLayout[] | undefined = [...before];
-  let changed = false;
-  const layout: Record<string, LayoutInstruction[]> = {};
-  for (const [key, events] of Object.entries(written ?? {})) {
-    const straight = events.map((e) => {
-      const next = turned(tree, open, e, reached);
-      open = nextOpenLayouts(open, next, tree);
-      changed ||= next !== e;
-      return next;
-    });
-    setOwnEntry(layout, key, straight);
-  }
+  const straight = own.map((e) => {
+    const next = turned(tree, open, e, reached);
+    open = nextOpenLayouts(open, next, tree);
+    return next;
+  });
   return {
-    layout: changed ? layout : written,
+    layout: straight.some((e, at) => e !== own[at]) ? straight : written,
     turning: ends.filter((place) => !shows(open, place)).map(openingAt),
   };
-};
-
-const layoutMoved = (tree: LayoutTree, e: LayoutInstruction): string => {
-  const asked = e.control === LayoutVerb.open ? askedPath(e, tree) : undefined;
-  return asked ? topOf(asked) : e.name;
-};
-
-export const stepsInOrder = (
-  tree: LayoutTree,
-  own: LayoutLists | undefined,
-  steps: readonly LayoutInstruction[],
-): Record<string, LayoutInstruction[]> => {
-  const lists = Object.entries(own ?? {});
-  const layout = { ...own };
-  for (const step of steps) {
-    const moved = lists.findLast(([, events]) => events.some((e) => layoutMoved(tree, e) === step.name));
-    const key = moved?.[0] ?? steps.at(-1)!.name;
-    setOwnEntry(layout, key, [...(ownEntry(layout, key) ?? []), step]);
-  }
-  return layout;
 };

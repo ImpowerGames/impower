@@ -14,9 +14,13 @@ const laterWithEntries = <T extends Placed & { with?: WithInstruction[] }>(event
   ...(event.with ? { with: event.with.map((entry) => later(entry, seconds)) } : {}),
 });
 
+const mapList = <T>(list: T[], map: (event: T) => T): void => {
+  list.splice(0, list.length, ...list.map(map));
+};
+
 const mapLists = <T>(lists: Record<string, T[]> | undefined, map: (event: T) => T): void => {
   for (const list of Object.values(lists ?? {})) {
-    list.splice(0, list.length, ...list.map(map));
+    mapList(list, map);
   }
 };
 
@@ -40,7 +44,7 @@ export const holdOpenings = ({ text }: Instructions): void => {
 
 const delayLineStart = (instructions: Instructions, seconds: number): void => {
   mapLists(instructions.image, (event) => (event.startsWithLine ? laterWithEntries(event, seconds) : event));
-  mapLists(instructions.layout, (event) => laterWithEntries(event, seconds));
+  mapList(instructions.layout ?? [], (event) => laterWithEntries(event, seconds));
   mapLists(instructions.text, (event) => laterText(event, seconds));
   mapLists(instructions.writes, (event) => laterText(event, seconds));
 };

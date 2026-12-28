@@ -16,7 +16,7 @@ describe("a line read ahead keeps what the story gave it (#3806)", () => {
         },
         imageOrder: ["portrait", "iris", "portrait"],
         audio: { music: [{ control: "play", assets: ["theme"] }], sound: [{ control: "stop", assets: ["wind"] }] },
-        layout: { map: [{ control: LayoutVerb.open, name: "map" }], menu: [{ control: LayoutVerb.close, name: "menu" }] },
+        layout: [{ control: LayoutVerb.open, name: "map" }, { control: LayoutVerb.close, name: "menu" }],
         cutscene: [{ name: "intro" }],
       }),
     ).toEqual({

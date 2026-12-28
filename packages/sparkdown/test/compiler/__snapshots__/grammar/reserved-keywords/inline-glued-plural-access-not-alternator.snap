@@ -56,7 +56,8 @@ sparkdown [0..45]
  │   │   │   │       │       │   └─ Glue [37..40]
  │   │   │   │       │       │       ├─ Glue_c1 [37..38]
  │   │   │   │       │       │       │   └─ Whitespace [37..38]: " "
- │   │   │   │       │       │       └─ Glue_c2 [38..40]: ".."
+ │   │   │   │       │       │       └─ Glue_c2 [38..40]
+ │   │   │   │       │       │           └─ GlueMark [38..40]: ".."
  │   │   │   │       │       └─ TextChunk_end 40
  │   │   │   │       └─ ActionLineEnd_end 40
  │   │   │   └─ ImplicitAction_end 40

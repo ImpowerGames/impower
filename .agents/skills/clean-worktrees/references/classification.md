@@ -58,6 +58,12 @@ The journals that name a job's processes are the launcher's: the walk that finds
 
 A missing Git marker does not establish that the checkout and its ownership are disposable. Repair that state before pruning; keep the registry evidence while it is uncertain. Only confirmed absent paths can be pruned.
 
+### Concurrent runs
+
+An `--apply` run, with or without `--remove`, holds `.git/clean-worktrees.lock` in the main checkout, which names its pid, that process's start and when the run began. A second one names that pid, waits up to 10 minutes for it to end and then judges everything afresh; when the wait runs out it refuses with nothing touched. The next run clears the lock of one that was killed, also when its pid belongs to another process by then. A lock that names no process stays, and the refusal says which file to delete once no run is alive.
+
+A dry run never waits. It names the live run, reports what that run is removing as such, and may list other things the run is about to take: rerun it once that run ends, and delete nothing by hand meanwhile.
+
 ### Bounded low-disk recovery
 
 Routine ticket preflight inspects a dry run without broad apply. Failed disk headroom blocks a new worktree. Obtain explicit authorization for bounded recovery: select one exact target, confirm with its owner that it is idle and no other session needs it, inspect `git status --ignored`, and preserve needed ignored files and review/reproduction artifacts outside the target. Use targeted `--remove` only when eligible, then rerun preflight. A refusal or partial failure remains a recovery blocker; preserve the log and leftovers. Leave already-running agents and review/testing gates alone. No automatic cache or machine-wide cleanup.

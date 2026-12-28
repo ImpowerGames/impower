@@ -3,10 +3,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { DiagnosticSeverity, type Diagnostic } from "vscode-languageserver";
 
-const COMMENT_PARTS: Partial<Record<string, { mark: string; body: string }>> = {
-  SparkdownLineComment: { mark: "SparkdownLineComment_c2", body: "SparkdownLineComment_c3" },
-  SparkdownInlineComment: { mark: "LineCommentMark", body: "LineCommentText" },
-};
+const LINE_COMMENT_NAMES = new Set(["SparkdownLineComment", "SparkdownInlineComment"]);
 
 const BLOCK_COMMENT_NAME = "SparkdownBlockComment";
 
@@ -58,10 +55,9 @@ export const getTodoNotes = (
         blockCommentNotes(node.node);
         return false;
       }
-      const parts = COMMENT_PARTS[node.name];
-      if (!parts) return;
-      const mark = getDescendent(parts.mark, node.node);
-      const body = getDescendent(parts.body, node.node);
+      if (!LINE_COMMENT_NAMES.has(node.name)) return;
+      const mark = getDescendent("LineCommentMark", node.node);
+      const body = getDescendent("LineCommentText", node.node);
       if (mark && body) {
         note(mark.from, body.from, body.to, body.to);
       }

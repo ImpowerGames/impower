@@ -1,5 +1,5 @@
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
-import { isScalar, isSequence } from "../utils/yaml-ast.ts";
+import { findPair, isMapping, isScalar, isSequence } from "../utils/yaml-ast.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
 import { regexGroups, scanRegex } from "../utils/regex-scan.ts";
 import { isAsOriginal, resolveVariables, ruleReadings, writtenOut } from "../utils/rule-readings.ts";
@@ -48,8 +48,9 @@ function beatLines(index: GrammarIndex): string[] | null {
   let lines: string[] = [];
   if (index.grammar.variables.has("BEAT")) {
     const declared = index.grammar.variables.get("FLOW_BEAT_KEYWORDS")?.value ?? null;
-    const keywords = isSequence(declared)
-      ? declared.entries.flatMap((e) =>
+    const words = isMapping(declared) ? (findPair(declared, "words")?.value ?? null) : declared;
+    const keywords = isSequence(words)
+      ? words.entries.flatMap((e) =>
           isScalar(e) && typeof e.value === "string" ? [e.value] : [],
         )
       : [];

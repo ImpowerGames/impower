@@ -106,8 +106,10 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │   ├─ SparkdownLineComment [75..91]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownLineComment_c1 [75..81]
  │   │   │   │   │   │       │       │   │   │   └─ OptionalWhitespace [75..81]: "      "
- │   │   │   │   │   │       │       │   │   ├─ SparkdownLineComment_c2 [81..83]: "//"
- │   │   │   │   │   │       │       │   │   └─ SparkdownLineComment_c3 [83..91]: " A note."
+ │   │   │   │   │   │       │       │   │   ├─ SparkdownLineComment_c2 [81..83]
+ │   │   │   │   │   │       │       │   │   │   └─ LineCommentMark [81..83]: "//"
+ │   │   │   │   │   │       │       │   │   └─ SparkdownLineComment_c3 [83..91]
+ │   │   │   │   │   │       │       │   │       └─ LineCommentText [83..91]: " A note."
  │   │   │   │   │   │       │       │   └─ Newline [91..92]: "\n"
  │   │   │   │   │   │       │       └─ MidLineBlockLines_end 92
  │   │   │   │   │   │       └─ MidLineBlockBody_end 92
@@ -392,14 +394,16 @@ sparkdown [0..1686]
  │   │   │   │       │   │   │   │       │   └─ DialogueCharacterParenthetical [304..313]
  │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c1 [304..305]
  │   │   │   │       │   │   │   │       │       │   └─ Whitespace [304..305]: " "
- │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [305..306]: "("
+ │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [305..306]
+ │   │   │   │       │   │   │   │       │       │   └─ DialogueCharacterParenOpen [305..306]: "("
  │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c3 306
  │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [306..312]
  │   │   │   │       │   │   │   │       │       │   └─ DialogueCharacterParentheticalContent [306..312]
  │   │   │   │       │   │   │   │       │       │       └─ DialogueCharacterParentheticalContent_c1 [306..312]
  │   │   │   │       │   │   │   │       │       │           └─ Word [306..312]: "softly"
  │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c5 312
- │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [312..313]: ")"
+ │   │   │   │       │   │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [312..313]
+ │   │   │   │       │   │   │   │       │       │   └─ DialogueCharacterParenClose [312..313]: ")"
  │   │   │   │       │   │   │   │       │       └─ DialogueCharacterParenthetical_c7 313
  │   │   │   │       │   │   │   │       ├─ DialogueCharacter_c11 313
  │   │   │   │       │   │   │   │       ├─ DialogueCharacter_c12 313
