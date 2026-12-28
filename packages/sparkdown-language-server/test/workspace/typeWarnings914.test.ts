@@ -1607,6 +1607,14 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     }, LIMIT);
   });
 
+  it("names the kinds of the program that a document's types come from (I-4521)", async () => {
+    const workspace = await open({ [MAIN]: `define item {\n  sharpness = 1\n}\nscene start\n  Hello.\nend\n` });
+    await vi.waitFor(() => expect(workspace.typeNames(MAIN)).toEqual(expect.arrayContaining(["item", "character"])), WAIT);
+    const alone = await open({ [TOOLS]: "local place = 1\n" }, TOOLS);
+    await vi.waitFor(() => expect(alone.typeNames(TOOLS)).toContain("character"), WAIT);
+    expect(alone.typeNames(TOOLS)).not.toContain("item");
+  }, LIMIT);
+
   it("has no answer for a document that the workspace does not hold", async () => {
     const workspace = await open({ [MAIN]: TEXT });
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);

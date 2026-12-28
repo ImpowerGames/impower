@@ -360,6 +360,7 @@ export function checkTypes(
     },
     storeValues(scripts),
   );
+  program.typeNames = definitions.typeNames;
   const shapes: DefinitionShapes = {
     isType: (name) => stores.isChecked(name) || definitions.isType(name),
     shapeOf: (name) => stores.shapeOf(name) ?? definitions.shapeOf(name),

@@ -2850,7 +2850,7 @@ const completionsAt = (
   const typedDefine = leftStack.find((n) => n.name === "LuauDefine");
   const types =
     typedDefine && !isInDefineMethod(leftStack)
-      ? definitionTypeCompletions(document, tree, typedDefine.node, documentCursorOffset)
+      ? definitionTypeCompletions(document, tree, typedDefine.node, documentCursorOffset, program?.typeNames)
       : undefined;
   if (types) {
     for (const item of types) completions.set(item.label, item);
