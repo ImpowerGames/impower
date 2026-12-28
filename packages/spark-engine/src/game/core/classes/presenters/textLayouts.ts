@@ -17,7 +17,7 @@ import {
   TEXTSTREAM_LAYOUT,
 } from "../../../modules/ui/navigation/openLayouts";
 import type { OpenLayout } from "../../../modules/ui/state/UIStateStore";
-import { stepsInOrder, turnedOnTheWay } from "../../../modules/ui/utils/turnedDirectives";
+import { turnedOnTheWay } from "../../../modules/ui/utils/turnedDirectives";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
 import { isSpeakerTarget } from "./InteractiveFictionPresenter";
@@ -147,7 +147,7 @@ function beatTargets(instructions: Instructions): string[] {
 }
 
 export function layoutEvents(instructions: Instructions): LayoutInstruction[] {
-  return Object.values(instructions.layout ?? {}).flat();
+  return instructions.layout ?? [];
 }
 
 export function textLayoutOpenAfter(
@@ -445,6 +445,6 @@ export function routeLine(
   const routed = [...leaving.map(closingOf), ...turning];
   const line = withPassed(instructions, passed);
   return routed.length > 0 || layout !== instructions.layout
-    ? { ...line, layout: stepsInOrder(tree, layout, routed) }
+    ? { ...line, layout: [...(layout ?? []), ...routed] }
     : line;
 }

@@ -60,7 +60,7 @@ export interface Instructions {
   image?: Record<string, ImageInstruction[]>;
   imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
-  layout?: Record<string, LayoutInstruction[]>;
+  layout?: LayoutInstruction[];
   passedLayouts?: string[];
   choices?: string[];
   uuids?: string[];

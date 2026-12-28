@@ -48,7 +48,7 @@ define morph.unfold {
 
 const LINE = {
   end: 1,
-  layout: { talk: [{ control: "open", name: "talk" }] },
+  layout: [{ control: "open", name: "talk" }],
   text: { dialogue: [..."Hello."].map((text, i) => ({ text, after: i * 0.05 })) },
 };
 

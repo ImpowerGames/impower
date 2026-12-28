@@ -211,7 +211,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/navigation/LayoutNavigator.ts` | `_pending`, `_restoring`, `_leaving`, `_mountWaiters`, `_work`, `_unknownVerbs`, `_resets`. Opens and closes layouts one after another, with their transitions, and mounts them ahead of a beat that opens them. |
+| `packages/spark-engine/src/game/modules/ui/navigation/LayoutNavigator.ts` | `_pending`, `_restoring`, `_leaving`, `_mountWaiters`, `_work`, `_unknownVerbs`. Opens and closes layouts in the order a line writes them, without waiting for one layout's fonts before taking the next instruction, with their transitions, and mounts them ahead of a beat that opens them. |
 | `packages/spark-engine/src/game/modules/ui/navigation/LayoutMounts.ts` | No state. Mounts one layout, in the slot of the layout that lists it when it is inside one, and draws the mounted ones again. |
 | `packages/spark-engine/src/game/modules/ui/navigation/MountedLayouts.ts` | `_showings`, `_roots`. The layouts that are mounted. |
 | `packages/spark-engine/src/game/modules/ui/navigation/OpenShowings.ts` | `_afterBeat`. Which layouts the state says are open, and which will be after some instructions. |

@@ -367,7 +367,7 @@ end
 
   const line = (text: string, clear = false) => ({
     text: { speakername: [{ text: "RAFFLES" }], dialogue: [{ text }] },
-    ...(clear ? { layout: { phone: [{ control: "clear", name: "phone" }] } } : {}),
+    ...(clear ? { layout: [{ control: "clear", name: "phone" }] } : {}),
   });
 
   async function show(h: Harness, beat: Record<string, unknown>) {
@@ -426,7 +426,7 @@ end
     await h.ready;
     expect(h.errors).toEqual([]);
     const streams = h.game.module.ui.streams;
-    await show(h, { ...line("same"), layout: { phone: [{ control: "open", name: "phone" }] } } as never);
+    await show(h, { ...line("same"), layout: [{ control: "open", name: "phone" }] } as never);
     streams.saveEntryStyle("dialogue", { opacity: "0.2" }, true);
     await show(h, line("middle") as never);
     const [discarded] = ids(h);
@@ -460,7 +460,7 @@ end
     });
     await h.ready;
     expect(h.errors).toEqual([]);
-    await show(h, { ...line("one"), layout: { phone: [{ control: "open", name: "phone" }] } } as never);
+    await show(h, { ...line("one"), layout: [{ control: "open", name: "phone" }] } as never);
     await show(h, line("two") as never);
     expect(views(h)).toHaveLength(2);
     const mounted = (h.game.module.ui.streams as any)._mounted as Map<string, unknown>;

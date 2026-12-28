@@ -475,12 +475,12 @@ define style.note {
         .map(({ params }) => params.elements);
     const contentOf = () => h.game.module.ui.textElements("note").map(({ id }) => id);
     const directive = (control: string) => ({ control, name: "note" });
-    await shown({ layout: { note: [directive("open")] }, text: { note: [{ text: "One." }] } });
+    await shown({ layout: [directive("open")], text: { note: [{ text: "One." }] } });
     const first = contentOf();
     while (h.releasePresence() > 0) {
       await flushMicrotasks(40);
     }
-    await shown({ layout: { note: [directive("close"), directive("open")] }, text: { note: [{ text: "Two." }] } });
+    await shown({ layout: [directive("close"), directive("open")], text: { note: [{ text: "Two." }] } });
     const second = contentOf();
     expect([first.length, second.length]).toEqual([1, 1]);
     expect(second).not.toEqual(first);

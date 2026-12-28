@@ -28,12 +28,12 @@ export class ClosedLayouts {
     protected readonly _port: ClosedLayoutPort,
   ) {}
 
-  forget(runs: readonly (readonly LayoutInstruction[])[], restored: boolean): void {
+  forget(instructions: readonly LayoutInstruction[], restored: boolean): void {
     if (!this._port.sparkle()?.layouts) {
       return;
     }
     const { catalog, showings } = this._parts;
-    const turn = layoutTurn(showings.open() ?? [], runs, restored, catalog.tree);
+    const turn = layoutTurn(showings.open() ?? [], instructions, restored, catalog.tree);
     showings.reach(turn.reached);
     if (turn.changed.size === 0) {
       return;

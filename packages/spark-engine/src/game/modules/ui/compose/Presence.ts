@@ -18,9 +18,13 @@ export interface Leave {
   turn?: SwapTurn;
 }
 
-export type RetirementHolder = "presence" | "beside";
+export type RetirementHolder = "presence" | "beside" | "inside";
 
-export interface Retirement {
+export interface Departure {
+  gone?: (() => void)[];
+}
+
+export interface Retirement extends Departure {
   closes?: boolean;
   held: Set<string>;
   element: Element;
