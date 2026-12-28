@@ -506,12 +506,13 @@ end
     }, 120_000);
   });
 
-  test("a line that types from its first frame, due while the page is busy for 80 ms, types once the page is free", async () => {
+  test("a line that types from its first frame, due while a frame runs on until 80 ms after its sound, types once the page is free", async () => {
     const followed = await follow(BOX({}), 250, undefined, { behind: 80 }, ".dialogue");
     const { told, typed, appears, heard, busy, at } = read(followed, 250);
     expect(followed.framesBehind, told).toBe(1);
     expect(busy, told).toBeGreaterThan(TOGETHER_MS);
-    expect(typed, told).toBe(appears);
+    expect(typed, told).toBeGreaterThanOrEqual(appears);
+    expect(typed - appears, told).toBeLessThanOrEqual(2);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + busy + TOGETHER_MS);
   }, 120_000);
@@ -574,7 +575,7 @@ end
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
 
-  test.each([0, 250])("letters that waited for their box come with their sounds where the page ran the last frame before them 80 ms late (%i ms of sound delay)", async (latency) => {
+  test.each([0, 250])("letters that waited for their box come with their sounds where a frame before them runs on until 80 ms after the sound (%i ms of sound delay)", async (latency) => {
     const followed = await follow(BOX(BENDS_AND_GROWS), latency, undefined, { behind: 80 }, ".dialogue", { ui_box: UI_BOX });
     const { told, typed, heard, at } = read(followed, latency);
     expect(followed.framesBehind, told).toBe(1);

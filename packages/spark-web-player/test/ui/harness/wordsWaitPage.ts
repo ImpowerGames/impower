@@ -118,19 +118,17 @@ let latency = 0;
 
 let beat: number | undefined;
 
-const FRAME_MS = 1000 / 60;
+const BEFORE_SOUND_MS = 150;
 
-const lastBeforeSound = (time: number): boolean =>
-  speaker.instances.some(({ startedAt }) => {
-    const left = startedAt * 1000 + latency - time;
-    return left > 0 && left <= FRAME_MS + 1;
-  });
+const soundSoon = (time: number): number | undefined =>
+  speaker.instances.map(({ startedAt }) => startedAt * 1000 + latency).find((heard) => heard > time && heard - time <= BEFORE_SOUND_MS);
 
 const holdFrames = (time: number) => {
   requestAnimationFrame(holdFrames);
-  if (fault.behind && framesBehind === 0 && lastBeforeSound(time)) {
+  const heard = fault.behind && framesBehind === 0 ? soundSoon(time) : undefined;
+  if (heard !== undefined) {
     framesBehind += 1;
-    spend(fault.behind);
+    spend(heard + fault.behind! - performance.now());
   }
   if (fault.late && player().ui?._unfired) {
     lateStarts += 1;
