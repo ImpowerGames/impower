@@ -172,12 +172,16 @@ describe("nothing is said in the default mode", () => {
     ["a parameter whose type is the script's own", lines("type hero = { greet: (any, string) -> () }", "function take(h: hero)", '  h:greet("a")', "end") + inScene("Hi.")],
     ["a parameter whose type is an alias in a function", lines("function q()", "  type hero = { greet: (any, string) -> () }", "  local function take(h: hero)", '    h:greet("a")', "  end", "  return take", "end") + inScene("Hi {q()}.")],
     ["a parameter whose type is generic", lines("function take<hero>(h: hero)", '  h:greet("a")', "end") + inScene("Hi.")],
-    ["a local whose type is an alias in a scene", inScene("type hero = { greet: (any, string) -> () }", "& local h: hero = { greet = function(self, a) end }", '& h:greet("a")')],
     ["a local with the kind's name", lines("function take(hero)", '  hero.ann:greet("a")', "end") + inScene("Hi.")],
     ["a value of a local with the kind's name", calls("local hero = { ann = { greet = function(self) return 1 end } }", "local h = hero.ann", "h:greet()") + lines("function take(hero)", "  local h = hero.ann", "  h:greet()", "end")],
     ["`self`", lines("define hero.eve {", "  meet()", '    self:greet("a")', "  end", "}") + inScene("Hi.")],
   ])("for %s", async (_, script) => {
     expect(await reports(GREETER + script)).toEqual([]);
+  });
+
+  test("for a local whose type is an alias in a scene, where the alias itself is an error", async () => {
+    const scene = inScene("type hero = { greet: (any, string) -> () }", "& local h: hero = { greet = function(self, a) end }", '& h:greet("a")');
+    expect(await reports(GREETER + scene)).toEqual([expect.stringMatching(/^severity 1 type hero = /)]);
   });
 
   test("where the property has a type of its own", async () => {
