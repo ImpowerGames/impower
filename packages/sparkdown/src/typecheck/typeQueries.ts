@@ -16,6 +16,7 @@ export interface TypeQueryTarget {
 export interface TypeAt {
   type: string;
   truncated: boolean;
+  written: boolean;
   range: Range;
 }
 

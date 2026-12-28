@@ -124,6 +124,7 @@ import {
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
+import { definitionsAfterNew } from "./newDefinitions";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   getSlotListCompletions,
@@ -2291,6 +2292,11 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const madeByNew = definitionsAfterNew(tree, documentCursorOffset, read, program);
+  if (madeByNew) {
+    return madeByNew;
+  }
+
   const tagBeingTyped = storyTagBeingTyped(document, tree, position);
   if (tagBeingTyped) {
     for (const item of getStoryTagCompletions(tagBeingTyped)) {
@@ -2735,10 +2741,14 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const isSpaceInHead =
+    isWhitespaceNode(leftStack[0]?.name) &&
+    tree.resolveInner(leftStack[0].from, -1).name !== "ColonSeparator";
+
   if (
-    (isWhitespaceNode(leftStack[0]?.name) &&
+    (isSpaceInHead &&
       leftStack.some((n) => n?.name === "BlockDialogue_begin")) ||
-    (isWhitespaceNode(leftStack[0]?.name) &&
+    (isSpaceInHead &&
       leftStack.some((n) => n?.name === "InlineDialogue_begin")) ||
     leftStack.some((n) => n?.name === "DialogueCharacter")
   ) {
@@ -2753,6 +2763,15 @@ const completionsAt = (
         read(dialogueCharacterNode.from, documentCursorOffset),
         read(documentCursorOffset, dialogueCharacterNode.to),
       );
+    const isAfterCueMark =
+      dialogueCharacterNode &&
+      /[)\]~]\s*$/.test(
+        read(
+          getDescendent("DialogueCharacterDirectives", dialogueCharacterNode)?.to ??
+            dialogueCharacterNode.from,
+          documentCursorOffset,
+        ),
+      );
     if (written) {
       addSpeakerCompletions(
         completions,
@@ -2762,7 +2781,7 @@ const completionsAt = (
           documentCursorOffset + written.rest.length,
         ),
       );
-    } else if (isCursorAfterNodeText(dialogueCharacterNode)) {
+    } else if (isCursorAfterNodeText(dialogueCharacterNode) && !isAfterCueMark) {
       addCharacterCompletions(
         completions,
         scripts,
@@ -2781,7 +2800,7 @@ const completionsAt = (
   }
   if (
     (isWhitespaceNode(leftStack[0]?.name) && prevNode?.name === "WriteMark") ||
-    (isWhitespaceNode(leftStack[0]?.name) &&
+    (isSpaceInHead &&
       leftStack.some((n) => n?.name === "BlockWrite_begin")) ||
     leftStack.some((n) => n?.name === "WriteTarget")
   ) {
