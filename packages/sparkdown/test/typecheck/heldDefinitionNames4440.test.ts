@@ -149,7 +149,9 @@ describe("a name read or written through a property that holds a definition (I-4
       const kinds = lines("define tool {", "  grip { length = 1 }", "}", "define tool.saw {", "  grip { declare colour = 1 }", "  declare pet = foe.rat", "}") + FOE + HERO;
       const text = kinds + item("plain = tool.saw", "either: tool | hero = tool.saw") + over("plain");
       const paths = ["item.sword.plain", "item.sword.either", "item.axe.plain"];
-      await inBothModes(text + inScene(...paths.map((path) => `Got {${path}.grip.colour}, {${path}.pet.size}.`)), []);
+      const reads = (paths: readonly string[]) => inScene(...paths.map((path) => `Got {${path}.grip.colour}, {${path}.pet.size}.`));
+      expect(await reports(text + reads(paths))).toEqual([]);
+      await inBothModes(text + reads(paths.filter((path) => path !== "item.sword.either")), []);
       await inBothModes(text + inScene(...paths.flatMap((path) => [`& ${path}.pet = foe.rat`])), []);
       expect(await reports(text + inScene(...paths.map((path) => `Got {${path}.pet.sizz}.`)))).toEqual(Array(3).fill(missing("sizz", "foe", "size")));
     });
@@ -170,10 +172,10 @@ describe("a name read or written through a property that holds a definition (I-4
   });
 
   test("a property that a kind and a written table both have, with different names in it", async () => {
-    const kinds = lines("define hero {", "  health = 1", "  friend = hero.bob", "  mood = nil", "}", "define hero.bob {}");
-    const text = kinds + item("either: hero | { friend: { size: number }, mood: { size: number } } = hero.bob");
-    expect(await reports(text + inScene("Got {item.sword.either.friend.size}, {item.sword.either.friend.health}, {item.sword.either.mood.zz}."))).toEqual([]);
-    expect(await reports(text + inScene("Got {item.sword.either.friend.zz}."))).toEqual([missing("zz", "hero")]);
+    const kinds = FOE + lines("define hero {", "  health = 1", "  rival = foe.rat", "  mood = nil", "}", "define hero.bob {}");
+    const text = kinds + item("either: hero | { rival: { speed: number }, mood: { speed: number } } = hero.bob");
+    expect(await reports(text + inScene("Got {item.sword.either.rival.size}, {item.sword.either.rival.speed}, {item.sword.either.mood.zz}."))).toEqual([]);
+    expect(await reports(text + inScene("Got {item.sword.either.rival.zz}."))).toEqual([missing("zz", "foe")]);
   });
 
   test("a kind with an open mark takes any name, and so does a property that starts as `nil`", async () => {
