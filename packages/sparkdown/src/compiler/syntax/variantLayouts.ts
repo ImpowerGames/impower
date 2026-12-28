@@ -2,13 +2,34 @@ import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode, PropValue } from "../types/sparkleTypes";
 import { controlFlowBodies, foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
-import { chooseTemplate, elementNames, type TemplateLabelOf } from "./layoutStreams";
+import { kindOf } from "./contentKinds";
+import { chooseTemplate, type TemplateLabelOf } from "./layoutStreams";
 import { isTemplated } from "./layoutTree";
-import { lineNames, writtenName } from "./outerElements";
+import { lineNames, ownNames, writtenName } from "./outerElements";
 
 export type Sparkle = SparkProgram["sparkle"];
 
 export const OWN_LAYOUTS: ReadonlySet<string> = new Set(["main", "textstream"]);
+
+export const TEXT_BOX_LAYOUTS: ReadonlySet<string> = new Set([
+  "textbox",
+  "dialogue",
+  "action",
+  "title",
+  "heading",
+  "transitional",
+  "exchange",
+]);
+
+export const BUILT_IN_LAYOUTS: ReadonlySet<string> = new Set([
+  "loading",
+  "ending",
+  "main",
+  ...TEXT_BOX_LAYOUTS,
+  "chat",
+  "choices",
+  "textstream",
+]);
 
 export interface LineLabels {
   variant?: string;
@@ -46,18 +67,18 @@ export function showsLine(
   line: LineLabels,
   { boundShows = false, anySpeaker = false, labelOf }: ShowsLineOptions = {},
 ): boolean {
-  if (element.cast || isTemplated(element.node) || !lineNames(element.node).includes(kind)) {
+  if (element.cast || isTemplated(element.node) || !lineNames(element.node, element.around).includes(kind)) {
     return false;
   }
   if (element.template) {
-    const { owner, index, components, slots } = element.template;
+    const { owner, index, components, slots, around } = element.template;
     const templateLabel: TemplateLabelOf =
       labelOf ??
       ((template, key) => {
         const label = writtenLabel(template, key);
         return label === null ? (boundShows ? line[key] : undefined) : label;
       });
-    return chooseTemplate(owner, [kind], line, { anySpeaker, components, caller: slots, labelOf: templateLabel }) === index;
+    return chooseTemplate(owner, [kind], line, { anySpeaker, components, caller: slots, around, labelOf: templateLabel }) === index;
   }
   const shows = (key: keyof LineLabels) => {
     const label = writtenLabel(element.node, key);
@@ -67,7 +88,7 @@ export function showsLine(
 }
 
 const namedExactly = (element: LayoutTreeElement, kind: string): boolean =>
-  !element.template && writtenName(element.node) === kind;
+  !element.template && writtenName(element.node, element.around) === kind;
 
 function exactReceivers(
   sparkle: Sparkle | undefined,
@@ -149,9 +170,23 @@ export const holdsElement = (
     layoutName,
     (element) =>
       (!outsideCasts || !element.cast) &&
-      lineNames(element.node).some((name) => names.has(name)),
+      lineNames(element.node, element.around).some((name) => names.has(name)),
     "some",
   );
+
+export const namesElement = (sparkle: Sparkle | undefined, layoutName: string, name: string): boolean =>
+  foldLayoutTree(sparkle, layoutName, ({ node }) => ownNames(node).includes(name), "some");
+
+export function layoutKinds(sparkle: Sparkle | undefined, layoutName: string): ReadonlySet<string> {
+  const kinds = new Set<string>();
+  walkLayoutTree(sparkle, layoutName, ({ node, around }) => {
+    const kind = kindOf(node, around);
+    if (kind) {
+      kinds.add(kind);
+    }
+  });
+  return kinds;
+}
 
 const variantCarrier = (element: LayoutTreeElement): ElementNode =>
   element.template ? element.template.choice : element.node;
@@ -213,7 +248,7 @@ export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: st
     if (!variant) {
       return;
     }
-    for (const kind of elementNames(element.node)) {
+    for (const kind of lineNames(element.node, element.around)) {
       if (
         !NOT_LINE_KINDS.has(kind) &&
         claimsLine(element, kind, variant) &&
@@ -288,9 +323,13 @@ export function variantLayouts(
   kind: string,
   variant: string,
 ): string[] {
-  return Object.keys(sparkle?.layouts ?? {}).filter((layout) =>
+  const limited = Object.keys(sparkle?.layouts ?? {}).filter((layout) =>
     layoutVariantLimits(sparkle, layout).some(
       (limit) => limit.variant === variant && limit.kind === kind,
     ),
   );
+  return [
+    ...limited.filter((layout) => !BUILT_IN_LAYOUTS.has(layout)),
+    ...limited.filter((layout) => BUILT_IN_LAYOUTS.has(layout)),
+  ];
 }

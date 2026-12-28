@@ -1,10 +1,12 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
+import type { Reported } from "../../types/diagnosticTypes";
 import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
-import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
+import { TEMPLATE_TAG } from "../../syntax/contentKinds";
+import { isTemplated, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isSparkleClosureAttribute, sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
@@ -275,12 +277,11 @@ function streamIgnoredEntries(
   return ignored;
 }
 
-export function warnAt(from: number, to: number, message: string, ctx: LowerContext): void {
-  ctx.diagnostics?.push({
-    message,
-    severity: ErrorType.Warning,
-    source: makeSource(from, to, ctx),
-  });
+export function warnAt(from: number, to: number, worded: Reported | string, ctx: LowerContext): void {
+  const source = makeSource(from, to, ctx);
+  ctx.diagnostics?.push(
+    typeof worded === "string" ? { message: worded, severity: ErrorType.Warning, source } : { report: worded, source },
+  );
 }
 
 const IF_CONTENT = nodeNameSet(["LuauSparkleBlockIf_content"]);

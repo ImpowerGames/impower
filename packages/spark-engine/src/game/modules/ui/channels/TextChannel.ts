@@ -8,11 +8,12 @@ import { WriteTextMessage } from "../classes/messages/WriteTextMessage";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
-import type { LineText, UIState, UIStateStore } from "../state/UIStateStore";
+import { sameLabels, type LineText, type UIState, type UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { PresentedText } from "../types/Presented";
 import { TEXT_REASONS, type TextClearReason, type TextReason, type TextWriteReason } from "../types/TextReason";
 import type { TextState } from "../types/TextState";
+import { sameValue } from "../utils/changedRecords";
 import { clockOf, openingHold, placeText, wordsWait, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import { sameClasses } from "../utils/parseRichText";
@@ -168,6 +169,7 @@ export class TextChannel {
           } else {
             delete this._state.lineText?.[target];
           }
+          delete this._state.textPassed?.[target];
           delete this._state.textWritten?.[target];
           this.#presented.delete(target);
         }
@@ -188,8 +190,18 @@ export class TextChannel {
     delete this._state.text?.[target];
     delete this._state.writtenTexts?.[target];
     delete this._state.lineText?.[target];
+    delete this._state.textPassed?.[target];
     delete this._state.textWritten?.[target];
     this.#presented.delete(target);
+  }
+
+  #notePassed(target: string): void {
+    const passed = this._state.line?.passed;
+    if (passed) {
+      setOwnEntry((this._state.textPassed ??= {}), target, [...passed]);
+    } else {
+      delete this._state.textPassed?.[target];
+    }
   }
 
   #append(state: TextState[], sequence: TextInstruction[]) {
@@ -259,7 +271,7 @@ export class TextChannel {
   }
 
   #typedFor(target: string, el: Element, presented: PresentedText): TextInstruction[] | undefined {
-    if (!this._tree.admits(el, presented.line)) {
+    if (!this._tree.admits(el, presented.line, target)) {
       return undefined;
     }
     const states = (this._port.textFor(target, el) ?? []).map((s) => ({ ...s }));
@@ -281,12 +293,13 @@ export class TextChannel {
   #save(target: string, sequence: TextInstruction[]) {
     this._state.text ??= {};
     this.#append(ownList(this._state.text, target), sequence);
+    this.#notePassed(target);
     const line = this._state.line;
     if (line) {
       this._state.lineText ??= {};
       const written = ownList(this._state.lineText, target);
       const last = written.at(-1);
-      if (last && last.variant === line.variant && last.speaker === line.speaker) {
+      if (last && sameLabels(last, line) && sameValue(last.passed, line.passed)) {
         this.#append(last.text, sequence);
         if (holdsWords(sequence)) {
           delete last.emptied;
@@ -346,7 +359,9 @@ export class TextChannel {
     await this.restoreOnto(target, this._tree.textElements(target));
   }
 
-  async restoreOnto(target: string, written: Element[]) {
+  async restoreOnto(target: string, within: Element[]) {
+    const passed = ownEntry(this._state.textPassed, target);
+    const written = within.filter((el) => this._tree.limited(el) || !this._tree.passedBy(el, target, passed));
     const silent = written.filter((el) => this._port.emptyClear(target, el));
     if (silent.length > 0) {
       await this.writeElements(target, silent, null, true);

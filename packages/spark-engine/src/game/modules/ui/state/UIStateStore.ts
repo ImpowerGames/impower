@@ -10,6 +10,7 @@ import type { LoopItemsState } from "../utils/loopItems";
 export interface LineLabels {
   variant?: string;
   speaker?: string;
+  passed?: string[];
 }
 
 export const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
@@ -52,6 +53,7 @@ export interface UIState {
   lineText?: Record<string, LineText[]>;
   line?: LineLabels;
   textLine?: number;
+  textPassed?: Record<string, string[]>;
   textWritten?: Record<string, number>;
   textCleared?: Record<string, number>;
   pictureCleared?: string[];
@@ -77,6 +79,7 @@ export type ContentStateKey =
   | "lineText"
   | "line"
   | "textLine"
+  | "textPassed"
   | "textWritten"
   | "textCleared"
   | "pictureCleared"
@@ -137,15 +140,41 @@ export function writeStyleImageRecords(state: UIState, records: StyleImageRecord
 }
 
 const screenStateOf = (state: UIState): ScreenState => {
-  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image, page, ...screen } =
-    state;
+  const {
+    text,
+    writtenTexts,
+    lineText,
+    line,
+    textLine,
+    textPassed,
+    textWritten,
+    textCleared,
+    pictureCleared,
+    loopItems,
+    image,
+    page,
+    ...screen
+  } = state;
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
   return { ...screen, page: entries };
 };
 
 const contentRecordsOf = (state: UIState): ContentRecords => {
-  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image } = state;
-  return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image };
+  const { text, writtenTexts, lineText, line, textLine, textPassed, textWritten, textCleared, pictureCleared, loopItems, image } =
+    state;
+  return {
+    text,
+    writtenTexts,
+    lineText,
+    line,
+    textLine,
+    textPassed,
+    textWritten,
+    textCleared,
+    pictureCleared,
+    loopItems,
+    image,
+  };
 };
 
 export class UIStateStore {

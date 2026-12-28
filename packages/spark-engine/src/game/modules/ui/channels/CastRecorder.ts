@@ -5,6 +5,9 @@ import {
   findTemplate,
   getContextEntry,
   getImageOwner,
+  isContent,
+  kindOf,
+  kindWithin,
   layoutCasts,
   templateSignature,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -244,9 +247,9 @@ export class CastRecorder {
   }
 
   protected collectPictures(beat: CastBeat): void {
-    const { cast, node, instructions, speaker, hidden, framings, poses } = beat;
+    const { key, cast, node, instructions, speaker, hidden, framings, poses } = beat;
     for (const [target, event] of picturesInOrder(instructions)) {
-      if (!node.templates.some((template) => this.holds(template, target))) {
+      if (!node.templates.some((template) => this.holds(template, target, key))) {
         this.collectForCharacter(beat, target, event);
         continue;
       }
@@ -389,7 +392,7 @@ export class CastRecorder {
 
   protected recordWords(beat: CastBeat): void {
     const { key, instructions, speaker, texts, writes } = beat;
-    if (!speaker) {
+    if (!speaker || instructions.passedLayouts?.includes(streamAt(key).layout)) {
       return;
     }
     for (const [target, events] of texts) {
@@ -592,17 +595,18 @@ export class CastRecorder {
   }
 
   protected holdsFor(beat: CastBeat, owner: string, target: string): boolean {
-    return this.holds(this.templateFor(beat, owner), target);
+    return this.holds(this.templateFor(beat, owner), target, beat.key);
   }
 
-  holds(template: BodyNode | undefined, target: string): boolean {
-    return this.find(template, target, () => true);
+  holds(template: BodyNode | undefined, target: string, key = ""): boolean {
+    return this.find(template, target, () => true, showingName(streamAt(key).layout));
   }
 
   protected marks(template: ElementNode | undefined, key: string, target: string): CastMarks {
+    const layout = showingName(streamAt(key).layout);
     return {
-      written: this.find(template, target, (node) => clearMarkOf(node) === true),
-      unmarked: this.find(template, target, (node) => clearMarkOf(node) === false),
+      written: this.find(template, target, (node) => clearMarkOf(node) === true, layout),
+      unmarked: this.find(template, target, (node) => clearMarkOf(node) === false, layout),
       live: this._clears.castPlaces(key, template, target),
     };
   }
@@ -611,6 +615,7 @@ export class CastRecorder {
     node: BodyNode | undefined,
     target: string,
     accept: (node: ElementNode) => boolean,
+    around: string,
     calls: readonly string[] = [],
   ): boolean {
     if (!node) {
@@ -618,17 +623,18 @@ export class CastRecorder {
     }
     if (node.kind === "element") {
       const component = ownEntry(this._port.sparkle()?.components, node.tag);
-      const names = [node.tag, ...node.classes];
+      const kind = kindOf(node, around);
+      const names = isContent(node) ? [kind] : [node.tag, ...node.classes, kind];
       const inside = component && !calls.includes(component.name) ? componentBody(component, node) : [];
       if (
         (!component && target.split(" ").every((word) => names.includes(word)) && accept(node)) ||
-        inside.some((child) => this.find(child, target, accept, [...calls, node.tag]))
+        inside.some((child) => this.find(child, target, accept, around, [...calls, node.tag]))
       ) {
         return true;
       }
     }
     return bodyChildLists(node).some(([, children]) =>
-      (children ?? []).some((child) => this.find(child, target, accept, calls)),
+      (children ?? []).some((child) => this.find(child, target, accept, kindWithin(node, around), calls)),
     );
   }
 }

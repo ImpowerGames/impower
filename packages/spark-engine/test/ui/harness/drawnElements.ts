@@ -19,7 +19,7 @@ const pictureIn = (instructions: any[], shown: string): string =>
         shown,
       );
 
-export function drawnElements(h: Harness): (target: string) => string[] {
+function drawnById(h: Harness): (id: string) => string {
   const ui = h.game.module.ui;
   const elements = new Map<string, Drawn>();
   const known = (id: string): Drawn => {
@@ -52,9 +52,30 @@ export function drawnElements(h: Harness): (target: string) => string[] {
       }
     }
   }
-  return (target) =>
-    ui.textElements(target).map(({ id }) => {
-      const { text, picture, hidden } = known(id);
-      return hidden ? "" : text || picture;
-    });
+  return (id) => {
+    const { text, picture, hidden } = known(id);
+    return hidden ? "" : text || picture;
+  };
+}
+
+export function drawnElements(h: Harness): (target: string) => string[] {
+  const drawn = drawnById(h);
+  return (target) => h.game.module.ui.textElements(target).map(({ id }) => drawn(id));
+}
+
+export function drawnInLayouts(h: Harness): Record<string, string[]> {
+  const drawn = drawnById(h);
+  const mounted = [...(h.game.module.ui as any)._mountedLayouts.values()] as { name: string; element: any }[];
+  const names = new Map(mounted.map(({ name, element }) => [element, name]));
+  const found: Record<string, string[]> = {};
+  const read = (element: any, around: string) => {
+    const layout = names.get(element) ?? around;
+    const words = drawn(element.id);
+    if (words) {
+      (found[layout] ??= []).push(words);
+    }
+    element.children.forEach((child: any) => read(child, layout));
+  };
+  read((h.game.module.ui as any).elementTree.root, "");
+  return found;
 }

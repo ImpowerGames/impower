@@ -567,6 +567,9 @@ export class StreamRecorder {
   }
 
   templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
+    if (instructions.passedLayouts?.includes(at.layout)) {
+      return -1;
+    }
     const sparkle = this._port.sparkle();
     let env: ScopeEnv | undefined;
     const envOf = () => (env ??= this.scopeEnv(node, at));
@@ -578,6 +581,7 @@ export class StreamRecorder {
       labelOf: (child, key) => this._scopes.labelOf(at.layout, child, key, envOf),
       ...(sparkle?.components ? { components: sparkle.components } : {}),
       ...(caller ? { caller } : {}),
+      around: showingName(at.layout),
       ...(cueParenTarget ? { cueParenTarget } : {}),
     });
   }

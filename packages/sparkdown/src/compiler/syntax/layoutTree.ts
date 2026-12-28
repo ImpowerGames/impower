@@ -1,13 +1,12 @@
 import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, ForNode, IfNode, MatchNode, StreamNode } from "../types/sparkleTypes";
+import { kindAround } from "./contentKinds";
 import { componentBody, controlFlowBodies } from "./outerElements";
 
 export { controlFlowBodies };
 
 export const TEMPLATED_TAGS: ReadonlySet<string> = new Set(["stream", "cast"]);
-
-export const TEMPLATE_TAG = "template";
 
 export const isTemplated = (node: ElementNode): node is StreamNode =>
   node.templates !== undefined;
@@ -40,11 +39,13 @@ export interface LayoutTreeTemplate {
   choice: ElementNode;
   components: Readonly<Record<string, ComponentNode | undefined>>;
   slots: TemplateCaller | undefined;
+  around: string;
 }
 
 export interface LayoutTreeElement {
   node: ElementNode;
   cast: boolean;
+  around: string;
   path: LayoutTreePath;
   template?: LayoutTreeTemplate;
   slots?: TemplateCaller;
@@ -62,6 +63,7 @@ interface Caller {
 
 interface Where {
   cast: boolean;
+  around: string;
   template: LayoutTreeTemplate | undefined;
   slots: Caller | undefined;
   stack: readonly string[];
@@ -110,6 +112,7 @@ export function foldLayoutTree(
     test({
       node,
       cast: where.cast,
+      around: where.around,
       path: where.path,
       ...(where.template ? { template: where.template } : {}),
       ...(where.slots ? { slots: where.slots } : {}),
@@ -163,7 +166,12 @@ export function foldLayoutTree(
       }
       const cast = isCast(node);
       return node.templates.some((template, index) =>
-        element(template, { ...where, cast, template: { owner: node, index, choice: template, components, slots: where.slots } }),
+        element(template, {
+          ...where,
+          cast,
+          around: kindAround(template, where.around),
+          template: { owner: node, index, choice: template, components, slots: where.slots, around: where.around },
+        }),
       );
     }
     const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
@@ -179,7 +187,14 @@ export function foldLayoutTree(
       stack: [...where.stack, node.tag],
     });
   };
-  return list(layout.children, { cast: false, template: undefined, slots: undefined, stack: [], path: [] });
+  return list(layout.children, {
+    cast: false,
+    around: layoutName,
+    template: undefined,
+    slots: undefined,
+    stack: [],
+    path: [],
+  });
 }
 
 export function walkLayoutTree(

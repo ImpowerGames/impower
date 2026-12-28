@@ -2,7 +2,12 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import type { LineLabels } from "@impower/sparkdown/src/compiler/syntax";
-import { OWN_LAYOUTS, variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
+import {
+  BUILT_IN_LAYOUTS,
+  OWN_LAYOUTS,
+  TEXT_BOX_LAYOUTS,
+  variantLayouts,
+} from "@impower/sparkdown/src/compiler/syntax";
 import { showingName, topOf, type LayoutPath } from "../../../modules/ui/navigation/layoutPaths";
 import type { LayoutTree } from "../../../modules/ui/navigation/layoutTree";
 import {
@@ -172,8 +177,9 @@ export function changesTextLayout(
   const events = layoutEvents(instructions);
   const before = ui.showingsAfter([]);
   const after = ui.showingsAfter(events);
+  const passed = instructions.passedLayouts ?? [];
   const holds = (showings: readonly string[], target: string) =>
-    showings.some((showing) => ui.layoutHolds(showingName(showing), [target]));
+    showings.some((showing) => !passed.includes(showing) && ui.layoutHolds(showingName(showing), [target]));
   const closing = ui.showingsClosedBy(events);
   const closed = before.filter((showing) => closing.has(showing) || !after.includes(showing));
   const targets = [
@@ -272,13 +278,37 @@ function takesKind(game: GameStage, { path, auto }: OpenLayout, kind: TextKind):
   );
 }
 
-function takersOf(game: GameStage, open: readonly OpenLayout[], kind: TextKind): readonly OpenLayout[] {
-  const takers = open.filter((entry) => takesKind(game, entry, kind));
-  const opened = takers.filter(({ auto }) => !auto);
+const isAuto = ({ auto }: OpenLayout): boolean => Boolean(auto);
+
+function openedFirst(takers: readonly OpenLayout[]): readonly OpenLayout[] {
+  const opened = takers.filter((entry) => !isAuto(entry));
   return opened.length > 0 ? opened : takers;
 }
 
-const isAuto = ({ auto }: OpenLayout): boolean => Boolean(auto);
+function takersOf(game: GameStage, open: readonly OpenLayout[], kind: TextKind): readonly OpenLayout[] {
+  return openedFirst(open.filter((entry) => takesKind(game, entry, kind)));
+}
+
+function takersBesideBox(
+  game: GameStage,
+  open: readonly OpenLayout[],
+  kind: TextKind,
+): readonly OpenLayout[] | undefined {
+  if (!kind.byVariant || BUILT_IN_LAYOUTS.has(kind.layout)) {
+    return undefined;
+  }
+  const { ui } = game.module;
+  const { tree } = ui.catalog;
+  const shows = ({ path }: OpenLayout) =>
+    path.includes(kind.layout) || tree.turnedTo(path, kind.layout) !== undefined;
+  const holds = (entry: OpenLayout) =>
+    !isAuto(entry) &&
+    tree
+      .keysOf(entry.path)
+      .some((key) => !TEXT_BOX_LAYOUTS.has(showingName(key)) && ui.showingHoldsLine(key, kind.element, kind));
+  const takers = openedFirst(open.filter((entry) => shows(entry) || holds(entry)));
+  return takers.length === 0 || takers.some(shows) ? takers : undefined;
+}
 
 const takingLines = (open: readonly OpenLayout[]): readonly OpenLayout[] =>
   pageOpen(open) ? besidePage(open)!.filter((entry) => !isAuto(entry)) : open;
@@ -347,11 +377,12 @@ export function closeMenuAtEnd(game: GameStage, instant: boolean): void {
 interface TextRoute {
   leaving: readonly OpenLayout[];
   ends: readonly LayoutPath[];
+  passed: readonly string[];
 }
 
 function silentRoute(instructions: Instructions, open: readonly OpenLayout[]): TextRoute {
   const closesBox = !instructions.extended && takesTime(instructions);
-  return { leaving: open.filter((entry) => isAuto(entry) && (closesBox || showsMenu(entry))), ends: [] };
+  return { leaving: open.filter((entry) => isAuto(entry) && (closesBox || showsMenu(entry))), ends: [], passed: [] };
 }
 
 function textRoute(game: GameStage, kinds: readonly TextKind[], open: readonly OpenLayout[]): TextRoute {
@@ -359,7 +390,18 @@ function textRoute(game: GameStage, kinds: readonly TextKind[], open: readonly O
   const autos = open.filter(isAuto);
   const paged = pageOpen(open);
   const taking = takingLines(open);
-  const routes = kinds.map((kind) => ({ kind, takers: takersOf(game, taking, kind) }));
+  const routes = kinds.map((kind) => {
+    const beside = paged ? undefined : takersBesideBox(game, taking, kind);
+    return { kind, takers: beside ?? takersOf(game, taking, kind), beside };
+  });
+  const passed = routes.flatMap(({ beside }) =>
+    beside
+      ? open
+          .filter((entry) => !isAuto(entry) && !beside.includes(entry))
+          .flatMap(({ path }) => tree.keysOf(path))
+          .filter((key) => TEXT_BOX_LAYOUTS.has(showingName(key)))
+      : [],
+  );
   const kept = new Set(routes.flatMap(({ takers }) => takers));
   const menuOnly = kinds.every((kind) => kind === MENU_KIND);
   const leaving = autos.filter((entry) => paged || (!kept.has(entry) && (!menuOnly || showsMenu(entry))));
@@ -371,7 +413,15 @@ function textRoute(game: GameStage, kinds: readonly TextKind[], open: readonly O
     const place = paged || takers.length > 0 ? undefined : placeOfKind(game, kind.layout);
     return place ? [place] : [];
   });
-  return { leaving, ends: [...[...kept].map(({ path }) => path), ...turned, ...places] };
+  return { leaving, ends: [...[...kept].map(({ path }) => path), ...turned, ...places], passed };
+}
+
+function withPassed(instructions: Instructions, passed: readonly string[]): Instructions {
+  const { passedLayouts, ...line } = instructions;
+  if (passed.length > 0) {
+    return { ...line, passedLayouts: [...passed] };
+  }
+  return passedLayouts ? line : instructions;
 }
 
 export function routeLine(
@@ -386,11 +436,13 @@ export function routeLine(
   const events = [...prior, ...layoutEvents(instructions)];
   const open = ui.openLayoutsAfter(events);
   const kinds = beatKinds(game, instructions);
-  const { leaving, ends } = kinds.length === 0 ? silentRoute(instructions, open) : textRoute(game, kinds, open);
+  const { leaving, ends, passed } =
+    kinds.length === 0 ? silentRoute(instructions, open) : textRoute(game, kinds, open);
   const { tree } = ui.catalog;
   const { layout, turning } = turnedOnTheWay(tree, instructions.layout, ends, ui.openLayoutsAfter(prior));
   const routed = [...leaving.map(closingOf), ...turning];
+  const line = withPassed(instructions, passed);
   return routed.length > 0 || layout !== instructions.layout
-    ? { ...instructions, layout: stepsInOrder(tree, layout, routed) }
-    : instructions;
+    ? { ...line, layout: stepsInOrder(tree, layout, routed) }
+    : line;
 }

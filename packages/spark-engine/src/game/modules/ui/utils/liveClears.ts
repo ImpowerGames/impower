@@ -234,7 +234,7 @@ export class LiveClears {
 
   protected drawnInReplay(target: string): DrawnElement[] {
     const scopes = this._reads.scopes();
-    const placesIn: PlacesIn = (nodes, root) => scopes.drawnPlaces(nodes, root);
+    const placesIn: PlacesIn = (nodes, root, layout) => scopes.drawnPlaces(nodes, root, layout);
     const drawn = this.trapped(() => this._reads.catalog().drawnPlaces(target, this._reads.layouts(), placesIn)).value;
     return numbered(drawn.map(({ path = "", pass = "" }) => ({ key: path, pass: this.places.get(path) ? pass : "" })));
   }

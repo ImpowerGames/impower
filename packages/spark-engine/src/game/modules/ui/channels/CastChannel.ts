@@ -68,7 +68,7 @@ export class CastChannel {
     const owner = recorder.ownerOf(asset);
     const places = this.live().flatMap(({ node, key }): PicturePlace[] => {
       const entry = recorder.cast(key)?.entries.find(({ speaker }) => speaker === owner);
-      const holds = recorder.holds(recorder.templateOf(node, entry ?? { speaker: owner }, key), target);
+      const holds = recorder.holds(recorder.templateOf(node, entry ?? { speaker: owner }, key), target, key);
       return holds ? [{ key, owner, shown: image.shownIn(ownEntry(entry?.image, target) ?? []) }] : [];
     });
     const plain = places.length === 0 || tree.writeCandidates(target, "all").length > 0;

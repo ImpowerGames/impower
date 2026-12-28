@@ -41,6 +41,7 @@ export class LineTexts {
     const line: LineLabels = {};
     if (instructions.variant) line.variant = instructions.variant;
     if (instructions.speaker?.character) line.speaker = instructions.speaker.character;
+    if (instructions.passedLayouts) line.passed = [...instructions.passedLayouts];
     if (line.variant || line.speaker) {
       store.state.line = line;
     } else {

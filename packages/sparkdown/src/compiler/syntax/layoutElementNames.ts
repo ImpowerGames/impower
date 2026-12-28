@@ -1,13 +1,14 @@
 import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
-import { TEMPLATE_TAG } from "./layoutTree";
+import { CONTENT_TAG, TEMPLATE_TAG, takesKindProp, writtenKind } from "./contentKinds";
 import { controlFlowBodies } from "./layoutTree";
 import { componentBody } from "./outerElements";
 import { MANAGED_LAYOUTS } from "./slotLists";
+import { layoutKinds } from "./variantLayouts";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
-const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "image", "stroke", "mask"]);
+const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set([CONTENT_TAG, "text", "image", "stroke", "mask"]);
 
 export interface SparkleElementNames {
   named: string[];
@@ -44,6 +45,8 @@ export const sparkleElementNames = (tree: unknown): SparkleElementNames => {
       for (const word of [tag, name]) {
         if (typeof word === "string") add(word);
       }
+      const kind = takesKindProp(value as ElementNode) ? writtenKind(value as ElementNode) : undefined;
+      if (kind) add(kind);
       if (typeof tag === "string") {
         tags.add(tag);
         labels.add([tag, ...classes].join(" "));
@@ -84,6 +87,9 @@ export const collectLayoutElementNames = (
       for (const tree of Object.values(sparkle[kind] ?? {})) {
         for (const name of sparkleElementNames(tree).named) target.add(name);
       }
+    }
+    for (const layout of Object.keys(sparkle.layouts ?? {})) {
+      for (const kind of layoutKinds(sparkle, layout)) target.add(kind);
     }
   }
   for (const entry of Object.values(layoutContext ?? {})) {

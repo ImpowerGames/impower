@@ -90,10 +90,19 @@ export class ClosedLayouts {
     }
   }
 
+  protected contentPlaces(target: string, names: NamesRead): ReadonlyMap<string, readonly string[]> {
+    const { catalog, store } = this._parts;
+    const places = catalog.contentPlaces(target, names);
+    const passed = names === "line" ? ownEntry(store.state.textPassed, target) : undefined;
+    return passed
+      ? new Map([...places].filter(([root]) => !passed.some((key) => root === `layout:${key}`)))
+      : places;
+  }
+
   protected leaving(targets: readonly string[], turn: LayoutTurn, forgotten: ReadonlySet<string>, names: NamesRead) {
     const { catalog } = this._parts;
     return leavingContent(targets, turn, forgotten, {
-      contentPlaces: (target) => catalog.contentPlaces(target, names),
+      contentPlaces: (target) => this.contentPlaces(target, names),
       indexedPlace: (target, layouts) => catalog.indexedPlace(target, layouts, names),
     });
   }

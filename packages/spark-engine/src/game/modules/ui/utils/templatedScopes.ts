@@ -69,6 +69,7 @@ interface Frame {
 interface DrawnFrom {
   env: ScopeEnv;
   pass: string;
+  layout: string;
   base: string | undefined;
   slots?: ReadonlyMap<string, { children: readonly BodyNode[]; from: DrawnFrom }>;
 }
@@ -377,8 +378,8 @@ export class TemplatedScopes {
     }
   }
 
-  drawnPlaces(nodes: readonly BodyNode[] | undefined, base: string | undefined): ElementPlace[] {
-    return this.drawnFrom(nodes, { env: {}, pass: "", base });
+  drawnPlaces(nodes: readonly BodyNode[] | undefined, base: string | undefined, layout: string): ElementPlace[] {
+    return this.drawnFrom(nodes, { env: {}, pass: "", layout, base });
   }
 
   shows(layout: string, node: StreamNode): boolean {
@@ -710,7 +711,7 @@ export class TemplatedScopes {
       return [
         {
           name: [node.tag, ...node.classes].join(" "),
-          written: writtenName(node),
+          written: writtenName(node, from.layout),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
           certain: true,
@@ -723,6 +724,7 @@ export class TemplatedScopes {
     return this.drawnFrom(componentBody(component, node), {
       env,
       pass: from.pass,
+      layout: from.layout,
       base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),
       slots: new Map([...fillsOf(node)].map(([name, children]) => [name, { children, from }])),
     });

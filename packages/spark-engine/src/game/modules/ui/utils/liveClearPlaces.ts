@@ -182,7 +182,7 @@ export class ClearPlaces {
     const { node, path, template } = element;
     const { name: layout, key: at, root } = showing;
     const standing = this.standing(root ?? "", path);
-    const found = { showing, root: root ?? "", node, path, calls: standing.calls };
+    const found = { showing, root: root ?? "", node, around: element.around, path, calls: standing.calls };
     if (template && owner && !this.leaves(path, owner)) {
       if (isCast(owner.node)) {
         const cast = layoutCasts(this._sparkle, layout).indexOf(owner.node);
@@ -209,6 +209,7 @@ export class ClearPlaces {
     showing: Showing;
     root: string;
     node: ElementNode;
+    around: string;
     path: LayoutTreePath;
     calls: readonly ElementNode[];
     key: string;
@@ -217,7 +218,7 @@ export class ClearPlaces {
     template?: ElementNode;
     from: number;
   }): void {
-    const { showing, root, node, path, calls, key, kind, owner, template, from } = found;
+    const { showing, root, node, around, path, calls, key, kind, owner, template, from } = found;
     const prop = boundValue(node.props["clear"]!);
     const place = this._all.get(key) ?? {
       key,
@@ -225,7 +226,7 @@ export class ClearPlaces {
       kind,
       layouts: new Set<string>(),
       prop,
-      name: writtenName(node),
+      name: writtenName(node, around),
       fullName: nameOf(node),
       ...(owner === undefined ? {} : { owner }),
       ...(template ? { template } : {}),

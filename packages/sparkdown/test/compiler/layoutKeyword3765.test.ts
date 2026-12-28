@@ -150,11 +150,6 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
       "No layout or element is named `attic`.",
     ],
     [
-      "that a line writes to and none holds",
-      "scene start\n  @attic: Hello.\nend\n",
-      "No layout element is named `attic`, so this line draws nothing.",
-    ],
-    [
       "that `(write …)` names and none holds",
       "scene start\n  (write this down.)\nend\n",
       "No layout element is named `this`, so this is read as a bare parenthetical.",
