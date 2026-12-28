@@ -45,6 +45,13 @@ describe("a fold to elseif drops exactly one end (I-3270)", () => {
     );
   });
 
+  test("no space stands before the inner end", () => {
+    expectFormat(
+      fn("if a then b() else if c then d()end end", "if a then b() else if c then d()end", "end"),
+      fn("if a then b() elseif c then d() end", "if a then b() elseif c then d()", "end"),
+    );
+  });
+
   test("both ends are on a line of their own", () => {
     expectFormat(
       fn("if a then", "  b()", "else", "  if c then", "    d()", "      end   end"),
@@ -93,6 +100,20 @@ describe("a fold to elseif drops exactly one end (I-3270)", () => {
     const range = { start: { line: 3, character: 0 }, end: { line: 4, character: 0 } };
     expect(formatSource(source, { range })).toBe(source);
   });
+
+  const unfolded = ["if a then", "  b()", "else", "  if c then", "    d()"];
+  test.each([
+    ["the line break after the inner end", ["  end", "end"], 5, 5, false],
+    ["the blank line after the inner end", ["", "  end", "", "end"], 7, 0, false],
+    ["all of the lines that go", ["  end", "end"], 6, 0, true],
+    ["all of the lines that go, blank lines too", ["", "  end", "", "end"], 8, 0, true],
+  ])("a range that ends at %s folds only when it holds the whole deletion", (_, rest, line, character, folds) => {
+    const source = fn(...unfolded, ...rest);
+    const range = { start: { line: 3, character: 0 }, end: { line: line + 1, character } };
+    const once = formatSource(source, { range });
+    expect(once.includes("elseif")).toBe(folds);
+    expect(tokenChange(source, once)).toBeUndefined();
+  });
 });
 
 describe("a fold to elseif keeps the level of what holds the if (I-4473)", () => {
@@ -112,6 +133,13 @@ describe("a fold to elseif keeps the level of what holds the if (I-4473)", () =>
   test("in a scene", () => folded("  ", ["scene a"], ["end"]));
   test("in a branch", () => folded("    ", ["scene a", "  branch b"], ["  end", "end"]));
   test("in an option", () => folded("    ", ["scene a", "  * [Go]"], ["end"]));
+
+  test("both ends are on one line after story text", () => {
+    expectFormat(
+      lines("scene a", "  if x then", "    One.", "  else", "    if y then", "      Two.", "    end end", "end"),
+      lines("scene a", "  if x then", "    One.", "  elseif y then", "    Two.", "  end", "end"),
+    );
+  });
 
   test("two folds in a chain", () => {
     expectFormat(

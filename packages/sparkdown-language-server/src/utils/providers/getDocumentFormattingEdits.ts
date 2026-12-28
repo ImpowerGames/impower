@@ -688,12 +688,25 @@ function deletionsOfEnds(document: SparkdownDocument, ends: Span[]): Span[] {
     const lineStart = document.offsetAt({ line, character: 0 });
     const before = document.read(lineStart, from).trimEnd();
     const after = document.read(to, document.offsetAt({ line: nextLine, character: 0 }));
-    if (after.trim()) return { from, to: to + after.length - after.trimStart().length };
     if (before) return { from: lineStart + before.length, to };
-    const isBlank = (l: number) => l < document.lineCount && !document.getLineText(l).trim();
-    if (isBlank(line - 1)) while (isBlank(nextLine)) nextLine += 1;
+    if (after.trim()) return { from, to: to + after.length - after.trimStart().length };
+    if (line > 0 && !document.getLineText(line - 1).trim()) nextLine = lineWithText(document, nextLine);
     return { from: lineStart, to: document.offsetAt({ line: nextLine, character: 0 }) };
   });
+}
+
+function lineWithText(document: SparkdownDocument, from: number): number {
+  let line = from;
+  while (line < document.lineCount && !document.getLineText(line).trim()) line += 1;
+  return line;
+}
+
+function reachOfDeletedEnd(document: SparkdownDocument, end: Span): number {
+  const { line } = document.positionAt(end.to);
+  const nextLineStart = document.offsetAt({ line: line + 1, character: 0 });
+  const after = document.read(end.to, nextLineStart);
+  if (after.trim()) return end.to + after.length - after.trimStart().length;
+  return document.offsetAt({ line: lineWithText(document, line + 1), character: 0 });
 }
 
 const isInRange = (
@@ -1353,7 +1366,7 @@ export const getFormatting = (
         });
         if (!elseKeyword || !innerIfKeyword || !innerEndKeyword) return;
         const join: Span = { from: elseKeyword.to, to: innerIfKeyword.from };
-        if (!inFormattingRange(join) || !inFormattingRange(innerEndKeyword)) return;
+        if (!inFormattingRange({ from: join.from, to: reachOfDeletedEnd(document, innerEndKeyword) })) return;
         pushSpan(join, "", "elseif_join");
         droppedEnds.push(innerEndKeyword);
       },

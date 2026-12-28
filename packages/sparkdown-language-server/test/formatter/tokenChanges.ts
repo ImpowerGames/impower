@@ -333,9 +333,16 @@ export function tokenChange(before: string, after: string): string | undefined {
   const foldable = foldableElses(source.tree);
   const dropped = new Set<number>();
   for (;;) {
-    const kept = a.filter(
-      (unit) => ![...dropped].some((end) => unit.from >= end && unit.from < end + 3),
-    );
+    const kept: Unit[] = [];
+    let broken = false;
+    for (const unit of a) {
+      if ([...dropped].some((end) => unit.from >= end && unit.from < end + 3)) {
+        broken ||= unit.broken;
+        continue;
+      }
+      kept.push(broken ? { ...unit, broken, spaced: true } : unit);
+      broken = false;
+    }
     const { change, folds } = compare(kept, b, source.tree, foldable);
     const found = folds.filter((end) => !dropped.has(end));
     if (found.length === 0) return change;
