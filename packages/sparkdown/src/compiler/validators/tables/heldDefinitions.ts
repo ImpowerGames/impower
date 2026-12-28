@@ -53,7 +53,8 @@ const inside = (read: ProjectReadView, level: Level, segment: string): Level => 
 
 const entriesOf = (read: ProjectReadView, { type, name, amends }: Level): unknown[] => {
   const defined = amends ? undefined : read.get(DEFINED_ENTRY, [type, name]);
-  if (!defined) return [read.entry(type, name)];
+  const merged = defined === undefined ? read.entry(type, name) : undefined;
+  if (merged !== undefined) return [merged];
   const inherited = chainNames(read, type, name).filter((link) => link !== name);
   return [defined, ...inherited.reverse().map((link) => read.entry(type, link))];
 };
@@ -87,6 +88,9 @@ export const levelsInside = (read: ProjectReadView, levels: readonly Level[], se
   const stepped = levels.map((level) => inside(read, level, segment));
   return distinct([...stepped, ...stepped.flatMap((level) => heldAt(read, level))]);
 };
+
+export const levelsAt = (read: ProjectReadView, type: string, name: string, path: readonly string[], amends: boolean): Level[] =>
+  path.reduce<Level[]>((levels, segment) => levelsInside(read, levels, segment), [ownLevel(read, type, name, amends)]);
 
 export const listedIn = (levels: readonly Level[], value: ConfigValue): ConfigValue =>
   levels.reduce((listed, { type, path }) => listedKeyframes(type, path, listed), value);
