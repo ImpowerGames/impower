@@ -3,7 +3,7 @@ import { armFlowOf } from "../luau/DataFlowGraph";
 import { inferredKindsIn, kindsNamedIn } from "./inferredKinds";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
-const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : []));
+const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : "unfinished" in statement ? [statement.unfinished] : []));
 
 export interface DefinitionShapes {
   isType(name: string): boolean;

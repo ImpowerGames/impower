@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SparkdownAnalysis {
@@ -52,6 +53,9 @@ struct ShapeLevel {
     bool store = false;
     std::string openType;
     std::set<std::string> written;
+    std::set<std::string> absent;
+    std::vector<std::pair<std::string, std::string>> held;
+    std::vector<std::pair<std::string, std::string>> lists;
 };
 
 using HeldDefinition = std::pair<std::string, std::string>;
@@ -74,6 +78,9 @@ struct DefinitionTables {
     std::size_t serial = 0;
     std::deque<DefinitionLevel> levels;
     std::set<Luau::TypeId> functions;
+    std::vector<Luau::TypeId> wholes;
+    std::map<Luau::TypeId, Luau::TypeId> blocks;
+    Luau::TypeId notNil = nullptr;
     AnnotationInputs annotations;
     std::map<std::string, KindVersion> named;
     std::shared_ptr<const HeldKinds> held;
@@ -107,6 +114,7 @@ public:
     std::vector<UndeclaredProperty> undeclaredIn(const Luau::Module& module, const Luau::SourceModule& source) const;
     void dropPropertyErrors(Luau::Module& module, const Luau::SourceModule& source) const;
     std::map<const Luau::TypeError*, MissedField> missedFields(const Luau::Module& module, const Luau::SourceModule& source, const UnitExports* environment) const;
+    void nameBlocks(Luau::Module& module) const;
     static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared);
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 

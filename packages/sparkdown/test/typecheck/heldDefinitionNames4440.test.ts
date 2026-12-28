@@ -87,6 +87,18 @@ describe("a name read or written through a property that holds a definition (I-4
       await inBothModes(text + inScene("Got {item.pike.leader.helth}."), [missing("helth", "hero", "health")]);
     });
 
+    test("a table given to it is held to the kind, one written in place only in the fields it names", async () => {
+      const kinds = lines("define hero {", "  health = 3", '  name = "a"', "  grip { length = 1, colour = 1 }", "}", "define hero.ann {}");
+      const text = (before: string, given: string) => kinds + before + item(leader) + lines("define item.axe {", `  ${given}`, "}") + inScene("Got {item.axe.leader.health}.");
+      const whole = (health: string) => lines(`store mine = { health = ${health}, name = "b", grip = { length = 1, colour = 2 } }`);
+      for (const [before, given] of [["", "leader = { health = 2 }"], ["", "leader { grip { length = 3 } }"], [whole("2"), "leader = mine"]] as const) await inBothModes(text(before, given), []);
+      await inBothModes(text("", 'leader { grip { length = "x" } }'), [wrong('"x"', "number", "string")]);
+      await inBothModes(text(lines("store mine = { health = 2 }"), "leader = mine"), [wrong("mine", "hero", "{ health: number }")]);
+      const [found, ...others] = await reports(text(whole('"x"'), "leader = mine"));
+      expect(found).toMatch(/^mine: Expected this to be 'hero', but got '\{.*Expected property `health` to be `number`, but got `string`/);
+      expect(others).toEqual([]);
+    });
+
     test("`nocheck` reports none", async () => {
       expect(await reports(lines("---", "typecheck: nocheck", "---") + story + inScene("Got {item.sword.leader.helth}."))).toEqual([]);
     });

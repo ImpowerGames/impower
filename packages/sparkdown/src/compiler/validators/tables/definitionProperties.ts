@@ -295,6 +295,8 @@ export interface WrittenSignatures {
 
 export interface PropertyTypes extends WrittenTypes, WrittenSignatures {
   read: ProjectReadView;
+  heldLines(type: string, name: string): readonly string[];
+  holdsValue(type: string, name: string, path: readonly string[]): boolean;
   found: Map<string, string>;
   ownNames: Map<string, string>;
   isKind(name: string): boolean;
@@ -409,7 +411,7 @@ const typeWritten = (
   if (inferred) return inferred;
   if (nested) return others.some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
   const found = [...new Set([...given, ...others])];
-  if (found.includes(ANY_TYPE)) return "";
+  if (found.includes(ANY_TYPE)) return optional ? "" : ANY_TYPE;
   return [...found.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
 };
 
@@ -451,6 +453,13 @@ const changesToHeld = (read: ProjectReadView, type: string, name: string, path: 
     ? chainNames(read, type, name).map((link) => path.reduce(ownValue, read.entry(type, link)))
     : [];
 
+const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
+  if (!nested && !path.includes(ITEM)) return false;
+  const declaredIn = owner.name ?? KIND_DEFAULTS;
+  const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
+  return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
+};
+
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
   const { openMarks, properties } = knownAt(layers, type, path);
   const open = openTypeOf(types, type, openMarks, path);
@@ -464,10 +473,13 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
       lines.push("O");
       continue;
     }
-    const written = propertyType(types, type, name, property, at, nested, open) || (nested ? "" : functionType(types, type, name, at));
+    const found = propertyType(types, type, name, property, at, nested, open);
+    const holdsValue = () => types.holdsValue(type, property.owner.name ?? KIND_DEFAULTS, at);
+    const written = nested || (found && found !== ANY_TYPE) ? found : functionType(types, type, name, at) || found || (holdsValue() ? ANY_TYPE : "");
     if (written) lines.push(`T${written}`);
     const changes = nested ? [] : changesToHeld(types.read, type, name, at, written);
     const isChanged = changes.some((value) => fieldNames(value).length > 0);
+    if (mayLack(types, type, property, path, nested)) lines.push("Q");
     lines.push(`${nested || isChanged ? "N" : "P"}${key}`);
     if (nested) writeShape(lines, types, inner, type, name, at);
     if (isChanged) writeFields(lines, changes);
@@ -568,6 +580,7 @@ export const definitionTypeShape = (types: PropertyTypes, type: string): string 
   if (knownAt(made, type, []).described) {
     lines.push("D");
     writeMaker(lines, types, type, KIND_DEFAULTS);
+    lines.push(...types.heldLines(type, KIND_DEFAULTS));
     writeShape(lines, types, made, type, KIND_DEFAULTS, []);
   }
   for (const name of read.names(type)) {
@@ -576,6 +589,7 @@ export const definitionTypeShape = (types: PropertyTypes, type: string): string 
     if (!knownAt(layers, type, []).described) continue;
     lines.push(`N${name}`);
     writeMaker(lines, types, type, name);
+    lines.push(...types.heldLines(type, name));
     writeShape(lines, types, layers, type, name, []);
   }
   return lines.length > 1 ? `${[...lines, "E"].join("\n")}\n` : undefined;

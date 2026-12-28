@@ -25,7 +25,26 @@ const char* const kAnnotationMark = "\x04";
 
 namespace {
 
-constexpr std::uint32_t kFormat = 3;
+constexpr std::uint32_t kFormat = 4;
+
+enum class StoryUse : std::uint32_t {
+    ForDefinitions,
+    ForTypes,
+    ForLists,
+    Count,
+};
+
+struct Holes : AstVisitor {
+    std::vector<UnfinishedMember> unfinished;
+
+    bool visit(AstExprError* hole) override {
+        auto member = hole->expressions.size == 1 ? hole->expressions.data[0]->as<AstExprIndexName>() : nullptr;
+        if (!member) return true;
+        hole->expressions.data[0] = member->expr;
+        unfinished.push_back({hole, member});
+        return true;
+    }
+};
 
 enum class Tag : std::uint32_t {
     Absent,
@@ -315,7 +334,7 @@ private:
             AstExpr* maker = a.alloc<AstExprIndexName>(where, makers, named ? named->index : source->names->getOrAdd(kDefaultsName), where, where.begin, '.');
             typed = a.alloc<AstExprCall>(where, maker, args, false, AstArray<AstTypeOrPack>{}, where);
         }
-        reading.newValues.push_back({value, any, made, typed, kind ? kind->name.value : nullptr});
+        reading.newValues.push_back({value, any, made, typed, definition, kind ? kind->name.value : nullptr});
         return value;
     }
     void findUnfollowed() {
@@ -355,6 +374,7 @@ private:
         if (count == 0) return;
         const AstArray<AstStat*> own = block->body;
         std::vector<AstStat*> all, reads;
+        Holes holes;
         std::size_t next = 0;
         auto addOwn = [&](std::size_t end) {
             for (; next < end; ++next) {
@@ -367,11 +387,18 @@ private:
             if (before < next || before > own.size) fail("Invalid unit AST story statement");
             addOwn(before);
             AstExpr* expr = node<AstExpr>();
-            all.push_back(expr ? source->allocator->alloc<AstStatExpr>(expr->location, expr) : forgottenLocals());
-            if (expr && flag()) reads.push_back(all.back());
+            if (!expr) {
+                all.push_back(forgottenLocals());
+                continue;
+            }
+            const StoryUse use = choice<StoryUse>(std::uint32_t(StoryUse::Count));
+            if (use == StoryUse::ForLists) expr->visit(&holes);
+            AstStat* stat = source->allocator->alloc<AstStatExpr>(expr->location, expr);
+            all.push_back(stat);
+            if (use != StoryUse::ForDefinitions) reads.push_back(stat);
         }
         addOwn(own.size);
-        reading.storyBlocks.push_back({block, own, copy(all), copy(reads)});
+        reading.storyBlocks.push_back({block, own, copy(all), copy(reads), std::move(holes.unfinished)});
     }
 
     AstNode* read() {
@@ -780,20 +807,15 @@ bool isMadeName(const std::string& name) {
     return name == kMakeName || name == kValueName || name == kNewName;
 }
 
-namespace {
-
-std::string withoutMadeReasons(const std::string& reason) {
+std::string withoutReasons(const std::string& reason, const std::function<bool(const std::string&)>& isDropped) {
     static const std::string kBullet = "\n\t * ";
-    auto namesMade = [](const std::string& text) {
-        return text.find(kMakeName) != std::string::npos || text.find(kValueName) != std::string::npos || text.find(kNewName) != std::string::npos;
-    };
-    if (!namesMade(reason)) return reason;
+    if (!isDropped(reason)) return reason;
     std::vector<std::string> kept;
     for (std::size_t bullet = reason.find(kBullet); bullet != std::string::npos;) {
         const std::size_t begin = bullet + kBullet.size();
         bullet = reason.find(kBullet, begin);
         std::string one = reason.substr(begin, bullet == std::string::npos ? bullet : bullet - begin);
-        if (!namesMade(one)) kept.push_back(std::move(one));
+        if (!isDropped(one)) kept.push_back(std::move(one));
     }
     if (kept.empty()) return "";
     if (kept.size() == 1) return "\n" + kept.front();
@@ -802,12 +824,13 @@ std::string withoutMadeReasons(const std::string& reason) {
     return text;
 }
 
-}
-
 void hideMadeNames(Module& module) {
-    auto lacksOnlyMade = [](TypeError& error) {
-        if (auto mismatch = get_if<TypeMismatch>(&error.data)) mismatch->reason = withoutMadeReasons(mismatch->reason);
-        if (auto mismatch = get_if<TypePackMismatch>(&error.data)) mismatch->reason = withoutMadeReasons(mismatch->reason);
+    auto namesMade = [](const std::string& text) {
+        return text.find(kMakeName) != std::string::npos || text.find(kValueName) != std::string::npos || text.find(kNewName) != std::string::npos;
+    };
+    auto lacksOnlyMade = [&](TypeError& error) {
+        if (auto mismatch = get_if<TypeMismatch>(&error.data)) mismatch->reason = withoutReasons(mismatch->reason, namesMade);
+        if (auto mismatch = get_if<TypePackMismatch>(&error.data)) mismatch->reason = withoutReasons(mismatch->reason, namesMade);
         auto missing = get_if<MissingProperties>(&error.data);
         if (!missing) return false;
         auto& fields = missing->properties;

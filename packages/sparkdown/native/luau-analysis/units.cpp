@@ -138,6 +138,16 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
     if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
 }
 
+void dropListItemErrors(Module& module) {
+    std::vector<Location> lacking;
+    for (const TypeError& error : module.errors)
+        if (get<MissingProperties>(error)) lacking.push_back(error.location);
+    auto isRepeated = [&](const TypeError& error) {
+        return get<UnexpectedArrayLikeTableItem>(error) && std::any_of(lacking.begin(), lacking.end(), [&](const Location& table) { return table.encloses(error.location); });
+    };
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isRepeated), module.errors.end());
+}
+
 struct AssignedLiterals : AstVisitor {
     const Module& module;
     std::vector<std::pair<Location, std::vector<TypeId>>> found;
@@ -463,7 +473,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (!environment) ownFunctions.emplace(programScope, reads.functions);
     std::optional<ReadForTypes> forTypes;
     if (mode != Mode::NoCheck) forTypes.emplace(unit.reading, typed ? typed->kinds : std::set<std::string>{});
-    auto module = check(reads.apart, {}, mode, parent);
+    auto module = unit.onlyDefinitions ? std::make_shared<Module>(std::make_shared<TypeArena>()) : check(reads.apart, {}, mode, parent);
     auto settle = [&](const std::vector<GlobalRead>& apart, const std::vector<GlobalRead>& names) {
         if (names.empty() || isUnfinished(*module)) return;
         SettledTypes settled = settledTypes(*module, names, frontend.builtinTypes);
@@ -489,6 +499,8 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
+    dropListItemErrors(*module);
+    definitions.nameBlocks(*module);
     for (auto& error : module->errors)
         if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {
@@ -508,6 +520,12 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
         ReadForTypes withStoryLines(unit.reading, typed ? typed->kinds : std::set<std::string>{});
         unit.missed = definitions.missedFields(*module, *unit.source, environment.get());
     }
+    for (const StoryBlock& story : unit.reading.storyBlocks)
+        for (const auto& [hole, member] : story.unfinished)
+            if (auto expected = module->astExpectedTypes.find(hole)) {
+                const TypeId type = *expected;
+                module->astExpectedTypes[member] = type;
+            }
     unit.held.clear();
     if (typed) unit.held = std::move(typed->tables);
     unit.kinds = typed ? typed->scope : nullptr;

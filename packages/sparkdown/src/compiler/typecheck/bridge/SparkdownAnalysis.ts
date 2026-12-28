@@ -5,6 +5,7 @@ import type {
   AnalysisProgramNames,
   AnalysisProject,
   AnalysisQueryResult,
+  AnalysisRange,
   AnalysisRequest,
   AnalysisStatus,
   AnalysisTiming,
@@ -27,7 +28,9 @@ import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
 import { INFERRED_KINDS_URI } from "./inferredKinds";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
+import { trimmedRange } from "./luauLexUtils";
 import { readSparkdownStatements } from "./SparkdownReading";
+import { storyPlace } from "./storyPlace";
 import { DocumentDiagnostics, type TypecheckDiagnostic, withoutRepeatedFailures } from "./unitDiagnostics";
 
 export interface AnalysisDocumentInput {
@@ -103,7 +106,8 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares
     const story = storyOf(unit);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
-  const flows = [...read.flows, ...read.emptyFlows.filter(storyOf)];
+  const isForLists = (unit: LuauUnit) => ![...storyOf(unit)!.statements.values()].flat().some((statement) => "expr" in statement);
+  const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: isForLists(unit) }))];
   return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
@@ -312,10 +316,13 @@ export class SparkdownAnalysis {
       ),
     );
     for (const { name, unit } of document.units) {
+      if (unit.forLists) continue;
       const { diagnostics, undeclared } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
       const failure = failures.get(unit);
       if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
+      const isUnfinished = ({ start }: AnalysisRange) => unit.story?.unfinished.has(start.line) ?? false;
       for (const { range, kind, message, unknownGlobal, missed } of diagnostics) {
+        if (isUnfinished(range)) continue;
         if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
         published.add(unit, {
           begin: range.start,
@@ -330,6 +337,7 @@ export class SparkdownAnalysis {
         });
       }
       for (const { range, kind, type, path, added, kinds, key } of undeclared) {
+        if (isUnfinished(range)) continue;
         published.add(unit, { begin: range.start, end: range.end, code: kind, message: [type, ...path, key].join("."), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
       }
     }
@@ -369,8 +377,28 @@ export class SparkdownAnalysis {
         const at = ({ line, column }: { line: number; column: number }) => ({ line: documentLine(placed.unit, line), character: column });
         return { ...found, range: { start: at(token.begin), end: at(token.end) } };
       }
-      return undefined;
+      return this.queryStoryType(document, position, maxLength, request);
     });
+  }
+
+  private async queryStoryType(
+    { input, units }: PlacedDocument,
+    at: { line: number; character: number },
+    maxLength?: number,
+    request?: AnalysisRequest,
+  ): Promise<AnalyzedType | undefined> {
+    const place = storyPlace(units.map(({ unit }) => unit), at, false);
+    const placed = place && units.find(({ unit }) => unit === place.unit);
+    if (!placed || !this.hasTypes(placed)) return undefined;
+    const found = await this.project.queryUnitType(placed.name, placed.version, place.position, maxLength, request);
+    const index = lineIndexFor(input.text, input.cache);
+    const leaf = input.tree.resolveInner(index.starts[at.line]! + at.character, 1);
+    const [from, to] = trimmedRange(input.text, leaf.from, leaf.to);
+    const documentPosition = (offset: number) => {
+      const { line, column } = index.position(offset);
+      return { line, character: column };
+    };
+    return { ...found, range: { start: documentPosition(from), end: documentPosition(to) } };
   }
 
   queryCompletions(
