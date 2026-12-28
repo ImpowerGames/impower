@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BASE_PROGRAM, binaryFile, positionsFile, updateProgram } from "../test/corpus/buildFiles";
+import { BASE_PROGRAM, binaryFile, positionsFile, updateProgram, wholeProgram } from "../test/corpus/buildFiles";
 import { listAreas, readArea } from "../test/corpus/caseFiles";
 import { CaseProgram } from "../test/corpus/CaseProgram";
 
@@ -30,6 +30,7 @@ export function packCorpus(corpusRoot: string, buildRoot: string): PackedCorpus 
       if (step.op === "setProgram") {
         program.update(index + 1, step.edit);
         writeProgram(folder, updateProgram(index + 1), program);
+        writeFileSync(join(folder, binaryFile(wholeProgram(index + 1))), program.whole);
         updates += 1;
       }
     });

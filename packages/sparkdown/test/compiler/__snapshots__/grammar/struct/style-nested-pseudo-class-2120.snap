@@ -474,7 +474,7 @@ sparkdown [0..370]
  │   │       │   │   │       │   │       │           │       ├─ ParenPropertyIdentifierString_end_c1 311
  │   │       │   │   │       │   │       │           │       └─ ParenPropertyIdentifierString_end_c2 [311..312]
  │   │       │   │   │       │   │       │           │           └─ PunctuationParenClose [311..312]: ")"
- │   │       │   │   │       │   │       │           ├─ LuauStructBlockKeyChar [312..313]: ","
+ │   │       │   │   │       │   │       │           ├─ PunctuationComma [312..313]: ","
  │   │       │   │   │       │   │       │           ├─ Separator [313..314]: " "
  │   │       │   │   │       │   │       │           ├─ SelectorOperator [314..315]: ">"
  │   │       │   │   │       │   │       │           ├─ Separator [315..316]: " "

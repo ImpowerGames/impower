@@ -520,7 +520,7 @@ end
     const { result } = compile(`scene start
   if true then
     Inside.
-  end /* closes the if */
+  end // closes the if
   done
 end
 `);

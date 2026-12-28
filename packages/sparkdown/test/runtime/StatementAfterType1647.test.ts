@@ -124,7 +124,7 @@ const PLACES: Record<string, (line: string) => string> = {
   "an arm's line": (line) => [...STORE, "  cycle", `  | ${line}`, "  | Other.", "  end", "  Now {n} {last}.", "end", ""].join("\n"),
   "a keyed arm's line": (line) => [...STORE, "  match n", `  | 0 => ${line}`, "  end", "  Now {n} {last}.", "end", ""].join("\n"),
   "a block's line": (line) => [...STORE, "  if n == 0 then", `    ${line}`, "  end", "  Now {n} {last}.", "end", ""].join("\n"),
-  "a one-line block": (line) => [...STORE, `  if n == 0 then ${line} end`, "  Now {n} {last}.", "end", ""].join("\n"),
+  "a one-line block": (line) => [...STORE, "  queue", `  | if n == 0 then ${line} end`, "  end", "  Now {n} {last}.", "end", ""].join("\n"),
 };
 
 const STORY_CALLS: [string, string][] = [

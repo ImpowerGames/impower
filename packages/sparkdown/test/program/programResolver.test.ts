@@ -446,12 +446,12 @@ describe("a statement resolved anew", () => {
     const s = session({ [MAIN_URI]: text });
     const unresolved = () => diagnostics(s.program).filter((d) => d.includes("`table.value`"));
     expect(unresolved()).toEqual([]);
-    s.edit("  local table = { value = 1 }", "  do local table = { value = 1 } end");
+    s.edit("  local table = { value = 1 }", "  do\n    local table = { value = 1 }\n  end");
     expect(s.resolver.passesLastResolve.cold).toBe(false);
     expect(s.resolver.changedNamesLastResolve).toContain("table");
     expect(unresolved()).toHaveLength(1);
     expect(diagnostics(s.program)).toEqual(diagnostics(cold({ [MAIN_URI]: s.text })));
-    s.edit("  do local table = { value = 1 } end", "  local table = { value = 1 }");
+    s.edit("  do\n    local table = { value = 1 }\n  end", "  local table = { value = 1 }");
     expect(s.resolver.passesLastResolve.cold).toBe(false);
     expect(s.resolver.changedNamesLastResolve).toContain("table");
     expect(unresolved()).toEqual([]);

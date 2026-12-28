@@ -10,6 +10,8 @@ export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const STORE_VARARGS_CODE = "store-varargs";
 export const DEFINE_VARARGS_CODE = "define-varargs";
 export const UNCLOSED_BLOCK_CODE = "unclosed-block";
+export const UNCLOSED_SCENE_CODE = "unclosed-scene";
+export const UNCLOSED_BRANCH_CODE = "unclosed-branch";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
 export const BUILTIN_TYPE_NAME_CODE = "builtin-type-name";
 export const BUILTIN_TYPE_CALL_CODE = "builtin-type-call";
@@ -26,6 +28,7 @@ export const REDEFINITION_CODE = "redefinition";
 export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
 export const IGNORED_STATEMENT_CODE = "ignored-statement";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
+export const KEYWORD_LINE_CODE = "text-after-keyword";
 
 export const NO_START_SCENE_CODE = "no-start-scene";
 export const START_SCENE_PARAMETERS_CODE = "start-scene-parameters";
@@ -48,6 +51,11 @@ export const unknownPropertyOf = (data: unknown): UnknownPropertyData["unknownPr
   const found = (data as Partial<UnknownPropertyData> | null | undefined)?.unknownProperty;
   return typeof found?.name === "string" ? found : undefined;
 };
+
+export interface KeywordLineData {
+  headerLinesAbove?: number;
+  opensBlock?: boolean;
+}
 
 export interface OpenMarkInTableData {
   openMarkInTable: { name: string };

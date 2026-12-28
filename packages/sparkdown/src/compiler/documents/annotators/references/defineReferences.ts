@@ -37,8 +37,6 @@ const STRING_INDEX = nodeNameSet(["LuauDoubleQuotedString", "LuauSingleQuotedStr
 const PAREN_KEY_TOKENS = nodeNameSet([
   "BuiltinComponentName",
   "CustomComponentName",
-  "ComponentName",
-  "PropertyName",
   "SelectorPropertyNamePart",
   "LuauKeyframeSelector",
   "LuauSparkleClassName",

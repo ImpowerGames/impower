@@ -24,6 +24,8 @@ const HEAD = "store gold = 1\nstore i = 1\nstore WORD = {4, {7, name = \"deep\"}
 const scene = (body: string) => `${HEAD}scene start\n${body}\n  After.\nend\n`;
 const fn = (body: string) => `${HEAD}function f()\n${body}\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n`;
 
+const STORY_LINE = "a story line";
+
 const PLACES: [string, (e: string) => string][] = [
   ["a story if", (e) => scene(`  if ${e} then\n    Hi.\n  end`)],
   ["a story elseif", (e) => scene(`  if gold == 2 then\n    Hi.\n  elseif ${e} then\n    Ho.\n  end`)],
@@ -34,7 +36,7 @@ const PLACES: [string, (e: string) => string][] = [
   ["an interpolation", (e) => scene(`  Hi {${e}}.`)],
   ["a top-level store", (e) => `${HEAD}store z = ${e}\n\nscene start\n  After.\nend\n`],
   ["a story assignment", (e) => scene(`  gold = ${e}`)],
-  ["a story line", (e) => scene(`  ${e}`)],
+  [STORY_LINE, (e) => scene(`  ${e}`)],
   ["a story assignment's target", (e) => scene(`  ${e} = 5`)],
   ["an alternator's arm", (e) => scene(`  Hi {cycle | ${e} | "b" end}.`)],
   ["a parenthesized story if", (e) => scene(`  if (${e}) then\n    Hi.\n  end`)],
@@ -79,13 +81,17 @@ describe.each(WORDS)("`%s` before an index is a name (I-4014)", (word) => {
   const control = CONTROLS[word];
   const asWord = (text: string) => text.replace(new RegExp(`\\b${control}\\b`, "g"), word);
 
-  test.each(PLACES)("in %s it reads as any other name does", (_, place) => {
+  test.each(PLACES)("in %s it reads as any other name does", (name, place) => {
     for (const path of PATHS) {
       const text = place(path);
       expect(tree(spell(text, word)), path).toBe(asWord(tree(spell(text, control))));
     }
     const text = place("WORD[1]");
-    expect(errorsOf(spell(text, word))).toEqual(errorsOf(spell(text, control)).map(asWord));
+    if (name === STORY_LINE) {
+      expect(errorsOf(spell(text, word))).toEqual([expect.stringContaining(`To show this line as text, write \`\\${word}[1]\`.`)]);
+    } else {
+      expect(errorsOf(spell(text, word))).toEqual(errorsOf(spell(text, control)).map(asWord));
+    }
   });
 
   test("it plays the values it indexes", (context) => {
