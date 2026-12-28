@@ -94,8 +94,8 @@ const describeTag = (name: string, help: StoryTagHelp): string => {
   return [forms, help.does, ...(argument ? [argument.takes] : [])].join("\n\n");
 };
 
-const describeClosingTag = (name: string, help: StoryTagHelp): string => {
-  if (!help.closes) {
+const describeClosingTag = (name: string, help?: StoryTagHelp): string => {
+  if (help && !help.closes) {
     return `\`</${name}>\` does nothing: \`<${name}>\` needs no closing tag.`;
   }
   const ended = [
@@ -175,42 +175,37 @@ export const storyTagBeingTyped = (
 
 const TAG_NAMES: readonly string[] = [...LOOK_TAGS, ...DELIVERY_TAGS, ...EFFECT_TAGS];
 
-const tagKind = (name: string) => ({
-  labelDetails: { description: EFFECT_TAGS.includes(name) ? "texteffect" : "tag" },
-  kind: CompletionItemKind.Keyword,
-});
+export const closingTagCompletion = (
+  { label: name, labelDetails, kind }: CompletionItem,
+  typed: StoryTagBeingTyped,
+): CompletionItem | undefined => {
+  const help = STORY_TAG_HELP[name];
+  if (help && (!help.closes || help.closedBy)) return undefined;
+  const label = `/${name}`;
+  return {
+    label,
+    labelDetails,
+    kind,
+    sortText: `~${label}`,
+    documentation: {
+      kind: MarkupKind.Markdown,
+      value: [describeClosingTag(name, help), ...(help ? [describeTag(name, help)] : [])].join("\n\n"),
+    },
+    textEdit: { range: typed.range, newText: label },
+  };
+};
 
-const closingTagCompletions = (typed: StoryTagBeingTyped): CompletionItem[] =>
-  TAG_NAMES.flatMap((name) => {
-    const help = STORY_TAG_HELP[name];
-    if (!help?.closes || help.closedBy) return [];
-    const label = `/${name}`;
-    return [
-      {
-        label,
-        ...tagKind(name),
-        sortText: `~${label}`,
-        documentation: {
-          kind: MarkupKind.Markdown,
-          value: [describeClosingTag(name, help), describeTag(name, help)].join("\n\n"),
-        },
-        textEdit: { range: typed.range, newText: label },
-      },
-    ];
-  });
-
-export const getStoryTagCompletions = (typed: StoryTagBeingTyped): CompletionItem[] => [
-  ...TAG_NAMES.filter((name) => !typed.closing || name.startsWith("/")).map((name) => {
+export const getStoryTagCompletions = (typed: StoryTagBeingTyped): CompletionItem[] =>
+  TAG_NAMES.map((name) => {
     const help = STORY_TAG_HELP[name];
     const takesArgument = help?.argument?.required && !typed.hasArgument;
     return {
       label: name,
-      ...tagKind(name),
+      labelDetails: { description: EFFECT_TAGS.includes(name) ? "texteffect" : "tag" },
+      kind: CompletionItemKind.Keyword,
       ...(help
         ? { documentation: { kind: MarkupKind.Markdown, value: describeTag(name, help) } }
         : {}),
       textEdit: { range: typed.range, newText: takesArgument ? `${name}=` : name },
     };
-  }),
-  ...closingTagCompletions(typed),
-];
+  });
