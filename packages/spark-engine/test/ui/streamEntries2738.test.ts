@@ -390,7 +390,7 @@ define style.bubble {
   test("only the new entry arrives, and a cleared one leaves with it and is removed when its @hide ends", async () => {
     const h = harness(FADING);
     await h.ready;
-    await show(h, line("slight problem", { layout: { phone: [{ control: "open", name: "phone" }] } }));
+    await show(h, line("slight problem", { layout: [{ control: "open", name: "phone" }] }));
     await settle(h);
     const [first] = bubbles(h);
     h.reset();
@@ -400,7 +400,7 @@ define style.bubble {
     expect(motions(h)).toEqual([{ element: added[0], presence: "show" }]);
     await settle(h);
     h.reset();
-    await show(h, line("maybe", { layout: { phone: [{ control: "clear", name: "phone" }] } }));
+    await show(h, line("maybe", { layout: [{ control: "clear", name: "phone" }] }));
     const fresh = bubbles(h);
     expect(fresh).toHaveLength(1);
     expect(motions(h)).toEqual(
@@ -422,7 +422,7 @@ define style.bubble {
   test("a line that extends its entry keeps the entry on screen without arriving again", async () => {
     const h = harness(FADING);
     await h.ready;
-    await show(h, line("slight problem", { layout: { phone: [{ control: "open", name: "phone" }] } }));
+    await show(h, line("slight problem", { layout: [{ control: "open", name: "phone" }] }));
     await settle(h);
     h.reset();
     await show(h, line("slight problem, doors locked", { extended: { dialogue: 14 } }));
@@ -454,7 +454,7 @@ define style.speakername {
   test("an entry whose line targets sit inside it arrives as one", async () => {
     const h = harness(NESTED);
     await h.ready;
-    await show(h, line("slight problem", { layout: { phone: [{ control: "open", name: "phone" }] } }));
+    await show(h, line("slight problem", { layout: [{ control: "open", name: "phone" }] }));
     await settle(h);
     h.reset();
     await show(h, line("doors locked"));
@@ -466,7 +466,7 @@ define style.speakername {
   test("extending an entry whose line targets sit inside it plays no arrival", async () => {
     const h = harness(NESTED);
     await h.ready;
-    await show(h, line("slight problem", { layout: { phone: [{ control: "open", name: "phone" }] } }));
+    await show(h, line("slight problem", { layout: [{ control: "open", name: "phone" }] }));
     await settle(h);
     h.reset();
     await show(h, line("slight problem, doors locked", { extended: { dialogue: 14 } }));
@@ -479,7 +479,7 @@ define style.speakername {
   test("an entry shown at once plays no presence", async () => {
     const h = harness(FADING);
     await h.ready;
-    await show(h, line("slight problem", { layout: { phone: [{ control: "open", name: "phone" }] } }));
+    await show(h, line("slight problem", { layout: [{ control: "open", name: "phone" }] }));
     await settle(h);
     h.reset();
     await show(h, line("doors locked"), "presented");

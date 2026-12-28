@@ -258,7 +258,7 @@ describe("a line that waits for its motion and has none (#3802)", () => {
     const h = await begin(source);
     await turn(h, {});
     h.reset();
-    const layout = { main: [{ control: "open", name: "main", wait: true }] };
+    const layout = [{ control: "open", name: "main", wait: true }];
     await play(h, { text: { said: letters("Hi.") }, layout });
     await finish(h, "hide");
     await settle(h);
@@ -272,7 +272,7 @@ describe("a line that waits for its motion and has none (#3802)", () => {
     const h = await begin(branchSource().replaceAll("#clear { text }", "{ text }"));
     await turn(h, { text: { said: letters("Oh.") } });
     h.reset();
-    const layout = { main: [{ control: "open", name: "main", wait: true }] };
+    const layout = [{ control: "open", name: "main", wait: true }];
     await play(h, { text: { said: letters("Hi.") }, layout });
     expect(written(h.messages, "said")).toEqual([]);
     await finish(h, "hide");

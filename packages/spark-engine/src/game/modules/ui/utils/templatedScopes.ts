@@ -513,7 +513,7 @@ export class TemplatedScopes {
   }
 
   protected updateCarries(line: Instructions, changed: Deps): void {
-    for (const event of Object.values(line.layout ?? {}).flat()) {
+    for (const event of line.layout ?? []) {
       const layout = this._reads.showingOf(event.name);
       event.carry = event.carry?.map((got, index) => {
         const node = layoutStreams(this._reads.sparkle(), event.name)[index];

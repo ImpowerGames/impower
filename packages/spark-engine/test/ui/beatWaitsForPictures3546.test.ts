@@ -111,7 +111,7 @@ async function scene(source = SOURCE) {
   return { h, clock };
 }
 
-const closesPanel = { layout: { panel: [{ control: "close", name: "panel" }] } };
+const closesPanel = { layout: [{ control: "close", name: "panel" }] };
 
 const newPicture = { portrait: [{ control: "show", assets: ["OTHER"] }] };
 

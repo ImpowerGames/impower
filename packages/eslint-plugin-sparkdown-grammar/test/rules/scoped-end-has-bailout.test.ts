@@ -178,6 +178,24 @@ CloserOnly:
   assert.deepEqual(lines(source), [11]);
 });
 
+test("the beat keywords are witnesses in a topic file's `words:` as in an old file's list", () => {
+  const source = (keywords: string, end: string) => `variables:
+  FLOW_BEAT_KEYWORDS: ${keywords}
+  BEAT: ^{{FLOW_BEAT_KEYWORDS}}[ ]+[A-Za-z_]
+repository:
+  Chapter:
+    begin: "[(]"
+    ${end}
+  Scene:
+    begin: "[(]"
+    ${end.replace("chapter", "scene")}
+`;
+  const old = source('["chapter"]', "end: (?=^chapter[ ])|([)])");
+  const topic = source("{ words: [chapter] }", "stopBefore: ^chapter[ ]");
+  assert.deepEqual(lines(old), [10]);
+  assert.deepEqual(lintRule(topic, "scoped-end-has-bailout", {}, "topic").map((m) => m.line), [10]);
+});
+
 test("with no recognisable beat line, a positive BEAT reference counts", () => {
   const source = grammar({
     variables: "BEAT: (?:^beat-[0-9]+[ ])",

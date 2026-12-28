@@ -590,7 +590,7 @@ describe("every kind of line waits behind one gate (#2739)", () => {
         h.reset();
         sounds.length = 0;
       }
-      const closing = c.prior ? { layout: { menu: [{ control: "close", name: "menu" }] } } : {};
+      const closing = c.prior ? { layout: [{ control: "close", name: "menu" }] } : {};
       const coordinator = new Coordinator(h.game, { end: 0, ...c.beat(), ...closing } as any);
       await tick(coordinator);
       expect(h.heldPresence().length + h.heldWords().length).toBeGreaterThan(0);
@@ -666,10 +666,10 @@ define style.bubble {
     const first = await play(
       h,
       said("slight problem", {
-        layout: {
-          phone: [{ control: "open", name: "phone" }],
-          dialogue: [{ control: "open", name: "dialogue" }],
-        },
+        layout: [
+          { control: "open", name: "phone" },
+          { control: "open", name: "dialogue" },
+        ],
       }),
     );
     for (let i = 0; i < 4; i += 1) {

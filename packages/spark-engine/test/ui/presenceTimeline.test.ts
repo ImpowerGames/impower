@@ -526,6 +526,35 @@ describe("an element that is removed", () => {
     expect(t.timeline.retiring.size).toBe(0);
   });
 
+  test.each([
+    ["the one inside it", ["inner", "travel"]],
+    ["what it closes after", ["travel", "inner"]],
+  ])("around one that is leaving, after something in the line, it goes when both have ended, first %s", async (_, order) => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const menu = t.add("menu");
+    t.timeline.retireLayout(t.add("pause", menu), { styled: true, effects: [] });
+    await answered();
+    let travelled = () => {};
+    const after = new Promise<void>((resolve) => {
+      travelled = resolve;
+    });
+    const end: Record<string, () => unknown> = { inner: () => t.answer("ui/presence"), travel: () => travelled() };
+    await t.line(() =>
+      t.timeline.retireLayout(menu, { styled: false, effects: [], after, inside: t.timeline.layoutsLeavingWithin(menu) }),
+    );
+    t.said();
+    await end[order[0]!]!();
+    await answered();
+    expect(t.said().join()).not.toContain("destroy menu");
+    expect([...t.timeline.retiring].map(({ element }) => element)).toContain(menu);
+    await end[order[1]!]!();
+    await t.answer("ui/animate");
+    await answered();
+    expect(t.said().join()).toContain("destroy menu retired");
+    expect(t.timeline.retiring.size).toBe(0);
+  });
+
   test("no animation is asked for while the story is played again", async () => {
     const t = timelineOf();
     const effects = [{ element: t.add("menu"), animations: [] }];
