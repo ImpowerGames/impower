@@ -1,4 +1,5 @@
 import type { AST as ESTreeAST, Rule } from "eslint";
+import { getGrammarIndex } from "./grammar-index.ts";
 
 export interface Finding {
   owner: string;
@@ -39,7 +40,7 @@ export function defineBaselinedRule(
           const options = context.options[0] as
             | { baseline?: Record<string, number> }
             | undefined;
-          const baseline = options?.baseline ?? {};
+          const baseline = getGrammarIndex(context).isTopic ? {} : (options?.baseline ?? {});
           const byOwner = new Map<string, Finding[]>();
           for (const finding of find(context)) {
             const list = byOwner.get(finding.owner) ?? [];

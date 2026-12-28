@@ -1,8 +1,8 @@
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
-import { findPair, isMapping, isScalar, isSequence, type YAMLMapping } from "../utils/yaml-ast.ts";
-import { variantSource } from "./no-unreferenced-rule.ts";
-import { resolveVariables, withoutBackreferences } from "./scoped-end-has-bailout.ts";
+import { isSwitch, namedReading, ruleReadings, type RuleReading } from "../utils/rule-readings.ts";
+import { findPair } from "../utils/yaml-ast.ts";
+import { compiled } from "./scoped-end-has-bailout.ts";
 
 export const UNREAD_TOKEN = "LuauUnreadToken";
 const BLOCK_BODY = "LuauBlockBody";
@@ -37,22 +37,21 @@ export function exemption(name: string): string | undefined {
 
 export function closerBounded(
   index: GrammarIndex,
-  mapping: YAMLMapping,
+  { sites, includes }: RuleReading,
 ): { why: string; closer?: string; regex: RegExp } | undefined {
-  const end = findPair(mapping, "end");
-  if (!findPair(mapping, "begin") || !end || !isScalar(end.value) || typeof end.value.value !== "string") return undefined;
-  const regex = compile(index, end.value.value);
+  if (!sites.begin || !sites.end) return undefined;
+  const regex = compile(index, sites.end.source);
   if (!regex) return undefined;
   const consumed = CLOSERS.find((token) => consumes(regex, token));
   const closer = consumed !== undefined && !ORDINARY.some((token) => consumes(regex, token)) ? consumed : undefined;
-  if (patternIncludes(index, mapping).includes(BLOCK_BODY)) return { why: `it holds \`#${BLOCK_BODY}\``, closer, regex };
+  if (includes.includes(BLOCK_BODY)) return { why: `it holds \`#${BLOCK_BODY}\``, closer, regex };
   if (closer !== undefined) return { why: `its \`end:\` consumes \`${closer}\``, closer, regex };
   return undefined;
 }
 
 function compile(index: GrammarIndex, end: string): RegExp | null {
   try {
-    return new RegExp(withoutBackreferences(resolveVariables(index, end, false)), "muy");
+    return compiled(index, end);
   } catch {
     return null;
   }
@@ -86,33 +85,13 @@ function consumesAnything(regex: RegExp): boolean {
   return false;
 }
 
-function patternIncludes(index: GrammarIndex, mapping: YAMLMapping): string[] {
-  const pair = findPair(mapping, "patterns");
-  const source = pair ? undefined : variantSource(mapping, index.grammar.rules);
-  if (source?.original) return patternIncludes(index, source.original).map((name) => source.replaced.get(name) ?? name);
-  if (!pair || !isSequence(pair.value)) return [];
-  const names: string[] = [];
-  for (const entry of pair.value.entries) {
-    if (!isMapping(entry)) {
-      names.push("");
-      continue;
-    }
-    const include = findPair(entry, "include");
-    const target = include && isScalar(include.value) && typeof include.value.value === "string" ? include.value.value : "";
-    names.push(target.startsWith("#") ? target.slice(1) : "");
-  }
-  return names;
-}
-
-function includesUnreadToken(index: GrammarIndex, mapping: YAMLMapping, seen = new Set<string>()): boolean {
-  for (const name of patternIncludes(index, mapping)) {
+function includesUnreadToken(index: GrammarIndex, { includes }: RuleReading, seen = new Set<string>()): boolean {
+  for (const name of includes) {
     if (name === UNREAD_TOKEN) return true;
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    const pair = index.grammar.rules.get(name);
-    if (!pair || !isMapping(pair.value)) continue;
-    const isSwitch = ["match", "begin", "end", "variantOf"].every((key) => !findPair(pair.value as YAMLMapping, key));
-    if (isSwitch && includesUnreadToken(index, pair.value, seen)) return true;
+    const reading = namedReading(index, name);
+    if (reading && isSwitch(reading) && includesUnreadToken(index, reading, seen)) return true;
   }
   return false;
 }
@@ -133,27 +112,25 @@ const { rule, find } = defineBaselinedRule(
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
-    for (const { owner, mapping } of index.ruleMappings) {
+    for (const reading of ruleReadings(index)) {
+      const { owner, name, mapping, sites, includes, isEndLast } = reading;
       if (owner.kind !== "rule" || !owner.name.startsWith("Luau")) continue;
-      const inline = owner.pair?.value !== mapping;
-      const name = `${owner.name}${inline ? " (inline rule)" : ""}`;
-      const included = includesUnreadToken(index, mapping);
-      const endLast = findPair(mapping, "applyEndPatternLast");
-      if (endLast && isScalar(endLast.value) && endLast.value.value === true) {
-        if (included) findings.push({ owner: owner.id, loc: endLast.loc, messageId: "endLast", data: { name } });
+      const included = includesUnreadToken(index, reading);
+      if (isEndLast) {
+        const { loc } = (findPair(mapping, "applyEndPatternLast") ?? owner.pair)!;
+        if (included) findings.push({ owner: owner.id, loc, messageId: "endLast", data: { name } });
         continue;
       }
-      const end = findPair(mapping, "end");
-      if (!findPair(mapping, "begin") || !end || !isScalar(end.value) || typeof end.value.value !== "string") continue;
-      const regex = compile(index, end.value.value);
+      if (!sites.begin || !sites.end) continue;
+      const regex = compile(index, sites.end.source);
       if (!regex) continue;
-      const includes = patternIncludes(index, mapping);
-      const bounded = closerBounded(index, mapping);
+      const { loc } = sites.end.scalar;
+      const bounded = closerBounded(index, reading);
       if (bounded !== undefined) {
         if (exemption(owner.name) !== undefined || includes[includes.length - 1] === UNREAD_TOKEN) continue;
-        findings.push({ owner: owner.id, loc: end.value.loc, messageId: "missing", data: { name, why: bounded.why } });
+        findings.push({ owner: owner.id, loc, messageId: "missing", data: { name, why: bounded.why } });
       } else if (included && !consumesAnything(regex)) {
-        findings.push({ owner: owner.id, loc: end.value.loc, messageId: "zeroWidth", data: { name } });
+        findings.push({ owner: owner.id, loc, messageId: "zeroWidth", data: { name } });
       }
     }
     return findings;

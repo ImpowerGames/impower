@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Linter } from "eslint";
 import yml from "eslint-plugin-yml";
 import plugin, { GRAMMAR_SOURCES } from "../index.ts";
@@ -7,7 +7,9 @@ import { SETTINGS_KEY } from "./grammar-index.ts";
 
 const FILE = "grammar.yaml";
 
-export type GrammarSource = keyof typeof GRAMMAR_SOURCES;
+const TOPIC = join(dirname(GRAMMAR_SOURCES.topics), "fixture", FILE);
+
+export type GrammarSource = "story" | "luau";
 
 export function readGrammarSource(source: GrammarSource): string {
   return readFileSync(GRAMMAR_SOURCES[source], "utf8");
@@ -16,9 +18,11 @@ export function readGrammarSource(source: GrammarSource): string {
 export function lintRules(
   source: string,
   rules: Linter.RulesRecord,
-  as?: GrammarSource,
+  as?: GrammarSource | "topic" | { file: string },
 ): Linter.LintMessage[] {
-  const file = as === undefined ? FILE : GRAMMAR_SOURCES[as];
+  const files = { ...GRAMMAR_SOURCES, topic: TOPIC };
+  const file = as === undefined ? FILE : typeof as === "string" ? files[as] : as.file;
+  const sources = as === "topic" ? { topics: dirname(TOPIC) } : GRAMMAR_SOURCES;
   const linter = new Linter({
     configType: "flat",
     ...(as === undefined ? {} : { cwd: dirname(file) }),
@@ -30,7 +34,7 @@ export function lintRules(
       {
         files: [basename(file)],
         plugins: { "sparkdown-grammar": plugin as never },
-        settings: as === undefined ? {} : { [SETTINGS_KEY]: GRAMMAR_SOURCES },
+        settings: as === undefined ? {} : { [SETTINGS_KEY]: sources },
         rules,
       },
     ],
@@ -45,7 +49,7 @@ export function lintRule(
   source: string,
   rule: string,
   baseline: Record<string, number> = {},
-  as?: GrammarSource,
+  as?: GrammarSource | "topic",
 ): Linter.LintMessage[] {
   return lintRules(
     source,
