@@ -312,19 +312,9 @@ const otherNamesOf = ({ context = {}, functionLocations = {}, sceneLocations = {
   return (name: string): boolean => holders.some((names) => Object.hasOwn(names, name));
 };
 
-export function checkTypes(
-  host: TypeCheckHost,
-  program: SparkProgram,
-): TypeCheckRequest {
-  const uri = program.uri;
-  profile("start", host.profilerId, "validateTypes", uri);
-  const report: TypeCheckReporter = (
-    scriptUri,
-    range,
-    code,
-    message,
-    origin = "typecheck-mode",
-  ) => {
+const warningsTo =
+  (program: SparkProgram): TypeCheckReporter =>
+  (scriptUri, range, code, message, origin = "typecheck-mode") => {
     ((program.diagnostics ??= {})[scriptUri] ??= []).push({
       range,
       code,
@@ -334,6 +324,14 @@ export function checkTypes(
       origin,
     });
   };
+
+export function checkTypes(
+  host: TypeCheckHost,
+  program: SparkProgram,
+): TypeCheckRequest {
+  const uri = program.uri;
+  profile("start", host.profilerId, "validateTypes", uri);
+  const report = warningsTo(program);
   const userScripts = Object.keys(program.scripts).filter(
     (scriptUri) => scriptUri !== host.preludeUri,
   );
