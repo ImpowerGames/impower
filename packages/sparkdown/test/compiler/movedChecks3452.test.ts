@@ -124,10 +124,9 @@ describe("a store declaration's syntax errors (#3452)", () => {
 
   test("are not hidden by a warning over the same text", () => {
     const text = lines("", "local return: Callback<number, number, end> = function(i) return true, 4 end");
-    const reports = reportsIn(project({ [MAIN]: text }).compile(), MAIN);
-    expect(reports.map(({ message }) => message)).toEqual(
-      expect.arrayContaining([expect.stringContaining("Unknown tag"), "Expected identifier when parsing expression, got 'end'"]),
-    );
+    const program = project({ [MAIN]: text }).compile();
+    expect((program.diagnostics?.[MAIN] ?? []).map(({ code }) => code)).toContain("unknown-tag");
+    expect(reportsIn(program, MAIN).map(({ message }) => message)).toContain("Expected identifier when parsing expression, got 'end'");
   });
 
   const UNCLOSED = "This function is missing its closing `end` keyword.";

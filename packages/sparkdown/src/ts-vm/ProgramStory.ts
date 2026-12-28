@@ -4,6 +4,7 @@ import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { ErrorType } from "../compiler/types/Error";
 import type { RaisedError } from "./RaisedError";
 import type { BuiltinValues } from "./BuiltinValues";
+import { blockFields, isBlock, markWritten } from "./definitionBlocks";
 import { NamedDefinitions } from "./NamedDefinitions";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
@@ -74,7 +75,7 @@ import {
   type ProgramSnapshot,
 } from "./ProgramSnapshots";
 import {
-  CALL_ARGS_UNKNOWN,
+  CALL_CALLEE_LAST,
   CALL_METHOD,
   CALL_RECEIVER_LAST,
   CALL_DISCARD,
@@ -107,6 +108,7 @@ import {
   SET_INITIALIZE,
   SET_VARARGS,
   TABLE_SPREAD,
+  TABLE_WRITTEN,
   auxOf,
   flagsOf,
   opOf,
@@ -2046,7 +2048,7 @@ export class ProgramStory {
         this.pausedConditionValue = ProgramStory.decidesLuau(w0)
           ? isLuauTruthy(oneValue(condition))
           : condition instanceof Value && !(condition instanceof SymbolValue)
-            ? condition.isTruthy
+            ? this.isTruthy(condition)
             : null;
         return;
       }
@@ -2391,6 +2393,7 @@ export class ProgramStory {
         const stack = state.evaluationStack;
         const between = stack.splice(stack.length - arg * 2, arg * 2);
         const table = tableFromPairs(this.context, between, 0, (flags & TABLE_SPREAD) !== 0);
+        if (flags & TABLE_WRITTEN && table instanceof ObjectValue) markWritten(table);
         if (this._snapshotsOn && table instanceof ObjectValue) {
           this._tracker.made(table);
         }
@@ -2573,10 +2576,12 @@ export class ProgramStory {
           );
           break;
         }
+        const count = auxOf(w0);
         const target = callVariableTarget(
           this,
           this.root.table.strings[arg]!,
-          auxOf(w0),
+          state.TakeFromEvaluationStack(count),
+          count,
         );
         if (target !== null) {
           this.EnterFunction(target);
@@ -2586,14 +2591,18 @@ export class ProgramStory {
       case Op.CallValue: {
         this.callsMade += 1;
         const count = auxOf(w0);
+        const callee = state.TakeFromEvaluationStack(
+          flags & (CALL_METHOD | CALL_CALLEE_LAST) ? 0 : count,
+        );
         if (flags & CALL_RECEIVER_LAST) {
           const stack: unknown[] = state.evaluationStack;
-          const receiver = stack.splice(stack.length - 2, 1)[0];
-          stack.splice(stack.length - count, 0, receiver);
+          const receiver = stack.pop();
+          stack.splice(stack.length - count + 1, 0, receiver);
         }
         callValueAsFunction(
           this,
-          count === CALL_ARGS_UNKNOWN ? -1 : count,
+          callee,
+          count,
           flags & CALL_METHOD ? this.root.table.strings[arg]! : null,
         );
         break;
@@ -2719,7 +2728,7 @@ export class ProgramStory {
             ") as a conditional value. Did you intend a function call 'likeThis()' or a read count check 'likeThis'? (no arrows)",
         );
       }
-      return obj.isTruthy;
+      return isBlock(obj) ? blockFields(obj).size > 0 : obj.isTruthy;
     }
     return false;
   }

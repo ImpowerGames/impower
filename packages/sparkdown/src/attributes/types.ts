@@ -1,15 +1,18 @@
+import type { PlainText, Worded } from "../compiler/types/diagnosticTypes";
+
 export type AttributeSelection = Record<string, string>;
 
-export interface AttributeDiagnostic {
-  code: string;
-  message: string;
-  severity: "warning" | "error";
+export const CONFLICTING_DEFAULTS_CODE = "conflicting-defaults";
+
+export interface AttributePlace {
   path?: string;
   layer?: string;
   folder?: string;
   attribute?: string;
   group?: string;
 }
+
+export type AttributeDiagnostic = AttributePlace & Worded<{ code: string; message: PlainText; severity: "warning" | "error" }>;
 
 export interface LayerCondition {
   group: string;

@@ -101,7 +101,7 @@ function coldDiagnostics(workspace: HeldWorkspace, texts: Record<string, string>
 
 const UNCLOSED = /opens no directive/;
 
-const UNKNOWN_TAG = /Unknown tag/;
+const UNKNOWN_TAG = / unknown-tag /;
 
 afterEach(() => {
   endRuns();
@@ -111,7 +111,7 @@ afterEach(() => {
 describe("the edited file's shape diagnostics are published from the language server's own parse (I-3385)", () => {
   const TEXT = "scene start\n  Hello.\n  [[show missing_a]]\n  Middle line.\n  [[show missing_b]]\nend\n";
 
-  it("publishes the edited file's shape diagnostics while the compile is held, with the last project diagnostics moved and those on the edited lines dropped", async () => {
+  it("publishes the edited file's shape diagnostics while the compile is held, with the last project diagnostics moved, also on the edited lines (I-4557)", async () => {
     const { workspace, latest } = await start({ [MAIN]: TEXT });
     const settled = latest(MAIN)!.diagnostics.map(described);
     expect(settled.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^2:9-2:18 /)]);
@@ -133,7 +133,7 @@ describe("the edited file's shape diagnostics are published from the language se
     expect(delivered).not.toHaveBeenCalled();
     expect(shown.filter((d) => UNCLOSED.test(d))).toEqual([expect.stringMatching(/^2:9-2:11 /)]);
     expect(shown.filter((d) => UNKNOWN_TAG.test(d))).toEqual([expect.stringMatching(/^2:17-2:24 /)]);
-    expect(shown.filter((d) => /missing_[ac]/.test(d))).toEqual([]);
+    expect(shown.filter((d) => /missing_[ac]/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 .*missing_a/)]);
     expect(shown.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^5:9-5:18 /)]);
 
     workspace.open();

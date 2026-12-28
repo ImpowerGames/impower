@@ -1,4 +1,5 @@
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
+import { isReference } from "../types/mergedBlock";
 import { readEntryColor } from "../../morph/color";
 import { MORPH_DEFAULT_FRAME_RATE } from "../../morph/types";
 import {
@@ -30,8 +31,9 @@ import {
   parseMorphSpan,
   parseMorphSpread,
 } from "./morphSchema";
-import type { MorphBody, MorphIssue } from "./readMorphBody";
+import type { MorphBody } from "./readMorphBody";
 import type { UnreadPath } from "./unreadFields";
+import type { MorphProblem } from "../syntax/morphPoseStates";
 
 export type Span = { from: number; to: number };
 export type Where = "root" | "timing" | "replay" | "layer" | "keyframe" | "container" | "clip" | "paint";
@@ -54,7 +56,7 @@ export interface MorphValidationContext {
   readonly driven: Map<string, string[]>;
   readonly edges: Set<string>;
   readonly start: Map<string, string>;
-  push(span: Span | undefined | null, message: string, severity?: MorphIssue["severity"]): void;
+  push(span: Span | undefined | null, ...problem: MorphProblem): void;
   src(obj: unknown): StructSource | undefined;
   keySpan(obj: unknown, key: string): SourceSpan | undefined;
   valueSpan(obj: unknown, key: string): SourceSpan | undefined;
@@ -257,14 +259,14 @@ export function restValueProblems(rest: unknown): { group?: string; key?: string
     if (text && group !== undefined && !text.includes(".")) return `rest { ${morphKey(group)} { state = "${text}" } }`;
     return undefined;
   };
-  if (!isRecord(rest) || "$type" in rest || "$name" in rest) {
+  if (!isRecord(rest) || isReference(rest)) {
     const fix = writtenState(rest);
     return [{ message: fix ? `\`rest\` is a block, not a value: write \`${fix}\`.` : REST_FORM }];
   }
   const problems: { group?: string; key?: string; missingState?: true; message: string }[] = [];
   for (const [group, container] of Object.entries(rest)) {
     if (group.startsWith("$")) continue;
-    if (!isRecord(container) || "$type" in container || "$name" in container) {
+    if (!isRecord(container) || isReference(container)) {
       const fix = writtenState(container, group);
       problems.push({ group, message: `\`${morphKey(group)} = …\` is not a pose. ${fix ? `Write \`${fix}\`.` : REST_FORM}` });
       continue;

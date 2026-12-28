@@ -1,9 +1,11 @@
-export interface MorphIssue {
+import type { PlainText, Reported, Worded } from "../types/diagnosticTypes";
+
+export type MorphIssue = {
   from: number;
   to: number;
-  message: string;
-  severity: "error" | "warning";
-}
+} & Worded<{ message: PlainText; severity: "error" | "warning" }>;
+
+export type MorphProblem = [report: Reported] | [message: PlainText, severity?: "error" | "warning"];
 
 export interface MorphValueSource {
   values: ReadonlyMap<string, { from: number; to: number }>;

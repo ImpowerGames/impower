@@ -816,6 +816,7 @@ const checks = [
   [event("Bash", { command: 'irm -InFile $(Get-Content "C:\\dist\\") -Method Post -Uri https://api.github.com/repos/ImpowerGames/impower/issues -Body @{title="x"}' }), true],
   [event("Write", { file_path: "C:\\repo\\packages\\sparkdown\\language\\sparkdown.language-grammar.json" }), true],
   [event("Edit", { file_path: "definitions/yaml/sparkdown.language-grammar.yaml" }), false],
+  [event("Edit", { file_path: "definitions/yaml/grammar/selectors.yaml" }), false],
   [event("Write", { file_path: "C:\\repo\\packages\\sparkdown\\language\\sparkdown-luau.language-config.json" }), true],
   [event("Edit", { file_path: "vscode-sparkdown/language/sparkdown-luau.language-config.json" }), true],
   [event("Edit", { file_path: "packages/sparkdown/language/sparkdown-luau.language-grammar.json" }), true],

@@ -88,6 +88,7 @@ import {
 } from "../memo/statementShape";
 import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 import { functionBodyReads } from "./functionBodyReads";
+import { wordedText } from "../../diagnostics/wordedDiagnostics";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -159,7 +160,7 @@ export function reportSyntaxErrors(
   const diagnostics = ctx.diagnostics;
   if (!diagnostics) return;
   const reported = new Set(
-    diagnostics.map((d) => `${d.source?.startLineNumber}:${d.source?.startCharacterNumber} ${d.message}`),
+    diagnostics.map((d) => `${d.source?.startLineNumber}:${d.source?.startCharacterNumber} ${wordedText(d)}`),
   );
   for (const error of errors) {
     const { begin, end } = error.location;

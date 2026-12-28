@@ -42,6 +42,7 @@ export interface KnownDefinitionProperties {
 }
 
 export interface KnownWrittenNames {
+  unknown?: true;
   open: boolean;
   listed: boolean;
   keys: readonly string[];
@@ -202,7 +203,7 @@ const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefi
   if (!names) return undefined;
   const { unknown, keys, items, open } = names;
   if (!unknown && !keys && !items && !open) return undefined;
-  return { open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
+  return { ...(unknown ? { unknown } : {}), open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
 };
 
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
@@ -433,7 +434,7 @@ const writeMaker = (lines: string[], types: PropertyTypes, type: string, name: s
 };
 
 const fieldNames = (value: unknown): string[] =>
-  value === null || typeof value !== "object" || Array.isArray(value) || ownValue(value, "$type") !== undefined ? [] : Object.keys(value).filter((key) => !UNWRITABLE.test(key));
+  value === null || typeof value !== "object" || Array.isArray(value) ? [] : Object.keys(value).filter((key) => !key.startsWith("$") && !UNWRITABLE.test(key));
 
 const writeFields = (lines: string[], values: readonly unknown[]): void => {
   for (const key of new Set(values.flatMap(fieldNames))) {
@@ -446,7 +447,7 @@ const writeFields = (lines: string[], values: readonly unknown[]): void => {
 };
 
 const changesToHeld = (read: ProjectReadView, type: string, name: string, path: readonly string[], written: string): unknown[] =>
-  isInferredKind(written) || (written.startsWith("a") && knownDefinitionProperties(read, type, name, path, true).written?.open)
+  isInferredKind(written) || (written.startsWith("a") && knownDefinitionProperties(read, type, name, path, true).written?.unknown)
     ? chainNames(read, type, name).map((link) => path.reduce(ownValue, read.entry(type, link)))
     : [];
 
@@ -642,6 +643,8 @@ export const isNamedByType = ({ written }: KnownDefinitionProperties, key: strin
   written !== undefined && (written.keys.includes(key) || (written.listed && isIndex(key)));
 
 export const takesNewKeys = ({ open, written }: KnownDefinitionProperties): boolean => open || written?.open === true;
+
+export const leavesNamesToChecker = ({ open, written }: KnownDefinitionProperties): boolean => !open && written?.unknown === true;
 
 export interface PropertySuggestion {
   key: string;

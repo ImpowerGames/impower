@@ -70,6 +70,7 @@ export const ConstValue = {
 export const NUM_FLOAT = 1;
 
 export const TABLE_SPREAD = 1;
+export const TABLE_WRITTEN = 2;
 
 export const CALL_DISCARD = 1;
 export const CALL_OPEN = 2;
@@ -124,10 +125,9 @@ export const SET_VARARGS = 4;
 export const SET_INITIALIZE = 8;
 export const SET_ROOT_SLOTTED = 16;
 
-export const CALL_ARGS_UNKNOWN = 0xffff;
-
 export const CALL_METHOD = 1;
 export const CALL_RECEIVER_LAST = 2;
+export const CALL_CALLEE_LAST = 4;
 
 export const LEAVE_CONTINUE = 1;
 

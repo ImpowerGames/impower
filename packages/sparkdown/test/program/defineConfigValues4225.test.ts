@@ -296,9 +296,17 @@ describe("a field of a definition or of its kind, in a definition of any other k
     expect(errors("ware.lamp.other = 4")).toEqual([[WARES.length, "Cannot find item or path named `ware.lamp.extra`"]]);
   });
 
-  test("the parent's nested table does not lend a field to one that replaces it", () => {
-    const lines = ["define ware { box = { deep = 3 } }", "define ware.lamp { box = { wide = 1 } }", "define tool { declare c = ware.lamp.box.deep }"];
-    expect(errorsOf(compile(lines))).toEqual([[2, "Cannot find item or path named `ware.lamp.box.deep`"]]);
+  const readsBox = (box: string) =>
+    compile(["define ware { box = { deep = 3 } }", `define ware.lamp { ${box} }`, "define tool { declare c = ware.lamp.box.deep }"]);
+
+  test("the kind's nested table lends a field to one that leaves it out", () => {
+    const program = readsBox("box = { wide = 1 }");
+    expect(errorsOf(program)).toEqual([]);
+    expect(runningDefinitions(program)["tool"]!["$default"].c).toBe(3);
+  });
+
+  test("the kind's nested table does not lend a field to a list that replaces it", () => {
+    expect(errorsOf(readsBox("box = { 1 }"))).toEqual([[2, "Cannot find item or path named `ware.lamp.box.deep`"]]);
   });
 });
 

@@ -3,7 +3,7 @@ import type { EditorState } from "@codemirror/state";
 import { highlightTree } from "@lezer/highlight";
 import { ROLE_SYNTAX_VARIABLES } from "../../cm-script-appearance/scriptAppearance";
 import type { ScriptAppearance } from "../../cm-script-appearance/scriptAppearanceOptions";
-import { DIALOGUE_ROLE, roleRanges, SPEAKER_ROLE } from "../../cm-script-roles/scriptRoles";
+import { DIALOGUE_ROLE, roleRanges, SPEAKER_ROLE, SPOKEN_OPTION_ROLE } from "../../cm-script-roles/scriptRoles";
 import EDITOR_HIGHLIGHTS from "../script-editor/constants/EDITOR_HIGHLIGHTS";
 
 const VARIABLE_REFERENCE = /^var\((--syntax-[a-z-]+)\)$/;
@@ -49,14 +49,13 @@ export const scriptSampleSyntaxVariables = (
   const visible = (from: number, to: number) =>
     from < to && /\S/.test(doc.sliceString(from, to));
   const painted: { from: number; to: number }[] = [];
+  const dialogue = appearance.tintedDialogue
+    ? ROLE_SYNTAX_VARIABLES.tintedDialogue
+    : ROLE_SYNTAX_VARIABLES.dialogue;
   const roles = [
     { role: SPEAKER_ROLE, variable: ROLE_SYNTAX_VARIABLES.speaker },
-    {
-      role: DIALOGUE_ROLE,
-      variable: appearance.tintedDialogue
-        ? ROLE_SYNTAX_VARIABLES.tintedDialogue
-        : ROLE_SYNTAX_VARIABLES.dialogue,
-    },
+    { role: DIALOGUE_ROLE, variable: dialogue },
+    { role: SPOKEN_OPTION_ROLE, variable: dialogue },
   ];
   tree.iterate({
     enter: (ref) => {
@@ -70,6 +69,7 @@ export const scriptSampleSyntaxVariables = (
       }
     },
   });
+  painted.sort((a, b) => a.from - b.from);
   const visibleOutsideRoles = (from: number, to: number) => {
     let at = from;
     for (const range of painted) {

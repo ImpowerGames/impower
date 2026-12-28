@@ -29,13 +29,16 @@ import {
   BUILTIN_ITER_TAG,
   GLOBALS_PROXY_TAG,
   firstMissingStdLibArg,
+  inheritStored,
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
+  readFields,
   readInheritedEntry,
   readMetatable,
   readTable,
   stepBuiltinIterator,
+  tableLength,
   unwrapArgsForPureStdLibFn,
   type StdLibEntry,
 } from "./StdLib";
@@ -52,8 +55,8 @@ import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
+import { inheritedFrom, isBlock, isWrittenInPlace, nameFieldOf } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
-import { definitionNameField } from "./typeFields";
 import { StringBuilder } from "./StringBuilder";
 import { asOrNull } from "../compiler/types/TypeAssertion";
 
@@ -183,8 +186,13 @@ function indexThroughMetatable(
   const direct =
     depth > 0 ? readInheritedEntry(story, base, keyStr) : base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;
-  const named = depth > 0 ? undefined : definitionNameField(base, keyStr);
+  const read = (table: ObjectValue) => readMetatable(story, table);
+  const named = depth > 0 ? undefined : nameFieldOf(base, keyStr, read);
   if (named) return named;
+  if (isBlock(base)) {
+    read(base);
+    return indexThroughMetatable(story, inheritedFrom(base, read), keyStr, key, depth + 1);
+  }
   const indexFn = readMetamethod(story, base, "__index");
   if (indexFn == null) return null;
   if (isMetamethodFunction(indexFn)) {
@@ -679,7 +687,7 @@ function stepIteratorCall(story: any, iterator: ObjectValue, count: number): voi
     iterator,
     iterState as AbstractValue,
     iterCtrl as AbstractValue,
-    (table) => readTable(story, table),
+    (table) => readFields(story, table),
   );
   story.state.PushEvaluationStack(result);
 }
@@ -787,14 +795,14 @@ export function sequenceShuffleIndex(
 
 export function callVariableTarget(
   story: any,
-  varName: string | null,
-  callSiteArgCount: number = -1,
+  varName: string,
+  varContents: InkObject,
+  callSiteArgCount: number,
 ): FunctionTarget | null {
-  const varContents =
-    story.state.variablesState.GetVariableWithName(varName) ??
-    (varName ? story.FlowValueNamed(varName) : null);
-
-  if (varContents == null) {
+  if (
+    varContents instanceof NullValue &&
+    story.state.variablesState.GetVariableWithName(varName) == null
+  ) {
     story.Error(
       "Tried to divert using a target from a variable that could not be found (" +
         varName +
@@ -868,10 +876,11 @@ export function callVariableTarget(
 
 export function callValueAsFunction(
   story: any,
+  callee: InkObject,
   callSiteArgCount: number,
   methodName: string | null = null,
 ): void {
-  const callTarget = oneValue(story.state.PopEvaluationStack());
+  const callTarget = oneValue(callee);
   const arranged = arrangeClosureArgs(story, callTarget, callSiteArgCount);
   if (callTarget instanceof ObjectValue) {
     const tag = (callTarget.value as Map<string, AbstractValue>)?.get(
@@ -1157,10 +1166,10 @@ export function storeIndex(
     const keyStr = invalidKey === null ? luauMapKeyString(story.context, storeKey!) : null;
     const val = asOrNull(storeValue, AbstractValue);
     if (storeBase.value && val !== null) {
-      if (newindexThroughMetatable(story, storeBase, storeKey, keyStr, val)) {
-        return;
+      if (!newindexThroughMetatable(story, storeBase, storeKey, keyStr, val)) {
+        rawStore(story, storeBase, storeKey, keyStr, val);
       }
-      rawStore(story, storeBase, storeKey, keyStr, val);
+      if (keyStr !== null && isWrittenInPlace(val)) inheritStored(story, storeBase, keyStr, val);
     } else if (invalidKey !== null) {
       throw luauRuntimeError(invalidKey);
     }
@@ -1342,6 +1351,10 @@ export function callNativeFunction(
   if (mmResult !== null) {
     return mmResult;
   }
+  if (fname === "LEN" && isBlock(operand)) {
+    readFields(story, operand);
+    return new IntValue(tableLength(story, operand));
+  }
   const table = fname === "LEN" && operand instanceof ObjectValue ? operand : null;
   const hint = table ? (table.value as any)?.__luauBoundary : undefined;
   if (table) {
@@ -1353,7 +1366,7 @@ export function callNativeFunction(
       funcParams,
       () => drawStoryRandom(story.context, story.state),
       story.state.variablesState.readsRecorded
-        ? (read) => readTable(story, read)
+        ? (read) => readFields(story, read)
         : null,
     );
   }

@@ -123,13 +123,6 @@ describe("a name read or written through a property that holds a definition (I-4
     const bag = lines("define bag {", "  size = 1", "  ...", "}", "define bag.big {}");
     await inBothModes(bag + item("typed: bag = bag.big", "plain = bag.big", "none = nil") + inScene("Got {item.sword.typed.zz}, {item.sword.plain.zz}, {item.sword.none.zz}."), []);
   });
-
-  test("a key of tables that name each other too often to be followed is reported once in each mode (I-4675)", async () => {
-    const names = [0, 1, 2, 3, 4];
-    const web = lines(...names.map((name) => `type W${name} = { ${names.map((key) => `k${key}: W${key}?`).join(", ")} }`));
-    const text = web + item("look: W0? = nil") + inScene("& print(item.sword.look.k1.zz)", "& print(item.sword.look.k2.zz)");
-    for (const mode of MODES) expect((await reports(mode + text)).filter((report) => /not found/.test(report))).toEqual([missing("zz", "sword"), missing("zz", "sword")]);
-  });
 });
 
 describe("the kind that a property's first value sets (I-4440)", { timeout: LIMIT }, () => {

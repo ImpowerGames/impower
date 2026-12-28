@@ -111,7 +111,6 @@ void addLevel(ShapeLevel& all, const ShapeLevel& level) {
 enum class Use { Read, Write, Value };
 
 struct WrittenNames {
-    bool open = false;
     bool unknown = false;
     std::map<std::string, std::vector<TypeId>> keys;
     std::vector<TypeId> items;
@@ -312,10 +311,7 @@ struct TableBuilder {
             for (const auto& [key, property] : table->props) names.keys[key].push_back(property.readTy ? *property.readTy : builtins.anyType);
             auto number = table->indexer ? get<PrimitiveType>(follow(table->indexer->indexType)) : nullptr;
             if (number && number->type == PrimitiveType::Number) names.items.push_back(table->indexer->indexResultType);
-            else if (table->indexer || table->state != TableState::Sealed) {
-                names.open = true;
-                names.others.push_back(table->indexer ? table->indexer->indexResultType : builtins.anyType);
-            }
+            else if (table->indexer || table->state != TableState::Sealed) names.others.push_back(table->indexer ? table->indexer->indexResultType : builtins.anyType);
         }
     }
     void addDefinition(const HeldDefinition& definition, WrittenNames& names) {
@@ -376,7 +372,7 @@ struct TableBuilder {
         if (!type.empty() && (type[0] == 'a' || type[0] == 'k')) return {annotated(type.substr(1))};
         if (!names) return {};
         auto found = names->keys.find(key);
-        return found == names->keys.end() ? names->others : found->second;
+        return found != names->keys.end() ? found->second : names->others;
     }
 
     TypeId tableOf(const ShapeLevel& level, bool isTyped, const WrittenNames* names = nullptr) {
@@ -406,7 +402,7 @@ struct TableBuilder {
             }
             for (const std::string& key : names->methods) table.props.emplace(key, Property::readonly(any));
         }
-        if ((names && names->open) || (item && level.open)) table.indexer = TableIndexer{any, any};
+        if ((names && !names->others.empty()) || (item && level.open)) table.indexer = TableIndexer{any, any};
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
         if (isTyped) table.name = name();

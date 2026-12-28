@@ -4,11 +4,13 @@ import {
   readStoryTag,
   storyTagLevel,
 } from "../../../display/storyTags";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { isLuauDocument } from "../../syntax/parser";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
+import storyTagDiagnostics from "../statement/storyTags.diagnostics.ts";
 import { statementReader } from "../viewReader";
 import { validationDiagnostic } from "./validationOutcome";
 
@@ -33,18 +35,12 @@ export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
     }
     if (!tag.known && (hasColonTagSyntax(content) || hasUnreadTagSyntax(content))) {
       const [, before, after] = /^([^:]*):(.*)$/s.exec(content) ?? [];
-      const equalsForm =
-        before !== undefined && readStoryTag(`${before}=${after}`).known
-          ? `\n> A tag's value follows an equals sign: \`<${before}=${after}>\``
-          : "";
-      return [
-        validationDiagnostic(
-          `Unknown tag \`<${content}>\`; the player removes it from the text and does nothing else${equalsForm}`,
-          node.from,
-          node.to,
-          DiagnosticSeverity.Warning,
-        ),
-      ];
+      const equalsForm = `${before}=${after}`;
+      const unknown =
+        before !== undefined && readStoryTag(equalsForm).known
+          ? report(storyTagDiagnostics["colon-before-tag-value"], { tag: content, tag_equals: equalsForm })
+          : report(storyTagDiagnostics["unknown-tag"], { tag: content });
+      return [validationDiagnostic(unknown, node.from, node.to)];
     }
     return [];
   },

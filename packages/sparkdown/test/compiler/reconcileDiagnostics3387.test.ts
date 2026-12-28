@@ -37,7 +37,7 @@ const placed = (at: Range, outcome: Unplaced): PlacedOutcome => ({
   outcome: { from: 0, to: 0, ...outcome } as Outcome,
 });
 
-const raised = (code: string, extra: Partial<Extract<Outcome, { kind: "diagnostic" }>> = {}) =>
+const raised = (code: string, extra: Partial<Extract<Outcome, { kind: "diagnostic"; code: string }>> = {}) =>
   ({ kind: "diagnostic", code, severity: DiagnosticSeverity.Warning, message: { kind: "markdown", value: code }, ...extra }) as const;
 
 const codes = (list: readonly SparkDiagnostic[] | undefined) => (list ?? []).map((d) => `${d.code}@${d.range.start.character} ${d.origin}`);
