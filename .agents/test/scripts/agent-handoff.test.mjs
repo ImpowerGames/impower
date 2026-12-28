@@ -9,6 +9,7 @@ import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runHandoff as actualHandoff, checkReviewRound, completeReviewAccounting, verifyReviewComment, reserveWithinBound, validateReviewRecovery } from "../../scripts/agent-handoff.mjs";
+import { removeProbeCheckouts } from "../../scripts/reviewer-probe-cleanup.mjs";
 import { readRepos, reviewThread } from "../../repos.mjs";
 import { validateCodexReviewer } from "../../scripts/native-reviewer.mjs";
 import { installReviewerHooks } from "../../scripts/reviewer-security.mjs";
@@ -21,7 +22,8 @@ console.log(`Scratch repository: ${scratch}`);
 const committed = readRepos();
 const pinRepos = (cutover) => { const file = path.join(scratch, `repos-${cutover ? "on" : "off"}.json`); fs.writeFileSync(file, JSON.stringify({ ...committed, cutover })); return readRepos(file); };
 const OFF = pinRepos(false), ON = pinRepos(true);
-const handoff = (file, options = {}) => actualHandoff(file, { repos: OFF, ...options });
+const probeCleanup = (directory, options) => removeProbeCheckouts(directory, { ...options, reservationRoot: path.join(scratch, "cleanup-reservations") });
+const handoff = (file, options = {}) => actualHandoff(file, { repos: OFF, probeCleanup, ...options });
 const runHandoff = (file, options = {}) => handoff(file, {jobRoot:scratch,slotRoot:path.join(scratch,"serial-slots"),...options});
 const worktree = path.join(scratch, "repo");
 fs.mkdirSync(worktree);
@@ -167,8 +169,24 @@ for (const [label, change, message, repos = OFF] of malformed) {
   const originalExec = childProcess.execFileSync;
   childProcess.execFileSync = (exe, args, options) => exe === "gh" && args[0] !== "pr" ? JSON.stringify({ issue_url: reviewThread(plan, OFF).issueUrl, body: git("rev-parse", "HEAD").trim(), created_at: new Date().toISOString() }) : originalExec(exe, args, options);
   syncBuiltinESMExports();
-  try { await runHandoff(planFile); }
-  finally { childProcess.execFileSync = originalExec; syncBuiltinESMExports(); }
+  const blockedReviewer = path.join(scratch, "blocked-cleanup-reviewer");
+  fs.mkdirSync(blockedReviewer);
+  const blocked = structuredClone(plan);
+  blocked.journal = path.join(state, "blocked-cleanup.jsonl");
+  blocked.steps.first.permissions.cwd = blockedReviewer;
+  blocked.steps.first.args = blocked.steps.first.args.map((arg) => arg.replace(reviewer, blockedReviewer));
+  const blockedFile = path.join(state, "blocked-cleanup.json");
+  fs.writeFileSync(blockedFile, JSON.stringify(blocked));
+  const printed = [], log = console.log;
+  try {
+    await runHandoff(planFile);
+    console.log = (line) => { printed.push(line); };
+    await runHandoff(blockedFile, { probeCleanup: () => { throw new Error("fixture: guard still held"); } });
+  }
+  finally { console.log = log; childProcess.execFileSync = originalExec; syncBuiltinESMExports(); }
+  const failed = fs.readFileSync(blocked.journal, "utf8").trim().split("\n").map(JSON.parse).find((row) => row.event === "probe-cleanup-failed");
+  assert.ok(failed.recoveryCommand.includes(path.basename(blocked.journal)), "the journal row names the cleanup command");
+  assert.ok(printed.some((line) => line.includes(failed.recoveryCommand) && line.includes(blockedReviewer)), "stdout names the directory left behind and the command that removes it");
   const rows = fs.readFileSync(plan.journal, "utf8").trim().split("\n").map(JSON.parse);
   const launching = rows.find((row) => row.event === "launching");
   assert.equal(launching.reviewerDirectory, reviewer, "awaited Codex records its reviewer directory");

@@ -112,7 +112,7 @@ function recorderOf(layouts = phone(), clears = false) {
   return { store, now, page, recorder, beat, line, laneOf, said, words, state, node };
 }
 
-const events = (...layout: LayoutInstruction[]) => ({ layout: { phone: layout } });
+const events = (...layout: LayoutInstruction[]) => ({ layout });
 
 describe("the entries a stream holds", () => {
   test("each line with words adds one entry, numbered in order, and a line with none adds nothing", () => {
