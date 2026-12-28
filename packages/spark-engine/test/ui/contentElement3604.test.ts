@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { drawnInLayouts } from "./harness/drawnElements";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
+import { atRest, destroyed, fades, finish, ids, letters, lineBatches, looks, NO_BOX, openStage, play, settle } from "./harness/swapStage";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
@@ -435,5 +437,56 @@ ${limited("duel", ["left"])}`;
     const source = story(limited("duel", ["left"]), "[[open textbox]]\nMARA [left]: Taken.\nMARA [left]: Again.");
     const steps = await played(source, ["Taken.", "Again."]);
     expect(steps["Again."]).toEqual({ open: ["textbox/dialogue", "duel auto"], words: { duel: ["Again."] } });
+  });
+});
+
+describe("the words of a line in an element with `#swap=wait` (I-3604, I-3802)", () => {
+  const swapping = (element: string) => `${NO_BOX}
+store shown = false
+
+${fades("badge", "plate")}
+
+layout main {
+  spot #swap=wait {
+    if shown then
+      badge { ${element} #clear { text } }
+    else
+      plate { text "?" }
+    end
+  }
+  caption #clear { text }
+}
+`;
+
+  const writes = (messages: any[], elements: string[]) =>
+    wire(messages).filter(
+      (m: any) =>
+        m?.method === "ui/write-text" &&
+        m.params.instructions.length > 0 &&
+        (m.params.elements ?? []).some((id: string) => elements.some((element) => id.startsWith(element))),
+    );
+
+  test.each(["note", "content #kind=note"])("start in `%s` once the old content is gone", async (element) => {
+    const h = await openStage(swapping(element));
+    await play(h, { text: { caption: letters("One.") } });
+    await settle(h);
+    const [old] = ids(h, "plate");
+    setGlobal(h.game.vm, "shown", true);
+    h.reset();
+    await play(h, { text: { note: letters("In."), caption: letters("Out.") } });
+    const taker = ids(h, element.split(" ")[0]!);
+    expect(taker).toHaveLength(1);
+    const [first] = lineBatches(h);
+    expect(looks([first])).toContainEqual([old, "hide"]);
+    expect(writes([first], ids(h, "caption"))).toHaveLength(1);
+    expect(writes(h.messages, taker)).toEqual([]);
+    expect(destroyed(h.messages)).not.toContain(old);
+    h.reset();
+    await finish(h, "hide");
+    const second = lineBatches(h)[0];
+    expect(destroyed([second])).toContain(old);
+    expect(writes([second], taker)).toHaveLength(1);
+    await settle(h);
+    expect(atRest(h)).toEqual([]);
   });
 });

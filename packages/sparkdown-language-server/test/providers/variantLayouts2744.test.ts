@@ -76,8 +76,8 @@ describe("two layouts that limit one kind to one variant (I-2744)", { timeout: 6
     const bout = DUEL.replace("layout duel", "layout bout");
     expect(warningsIn(`${DUEL}${bout}${SCENE}`)).toEqual([
       { marked: "#variant=left", message },
-      { marked: "#variant=right", message: rightMessage },
       { marked: "#variant=left", message },
+      { marked: "#variant=right", message: rightMessage },
       { marked: "#variant=right", message: rightMessage },
     ]);
   });
