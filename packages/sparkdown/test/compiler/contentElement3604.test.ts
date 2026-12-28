@@ -182,12 +182,31 @@ layout phone {
   content #kind={shown} { text }
   content #kind="" { text }
   content #kind="dialogue" { text }
+  content #kind=dialogue,action { text }
+  content #kind= #variant=left { text }
+  content #kind { text }
+  content #kind=my-note { text }
 }
 ${START}`;
-    expect(found(source)).toEqual([
-      { code: "kind-prop-value", at: "4 #kind={shown}" },
-      { code: "kind-prop-value", at: `5 #kind=""` },
+    expect(found(source).map(({ code, at }) => `${code} ${at}`)).toEqual([
+      "kind-prop-value 4 #kind={shown}",
+      `kind-prop-value 5 #kind=""`,
+      "kind-prop-value 7 #kind=dialogue,action",
+      "kind-prop-value 8 #kind= #variant=left",
+      "kind-prop-value 9 #kind",
     ]);
+    expect(taken(source, "phone")).toEqual(["dialogue", "phone"]);
+    expect(holdsLine(compile(source).sparkle, "phone", "my-note", {})).toBe(true);
+  });
+
+  test("#kind on a cast's template that holds no content to read it", () => {
+    const cast = (inside: string) =>
+      found(`component said {\n  box { content { text } }\n}\n\ncomponent troupe {\n  cast {\n    template #kind=dialogue { slot }\n  }\n}\n\nlayout stage {\n  cast {\n    template.actor #kind=dialogue { ${inside} }\n  }\n}\n${START}`);
+    const marked = [{ code: "kind-prop-cast", at: "13 #kind=dialogue" }];
+    expect(cast("portrait { image }")).toEqual(marked);
+    expect(cast("content #kind=action { text }")).toEqual(marked);
+    expect(cast("content { text }")).toEqual([]);
+    expect(cast("frame { said }")).toEqual([]);
   });
 
   test("a line written to no element and to no content of that kind", () => {

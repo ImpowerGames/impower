@@ -164,6 +164,23 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     expect(named["Action."]).toEqual({ open: ["textbox/action auto"], words: { action: ["Action."] } });
   });
 
+  test("a content in a cast shows each character's own lines, in play, a saved game and the stopped preview", async () => {
+    const cast = (template: string, said: string) =>
+      story(
+        `layout phone {\n  cast {\n    template.actor${template} {\n      ${said} { text }\n    }\n  }\n}\n`,
+        "[[open phone]]\nMARA: One.\nTOM: Two.\nMARA: Three.",
+      );
+    const lines = ["One.", "Two.", "Three."];
+    const named = await played(cast("", "dialogue"), lines);
+    expect(named["Three."]!.words["phone"]).toEqual(["Three.", "Two."]);
+    for (const source of [cast(" #kind=dialogue", "content"), cast("", "content #kind=dialogue")]) {
+      expect(await played(source, lines)).toEqual(named);
+      const h = await playTo(await started(source), "Three.");
+      expect(stepOf(await started(source, h.game.saveHere()!.data))).toEqual(named["Three."]);
+      expect(stepOf(await previewed(source, "Three."))).toEqual(named["Three."]);
+    }
+  });
+
   test("the function that writes to a kind reaches the content", async () => {
     const h = await started(story("layout note {\n  content { text }\n}\n", "[[open note]]\n(write note Written.)\nMARA: Speech."));
     await playTo(h, "Speech.");

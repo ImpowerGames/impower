@@ -23,7 +23,10 @@ component panel {
 }
 `;
 
-const program = compileProject(PROJECT);
+const completing = (source: string, options: { trigger?: string } = {}) => {
+  const text = PROJECT + source;
+  return complete(text, { program: compileProject(text.replaceAll(/@\d/g, "")), ...options });
+};
 
 const BUILT_IN = ["action", "dialogue", "heading", "title", "transitional"];
 
@@ -51,7 +54,7 @@ describe("completion for `content` and `#kind` (I-3604)", { timeout: 60_000 }, (
     ["a stream's template", "layout log {\n  stream {\n    template #kind=dialogue { con@0 }\n  }\n}\n"],
     ["a component", "component shown {\n  con@0\n}\n"],
   ])("offers `content` in %s", (_place, source) => {
-    const [item, ...more] = complete(source, { program }).items.filter(({ label }) => label === "content");
+    const [item, ...more] = completing(source).items.filter(({ label }) => label === "content");
     expect(more).toEqual([]);
     expect(item!.insertText).toBe("content {\n\ttext\n}");
     expect((item!.documentation as { value: string }).value).toBe(CONTENT_ELEMENT_DESCRIPTION);
@@ -59,45 +62,56 @@ describe("completion for `content` and `#kind` (I-3604)", { timeout: 60_000 }, (
 
   test("does not offer `content` in a style or in the story", () => {
     for (const source of ["define style.phone {\n  con@0\n}\n", "scene start\n  con@0\nend\n"]) {
-      expect(complete(source, { program }).labels, source).not.toContain("content");
+      expect(completing(source).labels, source).not.toContain("content");
     }
   });
 
   test.each([
-    ["on a content", "layout log {\n  content #kind=@0\n}\n"],
-    ["on a content, as `=` is typed", "layout log {\n  content #kind=@0\n}\n", "="],
-    ["in quotes", 'layout log {\n  content #kind="@0"\n}\n'],
-    ["on a line that continues it", "layout log {\n  content\n    #kind=@0\n}\n"],
-    ["on a template", "layout log {\n  stream {\n    template.bubble #kind=@0 { text }\n  }\n}\n"],
-    ["on a component made of a content", "layout log {\n  said #kind=@0\n}\n"],
-    ["in a component", "component shown {\n  content #kind=@0\n}\n"],
-    ["in a style's selector", "define style.log {\n  (>> content) {\n    (#kind=@0) { opacity = 1 }\n  }\n}\n"],
-  ])("offers the kinds after `#kind=` %s", (_place, source, trigger?: string) => {
-    const { labels } = complete(source, { program, ...(trigger ? { trigger } : {}) });
-    expect([...labels].sort()).toEqual([...BUILT_IN, "memo", "note"].sort());
+    ["on a content", "layout log {\n  content #kind=@0\n}\n", ["log"]],
+    ["on a content, as `=` is typed", "layout log {\n  content #kind=@0\n}\n", ["log"], "="],
+    ["in quotes", 'layout log {\n  content #kind="@0"\n}\n', ["log"]],
+    ["on a line that continues it", "layout log {\n  content\n    #kind=@0\n}\n", ["log"]],
+    ["on a template", "layout log {\n  stream {\n    template.bubble #kind=@0 { text }\n  }\n}\n", []],
+    ["on a component made of a content", "layout log {\n  said #kind=@0\n}\n", ["log"]],
+    ["in a component", "component shown {\n  content #kind=@0\n}\n", []],
+    ["in a style's selector", "define style.log {\n  (>> content) {\n    (#kind=@0) { opacity = 1 }\n  }\n}\n", []],
+  ])("offers the kinds after `#kind=` %s", (_place, source, ownLayout, trigger?: string) => {
+    const { labels } = completing(source, trigger ? { trigger } : {});
+    expect([...labels].sort()).toEqual([...BUILT_IN, "memo", "note", ...ownLayout].sort());
   });
 
   test("offers a kind that a line is written to before any layout takes it, and keeps what follows the cursor", () => {
     const source = "layout log {\n  content #kind=le@0tter { text }\n}\n\nscene start\n  @letter: Dear.\n  @speakername: Me.\nend\n";
-    const { items } = complete(source, { program });
+    const { items } = completing(source);
     expect(items.map(({ label }) => label)).toEqual(["letter"]);
+    const line = PROJECT.split("\n").length;
     expect(items[0]!.textEdit).toMatchObject({
       newText: "letter",
-      range: { start: { line: 1, character: 16 }, end: { line: 1, character: 22 } },
+      range: { start: { line, character: 16 }, end: { line, character: 22 } },
     });
   });
 
+  test("never offers the half-typed word itself, and still offers it once another place names it", () => {
+    const labels = (source: string) => [...completing(source).labels].sort();
+    expect(labels("layout log {\n  content #kind=d@0 { text }\n}\n")).toEqual(["dialogue"]);
+    expect(labels('layout log {\n  content #kind="d@0" { text }\n}\n')).toEqual(["dialogue"]);
+    expect(labels("layout log {\n  stream {\n    template #kind=m@0 { text }\n  }\n}\n")).toEqual(["memo"]);
+    expect(labels("layout log {\n  content #kind=me@0 { text }\n  content #kind=me { text }\n}\n")).toEqual(["me", "memo"]);
+    expect(labels("layout log {\n  content #kind=my-n@0 { text }\n  content #kind=my-note { text }\n}\n")).toEqual(["my-note"]);
+  });
+
   test("offers `kind` as a prop only where it has an effect", () => {
-    const offers = (source: string) => complete(source, { program }).labels.includes("kind");
+    const offers = (source: string) => completing(source).labels.includes("kind");
     expect(offers("layout log {\n  content #ki@0\n}\n")).toBe(true);
     expect(offers("layout log {\n  said #ki@0\n}\n")).toBe(true);
     expect(offers("layout log {\n  stream {\n    template #ki@0 { text }\n  }\n}\n")).toBe(true);
+    expect(offers("layout log {\n  cast {\n    template #ki@0 { image }\n  }\n}\n")).toBe(false);
     expect(offers("layout log {\n  frame #ki@0\n}\n")).toBe(false);
     expect(offers("layout log {\n  panel #ki@0\n}\n")).toBe(false);
   });
 
   test("offers the kinds that content takes as the target of `write`", () => {
-    const { labels } = complete("scene start\n  Hi. (write @0)\nend\n", { program });
+    const { labels } = completing("scene start\n  Hi. (write @0)\nend\n");
     expect(labels).toEqual(expect.arrayContaining(["note", "memo", "dialogue"]));
     expect(labels).not.toContain("content");
   });

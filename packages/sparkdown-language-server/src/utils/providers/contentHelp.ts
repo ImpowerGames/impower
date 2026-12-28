@@ -1,6 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import {
   CONTENT_TAG,
+  isKindName,
   KIND_PROP,
   layoutKinds,
   NOT_LINE_KINDS,
@@ -37,7 +38,7 @@ export const CONTENT_ELEMENT_DESCRIPTION = [
 ].join("\n\n");
 
 export const KIND_PROP_DOCUMENTATION = [
-  "`#kind=NAME` says which kind of line this `content` or this stream's `template` takes: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own that lines are written to with `@NAME:`.",
+  "`#kind=NAME` says which kind of line this `content` or this stream's `template` takes: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own that lines are written to with `@NAME:`. On a cast's `template`, it only names the kind for a `content` inside that writes none.",
   "Without `#kind`, a `content` takes the kind of the `template` it is in, or else the kind its layout is named after. On any other element, `#kind` has no effect.",
   GUIDE_LINK,
 ].join("\n\n");
@@ -64,41 +65,52 @@ export const takesKindAt = (
   read: (from: number, to: number) => string,
   program: SparkProgram | undefined,
 ): boolean => {
-  const [own = ""] = enclosingElementNames(stack, read);
+  const [own = "", owner] = enclosingElementNames(stack, read);
   const components = program?.sparkle?.components ?? {};
   const component = Object.hasOwn(components, own) ? components[own] : undefined;
   return (
     own === CONTENT_TAG ||
-    own === TEMPLATE_TAG ||
+    (own === TEMPLATE_TAG && owner !== "cast") ||
     (component !== undefined && outerElements(component, components).reached.some(takesKindProp))
   );
 };
 
-const KIND_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+const WRITTEN_KIND = /^#kind\s*=\s*"?([\p{L}\p{N}_-]+)"?\s*$/u;
 
-const writtenTargets = (scripts: ReadonlyMap<string, AnnotatedScript>): Set<string> => {
-  const targets = new Set<string>();
-  for (const script of scripts.values()) {
+export interface KindCursor {
+  uri: string;
+  offset: number;
+}
+
+const writtenKinds = (scripts: ReadonlyMap<string, AnnotatedScript>, cursor: KindCursor | undefined): Set<string> => {
+  const kinds = new Set<string>();
+  for (const [uri, script] of scripts) {
     script.tree?.iterate({
-      enter: (node) => {
-        if (node.name === "WriteTarget") {
-          targets.add(script.read(node.from, node.to).trim());
+      enter: ({ name, from, to }) => {
+        if (name === "WriteTarget") {
+          kinds.add(script.read(from, to).trim());
+        } else if (name === "LuauSparklePropAttribute" && !(uri === cursor?.uri && from < cursor.offset && cursor.offset <= to)) {
+          const kind = WRITTEN_KIND.exec(script.read(from, to))?.[1];
+          if (kind) {
+            kinds.add(kind);
+          }
         }
       },
     });
   }
-  return targets;
+  return kinds;
 };
 
 export const kindCompletions = (
   program: SparkProgram | undefined,
   scripts: ReadonlyMap<string, AnnotatedScript>,
+  cursor?: KindCursor,
 ): CompletionItem[] => {
   const sparkle = program?.sparkle;
   const own = [
-    ...Object.keys(sparkle?.layouts ?? {}).flatMap((layout) => [...layoutKinds(sparkle, layout)]),
-    ...writtenTargets(scripts),
-  ].filter((kind) => KIND_NAME.test(kind) && !LINE_KINDS.has(kind) && !NOT_LINE_KINDS.has(kind));
+    ...Object.keys(sparkle?.layouts ?? {}).filter((layout) => layoutKinds(sparkle, layout).has(layout)),
+    ...writtenKinds(scripts, cursor),
+  ].filter((kind) => isKindName(kind) && !LINE_KINDS.has(kind) && !NOT_LINE_KINDS.has(kind));
   return [
     ...LINE_KINDS,
     ...[...new Set(own)].sort().map((kind) => [kind, `Lines written with \`@${kind}:\`.`] as const),
@@ -110,9 +122,9 @@ export const kindCompletions = (
   }));
 };
 
-const VALUE_AFTER_PROP = /#kind\s*=\s*"?([\p{L}\p{N}_]*)$/u;
+const VALUE_AFTER_PROP = /#kind\s*=\s*"?([\p{L}\p{N}_-]*)$/u;
 
-const VALUE_AFTER_CURSOR = /^[\p{L}\p{N}_]*/u;
+const VALUE_AFTER_CURSOR = /^[\p{L}\p{N}_-]*/u;
 
 export const getKindValueCompletions = (
   takesKind: () => boolean,

@@ -10,7 +10,9 @@ export const isContent = (node: ElementNode): boolean => node.tag === CONTENT_TA
 
 export const takesKindProp = (node: ElementNode): boolean => isContent(node) || node.tag === TEMPLATE_TAG;
 
-export const isKindName = (value: unknown): value is string => typeof value === "string" && /^\S+$/.test(value);
+const KIND_NAME = /^[\p{L}_][\p{L}\p{N}_-]*$/u;
+
+export const isKindName = (value: unknown): value is string => typeof value === "string" && KIND_NAME.test(value);
 
 export const writtenKind = (node: ElementNode): string | undefined => {
   const prop = Object.hasOwn(node.props ?? {}, KIND_PROP) ? node.props[KIND_PROP] : undefined;

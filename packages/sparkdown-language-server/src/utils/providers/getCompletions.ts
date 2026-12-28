@@ -2603,7 +2603,7 @@ const completionsAt = (
   }
   const kindValues = getKindValueCompletions(
     () => takesKindAt(leftStack, read, program),
-    () => kindCompletions(program, scripts),
+    () => kindCompletions(program, scripts, cursor),
     propLineBefore,
     propLineAfter,
     documentCursorOffset,

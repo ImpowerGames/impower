@@ -122,7 +122,11 @@ export const COMPONENT_USES: ProjectCheck<SparkleRootKey> = {
     componentUseWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
 };
 
-const KIND_PROP_REPORTS = { place: diagnostics["kind-prop-place"], value: diagnostics["kind-prop-value"] } as const;
+const KIND_PROP_REPORTS = {
+  place: diagnostics["kind-prop-place"],
+  value: diagnostics["kind-prop-value"],
+  cast: diagnostics["kind-prop-cast"],
+} as const;
 
 export const KIND_PROPS: ProjectCheck<SparkleRootKey> = {
   name: "kind-props",
