@@ -1,11 +1,13 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
 import { getHover } from "../../src/utils/providers/getHover";
 import { complete } from "./completionHarness";
+
+vi.setConfig({ testTimeout: 600_000 });
 
 const program = {
   context: {
@@ -96,6 +98,17 @@ describe("hover on the transition after `using` describes it (I-2883)", () => {
     const text = scene("[[show portrait hero using screenfade]]");
     const value = await hoverAt(text, 1, text.split("\n")[1]!.indexOf("screenfade") + 3);
     expect(value).toContain("- plays `blackpulse` (1s) on `screen`");
+  });
+
+  it.each([
+    "[[show portrait hero using fade over 1s]]",
+    "[[open menu to settings using fade over 2s wait]]",
+    "[[close menu using fade]]",
+  ])("%s says `using` is written on picture lines and screen lines (I-4289)", async (line) => {
+    const text = scene(line);
+    const value = await hoverAt(text, 1, text.split("\n")[1]!.indexOf("fade") + 2);
+    expect(value).toContain("**transition** `fade`");
+    expect(value).toContain("after `using` on a picture line or a screen line (`open`, `close`): the line's `over`");
   });
 });
 

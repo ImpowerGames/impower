@@ -82,7 +82,8 @@ sparkdown [0..193]
  │   │   │   │   │   └─ OptionalWhitespace [42..44]: "  "
  │   │   │   │   ├─ InlineAction_begin_c2 [44..46]
  │   │   │   │   │   └─ LeadingGlue [44..46]
- │   │   │   │   │       └─ LeadingGlue_c1 [44..46]: ".."
+ │   │   │   │   │       └─ LeadingGlue_c1 [44..46]
+ │   │   │   │   │           └─ GlueMark [44..46]: ".."
  │   │   │   │   ├─ InlineAction_begin_c3 46
  │   │   │   │   └─ InlineAction_begin_c4 46
  │   │   │   ├─ InlineAction_content [46..58]
@@ -125,15 +126,18 @@ sparkdown [0..193]
  │   │   │   │       │   │   │   └─ Glue [62..65]
  │   │   │   │       │   │   │       ├─ Glue_c1 [62..63]
  │   │   │   │       │   │   │       │   └─ Whitespace [62..63]: " "
- │   │   │   │       │   │   │       └─ Glue_c2 [63..65]: ".."
+ │   │   │   │       │   │   │       └─ Glue_c2 [63..65]
+ │   │   │   │       │   │   │           └─ GlueMark [63..65]: ".."
  │   │   │   │       │   │   └─ TextChunk_end 65
  │   │   │   │       │   ├─ BreakLeadingGlue [65..70]
  │   │   │   │       │   │   ├─ BreakLeadingGlue_c1 [65..68]
  │   │   │   │       │   │   │   └─ Break [65..68]
- │   │   │   │       │   │   │       └─ Break_c1 [65..68]: " > "
+ │   │   │   │       │   │   │       └─ Break_c1 [65..68]
+ │   │   │   │       │   │   │           └─ BreakMark [65..68]: " > "
  │   │   │   │       │   │   └─ BreakLeadingGlue_c2 [68..70]
  │   │   │   │       │   │       └─ LeadingGlue [68..70]
- │   │   │   │       │   │           └─ LeadingGlue_c1 [68..70]: ".."
+ │   │   │   │       │   │           └─ LeadingGlue_c1 [68..70]
+ │   │   │   │       │   │               └─ GlueMark [68..70]: ".."
  │   │   │   │       │   └─ TextChunk [70..72]
  │   │   │   │       │       ├─ TextChunk_begin 70
  │   │   │   │       │       ├─ TextChunk_content [70..72]
@@ -159,7 +163,8 @@ sparkdown [0..193]
  │   │   │   │       │   │   │   └─ Word [75..76]: "A"
  │   │   │   │       │   │   └─ TextChunk_end 76
  │   │   │   │       │   ├─ Break [76..79]
- │   │   │   │       │   │   └─ Break_c1 [76..79]: " > "
+ │   │   │   │       │   │   └─ Break_c1 [76..79]
+ │   │   │   │       │   │       └─ BreakMark [76..79]: " > "
  │   │   │   │       │   ├─ ActionLoadKeyword [79..84]
  │   │   │   │       │   │   ├─ ActionLoadKeyword_c1 79
  │   │   │   │       │   │   │   └─ OptionalWhitespace 79
@@ -238,10 +243,12 @@ sparkdown [0..193]
  │   │   │   │       │   ├─ BreakLeadingGlue [119..124]
  │   │   │   │       │   │   ├─ BreakLeadingGlue_c1 [119..122]
  │   │   │   │       │   │   │   └─ Break [119..122]
- │   │   │   │       │   │   │       └─ Break_c1 [119..122]: " > "
+ │   │   │   │       │   │   │       └─ Break_c1 [119..122]
+ │   │   │   │       │   │   │           └─ BreakMark [119..122]: " > "
  │   │   │   │       │   │   └─ BreakLeadingGlue_c2 [122..124]
  │   │   │   │       │   │       └─ LeadingGlue [122..124]
- │   │   │   │       │   │           └─ LeadingGlue_c1 [122..124]: ".."
+ │   │   │   │       │   │           └─ LeadingGlue_c1 [122..124]
+ │   │   │   │       │   │               └─ GlueMark [122..124]: ".."
  │   │   │   │       │   ├─ ActionLoadKeyword [124..130]
  │   │   │   │       │   │   ├─ ActionLoadKeyword_c1 [124..125]
  │   │   │   │       │   │   │   └─ OptionalWhitespace [124..125]: " "
@@ -276,15 +283,18 @@ sparkdown [0..193]
  │   │   │   │       │   │   │   └─ Glue [145..148]
  │   │   │   │       │   │   │       ├─ Glue_c1 [145..146]
  │   │   │   │       │   │   │       │   └─ Whitespace [145..146]: " "
- │   │   │   │       │   │   │       └─ Glue_c2 [146..148]: ".."
+ │   │   │   │       │   │   │       └─ Glue_c2 [146..148]
+ │   │   │   │       │   │   │           └─ GlueMark [146..148]: ".."
  │   │   │   │       │   │   └─ TextChunk_end 148
  │   │   │   │       │   ├─ BreakLeadingGlue [148..153]
  │   │   │   │       │   │   ├─ BreakLeadingGlue_c1 [148..151]
  │   │   │   │       │   │   │   └─ Break [148..151]
- │   │   │   │       │   │   │       └─ Break_c1 [148..151]: " > "
+ │   │   │   │       │   │   │       └─ Break_c1 [148..151]
+ │   │   │   │       │   │   │           └─ BreakMark [148..151]: " > "
  │   │   │   │       │   │   └─ BreakLeadingGlue_c2 [151..153]
  │   │   │   │       │   │       └─ LeadingGlue [151..153]
- │   │   │   │       │   │           └─ LeadingGlue_c1 [151..153]: ".."
+ │   │   │   │       │   │           └─ LeadingGlue_c1 [151..153]
+ │   │   │   │       │   │               └─ GlueMark [151..153]: ".."
  │   │   │   │       │   ├─ ActionLoadKeyword [153..159]
  │   │   │   │       │   │   ├─ ActionLoadKeyword_c1 [153..154]
  │   │   │   │       │   │   │   └─ OptionalWhitespace [153..154]: " "
@@ -317,7 +327,8 @@ sparkdown [0..193]
  │   │       │   │   │   │   └─ OptionalWhitespace [170..174]: "    "
  │   │       │   │   │   └─ BlockActionLineContinue_begin_c2 [174..176]
  │   │       │   │   │       └─ LeadingGlue [174..176]
- │   │       │   │   │           └─ LeadingGlue_c1 [174..176]: ".."
+ │   │       │   │   │           └─ LeadingGlue_c1 [174..176]
+ │   │       │   │   │               └─ GlueMark [174..176]: ".."
  │   │       │   │   ├─ BlockActionLineContinue_content [176..188]
  │   │       │   │   │   ├─ ActionLoadKeyword [176..182]
  │   │       │   │   │   │   ├─ ActionLoadKeyword_c1 [176..177]

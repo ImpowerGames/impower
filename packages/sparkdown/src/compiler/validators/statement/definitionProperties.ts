@@ -103,13 +103,14 @@ function checkLevel(
   tables: readonly string[] = [],
 ): void {
   if (!levels.some(isDescribed)) return;
-  const ignoresKeys = !definition.keepsKeysBesideItems && fields.some((field) => field.kind === "item");
+  const hasItems = fields.some((field) => field.kind === "item");
+  const ignoresKeys = !definition.keepsKeysBesideItems && hasItems;
   for (const field of fields) {
     if (field.kind === "item") {
       const key = field.number === undefined ? LIST_ITEM : `[${field.number}]`;
       checkValue(definition, field.value, levels, ITEM, tablesAround(field.value, tables, key));
     } else if (!ignoresKeys && !field.key.startsWith("$")) {
-      checkField(definition, field, levels, tables);
+      checkField(definition, field, levels, tables, hasItems);
     }
   }
 }
@@ -125,6 +126,7 @@ function checkField(
   field: KeyedField,
   levels: readonly Level[],
   tables: readonly string[],
+  isBesideItems: boolean,
 ): void {
   const isKnown = levels.some((level) => namesKey(level, field.key));
   if (field.declared) {
@@ -138,7 +140,7 @@ function checkField(
     if (!levels.some(takesAnyKey)) return;
   }
   if (field.kind === "field") {
-    checkNil(definition, field, levels);
+    if (definition.overrides || !isBesideItems) checkNil(definition, field, levels);
     if (!isKnown) return;
     checkValue(definition, field.value, levels, field.key, tablesAround(field.value, tables, luauKeyText(field.key)));
   }
