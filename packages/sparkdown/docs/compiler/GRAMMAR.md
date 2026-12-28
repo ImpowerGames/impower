@@ -432,12 +432,12 @@ Now the lowerer does `getDescendent("LuauFunctionName", node)` and trusts the gr
 
 ### 6.2 `emit: true` for invisible captures
 
-If a capture matches but its inner patterns produce no named child (e.g. it's an empty string, or it dispatches to a Switch that doesn't emit), the capture itself doesn't appear in the tree — so the lowerer can't find it positionally. Adding `emit: true` to the capture's pattern bag forces a node to appear even when the body is empty or unstructured:
+A capture with an entry in `captures`, `beginCaptures` or `endCaptures` gets one wrapper node, `_cN`, around whatever its patterns read. The wrapper is there even when the capture is invisible in the text: when it matches an empty string, and, at the top level of the regex, when it takes no part in the match (§6.5 has the exception for a group inside another group). `emit: true` in the capture's pattern bag states that the empty node is wanted; the capture has the same single wrapper without it. Only on a `Switch` rule (§4) does `emit: true` decide whether there is a node:
 
 ```yaml
 beginCaptures:
   3:
-    emit: true # forces a node even if the inner pattern produces nothing nameable
+    emit: true # the node is wanted even when there is no whitespace
     patterns:
       - { include: "#OptionalWhitespace" }
 ```
@@ -921,6 +921,7 @@ The first line under the cue sets the block's indent instead, and a line indente
 
 - `MidLineBlockBody` begins at the line break after the cue and captures the indent of the cue's line. Until the block has a line, `\G` holds at each line's start, and a line no deeper than the cue's line ends the block without any.
 - `MidLineBlockLines` begins at the first line that is not blank and holds more than comments, and captures its indent in a lookahead. It ends before a line that lacks that indent. `\G` no longer holds there, which ends the body and the block too.
+- `MidLineBlockCommentedBody` takes the place of `MidLineBlockBody` where the cue's line ends in a comment that runs on to a later line. It begins at that comment and captures the indent of the cue's line there, since no later line holds it. A line no deeper than the cue's line ends the block.
 - `MidLineBlockCommentLines` does the same for a block whose first text follows a comment of several lines, on the comment's last line. It begins at the line the comment starts on and captures that line's indent. Each line of text, or later comment of several lines, with the blanks and comments after it, is a `MidLineBlockCommentText`, so that a comment further down can't end the rule. Where no text follows the comment (`MID_LINE_BLOCK_COMMENT_ALONE`), the rule ends and the block still has no line.
 
 A blank line or one that holds only comments, at any indent, neither sets the indent nor ends the block. Every block reads its comments with `BlockLineComment`, which also takes a `//` comment or blanks after a `*/`, so that `BlockLineContinue` does not read them as text. A comment of several lines is judged by the line it starts on (`MID_LINE_BLOCK_JUDGED_LINE`), because the text after it has no line start of its own: one indented less than the block's first line, or before that no deeper than the cue's line, ends the block, as it does for a block that opens at a line's start. One at column 0 stays in the block and gives it no indent, so when the block's first text follows such a comment, the next line of text sets the indent (a known limit). A line with text after a comment (`/* A note. */ Welcome.`) does both, by the indent it begins with, and a line indented further than the first one stays in it. A line that begins with `|` ends the block at any indent, because it may open the next arm. A block of dialogue also ends where `BLOCK_DIALOGUE_STATEMENT_END` says, as one that opens at a line's start does. An option's cue (`* GUIDE:`) is a `ChoiceCue` and an arm of a one-line alternator is plain text, so neither opens a block.
@@ -1322,7 +1323,7 @@ This is the order to follow when introducing a new construct to the language. It
 2. **Add variables** for any new keywords or operator patterns. Use arrays for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
 3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin`/`end` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
    - **For region-shaped constructs, ask "how much of the document will this capture?"** An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. If it will capture a very large region (a scene, a branch, a top-level section) whose statements should each be lowered on their own, teach its nodes to `cstTraversal.ts`, as `SceneBlock` and `BranchBlock` are. (§16.3)
-4. **Add captures** for every sub-token the lowerer or formatter might want to address. Use `emit: true` if the capture would otherwise be invisible. (§6)
+4. **Add captures** for every sub-token the lowerer or formatter might want to address. (§6)
 5. **Decide where this rule plugs in.** Add it to the relevant parent's `patterns:` list. **Order matters** — put it before any rule it might conflict with. (§10) For block-shaped constructs in two contexts, write both `LuauX` and `LuauSparkdownX` variants. (§13)
 6. **Build the JSON** — `cd definitions && npm run build`. (Or `npm run watch` while iterating.)
 7. **Write a `dumpTree` snapshot test** for at least one minimal example. Add it to `test/compiler/__snapshots__/grammar/<category>/<name>.sd` plus a matching `.snap` and `.vsc.snap`. (§15.2, §15.3)
@@ -1559,7 +1560,7 @@ A separate worry worth retiring: the indentation-block rules use `end: (?=^(?!$|
 cd packages/sparkdown && npx vitest run test/compiler/scopeEquality.test.ts
 ```
 
-The comparison maps each tree node back to the TextMate scope it contributes (`name` on the rule's whole span, `contentName` on its `<Rule>_content` sub-span — read from the live grammar nodes, not by parsing node-name suffixes), counts a capture's scope once where an `emit: true` capture appears as two nested nodes of the same type, and ignores `tag` (a CodeMirror-only highlight hint vscode-textmate never sees). Newlines are excluded from the comparison: vscode-textmate strips the trailing `\n` per line and structurally never scopes a line break, so requiring equality there would test an impossible condition without reflecting any real highlighting difference.
+The comparison maps each tree node back to the TextMate scope it contributes (`name` on the rule's whole span, `contentName` on its `<Rule>_content` sub-span — read from the live grammar nodes, not by parsing node-name suffixes), and ignores `tag` (a CodeMirror-only highlight hint vscode-textmate never sees). Newlines are excluded from the comparison: vscode-textmate strips the trailing `\n` per line and structurally never scopes a line break, so requiring equality there would test an impossible condition without reflecting any real highlighting difference.
 
 ### 17.5 Audit: every multiline `begin`/`end` rule
 

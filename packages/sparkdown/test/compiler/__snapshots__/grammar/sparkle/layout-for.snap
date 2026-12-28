@@ -6,8 +6,7 @@ sparkdown [0..161]
  │   │   ├─ LuauLayout_begin_c2 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
  │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ LuauLayout_begin_c3 [6..7]
- │   │           └─ OptionalWhitespace [6..7]: " "
+ │   │       └─ OptionalWhitespace [6..7]: " "
  │   ├─ LuauLayout_content [7..160]
  │   │   ├─ LuauLayoutNameHeader [7..11]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
@@ -28,8 +27,7 @@ sparkdown [0..161]
  │   │       │   │   │   ├─ LuauSparkleBlockFor_begin_c1 [15..18]
  │   │       │   │   │   │   └─ LuauForKeyword [15..18]: "for"
  │   │       │   │   │   └─ LuauSparkleBlockFor_begin_c2 [18..19]
- │   │       │   │   │       └─ LuauSparkleBlockFor_begin_c2 [18..19]
- │   │       │   │   │           └─ OptionalWhitespace [18..19]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [18..19]: " "
  │   │       │   │   ├─ LuauSparkleBlockFor_content [19..155]
  │   │       │   │   │   ├─ LuauForCondition [19..36]
  │   │       │   │   │   │   ├─ LuauForCondition_begin 19
@@ -62,8 +60,7 @@ sparkdown [0..161]
  │   │       │   │   │   │   ├─ LuauSparkleDoMark_c2 [37..39]
  │   │       │   │   │   │   │   └─ LuauDoKeyword [37..39]: "do"
  │   │       │   │   │   │   └─ LuauSparkleDoMark_c3 39
- │   │       │   │   │   │       └─ LuauSparkleDoMark_c3 39
- │   │       │   │   │   │           └─ OptionalWhitespace 39
+ │   │       │   │   │   │       └─ OptionalWhitespace 39
  │   │       │   │   │   ├─ Newline [39..40]: "\n"
  │   │       │   │   │   ├─ Whitespace [40..44]: "    "
  │   │       │   │   │   ├─ LuauSparkleElement [44..115]
@@ -170,8 +167,7 @@ sparkdown [0..161]
  │   │       │   │   │       │   ├─ LuauSparkleBlockElse_begin_c1 [118..122]
  │   │       │   │   │       │   │   └─ LuauElseKeyword [118..122]: "else"
  │   │       │   │   │       │   └─ LuauSparkleBlockElse_begin_c2 122
- │   │       │   │   │       │       └─ LuauSparkleBlockElse_begin_c2 122
- │   │       │   │   │       │           └─ OptionalWhitespace 122
+ │   │       │   │   │       │       └─ OptionalWhitespace 122
  │   │       │   │   │       ├─ LuauSparkleBlockElse_content [122..155]
  │   │       │   │   │       │   ├─ Newline [122..123]: "\n"
  │   │       │   │   │       │   ├─ Whitespace [123..127]: "    "

@@ -24,8 +24,7 @@ sparkdown [0..256]
  │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [14..16]
  │   │   │   │   │   └─ LuauIfKeyword [14..16]: "if"
  │   │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [16..17]
- │   │   │   │       └─ LuauSparkdownIfBlock_begin_c3 [16..17]
- │   │   │   │           └─ OptionalWhitespace [16..17]: " "
+ │   │   │   │       └─ OptionalWhitespace [16..17]: " "
  │   │   │   ├─ LuauSparkdownIfBlock_content [17..78]
  │   │   │   │   ├─ LuauSparkdownExplicitIfCondition [17..25]
  │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 17
@@ -43,8 +42,7 @@ sparkdown [0..256]
  │   │   │   │   │   │   └─ LuauUnreadCloser [19..20]: "]"
  │   │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [20..25]
  │   │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [20..21]
- │   │   │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [20..21]
- │   │   │   │   │       │       └─ OptionalWhitespace [20..21]: " "
+ │   │   │   │   │       │   └─ OptionalWhitespace [20..21]: " "
  │   │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [21..25]
  │   │   │   │   │           └─ LuauThenKeyword [21..25]: "then"
  │   │   │   │   ├─ Newline [25..26]: "\n"
@@ -78,8 +76,7 @@ sparkdown [0..256]
  │   │   │   │       │   ├─ LuauSparkdownElseifBlock_begin_c2 [43..49]
  │   │   │   │       │   │   └─ LuauElseifKeyword [43..49]: "elseif"
  │   │   │   │       │   └─ LuauSparkdownElseifBlock_begin_c3 [49..50]
- │   │   │   │       │       └─ LuauSparkdownElseifBlock_begin_c3 [49..50]
- │   │   │   │       │           └─ OptionalWhitespace [49..50]: " "
+ │   │   │   │       │       └─ OptionalWhitespace [49..50]: " "
  │   │   │   │       ├─ LuauSparkdownElseifBlock_content [50..78]
  │   │   │   │       │   ├─ LuauSparkdownExplicitIfCondition [50..58]
  │   │   │   │       │   │   ├─ LuauSparkdownExplicitIfCondition_begin 50
@@ -97,8 +94,7 @@ sparkdown [0..256]
  │   │   │   │       │   │   │   └─ LuauUnreadCloser [52..53]: "}"
  │   │   │   │       │   │   └─ LuauSparkdownExplicitIfCondition_end [53..58]
  │   │   │   │       │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [53..54]
- │   │   │   │       │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [53..54]
- │   │   │   │       │   │       │       └─ OptionalWhitespace [53..54]: " "
+ │   │   │   │       │   │       │   └─ OptionalWhitespace [53..54]: " "
  │   │   │   │       │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [54..58]
  │   │   │   │       │   │           └─ LuauThenKeyword [54..58]: "then"
  │   │   │   │       │   ├─ Newline [58..59]: "\n"
@@ -128,8 +124,7 @@ sparkdown [0..256]
  │   │   │   │       └─ LuauSparkdownElseifBlock_end 78
  │   │   │   └─ LuauSparkdownIfBlock_end [78..83]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [78..80]
- │   │   │       │   └─ LuauSparkdownIfBlock_end_c1 [78..80]
- │   │   │       │       └─ OptionalWhitespace [78..80]: "  "
+ │   │   │       │   └─ OptionalWhitespace [78..80]: "  "
  │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [80..83]
  │   │   │       │   └─ LuauEndKeyword [80..83]: "end"
  │   │   │       └─ LuauSparkdownIfBlock_end_c3 83
@@ -141,8 +136,7 @@ sparkdown [0..256]
  │   │   │   │   ├─ LuauSparkdownWhileLoop_begin_c2 [86..91]
  │   │   │   │   │   └─ LuauWhileKeyword [86..91]: "while"
  │   │   │   │   └─ LuauSparkdownWhileLoop_begin_c3 [91..92]
- │   │   │   │       └─ LuauSparkdownWhileLoop_begin_c3 [91..92]
- │   │   │   │           └─ OptionalWhitespace [91..92]: " "
+ │   │   │   │       └─ OptionalWhitespace [91..92]: " "
  │   │   │   ├─ LuauSparkdownWhileLoop_content [92..121]
  │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition [92..95]
  │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_begin 92
@@ -166,8 +160,7 @@ sparkdown [0..256]
  │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c2 [96..98]
  │   │   │   │       │   │   └─ LuauDoKeyword [96..98]: "do"
  │   │   │   │       │   └─ LuauSparkdownDoBlock_begin_c3 98
- │   │   │   │       │       └─ LuauSparkdownDoBlock_begin_c3 98
- │   │   │   │       │           └─ OptionalWhitespace 98
+ │   │   │   │       │       └─ OptionalWhitespace 98
  │   │   │   │       ├─ LuauSparkdownDoBlock_content [98..116]
  │   │   │   │       │   ├─ Newline [98..99]: "\n"
  │   │   │   │       │   ├─ ImplicitAction [99..115]
@@ -195,8 +188,7 @@ sparkdown [0..256]
  │   │   │   │       │   └─ Newline [115..116]: "\n"
  │   │   │   │       └─ LuauSparkdownDoBlock_end [116..121]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c1 [116..118]
- │   │   │   │           │   └─ LuauSparkdownDoBlock_end_c1 [116..118]
- │   │   │   │           │       └─ OptionalWhitespace [116..118]: "  "
+ │   │   │   │           │   └─ OptionalWhitespace [116..118]: "  "
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c2 [118..121]
  │   │   │   │           │   └─ LuauEndKeyword [118..121]: "end"
  │   │   │   │           └─ LuauSparkdownDoBlock_end_c3 121
@@ -209,8 +201,7 @@ sparkdown [0..256]
  │   │   │   │   ├─ LuauSparkdownForLoop_begin_c2 [124..127]
  │   │   │   │   │   └─ LuauForKeyword [124..127]: "for"
  │   │   │   │   └─ LuauSparkdownForLoop_begin_c3 [127..128]
- │   │   │   │       └─ LuauSparkdownForLoop_begin_c3 [127..128]
- │   │   │   │           └─ OptionalWhitespace [127..128]: " "
+ │   │   │   │       └─ OptionalWhitespace [127..128]: " "
  │   │   │   ├─ LuauSparkdownForLoop_content [128..164]
  │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition [128..138]
  │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_begin 128
@@ -224,8 +215,7 @@ sparkdown [0..256]
  │   │   │   │   │   │   │   │               └─ LuauVariableName [128..129]: "i"
  │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [129..130]
  │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [129..130]
- │   │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [129..130]
- │   │   │   │   │   │   │               └─ OptionalWhitespace [129..130]: " "
+ │   │   │   │   │   │   │           └─ OptionalWhitespace [129..130]: " "
  │   │   │   │   │   │   ├─ LuauSparkdownExplicitAssignmentOperation [130..133]
  │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAssignmentOperation_begin 130
  │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 130
@@ -235,8 +225,7 @@ sparkdown [0..256]
  │   │   │   │   │   │   │   │   │   ├─ LuauAssignmentOperator_begin [130..132]
  │   │   │   │   │   │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c1 [130..131]: "="
  │   │   │   │   │   │   │   │   │   │   └─ LuauAssignmentOperator_begin_c2 [131..132]
- │   │   │   │   │   │   │   │   │   │       └─ LuauAssignmentOperator_begin_c2 [131..132]
- │   │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace [131..132]: " "
+ │   │   │   │   │   │   │   │   │   │       └─ OptionalWhitespace [131..132]: " "
  │   │   │   │   │   │   │   │   │   └─ LuauAssignmentOperator_end 132
  │   │   │   │   │   │   │   │   └─ LuauNumericDecimal [132..133]
  │   │   │   │   │   │   │   │       ├─ LuauNumericDecimal_c1 [132..133]: "1"
@@ -246,8 +235,7 @@ sparkdown [0..256]
  │   │   │   │   │   │   │   ├─ LuauCommaSeparator_c1 133
  │   │   │   │   │   │   │   ├─ LuauCommaSeparator_c2 [133..134]: ","
  │   │   │   │   │   │   │   └─ LuauCommaSeparator_c3 [134..135]
- │   │   │   │   │   │   │       └─ LuauCommaSeparator_c3 [134..135]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [134..135]: " "
+ │   │   │   │   │   │   │       └─ OptionalWhitespace [134..135]: " "
  │   │   │   │   │   │   ├─ LuauNumericDecimal [135..136]
  │   │   │   │   │   │   │   ├─ LuauNumericDecimal_c1 [135..136]: "2"
  │   │   │   │   │   │   │   └─ LuauNumericDecimal_c2 136
@@ -261,8 +249,7 @@ sparkdown [0..256]
  │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c2 [139..141]
  │   │   │   │       │   │   └─ LuauDoKeyword [139..141]: "do"
  │   │   │   │       │   └─ LuauSparkdownDoBlock_begin_c3 141
- │   │   │   │       │       └─ LuauSparkdownDoBlock_begin_c3 141
- │   │   │   │       │           └─ OptionalWhitespace 141
+ │   │   │   │       │       └─ OptionalWhitespace 141
  │   │   │   │       ├─ LuauSparkdownDoBlock_content [141..159]
  │   │   │   │       │   ├─ Newline [141..142]: "\n"
  │   │   │   │       │   ├─ ImplicitAction [142..158]
@@ -290,8 +277,7 @@ sparkdown [0..256]
  │   │   │   │       │   └─ Newline [158..159]: "\n"
  │   │   │   │       └─ LuauSparkdownDoBlock_end [159..164]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c1 [159..161]
- │   │   │   │           │   └─ LuauSparkdownDoBlock_end_c1 [159..161]
- │   │   │   │           │       └─ OptionalWhitespace [159..161]: "  "
+ │   │   │   │           │   └─ OptionalWhitespace [159..161]: "  "
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c2 [161..164]
  │   │   │   │           │   └─ LuauEndKeyword [161..164]: "end"
  │   │   │   │           └─ LuauSparkdownDoBlock_end_c3 164
@@ -304,8 +290,7 @@ sparkdown [0..256]
  │   │   │   │   ├─ LuauSparkdownRepeatLoop_begin_c2 [167..173]
  │   │   │   │   │   └─ LuauRepeatKeyword [167..173]: "repeat"
  │   │   │   │   └─ LuauSparkdownRepeatLoop_begin_c3 173
- │   │   │   │       └─ LuauSparkdownRepeatLoop_begin_c3 173
- │   │   │   │           └─ OptionalWhitespace 173
+ │   │   │   │       └─ OptionalWhitespace 173
  │   │   │   ├─ LuauSparkdownRepeatLoop_content [173..193]
  │   │   │   │   ├─ Newline [173..174]: "\n"
  │   │   │   │   ├─ ImplicitAction [174..192]
@@ -333,15 +318,13 @@ sparkdown [0..256]
  │   │   │   │   └─ Newline [192..193]: "\n"
  │   │   │   └─ LuauSparkdownRepeatLoop_end [193..200]
  │   │   │       ├─ LuauSparkdownRepeatLoop_end_c1 [193..195]
- │   │   │       │   └─ LuauSparkdownRepeatLoop_end_c1 [193..195]
- │   │   │       │       └─ OptionalWhitespace [193..195]: "  "
+ │   │   │       │   └─ OptionalWhitespace [193..195]: "  "
  │   │   │       └─ LuauSparkdownRepeatLoop_end_c2 [195..200]
  │   │   │           └─ LuauUntilKeyword [195..200]: "until"
  │   │   ├─ LuauSparkdownExplicitUntilCondition [200..204]
  │   │   │   ├─ LuauSparkdownExplicitUntilCondition_begin [200..201]
  │   │   │   │   └─ LuauSparkdownExplicitUntilCondition_begin_c1 [200..201]
- │   │   │   │       └─ LuauSparkdownExplicitUntilCondition_begin_c1 [200..201]
- │   │   │   │           └─ OptionalWhitespace [200..201]: " "
+ │   │   │   │       └─ OptionalWhitespace [200..201]: " "
  │   │   │   ├─ LuauSparkdownExplicitUntilCondition_content [201..204]
  │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [201..202]
  │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 201
@@ -363,8 +346,7 @@ sparkdown [0..256]
  │   │   │   │   ├─ LuauSparkdownRepeatLoop_begin_c2 [207..213]
  │   │   │   │   │   └─ LuauRepeatKeyword [207..213]: "repeat"
  │   │   │   │   └─ LuauSparkdownRepeatLoop_begin_c3 213
- │   │   │   │       └─ LuauSparkdownRepeatLoop_begin_c3 213
- │   │   │   │           └─ OptionalWhitespace 213
+ │   │   │   │       └─ OptionalWhitespace 213
  │   │   │   ├─ LuauSparkdownRepeatLoop_content [213..233]
  │   │   │   │   ├─ Newline [213..214]: "\n"
  │   │   │   │   ├─ ImplicitAction [214..232]
@@ -392,15 +374,13 @@ sparkdown [0..256]
  │   │   │   │   └─ Newline [232..233]: "\n"
  │   │   │   └─ LuauSparkdownRepeatLoop_end [233..240]
  │   │   │       ├─ LuauSparkdownRepeatLoop_end_c1 [233..235]
- │   │   │       │   └─ LuauSparkdownRepeatLoop_end_c1 [233..235]
- │   │   │       │       └─ OptionalWhitespace [233..235]: "  "
+ │   │   │       │   └─ OptionalWhitespace [233..235]: "  "
  │   │   │       └─ LuauSparkdownRepeatLoop_end_c2 [235..240]
  │   │   │           └─ LuauUntilKeyword [235..240]: "until"
  │   │   ├─ LuauSparkdownExplicitUntilCondition [240..242]
  │   │   │   ├─ LuauSparkdownExplicitUntilCondition_begin [240..241]
  │   │   │   │   └─ LuauSparkdownExplicitUntilCondition_begin_c1 [240..241]
- │   │   │   │       └─ LuauSparkdownExplicitUntilCondition_begin_c1 [240..241]
- │   │   │   │           └─ OptionalWhitespace [240..241]: " "
+ │   │   │   │       └─ OptionalWhitespace [240..241]: " "
  │   │   │   ├─ LuauSparkdownExplicitUntilCondition_content [241..242]
  │   │   │   │   └─ LuauUnreadCloser [241..242]: "]"
  │   │   │   └─ LuauSparkdownExplicitUntilCondition_end 242

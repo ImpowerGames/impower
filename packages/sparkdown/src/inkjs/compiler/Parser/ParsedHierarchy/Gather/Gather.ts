@@ -38,6 +38,10 @@ export class Gather extends ParsedObject implements INamedContent, IWeavePoint {
     return "label";
   }
 
+  override get hidesLibraryFunction(): boolean {
+    return true;
+  }
+
   override get typeName(): string {
     return "Gather";
   }

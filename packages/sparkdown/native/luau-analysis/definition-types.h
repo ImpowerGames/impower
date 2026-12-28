@@ -17,6 +17,7 @@ struct DefinitionLevel {
     std::string type;
     std::vector<std::string> path;
     std::vector<std::string> added;
+    bool holdsDefinitions = false;
 };
 
 struct UndeclaredProperty {
@@ -86,6 +87,7 @@ public:
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
 private:
+    Luau::TypeId kindLacking(Luau::TypeId type, const std::string& key) const;
     struct Kind {
         std::string text;
         ShapeLevel shape;

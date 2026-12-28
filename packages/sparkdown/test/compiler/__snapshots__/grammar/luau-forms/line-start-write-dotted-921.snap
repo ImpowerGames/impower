@@ -24,8 +24,7 @@ sparkdown [0..35]
  │   │   │   │   ├─ InlineWrite_begin_c2 [14..15]
  │   │   │   │   │   └─ WriteMark [14..15]: "@"
  │   │   │   │   ├─ InlineWrite_begin_c3 15
- │   │   │   │   │   └─ InlineWrite_begin_c3 15
- │   │   │   │   │       └─ OptionalWhitespace 15
+ │   │   │   │   │   └─ OptionalWhitespace 15
  │   │   │   │   ├─ InlineWrite_begin_c4 [15..24]
  │   │   │   │   │   └─ WriteTarget [15..24]: "hud.panel"
  │   │   │   │   ├─ InlineWrite_begin_c5 [24..25]
