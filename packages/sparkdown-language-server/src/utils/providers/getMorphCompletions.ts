@@ -112,7 +112,7 @@ export function getMorphCompletions(
   const morphs = (context["morph"] ?? {}) as Record<string, any>;
   let keyframeStruct: Record<string, unknown> | undefined = braces?.keyframes ? compiledAncestorThrough(lookups, block.name)?.struct : undefined;
   const seen = new Set<string>();
-  let ancestor: string | undefined = morphs[block.name]?.$extends;
+  let ancestor: string | undefined = braces?.parent ?? morphs[block.name]?.$extends;
   while (typeof ancestor === "string" && !seen.has(ancestor)) {
     seen.add(ancestor);
     const found = compiledAncestorThrough(lookups, ancestor);

@@ -32,10 +32,12 @@ scene start
   */
   RAFFLES: Mind your head. // note: whispered
   The door /* note: oak */ is locked.
+  RAFFLES: // note: to himself
+    I have the key.
 end
 ```
 
-This shows "The stairs creak.", "Mind your head." from Raffles, and "The door is locked."
+This shows "The stairs creak.", "Mind your head." from Raffles, "The door is locked." and "I have the key." from Raffles. A comment after a cue, or after a mark such as `$:`, does not keep the lines under it from being that cue's lines.
 
 Leave a space after `//`, or end the line there. Without the space it is text, which is what lets a link such as `http://example.com` appear in a line.
 
@@ -74,7 +76,7 @@ This shows "You have 3 coins."
 
 ### Lines that open and close a block
 
-After `then`, `else`, `do` or `choose`, and after the `end` of a block or a scene, the marker is `//`. It is the only thing that can follow a [keyword](./Keywords.md) on its line:
+After a word that opens or closes a block of the story, such as `then`, `else`, `do`, `choose`, `cycle` or `end`, and after an arm's `|` or `=>`, the marker is `//`. After a [keyword](./Keywords.md) nothing else can follow on the line:
 
 ```sparkdown
 store coins = 5
@@ -95,7 +97,7 @@ This shows "You board the train." and "The whistle blows." A `--` or a `/* */` a
 
 ### First lines of scenes, functions and defines
 
-After the first line of a scene, a function or a `define`, write `--`. The same goes for the `end` of a function and the `}` of a `define`.
+After the first line of a scene, a function or a `define`, write `--`. The same goes for the `end` of a function and the `}` of a `define`. After the `end` of a scene, write `//`.
 
 ```sparkdown
 define character.raffles { -- note: the lead

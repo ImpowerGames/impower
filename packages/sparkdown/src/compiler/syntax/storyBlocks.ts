@@ -293,6 +293,7 @@ export const BETWEEN_STATEMENTS: ReadonlySet<string> = nodeNameSet([
   "Annotation",
   "LuauComment",
   "SparkdownLineComment",
+  "SparkdownInlineComment",
   "SparkdownBlockComment",
 ]);
 

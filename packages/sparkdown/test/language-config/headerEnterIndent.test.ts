@@ -88,7 +88,14 @@ const CASES: [label: string, source: string, line: number][] = [
   ]),
 ];
 
+const COMMENTED_MARKS = ["GUIDE:", "$:", "@place:"].flatMap((mark) =>
+  ["", " //", " // note: later", " /* note */", "/* one */ /* two */ // three"].map((comment) => `${mark}${comment}`),
+);
+
 const PROSE: [line: string, source: string, row: number][] = [
+  ["GUIDE: Hello. // note", "scene s\n  GUIDE: Hello. // note\nend\n", 2],
+  ["GUIDE: /* note */ Hello.", "scene s\n  GUIDE: /* note */ Hello.\nend\n", 2],
+  ["See http://example.com", "scene s\n  See http://example.com\nend\n", 2],
   ["What should I do", "scene s\n  What should I do\n  Then.\nend\n", 2],
   ["We reached a new branch", "scene s\n  We reached a new branch\nend\n", 2],
   ["  if a then", "function f()\n  if a then\nscene s\n  Hello.\nend\n", 2],
@@ -101,6 +108,11 @@ describe("Enter at the end of a line, read as VS Code reads it: Enter rules by t
   ])("%s", (_engine, languagesOf) => {
     it.each(CASES)("indents after %s", async (_label, source, line) => {
       expect(enterIndents(source, line, await languagesOf(source))).toBe(true);
+    });
+
+    it.each(COMMENTED_MARKS)("indents after `%s`", async (line) => {
+      const source = `scene s\n  ${line}\nend\n`;
+      expect(enterIndents(source, 2, await languagesOf(source))).toBe(true);
     });
 
     it.each(PROSE)("keeps the indentation after `%s`", async (_line, source, row) => {
