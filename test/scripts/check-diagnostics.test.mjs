@@ -67,10 +67,14 @@ test("a code declared twice is refused and names both files", async () => {
   ]);
 });
 
-test("two entries with one severity and text are refused", async () => {
+test("two entries with one severity, text and note are refused", async () => {
   await refuses({ [TABLE]: table({ "unknown-tag": TAG }), [OTHER]: table({ "stray-tag": TAG }) }, [
-    /`stray-tag` in .*marks\.diagnostics\.ts and `unknown-tag` in .*tags\.diagnostics\.ts have the same severity and text/,
+    /`stray-tag` in .*marks\.diagnostics\.ts and `unknown-tag` in .*tags\.diagnostics\.ts have the same severity, text and note/,
   ]);
+});
+
+test("two entries that differ only in their note pass", async () => {
+  await passes({ [TABLE]: table({ "unknown-tag": TAG, "stray-tag": { ...TAG, note: "The tag opens here." } }) });
 });
 
 test("a blank name in another form is refused in the text, the example and the note", async () => {
@@ -120,6 +124,14 @@ test("a fixture that quotes a table's text is refused, inside nested JSON too", 
   }
 });
 
+test("a name joined by `_` is one word, and a ported Luau case quotes Luau", async () => {
+  const files = { [TABLE]: table({ "removed-size": { severity: "warning", text: "`config.root_text_size` is gone. Set the size of a style instead." } }) };
+  await passes({ ...files, [TEST]: 'expect(marked).toEqual(["root_text_size"]);\n' });
+  const quote = 'expect(message).toContain("the size of a style");\n';
+  await passes({ ...files, "packages/sparkdown/test/luau-conformance/typecheck/TypeInfer.test.ts": quote });
+  await refuses({ ...files, "packages/sparkdown/test/luau-conformance/Lint.test.ts": quote }, [/quotes the text of `removed-size`/]);
+});
+
 test("a test's own words, its script text and a source file are not quotes", async () => {
   await passes({
     ...TAG_TABLE,
@@ -133,6 +145,65 @@ test("a test's own words, its script text and a source file are not quotes", asy
     ].join("\n"),
     "packages/a/src/tags.ts": 'export const text = "The player removes it from the text.";\n',
   });
+});
+
+const LABEL = "The player removes it";
+
+test("a string that only names a test's case is not a quote", async () => {
+  for (const source of [
+    `test.each([["${LABEL}", 1]])("%s", (_label, n) => { expect(n).toBe(1); });`,
+    `test.each([[1, "${LABEL}"]])("%s: %s", (n) => { expect(n).toBe(1); });`,
+    `test.each([["${LABEL}", 1]] as const)("%s", (label, n) => { expect(n, label).toBe(1); });`,
+    `test.each([{ name: "${LABEL}", n: 1 }])("$name", ({ n }) => { expect(n).toBe(1); });`,
+    `test.each([{ name: "${LABEL}", n: 1 }])("$name", (row) => { expect(row.n).toBe(1); });`,
+    `test.each(["${LABEL}"])("%s", () => { expect(1).toBe(1); });`,
+    `const CASES = [["${LABEL}", 1]];\ndescribe.each(CASES)("%s", (_, n) => { test("runs", () => expect(n).toBe(1)); });`,
+    `const CASES = { "${LABEL}": { n: 1 } };\ntest.each(Object.entries(CASES))("%s", (_, { n }) => { expect(n).toBe(1); });`,
+    `const CASES = { "${LABEL}": 1 };\nfor (const name of Object.keys(CASES)) test(name, () => {});`,
+    `for (const [name, n] of [["${LABEL}", 1]]) test(\`\${name} twice\`, () => { expect(n).toBe(1); });`,
+    `for (const { name, n } of [{ name: "${LABEL}", n: 1 }]) expect(n, "at " + name).toBe(1);`,
+    `test.each([["${LABEL}", 1]])("%s", (label, n) => { expect.soft(n, label).toBe(1); });`,
+    `const label = "${LABEL}";\ntest(label, () => {});`,
+    `const name = "${LABEL}";\ntest.each([{ name, n: 1 }])("$name", ({ n }) => { expect(n).toBe(1); });`,
+    `describe.each([["${LABEL}", 1]])("%s", (_, n) => { test.each([["b2", 2]])("%s", (_, m) => { expect(n + m).toBe(3); }); });`,
+    `test.each([["${LABEL}", [1, 2]]])("%s", (_, items) => { expect(items.map((_, i) => i)).toEqual([0, 1]); });`,
+    `test("a", () => { const CASES = [["${LABEL}", 1]]; for (const [name, n] of CASES) expect(n, name).toBe(1); });\ntest("b", () => { const CASES = [1]; expect(CASES).toEqual([1]); });`,
+  ]) {
+    await passes({ ...TAG_TABLE, [TEST]: source });
+  }
+});
+
+test("a snapshot's name is not a quote, and its value on the same line is", async () => {
+  const quote = "The tag before this one opens here.";
+  const snapshot = (name, value) => ({ ...TAG_TABLE, "packages/a/test/__snapshots__/tags.test.ts.snap": `exports[\`${name} 1\`] = \`"${value}"\`;\n` });
+  await passes(snapshot(quote, "b2"));
+  await refuses(snapshot("b2", quote), [/tags\.test\.ts\.snap:1 quotes the text of `stray-tag`/]);
+});
+
+test("a case's string that the test reads is a quote", async () => {
+  for (const source of [
+    `test.each([["b2", "${LABEL}"]])("%s", (_label, text) => { expect(message).toContain(text); });`,
+    `test.each([["${LABEL}", 1]])("%s", (label, n) => { expect(messages[n]).toContain(label); });`,
+    `test.each([["${LABEL}", 1]])("%s", (...row) => { expect(message).toContain(row[0]); });`,
+    `test.each([["${LABEL}", 1]])("%s", check);`,
+    `test.each([{ text: "${LABEL}" }])("$text", ({ text }) => { expect(message).toContain(text); });`,
+    `test.each([{ text: "${LABEL}" }])("$text", (row) => { expect(message).toContain(row.text); });`,
+    `test.each([{ text: "${LABEL}" }])("$text", ({ ...row }) => { expect(message).toContain(row.text); });`,
+    `test.each([["b2", ["${LABEL}"]]])("%s", (_label, texts) => { expect(messages).toEqual(texts); });`,
+    `const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});\ntest("all", () => { expect(messages).toEqual(CASES.map(([text]) => text)); });`,
+    `export const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});`,
+    `const CASES = [["${LABEL}", 1]];\ntest.each(CASES)("%s", (_, n) => {});\nexport { CASES };`,
+    `const text = "${LABEL}";\ntest(text, () => { expect(diagnostic).toMatchObject({ text }); });`,
+    `test.each([["${LABEL}", 1]])("%s", (text, n) => { expect(diagnostics[n]).toMatchObject({ text }); });`,
+    `test.each([{ text: "${LABEL}" }])("$text", ({ [KEY]: text }) => { expect(message).toContain(text); });`,
+    `test.each([["${LABEL}", 1]])("%s", function () { expect(message).toContain(arguments[0]); });`,
+    `const CASES = { "${LABEL}": 1 };\ntest.each(Object.entries(CASES))("%s", (text) => { expect(message).toContain(text); });`,
+    `for (const text of ["${LABEL}"]) test(text, () => { expect(message).toContain(text); });`,
+    `const text = "${LABEL}";\ntest("b2", () => { expect(message).toBe(text); });`,
+    `expect(message, "b2").toBe("${LABEL}");`,
+  ]) {
+    await refuses({ ...TAG_TABLE, [TEST]: source }, [/tags\.test\.ts:1 quotes the text of `unknown-tag`/]);
+  }
 });
 
 const worded = (entry) => ({ [TABLE]: table({ "unknown-tag": { severity: "error", ...entry } }) });

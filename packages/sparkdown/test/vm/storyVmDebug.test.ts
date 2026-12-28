@@ -251,7 +251,7 @@ describe("the story VM's debug operations over ProgramStory", () => {
       field: null,
     });
     const list = globals.get("list");
-    expect(list?.kind === "table" ? vm.functionName(list.table) : "not a table").toBeNull();
+    expect(list?.kind === "table" ? vm.functionName(list.table) : "no table").toBeNull();
     const helped = globals.get("helped")!;
     vm.reset(1);
     expect(helped.kind === "function" ? vm.functionName(helped.function) : "not a function").toBeNull();

@@ -128,13 +128,13 @@ export function loweredReadingFor(
 export function loweredReadingReportsFor(
   errors: LoweredReading["errors"] | undefined,
   read: (from: number, to: number) => string,
-  message: string,
+  luauText: string,
   from: number,
   to: number,
 ): boolean {
   return !!errors?.some(
     (error) =>
-      error.message === message &&
+      error.message === luauText &&
       ((error.from <= to && from <= error.to) || (to <= error.from && read(to, error.from).trim() === "")),
   );
 }

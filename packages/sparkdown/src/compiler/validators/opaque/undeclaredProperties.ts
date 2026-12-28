@@ -21,6 +21,7 @@ import {
   knownDefinitionProperties,
   knownProperty,
   leavesNamesToChecker,
+  mayComeFromFile,
   type NamedIn,
   propertyOwner,
   suggestedProperty,
@@ -126,17 +127,21 @@ export function undeclaredName(
   return undeclaredReport(use, key, { owner: type, table: type }, written !== key ? near : near.filter(isLuauName), written);
 }
 
+export const isFilePropertyOfKind = ({ type, path, key }: UndeclaredProperty): boolean =>
+  path.length === 1 && path[0] === KIND_DEFAULTS && mayComeFromFile(type, key);
+
 export function undeclaredProperty(
   { view }: ProgramDefinitions,
   undeclared: UndeclaredProperty,
   use: PropertyUse,
   written: string,
 ): UndeclaredReport | undefined {
-  const { type, path, key } = undeclared;
+  const { type, path, key, kinds } = undeclared;
   const [name, ...inner] = path;
   if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
   const known = knownDefinitionProperties(view, type, name, inner, true);
   if (knownProperty(known, type, key) || isNamedByType(known, key) || (takesNewKeys(known) && !leavesNamesToChecker(known))) return undefined;
-  const holder = { owner: ownerText({ type, name }), table: name === KIND_DEFAULTS ? type : name };
+  const held = kinds?.join(" | ");
+  const holder = { owner: held ?? ownerText({ type, name }), table: held ?? (name === KIND_DEFAULTS ? type : name) };
   return undeclaredReport(use, key, holder, suggestedKeys(view, undeclared, written !== key, known.written?.keys), written);
 }

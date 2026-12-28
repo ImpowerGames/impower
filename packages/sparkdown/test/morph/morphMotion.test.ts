@@ -146,7 +146,7 @@ describe("layer motion values", () => {
     ["transform_origin", "left top 5px", "Only a 2D `transform_origin`"],
     ["transform_origin", "top 10px", "horizontal position, then a vertical one"],
     ["transform_origin", "middle", "one or two positions"],
-    ["opacity", 2, "between 0 and 1"],
+    ["opacity", 2, "`opacity` must be between 0 and 1."],
     ["translate", "0 8px !important", "plain ASCII"],
   ])("`%s = %s` is refused", (property, value, message) => {
     expect(morphMotionProblem(property, value)).toContain(message);

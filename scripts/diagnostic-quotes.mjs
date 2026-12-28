@@ -1,11 +1,12 @@
 import ts from "typescript";
+import { namesCase } from "./test-case-names.mjs";
 
 const FILLED = "\u0000";
 const BLANK = /\{\{\w+\}\}/g;
-const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+const WORD = /[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu;
 const RUN = 3;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
-const TEST_CALL = /^(?:describe|it|suite|test)$/;
+const SNAPSHOT_NAME = /^exports\[`.*?`\] = /;
 
 const wordsOf = (text) => text.match(WORD) ?? [];
 
@@ -51,14 +52,6 @@ function quotesPartOf(whole, literal) {
 const quotes = ({ whole, long, pattern }, { full, parts }) =>
   long.some((piece) => full.includes(piece)) || !!pattern?.test(full) || parts.some((part) => quotesPartOf(whole, part));
 
-const rootCallee = (node) => {
-  let callee = node;
-  while (ts.isCallExpression(callee) || ts.isPropertyAccessExpression(callee)) callee = callee.expression;
-  return ts.isIdentifier(callee) ? callee.text : "";
-};
-
-const isTitle = (node) => ts.isCallExpression(node.parent) && node.parent.arguments[0] === node && TEST_CALL.test(rootCallee(node.parent.expression));
-
 const isModulePath = (node) => ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent);
 
 function literalOf(node) {
@@ -73,8 +66,9 @@ function literalsInScript(file, source) {
   const literals = [];
   const visit = (node) => {
     const parts = literalOf(node);
-    if (parts && !isTitle(node) && !isModulePath(node)) {
+    if (parts && !isModulePath(node)) {
       literals.push({
+        node,
         line: parsed.getLineAndCharacterOfPosition(node.getStart(parsed)).line + 1,
         full: plain(parts.join(FILLED)),
         parts: parts.map(plain),
@@ -86,7 +80,7 @@ function literalsInScript(file, source) {
   return literals;
 }
 
-const linesOf = (source) => source.split("\n").map((line, index) => ({ line: index + 1, full: plain(line), parts: [] }));
+const linesOf = (source) => source.split("\n").map((line, index) => ({ line: index + 1, full: plain(line.replace(SNAPSHOT_NAME, "")), parts: [] }));
 
 function probedTexts(texts) {
   const probed = new Map();
@@ -120,7 +114,7 @@ export function quotedTexts(entries, files) {
     const literals = SCRIPT_FILE.test(file) ? literalsInScript(file, source) : linesOf(source);
     return literals.flatMap((literal) => {
       const quoted = [...new Set([...candidates].filter((text) => quotes(text, literal)).map(({ entry }) => entry))];
-      return quoted.length > 0 ? [{ file, line: literal.line, quoted }] : [];
+      return quoted.length > 0 && !(literal.node && namesCase(literal.node)) ? [{ file, line: literal.line, quoted }] : [];
     });
   });
 }

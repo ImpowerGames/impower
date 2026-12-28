@@ -100,9 +100,9 @@ const near = (actual: number, expected: number, label: string) =>
 const expectPath = (result: Run, axes: readonly ("x" | "y" | "width" | "height")[]) => {
   const [start, middle, end] = result.frames;
   for (const axis of axes) {
-    near(start![axis], result.before[axis], `${axis} at the start`);
-    near(middle![axis], (result.before[axis] + result.after[axis]) / 2, `${axis} halfway`);
-    near(end![axis], result.after[axis], `${axis} at the end`);
+    near(start![axis], result.before[axis], `${axis} in the first frame`);
+    near(middle![axis], (result.before[axis] + result.after[axis]) / 2, `${axis} in the middle frame`);
+    near(end![axis], result.after[axis], `${axis} in the last frame`);
   }
 };
 

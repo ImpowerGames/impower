@@ -108,7 +108,8 @@ sparkdown [0..215]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 101
  │   │   │   │   │   │       │   └─ ChoiceInnerText [101..129]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [101..102]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [101..102]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [101..102]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [101..102]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [102..129]
  │   │   │   │   │   │       │       │   ├─ SparkdownBlockComment [102..125]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [102..105]

@@ -300,7 +300,8 @@ sparkdown [0..338]
  │   │   │   │       │   │   └─ ChoiceOnlyText_end 198
  │   │   │   │       │   ├─ ChoiceInnerText [198..219]
  │   │   │   │       │   │   ├─ ChoiceInnerText_begin [198..199]
- │   │   │   │       │   │   │   └─ ChoiceInnerText_begin_c1 [198..199]: "]"
+ │   │   │   │       │   │   │   └─ ChoiceInnerText_begin_c1 [198..199]
+ │   │   │   │       │   │   │       └─ ChoiceSuppressionClose [198..199]: "]"
  │   │   │   │       │   │   ├─ ChoiceInnerText_content [199..219]
  │   │   │   │       │   │   │   ├─ ChoiceInnerTextContent [199..203]
  │   │   │   │       │   │   │   │   └─ ChoiceInnerTextContent_c1 [199..203]
