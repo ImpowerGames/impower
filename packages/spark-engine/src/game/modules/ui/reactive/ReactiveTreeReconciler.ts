@@ -64,7 +64,7 @@ export class ReactiveTreeReconciler {
       SparkleDomRenderer<ReactiveScope>,
       "computeFillPercentage" | "mountElement" | "mountRichTextSegments"
     >,
-    protected readonly _timeline: Pick<PresenceTimeline, "arrive" | "moving" | "retireElement" | "styled">,
+    protected readonly _timeline: Pick<PresenceTimeline, "arrive" | "arrivesInGroup" | "dropHeldBack" | "leavesAtOnce" | "moving" | "retireElement" | "styled">,
     protected readonly _tree: Pick<ElementTree, "relimit" | "screenEdits">,
     protected readonly _port: ReactiveTreePort,
   ) {}
@@ -678,7 +678,8 @@ export class ReactiveTreeReconciler {
 
   removeGroup(group: ReactiveGroup, swaps = false, gone: () => void = () => {}): Element[] {
     const roots = collectNodes(group);
-    if (!this._timeline.moving() || !this._timeline.styled("hide", roots)) {
+    const { _timeline: timeline } = this;
+    if (timeline.dropHeldBack(roots) || !timeline.moving() || !timeline.styled("hide", roots) || timeline.leavesAtOnce(roots)) {
       this.destroyGroup(group);
       gone();
       return [];
@@ -699,6 +700,7 @@ export class ReactiveTreeReconciler {
 
   protected arriveGroup(group: ReactiveGroup): void {
     const roots = collectNodes(group);
+    this._timeline.arrivesInGroup(roots);
     if (this._timeline.moving() && this._timeline.styled("show", roots)) {
       this._timeline.arrive(roots);
     }

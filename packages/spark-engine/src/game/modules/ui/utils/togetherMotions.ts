@@ -3,8 +3,8 @@ import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage
 import type { OwnedMotion } from "../types/OwnedMotion";
 
 export interface Departing {
-  leave?: unknown;
-  retiring?: { swaps?: boolean };
+  leave?: { stays?: boolean };
+  retiring?: { swaps?: boolean; stays?: boolean };
 }
 
 export const departsTogether = ({ leave, retiring }: Departing): boolean =>
@@ -14,6 +14,7 @@ export interface MotionFlags {
   lifts?: true;
   removed?: true;
   returns?: true;
+  stays?: true;
 }
 
 export const motionFlags = <E extends { id: string }>(
@@ -26,7 +27,7 @@ export const motionFlags = <E extends { id: string }>(
     elements.map((element) => {
       const motion = motions.get(element) ?? {};
       const lifts = presence === "hide" && departsTogether(motion) && !keepsRoom(element);
-      return [element.id, { ...(lifts ? { lifts } : {}), ...(lifts && motion.retiring ? { removed: true } : {}), ...(motion.returns ? { returns: true } : {}) }];
+      return [element.id, { ...(lifts ? { lifts } : {}), ...(lifts && motion.retiring ? { removed: true } : {}), ...(lifts && (motion.leave?.stays || motion.retiring?.stays) ? { stays: true } : {}), ...(motion.returns ? { returns: true } : {}) }];
     }),
   );
 

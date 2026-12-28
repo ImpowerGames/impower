@@ -7,12 +7,14 @@ export interface Lift {
   element: string;
   removed: boolean;
   still: boolean;
+  stays: boolean;
 }
 
 interface Lifting {
   element: string;
   lifts?: boolean;
   removed?: boolean;
+  stays?: boolean;
   animations?: readonly unknown[];
 }
 
@@ -21,7 +23,7 @@ export const liftsOf = (op: IMessage): Lift[] => {
   if (!PresenceElementsMessage.type.isRequest(msg as RequestMessage) && !AnimateElementsMessage.type.isRequest(msg as RequestMessage)) {
     return [];
   }
-  return msg.params.effects.flatMap(({ element, lifts, removed, animations }) =>
-    lifts ? [{ element, removed: removed === true, still: animations?.length === 0 }] : [],
+  return msg.params.effects.flatMap(({ element, lifts, removed, stays, animations }) =>
+    lifts ? [{ element, removed: removed === true, still: animations?.length === 0, stays: stays === true }] : [],
   );
 };

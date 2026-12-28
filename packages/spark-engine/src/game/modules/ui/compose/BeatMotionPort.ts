@@ -33,6 +33,7 @@ export interface BeatMotionPort {
   settledStoryLag(): number;
   moving(): boolean;
   transitionsLayout(): boolean;
+  groupsEntered(): Promise<void> | undefined;
   retiring(): Iterable<Retirement>;
   dropExits(drops: (element: Element) => boolean): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
