@@ -1,5 +1,5 @@
 import { hyphenateName } from "../../../../sparkle-style-transformer/src/utils/hyphenateName";
-import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE, GAME_WIDE_STATES, type GameWideStateName, isAtRuleState, PRESENCE_STATES, type Presence, selectorStateArguments, type SelectorPlace, SHOWING_STATE, SPEAKER_STATE, VARIANT_STATE, WRITTEN_SELECTOR_STATES } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE, GAME_WIDE_STATES, type GameWideStateName, isAtRuleState, NO_LINE_LABEL, PRESENCE_STATES, type Presence, selectorStateArguments, type SelectorPlace, SHOWING_STATE, SPEAKER_STATE, VARIANT_STATE, WRITTEN_SELECTOR_STATES } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 export const ASSET_TYPES = [
   "image",
@@ -125,6 +125,7 @@ export const isKnownSelectorState = (name: string): boolean => KNOWN_SELECTOR_ST
 export {
   GAME_WIDE_STATES,
   isAtRuleState,
+  NO_LINE_LABEL,
   PRESENCE_STATES,
   selectorStateArguments,
   SHOWING_STATE,

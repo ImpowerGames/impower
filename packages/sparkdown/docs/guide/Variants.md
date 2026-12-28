@@ -150,6 +150,16 @@ override style.dialogue {
 }
 ```
 
+`@speaker(none)` holds while the newest line has no speaker, such as an action line, a heading or a transition, and `@variant(none)` while it has no variant. Both also hold before the first line shows. Here the portraits hide on every line that nobody speaks:
+
+```sparkdown
+override style.portrait {
+  (@speaker(none)) { opacity = 0 }
+}
+```
+
+A cue whose name has no `define character` sets no speaker, so `@speaker(none)` holds on its line too. `none` always means that there is no speaker or no variant, so a character defined as `none` or a `[none]` line cannot be tested by name.
+
 Like `@showing(name)` ([What is on screen](./StyleProps.md#what-is-on-screen)), both hold across the whole game, so a frame in one layout can react to a line shown in another. They follow the same rule for where they may be written: as a state of the style's own selector, alone or beside other states, or as a nested block read together with the blocks it sits in. Anywhere else they get a warning and their block never applies.
 
 ## Typing a variant's lines

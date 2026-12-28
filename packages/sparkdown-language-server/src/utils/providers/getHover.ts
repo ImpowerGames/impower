@@ -152,11 +152,11 @@ const getShowingHover = (
 const LINE_HOVERS: ReadonlyMap<string, string> = new Map([
   [
     "variant",
-    "`@variant(name)` applies while the newest line showing is labelled `name` in its cue's brackets, as `BUNNY [shout]:` is labelled `shout`. It holds across the whole game, so any element's style can use it. `[<]` is `left` and `[>]` is `right`.",
+    "`@variant(name)` applies while the newest line showing is labelled `name` in its cue's brackets, as `BUNNY [shout]:` is labelled `shout`. It holds across the whole game, so any element's style can use it. `[<]` is `left` and `[>]` is `right`. `@variant(none)` applies while the newest line has no variant.",
   ],
   [
     "speaker",
-    "`@speaker(name)` applies while the newest line showing is spoken by the character defined as `name`. It holds across the whole game, so any element's style can use it.",
+    "`@speaker(name)` applies while the newest line showing is spoken by the character defined as `name`. It holds across the whole game, so any element's style can use it. `@speaker(none)` applies while the newest line has no speaker, as an action line, a heading or a transition has none.",
   ],
 ]);
 
