@@ -8,6 +8,7 @@ export const NO_SWAPS = {
   forget: () => {},
   hold: () => {},
   holdsBack: () => false,
+  holdsWords: () => false,
   idle: () => undefined,
   keep: (messages) => [...messages],
   keeps: () => false,

@@ -302,15 +302,19 @@ export class SwapGroups {
         outside.push(id);
       }
     }
-    const [only] = inside.keys();
-    if (only && inside.size === 1 && outside.length === 0) {
-      this.take(only, message, beat);
-      return true;
-    }
-    for (const [group, ids] of inside) {
+    const parts = [...inside];
+    const whole = outside.length === 0 ? parts.pop() : undefined;
+    for (const [group, ids] of parts) {
       this.take(group, this._composer.splitWrite(message, ids, beat), beat);
     }
-    return false;
+    if (whole) {
+      this.take(whole[0], message, beat);
+    }
+    return whole !== undefined;
+  }
+
+  holdsWords(beat: BeatWait): boolean {
+    return [...this._groups.values()].some(({ words }) => words.some((each) => each.beat === beat));
   }
 
   idle(): Promise<void> | undefined {

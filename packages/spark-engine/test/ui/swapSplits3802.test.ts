@@ -178,7 +178,64 @@ end
   });
 });
 
+describe("one write for an element in each of two waiting groups (#3802)", () => {
+  const FILLED = "{ said { text } photo { image } }";
+  const twice = `${NO_BOX}
+store shown = false
+${fades("badge", "moon", "plate", "lamp")}
+
+layout main {
+  spot #swap=wait {${ONE("plate", "badge").replace('{ text "Next" }', FILLED)}
+  }
+  side #swap=wait {${ONE("lamp", "moon").replace('{ text "Next" }', FILLED)}
+  }
+  caption #clear { text }
+}
+`;
+
+  test("goes to each when its group comes in, and nothing of it goes before", async () => {
+    const h = await begin(twice);
+    const [plate] = ids(h, "plate");
+    const [lamp] = ids(h, "lamp");
+    await turn(h);
+    h.reset();
+    await play(h, { text: { said: letters("Hi.") }, image: { photo: [{ control: "show", assets: ["tree"] }] } });
+    const said = ids(h, "said");
+    const photo = ids(h, "photo");
+    expect([said.length, photo.length]).toEqual([2, 2]);
+    const writes = () => wire(h.messages).filter((m: any) => m?.method === "ui/write-text" || m?.method === "ui/write-image");
+    const sent = (method: string) => writes().filter((m: any) => m.method === method && !m.params.held).map((m: any) => m.params.elements);
+    expect(writes().filter((m: any) => m.params.elements?.length === 0)).toEqual([]);
+    expect(sent("ui/write-text")).toEqual([]);
+    expect(sent("ui/write-image")).toEqual([]);
+    expect((lineBatches(h)[0] as any).params.waitsForPictures).toHaveLength(1);
+    await finish(h, "hide", lamp);
+    expect(sent("ui/write-image")).toEqual([[photo[1]]]);
+    await finish(h, "hide", plate);
+    expect(sent("ui/write-image")).toEqual([[photo[1]], [photo[0]]]);
+    await settle(h);
+    expect(writes().filter((m: any) => m.method === "ui/write-text" && m.params.instructions.length > 0).flatMap((m: any) => m.params.elements).sort()).toEqual([...said].sort());
+    expect(writes().filter((m: any) => m.params.elements?.length === 0)).toEqual([]);
+    expect(atRest(h)).toEqual([]);
+  });
+});
+
 describe("a line that waits for its motion and has none (#3802)", () => {
+  test("still types words that stand both in a group that waits and outside it", async () => {
+    const source = branchSource().replaceAll("#clear { text }", "{ text }").replace("  caption { text }", "  caption { text }\n  said { text }");
+    const h = await begin(source);
+    await turn(h, {});
+    h.reset();
+    const layout = { main: [{ control: "open", name: "main", wait: true }] };
+    await play(h, { text: { said: letters("Hi.") }, layout });
+    await finish(h, "hide");
+    await settle(h);
+    const typed = written(h.messages, "said").filter((m: any) => !m.params.held);
+    expect(typed.flatMap((m: any) => m.params.elements).sort()).toEqual(ids(h, "said").sort());
+    expect(typed.some((m: any) => m.params.instant)).toBe(false);
+    expect(atRest(h)).toEqual([]);
+  });
+
   test("still types its words in a group that waits, once the group is in", async () => {
     const h = await begin(branchSource().replaceAll("#clear { text }", "{ text }"));
     await turn(h, { text: { said: letters("Oh.") } });

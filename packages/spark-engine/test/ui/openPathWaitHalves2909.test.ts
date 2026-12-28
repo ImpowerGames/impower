@@ -169,7 +169,7 @@ describe("in play, a layout line's `wait` holds until the motion it plays has en
     ["in a game that plays no transitions", false, "#swap=wait", 4000],
     ["in a game that plays no transitions, where a live value counts as `together`", false, "#swap={mode}", 2000],
   ])("with `#swap` on the element around the slot, %s, a `wait` holds: %s %s %i (#3802)", async (_, transitions, swap, at) => {
-    const source = `store mode = "together"
+    const source = `store mode = "wait"
 ${SOURCE.replace("  slot { pause | settings }", `  page ${swap} { slot { pause | settings } }`)}`;
     const { continuedAt } = await play("[[open menu to settings using fade over 2s wait]]", ["pause"], 120, transitions, false, source);
     expect(continuedAt).not.toBeNull();

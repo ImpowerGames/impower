@@ -241,8 +241,12 @@ export class BeatComposer {
 
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void {
     const messages = this._port.swaps().keep(params.messages);
+    const pictures = params.messages.filter((m) => !messages.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage));
+    const waitsForPictures = [...(params.waitsForPictures ?? []), ...structuredClone(pictures)];
     if (messages.length > 0 || params.messages.length === 0) {
-      this._port.wire.send(BatchElementsMessage.type.notification({ ...params, messages, beat }));
+      this._port.wire.send(
+        BatchElementsMessage.type.notification({ ...params, messages, beat, ...(waitsForPictures.length > 0 ? { waitsForPictures } : {}) }),
+      );
     }
   }
 
@@ -744,7 +748,7 @@ export class BeatComposer {
     c.kept = written.filter((message) => !c.messages.includes(message));
     swaps.sent(c.number);
     const ask = holder && this._words.askWith(c, holder);
-    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || c.kept.length > 0);
+    const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || swaps.holdsWords(holder));
     const batch = this.batchOf(c, beat, waits ? holder : undefined);
     this.sendBatch(ask ? { ...batch, messages: [...batch.messages, ask] } : batch, c.number);
     this.keepStanding(c);
