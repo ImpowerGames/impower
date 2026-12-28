@@ -418,20 +418,18 @@ end
     [
       "switching from the textbox to another text layout",
       { end: 0, text: { action: [{ text: "First." }] } },
-      {
-        textbox: [{ control: "close", name: "textbox" }],
-        panel: [{ control: "open", name: "panel" }],
-      },
+      [
+        { control: "close", name: "textbox" },
+        { control: "open", name: "panel" },
+      ],
     ],
     [
       "closing and reopening the textbox",
       { end: 0, layout: [{ control: "close", name: "textbox" }] },
-      {
-        textbox: [
-          { control: "close", name: "textbox" },
-          { control: "open", name: "textbox" },
-        ],
-      },
+      [
+        { control: "close", name: "textbox" },
+        { control: "open", name: "textbox" },
+      ],
     ],
   ])("%s delivers the beat's line to the mounted element", async (_name, first, layout) => {
     const h = createHarness(
