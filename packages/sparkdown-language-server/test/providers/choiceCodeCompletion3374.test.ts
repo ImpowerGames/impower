@@ -42,6 +42,11 @@ const AFTER_VALUE = [
   "BUNNY: Pick {ready @1",
   "Pick [Wait {ready @1",
   "Pick [Wait] {ready @1",
+  "Pick {ready @1 -> start",
+  "Pick {{ready @1 -> start",
+  "Pick .. plural(ready @1 -> start",
+  "BUNNY: Pick {ready @1 -> start",
+  "Pick {ready @1 // note",
 ];
 
 const BEFORE_VALUE = [
@@ -54,10 +59,14 @@ const BEFORE_VALUE = [
   "Pick .. plural( @1",
   "Pick .. plural(ready or @1",
   "BUNNY: Pick {ready or @1",
+  "Pick {ready or @1 -> start",
 ];
 
 const NO_CODE = [
   "Pick {ready} @1",
+  "Pick {ready} @1 -> start",
+  "Pick @1 -> start",
+  "Pick {ready -- note @1",
   "Pick {{ready}} @1",
   "Pick .. plural(ready) @1",
   "Pick (ready @1",

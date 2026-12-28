@@ -153,13 +153,13 @@ const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Rea
   return undefined;
 };
 
-const choiceEndSpaceAt = (stack: { node: SyntaxNode }[]): SyntaxNode | undefined => {
+const choiceSpaceAt = (stack: { node: SyntaxNode }[]): SyntaxNode | undefined => {
   const innermost = stack[0]?.node;
-  return innermost?.name === "ExtraWhitespace" && stack.some(({ node }) => node.name === "Choice") ? innermost : undefined;
+  return innermost?.name.endsWith("Whitespace") && stack.some(({ node }) => node.name === "Choice") ? innermost : undefined;
 };
 
 const unclosedCodeBefore = (tree: Tree, space: SyntaxNode, offset: number, read: Read): Region | undefined => {
-  if (insideString(tree, space.from)) return undefined;
+  if (insideString(tree, space.from) || insideComment(tree, space.from, read)) return undefined;
   for (const { node } of getStack(tree, space.from, -1)) {
     const closer = INTERPOLATION_NODE.test(node.name) ? "}" : PARENTHESES_NODE.test(node.name) ? ")" : undefined;
     if (!closer || node.to !== space.from) continue;
@@ -230,7 +230,7 @@ const regionAt = (
   }
   if (luauFile) return { from: 0, to: tree.length, kind: "code" };
   if (stack.some(({ node }) => STREAM_BODIES.has(node.name))) return layoutRegionAt(stack, offset, read) ?? region;
-  const space = region ? undefined : choiceEndSpaceAt(stack);
+  const space = region ? undefined : choiceSpaceAt(stack);
   if (space) return unclosedCodeBefore(tree, space, offset, read);
   return region ?? storyStatementBefore(tree, offset, lineFrom, read);
 };
