@@ -31,9 +31,7 @@ export function treeScopeStackAt(tree: any, offset: number, options: EngineOptio
     n = n.parent;
   }
   const scopes: string[] = [rootScopeOf(options)];
-  for (let i = 0; i < chain.length; i++) {
-    const type = chain[i]!;
-    if (type.name === chain[i - 1]?.name) continue;
+  for (const type of chain) {
     const sc = treeNodeScope(type);
     if (sc) {
       for (const part of sc.split(/\s+/)) {

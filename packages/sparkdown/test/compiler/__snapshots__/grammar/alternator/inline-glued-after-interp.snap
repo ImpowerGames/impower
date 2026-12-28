@@ -63,8 +63,7 @@ sparkdown [0..87]
  │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c4 [30..36]
  │   │   │   │       │   │   │   │   └─ LuauControlKeyword [30..36]: "plural"
  │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c5 36
- │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c5 36
- │   │   │   │       │   │   │           └─ OptionalWhitespace 36
+ │   │   │   │       │   │   │       └─ OptionalWhitespace 36
  │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_content [36..64]
  │   │   │   │       │   │   │   ├─ LuauConditionalAlternatorCondition [36..39]
  │   │   │   │       │   │   │   │   ├─ LuauConditionalAlternatorCondition_begin 36
@@ -92,18 +91,15 @@ sparkdown [0..87]
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 39
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [39..40]: "|"
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 40
- │   │   │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 40
- │   │   │   │       │   │   │   │   │       └─ OptionalWhitespace 40
+ │   │   │   │       │   │   │   │   │   └─ OptionalWhitespace 40
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 [40..43]
  │   │   │   │       │   │   │   │   │   └─ LuauAlternatorAssignmentName [40..43]: "one"
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 43
- │   │   │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c5 43
- │   │   │   │       │   │   │   │   │       └─ OptionalWhitespace 43
+ │   │   │   │       │   │   │   │   │   └─ OptionalWhitespace 43
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 [43..45]
  │   │   │   │       │   │   │   │   │   └─ LuauAlternatorAssignmentOperator [43..45]: "=>"
  │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 45
- │   │   │   │       │   │   │   │       └─ LuauAlternatorSeparator_c7 45
- │   │   │   │       │   │   │   │           └─ OptionalWhitespace 45
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 45
  │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [45..50]
  │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 45
  │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [45..50]
@@ -113,18 +109,15 @@ sparkdown [0..87]
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 50
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [50..51]: "|"
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c3 51
- │   │   │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c3 51
- │   │   │   │       │   │   │   │   │       └─ OptionalWhitespace 51
+ │   │   │   │       │   │   │   │   │   └─ OptionalWhitespace 51
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c4 [51..56]
  │   │   │   │       │   │   │   │   │   └─ LuauAlternatorAssignmentName [51..56]: "other"
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c5 56
- │   │   │   │       │   │   │   │   │   └─ LuauAlternatorSeparator_c5 56
- │   │   │   │       │   │   │   │   │       └─ OptionalWhitespace 56
+ │   │   │   │       │   │   │   │   │   └─ OptionalWhitespace 56
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c6 [56..58]
  │   │   │   │       │   │   │   │   │   └─ LuauAlternatorAssignmentOperator [56..58]: "=>"
  │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c7 58
- │   │   │   │       │   │   │   │       └─ LuauAlternatorSeparator_c7 58
- │   │   │   │       │   │   │   │           └─ OptionalWhitespace 58
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 58
  │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [58..64]
  │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 58
  │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [58..64]

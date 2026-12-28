@@ -180,8 +180,7 @@ sparkdown [0..184]
  │   │   │   │       │   │   │           ├─ ImageCommand_end_c2 [72..74]
  │   │   │   │       │   │   │           │   └─ ImageEndMark [72..74]: "]]"
  │   │   │   │       │   │   │           └─ ImageCommand_end_c3 [74..75]
- │   │   │   │       │   │   │               └─ ImageCommand_end_c3 [74..75]
- │   │   │   │       │   │   │                   └─ OptionalWhitespace [74..75]: " "
+ │   │   │   │       │   │   │               └─ OptionalWhitespace [74..75]: " "
  │   │   │   │       │   │   └─ TextChunk_end 75
  │   │   │   │       │   └─ Break [75..76]
  │   │   │   │       │       └─ Break_c1 [75..76]: ">"
@@ -319,8 +318,7 @@ sparkdown [0..184]
  │   │   │   │   ├─ InlineWrite_begin_c2 [121..122]
  │   │   │   │   │   └─ WriteMark [121..122]: "@"
  │   │   │   │   ├─ InlineWrite_begin_c3 [122..123]
- │   │   │   │   │   └─ InlineWrite_begin_c3 [122..123]
- │   │   │   │   │       └─ OptionalWhitespace [122..123]: " "
+ │   │   │   │   │   └─ OptionalWhitespace [122..123]: " "
  │   │   │   │   ├─ InlineWrite_begin_c4 [123..131]
  │   │   │   │   │   └─ WriteTarget [123..131]: "portrait"
  │   │   │   │   ├─ InlineWrite_begin_c5 [131..132]

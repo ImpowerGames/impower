@@ -50,8 +50,7 @@ sparkdown [0..93]
  │   │   │   │           ├─ ImageCommand_end_c2 [26..28]
  │   │   │   │           │   └─ ImageEndMark [26..28]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 28
- │   │   │   │               └─ ImageCommand_end_c3 28
- │   │   │   │                   └─ OptionalWhitespace 28
+ │   │   │   │               └─ OptionalWhitespace 28
  │   │   │   └─ ImageLine_c3 28
  │   │   ├─ Newline [28..29]: "\n"
  │   │   ├─ ImageLine [29..41]
@@ -87,8 +86,7 @@ sparkdown [0..93]
  │   │   │   │           ├─ ImageCommand_end_c2 [39..41]
  │   │   │   │           │   └─ ImageEndMark [39..41]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 41
- │   │   │   │               └─ ImageCommand_end_c3 41
- │   │   │   │                   └─ OptionalWhitespace 41
+ │   │   │   │               └─ OptionalWhitespace 41
  │   │   │   └─ ImageLine_c3 41
  │   │   ├─ Newline [41..42]: "\n"
  │   │   ├─ ImageLine [42..88]
@@ -150,8 +148,7 @@ sparkdown [0..93]
  │   │   │   │           ├─ ImageCommand_end_c2 [86..88]
  │   │   │   │           │   └─ ImageEndMark [86..88]: "]]"
  │   │   │   │           └─ ImageCommand_end_c3 88
- │   │   │   │               └─ ImageCommand_end_c3 88
- │   │   │   │                   └─ OptionalWhitespace 88
+ │   │   │   │               └─ OptionalWhitespace 88
  │   │   │   └─ ImageLine_c3 88
  │   │   └─ Newline [88..89]: "\n"
  │   └─ SceneBlock_end [89..92]
