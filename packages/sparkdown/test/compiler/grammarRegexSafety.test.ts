@@ -87,6 +87,26 @@ describe("grammar regex safety (#280)", () => {
     }
   });
 
+  test("a line of commands fails fast on many escapes in a command that nothing closes", () => {
+    for (const [key, opener, closer] of [
+      ["ImageLine", "[[show ", "]]"],
+      ["AudioLine", "((play ", "))"],
+      ["ImageAndAudioLine", "[[show ", "]]"],
+    ] as const) {
+      const re = new RegExp(grammar.repository[key].match, "muy");
+      const open = opener + "\\a".repeat(30);
+      expect(re.test(open + closer), key).toBe(true);
+      re.lastIndex = 0;
+      expect(re.test(open + "\\" + closer), key).toBe(true);
+      re.lastIndex = 0;
+      const t0 = performance.now();
+      const read = re.test(open);
+      const ms = performance.now() - t0;
+      expect(read, key).toBe(false);
+      expect(ms, `${key} took ${ms.toFixed(1)}ms`).toBeLessThan(250);
+    }
+  });
+
   test("InlineDialogue and BlockDialogue stay linear on escaped colons inside 1-, 2-, and 3-backtick raw spans", () => {
     const rep = "a\\:".repeat(200);
     const cases: readonly (readonly [string, boolean, boolean])[] = [

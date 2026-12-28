@@ -78,12 +78,12 @@ variables:
     - $
 
   IMAGE_COMMAND_CHAR:
-    - \\.
-    - '[^\]\r\n]'
+    - '[\\]\]?'
+    - '[^\\\]\r\n]'
 
   AUDIO_COMMAND_CHAR:
-    - \\.
-    - '[^)\r\n]'
+    - '[\\][)]?'
+    - '[^\\)\r\n]'
 
   LINE_IMAGE_COMMAND: \[\[{{IMAGE_COMMAND_CHAR}}*?\]\]
 
