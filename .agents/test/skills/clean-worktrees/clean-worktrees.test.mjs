@@ -3257,6 +3257,34 @@ try {
     }
   });
 
+  await check("job removal unlinks a link whose target is gone and finishes when another removal takes a link first", () => {
+    const dir = path.join(scratch, "dangling-job");
+    const scope = path.join(dir, "round-1", "base-regression", "node_modules", "@impower");
+    const target = path.join(scratch, "dangling-job-target");
+    const link = path.join(scope, "codemirror-vscode-language");
+    const taken = path.join(scope, "taken-first");
+    fs.mkdirSync(scope, { recursive: true });
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, link, "junction");
+    fs.symlinkSync(target, taken, "junction");
+    fs.rmdirSync(target);
+    assert.ok(fs.lstatSync(link).isSymbolicLink() && !fs.existsSync(link), "the fixture's link is not dangling");
+
+    const unlink = fs.unlinkSync;
+    let takenAttempts = 0;
+    try {
+      fs.unlinkSync = (file, ...args) => {
+        if (file === taken && ++takenAttempts === 1) unlink(file, ...args);
+        return unlink(file, ...args);
+      };
+      assert.equal(removeJobDir(dir), 1);
+    } finally {
+      fs.unlinkSync = unlink;
+    }
+    assert.equal(takenAttempts, 1);
+    assert.ok(!fs.existsSync(dir), "job directory with a dangling link remained");
+  });
+
   await check("final job removal retries a transient directory read and rescans a nonempty directory", () => {
     const dir = path.join(scratch, "retry-final-job");
     const nested = path.join(dir, "nested");
@@ -3309,6 +3337,13 @@ try {
     fs.mkdirSync(path.join(deadJob, "probe"), { recursive: true });
     fs.writeFileSync(path.join(deadJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid, start: "1" }) + "\n");
     fs.symlinkSync(path.join(outside, "node_modules"), path.join(deadJob, "probe", "node_modules"), "junction");
+    const goneTarget = path.join(scratch, "gone-junction-target");
+    const danglingLink = path.join(deadJob, "round-1", "node_modules", "@impower", "codemirror-vscode-language");
+    fs.mkdirSync(path.dirname(danglingLink), { recursive: true });
+    fs.mkdirSync(goneTarget);
+    fs.symlinkSync(goneTarget, danglingLink, "junction");
+    fs.rmdirSync(goneTarget);
+    assert.ok(fs.lstatSync(danglingLink).isSymbolicLink() && !fs.existsSync(danglingLink), "the fixture's link is not dangling");
     const liveJob = path.join(jobs, "test-live");
     fs.mkdirSync(liveJob, { recursive: true });
     fs.writeFileSync(path.join(liveJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid }) + "\n");
@@ -3321,7 +3356,7 @@ try {
     assert.match(dry.out, /^keep\s+pr-5\s+the state of #5 could not be read/m);
     assert.ok(fs.existsSync(deadJob), "the dry run removed a job directory");
     const applied = cli(mainRoot, "--apply", "--root", mainRoot);
-    assert.match(applied.out, /^removed\s+test-dead\s+.*1 link unlinked first, targets untouched/m);
+    assert.match(applied.out, /^removed\s+test-dead\s+.*2 links unlinked first, targets untouched/m);
     assert.match(applied.out, /^kept\s+test-live/m);
     assert.match(applied.out, /^kept\s+pr-5/m);
     assert.ok(!fs.existsSync(deadJob), "--apply left the removable job directory");
