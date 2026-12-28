@@ -332,22 +332,15 @@ export const inPlainDefineKey = (node: SyntaxNodeLike, read: (from: number, to: 
   return false;
 };
 
-export const selectorRefusalAt = (
-  stateNode: SyntaxNodeLike,
+export const selectorKeyRefusals = (
+  keyNode: SyntaxNodeLike,
   read: (from: number, to: number) => string,
   colorScheme: SparkleSelectorOptions["colorScheme"] = "attribute",
   breakpoints: SparkleSelectorOptions["breakpoints"] = {},
-): SelectorRefusal | undefined => {
-  const stateName = stateNode as LinkedNode;
-  let key: LinkedNode | null = stateName.parent;
-  while (key && key.name !== KEY) {
-    key = key.parent;
-  }
-  if (!key) {
-    return undefined;
-  }
-  if (inPlainDefineKey(stateName, read)) {
-    return undefined;
+): SelectorRefusal[] => {
+  const key = keyNode as LinkedNode;
+  if (!configDefineBodyKindAround(key, read)) {
+    return [];
   }
   const ancestors: LinkedNode[] = [];
   for (let node: LinkedNode | null = key.parent; node; node = node.parent) {
@@ -369,9 +362,21 @@ export const selectorRefusalAt = (
     colorScheme,
     afterCombinator,
   });
-  const from = stateName.from - 1 - key.from;
-  const refusal = refusals.find((r) => r.from === from);
-  return refusal && { ...refusal, from: key.from + refusal.from, to: key.from + refusal.to };
+  return refusals.map((refusal) => ({ ...refusal, from: key.from + refusal.from, to: key.from + refusal.to }));
+};
+
+export const selectorRefusalAt = (
+  stateNode: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+  colorScheme?: SparkleSelectorOptions["colorScheme"],
+  breakpoints?: SparkleSelectorOptions["breakpoints"],
+): SelectorRefusal | undefined => {
+  for (let key = stateNode.parent; key; key = key.parent) {
+    if (key.name === KEY) {
+      return selectorKeyRefusals(key, read, colorScheme, breakpoints).find(({ from }) => from === stateNode.from - 1);
+    }
+  }
+  return undefined;
 };
 
 export const PICTURE_ELEMENT_NAME = "instance";

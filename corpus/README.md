@@ -68,6 +68,7 @@ The pack step is `node packages/sparkdown/scripts/packCorpus.mjs`, run from this
 | `program.positions.json` | the [position](#positions) of every address of that program |
 | `update-<n>.bin` | for step `<n>`, a `setProgram` step, the packed update that turns the program before the step into the program after it |
 | `update-<n>.positions.json` | the position of every address of the program after step `<n>` |
+| `program-<n>.bin` | the packed program after step `<n>`, whole: what `update-<n>.bin` makes of the program before the step is this program |
 
 `setProgram(update)` takes the packed update alone, and the VM decides from it whether the declarations carry, as `docs/engine/vm-surface.md` describes. The step's record holds the answer it must give, so a case whose edit changes a function a declaration calls expects `"rerun"`.
 
@@ -416,7 +417,7 @@ What the TypeScript tools do not prove:
 - The harness writes an area's file by reading it, adding the case and writing it whole. Two processes recording cases of one area at once can each write the file without the other's case, so one recording run writes an area at a time.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
-- The pack tests read the build folder with the TypeScript loader, and the Rust runner reads each case's program and its positions from it. No runner in another language has read an update yet.
+- The pack tests read the build folder with the TypeScript loader, the Rust runner reads each case's program and its positions from it, and the Rust reader's tests read each update and compare what it makes with the whole program beside it. No runner in another language has played an update yet.
 
 ## The TypeScript runner
 
