@@ -46,6 +46,22 @@ describe("a name read or written through a property that holds a definition (I-4
       await inBothModes(story + inScene("& item.sword.leader.health = 5", "Got {item.sword.leader.health}."), []);
     });
 
+    test.each([
+      ["its own test", inScene("if item.sword.leader then", "  Got {item.sword.leader.helth}, {item.sword.leader.health}, {item.sword.leader.bow}.", "end")],
+      ["an early return", lines("function probe()", "  if not item.sword.leader then return end", "  print(item.sword.leader.helth, item.sword.leader.health)", "end") + inScene("Hi.")],
+      ["an `and`", inScene("Got {item.sword.leader and item.sword.leader.helth}.")],
+      ["a loop's test", lines("function probe()", "  while item.sword.leader do", "    print(item.sword.leader.helth, item.sword.leader.health)", "    break", "  end", "end") + inScene("Hi.")],
+      ["a comparison", inScene("if item.sword.leader == hero.ann then", "  Got {item.sword.leader.helth}, {item.sword.leader.health}.", "end")],
+      ["a test of another property", inScene("if item.sword.power then", "  Got {item.sword.leader.helth}, {item.sword.leader.health}.", "end")],
+      ["two tests", inScene("if item.sword.leader then", "  if item.sword.power then", "    Got {item.sword.leader.helth}, {item.sword.leader.health}.", "  end", "end")],
+      ["a test of a local", inScene("& local l = item.sword.leader", "if l then", "  Got {l.helth}, {l.health}.", "end")],
+      ["a test through a local", inScene("& local s = item.sword", "if s.leader then", "  Got {s.leader.helth}, {s.leader.health}.", "end")],
+    ])("is reported once inside %s, and a right name is not", async (_place, text) => {
+      await inBothModes(HERO + item("power = 1", leader) + text, [misspelt]);
+      const optional = item("power = 1", leader.replace(": hero", ": hero?"));
+      expect(await reports(HERO + optional + text)).toEqual([misspelt]);
+    });
+
     test("is not reported where one definition of the kind has it", async () => {
       await inBothModes(story + inScene("Got {item.sword.leader.bow}."), []);
     });
