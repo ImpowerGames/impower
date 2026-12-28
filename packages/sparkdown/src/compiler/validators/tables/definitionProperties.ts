@@ -527,7 +527,7 @@ const PICTURE_FILE_KEYS: typeof FILE_KEYS & Record<PictureFileKey, DefinitionSha
 };
 
 const fileKeysOf = (type: string): Readonly<Record<string, DefinitionShape>> =>
-  isFileAssetType(type) && !isPictureKind(type) ? FILE_KEYS : PICTURE_FILE_KEYS;
+  isPictureKind(type) ? PICTURE_FILE_KEYS : FILE_KEYS;
 
 export const mayComeFromFile = (type: string, key: string): boolean => isFileAssetType(type) && Object.hasOwn(fileKeysOf(type), key);
 

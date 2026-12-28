@@ -71,6 +71,11 @@ describe("a property that a file gives the definitions of its kind", () => {
     expect(await inBothModes(text)).toEqual(["extt: Key `extt` not found in table `image`"]);
   });
 
+  test("is still reported on a definition of another kind that names a file, when only pictures have it", async () => {
+    const text = lines("define card {", '  src = ""', "}", "define card.ace {", `  src = "inmemory:///theme.mp3"`, "}") + inScene("Got {card.ace.ext} {card.ace.width}.");
+    expect(await inBothModes(text)).toEqual(["width: Key `width` not found in table `ace`"]);
+  });
+
   test("is still reported when a table given to `new` writes it", async () => {
     expect(await inBothModes(inScene('& local held = new image({ ext = "png" })', "Got {held.src}."))).toEqual(["ext: Cannot add property `ext` to image"]);
   });
