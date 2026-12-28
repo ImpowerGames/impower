@@ -138,6 +138,7 @@ type NoteMisplaced = (
   report: Reported,
   statement: number | undefined,
   assignment?: (to: number) => string | undefined,
+  end?: number,
 ) => void;
 
 const firstRead = (from: SyntaxNodeLike | null): SyntaxNodeLike | null => {
@@ -146,16 +147,44 @@ const firstRead = (from: SyntaxNodeLike | null): SyntaxNodeLike | null => {
   return node;
 };
 
-const declaresStore = (
+interface StoreDeclaration {
+  end: number;
+  assignment: (to: number) => string | undefined;
+}
+
+const storeDeclaration = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
-): boolean => {
-  if (!VARIABLE_DEFINITION_NAMES.has(node.name) || scopeOf(node, read) !== "store") return false;
+): StoreDeclaration | undefined => {
+  if (!VARIABLE_DEFINITION_NAMES.has(node.name) || scopeOf(node, read) !== "store") return undefined;
   const first = firstRead(childEndingWith(node, "_content")?.firstChild ?? null);
-  if (first) return isExplicitRuleName(first.name, "LuauVariableAssignment");
+  if (first) {
+    return isExplicitRuleName(first.name, "LuauVariableAssignment")
+      ? { end: node.to, assignment: (to) => asAssignment(node, to, true, read) }
+      : undefined;
+  }
   const next = firstRead(node.nextSibling);
   const name = next && luauNameAtStart(read(next.from, next.to).trimStart());
-  return !!name && !RESERVED.has(name);
+  if (!name || RESERVED.has(name)) return undefined;
+  const sameLine = !read(node.from, next.from).trimStart().includes("\n");
+  return sameLine
+    ? { end: next.to, assignment: (to) => (assignsEachName(next, read) ? read(node.to, to) : undefined) }
+    : { end: node.to, assignment: () => undefined };
+};
+
+const assignsEachName = (
+  assignment: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): boolean => {
+  const begin = childEndingWith(assignment, "_begin");
+  const content = childEndingWith(assignment, "_content");
+  if (assignment.name !== "LuauReassignment" || !begin || !content) return false;
+  const names = read(begin.from, begin.to).split(",").map((name) => name.trim());
+  let values = 0;
+  for (let child = firstRead(content.firstChild); child; child = firstRead(child.nextSibling)) {
+    if (!child.name.endsWith("Separator")) values += 1;
+  }
+  return names.length === values && names.every((name) => luauNameAtStart(name) === name);
 };
 
 function scanFunctionBodies(
@@ -166,10 +195,9 @@ function scanFunctionBodies(
 ): void {
   if (!STORE_WORD.test(read(node.from, node.to))) return;
   const inBody = inFunction || CODE_BODIES.has(node.name);
-  if (inBody && declaresStore(node, read)) {
-    note(node, report(diagnostics["store-inside-function"]), undefined, (to) =>
-      asAssignment(node, to, true, read),
-    );
+  const store = inBody ? storeDeclaration(node, read) : undefined;
+  if (store) {
+    note(node, report(diagnostics["store-inside-function"]), undefined, store.assignment, store.end);
   }
   for (let child = node.firstChild; child; child = child.nextSibling) {
     scanFunctionBodies(child, inBody, read, note);
@@ -285,8 +313,8 @@ export function misplacedDeclarations(
   read: (from: number, to: number) => string,
 ): MisplacedDeclaration[] {
   const found: MisplacedDeclaration[] = [];
-  const note: NoteMisplaced = (node, reported, statement, assignment) => {
-    const text = read(node.from, node.to);
+  const note: NoteMisplaced = (node, reported, statement, assignment, end = node.to) => {
+    const text = read(node.from, end);
     const from = node.from + (text.length - text.trimStart().length);
     const lineEnd = text.indexOf("\n", from - node.from);
     const to = node.from + (lineEnd < 0 ? text.trimEnd().length : lineEnd);

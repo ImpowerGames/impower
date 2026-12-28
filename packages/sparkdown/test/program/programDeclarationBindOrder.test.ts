@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { STORE_INSIDE_FUNCTION_MESSAGE } from "../../src/compiler/syntax/declarationPlacement";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
@@ -14,9 +13,12 @@ import {
   warningsOf,
   type RecordingContext,
 } from "./programHarness";
+import { coded } from "../reportText";
+
+const MISPLACED_STORE = coded("store-inside-function");
 
 const errorsBesidePlacement = (program: Parameters<typeof errorsOf>[0]) =>
-  errorsOf(program).filter(([, message]) => message !== STORE_INSIDE_FUNCTION_MESSAGE);
+  errorsOf(program).filter(([, message]) => message !== MISPLACED_STORE);
 
 const play = (text: string, context: RecordingContext) => {
   const { program } = compileScript(text);
@@ -194,13 +196,13 @@ describe("an issue a store's value raises", () => {
   const errorLinesOf = (text: string) => {
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
-    return errorsBesidePlacement(program).map(([line]) => line);
+    return errorsOf(program).map(([line]) => line);
   };
 
   const warningLinesOf = (text: string) => {
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
-    expect(errorsBesidePlacement(program)).toEqual([]);
+    expect(errorsOf(program)).toEqual([]);
     return warningsOf(program)
       .filter(([, message]) => message === JOIN_WARNING)
       .map(([line]) => line);
@@ -214,7 +216,7 @@ describe("an issue a store's value raises", () => {
   const TRIGGER = 'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n';
 
   const holder = (values: string, after = "2") =>
-    `${TRIGGER}function holder()\n  store c = 1\n  store a, b, e = ${values}\n  store d = ${after}\n  return 0\nend\nscene start\n  Hello.\nend\n`;
+    `${TRIGGER}store c = 1\nstore a, b, e = ${values}\nstore d = ${after}\n\nscene start\n  Hello.\nend\n`;
 
   it.each([
     ["the first value", `${FAIL}, 2, 3`],
@@ -222,7 +224,7 @@ describe("an issue a store's value raises", () => {
     ["the last value", `1, 2, ${FAIL}`],
     ["a value after the last name", `1, 2, 3, ${FAIL}`],
   ])("reports an error in %s at that store", (_, values) => {
-    expect(errorLinesOf(holder(values))).toEqual([6]);
+    expect(errorLinesOf(holder(values))).toEqual([5]);
   });
 
   it.each([
@@ -230,22 +232,22 @@ describe("an issue a store's value raises", () => {
     ["a middle value", `1, ${WARN}, 3`],
     ["the last value", `1, 2, ${WARN}`],
   ])("reports a warning in %s at that store", (_, values) => {
-    expect(warningLinesOf(holder(values))).toEqual([6]);
+    expect(warningLinesOf(holder(values))).toEqual([5]);
   });
 
   it("reports an error in the store after it at that store", () => {
-    expect(errorLinesOf(holder("1, 2, 3", FAIL))).toEqual([7]);
+    expect(errorLinesOf(holder("1, 2, 3", FAIL))).toEqual([6]);
   });
 
   it("reports a warning in the store after it at that store", () => {
-    expect(warningLinesOf(holder("1, 2, 3", WARN))).toEqual([7]);
+    expect(warningLinesOf(holder("1, 2, 3", WARN))).toEqual([6]);
   });
 
   it("reports an error in a spread call's values at that store, and in the store after it there", () => {
     const pair = "function pair()\n  return 3, 4\nend\n";
     const script = (values: string, after: string) =>
-      `${pair}function holder()\n  store c = 1\n  store a, b, e = ${values}\n  store d = ${after}\n  return 0\nend\nscene start\n  Hello.\nend\n`;
-    expect(errorLinesOf(script(`${FAIL}, pair()`, "2"))).toEqual([5]);
-    expect(errorLinesOf(script(`1, pair()`, FAIL))).toEqual([6]);
+      `${pair}store c = 1\nstore a, b, e = ${values}\nstore d = ${after}\n\nscene start\n  Hello.\nend\n`;
+    expect(errorLinesOf(script(`${FAIL}, pair()`, "2"))).toEqual([4]);
+    expect(errorLinesOf(script(`1, pair()`, FAIL))).toEqual([5]);
   });
 });

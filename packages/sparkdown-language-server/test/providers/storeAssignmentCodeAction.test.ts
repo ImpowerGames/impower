@@ -101,6 +101,19 @@ describe("the store-inside-a-flow quick fix", () => {
     ]);
   });
 
+  test.each([
+    ["one name", "store --[[ note ]] gold = 1 + 2", "--[[ note ]] gold = 1 + 2"],
+    ["several names", "store --[[ note ]] gold, silver = 1, 2", "--[[ note ]] gold, silver = 1, 2"],
+  ])("keeps a comment before the name in a function as in a scene, for %s", (_, store, assignment) => {
+    const inFunction = (line: string) => lines("function f()", `  ${line}`, "end", "");
+    expect(actions(scene(`  ${store}`)).map(({ text }) => text)).toEqual([scene(`  & ${assignment}`)]);
+    expect(actions(inFunction(store)).map(({ text }) => text)).toEqual([inFunction(assignment)]);
+  });
+
+  test("is not offered past a comment in a function where the names outnumber the values", () => {
+    expect(actions(lines("function f()", "  store --[[ note ]] a, b = 1", "end", ""))).toEqual([]);
+  });
+
   test("is not offered on a store inside a function that gives its name a type", () => {
     expect(actions(lines("function f()", "  store count: number = 1", "end", ""))).toEqual([]);
   });

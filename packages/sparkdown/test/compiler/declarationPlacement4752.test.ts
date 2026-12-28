@@ -69,7 +69,7 @@ describe("a store in a function's body", () => {
 
   it("is an error where a comment stands before the name", () => {
     expect(placementErrors(lines("function f()", "  store --[[ note ]] x = 1", "end", ...START))).toEqual([
-      { message: STORE, text: "store" },
+      { message: STORE, text: "store --[[ note ]] x = 1" },
     ]);
   });
 
