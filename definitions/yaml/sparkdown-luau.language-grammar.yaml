@@ -8634,7 +8634,9 @@ repository:
     patterns:
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|(?!$|{{WS}})
+      - { include: "#LuauTypeOperatorComments" }
+      - { include: "#LuauComment" }
+    end: (?={{BEAT}})|(?!$|{{WS}}|{{LUAU_COMMENT_START}})
 
   LuauCommaSeparator:
     match: ({{WS}}*)([,])({{WS}}*)

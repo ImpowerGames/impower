@@ -12,7 +12,7 @@ const URI = "inmemory:///main.sd";
 
 const errorsOf = (text: string) => new LuauUnitCompile(text, NOT_SYNTAX_IN_STORY).cold.map((report) => report.text);
 
-const COMMENT = /^Luau\w*(?:Block|Line)Comment$/;
+const COMMENT = /^Luau\w*(?:Block|Line|Operator)Comments?$/;
 const SPACE = /Whitespace$|^Newline$/;
 const PART = /_(?:begin|content|end|c\d+)$/;
 
@@ -86,6 +86,8 @@ const CONDITIONS: [condition: (gap: string) => string, holds: boolean][] = [
   [(gap) => `not${gap}z`, true],
   [(gap) => `-${gap}1 < 0`, true],
   [(gap) => `#${gap}t == 1`, true],
+  [(gap) => `c ::${gap} any`, true],
+  [(gap) => `not (z ::${gap} boolean) and c`, true],
   [(gap) => `c and${gap}not${gap}z`, true],
   [(gap) => `c and${gap}id(b)`, true],
   [(gap) => `c and${gap}"x"`, true],
