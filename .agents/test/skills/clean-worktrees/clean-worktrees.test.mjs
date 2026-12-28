@@ -3362,7 +3362,7 @@ try {
     assert.match(applied.out, /^kept\s+live-run/m);
     assert.ok(!fs.existsSync(oldSnap) && !fs.existsSync(finished), "--apply left a removable scratch directory");
     assert.ok(fs.existsSync(heldSnap) && fs.existsSync(live), "--apply removed a retained scratch directory");
-    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed").map((r) => path.basename(r.path));
+    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed" && r.path).map((r) => path.basename(r.path));
     assert.ok(logged.includes("redgreen-cmdold") && logged.includes("finished-run"), `the log does not record the scratch removals: ${logged.join(", ")}`);
   });
 
@@ -3396,7 +3396,7 @@ try {
     for (const name of ["job-live", "job-locked", "job-bare"]) assert.match(applied.out, new RegExp(`^kept\\s+${name}\\s`, "m"));
     assert.ok(!fs.existsSync(done) && !fs.existsSync(gone), "--apply left a finished filer job");
     for (const d of [live, locked, bare]) assert.ok(fs.existsSync(d), `--apply removed the retained ${d}`);
-    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed").map((r) => path.basename(r.path));
+    const logged = readLogRows(fs.readFileSync(path.join(mainRoot, ".git", LOG_NAME), "utf8")).filter((r) => r.decision === "removed" && r.path).map((r) => path.basename(r.path));
     assert.ok(logged.includes("job-done") && logged.includes("job-gone"), `the log does not record the filer job removals: ${logged.join(", ")}`);
   });
 

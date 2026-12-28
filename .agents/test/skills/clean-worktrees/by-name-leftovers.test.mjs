@@ -45,15 +45,14 @@ function fixture(base) {
   f.tree = (branch) => path.join(`${repo}.worktrees`, branch);
   f.driver = (branch) => checkoutDir(f.tree(branch), { IMPOWER_DRIVER_HOME: driverHome });
   f.job = (number) => path.join(jobRootOf(repo), `pr-${number}`);
-  const refFile = (ref) => path.join(repo, ".git", "refs", ...ref.split("/"));
-  f.hasBranch = (branch) => fs.existsSync(refFile(`heads/${branch}`));
+  f.hasBranch = (branch) => git(repo, "for-each-ref", `refs/heads/${branch}`) !== "";
   let merged = "origin/main";
   f.ticket = (branch, number, { open = false } = {}) => {
     const tree = f.tree(branch);
     git(repo, "worktree", "add", "-q", "-b", branch, tree, merged);
     git(tree, "commit", "-q", "--allow-empty", "-m", branch);
     git(tree, "push", "-q", pathToFileURL(origin).href, branch, ...(open ? [] : [`${branch}:main`]));
-    const sha = fs.readFileSync(refFile(`heads/${branch}`), "utf8").trim();
+    const sha = git(tree, "rev-parse", "HEAD");
     if (!open) merged = sha;
     f.pulls.push({ number, ref: branch, sha, merged: !open, state: open ? "open" : "closed" });
     recordCheckoutOwner(tree, { IMPOWER_DRIVER_HOME: driverHome });
