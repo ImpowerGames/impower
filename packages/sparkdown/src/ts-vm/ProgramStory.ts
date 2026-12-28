@@ -4,7 +4,7 @@ import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { ErrorType } from "../compiler/types/Error";
 import type { RaisedError } from "./RaisedError";
 import type { BuiltinValues } from "./BuiltinValues";
-import { blockFields, isBlock, writtenInPlace } from "./definitionBlocks";
+import { blockFields, isBlock, markWritten } from "./definitionBlocks";
 import { NamedDefinitions } from "./NamedDefinitions";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
@@ -2393,7 +2393,7 @@ export class ProgramStory {
         const stack = state.evaluationStack;
         const between = stack.splice(stack.length - arg * 2, arg * 2);
         const table = tableFromPairs(this.context, between, 0, (flags & TABLE_SPREAD) !== 0);
-        if (flags & TABLE_WRITTEN && table instanceof ObjectValue) writtenInPlace.add(table);
+        if (flags & TABLE_WRITTEN && table instanceof ObjectValue) markWritten(table);
         if (this._snapshotsOn && table instanceof ObjectValue) {
           this._tracker.made(table);
         }

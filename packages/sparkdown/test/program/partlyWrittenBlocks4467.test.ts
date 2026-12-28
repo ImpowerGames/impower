@@ -110,6 +110,10 @@ describe("a definition that reads a field of a block written in part", () => {
     expect(missing(path, "define item.axe { stats { strength = 4, deep { one = 9 } } }")).toEqual([]);
   });
 
+  test("that the kind's block writes has no report when the block writes numbered items with a gap", () => {
+    expect(missing("item.axe.stats.luck", "define item.axe { stats = { [1] = 10, [3] = 30 } }")).toEqual([]);
+  });
+
   test.each<[string, string, string]>([
     ["that neither writes", "item.axe.stats.nope", "define item.axe { stats { strength = 4 } }"],
     ["below a number that the block writes", "item.axe.stats.deep.two", "define item.axe { stats { deep = 4 } }"],

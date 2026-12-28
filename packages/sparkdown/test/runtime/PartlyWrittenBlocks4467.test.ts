@@ -69,6 +69,22 @@ describe("a block that a definition writes in part", () => {
     expect(play([kind, axe("stats = { strength = 4 }")], body, context)).toEqual(["2 2 2 2", "3 3 3 3", "4 10 3", "10 3 7-8-9", "9-8-7 7-8-9"]);
   });
 
+  test("has every field and item in a table's methods", (context) => {
+    const kind = "define item { stats = { 7, 8, strength = 3, luck = 5 } }";
+    const body = [
+      "{item.axe.stats:len()} {item.axe.stats:keys():len()} {item.axe.stats:values():len()} {item.axe.stats:pairs():len()} {item.axe.stats:at(1)} {item.axe.stats:max()} {item.axe.stats:find(8)} {item.axe.stats:concat('-')}",
+      "{item.axe.stats:clone().luck} {item.axe.stats:reverse():concat('-')} {item.axe.stats:reverse().luck} {item.axe.stats:sub(2):concat('-')} {item.axe.stats:insert(9):concat('-')} {item.axe.stats:union({ 1 }):concat('-')} {item.axe.stats:some({ 8 })}",
+      "& local sorted = ({ item.axe.stats, item.bow.stats }):sortby('luck')",
+      "{sorted[1].strength} {sorted[2].strength}",
+    ];
+    expect(play([kind, axe("stats { strength = 4 }"), "define item.bow { stats { strength = 9, luck = 1 } }"], body, context)).toEqual(["4 4 4 4 7 8 2 7-8", "5 8-7 5 8 7-8-9 7-8-1 true", "9 4"]);
+  });
+
+  test("keeps every field when setmetatable gives it a metatable", (context) => {
+    const body = ["& local given = setmetatable(item.axe.stats, { __index = { extra = 6 } })", "{given == item.axe.stats} {item.axe.stats.strength} {item.axe.stats.luck} {item.axe.stats.extra}", "& item.stats.luck = 50", "{item.axe.stats.luck}"];
+    expect(play([ITEM, axe("stats { strength = 4 }")], body, context)).toEqual(["true 4 5 6", "5"]);
+  });
+
   test("is another table than the kind's, and a write to it changes it alone", (context) => {
     const body = ["& item.axe.stats.luck = 50", "& item.axe.stats.deep.one = 10", "{item.axe.stats.luck} {item.axe.stats.deep.one} {item.stats.luck} {item.stats.deep.one} {item.bow.stats.luck}"];
     expect(play([ITEM, axe("stats { strength = 4, deep { two = 20 } }"), "define item.bow { }"], body, context)).toEqual(["50 10 5 1 5"]);
@@ -92,6 +108,35 @@ describe("a block that a definition writes in part", () => {
   test("that new is given reads the kind's other fields", (context) => {
     const body = ["& local made = new item { stats = { strength = 4, deep = { one = 9 } } }", "{made.stats.strength} {made.stats.luck} {made.stats.deep.one} {made.stats.deep.two}", "& made.stats.luck = 50", "{made.stats.luck} {item.stats.luck}"];
     expect(play([ITEM], body, context)).toEqual(["4 5 9 2", "50 5"]);
+  });
+});
+
+describe("a block that reads a local of the function around its definition", () => {
+  const KIND = "define item { stats { strength = 3, luck = 5, deep { one = 1, two = 2 } } }";
+  const SHOWN = "{item.axe.stats.strength} {item.axe.stats.luck} {item.axe.stats.deep.one} {item.axe.stats.deep.two}";
+  const made = (field: string) => lines("function make(s)", "  local key = 'stats'", `  define item.axe { ${field} }`, "end");
+
+  test.for<[string, string, string]>([
+    ["has the kind's other fields", "stats { strength = s }", "4 5 1 2"],
+    ["has them in a block of the block", "stats { luck = 6, deep { two = s } }", "3 6 1 4"],
+    ["has them when its name is computed", "[key] = { strength = s }", "4 5 1 2"],
+  ])("%s", ([, field, shown], context) => {
+    expect(play([KIND, made(field)], ["& make(4)", SHOWN], context)).toEqual([shown]);
+  });
+
+  test("reads the kind's later fields, and is written anew when the function runs again", (context) => {
+    const body = ["& make(4)", "& item.stats.luck = 50", SHOWN, "& item.axe.stats.luck = 1", "& make(7)", SHOWN, "{item.stats.strength}"];
+    expect(play([KIND, made("stats { strength = s }")], body, context)).toEqual(["4 50 1 2", "7 50 1 2", "3"]);
+  });
+
+  test("replaces the kind's list whole", (context) => {
+    const kind = "define item { marks = { 7, 8, 9 } }";
+    expect(play([kind, made("marks = { s }")], ["& make(4)", "{#item.axe.marks} {item.axe.marks[1]}"], context)).toEqual(["1 4"]);
+  });
+
+  test("is the held definition with its changes", (context) => {
+    const definitions = ["define weapon { power = 1, speed = 5 }", "define weapon.axe { power = 4 }", "define item { store held = weapon.axe }", made("held { power = s }")];
+    expect(play(definitions, ["& make(9)", "{item.axe.held.power} {item.axe.held.speed} {item.axe.held['$name']} {weapon.axe.power}"], context)).toEqual(["9 5 axe 4"]);
   });
 });
 
@@ -123,6 +168,15 @@ describe("a table that is not written in place", () => {
   test("is as the function returned it", (context) => {
     const definitions = ["function _make()", "  return { strength = 7 }", "end", ITEM];
     expect(play(definitions, ["& local made = new item { stats = _make() }", "{made.stats.strength} {made.stats.luck}"], context)).toEqual(["7 nil"]);
+  });
+
+  test.for<[string, string[], string]>([
+    ["in a list in a block", ["define item.axe { outer { items = { { strength = 4 } } } }"], "item.axe.outer.items[1]"],
+    ["in a list that a held definition is given", ["define weapon { power = 1 }", "define weapon.axe { }", "define soldier { store held = weapon.axe }", "define soldier.kim { held { items = { { strength = 4 } } } }"], "soldier.kim.held.items[1]"],
+    ["under a name with two leading underscores", ["define item.axe { outer { __own = { strength = 4 } } }"], "item.axe.outer['__own']"],
+  ])("%s is that table in another definition and in the table that new is given", ([, definitions, table], context) => {
+    const body = [`{item.bow.stats == ${table}} {item.bow.stats.strength} {item.bow.stats.luck}`, `& local made = new item { stats = ${table} }`, `{made.stats == ${table}} {made.stats.luck}`];
+    expect(play([ITEM, ...definitions, `store given = ${table}`, "define item.bow { stats = given }"], body, context)).toEqual(["true 4 nil", "true nil"]);
   });
 
   test("is the block of the other definition", (context) => {

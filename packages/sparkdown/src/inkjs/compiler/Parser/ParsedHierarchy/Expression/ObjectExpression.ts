@@ -53,12 +53,14 @@ export class ObjectExpression extends Expression {
 
   withTablesInPlace(): this {
     for (const { value } of this._entries) {
-      if (value instanceof ObjectExpression) {
-        value._isWrittenInPlace = true;
-        value.withTablesInPlace();
-      }
+      if (value instanceof ObjectExpression) value.asWrittenInPlace();
     }
     return this;
+  }
+
+  asWrittenInPlace(): this {
+    this._isWrittenInPlace = true;
+    return this.withTablesInPlace();
   }
 
   private asProperties(): this {

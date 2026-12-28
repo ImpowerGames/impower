@@ -29,6 +29,7 @@ import {
   BUILTIN_ITER_TAG,
   GLOBALS_PROXY_TAG,
   firstMissingStdLibArg,
+  inheritStored,
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
@@ -54,7 +55,7 @@ import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
-import { fieldOf, isBlock, nameFieldOf } from "./definitionBlocks";
+import { fieldOf, isBlock, isWrittenInPlace, nameFieldOf } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { StringBuilder } from "./StringBuilder";
 import { asOrNull } from "../compiler/types/TypeAssertion";
@@ -1161,10 +1162,10 @@ export function storeIndex(
     const keyStr = invalidKey === null ? luauMapKeyString(story.context, storeKey!) : null;
     const val = asOrNull(storeValue, AbstractValue);
     if (storeBase.value && val !== null) {
-      if (newindexThroughMetatable(story, storeBase, storeKey, keyStr, val)) {
-        return;
+      if (!newindexThroughMetatable(story, storeBase, storeKey, keyStr, val)) {
+        rawStore(story, storeBase, storeKey, keyStr, val);
       }
-      rawStore(story, storeBase, storeKey, keyStr, val);
+      if (keyStr !== null && isWrittenInPlace(val)) inheritStored(story, storeBase, keyStr, val);
     } else if (invalidKey !== null) {
       throw luauRuntimeError(invalidKey);
     }
@@ -1361,7 +1362,7 @@ export function callNativeFunction(
       funcParams,
       () => drawStoryRandom(story.context, story.state),
       story.state.variablesState.readsRecorded
-        ? (read) => readTable(story, read)
+        ? (read) => readFields(story, read)
         : null,
     );
   }

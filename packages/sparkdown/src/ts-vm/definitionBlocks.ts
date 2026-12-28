@@ -63,12 +63,19 @@ export const isPlacedAt = (value: unknown, holder: ObjectValue, field: string): 
   return place !== null && place.holder === holder && place.field === field;
 };
 
-export const writtenInPlace = new WeakSet<ObjectValue>();
+const writtenInPlace = new WeakSet<ObjectValue>();
+
+export const isWrittenInPlace = (value: unknown): value is ObjectValue => value instanceof ObjectValue && writtenInPlace.has(value);
 
 export const settleWritten = (table: ObjectValue): void => {
-  for (const entry of table.value!.values()) {
-    if (entry instanceof ObjectValue && writtenInPlace.delete(entry)) settleWritten(entry);
-  }
+  writtenInPlace.delete(table);
+  for (const entry of table.value!.values()) if (isWrittenInPlace(entry)) settleWritten(entry);
+};
+
+export const markWritten = (table: ObjectValue): ObjectValue => {
+  if (isList(table.value!)) settleWritten(table);
+  else writtenInPlace.add(table);
+  return table;
 };
 
 const blockMeta = ({ holder, field }: BlockPlace): ObjectValue =>
@@ -109,6 +116,9 @@ export const fieldOf = (table: ObjectValue, field: string, read = unread, depth 
   }
   return undefined;
 };
+
+export const heldIn = (table: ObjectValue, field: string): AbstractValue | undefined =>
+  blockPlace(table) === null ? table.value!.get(field) : fieldOf(table, field);
 
 export const definitionNamedBy = (table: ObjectValue, read = unread): ObjectValue | null => {
   let level: ObjectValue | null = table;
@@ -163,8 +173,11 @@ export interface FieldChange {
   readonly within: { readonly record: ObjectValue; readonly source: ObjectValue; readonly changes: ObjectValue | null } | null;
 }
 
-const isWrittenIn = (level: ObjectValue, key: string, changes: ObjectValue | null): boolean =>
-  blockPlace(level) ? !storeCopies.get(level)?.includes(key) : ((changedDefinitionOf(level)?.changes ?? changes)?.value!.has(key) ?? false);
+const isWrittenIn = (level: ObjectValue, key: string, changes: ObjectValue | null): boolean => {
+  const listed = changedDefinitionOf(level)?.changes ?? changes;
+  if (listed) return listed.value!.has(key);
+  return blockPlace(level) !== null && !storeCopies.get(level)?.includes(key);
+};
 
 const reaches = (table: ObjectValue, source: ObjectValue): boolean => {
   let level: ObjectValue | null = table;

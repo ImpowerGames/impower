@@ -6,7 +6,7 @@ import { StepLimitExceeded } from "../../program/StepLimitExceeded";
 import { StoryException } from "../StoryException";
 import { VmContext } from "../VmContext";
 import { BuiltinValues } from "../BuiltinValues";
-import { blockFields } from "../definitionBlocks";
+import { blockFields, heldIn } from "../definitionBlocks";
 import {
   type AbstractValue,
   NullValue,
@@ -632,7 +632,7 @@ export class StoryVm implements Vm {
         if (!isStoryTable(value)) {
           return fail({ kind: "notTable", depth: depth - 1 });
         }
-        value = value.value!.get(path[depth]!);
+        value = heldIn(value, path[depth]!);
       }
       const define = defineOfValue(value);
       return define ? { ok: true, ...define } : fail({ kind: "notDefined" });
@@ -1328,7 +1328,7 @@ export class StoryVm implements Vm {
         return { depth };
       }
       if (depth < path.length - 1) {
-        table = table.value!.get(path[depth + 1]!);
+        table = heldIn(table, path[depth + 1]!);
       }
     }
     return table as ObjectValue;

@@ -1,0 +1,102 @@
+import { describe, expect, test } from "vitest";
+import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
+import { runToStop, script, vmOf } from "./storyVmHarness";
+
+type Vm = ReturnType<typeof vmOf>["vm"];
+
+const savedBy = (vm: Vm): string => {
+  const saved = vm.toSave("");
+  if (!saved.ok) throw new Error("no save");
+  return saved.save;
+};
+
+describe("a block that setmetatable gave a metatable", () => {
+  const STORY = script(
+    "define item { store stats { strength = 3, luck = 5 } }",
+    "define item.axe { stats { strength = 4 } }",
+    "function getStats()",
+    "  return item.axe.stats",
+    "end",
+    "scene start",
+    "  One.",
+    "  & setmetatable(item.axe.stats, { __index = { extra = 77 } })",
+    "  & item.axe.stats.strength = 9",
+    "  Two.",
+    "  & item.axe.stats.strength = 12",
+    "  Three.",
+    "end",
+  );
+
+  test("is the table that a host held before, with its later changes", () => {
+    const { vm } = vmOf(STORY);
+    vm.trackChanges("on");
+    vm.run();
+    const table = () => {
+      const called = vm.callTracked("getStats", []);
+      const value = called.ok ? called.values[0] : null;
+      if (value?.kind !== "table") throw new Error("no table");
+      return value;
+    };
+    const before = table();
+    vm.holdRef(before);
+    vm.run();
+    vm.takeChanges();
+    expect(table().table).toBe(before.table);
+    vm.run();
+    expect(vm.takeChanges().tables).toContain(before.table);
+    expect(vm.entries(before.table)).toEqual([
+      { key: "strength", value: { kind: "value", value: 12 } },
+      { key: "luck", value: { kind: "value", value: 5 } },
+    ]);
+  });
+
+  test("is saved as the definition's block after a return to a time before it", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const saved = savedBy(vm);
+    const start = vm.capture("keyframe");
+    vm.run();
+    expect(vm.restore(start)).toEqual({ ok: true });
+    expect(savedBy(vm)).toBe(saved);
+  });
+});
+
+test("a block of a held definition is published with its own changes after a load into a script that no longer writes it", () => {
+  const source = (block: string) =>
+    script(
+      "define weapon { power = 1, store edge { width = 1, length = 8 } }",
+      "define weapon.axe { power = 4, edge { width = 2 } }",
+      "define soldier { store held = weapon.axe }",
+      `define soldier.kim { held { ${block} } }`,
+      "scene start",
+      "  One.",
+      "end",
+    );
+  const { vm } = vmOf(source("edge { length = 9 }"));
+  vm.run();
+  const { vm: edited } = vmOf(source("power = 99"));
+  expect(edited.loadSave(savedBy(vm))).toMatchObject({ ok: true });
+  for (const story of [vm, edited]) {
+    expect(buildDefinesContext(story.defines())["soldier"]!["kim"]).toHaveProperty("held", { $type: "weapon", $name: "axe", edge: { length: 9 } });
+  }
+});
+
+test("a host's path through a block written in part reaches the kind's other fields", () => {
+  const { vm } = vmOf(
+    script(
+      "define weapon.axe { power = 4 }",
+      "define weapon.bow { power = 2 }",
+      "define soldier { gear { main = weapon.axe, backup = weapon.bow, bag { size = 3 } } }",
+      "define soldier.kim { gear { main { power = 9 } } }",
+      "scene start",
+      "  One.",
+      "  {soldier.kim.gear.bag.size}",
+      "end",
+    ),
+  );
+  vm.run();
+  expect(vm.defineOf(["soldier", "kim", "gear", "main"])).toEqual({ ok: true, type: "weapon", name: "axe" });
+  expect(vm.defineOf(["soldier", "kim", "gear", "backup"])).toEqual({ ok: true, type: "weapon", name: "bow" });
+  expect(vm.setHostField(["soldier", "kim", "gear", "bag", "size"], 8)).toMatchObject({ ok: true });
+  expect(runToStop(vm).texts).toEqual(["8"]);
+});

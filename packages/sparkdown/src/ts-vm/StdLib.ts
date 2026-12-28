@@ -27,10 +27,11 @@ import {
   isPlacedAt,
   isPlainTable,
   isRecordTable,
+  isWrittenInPlace,
+  markWritten,
   nameFieldOf,
   settleWritten,
   storeCopies,
-  writtenInPlace,
 } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "./storedFields";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
@@ -2105,16 +2106,12 @@ const writtenFields = (block: ObjectValue): Map<string, AbstractValue> => {
   return fields;
 };
 
-const inPlace = (fields: Map<string, AbstractValue>): ObjectValue => {
-  const table = new ObjectValue(fields);
-  writtenInPlace.add(table);
-  return table;
-};
+const inPlace = (fields: Map<string, AbstractValue>): ObjectValue => markWritten(new ObjectValue(fields));
 
 function copyInPlace(table: ObjectValue): ObjectValue {
   const fields = new Map(table.value!);
   for (const [key, field] of fields) {
-    if (field instanceof ObjectValue && writtenInPlace.has(field)) fields.set(key, copyInPlace(field));
+    if (isWrittenInPlace(field)) fields.set(key, copyInPlace(field));
   }
   return inPlace(fields);
 }
@@ -2185,7 +2182,7 @@ function inheritChanges(changes: ObjectValue, own: ObjectValue, from: Inheritanc
   for (const [key, value] of own.value!) {
     const held = changes.value!.get(key);
     const definition = held instanceof ObjectValue ? definitionNamedBy(held) : null;
-    const isFilled = isRecordTable(value) && writtenInPlace.has(value) && isMergeable(held) && (definition || !held.metatable);
+    const isFilled = isRecordTable(value) && isWrittenInPlace(value) && isMergeable(held) && (definition || !held.metatable);
     if (!isFilled) {
       changes.value!.set(key, value);
     } else if (definition) {
@@ -2240,15 +2237,18 @@ function inheritBlocks(
   const above = inheritedFrom(holder);
   const { written, definitions, mergesGiven } = from;
   for (const key of [...keys]) {
-    if (key.startsWith("__")) continue;
     const value = holder.value!.get(key)!;
+    if (key.startsWith("__")) {
+      if (isWrittenInPlace(value)) settleWritten(value);
+      continue;
+    }
     const change = definitions.changeOf(value);
     const stated = change?.stated ?? value;
     if (!isRecordTable(stated)) continue;
     const field = above && fieldOf(above, key);
     const held = isMergeable(field) && field !== stated ? field : null;
     if (change && change.held === held && isDefinition(held)) continue;
-    const isOwn = writtenInPlace.has(stated) || isPlacedAt(stated, holder, key);
+    const isOwn = isWrittenInPlace(stated) || isPlacedAt(stated, holder, key);
     const own = isOwn ? stated : mergesGiven && held ? unlinked(stated) : null;
     if (!(own instanceof ObjectValue) || (own.metatable && !isOwn)) continue;
     const inherited = inheritedBlock(holder, key, own, held, isStored(key), from);
@@ -2263,6 +2263,11 @@ const inheritsStore = (holder: ObjectValue): ((key: string) => boolean) => {
   const names = new Set(above ? storedFieldNames(definitionNamedBy(above) ?? above, INDEX_DEPTH_LIMIT) : []);
   return (key) => names.has(key);
 };
+
+export function inheritStored(story: any, table: ObjectValue, key: string, value: ObjectValue): void {
+  if (inheritedFrom(table)) inheritBlocks(table, inheritance(story.namedDefinitions, writtenIn(story)), inheritsStore(table), [key]);
+  settleWritten(value);
+}
 
 function copyStructuralStoreDefaults(
   block: ObjectValue,
@@ -2604,7 +2609,7 @@ function mergedRecord(
 }
 
 function keptInPlace(merged: ObjectValue, held: ObjectValue): ObjectValue {
-  if (writtenInPlace.has(held)) writtenInPlace.add(merged);
+  if (isWrittenInPlace(held)) markWritten(merged);
   else settleWritten(merged);
   return merged;
 }
@@ -3294,7 +3299,11 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       return;
     }
     writtenIn(story)(t);
-    if (isBlock(t)) t.value = new Map(blockFields(t));
+    if (isBlock(t)) {
+      const fields = [...readFields(story, t)];
+      t.value!.clear();
+      for (const [key, field] of fields) t.value!.set(key, field);
+    }
     t.metatable = mt instanceof ObjectValue ? mt : null;
     return t;
   },
