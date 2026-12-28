@@ -5,7 +5,7 @@ import {
   isTemplated,
   limitsLine,
   templateSignature,
-  isContent,
+
   writtenName,
   layoutCasts,
   layoutStreams,
@@ -30,9 +30,8 @@ export interface ClearPlace {
   layouts: Set<string>;
   prop: PropValue;
   name: string;
-  names: readonly string[];
+
   owner?: string;
-  template?: ElementNode;
   limited: boolean;
   readsScope: boolean;
   byPass: boolean;
@@ -78,10 +77,6 @@ const readsScope = (prop: PropValue): boolean =>
     ? (prop.binding.params?.length ?? 0) > 0
     : prop.kind === "content" && prop.content.some((part) => part.kind === "binding" && (part.binding.params?.length ?? 0) > 0);
 
-export const castNames = (node: ElementNode, around: string): string[] => {
-  const written = writtenName(node, around);
-  return isContent(node) ? [written] : [...new Set([written, [node.tag, ...node.classes].join(" ")])];
-};
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((item, index) => item === b[index]);
@@ -191,7 +186,7 @@ export class ClearPlaces {
       if (isCast(owner.node)) {
         const cast = layoutCasts(this._sparkle, layout).indexOf(owner.node);
         const key = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}`;
-        this.note({ ...found, key, kind: "cast", owner: streamKey(at, cast), template: template.choice, from: owner.length });
+        this.note({ ...found, key, kind: "cast", owner: streamKey(at, cast), from: owner.length });
       }
       return;
     }
@@ -219,10 +214,9 @@ export class ClearPlaces {
     key: string;
     kind: ClearPlaceKind;
     owner?: string;
-    template?: ElementNode;
     from: number;
   }): void {
-    const { showing, root, node, around, path, calls, key, kind, owner, template, from } = found;
+    const { showing, root, node, around, path, calls, key, kind, owner, from } = found;
     const prop = boundValue(node.props["clear"]!);
     const place = this._all.get(key) ?? {
       key,
@@ -231,9 +225,9 @@ export class ClearPlaces {
       layouts: new Set<string>(),
       prop,
       name: writtenName(node, around),
-      names: castNames(node, around),
+
       ...(owner === undefined ? {} : { owner }),
-      ...(template ? { template } : {}),
+
       limited: limitsLine(node),
       readsScope: readsScope(prop),
       byPass: false,

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { File } from "@impower/sparkdown/src/compiler/types";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
@@ -57,8 +58,8 @@ ${lines
   .join("")}end
 `;
 
-const started = async (source: string, resume?: string) => {
-  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false });
+const started = async (source: string, resume?: string, assets?: File[]) => {
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, ...(assets ? { assets } : {}) });
   await h.ready;
   expect(h.errors).toEqual([]);
   h.game.context.system.previewing = undefined;
@@ -232,6 +233,53 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
       drawn: 2,
       words: ["One.", "Two."],
     });
+  });
+
+  const inCast = (template: string, components = "", use = `cast {\n    ${template}\n  }`) =>
+    `store fancy = false\nstore wipe = true\n\n${components}layout phone {\n  ${use}\n}\n`;
+  const both = { speakers: ["MARA", "TOM"], words: ["One.", "Two."] };
+  const last = { speakers: ["TOM"], words: ["Two."] };
+  const emptied = { speakers: ["MARA", "TOM"], words: ["Two."] };
+  const none = { speakers: [], words: undefined };
+  const troupe = (template: string) => `component troupe {\n  cast {\n    ${template}\n  }\n}\n\n`;
+
+  const CASTS: [string, string, { speakers: string[]; words: string[] | undefined }][] = [
+    ["an unmarked template beside a marked content that is not drawn", inCast("template #kind=dialogue { if fancy then\n content #clear { text }\n else\n text\n end }"), both],
+    ["a marked template beside an unmarked content that is not drawn", inCast("template #kind=dialogue #clear { if fancy then\n content { text }\n else\n text\n end }"), emptied],
+    ["a template whose #clear is computed beside a content that is not drawn", inCast("template #kind=dialogue #clear={wipe} { if fancy then\n content { text }\n else\n text\n end }"), emptied],
+    ["a marked content in every branch of an unmarked template", inCast("template #kind=dialogue { if fancy then\n content #clear { text }\n else\n content.plain #clear { text }\n end }"), last],
+    ["a component named after a kind that holds no place for it", inCast("template { dialogue }", "component dialogue {\n  box { text }\n}\n\n"), none],
+    ["a text with a kind's name as its class inside a marked element", inCast("template { dialogue.bubble #clear { text.dialogue } }"), last],
+    ["a marked content in a component's slot", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear { text } }"), last],
+    ["a content in a component's slot whose #clear is computed", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear={wipe} { text } }"), last],
+    ["a content in a component's slot that names the kind itself", inCast("", troupe("template { slot }"), "troupe { content #kind=dialogue { text } }"), both],
+  ];
+
+  test.each(CASTS)("a cast keeps and empties %s", async (_name, defs, expected) => {
+    const source = story(defs, "[[open phone]]\nMARA: One.\nTOM: Two.");
+    const now = (h: Harness) => ({
+      speakers: h.game.module.ui.casts.entries("phone").map(({ speaker }) => speaker),
+      words: stepOf(h).words["phone"],
+    });
+    const h = await playTo(await started(source), "Two.");
+    const loaded = await started(source, h.game.saveHere()!.data);
+    const preview = await previewed(source, "Two.");
+    expect({ played: now(h), loaded: now(loaded), preview: now(preview) }).toEqual({ played: expected, loaded: expected, preview: expected });
+  });
+
+  test("a class on a content takes no picture, and each entry of a cast is marked for the kind it shows", async () => {
+    const template = "template #speaker=MARA { portrait.frame { image } content.portrait #kind=dialogue { text } }\n    template.actor #kind=dialogue { text }";
+    const source = story(inCast(template), "[[open phone]]\n[[MARA@happy]]\nMARA: One.\nTOM: Two.");
+    const happy = { uri: "file:///MARA@happy.png", type: "image", name: "MARA@happy", ext: "png", src: "https://example.com/MARA@happy.png", text: "", version: 1, languageId: "image" };
+    const h = await playTo(await started(source, undefined, [happy]), "Two.");
+    const { elementTree } = h.game.module.ui;
+    const phone = elementTree.searchForAll(elementTree.root!, "phone")[0]!;
+    const { id } = elementTree.searchForAll(phone, "content")[0]!;
+    const pictures = wire(h.messages).filter(({ method, params }) => method === "ui/write-image" && params.target === "portrait");
+    expect(pictures.length).toBeGreaterThan(0);
+    expect(pictures.filter(({ params }) => params.elements?.includes(id))).toEqual([]);
+    const marked = elementTree.displayTargetElements(phone, "dialogue").map(({ name }) => name);
+    expect(marked).toEqual(expect.arrayContaining(["content portrait", "template actor"]));
   });
 
   test("a class on a content in a cast does not mark it as showing another kind", async () => {
@@ -489,6 +537,14 @@ describe("a bracketed word takes a line to the author's layout limited to it (I-
     const loaded = await started(source, following.game.saveHere()!.data);
     const written = { dialogue: ["Written."] };
     expect({ played: stepOf(following).words, loaded: stepOf(loaded).words }).toEqual({ played: written, loaded: written });
+  });
+
+  test("and a cast in the text box it passed keeps the last line's speaker and word", async () => {
+    const box = "replace layout dialogue {\n  cast {\n    template #kind=dialogue { content { text } }\n  }\n}\n";
+    const h = await started(story(`${box}\n${limited("duel", ["left"])}`, "[[open textbox]]\nMARA: Before.\nTOM [left]: Taken."));
+    await playTo(h, "Taken.");
+    expect(h.game.module.ui.casts.entries("dialogue").map(({ speaker, variant }) => [speaker, variant])).toEqual([["MARA", undefined]]);
+    expect(Object.entries(h.game.module.ui.state.casts!).map(([key, { latest }]) => [key, latest])).toEqual([["textbox/dialogue/0", "MARA"]]);
   });
 
   test("and a layout the line passed keeps none of its words in the saved game", async () => {

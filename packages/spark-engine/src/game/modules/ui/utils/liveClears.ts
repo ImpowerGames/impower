@@ -3,7 +3,6 @@ import {
   clearMarkOf,
   marksClear,
   refusedClear,
-  templateSignature,
   UNREAD_CLEAR,
   type LayoutTreeElement,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -115,7 +114,7 @@ const withoutElement = (cleared: readonly string[], filled: DrawnElement, alike:
 const contentAsWritten = (prop: Extract<PropValue, { kind: "content" }>): string =>
   prop.content.map((part) => (part.kind === "literal" ? part.text : part.binding.source)).join("");
 
-export const covers = (name: string, target: string): boolean => {
+const covers = (name: string, target: string): boolean => {
   const words = name.split(" ");
   return target.split(" ").every((word) => words.includes(word));
 };
@@ -322,18 +321,9 @@ export class LiveClears {
     return places.some((place) => this.onKeys(place).length > 0);
   }
 
-  castPlaces(key: string, template: ElementNode | undefined, target: string, named: boolean): ClearPlace[] {
-    if (!this.any || !template) {
-      return [];
-    }
-    const signature = templateSignature(template);
-    return [...this.places.all()].filter(
-      (place) =>
-        place.owner === key &&
-        place.template !== undefined &&
-        templateSignature(place.template) === signature &&
-        (named ? place.names.includes(target) : covers(place.names.join(" "), target)),
-    );
+  placesOf(elements: readonly Pick<LayoutTreeElement, "node" | "path">[], showing: string): ClearPlace[] {
+    const places = this.any ? elements.map((element) => this.places.atPath(element, showing)) : [];
+    return [...new Set(places.filter((place) => place !== undefined))];
   }
 
   clearsCast({ written, live }: CastMarks): boolean {

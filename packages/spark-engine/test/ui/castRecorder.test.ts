@@ -211,12 +211,13 @@ layout main {
   test("an element inside a component is one of the card's, and a component that holds itself ends the search", () => {
     const t = recorderOf();
     const element = (tag: string, children: unknown[] = []) => ({ kind: "element", tag, classes: [], props: {}, events: [], children });
+    const card = element("box", [element("frame")]);
     t.now.sparkle = {
+      layouts: { main: { kind: "layout", name: "main", children: [{ ...element("cast"), templates: [card] }] } },
       components: { frame: { kind: "component", name: "frame", params: [], children: [element("frame"), element("portrait")] } },
     } as never;
-    const card = element("box", [element("frame")]) as never;
-    expect(t.recorder.holds(card, "portrait")).toBe(true);
-    expect(t.recorder.holds(card, "dialogue")).toBe(false);
+    expect(t.recorder.holds(card as never, "portrait", "main/0", "image")).toBe(true);
+    expect(t.recorder.holds(card as never, "dialogue", "main/0", "text")).toBe(false);
   });
 });
 

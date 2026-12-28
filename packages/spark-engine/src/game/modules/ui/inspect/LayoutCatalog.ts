@@ -13,7 +13,7 @@ import {
   writtenKind,
   writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
-import type { BodyNode, ComponentNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { BodyNode, ComponentNode, ElementNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { pathKey } from "../navigation/layoutPaths";
 import { layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import type { OpenLayout } from "../state/UIStateStore";
@@ -44,6 +44,9 @@ export interface ElementPlace {
   lists?: true;
   children: ElementPlace[];
 }
+
+export const placeName = (node: ElementNode, around: string): string =>
+  isContent(node) ? writtenName(node, around) : [node.tag, ...node.classes].join(" ");
 
 export const slotPlace = (slot: SlotNode): ElementPlace => ({
   certain: true,
@@ -408,7 +411,7 @@ export class LayoutCatalog {
       }
       return [
         {
-          name: [node.tag, ...node.classes].join(" "),
+          name: placeName(node, around),
           written: writtenName(node, around),
           ...(base === undefined ? {} : { path: `${base}${here}` }),
           certain,

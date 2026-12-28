@@ -30,7 +30,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
-import { callBase, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
+import { callBase, placeName, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
 import { showingName } from "../navigation/layoutPaths";
 import type { LoopEntry } from "./loopItems";
 
@@ -710,7 +710,7 @@ export class TemplatedScopes {
     if (!component) {
       return [
         {
-          name: [node.tag, ...node.classes].join(" "),
+          name: placeName(node, from.layout),
           written: writtenName(node, from.layout),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,

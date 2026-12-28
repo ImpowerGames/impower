@@ -290,7 +290,9 @@ export class ElementTree {
   }
 
   protected named(elements: readonly Element[], target: string, names: NamesRead): Element[] {
-    return elements.filter((el) => (names === "all" && !this._layoutRoots.has(el)) || this.matchesLine(el, target));
+    return elements.filter(
+      (el) => (names === "all" && !this._layoutRoots.has(el) && !this._contentKinds.has(el)) || this.matchesLine(el, target),
+    );
   }
 
   passedBy(el: Element, target: string, passed: readonly string[] | undefined): boolean {
@@ -388,6 +390,14 @@ export class ElementTree {
     return this.inside(el, this._streamElements);
   }
 
+  protected entryRoot(el: Element): Element | undefined {
+    let node = el;
+    while (node.parent && !this._castElements.has(node.parent)) {
+      node = node.parent;
+    }
+    return node.parent ? node : undefined;
+  }
+
   insideCast(el: Element): boolean {
     return this.inside(el, this._castElements);
   }
@@ -410,14 +420,8 @@ export class ElementTree {
 
   displayTargetElements(root: Element, target: string): Element[] {
     if (target !== "choice") {
-      return [
-        ...this.findElements(target, true),
-        ...this.writeTargets(
-          this.named(this.searchForAll(root, target), target, "line").filter((el) => this.insideCast(el)),
-          target,
-          true,
-        ),
-      ];
+      const entries = new Set(this.searchForAll(root, target).flatMap((el) => this.entryRoot(el) ?? []));
+      return [...this.findElements(target, true), ...[...entries].flatMap((entry) => this.entryTargets([entry], target))];
     }
     const indexes = new Set<string>();
     for (const element of this.searchForAll(root, target)) {
