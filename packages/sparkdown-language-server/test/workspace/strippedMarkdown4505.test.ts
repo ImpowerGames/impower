@@ -25,7 +25,7 @@ describe("what stands in backticks is shown as it was written (I-4505)", () => {
     ["a rule", "***"],
     ["a quoted string", "'it's'"],
   ])("%s", (_form, code) => {
-    expect(strippedMarkdown(`\`${code}\` is not read here`)).toBe(`'${code}' is not read here`);
+    expect(strippedMarkdown(`\`${code}\` is not used here`)).toBe(`'${code}' is not used here`);
     expect(strippedMarkdown(lines("Not read.", `> e.g. \`${code}\``))).toBe(lines("Not read.", `e.g. '${code}'`));
     expect(strippedMarkdown(lines("Write:", "```sparkdown", code, "```", "Then _go_ on."))).toBe(
       lines("Write:", code, "Then go on."),

@@ -117,8 +117,8 @@ const COMPILER_BUILTINS_SYNTAX = compilerLeafSyntax(
 );
 
 const COMPILER_SYNTAX_LAYER_SYNTAX = compilerLeafSyntax(
-  "messages|builtins|diagnostics|documents|lower|lint|typecheck|workspace|story|context|materialize|validators|inspector|inkjs",
-  "packages/sparkdown/src/compiler/syntax is a pure syntax and parser layer: import only compiler/types and non-compiler helpers, never higher compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
+  "messages|builtins|diagnostics(?![\\\\/]defineDiagnostics\\.ts$)|documents|lower|lint|typecheck|workspace|story|context|materialize|validators|inspector|inkjs",
+  "packages/sparkdown/src/compiler/syntax is a pure syntax and parser layer: import only compiler/types, compiler/diagnostics/defineDiagnostics.ts and non-compiler helpers, never higher compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
 );
 
 const COMPILER_DIAGNOSTICS_SYNTAX = compilerLeafSyntax(

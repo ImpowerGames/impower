@@ -2,25 +2,28 @@ import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import { endKeywordOf, findChildByName, nodePast, untilKeywordOf } from "../../syntax/cstTraversal";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
-import { BRACE_HEADERS, missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
+import { BRACE_HEADERS, missingParentValues, parentWordWithoutName } from "../../syntax/parentClause";
+import parentDiagnostics from "../../syntax/parentClause.diagnostics.ts";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   BOUNDED_BLOCKS,
   END_BLOCKS,
-  MISSING_UNTIL,
   REPEAT_LOOPS,
   asBlock,
-  missingEndMessage,
+  blockLabel,
   openChain,
   skippable,
+  unclosedBlockReport,
 } from "../../syntax/storyBlocks";
+import blockDiagnostics from "../../syntax/storyBlocks.diagnostics.ts";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
-import { UNCLOSED_BLOCK_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import { UNCLOSED_BLOCK_CODE, type InkDiagnostic, type PlainText } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
@@ -39,20 +42,18 @@ const luauReportsAt = (header: SyntaxNodeLike, ctx: LowerContext): boolean =>
     ctx.documentText,
   );
 
-function report(
+function pushUnclosed(
   diagnostics: InkDiagnostic[],
   header: SyntaxNodeLike,
-  message: string,
+  worded: Reported | PlainText,
   ctx: LowerContext,
 ): void {
   const line = lineTextSpan(header.from, header.to, ctx);
   if (!line) return;
-  diagnostics.push({
-    message,
-    code: UNCLOSED_BLOCK_CODE,
-    severity: ErrorType.Error,
-    source: makeSource(line.from, line.to, ctx),
-  });
+  const source = makeSource(line.from, line.to, ctx);
+  diagnostics.push(
+    typeof worded === "string" ? { message: worded, code: UNCLOSED_BLOCK_CODE, severity: ErrorType.Error, source } : { report: worded, source },
+  );
 }
 
 const CLOSER_KEYWORDS = nodeNameSet([
@@ -181,13 +182,13 @@ function checkBlockEndNode(
 ): boolean {
   if (node.name === ONE_LINE_SEQUENTIAL) {
     if (oneLineBlockLeftOpen(node, ctx) && !luauReportsAt(node, ctx)) {
-      report(diagnostics, node, missingEndMessage("one-line alternator"), ctx);
+      pushUnclosed(diagnostics, node, report(blockDiagnostics["unclosed-one-line-alternator"]), ctx);
     }
     return insideOpenRepeat;
   }
   if (isOneLineConditional(node)) {
     if (oneLineConditionalLeftOpen(node, ctx) && !luauReportsAt(node, ctx)) {
-      report(diagnostics, node, oneLineConditionalMessage(node, ctx), ctx);
+      pushUnclosed(diagnostics, node, oneLineConditionalMessage(node, ctx), ctx);
     }
     return insideOpenRepeat;
   }
@@ -199,12 +200,12 @@ function checkBlockEndNode(
       !closedBeforeOuterCloser(node, OWNS_END, chunk) &&
       !luauReportsAt(block.header, ctx)
     ) {
-      report(
+      pushUnclosed(
         diagnostics,
         block.header,
         block.bounded
-          ? boundedMissingMessage(block.label, "end")
-          : missingEndMessage(block.label),
+          ? boundedMissingMessage(blockLabel(block.kind), "end")
+          : unclosedBlockReport(block),
         ctx,
       );
     }
@@ -212,12 +213,12 @@ function checkBlockEndNode(
   }
   if (isUnclosedRepeat(node, insideOpenRepeat, cutOff, chunk)) {
     if (!luauReportsAt(node, ctx)) {
-      report(
+      pushUnclosed(
         diagnostics,
         node,
         BOUNDED_BLOCKS.has(node.name)
           ? boundedMissingMessage("`repeat` loop", "until")
-          : MISSING_UNTIL,
+          : report(blockDiagnostics["unclosed-repeat-loop"]),
         ctx,
       );
     }
@@ -287,8 +288,7 @@ export function validateBlockStructure(
   if (unnamedParent) {
     return [
       {
-        message: missingParentMessage(node, keyword),
-        severity: ErrorType.Error,
+        report: report(parentDiagnostics["missing-parent-name"], missingParentValues(node, keyword)),
         source: makeSource(unnamedParent.from, unnamedParent.to, ctx),
       },
     ];

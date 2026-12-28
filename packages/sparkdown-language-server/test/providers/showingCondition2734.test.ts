@@ -4,6 +4,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { beforeAll, describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { complete } from "./completionHarness";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -44,7 +45,7 @@ const showingWarnings = (text: string) =>
   (compile(text).diagnostics?.[MAIN] ?? [])
     .filter((d: any) => d.code === "showing-name")
     .map((d: any) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       line: d.range.start.line,
       from: d.range.start.character,
       to: d.range.end.character,
@@ -66,6 +67,8 @@ describe("@showing(name) names a layout or an element (#2734)", () => {
 });
 
 describe("@showing(name) is refused where it cannot be lifted to the game's root (#2734)", () => {
+  const inFunction = (name: string) => coded("showing-state-in-function", { function: name });
+  const inPrelude = (rule: string) => coded("showing-state-in-prelude", { at_rule: rule });
   const positionWarnings = (selector: string) =>
     (compile(`${LAYOUTS}
 define style.frame {
@@ -74,31 +77,31 @@ define style.frame {
   }
 }
 `).diagnostics?.[MAIN] ?? [])
-      .filter((d: any) => d.code === "showing-position")
+      .filter((d: any) => String(d.code).startsWith("showing-state-"))
       .map((d: any) => ({
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         line: d.range.start.line,
         from: d.range.start.character,
         to: d.range.end.character,
       }));
 
   it.each([
-    ["@has(icon @showing(hud))", "inside `@has(…)`"],
-    ["@host(@showing(hud))", "inside `@host(…)`"],
-    ["@nth_child(1 of @showing(hud))", "inside `@nth_child(…)`"],
-    ["@not(@showing(hud))", "inside `@not(…)`"],
-    ["@is(@showing(hud))", "inside `@is(…)`"],
-    ["@where(@showing(hud))", "inside `@where(…)`"],
-    [":not(@showing(hud))", "inside `:not(…)`"],
-    [":has(@showing(hud))", "inside `:has(…)`"],
-    ["@scope (frame @showing(hud))", "inside an `@scope` prelude"],
-    ["@supports selector(frame @showing(hud))", "inside an `@supports` prelude"],
-    ["icon > @showing(hud)", "in a compound after a combinator"],
-  ])("warns on %s, naming the position, on the condition", (selector, where) => {
+    ["@has(icon @showing(hud))", inFunction("@has")],
+    ["@host(@showing(hud))", inFunction("@host")],
+    ["@nth_child(1 of @showing(hud))", inFunction("@nth_child")],
+    ["@not(@showing(hud))", inFunction("@not")],
+    ["@is(@showing(hud))", inFunction("@is")],
+    ["@where(@showing(hud))", inFunction("@where")],
+    [":not(@showing(hud))", inFunction(":not")],
+    [":has(@showing(hud))", inFunction(":has")],
+    ["@scope (frame @showing(hud))", inPrelude("@scope")],
+    ["@supports selector(frame @showing(hud))", inPrelude("@supports")],
+    ["icon > @showing(hud)", coded("showing-state-after-combinator")],
+  ])("warns on %s, naming the position, on the condition", (selector, message) => {
     const from = 3 + selector.indexOf("@showing");
     expect(positionWarnings(selector)).toEqual([
       {
-        message: `\`@showing\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@showing(action) @hovered)\`; the style's own properties are its look while the name is not showing`,
+        message,
         line: 13,
         from,
         to: from + "@showing(hud)".length,
@@ -126,9 +129,9 @@ define style.frame {
   }
 }
 `).diagnostics?.[MAIN] ?? [])
-      .filter((d: any) => d.code === "showing-position")
+      .filter((d: any) => String(d.code).startsWith("showing-state-"))
       .map((d: any) => ({
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         line: d.range.start.line,
         from: d.range.start.character,
       }));
@@ -141,7 +144,7 @@ define style.frame {
   ])("warns on a block nested under %s, whose joined key puts the condition after a combinator", (outer, inner) => {
     expect(nestedWarnings(outer, inner)).toEqual([
       {
-        message: `\`@showing\` cannot be written in a compound after a combinator, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@showing(action) @hovered)\`; the style's own properties are its look while the name is not showing`,
+        message: coded("showing-state-after-combinator"),
         line: 17,
         from: 5,
       },

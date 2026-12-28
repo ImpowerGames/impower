@@ -5,6 +5,7 @@
     "lib": ["esnext", "dom"],
     "declaration": true,
     "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": true,
     "outDir": "types",
     "strict": true,
     "esModuleInterop": true,

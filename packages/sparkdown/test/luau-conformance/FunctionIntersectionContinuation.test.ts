@@ -4,6 +4,7 @@ import { checkLuau } from "./typecheckTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { officialSyntaxErrors } from "../compiler/officialSyntax";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
+import { coded, reportText } from "../reportText";
 
 const inFunction = (body: string) =>
   `scene start\n  Value {f()}.\nend\nfunction f()\n${body
@@ -283,7 +284,7 @@ const errorMessages = (source: string) => {
   const program = (compiler.compile({ textDocument: { uri } } as never) as any).program;
   return ((program.diagnostics?.[uri] ?? []) as any[])
     .filter((d) => d.severity === 1)
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+    .map((d) => (reportText(d)))
     .filter((message) => message !== NO_START_SCENE_MESSAGE);
 };
 test.each(["local t = {}\n& t:missing()", "local a\n& a =", "& local v: = 1"])(
@@ -347,6 +348,6 @@ test("a marked line after a type alias in story text is a statement", () => {
   expect(
     errorMessages("store s = 1\ntype T = number\n& s += 1\nscene start\nend\n"),
   ).toEqual([
-    "statement must be inside a scene or branch; the top level holds declarations only",
+    coded("top-level-statement"),
   ]);
 });

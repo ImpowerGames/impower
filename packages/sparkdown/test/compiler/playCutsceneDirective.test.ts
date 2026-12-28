@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "file://proj/main.sd";
 
@@ -39,8 +40,7 @@ function diagnosticsFor(source: string): string[] {
   const out: string[] = [];
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics) {
-      const raw = (d as any).message;
-      out.push(typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d));
+      out.push(reportText(d));
     }
   }
   return out;
@@ -80,7 +80,7 @@ describe("[[play NAME]] validation", () => {
   test("an image name is reported as a video that cannot be found", () => {
     const diags = diagnosticsFor(inScene("[[play bunny]]"));
     expect(diags).toContain("Cannot find video named `bunny`");
-    expect(diags.some((m) => m.includes("Unrecognized"))).toBe(false);
+    expect(diags.some((m) => isCoded(m, "unknown-command"))).toBe(false);
   });
 
   test("an unknown name is reported as a video that cannot be found", () => {
@@ -100,14 +100,14 @@ describe("[[play NAME]] validation", () => {
     "%s names more than one video and is reported",
     (line) => {
       const diags = diagnosticsFor(inScene(line));
-      expect(diags.some((m) => m.startsWith("`play` takes one video name"))).toBe(true);
+      expect(diags.some((m) => m.startsWith(coded("not-one-video")))).toBe(true);
       expect(diags.some((m) => m.includes("Cannot find image"))).toBe(false);
     },
   );
 
   test("a `play` with no name is reported", () => {
     const diags = diagnosticsFor(inScene("[[play]]"));
-    expect(diags.some((m) => m.startsWith("`play` takes one video name"))).toBe(true);
+    expect(diags.some((m) => m.startsWith(coded("not-one-video")))).toBe(true);
   });
 
   test("((play CHANNEL NAME)) stays the audio verb", () => {

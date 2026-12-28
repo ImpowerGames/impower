@@ -21,11 +21,11 @@ interface Shape {
 }
 
 const SHAPES: Record<string, Shape> = {
-  "a name used many times at the top level": {
+  "a name used many times in top-level code": {
     source: (count) => `local target = 0\n${repeat(count, () => "target = target + 1\nLine.\n\n")}`,
     found: (count) => 1 + 2 * count,
   },
-  "a name used once at the top level": {
+  "a name used once in top-level code": {
     source: (count) =>
       `local target = 0\nother = target\n${repeat(count, (i) => `local y${i} = ${i}\nLine ${i}.\n\n`)}`,
     found: () => 2,
@@ -121,7 +121,7 @@ describe.each(Object.entries(REQUESTS))("the work to %s on a local grows with th
     expectGrowthWithLength(request, shape);
   });
 
-  test.each(["at the top level", "in a function"])("a name used once costs no more than one used many times %s", (place) => {
+  test.each(["in top-level code", "in a function"])("a name used once costs no more than one used many times %s", (place) => {
     const once = SHAPES[`a name used once ${place}`]!;
     const many = SHAPES[`a name used many times ${place}`]!;
     const count = (once.small ?? SMALL) * TIMES;

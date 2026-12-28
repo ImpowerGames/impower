@@ -11,6 +11,7 @@ import {
   storyBeats,
   warningsOf,
 } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -177,7 +178,7 @@ describe("aliases that refer to each other are read alike in every order (I-3974
 });
 
 describe("a declaration misplaced in a scene does not hide the file's own (I-3974)", () => {
-  const TYPE = "type declaration must be at the top level";
+  const TYPE = coded("declaration-inside-flow", { keyword: "type" });
 
   test.for([
     ["a type that admits nil in a scene", "scene other|  type Num = number?|  fin|end|type Num = number", [TYPE, MISSING]],

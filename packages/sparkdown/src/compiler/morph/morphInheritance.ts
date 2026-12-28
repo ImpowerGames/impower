@@ -343,10 +343,10 @@ export function validateWithUnwrittenParents(
     own: { ...decl.own, struct, sources },
     ...(Object.hasOwn(inherited, "keyframes") ? { keyframesFromUnwrittenParent: true as const } : {}),
   });
-  for (const { group, keyframe, message } of poseStateProblems(inherited)) {
+  for (const { group, keyframe, report } of poseStateProblems(inherited)) {
     const label = keyframe === undefined ? `\`rest.${group}.state\`` : `\`keyframes\` (keyframe ${keyframe + 1})`;
     const field = keyframe === undefined ? "rest" : "keyframes";
-    issues.push({ from: span.from, to: span.to, severity: "error", message: `${label}, inherited from \`${supplier(field)}\`: ${message}` });
+    issues.push({ from: span.from, to: span.to, severity: "error", message: `${label}, inherited from \`${supplier(field)}\`: ${report.message.value}` });
   }
   return issues;
 }

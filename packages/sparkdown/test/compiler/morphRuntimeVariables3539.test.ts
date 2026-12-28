@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
 
@@ -12,7 +13,7 @@ function morphMessages(text: string): string[] {
   } as any);
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
-    .filter((d) => d.code === "morph")
+    .filter((d) => isMorphReport(d))
     .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
     .sort();
 }
