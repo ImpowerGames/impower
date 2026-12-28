@@ -2,7 +2,7 @@ import type ts from "typescript";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { DiagnosticSeverity, REDEFINITION_CODE, redefinitionEdit, redefinitionOf } from "@impower/sparkdown/src/compiler/types";
 import { applyEdits, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
-import { jsonReadings, scriptReadings, type Reading } from "../rename-interface-keywords/renameInterfaceKeywords";
+import { jsonReadings, scriptReadings, type Reading } from "./readings";
 
 export interface MoveResult {
   text: string;
@@ -83,7 +83,7 @@ export const moveSparkdown = (text: string): MoveResult => moveUntilSettled(text
 export function moveMarkdown(source: string): MoveResult {
   let moved = 0;
   const unread: number[] = [];
-  const text = rewriteFences(source, (block, _language, line) => {
+  const text = rewriteFences(source, (block, line) => {
     const result = moveSparkdown(block);
     moved += result.moved;
     unread.push(...result.unread.map((at) => line + at));

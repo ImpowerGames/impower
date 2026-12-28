@@ -43,7 +43,7 @@ export interface TypedList {
 
 export interface TypedDocument {
   text: string;
-  at(marker: string): Promise<TypedList>;
+  at(marker: string, trigger?: string): Promise<TypedList>;
 }
 
 const insertedText = ({ insertTextFormat }: CompletionItem, text: string) =>
@@ -90,12 +90,13 @@ export async function typedDocument(marked: string, uri = SCRIPT, others: Record
     }),
   );
 
-  const at = async (marker: string): Promise<TypedList> => {
+  const at = async (marker: string, trigger?: string): Promise<TypedList> => {
     const offset = markers.get(marker);
     if (offset === undefined) throw new Error(`no cursor marker @${marker} in the source`);
     const position = document.positionAt(offset);
-    const untyped = getCompletions(document, tree, scripts, program, undefined, position, undefined);
-    const site = typedCompletionSiteAt(document, tree, offset);
+    const context = trigger === undefined ? undefined : { triggerKind: 2 as const, triggerCharacter: trigger };
+    const untyped = getCompletions(document, tree, scripts, program, undefined, position, context);
+    const site = typedCompletionSiteAt(document, tree, offset, context);
     const answers: CompletionsAtResult[] = [];
     const result = await completionsWithTypes(untyped, site, async () => {
       const answered = await checks!.completionsAt({ program: main, textDocument: { uri, version: 1 }, position });

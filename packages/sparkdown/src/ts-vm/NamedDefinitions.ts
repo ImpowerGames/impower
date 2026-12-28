@@ -11,22 +11,67 @@ const nameFields = (kind: string, name: string): Map<string, AbstractValue> =>
 
 export const namingTable = (kind: string, name: string): ObjectValue => new ObjectValue(nameFields(kind, name));
 
+export interface HeldChange {
+  readonly stated: ObjectValue;
+  readonly held: ObjectValue;
+  readonly holder: ObjectValue;
+  readonly field: string;
+}
+
+export interface FieldPlace {
+  readonly root: ObjectValue;
+  readonly path: readonly string[];
+}
+
 export class NamedDefinitions {
   protected _awaited: Map<string, ObjectValue> | null = null;
-  protected _followers = new Map<ObjectValue, (() => void)[]>();
+  protected _followers = new Map<ObjectValue, Set<ObjectValue>>();
+  protected _updates = new Map<ObjectValue, () => void>();
   protected _written = new Set<ObjectValue>();
+  protected _changes = new Map<unknown, HeldChange>();
+  protected _made = new Map<ObjectValue, FieldPlace>();
+
+  get declaring(): boolean {
+    return this._awaited !== null;
+  }
+
+  changeAt(holder: ObjectValue, field: string, record: unknown): HeldChange | undefined {
+    const change = this._changes.get(record);
+    return change?.holder === holder && change.field === field ? change : undefined;
+  }
+
+  noteChange(record: ObjectValue, change: HeldChange): void {
+    if (this.declaring) this._changes.set(record, change);
+  }
+
+  noteMade(record: ObjectValue, place: FieldPlace): void {
+    if (this.declaring) this._made.set(record, place);
+  }
+
+  placeMade(record: ObjectValue): FieldPlace | undefined {
+    return this._made.get(record);
+  }
+
+  release(record: ObjectValue): void {
+    this._updates.delete(record);
+    this._changes.delete(record);
+    this._made.delete(record);
+  }
 
   begin(): void {
     this._awaited = new Map();
     this._followers.clear();
+    this._updates.clear();
     this._written.clear();
+    this._changes.clear();
+    this._made.clear();
   }
 
-  follow(definition: ObjectValue, update: () => void): void {
+  follow(definition: ObjectValue, follower: ObjectValue, update: () => void): void {
     if (!this._awaited) return;
-    const updates = this._followers.get(definition);
-    if (updates) updates.push(update);
-    else this._followers.set(definition, [update]);
+    const followers = this._followers.get(definition) ?? new Set<ObjectValue>();
+    this._followers.set(definition, followers.add(follower));
+    this._updates.set(follower, update);
   }
 
   wrote(table: ObjectValue): void {
@@ -36,7 +81,7 @@ export class NamedDefinitions {
   settle(): void {
     for (const definition of this._written) {
       this._written.delete(definition);
-      for (const update of [...(this._followers.get(definition) ?? [])]) update();
+      for (const follower of [...(this._followers.get(definition) ?? [])]) this._updates.get(follower)?.();
     }
   }
 
@@ -72,5 +117,8 @@ export class NamedDefinitions {
     this._awaited = null;
     this.settle();
     this._followers.clear();
+    this._updates.clear();
+    this._changes.clear();
+    this._made.clear();
   }
 }

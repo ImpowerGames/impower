@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { GrammarSources } from "./utils/grammar-index.ts";
+import { topicFiles, type GrammarSources } from "./utils/grammar-index.ts";
 import tagNameSymmetry from "./rules/tag-name-symmetry.ts";
 import parseTagValid from "./rules/parse-tag-valid.ts";
 import noRawWhitespaceClass from "./rules/no-raw-whitespace-class.ts";
@@ -18,6 +18,8 @@ import noLineCrossingClass from "./rules/no-line-crossing-class.ts";
 import luauUnreadToken from "./rules/luau-unread-token.ts";
 import luauForeignCloser from "./rules/luau-foreign-closer.ts";
 import prefixMatchesFile from "./rules/prefix-matches-file.ts";
+import topicFileBuilds from "./rules/topic-file-builds.ts";
+import { whereGrammarIsRead } from "./utils/unread-grammar.ts";
 
 const grammarSource = (name: string) =>
   fileURLToPath(new URL(`../../../definitions/yaml/${name}`, import.meta.url));
@@ -25,7 +27,12 @@ const grammarSource = (name: string) =>
 export const GRAMMAR_SOURCES = {
   story: grammarSource("sparkdown.language-grammar.yaml"),
   luau: grammarSource("sparkdown-luau.language-grammar.yaml"),
+  topics: grammarSource("grammar"),
 } satisfies GrammarSources;
+
+export const TOPIC_FILES = topicFiles(GRAMMAR_SOURCES.topics);
+
+export const GRAMMAR_FILES = [GRAMMAR_SOURCES.story, GRAMMAR_SOURCES.luau, ...TOPIC_FILES];
 
 export const BASELINE_FILE = new URL("../baseline.json", import.meta.url);
 export const BASELINED_RULES = [
@@ -48,7 +55,7 @@ const plugin = {
     name: "@impower/eslint-plugin-sparkdown-grammar",
     version: "0.0.1",
   },
-  rules: {
+  rules: whereGrammarIsRead({
     "tag-name-symmetry": tagNameSymmetry,
     "parse-tag-valid": parseTagValid,
     "no-raw-whitespace-class": noRawWhitespaceClass,
@@ -66,7 +73,8 @@ const plugin = {
     "luau-unread-token": luauUnreadToken,
     "luau-foreign-closer": luauForeignCloser,
     "prefix-matches-file": prefixMatchesFile,
-  },
+    "topic-file-builds": topicFileBuilds,
+  }),
   configs: {} as Record<string, unknown>,
 };
 
@@ -103,6 +111,7 @@ plugin.configs["recommended"] = {
     "sparkdown-grammar/luau-unread-token": "error",
     "sparkdown-grammar/luau-foreign-closer": "error",
     "sparkdown-grammar/prefix-matches-file": "error",
+    "sparkdown-grammar/topic-file-builds": "error",
   },
 };
 

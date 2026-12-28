@@ -117,6 +117,12 @@ export function isLookaround(kind: GroupKind): boolean {
   );
 }
 
+export function plainGroupsWrittenOut(source: string): string {
+  let out = "";
+  for (const { text, index } of scanRegex(source)) out += text === "(" && source[index + 1] !== "?" ? "(?:" : text;
+  return out;
+}
+
 export function regexGroups(source: string): RegexGroup[] {
   const groups: RegexGroup[] = [];
   const open: { kind: GroupKind; start: number; bodyStart: number }[] = [];

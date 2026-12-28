@@ -1,12 +1,7 @@
+import { replacementsIn } from "../../../../definitions/src/grammarCopies.ts";
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
-import {
-  findPair,
-  getStringValue,
-  isMapping,
-  isScalar,
-  scalarKey,
-  type YAMLMapping,
-} from "../utils/yaml-ast.ts";
+import { copyReadingsOf, hasBuiltRule, rulesReachedFrom } from "../utils/rule-readings.ts";
+import { findPair, getStringValue, isMapping, stringsUnder, valueOf } from "../utils/yaml-ast.ts";
 import {
   getGrammarIndex,
   includesUnder,
@@ -14,37 +9,6 @@ import {
 } from "../utils/grammar-index.ts";
 
 export const REFERENCED_FROM = "referenced-from:";
-
-type Rules = ReturnType<typeof getGrammarIndex>["grammar"]["rules"];
-
-export interface VariantSource {
-  original: YAMLMapping | undefined;
-  replaced: ReadonlyMap<string, string>;
-}
-
-export function variantSource(mapping: YAMLMapping, rules: Rules): VariantSource | undefined {
-  const variantOf = getStringValue(mapping, "variantOf")?.value;
-  if (!variantOf) return undefined;
-  const replaced = new Map<string, string>();
-  const replace = findPair(mapping, "replace");
-  if (replace && isMapping(replace.value)) {
-    for (const pair of replace.value.pairs) {
-      const from = scalarKey(pair);
-      if (from && isScalar(pair.value) && typeof pair.value.value === "string") {
-        replaced.set(from, pair.value.value);
-      }
-    }
-  }
-  const original = rules.get(variantOf)?.value;
-  return { original: original && isMapping(original) ? original : undefined, replaced };
-}
-
-function reachedFrom(mapping: YAMLMapping, rules: Rules): string[] {
-  const own = includesUnder(mapping);
-  const source = variantSource(mapping, rules);
-  if (!source?.original) return own;
-  return [...own, ...includesUnder(source.original).map((name) => source.replaced.get(name) ?? name)];
-}
 
 const { rule, find } = defineBaselinedRule(
   {
@@ -81,8 +45,14 @@ const { rule, find } = defineBaselinedRule(
       const name = queue.pop()!;
       if (reached.has(name)) continue;
       reached.add(name);
-      const pair = index.grammar.rules.get(name);
-      if (pair && isMapping(pair.value)) queue.push(...reachedFrom(pair.value, index.grammar.rules));
+      queue.push(...rulesReachedFrom(index, name));
+    }
+    for (const document of index.grammar.documents.filter(({ isTopic }) => isTopic)) {
+      const sets = document.root ? findPair(document.root, "variants") : undefined;
+      const named = stringsUnder(document.root).flatMap((text) => Array.from(text.matchAll(/#(\w+)/g), ([, name]) => name!));
+      for (const name of [...named, ...replacementsIn(valueOf(sets?.value ?? null))]) {
+        if (!hasBuiltRule(index, name)) reached.add(name);
+      }
     }
     const findings: Finding[] = [];
     for (const [name, pair] of index.rules) {
@@ -93,6 +63,10 @@ const { rule, find } = defineBaselinedRule(
         messageId: "unreachable",
         data: { name },
       });
+    }
+    for (const { owner, name } of index.copySets.length > 0 ? copyReadingsOf(index) : []) {
+      if (reached.has(name)) continue;
+      findings.push({ owner: owner.id, loc: owner.pair!.key?.loc ?? owner.pair!.loc, messageId: "unreachable", data: { name } });
     }
     return findings;
   },

@@ -1,3 +1,5 @@
+import { mergedBlock } from "../types/mergedBlock";
+
 const isPlainObject = (v: unknown): v is Record<string, any> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -22,7 +24,7 @@ export const inheritDefaults = <T>(value: T, defaults: unknown): T => {
           ? structuredClone(defaultValue)
           : defaultValue;
     } else if (isPlainObject(authored) && isPlainObject(defaultValue)) {
-      result[key] = inheritDefaults(authored, defaultValue);
+      result[key] = mergedBlock(defaultValue, authored, () => inheritDefaults(authored, defaultValue));
     }
   }
   return result as T;

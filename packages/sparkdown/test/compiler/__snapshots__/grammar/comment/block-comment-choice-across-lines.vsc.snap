@@ -41,17 +41,19 @@ text.source.sparkdown [0..215]
  │   │   ├─ markup.raw.space.sd [96..97]: " "
  │   │   └─ markup.raw.text.sd [97..101]: "here"
  │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [101..102]: "]"
- │   └─ comment.block.sd [102..110]
- │       ├─ punctuation.whitespace.optional.sd [102..103]: " "
- │       ├─ punctuation.definition.comment.begin.sd [103..105]: "/*"
- │       └─ comment.block.content.sd [105..110]: " open"
+ │   └─ string.display.text.chunk.sd [102..110]
+ │       └─ comment.block.sd [102..110]
+ │           ├─ punctuation.whitespace.optional.sd [102..103]: " "
+ │           ├─ punctuation.definition.comment.begin.sd [103..105]: "/*"
+ │           └─ comment.block.content.sd [105..110]: " open"
  ├─ Newline [110..111]: "\n"
  ├─ entity.choice.sd [111..129]
- │   ├─ comment.block.sd [111..125]
- │   │   ├─ comment.block.content.sd [111..123]: "      still "
- │   │   └─ punctuation.definition.comment.end.sd [123..125]: "*/"
- │   ├─ markup.raw.space.sd [125..126]: " "
- │   └─ markup.raw.text.sd [126..129]: "now"
+ │   └─ string.display.text.chunk.sd [111..129]
+ │       ├─ comment.block.sd [111..125]
+ │       │   ├─ comment.block.content.sd [111..123]: "      still "
+ │       │   └─ punctuation.definition.comment.end.sd [123..125]: "*/"
+ │       ├─ markup.raw.space.sd [125..126]: " "
+ │       └─ markup.raw.text.sd [126..129]: "now"
  ├─ Newline [129..130]: "\n"
  ├─ punctuation.whitespace.optional.sd [130..136]: "      "
  ├─ keyword.control.divert.done.sd [136..140]: "done"

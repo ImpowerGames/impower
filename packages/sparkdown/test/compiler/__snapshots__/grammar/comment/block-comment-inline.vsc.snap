@@ -102,16 +102,17 @@ text.source.sparkdown [0..338]
  │   │   ├─ markup.raw.space.sd [195..196]: " "
  │   │   └─ markup.raw.text.sd [196..198]: "on"
  │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [198..199]: "]"
- │   ├─ markup.raw.space.sd [199..200]: " "
- │   ├─ markup.raw.text.sd [200..203]: "You"
- │   ├─ comment.block.sd [203..215]
- │   │   ├─ punctuation.whitespace.optional.sd [203..204]: " "
- │   │   ├─ punctuation.definition.comment.begin.sd [204..206]: "/*"
- │   │   ├─ comment.block.content.sd [206..213]: " outer "
- │   │   └─ punctuation.definition.comment.end.sd [213..215]: "*/"
- │   ├─ markup.raw.space.sd [215..216]: " "
- │   ├─ markup.raw.text.sd [216..218]: "go"
- │   ├─ markup.raw.punctuation.sd [218..219]: "."
+ │   ├─ string.display.text.chunk.sd [199..219]
+ │   │   ├─ markup.raw.space.sd [199..200]: " "
+ │   │   ├─ markup.raw.text.sd [200..203]: "You"
+ │   │   ├─ comment.block.sd [203..215]
+ │   │   │   ├─ punctuation.whitespace.optional.sd [203..204]: " "
+ │   │   │   ├─ punctuation.definition.comment.begin.sd [204..206]: "/*"
+ │   │   │   ├─ comment.block.content.sd [206..213]: " outer "
+ │   │   │   └─ punctuation.definition.comment.end.sd [213..215]: "*/"
+ │   │   ├─ markup.raw.space.sd [215..216]: " "
+ │   │   ├─ markup.raw.text.sd [216..218]: "go"
+ │   │   └─ markup.raw.punctuation.sd [218..219]: "."
  │   ├─ punctuation.whitespace.required.sd [219..220]: " "
  │   ├─ keyword.control.divert.mark.sd [220..222]: "->"
  │   └─ keyword.control.divert.path.sd [222..227]

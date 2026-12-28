@@ -90,10 +90,13 @@ describe("a path that names nothing in a definition (I-4349)", { timeout: LIMIT 
     expect((await reports(played)).filter(([, , message]) => message.startsWith("Cannot find"))).toEqual([]);
   });
 
-  test("has one error where a definition's own table replaces the kind's", async () => {
-    const dark = lines("define ware.dark {", "  box = { wide = 1 }", "}");
+  test.each([
+    ["one error where a definition's own list replaces the kind's table", "box = { 1 }", [missing(ERROR, "ware.dark.box.width")]],
+    ["no error where a definition's own table leaves the field to the kind's", "box = { wide = 1 }", []],
+  ])("has %s", async (_name, box, expected) => {
+    const dark = lines("define ware.dark {", `  ${box}`, "}");
     const found = await reports(dark + lines("define tool.axe {", "  other = ware.dark.box.width", "}"));
-    expect(found.filter(([, written]) => written !== "wide")).toEqual([missing(ERROR, "ware.dark.box.width")]);
+    expect(found.filter(([, , message]) => message.startsWith("Cannot find"))).toEqual(expected);
   });
 
   test("the message carries its close names", async () => {
