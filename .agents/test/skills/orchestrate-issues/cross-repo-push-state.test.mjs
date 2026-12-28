@@ -53,6 +53,11 @@ try {
   git(merger, "push", "-q", "origin", "HEAD:main", ":refs/heads/feat/385-pushed");
   const merged = () => Object.values(cp.inventoryWork(record, { host, remote: "origin" })).find((w) => w.ticket === 385);
   assert.equal(merged().remoteHead, null, "the merged branch is gone from the remote");
+  const freshTree = path.join(tmp, "other-fresh");
+  git(other, "fetch", "-q", "origin");
+  git(other, "worktree", "add", "-q", "--no-track", "-b", "feat/390-fresh", freshTree, "origin/main");
+  const [fresh] = Object.values(cp.inventoryWork({ checkout: code, tickets: { 390: { owner: { worktree: freshTree, branch: "feat/390-fresh", handle: { host } } } } }, { host, remote: "origin" }));
+  assert.equal(fresh.unpushed, true, "a branch that was never pushed and only starts at main is not taken for a merged one");
   assert.equal(merged().unpushed, false, "a merged branch deleted from the remote reads as pushed, because main holds its commits");
   git(pushedTree, "commit", "-q", "--allow-empty", "-m", "after the merge");
   assert.equal(merged().unpushed, true, "a commit made after the merge still reads as unpushed");

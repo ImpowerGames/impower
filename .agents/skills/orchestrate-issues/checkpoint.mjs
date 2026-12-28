@@ -323,6 +323,11 @@ function releasedAtHandoff(record, ticket, host) {
   return owner?.observedAtHandoff?.handoffSince === record.handoff.since && (owner.handle?.host ?? host) === host ? owner : null;
 }
 
+function mergedInto(worktree, head, main) {
+  if (!main || !spawnOk(worktree, ["merge-base", "--is-ancestor", head, main])) return false;
+  return !git(worktree, ["rev-list", "--first-parent", main, "--not", `${head}^@`]).includes(head);
+}
+
 export function inventoryWork(record, { host = os.hostname(), remote, snapshots = {}, prs = {}, previousWork = {} } = {}) {
   const locations = new Map();
   for (const [number, ticket] of Object.entries(record.tickets)) {
@@ -373,8 +378,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
         entry.head = git(worktree, ["rev-parse", "HEAD"]);
         const pushed = heads.get(target.key).get(target.ref) ?? null;
         entry.remoteHead = pushed;
-        const published = pushed ?? publishedMain(target);
-        entry.unpushed = published !== entry.head && !(published && spawnOk(worktree, ["merge-base", "--is-ancestor", entry.head, published]));
+        entry.unpushed = pushed ? pushed !== entry.head && !spawnOk(worktree, ["merge-base", "--is-ancestor", entry.head, pushed]) : !mergedInto(worktree, entry.head, publishedMain(target));
         entry.dirty = statusOf(worktree).length > 0 || rawEdits(worktree).length > 0;
         const lock = path.join(git(worktree, ["rev-parse", "--path-format=absolute", "--git-dir"]), "agent-handoff.lock");
         if (fs.existsSync(lock)) { let owner = null; try { owner = readJson(lock); } catch {} entry.handoffLock = owner ? { host: owner.host ?? null, pid: owner.processIdentity?.pid ?? owner.pid ?? null } : { unreadable: true }; }
