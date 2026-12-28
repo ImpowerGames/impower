@@ -512,6 +512,13 @@ function keywordOf(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): Sy
   return inFunction(node) || (isCloser && !isStoryCloser(keyword)) ? null : keyword;
 }
 
+function textAfter(from: number, node: SyntaxNodeLike, read: ReadText, isSentence: boolean): { text: string; to: number } {
+  const written = withoutComment(from, node, read, isSentence);
+  const holdsText = withoutClosedComments(written).trim() !== "";
+  const comments = holdsText ? (COMMENTS_BEFORE_TEXT.exec(written)?.[0].length ?? 0) : 0;
+  return { text: written.slice(comments).trimStart(), to: from + written.length };
+}
+
 export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead = () => {}): KeywordLine | null {
   if (TEXT_LINES.has(node.name)) return readText(node, read);
   const keyword = keywordOf(node, read, noteRead);
@@ -522,16 +529,10 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
   const lineTo = lineEndOf(header.to, read);
   const rest = read(header.to, lineTo);
   if (rest.trim() === "" || startsStoryComment(rest)) return null;
-  const lineAfter = (written: string) => {
-    const text = written.slice(withoutClosedComments(written).trim() === "" ? 0 : (COMMENTS_BEFORE_TEXT.exec(written)?.[0].length ?? 0)).trimStart();
-    return { text, to: header.to + written.length };
-  };
-  const isBlock = BLOCK_OPENERS.has(node.name);
-  const isWhole = isBlock && closesOnLine(node, lineTo);
-  const isOnOneLine = lineEndOf(keyword.to, read) === lineTo;
-  const sentence = lineAfter(withoutComment(header.to, node, read, true));
-  const isSentence = isOnOneLine && readsAsProse(name, header, rest, sentence.text, isWhole);
-  const { text, to } = isSentence ? sentence : lineAfter(withoutComment(header.to, node, read, false));
+  const isWhole = BLOCK_OPENERS.has(node.name) && closesOnLine(node, lineTo);
+  const sentence = textAfter(header.to, node, read, true);
+  const isSentence = lineEndOf(keyword.to, read) === lineTo && readsAsProse(name, header, rest, sentence.text, isWhole);
+  const { text, to } = isSentence ? sentence : textAfter(header.to, node, read, false);
   const line = {
     keyword: name,
     ...(header.part !== undefined ? { part: header.part } : {}),
@@ -542,10 +543,21 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
   if (name === "else" && ELSE_IF.test(text)) return { ...line, is: "elseif", opens: !closesOwnBlock(node, read) };
   if (FOREIGN_COMMENT.test(text)) return closesFunction(keyword) && text.startsWith("--") ? null : { ...line, is: "comment", opens: false };
   if (isSentence) return { ...line, is: "prose", opens: false, ...(holdsWord(keyword.from, to, node, BLOCK_WORDS) ? { misreads: "the scene" } : {}) };
-  const holdsCloser = holdsWord(line.rest.from, to, node, CLOSER_WORDS);
-  const endsBlock = (name === "end" && /^[^\p{L}]/u.test(text)) || holdsCloser || (isBlock && !isWhole && node.to <= lineTo + 1);
+  return { ...line, ...bodyOnLine(node, { name, text, isWhole }, { from: line.rest.from, to, lineTo }, read) };
+}
+
+type TextOnLine = Pick<KeywordLine, "is" | "opens" | "misreads">;
+
+function bodyOnLine(
+  node: SyntaxNodeLike,
+  { name, text, isWhole }: { name: string; text: string; isWhole: boolean },
+  { from, to, lineTo }: { from: number; to: number; lineTo: number },
+  read: ReadText,
+): TextOnLine {
+  const isBlock = BLOCK_OPENERS.has(node.name);
+  const holdsCloser = holdsWord(from, to, node, CLOSER_WORDS);
+  const endsBlock = holdsCloser || (name === "end" && /^[^\p{L}]/u.test(text)) || (isBlock && !isWhole && node.to <= lineTo + 1);
   return {
-    ...line,
     is: isBlock && (holdsCloser || text.startsWith("|")) ? "block" : "text",
     opens: isBlock && !isWhole && !closesOwnBlock(node, read),
     ...(endsBlock ? { misreads: "lines outside it" } : {}),

@@ -19,7 +19,7 @@ const AMPERSAND_AFTER_VALUE = [
   "store x = a & b\nHello\n",
   "local x = a&b\nHello\n",
   "x = a&b\nHello\n",
-  "scene s\n  local done = true\n  repeat\n    Hi.\n  until done & done = false\n  Value {done}.\nend\n",
+  "scene s\n  local done = true\n  & repeat n = 1 until done & done = false\n  Value {done}.\nend\n",
   "repeat\n  Hi.\nuntil a&b\nHello\n",
 ];
 
@@ -143,7 +143,7 @@ describe("language at every cursor position: vscode-textmate and the tree reader
       ...values.flatMap((value) => [
         `scene s\n  local x = ${value} & x = 2\nend\n`,
         `scene s\n  x = ${value} & x = 2\nend\n`,
-        `scene s\n  repeat\n    Hi.\n  until ${value} & x = 2\nend\n`,
+        `scene s\n  & repeat n = 1 until ${value} & x = 2\nend\n`,
       ]),
     ];
     for (const source of sources) {

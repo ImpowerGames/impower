@@ -46,7 +46,7 @@ const nestedInArms = (text: string): string[] => {
   return found;
 };
 
-const TICKET = "scene start\n  Before.\n  queue | queue | In A. | In B. end | Out. end queue | Three. | Four. end\n  After.\nend\n";
+const TICKET = "scene start\n  Before.\n  cycle\n    | queue | queue | In A. | In B. end | Out. end queue | Three. | Four. end\n  end\n  After.\nend\n";
 
 describe("a one-line alternator block inside an arm of another one-line block", () => {
   test.each([

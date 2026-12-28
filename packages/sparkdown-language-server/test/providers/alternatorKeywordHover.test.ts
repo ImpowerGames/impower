@@ -140,7 +140,7 @@ describe("alternator keyword hover", () => {
     for (const index of [at(escaped, "\\"), at(escaped, "queue")]) {
       expect((await hoverAt(escaped, index))?.value, String(index)).toContain("keeps it a word");
     }
-    const nested = "scene start\n  cycle\n  |\n    queue | A. | B. end\n  | Out.\n  end\nend";
+    const nested = "scene start\n  cycle\n  |\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend";
     expect((await hoverAt(nested, at(nested, "queue")))?.value).toContain("starts an option of the `cycle` around it");
   });
 
@@ -157,7 +157,7 @@ describe("alternator keyword hover", () => {
       expect(hover?.value, JSON.stringify(text)).toContain("keeps it a word");
       expect(hover?.marked).toBe("\\queue");
     }
-    const crlfNested = "scene start\r\n  cycle\r\n  |\r\n    queue | A. | B. end\r\n  | Out.\r\n  end\r\nend";
+    const crlfNested = "scene start\r\n  cycle\r\n  |\r\n    queue\r\n      | A.\r\n      | B.\r\n    end\r\n  | Out.\r\n  end\r\nend";
     const inner = await hoverAt(crlfNested, at(crlfNested.replace(/\r\n/g, "\n"), "queue"));
     expect(inner?.marked).toBe("queue");
     expect(inner?.value).toContain("starts an option of the `cycle` around it");
@@ -165,9 +165,9 @@ describe("alternator keyword hover", () => {
 
   it("reads past a comment before an option's content in a multi-line set, as the parser does", async () => {
     const nestedAfterComment = [
-      "scene start\n  cycle\n  | // note\n    queue | A. | B. end\n  | Out.\n  end\nend",
+      "scene start\n  cycle\n  | // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
       "scene start\n  cycle\n  | /* c */ queue | A. | B. end\n  | Out.\n  end\nend",
-      "scene start\n  cycle\n  |\n    // note\n    queue | A. | B. end\n  | Out.\n  end\nend",
+      "scene start\n  cycle\n  |\n    // note\n    queue\n      | A.\n      | B.\n    end\n  | Out.\n  end\nend",
     ];
     for (const text of nestedAfterComment) {
       expect((await hoverAt(text, at(text, "queue")))?.value, JSON.stringify(text)).toContain(
