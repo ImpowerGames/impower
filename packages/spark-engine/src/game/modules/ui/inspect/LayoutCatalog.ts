@@ -381,14 +381,16 @@ export class LayoutCatalog {
               this._ownPaths[kind].add(`${base}${here}`);
             }
           }
-          const mark = outside ? clearMarkOf(node) : undefined;
-          if (mark) {
+          const mark = clearMarkOf(node);
+          if (mark === true && outside !== false) {
+            this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
+          }
+          if (outside && mark) {
             (isContent(node) ? this._mayClearKinds : this._mayClear).add(name);
           }
-          if (mark === true) {
+          if (outside && mark === true) {
             this._clearOnContinue.add(name);
-            this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
-          } else if (mark === false && !limitsLine(node)) {
+          } else if (outside && mark === false && !limitsLine(node)) {
             this._unmarkedKeys.add(name);
           }
         }

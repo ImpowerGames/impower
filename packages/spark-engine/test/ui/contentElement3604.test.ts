@@ -272,8 +272,12 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     expect({ played: now(h), loaded: now(loaded), preview: now(preview) }).toEqual({ played: expected, loaded: expected, preview: expected });
   });
 
-  test.each(["cast", "stream"])("a content in the slot of a component's %s is no place for its layout's own lines", async (holder) => {
-    const defs = `component troupe {\n  ${holder} {\n    template #kind=dialogue { slot }\n  }\n}\n\nlayout note {\n  troupe { content #clear { text } }\n  text\n}\n`;
+  test.each([
+    ["the slot of its cast", "cast {\n    template #kind=dialogue { slot }\n  }"],
+    ["the slot of its stream", "stream {\n    template #kind=dialogue { slot }\n  }"],
+    ["no slot", "box { text }"],
+  ])("a content handed to a component with %s is no place for its layout's own lines", async (_name, body) => {
+    const defs = `component troupe {\n  ${body}\n}\n\nlayout note {\n  troupe { content #clear { text } }\n  text\n}\n`;
     const h = await playTo(await started(story(defs, "[[open note]]\n@note: Remember.\nAction.")), "Remember.");
     expect(stepOf(h).words["note"]).toEqual(["Remember."]);
     await playTo(h, "Action.");
