@@ -85,6 +85,18 @@ describe("a block that a definition writes in part", () => {
     expect(play([ITEM, axe("stats { strength = 4 }")], body, context)).toEqual(["true 4 5 6", "5"]);
   });
 
+  test("keeps every field of the blocks in it when setmetatable gives it a metatable", (context) => {
+    const kind = "define item { stats { luck = 5, deep { two = 2, far { three = 3, by = place.town } } } }";
+    const place = ["define place { size = 1, far = 8 }", "define place.town { size = 2 }"];
+    const shown = "{item.axe.stats.luck} {item.axe.stats.deep.one} {item.axe.stats.deep.two} {item.axe.stats.deep.far.three} {item.axe.stats.deep.far.by.size} {item.axe.stats.deep.far.by.far} {item.axe.stats.deep.far.by['$name']} {item.axe.stats.extra}";
+    const body = [shown, "& setmetatable(item.axe.stats, { __index = { extra = 6, deep = { nope = 1 } } })", shown, "& setmetatable(item.axe.stats, nil)", shown, "{item.axe.stats.deep.nope}"];
+    expect(play([...place, kind, axe("stats { deep { one = 1, far { by { size = 7 } } } }")], body, context)).toEqual(["5 1 2 3 7 8 town nil", "5 1 2 3 7 8 town 6", "5 1 2 3 7 8 town nil", "nil"]);
+  });
+
+  test("stays the definition's block when setmetatable is given nil", (context) => {
+    expect(play([ITEM, axe("stats { strength = 4 }")], ["& setmetatable(item.axe.stats, nil)", "& item.stats.luck = 50", AXE], context)).toEqual(["4 50 1 2 2"]);
+  });
+
   test("is another table than the kind's, and a write to it changes it alone", (context) => {
     const body = ["& item.axe.stats.luck = 50", "& item.axe.stats.deep.one = 10", "{item.axe.stats.luck} {item.axe.stats.deep.one} {item.stats.luck} {item.stats.deep.one} {item.bow.stats.luck}"];
     expect(play([ITEM, axe("stats { strength = 4, deep { two = 20 } }"), "define item.bow { }"], body, context)).toEqual(["50 10 5 1 5"]);

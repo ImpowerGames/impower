@@ -92,6 +92,25 @@ export const blockIn = (holder: ObjectValue, field: string, fields: Fields): Obj
   return block;
 };
 
+const endedBlocks = new WeakSet<ObjectValue>();
+
+export const isEndedBlock = (table: ObjectValue): boolean => endedBlocks.has(table) && table.metatable === null;
+
+export const noteEndedBlock = (table: ObjectValue): void => void endedBlocks.add(table);
+
+export const endBlock = (block: ObjectValue, fields: Fields, written: Read): void => {
+  const place = new ObjectValue(new Map());
+  place.metatable = block.metatable;
+  for (const [field, value] of block.value!) {
+    if (!isPlacedAt(value, block, field)) continue;
+    written(value);
+    value.metatable = blockMeta({ holder: place, field });
+  }
+  block.value!.clear();
+  for (const [field, value] of fields) block.value!.set(field, value);
+  noteEndedBlock(block);
+};
+
 const indexOf = (table: ObjectValue): ObjectValue | null => {
   const index = metaEntry(table, INDEX_MARKER);
   return isPlainTable(index) ? index : null;
@@ -247,6 +266,11 @@ export const blockOrigin = (table: ObjectValue): BlockOrigin | null => {
   }
   const from = indexOf(holder);
   return from && path.length > 0 ? { from, path } : null;
+};
+
+export const isBlockAt = (table: ObjectValue, { from, path }: BlockOrigin): boolean => {
+  const origin = blockOrigin(table);
+  return origin?.from === from && origin.path.length === path.length && origin.path.every((field, i) => field === path[i]);
 };
 
 export const blockMetaAt = ({ from, path }: BlockOrigin): ObjectValue => {

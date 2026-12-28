@@ -18,6 +18,7 @@ import {
   blockIn,
   blockPlace,
   definitionNamedBy,
+  endBlock,
   fieldChanges,
   fieldOf,
   inheritedFrom,
@@ -3298,11 +3299,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("setmetatable: second argument must be a table or nil");
       return;
     }
-    writtenIn(story)(t);
     if (isBlock(t)) {
-      const fields = [...readFields(story, t)];
-      t.value!.clear();
-      for (const [key, field] of fields) t.value!.set(key, field);
+      if (!(mt instanceof ObjectValue)) return t;
+      const fields = new Map(readFields(story, t));
+      writtenIn(story)(t);
+      endBlock(t, fields, writtenIn(story));
+    } else {
+      writtenIn(story)(t);
     }
     t.metatable = mt instanceof ObjectValue ? mt : null;
     return t;

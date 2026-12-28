@@ -25,7 +25,7 @@ import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { namingTable } from "./NamedDefinitions";
 import { completeOldChanges } from "./StdLib";
-import { blockFields, blockMetaAt, blockOrigin, blockPlace, definitionNamedBy, isBlock } from "./definitionBlocks";
+import { blockFields, blockMetaAt, blockOrigin, blockPlace, definitionNamedBy, isBlock, isBlockAt, isEndedBlock, noteEndedBlock } from "./definitionBlocks";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
 import {
@@ -291,7 +291,7 @@ export class JsonSerialisation {
     const memo = JsonSerialisation.writerObjectMemo(writer);
     const defInfo = JsonSerialisation.defineSerializationInfo(objVal);
     const isChanged = changedDefinitionOf(objVal) !== null;
-    const origin = isBlock(objVal) ? this.originNamed(objVal) : null;
+    const origin = isBlock(objVal) ? this.originNamed(objVal) : isEndedBlock(objVal) ? [] : null;
     const entries = map !== null && isBlock(objVal) && origin === null ? blockFields(objVal) : map;
 
     writer.WriteObjectStart();
@@ -474,8 +474,8 @@ export class JsonSerialisation {
     for (const { obj, token } of this._pendingDefineRefs) {
       if (token["within"] !== undefined) {
         const [name, ...path] = (token["within"] as unknown[]).map(String);
-        const from = resolve(name!);
-        if (from) obj.metatable = blockMetaAt({ from, path });
+        const from = name === undefined ? null : resolve(name);
+        if (from && !isBlockAt(obj, { from, path })) obj.metatable = blockMetaAt({ from, path });
         continue;
       }
       const className = String(token["defref"]);
@@ -1050,8 +1050,10 @@ export class JsonSerialisation {
             if (obj["changed"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
             table.RestoreFrozen(!!obj["frz"]);
             if (!isDefine) {
-              if (obj["mt"] !== undefined || !isBlock(table)) table.metatable = asOrNull(mtParsed, ObjectValue);
-              if (obj["within"] !== undefined && !isBlock(table)) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
+              const isEnded = obj["mt"] !== undefined || obj["within"]?.length === 0;
+              if (isEnded && isBlock(table)) noteEndedBlock(table);
+              if (isEnded || !isBlock(table)) table.metatable = asOrNull(mtParsed, ObjectValue);
+              if (obj["within"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
               if (obj["cap"] !== undefined) {
                 (target as any).__luauCapacity = parseInt(obj["cap"]);
               } else {

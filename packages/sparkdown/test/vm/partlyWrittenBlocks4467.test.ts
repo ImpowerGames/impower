@@ -61,6 +61,36 @@ describe("a block that setmetatable gave a metatable", () => {
   });
 });
 
+test("the blocks in a block that setmetatable gave a metatable are the same before and after it, in each snapshot, save and published definition", () => {
+  const { vm } = vmOf(
+    script(
+      "define item { stats { luck = 5, deep { one = 1, two = 2 } } }",
+      "define item.axe { stats { deep { one = 8 } } }",
+      "scene start",
+      "  One.",
+      "  & setmetatable(item.axe.stats, { __index = { extra = 6 } })",
+      "  Two.",
+      "  & item.axe.stats.deep.one = 9",
+      "  {item.axe.stats.luck} {item.axe.stats.deep.one} {item.axe.stats.deep.two} {item.axe.stats.extra}",
+      "end",
+    ),
+  );
+  const published = () => buildDefinesContext(vm.defines())["item"]!["axe"];
+  const at = () => ({ saved: JSON.parse(savedBy(vm)).beats.map(({ variablesState, tables }: Record<string, unknown>) => ({ variablesState, tables })), published: published() });
+  vm.run();
+  const [before, start] = [at(), vm.capture("keyframe")];
+  expect(before.published).toMatchObject({ stats: { luck: 5, deep: { one: 8, two: 2 } } });
+  vm.run();
+  const [after, middle] = [at(), vm.capture("keyframe")];
+  expect(after.published).toMatchObject({ stats: { luck: 5, deep: { one: 8, two: 2 } } });
+  for (const [snapshot, state] of [[start, before], [middle, after], [start, before]] as const) {
+    expect(vm.restore(snapshot)).toEqual({ ok: true });
+    expect(at()).toEqual(state);
+  }
+  expect(vm.restore(middle)).toEqual({ ok: true });
+  expect(runToStop(vm).texts).toEqual(["5 9 2 6"]);
+});
+
 test("a block of a held definition is published with its own changes after a load into a script that no longer writes it", () => {
   const source = (block: string) =>
     script(

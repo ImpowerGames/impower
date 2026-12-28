@@ -68,6 +68,38 @@ describe("a save of a block written in part", () => {
   });
 });
 
+describe("a save of a block that setmetatable gave a metatable", () => {
+  const source = (writes: readonly string[]) =>
+    lines(
+      "define weapon { power = 1, speed = 5 }",
+      "define weapon.axe { power = 4 }",
+      "define item { stats { strength = 3, luck = 5, deep { one = 1, two = 2, held = weapon.axe } } }",
+      "define item.axe { stats { strength = 4, deep { one = 8, held { power = 9 } } } }",
+      "scene start",
+      "  One.",
+      "  & setmetatable(item.axe.stats, { __index = { extra = 6 } })",
+      ...writes.map((write) => `  & ${write}`),
+      "  Two.",
+      "  {item.axe.stats.strength} {item.axe.stats.luck} {item.axe.stats.extra} D {item.axe.stats.deep.one} {item.axe.stats.deep.two} H {item.axe.stats.deep.held.power} {item.axe.stats.deep.held.speed} {item.axe.stats.deep.held['$name']}.",
+      "end",
+    );
+
+  test.for([
+    ["nothing else changed", [], "4 5 6 D 8 2 H 9 5 axe."],
+    ["a scene removed a field", ["item.axe.stats.luck = nil"], "4 nil 6 D 8 2 H 9 5 axe."],
+    ["a scene took the metatable away and removed a field", ["setmetatable(item.axe.stats, nil)", "item.axe.stats.luck = nil"], "4 nil nil D 8 2 H 9 5 axe."],
+    ["a scene wrote to the block in it", ["item.axe.stats.deep.two = 20"], "4 5 6 D 8 20 H 9 5 axe."],
+  ] as const)("loads to the same fields when %s", ([, writes, shown], context) => {
+    const story = memoryStory(source(writes), context);
+    save(story);
+    expect(playOn(story).beats).toEqual([shown]);
+    expect(load(story)).toEqual([shown]);
+    expect(story.perform({ op: "loadSave", save: "at-two" })).toMatchObject({ ok: true });
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "again" })).toEqual({ op: "toSave", ok: true });
+    expect(load(story, "again")).toEqual([shown]);
+  });
+});
+
 describe("a save of a block for a held definition", () => {
   const soldier = (held: string, block: readonly string[]) =>
     lines(
