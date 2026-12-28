@@ -761,9 +761,11 @@ struct TableBuilder {
     void withTypes(const ShapeLevel& root) {
         PathTypes values;
         PathTypes makers;
+        PathTypes kindWrites;
         if (root.made) {
             writes = within(kDefaultsName, [&] { return valuesOf(*root.made); });
             values.emplace(kDefaultsName, lookup(writes));
+            kindWrites = writes;
             tables.made = within(kDefaultsName, [&] { return tableOf(*root.made, true); });
             makers.emplace(kDefaultsName, makerOf(*root.made, *tables.made));
         }
@@ -778,6 +780,8 @@ struct TableBuilder {
             }
             writes = within(key, [&, &inner = inner] { return valuesOf(inner); });
             values.emplace(key, lookup(writes));
+            for (auto& [place, type] : writes)
+                if (auto kind = kindWrites.find(place); kind != kindWrites.end()) type = kind->second;
             TypeId definition = within(key, [&, &inner = inner] { return tableOf(inner, true); });
             table.props[key] = Property::rw(definition, builtins.anyType);
             makers.emplace(key, makerOf(inner, definition));

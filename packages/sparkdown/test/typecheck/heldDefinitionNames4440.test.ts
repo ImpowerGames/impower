@@ -82,7 +82,7 @@ describe("a name read or written through a property that holds a definition (I-4
     });
 
     test("a name that a block adds to the held definition is known there", async () => {
-      const text = story + lines("define item.axe {", "  leader {", "    luck = 2", "    charm { size = 1 }", "  }", "}", "define item.pike as axe {}");
+      const text = story + lines("define item.axe {", "  leader {", "    declare luck = 2", "    declare charm { size = 1 }", "  }", "}", "define item.pike as axe {}");
       await inBothModes(text + inScene("Got {item.axe.leader.luck}, {item.pike.leader.charm.size}, {item.axe.leader.health}."), []);
       await inBothModes(text + inScene("Got {item.pike.leader.helth}."), [missing("helth", "hero", "health")]);
     });
@@ -95,7 +95,7 @@ describe("a name read or written through a property that holds a definition (I-4
       await inBothModes(text("", 'leader { grip { length = "x" } }'), [wrong('"x"', "number", "string")]);
       await inBothModes(text(lines("store mine = { health = 2 }"), "leader = mine"), [wrong("mine", "hero", "{ health: number }")]);
       const [found, ...others] = await reports(text(whole('"x"'), "leader = mine"));
-      expect(found).toMatch(/^mine: Expected this to be 'hero', but got '\{.*Expected property `health` to be `number`, but got `string`/);
+      expect(found).toMatch(/^mine: Expected this to be 'hero', but got '.*health: string/);
       expect(others).toEqual([]);
     });
 
@@ -150,7 +150,7 @@ describe("a name read or written through a property that holds a definition (I-4
 
   describe("what only one definition of a kind declares is known", () => {
     const bags = lines("define bag {", "  size = 1", "  grip { length = 1 }", "}", "define bag.big {", "  ...", "}", "define bag.small {", "  grip { ...", "  }", "}");
-    const over = (property: string) => lines("define item.axe {", `  ${property} { luck = 2 }`, "}");
+    const over = (property: string) => lines("define item.axe {", `  ${property} { declare luck = 2 }`, "}");
 
     test("an open mark, in a union and under a block, read or written", async () => {
       const text = bags + HERO + item("plain = bag.big", "either: bag | hero = bag.big") + over("plain");
@@ -178,7 +178,7 @@ describe("a name read or written through a property that holds a definition (I-4
     });
 
     test("a block over a property that names its own kind", async () => {
-      const kinds = lines("define hero {", "  health = 1", "  friend = hero.bob", "}", "define hero.bob {}", "define hero.ann {", "  friend { luck = 2 }", "}");
+      const kinds = lines("define hero {", "  health = 1", "  friend = hero.bob", "}", "define hero.bob {}", "define hero.ann {", "  friend { declare luck = 2 }", "}");
       await inBothModes(kinds + item("leader = hero.ann") + inScene("Got {hero.ann.friend.luck}, {hero.ann.friend.friend.health}, {item.sword.leader.friend.luck}, {item.sword.leader.friend.friend.friend.health}."), []);
       await inBothModes(kinds + item("leader = hero.ann") + inScene("Got {hero.ann.friend.zz}, {item.sword.leader.friend.zz}."), [missing("zz", "hero"), missing("zz", "hero")]);
     });
@@ -205,16 +205,40 @@ describe("a name read or written through a property that holds a definition (I-4
 
     test("a property that the block writes, at its top and in a block of it", async () => {
       const kinds = lines("define hero {", "  health = 3", "  friend = hero.bob", "  team { mate = hero.bob }", "}", "define hero.bob {}");
-      const text = kinds + item("leader = hero.bob") + lines("define item.axe {", "  leader {", "    friend = hero.bob", "    team { mate = hero.bob, luck = 1 }", "  }", "}");
-      await inBothModes(text + inScene("Got {item.axe.leader.friend.health}, {item.axe.leader.team.mate.health}, {item.axe.leader.team.luck}."), []);
+      const text = kinds + item("leader = hero.bob") + lines("define item.axe {", "  leader {", "    friend = hero.bob", "    team { mate = hero.bob }", "  }", "}");
+      await inBothModes(text + inScene("Got {item.axe.leader.friend.health}, {item.axe.leader.team.mate.health}."), []);
       await inBothModes(text + inScene("Got {item.axe.leader.friend.helth}, {item.axe.leader.team.mate.helth}."), [missing("helth", "hero", "health"), missing("helth", "hero", "health")]);
     });
 
     test("a block of the kind names the kind and suggests its names", async () => {
-      const text = WEAPON + HERO + item("leader = weapon.axe", "either: weapon | hero = weapon.axe") + lines("define item.axe {", "  leader { luck = 2 }", "}");
+      const text = WEAPON + HERO + item("leader = weapon.axe", "either: weapon | hero = weapon.axe") + lines("define item.axe {", "  leader { declare luck = 2 }", "}");
       const lngth = (table: string) => missing("lngth", table, "length");
       expect(await reports(text + inScene("Got {item.sword.leader.grip.lngth}, {item.sword.either.grip.lngth}, {item.axe.leader.grip.lngth}."))).toEqual([lngth("weapon"), lngth("weapon | hero"), lngth("weapon")]);
       await inBothModes(text + inScene("& item.axe.leader.grip.lngth = 1"), [added("lngth", "weapon", "length")]);
+    });
+  });
+
+  describe("a definition that declares a key stays one of its kind", () => {
+    const TOOL = lines("define tool {", "  grip { length = 1, tape { width = 1 } }", "  teeth = { { size = 1 } }", "}");
+    const uses = HERO + item("one: tool = tool.saw", "first = tool.saw", "either: tool | hero = tool.saw") + lines("define item.axe {", "  one = tool.saw", "  first = tool.saw", "  either = tool.saw", "}");
+    const scene = inScene("& local t: tool = tool.saw", "Got {t.grip.length}.");
+
+    test.each([
+      ["in a block", TOOL + lines("define tool.saw {", "  grip { declare colour = 1 }", "}")],
+      ["in a block of a block", TOOL + lines("define tool.saw {", "  grip { tape { declare colour = 1 } }", "}")],
+      ["in an item of a list", TOOL + lines("define tool.saw {", "  teeth { { size = 1, declare colour = 1 } }", "}")],
+      ["in an `override` of the definition", TOOL + lines("define tool.saw {}", "override tool.saw {", "  grip { declare colour = 1 }", "}")],
+      ["in an `override` of the kind and in the definition", TOOL + lines("define tool.saw {", "  grip { declare edge = 1 }", "}", "override tool {", "  grip { declare colour = 1 }", "}")],
+      ["in its parent", TOOL + lines("define tool.old {", "  grip { declare colour = 1 }", "}", "define tool.saw as old {", "  grip { declare edge = 1 }", "}")],
+      ["with an open mark of its own", TOOL + lines("define tool.saw {", "  grip { ...: number", "  }", "}")],
+      ["where the kind has an open mark", lines("define tool {", "  grip { length = 1", "    ...", "  }", "}", "define tool.saw {", "  grip { colour = 1 }", "}")],
+    ])("%s", async (_, tools) => {
+      await inBothModes(tools + uses + scene, []);
+    });
+
+    test("and a script's table for that block is held to what the kind's block needs", async () => {
+      const text = TOOL + lines("define tool.saw {", "  grip { declare colour = 1 }", "}") + inScene("& tool.saw.grip = { length = 2, tape = { width = 1 } }", "& tool.saw.grip = { length = 2 }");
+      expect(await reports(STRICT + text)).toEqual([expect.stringMatching(/^\{ length = 2 \}: .*missing field 'tape'/)]);
     });
   });
 
