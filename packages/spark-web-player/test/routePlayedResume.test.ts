@@ -3,7 +3,8 @@ import type { RoutePin } from "@impower/spark-engine/src/game/core/types/Preview
 import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { describe, expect, test } from "vitest";
+import { faithfulBudget } from "@impower/sparkdown/src/route";
+import { afterEach, describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
 
@@ -40,13 +41,94 @@ scene away
 end
 `;
 
-const lineOf = (text: string) =>
-  SOURCE.split("\n").findIndex((line) => line.includes(text));
+const LEAVING = `store flag = false
+store barred = false
 
-const pinOf = (text: string) => ({ uri: URI, line: lineOf(text), offer: 1 });
+scene start
+  choose
+    * [First.]
+      & flag = true
+      Chose first.
+    * [Second.]
+      Chose second.
+  end
+  choose
+    * [Stay.]
+      Stayed.
+    * [Leave.]
+      Left.
+      if barred then
+        -> away
+      end
+  end
+  Target.
+end
+
+scene away
+  Away.
+end
+`;
+
+const FORCED = `store flag = true
+store opened = false
+
+scene start
+  choose
+    * [First.]
+      & flag = false
+      Chose first.
+    * [Second.]
+      Chose second.
+  end
+  choose
+    * [Stay.]
+      Stayed.
+    * [Leave.]
+      Left.
+  end
+  if opened then
+    Target.
+  end
+end
+`;
+
+const MENUS = `scene start
+  choose
+    + [Step 1.]
+      Beat 1.
+  end
+  choose
+    + [Step 2.]
+      Beat 2.
+  end
+  choose
+    + [Step 3.]
+      Beat 3.
+  end
+  Checkpoint beat.
+  choose
+    + [Auto.]
+      Auto beat.
+    + [Played.]
+      Played beat.
+  end
+  Target.
+end
+`;
+
+const pinOf = (text: string, source = SOURCE) => ({
+  uri: URI,
+  line: source.split("\n").findIndex((line) => line.includes(text)),
+  offer: 1,
+});
 
 const RUN = pinOf("[Run.]");
 const LEAVE = pinOf("[Leave.]");
+
+const budget = { ...faithfulBudget };
+afterEach(() => {
+  Object.assign(faithfulBudget, budget);
+});
 
 const GAME_OPTIONS = {
   now: () => 0,
@@ -142,6 +224,8 @@ class Session {
     return {
       simulation: game.simulation,
       steps: game.plannedRoute!.steps.length,
+      fallback: game.plannedRoute!.fallback === true,
+      cut: game.plannedRoute!.playedCut === true,
       choices: game
         .previewRouteOf(game.plannedRoute!)
         .decisions.map((d) => [d.kind, d.text, d.playedNotFollowed]),
@@ -182,7 +266,7 @@ describe("a resumed search and the choices last played", () => {
     expect(resumed).toEqual(fresh);
   }, 120_000);
 
-  test("searches again from the first menu where a played choice was left, and takes it once an edit lets it through", () => {
+  test("searches from before the first menu that offered a choice where a played choice was left, and takes it once an edit lets it through", () => {
     const { first, resumed, fresh, searches } = afterEdit(
       [RUN, LEAVE],
       "if gone then",
@@ -193,7 +277,7 @@ describe("a resumed search and the choices last played", () => {
       ["played", "Run.", undefined],
       ["auto", "Stay.", "route"],
     ]);
-    expect(searches).toEqual([1]);
+    expect(searches).toEqual([undefined]);
     expect(resumed.simulation).toBe("success");
     expect(resumed.choices).toEqual([
       ["played", "Run.", undefined],
@@ -219,6 +303,87 @@ describe("a resumed search and the choices last played", () => {
       ["auto", "Stay.", "route"],
     ]);
     expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  for (const planner of ["first", "fallback"] as const) {
+    const usePlanner = () => {
+      if (planner === "fallback") {
+        faithfulBudget.nodes = 0;
+      }
+    };
+
+    test(`takes another option at an earlier menu where an edit bars the played choice after the one kept (${planner} planner)`, () => {
+      usePlanner();
+      const { first, resumed, fresh, searches } = afterEdit(
+        [pinOf("[Leave.]", LEAVING)],
+        "if barred then",
+        "if flag then",
+        LEAVING,
+      );
+      expect(first).toEqual([
+        ["auto", "First.", undefined],
+        ["played", "Leave.", undefined],
+      ]);
+      expect(searches).toEqual([1, undefined]);
+      expect(resumed.fallback).toBe(planner === "fallback");
+      expect(resumed.choices).toEqual([
+        ["auto", "Second.", undefined],
+        ["played", "Leave.", undefined],
+      ]);
+      expect(resumed).toEqual(fresh);
+    }, 120_000);
+
+    test(`takes a played choice the route left once an edit inside that choice's own lines lets it through (${planner} planner)`, () => {
+      usePlanner();
+      const before = LEAVING.replace("if barred then", "if not barred then");
+      const { first, resumed, fresh } = afterEdit(
+        [pinOf("[Leave.]", before)],
+        "if not barred then",
+        "if flag then",
+        before,
+      );
+      expect(first).toEqual([
+        ["auto", "First.", undefined],
+        ["auto", "Stay.", "route"],
+      ]);
+      expect(resumed.choices).toEqual([
+        ["auto", "Second.", undefined],
+        ["played", "Leave.", undefined],
+      ]);
+      expect(resumed).toEqual(fresh);
+    }, 120_000);
+  }
+
+  test("takes another option at an earlier menu where an edit lets it reach the line without the condition the route forced", () => {
+    const { first, resumed, fresh } = afterEdit(
+      [pinOf("[Leave.]", FORCED)],
+      "if opened then",
+      "if flag then",
+      FORCED,
+    );
+    expect(first.map(([kind]) => kind)).toEqual(["auto", "played", "forced"]);
+    expect(resumed.choices).toEqual([
+      ["auto", "Second.", undefined],
+      ["played", "Leave.", undefined],
+    ]);
+    expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  test("is cut short by the limit exactly where a search from the top is", () => {
+    const played = [pinOf("[Played.]", MENUS)];
+    const cuts = [6, 7, 8, 9, 10, 11, 12].map((nodes) => {
+      faithfulBudget.nodes = nodes;
+      const session = new Session(played, MENUS);
+      session.compile("Played beat.");
+      const resumed = session.compile();
+      expect(session.resumedAfter[0], `nodes ${nodes}`).toBe(3);
+      expect(resumed.fallback, `nodes ${nodes}`).toBe(false);
+      expect(resumed, `nodes ${nodes}`).toEqual(
+        new Session(played, MENUS).compile(),
+      );
+      return resumed.cut;
+    });
+    expect(new Set(cuts)).toEqual(new Set([true, false]));
   }, 120_000);
 
   test("searches again when the played choices change and the script does not", () => {

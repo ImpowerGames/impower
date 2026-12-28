@@ -88,11 +88,6 @@ export interface RouteCharge {
   decided: number;
 }
 
-export interface RouteCost {
-  forced: number;
-  playedLeft: number;
-}
-
 export interface RouteResumePoint {
   state: SearchState;
   steps: RouteStep[];
@@ -100,7 +95,7 @@ export interface RouteResumePoint {
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
   charge?: RouteCharge;
-  resumedCost?: RouteCost;
+  costless?: true;
 }
 
 export interface ConditionOverride {

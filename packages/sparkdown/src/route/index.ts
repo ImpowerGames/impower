@@ -14,14 +14,12 @@ export {
 export {
   pinnedNotOffered,
   pinnedOptionsOf,
-  pinsTakenOn,
-  playedLeftOn,
   type PinnedOptions,
   type RoutePin,
 } from "./routePins";
 export {
+  costsNothing,
   extendSeq,
-  forcedOn,
   routeChargeAt,
   stepsBeforeDeparture,
   stepsBeforePinMet,
@@ -34,7 +32,6 @@ export type {
   LevelZeroWork,
   RouteCharge,
   RouteChoice,
-  RouteCost,
   RouteOverride,
   RoutePlan,
   RouteResumePoint,

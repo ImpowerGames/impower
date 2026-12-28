@@ -4,15 +4,12 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import {
-  forcedOn,
-  pinsTakenOn,
-  playedLeftOn,
+  costsNothing,
   routeChargeAt,
   stepsBeforeDeparture,
   stepsBeforePinMet,
   stepsBeforeTargetDecision,
   type PinnedOptions,
-  type RouteCost,
   type RoutePlan,
   type RouteResumePoint,
 } from "@impower/sparkdown/src/route";
@@ -71,19 +68,6 @@ const placeCheckpoint = (
   return at + 1 >= validSteps && !restsAfterStanding ? null : { snapshot, at };
 };
 
-const costHeldBy = (
-  route: RoutePlan,
-  choices: RoutePlan["choices"],
-  played: PinnedOptions,
-): RouteCost | undefined =>
-  pinsTakenOn(choices, played).size > 0 &&
-  choices.some((choice) => choice.options.length > 1)
-    ? {
-        forced: forcedOn(route.decisions),
-        playedLeft: playedLeftOn(route.choices, played),
-      }
-    : undefined;
-
 const resumePointAt = (
   route: RoutePlan,
   state: SnapshotId,
@@ -100,7 +84,9 @@ const resumePointAt = (
     (decision) => decision.kind === "condition",
   ).length;
   const choices = route.choices.slice(0, decisions.length - conditions);
-  const resumedCost = costHeldBy(route, choices, played);
+  const costless =
+    played.offers.size > 0 &&
+    choices.some((choice) => choice.options.length > 1);
   return {
     state,
     steps: route.steps.slice(0, at),
@@ -108,7 +94,7 @@ const resumePointAt = (
     conditions: route.conditions.slice(0, conditions),
     choices,
     ...(charge ? { charge } : {}),
-    ...(resumedCost ? { resumedCost } : {}),
+    ...(costless ? { costless } : {}),
   };
 };
 
@@ -165,7 +151,6 @@ const stepsBeforeSearch = (
   route: RoutePlan,
   to: ProgramAddress,
   pinned: PinnedOptions,
-  played: PinnedOptions,
   changes: SparkProgram["changes"],
   plannedChangeId: number | undefined,
 ): number => {
@@ -182,8 +167,8 @@ const stepsBeforeSearch = (
     return stepsBeforeTargetDecision(route, pinned);
   }
   return route.fallback
-    ? stepsBeforePinMet(route, pinned, played)
-    : stepsBeforeDeparture(route, pinned, played);
+    ? stepsBeforePinMet(route, pinned)
+    : stepsBeforeDeparture(route, pinned);
 };
 
 export const resumptionOf = (
@@ -214,19 +199,16 @@ export const resumptionOf = (
     changes,
     planned.changeId,
   );
-  const replayOnly = route.to === to && validSteps === route.steps.length;
+  const settled = played.offers.size === 0 || costsNothing(route, played);
+  const replayOnly =
+    settled && route.to === to && validSteps === route.steps.length;
   const searchSteps = replayOnly
     ? validSteps
     : Math.min(
         validSteps,
-        stepsBeforeSearch(
-          route,
-          to,
-          pinned,
-          played,
-          changes,
-          planned.changeId,
-        ),
+        settled
+          ? stepsBeforeSearch(route, to, pinned, changes, planned.changeId)
+          : stepsBeforeTargetDecision(route, pinned),
       );
   const replayed =
     !route.fallback && searchSteps < validSteps ? replayedUpTo(validSteps) : {};

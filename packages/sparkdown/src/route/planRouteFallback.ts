@@ -605,7 +605,13 @@ const enqueueBranch = (
     branch.playedLeft < usual.playedLeft &&
     forcedOn(branch.decisions) <= usual.forced
   ) {
-    enqueueInOrder(queue, branch, (a, b) => a.playedLeft - b.playedLeft);
+    enqueueInOrder(
+      queue,
+      branch,
+      (a, b) =>
+        a.playedLeft - b.playedLeft ||
+        forcedOn(a.decisions) - forcedOn(b.decisions),
+    );
   } else {
     states.drop(branch.state);
   }
@@ -637,7 +643,7 @@ const runFallbackQueue = (
     budget.nodesRemaining -= 1;
     lastSearchStats.nodesExpanded += 1;
 
-    const node = isBfs ? queue.shift()! : queue.pop()!;
+    const node = isBfs || search.usual ? queue.shift()! : queue.pop()!;
     try {
       const result = runUntilDecisionOrBranch(search, node);
       if (result.hitTarget) {

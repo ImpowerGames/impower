@@ -202,7 +202,7 @@ export const playedLeftAt = (
   return taken >= 0 ? taken : due.length;
 };
 
-export const playedLeftByMenu = (
+const playedLeftByMenu = (
   menus: readonly RouteChoice[],
   played: PinnedOptions,
 ): number[] => {

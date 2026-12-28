@@ -3,7 +3,7 @@ import {
   NO_PINS,
   pinnedAtMenu,
   pinsNextOffer,
-  playedLeftByMenu,
+  playedLeftOn,
   type PinnedOptions,
 } from "./routePins";
 import type {
@@ -127,17 +127,14 @@ const firstPinMet = (
   return -1;
 };
 
-const firstPlayedLeft = (route: RoutePlan, played: PinnedOptions): number => {
-  let menu = playedLeftByMenu(route.choices, played).findIndex(
-    (left) => left > 0,
-  );
-  return menu < 0
-    ? -1
-    : route.decisions.findIndex((d) => d.kind === "choice" && menu-- === 0);
-};
-
 export const forcedOn = (decisions: readonly RouteOverride[]): number =>
   decisions.filter((d) => d.kind === "condition" && d.departs === true).length;
+
+export const costsNothing = (
+  { decisions, choices }: RoutePlan,
+  played: PinnedOptions = NO_PINS,
+): boolean =>
+  forcedOn(decisions) === 0 && playedLeftOn(choices, played) === 0;
 
 const stepsBeforeDecision = (route: RoutePlan, first: number): number => {
   if (first < 0) {
@@ -156,48 +153,42 @@ const stepsBeforeDecision = (route: RoutePlan, first: number): number => {
   return lo;
 };
 
-const stepsBeforeFirst = (
+const stepsBefore = (
   route: RoutePlan,
-  decisions: readonly number[],
+  pinned: PinnedOptions,
+  decides: (decision: RouteOverride) => boolean,
 ): number => {
-  const met = decisions.filter((decision) => decision >= 0);
-  return stepsBeforeDecision(route, met.length > 0 ? Math.min(...met) : -1);
+  const decided = route.decisions.findIndex(decides);
+  const met = firstPinMet(route, pinned);
+  return stepsBeforeDecision(
+    route,
+    decided < 0 ? met : met < 0 ? decided : Math.min(decided, met),
+  );
 };
 
 export const stepsBeforeDeparture = (
   route: RoutePlan,
   pinned: PinnedOptions = NO_PINS,
-  played: PinnedOptions = NO_PINS,
 ): number =>
-  stepsBeforeFirst(route, [
-    route.decisions.findIndex(
-      (d) => d.kind === "condition" && d.departs === true,
-    ),
-    firstPinMet(route, pinned),
-    firstPlayedLeft(route, played),
-  ]);
+  stepsBefore(
+    route,
+    pinned,
+    (d) => d.kind === "condition" && d.departs === true,
+  );
 
 export const stepsBeforePinMet = (
   route: RoutePlan,
   pinned: PinnedOptions,
-  played: PinnedOptions = NO_PINS,
-): number =>
-  stepsBeforeFirst(route, [
-    firstPinMet(route, pinned),
-    firstPlayedLeft(route, played),
-  ]);
+): number => stepsBeforeDecision(route, firstPinMet(route, pinned));
 
 export const stepsBeforeTargetDecision = (
   route: RoutePlan,
   pinned: PinnedOptions = NO_PINS,
 ): number => {
   let menus = 0;
-  return stepsBeforeFirst(route, [
-    route.decisions.findIndex((d) =>
-      d.kind === "choice"
-        ? (route.choices[menus++]?.options.length ?? 2) > 1
-        : d.departs === true || d.open === true,
-    ),
-    firstPinMet(route, pinned),
-  ]);
+  return stepsBefore(route, pinned, (d) =>
+    d.kind === "choice"
+      ? (route.choices[menus++]?.options.length ?? 2) > 1
+      : d.departs === true || d.open === true,
+  );
 };

@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { faithfulBudget, lastSearchStats } from "@impower/sparkdown/src/route";
+import {
+  faithfulBudget,
+  lastSearchStats,
+  planRoute,
+} from "@impower/sparkdown/src/route";
 import type {
   PreviewRoute,
   ScriptSource,
@@ -527,6 +531,75 @@ describe("the fallback planner and the choices last played", () => {
     });
     expect(fallback).toBe(true);
     expect(entries(route)).toEqual([["pinned", 3, "pin"]]);
+  }, 120_000);
+});
+
+describe("the fallback planner's order among the routes that leave as few played choices", () => {
+  test("a played route that forces nothing is taken over a shorter one that forces a condition", () => {
+    const lines = [
+      "store ok = false",
+      "store done = false",
+      "",
+      "scene start",
+      "  choose",
+      "    + [Skip.]",
+      "    + [Look.]",
+      "      if ok then",
+      "        & done = true",
+      "      else",
+      "        choose",
+      "          + [Look closer.]",
+      "            choose",
+      "              + [Look again.]",
+      "                & done = true",
+      "            end",
+      "        end",
+      "      end",
+      "  end",
+      "  if done then",
+      "    Target.",
+      "  end",
+      "end",
+      "",
+    ];
+    faithfulBudget.nodes = 0;
+    const { route, fallback } = preview(lines, 21, { played: [at(7)] });
+    expect(fallback).toBe(true);
+    expect(entries(route)).toEqual([
+      ["played", 7, undefined],
+      ["auto", 12, undefined],
+      ["auto", 14, undefined],
+    ]);
+  }, 120_000);
+
+  test("the fewest played choices are left when it searches depth first", () => {
+    const lines = [
+      "scene start",
+      "  choose",
+      "    + [A1]",
+      "    + [B1]",
+      "  end",
+      "  choose",
+      "    + [A2]",
+      "    + [B2]",
+      "  end",
+      "  Target.",
+      "end",
+      "",
+    ];
+    faithfulBudget.nodes = 0;
+    const { program } = compileSrc(lines.join("\n"));
+    const game = newGame(program);
+    game.setPlayedChoices([at(3), at(7)]);
+    game.setStartFrom({ file: URI, line: 9 });
+    const to = game.startAddress!;
+    const taken = (played: typeof game.playedOptions | undefined) =>
+      planRoute(game.vm, program.chunks!, game.routeStartOf(to), to, {
+        searchStrategy: "dfs",
+        played,
+      })!.choices.map((choice) => choice.options[choice.selected]);
+    expect(taken(undefined)).toEqual(["B1", "B2"]);
+    expect(taken(game.playedOptions)).toEqual(["A1", "A2"]);
   }, 120_000);
 });
 

@@ -6,8 +6,7 @@ import type { ProgramRoot } from "../program/ProgramRoot";
 import type { Vm } from "../vm";
 import { planRouteFaithful } from "./planRouteFaithful";
 import { planRouteFallback } from "./planRouteFallback";
-import { NO_PINS, playedLeftOn } from "./routePins";
-import { forcedOn } from "./routeTrail";
+import { costsNothing } from "./routeTrail";
 import type { RoutePlan, SearchOptions } from "./routeTypes";
 import { resetSearchStats } from "./searchRunner";
 
@@ -38,18 +37,6 @@ const searchRoute = (
   return route ? { ...route, fallback: true } : null;
 };
 
-const costsMoreThanResumed = (
-  route: RoutePlan,
-  { resumeFrom, played = NO_PINS }: SearchOptions,
-): boolean => {
-  const cost = resumeFrom?.resumedCost;
-  return (
-    cost !== undefined &&
-    (forcedOn(route.decisions) > cost.forced ||
-      playedLeftOn(route.choices, played) > cost.playedLeft)
-  );
-};
-
 export const planRoute = (
   vm: Vm,
   root: ProgramRoot,
@@ -61,7 +48,7 @@ export const planRoute = (
   if (!route || !options) {
     return route;
   }
-  if (costsMoreThanResumed(route, options)) {
+  if (options.resumeFrom?.costless && !costsNothing(route, options.played)) {
     return null;
   }
   const pins = options.pins?.key;
