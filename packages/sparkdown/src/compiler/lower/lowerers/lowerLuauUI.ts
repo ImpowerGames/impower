@@ -14,6 +14,7 @@ import { makeSource } from "../weave/debugMetadata";
 import { parameterNodes, reportRepeatedParameters } from "../luau/functionBindings";
 import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
 import { propSpan } from "../../syntax/styleSyntax";
+import { swapValueWarnings } from "../../syntax/swapProp";
 import {
   type ComponentNode,
   type LayoutNode,
@@ -26,7 +27,7 @@ const sparkleOwnerOf = (node: SyntaxNode, kind: string, name: string, ctx: Lower
 
 function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
   const chunkFrom = ctx.chunkFrom ?? 0;
-  for (const warning of entryTemplateWarnings(root)) {
+  for (const warning of [...entryTemplateWarnings(root), ...swapValueWarnings(root.children)]) {
     const span = propSpan(warning.at);
     if (!span) continue;
     const from = span.from + chunkFrom;
