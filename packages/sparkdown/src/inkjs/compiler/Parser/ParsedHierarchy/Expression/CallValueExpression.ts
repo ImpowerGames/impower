@@ -4,9 +4,10 @@ import { CALL_METHOD, CALL_RECEIVER_LAST, Op } from "../../../../../program/Prog
 
 // Call an arbitrary expression value (closure, symbol value, or
 // `__call`-equipped table) with a list of pre-evaluated args. The
-// expression evaluates to the callable; the program engine's `CallValue`
-// pops it (and the args below it), then dispatches via the same path
-// closure literals and direct symbol-value calls use.
+// expression evaluates to the callable, before the args, or after them for
+// a colon call's method; the program engine's `CallValue` takes it and the
+// args, then dispatches via the same path closure literals and direct
+// symbol-value calls use.
 //
 // Used by `lowerMethodCall` when the method receiver isn't a stdlib
 // namespace — sparkdown can't statically resolve `a.method(args)` to
@@ -54,11 +55,14 @@ export class CallValueExpression extends Expression {
     const ordered = this.receiverLast
       ? [...this.args.slice(1), ...this.args.slice(0, 1)]
       : this.args;
+    if (this.methodName === null) {
+      emitter.emitObject(this.targetExpression);
+    }
     for (const arg of ordered) {
       emitter.emitObject(arg);
     }
-    emitter.emitObject(this.targetExpression);
     if (this.methodName !== null) {
+      emitter.emitObject(this.targetExpression);
       emitter.emit(
         Op.CallValue,
         emitter.string(this.methodName),

@@ -29,6 +29,8 @@ const ROW_HEIGHT = 36;
 const VISIBLE_ROWS = 8;
 const THUMBNAIL_LOOKAHEAD = 8;
 
+export const TYPED_SUGGESTION_CLASS = "cm-suggestion-typed";
+
 const suggestionsTheme = EditorView.baseTheme({
   ".cm-tooltip.cm-tooltip-autocomplete": {
     backgroundColor: "var(--popup)",
@@ -92,6 +94,9 @@ const suggestionsTheme = EditorView.baseTheme({
     borderTop: "1px solid var(--edge)",
     fontSize: "11px",
     color: "var(--muted)",
+  },
+  [`.cm-tooltip.cm-tooltip-autocomplete.${TYPED_SUGGESTION_CLASS}::after`]: {
+    content: '"Enter starts a new line · Esc closes"',
   },
   ".cm-tooltip.cm-completionInfo": {
     boxSizing: "border-box",

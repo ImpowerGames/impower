@@ -26,6 +26,7 @@ export interface Fault {
   busy?: number;
   pause?: number;
   late?: number;
+  behind?: number;
   stall?: number;
   overdue?: number;
   keep?: boolean;
@@ -111,19 +112,31 @@ const spend = (ms: number) => {
 
 let lateStarts = 0;
 
+let framesBehind = 0;
+
 let latency = 0;
 
 let beat: number | undefined;
 
-const holdStartingFrames = () => {
-  requestAnimationFrame(holdStartingFrames);
+const BEFORE_SOUND_MS = 150;
+
+const soundSoon = (time: number): number | undefined =>
+  speaker.instances.map(({ startedAt }) => startedAt * 1000 + latency).find((heard) => heard > time && heard - time <= BEFORE_SOUND_MS);
+
+const holdFrames = (time: number) => {
+  requestAnimationFrame(holdFrames);
+  const heard = fault.behind && framesBehind === 0 ? soundSoon(time) : undefined;
+  if (heard !== undefined) {
+    framesBehind += 1;
+    spend(heard + fault.behind! - performance.now());
+  }
   if (fault.late && player().ui?._unfired) {
     lateStarts += 1;
     spend(fault.late);
   }
 };
 
-holdStartingFrames();
+requestAnimationFrame(holdFrames);
 
 const addDrawings = (drawings: Record<string, string>): void => {
   assetFiles.push(
@@ -149,6 +162,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   kept = [];
   overdue = undefined;
   lateStarts = 0;
+  framesBehind = 0;
   assetFiles.length = 0;
   addDrawings(drawings);
   await bootPage(source, css, true, (booting) => {
@@ -238,10 +252,11 @@ const bendLeft = (): number =>
   Math.max(0, ...(player().ui.morphs?.layersIn(document.getElementById("game-ui")!) ?? []).map((layer: { changeLeft(): number }) => layer.changeLeft()));
 
 export interface Followed {
-  seen: { at: number; places: Place[]; bends: number }[];
+  seen: { at: number; ran: number; places: Place[]; bends: number }[];
   told: Told[];
   heard: number[];
   start: number;
+  framesBehind: number;
 }
 
 const holdGame = (paused: boolean) => {
@@ -307,7 +322,7 @@ async function follow(selector: string, ms: number, pause?: { at: number; ms: nu
   told = [];
   speaker = playerOver(1).player;
   const start = performance.now();
-  const seen = [{ at: 0, places: places(selector), bends: 0 }];
+  const seen = [{ at: 0, ran: 0, places: places(selector), bends: 0 }];
   await press();
   let paused: "no" | "yes" | "over" = pause ? "no" : "over";
   let still = { at: start, places: JSON.stringify(seen[0]!.places) };
@@ -324,16 +339,12 @@ async function follow(selector: string, ms: number, pause?: { at: number; ms: nu
       paused = "over";
       holdGame(false);
     }
-    if (paused === "yes") {
-      await new Promise(requestAnimationFrame);
-    } else {
-      await step(16);
-    }
-    seen.push({ at: performance.now() - start, places: places(selector), bends: bendLeft() });
+    const drawn = paused === "yes" ? await new Promise(requestAnimationFrame) : await step(16);
+    seen.push({ at: drawn - start, ran: performance.now() - start, places: places(selector), bends: bendLeft() });
     const now = JSON.stringify(seen.at(-1)!.places);
     still = now === still.places ? still : { at: performance.now(), places: now };
   }
-  return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start };
+  return { seen, told, heard: speaker.instances.map(({ startedAt }) => startedAt * 1000 - start), start, framesBehind };
 }
 
 const compare = async (selector: string, ms: number): Promise<Place[][]> => (await follow(selector, ms)).seen.map(({ places }) => places);

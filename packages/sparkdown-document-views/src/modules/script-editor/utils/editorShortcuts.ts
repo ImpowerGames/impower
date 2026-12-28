@@ -80,6 +80,7 @@ import type { EditorState } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
 import { onEnterRulesCommand } from "@impower/codemirror-vscode-language/src/extensions/vscodeOnEnterRules";
 import {
+  chooseCompletion,
   cursorWordLeft,
   cursorWordRight,
   deleteWordLeft,
@@ -187,7 +188,7 @@ export const EDITOR_SHORTCUT_COMMANDS: readonly ShortcutCommand[] = [
   { id: "selectNextMatch", label: "Add the next match to the selection", group: "find", runs: [selectNextOccurrence] },
   { id: "suggestions", label: "Show suggestions", group: "story", runs: [startCompletion] },
   { id: "closeSuggestions", label: "Close suggestions", group: "story", runs: [closeCompletion] },
-  { id: "acceptSuggestion", label: "Accept the suggestion", group: "story", runs: [acceptCompletion] },
+  { id: "acceptSuggestion", label: "Accept the suggestion", group: "story", runs: [acceptCompletion, chooseCompletion] },
   { id: "moveSuggestion", label: "Move through suggestions", group: "story", entries: ["nextSuggestion", "previousSuggestion", "nextSuggestionPage", "previousSuggestionPage"] },
   { id: "signature", label: "Show parameter hints", group: "story", runs: [showSignatureHelp] },
   { id: "signatureStep", label: "Previous or next parameter hint", group: "story", runs: [prevSignature, nextSignature] },

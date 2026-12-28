@@ -31,7 +31,7 @@ The forms a function takes:
 | `function f() ... end` in a function's body | An assignment of a closure to the variable `f` names there (Decision 4) |
 | `function t.f() ... end`, `function t:f() ... end` | A function stored in the table `t` |
 
-A call takes any expression as its callee and as its receiver, so `f()()`, `f():m()`, `a:b():c()` and `t[k](x)` each call what the expression before them returned. `Call` runs a function the compiler resolved by name, `CallVar` what a variable holds, and `CallValue` what an expression left on the evaluation stack ([`RUNTIME.md`](./RUNTIME.md) §7).
+A call takes any expression as its callee and as its receiver, so `f()()`, `f():m()`, `a:b():c()` and `t[k](x)` each call what the expression before them returned. `Call` runs a function the compiler resolved by name, `CallVar` what a variable holds, and `CallValue` what an expression left on the evaluation stack ([`RUNTIME.md`](./RUNTIME.md) §7). As in Luau, a call reads the function it calls before its arguments run, so an argument that assigns another function to the name or the field changes the next call and not this one; a colon call looks its method up after them.
 
 A builtin that takes a function takes any function value: `table.sort(t, comp)`, `string.gsub(s, pattern, fn)`, `pcall(f)`, a metamethod. The methods of [`METHODS.md`](./METHODS.md) take no function: `:map`, `:filter`, `:reduce`, `:findindex` and `:foreach` do not exist (`t:map(fn)` raises `attempt to call missing method 'map' of table`), `t:sort(fn)` ignores its argument, `t:find(fn)` looks for the function itself among the values, and `s:gsub(pattern, fn)` raises an error.
 
