@@ -35,7 +35,12 @@ type NavigatorContext = AnimationContext & { readonly system: { previewing?: unk
 export interface LayoutNavigatorPort {
   context(): NavigatorContext;
   sparkle(): SparkProgram["sparkle"];
-  assets(): Pick<AssetModule, "prepareLayout" | "releaseLayout" | "releaseRetiredLayout" | "retireLayout"> | undefined;
+  assets():
+    | Pick<
+        AssetModule,
+        "prepareLayout" | "releaseLayout" | "releaseLayoutsExcept" | "releaseRetiredLayout" | "retireLayout"
+      >
+    | undefined;
   replaying(): boolean;
   reactive(): boolean;
   loading(): boolean;
@@ -167,6 +172,14 @@ export class LayoutNavigator {
     this._leaving.forEach((leaving) => this.gone(leaving));
     this.aheadTops().forEach((showing) => this.discard(showing));
     [...forgotten, ...restoring].forEach(({ prepared }) => this.forget(prepared));
+  }
+
+  releaseClosed(): void {
+    this._port
+      .assets()
+      ?.releaseLayoutsExcept(
+        new Set([...this._mounted.keys(), ...openKeys(this._port.open(), this._tree), ...this.wantedKeys()]),
+      );
   }
 
   settled(): Promise<void> | null {

@@ -24,7 +24,7 @@ export interface ScreenLayoutParts {
   readonly layouts: Pick<MountedLayouts, "clear" | "has">;
   readonly showings: Pick<OpenShowings, "open">;
   readonly mounts: Pick<LayoutMounts, "mount" | "refresh">;
-  readonly navigator: Pick<LayoutNavigator, "applyLayoutInstructions" | "mountRestored">;
+  readonly navigator: Pick<LayoutNavigator, "applyLayoutInstructions" | "mountRestored" | "releaseClosed">;
   readonly build: Pick<ScreenBuild, "watched">;
   readonly bindings: Pick<VmBindingRuntime, "restoreChanges" | "takeChanges">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "refresh" | "refreshesAll">;
@@ -120,6 +120,7 @@ export class ScreenLayouts {
         this._port.reveal();
       }
     }
+    navigator.releaseClosed();
     await Promise.all(this._port.restoreContent());
   }
 
