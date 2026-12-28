@@ -16,6 +16,6 @@ pub enum SparkStatus {
     UnknownFunction = 3,
     /// The VM is in the middle of another call: a host function called the VM that is calling it.
     Busy = 4,
-    /// The call stopped at a fault of the VM's own and did not finish.
+    /// The call stopped at a fault of the VM's own and did not finish. The VM stays safe to call and to free, and what its story holds from then on is not defined.
     Panic = 5,
 }

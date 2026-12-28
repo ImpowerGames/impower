@@ -21,6 +21,8 @@ pub(crate) struct Heard {
     pub(crate) calls_back: *mut SparkVm,
     /// What each call back was answered.
     pub(crate) answered: Vec<SparkStatus>,
+    /// Whether each run called back was given no bytes for its result.
+    pub(crate) emptied: Vec<bool>,
 }
 
 impl Heard {
@@ -32,6 +34,7 @@ impl Heard {
             progress: Vec::new(),
             calls_back: ptr::null_mut(),
             answered: Vec::new(),
+            emptied: Vec::new(),
         }))
     }
 
@@ -88,7 +91,10 @@ unsafe extern "C" fn progress(user_data: *mut c_void, at: *const i64) {
     let (heard, at) = unsafe { (&mut *user_data.cast::<Heard>(), at.as_ref().copied()) };
     heard.progress.push(at);
     if !heard.calls_back.is_null() {
-        let mut result = SparkBytes::EMPTY;
+        let mut result = SparkBytes {
+            data: ptr::dangling(),
+            len: 99,
+        };
         // SAFETY: the test set `calls_back` to a VM it has not freed.
         let answers = unsafe {
             [
@@ -98,5 +104,6 @@ unsafe extern "C" fn progress(user_data: *mut c_void, at: *const i64) {
             ]
         };
         heard.answered.extend(answers);
+        heard.emptied.push(result.data.is_null() && result.len == 0);
     }
 }
