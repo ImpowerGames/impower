@@ -15,7 +15,7 @@ export const agyReportName='report.md';
 export const byteOrderMark=new RegExp('^'+String.fromCharCode(0xfeff));
 const agyPermissionFields=['sandbox','approvalPolicy','networkAccess','artifactWrites','cwd'];
 
-export const versionProbeTimeoutMs=180000;
+const versionProbeTimeoutMs=180000;
 
 function installedVersion(executable,env) {
   try{return execFileSync(executable,['--version'],{encoding:'utf8',windowsHide:true,timeout:versionProbeTimeoutMs,env}).trim();}
