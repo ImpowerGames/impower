@@ -194,6 +194,13 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     expect(fieldsOf(style.drawn("button"))).toEqual({ opacity: 0.5, text_color: "red" });
     expect(style.drawnBuiltin("button")["text_weight"]).toBe("400");
   });
+
+  test.each(["pointer_events", "['pointer-events']"])("the kind's %s in a state block leaves no empty block over a built-in style's", async (events) => {
+    const style = await gameWith(TINT, `define style { (@disabled) { ${events} = "auto" } }`, "override style.button { text_color = tint }");
+    expect(fieldsOf(style.drawn("button"))).toEqual({ text_color: "red" });
+    expect(style.sent("button")).not.toHaveProperty(["@disabled"]);
+    expect(style.drawnBuiltin("button")["@disabled"]).toMatchObject({ pointer_events: "none" });
+  });
 });
 
 describe("the style follows the story while the game runs", () => {

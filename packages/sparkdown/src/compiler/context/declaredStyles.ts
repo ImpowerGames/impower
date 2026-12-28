@@ -51,15 +51,25 @@ export function declaredStylesOf(defines: readonly Define[]): DeclaredStyles | u
   return Object.keys(declared).length > 0 ? declared : undefined;
 }
 
-function without(fields: Struct, taken: Struct): Struct {
+const isRule = (field: unknown): boolean => isStructMap(field) && !Object.hasOwn(field, "$name");
+
+const plainSpellings = (fields: Struct): Set<string> =>
+  new Set(Object.entries(fields).flatMap(([key, field]) => (isRule(field) ? [] : [styleSpelling(key) ?? key])));
+
+const withoutSpellingsOf = (fields: Struct, taken: Struct): Struct => {
+  const spellings = plainSpellings(taken);
+  return Object.fromEntries(Object.entries(fields).filter(([key, field]) => isRule(field) || !spellings.has(styleSpelling(key) ?? key)));
+};
+
+function without(fields: Struct, taken: Struct, styled = false): Struct {
   const left: Struct = {};
-  for (const [key, field] of Object.entries(fields)) {
+  for (const [key, field] of Object.entries(styled ? withoutSpellingsOf(fields, taken) : fields)) {
     if (!Object.hasOwn(taken, key)) {
       setStructField(left, key, field);
       continue;
     }
     const [block, takenBlock] = [blockIn(fields, key), blockIn(taken, key)];
-    const rest = block && takenBlock ? without(block, takenBlock) : {};
+    const rest = block && takenBlock ? without(block, takenBlock, styled) : {};
     if (Object.keys(rest).length > 0) setStructField(left, key, rest);
   }
   return left;
@@ -73,25 +83,6 @@ function withoutReplacedBlocks(compiledKind: Struct, kind: Struct, declared: Dec
     const inherited = blockIn(declared.inherited, key);
     if (inherited) setStructField(left, key, withoutReplacedBlocks(block, ofKind, { own: given, inherited }));
     else delete left[key];
-  }
-  return left;
-}
-
-const isRule = (field: unknown): boolean => isStructMap(field) && !Object.hasOwn(field, "$name");
-
-const plainSpellings = (fields: Struct): Set<string> =>
-  new Set(Object.entries(fields).flatMap(([key, field]) => (isRule(field) ? [] : [styleSpelling(key) ?? key])));
-
-const withoutSpellingsOf = (fields: Struct, taken: Struct): Struct => {
-  const spellings = plainSpellings(taken);
-  return Object.fromEntries(Object.entries(fields).filter(([key, field]) => isRule(field) || !spellings.has(styleSpelling(key) ?? key)));
-};
-
-function withoutSpelled(fields: Struct, taken: Struct): Struct {
-  const left = withoutSpellingsOf(without(fields, taken), taken);
-  for (const key of Object.keys(left)) {
-    const [block, takenBlock] = [blockIn(left, key), blockIn(taken, key)];
-    if (block && takenBlock) setStructField(left, key, withoutSpelled(block, takenBlock));
   }
   return left;
 }
@@ -133,7 +124,7 @@ export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: Co
 export function shownStyleOrigins({ styles, styleOrigins: compiled }: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
   if (!declared) return compiled;
   const authored = withDeclared(compiled.authored, declared, (name, style) => {
-    const inherited = withoutSpelled(style.inherited, blockIn(compiled.builtin, name) ?? {});
+    const inherited = without(style.inherited, blockIn(compiled.builtin, name) ?? {}, true);
     return layered({ ...style, inherited }, blockIn(compiled.authored, name) ?? {});
   });
   const names = new Set([...Object.keys(styles), ...Object.keys(declared)]);

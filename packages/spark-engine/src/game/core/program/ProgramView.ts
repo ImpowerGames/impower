@@ -296,7 +296,7 @@ export class ProgramView {
     }
     this._declaredStyles = declaredStylesOf(defines);
     for (const [type, structs] of Object.entries(runtime)) {
-      setOwnEntry(context, type, structs);
+      if (type !== "style") setOwnEntry(context, type, structs);
     }
     this._definesContextBuilds++;
     this._definesContextBuilt = true;
