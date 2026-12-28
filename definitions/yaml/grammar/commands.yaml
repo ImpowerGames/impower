@@ -89,18 +89,21 @@ variables:
 
   LINE_AUDIO_COMMAND: '[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)]'
 
+  LINE_COMMAND:
+    - '{{LINE_IMAGE_COMMAND}}'
+    - '{{LINE_AUDIO_COMMAND}}'
+
   IMAGE_LINE_PART:
     - '{{LINE_IMAGE_COMMAND}}'
-    - '{{WS}}+'
+    - '{{WS}}'
 
   AUDIO_LINE_PART:
     - '{{LINE_AUDIO_COMMAND}}'
-    - '{{WS}}+'
+    - '{{WS}}'
 
   IMAGE_AND_AUDIO_LINE_PART:
-    - '{{LINE_IMAGE_COMMAND}}'
-    - '{{LINE_AUDIO_COMMAND}}'
-    - '{{WS}}+'
+    - '{{LINE_COMMAND}}'
+    - '{{WS}}'
 
   TEXT_DIRECTIVE_CONTROLLED_BODY: (?<#RequiredWhitespace>{{DIRECTIVE_SEPARATOR}})(?<#TextDirectiveBody>{{TEXT_DIRECTIVE_BODY}})
 
@@ -146,20 +149,14 @@ repository:
   AssetLine:
     patterns: [ImageLine, AudioLine, ImageAndAudioLine]
 
-  # lookaround: TrailingWhitespace and Whitespace read a line that holds only
-  # whitespace. Whitespace is a part of a line of commands too, so without a
-  # character that is none after the indent this rule would read such a line,
-  # and it is one Match, with no end that could leave the line out.
   ImageLine:
-    match: ^{{#OptionalWhitespace}}(?=\S)(?<#ImageCommand|#ExtraWhitespace>{{IMAGE_LINE_PART}}+)(?<#EndOfLine>{{EOL}})
+    match: ^{{#OptionalWhitespace}}(?<#ImageCommand|#ExtraWhitespace>{{LINE_IMAGE_COMMAND}}{{IMAGE_LINE_PART}}*)(?<#EndOfLine>{{EOL}})
 
-  # lookaround: as ImageLine's.
   AudioLine:
-    match: ^{{#OptionalWhitespace}}(?=\S)(?<#AudioCommand|#ExtraWhitespace>{{AUDIO_LINE_PART}}+)(?<#EndOfLine>{{EOL}})
+    match: ^{{#OptionalWhitespace}}(?<#AudioCommand|#ExtraWhitespace>{{LINE_AUDIO_COMMAND}}{{AUDIO_LINE_PART}}*)(?<#EndOfLine>{{EOL}})
 
-  # lookaround: as ImageLine's.
   ImageAndAudioLine:
-    match: ^{{#OptionalWhitespace}}(?=\S)(?<#ImageCommand|#AudioCommand|#ExtraWhitespace>{{IMAGE_AND_AUDIO_LINE_PART}}+)(?<#EndOfLine>{{EOL}})
+    match: ^{{#OptionalWhitespace}}(?<#ImageCommand|#AudioCommand|#ExtraWhitespace>{{LINE_COMMAND}}{{IMAGE_AND_AUDIO_LINE_PART}}*)(?<#EndOfLine>{{EOL}})
 
   # lookaround: Punctuation, which takes an opener with no closer on its line as
   # text. Its begin is tried first in DisplayText so that a closed directive is

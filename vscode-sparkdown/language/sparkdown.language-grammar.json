@@ -58,6 +58,7 @@
     "BEFORE_KEYWORD": "(?<![{{IDENTIFIER_END_CHAR}}]|[{{IDENTIFIER_END_CHAR}}][@])(?:(?<=\\.\\.\\.)|(?<!\\.))",
     "AFTER_KEYWORD": "(?!{{IDENTIFIER_GOES_ON}})(?:(?=\\.\\.\\.)|(?!\\.))",
     "COMPARISON_OPERATOR": "(?:[~]|[|]|[\\^]|[$]|[*])",
+    "UNQUOTED_STRING_TERMINATOR": "(?:$|[\\s\"'`<>=:(){}\\[\\]])",
     "SPARKLE_ELEMENT_BOUNDARY": "(?:[;},:]|$|{{SPARKLE_ELEMENT_NAME}})",
     "STRUCT_BLOCK_QUOTED": "(?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))",
     "STRUCT_BLOCK_TEXT_STOP": "(?:{{LUAU_COMMENT_START}}|[/][/])",
@@ -1148,9 +1149,10 @@
     "AUDIO_COMMAND_CHAR": "(?:\\\\.|[^)\\r\\n])",
     "LINE_IMAGE_COMMAND": "(?:\\[\\[{{IMAGE_COMMAND_CHAR}}*?\\]\\])",
     "LINE_AUDIO_COMMAND": "(?:[(][(]{{AUDIO_COMMAND_CHAR}}*?[)][)])",
-    "IMAGE_LINE_PART": "(?:{{LINE_IMAGE_COMMAND}}|{{WS}}+)",
-    "AUDIO_LINE_PART": "(?:{{LINE_AUDIO_COMMAND}}|{{WS}}+)",
-    "IMAGE_AND_AUDIO_LINE_PART": "(?:{{LINE_IMAGE_COMMAND}}|{{LINE_AUDIO_COMMAND}}|{{WS}}+)",
+    "LINE_COMMAND": "(?:{{LINE_IMAGE_COMMAND}}|{{LINE_AUDIO_COMMAND}})",
+    "IMAGE_LINE_PART": "(?:{{LINE_IMAGE_COMMAND}}|{{WS}})",
+    "AUDIO_LINE_PART": "(?:{{LINE_AUDIO_COMMAND}}|{{WS}})",
+    "IMAGE_AND_AUDIO_LINE_PART": "(?:{{LINE_COMMAND}}|{{WS}})",
     "TEXT_COMMAND_NUMBER": "(?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?|0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+)",
     "COLOR_ARGUMENTS": "(?:[(][^()\"'`\\\\\\[\\]{}\\r\\n]*[)])",
     "DISPLAY_CHAIN_TEXT_BEFORE_TAG_END": "(?:{{STORY_COMMENT_START}}|{{TAG_START}}|{{CHOICE_PLAIN_INTERPOLATION}})",
@@ -1462,13 +1464,9 @@
     "CONFIG_VALUE_NUMBER_DIGITS": "(?:\\d+(?:[.]\\d*)?|[.]\\d+)",
     "CONFIG_VALUE_NUMBER_EXPONENT": "(?:[eE][-+]?\\d+)",
     "DOUBLE_QUOTED_CHAR": "(?:\\\\.|[^\"\\r\\n])",
-    "DOUBLE_QUOTED_END": "(?:$|[\"])",
     "SINGLE_QUOTED_CHAR": "(?:\\\\.|[^'\\r\\n])",
-    "SINGLE_QUOTED_END": "(?:$|['])",
-    "UNQUOTED_STRING_TERMINATOR": "(?:$|[\\s\"'`<>=:(){}\\[\\]])",
-    "UNQUOTED_STYLE_VALUE_END": "(?:{{UNQUOTED_STRING_TERMINATOR}}|[,])",
     "UNQUOTED_STYLE_VALUE_ESCAPED": "(?:[0-9a-fA-F]{1,6}{{WS}}?|.)",
-    "UNQUOTED_STYLE_VALUE_PART": "(?:[\\\\]{{UNQUOTED_STYLE_VALUE_ESCAPED}}|(?!{{UNQUOTED_STYLE_VALUE_END}})[^\\\\\\r\\n])",
+    "UNQUOTED_STYLE_VALUE_PART": "(?:[\\\\]{{UNQUOTED_STYLE_VALUE_ESCAPED}}|[^\\\\\\s\"'`<>=:(){}\\[\\],])",
     "RICH_TEXT_TAG_NAMES": [
       "font-weight",
       "line-height",
@@ -21445,7 +21443,7 @@
       ]
     },
     "ImageLine": {
-      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
+      "match": "^([^\\S\\n\\r]*)(\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\](?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[^\\S\\n\\r])*)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
       "captures": {
         "1": {
           "patterns": [
@@ -21474,7 +21472,7 @@
       }
     },
     "AudioLine": {
-      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:[(][(](?:\\\\.|[^)\\r\\n])*?[)][)]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
+      "match": "^([^\\S\\n\\r]*)([(][(](?:\\\\.|[^)\\r\\n])*?[)][)](?:[(][(](?:\\\\.|[^)\\r\\n])*?[)][)]|[^\\S\\n\\r])*)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
       "captures": {
         "1": {
           "patterns": [
@@ -21503,7 +21501,7 @@
       }
     },
     "ImageAndAudioLine": {
-      "match": "^([^\\S\\n\\r]*)(?=\\S)((?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[(][(](?:\\\\.|[^)\\r\\n])*?[)][)]|[^\\S\\n\\r]+)+)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
+      "match": "^([^\\S\\n\\r]*)((?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[(][(](?:\\\\.|[^)\\r\\n])*?[)][)])(?:(?:\\[\\[(?:\\\\.|[^\\]\\r\\n])*?\\]\\]|[(][(](?:\\\\.|[^)\\r\\n])*?[)][)])|[^\\S\\n\\r])*)((?:$|[^\\S\\n\\r]*$|[^\\S\\n\\r]*[#]+(?=(?:$|[^\\S\\n\\r])).*$))",
       "captures": {
         "1": {
           "patterns": [
@@ -27624,7 +27622,7 @@
       "match": "[-+*/]"
     },
     "StringContent": {
-      "match": "((?:\\\\.|[^\"\\r\\n])*?)(?=(?:$|[\"]))",
+      "match": "((?:\\\\.|[^\"\\r\\n])+)",
       "captures": {
         "1": {
           "patterns": [
@@ -27645,7 +27643,7 @@
       }
     },
     "PlainStringContent": {
-      "match": "((?:\\\\.|[^\"\\r\\n])*?)(?=(?:$|[\"]))",
+      "match": "((?:\\\\.|[^\"\\r\\n])*)",
       "captures": {
         "1": {
           "patterns": [
@@ -27669,7 +27667,7 @@
       }
     },
     "PlainStringContentSingleQuoted": {
-      "match": "((?:\\\\.|[^'\\r\\n])*?)(?=(?:$|[']))",
+      "match": "((?:\\\\.|[^'\\r\\n])*)",
       "captures": {
         "1": {
           "patterns": [
@@ -27724,7 +27722,7 @@
     "UnquotedStyleAttributeValue": {
       "tag": "string",
       "name": "string.unquoted.attribute.value.sd",
-      "match": "(?:[\\\\](?:[0-9a-fA-F]{1,6}[^\\S\\n\\r]?|.)|(?!(?:(?:$|[\\s\"'`<>=:(){}\\[\\]])|[,]))[^\\\\\\r\\n])+"
+      "match": "(?:[\\\\](?:[0-9a-fA-F]{1,6}[^\\S\\n\\r]?|.)|[^\\\\\\s\"'`<>=:(){}\\[\\],])+"
     },
     "SparkleRichTextTag": {
       "match": "([<][/]?)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:font-weight|line-height|uppercase|lowercase|smallcaps|allcaps|voffset|noparse|cspace|indent|color|align|alpha|nobr|mark|size|sub|sup|br|b|i|u|s)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:([=])((?:\"[^\"\\r\\n]*\"|[^>\\r\\n]*)))?([>])",

@@ -70,6 +70,23 @@ describe("grammar regex safety (#280)", () => {
     }
   });
 
+  test("a line of commands fails fast on many spaces between a command and text", () => {
+    for (const [key, command] of [
+      ["ImageLine", "[[show bg]]"],
+      ["AudioLine", "((play chime))"],
+      ["ImageAndAudioLine", "[[show bg]]"],
+    ] as const) {
+      const re = new RegExp(grammar.repository[key].match, "muy");
+      expect(re.test(command + " ".repeat(30)), key).toBe(true);
+      re.lastIndex = 0;
+      const t0 = performance.now();
+      const read = re.test(command + " ".repeat(30) + "She left.");
+      const ms = performance.now() - t0;
+      expect(read, key).toBe(false);
+      expect(ms, `${key} took ${ms.toFixed(1)}ms`).toBeLessThan(250);
+    }
+  });
+
   test("InlineDialogue and BlockDialogue stay linear on escaped colons inside 1-, 2-, and 3-backtick raw spans", () => {
     const rep = "a\\:".repeat(200);
     const cases: readonly (readonly [string, boolean, boolean])[] = [

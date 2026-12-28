@@ -688,35 +688,17 @@ variables:
     - \\.
     - '[^"\r\n]'
 
-  DOUBLE_QUOTED_END:
-    - $
-    - '["]'
-
   SINGLE_QUOTED_CHAR:
     - \\.
     - '[^''\r\n]'
-
-  SINGLE_QUOTED_END:
-    - $
-    - '['']'
-
-  UNQUOTED_STRING_TERMINATOR:
-    - $
-    - '[\s"''`<>=:(){}\[\]]'
-
-  UNQUOTED_STYLE_VALUE_END:
-    - '{{UNQUOTED_STRING_TERMINATOR}}'
-    - '[,]'
 
   UNQUOTED_STYLE_VALUE_ESCAPED:
     - '[0-9a-fA-F]{1,6}{{WS}}?'
     - .
 
-  # lookaround: AssignedUnquotedStyleAttribute ends at UNQUOTED_STYLE_VALUE_END,
-  # so its value stops there; an end is not tried inside one Match.
   UNQUOTED_STYLE_VALUE_PART:
     - '[\\]{{UNQUOTED_STYLE_VALUE_ESCAPED}}'
-    - (?!{{UNQUOTED_STYLE_VALUE_END}})[^\\\r\n]
+    - '[^\\\s"''`<>=:(){}\[\],]'
 
   RICH_TEXT_TAG_NAMES:
     words: [
@@ -927,19 +909,14 @@ repository:
     name: keyword.other.calc.operator.sd
     match: '[-+*/]'
 
-  # lookaround: PunctuationStringClose reads the quote that closes the string,
-  # and a string left open ends with its line. The text is a part of a Match,
-  # which has no end of its own that could stop it there.
   StringContent:
-    match: (?<#StringEscape|#LuauFunctionCallShorthand|#LuauInterpolatedStringExpression|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}*?)(?={{DOUBLE_QUOTED_END}})
+    match: (?<#StringEscape|#LuauFunctionCallShorthand|#LuauInterpolatedStringExpression|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}+)
 
-  # lookaround: as StringContent's.
   PlainStringContent:
-    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}*?)(?={{DOUBLE_QUOTED_END}})
+    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{DOUBLE_QUOTED_CHAR}}*)
 
-  # lookaround: as StringContent's, in a string that a `'` closes.
   PlainStringContentSingleQuoted:
-    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{SINGLE_QUOTED_CHAR}}*?)(?={{SINGLE_QUOTED_END}})
+    match: (?<#StringEscape|#SparkleRichTextTag|#SparkleRichTextTagUnknown|#Color|#StringCharacter>{{SINGLE_QUOTED_CHAR}}*)
 
   StringEscape:
     match: '{{#EscapeMark}}{{#StringCharacter}}'
