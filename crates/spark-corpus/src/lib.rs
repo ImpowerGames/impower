@@ -1,1 +1,20 @@
 //! Test support that plays the cases of the VM corpus and compares what they record.
+
+extern crate alloc;
+
+mod case;
+mod compare;
+mod error;
+mod faulting;
+mod host;
+mod play;
+mod ratchet;
+mod record;
+
+pub use case::{Area, Case, Step, areas, program};
+pub use compare::Difference;
+pub use error::CorpusError;
+pub use faulting::faulting;
+pub use host::CorpusHost;
+pub use play::{Failure, play};
+pub use ratchet::{Violation, judge};

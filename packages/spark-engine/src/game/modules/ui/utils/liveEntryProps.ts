@@ -2,8 +2,6 @@ import {
   addsAfter,
   fromWord,
   liveEntryProps,
-  refusedAdd,
-  refusedFrom,
   streamPropOf,
   layoutNamesElement,
   writtenStreamProp,
@@ -15,6 +13,7 @@ import type { StreamEntry } from "../types/StreamState";
 import type { StreamSettingsReads } from "./liveStreamSettings";
 import { showingName } from "../navigation/layoutPaths";
 import type { RefusedProps } from "./refusedProps";
+import { refusedAdd, refusedFrom } from "./refusedPropMessages";
 import type { StreamAt } from "./streamTemplate";
 
 export interface EntryStart {

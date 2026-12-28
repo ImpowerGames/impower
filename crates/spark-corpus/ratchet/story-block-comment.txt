@@ -1,0 +1,14 @@
+a-before-whitespace-ends-the-text-a-closer-is-looked-for-in-and-85e35e4d
+a-colon-inside-a-comment-does-not-make-the-line-dialogue
+a-colon-inside-a-comment-does-not-make-the-line-dialogue-2
+a-comment-across-several-lines-is-not-shown-and-leaves-no-blank-line
+a-comment-inside-a-dialogue-block-is-not-shown
+a-comment-left-open-after-a-mark-leaves-the-mark-as-text-and-op-7cf0ae3e
+a-inside-a-comment-that-runs-onto-a-later-line-does-not-chain-the-line
+a-inside-a-line-comment-does-not-chain-the-line
+a-inside-a-line-comment-does-not-chain-the-line-2
+a-top-level-comment-across-lines-is-read-as-a-comment-not-a-statement
+a-whole-line-comment-in-a-scene-body-is-not-shown-and-leaves-no-96a3352b
+an-inline-comment-keeps-the-text-around-it-and-drops-the-whites-9d1f0f2d
+an-inline-comment-that-opens-without-whitespace-after-is-still-a-comment
+an-inline-comment-that-runs-onto-later-lines-leaves-the-text-after-it

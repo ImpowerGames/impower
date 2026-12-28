@@ -7,9 +7,12 @@ extern crate alloc;
 
 mod base;
 mod bit32;
+mod library;
 mod math;
 mod os;
 mod story;
 mod string;
 mod table;
 mod utf8;
+
+pub use library::library;

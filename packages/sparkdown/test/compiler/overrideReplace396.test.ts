@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { ChunkStore } from "../../src/program/ChunkStore";
-import { buildDefinesContext, overlayStructs } from "../../src/compiler/context/buildContextFromStory";
+import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, programSession, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 type Tables = Record<string, Record<string, any>>;
 
@@ -23,8 +24,9 @@ function compile(main: string, other?: string): SparkProgram {
 function tablesOf(program: SparkProgram): { compiled: Tables; live: Tables } {
   expect(errorsOf(program)).toEqual([]);
   const compiled = (program.context ?? {}) as Tables;
-  const live = buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Tables;
-  live["style"] = overlayStructs(compiled["style"], live["style"] ?? {}) as Record<string, any>;
+  const defines = new ChunkStore().runtimeDefines(program.chunks!);
+  const live = buildDefinesContext(defines) as Tables;
+  live["style"] = mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {});
   return { compiled, live };
 }
 
@@ -289,20 +291,18 @@ ${block}`);
     ["component", "card"],
   ] as const) {
     test(`override on a ${kind}`, () => {
-      const refusal = [`A ${kind} can't be merged. Use ` + "`" + `replace ${kind} ${name} { … }` + "`."];
+      const refusal = [coded("merged-element", { kind, name })];
       expect(tree(`override ${kind} ${name}`)).toEqual(refusal);
       expect(tree(`override ${kind}.${name}`)).toEqual(refusal);
     });
   }
 
   test("replace with a dotted layout", () => {
-    expect(tree("replace layout.main")).toEqual(["Write `replace layout main { … }`."]);
+    expect(tree("replace layout.main")).toEqual([coded("misread-replace-header", { kind: "layout", name: "main" })]);
   });
 
   test("a path target", () => {
-    const [message, ...rest] = price("override ware.lamp.size");
-    expect(rest).toEqual([]);
-    expect(message).toContain("override ware.lamp { size { … } }");
+    expect(price("override ware.lamp.size")).toEqual([coded("path-in-amend-header", { mode: "override", kind: "ware", name: "lamp", blocks: "size { … }" })]);
   });
 
   test("replace on a kind", () => {

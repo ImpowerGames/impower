@@ -15,7 +15,7 @@ export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedSt
 
 const UNPRINTED = new Set(["ImageCommand", "AudioCommand", "TextCommand"]);
 
-const ESCAPE_MARKS = new Set(["Escape_c1", "Escape_c3", "Escape_c5"]);
+const ESCAPE_MARK = "EscapeMark";
 
 export interface StyledReading {
   styled: PrintedPart[];
@@ -141,7 +141,7 @@ export const readStyled = (
     skipped(child) ||
     UNPRINTED.has(child.name) ||
     isControlledTextDirective(child) ||
-    ESCAPE_MARKS.has(child.name);
+    child.name === ESCAPE_MARK;
   const printedTag = (child: SyntaxNode) =>
     child.name === "TextCommand" && isPrintedTag(read(child.from + 1, child.to - 1));
   const spans = collectStoryParts(

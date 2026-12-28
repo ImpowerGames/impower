@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { LOCAL_OUTSIDE_FLOW_MESSAGE } from "../../src/compiler/syntax/declarationPlacement";
 import type { RecordingContext } from "../corpus/recordedStory";
 import {
   MAIN_URI,
@@ -10,13 +9,14 @@ import {
   storyBeats,
 } from "../program/programHarness";
 import { runConformanceSource } from "./conformanceTestHarness";
+import { coded } from "../reportText";
 
 const HELPERS_URI = "inmemory:///helpers.luau";
 const OTHER_URI = "inmemory:///other.sd";
 
 const TOP_LEVEL =
-  "statement must be inside a scene or branch; the top level holds declarations only";
-const FUNCTION_PLACEMENT = "function declaration must be at the top level";
+  coded("top-level-statement");
+const FUNCTION_PLACEMENT = coded("declaration-inside-flow", { keyword: "function" });
 
 const lines = (...text: string[]) => [...text, ""].join("\n");
 
@@ -221,7 +221,7 @@ describe("a function statement in a block outside every function is refused", ()
     );
     expect(errorsOf(program)).toEqual([
       [0, TOP_LEVEL],
-      [1, LOCAL_OUTSIDE_FLOW_MESSAGE],
+      [1, coded("local-outside-flow")],
     ]);
   });
 
@@ -242,7 +242,7 @@ describe("a top-level function and another script's scene", () => {
         lines("local x = 1", "function g()", "  return x", "end", "scene start", "  Got {g()}.", "end"),
       ),
     );
-    expect(errorsOf(program)).toEqual([[0, LOCAL_OUTSIDE_FLOW_MESSAGE]]);
+    expect(errorsOf(program)).toEqual([[0, coded("local-outside-flow")]]);
   });
 
   test("the function reads its script's store while the scene has a local of that name", (context) => {
@@ -398,7 +398,7 @@ describe("two functions on one line where a function cannot be declared", () => 
     [
       "a function beside a top-level local's closure",
       ["& local c = function() return 1 end; function g() return 2 end", "scene start", "end"],
-      [[0, LOCAL_OUTSIDE_FLOW_MESSAGE]],
+      [[0, coded("local-outside-flow")]],
     ],
   ])("refuses %s", (_, text, errors) => {
     const { program } = quiet(() => compileScript(lines(...text)));

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { reportText } from "../reportText";
 
 const SCENE = "\nscene start\n  Hi.\nend\n";
 
@@ -8,14 +9,13 @@ function compile(source: string) {
   const messages: string[] = [];
   for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
     for (const d of docDiagnostics as any[]) {
-      const message = typeof d.message === "string" ? d.message : d.message?.value;
-      messages.push(`${d.range?.start?.line}:${d.range?.start?.character} ${message}`);
+      messages.push(`${d.range?.start?.line}:${d.range?.start?.character} ${reportText(d)}`);
     }
   }
   return { style: (program.context as any)?.style?.speakername, messages };
 }
 
-const propWarnings = (messages: string[]) => messages.filter((m) => m.includes("Unrecognized prop"));
+const propWarnings = (messages: string[]) => messages.filter((m) => m.includes(" unknown-prop "));
 
 describe("a `#name=value { ... }` block in a style body is a nested selector (#2795)", () => {
   test("an unquoted value keys the block by its selector", () => {

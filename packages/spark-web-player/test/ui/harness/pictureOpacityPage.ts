@@ -1,5 +1,6 @@
 import AnimationPlayer from "../../../../spark-dom/src/classes/AnimationPlayer";
 import { movePictureState } from "../../../../spark-dom/src/utils/placePicture";
+import { AudioClockMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioClockMessage";
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { AudioClock } from "../../../src/app/AudioClock";
 import { bootPlayer, type BootedPlayer, flush, letGo as letPageGo } from "./playerBoot";
@@ -94,7 +95,8 @@ export async function boot(
 
 export function holdLines(ms: number): void {
   ui.app.audioClock = new AudioClock(0, () => performance.now());
-  ui.app.audioClock.setContext({ state: "running", currentTime: 0, outputLatency: ms / 1000 });
+  const reading = ui.app.audioClock.setContext({ state: "running", currentTime: 0, outputLatency: ms / 1000 });
+  ui.app.emit(AudioClockMessage.type.notification(reading));
 }
 
 export async function step(deltaMS: number) {

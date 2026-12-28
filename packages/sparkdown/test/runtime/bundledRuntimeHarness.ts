@@ -28,6 +28,16 @@ const rawPlugin: Plugin = {
   },
 };
 
+const dirnamePlugin: Plugin = {
+  name: "dirname",
+  setup(b) {
+    b.onLoad({ filter: /[\\/]test[\\/].*\.ts$/, namespace: "file" }, (args) => ({
+      contents: readFileSync(args.path, "utf8").replaceAll("import.meta.dirname", JSON.stringify(dirname(args.path))),
+      loader: "ts",
+    }));
+  },
+};
+
 export async function bundleRuntimeHarness(): Promise<BundledRuntimeHarness> {
   const result = await build({
     stdin: {
@@ -41,7 +51,7 @@ export async function bundleRuntimeHarness(): Promise<BundledRuntimeHarness> {
     format: "esm",
     platform: "node",
     logLevel: "silent",
-    plugins: [rawPlugin],
+    plugins: [rawPlugin, dirnamePlugin],
   });
   const text = result.outputFiles[0]!.text;
   const dir = mkdtempSync(join(tmpdir(), "bundled-runtime-"));

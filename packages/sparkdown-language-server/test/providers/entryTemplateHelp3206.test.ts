@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { TEMPLATE_ELEMENT_DESCRIPTION } from "../../src/utils/providers/streamElementHelp";
 import { compileProject, complete } from "./completionHarness";
+import { limitInsideTemplate, propOutsideStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
+import { coded, messageText, reportText } from "@impower/sparkdown/test/reportText";
 
 const URI = "file:///proj/main.sd";
 
@@ -35,7 +37,7 @@ const hoverAt = async (text: string, needle: string) => {
 
 const messagesOf = (source: string) =>
   (compileProject(source).diagnostics?.[URI] ?? []).map((d) =>
-    typeof d.message === "string" ? d.message : d.message.value,
+    reportText(d),
   );
 
 describe("editor help for the template element (#3206)", { timeout: 60000 }, () => {
@@ -82,10 +84,10 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
       "limits this template to lines labelled `receive`",
     );
     expect((await hoverAt(source, "#variant=left"))?.value).toBe(
-      "`#variant` limits the lines of an entry only on its `template`, so it limits nothing on an element inside one.",
+      messageText(limitInsideTemplate("variant").message),
     );
     expect((await hoverAt(source, "#variant=right"))?.value).toContain(
-      "`#variant` only applies to a `template` inside a stream.",
+      messageText(propOutsideStreamTemplate("variant").message),
     );
     const plain = (await hoverAt(source, "#variant=shout"))?.value;
     expect(plain).toContain("limits this element to lines labelled `shout`");
@@ -130,11 +132,11 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
 `);
     expect(found).toEqual(
       expect.arrayContaining([
-        "A stream makes its entries only from `template` elements, so `dialogue.bubble` makes none. Write `template.dialogue.bubble`.",
-        "This `template` takes no line: it carries no kind of line and holds no element named after one. Name the kind on it, as in `template.dialogue`, or put an element such as `dialogue { text }` inside it.",
-        "`#variant` limits the lines of an entry only on its `template`, so it limits nothing on an element inside one.",
+        coded("element-without-template", { owner: "stream", head: "dialogue.bubble" }),
+        coded("template-kind"),
+        coded("limit-inside-template", { prop: "variant" }),
         "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.",
-        "`#add` only applies to a `template` inside a stream.",
+        coded("prop-outside-stream-template", { prop: "add" }),
       ]),
     );
   });

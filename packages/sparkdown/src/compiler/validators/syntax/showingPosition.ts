@@ -1,40 +1,31 @@
-import { GAME_WIDE_STATES } from "../../syntax/styleConstants";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { GAME_WIDE_STATES, type GameWideStateName, type SelectorPlace } from "../../syntax/styleConstants";
 import { selectorRefusalAt } from "../../syntax/styleSyntax";
-import type { LocalSyntaxRule, NodeView } from "../contracts";
+import type { LocalSyntaxRule } from "../contracts";
 import { statementReader } from "../viewReader";
+import diagnostics from "./showingPosition.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
-export const SHOWING_POSITION_CODE = "showing-position";
+const isGameWide = (state: string): state is GameWideStateName => GAME_WIDE_STATES.has(state);
 
-const GAME_WIDE_EXAMPLES: Readonly<Record<string, { name: string; otherwise: string }>> = {
-  showing: { name: "action", otherwise: "the name is not showing" },
-  variant: { name: "shout", otherwise: "the newest line has another variant" },
-  speaker: { name: "bunny", otherwise: "someone else speaks the newest line" },
-};
-
-const gameWideRefusal = (node: NodeView) =>
-  GAME_WIDE_STATES.has(node.text()) ? selectorRefusalAt(node, statementReader(node)) : undefined;
+function placeReport(state: GameWideStateName, place: SelectorPlace): Reported {
+  switch (place.kind) {
+    case "in-function":
+      return report(diagnostics[`${state}-state-in-function`], { function: place.name });
+    case "in-prelude":
+      return report(diagnostics[`${state}-state-in-prelude`], { at_rule: place.name });
+    default:
+      return report(diagnostics[`${state}-state-${place.kind}`]);
+  }
+}
 
 export const SHOWING_POSITION: LocalSyntaxRule = {
   name: "showingPosition",
   nodes: ["SelectorStateName"],
   check(node) {
-    const refusal = gameWideRefusal(node);
-    if (!refusal) return [];
     const state = node.text();
-    const example = GAME_WIDE_EXAMPLES[state]!;
-    return [
-      {
-        kind: "diagnostic",
-        from: refusal.from,
-        to: refusal.to,
-        code: SHOWING_POSITION_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown",
-          value: `\`@${state}\` cannot be written ${refusal.where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@${state}(${example.name}) @hovered)\`; the style's own properties are its look while ${example.otherwise}`,
-        },
-      },
-    ];
+    const refusal = isGameWide(state) ? selectorRefusalAt(node, statementReader(node)) : undefined;
+    if (!isGameWide(state) || refusal?.kind !== "game-wide") return [];
+    return [validationDiagnostic(placeReport(state, refusal.place), refusal.from, refusal.to)];
   },
 };

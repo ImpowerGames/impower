@@ -1,30 +1,28 @@
+import { diagnosticMarkup, report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import {
-  imageSliceDiagnosticMessage,
   isPictureWithOptions,
   readStyleImageSliceProps,
   readStylePictureProps,
   STYLE_IMAGE_SLICE_HOSTS,
   STYLE_PICTURE_HOSTS,
+  type StyleImageSliceProp,
 } from "../../documents/stylePictureProp";
 import { sparkleAttributeName } from "../../syntax/braceBlocks";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { SPARKLE_EVENTS } from "../../syntax/sparkleEvents";
-import { STREAM_CHECKED_PROPS } from "../../syntax/streamProps";
+import { VALUE_CHECKED_PROPS } from "../../syntax/swapProp";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-
 import { FIELD_COLON } from "../../syntax/unassignedFields";
+import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
+import diagnostics from "./sparkleSyntax.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
 
-const TREE_LINE_FORM =
-  "A line in a layout or component is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
-
-const STRAY_SLASH =
-  "`//` is not read here. Start a comment with `--`, or put a value to compute in `{ }`, such as `#child_gap={n // 2}`.";
+export const COLON_FIELD_CODE = "colon-in-field";
 
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent"]);
 const LAYOUT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauLayout"]);
@@ -63,7 +61,7 @@ function hasOwnValueCheck(closure: NodeView): boolean {
   let attribute = closure.parent;
   while (attribute && !LUAU_SPARKLE_PROP_ATTRIBUTES.has(attribute.name)) attribute = attribute.parent;
   const name = attribute && sparkleAttributeName(attribute);
-  return !!name && STREAM_CHECKED_PROPS.has(name.text().trim());
+  return !!name && VALUE_CHECKED_PROPS.has(name.text().trim());
 }
 
 function isEmptyClosure(node: NodeView): boolean {
@@ -81,42 +79,51 @@ function elementBeforeOnLine(name: NodeView): NodeView | null {
   return begin ? firstDescendant(begin, ELEMENT_NAME_NODES) : null;
 }
 
+type RefusedImageSlice = Extract<StyleImageSliceProp["result"], { kind: "invalid" }>;
+
+function imageSliceReport({ reason, token }: RefusedImageSlice): Reported {
+  switch (reason) {
+    case "negative":
+      return report(diagnostics["negative-image-slice"], { value: String(token) });
+    case "count":
+      return report(diagnostics["too-many-image-slices"]);
+    case "unit":
+      return report(diagnostics["unsupported-image-slice-unit"], { value: String(token) });
+    case "unquoted":
+      return report(diagnostics["unquoted-image-slices"], { value: token ?? "13.5 0 6.5 0" });
+    default:
+      return token ? report(diagnostics["invalid-image-slice"], { value: token }) : report(diagnostics["unread-image-slice"]);
+  }
+}
+
+const invalidSyntax = (from: number, to: number): Outcome => validationDiagnostic(report(unreadDiagnostics["invalid-syntax"]), from, to);
+
+const unreadLayoutLine = (from: number, to: number): Outcome => validationDiagnostic(report(diagnostics["unread-layout-line"]), from, to);
+
+const colonField = ({ from, to }: NodeView): Outcome => ({
+  kind: "diagnostic",
+  from,
+  to,
+  code: COLON_FIELD_CODE,
+  severity: DiagnosticSeverity.Error,
+  message: diagnosticMarkup(FIELD_COLON),
+});
+
 function checkStyleAttributeName(node: NodeView): Outcome[] {
   if (hasAncestorNamed(node, STYLE_ATTRIBUTE)) return [];
   const name = node.text().trim().replace(/^#/, "");
   if (!name || isStyleProperty(name)) return [];
-  const customName = name.replace(/^_+/, "") || "name";
-  return [
-    validationDiagnostic(
-      `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are style property names (\`background_color\`, \`gap\`, \`padding\`) or short aliases; use \`#__${customName}\` for a custom CSS variable`,
-      node.from,
-      node.to,
-      DiagnosticSeverity.Warning,
-    ),
-  ];
+  const variable = name.replace(/^_+/, "") || "name";
+  return [validationDiagnostic(report(diagnostics["unknown-prop"], { prop: name, variable }), node.from, node.to)];
 }
 
 function checkPropClosure(node: NodeView): Outcome[] {
   const close = findExplicitChild(node, "LuauSparklePropClosure_end");
   if (!close || close.from === close.to) {
-    return [
-      validationDiagnostic(
-        "This prop's value is missing its closing `}`. Without it, the value runs to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file.",
-        node.from,
-        node.from + 1,
-        DiagnosticSeverity.Error,
-      ),
-    ];
+    return [validationDiagnostic(report(diagnostics["unclosed-prop-value"]), node.from, node.from + 1)];
   }
   if (!propClosureHoldsExpression(node) && !hasOwnValueCheck(node)) {
-    return [
-      validationDiagnostic(
-        "This prop's braces hold no expression; write its value between `{` and `}`.",
-        node.from,
-        node.to,
-        DiagnosticSeverity.Error,
-      ),
-    ];
+    return [validationDiagnostic(report(diagnostics["empty-prop-value"]), node.from, node.to)];
   }
   return [];
 }
@@ -131,35 +138,24 @@ function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
         (findExplicitChild(overflow, `${overflow.name}_begin`) ?? findExplicitChild(overflow, `${overflow.name}_c1`))?.to ??
         overflow.from;
       if (from < content.to) {
-        outcomes.push(validationDiagnostic("Invalid syntax", from, content.to, DiagnosticSeverity.Error));
+        outcomes.push(invalidSyntax(from, content.to));
       }
     }
   }
   if (STYLE_PICTURE_HOSTS.has(node.name)) {
     for (const prop of readStylePictureProps(node, documentOrStatementReader(node, place))) {
       if (prop.property === "image" && prop.bound && !isEmptyClosure(node)) {
-        outcomes.push(
-          validationDiagnostic("`image` takes a written picture, not a bound value.", prop.bound.from, prop.bound.to, DiagnosticSeverity.Warning),
-        );
+        outcomes.push(validationDiagnostic(report(diagnostics["bound-image-prop"]), prop.bound.from, prop.bound.to));
       }
       if (prop.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
-        outcomes.push(
-          validationDiagnostic(
-            "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
-            prop.value.from,
-            prop.value.to,
-            DiagnosticSeverity.Warning,
-          ),
-        );
+        outcomes.push(validationDiagnostic(report(diagnostics["options-on-background-image"]), prop.value.from, prop.value.to));
       }
     }
   }
   if (STYLE_IMAGE_SLICE_HOSTS.has(node.name)) {
     for (const prop of readStyleImageSliceProps(node, documentOrStatementReader(node, place))) {
       if (prop.result.kind === "invalid") {
-        outcomes.push(
-          validationDiagnostic(imageSliceDiagnosticMessage(prop.result), prop.value.from, prop.value.to, DiagnosticSeverity.Warning),
-        );
+        outcomes.push(validationDiagnostic(imageSliceReport(prop.result), prop.value.from, prop.value.to));
       }
     }
   }
@@ -181,27 +177,13 @@ export const SPARKLE_PROP_SYNTAX: LocalSyntaxRule = {
     if (node.name === "EventAttributeName") {
       const name = node.text().trim();
       if (!name || SPARKLE_EVENTS.has(name)) return [];
-      return [
-        validationDiagnostic(
-          `Unrecognized event \`@${name}\` — Sparkle dispatches a fixed set of events, so this handler never fires\n> e.g. \`@click\`, \`@input\`, \`@change\`, \`@keydown\``,
-          node.from,
-          node.to,
-          DiagnosticSeverity.Warning,
-        ),
-      ];
+      return [validationDiagnostic(report(diagnostics["unknown-event"], { event: name }), node.from, node.to)];
     }
     if (node.name === "StyleAttributeName") return checkStyleAttributeName(node);
     if (node.name === "SparkleRichTextTagUnknown") {
       const name = node.text().trim().replace(/^<\/?/, "").replace(/[=>].*$/s, "");
       if (!name || hasAncestorNamed(node, PROP_VALUES)) return [];
-      return [
-        validationDiagnostic(
-          `Unrecognized rich text tag \`<${name}>\` — not a known inline tag, so it renders literally instead of styling anything\n> Styling tags are \`<b>\`, \`<i>\`, \`<u>\`, \`<s>\`, \`<sub>\`, \`<sup>\`, \`<mark=…>\`, \`<color=…>\`, \`<size=…>\`; wrap text in \`<noparse>…</noparse>\` to keep angle brackets literal`,
-          node.from,
-          node.to,
-          DiagnosticSeverity.Warning,
-        ),
-      ];
+      return [validationDiagnostic(report(diagnostics["unknown-rich-text-tag"], { tag: name }), node.from, node.to)];
     }
     if (node.name === "LuauSparklePropClosure") return checkPropClosure(node);
     return checkPropAttributeNode(node, place);
@@ -227,32 +209,24 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
       if (!before || !hasAncestorNamed(node, LAYOUT_NAMES)) return [];
       const name = before.text();
       if (SLOT_ELEMENTS.has(name)) return [];
-      return [
-        validationDiagnostic(
-          `\`clear\` here starts a second element named \`clear\`, so \`${name}\` keeps its content after its line\n> Write \`${name} #clear\` to empty \`${name}\` after its line, or put a \`;\` between two elements on one line`,
-          node.from,
-          node.to,
-          DiagnosticSeverity.Warning,
-        ),
-      ];
+      return [validationDiagnostic(report(diagnostics["clear-beside-element"], { element: name }), node.from, node.to)];
     }
     if (INVALID_SPARKLE_BLOCK_TOKENS.has(node.name) || INVALID_STRUCT_BLOCK_TOKENS.has(node.name)) {
-      return [validationDiagnostic("Invalid syntax", node.from, node.to, DiagnosticSeverity.Error)];
+      return [invalidSyntax(node.from, node.to)];
     }
     if (node.name === "LuauSparkleStraySlash") {
-      return [validationDiagnostic(STRAY_SLASH, node.from, node.to, DiagnosticSeverity.Error)];
+      return [validationDiagnostic(report(diagnostics["stray-slashes"]), node.from, node.to)];
     }
     if (node.name === "LuauSparkleBlockAssign") {
       const name = firstDescendant(node, TREE_LINE_NAME);
       const operator = firstDescendant(node, TREE_LINE_OPERATOR);
-      return [validationDiagnostic(TREE_LINE_FORM, name?.from ?? node.from, operator?.to ?? node.to, DiagnosticSeverity.Error)];
+      return [unreadLayoutLine(name?.from ?? node.from, operator?.to ?? node.to)];
     }
     if (node.name === "LuauSparkleElementEqual") {
-      return [validationDiagnostic(TREE_LINE_FORM, node.from, node.to, DiagnosticSeverity.Error)];
+      return [unreadLayoutLine(node.from, node.to)];
     }
     if (node.name === "LuauStructInvalidColon") {
-      const message = hasAncestorNamed(node, TREE_DECLARATIONS) ? TREE_LINE_FORM : FIELD_COLON;
-      return [validationDiagnostic(message, node.from, node.to, DiagnosticSeverity.Error)];
+      return [hasAncestorNamed(node, TREE_DECLARATIONS) ? unreadLayoutLine(node.from, node.to) : colonField(node)];
     }
     return [];
   },

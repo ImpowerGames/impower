@@ -1,5 +1,14 @@
 [bans]
 allow = [
+  { crate = "bumpalo" },
+  { crate = "cfg-if" },
+  { crate = "itoa" },
+  { crate = "memchr" },
+  { crate = "proc-macro2" },
+  { crate = "quote" },
+  { crate = "rustversion" },
+  { crate = "serde_core" },
+  { crate = "serde_json" },
   { crate = "spark-corpus" },
   { crate = "spark-program" },
   { crate = "spark-stdlib" },
@@ -7,10 +16,17 @@ allow = [
   { crate = "spark-vm-ffi" },
   { crate = "spark-vm-wasm" },
   { crate = "spark-wire" },
+  { crate = "syn" },
+  { crate = "unicode-ident" },
+  { crate = "wasm-bindgen" },
+  { crate = "wasm-bindgen-macro" },
+  { crate = "wasm-bindgen-macro-support" },
+  { crate = "wasm-bindgen-shared" },
+  { crate = "zmij" },
 ]
 
 [licenses]
-allow = ["MIT"]
+allow = ["MIT", "Unicode-3.0"]
 
 [sources]
 unknown-git = "deny"

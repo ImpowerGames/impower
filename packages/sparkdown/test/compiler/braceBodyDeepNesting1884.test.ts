@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 function nestedCall(depth: number): string {
   let value = "1";
@@ -47,7 +48,7 @@ function compile(source: string): {
       errors.push({
         line: d.range?.start?.line,
         character: d.range?.start?.character,
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
       });
     }
   }
@@ -207,7 +208,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     ["an event's operators and a string", (d: number) => `button @click=${wrap(d, 'x .. "a,b" + 1')}`],
     ["a prop suffix", (d: number) => `text #x=${wrap(d, "1")}+2 .wide`],
     ["a prop with a comma inside it", (d: number) => `text #x=${wrap(d, "1")},red .wide`],
-    ["a prop with a braced suffix", (d: number) => `text #x=${wrap(d, "1")}+{a=1} .wide`],
+    ["a prop with a brace inside it and a suffix", (d: number) => `text #x=${wrap(d, "{a=1}")}+2 .wide`],
     ["a prop holding a backtick string with a brace", (d: number) => `text #x=${wrap(d, "`}`")}`],
     ["a prop holding a quoted closer", (d: number) => `text #x=${wrap(d, '")}"')}`],
   ])("%s lowers at depth seven as it does at depth one", (_, head) => {
@@ -242,7 +243,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     const deep = firstChild(head(7));
     for (const [d, side] of [[1, shallow], [7, deep]] as const) {
       expect(side.errors.length).toBeGreaterThan(0);
-      expect(side.errors.every((e) => e.line === LINE && e.message === "Invalid syntax")).toBe(true);
+      expect(side.errors.every((e) => e.line === LINE && e.message === coded("invalid-syntax"))).toBe(true);
       expect(side.errors[0]!.character).toBe(headColumn(head(d), after) + 1);
       expect(side.child.classes).toEqual(["wide"]);
       expect(side.child.content).toEqual([{ kind: "literal", text: "Over" }]);
@@ -268,7 +269,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     for (const d of [1, 7]) {
       const { errors, child, second } = firstChild(head(d));
       expect(errors).toEqual([
-        { line: LINE, character: headColumn(head(d), "=") + 1 + commaAt(d), message: "Invalid syntax" },
+        { line: LINE, character: headColumn(head(d), "=") + 1 + commaAt(d), message: coded("invalid-syntax") },
       ]);
       expect(child.content).toEqual([{ kind: "literal", text: "Over" }]);
       expect(second.children.map((c: any) => c.tag)).toEqual(["text"]);

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import GRAMMAR from "../../language/sparkdown.language-grammar.json";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 const SCENE = "\n\nscene start\n  Hi.\nend\n";
@@ -9,8 +10,8 @@ const SCENE = "\n\nscene start\n  Hi.\nend\n";
 const reported = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ severity, range: { start, end }, message }) =>
-      `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${typeof message === "string" ? message : message.value}`,
+    .map(({ severity, range: { start, end }, code, data, message }) =>
+      `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText({ code, message, data })}`,
     );
 
 const reports = (source: string, seedBuiltinsIntoStory = false) =>
@@ -22,7 +23,7 @@ const FORMS = {
 } as const;
 
 const missing = (kind: keyof typeof FORMS, mode = "") =>
-  `This ${mode}${kind} has no parent name after \`as\`. Write \`${mode}${FORMS[kind][0]}\`, or leave out \`as\`: \`${mode}${FORMS[kind][1]}\`.`;
+  coded(mode ? "missing-parent-name-in-amendment" : "missing-parent-name", { declaration: `${mode}${kind}`, header_with_parent: `${mode}${FORMS[kind][0]}`, header: `${mode}${FORMS[kind][1]}` });
 
 const unknown = (name: string) =>
   `No component is named \`${name}\`. The \`as\` parent of \`component NAME as PARENT { … }\` is declared as \`component PARENT { … }\`.`;
@@ -63,7 +64,7 @@ describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
   });
 
   test("a declaration in the body gives its own `as` to no header around it", () => {
-    const about = (source: string) => reports(source).filter((report) => report.includes("parent name after") || report.includes("is named"));
+    const about = (source: string) => reports(source).filter((report) => report.includes("missing-parent-name") || report.includes("is named"));
     expect(about("layout hud {\n  define character.bell as\n}")).toEqual([]);
     expect(about("component hud {\n  component inner as d {\n  }\n}")).toEqual([]);
     expect(about("define tool {\n  function use()\n    component hud as\n  end\n}")).toEqual([`1 2:18-2:20 ${missing("component")}`]);
@@ -109,7 +110,7 @@ describe("the parent of a component (I-4039, I-3841)", () => {
 
   test("a declaration in a scene reports only its place", () => {
     expect(reports("scene first\n  component hud as d {\n  }\nend")).toEqual([
-      expect.stringMatching(/^1 1:\S+ component must be at the top level/),
+      expect.stringMatching(/^1 1:\S+ definition-inside-flow \{"keyword":"component"\}$/),
     ]);
   });
 });

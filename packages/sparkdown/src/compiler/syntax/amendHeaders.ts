@@ -1,6 +1,8 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { AmendMode } from "../types/definitionTypes";
+import diagnostics from "./amendHeaders.diagnostics.ts";
 import { amendModeOf, configKindOf } from "./amendSyntax";
 import { keywordBraceBody, skippedHeaderToken } from "./braceBlocks";
 import {
@@ -13,7 +15,8 @@ import {
   ownKeywordNode,
 } from "./defineSyntax";
 import { lineTextSpan } from "./luauTreeHelpers";
-import { missingParentMessage, parentWordWithoutName } from "./parentClause";
+import { missingParentValues, parentWordWithoutName } from "./parentClause";
+import parentDiagnostics from "./parentClause.diagnostics.ts";
 
 type Read = (from: number, to: number) => string;
 
@@ -23,7 +26,7 @@ interface TextSpan {
 }
 
 export interface AmendRejection extends TextSpan {
-  message: string;
+  report: Reported;
 }
 
 export interface RefusedKind extends TextSpan {
@@ -80,23 +83,23 @@ export function amendHeaderOf(node: SyntaxNodeLike, line: TextSpan, read: Read):
 }
 
 export const amendFormOf = ({ mode, kind, name, ownKeyword }: AmendHeader): string =>
-  `\`${mode} ${kind}${name && (ownKeyword ? " " : ".")}${name} { … }\``;
+  `${mode} ${kind}${name && (ownKeyword ? " " : ".")}${name} { … }`;
 
-function ownKeywordRejection({ mode, kind, name, ownKeyword }: AmendHeader): string | undefined {
-  const form = `\`replace ${kind} ${name || "NAME"} { … }\``;
-  if (mode === "override") return `A ${kind} can't be merged. Use ${form}.`;
-  return ownKeyword && name ? undefined : `Write ${form}.`;
+function ownKeywordRejection({ mode, kind, name, ownKeyword }: AmendHeader): Reported | undefined {
+  const written = { kind, name: name || "NAME" };
+  if (mode === "override") return report(diagnostics["merged-element"], written);
+  return ownKeyword && name ? undefined : report(diagnostics["misread-replace-header"], written);
 }
 
-function pathRejection({ mode, kind, name, path }: AmendHeader, read: Read): string | undefined {
+function pathRejection({ mode, kind, name, path }: AmendHeader, read: Read): Reported | undefined {
   if (path.length === 0) return undefined;
-  if (!name) return `This \`${mode}\` has no name after \`${kind}.\`: write \`${mode} ${kind}.NAME { … }\`.`;
+  if (!name) return report(diagnostics["unnamed-amendment"], { mode, kind });
   const keys = path.flatMap((key) => {
     const word = getDescendent("LuauUnreadName", key);
     return word ? [read(word.from, word.to)] : [];
   });
   if (keys.length === 0) return undefined;
-  return `\`${mode}\` takes a whole definition, not a path into one. Write \`${mode} ${kind}.${name} { ${nestedBlocks(keys, "…")} }\`.`;
+  return report(diagnostics["path-in-amend-header"], { mode, kind, name, blocks: nestedBlocks(keys, "…") });
 }
 
 function suggestedForm(header: AmendHeader, word: string): string {
@@ -112,14 +115,14 @@ function unreadRejection(header: AmendHeader, line: TextSpan, read: Read): Amend
   if (kind === "define") {
     const target = word && read(unread.from, keysFrom(unread.nextSibling).at(-1)?.to ?? unread.to);
     return {
-      message: `\`${mode}\` takes the place of \`define\`. Write \`${mode} ${target || "KIND.NAME"} { … }\`.`,
+      report: report(diagnostics["define-in-amend-header"], { mode, target: target || "KIND.NAME" }),
       from: line.from,
       to: unread.from,
     };
   }
   const readable = lineTextSpan(line.from, unread.from, { read }) ?? line;
   return {
-    message: `This \`${mode}\` header cannot be read past \`${read(readable.from, readable.to)}\`. Write ${suggestedForm(header, word)}, with its body inside the braces.`,
+    report: report(diagnostics["unread-amend-header"], { mode, header: read(readable.from, readable.to), form: suggestedForm(header, word) }),
     from: readable.from,
     to: readable.to,
   };
@@ -131,21 +134,22 @@ export function amendRejection(node: SyntaxNodeLike, read: Read): AmendRejection
   if (!header) return undefined;
   const { from, to, mode, kind, name, ownKeyword, hasParent } = header;
   const target = OWN_KEYWORD_KINDS.has(kind) ? ownKeywordRejection(header) : pathRejection(header, read);
-  if (target) return { message: target, from, to };
+  if (target) return { report: target, from, to };
   const unnamedParent = ownKeyword ? parentWordWithoutName(node, line.to, read) : null;
   if (unnamedParent) {
-    return { message: missingParentMessage(node, `${mode} ${kind}`), from: unnamedParent.from, to: unnamedParent.to };
+    const missing = report(parentDiagnostics["missing-parent-name-in-amendment"], missingParentValues(node, `${mode} ${kind}`));
+    return { report: missing, from: unnamedParent.from, to: unnamedParent.to };
   }
   const unread = unreadRejection(header, line, read);
   if (unread) return unread;
   if (!ownKeyword && !name) {
     if (mode === "replace") return { refusedKind: kind, from, to };
-    if (hasParent) return { message: `A whole kind has no parent. Write \`override ${kind} { … }\`.`, from, to };
+    if (hasParent) return { report: report(diagnostics["parent-on-whole-kind"], { kind }), from, to };
   }
   const body = ownKeyword ? keywordBraceBody(node) : defineBody(node);
   if (body && body.from < line.to) return undefined;
   return {
-    message: `The body of this \`${mode}\` goes in braces that open on its header line: ${amendFormOf(header)}.`,
+    report: report(diagnostics["unbraced-amend-body"], { mode, form: amendFormOf(header) }),
     from: line.from,
     to: line.to,
   };

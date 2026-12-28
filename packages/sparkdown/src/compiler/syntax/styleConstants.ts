@@ -1,5 +1,5 @@
 import { hyphenateName } from "../../../../sparkle-style-transformer/src/utils/hyphenateName";
-import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE, GAME_WIDE_STATES, isAtRuleState, PRESENCE_STATES, type Presence, selectorStateArguments, SHOWING_STATE, SPEAKER_STATE, VARIANT_STATE, WRITTEN_SELECTOR_STATES } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE, GAME_WIDE_STATES, type GameWideStateName, isAtRuleState, PRESENCE_STATES, type Presence, selectorStateArguments, type SelectorPlace, SHOWING_STATE, SPEAKER_STATE, VARIANT_STATE, WRITTEN_SELECTOR_STATES } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 export const ASSET_TYPES = [
   "image",
@@ -15,7 +15,7 @@ export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
 export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker"]);
 
 export const ENGINE_PROPS: ReadonlySet<string> = new Set([
-  "clear", "add", "from", "advance", "pause", "replace", "carry", "stack",
+  "clear", "add", "from", "advance", "pause", "replace", "carry", "stack", "swap",
 ]);
 
 export const ARIA_ATTRIBUTE_ALIASES: ReadonlyMap<string, string> = new Map([
@@ -70,6 +70,8 @@ export const STREAM_ORIGIN_ATTRIBUTE = "data-stream-origin";
 
 export const HELD_ROOM_ATTRIBUTE = "data-held-room";
 
+export const SWAP_STATE_ATTRIBUTE = "data-swap-state";
+
 export const DISPLAY_TARGETS: readonly string[] = [
   "backdrop",
   "portrait",
@@ -94,6 +96,7 @@ const RESERVED_ATTRIBUTES = new Set([
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
   HELD_ROOM_ATTRIBUTE,
+  SWAP_STATE_ATTRIBUTE,
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>
@@ -127,5 +130,7 @@ export {
   SHOWING_STATE,
   SPEAKER_STATE,
   VARIANT_STATE,
+  type GameWideStateName,
   type Presence,
+  type SelectorPlace,
 };

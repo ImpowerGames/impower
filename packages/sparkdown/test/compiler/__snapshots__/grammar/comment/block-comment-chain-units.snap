@@ -36,13 +36,15 @@ sparkdown [0..208]
  │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [17..20]
  │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [17..18]
  │   │   │   │       │   │   │   │   └─ OptionalWhitespace [17..18]: " "
- │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [18..20]: "/*"
+ │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [18..20]
+ │   │   │   │       │   │   │       └─ BlockCommentOpen [18..20]: "/*"
  │   │   │   │       │   │   ├─ SparkdownBlockComment_content [20..29]
  │   │   │   │       │   │   │   ├─ SparkdownBlockCommentContent [20..24]: " a \\"
  │   │   │   │       │   │   │   ├─ Newline [24..25]: "\n"
  │   │   │   │       │   │   │   └─ SparkdownBlockCommentContent [25..29]: "  b "
  │   │   │   │       │   │   └─ SparkdownBlockComment_end [29..31]
- │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [29..31]: "*/"
+ │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [29..31]
+ │   │   │   │       │   │           └─ BlockCommentClose [29..31]: "*/"
  │   │   │   │       │   └─ TextChunk [31..35]
  │   │   │   │       │       ├─ TextChunk_begin 31
  │   │   │   │       │       ├─ TextChunk_content [31..35]
@@ -71,13 +73,15 @@ sparkdown [0..208]
  │   │   │   │   │   │   │   ├─ SparkdownBlockComment_begin [43..46]
  │   │   │   │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [43..44]
  │   │   │   │   │   │   │   │   │   └─ OptionalWhitespace [43..44]: " "
- │   │   │   │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [44..46]: "/*"
+ │   │   │   │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [44..46]
+ │   │   │   │   │   │   │   │       └─ BlockCommentOpen [44..46]: "/*"
  │   │   │   │   │   │   │   ├─ SparkdownBlockComment_content [46..53]
  │   │   │   │   │   │   │   │   ├─ SparkdownBlockCommentContent [46..48]: " a"
  │   │   │   │   │   │   │   │   ├─ Newline [48..49]: "\n"
  │   │   │   │   │   │   │   │   └─ SparkdownBlockCommentContent [49..53]: "  b "
  │   │   │   │   │   │   │   └─ SparkdownBlockComment_end [53..55]
- │   │   │   │   │   │   │       └─ SparkdownBlockComment_end_c1 [53..55]: "*/"
+ │   │   │   │   │   │   │       └─ SparkdownBlockComment_end_c1 [53..55]
+ │   │   │   │   │   │   │           └─ BlockCommentClose [53..55]: "*/"
  │   │   │   │   │   │   └─ ActionLineChainTail [55..63]
  │   │   │   │   │   │       ├─ ActionLineChainTail_c1 [55..61]
  │   │   │   │   │   │       │   ├─ TextChunk [55..60]
@@ -196,11 +200,13 @@ sparkdown [0..208]
  │   │   │   │   │   │       │       ├─ SparkdownBlockComment_begin [103..106]
  │   │   │   │   │   │       │       │   ├─ SparkdownBlockComment_begin_c1 [103..104]
  │   │   │   │   │   │       │       │   │   └─ OptionalWhitespace [103..104]: " "
- │   │   │   │   │   │       │       │   └─ SparkdownBlockComment_begin_c2 [104..106]: "/*"
+ │   │   │   │   │   │       │       │   └─ SparkdownBlockComment_begin_c2 [104..106]
+ │   │   │   │   │   │       │       │       └─ BlockCommentOpen [104..106]: "/*"
  │   │   │   │   │   │       │       ├─ SparkdownBlockComment_content [106..112]
  │   │   │   │   │   │       │       │   └─ SparkdownBlockCommentContent [106..112]: " note "
  │   │   │   │   │   │       │       └─ SparkdownBlockComment_end [112..114]
- │   │   │   │   │   │       │           └─ SparkdownBlockComment_end_c1 [112..114]: "*/"
+ │   │   │   │   │   │       │           └─ SparkdownBlockComment_end_c1 [112..114]
+ │   │   │   │   │   │       │               └─ BlockCommentClose [112..114]: "*/"
  │   │   │   │   │   │       ├─ ActionLineChainTail_c4 114
  │   │   │   │   │   │       └─ ActionLineChainTail_c5 [114..115]
  │   │   │   │   │   │           └─ Newline [114..115]: "\n"
@@ -260,13 +266,15 @@ sparkdown [0..208]
  │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [131..134]
  │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [131..132]
  │   │   │   │       │   │   │   │   └─ OptionalWhitespace [131..132]: " "
- │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [132..134]: "/*"
+ │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [132..134]
+ │   │   │   │       │   │   │       └─ BlockCommentOpen [132..134]: "/*"
  │   │   │   │       │   │   ├─ SparkdownBlockComment_content [134..143]
  │   │   │   │       │   │   │   ├─ SparkdownBlockCommentContent [134..138]: " a \\"
  │   │   │   │       │   │   │   ├─ Newline [138..139]: "\n"
  │   │   │   │       │   │   │   └─ SparkdownBlockCommentContent [139..143]: "  b "
  │   │   │   │       │   │   └─ SparkdownBlockComment_end [143..145]
- │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [143..145]: "*/"
+ │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [143..145]
+ │   │   │   │       │   │           └─ BlockCommentClose [143..145]: "*/"
  │   │   │   │       │   └─ TextChunk [145..151]
  │   │   │   │       │       ├─ TextChunk_begin 145
  │   │   │   │       │       ├─ TextChunk_content [145..151]
@@ -299,13 +307,15 @@ sparkdown [0..208]
  │   │   │   │       ├─ SparkdownBlockComment_begin [161..164]
  │   │   │   │       │   ├─ SparkdownBlockComment_begin_c1 [161..162]
  │   │   │   │       │   │   └─ OptionalWhitespace [161..162]: " "
- │   │   │   │       │   └─ SparkdownBlockComment_begin_c2 [162..164]: "/*"
+ │   │   │   │       │   └─ SparkdownBlockComment_begin_c2 [162..164]
+ │   │   │   │       │       └─ BlockCommentOpen [162..164]: "/*"
  │   │   │   │       ├─ SparkdownBlockComment_content [164..179]
  │   │   │   │       │   ├─ SparkdownBlockCommentContent [164..168]: " why"
  │   │   │   │       │   ├─ Newline [168..169]: "\n"
  │   │   │   │       │   └─ SparkdownBlockCommentContent [169..179]: "  because "
  │   │   │   │       └─ SparkdownBlockComment_end [179..181]
- │   │   │   │           └─ SparkdownBlockComment_end_c1 [179..181]: "*/"
+ │   │   │   │           └─ SparkdownBlockComment_end_c1 [179..181]
+ │   │   │   │               └─ BlockCommentClose [179..181]: "*/"
  │   │   │   └─ Divert_end 181
  │   │   └─ Newline [181..182]: "\n"
  │   └─ SceneBlock_end [182..185]

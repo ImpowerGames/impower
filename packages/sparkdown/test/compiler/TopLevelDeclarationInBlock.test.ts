@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
-const TOP_LEVEL_STATEMENT = "statement must be inside a scene or branch; the top level holds declarations only";
+const TOP_LEVEL_STATEMENT = coded("top-level-statement");
 
 type Report = { message: string; severity: number; at: string };
 
@@ -19,7 +20,7 @@ const read = (compiler: SparkdownCompiler) => {
   const reports: Report[] = Object.values(program.diagnostics ?? {})
     .flat()
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity ?? 0,
       at: `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,
     }));
@@ -139,7 +140,7 @@ describe("a top-level declaration inside a story block or a define (I-1530)", ()
     for (const shape of Object.values(BLOCKS)) {
       const { reports } = compile(inScene(around(shape, DECLARATIONS[0].lines)));
       expect(misplaced(reports)).toEqual([]);
-      expect(reports.filter(({ message }) => message === "layout must be at the top level")).toHaveLength(1);
+      expect(reports.filter(({ message }) => message === coded("definition-inside-flow", { keyword: "layout" }))).toHaveLength(1);
     }
   });
 

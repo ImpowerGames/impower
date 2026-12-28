@@ -32,12 +32,12 @@ surroundingPairs:
 wordChars: _
 
 wordPattern:
-  pattern: (\p{L}|\p{N}|\p{Mn}|[_])+([@](\p{L}|\p{N}|\p{Mn}|[_])+)+|(\p{L}|\p{N}|\p{Mn})(((\p{L}|\p{N}|\p{Mn})|[_]|['])?(\p{L}|\p{N}|\p{Mn}))*
+  pattern: (\p{L}|\p{N}|\p{Mn}|[_])+([@](\p{L}|\p{N}|\p{Mn}|[_])+)+|([_]|(\p{L}|\p{N}|\p{Mn})(['](?=\p{L}|\p{N}|\p{Mn}))?)+
   flags: u
 
 onEnterRules:
 
-  - beforeText: '^\s*(?:(?:local|export)\s+)?function\b[^()]*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)(?:(?!\bend\b)[^()])*$'
+  - beforeText: '^\s*{{FUNCTION_MODIFIERS}}function\b[^()]*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)(?:(?!\bend\b)[^()])*$'
     afterText: '^(?!\s*end\b)'
     action: { indent: indent }
 

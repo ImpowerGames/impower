@@ -4,11 +4,13 @@
 #include "Luau/Scope.h"
 #include "Luau/Type.h"
 #include "Luau/TypeArena.h"
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SparkdownAnalysis {
@@ -49,6 +51,9 @@ struct ShapeLevel {
     bool open = false;
     bool store = false;
     std::string openType;
+    std::set<std::string> absent;
+    std::vector<std::pair<std::string, std::string>> held;
+    std::vector<std::pair<std::string, std::string>> lists;
 };
 
 using AnnotationTypes = std::map<std::string, std::shared_ptr<const UnitExports>>;
@@ -56,8 +61,12 @@ using AnnotationInputs = std::vector<std::shared_ptr<const UnitExports>>;
 
 struct DefinitionTables {
     Luau::TypeArena arena;
-    std::map<Luau::TypeId, DefinitionLevel> levels;
+    std::size_t serial = 0;
+    std::deque<DefinitionLevel> levels;
     std::set<Luau::TypeId> functions;
+    std::vector<Luau::TypeId> wholes;
+    std::map<Luau::TypeId, Luau::TypeId> blocks;
+    Luau::TypeId notNil = nullptr;
     AnnotationInputs annotations;
     Luau::TypeId table = nullptr;
     std::optional<Luau::TypeId> made;
@@ -83,6 +92,7 @@ public:
     std::vector<UndeclaredProperty> undeclaredIn(const Luau::Module& module, const Luau::SourceModule& source) const;
     void dropPropertyErrors(Luau::Module& module, const Luau::SourceModule& source) const;
     std::map<const Luau::TypeError*, MissedField> missedFields(const Luau::Module& module, const Luau::SourceModule& source, const UnitExports* environment) const;
+    void nameBlocks(Luau::Module& module) const;
     static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared);
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
@@ -98,7 +108,8 @@ private:
         AnnotationInputs inputs(const AnnotationTypes& written) const;
     };
     std::map<std::string, Kind> kinds;
-    std::map<const Luau::TypeArena*, std::weak_ptr<const DefinitionTables>> arenas;
+    std::size_t nextSerial = 0;
+    std::map<std::size_t, std::weak_ptr<const DefinitionTables>> made;
 
     bool isDefinitionFunction(Luau::TypeId type) const;
     std::shared_ptr<DefinitionTables> tablesOf(const std::string& name, Kind& kind, const AnnotationTypes& written, bool typed, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);

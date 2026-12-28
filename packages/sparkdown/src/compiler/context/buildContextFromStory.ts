@@ -31,7 +31,7 @@ function isPlainMap(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
 }
 
-function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
+export function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
     const bv = Object.hasOwn(base, k) ? base[k] : undefined;
@@ -76,21 +76,20 @@ export function levelProps(level: ValueMap): Record<string, unknown> {
   return out;
 }
 
-const OWN_LEVEL_TYPES: ReadonlySet<string> = new Set(["style"]);
-
-export function convertDefine(
-  define: Define,
-  ownFields?: ReadonlySet<string>,
-  ownLevel = false,
-): Record<string, unknown> {
+export function convertLevels(levels: Define["levels"], ownFields?: ReadonlySet<string>): Record<string, unknown> {
   let merged: Record<string, unknown> = {};
-  for (let i = ownLevel ? 0 : define.levels.length - 1; i >= 0; i -= 1) {
-    const props = levelProps(define.levels[i]!);
+  for (let i = levels.length - 1; i >= 0; i -= 1) {
+    const props = levelProps(levels[i]!);
     if (i > 0) {
       for (const field of ownFields ?? []) delete props[field];
     }
     merged = deepMerge(merged, props);
   }
+  return merged;
+}
+
+export function convertDefine(define: Define, ownFields?: ReadonlySet<string>): Record<string, unknown> {
+  const merged = convertLevels(define.levels, ownFields);
   merged["$type"] = define.type ?? "";
   merged["$name"] = define.name;
   return merged;
@@ -132,18 +131,6 @@ function listAnimationKeyframes(
   }
 }
 
-export function overlayStructs(
-  compiled: Record<string, unknown> | undefined,
-  declared: Record<string, unknown>,
-): Record<string, unknown> {
-  const merged: Record<string, unknown> = { ...compiled };
-  for (const [name, struct] of Object.entries(declared)) {
-    const base = compiled && Object.hasOwn(compiled, name) ? compiled[name] : undefined;
-    setField(merged, name, isPlainMap(base) && isPlainMap(struct) ? deepMerge(base, struct) : struct);
-  }
-  return merged;
-}
-
 export function buildDefinesContext(
   defines: readonly Define[],
   onlyType?: string,
@@ -163,10 +150,10 @@ export function buildDefinesContext(
       if (onlyType && lister !== onlyType) continue;
       const structs = ensureTable(context, lister);
       if (Object.hasOwn(structs, define.name)) continue;
-      setField(structs, define.name, convertDefine(define, own(OWN_FIELDS, lister), OWN_LEVEL_TYPES.has(lister)));
+      setField(structs, define.name, convertDefine(define, own(OWN_FIELDS, lister)));
     }
   }
-  const withoutKindLevels = Object.entries(context).filter(([type]) => OWN_LEVEL_TYPES.has(type) || own(OWN_FIELDS, type));
+  const withoutKindLevels = Object.entries(context).filter(([type]) => own(OWN_FIELDS, type));
   applyBuiltinDefaults(Object.fromEntries(withoutKindLevels));
   listAnimationKeyframes(context);
   return context;

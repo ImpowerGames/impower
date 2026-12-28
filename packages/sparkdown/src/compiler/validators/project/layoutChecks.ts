@@ -1,11 +1,13 @@
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, type Reported } from "../../types/diagnosticTypes";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
 import { componentUseWarnings } from "../../syntax/componentUses";
+import { swapPlaceWarnings } from "../../syntax/swapProp";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
 import { sparkleRecord } from "../projectRecords";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 
 export type SparkleRootKey = readonly [kind: SparkleKind, name: string];
 
@@ -94,25 +96,22 @@ export const VARIANT_LAYOUTS: ProjectCheck<string> = {
 
 interface LocatedWarning {
   at: object;
-  code: string;
-  message: string;
+  report: Reported;
 }
 
-const outcomeOf = ({ at, code, message }: LocatedWarning): ProjectOutcome => ({
-  kind: "diagnostic",
-  place: { at },
-  from: 0,
-  to: 0,
-  code,
-  severity: DiagnosticSeverity.Warning,
-  message: { kind: "markdown", value: message },
-});
+const outcomeOf = ({ at, report }: LocatedWarning): ProjectOutcome => ({ ...validationDiagnostic(report, 0, 0), place: { at } });
 
 export const COMPONENT_USES: ProjectCheck<SparkleRootKey> = {
   name: "component-uses",
   keys: sparkleRoots,
   check: (key, read) =>
     componentUseWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
+};
+
+export const SWAP_PLACES: ProjectCheck<SparkleRootKey> = {
+  name: "swap-places",
+  keys: sparkleRoots,
+  check: (key, read) => swapPlaceWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
 };
 
 export const ENTRY_TEMPLATES: ProjectCheck<SparkleRootKey> = {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const NO_NAME =
@@ -12,15 +13,10 @@ const problemsOf = (text: string) => {
   compiler.configure({
     files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
   } as never);
-  const program = compiler.compile({ textDocument: { uri: URI } } as never).program as {
-    diagnostics?: Record<
-      string,
-      { message: string | { value: string }; range: { start: { line: number; character: number }; end: { line: number; character: number } } }[]
-    >;
-  };
+  const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
   const rows = text.split("\n");
-  return (program.diagnostics?.[URI] ?? []).map(({ message, range }) => ({
-    message: typeof message === "string" ? message : message.value,
+  return (program.diagnostics?.[URI] ?? []).map(({ code, data, message, range }) => ({
+    message: reportText({ code, message, data }),
     at: range.start.line === range.end.line ? rows[range.start.line]!.slice(range.start.character, range.end.character) : "several lines",
   }));
 };
@@ -43,7 +39,7 @@ const inFunction = (...body: string[]) =>
 
 const FORMS: [string, (arm: string) => string][] = [
   ["over several lines", (arm) => inScene("match v", `  | ${arm}`, "  | other => 2", "end")],
-  ["on one line", (arm) => inScene(`match v | ${arm} | other => 2 end`)],
+  ["on a single line", (arm) => inScene(`match v | ${arm} | other => 2 end`)],
   ["in braces", (arm) => inScene(`Got {match v | ${arm} | other => 2 end}.`)],
   ["in braces with no `end`", (arm) => inScene(`Got {match(v)|${arm}|other=>2}.`)],
   ["glued into a line", (arm) => inScene(`Got .. match(v)|${arm}|other=>2 .. now.`)],

@@ -398,7 +398,7 @@ describe("autocomplete · keywords and statement starts", () => {
 
 describe("autocomplete · story loop headers", () => {
   test.each([
-    ["at the top level", "store t = {}\nfor k, v @1"],
+    ["in top-level code", "store t = {}\nfor k, v @1"],
     ["in a scene", "store t = {}\nscene s\n  for k, v @1"],
   ])("a story `for` offers `in` after its names %s", (_place, source) => {
     expect(labelsAt(source)).toContain("in");

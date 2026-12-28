@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { LOCAL_SYNTAX_RULES } from "../../src/compiler/validators/registry";
 import { DIRECTIVE_FORM_RULES } from "../../src/compiler/validators/syntax/directiveForm";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const compile = (text: string) => programCompiler({ [MAIN_URI]: text }).compile().program as any;
 
@@ -34,9 +35,9 @@ const reports = (text: string): string[] => {
   const lines = text.split("\n");
   return Object.values<any[]>(compile(text).diagnostics ?? {})
     .flat()
-    .map(({ range: { start, end }, severity, message }) => {
+    .map(({ range: { start, end }, severity, code, data, message }) => {
       const word = start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character);
-      return `${severity === 1 ? "error" : "warning"} ${word}: ${message.value ?? message}`;
+      return `${severity === 1 ? "error" : "warning"} ${word}: ${reportText({ code, message, data })}`;
     });
 };
 
@@ -53,7 +54,7 @@ const slotsOf = (text: string, layout = "menu"): any[] => {
 
 describe("a layout's `slot` lists the layouts that show in it (I-3865)", () => {
   test.each([
-    ["on one line", "  slot { home | settings | audio }", ["home", "settings", "audio"]],
+    ["on a single line", "  slot { home | settings | audio }", ["home", "settings", "audio"]],
     ["on one line, led by a bar", "  slot { | home | settings }", ["home", "settings"]],
     ["one per line, each led by a bar", "  slot {\n    | home\n    | settings\n  }", ["home", "settings"]],
     ["one per line, the first with no bar", "  slot {\n    home\n    | settings\n  }", ["home", "settings"]],
@@ -173,7 +174,7 @@ describe("what a list reports (I-3865)", () => {
     [
       "a slash in place of a bar",
       story("  slot { home / settings }"),
-      ["error /: Invalid syntax"],
+      [`error /: ${coded("invalid-syntax")}`],
       story("  slot { home | settings }"),
     ],
     [

@@ -190,7 +190,7 @@ describe("a reference to another definition in a table", () => {
   ]);
 
   test.each([
-    ["at the top level", [ROBOT, "define robot.rob { n = { slot = foo.bar, count = 1 + 2 } }"], 1],
+    ["in top-level code", [ROBOT, "define robot.rob { n = { slot = foo.bar, count = 1 + 2 } }"], 1],
     ["beside a function's local", [ROBOT, "function make(own)", "define robot.rob { n = { own = own, slot = foo.bar } }", "end"], 2],
   ] as const)("warns once on a name nothing declares %s", (_place, lines, at) => {
     const { program } = compileScript(script(lines));

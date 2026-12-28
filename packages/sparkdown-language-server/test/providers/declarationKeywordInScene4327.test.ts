@@ -4,7 +4,7 @@ import { labelsAt } from "./completionHarness";
 const LAYOUT = 'layout hud {\n  text "Hi"\n}\n';
 
 const PLACES: [string, (declaration: string) => string][] = [
-  ["at the top level", (declaration) => declaration],
+  ["in top-level code", (declaration) => declaration],
   ["in a scene", (declaration) => `scene start\n${declaration}end\n`],
   ["in a branch", (declaration) => `scene start\nbranch aside\n${declaration}end\nend\n`],
 ];
