@@ -1,6 +1,6 @@
-import { fail, repeatsMoreThanOnce, type PatternNode, type ReaderName } from "./grammarPattern.ts";
+import { fail, repeatsMoreThanOnce, type PatternNode } from "./grammarPattern.ts";
 
-export type CaptureEntry = { index: number; readers: ReaderName[] };
+export type CaptureEntry = { index: number; readers: string[] };
 
 export interface Label {
   label: string;
@@ -136,7 +136,7 @@ class PatternWriter {
     const index = ++this.groups;
     if (node.readers.length > 0) {
       if (this.repeated > 0) {
-        const names = node.readers.map(({ name }) => name).join(", ");
+        const names = node.readers.join(", ");
         fail(
           `lets \`${names}\` read a group inside a repeat, which keeps only its last round; give the repeated part a rule of its own and let \`(?<#Rule>…)\` read the whole repeat`,
         );

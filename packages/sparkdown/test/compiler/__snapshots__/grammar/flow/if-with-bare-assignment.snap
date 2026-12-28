@@ -24,8 +24,7 @@ sparkdown [0..47]
  │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [14..16]
  │   │   │   │   │   └─ LuauIfKeyword [14..16]: "if"
  │   │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [16..17]
- │   │   │   │       └─ LuauSparkdownIfBlock_begin_c3 [16..17]
- │   │   │   │           └─ OptionalWhitespace [16..17]: " "
+ │   │   │   │       └─ OptionalWhitespace [16..17]: " "
  │   │   │   ├─ LuauSparkdownIfBlock_content [17..37]
  │   │   │   │   ├─ LuauSparkdownExplicitIfCondition [17..26]
  │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 17
@@ -35,8 +34,7 @@ sparkdown [0..47]
  │   │   │   │   │   │       └─ LuauBoolean_c2 21
  │   │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [21..26]
  │   │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [21..22]
- │   │   │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [21..22]
- │   │   │   │   │       │       └─ OptionalWhitespace [21..22]: " "
+ │   │   │   │   │       │   └─ OptionalWhitespace [21..22]: " "
  │   │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [22..26]
  │   │   │   │   │           └─ LuauThenKeyword [22..26]: "then"
  │   │   │   │   ├─ Newline [26..27]: "\n"
@@ -64,8 +62,7 @@ sparkdown [0..47]
  │   │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [33..35]
  │   │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [33..34]: "="
  │   │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [34..35]
- │   │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [34..35]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [34..35]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [34..35]: " "
  │   │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 35
  │   │   │   │   │   │       │   └─ LuauNumericDecimal [35..36]
  │   │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [35..36]: "5"
@@ -75,8 +72,7 @@ sparkdown [0..47]
  │   │   │   │   └─ Newline [36..37]: "\n"
  │   │   │   └─ LuauSparkdownIfBlock_end [37..42]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [37..39]
- │   │   │       │   └─ LuauSparkdownIfBlock_end_c1 [37..39]
- │   │   │       │       └─ OptionalWhitespace [37..39]: "  "
+ │   │   │       │   └─ OptionalWhitespace [37..39]: "  "
  │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [39..42]
  │   │   │       │   └─ LuauEndKeyword [39..42]: "end"
  │   │   │       └─ LuauSparkdownIfBlock_end_c3 42

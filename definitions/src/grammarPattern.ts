@@ -1,8 +1,3 @@
-export interface ReaderName {
-  name: string;
-  emit: boolean;
-}
-
 export type LookKind = "?=" | "?!" | "?<=" | "?<!";
 
 export type PatternNode =
@@ -16,8 +11,8 @@ export type PatternNode =
   | { type: "words"; words: string[]; luau: boolean }
   | { type: "variable"; name: string }
   | { type: "original" }
-  | { type: "rule"; reader: ReaderName; silent?: boolean }
-  | { type: "capture"; label?: string; readers: ReaderName[]; content: PatternNode }
+  | { type: "rule"; name: string; silent?: boolean }
+  | { type: "capture"; label?: string; readers: string[]; content: PatternNode }
   | { type: "numbered"; index: number; content: PatternNode }
   | { type: "reference"; label: string }
   | { type: "numberedReference"; index: number }
@@ -151,10 +146,10 @@ class PatternReader {
     return { type: "text", text };
   }
 
-  private template([whole, hash, name, emit]: RegExpExecArray): PatternNode {
+  private template([whole, hash, name, mark]: RegExpExecArray): PatternNode {
     this.at += whole!.length;
-    if (hash) return { type: "rule", reader: { name: name!, emit: emit === "!" } };
-    if (emit) fail(`writes \`${whole}\`; only a rule's name takes a \`!\``);
+    if (mark) fail(`writes \`${whole}\`; remove the \`!\`, which means nothing after a name`);
+    if (hash) return { type: "rule", name: name! };
     return name === "$original" ? { type: "original" } : { type: "variable", name: name! };
   }
 
@@ -198,10 +193,11 @@ class PatternReader {
       );
     }
     if (this.old) fail(`has a named group \`${named[0]}\`, which only the new format may hold`);
+    if (named[2]?.includes("!")) fail(`writes \`${named[0]}\`; remove the \`!\`, which means nothing after a name`);
     const readers = (named[2] ?? "")
       .split("|")
       .filter(Boolean)
-      .map((reader) => ({ name: reader.slice(1).replace("!", ""), emit: reader.endsWith("!") }));
+      .map((reader) => reader.slice(1));
     return {
       type: "capture",
       ...(named[1] ? { label: named[1] } : {}),

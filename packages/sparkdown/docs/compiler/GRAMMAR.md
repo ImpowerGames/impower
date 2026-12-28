@@ -109,7 +109,6 @@ repository:
 | `(?<#Rule>…)`                         | Let a rule read text whose pattern you write here.                                |
 | `(?<#RuleA\|#RuleB>…)`                | The same, with the rules tried in order.                                          |
 | `{{#Rule}}?`                          | A part that may be missing.                                                       |
-| `{{#Rule!}}` or `(?<#Rule!>…)`        | Keep the rule's node even when its text is empty.                                 |
 | `(?<level#Rule>…)`, later `\k<level>` | Label a piece of text, then match the same text again.                            |
 | `(…)`                                 | Group without capturing. The build writes it as `(?:…)`.                          |
 
@@ -122,9 +121,9 @@ A rule that only gives a colour to text another rule's pattern spells out needs 
 ```yaml
 repository:
   LuauDoBlock:
-    begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace!}}'
+    begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace}}'
     patterns: [LuauBlockBody, LuauUnreadToken]
-    end: '{{#OptionalWhitespace!}}{{#LuauEndKeyword}}'
+    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
     stopBefore:
       - '{{BEAT}}'
       - '{{WS}}*{{LUAU_BRANCH_OR_UNTIL}}'
@@ -384,12 +383,12 @@ LuauDoBlock [17..41]
 ```yaml
 LuauDoBlock:
   # Opens at `do`, with the indent before it and the whitespace after it.
-  begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace!}}'
+  begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace}}'
   # Tried in this order against the body. `LuauBlockBody` (§13.2) holds the
   # statements, comments and whitespace of a Luau body.
   patterns: [LuauBlockBody, LuauUnreadToken]
   # Closes at `end`.
-  end: '{{#OptionalWhitespace!}}{{#LuauEndKeyword}}'
+  end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
   # Gives up at the next scene or branch, so a forgotten `end` doesn't take the
   # rest of the document, and at a closer that belongs to a block around it.
   stopBefore:
@@ -579,13 +578,13 @@ LuauFunctionName:
 
 A rule that reads a function's name writes `{{#LuauFunctionName}}` in its pattern. The lowerer does `getDescendent("LuauFunctionName", node)` and trusts the grammar to have isolated the right text. Without the capture, the lowerer would have to scan tokens — and any other consumer (formatter, highlighter, etc.) would have no way to find the name at all.
 
-### 6.2 `!` for captures that may be empty
+### 6.2 Captures that may be empty
 
-If a capture's text is empty, the rule that reads it produces no node — so the lowerer can't find it. A `!` after the rule's name keeps the node even then: `{{#OptionalWhitespace!}}`, or `(?<#Rule!>…)` when the pattern is spelled out.
+A captured part always has one wrapper node, `_cN`, around whatever its rule reads. The wrapper is there even when the part's text is empty and, at the top level of the pattern, when the part takes no part in the match (§6.5 has the exception for a group inside another group).
 
-Common use: capturing the trailing whitespace after a keyword as an `OptionalWhitespace` node so the formatter can normalize it to one space — even when the user wrote zero spaces. `LuauDoBlock`'s `begin` in §3 does this.
+The rule's own node is inside the wrapper if the rule's pattern matches the text, and an empty text is no exception: `OptionalWhitespace` reads `{{WS}}*`, so it leaves an empty node where there is no whitespace, and `ExtraWhitespace` reads `{{WS}}+`, so it leaves none. Use `{{#OptionalWhitespace}}` for the whitespace after a keyword, as `LuauDoBlock`'s `begin` in §3 does, and the formatter can normalize it to one space even when the author wrote none.
 
-The build writes the `!` as `emit: true` on the capture, which is also what a rule that has only `patterns` uses to get a node of its own (§4).
+`emit: true` is a field of a rule that has only `patterns`, and gives it a node of its own (§4). Many captures of the old format carry one, where it changes nothing.
 
 ### 6.3 Don't lump captures together
 
@@ -872,7 +871,7 @@ ImageCommand:
   brackets: true
   begin: (?<#ImageBeginMark>\[\[)(?={{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])(?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)
   patterns: [ImageCommandContent]
-  end: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)(?<#ImageEndMark>\]\]){{#OptionalWhitespace!}}
+  end: (?<#ExtraWhitespace>{{DIRECTIVE_SPACE}}*)(?<#ImageEndMark>\]\]){{#OptionalWhitespace}}
   stopBefore: $
 ```
 
@@ -1114,7 +1113,7 @@ LuauBlockComment:
   name: comment.block.luau
   begin: '{{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>=*)(?<#LuauCommentMark>\[)'
   patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
-  end: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\]){{#OptionalWhitespace!}}
+  end: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\]){{#OptionalWhitespace}}
 ```
 
 `\k<level>` in the end pattern back-references the `=*` that the begin labels `level`. For a well-formed `--[==[hello]==]`, the back-reference forces the parser to close on `]==]` (two `=`s — matching the begin) and not on `]=]` (one) or `]]` (zero).
@@ -1162,7 +1161,7 @@ ExampleOperation:
     - '[,;)\]}]'
 
 ExampleOperator:
-  begin: '{{#OptionalWhitespace}}(?<#ExampleWord>{{LUAU_LOGICAL_KEYWORDS}}){{#OptionalWhitespace!}}'
+  begin: '{{#OptionalWhitespace}}(?<#ExampleWord>{{LUAU_LOGICAL_KEYWORDS}}){{#OptionalWhitespace}}'
   # The next line's leading whitespace gets consumed iteratively here.
   patterns: [ExtraWhitespace, Newline]
   # Ends at the first character that is no whitespace — that's the RHS.
@@ -1195,7 +1194,7 @@ LuauIfBlockCondition:
   begin: \G
   # `Newline` and `ExtraWhitespace` span lines once the scope is open.
   patterns: [..., LuauExpression, LuauCommaSeparator, ExtraWhitespace, Newline]
-  end: '{{#OptionalWhitespace!}}{{#LuauThenKeyword}}'
+  end: '{{#OptionalWhitespace}}{{#LuauThenKeyword}}'
   stopBefore:
     - '{{BEAT}}'
     - '{{END}}'
@@ -1488,7 +1487,7 @@ This is the order to follow when introducing a new construct to the language. It
 2. **Add variables** for any new keywords or operator patterns, in the topic's file under `definitions/yaml/grammar/` (§1.4). Use `words:` for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
 3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin` with `end` and `stopBefore` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
    - **For region-shaped constructs, ask "how much of the document will this capture?"** An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. If it will capture a very large region (a scene, a branch, a top-level section) whose statements should each be lowered on their own, teach its nodes to `cstTraversal.ts`, as `SceneBlock` and `BranchBlock` are. (§16.3)
-4. **Name the rule that reads each sub-token** the lowerer or formatter might want to address, inside the pattern (`{{#Rule}}`). Add `!` where its text may be empty and its node must stay. (§6)
+4. **Name the rule that reads each sub-token** the lowerer or formatter might want to address, inside the pattern (`{{#Rule}}`). (§6)
 5. **Decide where this rule plugs in.** Add it to the relevant parent's `patterns:` list. **Order matters** — put it before any rule it might conflict with. (§10) For block-shaped constructs in two contexts, write both `LuauX` and `LuauSparkdownX` variants. (§13)
 6. **Build the JSON** — `cd definitions && npm run build`. (Or `npm run watch` while iterating.)
 7. **Write a `dumpTree` snapshot test** for at least one minimal example. Add it to `test/compiler/__snapshots__/grammar/<category>/<name>.sd` plus a matching `.snap` and `.vsc.snap`. (§15.2, §15.3)
@@ -1720,7 +1719,7 @@ A separate worry worth retiring: the indentation-block rules use `end: (?=^(?!$|
 cd packages/sparkdown && npx vitest run test/compiler/scopeEquality.test.ts
 ```
 
-The comparison maps each tree node back to the TextMate scope it contributes (`name` on the rule's whole span, `contentName` on its `<Rule>_content` sub-span — read from the live grammar nodes, not by parsing node-name suffixes), counts a capture's scope once where an `emit: true` capture appears as two nested nodes of the same type, and ignores `tag` (a CodeMirror-only highlight hint vscode-textmate never sees). Newlines are excluded from the comparison: vscode-textmate strips the trailing `\n` per line and structurally never scopes a line break, so requiring equality there would test an impossible condition without reflecting any real highlighting difference.
+The comparison maps each tree node back to the TextMate scope it contributes (`name` on the rule's whole span, `contentName` on its `<Rule>_content` sub-span — read from the live grammar nodes, not by parsing node-name suffixes), and ignores `tag` (a CodeMirror-only highlight hint vscode-textmate never sees). Newlines are excluded from the comparison: vscode-textmate strips the trailing `\n` per line and structurally never scopes a line break, so requiring equality there would test an impossible condition without reflecting any real highlighting difference.
 
 ### 17.5 Audit: every multiline `begin`/`end` rule
 

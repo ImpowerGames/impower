@@ -159,10 +159,13 @@ export class SelfCalls<Reader> {
 
   private reader: Reader | undefined;
 
-  constructor(
-    private readonly pattern: string,
-    private readonly create: (pattern: string) => Reader,
-  ) {
+  private readonly pattern: string;
+
+  private readonly create: (pattern: string) => Reader;
+
+  constructor(pattern: string, create: (pattern: string) => Reader) {
+    this.pattern = pattern;
+    this.create = create;
     this.openers = readOpeners(pattern);
   }
 

@@ -208,14 +208,13 @@ class GrammarFormat {
     if (captures.length === 0) return undefined;
     return Object.fromEntries(
       captures.map(({ index, readers }) => {
-        const emit = readers.some((reader) => reader.emit) ? { emit: true } : {};
-        const bare = readers.map(({ name }) => this.rules.get(name)).filter((rule) => !!rule && isBare(rule)) as SourceRule[];
-        if (bare.length === 1 && readers.length === 1) return [index, { ...this.plainFields(bare[0]!), ...emit }];
+        const bare = readers.map((name) => this.rules.get(name)).filter((rule) => !!rule && isBare(rule)) as SourceRule[];
+        if (bare.length === 1 && readers.length === 1) return [index, this.plainFields(bare[0]!)];
         for (const { name, fields } of bare) {
           if (fields["patterns"]) throw this.bareRule(name, "next to other rules");
           this.listedBareRules.add(name);
         }
-        return [index, { ...emit, patterns: readers.map(({ name }) => ({ include: `#${name}` })) }];
+        return [index, { patterns: readers.map((name) => ({ include: `#${name}` })) }];
       }),
     );
   }

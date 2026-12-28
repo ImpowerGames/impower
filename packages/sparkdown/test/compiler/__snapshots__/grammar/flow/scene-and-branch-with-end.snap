@@ -106,8 +106,7 @@ sparkdown [0..105]
  │   │   │   │   └─ DivertTarget [83..91]
  │   │   │   │       ├─ DivertTarget_begin [83..84]
  │   │   │   │       │   └─ DivertTarget_begin_c1 [83..84]
- │   │   │   │       │       └─ DivertTarget_begin_c1 [83..84]
- │   │   │   │       │           └─ OptionalWhitespace [83..84]: " "
+ │   │   │   │       │       └─ OptionalWhitespace [83..84]: " "
  │   │   │   │       ├─ DivertTarget_content [84..91]
  │   │   │   │       │   └─ DivertPath [84..91]
  │   │   │   │       │       ├─ DivertPath_begin 84

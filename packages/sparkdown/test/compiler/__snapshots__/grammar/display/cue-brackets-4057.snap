@@ -588,8 +588,7 @@ sparkdown [0..401]
  │   │   │   │       │       │   │       ├─ AudioCommand_end_c2 [285..287]
  │   │   │   │       │       │   │       │   └─ AudioEndMark [285..287]: "))"
  │   │   │   │       │       │   │       └─ AudioCommand_end_c3 [287..288]
- │   │   │   │       │       │   │           └─ AudioCommand_end_c3 [287..288]
- │   │   │   │       │       │   │               └─ OptionalWhitespace [287..288]: " "
+ │   │   │   │       │       │   │           └─ OptionalWhitespace [287..288]: " "
  │   │   │   │       │       │   ├─ Word [288..291]: "ADA"
  │   │   │   │       │       │   ├─ Punctuation [291..292]: ":"
  │   │   │   │       │       │   ├─ Space [292..293]: " "
@@ -633,8 +632,7 @@ sparkdown [0..401]
  │   │   │   │       │       │   │       ├─ AudioCommand_end_c2 [309..311]
  │   │   │   │       │       │   │       │   └─ AudioEndMark [309..311]: "))"
  │   │   │   │       │       │   │       └─ AudioCommand_end_c3 311
- │   │   │   │       │       │   │           └─ AudioCommand_end_c3 311
- │   │   │   │       │       │   │               └─ OptionalWhitespace 311
+ │   │   │   │       │       │   │           └─ OptionalWhitespace 311
  │   │   │   │       │       │   ├─ Punctuation [311..312]: ":"
  │   │   │   │       │       │   ├─ Space [312..313]: " "
  │   │   │   │       │       │   ├─ Word [313..315]: "Hi"

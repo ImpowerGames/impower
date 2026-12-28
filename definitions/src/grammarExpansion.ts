@@ -13,7 +13,6 @@ import {
   someNode,
   variablesInText,
   type PatternNode,
-  type ReaderName,
 } from "./grammarPattern.ts";
 import { renderPattern, type GroupCall, type RenderedPattern, type UsedLabels } from "./grammarRender.ts";
 
@@ -309,18 +308,18 @@ export class GrammarExpansion {
     }
   }
 
-  private readersOf(readers: ReaderName[], includes: Includes): ReaderName[] {
+  private readersOf(readers: string[], includes: Includes): string[] {
     return readers.flatMap((reader) => {
-      const name = includes(reader.name);
+      const name = includes(reader);
       if (name === null) return [];
       this.checkRuleName(name);
-      return [{ ...reader, name }];
+      return [name];
     });
   }
 
-  private insertedRule({ reader, silent }: PatternNode & { type: "rule" }, includes: Includes, trail: string[]): PatternNode {
-    const [named] = silent ? [] : this.readersOf([reader], includes);
-    const content = this.ownPattern(named?.name ?? reader.name, trail);
+  private insertedRule({ name, silent }: PatternNode & { type: "rule" }, includes: Includes, trail: string[]): PatternNode {
+    const [named] = silent ? [] : this.readersOf([name], includes);
+    const content = this.ownPattern(named ?? name, trail);
     return named ? { type: "capture", readers: [named], content } : content;
   }
 

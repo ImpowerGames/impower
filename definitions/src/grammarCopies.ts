@@ -294,16 +294,12 @@ class CopySetReader {
 
   private mapReaders(node: PatternNode, map: (name: string) => string | null): PatternNode {
     if (node.type === "rule") {
-      const name = map(node.reader.name);
-      return name === null ? { ...node, silent: true } : { ...node, reader: { ...node.reader, name } };
+      const name = map(node.name);
+      return name === null ? { ...node, silent: true } : { ...node, name };
     }
     const mapped = mapChildren(node, (child) => this.mapReaders(child, map));
     if (mapped.type !== "capture") return mapped;
-    const readers = mapped.readers.flatMap((reader) => {
-      const name = map(reader.name);
-      return name === null ? [] : [{ ...reader, name }];
-    });
-    return { ...mapped, readers };
+    return { ...mapped, readers: mapped.readers.flatMap((reader) => map(reader) ?? []) };
   }
 
   checkUse(rules: ReadonlyMap<string, SourceRule>) {

@@ -19,7 +19,7 @@ const SINGLE_CHARACTER_CLASS = /^\[\\?([^\\^])\]$/;
 
 export const includesOf = (patterns: Rule[]): string[] => patterns.map(({ include }) => String(include).replace(/^#/, ""));
 
-const readerOf = ({ patterns, ...own }: Rule): string =>
+const readerOf = ({ patterns, emit, ...own }: Rule): string =>
   [...(patterns ? [includesOf(patterns).join("|")] : []), ...(Object.keys(own).length > 0 ? [JSON.stringify(own)] : [])].join(" ");
 
 class PatternMeaning {

@@ -112,31 +112,17 @@ repository:
     expect(await readBoth(grammar, "1a2")).toEqual(["n", "w", "n"]);
   });
 
-  test("`!` after a rule's name keeps its node when the text is empty", () => {
-    const { Root } = rulesOf(`
-repository:
-  Root:
-    match: '{{#Space!}}(?<#Word|#Space!>[a-z]*);'
-  Word: { name: w, match: '[a-z]+' }
-  Space: { name: s, match: '[ ]*' }
-`);
-    expect(Root.captures).toEqual({
-      1: { emit: true, ...includes("Space") },
-      2: { emit: true, ...includes("Word", "Space") },
-    });
-  });
-
   test("a rule with only `tag` and `name` goes into the capture itself", async () => {
     const grammar = build(`
 repository:
   Root:
-    match: (?<#Mark!>-)(?<#Word|#Rest>.+)
+    match: (?<#Mark>-)(?<#Word|#Rest>.+)
   Mark: { tag: keyword, name: m }
   Rest: { name: r }
   Word: { name: w, match: '[a-z]+' }
 `);
     expect(grammar.repository.Root.captures).toEqual({
-      1: { tag: "keyword", name: "m", emit: true },
+      1: { tag: "keyword", name: "m" },
       2: includes("Word", "Rest"),
     });
     expect(grammar.repository.Mark).toBeUndefined();
@@ -462,6 +448,21 @@ const refusals: [what: string, yaml: string, message: string][] = [
     "`captures`",
     "repository: { Root: { match: a, captures: {} } }",
     "a.yaml: rule `Root` has `captures`, which the new format does not use; write `{{#Rule}}` or `(?<#Rule>…)` in the pattern",
+  ],
+  [
+    "a `!` after an inserted rule's name",
+    "repository: { Root: { match: 'a{{#Space!}}' }, Space: { match: ' *' } }",
+    "a.yaml: rule `Root` (`match`) writes `{{#Space!}}`; remove the `!`, which means nothing after a name",
+  ],
+  [
+    "a `!` after the name of a rule that reads a group",
+    "repository: { Root: { match: '(?<#Mark|#Space!>a*)' }, Mark: { match: a }, Space: { match: ' *' } }",
+    "a.yaml: rule `Root` (`match`) writes `(?<#Mark|#Space!>`; remove the `!`, which means nothing after a name",
+  ],
+  [
+    "a `!` after a variable's name",
+    "{ variables: { WS: ' ' }, repository: { Root: { match: 'a{{WS!}}' } } }",
+    "a.yaml: rule `Root` (`match`) writes `{{WS!}}`; remove the `!`, which means nothing after a name",
   ],
   [
     "`beginCaptures`",
