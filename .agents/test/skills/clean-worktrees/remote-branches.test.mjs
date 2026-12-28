@@ -75,7 +75,7 @@ try {
   assert.match(reason(dry, "feat/4-no-pull"), /no pull request merged into it came from this tip, which the approval to delete merged branches does not cover/);
   assert.match(reason(dry, "feat/5-open"), /open pull request #50 uses it/);
   assert.match(reason(dry, "feat/6-stacked-on"), /open pull request #60 uses it/);
-  assert.match(reason(dry, "deploy/live"), /protected/);
+  assert.match(reason(dry, "deploy/live"), /a branch protection rule or ruleset covers it/);
   for (const row of dry.rows) assert.ok(lines.some((l) => l.startsWith(row.decision) && l.includes(row.branch) && l.includes(row.reason)), `${row.branch} has a printed row`);
 
   const other = path.join(tmp, "other");

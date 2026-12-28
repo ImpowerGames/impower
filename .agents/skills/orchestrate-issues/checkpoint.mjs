@@ -105,12 +105,17 @@ export function archiveRun(file, commit) {
 
 export const RETIRING = "retiring the run";
 const FINISHED_AGE_MS = 24 * 60 * 60 * 1000;
-export function parentStates(tickets, checkout, issues) {
+const ghOutput = (args, cwd) => execFileSync("gh", args, { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+export function parentStates(tickets, checkout, issues, gh = ghOutput) {
   const [owner, name] = tickets.split("/"), states = new Map();
   for (let i = 0; i < issues.length; i += 100) {
     const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${issues.slice(i, i + 100).map((n) => `i${n}:issue(number:${n}){number state closedAt} b${n}:ref(qualifiedName:"refs/heads/${stateBranch(n)}"){target{oid ... on Commit{message}}}`).join(" ")}}}`;
-    const out = JSON.parse(execFileSync("gh", ["api", "graphql", "-f", `owner=${owner}`, "-f", `name=${name}`, "-f", `query=${query}`], { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }));
-    const found = out.data.repository;
+    let found = null;
+    try { found = JSON.parse(gh(["api", "graphql", "-f", `owner=${owner}`, "-f", `name=${name}`, "-f", `query=${query}`], checkout)).data.repository; }
+    catch (error) {
+      try { found = JSON.parse(error.stdout).data.repository; } catch {}
+      if (!found) throw error;
+    }
     for (const n of issues.slice(i, i + 100)) {
       const issue = found[`i${n}`], last = found[`b${n}`]?.target;
       if (issue) states.set(n, { state: issue.state.toLowerCase(), closedAt: issue.closedAt, commit: last?.oid ?? null, message: last?.message ?? null });

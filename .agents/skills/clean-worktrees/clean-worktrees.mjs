@@ -2375,8 +2375,8 @@ async function cleanBranchesAsync(ctx, deps, apply, record, entries, stranded = 
   return settleBranches(rows, ctx, deps, apply, record);
 }
 
-const REMOTE_BRANCHES_QUERY = "query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:\"refs/heads/\",first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{name target{oid} branchProtectionRule{id} associatedPullRequests(first:50,states:[OPEN,MERGED]){nodes{number state headRefOid baseRefName}}}}}}";
-const REMOTE_BRANCH_ROWS = ".data.repository.refs.nodes[] | {name, tip: .target.oid, protected: (.branchProtectionRule != null), pulls: [.associatedPullRequests.nodes[] | {number, state, head: .headRefOid, base: .baseRefName}]}";
+const REMOTE_BRANCHES_QUERY = "query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:\"refs/heads/\",first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{name target{oid} branchProtectionRule{id} rules(first:1){totalCount} associatedPullRequests(first:50,states:[OPEN,MERGED]){nodes{number state headRefOid baseRefName}}}}}}";
+const REMOTE_BRANCH_ROWS = ".data.repository.refs.nodes[] | {name, tip: .target.oid, protected: (.branchProtectionRule != null or (.rules.totalCount // 0) > 0), pulls: [.associatedPullRequests.nodes[] | {number, state, head: .headRefOid, base: .baseRefName}]}";
 const OPEN_PULL_ROWS = ".[] | {number, head: .head.ref, headRepo: (.head.repo.full_name // null), base: .base.ref}";
 
 const jsonLines = (out) => out.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line));
@@ -2385,7 +2385,7 @@ export function classifyRemoteBranch({ name, tip, ahead, listed, bases, defaultB
   const keep = (reason) => ({ remove: false, reason });
   if (!listed) return keep("GitHub's branch list does not hold it; left for a person");
   if (listed.tip !== tip) return keep(`it moved to ${listed.tip} during this run`);
-  if (listed.protected) return keep("it is a protected branch");
+  if (listed.protected) return keep("a branch protection rule or ruleset covers it");
   const open = [...new Set([...listed.pulls.filter((p) => p.state === "OPEN").map((p) => p.number), ...(bases.get(name) ?? [])])];
   if (open.length) return keep(`open ${open.map((p) => `pull request #${p}`).join(", ")} uses it`);
   if (ahead === null) return keep("whether its commits are on origin/main could not be read; left for a person");

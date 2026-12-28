@@ -124,6 +124,11 @@ try {
   assert.deepEqual(finished(true).localRefs.map((r) => [r.issue, r.decision]), [[40, "deleted"], [99, "keep"]], "a leftover local ref goes only when the remote tag holds it");
   assert.match(localRefs(), /issue-99/);
 
+  const partial = JSON.stringify({ data: { repository: { i1: { number: 1, state: "CLOSED", closedAt: iso(2 * DAY) }, b1: { target: { oid: "a".repeat(40), message: "m" } }, i2: null, b2: { target: { oid: "b".repeat(40), message: "m" } } } }, errors: [{ type: "NOT_FOUND", path: ["repository", "i2"] }] });
+  const refuse = (stdout) => () => { throw Object.assign(new Error("gh exited 1"), { stdout }); };
+  assert.deepEqual([...cp.parentStates(REPO, src, [1, 2], refuse(partial))], [[1, { state: "closed", closedAt: iso(2 * DAY), commit: "a".repeat(40), message: "m" }]], "an issue GitHub cannot resolve is left out and the others are still read");
+  for (const stdout of ["", JSON.stringify({ data: { repository: null }, errors: [{}] }), JSON.stringify({ message: "Bad credentials" })]) assert.throws(() => cp.parentStates(REPO, src, [1], refuse(stdout)), /gh exited 1/, "an answer without the repository is an error");
+
   const e = start(49);
   const local49 = "refs/orchestrate-issues/orchestrate-state/issue-49";
   const elsewhere = git(src, "commit-tree", "HEAD^{tree}", "-p", e.first, "-m", "only here");
