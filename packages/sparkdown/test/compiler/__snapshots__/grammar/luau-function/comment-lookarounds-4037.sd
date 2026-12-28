@@ -25,6 +25,10 @@ a then
   if (t)--[[c]]["k"] == 7 then
     b = (t) --[[c]] .k--[=[d]=]["k"]
   end
+  if a :: -- c
+    any then
+    b = 7
+  end
   return b
 end
 
@@ -63,3 +67,11 @@ define filteredimage.a1 {
 define filteredimage.a2 {
   image = filteredimage --[=========[note]=========] . missing
 }
+
+store t = { k = { k = 7 } }
+store kept = (t)--[[c]]["k"].k
+
+scene start
+  Kept {(t) --[[c]] ["k"].k}.
+  & kept = 1 + (t)--[[c]].k--[[d]]["k"]
+end

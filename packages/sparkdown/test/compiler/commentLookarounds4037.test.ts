@@ -129,6 +129,12 @@ describe("a condition goes on where a comment ends the line of an operator or a 
     });
   });
 
+  test("the arms of a set stay its own after such a value", (context) => {
+    const heads = ["1 + -- c\n    2", "1 + --[[c]]\n    2", "not -- c\n    z", "3 :: --[[c]] --[[d]] typeof(3)"];
+    const bodies = heads.map((head) => `  match ${head}\n    | 3 => return 1\n    | true => return 2\n  end`);
+    expect(play(story(bodies), context)).toEqual(shown([1, 1, 2, 1]));
+  });
+
   test("a line that begins a statement still ends a condition with no `then`", () => {
     for (const statement of ["b = 1", "id(1)", "local n = 1", "return 1"]) {
       const text = story([`  if c\n    ${statement}\n  end`]);
@@ -150,6 +156,23 @@ describe("an index or a member after a comment after a parenthesized value stays
 
   test("and it is read from the value", (context) => {
     expect(play(story(VALUES.map((value) => `  if ${value} then return 1 end\n  return 2`)), context)).toEqual(shown(VALUES.map(() => 1)));
+  });
+
+  test("in a scene and a declaration outside a function", (context) => {
+    const text = (comment: string) => `store t = { k = { k = 7 } }
+store kept = (t)${comment}["k"].k
+store n = 0
+scene start
+  Kept {kept}, read {(t)${comment}["k"].k} and {if true then (t)${comment}["k"]${comment}["k"] else 0}.
+  & n = 1 + (t)${comment}.k${comment}["k"]
+  Then {n}.
+  if (t)${comment}["k"].k == 7 then
+    Same.
+  end
+end
+`;
+    expect(shapeOf(text("--[[c]]"))).toBe(shapeOf(text("")));
+    expect(play(text("--[[c]]"), context)).toEqual({ errors: [], output: "Kept 7, read 7 and 7.\nThen 8.\nSame.\n" });
   });
 });
 
