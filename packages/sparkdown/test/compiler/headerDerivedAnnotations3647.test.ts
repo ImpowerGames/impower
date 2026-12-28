@@ -188,18 +188,18 @@ describe("annotations that take their meaning from a header above them (I-3647)"
       const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
       return {
         tree: treeNodes(compiler.documents.tree(URI)!),
-        diagnostics: (program.diagnostics?.[URI] ?? []).map(({ range, message }) => JSON.stringify([range, message])).sort(),
+        diagnostics: (program.diagnostics?.[URI] ?? []).map(({ range, code, message }) => JSON.stringify([range, code, message])).sort(),
         chunks: programContent(program.chunks),
         annotations: annotationsOf(compiler.documents.annotations(URI)),
       };
     };
     const compiler = compilerFor(script);
     const before = compiled(compiler);
-    expect(before.diagnostics.join()).toContain("alias");
+    expect(before.diagnostics.join()).toContain("unquoted-alias");
     const [from, to] = spanOf(script, "character.mara");
     compiler.updateDocument(changeOf(script, from, to, "style.mara") as never);
     const after = compiled(compiler);
-    expect(after.diagnostics.join()).not.toContain("An alias is a quoted name");
+    expect(after.diagnostics.join()).not.toContain("unquoted-alias");
     expect(after).toEqual(compiled(compilerFor(script.replace("character.mara", "style.mara"))));
   });
 

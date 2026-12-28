@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 function compile(source: string) {
   const uri = "file:///main.sd";
@@ -20,13 +21,13 @@ function diagnostics(source: string): string[] {
   const { program, uri } = compile(source);
   return (program.diagnostics?.[uri] ?? [])
     .map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line + 1}: ${message}`;
     })
     .filter((line) => !line.includes("Cannot find character"));
 }
 
-const fromWarnings = (source: string) => diagnostics(source).filter((line) => line.includes("`#from`") || line.includes("name or class"));
+const fromWarnings = (source: string) => diagnostics(source).filter((line) => /: (?:(?:invalid|unknown)-template-from\b|\S+ \{"prop":"from"\})/.test(line));
 
 const phone = (template: string, compose = "dialogue.draft #variant=send #clear { rule\n text }") => `layout phone {
   handset {
@@ -62,25 +63,25 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
 
   test("a word no element written in the layout carries gets a warning that names the layout", () => {
     expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=drft { text }"))).toEqual([
-      "5: No element in `phone` has the name or class `drft`.",
+      `5: ${coded("unknown-template-from", { layout: "phone", word: "drft" })}`,
     ]);
   });
 
   test("the `template` keyword of the stream's templates does not count as a name", () => {
     expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=template { text }"))).toEqual([
-      "5: No element in `phone` has the name or class `template`.",
+      `5: ${coded("unknown-template-from", { layout: "phone", word: "template" })}`,
     ]);
   });
 
   test("the template's own name and classes do not count", () => {
     expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=outgoing { text }"))).toEqual([
-      "5: No element in `phone` has the name or class `outgoing`.",
+      `5: ${coded("unknown-template-from", { layout: "phone", word: "outgoing" })}`,
     ]);
   });
 
   test.each(["#from { text }", "#from="])("#from with no value gets a warning: %s", (prop) => {
     expect(fromWarnings(phone(`template.dialogue.bubble.outgoing #variant=send ${prop}`))).toEqual([
-      "5: `#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`",
+      `5: ${coded("invalid-template-from")}`,
     ]);
   });
 
@@ -88,7 +89,7 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
     "a value that is not one word gets the value warning: %s",
     (prop) => {
       expect(fromWarnings(phone(`template.dialogue.bubble.outgoing #variant=send ${prop} { text }`))).toEqual([
-        "5: `#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`",
+        `5: ${coded("invalid-template-from")}`,
       ]);
     },
   );
@@ -114,8 +115,8 @@ end
 `),
         value,
       ).toEqual([
-        "4: `#from` only applies to a `template` inside a stream.",
-        "9: `#from` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+        `4: ${coded("prop-outside-stream-template", { prop: "from" })}`,
+        `9: ${coded("stream-prop-on-cast-template", { prop: "from" })}`,
       ]);
     }
   });
@@ -148,8 +149,8 @@ end
 }
 `),
     ).toEqual([
-      "2: `#from` only applies to a `template` inside a stream.",
-      "7: `#from` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+      `2: ${coded("prop-outside-stream-template", { prop: "from" })}`,
+      `7: ${coded("stream-prop-on-cast-template", { prop: "from" })}`,
     ]);
   });
 });

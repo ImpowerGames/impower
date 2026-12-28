@@ -1,10 +1,8 @@
-import { DECLARATION_PLACEMENT_CODE, TOP_LEVEL_STATEMENT_CODE } from "../../types/diagnosticTypes";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { misplacedDeclarations, type AssignmentFixData } from "../../syntax/declarationPlacement";
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import statementDiagnostics from "../../syntax/declarations.diagnostics.ts";
 import type { ScriptRule } from "../contracts";
 
-const SUPERSEDES_TOP_LEVEL_STATEMENT: readonly string[] = [TOP_LEVEL_STATEMENT_CODE];
+const SUPERSEDES_TOP_LEVEL_STATEMENT: readonly string[] = [statementDiagnostics["top-level-statement"].code];
 
 export const MISPLACED_DECLARATIONS: ScriptRule = {
   name: "misplacedDeclarations",
@@ -13,9 +11,7 @@ export const MISPLACED_DECLARATIONS: ScriptRule = {
       kind: "diagnostic",
       from: misplaced.from,
       to: misplaced.to,
-      code: DECLARATION_PLACEMENT_CODE,
-      severity: DiagnosticSeverity.Error,
-      message: diagnosticMarkup(misplaced.message),
+      report: misplaced.report,
       ...(misplaced.statement !== undefined ? { supersedes: SUPERSEDES_TOP_LEVEL_STATEMENT } : {}),
       ...(misplaced.assignment !== undefined ? { data: { assignment: misplaced.assignment } satisfies AssignmentFixData } : {}),
     }));

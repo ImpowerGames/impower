@@ -2,6 +2,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { beforeAll, describe, expect, it } from "vitest";
 import { complete } from "./completionHarness";
+import { coded, isCoded, reportText } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -15,7 +16,7 @@ const compile = (text: string) => {
 
 const messages = (text: string) =>
   (compile(text).diagnostics?.[MAIN] ?? []).map((d: any) =>
-    typeof d.message === "string" ? d.message : d.message.value,
+    reportText(d),
   );
 
 beforeAll(() => {
@@ -37,35 +38,35 @@ describe("@showing is offered beside @show (#3129)", () => {
 describe("@show(name) points to @showing(name) (#3129)", () => {
   it("names @showing(action) in the hint", () => {
     const warning = messages("define style.box {\n  (@show(action)) {\n    opacity = 1\n  }\n}\n").find((m) =>
-      m.startsWith("`@show` takes no arguments"),
+      isCoded(m, "layer-in-show-state"),
     );
     expect(warning).toBe(
-      "`@show` takes no arguments, so this block never applies\n> Write `@showing(action)` to apply while `action` is on screen, or remove the parentheses after `@show`",
+      coded("layer-in-show-state", { layer: "action" }),
     );
   });
 
   it("keeps a name's @ alternates in the hint", () => {
     const warning = messages("define style.box {\n  (@show(menu@pause)) {\n    opacity = 1\n  }\n}\n").find((m) =>
-      m.startsWith("`@show` takes no arguments"),
+      isCoded(m, "layer-in-show-state"),
     );
     expect(warning).toBe(
-      "`@show` takes no arguments, so this block never applies\n> Write `@showing(menu@pause)` to apply while `menu@pause` is on screen, or remove the parentheses after `@show`",
+      coded("layer-in-show-state", { layer: "menu@pause" }),
     );
   });
 
   it.each(["@showing", "@showing: action"])("asks for parentheses after %s", (state) => {
     const warning = messages(`define style.box {\n  (${state}) {\n    opacity = 1\n  }\n}\n`).find((m) =>
-      m.startsWith("`@showing`"),
+      isCoded(m, "missing-state-arguments"),
     );
     expect(warning).toBe(
-      "`@showing` needs its arguments in parentheses right after it, so this block never applies\n> e.g. `@showing(…)`, with no space before `(`",
+      coded("missing-state-arguments", { state: "showing" }),
     );
   });
 
   it("keeps the plain hint for @hide()", () => {
     const warning = messages("define style.box {\n  (@hide()) {\n    opacity = 1\n  }\n}\n").find((m) =>
-      m.startsWith("`@hide` takes no arguments"),
+      isCoded(m, "arguments-on-plain-state"),
     );
-    expect(warning).toBe("`@hide` takes no arguments, so this block never applies\n> Remove the parentheses after `@hide`");
+    expect(warning).toBe(coded("arguments-on-plain-state", { state: "hide" }));
   });
 });

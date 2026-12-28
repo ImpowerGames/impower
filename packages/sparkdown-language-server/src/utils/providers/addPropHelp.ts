@@ -1,7 +1,7 @@
 import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements, sparkleAttributeName, sparkleClosureAttributeEnd } from "@impower/sparkdown/src/compiler/syntax";
+import { isStream, outerElements, propOnCastTemplate, propOutsideStreamTemplate, sparkleAttributeName, sparkleClosureAttributeEnd } from "@impower/sparkdown/src/compiler/syntax";
 import { ADD_AFTER, SWAP_VALUES, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -154,14 +154,14 @@ export const streamTemplatePropHover = (
     return null;
   }
   const place = addPropPlace(stack, (from, to) => document.read(from, to));
-  const value =
+  const contents =
     place === "stream-template"
-      ? documentation
+      ? { kind: MarkupKind.Markdown, value: documentation }
       : place === "cast-template"
-        ? notOnCastTemplate(prop)
-        : onlyOnStreamTemplate(prop);
+        ? propOnCastTemplate(prop).message
+        : propOutsideStreamTemplate(prop).message;
   return {
-    contents: { kind: MarkupKind.Markdown, value },
+    contents,
     range: document.range(attribute.from, sparkleClosureAttributeEnd(attribute)),
   };
 };

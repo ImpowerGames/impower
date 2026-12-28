@@ -52,7 +52,7 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
   );
 
   test("a define without its closing } is still reported on its header", () => {
-    expect(errorsOf("define X {\n  a = 1\n").some((e) => e.startsWith("0:") && /missing its closing/.test(e))).toBe(true);
+    expect(errorsOf("define X {\n  a = 1\n").some((e) => e.startsWith("0:") && e.includes("This define is missing its closing `}`"))).toBe(true);
   });
 
   test.each(

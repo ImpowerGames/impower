@@ -62,6 +62,8 @@ A test asserts a diagnostic's code and its values, never its text:
 expect(diagnostics).toMatchObject([{ code: "unknown-mark", data: { values: { mark: "shwo" } } }]);
 ```
 
+A test that compares diagnostics as strings reads each one with `reportText` from `packages/sparkdown/test/reportText.ts`, which gives the code and values of a diagnostic from a table and the text of any other. It writes the expected one as `coded("unknown-mark", { mark: "shwo" })`.
+
 A test that only recognises a diagnostic, to skip it or to count it, compares its code. A test of a place that shows a table's text outside the diagnostic takes the text from the table. A test of Luau's or ink's wording quotes it.
 
 ## Commands

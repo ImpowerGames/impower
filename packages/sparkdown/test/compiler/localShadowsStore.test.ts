@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file://proj/main.sd";
 
 const message = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
+  reportText(d);
 
 const OTHER = "file://proj/other.sd";
 
@@ -104,7 +105,7 @@ describe("a local or parameter that shares a store's name", () => {
         ["store health = 100", "local health = 10", "", "scene start", "end"].join("\n"),
       ),
     ).toContain(
-      "L1:0 local declaration must be inside a scene, branch or function; use store or const at the top level",
+      `L1:0 ${coded("local-outside-flow")}`,
     );
   });
 

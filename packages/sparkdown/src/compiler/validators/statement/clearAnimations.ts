@@ -1,10 +1,10 @@
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { animationOnClearMessage, usingRefusalOf } from "../../syntax/directives";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { usingRefusalOf } from "../../syntax/directives";
+import diagnostics from "../../syntax/directives.diagnostics.ts";
 import { readSourceDirective } from "../../syntax/directives";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { viewReader } from "../viewReader";
-
-export const CLEAR_ANIMATION_CODE = "clear-animation";
 
 export const CLEAR_ANIMATIONS: StatementValidator<NodeView> = {
   name: "clear-animations",
@@ -14,16 +14,7 @@ export const CLEAR_ANIMATIONS: StatementValidator<NodeView> = {
     if (!directive || usingRefusalOf(directive) !== "clear") return [];
     return directive.clauses.flatMap(({ word, value }): Outcome[] =>
       word.text === "with" && value && read.has("animation", value.text)
-        ? [
-            {
-              kind: "diagnostic",
-              from: value.from,
-              to: value.to,
-              code: CLEAR_ANIMATION_CODE,
-              severity: DiagnosticSeverity.Error,
-              message: { kind: "markdown", value: animationOnClearMessage(value.text) },
-            },
-          ]
+        ? [validationDiagnostic(report(diagnostics["clear-animation"], { name: value.text }), value.from, value.to)]
         : [],
     );
   },

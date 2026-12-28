@@ -1,10 +1,7 @@
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { usingLineMessage } from "../../syntax/directives";
-import { readSourceDirective } from "../../syntax/directives";
-import type { NodeRule, Outcome } from "../contracts";
+import { readSourceDirective, usingLineReport } from "../../syntax/directives";
+import type { NodeRule } from "../contracts";
 import { viewReader } from "../viewReader";
-
-export const USING_LINE_FORM_CODE = "using-line-form";
+import { validationDiagnostic } from "./validationOutcome";
 
 export const USING_LINE_FORM: NodeRule = {
   name: "usingLineForm",
@@ -15,15 +12,6 @@ export const USING_LINE_FORM: NodeRule = {
     const control = directive.kind === "load" ? "load" : "play";
     return directive.clauses
       .filter((clause) => clause.word.text === "with" && !clause.value)
-      .map(
-        ({ word }): Outcome => ({
-          kind: "diagnostic",
-          from: word.from,
-          to: word.to,
-          code: USING_LINE_FORM_CODE,
-          severity: DiagnosticSeverity.Error,
-          message: { kind: "markdown", value: usingLineMessage(control) },
-        }),
-      );
+      .map(({ word }) => validationDiagnostic(usingLineReport(control), word.from, word.to));
   },
 };

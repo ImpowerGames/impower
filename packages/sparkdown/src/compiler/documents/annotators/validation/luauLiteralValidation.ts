@@ -1,6 +1,8 @@
 import type { SyntaxNode } from "@lezer/common";
 import { ancestorMatching } from "../../../syntax/cstTraversal";
-import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../../../syntax/literals";
+import { report } from "../../../diagnostics/defineDiagnostics.ts";
+import { MALFORMED_NUMBER } from "../../../syntax/literals";
+import literalDiagnostics from "../../../syntax/literals.diagnostics.ts";
 import { explicitRuleNames, findExplicitChild, isExplicitRuleName, LUAU_STATEMENT_KEYWORDS, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
@@ -104,7 +106,7 @@ function validateLuauNumber(host: LuauValidationHost, nodeRef: SparkdownSyntaxNo
       (text + (rest?.[0] ?? "")).replaceAll("_", ""),
     );
     host.error(
-      integer ? UNSUPPORTED_INTEGER : MALFORMED_NUMBER,
+      integer ? report(literalDiagnostics["unsupported-integer"]) : MALFORMED_NUMBER,
       nodeRef.from,
       literalTo + (rest ? rest[0].length : 0),
     );

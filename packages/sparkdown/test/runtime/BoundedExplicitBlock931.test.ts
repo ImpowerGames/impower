@@ -4,6 +4,7 @@ import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
+import { reportText } from "../reportText";
 
 function diagnostics(text: string) {
   const uri = "inmemory:///bounded.sd";
@@ -11,8 +12,9 @@ function diagnostics(text: string) {
   compiler.configure({ files: [{ uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
   return Object.values(compiler.compile({ textDocument: { uri } }).program.diagnostics ?? {}).flat();
 }
-const messageOf = (d: { message: unknown }) => typeof d.message === "string" ? d.message : String((d.message as { value?: string })?.value);
-const missing = (label: string, closer = "end") => `This ${label} is missing its closing \`${closer}\` keyword on this \`&\` line. The following line remains story text.`;
+const messageOf = reportText;
+const MISSING = /^unclosed-|is missing its closing `/;
+const missing = (label: string, closer = "end") => `This ${label} is missing ${`its closing \`${closer}\` keyword on this \`&\` line. The following line remains story text.`}`;
 
 describe("bounded explicit blocks report missing closers without taking later story lines", () => {
   test.each([
@@ -38,7 +40,7 @@ describe("bounded explicit blocks report missing closers without taking later st
   });
 
   test.each(["end", "until true", "\nend"])("a later story %s cannot repair the missing island closer", (tail) => {
-    const errors = diagnostics(`& do local n = 1\nreturn to the village\n${tail}\n`).filter((d) => messageOf(d).includes("missing its closing"));
+    const errors = diagnostics(`& do local n = 1\nreturn to the village\n${tail}\n`).filter((d) => MISSING.test(messageOf(d)));
     expect(errors.map(messageOf)).toEqual([missing("`do` block")]);
   });
 
@@ -87,7 +89,7 @@ describe("unfinished bounded headers yield scene and branch ownership", () => {
   });
   test.each(["scene", "branch", "scene\n    + 1"])("a function parenthetical preserves the identifier %s", async (expression) => {
     const source = `function f(scene, branch)\n  return (\n    ${expression}\n  )\nend\nscene start\n  Value {f(4, 5)}.\nend\n`;
-    expect(diagnostics(source).map(messageOf).filter((m) => m.includes("missing its closing") || m.includes("Branches are only"))).toEqual([]);
+    expect(diagnostics(source).map(messageOf).filter((m) => MISSING.test(m) || m.includes("Branches are only"))).toEqual([]);
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
   test.for([

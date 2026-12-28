@@ -1,10 +1,10 @@
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { readSourceDirective } from "../../syntax/directives";
 import type { NodeRule } from "../contracts";
 import { viewReader } from "../viewReader";
-
-export const UNNAMED_CLEAR_CODE = "unnamed-clear";
+import diagnostics from "./unnamedClear.diagnostics.ts";
+import { validationDiagnostic } from "./validationOutcome";
 
 export const UNNAMED_CLEAR: NodeRule = {
   name: "unnamedClear",
@@ -13,15 +13,6 @@ export const UNNAMED_CLEAR: NodeRule = {
     const directive = readSourceDirective(node, viewReader(node));
     const control = directive?.control;
     if (directive?.kind !== "layout" || control?.text !== LayoutVerb.clear || directive.target) return [];
-    return [
-      {
-        kind: "diagnostic",
-        from: control.from,
-        to: control.to,
-        code: UNNAMED_CLEAR_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`" },
-      },
-    ];
+    return [validationDiagnostic(report(diagnostics["unnamed-clear"]), control.from, control.to)];
   },
 };

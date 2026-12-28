@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { coded, reportText } from "../reportText";
 
 const URI = "file://proj/main.sd";
 
@@ -29,7 +30,7 @@ function issuesOn(line: string): string[] {
   return (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.range.start.line === lineIndex)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const from = doc.offsetAt(d.range.start);
       return `${d.severity === 1 ? "error" : "warning"} ${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     })
@@ -40,13 +41,13 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
   test.each([
     ["show", "[[show portrait hero with fade]]", "fade"],
     ["hide", "[[hide portrait over 1s with screenfade]]", "screenfade"],
-    ["a bare picture line", "[[hero with fade]]", "fade"],
+    ["a line of only a picture", "[[hero with fade]]", "fade"],
     ["an `animate` that names a picture", "[[animate backdrop dusk with screenflash]]", "screenflash"],
     ["open", "[[open inventory with fade]]", "fade"],
     ["close", "[[close inventory with fade]]", "fade"],
     ["open … to …", "[[open menu to page with fade]]", "fade"],
   ])("on %s: `%s`", (_label, line, name) => {
-    expect(issuesOn(line)).toEqual([`error ${name}: \`${name}\` is a transition: write \`using ${name}\``]);
+    expect(issuesOn(line)).toEqual([`error ${name}: ${coded("transition-in-with-clause", { name, word: "using" })}`]);
   });
 
   test.each([
@@ -64,19 +65,19 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
 
   test("on an `animate` that names no picture, which takes no `using`, it asks for an animation", () => {
     expect(issuesOn("[[animate backdrop with screenflash]]").filter((issue) => issue.startsWith("error screenflash:"))).toEqual([
-      "error screenflash: `screenflash` is a transition, and this line takes none: name an animation after `with`",
+      `error screenflash: ${coded("refused-transition", { name: "screenflash" })}`,
     ]);
   });
 
   test("on a line that already has a `using`, it asks to keep one transition", () => {
     expect(issuesOn("[[show portrait hero using fade over 2s with screenfade]]")).toEqual([
-      "error screenfade: `screenfade` is a transition, and this line already has `using fade`: keep one transition, after `using`",
+      `error screenfade: ${coded("second-transition", { name: "screenfade", using: "using fade" })}`,
     ]);
   });
 
   test("a line with an unfinished `using` already has one, so a transition after `with` asks to keep one", () => {
     expect(issuesOn("[[show portrait hero with fade using]]").filter((issue) => issue.startsWith("error fade:"))).toEqual([
-      "error fade: `fade` is a transition, and this line already has `using`: keep one transition, after `using`",
+      `error fade: ${coded("second-transition", { name: "fade", using: "using" })}`,
     ]);
   });
 
@@ -85,18 +86,18 @@ describe("a transition after `with` is an error on its name (I-2887)", () => {
   });
 
   test("an instant `hide` with only a transition after `with` gets the transition error and no warning that the `with` is not seen", () => {
-    expect(issuesOn("[[hide portrait with fade]]")).toEqual(["error fade: `fade` is a transition: write `using fade`"]);
+    expect(issuesOn("[[hide portrait with fade]]")).toEqual([`error fade: ${coded("transition-in-with-clause", { name: "fade", word: "using" })}`]);
   });
 
   test("an animation after `with` on `clear`, which plays none, is an error asking for the clause to be removed", () => {
     expect(issuesOn("[[clear inventory with shake]]").filter((issue) => issue.startsWith("error "))).toEqual([
-      "error shake: `shake` is an animation, and `clear` plays no animation: remove `with shake`",
+      `error shake: ${coded("clear-animation", { name: "shake" })}`,
     ]);
   });
 
   test("on `clear`, which plays no animation, it asks for the clause to be removed", () => {
     expect(issuesOn("[[clear inventory with fade]]").filter((issue) => issue.startsWith("error fade:"))).toEqual([
-      "error fade: `fade` is a transition, and `clear` plays no animation: remove `with fade`",
+      `error fade: ${coded("transition-on-clear", { name: "fade" })}`,
     ]);
   });
 
