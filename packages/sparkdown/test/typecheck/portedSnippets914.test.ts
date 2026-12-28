@@ -47,6 +47,7 @@ const once = (lines: string[]): string[] => [...new Set(lines)].sort();
 const ASSIGNED_NAME = "a name the program assigns is known before its assignment, as any";
 const FIXTURE_NAME = "Luau's test fixture declares a name the shipped checker does not have";
 const PLACED = "an unfinished inference is shown where it happened";
+const TESTED_ANY = "a call of a value that may be any is a call of any";
 const KNOWN_DIFFERENCES: Record<string, string> = {
   global_emplacing_steals_type_from_elsewhere: ASSIGNED_NAME,
   fuzzer_pack_check_missing_follow: ASSIGNED_NAME,
@@ -62,6 +63,7 @@ const KNOWN_DIFFERENCES: Record<string, string> = {
   cannot_call_a_function_union: FIXTURE_NAME,
   "table::insert_should_not_report_errors_when_correct_overload_is_picked": FIXTURE_NAME,
   loop_iter_metamethod_not_enough_returns: PLACED,
+  dcr_delays_expansion_of_function_containing_blocked_parameter_type: TESTED_ANY,
 };
 
 async function shipped(analysis: SparkdownAnalysis, uri: string, source: string): Promise<string[]> {
