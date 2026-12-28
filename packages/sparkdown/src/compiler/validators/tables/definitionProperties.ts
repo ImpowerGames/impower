@@ -1,7 +1,7 @@
 import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { LIST_ITEM } from "../../syntax/defineSyntax";
-import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
+import { mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { storyTextOf } from "../../../display/storyParts";
@@ -42,6 +42,7 @@ export interface KnownDefinitionProperties {
 
 export interface KnownWrittenNames {
   unknown?: true;
+  kinds?: readonly string[];
   open: boolean;
   listed: boolean;
   keys: readonly string[];
@@ -72,7 +73,7 @@ const NOTHING_KNOWN: KnownDefinitionProperties = Object.freeze({
   properties: Object.freeze([]),
 });
 
-const ownValue = (value: unknown, key: string): unknown =>
+export const ownValue = (value: unknown, key: string): unknown =>
   value !== null && typeof value === "object" && Object.hasOwn(value, key)
     ? (value as Record<string, unknown>)[key]
     : undefined;
@@ -184,8 +185,17 @@ const writtenInside = (layers: readonly Layer[], { key, owner, amended }: KnownP
   return undefined;
 };
 
+const ANY_NAMES: WrittenNames = Object.freeze({ unknown: true });
+
+const INSIDE_KINDS: WrittenNames = Object.freeze({ unknown: true, kinds: Object.freeze([]) });
+
 const namesInside = (layers: readonly Layer[], names: WrittenNames | undefined, segment: string): WrittenNames | undefined => {
-  if (names?.unknown) return names;
+  if (names && (takesAnyName(names) || (names.kinds && names.open))) return ANY_NAMES;
+  const found = namesWrittenInside(layers, names, segment);
+  return names?.kinds ? mergeNames(found ?? {}, INSIDE_KINDS) : found;
+};
+
+const namesWrittenInside = (layers: readonly Layer[], names: WrittenNames | undefined, segment: string): WrittenNames | undefined => {
   const property = propertiesOf(layers).find(({ key }) => key === segment);
   if (property) {
     const written = writtenInside(layers, property);
@@ -200,9 +210,9 @@ const namesInside = (layers: readonly Layer[], names: WrittenNames | undefined, 
 
 const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefined => {
   if (!names) return undefined;
-  const { unknown, keys, items, open } = names;
+  const { unknown, kinds, keys, items, open } = names;
   if (!unknown && !keys && !items && !open) return undefined;
-  return { ...(unknown ? { unknown } : {}), open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
+  return { ...(unknown ? { unknown } : {}), ...(kinds && !open ? { kinds } : {}), open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
 };
 
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
