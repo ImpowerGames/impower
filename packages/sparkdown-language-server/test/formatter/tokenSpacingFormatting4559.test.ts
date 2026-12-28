@@ -28,8 +28,8 @@ describe("the space after a block's end stays (I-4207)", () => {
     "match x | 1: a | 2: b end {n} coins.",
     "cycle | a | cycle | c | d end {n} end {n}",
     "+ [Go] cycle | a | b end {n} coins.",
-  ])("in a scene: %s", (line) => {
-    expectUnchanged(scene(line));
+  ])("in an arm: %s", (line) => {
+    expectUnchanged(scene(`queue\n    | ${line}\n  end`));
   });
 
   test.each([

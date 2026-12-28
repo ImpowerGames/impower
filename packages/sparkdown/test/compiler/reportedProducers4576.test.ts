@@ -77,6 +77,7 @@ describe("a report reaches the program from producers that have no table (I-4576
       kindValues: new Map(),
       given: new Map(),
       assignedGlobals: new Set(),
+      keywordLines: new Map(),
     }) as unknown as TypeCheckRequest;
 
   test("a type-check diagnostic", () => {

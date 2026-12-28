@@ -10,7 +10,9 @@ scene start
     | n = n + 1
     | Hello = world.
   end
-  cycle | n = n + 1 | Hello = world. end
+  queue
+    | cycle | n = n + 1 | Hello = world. end
+  end
   A .. cycle|n = n + 1|b .. c.
   A {cycle | -> | n = n + 1 | t:name() end} {match n | 'a' => -> | 0x10 => 2 end}.
 end

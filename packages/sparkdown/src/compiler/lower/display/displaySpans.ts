@@ -9,6 +9,7 @@ import {
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
+import { blanksEndingLineAfterChainMark } from "./chainMarks";
 
 type SourceReader = Pick<LowerContext, "read"> &
   Pick<Partial<LowerContext>, "layoutElementNames" | "textFallback"> & {
@@ -273,6 +274,8 @@ export function collectStoryParts(
       codes.push({ at: node.from, part: { kind: "tag", tag }, closes: false, depth });
       return;
     }
+    const blanks = blanksEndingLineAfterChainMark(node, ctx.read);
+    if (blanks) hide(blanks.from, blanks.to);
     let nextDepth = depth;
     if (SPAN_NODES.has(node.name)) {
       const span = collectSpanNode(node, depth, collector);

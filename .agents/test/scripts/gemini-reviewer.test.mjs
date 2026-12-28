@@ -6,7 +6,7 @@ import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor, providerError, routeFailure } from "../../scripts/agent-handoff.mjs";
+import { runHandoff as actualRunHandoff, validatePlanShape, checkCrossVendor, providerError, routeFailure, readJournalRows } from "../../scripts/agent-handoff.mjs";
 import { verifyReviewerExecutable, validateAgyReviewer, verifyAgyReviewResult, agyReviewerArgs, minimumAgyVersion, agyReportName } from "../../scripts/native-reviewer.mjs";
 import { nativeReviewerEnvironment, discardReviewerState, agyReviewerHookCommand, reviewerHookEntry } from "../../scripts/reviewer-security.mjs";
 import { routeVendor, geminiReviewerModels, usageLimitPattern, readUsageLimitEvidence } from "../../scripts/reviewer-defaults.mjs";
@@ -14,6 +14,7 @@ import { testScratch } from "../../scripts/review-job-root.mjs";
 import { removeScratch } from "../../scripts/remove-scratch.mjs";
 import { removeProbeCheckouts as guardedProbeCleanup } from "../../scripts/reviewer-probe-cleanup.mjs";
 import { readRepos } from "../../repos.mjs";
+import { roundState } from "../../skills/orchestrate-issues/review-checkpoint.mjs";
 
 const here = fileURLToPath(new URL("../../scripts", import.meta.url));
 const root = path.resolve(here, "../..");
@@ -358,6 +359,76 @@ try {
       assert.deepEqual(spawned.map(({ argv }) => argv), [args, args], "the resolved model and effort lead the declared grammar");
       assert.ok(rows.some((row) => row.event === "completed"));
       console.log("PASS: a Claude writer named by family with no reviewer resolves to the Gemini reviewer of its tier at its effort, and the launcher runs it");
+    }
+
+    {
+      const answering = (afterMs) => {
+        stub();
+        const stubbed = childProcess.execFileSync;
+        childProcess.execFileSync = (exe, argv, options) => {
+          if (exe === process.execPath && argv[0] === "--version" && !(options.timeout >= afterMs)) throw Object.assign(new Error(`spawnSync ${exe} ETIMEDOUT`), { code: "ETIMEDOUT" });
+          return stubbed(exe, argv, options);
+        };
+        syncBuiltinESMExports();
+      };
+      const slow = planFor("slow-version");
+      answering(63000);
+      try { await runHandoff(slow.file, { slotRoot: path.join(scratch, "slow-version-slots") }); } finally { restore(); }
+      assert.ok(readJournalRows(slow.journal).some((row) => row.event === "completed"), "a CLI that answers --version after 63 seconds still gets its reviewer started and completed");
+      console.log("PASS: the launcher waits for a CLI that is slow to answer --version, and its reviewer runs");
+    }
+
+    {
+      const unanswered = () => {
+        stub();
+        const stubbed = childProcess.execFileSync;
+        childProcess.execFileSync = (exe, argv, options) => {
+          if (exe === process.execPath && argv[0] === "--version") throw Object.assign(new Error(`spawnSync ${exe} ETIMEDOUT`), { code: "ETIMEDOUT" });
+          return stubbed(exe, argv, options);
+        };
+        syncBuiltinESMExports();
+      };
+      const silent = planFor("silent-version");
+      const silentSlots = path.join(scratch, "silent-version-slots");
+      const lock = path.resolve(repo, git("rev-parse", "--git-path", "agent-handoff.lock").trim());
+      spawned.length = 0;
+      unanswered();
+      let refusal;
+      try { await runHandoff(silent.file, { slotRoot: silentSlots }); } catch (error) { refusal = error; } finally { restore(); }
+      assert.ok(refusal, "a CLI that never answers refuses the launch");
+      assert.ok(fs.existsSync(silent.journal), `a CLI that never answers leaves a journal, not only an error: ${refusal.message}`);
+      const rows = readJournalRows(silent.journal);
+      assert.deepEqual(rows.map((row) => row.event), ["coordinator", "not-started", "blocked"]);
+      assert.equal(rows[1].step, "check");
+      assert.equal(rows[1].executable, process.execPath);
+      assert.ok(rows[1].reason.includes(process.execPath) && rows[1].reason.includes("within 180 seconds"), `the not-started row names the executable and the timeout: ${rows[1].reason}`);
+      assert.equal(refusal.message, rows[1].reason);
+      assert.equal(spawned.length, 0, "a CLI that never answers starts no process");
+      assert.equal(fs.existsSync(silentSlots), false, "a CLI that never answers reserves no slot");
+      assert.equal(fs.existsSync(lock), false, "a CLI that never answers leaves no worktree lock");
+      assert.throws(() => readUsageLimitEvidence(silent.journal, "claude", scratch), /records no cross-vendor reviewer launch/, "an unanswered version check permits no other reviewer vendor");
+      const state = roundState([{ file: silent.journal, rows, plan: JSON.parse(fs.readFileSync(silent.file, "utf8")) }]);
+      assert.deepEqual([state.blockers, state.launches, state.startedRound, state.completedRound], [[], [], 0, 0], "round accounting reads the refused launch as never started");
+
+      const again = planFor("silent-version-again");
+      stub();
+      try { await runHandoff(again.file, { slotRoot: silentSlots, readPrJournals: () => [{ file: silent.journal, rows, plan: null }] }); } finally { restore(); }
+      assert.ok(readJournalRows(again.journal).some((row) => row.event === "completed"), "the same reviewer launches again beside the refused launch's journal");
+
+      const held = planFor("silent-version-held");
+      unanswered();
+      const priorOpen = fs.openSync;
+      fs.openSync = (target, ...rest) => { if (target === held.journal) throw Object.assign(new Error("EACCES: journal refused by the fixture"), { code: "EACCES" }); return priorOpen(target, ...rest); };
+      try { await assert.rejects(runHandoff(held.file, { slotRoot: silentSlots }), /within 180 seconds; not-started row not journalled: EACCES/); } finally { fs.openSync = priorOpen; restore(); }
+
+      const outdated = planFor("outdated-version");
+      stub();
+      const stubbed = childProcess.execFileSync;
+      childProcess.execFileSync = (exe, argv, options) => exe === process.execPath && argv[0] === "--version" ? "1.5.24" : stubbed(exe, argv, options);
+      syncBuiltinESMExports();
+      try { await assert.rejects(runHandoff(outdated.file, { slotRoot: silentSlots }), /needs release 1\.5\.25 or later/); } finally { restore(); }
+      assert.equal(fs.existsSync(outdated.journal), false, "a version refusal leaves no journal");
+      console.log("PASS: a CLI that never answers --version leaves a not-started row, no lock and no slot, and the reviewer can launch again");
     }
 
     {

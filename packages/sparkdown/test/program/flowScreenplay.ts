@@ -19,7 +19,7 @@ export function flowScreenplay(scenes = 3): string {
     L.push("  end");
     L.push(`  Colour {cycle|"red"|"green"} and pick {shuffle|"a"|"b"|"c"}.`);
     L.push(`  Chained .. chain|one|two|three .. here.`);
-    L.push("  shuffle queue | Lucky. | Plain. end");
+    L.push("  shuffle queue\n    | Lucky.\n    | Plain.\n  end");
     L.push(`  -> FLOW_${s}.side ->`);
     L.push(`  -> carry(${s}, "tunnel") ->`);
     L.push("  <- thread_part");

@@ -144,33 +144,10 @@ describe("Sequences — block form (display-text arms)", () => {
     expect(ctx.story.ContinueMaximally()).toBe("apple\nbanana\ncherry\n");
   });
 
-  test("single-line block-form queue (`queue | a | b | c end` on one line)", (context) => {
-    const ctx = makeRuntimeStoryFromFile("sequences", "single-line-block-queue", context);
-    expect(ctx.errorMessages).toEqual([]);
-    expect(ctx.story.ContinueMaximally()).toBe(
-      "apple\nbanana\ncherry\n",
-    );
-  });
-
-  test("single-line block-form cycle wraps around indefinitely", (context) => {
-    const ctx = makeRuntimeStoryFromFile("sequences", "single-line-block-cycle", context);
-    expect(ctx.errorMessages).toEqual([]);
-    expect(ctx.story.ContinueMaximally()).toBe(
-      "A\nB\nC\nA\nB\nC\nA\n",
-    );
-  });
-
-  test("single-line block-form plural with named keys", (context) => {
-    const ctx = makeRuntimeStoryFromFile("sequences", "single-line-block-plural", context);
-    expect(ctx.errorMessages).toEqual([]);
-    expect(ctx.story.ContinueMaximally()).toBe(
-      "apple\napples\napples\n",
-    );
-  });
 });
 
 describe("Sequences — empty arms (porting `blanks_in_inline_sequences`)", () => {
-  test("chain with empty middle arm: `chain | a | | b end`", (context) => {
+  test("chain with an empty middle arm", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "sequences",
       "empty-middle-arm-chain", context,
