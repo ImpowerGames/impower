@@ -1,6 +1,6 @@
 //! Why a boundary made no VM of the bytes it was given.
 //!
-//! Making a VM can decline twice over: the reader refuses the bytes, or linking finds a function the library does not hold. A [`ProgramFailure`] is the one failure a caller across the boundary is told, whichever of the two it was, with the sentence that says what went wrong.
+//! Making a VM can decline twice over: the reader refuses the bytes, or linking finds a function the library does not hold or something the VM does not run. A [`ProgramFailure`] is the one failure a caller across the boundary is told, whichever of the two it was, with the sentence that says what went wrong.
 
 use alloc::string::{String, ToString};
 
@@ -10,9 +10,9 @@ use spark_vm::LinkError;
 /// Why no VM was made of a packed program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProgramFailure {
-    /// The bytes are not a packed program this VM reads.
+    /// The bytes are not a packed program this VM reads and runs.
     Malformed {
-        /// What the reader refused.
+        /// What the reader or linking refused.
         message: String,
     },
     /// The program calls a library function the VM does not have.
@@ -47,6 +47,9 @@ impl From<LinkError> for ProgramFailure {
         let message = error.to_string();
         match error {
             LinkError::UnknownFunction { name } => Self::UnknownFunction { name, message },
+            LinkError::Instruction { .. } | LinkError::Declarations { .. } => {
+                Self::Malformed { message }
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
 import { closeMatch, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
-import { LIST_ITEM } from "../../syntax/defineSyntax";
-import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
+import { isPictureKind, LIST_ITEM } from "../../syntax/defineSyntax";
+import { mergeNames, mergeShapes, shapeOfValue, takesAnyName } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { storyTextOf } from "../../../display/storyParts";
@@ -42,6 +42,7 @@ export interface KnownDefinitionProperties {
 
 export interface KnownWrittenNames {
   unknown?: true;
+  kinds?: readonly string[];
   open: boolean;
   listed: boolean;
   keys: readonly string[];
@@ -72,7 +73,7 @@ const NOTHING_KNOWN: KnownDefinitionProperties = Object.freeze({
   properties: Object.freeze([]),
 });
 
-const ownValue = (value: unknown, key: string): unknown =>
+export const ownValue = (value: unknown, key: string): unknown =>
   value !== null && typeof value === "object" && Object.hasOwn(value, key)
     ? (value as Record<string, unknown>)[key]
     : undefined;
@@ -184,8 +185,17 @@ const writtenInside = (layers: readonly Layer[], { key, owner, amended }: KnownP
   return undefined;
 };
 
+const ANY_NAMES: WrittenNames = Object.freeze({ unknown: true });
+
+const INSIDE_KINDS: WrittenNames = Object.freeze({ unknown: true, kinds: Object.freeze([]) });
+
 const namesInside = (layers: readonly Layer[], names: WrittenNames | undefined, segment: string): WrittenNames | undefined => {
-  if (names?.unknown) return names;
+  if (names && (takesAnyName(names) || (names.kinds && names.open))) return ANY_NAMES;
+  const found = namesWrittenInside(layers, names, segment);
+  return names?.kinds ? mergeNames(found ?? {}, INSIDE_KINDS) : found;
+};
+
+const namesWrittenInside = (layers: readonly Layer[], names: WrittenNames | undefined, segment: string): WrittenNames | undefined => {
   const property = propertiesOf(layers).find(({ key }) => key === segment);
   if (property) {
     const written = writtenInside(layers, property);
@@ -200,9 +210,9 @@ const namesInside = (layers: readonly Layer[], names: WrittenNames | undefined, 
 
 const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefined => {
   if (!names) return undefined;
-  const { unknown, keys, items, open } = names;
+  const { unknown, kinds, keys, items, open } = names;
   if (!unknown && !keys && !items && !open) return undefined;
-  return { ...(unknown ? { unknown } : {}), open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
+  return { ...(unknown ? { unknown } : {}), ...(kinds && !open ? { kinds } : {}), open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
 };
 
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
@@ -402,7 +412,7 @@ const typeWritten = (
   return [...found.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
 };
 
-const chainNames = (read: ProjectReadView, type: string, name: string): string[] => [...new Set([KIND_DEFAULTS, ...namesInChain(read, type, name)])];
+export const chainNames = (read: ProjectReadView, type: string, name: string): string[] => [...new Set([KIND_DEFAULTS, ...namesInChain(read, type, name)])];
 
 const isBuiltinAt = (read: ProjectReadView, type: string, chain: readonly string[], path: readonly string[]): boolean =>
   chain.some((name) => {
@@ -506,27 +516,36 @@ export const propertyOwner = (read: ProjectReadView, type: string, name: string,
 
 const OWN: DefinitionShape = { declares: "own" };
 
-const FILE_KEYS: Required<Record<Exclude<keyof File, "text">, DefinitionShape>> = {
+type PictureFileKey = "data" | "width" | "height" | "attribute_vocabulary";
+
+const FILE_KEYS: Required<Record<Exclude<keyof File, "text" | PictureFileKey>, DefinitionShape>> = {
   uri: OWN,
   type: OWN,
   name: OWN,
   ext: OWN,
   src: OWN,
-  data: OWN,
-  width: OWN,
-  height: OWN,
-  attribute_vocabulary: OWN,
   version: OWN,
   languageId: OWN,
 };
 
-const FILE_SHAPE: DefinitionShape = { keys: FILE_KEYS };
+const PICTURE_FILE_KEYS: typeof FILE_KEYS & Record<PictureFileKey, DefinitionShape> = {
+  ...FILE_KEYS,
+  data: OWN,
+  width: OWN,
+  height: OWN,
+  attribute_vocabulary: OWN,
+};
+
+const fileKeysOf = (type: string): Readonly<Record<string, DefinitionShape>> =>
+  isPictureKind(type) ? PICTURE_FILE_KEYS : FILE_KEYS;
+
+export const mayComeFromFile = (type: string, key: string): boolean => isFileAssetType(type) && Object.hasOwn(fileKeysOf(type), key);
 
 const readableLayers = (read: ProjectReadView, type: string, name: string): Layer[] => {
   const layers = chainOf(read, true, type, name);
   const src = ownValue(read.entry(type, name), "src");
   if (layers.length === 0 || typeof src !== "string" || !read.get(PROGRAM_FILE, src)) return layers;
-  return [...layers, { owner: { type, name }, own: false, shape: FILE_SHAPE, introduced: true }];
+  return [...layers, { owner: { type, name }, own: false, shape: { keys: fileKeysOf(type) }, introduced: true }];
 };
 
 export const definitionTypeShape = (types: PropertyTypes, type: string): string | undefined => {

@@ -2,6 +2,7 @@ export type OpenMark = true | "typed";
 
 export interface WrittenNames {
   unknown?: true;
+  kinds?: readonly string[];
   keys?: { [key: string]: WrittenNames };
   items?: WrittenNames;
   open?: WrittenNames;

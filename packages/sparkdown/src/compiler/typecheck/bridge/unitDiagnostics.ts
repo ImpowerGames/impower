@@ -14,6 +14,7 @@ export interface UndeclaredProperty {
   type: string;
   path: readonly string[];
   added?: readonly string[];
+  kinds?: readonly string[];
   key: string;
 }
 

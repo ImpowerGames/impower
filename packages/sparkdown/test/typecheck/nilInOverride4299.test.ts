@@ -141,6 +141,17 @@ describe.each([
     expect((await reports(head + HERO + again + SCENE)).at(-1)).toContain("inherits from hero `bob`");
   });
 
+  test("is no warning in what a property holds, whether the definition has the property or inherits it", async () => {
+    const weapons = lines("define weapon {", "  power: number? = 1", "}", "define weapon.axe {", "}", "define soldier {", "  equipped = weapon.axe", "}");
+    for (const own of [[], ["  equipped = weapon.axe"]]) {
+      const soldier = weapons + lines("define soldier.max {", ...own, "}");
+      const change = (line: string) => lines("override soldier.max {", `  equipped { ${line} }`, "}");
+      expect(await reports(head + soldier + change("power = nil") + SCENE)).toEqual([]);
+      const misspelt = await reports(head + soldier + change("powr = nil") + SCENE);
+      expect(misspelt).toEqual([expect.stringMatching(/^powr: Cannot add property `powr` to weapon/)]);
+    }
+  });
+
   test("in one definition at a key that only the written type names", async () => {
     const atlas = lines("define atlas {", "  map: { [string]: number } = {}", "}");
     const own = lines("define atlas.town {", "  map = { a = 1 }", "}");

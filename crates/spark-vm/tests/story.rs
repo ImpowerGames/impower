@@ -8,7 +8,9 @@ mod story {
 
     use spark_corpus::CorpusHost;
     use spark_program::{Address, ChunkId, Program};
-    use spark_vm::{Diagnostic, Ending, Host, LogLevel, Severity, Standing, Status, Stop, Vm};
+    use spark_vm::{
+        Diagnostic, Ending, Host, LinkError, LogLevel, Severity, Standing, Status, Stop, Vm,
+    };
 
     /// The two words of the instruction that makes the display table of the story's line, of two pairs.
     const MAKE_TABLE: [u8; 8] = [10, 0, 0, 0, 2, 0, 0, 0];
@@ -196,6 +198,45 @@ mod story {
             }
         );
         assert_eq!(vm.run().steps, 0);
+    }
+
+    #[test]
+    fn a_program_with_an_instruction_the_vm_does_not_run_makes_no_vm() {
+        let mut program = plain_line();
+        let done = [13, 0, 0, 0, 0, 0, 0, 0];
+        let at = program.windows(8).rposition(|words| words == done).unwrap();
+        program[at] = 14;
+        let program = Arc::new(Program::from_bytes(&program).unwrap());
+        let last = program.chunks().last().unwrap();
+        let end = last.address(u32::try_from(last.code().len() - 1).unwrap());
+
+        let refused = Vm::new(
+            program.clone(),
+            Arc::new(spark_stdlib::library()),
+            CorpusHost,
+        );
+
+        assert_eq!(
+            refused.unwrap_err(),
+            LinkError::Instruction { address: end }
+        );
+    }
+
+    #[test]
+    fn a_program_that_runs_declarations_makes_no_vm() {
+        let program = spark_corpus::program(
+            "smoke",
+            "table-typed-store-read-property-access-via-dotted-name",
+        )
+        .unwrap();
+        let program = Arc::new(Program::from_bytes(&program).unwrap());
+
+        let refused = Vm::new(program, Arc::new(spark_stdlib::library()), CorpusHost);
+
+        assert!(matches!(
+            refused.unwrap_err(),
+            LinkError::Declarations { count: 1.. }
+        ));
     }
 
     #[test]

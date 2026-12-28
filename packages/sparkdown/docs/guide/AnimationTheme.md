@@ -431,6 +431,9 @@ define character.henchman as villain {
   type.
 - `declare` on a property the kind or a parent already has is reported, since
   setting a property that exists is what the line without `declare` does.
+- A block over a property that holds another definition changes a copy of that
+  definition, so its names are checked too. After `equipped = weapon.axe`,
+  `equipped { powr = 2 }` is reported as it is in `define weapon.axe`.
 - An inline table is checked like the same content written as a block.
   `declare` is written in a block, so to add a property to `hoard = { … }`,
   write it as `hoard { … }`.
