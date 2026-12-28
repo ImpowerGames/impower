@@ -70,6 +70,7 @@ interface Region {
   to: number;
   kind: LuauCodeKind;
   nameOnly?: boolean;
+  codeEnd?: number;
 }
 
 const textStart = (node: SyntaxNode, read: Read) => {
@@ -152,6 +153,22 @@ const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Rea
   return undefined;
 };
 
+const choiceEndSpaceAt = (stack: { node: SyntaxNode }[]): SyntaxNode | undefined => {
+  const innermost = stack[0]?.node;
+  return innermost?.name === "ExtraWhitespace" && stack.some(({ node }) => node.name === "Choice") ? innermost : undefined;
+};
+
+const unclosedCodeBefore = (tree: Tree, space: SyntaxNode, offset: number, read: Read): Region | undefined => {
+  if (insideString(tree, space.from)) return undefined;
+  for (const { node } of getStack(tree, space.from, -1)) {
+    const closer = INTERPOLATION_NODE.test(node.name) ? "}" : PARENTHESES_NODE.test(node.name) ? ")" : undefined;
+    if (!closer || node.to !== space.from) continue;
+    const region = groupAround(node, closer, space.from, read);
+    if (region?.to === space.from) return { ...region, to: offset, codeEnd: space.from };
+  }
+  return undefined;
+};
+
 const inEmptyBraces = (tree: Tree, stack: { node: SyntaxNode }[], offset: number, read: Read): boolean => {
   const innermost = stack[0]!.node;
   if (!EMPTY_BRACES_NODE.test(innermost.name) || read(offset - 1, offset + 1) !== "{}") return false;
@@ -213,6 +230,8 @@ const regionAt = (
   }
   if (luauFile) return { from: 0, to: tree.length, kind: "code" };
   if (stack.some(({ node }) => STREAM_BODIES.has(node.name))) return layoutRegionAt(stack, offset, read) ?? region;
+  const space = region ? undefined : choiceEndSpaceAt(stack);
+  if (space) return unclosedCodeBefore(tree, space, offset, read);
   return region ?? storyStatementBefore(tree, offset, lineFrom, read);
 };
 
@@ -270,7 +289,7 @@ const tokensIn = (tree: Tree, region: Region, offset: number, wordFrom: number, 
         return false;
       }
       if (ALTERNATOR_NODE.test(name) && opensAlternator(ref.node)) {
-        if (offset <= from || offset > to) {
+        if (offset <= from || (region.codeEnd ?? offset) > to) {
           readWhole(ref.node, "value");
           return false;
         }
