@@ -217,6 +217,10 @@ describe("a `label` at the options' own level inside a block of a `choose`", () 
     expect(messagesOf(script(["if yes then", "\t* Ask", "\t\tlabel sore", "\t* Wait", "end"]))).toEqual([]);
   });
 
+  it("is no error when its indent and the option's mix tabs and spaces so that neither begins the other", () => {
+    expect(messagesOf(script(["if yes then", "  * Ask", "\tlabel sore", "  * Wait", "end"]))).toEqual([]);
+  });
+
   it("gives the program and messages of a new compile as the label moves in and out", () => {
     const at = (indent: string) => `* Ask\n${indent}label sore\n        Asked.`;
     const session = programSession(
