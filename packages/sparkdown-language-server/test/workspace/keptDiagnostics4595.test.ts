@@ -55,12 +55,12 @@ class HeldWorkspace extends TestWorkspace {
   }
 }
 
-async function start() {
+async function start(text = TEXT) {
   vi.stubGlobal("self", globalThis);
   const workspace = new HeldWorkspace(silentConnection);
   const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
   vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
-  const files = [{ uri: MAIN, type: "script", name: "main", ext: "sd", text: TEXT, version: 1, languageId: "sparkdown" }];
+  const files = [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }];
   await quietly(() => workspace.loadCompiler({ files, workspace: "file:///project" } as never));
   Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });
   (workspace as any)._watchedFiles.set(MAIN, files[0]);
@@ -72,9 +72,9 @@ async function start() {
   const publishedVersion = (version: number) => vi.waitFor(() => expect(published().at(-1)?.version).toBe(version), { timeout: 20_000 });
   const edit = (version: number, ...contentChanges: Change[]) =>
     quietly(() => workspace.changeTextDocument({ textDocument: { uri: MAIN, version }, contentChanges }));
-  await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: TEXT } }));
+  await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text } }));
   await publishedVersion(1);
-  expect(shown()).toEqual([missing(2, "a"), missing(4, "b")]);
+  if (text === TEXT) expect(shown()).toEqual([missing(2, "a"), missing(4, "b")]);
   return { workspace, published, shown, publishedVersion, edit };
 }
 
@@ -142,11 +142,11 @@ describe("the last project diagnostics stay published while the compile of an ed
 });
 
 describe("a runtime diagnostic the next run still reports stays published while an edit two lines below it compiles and runs (I-4558)", () => {
-  async function startRun() {
-    const started = await start();
+  async function startRun(text = TEXT, warning = WARNING) {
+    const started = await start(text);
     const { workspace, published, edit } = started;
     const runtimeIn = (sent: Published) => sent.diagnostics.filter((d) => d.source === "runtime").length;
-    const run = (version: number, diagnostics: object[] = [WARNING]) =>
+    const run = (version: number, diagnostics: object[] = [warning]) =>
       workspace.reportRuntimeDiagnostics({
         program: { uri: MAIN, scripts: { ...(workspace.program(MAIN) as SparkProgram).scripts, [MAIN]: version } },
         diagnostics: { [MAIN]: diagnostics },
@@ -244,6 +244,20 @@ describe("a runtime diagnostic the next run still reports stays published while 
     await edit(2, { range: { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } }, text: "" });
     await publishedVersion(2);
     expect(shown()).toEqual([missing(1, "a"), missing(3, "b")]);
+  }, 60_000);
+
+  const lastLine = (last: string): Range => ({ start: { line: 0, character: 6 }, end: { line: 1, character: last.length } });
+  it.each<[string, string, number, Change]>([
+    ["partway through it, as a ranged change", "Goodbye.", 3, { range: lastLine("Goodbye."), text: "" }],
+    ["partway through it, as the whole document", "Goodbye.", 3, { text: "Hello." }],
+    ["at its start, as a ranged change", "", 0, { range: lastLine(""), text: "" }],
+    ["at its start, as the whole document", "", 0, { text: "Hello." }],
+  ])("up to the end of the text left when the last line is deleted and it ended %s (I-4557)", async (_, last, character, change) => {
+    const range = { start: { line: 0, character: 2 }, end: { line: 1, character } };
+    const { shown, edit, publishedVersion } = await startRun("Hello.\n" + last, { ...WARNING, range });
+    await edit(2, change);
+    await publishedVersion(2);
+    expect(shown().filter((d) => d.endsWith(WARNING.message))).toEqual([`0:2-0:6 ${WARNING.message}`]);
   }, 60_000);
 });
 

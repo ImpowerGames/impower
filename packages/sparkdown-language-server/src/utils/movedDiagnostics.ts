@@ -38,6 +38,10 @@ function aroundInserted(range: Range, replaced: ReplacedText): MovedRange {
   return { range: { start: range.start, end: after(range.end, replaced) }, edited: true };
 }
 
+function upToReplaced({ start }: Range, { textBeforeEnds }: ReplacedText, edited: boolean): MovedRange | undefined {
+  return order(start, textBeforeEnds) < 0 ? { range: { start, end: textBeforeEnds }, edited } : undefined;
+}
+
 function movedRange(range: Range, replaced: ReplacedText): MovedRange | undefined {
   const { start, end, to } = replaced;
   if (order(range.start, range.end) === 0) {
@@ -47,16 +51,11 @@ function movedRange(range: Range, replaced: ReplacedText): MovedRange | undefine
   if (order(range.end, start) < 0) return { range, edited: false };
   if (order(range.start, end) > 0) return { range: { start: after(range.start, replaced), end: after(range.end, replaced) }, edited: false };
   if (order(start, end) === 0) return aroundInserted(range, replaced);
-  if (order(range.end, start) === 0) return { range, edited: false };
+  if (order(range.end, start) === 0) return upToReplaced(range, replaced, false);
   if (order(range.start, end) === 0) return { range: { start: after(range.start, replaced), end: after(range.end, replaced) }, edited: false };
   if (order(range.start, start) >= 0 && order(range.end, end) <= 0) return undefined;
-  return {
-    range: {
-      start: order(range.start, start) <= 0 ? range.start : to,
-      end: order(range.end, end) >= 0 ? after(range.end, replaced) : start,
-    },
-    edited: true,
-  };
+  if (order(range.end, end) < 0) return upToReplaced(range, replaced, true);
+  return { range: { start: order(range.start, start) <= 0 ? range.start : to, end: after(range.end, replaced) }, edited: true };
 }
 
 function withoutFixes<T extends SparkDiagnostic>({ data: _data, ...rest }: T): T {

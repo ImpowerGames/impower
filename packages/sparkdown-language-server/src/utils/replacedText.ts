@@ -6,6 +6,7 @@ export interface ReplacedText {
   start: Position;
   end: Position;
   to: Position;
+  textBeforeEnds: Position;
   joinedBefore: number;
   joinedAfter: number;
 }
@@ -33,32 +34,37 @@ function positionIn(text: string, offset: number, firstLine: number): Position {
 function replacedCharacters(from: string, to: string, firstLine: number): ReplacedText[] {
   if (from === to) return [];
   const { leading, trailing } = sharedEnds(from, to);
+  const start = positionIn(from, leading, firstLine);
   const inserted = to.slice(leading, to.length - trailing);
   const joinsBefore = ENDS_IN_WORD.test(from.slice(0, leading));
   const joinsAfter = STARTS_IN_WORD.test(from.slice(from.length - trailing));
   return [
     {
-      start: positionIn(from, leading, firstLine),
+      start,
       end: positionIn(from, from.length - trailing, firstLine),
       to: positionIn(to, to.length - trailing, firstLine),
+      textBeforeEnds: start,
       joinedBefore: joinsBefore ? (WORD_AT_START.exec(inserted)?.[0].length ?? 0) : 0,
       joinedAfter: joinsAfter ? (WORD_AT_END.exec(inserted)?.[0].length ?? 0) : 0,
     },
   ];
 }
 
-function replacedLines(from: readonly string[], to: readonly string[], firstLine: number): ReplacedText[] {
+function replacedLines(from: readonly string[], to: readonly string[], firstLine: number, lineCount: number): ReplacedText[] {
   const { leading, trailing } = sharedEnds(from, to);
   const removed = from.slice(leading, from.length - trailing);
   const added = to.slice(leading, to.length - trailing);
   const line = firstLine + leading;
   if (removed.length === added.length) return removed.flatMap((text, i) => replacedCharacters(text, added[i]!, line + i));
   if (removed.length > 0 && added.length > 0) return replacedCharacters(removed.join("\n"), added.join("\n"), line);
+  const start = { line, character: 0 };
+  const linesLeft = lineCount - removed.length + added.length;
   return [
     {
-      start: { line, character: 0 },
+      start,
       end: { line: line + removed.length, character: 0 },
       to: { line: line + added.length, character: 0 },
+      textBeforeEnds: line < linesLeft ? start : { line: line - 1, character: to.at(-1)!.length },
       joinedBefore: 0,
       joinedAfter: 0,
     },
@@ -76,7 +82,7 @@ function replacedByRanged(change: SparkdownDocumentContentChangeEvent, before: T
   const linesTo = before.offsetAt({ line: before.positionAt(to).line, character: Number.MAX_SAFE_INTEGER });
   const text = before.getText().slice(linesFrom, linesTo);
   const edited = text.slice(0, from - linesFrom) + change.text + text.slice(to - linesFrom);
-  return replacedLines(text.split(NEWLINE), edited.split(NEWLINE), firstLine);
+  return replacedLines(text.split(NEWLINE), edited.split(NEWLINE), firstLine, before.lineCount);
 }
 
 export function replacedTextOf(changes: readonly SparkdownDocumentContentChangeEvent[], before: TextDocument | undefined): ReplacedText[] {
@@ -85,7 +91,7 @@ export function replacedTextOf(changes: readonly SparkdownDocumentContentChangeE
   const ranged = changes.slice(whole + 1);
   if (whole < 0 && ranged.length === 1) return replacedByRanged(ranged[0]!, document);
   const wholeText = changes[whole]?.text;
-  const replaced = wholeText === undefined ? [] : replacedLines(document.getText().split(NEWLINE), wholeText.split(NEWLINE), 0);
+  const replaced = wholeText === undefined ? [] : replacedLines(document.getText().split(NEWLINE), wholeText.split(NEWLINE), 0, document.lineCount);
   let edited = TextDocument.create(document.uri, document.languageId, document.version, wholeText ?? document.getText());
   for (const change of ranged) {
     replaced.push(...replacedByRanged(change, edited));
