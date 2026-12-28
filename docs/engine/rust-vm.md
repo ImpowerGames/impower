@@ -50,11 +50,15 @@ Dependencies point one way: `spark-program`, then `spark-vm`, then `spark-stdlib
 
 Modules hold one concept each:
 
-- `spark-program`: `address`, `instruction`, `chunk`, `table`, `reader`, `validate`, `update`, `error`
+- `spark-program`: `address`, `instruction`, `chunk`, `sequence`, `table`, `program`, `reader`, `validate`, `update`, `error`
 - `spark-vm`: `value`, `literal`, `num`, `heap` (strings, COW tables, arenas, mark-and-sweep), `refs` (`ValueRef`, `hold_ref`, transient return roots), `host`, `error`, `native`, `snapshot`, `save`, `debug`, `search`, `reactive`, and `vm` with `step`, `call`, `flow`, `output` and `choice`
-- `spark-stdlib`: one file per library: `base`, `math`, `string`, `table`, `utf8`, `os`, `bit32`, `story`
+- `spark-stdlib`: one file per library: `base`, `math`, `string`, `table`, `utf8`, `os`, `bit32`, `story`, and `library`, which gathers their functions under the names a program calls them by
+- `spark-wire`: `writer`, `result`, `failure`
+- `spark-vm-ffi`: `status`, `bytes`, `host`, `vm`
+- `spark-vm-wasm`: `host`, `vm`
+- `spark-corpus`: `case`, `play`, `record`, `compare`, `ratchet`, `host`, `error`
 
-`lib.rs` holds only `mod` declarations and `pub use` re-exports. A module with children is `foo.rs` beside a `foo/` directory, never `mod.rs`.
+`lib.rs` holds only `mod` declarations and `pub use` re-exports. A module with children is `foo.rs` beside a `foo/` directory, never `mod.rs`. Bytes or a host that several test modules of one crate share are in that crate's `fixture` module, which is compiled for tests only.
 
 ## Conventions
 
@@ -81,18 +85,37 @@ A crate inherits the whole set, so the lints that hold the core crates to a rule
 
 Tests may unwrap, panic and index. Clippy knows a test by `#[test]` or `#[cfg(test)]`, so a helper that several functions of a file under `tests/` share goes in a `#[cfg(test)]` module.
 
-The Rust workflow (`.github/workflows/rust.yml`) runs these on each pull request that touches the workspace or the corpus, and they run the same from the repository root. The Miri run and the `Send` assertion come with the first code they read, in I-3034.
+The Rust workflow (`.github/workflows/rust.yml`) runs these on each pull request that touches the workspace, the corpus, the pack step or the TypeScript side of the wasm layer, and they run the same from the repository root.
 
 ```sh
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy -p spark-vm-wasm --target wasm32-unknown-unknown -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-cargo build -p spark-vm-wasm --target wasm32-unknown-unknown
 cargo deny check
+node packages/sparkdown/scripts/packCorpus.mjs
+cargo test --workspace
+cargo build -p spark-vm-wasm --target wasm32-unknown-unknown
+MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly-2026-12-20 miri test -p spark-vm-ffi
 ```
 
-`rustup` installs the pinned toolchain and the wasm target by itself. `cargo deny` is installed once, with `cargo install cargo-deny --locked`.
+`rustup` installs the pinned toolchain and the wasm target by itself. `cargo deny` is installed once, with `cargo install cargo-deny --locked`, and Miri with `rustup toolchain install nightly-2026-12-20 --profile minimal --component miri --component rust-src`, the nightly the workflow names. The tests and the doc examples read the packed programs of the corpus, so the pack step runs before them, after `npm ci`; without it they fail and name the command. Miri reads those programs too, which is why its file isolation is off.
+
+`Vm<H>` is `Send` whenever `H` is: `moves_with_its_host` in `crates/spark-vm/src/vm.rs` is a function nothing calls, which compiles only while that holds for every host.
+
+The workflow goes on to play one case through each boundary, as [Boundary layer](#boundary-layer) describes: a vitest file through the wasm build, and a C program through the static library.
+
+### Idioms
+
+Each shape below is set by the file named beside it, and new code follows that file.
+
+| Idiom | Shape | Shown by |
+| --- | --- | --- |
+| An instruction's handler | A method of `Story` named for what the instruction does. It takes the instruction's operands and returns `Result<(), Fault>`, and its doc comment begins with the instruction's name. `Story::execute` is the one `match` that picks a handler, and it lists every instruction | `make_table` and `execute` in `crates/spark-vm/src/vm/step.rs`, `call_library` in `crates/spark-vm/src/vm/call.rs` |
+| An error enum | One enum for each operation that can decline, with one variant for each rule that can be broken. A variant carries what the message needs as named fields, each documented, and no text. `Display` writes the sentence a caller is shown, and the enum implements `core::error::Error` | `ProgramError` in `crates/spark-program/src/error.rs` |
+| A module's doc comment | The first line says the module's one concept. The paragraph after it names the type that holds the concept and states the invariants the module keeps, as what a caller may rely on | `crates/spark-vm/src/heap.rs`, `crates/spark-program/src/reader.rs` |
+| A unit test | In a `tests` module at the end of the file it tests. Its name is a sentence that says what holds. It builds the least input that shows the rule, acts once, and asserts on what a caller sees, with expected values written out | `crates/spark-program/src/chunk.rs`, `crates/spark-wire/src/result.rs` |
+| A doc example | On the item whose calls have an order or a precondition. It runs and ends in assertions. Where it needs a program, it takes one from a corpus case by name, through `spark-corpus` | `Vm` in `crates/spark-vm/src/vm.rs`, `Program::from_bytes` in `crates/spark-program/src/program.rs` |
 
 ### API shape
 
@@ -107,7 +130,14 @@ Rules for the core:
 
 ### Outside crates
 
-None. A slice that needs one adds the crate, each crate it brings and their licences to `deny.toml`, and records each one here with its reason.
+A slice that needs an outside crate adds the crate, each crate it brings and their licences to `deny.toml`, and records each one here with its reason. The core crates use none.
+
+| Crate | Used by | Reason | Brings |
+| --- | --- | --- | --- |
+| `wasm-bindgen` | `spark-vm-wasm` | It writes the JavaScript that calls the wasm layer's functions and the imports through which the layer calls its host. `Cargo.toml` pins it to one version, because the `wasm-bindgen` tool that writes the JavaScript has to be that same version | `wasm-bindgen-macro`, `wasm-bindgen-macro-support`, `wasm-bindgen-shared`, `bumpalo`, `cfg-if`, `rustversion`, `proc-macro2`, `quote`, `syn`, `unicode-ident` |
+| `serde_json` | `spark-corpus` | It reads the JSON of the corpus's cases and positions files and holds the records a test compares. It is in no crate that ships | `serde_core`, `itoa`, `memchr`, `zmij` |
+
+Every crate is under the MIT licence, alone or as one of the licences it offers, and `unicode-ident` is under Unicode-3.0 as well, for the Unicode data it holds.
 
 ## Core API
 
@@ -200,7 +230,7 @@ impl<H: Host> Vm<H> {
 
 ### Values, references, snapshots, saves and surface groups
 
-- **Internal `Value` (`Copy`, 16 bytes):** `Nil`, `Void`, `Bool(bool)`, `Number(f64)`, `String(StringId)`, `Table(TableId)`, `Closure(ClosureId)`, `Tuple(TupleId)`, `Symbol(SymbolRef)`, `Builtin(BuiltinId)`, `Iterator(IteratorId)`, `Userdata(UserdataId)`, `VarPtr(CellId)`.
+- **Internal `Value` (`Copy`, 16 bytes):** `Nil`, `Void`, `Bool(bool)`, `Number(f64)`, `String(StringId)`, `Text(TextId)` for story text, `Table(TableId)`, `Closure(ClosureId)`, `Tuple(TupleId)`, `Symbol(SymbolRef)`, `Builtin(BuiltinId)`, `Iterator(IteratorId)`, `Userdata(UserdataId)`, `VarPtr(CellId)`.
 - **External plain data (`SurfaceValue` vs `Literal`, `ValueRef` and `Argument`):**
   - `SurfaceValue` implements the exact table copy-out and copy-in rules of `docs/engine/vm-surface.md` (`1..=n` array detection, string-key precedence on key-text collision, own entries only, cycle/callable omission).
   - `Literal` preserves ordered `LiteralEntry` pairs, distinct numeric/boolean/table/string keys and `partial` truncation marks for `start` arguments, `save_values`, `apply_save_values`, `set_variable` and `set_entry`.
@@ -222,6 +252,39 @@ The boundary is two thin crates over the core: flat functions, 53-bit-safe gener
 - Strings are UTF-8 (or length-prefixed bytes where noted) with an explicit length, never NUL-terminated.
 - No panic crosses. Each entry point guards against re-entrancy, catches unwinding where `std` unwinding is enabled and returns `SparkStatus::Panic` / an internal error; console builds use `panic = "abort"`, backed by the core's static ban on panics and unchecked indexing.
 - The C ABI exposes every operation a shipped Unity or Godot player and reactive Sparkle UI use: construction (`spark_vm_new`, `spark_vm_sibling`, `spark_vm_free`, `spark_vm_last_error`, `spark_vm_set_program`), running (`reset`, `start`, `run`, `choose`, `end`, `standing`, `stack`, `has_function`, `call`), values (`global`, `set_global`, `set_host_field`, `defines`, `define_of`, `entries`, `set_entry`, `hold_ref`, `release_ref`), snapshots (`capture`, `capture_beat`, `can_restore`, `restore`, `load_snapshot`, `release_snapshot`, `snapshot_needs`, `snapshots_size`, `history`), saves (`to_save`, `to_save_at`, `can_save_at`, `parse_save`, `check_save`, `load_save`) and reactive (`track_changes`, `call_tracked`, `take_changes`, `restore_changes`), with `SparkHost` carrying all 5 callbacks (`log`, `unix_time`, `clock`, `local_offset`, `progress`).
+
+### The wire form
+
+`spark-wire` writes each result as one buffer, in the form that the module documentation of `crates/spark-wire/src/result.rs` lists field by field. `packages/sparkdown/src/rust-vm/wire.ts` reads that form for the wasm layer, and a C caller reads it for itself. The cases each side plays hold the two to each other: a field written in another order or width fails the case.
+
+### The wasm layer
+
+`spark-vm-wasm` exports `createVm(program, host)` and the class of the VM it makes, through `wasm-bindgen`. Each call answers with one wire buffer and throws nothing: a refused program is the answer `{ ok: false, failure }`. `rustVmOver` in `packages/sparkdown/src/rust-vm/RustVm.ts` decodes each answer into the types of `packages/sparkdown/src/vm`.
+
+The host is a JavaScript object. The layer calls it through an imported type whose methods are declared in a `#[wasm_bindgen] unsafe extern "C"` block, the form of an `extern` block that edition 2024 requires. `wasm-bindgen` holds each exported struct in an `Rc`, so the module that exports them takes the exception to the lint that bans `Rc`, with that reason.
+
+A development build is two commands, the second with the `wasm-bindgen` tool of the version `Cargo.toml` pins the crate to:
+
+```sh
+cargo build -p spark-vm-wasm --target wasm32-unknown-unknown
+wasm-bindgen --target web --out-dir <folder> target/wasm32-unknown-unknown/debug/spark_vm_wasm.wasm
+```
+
+`packages/sparkdown/test/rust-vm/wasmCase.test.ts` plays a corpus case through that build. It compiles the module with `WebAssembly.compile`, instantiates it, and replays the case with the TypeScript corpus runner. It runs when `SPARK_VM_WASM_DIR` names the folder, as the Rust workflow sets it, and is skipped where there is no build.
+
+### The C ABI
+
+`crates/spark-vm-ffi/include/spark_vm.h` declares what `spark-vm-ffi` exports. Each function is `#[unsafe(no_mangle)] pub unsafe extern "C"`, the form edition 2024 requires, and returns a `SparkStatus`. A result comes back as `SparkBytes`, a view of a wire buffer that the VM owns until the next call on it. `spark_vm_new` has no VM to own a failure, so it copies the message into the caller's `SparkErrorBuffer`, cut to the buffer's capacity, and sets the message's whole length there. A VM is busy while a call runs on it, and a call that a host function makes on a busy VM returns `SPARK_STATUS_BUSY` and touches nothing. `SparkHost` holds the five host functions and the pointer each is called with, and a host with a function left null is refused.
+
+`crates/spark-vm-ffi/c/play_case.c` plays a packed program through those functions and prints the text of each beat. The workflow compiles it against the static library, plays a corpus case with it, and compares what it printed with the text the case expects, which `cargo run -p spark-corpus --example beat_text -- <area> <name>` prints. The crate's own tests call the same functions under Miri.
+
+## The corpus and the ratchet
+
+`spark-corpus` plays the cases of `corpus/` as `corpus/README.md` specifies. It reads a case's steps and expected records from its area's file and its packed program and positions from `corpus/build/`, performs each step, and compares each record. `cargo test -p spark-corpus` plays every case.
+
+`crates/spark-corpus/ratchet/<area>.txt` lists the cases of an area that the VM passes, one name on each line, in order. The test fails when a listed case fails, and when a case passes that no list names. So a change that makes a case pass adds the case's name in the same pull request, and an area with no passing case has no list.
+
+The program reader accepts only the instructions the VM executes. It names any other as `ProgramError::UnknownInstruction`, and a program that runs declarations as `ProgramError::Declarations`, since no declaration is made of the instructions it accepts. A case whose program holds what the VM does not run therefore fails at its first step, and no case passes because an instruction was skipped.
 
 ## Behaviour
 
@@ -245,9 +308,11 @@ Each is settled in the slice named and recorded in this document.
 
 - A table key in a save has to tell the number `1` from the string `"1"`, and a save from the TypeScript VM (including legacy `"__closure_*"` tables and `"3.0f"` floats) has to load. Settled in I-3036 and I-3046, confined strictly to `spark_vm::save`.
 - A Luau byte string that is not valid UTF-8 has to survive a JSON save and have a defined representation when copied out to a JavaScript `string` on the surface (`Value` / `Literal`). Settled in I-3036 and I-3046.
-- The `wasm-bindgen` attributes and the edition 2024 `#[unsafe(no_mangle)]` form are checked against the installed toolchain. Settled in I-3034.
 - Whether a build on Windows and a build in CI produce the same wasm bytes. Settled in I-3055; if they differ, CI is the only producer.
-- The outside crates on the allow-list. Candidates for core/stdlib are `libm` (`no_std` math); for boundary/test crates, `wasm-bindgen` and its companions in `spark-vm-wasm`, a JSON crate in `spark-vm` (or minimal `no_std` JSON reader/writer in `spark_vm::save` for save files) and `spark-corpus`, and `proptest` as a `dev-dependency` in `spark-corpus`. Each is checked and recorded when a slice first needs it.
+- The outside crates still to come. Candidates are `libm` (`no_std` math) for the core and the standard library, a JSON crate in `spark-vm` (or a minimal `no_std` JSON reader and writer in `spark_vm::save`) for save files, and `proptest` as a `dev-dependency` in `spark-corpus`. Each is checked and recorded when a slice first needs it.
+- Story text is a value of its own kind, `Text`, which copies out as the list of its parts. How it stands beside tables, which `type` says it is, is settled in I-3036 and I-3038.
+- A copy of a value reads 64 tables deep and leaves a table nested deeper out, so that no program can nest a copy past what a call stack holds. Where that limit falls for a `Value` and for a `Literal` is settled in I-3036.
+- The surface's `log` also gives the address of the instruction that printed and the warnings raised before the line, and the surface has a sixth host function, `toggleConsole`. `Host` carries neither. Settled in I-3044, which makes `print` and the console reach the host.
 
 ## Review checklist
 
