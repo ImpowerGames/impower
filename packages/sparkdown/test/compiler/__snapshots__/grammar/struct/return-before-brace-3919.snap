@@ -6,8 +6,7 @@ sparkdown [0..147]
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
  │   │   ├─ LuauDefine_begin_c3 [6..7]
- │   │   │   └─ LuauDefine_begin_c3 [6..7]
- │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
  │   │   ├─ LuauDefine_begin_c7 [7..19]
  │   │   │   └─ LuauDefineNameAndInheritance [7..19]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..18]
@@ -51,8 +50,7 @@ sparkdown [0..147]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [29..31]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [29..30]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [30..31]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [30..31]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [30..31]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [30..31]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 31
  │   │       │   │   │       │       │   └─ LuauNumericDecimal [31..32]
  │   │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [31..32]: "1"
@@ -68,8 +66,7 @@ sparkdown [0..147]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [35..41]
  │   │       │   │   │   │   └─ LuauControlKeyword [35..41]: "return"
  │   │       │   │   │   └─ LuauReturnStatement_begin_c3 41
- │   │       │   │   │       └─ LuauReturnStatement_begin_c3 41
- │   │       │   │   │           └─ OptionalWhitespace 41
+ │   │       │   │   │       └─ OptionalWhitespace 41
  │   │       │   │   └─ LuauReturnStatement_end 41
  │   │       │   └─ Newline [41..42]: "\n"
  │   │       └─ LuauDefineBody_end [42..43]
@@ -85,8 +82,7 @@ sparkdown [0..147]
  │   │   ├─ LuauDefine_begin_c2 [44..50]
  │   │   │   └─ LuauDefineKeyword [44..50]: "define"
  │   │   ├─ LuauDefine_begin_c3 [50..51]
- │   │   │   └─ LuauDefine_begin_c3 [50..51]
- │   │   │       └─ OptionalWhitespace [50..51]: " "
+ │   │   │   └─ OptionalWhitespace [50..51]: " "
  │   │   ├─ LuauDefine_begin_c7 [51..64]
  │   │   │   └─ LuauDefineNameAndInheritance [51..64]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [51..63]
@@ -115,8 +111,7 @@ sparkdown [0..147]
  │   │       │       │   ├─ LuauReturnStatement_begin_c2 [66..72]
  │   │       │       │   │   └─ LuauControlKeyword [66..72]: "return"
  │   │       │       │   └─ LuauReturnStatement_begin_c3 [72..73]
- │   │       │       │       └─ LuauReturnStatement_begin_c3 [72..73]
- │   │       │       │           └─ OptionalWhitespace [72..73]: " "
+ │   │       │       │       └─ OptionalWhitespace [72..73]: " "
  │   │       │       └─ LuauReturnStatement_end 73
  │   │       └─ LuauDefineBody_end [73..74]
  │   │           └─ LuauDefineBody_end_c1 [73..74]
@@ -131,8 +126,7 @@ sparkdown [0..147]
  │   │   ├─ LuauDefine_begin_c2 [75..81]
  │   │   │   └─ LuauDefineKeyword [75..81]: "define"
  │   │   ├─ LuauDefine_begin_c3 [81..82]
- │   │   │   └─ LuauDefine_begin_c3 [81..82]
- │   │   │       └─ OptionalWhitespace [81..82]: " "
+ │   │   │   └─ OptionalWhitespace [81..82]: " "
  │   │   ├─ LuauDefine_begin_c7 [82..96]
  │   │   │   └─ LuauDefineNameAndInheritance [82..96]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [82..95]
@@ -162,8 +156,7 @@ sparkdown [0..147]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [100..106]
  │   │       │   │   │   │   └─ LuauControlKeyword [100..106]: "return"
  │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [106..107]
- │   │       │   │   │       └─ LuauReturnStatement_begin_c3 [106..107]
- │   │       │   │   │           └─ OptionalWhitespace [106..107]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [106..107]: " "
  │   │       │   │   ├─ LuauReturnStatement_content [107..119]
  │   │       │   │   │   └─ LuauTable [107..119]
  │   │       │   │   │       ├─ LuauTable_begin [107..108]
@@ -180,8 +173,7 @@ sparkdown [0..147]
  │   │       │   │   │       │   │   │               └─ LuauVariableName [109..113]: "size"
  │   │       │   │   │       │   │   └─ LuauAccessPath_end [113..114]
  │   │       │   │   │       │   │       └─ LuauAccessPath_end_c1 [113..114]
- │   │       │   │   │       │   │           └─ LuauAccessPath_end_c1 [113..114]
- │   │       │   │   │       │   │               └─ OptionalWhitespace [113..114]: " "
+ │   │       │   │   │       │   │           └─ OptionalWhitespace [113..114]: " "
  │   │       │   │   │       │   ├─ LuauAssignmentOperation [114..117]
  │   │       │   │   │       │   │   ├─ LuauAssignmentOperation_begin 114
  │   │       │   │   │       │   │   │   └─ LuauAssignmentOperation_begin_c1 114
@@ -191,8 +183,7 @@ sparkdown [0..147]
  │   │       │   │   │       │   │   │   │   ├─ LuauAssignmentOperator_begin [114..116]
  │   │       │   │   │       │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c1 [114..115]: "="
  │   │       │   │   │       │   │   │   │   │   └─ LuauAssignmentOperator_begin_c2 [115..116]
- │   │       │   │   │       │   │   │   │   │       └─ LuauAssignmentOperator_begin_c2 [115..116]
- │   │       │   │   │       │   │   │   │   │           └─ OptionalWhitespace [115..116]: " "
+ │   │       │   │   │       │   │   │   │   │       └─ OptionalWhitespace [115..116]: " "
  │   │       │   │   │       │   │   │   │   └─ LuauAssignmentOperator_end 116
  │   │       │   │   │       │   │   │   └─ LuauNumericDecimal [116..117]
  │   │       │   │   │       │   │   │       ├─ LuauNumericDecimal_c1 [116..117]: "1"

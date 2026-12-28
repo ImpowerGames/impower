@@ -8,8 +8,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [0..8]
  │   │   │   └─ LuauFunctionKeyword [0..8]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [8..9]
- │   │       └─ LuauFunctionDefinition_begin_c6 [8..9]
- │   │           └─ OptionalWhitespace [8..9]: " "
+ │   │       └─ OptionalWhitespace [8..9]: " "
  │   ├─ LuauFunctionDefinition_content [9..53]
  │   │   ├─ LuauFunctionDeclarationName [9..10]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [9..10]
@@ -39,8 +38,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauWhileLoop_begin_c2 [14..19]
  │   │       │   │   │   │   └─ LuauWhileKeyword [14..19]: "while"
  │   │       │   │   │   └─ LuauWhileLoop_begin_c3 [19..20]
- │   │       │   │   │       └─ LuauWhileLoop_begin_c3 [19..20]
- │   │       │   │   │           └─ OptionalWhitespace [19..20]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [19..20]: " "
  │   │       │   │   ├─ LuauWhileLoop_content [20..52]
  │   │       │   │   │   ├─ LuauWhileCondition [20..45]
  │   │       │   │   │   │   ├─ LuauWhileCondition_begin 20
@@ -52,14 +50,12 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpression_begin_c2 [20..22]
  │   │       │   │   │   │   │       │   │   └─ LuauIfKeyword [20..22]: "if"
  │   │       │   │   │   │   │       │   └─ LuauTernaryExpression_begin_c3 [22..23]
- │   │       │   │   │   │   │       │       └─ LuauTernaryExpression_begin_c3 [22..23]
- │   │       │   │   │   │   │       │           └─ OptionalWhitespace [22..23]: " "
+ │   │       │   │   │   │   │       │       └─ OptionalWhitespace [22..23]: " "
  │   │       │   │   │   │   │       ├─ LuauTernaryExpression_content [23..45]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpressionCondition [23..25]
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_begin 23
  │   │       │   │   │   │   │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 23
- │   │       │   │   │   │   │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 23
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace 23
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace 23
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_content [23..24]
  │   │       │   │   │   │   │       │   │   │   └─ LuauAccessPath [23..24]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauAccessPath_begin 23
@@ -72,8 +68,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   │   │           └─ LuauAccessPath_end_c1 24
  │   │       │   │   │   │   │       │   │   └─ LuauTernaryExpressionCondition_end [24..25]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [24..25]
- │   │       │   │   │   │   │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [24..25]
- │   │       │   │   │   │   │       │   │       │       └─ OptionalWhitespace [24..25]: " "
+ │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [24..25]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 25
  │   │       │   │   │   │   │       │   ├─ LuauThenExpression [25..36]
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_begin 25
@@ -86,8 +81,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c1 [25..29]
  │   │       │   │   │   │   │       │   │   │   │   │   │   │   │   └─ LuauThenKeyword [25..29]: "then"
  │   │       │   │   │   │   │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c2 29
- │   │       │   │   │   │   │       │   │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c2 29
- │   │       │   │   │   │   │       │   │   │   │   │   │   │   │       └─ OptionalWhitespace 29
+ │   │       │   │   │   │   │       │   │   │   │   │   │   │   │   └─ OptionalWhitespace 29
  │   │       │   │   │   │   │       │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c3 29
  │   │       │   │   │   │   │       │   │   │   │   │   │   ├─ LuauThenOperator_content [29..30]
  │   │       │   │   │   │   │       │   │   │   │   │   │   │   └─ Newline [29..30]: "\n"
@@ -106,8 +100,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [36..40]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauElseKeyword [36..40]: "else"
  │   │       │   │   │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 [40..41]
- │   │       │   │   │   │   │       │       │   │   │       └─ LuauElseOperator_begin_c2 [40..41]
- │   │       │   │   │   │   │       │       │   │   │           └─ OptionalWhitespace [40..41]: " "
+ │   │       │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [40..41]: " "
  │   │       │   │   │   │   │       │       │   │   └─ LuauElseOperator_end 41
  │   │       │   │   │   │   │       │       │   └─ LuauBoolean [41..45]
  │   │       │   │   │   │   │       │       │       ├─ LuauBoolean_c1 [41..45]: "true"
@@ -122,14 +115,12 @@ sparkdown [0..852]
  │   │       │   │   │       │   ├─ LuauDoBlock_begin_c2 [46..48]
  │   │       │   │   │       │   │   └─ LuauDoKeyword [46..48]: "do"
  │   │       │   │   │       │   └─ LuauDoBlock_begin_c3 48
- │   │       │   │   │       │       └─ LuauDoBlock_begin_c3 48
- │   │       │   │   │       │           └─ OptionalWhitespace 48
+ │   │       │   │   │       │       └─ OptionalWhitespace 48
  │   │       │   │   │       ├─ LuauDoBlock_content [48..49]
  │   │       │   │   │       │   └─ Newline [48..49]: "\n"
  │   │       │   │   │       └─ LuauDoBlock_end [49..52]
  │   │       │   │   │           ├─ LuauDoBlock_end_c1 49
- │   │       │   │   │           │   └─ LuauDoBlock_end_c1 49
- │   │       │   │   │           │       └─ OptionalWhitespace 49
+ │   │       │   │   │           │   └─ OptionalWhitespace 49
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [49..52]
  │   │       │   │   │               └─ LuauEndKeyword [49..52]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 52
@@ -139,8 +130,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 53
  │   └─ LuauFunctionDefinition_end [53..56]
  │       ├─ LuauFunctionDefinition_end_c1 53
- │       │   └─ LuauFunctionDefinition_end_c1 53
- │       │       └─ OptionalWhitespace 53
+ │       │   └─ OptionalWhitespace 53
  │       ├─ LuauFunctionDefinition_end_c2 [53..56]
  │       │   └─ LuauEndKeyword [53..56]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 56
@@ -155,8 +145,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [57..65]
  │   │   │   └─ LuauFunctionKeyword [57..65]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [65..66]
- │   │       └─ LuauFunctionDefinition_begin_c6 [65..66]
- │   │           └─ OptionalWhitespace [65..66]: " "
+ │   │       └─ OptionalWhitespace [65..66]: " "
  │   ├─ LuauFunctionDefinition_content [66..97]
  │   │   ├─ LuauFunctionDeclarationName [66..67]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [66..67]
@@ -201,14 +190,12 @@ sparkdown [0..852]
  │   │       │   │   │           │       │       │   ├─ LuauTernaryExpression_begin_c2 [77..79]
  │   │       │   │   │           │       │       │   │   └─ LuauIfKeyword [77..79]: "if"
  │   │       │   │   │           │       │       │   └─ LuauTernaryExpression_begin_c3 [79..80]
- │   │       │   │   │           │       │       │       └─ LuauTernaryExpression_begin_c3 [79..80]
- │   │       │   │   │           │       │       │           └─ OptionalWhitespace [79..80]: " "
+ │   │       │   │   │           │       │       │       └─ OptionalWhitespace [79..80]: " "
  │   │       │   │   │           │       │       ├─ LuauTernaryExpression_content [80..95]
  │   │       │   │   │           │       │       │   ├─ LuauTernaryExpressionCondition [80..82]
  │   │       │   │   │           │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 80
  │   │       │   │   │           │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 80
- │   │       │   │   │           │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 80
- │   │       │   │   │           │       │       │   │   │           └─ OptionalWhitespace 80
+ │   │       │   │   │           │       │       │   │   │       └─ OptionalWhitespace 80
  │   │       │   │   │           │       │       │   │   ├─ LuauTernaryExpressionCondition_content [80..81]
  │   │       │   │   │           │       │       │   │   │   └─ LuauAccessPath [80..81]
  │   │       │   │   │           │       │       │   │   │       ├─ LuauAccessPath_begin 80
@@ -221,8 +208,7 @@ sparkdown [0..852]
  │   │       │   │   │           │       │       │   │   │           └─ LuauAccessPath_end_c1 81
  │   │       │   │   │           │       │       │   │   └─ LuauTernaryExpressionCondition_end [81..82]
  │   │       │   │   │           │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [81..82]
- │   │       │   │   │           │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [81..82]
- │   │       │   │   │           │       │       │   │       │       └─ OptionalWhitespace [81..82]: " "
+ │   │       │   │   │           │       │       │   │       │   └─ OptionalWhitespace [81..82]: " "
  │   │       │   │   │           │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 82
  │   │       │   │   │           │       │       │   ├─ LuauThenExpression [82..89]
  │   │       │   │   │           │       │       │   │   ├─ LuauThenExpression_begin 82
@@ -235,8 +221,7 @@ sparkdown [0..852]
  │   │       │   │   │           │       │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c1 [82..86]
  │   │       │   │   │           │       │       │   │   │   │   │   │   │   │   └─ LuauThenKeyword [82..86]: "then"
  │   │       │   │   │           │       │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c2 86
- │   │       │   │   │           │       │       │   │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c2 86
- │   │       │   │   │           │       │       │   │   │   │   │   │   │   │       └─ OptionalWhitespace 86
+ │   │       │   │   │           │       │       │   │   │   │   │   │   │   │   └─ OptionalWhitespace 86
  │   │       │   │   │           │       │       │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c3 86
  │   │       │   │   │           │       │       │   │   │   │   │   │   ├─ LuauThenOperator_content [86..87]
  │   │       │   │   │           │       │       │   │   │   │   │   │   │   └─ Newline [86..87]: "\n"
@@ -255,8 +240,7 @@ sparkdown [0..852]
  │   │       │   │   │           │       │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [89..93]
  │   │       │   │   │           │       │       │       │   │   │   │   └─ LuauElseKeyword [89..93]: "else"
  │   │       │   │   │           │       │       │       │   │   │   └─ LuauElseOperator_begin_c2 [93..94]
- │   │       │   │   │           │       │       │       │   │   │       └─ LuauElseOperator_begin_c2 [93..94]
- │   │       │   │   │           │       │       │       │   │   │           └─ OptionalWhitespace [93..94]: " "
+ │   │       │   │   │           │       │       │       │   │   │       └─ OptionalWhitespace [93..94]: " "
  │   │       │   │   │           │       │       │       │   │   └─ LuauElseOperator_end 94
  │   │       │   │   │           │       │       │       │   └─ LuauNumericDecimal [94..95]
  │   │       │   │   │           │       │       │       │       ├─ LuauNumericDecimal_c1 [94..95]: "2"
@@ -273,8 +257,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 97
  │   └─ LuauFunctionDefinition_end [97..100]
  │       ├─ LuauFunctionDefinition_end_c1 97
- │       │   └─ LuauFunctionDefinition_end_c1 97
- │       │       └─ OptionalWhitespace 97
+ │       │   └─ OptionalWhitespace 97
  │       ├─ LuauFunctionDefinition_end_c2 [97..100]
  │       │   └─ LuauEndKeyword [97..100]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 100
@@ -289,8 +272,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [101..109]
  │   │   │   └─ LuauFunctionKeyword [101..109]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [109..110]
- │   │       └─ LuauFunctionDefinition_begin_c6 [109..110]
- │   │           └─ OptionalWhitespace [109..110]: " "
+ │   │       └─ OptionalWhitespace [109..110]: " "
  │   ├─ LuauFunctionDefinition_content [110..141]
  │   │   ├─ LuauFunctionDeclarationName [110..111]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [110..111]
@@ -320,8 +302,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [115..121]
  │   │       │   │   │   │   └─ LuauControlKeyword [115..121]: "return"
  │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [121..122]
- │   │       │   │   │       └─ LuauReturnStatement_begin_c3 [121..122]
- │   │       │   │   │           └─ OptionalWhitespace [121..122]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [121..122]: " "
  │   │       │   │   ├─ LuauReturnStatement_content [122..140]
  │   │       │   │   │   └─ LuauTernaryExpression [122..140]
  │   │       │   │   │       ├─ LuauTernaryExpression_begin [122..125]
@@ -330,14 +311,12 @@ sparkdown [0..852]
  │   │       │   │   │       │   ├─ LuauTernaryExpression_begin_c2 [122..124]
  │   │       │   │   │       │   │   └─ LuauIfKeyword [122..124]: "if"
  │   │       │   │   │       │   └─ LuauTernaryExpression_begin_c3 [124..125]
- │   │       │   │   │       │       └─ LuauTernaryExpression_begin_c3 [124..125]
- │   │       │   │   │       │           └─ OptionalWhitespace [124..125]: " "
+ │   │       │   │   │       │       └─ OptionalWhitespace [124..125]: " "
  │   │       │   │   │       ├─ LuauTernaryExpression_content [125..140]
  │   │       │   │   │       │   ├─ LuauTernaryExpressionCondition [125..127]
  │   │       │   │   │       │   │   ├─ LuauTernaryExpressionCondition_begin 125
  │   │       │   │   │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 125
- │   │       │   │   │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 125
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace 125
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace 125
  │   │       │   │   │       │   │   ├─ LuauTernaryExpressionCondition_content [125..126]
  │   │       │   │   │       │   │   │   └─ LuauAccessPath [125..126]
  │   │       │   │   │       │   │   │       ├─ LuauAccessPath_begin 125
@@ -350,8 +329,7 @@ sparkdown [0..852]
  │   │       │   │   │       │   │   │           └─ LuauAccessPath_end_c1 126
  │   │       │   │   │       │   │   └─ LuauTernaryExpressionCondition_end [126..127]
  │   │       │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [126..127]
- │   │       │   │   │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [126..127]
- │   │       │   │   │       │   │       │       └─ OptionalWhitespace [126..127]: " "
+ │   │       │   │   │       │   │       │   └─ OptionalWhitespace [126..127]: " "
  │   │       │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 127
  │   │       │   │   │       │   ├─ LuauThenExpression [127..134]
  │   │       │   │   │       │   │   ├─ LuauThenExpression_begin 127
@@ -364,8 +342,7 @@ sparkdown [0..852]
  │   │       │   │   │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c1 [127..131]
  │   │       │   │   │       │   │   │   │   │   │   │   │   └─ LuauThenKeyword [127..131]: "then"
  │   │       │   │   │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c2 131
- │   │       │   │   │       │   │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c2 131
- │   │       │   │   │       │   │   │   │   │   │   │   │       └─ OptionalWhitespace 131
+ │   │       │   │   │       │   │   │   │   │   │   │   │   └─ OptionalWhitespace 131
  │   │       │   │   │       │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c3 131
  │   │       │   │   │       │   │   │   │   │   │   ├─ LuauThenOperator_content [131..132]
  │   │       │   │   │       │   │   │   │   │   │   │   └─ Newline [131..132]: "\n"
@@ -384,8 +361,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [134..138]
  │   │       │   │   │       │       │   │   │   │   └─ LuauElseKeyword [134..138]: "else"
  │   │       │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 [138..139]
- │   │       │   │   │       │       │   │   │       └─ LuauElseOperator_begin_c2 [138..139]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [138..139]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [138..139]: " "
  │   │       │   │   │       │       │   │   └─ LuauElseOperator_end 139
  │   │       │   │   │       │       │   └─ LuauNumericDecimal [139..140]
  │   │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [139..140]: "2"
@@ -397,8 +373,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 141
  │   └─ LuauFunctionDefinition_end [141..144]
  │       ├─ LuauFunctionDefinition_end_c1 141
- │       │   └─ LuauFunctionDefinition_end_c1 141
- │       │       └─ OptionalWhitespace 141
+ │       │   └─ OptionalWhitespace 141
  │       ├─ LuauFunctionDefinition_end_c2 [141..144]
  │       │   └─ LuauEndKeyword [141..144]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 144
@@ -413,8 +388,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [145..153]
  │   │   │   └─ LuauFunctionKeyword [145..153]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [153..154]
- │   │       └─ LuauFunctionDefinition_begin_c6 [153..154]
- │   │           └─ OptionalWhitespace [153..154]: " "
+ │   │       └─ OptionalWhitespace [153..154]: " "
  │   ├─ LuauFunctionDefinition_content [154..206]
  │   │   ├─ LuauFunctionDeclarationName [154..155]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [154..155]
@@ -444,8 +418,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [159..164]
  │   │       │   │   │   │   └─ LuauScopeModifier [159..164]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [164..165]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [164..165]
- │   │       │   │   │           └─ OptionalWhitespace [164..165]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [164..165]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [165..196]
  │   │       │   │   │   └─ LuauVariableAssignment [165..196]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [165..167]
@@ -463,8 +436,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [167..169]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [167..168]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [168..169]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [168..169]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [168..169]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [168..169]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 169
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [169..196]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [169..172]
@@ -473,14 +445,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [169..171]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [169..171]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [171..172]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [171..172]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [171..172]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [171..172]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [172..196]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [172..174]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 172
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 172
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 172
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 172
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 172
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [172..173]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [172..173]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 172
@@ -493,8 +463,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 173
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [173..174]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [173..174]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [173..174]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [173..174]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [173..174]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 174
  │   │       │   │   │       │       │       │   ├─ LuauThenExpression [174..190]
  │   │       │   │   │       │       │       │   │   ├─ LuauThenExpression_begin 174
@@ -507,8 +476,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c1 [174..178]
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   │   └─ LuauThenKeyword [174..178]: "then"
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c2 [178..179]
- │   │       │   │   │       │       │       │   │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c2 [178..179]
- │   │       │   │   │       │       │       │   │   │   │   │   │   │   │       └─ OptionalWhitespace [178..179]: " "
+ │   │       │   │   │       │       │       │   │   │   │   │   │   │   │   └─ OptionalWhitespace [178..179]: " "
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c3 179
  │   │       │   │   │       │       │       │   │   │   │   │   │   ├─ LuauThenOperator_content [179..188]
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   ├─ LuauLineComment [179..186]
@@ -536,8 +504,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [190..194]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauElseKeyword [190..194]: "else"
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c2 [194..195]
- │   │       │   │   │       │       │       │       │   │   │       └─ LuauElseOperator_begin_c2 [194..195]
- │   │       │   │   │       │       │       │       │   │   │           └─ OptionalWhitespace [194..195]: " "
+ │   │       │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [194..195]: " "
  │   │       │   │   │       │       │       │       │   │   └─ LuauElseOperator_end 195
  │   │       │   │   │       │       │       │       │   └─ LuauNumericDecimal [195..196]
  │   │       │   │   │       │       │       │       │       ├─ LuauNumericDecimal_c1 [195..196]: "2"
@@ -555,8 +522,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [197..203]
  │   │       │   │   │   │   └─ LuauControlKeyword [197..203]: "return"
  │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [203..204]
- │   │       │   │   │       └─ LuauReturnStatement_begin_c3 [203..204]
- │   │       │   │   │           └─ OptionalWhitespace [203..204]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [203..204]: " "
  │   │       │   │   ├─ LuauReturnStatement_content [204..205]
  │   │       │   │   │   └─ LuauAccessPath [204..205]
  │   │       │   │   │       ├─ LuauAccessPath_begin 204
@@ -572,8 +538,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 206
  │   └─ LuauFunctionDefinition_end [206..209]
  │       ├─ LuauFunctionDefinition_end_c1 206
- │       │   └─ LuauFunctionDefinition_end_c1 206
- │       │       └─ OptionalWhitespace 206
+ │       │   └─ OptionalWhitespace 206
  │       ├─ LuauFunctionDefinition_end_c2 [206..209]
  │       │   └─ LuauEndKeyword [206..209]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 209
@@ -588,8 +553,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [210..218]
  │   │   │   └─ LuauFunctionKeyword [210..218]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [218..219]
- │   │       └─ LuauFunctionDefinition_begin_c6 [218..219]
- │   │           └─ OptionalWhitespace [218..219]: " "
+ │   │       └─ OptionalWhitespace [218..219]: " "
  │   ├─ LuauFunctionDefinition_content [219..256]
  │   │   ├─ LuauFunctionDeclarationName [219..220]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [219..220]
@@ -619,8 +583,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [224..229]
  │   │       │   │   │   │   └─ LuauScopeModifier [224..229]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [229..230]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [229..230]
- │   │       │   │   │           └─ OptionalWhitespace [229..230]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [229..230]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [230..244]
  │   │       │   │   │   └─ LuauVariableAssignment [230..244]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [230..232]
@@ -638,8 +601,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [232..234]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [232..233]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [233..234]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [233..234]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [233..234]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [233..234]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 234
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [234..244]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [234..237]
@@ -648,14 +610,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [234..236]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [234..236]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [236..237]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [236..237]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [236..237]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [236..237]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [237..244]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [237..239]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 237
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 237
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 237
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 237
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 237
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [237..238]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [237..238]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 237
@@ -668,8 +628,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 238
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [238..239]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [238..239]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [238..239]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [238..239]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [238..239]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 239
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [239..244]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 239
@@ -682,8 +641,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 [239..243]
  │   │       │   │   │       │       │       │       │       │       │   │   └─ LuauThenKeyword [239..243]: "then"
  │   │       │   │   │       │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 243
- │   │       │   │   │       │       │       │       │       │       │   │   └─ LuauThenOperator_begin_c2 243
- │   │       │   │   │       │       │       │       │       │       │   │       └─ OptionalWhitespace 243
+ │   │       │   │   │       │       │       │       │       │       │   │   └─ OptionalWhitespace 243
  │   │       │   │   │       │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 243
  │   │       │   │   │       │       │       │       │       │       ├─ LuauThenOperator_content [243..244]
  │   │       │   │   │       │       │       │       │       │       │   └─ Newline [243..244]: "\n"
@@ -701,8 +659,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [244..249]
  │   │       │   │   │   │   └─ LuauScopeModifier [244..249]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [249..250]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [249..250]
- │   │       │   │   │           └─ OptionalWhitespace [249..250]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [249..250]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [250..255]
  │   │       │   │   │   └─ LuauVariableAssignment [250..255]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [250..252]
@@ -720,8 +677,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [252..254]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [252..253]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [253..254]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [253..254]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [253..254]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [253..254]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 254
  │   │       │   │   │       │       │   └─ LuauNumericDecimal [254..255]
  │   │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [254..255]: "1"
@@ -733,8 +689,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 256
  │   └─ LuauFunctionDefinition_end [256..259]
  │       ├─ LuauFunctionDefinition_end_c1 256
- │       │   └─ LuauFunctionDefinition_end_c1 256
- │       │       └─ OptionalWhitespace 256
+ │       │   └─ OptionalWhitespace 256
  │       ├─ LuauFunctionDefinition_end_c2 [256..259]
  │       │   └─ LuauEndKeyword [256..259]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 259
@@ -749,8 +704,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [260..268]
  │   │   │   └─ LuauFunctionKeyword [260..268]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [268..269]
- │   │       └─ LuauFunctionDefinition_begin_c6 [268..269]
- │   │           └─ OptionalWhitespace [268..269]: " "
+ │   │       └─ OptionalWhitespace [268..269]: " "
  │   ├─ LuauFunctionDefinition_content [269..303]
  │   │   ├─ LuauFunctionDeclarationName [269..270]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [269..270]
@@ -780,8 +734,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [274..279]
  │   │       │   │   │   │   └─ LuauScopeModifier [274..279]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [279..280]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [279..280]
- │   │       │   │   │           └─ OptionalWhitespace [279..280]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [279..280]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [280..294]
  │   │       │   │   │   └─ LuauVariableAssignment [280..294]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [280..282]
@@ -799,8 +752,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [282..284]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [282..283]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [283..284]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [283..284]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [283..284]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [283..284]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 284
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [284..294]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [284..287]
@@ -809,14 +761,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [284..286]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [284..286]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [286..287]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [286..287]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [286..287]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [286..287]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [287..294]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [287..289]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 287
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 287
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 287
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 287
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 287
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [287..288]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [287..288]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 287
@@ -829,8 +779,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 288
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [288..289]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [288..289]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [288..289]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [288..289]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [288..289]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 289
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [289..294]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 289
@@ -843,8 +792,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 [289..293]
  │   │       │   │   │       │       │       │       │       │       │   │   └─ LuauThenKeyword [289..293]: "then"
  │   │       │   │   │       │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 293
- │   │       │   │   │       │       │       │       │       │       │   │   └─ LuauThenOperator_begin_c2 293
- │   │       │   │   │       │       │       │       │       │       │   │       └─ OptionalWhitespace 293
+ │   │       │   │   │       │       │       │       │       │       │   │   └─ OptionalWhitespace 293
  │   │       │   │   │       │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 293
  │   │       │   │   │       │       │       │       │       │       ├─ LuauThenOperator_content [293..294]
  │   │       │   │   │       │       │       │       │       │       │   └─ Newline [293..294]: "\n"
@@ -862,8 +810,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [294..300]
  │   │       │   │   │   │   └─ LuauControlKeyword [294..300]: "return"
  │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [300..301]
- │   │       │   │   │       └─ LuauReturnStatement_begin_c3 [300..301]
- │   │       │   │   │           └─ OptionalWhitespace [300..301]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [300..301]: " "
  │   │       │   │   ├─ LuauReturnStatement_content [301..302]
  │   │       │   │   │   └─ LuauAccessPath [301..302]
  │   │       │   │   │       ├─ LuauAccessPath_begin 301
@@ -879,8 +826,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 303
  │   └─ LuauFunctionDefinition_end [303..306]
  │       ├─ LuauFunctionDefinition_end_c1 303
- │       │   └─ LuauFunctionDefinition_end_c1 303
- │       │       └─ OptionalWhitespace 303
+ │       │   └─ OptionalWhitespace 303
  │       ├─ LuauFunctionDefinition_end_c2 [303..306]
  │       │   └─ LuauEndKeyword [303..306]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 306
@@ -895,8 +841,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [307..315]
  │   │   │   └─ LuauFunctionKeyword [307..315]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [315..316]
- │   │       └─ LuauFunctionDefinition_begin_c6 [315..316]
- │   │           └─ OptionalWhitespace [315..316]: " "
+ │   │       └─ OptionalWhitespace [315..316]: " "
  │   ├─ LuauFunctionDefinition_content [316..523]
  │   │   ├─ LuauFunctionDeclarationName [316..317]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [316..317]
@@ -926,8 +871,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauIfBlock_begin_c2 [321..323]
  │   │       │   │   │   │   └─ LuauIfKeyword [321..323]: "if"
  │   │       │   │   │   └─ LuauIfBlock_begin_c3 [323..324]
- │   │       │   │   │       └─ LuauIfBlock_begin_c3 [323..324]
- │   │       │   │   │           └─ OptionalWhitespace [323..324]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [323..324]: " "
  │   │       │   │   ├─ LuauIfBlock_content [324..350]
  │   │       │   │   │   ├─ LuauIfBlockCondition [324..340]
  │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 324
@@ -939,14 +883,12 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpression_begin_c2 [324..326]
  │   │       │   │   │   │   │       │   │   └─ LuauIfKeyword [324..326]: "if"
  │   │       │   │   │   │   │       │   └─ LuauTernaryExpression_begin_c3 [326..327]
- │   │       │   │   │   │   │       │       └─ LuauTernaryExpression_begin_c3 [326..327]
- │   │       │   │   │   │   │       │           └─ OptionalWhitespace [326..327]: " "
+ │   │       │   │   │   │   │       │       └─ OptionalWhitespace [326..327]: " "
  │   │       │   │   │   │   │       ├─ LuauTernaryExpression_content [327..335]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpressionCondition [327..329]
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_begin 327
  │   │       │   │   │   │   │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 327
- │   │       │   │   │   │   │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 327
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace 327
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace 327
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_content [327..328]
  │   │       │   │   │   │   │       │   │   │   └─ LuauAccessPath [327..328]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauAccessPath_begin 327
@@ -959,8 +901,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   │   │           └─ LuauAccessPath_end_c1 328
  │   │       │   │   │   │   │       │   │   └─ LuauTernaryExpressionCondition_end [328..329]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [328..329]
- │   │       │   │   │   │   │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [328..329]
- │   │       │   │   │   │   │       │   │       │       └─ OptionalWhitespace [328..329]: " "
+ │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [328..329]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 329
  │   │       │   │   │   │   │       │   └─ LuauThenExpression [329..335]
  │   │       │   │   │   │   │       │       ├─ LuauThenExpression_begin 329
@@ -970,8 +911,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [329..333]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenKeyword [329..333]: "then"
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [333..334]
- │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [333..334]
- │   │       │   │   │   │   │       │       │   │   │   │       └─ OptionalWhitespace [333..334]: " "
+ │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [333..334]: " "
  │   │       │   │   │   │   │       │       │   │   │   └─ LuauThenOperator_begin_c3 334
  │   │       │   │   │   │   │       │       │   │   └─ LuauThenOperator_end 334
  │   │       │   │   │   │   │       │       │   └─ LuauAccessPath [334..335]
@@ -987,8 +927,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       └─ LuauTernaryExpression_end 335
  │   │       │   │   │   │   └─ LuauIfBlockCondition_end [335..340]
  │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 [335..336]
- │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 [335..336]
- │   │       │   │   │   │       │       └─ OptionalWhitespace [335..336]: " "
+ │   │       │   │   │   │       │   └─ OptionalWhitespace [335..336]: " "
  │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [336..340]
  │   │       │   │   │   │           └─ LuauThenKeyword [336..340]: "then"
  │   │       │   │   │   ├─ Newline [340..341]: "\n"
@@ -1025,8 +964,7 @@ sparkdown [0..852]
  │   │       │   │   │   └─ Newline [349..350]: "\n"
  │   │       │   │   └─ LuauIfBlock_end [350..353]
  │   │       │   │       ├─ LuauIfBlock_end_c1 350
- │   │       │   │       │   └─ LuauIfBlock_end_c1 350
- │   │       │   │       │       └─ OptionalWhitespace 350
+ │   │       │   │       │   └─ OptionalWhitespace 350
  │   │       │   │       └─ LuauIfBlock_end_c2 [350..353]
  │   │       │   │           └─ LuauEndKeyword [350..353]: "end"
  │   │       │   ├─ Newline [353..354]: "\n"
@@ -1037,8 +975,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauWhileLoop_begin_c2 [354..359]
  │   │       │   │   │   │   └─ LuauWhileKeyword [354..359]: "while"
  │   │       │   │   │   └─ LuauWhileLoop_begin_c3 [359..360]
- │   │       │   │   │       └─ LuauWhileLoop_begin_c3 [359..360]
- │   │       │   │   │           └─ OptionalWhitespace [359..360]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [359..360]: " "
  │   │       │   │   ├─ LuauWhileLoop_content [360..387]
  │   │       │   │   │   ├─ LuauWhileCondition [360..371]
  │   │       │   │   │   │   ├─ LuauWhileCondition_begin 360
@@ -1050,14 +987,12 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpression_begin_c2 [360..362]
  │   │       │   │   │   │   │       │   │   └─ LuauIfKeyword [360..362]: "if"
  │   │       │   │   │   │   │       │   └─ LuauTernaryExpression_begin_c3 [362..363]
- │   │       │   │   │   │   │       │       └─ LuauTernaryExpression_begin_c3 [362..363]
- │   │       │   │   │   │   │       │           └─ OptionalWhitespace [362..363]: " "
+ │   │       │   │   │   │   │       │       └─ OptionalWhitespace [362..363]: " "
  │   │       │   │   │   │   │       ├─ LuauTernaryExpression_content [363..371]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpressionCondition [363..365]
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_begin 363
  │   │       │   │   │   │   │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 363
- │   │       │   │   │   │   │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 363
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace 363
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace 363
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_content [363..364]
  │   │       │   │   │   │   │       │   │   │   └─ LuauAccessPath [363..364]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauAccessPath_begin 363
@@ -1070,8 +1005,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   │   │           └─ LuauAccessPath_end_c1 364
  │   │       │   │   │   │   │       │   │   └─ LuauTernaryExpressionCondition_end [364..365]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [364..365]
- │   │       │   │   │   │   │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [364..365]
- │   │       │   │   │   │   │       │   │       │       └─ OptionalWhitespace [364..365]: " "
+ │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [364..365]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 365
  │   │       │   │   │   │   │       │   └─ LuauThenExpression [365..371]
  │   │       │   │   │   │   │       │       ├─ LuauThenExpression_begin 365
@@ -1081,8 +1015,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [365..369]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenKeyword [365..369]: "then"
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [369..370]
- │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [369..370]
- │   │       │   │   │   │   │       │       │   │   │   │       └─ OptionalWhitespace [369..370]: " "
+ │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [369..370]: " "
  │   │       │   │   │   │   │       │       │   │   │   └─ LuauThenOperator_begin_c3 370
  │   │       │   │   │   │   │       │       │   │   └─ LuauThenOperator_end 370
  │   │       │   │   │   │   │       │       │   └─ LuauAccessPath [370..371]
@@ -1104,8 +1037,7 @@ sparkdown [0..852]
  │   │       │   │   │       │   ├─ LuauDoBlock_begin_c2 [372..374]
  │   │       │   │   │       │   │   └─ LuauDoKeyword [372..374]: "do"
  │   │       │   │   │       │   └─ LuauDoBlock_begin_c3 374
- │   │       │   │   │       │       └─ LuauDoBlock_begin_c3 374
- │   │       │   │   │       │           └─ OptionalWhitespace 374
+ │   │       │   │   │       │       └─ OptionalWhitespace 374
  │   │       │   │   │       ├─ LuauDoBlock_content [374..384]
  │   │       │   │   │       │   ├─ Newline [374..375]: "\n"
  │   │       │   │   │       │   ├─ LuauAccessPath [375..383]
@@ -1141,8 +1073,7 @@ sparkdown [0..852]
  │   │       │   │   │       │   └─ Newline [383..384]: "\n"
  │   │       │   │   │       └─ LuauDoBlock_end [384..387]
  │   │       │   │   │           ├─ LuauDoBlock_end_c1 384
- │   │       │   │   │           │   └─ LuauDoBlock_end_c1 384
- │   │       │   │   │           │       └─ OptionalWhitespace 384
+ │   │       │   │   │           │   └─ OptionalWhitespace 384
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [384..387]
  │   │       │   │   │               └─ LuauEndKeyword [384..387]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 387
@@ -1156,8 +1087,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauIfBlock_begin_c2 [388..390]
  │   │       │   │   │   │   └─ LuauIfKeyword [388..390]: "if"
  │   │       │   │   │   └─ LuauIfBlock_begin_c3 [390..391]
- │   │       │   │   │       └─ LuauIfBlock_begin_c3 [390..391]
- │   │       │   │   │           └─ OptionalWhitespace [390..391]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [390..391]: " "
  │   │       │   │   ├─ LuauIfBlock_content [391..418]
  │   │       │   │   │   ├─ LuauIfBlockCondition [391..408]
  │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 391
@@ -1169,14 +1099,12 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpression_begin_c2 [391..393]
  │   │       │   │   │   │   │       │   │   └─ LuauIfKeyword [391..393]: "if"
  │   │       │   │   │   │   │       │   └─ LuauTernaryExpression_begin_c3 [393..394]
- │   │       │   │   │   │   │       │       └─ LuauTernaryExpression_begin_c3 [393..394]
- │   │       │   │   │   │   │       │           └─ OptionalWhitespace [393..394]: " "
+ │   │       │   │   │   │   │       │       └─ OptionalWhitespace [393..394]: " "
  │   │       │   │   │   │   │       ├─ LuauTernaryExpression_content [394..404]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpressionCondition [394..396]
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_begin 394
  │   │       │   │   │   │   │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 394
- │   │       │   │   │   │   │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 394
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace 394
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace 394
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_content [394..395]
  │   │       │   │   │   │   │       │   │   │   └─ LuauAccessPath [394..395]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauAccessPath_begin 394
@@ -1189,8 +1117,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   │   │           └─ LuauAccessPath_end_c1 395
  │   │       │   │   │   │   │       │   │   └─ LuauTernaryExpressionCondition_end [395..396]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [395..396]
- │   │       │   │   │   │   │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [395..396]
- │   │       │   │   │   │   │       │   │       │       └─ OptionalWhitespace [395..396]: " "
+ │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [395..396]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 396
  │   │       │   │   │   │   │       │   └─ LuauThenExpression [396..404]
  │   │       │   │   │   │   │       │       ├─ LuauThenExpression_begin 396
@@ -1200,8 +1127,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [396..400]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenKeyword [396..400]: "then"
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [400..401]
- │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [400..401]
- │   │       │   │   │   │   │       │       │   │   │   │       └─ OptionalWhitespace [400..401]: " "
+ │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [400..401]: " "
  │   │       │   │   │   │   │       │       │   │   │   └─ LuauThenOperator_begin_c3 401
  │   │       │   │   │   │   │       │       │   │   └─ LuauThenOperator_end 401
  │   │       │   │   │   │   │       │       │   └─ LuauParenthetical [401..404]
@@ -1226,8 +1152,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       └─ LuauTernaryExpression_end 404
  │   │       │   │   │   │   └─ LuauIfBlockCondition_end [404..408]
  │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 404
- │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 404
- │   │       │   │   │   │       │       └─ OptionalWhitespace 404
+ │   │       │   │   │   │       │   └─ OptionalWhitespace 404
  │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [404..408]
  │   │       │   │   │   │           └─ LuauThenKeyword [404..408]: "then"
  │   │       │   │   │   ├─ Newline [408..409]: "\n"
@@ -1264,8 +1189,7 @@ sparkdown [0..852]
  │   │       │   │   │   └─ Newline [417..418]: "\n"
  │   │       │   │   └─ LuauIfBlock_end [418..421]
  │   │       │   │       ├─ LuauIfBlock_end_c1 418
- │   │       │   │       │   └─ LuauIfBlock_end_c1 418
- │   │       │   │       │       └─ OptionalWhitespace 418
+ │   │       │   │       │   └─ OptionalWhitespace 418
  │   │       │   │       └─ LuauIfBlock_end_c2 [418..421]
  │   │       │   │           └─ LuauEndKeyword [418..421]: "end"
  │   │       │   ├─ Newline [421..422]: "\n"
@@ -1276,8 +1200,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauIfBlock_begin_c2 [422..424]
  │   │       │   │   │   │   └─ LuauIfKeyword [422..424]: "if"
  │   │       │   │   │   └─ LuauIfBlock_begin_c3 [424..425]
- │   │       │   │   │       └─ LuauIfBlock_begin_c3 [424..425]
- │   │       │   │   │           └─ OptionalWhitespace [424..425]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [424..425]: " "
  │   │       │   │   ├─ LuauIfBlock_content [425..452]
  │   │       │   │   │   ├─ LuauIfBlockCondition [425..442]
  │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 425
@@ -1289,14 +1212,12 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpression_begin_c2 [425..427]
  │   │       │   │   │   │   │       │   │   └─ LuauIfKeyword [425..427]: "if"
  │   │       │   │   │   │   │       │   └─ LuauTernaryExpression_begin_c3 [427..428]
- │   │       │   │   │   │   │       │       └─ LuauTernaryExpression_begin_c3 [427..428]
- │   │       │   │   │   │   │       │           └─ OptionalWhitespace [427..428]: " "
+ │   │       │   │   │   │   │       │       └─ OptionalWhitespace [427..428]: " "
  │   │       │   │   │   │   │       ├─ LuauTernaryExpression_content [428..438]
  │   │       │   │   │   │   │       │   ├─ LuauTernaryExpressionCondition [428..430]
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_begin 428
  │   │       │   │   │   │   │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 428
- │   │       │   │   │   │   │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 428
- │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace 428
+ │   │       │   │   │   │   │       │   │   │       └─ OptionalWhitespace 428
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryExpressionCondition_content [428..429]
  │   │       │   │   │   │   │       │   │   │   └─ LuauAccessPath [428..429]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauAccessPath_begin 428
@@ -1309,8 +1230,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │   │   │           └─ LuauAccessPath_end_c1 429
  │   │       │   │   │   │   │       │   │   └─ LuauTernaryExpressionCondition_end [429..430]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [429..430]
- │   │       │   │   │   │   │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [429..430]
- │   │       │   │   │   │   │       │   │       │       └─ OptionalWhitespace [429..430]: " "
+ │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [429..430]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 430
  │   │       │   │   │   │   │       │   └─ LuauThenExpression [430..438]
  │   │       │   │   │   │   │       │       ├─ LuauThenExpression_begin 430
@@ -1320,8 +1240,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [430..434]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenKeyword [430..434]: "then"
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [434..435]
- │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [434..435]
- │   │       │   │   │   │   │       │       │   │   │   │       └─ OptionalWhitespace [434..435]: " "
+ │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [434..435]: " "
  │   │       │   │   │   │   │       │       │   │   │   └─ LuauThenOperator_begin_c3 435
  │   │       │   │   │   │   │       │       │   │   └─ LuauThenOperator_end 435
  │   │       │   │   │   │   │       │       │   └─ LuauDoubleQuotedString [435..438]
@@ -1338,8 +1257,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │       └─ LuauTernaryExpression_end 438
  │   │       │   │   │   │   └─ LuauIfBlockCondition_end [438..442]
  │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 438
- │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 438
- │   │       │   │   │   │       │       └─ OptionalWhitespace 438
+ │   │       │   │   │   │       │   └─ OptionalWhitespace 438
  │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [438..442]
  │   │       │   │   │   │           └─ LuauThenKeyword [438..442]: "then"
  │   │       │   │   │   ├─ Newline [442..443]: "\n"
@@ -1376,8 +1294,7 @@ sparkdown [0..852]
  │   │       │   │   │   └─ Newline [451..452]: "\n"
  │   │       │   │   └─ LuauIfBlock_end [452..455]
  │   │       │   │       ├─ LuauIfBlock_end_c1 452
- │   │       │   │       │   └─ LuauIfBlock_end_c1 452
- │   │       │   │       │       └─ OptionalWhitespace 452
+ │   │       │   │       │   └─ OptionalWhitespace 452
  │   │       │   │       └─ LuauIfBlock_end_c2 [452..455]
  │   │       │   │           └─ LuauEndKeyword [452..455]: "end"
  │   │       │   ├─ Newline [455..456]: "\n"
@@ -1388,8 +1305,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauIfBlock_begin_c2 [456..458]
  │   │       │   │   │   │   └─ LuauIfKeyword [456..458]: "if"
  │   │       │   │   │   └─ LuauIfBlock_begin_c3 [458..459]
- │   │       │   │   │       └─ LuauIfBlock_begin_c3 [458..459]
- │   │       │   │   │           └─ OptionalWhitespace [458..459]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [458..459]: " "
  │   │       │   │   ├─ LuauIfBlock_content [459..485]
  │   │       │   │   │   ├─ LuauIfBlockCondition [459..475]
  │   │       │   │   │   │   ├─ LuauIfBlockCondition_begin 459
@@ -1401,14 +1317,12 @@ sparkdown [0..852]
  │   │       │   │   │   │   │   │   │   ├─ LuauTernaryExpression_begin_c2 [459..461]
  │   │       │   │   │   │   │   │   │   │   └─ LuauIfKeyword [459..461]: "if"
  │   │       │   │   │   │   │   │   │   └─ LuauTernaryExpression_begin_c3 [461..462]
- │   │       │   │   │   │   │   │   │       └─ LuauTernaryExpression_begin_c3 [461..462]
- │   │       │   │   │   │   │   │   │           └─ OptionalWhitespace [461..462]: " "
+ │   │       │   │   │   │   │   │   │       └─ OptionalWhitespace [461..462]: " "
  │   │       │   │   │   │   │   │   ├─ LuauTernaryExpression_content [462..470]
  │   │       │   │   │   │   │   │   │   ├─ LuauTernaryExpressionCondition [462..464]
  │   │       │   │   │   │   │   │   │   │   ├─ LuauTernaryExpressionCondition_begin 462
  │   │       │   │   │   │   │   │   │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 462
- │   │       │   │   │   │   │   │   │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 462
- │   │       │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace 462
+ │   │       │   │   │   │   │   │   │   │   │       └─ OptionalWhitespace 462
  │   │       │   │   │   │   │   │   │   │   ├─ LuauTernaryExpressionCondition_content [462..463]
  │   │       │   │   │   │   │   │   │   │   │   └─ LuauAccessPath [462..463]
  │   │       │   │   │   │   │   │   │   │   │       ├─ LuauAccessPath_begin 462
@@ -1421,8 +1335,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │   │   │   │   │           └─ LuauAccessPath_end_c1 463
  │   │       │   │   │   │   │   │   │   │   └─ LuauTernaryExpressionCondition_end [463..464]
  │   │       │   │   │   │   │   │   │   │       ├─ LuauTernaryExpressionCondition_end_c1 [463..464]
- │   │       │   │   │   │   │   │   │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [463..464]
- │   │       │   │   │   │   │   │   │   │       │       └─ OptionalWhitespace [463..464]: " "
+ │   │       │   │   │   │   │   │   │   │       │   └─ OptionalWhitespace [463..464]: " "
  │   │       │   │   │   │   │   │   │   │       └─ LuauTernaryExpressionCondition_end_c2 464
  │   │       │   │   │   │   │   │   │   └─ LuauThenExpression [464..470]
  │   │       │   │   │   │   │   │   │       ├─ LuauThenExpression_begin 464
@@ -1432,8 +1345,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │   │   │       │   │   │   ├─ LuauThenOperator_begin_c1 [464..468]
  │   │       │   │   │   │   │   │   │       │   │   │   │   └─ LuauThenKeyword [464..468]: "then"
  │   │       │   │   │   │   │   │   │       │   │   │   ├─ LuauThenOperator_begin_c2 [468..469]
- │   │       │   │   │   │   │   │   │       │   │   │   │   └─ LuauThenOperator_begin_c2 [468..469]
- │   │       │   │   │   │   │   │   │       │   │   │   │       └─ OptionalWhitespace [468..469]: " "
+ │   │       │   │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace [468..469]: " "
  │   │       │   │   │   │   │   │   │       │   │   │   └─ LuauThenOperator_begin_c3 469
  │   │       │   │   │   │   │   │   │       │   │   └─ LuauThenOperator_end 469
  │   │       │   │   │   │   │   │   │       │   └─ LuauAccessPath [469..470]
@@ -1453,8 +1365,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │           └─ LuauAccessorOperator [470..471]: ":"
  │   │       │   │   │   │   └─ LuauIfBlockCondition_end [471..475]
  │   │       │   │   │   │       ├─ LuauIfBlockCondition_end_c1 471
- │   │       │   │   │   │       │   └─ LuauIfBlockCondition_end_c1 471
- │   │       │   │   │   │       │       └─ OptionalWhitespace 471
+ │   │       │   │   │   │       │   └─ OptionalWhitespace 471
  │   │       │   │   │   │       └─ LuauIfBlockCondition_end_c2 [471..475]
  │   │       │   │   │   │           └─ LuauThenKeyword [471..475]: "then"
  │   │       │   │   │   ├─ Newline [475..476]: "\n"
@@ -1491,8 +1402,7 @@ sparkdown [0..852]
  │   │       │   │   │   └─ Newline [484..485]: "\n"
  │   │       │   │   └─ LuauIfBlock_end [485..488]
  │   │       │   │       ├─ LuauIfBlock_end_c1 485
- │   │       │   │       │   └─ LuauIfBlock_end_c1 485
- │   │       │   │       │       └─ OptionalWhitespace 485
+ │   │       │   │       │   └─ OptionalWhitespace 485
  │   │       │   │       └─ LuauIfBlock_end_c2 [485..488]
  │   │       │   │           └─ LuauEndKeyword [485..488]: "end"
  │   │       │   ├─ Newline [488..489]: "\n"
@@ -1503,8 +1413,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauWhileLoop_begin_c2 [489..494]
  │   │       │   │   │   │   └─ LuauWhileKeyword [489..494]: "while"
  │   │       │   │   │   └─ LuauWhileLoop_begin_c3 [494..495]
- │   │       │   │   │       └─ LuauWhileLoop_begin_c3 [494..495]
- │   │       │   │   │           └─ OptionalWhitespace [494..495]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [494..495]: " "
  │   │       │   │   ├─ LuauWhileLoop_content [495..522]
  │   │       │   │   │   ├─ LuauWhileCondition [495..507]
  │   │       │   │   │   │   ├─ LuauWhileCondition_begin 495
@@ -1516,14 +1425,12 @@ sparkdown [0..852]
  │   │       │   │   │   │   │   │   │   ├─ LuauTernaryExpression_begin_c2 [495..497]
  │   │       │   │   │   │   │   │   │   │   └─ LuauIfKeyword [495..497]: "if"
  │   │       │   │   │   │   │   │   │   └─ LuauTernaryExpression_begin_c3 [497..498]
- │   │       │   │   │   │   │   │   │       └─ LuauTernaryExpression_begin_c3 [497..498]
- │   │       │   │   │   │   │   │   │           └─ OptionalWhitespace [497..498]: " "
+ │   │       │   │   │   │   │   │   │       └─ OptionalWhitespace [497..498]: " "
  │   │       │   │   │   │   │   │   ├─ LuauTernaryExpression_content [498..506]
  │   │       │   │   │   │   │   │   │   ├─ LuauTernaryExpressionCondition [498..500]
  │   │       │   │   │   │   │   │   │   │   ├─ LuauTernaryExpressionCondition_begin 498
  │   │       │   │   │   │   │   │   │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 498
- │   │       │   │   │   │   │   │   │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 498
- │   │       │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace 498
+ │   │       │   │   │   │   │   │   │   │   │       └─ OptionalWhitespace 498
  │   │       │   │   │   │   │   │   │   │   ├─ LuauTernaryExpressionCondition_content [498..499]
  │   │       │   │   │   │   │   │   │   │   │   └─ LuauAccessPath [498..499]
  │   │       │   │   │   │   │   │   │   │   │       ├─ LuauAccessPath_begin 498
@@ -1536,8 +1443,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │   │   │   │   │           └─ LuauAccessPath_end_c1 499
  │   │       │   │   │   │   │   │   │   │   └─ LuauTernaryExpressionCondition_end [499..500]
  │   │       │   │   │   │   │   │   │   │       ├─ LuauTernaryExpressionCondition_end_c1 [499..500]
- │   │       │   │   │   │   │   │   │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [499..500]
- │   │       │   │   │   │   │   │   │   │       │       └─ OptionalWhitespace [499..500]: " "
+ │   │       │   │   │   │   │   │   │   │       │   └─ OptionalWhitespace [499..500]: " "
  │   │       │   │   │   │   │   │   │   │       └─ LuauTernaryExpressionCondition_end_c2 500
  │   │       │   │   │   │   │   │   │   └─ LuauThenExpression [500..506]
  │   │       │   │   │   │   │   │   │       ├─ LuauThenExpression_begin 500
@@ -1547,8 +1453,7 @@ sparkdown [0..852]
  │   │       │   │   │   │   │   │   │       │   │   │   ├─ LuauThenOperator_begin_c1 [500..504]
  │   │       │   │   │   │   │   │   │       │   │   │   │   └─ LuauThenKeyword [500..504]: "then"
  │   │       │   │   │   │   │   │   │       │   │   │   ├─ LuauThenOperator_begin_c2 [504..505]
- │   │       │   │   │   │   │   │   │       │   │   │   │   └─ LuauThenOperator_begin_c2 [504..505]
- │   │       │   │   │   │   │   │   │       │   │   │   │       └─ OptionalWhitespace [504..505]: " "
+ │   │       │   │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace [504..505]: " "
  │   │       │   │   │   │   │   │   │       │   │   │   └─ LuauThenOperator_begin_c3 505
  │   │       │   │   │   │   │   │   │       │   │   └─ LuauThenOperator_end 505
  │   │       │   │   │   │   │   │   │       │   └─ LuauAccessPath [505..506]
@@ -1574,8 +1479,7 @@ sparkdown [0..852]
  │   │       │   │   │       │   ├─ LuauDoBlock_begin_c2 [507..509]
  │   │       │   │   │       │   │   └─ LuauDoKeyword [507..509]: "do"
  │   │       │   │   │       │   └─ LuauDoBlock_begin_c3 509
- │   │       │   │   │       │       └─ LuauDoBlock_begin_c3 509
- │   │       │   │   │       │           └─ OptionalWhitespace 509
+ │   │       │   │   │       │       └─ OptionalWhitespace 509
  │   │       │   │   │       ├─ LuauDoBlock_content [509..519]
  │   │       │   │   │       │   ├─ Newline [509..510]: "\n"
  │   │       │   │   │       │   ├─ LuauAccessPath [510..518]
@@ -1611,8 +1515,7 @@ sparkdown [0..852]
  │   │       │   │   │       │   └─ Newline [518..519]: "\n"
  │   │       │   │   │       └─ LuauDoBlock_end [519..522]
  │   │       │   │   │           ├─ LuauDoBlock_end_c1 519
- │   │       │   │   │           │   └─ LuauDoBlock_end_c1 519
- │   │       │   │   │           │       └─ OptionalWhitespace 519
+ │   │       │   │   │           │   └─ OptionalWhitespace 519
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [519..522]
  │   │       │   │   │               └─ LuauEndKeyword [519..522]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 522
@@ -1622,8 +1525,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 523
  │   └─ LuauFunctionDefinition_end [523..526]
  │       ├─ LuauFunctionDefinition_end_c1 523
- │       │   └─ LuauFunctionDefinition_end_c1 523
- │       │       └─ OptionalWhitespace 523
+ │       │   └─ OptionalWhitespace 523
  │       ├─ LuauFunctionDefinition_end_c2 [523..526]
  │       │   └─ LuauEndKeyword [523..526]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 526
@@ -1638,8 +1540,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [527..535]
  │   │   │   └─ LuauFunctionKeyword [527..535]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [535..536]
- │   │       └─ LuauFunctionDefinition_begin_c6 [535..536]
- │   │           └─ OptionalWhitespace [535..536]: " "
+ │   │       └─ OptionalWhitespace [535..536]: " "
  │   ├─ LuauFunctionDefinition_content [536..580]
  │   │   ├─ LuauFunctionDeclarationName [536..537]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [536..537]
@@ -1669,8 +1570,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [541..546]
  │   │       │   │   │   │   └─ LuauScopeModifier [541..546]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [546..547]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [546..547]
- │   │       │   │   │           └─ OptionalWhitespace [546..547]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [546..547]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [547..570]
  │   │       │   │   │   └─ LuauVariableAssignment [547..570]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [547..549]
@@ -1688,8 +1588,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [549..551]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [549..550]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [550..551]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [550..551]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [550..551]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [550..551]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 551
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [551..570]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [551..554]
@@ -1698,14 +1597,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [551..553]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [551..553]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [553..554]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [553..554]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [553..554]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [553..554]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [554..570]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [554..561]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 554
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 554
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 554
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 554
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 554
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [554..557]
  │   │       │   │   │       │       │       │   │   │   └─ LuauParenthetical [554..557]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauParenthetical_begin [554..555]
@@ -1740,8 +1637,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c1 561
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   ├─ LuauThenOperator_begin_c2 561
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   └─ LuauThenOperator_begin_c3 561
- │   │       │   │   │       │       │       │   │   │   │   │   │   │       └─ LuauThenOperator_begin_c3 561
- │   │       │   │   │       │       │       │   │   │   │   │   │   │           └─ OptionalWhitespace 561
+ │   │       │   │   │       │       │       │   │   │   │   │   │   │       └─ OptionalWhitespace 561
  │   │       │   │   │       │       │       │   │   │   │   │   │   ├─ LuauThenOperator_content [561..562]
  │   │       │   │   │       │       │       │   │   │   │   │   │   │   └─ Newline [561..562]: "\n"
  │   │       │   │   │       │       │       │   │   │   │   │   │   └─ LuauThenOperator_end 562
@@ -1759,8 +1655,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [564..568]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauElseKeyword [564..568]: "else"
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c2 [568..569]
- │   │       │   │   │       │       │       │       │   │   │       └─ LuauElseOperator_begin_c2 [568..569]
- │   │       │   │   │       │       │       │       │   │   │           └─ OptionalWhitespace [568..569]: " "
+ │   │       │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [568..569]: " "
  │   │       │   │   │       │       │       │       │   │   └─ LuauElseOperator_end 569
  │   │       │   │   │       │       │       │       │   └─ LuauNumericDecimal [569..570]
  │   │       │   │   │       │       │       │       │       ├─ LuauNumericDecimal_c1 [569..570]: "2"
@@ -1778,8 +1673,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [571..577]
  │   │       │   │   │   │   └─ LuauControlKeyword [571..577]: "return"
  │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [577..578]
- │   │       │   │   │       └─ LuauReturnStatement_begin_c3 [577..578]
- │   │       │   │   │           └─ OptionalWhitespace [577..578]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [577..578]: " "
  │   │       │   │   ├─ LuauReturnStatement_content [578..579]
  │   │       │   │   │   └─ LuauAccessPath [578..579]
  │   │       │   │   │       ├─ LuauAccessPath_begin 578
@@ -1795,8 +1689,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 580
  │   └─ LuauFunctionDefinition_end [580..583]
  │       ├─ LuauFunctionDefinition_end_c1 580
- │       │   └─ LuauFunctionDefinition_end_c1 580
- │       │       └─ OptionalWhitespace 580
+ │       │   └─ OptionalWhitespace 580
  │       ├─ LuauFunctionDefinition_end_c2 [580..583]
  │       │   └─ LuauEndKeyword [580..583]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 583
@@ -1811,8 +1704,7 @@ sparkdown [0..852]
  │   │   ├─ LuauFunctionDefinition_begin_c5 [584..592]
  │   │   │   └─ LuauFunctionKeyword [584..592]: "function"
  │   │   └─ LuauFunctionDefinition_begin_c6 [592..593]
- │   │       └─ LuauFunctionDefinition_begin_c6 [592..593]
- │   │           └─ OptionalWhitespace [592..593]: " "
+ │   │       └─ OptionalWhitespace [592..593]: " "
  │   ├─ LuauFunctionDefinition_content [593..848]
  │   │   ├─ LuauFunctionDeclarationName [593..594]
  │   │   │   ├─ LuauFunctionDeclarationName_c1 [593..594]
@@ -1842,8 +1734,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [598..603]
  │   │       │   │   │   │   └─ LuauScopeModifier [598..603]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [603..604]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [603..604]
- │   │       │   │   │           └─ OptionalWhitespace [603..604]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [603..604]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [604..629]
  │   │       │   │   │   └─ LuauVariableAssignment [604..629]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [604..606]
@@ -1861,8 +1752,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [606..608]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [606..607]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [607..608]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [607..608]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [607..608]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [607..608]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 608
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [608..629]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [608..611]
@@ -1871,14 +1761,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [608..610]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [608..610]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [610..611]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [610..611]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [610..611]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [610..611]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [611..629]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [611..613]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 611
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 611
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 611
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 611
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 611
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [611..612]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [611..612]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 611
@@ -1891,8 +1779,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 612
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [612..613]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [612..613]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [612..613]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [612..613]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [612..613]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 613
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [613..629]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 613
@@ -1902,15 +1789,13 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [613..617]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenKeyword [613..617]: "then"
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [617..618]
- │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [617..618]
- │   │       │   │   │       │       │       │       │   │   │   │       └─ OptionalWhitespace [617..618]: " "
+ │   │       │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [617..618]: " "
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauThenOperator_begin_c3 618
  │   │       │   │   │       │       │       │       │   │   └─ LuauThenOperator_end 618
  │   │       │   │   │       │       │       │       │   ├─ LuauNumericDecimal [618..620]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauNumericDecimal_c1 [618..619]: "1"
  │   │       │   │   │       │       │       │       │   │   └─ LuauNumericDecimal_c2 [619..620]
- │   │       │   │   │       │       │       │       │   │       └─ LuauNumericDecimal_c2 [619..620]
- │   │       │   │   │       │       │       │       │   │           └─ OptionalWhitespace [619..620]: " "
+ │   │       │   │   │       │       │       │       │   │       └─ OptionalWhitespace [619..620]: " "
  │   │       │   │   │       │       │       │       │   ├─ LuauLineComment [620..628]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_begin [620..622]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauLineComment_begin_c1 620
@@ -1924,8 +1809,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 628
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 628
  │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 628
- │   │       │   │   │       │       │       │       │       │       └─ LuauThenOperator_begin_c3 628
- │   │       │   │   │       │       │       │       │       │           └─ OptionalWhitespace 628
+ │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 628
  │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [628..629]
  │   │       │   │   │       │       │       │       │       │   └─ Newline [628..629]: "\n"
  │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 629
@@ -1972,8 +1856,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [638..643]
  │   │       │   │   │   │   └─ LuauScopeModifier [638..643]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [643..644]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [643..644]
- │   │       │   │   │           └─ OptionalWhitespace [643..644]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [643..644]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [644..669]
  │   │       │   │   │   └─ LuauVariableAssignment [644..669]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [644..646]
@@ -1991,8 +1874,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [646..648]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [646..647]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [647..648]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [647..648]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [647..648]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [647..648]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 648
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [648..669]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [648..651]
@@ -2001,14 +1883,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [648..650]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [648..650]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [650..651]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [650..651]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [650..651]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [650..651]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [651..669]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [651..653]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 651
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 651
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 651
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 651
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 651
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [651..652]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [651..652]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 651
@@ -2021,8 +1901,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 652
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [652..653]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [652..653]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [652..653]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [652..653]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [652..653]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 653
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [653..669]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 653
@@ -2032,15 +1911,13 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [653..657]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenKeyword [653..657]: "then"
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [657..658]
- │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [657..658]
- │   │       │   │   │       │       │       │       │   │   │   │       └─ OptionalWhitespace [657..658]: " "
+ │   │       │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [657..658]: " "
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauThenOperator_begin_c3 658
  │   │       │   │   │       │       │       │       │   │   └─ LuauThenOperator_end 658
  │   │       │   │   │       │       │       │       │   ├─ LuauNumericDecimal [658..660]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauNumericDecimal_c1 [658..659]: "1"
  │   │       │   │   │       │       │       │       │   │   └─ LuauNumericDecimal_c2 [659..660]
- │   │       │   │   │       │       │       │       │   │       └─ LuauNumericDecimal_c2 [659..660]
- │   │       │   │   │       │       │       │       │   │           └─ OptionalWhitespace [659..660]: " "
+ │   │       │   │   │       │       │       │       │   │       └─ OptionalWhitespace [659..660]: " "
  │   │       │   │   │       │       │       │       │   ├─ LuauLineComment [660..668]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_begin [660..662]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauLineComment_begin_c1 660
@@ -2054,8 +1931,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 668
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 668
  │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 668
- │   │       │   │   │       │       │       │       │       │       └─ LuauThenOperator_begin_c3 668
- │   │       │   │   │       │       │       │       │       │           └─ OptionalWhitespace 668
+ │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 668
  │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [668..669]
  │   │       │   │   │       │       │       │       │       │   └─ Newline [668..669]: "\n"
  │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 669
@@ -2102,8 +1978,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [678..683]
  │   │       │   │   │   │   └─ LuauScopeModifier [678..683]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [683..684]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [683..684]
- │   │       │   │   │           └─ OptionalWhitespace [683..684]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [683..684]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [684..709]
  │   │       │   │   │   └─ LuauVariableAssignment [684..709]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [684..686]
@@ -2121,8 +1996,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [686..688]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [686..687]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [687..688]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [687..688]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [687..688]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [687..688]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 688
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [688..709]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [688..691]
@@ -2131,14 +2005,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [688..690]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [688..690]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [690..691]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [690..691]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [690..691]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [690..691]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [691..709]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [691..693]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 691
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 691
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 691
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 691
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 691
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [691..692]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [691..692]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 691
@@ -2151,8 +2023,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 692
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [692..693]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [692..693]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [692..693]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [692..693]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [692..693]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 693
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [693..709]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 693
@@ -2162,15 +2033,13 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [693..697]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenKeyword [693..697]: "then"
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [697..698]
- │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [697..698]
- │   │       │   │   │       │       │       │       │   │   │   │       └─ OptionalWhitespace [697..698]: " "
+ │   │       │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [697..698]: " "
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauThenOperator_begin_c3 698
  │   │       │   │   │       │       │       │       │   │   └─ LuauThenOperator_end 698
  │   │       │   │   │       │       │       │       │   ├─ LuauNumericDecimal [698..700]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauNumericDecimal_c1 [698..699]: "1"
  │   │       │   │   │       │       │       │       │   │   └─ LuauNumericDecimal_c2 [699..700]
- │   │       │   │   │       │       │       │       │   │       └─ LuauNumericDecimal_c2 [699..700]
- │   │       │   │   │       │       │       │       │   │           └─ OptionalWhitespace [699..700]: " "
+ │   │       │   │   │       │       │       │       │   │       └─ OptionalWhitespace [699..700]: " "
  │   │       │   │   │       │       │       │       │   ├─ LuauLineComment [700..708]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_begin [700..702]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauLineComment_begin_c1 700
@@ -2184,8 +2053,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 708
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 708
  │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 708
- │   │       │   │   │       │       │       │       │       │       └─ LuauThenOperator_begin_c3 708
- │   │       │   │   │       │       │       │       │       │           └─ OptionalWhitespace 708
+ │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 708
  │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [708..709]
  │   │       │   │   │       │       │       │       │       │   └─ Newline [708..709]: "\n"
  │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 709
@@ -2232,8 +2100,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [718..723]
  │   │       │   │   │   │   └─ LuauScopeModifier [718..723]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [723..724]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [723..724]
- │   │       │   │   │           └─ OptionalWhitespace [723..724]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [723..724]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [724..751]
  │   │       │   │   │   └─ LuauVariableAssignment [724..751]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [724..726]
@@ -2251,8 +2118,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [726..728]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [726..727]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [727..728]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [727..728]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [727..728]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [727..728]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 728
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [728..751]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [728..731]
@@ -2261,14 +2127,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [728..730]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [728..730]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [730..731]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [730..731]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [730..731]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [730..731]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [731..751]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [731..733]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 731
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 731
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 731
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 731
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 731
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [731..732]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [731..732]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 731
@@ -2281,8 +2145,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 732
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [732..733]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [732..733]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [732..733]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [732..733]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [732..733]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 733
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [733..751]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 733
@@ -2292,15 +2155,13 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [733..737]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenKeyword [733..737]: "then"
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [737..738]
- │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [737..738]
- │   │       │   │   │       │       │       │       │   │   │   │       └─ OptionalWhitespace [737..738]: " "
+ │   │       │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [737..738]: " "
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauThenOperator_begin_c3 738
  │   │       │   │   │       │       │       │       │   │   └─ LuauThenOperator_end 738
  │   │       │   │   │       │       │       │       │   ├─ LuauNumericDecimal [738..740]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauNumericDecimal_c1 [738..739]: "1"
  │   │       │   │   │       │       │       │       │   │   └─ LuauNumericDecimal_c2 [739..740]
- │   │       │   │   │       │       │       │       │   │       └─ LuauNumericDecimal_c2 [739..740]
- │   │       │   │   │       │       │       │       │   │           └─ OptionalWhitespace [739..740]: " "
+ │   │       │   │   │       │       │       │       │   │       └─ OptionalWhitespace [739..740]: " "
  │   │       │   │   │       │       │       │       │   ├─ LuauLineComment [740..750]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_begin [740..742]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauLineComment_begin_c1 740
@@ -2314,8 +2175,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 750
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 750
  │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 750
- │   │       │   │   │       │       │       │       │       │       └─ LuauThenOperator_begin_c3 750
- │   │       │   │   │       │       │       │       │       │           └─ OptionalWhitespace 750
+ │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 750
  │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [750..751]
  │   │       │   │   │       │       │       │       │       │   └─ Newline [750..751]: "\n"
  │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 751
@@ -2362,8 +2222,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [760..765]
  │   │       │   │   │   │   └─ LuauScopeModifier [760..765]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [765..766]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [765..766]
- │   │       │   │   │           └─ OptionalWhitespace [765..766]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [765..766]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [766..792]
  │   │       │   │   │   └─ LuauVariableAssignment [766..792]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [766..768]
@@ -2381,8 +2240,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [768..770]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [768..769]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [769..770]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [769..770]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [769..770]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [769..770]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 770
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [770..792]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [770..773]
@@ -2391,14 +2249,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [770..772]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [770..772]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [772..773]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [772..773]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [772..773]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [772..773]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [773..792]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [773..775]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 773
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 773
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 773
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 773
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 773
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [773..774]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [773..774]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 773
@@ -2411,8 +2267,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 774
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [774..775]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [774..775]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [774..775]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [774..775]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [774..775]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 775
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [775..792]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 775
@@ -2422,15 +2277,13 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c1 [775..779]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenKeyword [775..779]: "then"
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauThenOperator_begin_c2 [779..780]
- │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauThenOperator_begin_c2 [779..780]
- │   │       │   │   │       │       │       │       │   │   │   │       └─ OptionalWhitespace [779..780]: " "
+ │   │       │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [779..780]: " "
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauThenOperator_begin_c3 780
  │   │       │   │   │       │       │       │       │   │   └─ LuauThenOperator_end 780
  │   │       │   │   │       │       │       │       │   ├─ LuauNumericDecimal [780..782]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauNumericDecimal_c1 [780..781]: "1"
  │   │       │   │   │       │       │       │       │   │   └─ LuauNumericDecimal_c2 [781..782]
- │   │       │   │   │       │       │       │       │   │       └─ LuauNumericDecimal_c2 [781..782]
- │   │       │   │   │       │       │       │       │   │           └─ OptionalWhitespace [781..782]: " "
+ │   │       │   │   │       │       │       │       │   │       └─ OptionalWhitespace [781..782]: " "
  │   │       │   │   │       │       │       │       │   ├─ LuauLineComment [782..791]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauLineComment_begin [782..784]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauLineComment_begin_c1 782
@@ -2444,8 +2297,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 791
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 791
  │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 791
- │   │       │   │   │       │       │       │       │       │       └─ LuauThenOperator_begin_c3 791
- │   │       │   │   │       │       │       │       │       │           └─ OptionalWhitespace 791
+ │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 791
  │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [791..792]
  │   │       │   │   │       │       │       │       │       │   └─ Newline [791..792]: "\n"
  │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 792
@@ -2492,8 +2344,7 @@ sparkdown [0..852]
  │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [801..806]
  │   │       │   │   │   │   └─ LuauScopeModifier [801..806]: "local"
  │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [806..807]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [806..807]
- │   │       │   │   │           └─ OptionalWhitespace [806..807]: " "
+ │   │       │   │   │       └─ OptionalWhitespace [806..807]: " "
  │   │       │   │   ├─ LuauVariableDefinition_content [807..839]
  │   │       │   │   │   └─ LuauVariableAssignment [807..839]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [807..809]
@@ -2511,8 +2362,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [809..811]
  │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [809..810]: "="
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [810..811]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [810..811]
- │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [810..811]: " "
+ │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [810..811]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 811
  │   │       │   │   │       │       │   └─ LuauTernaryExpression [811..839]
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_begin [811..814]
@@ -2521,14 +2371,12 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpression_begin_c2 [811..813]
  │   │       │   │   │       │       │       │   │   └─ LuauIfKeyword [811..813]: "if"
  │   │       │   │   │       │       │       │   └─ LuauTernaryExpression_begin_c3 [813..814]
- │   │       │   │   │       │       │       │       └─ LuauTernaryExpression_begin_c3 [813..814]
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace [813..814]: " "
+ │   │       │   │   │       │       │       │       └─ OptionalWhitespace [813..814]: " "
  │   │       │   │   │       │       │       ├─ LuauTernaryExpression_content [814..839]
  │   │       │   │   │       │       │       │   ├─ LuauTernaryExpressionCondition [814..816]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_begin 814
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryExpressionCondition_begin_c1 814
- │   │       │   │   │       │       │       │   │   │       └─ LuauTernaryExpressionCondition_begin_c1 814
- │   │       │   │   │       │       │       │   │   │           └─ OptionalWhitespace 814
+ │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace 814
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryExpressionCondition_content [814..815]
  │   │       │   │   │       │       │       │   │   │   └─ LuauAccessPath [814..815]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 814
@@ -2541,8 +2389,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 815
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryExpressionCondition_end [815..816]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [815..816]
- │   │       │   │   │       │       │       │   │       │   └─ LuauTernaryExpressionCondition_end_c1 [815..816]
- │   │       │   │   │       │       │       │   │       │       └─ OptionalWhitespace [815..816]: " "
+ │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [815..816]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 816
  │   │       │   │   │       │       │       │   └─ LuauThenExpression [816..839]
  │   │       │   │   │       │       │       │       ├─ LuauThenExpression_begin 816
@@ -2555,8 +2402,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   │   │   ├─ LuauThenOperator_begin_c1 [816..820]
  │   │       │   │   │       │       │       │       │   │   │   │   │   │   └─ LuauThenKeyword [816..820]: "then"
  │   │       │   │   │       │       │       │       │   │   │   │   │   ├─ LuauThenOperator_begin_c2 820
- │   │       │   │   │       │       │       │       │   │   │   │   │   │   └─ LuauThenOperator_begin_c2 820
- │   │       │   │   │       │       │       │       │   │   │   │   │   │       └─ OptionalWhitespace 820
+ │   │       │   │   │       │       │       │       │   │   │   │   │   │   └─ OptionalWhitespace 820
  │   │       │   │   │       │       │       │       │   │   │   │   │   └─ LuauThenOperator_begin_c3 820
  │   │       │   │   │       │       │       │       │   │   │   │   ├─ LuauThenOperator_content [820..821]
  │   │       │   │   │       │       │       │       │   │   │   │   │   └─ Newline [820..821]: "\n"
@@ -2564,8 +2410,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauBoolean [821..827]
  │   │       │   │   │       │       │       │       │   │   │   │   ├─ LuauBoolean_c1 [821..826]: "false"
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauBoolean_c2 [826..827]
- │   │       │   │   │       │       │       │       │   │   │   │       └─ LuauBoolean_c2 [826..827]
- │   │       │   │   │       │       │       │       │   │   │   │           └─ OptionalWhitespace [826..827]: " "
+ │   │       │   │   │       │       │       │       │   │   │   │       └─ OptionalWhitespace [826..827]: " "
  │   │       │   │   │       │       │       │       │   │   │   └─ LuauLineComment [827..838]
  │   │       │   │   │       │       │       │       │   │   │       ├─ LuauLineComment_begin [827..829]
  │   │       │   │   │       │       │       │       │   │   │       │   ├─ LuauLineComment_begin_c1 827
@@ -2580,8 +2425,7 @@ sparkdown [0..852]
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c1 838
  │   │       │   │   │       │       │       │       │       │   ├─ LuauThenOperator_begin_c2 838
  │   │       │   │   │       │       │       │       │       │   └─ LuauThenOperator_begin_c3 838
- │   │       │   │   │       │       │       │       │       │       └─ LuauThenOperator_begin_c3 838
- │   │       │   │   │       │       │       │       │       │           └─ OptionalWhitespace 838
+ │   │       │   │   │       │       │       │       │       │       └─ OptionalWhitespace 838
  │   │       │   │   │       │       │       │       │       ├─ LuauThenOperator_content [838..839]
  │   │       │   │   │       │       │       │       │       │   └─ Newline [838..839]: "\n"
  │   │       │   │   │       │       │       │       │       └─ LuauThenOperator_end 839
@@ -2624,8 +2468,7 @@ sparkdown [0..852]
  │   │       └─ LuauFunctionBody_end 848
  │   └─ LuauFunctionDefinition_end [848..851]
  │       ├─ LuauFunctionDefinition_end_c1 848
- │       │   └─ LuauFunctionDefinition_end_c1 848
- │       │       └─ OptionalWhitespace 848
+ │       │   └─ OptionalWhitespace 848
  │       ├─ LuauFunctionDefinition_end_c2 [848..851]
  │       │   └─ LuauEndKeyword [848..851]: "end"
  │       ├─ LuauFunctionDefinition_end_c3 851

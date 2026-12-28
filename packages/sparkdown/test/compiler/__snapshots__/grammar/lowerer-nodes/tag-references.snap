@@ -82,8 +82,7 @@ sparkdown [0..87]
  │   │   │   │               │   │   │   │   │               └─ LuauVariableName [37..43]: "amount"
  │   │   │   │               │   │   │   │   └─ LuauAccessPath_end [43..44]
  │   │   │   │               │   │   │   │       └─ LuauAccessPath_end_c1 [43..44]
- │   │   │   │               │   │   │   │           └─ LuauAccessPath_end_c1 [43..44]
- │   │   │   │               │   │   │   │               └─ OptionalWhitespace [43..44]: " "
+ │   │   │   │               │   │   │   │           └─ OptionalWhitespace [43..44]: " "
  │   │   │   │               │   │   │   └─ LuauArithmeticOperation [44..47]
  │   │   │   │               │   │   │       ├─ LuauArithmeticOperation_begin 44
  │   │   │   │               │   │   │       │   └─ LuauArithmeticOperation_begin_c1 44
@@ -94,8 +93,7 @@ sparkdown [0..87]
  │   │   │   │               │   │   │       │   │   │   │   └─ OptionalWhitespace 44
  │   │   │   │               │   │   │       │   │   │   ├─ LuauArithmeticOperator_begin_c2 [44..45]: "+"
  │   │   │   │               │   │   │       │   │   │   └─ LuauArithmeticOperator_begin_c3 [45..46]
- │   │   │   │               │   │   │       │   │   │       └─ LuauArithmeticOperator_begin_c3 [45..46]
- │   │   │   │               │   │   │       │   │   │           └─ OptionalWhitespace [45..46]: " "
+ │   │   │   │               │   │   │       │   │   │       └─ OptionalWhitespace [45..46]: " "
  │   │   │   │               │   │   │       │   │   └─ LuauArithmeticOperator_end 46
  │   │   │   │               │   │   │       │   └─ LuauNumericDecimal [46..47]
  │   │   │   │               │   │   │       │       ├─ LuauNumericDecimal_c1 [46..47]: "1"
