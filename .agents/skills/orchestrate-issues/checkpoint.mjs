@@ -340,6 +340,15 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /^[^/\\]+:/.test(raw.replace(/^[a-z]:[/\\]/i, "")) || path.isAbsolute(raw) ? raw : path.resolve(worktree, raw);
     return { dir: worktree, remote: url, name: own, ref: tracked && upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
   };
+  const mains = new Map();
+  const publishedMain = (target) => {
+    if (!mains.has(target.key)) {
+      const tip = heads.get(target.key).get("main") ?? null;
+      if (tip && !spawnOk(target.dir, ["cat-file", "-e", `${tip}^{commit}`])) spawnOk(target.dir, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", target.remote, "refs/heads/main"]);
+      mains.set(target.key, tip);
+    }
+    return mains.get(target.key);
+  };
   const now = new Date().toISOString();
   for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
     const ticket = record.tickets[number] ?? {}, writer = ticket.owner ?? releasedAtHandoff(record, ticket, host);
@@ -353,7 +362,8 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
         entry.head = git(worktree, ["rev-parse", "HEAD"]);
         const pushed = heads.get(target.key).get(target.ref) ?? null;
         entry.remoteHead = pushed;
-        entry.unpushed = pushed === entry.head ? false : pushed && spawnOk(worktree, ["merge-base", "--is-ancestor", entry.head, pushed]) ? false : true;
+        const published = pushed ?? publishedMain(target);
+        entry.unpushed = published !== entry.head && !(published && spawnOk(worktree, ["merge-base", "--is-ancestor", entry.head, published]));
         entry.dirty = statusOf(worktree).length > 0 || rawEdits(worktree).length > 0;
         const lock = path.join(git(worktree, ["rev-parse", "--path-format=absolute", "--git-dir"]), "agent-handoff.lock");
         if (fs.existsSync(lock)) { let owner = null; try { owner = readJson(lock); } catch {} entry.handoffLock = owner ? { host: owner.host ?? null, pid: owner.processIdentity?.pid ?? owner.pid ?? null } : { unreadable: true }; }

@@ -45,6 +45,20 @@ try {
   assert.ok(detail.includes(of(386).comparedRemote), "the limitation names the remote it compared against");
   assert.equal(cp.onlyHereDetails(of(385), null).length, 0, "a pushed worktree reports no limitation");
 
+  const merger = path.join(tmp, "merger");
+  git(tmp, "clone", "-q", path.join(tmp, "other.git"), merger);
+  git(merger, "config", "user.email", "t@example.invalid");
+  git(merger, "config", "user.name", "t");
+  git(merger, "merge", "-q", "--no-ff", "-m", "merge", "origin/feat/385-pushed");
+  git(merger, "push", "-q", "origin", "HEAD:main", ":refs/heads/feat/385-pushed");
+  const merged = () => Object.values(cp.inventoryWork(record, { host, remote: "origin" })).find((w) => w.ticket === 385);
+  assert.equal(merged().remoteHead, null, "the merged branch is gone from the remote");
+  assert.equal(merged().unpushed, false, "a merged branch deleted from the remote reads as pushed, because main holds its commits");
+  git(pushedTree, "commit", "-q", "--allow-empty", "-m", "after the merge");
+  assert.equal(merged().unpushed, true, "a commit made after the merge still reads as unpushed");
+  git(pushedTree, "reset", "-q", "--hard", "HEAD~1");
+  git(pushedTree, "push", "-q", "origin", "feat/385-pushed");
+
   const renamedTree = path.join(tmp, "other-renamed");
   git(other, "worktree", "add", "-q", "-b", "feat/387-prep", renamedTree);
   git(renamedTree, "commit", "-q", "--allow-empty", "-m", "shared");
