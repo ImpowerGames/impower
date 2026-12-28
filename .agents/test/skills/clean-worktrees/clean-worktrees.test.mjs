@@ -4107,6 +4107,75 @@ await check("a merged review job whose recorded pid was recycled is removed; one
 }
 
 {
+  const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "impower-clean-short-layout-")));
+  console.log(`Scratch short session layout parent: ${scratch}`);
+  const mainRoot = path.join(scratch, "repo");
+  const pointers = path.join(mainRoot, ".git", "orchestrate-issues");
+  fs.mkdirSync(pointers, { recursive: true });
+  const short = path.join(scratch, "claude", "s");
+  const make = (session, name, owner) => {
+    const dir = path.join(short, session, "scratchpad", name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "out.jsonl"), "{}");
+    if (owner) fs.writeFileSync(path.join(dir, "owner.json"), JSON.stringify(owner));
+    return dir;
+  };
+  const goneTree = path.join(scratch, "repo.worktrees", "fix", "32-gone");
+  const elsewhere = path.join(scratch, "elsewhere");
+  const closed = make("014512700446", "writer-30-a", { issue: 30, worktree: mainRoot });
+  const note = path.join(path.dirname(closed), "notes.txt");
+  fs.writeFileSync(note, "left over");
+  const nested = make("751926435636", path.join("w", "writer-31-b"), { issue: 31, worktree: mainRoot });
+  const gone = make("751926435636", "writer-32-c", { issue: 32, worktree: goneTree });
+  const launch = make("751926435636", path.join("w", "launch-31-d"), null);
+  const resume = make("751926435636", "resume-31-e", null);
+  const open = make("751926435636", "writer-40-f", { issue: 40, worktree: mainRoot });
+  const openLaunch = make("751926435636", "launch-40-g", null);
+  const pointed = make("751926435636", "writer-33-h", { issue: 33, worktree: mainRoot });
+  const running = make("751926435636", "launch-34-i", null);
+  const mixedOurs = make("060081644996", "writer-35-j", { issue: 35, worktree: mainRoot });
+  const mixedOther = make("060081644996", "writer-36-k", { issue: 36, worktree: elsewhere });
+  const other = make("997608918208", "writer-37-l", { issue: 37, worktree: elsewhere });
+  const unowned = make("081965448028", "launch-38-m", null);
+  const notSession = make("0819654480281", "writer-39-n", { issue: 39, worktree: mainRoot });
+  fs.writeFileSync(path.join(pointers, "Owner_tickets-33.json"), JSON.stringify({ record: path.join(pointed, "run.json"), coordinator: "local_x" }));
+  try {
+    await check("session scratch in the desktop app's claude/s/<12 digits> folders is listed, attributed by owner record and cleared by the rules of the other layouts", async () => {
+      const lines = [];
+      const ctx = { mainRoot, processes: { ok: true, list: [{ pid: 7, name: "claude.exe", cmd: `claude --add-dir ${running}` }] } };
+      const deps = { ...liveDeps, tmpdir: () => scratch, log: (line) => lines.push(line), pid: () => 1, processes: () => ctx.processes, exec: (cmd, args, cwd, timeout) => {
+        if (cmd === "git" && args[0] === "worktree") return { status: 0, out: `worktree ${mainRoot}\nHEAD ${"a".repeat(40)}\nbranch refs/heads/main\n`, err: "" };
+        if (cmd !== "gh") return liveDeps.exec(cmd, args, cwd, timeout);
+        return { status: 0, out: /\/issues\/40$/.test(args[1]) ? "open" : "closed", err: "" };
+      } };
+      const dry = await cleanWriterArtifacts(ctx, deps, false, () => assert.fail("a dry run recorded rows"));
+      const removable = [closed, nested, gone, launch, resume, mixedOurs];
+      const kept = [open, openLaunch, pointed, running, mixedOther];
+      assert.deepEqual(Object.fromEntries(dry.rows.map((r) => [path.relative(short, r.path), r.decision])), Object.fromEntries([
+        ...[...removable, path.dirname(closed)].map((p) => [path.relative(short, p), "remove"]),
+        ...kept.map((p) => [path.relative(short, p), "keep"]),
+      ]));
+      const why = (p) => dry.rows.find((r) => r.path === p).why;
+      assert.ok(dry.rows.every((r) => r.size > 0 && r.why), "a row has no size or no reason");
+      assert.match(why(closed), /#30 is closed/);
+      assert.match(why(gone), /whose worktree .*32-gone is gone/);
+      assert.match(why(open), /#40 is open/);
+      assert.match(why(openLaunch), /#40 is open/);
+      assert.match(why(pointed), /the coordinator pointer .*Owner_tickets-33\.json names its run record/);
+      assert.match(why(running), /\b7\b/);
+      assert.match(why(mixedOther), /another checkout's cleanup owns it/);
+      assert.equal(lines.filter((line) => line === `session scratch under ${short} (the desktop app's folder for the sessions of every project):`).length, 1);
+      const run = await cleanWriterArtifacts(ctx, deps, true, () => {});
+      assert.equal(run.failed, 0);
+      for (const p of [...removable, note]) assert.equal(fs.existsSync(p), false, `${p} survived apply`);
+      for (const p of [...kept, other, unowned, notSession]) assert.ok(fs.existsSync(p), `${p} was removed`);
+    });
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+{
   const dscratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "clean-worktrees-detached-")));
   console.log(`Scratch repository for detached worktrees: ${dscratch}`);
   const denv = {
