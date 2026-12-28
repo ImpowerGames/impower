@@ -134,7 +134,7 @@ describe("lines that are right get no warning", () => {
     ["a call that returns many values, or a last `nil`", "queue\n|\n  & local a, b = math.modf(1.5)\n  & local c, d = 1, nil\n  Shown {a}{b}{c}{d}.\nend"],
     ["story text", "queue\n|\n  Take a, a and leave one, two = 1, 2, 3.\n|\n  JANE:\n    Two.\nend"],
     ["an `if` that leaves the loop around the arm", "while hp > 0 do\n  queue\n  |\n    & if hp == 1 then break elseif hp == 2 then break end\n  | Two.\n  end\nend"],
-    ["arms on one line", "queue\n  | One.\n  | Two.\nend\nIt is {queue|one|two}."],
+    ["arms on one line", "queue\n  | queue | One. | Two. end\nend\nIt is {queue|one|two}."],
   ])("%s", (_name, body) => {
     expect(lints(scene(body))).toEqual([]);
   });
