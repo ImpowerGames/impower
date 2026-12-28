@@ -219,10 +219,12 @@ describe("the statements a `done` leaves unreachable", () => {
 describe("a statement that shares its first line with another", () => {
   const filler = Array.from({ length: 6 }, (_, i) => `  Filler line ${i}.`);
   const text = [
+    "store n = 0",
+    "store m = 0",
     "scene start",
     ...filler,
     "  You see a door.",
-    "  label door_in_the_hall # t",
+    "  & n = 1000 & m = 2",
     "  After.",
     ...filler,
     "end",
@@ -232,13 +234,13 @@ describe("a statement that shares its first line with another", () => {
   it("is emitted again when the statement before it on its line changes length", () => {
     const s = session({ [MAIN]: text });
     s.edit("Filler line 0.", "Filler line 0!");
-    const after = s.edit("door_in_the_hall", "door_in_hall");
+    const after = s.edit("n = 1000", "n = 1");
     expect(s.store.emittedLastBuild).toBe(2);
     const cold = programCompiler(
       {
         [MAIN]: text
           .replace("Filler line 0.", "Filler line 0!")
-          .replace("door_in_the_hall", "door_in_hall"),
+          .replace("n = 1000", "n = 1"),
       },
       { seedBuiltinsIntoStory: true },
     ).compile().program.chunks!;
@@ -548,7 +550,7 @@ describe("a block statement", () => {
 
 describe("a block statement written on one line", () => {
   const scene = (statement: string) =>
-    ["store n = 0", "scene MAIN", "  Before!", `  ${statement}`, "  Result {n}.", "end", ""].join("\n");
+    ["store n = 0", "scene MAIN", "  Before!", `  & ${statement}`, "  Result {n}.", "end", ""].join("\n");
 
   for (const [part, before, after] of [
     ["an `if` condition", "if 1 == 1 then n = 1 end", "if 1 == 2 then n = 1 end"],

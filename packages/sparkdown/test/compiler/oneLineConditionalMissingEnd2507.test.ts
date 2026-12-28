@@ -11,6 +11,8 @@ const missingEnd = (keyword: string) =>
 const scene = (...lines: string[]) =>
   ["scene start", '  local mood = "happy"', ...lines.map((line) => `  ${line}`), "  After.", "end", ""].join("\n");
 
+const inArm = (line: string) => scene("cycle", `  | ${line}`, "  | C.", "end");
+
 const run = (text: string, context: RecordingContext) => {
   const ctx = makeRuntimeStoryFromSource(text, context);
   return { diagnostics: [...ctx.errorMessages, ...ctx.warningMessages], out: ctx.story.ContinueMaximally() };
@@ -23,27 +25,18 @@ describe("a one-line match or plural missing its closing end", () => {
     ["match(mood) | sad => A. | happy => B.", "match", "B.\nAfter.\n"],
     ["plural(2) | one => A. | other => B.", "plural", "B.\nAfter.\n"],
   ])("`%s` reports its missing end and still plays the line below", ([line, keyword, out], context) => {
-    expect(run(scene(line), context)).toEqual({ diagnostics: [missingEnd(keyword)], out });
+    expect(run(inArm(line), context)).toEqual({ diagnostics: [missingEnd(keyword)], out });
   });
 
   test("a one-line queue keeps its own message", (context) => {
-    expect(run(scene("queue | A. | B."), context).diagnostics[0]).toBe(SEQUENTIAL_MESSAGE);
+    expect(run(scene("queue", "  | queue | A. | B.", "end"), context).diagnostics).toContain(SEQUENTIAL_MESSAGE);
   });
 
-  test("a head line whose arms continue below reports its missing end before the stray lines", (context) => {
-    expect(run(scene("match(mood) | happy => A.", "| other => B.", "end"), context).diagnostics).toEqual([
-      missingEnd("match"),
-      coded("top-level-statement"),
-      "Expected <eof>, got 'end'",
-    ]);
-  });
-
-  test.for([
-    ["match(mood) | happy => A. | other => B. end"],
-    ["plural(2) | one => A. | other => B. end"],
-    ["match(mood)", "| happy => A.", "| other => B.", "end"],
-    ["cycle | match(mood) | happy => A. | other => B. end | C. end"],
-  ])("`%s` reports nothing", (lines, context) => {
+  test.for<[string, string[]]>([
+    ["a closed one-line `plural` in an arm", ["cycle", "| plural(2) | one => A. | other => B. end", "| C.", "end"]],
+    ["a `match` over lines", ["match(mood)", "| happy => A.", "| other => B.", "end"]],
+    ["a closed one-line `match` in an arm", ["cycle", "| match(mood) | happy => A. | other => B. end", "| C.", "end"]],
+  ])("%s reports nothing", ([, lines], context) => {
     expect(run(scene(...lines), context).diagnostics).toEqual([]);
   });
 });

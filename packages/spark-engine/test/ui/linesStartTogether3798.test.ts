@@ -463,7 +463,7 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     const [note] = ids(h, "note");
     const panel = (h.game.module.ui as any)._mountedLayouts.get("panel").element.id as string;
     h.reset();
-    await play(h, { text: words("Two."), layout: { panel: [{ control: "close", name: "panel" }] } });
+    await play(h, { text: words("Two."), layout: [{ control: "close", name: "panel" }] });
     expect(looks(h.messages)).toContainEqual([panel, "hide"]);
     expect(looks(h.messages).map(([element]) => element)).not.toContain(note);
   });
@@ -478,7 +478,7 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     h.reset();
     const coordinator = await play(h, {
       ...speech("sam", "sam@calm", "Two."),
-      layout: { menu: [{ control: "close", name: "menu" }], notes: [{ control: "open", name: "notes" }] },
+      layout: [{ control: "close", name: "menu" }, { control: "open", name: "notes" }],
     });
     const sam = ids(h, "actor").find((id) => id !== mia);
     const notes = layout("notes");

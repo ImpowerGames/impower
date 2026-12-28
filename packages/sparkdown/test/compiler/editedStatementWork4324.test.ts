@@ -8,7 +8,7 @@ const EDITS = {
   "a store declaration": 'store text = "{trust} words" and 10\n',
   "a line of dialogue": "scene edited\n  hero:\n    She counts 10.\n  -> DONE\n  After it.\nend\n",
   "statements of a scene":
-    "scene edited\n  & local a = 10\n  & trust = a - 2\n  repeat trust += 1 until trust > 9\n  -> DONE\n  After it.\nend\n",
+    "scene edited\n  & local a = 10\n  & trust = a - 2\n  repeat\n    trust += 1\n  until trust > 9\n  -> DONE\n  After it.\nend\n",
   "a function": "function edited(n)\n  local x = 10\n  if x then return n - 1 end\n  return -x\nend\n",
   "a define": 'define character.edited {\n  size = 10\n  link = color.red\n  names = { "a", "b" }\n}\n',
 };

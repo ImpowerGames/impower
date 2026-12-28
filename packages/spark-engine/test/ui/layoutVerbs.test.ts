@@ -38,7 +38,7 @@ describe("every layout verb the grammar defines reaches the engine", () => {
     h.jumpToFlow("start");
     h.reset();
     const beat = h.nextBeat();
-    expect(beat?.layout?.["hud"]?.map((e) => e.control)).toEqual([verb]);
+    expect(beat?.layout?.map((e) => e.control)).toEqual([verb]);
   });
 });
 

@@ -218,7 +218,7 @@ const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefi
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {
   const base = typeLayers(read, type, name);
   const layers =
-    base.length > 0
+    base.length > 0 && name !== KIND_DEFAULTS
       ? [...base, ...namesInChain(read, type, name).flatMap((link) => definitionLayers(read, type, link, link === name))]
       : base;
   return amends ? layers : layers.filter(({ own, amended }) => !(own && amended));

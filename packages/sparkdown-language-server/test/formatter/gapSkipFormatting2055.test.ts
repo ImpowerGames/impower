@@ -11,7 +11,7 @@ test.each([
   "layout hud  in  menu as  base {\n}\n",
   "component 1c(t) {\n}\n",
   "Hello {x &}\n",
-  "scene start\n  if x == 1 then名\n  end\n  Hi {a b c}.\nend\n",
+  "scene start\n  if x == 1 then\n    名\n  end\n  Hi {a b c}.\nend\n",
   "function f()\n  if x do then\n    return 1\n  end\nend\n",
 ])("formatting keeps text the grammar passes over, and formats it the same way twice: %j", (source) => {
   const once = formatSource(source);

@@ -22,70 +22,81 @@
               "type": "Weave",
               "content": [
                 {
-                  "type": "FunctionCall",
-                  "name": "display",
-                  "args": [
+                  "type": "Sequence",
+                  "sequenceType": "Once",
+                  "elements": [
                     {
-                      "type": "ObjectExpression",
-                      "entries": [
+                      "type": "Weave",
+                      "content": [
                         {
-                          "key": "text",
-                          "value": {
-                            "type": "PartsExpression",
-                            "content": [
-                              "apple"
-                            ]
-                          }
+                          "type": "FunctionCall",
+                          "name": "display",
+                          "args": [
+                            {
+                              "type": "ObjectExpression",
+                              "entries": [
+                                {
+                                  "key": "text",
+                                  "value": {
+                                    "type": "PartsExpression",
+                                    "content": [
+                                      "apple"
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "Weave",
-              "content": [
-                {
-                  "type": "FunctionCall",
-                  "name": "display",
-                  "args": [
+                    },
                     {
-                      "type": "ObjectExpression",
-                      "entries": [
+                      "type": "Weave",
+                      "content": [
                         {
-                          "key": "text",
-                          "value": {
-                            "type": "PartsExpression",
-                            "content": [
-                              "banana"
-                            ]
-                          }
+                          "type": "FunctionCall",
+                          "name": "display",
+                          "args": [
+                            {
+                              "type": "ObjectExpression",
+                              "entries": [
+                                {
+                                  "key": "text",
+                                  "value": {
+                                    "type": "PartsExpression",
+                                    "content": [
+                                      "banana"
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "Weave",
-              "content": [
-                {
-                  "type": "FunctionCall",
-                  "name": "display",
-                  "args": [
+                    },
                     {
-                      "type": "ObjectExpression",
-                      "entries": [
+                      "type": "Weave",
+                      "content": [
                         {
-                          "key": "text",
-                          "value": {
-                            "type": "PartsExpression",
-                            "content": [
-                              "cherry"
-                            ]
-                          }
+                          "type": "FunctionCall",
+                          "name": "display",
+                          "args": [
+                            {
+                              "type": "ObjectExpression",
+                              "entries": [
+                                {
+                                  "key": "text",
+                                  "value": {
+                                    "type": "PartsExpression",
+                                    "content": [
+                                      "cherry"
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     }
