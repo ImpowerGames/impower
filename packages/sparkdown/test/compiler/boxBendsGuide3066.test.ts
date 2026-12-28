@@ -90,21 +90,21 @@ describe("the bending box sample and its worked example in Layouts (#3066)", () 
   test("each example in the worked section compiles against the sample's art", () => {
     const blocks = sparkdownBlocks(WORKED);
     expect(blocks).toHaveLength(4);
-    const [screen, bends, around, story] = blocks;
-    for (const example of [screen!, bends!, `${screen}\n${around}`]) {
+    const [box, bends, around, story] = blocks;
+    for (const example of [box!, bends!, `${box}\n${around}`]) {
       expect(diagnosticsOf(compile(`${example}\nscene start\n  Hello.\nend\n`))).toEqual([]);
     }
-    expect(diagnosticsOf(compile(`define character.ben {\n  name = "BEN"\n}\n${screen}\n${story}`))).toEqual([]);
-    expect(pictures(compile(`${screen}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
-    const aroundStyles = compile(`${screen}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"];
+    expect(diagnosticsOf(compile(`define character.ben {\n  name = "BEN"\n}\n${box}\n${story}`))).toEqual([]);
+    expect(pictures(compile(`${box}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
+    const aroundStyles = compile(`${box}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"];
     expect(pictures(aroundStyles?.["menu_button"])).toEqual(BUTTON_PICTURES);
     expect(pictures(aroundStyles?.["continuemark"])).toEqual({ "": "ui_arrow" });
     expect(compile(bends!).morphs?.change).toEqual(CHANGE_MORPHS);
   });
 
   test("the worked section's examples are the sample's own text", () => {
-    const [screen, , around, story] = sparkdownBlocks(WORKED);
-    for (const line of [...screen!.split("\n"), ...story!.split("\n").slice(1, -2)]) {
+    const [box, , around, story] = sparkdownBlocks(WORKED);
+    for (const line of [...box!.split("\n"), ...story!.split("\n").slice(1, -2)]) {
       expect(SAMPLE_SCRIPT).toContain(line);
     }
     expect(SAMPLE_SCRIPT).toContain('  image = "ui_arrow"');

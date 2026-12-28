@@ -72,8 +72,7 @@ sparkdown [0..116]
      │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [36..42]
      │   │   │   │   └─ LuauChooseKeyword [36..42]: "choose"
      │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 42
-     │   │   │       └─ LuauSparkdownChooseBlock_begin_c3 42
-     │   │   │           └─ OptionalWhitespace 42
+     │   │   │       └─ OptionalWhitespace 42
      │   │   ├─ LuauSparkdownChooseBlock_content [42..107]
      │   │   │   ├─ Newline [42..43]: "\n"
      │   │   │   ├─ Choice [43..74]
@@ -115,8 +114,7 @@ sparkdown [0..116]
      │   │   │   │   │       │       │   └─ DivertTarget [62..74]
      │   │   │   │   │       │       │       ├─ DivertTarget_begin [62..63]
      │   │   │   │   │       │       │       │   └─ DivertTarget_begin_c1 [62..63]
-     │   │   │   │   │       │       │       │       └─ DivertTarget_begin_c1 [62..63]
-     │   │   │   │   │       │       │       │           └─ OptionalWhitespace [62..63]: " "
+     │   │   │   │   │       │       │       │       └─ OptionalWhitespace [62..63]: " "
      │   │   │   │   │       │       │       ├─ DivertTarget_content [63..74]
      │   │   │   │   │       │       │       │   └─ DivertPath [63..74]
      │   │   │   │   │       │       │       │       ├─ DivertPath_begin 63
@@ -168,8 +166,7 @@ sparkdown [0..116]
      │   │   │   │   │       │       │   └─ DivertTarget [94..106]
      │   │   │   │   │       │       │       ├─ DivertTarget_begin [94..95]
      │   │   │   │   │       │       │       │   └─ DivertTarget_begin_c1 [94..95]
-     │   │   │   │   │       │       │       │       └─ DivertTarget_begin_c1 [94..95]
-     │   │   │   │   │       │       │       │           └─ OptionalWhitespace [94..95]: " "
+     │   │   │   │   │       │       │       │       └─ OptionalWhitespace [94..95]: " "
      │   │   │   │   │       │       │       ├─ DivertTarget_content [95..106]
      │   │   │   │   │       │       │       │   └─ DivertPath [95..106]
      │   │   │   │   │       │       │       │       ├─ DivertPath_begin 95
@@ -184,8 +181,7 @@ sparkdown [0..116]
      │   │   │   └─ Newline [106..107]: "\n"
      │   │   └─ LuauSparkdownChooseBlock_end [107..112]
      │   │       ├─ LuauSparkdownChooseBlock_end_c1 [107..109]
-     │   │       │   └─ LuauSparkdownChooseBlock_end_c1 [107..109]
-     │   │       │       └─ OptionalWhitespace [107..109]: "  "
+     │   │       │   └─ OptionalWhitespace [107..109]: "  "
      │   │       ├─ LuauSparkdownChooseBlock_end_c2 [109..112]
      │   │       │   └─ LuauEndKeyword [109..112]: "end"
      │   │       └─ LuauSparkdownChooseBlock_end_c3 112

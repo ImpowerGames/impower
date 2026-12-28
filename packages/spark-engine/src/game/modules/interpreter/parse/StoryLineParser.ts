@@ -218,7 +218,7 @@ export class StoryLineParser {
 
   createLayoutChunk(directive: CompiledDirective): Chunk {
     const layoutChunk = this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
-    this.applyScreenWaitDuration(layoutChunk);
+    this.applyLayoutWaitDuration(layoutChunk);
     return layoutChunk;
   }
 
@@ -261,9 +261,9 @@ export class StoryLineParser {
     };
   }
 
-  protected applyScreenWaitDuration(screenChunk: Chunk): void {
-    if (screenChunk.clauses?.wait && !this._contextView.composesScreenTransitions) {
-      screenChunk.duration += this._contextView.screenHold(screenChunk);
+  protected applyLayoutWaitDuration(layoutChunk: Chunk): void {
+    if (layoutChunk.clauses?.wait && !this._contextView.composesLayoutTransitions) {
+      layoutChunk.duration += this._contextView.layoutHold(layoutChunk);
     }
   }
 

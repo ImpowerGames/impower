@@ -597,7 +597,7 @@ const UI_REVERSE_SYNTAX = [
   ),
   ...forbiddenBarrelExportSyntax(
     "/^@impower\\/sparkdown\\/src\\/compiler\\/types$/",
-    "/^(Sparkle|Body|Layout|Screen|Component|Style|Animation|Theme|Element|Stream|If|For|Match|Slot|Fill)Node$/",
+    "/^(Sparkle|Body|Layout|Component|Style|Animation|Theme|Element|Stream|If|For|Match|Slot|Fill)Node$/",
     UI_REVERSE_MESSAGE,
   ),
 ];

@@ -3,7 +3,7 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { canRun, choicesOf } from "@impower/sparkdown/test/vmReads";
 
-const SCREEN = `define character.HERO {
+const LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
@@ -34,7 +34,7 @@ layout main {
 }
 `;
 
-const IMAGE_SCREEN = `define character.HERO {
+const IMAGE_LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
@@ -62,8 +62,8 @@ layout main {
 }
 `;
 
-function story(body: string, screen = SCREEN) {
-  return `${screen}\n-> start\n\nscene start\n${body}\nend\n`;
+function story(body: string, layout = LAYOUT) {
+  return `${layout}\n-> start\n\nscene start\n${body}\nend\n`;
 }
 
 type Run = string | { text: string; classes?: string[]; style?: Record<string, unknown> };
@@ -513,7 +513,7 @@ describe("display() renders what each script authored", () => {
 describe("display() renders inline asset directives", () => {
   for (const [label, body, beats] of IMAGE_FIXTURES) {
     test(label, async () => {
-      expect(await renderedBeats(story(body, IMAGE_SCREEN))).toEqual(beats);
+      expect(await renderedBeats(story(body, IMAGE_LAYOUT))).toEqual(beats);
     });
   }
 });

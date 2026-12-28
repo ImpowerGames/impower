@@ -122,7 +122,6 @@ describe("a level-nine comment holding another level-nine close", () => {
     ["& do local x = 1 end", "LuauSparkdownExplicitDoBlock"],
     ["define D {\n}", "LuauDefine"],
     ["layout L {\n}", "LuauLayout"],
-    ["screen C {\n}", "LuauScreen"],
     ["component P {\n}", "LuauComponent"],
   ])("after the `end` of %j", (block, name) => {
     const source = `${block} ${comment}\nStory.\n`;

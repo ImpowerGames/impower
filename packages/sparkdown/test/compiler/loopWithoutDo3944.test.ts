@@ -406,7 +406,7 @@ const STORY_BODIES: string[][] = [
   ["match(a) | 1 => x = 2 | 2 => y = 3 end"], ["match a | 1 => x = 2 | 2 => y = 3 end"], ["match a", "| 1 => x = 2", "end"],
   ["plural(a) | one => x = 2 | other => y = 3 end"], ["plural a | one => f() | other => g() end"],
   ["-> next"], ["<- next"], ["::a::"], ["goto a"], ["@ALICE: hello"], ["ALICE: hello"], ["Hello there."], ["* choice"], ["+ choice"], ["# tag"], [": hello"],
-  ["[[show image a]]"], ["define foo {", "a = 1", "}"], ["override foo {", "a = 1", "}"], ["replace foo.bar {", "a = 1", "}"], ["define foo as bar"], ["layout l"], ["screen s"], ["component c"], ["style s"], ["store s = 1"],
+  ["[[show image a]]"], ["define foo {", "a = 1", "}"], ["override foo {", "a = 1", "}"], ["replace foo.bar {", "a = 1", "}"], ["define foo as bar"], ["layout l"], ["component c"], ["style s"], ["store s = 1"],
   ["scene next"], ["choose", "* a", "end"], ["animation a"], ["external f()"],
   ["$: PLATFORM 4 -- NIGHT"], ["$ x"], ["%: CUT TO"], ["% x"], ["^: TITLE"], ["^ x"], ["> x"], [">> x"], ["< x"], ["<> x"], ["&: x"], ["& x = 1"], ["& f()"], ["~ x"], ["~ f()"], ["= x"], ["== x"],
   ["! x"], ["? x"], ["| x"], ["/ x"], ["- hello"], ["[x]"], ["((play a))"], ["(quietly)"], ["@: x"], ["@{a}: hi"], ['"Hi" he said'], ["INT. ROOM - DAY"], ["...and"], [". x"], [", x"],
@@ -491,7 +491,7 @@ describe("a loop with no `do` is never without an error, whatever its body begin
       expect(wrong).toEqual([]);
     });
 
-    test.each(["layout l", "screen s", "component c", "-> next", "::a::"])("`%s` on the header's line gives it once", (body) => {
+    test.each(["layout l", "component c", "-> next", "::a::"])("`%s` on the header's line gives it once", (body) => {
       for (const header of LOOPS) expect(missingDos(held(holder, [`  ${header} ${body} end`])), header).toHaveLength(1);
     });
   });

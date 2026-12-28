@@ -9,7 +9,6 @@ export const BRACE_BODY_NAMES = nodeNameSet(["LuauSparkleElementBlock"]);
 export const STRUCT_KEYWORD_BLOCK_NAMES = nodeNameSet([
   "LuauLayout",
   "LuauComponent",
-  "LuauScreen",
 ]);
 
 export const KEYWORD_BRACE_BODY_NAMES = nodeNameSet(["LuauSparkleBraceBody"]);

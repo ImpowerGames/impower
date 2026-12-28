@@ -56,12 +56,11 @@ describe("UIStateStore", () => {
     const store = new UIStateStore();
     store.state = {
       layout: [{ name: "hud" }, { name: "action", screen: "textbox", auto: true }] as never,
-      screensClosed: ["menu"],
       text: {},
     };
     expect(store.loaded()).toEqual(["action"]);
     expect(store.state).toEqual({ layout: [], text: {} });
-    const paths = { layout: [{ path: ["textbox", "action"], auto: true as const }], screensClosed: ["menu"] };
+    const paths = { layout: [{ path: ["textbox", "action"], auto: true as const }] };
     store.state = structuredClone(paths);
     expect(store.loaded()).toBeUndefined();
     expect(store.state).toEqual(paths);

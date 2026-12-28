@@ -24,7 +24,7 @@ import { readDefineValue } from "./defineValueAt";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { type SyntaxNode, type Tree } from "@lezer/common";
+import { type Tree } from "@lezer/common";
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
@@ -185,43 +185,6 @@ const getLineHover = (
     };
   }
   return null;
-};
-
-export const SCREEN_KEYWORD_DESCRIPTION = [
-  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[open menu to settings]]` shows it in place of the screen's other layouts.",
-  "",
-  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `open … to …` swaps one layout for another, and leave when none is open.",
-  "",
-  "The open layout is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the layout is placed after the screen's own elements.",
-  "",
-  "```sparkdown",
-  "screen menu {",
-  "  panel {",
-  '    header { text "My Game" }',
-  "    slot",
-  "  }",
-  "}",
-  "```",
-].join("\n");
-
-const getScreenKeywordHover = (
-  document: SparkdownDocument,
-  tree: Tree,
-  position: Position,
-): Hover | null => {
-  const offset = document.offsetAt(position);
-  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const keyword = stack.find((node) => node.name === "LuauScreenKeyword");
-  if (!keyword) {
-    return null;
-  }
-  return {
-    contents: {
-      kind: MarkupKind.Markdown,
-      value: SCREEN_KEYWORD_DESCRIPTION,
-    },
-    range: document.range(keyword.from, keyword.to),
-  };
 };
 
 const getStyleValueHover = (
@@ -575,10 +538,6 @@ export const getHover = async (
     const slotListHover = getSlotListHover(document, tree, position, program);
     if (slotListHover) {
       return slotListHover;
-    }
-    const screenKeywordHover = getScreenKeywordHover(document, tree, position);
-    if (screenKeywordHover) {
-      return screenKeywordHover;
     }
     const kindLayoutHover = getKindLayoutHover(document, tree, position, program);
     if (kindLayoutHover) {

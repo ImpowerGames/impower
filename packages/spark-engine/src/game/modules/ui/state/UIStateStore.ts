@@ -63,7 +63,6 @@ export interface UIState {
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
-  screensClosed?: string[];
   displayMode?: StartingDisplayMode;
   page?: PageState;
   streams?: Record<string, StreamState>;
@@ -190,14 +189,9 @@ export class UIStateStore {
     }
   }
 
-  recordOpen(layout: OpenLayout[] | undefined, screensClosed: string[]): void {
+  recordOpen(layout: OpenLayout[] | undefined): void {
     if (layout) {
       this.state.layout = layout;
-    }
-    if (screensClosed.length > 0) {
-      this.state.screensClosed = screensClosed;
-    } else {
-      delete this.state.screensClosed;
     }
   }
 
@@ -208,7 +202,6 @@ export class UIStateStore {
       return undefined;
     }
     this.state.layout = [];
-    delete this.state.screensClosed;
     return named.filter(({ auto }) => auto).map(({ name }) => name);
   }
 

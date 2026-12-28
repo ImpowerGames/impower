@@ -407,7 +407,7 @@ define style.button {
   }, 120_000);
 });
 
-describe("the root of a layout or a screen", () => {
+describe("the root of a layout", () => {
   const ROOTS = `layout panel {
   slot { page }
 }

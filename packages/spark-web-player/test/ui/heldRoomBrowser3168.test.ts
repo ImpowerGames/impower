@@ -194,7 +194,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
   });
 });
 
-const SCREENED = EXAMPLE.replace(
+const NESTED = EXAMPLE.replace(
   `layout phone {
   handset {`,
   `layout handset_screen {
@@ -261,7 +261,7 @@ describe("in Chromium, on the browser's clock, a reserved message of a gathered 
   }, 120_000);
 });
 
-describe("in Chromium, a held reply strip across saves and screens (I-3168)", () => {
+describe("in Chromium, a held reply strip across saves and layouts (I-3168)", () => {
   test("restoring a save where the room is held, twice, and then one where the reply was typed shows the reply", async () => {
     const { page, first } = await openPage(EXAMPLE);
     try {
@@ -286,8 +286,8 @@ describe("in Chromium, a held reply strip across saves and screens (I-3168)", ()
     }
   }, 120_000);
 
-  test("a draft in the stream layout's host screen holds the reply's room from the first line", async () => {
-    const { page, first } = await openPage(SCREENED);
+  test("a draft in the stream layout's outer layout holds the reply's room from the first line", async () => {
+    const { page, first } = await openPage(NESTED);
     try {
       expect(first.shown).toBe("slight problem");
       expect(first.draft.marker).toBe("");

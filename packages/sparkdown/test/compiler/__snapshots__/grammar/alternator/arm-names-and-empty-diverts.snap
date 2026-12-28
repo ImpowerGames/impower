@@ -24,8 +24,7 @@ sparkdown [0..366]
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock_begin_c2 [14..19]
  │   │   │   │   │   └─ LuauControlKeyword [14..19]: "match"
  │   │   │   │   └─ LuauSparkdownConditionalAlternatorBlock_begin_c3 [19..20]
- │   │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_begin_c3 [19..20]
- │   │   │   │           └─ OptionalWhitespace [19..20]: " "
+ │   │   │   │       └─ OptionalWhitespace [19..20]: " "
  │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock_content [20..132]
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead [20..22]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 20
@@ -54,8 +53,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │   └─ ExtraWhitespace [22..26]: "    "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c2 [26..27]: "|"
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c3 [27..28]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c3 [27..28]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [27..28]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [27..28]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c4 [28..29]
  │   │   │   │       │   │   │   └─ LuauAlternatorKeyValue [28..29]
  │   │   │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 28
@@ -64,13 +62,11 @@ sparkdown [0..366]
  │   │   │   │       │   │   │               ├─ LuauNumericDecimal_c1 [28..29]: "1"
  │   │   │   │       │   │   │               └─ LuauNumericDecimal_c2 29
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c5 [29..30]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [29..30]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [29..30]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [29..30]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c6 [30..32]
  │   │   │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [30..32]: "=>"
  │   │   │   │       │   │   └─ LuauAlternatorSeparator_c7 [32..33]
- │   │   │   │       │   │       └─ LuauAlternatorSeparator_c7 [32..33]
- │   │   │   │       │   │           └─ OptionalWhitespace [32..33]: " "
+ │   │   │   │       │   │       └─ OptionalWhitespace [32..33]: " "
  │   │   │   │       │   ├─ ImplicitAction [33..37]
  │   │   │   │       │   │   ├─ ImplicitAction_begin 33
  │   │   │   │       │   │   │   └─ ImplicitAction_begin_c1 33
@@ -95,8 +91,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │   └─ ExtraWhitespace [38..42]: "    "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c2 [42..43]: "|"
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c3 [43..44]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c3 [43..44]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [43..44]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [43..44]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c4 [44..48]
  │   │   │   │       │   │   │   └─ LuauAlternatorKeyValue [44..48]
  │   │   │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 [44..45]: "-"
@@ -105,13 +100,11 @@ sparkdown [0..366]
  │   │   │   │       │   │   │               ├─ LuauNumericDecimal_c1 [45..48]: "1.5"
  │   │   │   │       │   │   │               └─ LuauNumericDecimal_c2 48
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c5 [48..49]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [48..49]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [48..49]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [48..49]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c6 [49..51]
  │   │   │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [49..51]: "=>"
  │   │   │   │       │   │   └─ LuauAlternatorSeparator_c7 [51..52]
- │   │   │   │       │   │       └─ LuauAlternatorSeparator_c7 [51..52]
- │   │   │   │       │   │           └─ OptionalWhitespace [51..52]: " "
+ │   │   │   │       │   │       └─ OptionalWhitespace [51..52]: " "
  │   │   │   │       │   ├─ ImplicitAction [52..57]
  │   │   │   │       │   │   ├─ ImplicitAction_begin 52
  │   │   │   │       │   │   │   └─ ImplicitAction_begin_c1 52
@@ -136,8 +129,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │   └─ ExtraWhitespace [58..62]: "    "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c2 [62..63]: "|"
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c3 [63..64]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c3 [63..64]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [63..64]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [63..64]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c4 [64..76]
  │   │   │   │       │   │   │   └─ LuauAlternatorKeyValue [64..76]
  │   │   │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 64
@@ -155,13 +147,11 @@ sparkdown [0..366]
  │   │   │   │       │   │   │                   │   └─ PunctuationStringDoubleQuoteClose [75..76]: "\""
  │   │   │   │       │   │   │                   └─ LuauDoubleQuotedString_end_c2 76
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c5 [76..77]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [76..77]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [76..77]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [76..77]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c6 [77..79]
  │   │   │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [77..79]: "=>"
  │   │   │   │       │   │   └─ LuauAlternatorSeparator_c7 [79..80]
- │   │   │   │       │   │       └─ LuauAlternatorSeparator_c7 [79..80]
- │   │   │   │       │   │           └─ OptionalWhitespace [79..80]: " "
+ │   │   │   │       │   │       └─ OptionalWhitespace [79..80]: " "
  │   │   │   │       │   ├─ ImplicitAction [80..87]
  │   │   │   │       │   │   ├─ ImplicitAction_begin 80
  │   │   │   │       │   │   │   └─ ImplicitAction_begin_c1 80
@@ -186,8 +176,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │   └─ ExtraWhitespace [88..92]: "    "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c2 [92..93]: "|"
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c3 [93..94]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c3 [93..94]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [93..94]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [93..94]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c4 [94..98]
  │   │   │   │       │   │   │   └─ LuauAlternatorKeyValue [94..98]
  │   │   │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 94
@@ -196,13 +185,11 @@ sparkdown [0..366]
  │   │   │   │       │   │   │               ├─ LuauBoolean_c1 [94..98]: "true"
  │   │   │   │       │   │   │               └─ LuauBoolean_c2 98
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c5 [98..99]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [98..99]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [98..99]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [98..99]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c6 [99..101]
  │   │   │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [99..101]: "=>"
  │   │   │   │       │   │   └─ LuauAlternatorSeparator_c7 [101..102]
- │   │   │   │       │   │       └─ LuauAlternatorSeparator_c7 [101..102]
- │   │   │   │       │   │           └─ OptionalWhitespace [101..102]: " "
+ │   │   │   │       │   │       └─ OptionalWhitespace [101..102]: " "
  │   │   │   │       │   ├─ ImplicitAction [102..106]
  │   │   │   │       │   │   ├─ ImplicitAction_begin 102
  │   │   │   │       │   │   │   └─ ImplicitAction_begin_c1 102
@@ -227,18 +214,15 @@ sparkdown [0..366]
  │   │   │   │       │   │   │   └─ ExtraWhitespace [107..111]: "    "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c2 [111..112]: "|"
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c3 [112..113]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c3 [112..113]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [112..113]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [112..113]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c4 [113..118]
  │   │   │   │       │   │   │   └─ LuauAlternatorAssignmentName [113..118]: "other"
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c5 [118..119]
- │   │   │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [118..119]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [118..119]: " "
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [118..119]: " "
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c6 [119..121]
  │   │   │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [119..121]: "=>"
  │   │   │   │       │   │   └─ LuauAlternatorSeparator_c7 [121..122]
- │   │   │   │       │   │       └─ LuauAlternatorSeparator_c7 [121..122]
- │   │   │   │       │   │           └─ OptionalWhitespace [121..122]: " "
+ │   │   │   │       │   │       └─ OptionalWhitespace [121..122]: " "
  │   │   │   │       │   ├─ LuauSparkdownReassignment [122..131]
  │   │   │   │       │   │   ├─ LuauSparkdownReassignment_begin [122..123]
  │   │   │   │       │   │   │   ├─ LuauSparkdownReassignment_begin_c1 122
@@ -263,8 +247,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │       │   │   ├─ LuauAssignmentOperator_begin [124..126]
  │   │   │   │       │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [124..125]: "="
  │   │   │   │       │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [125..126]
- │   │   │   │       │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [125..126]
- │   │   │   │       │   │   │       │   │   │           └─ OptionalWhitespace [125..126]: " "
+ │   │   │   │       │   │   │       │   │   │       └─ OptionalWhitespace [125..126]: " "
  │   │   │   │       │   │   │       │   │   └─ LuauAssignmentOperator_end 126
  │   │   │   │       │   │   │       │   ├─ LuauSparkdownExplicitAccessPath [126..128]
  │   │   │   │       │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 126
@@ -275,8 +258,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │       │   │   │               └─ LuauVariableName [126..127]: "n"
  │   │   │   │       │   │   │       │   │   └─ LuauSparkdownExplicitAccessPath_end [127..128]
  │   │   │   │       │   │   │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [127..128]
- │   │   │   │       │   │   │       │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [127..128]
- │   │   │   │       │   │   │       │   │               └─ OptionalWhitespace [127..128]: " "
+ │   │   │   │       │   │   │       │   │           └─ OptionalWhitespace [127..128]: " "
  │   │   │   │       │   │   │       │   └─ LuauSparkdownExplicitArithmeticOperation [128..131]
  │   │   │   │       │   │   │       │       ├─ LuauSparkdownExplicitArithmeticOperation_begin 128
  │   │   │   │       │   │   │       │       │   └─ LuauSparkdownExplicitArithmeticOperation_begin_c1 128
@@ -287,8 +269,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace 128
  │   │   │   │       │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitArithmeticOperator_begin_c2 [128..129]: "+"
  │   │   │   │       │   │   │       │       │   │   │   └─ LuauSparkdownExplicitArithmeticOperator_begin_c3 [129..130]
- │   │   │   │       │   │   │       │       │   │   │       └─ LuauSparkdownExplicitArithmeticOperator_begin_c3 [129..130]
- │   │   │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [129..130]: " "
+ │   │   │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [129..130]: " "
  │   │   │   │       │   │   │       │       │   │   └─ LuauSparkdownExplicitArithmeticOperator_end 130
  │   │   │   │       │   │   │       │       │   └─ LuauNumericDecimal [130..131]
  │   │   │   │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [130..131]: "1"
@@ -300,8 +281,7 @@ sparkdown [0..366]
  │   │   │   │       └─ LuauSparkdownAlternatorArmLines_end 132
  │   │   │   └─ LuauSparkdownConditionalAlternatorBlock_end [132..137]
  │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c1 [132..134]
- │   │   │       │   └─ LuauSparkdownConditionalAlternatorBlock_end_c1 [132..134]
- │   │   │       │       └─ OptionalWhitespace [132..134]: "  "
+ │   │   │       │   └─ OptionalWhitespace [132..134]: "  "
  │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c2 [134..137]
  │   │   │       │   └─ LuauEndKeyword [134..137]: "end"
  │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c3 137
@@ -315,8 +295,7 @@ sparkdown [0..366]
  │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [140..145]
  │   │   │   │   │   └─ LuauControlKeyword [140..145]: "cycle"
  │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 145
- │   │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 145
- │   │   │   │           └─ OptionalWhitespace 145
+ │   │   │   │       └─ OptionalWhitespace 145
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [145..183]
  │   │   │   │   ├─ Newline [145..146]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [146..152]
@@ -324,8 +303,7 @@ sparkdown [0..366]
  │   │   │   │   │   │   └─ ExtraWhitespace [146..150]: "    "
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [150..151]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [151..152]
- │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [151..152]
- │   │   │   │   │           └─ OptionalWhitespace [151..152]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [151..152]: " "
  │   │   │   │   ├─ LuauSparkdownReassignment [152..161]
  │   │   │   │   │   ├─ LuauSparkdownReassignment_begin [152..153]
  │   │   │   │   │   │   ├─ LuauSparkdownReassignment_begin_c1 152
@@ -350,8 +328,7 @@ sparkdown [0..366]
  │   │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [154..156]
  │   │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [154..155]: "="
  │   │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [155..156]
- │   │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [155..156]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [155..156]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [155..156]: " "
  │   │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 156
  │   │   │   │   │   │       │   ├─ LuauSparkdownExplicitAccessPath [156..158]
  │   │   │   │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 156
@@ -362,8 +339,7 @@ sparkdown [0..366]
  │   │   │   │   │   │       │   │   │               └─ LuauVariableName [156..157]: "n"
  │   │   │   │   │   │       │   │   └─ LuauSparkdownExplicitAccessPath_end [157..158]
  │   │   │   │   │   │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [157..158]
- │   │   │   │   │   │       │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [157..158]
- │   │   │   │   │   │       │   │               └─ OptionalWhitespace [157..158]: " "
+ │   │   │   │   │   │       │   │           └─ OptionalWhitespace [157..158]: " "
  │   │   │   │   │   │       │   └─ LuauSparkdownExplicitArithmeticOperation [158..161]
  │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitArithmeticOperation_begin 158
  │   │   │   │   │   │       │       │   └─ LuauSparkdownExplicitArithmeticOperation_begin_c1 158
@@ -374,8 +350,7 @@ sparkdown [0..366]
  │   │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace 158
  │   │   │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitArithmeticOperator_begin_c2 [158..159]: "+"
  │   │   │   │   │   │       │       │   │   │   └─ LuauSparkdownExplicitArithmeticOperator_begin_c3 [159..160]
- │   │   │   │   │   │       │       │   │   │       └─ LuauSparkdownExplicitArithmeticOperator_begin_c3 [159..160]
- │   │   │   │   │   │       │       │   │   │           └─ OptionalWhitespace [159..160]: " "
+ │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [159..160]: " "
  │   │   │   │   │   │       │       │   │   └─ LuauSparkdownExplicitArithmeticOperator_end 160
  │   │   │   │   │   │       │       │   └─ LuauNumericDecimal [160..161]
  │   │   │   │   │   │       │       │       ├─ LuauNumericDecimal_c1 [160..161]: "1"
@@ -389,8 +364,7 @@ sparkdown [0..366]
  │   │   │   │   │   │   └─ ExtraWhitespace [162..166]: "    "
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [166..167]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [167..168]
- │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [167..168]
- │   │   │   │   │           └─ OptionalWhitespace [167..168]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [167..168]: " "
  │   │   │   │   ├─ LuauSparkdownReassignment [168..182]
  │   │   │   │   │   ├─ LuauSparkdownReassignment_begin [168..173]
  │   │   │   │   │   │   ├─ LuauSparkdownReassignment_begin_c1 168
@@ -415,8 +389,7 @@ sparkdown [0..366]
  │   │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [174..176]
  │   │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [174..175]: "="
  │   │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [175..176]
- │   │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [175..176]
- │   │   │   │   │   │       │   │   │           └─ OptionalWhitespace [175..176]: " "
+ │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [175..176]: " "
  │   │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 176
  │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPath [176..182]
  │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 176
@@ -436,8 +409,7 @@ sparkdown [0..366]
  │   │   │   │   └─ Newline [182..183]: "\n"
  │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [183..188]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [183..185]
- │   │   │       │   └─ LuauSparkdownSequentialAlternatorBlock_end_c1 [183..185]
- │   │   │       │       └─ OptionalWhitespace [183..185]: "  "
+ │   │   │       │   └─ OptionalWhitespace [183..185]: "  "
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [185..188]
  │   │   │       │   └─ LuauEndKeyword [185..188]: "end"
  │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 188
@@ -451,8 +423,7 @@ sparkdown [0..366]
  │   │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [191..196]
  │   │   │   │   │   └─ LuauControlKeyword [191..196]: "queue"
  │   │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 196
- │   │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 196
- │   │   │   │           └─ OptionalWhitespace 196
+ │   │   │   │       └─ OptionalWhitespace 196
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_content [196..242]
  │   │   │   │   ├─ Newline [196..197]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [197..203]
@@ -460,8 +431,7 @@ sparkdown [0..366]
  │   │   │   │   │   │   └─ ExtraWhitespace [197..201]: "    "
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [201..202]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [202..203]
- │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [202..203]
- │   │   │   │   │           └─ OptionalWhitespace [202..203]: " "
+ │   │   │   │   │       └─ OptionalWhitespace [202..203]: " "
  │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [203..241]
  │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [203..209]
  │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 203
@@ -471,15 +441,13 @@ sparkdown [0..366]
  │   │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [203..208]
  │   │   │   │   │   │   │   └─ LuauControlKeyword [203..208]: "cycle"
  │   │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [208..209]
- │   │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [208..209]
- │   │   │   │   │   │           └─ OptionalWhitespace [208..209]: " "
+ │   │   │   │   │   │       └─ OptionalWhitespace [208..209]: " "
  │   │   │   │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [209..237]
  │   │   │   │   │   │   ├─ LuauAlternatorSeparator [209..211]
  │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 209
  │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [209..210]: "|"
  │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [210..211]
- │   │   │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [210..211]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [210..211]: " "
+ │   │   │   │   │   │   │       └─ OptionalWhitespace [210..211]: " "
  │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm [211..221]
  │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_begin 211
  │   │   │   │   │   │   │   ├─ LuauSparkdownAlternatorArm_content [211..221]
@@ -498,8 +466,7 @@ sparkdown [0..366]
  │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 221
  │   │   │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [221..222]: "|"
  │   │   │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [222..223]
- │   │   │   │   │   │   │       └─ LuauAlternatorSeparator_c3 [222..223]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [222..223]: " "
+ │   │   │   │   │   │   │       └─ OptionalWhitespace [222..223]: " "
  │   │   │   │   │   │   └─ LuauSparkdownAlternatorArm [223..237]
  │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_begin 223
  │   │   │   │   │   │       ├─ LuauSparkdownAlternatorArm_content [223..237]
@@ -512,16 +479,14 @@ sparkdown [0..366]
  │   │   │   │   │   │       └─ LuauSparkdownAlternatorArm_end 237
  │   │   │   │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [237..241]
  │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [237..238]
- │   │   │   │   │       │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [237..238]
- │   │   │   │   │       │       └─ OptionalWhitespace [237..238]: " "
+ │   │   │   │   │       │   └─ OptionalWhitespace [237..238]: " "
  │   │   │   │   │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [238..241]
  │   │   │   │   │       │   └─ LuauEndKeyword [238..241]: "end"
  │   │   │   │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 241
  │   │   │   │   └─ Newline [241..242]: "\n"
  │   │   │   └─ LuauSparkdownSequentialAlternatorBlock_end [242..247]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [242..244]
- │   │   │       │   └─ LuauSparkdownSequentialAlternatorBlock_end_c1 [242..244]
- │   │   │       │       └─ OptionalWhitespace [242..244]: "  "
+ │   │   │       │   └─ OptionalWhitespace [242..244]: "  "
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [244..247]
  │   │   │       │   └─ LuauEndKeyword [244..247]: "end"
  │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 247
@@ -554,15 +519,13 @@ sparkdown [0..366]
  │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [255..260]
  │   │   │   │       │   │   │   │   └─ LuauControlKeyword [255..260]: "cycle"
  │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 260
- │   │   │   │       │   │   │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 260
- │   │   │   │       │   │   │           └─ OptionalWhitespace 260
+ │   │   │   │       │   │   │       └─ OptionalWhitespace 260
  │   │   │   │       │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [260..272]
  │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [260..261]
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 260
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [260..261]: "|"
  │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 261
- │   │   │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 261
- │   │   │   │       │   │   │   │           └─ OptionalWhitespace 261
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 261
  │   │   │   │       │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [261..270]
  │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 261
  │   │   │   │       │   │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [261..270]
@@ -580,8 +543,7 @@ sparkdown [0..366]
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c1 270
  │   │   │   │       │   │   │   │   ├─ LuauAlternatorSeparator_c2 [270..271]: "|"
  │   │   │   │       │   │   │   │   └─ LuauAlternatorSeparator_c3 271
- │   │   │   │       │   │   │   │       └─ LuauAlternatorSeparator_c3 271
- │   │   │   │       │   │   │   │           └─ OptionalWhitespace 271
+ │   │   │   │       │   │   │   │       └─ OptionalWhitespace 271
  │   │   │   │       │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm [271..272]
  │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 271
  │   │   │   │       │   │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [271..272]
@@ -631,8 +593,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │   ├─ LuauSequentialAlternatorBlock_begin_c4 [284..289]
  │   │   │   │       │       │   │   │       │   │   └─ LuauControlKeyword [284..289]: "cycle"
  │   │   │   │       │       │   │   │       │   └─ LuauSequentialAlternatorBlock_begin_c5 [289..290]
- │   │   │   │       │       │   │   │       │       └─ LuauSequentialAlternatorBlock_begin_c5 [289..290]
- │   │   │   │       │       │   │   │       │           └─ OptionalWhitespace [289..290]: " "
+ │   │   │   │       │       │   │   │       │       └─ OptionalWhitespace [289..290]: " "
  │   │   │   │       │       │   │   │       ├─ LuauSequentialAlternatorBlock_content [290..321]
  │   │   │   │       │       │   │   │       │   └─ LuauAlternatorArms [290..321]
  │   │   │   │       │       │   │   │       │       ├─ LuauAlternatorArms_begin 290
@@ -641,8 +602,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 290
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [290..291]: "|"
  │   │   │   │       │       │   │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [291..292]
- │   │   │   │       │       │   │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [291..292]
- │   │   │   │       │       │   │   │       │       │   │           └─ OptionalWhitespace [291..292]: " "
+ │   │   │   │       │       │   │   │       │       │   │       └─ OptionalWhitespace [291..292]: " "
  │   │   │   │       │       │   │   │       │       │   ├─ LuauEmptyDivert [292..294]
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauEmptyDivert_c1 292
  │   │   │   │       │       │   │   │       │       │   │   └─ LuauEmptyDivert_c2 [292..294]
@@ -652,8 +612,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │   └─ ExtraWhitespace [294..295]: " "
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [295..296]: "|"
  │   │   │   │       │       │   │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [296..297]
- │   │   │   │       │       │   │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [296..297]
- │   │   │   │       │       │   │   │       │       │   │           └─ OptionalWhitespace [296..297]: " "
+ │   │   │   │       │       │   │   │       │       │   │       └─ OptionalWhitespace [296..297]: " "
  │   │   │   │       │       │   │   │       │       │   ├─ LuauReassignment [297..306]
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauReassignment_begin [297..298]
  │   │   │   │       │       │   │   │       │       │   │   │   ├─ LuauReassignment_begin_c1 297
@@ -678,8 +637,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │       │   │   ├─ LuauAssignmentOperator_begin [299..301]
  │   │   │   │       │       │   │   │       │       │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [299..300]: "="
  │   │   │   │       │       │   │   │       │       │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [300..301]
- │   │   │   │       │       │   │   │       │       │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [300..301]
- │   │   │   │       │       │   │   │       │       │   │   │       │   │   │           └─ OptionalWhitespace [300..301]: " "
+ │   │   │   │       │       │   │   │       │       │   │   │       │   │   │       └─ OptionalWhitespace [300..301]: " "
  │   │   │   │       │       │   │   │       │       │   │   │       │   │   └─ LuauAssignmentOperator_end 301
  │   │   │   │       │       │   │   │       │       │   │   │       │   ├─ LuauAccessPath [301..303]
  │   │   │   │       │       │   │   │       │       │   │   │       │   │   ├─ LuauAccessPath_begin 301
@@ -690,8 +648,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │       │   │   │               └─ LuauVariableName [301..302]: "n"
  │   │   │   │       │       │   │   │       │       │   │   │       │   │   └─ LuauAccessPath_end [302..303]
  │   │   │   │       │       │   │   │       │       │   │   │       │   │       └─ LuauAccessPath_end_c1 [302..303]
- │   │   │   │       │       │   │   │       │       │   │   │       │   │           └─ LuauAccessPath_end_c1 [302..303]
- │   │   │   │       │       │   │   │       │       │   │   │       │   │               └─ OptionalWhitespace [302..303]: " "
+ │   │   │   │       │       │   │   │       │       │   │   │       │   │           └─ OptionalWhitespace [302..303]: " "
  │   │   │   │       │       │   │   │       │       │   │   │       │   └─ LuauArithmeticOperation [303..306]
  │   │   │   │       │       │   │   │       │       │   │   │       │       ├─ LuauArithmeticOperation_begin 303
  │   │   │   │       │       │   │   │       │       │   │   │       │       │   └─ LuauArithmeticOperation_begin_c1 303
@@ -702,8 +659,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace 303
  │   │   │   │       │       │   │   │       │       │   │   │       │       │   │   │   ├─ LuauArithmeticOperator_begin_c2 [303..304]: "+"
  │   │   │   │       │       │   │   │       │       │   │   │       │       │   │   │   └─ LuauArithmeticOperator_begin_c3 [304..305]
- │   │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       └─ LuauArithmeticOperator_begin_c3 [304..305]
- │   │   │   │       │       │   │   │       │       │   │   │       │       │   │   │           └─ OptionalWhitespace [304..305]: " "
+ │   │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [304..305]: " "
  │   │   │   │       │       │   │   │       │       │   │   │       │       │   │   └─ LuauArithmeticOperator_end 305
  │   │   │   │       │       │   │   │       │       │   │   │       │       │   └─ LuauNumericDecimal [305..306]
  │   │   │   │       │       │   │   │       │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [305..306]: "1"
@@ -716,8 +672,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │   └─ ExtraWhitespace [306..307]: " "
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [307..308]: "|"
  │   │   │   │       │       │   │   │       │       │   │   └─ LuauAlternatorSeparator_c3 [308..309]
- │   │   │   │       │       │   │   │       │       │   │       └─ LuauAlternatorSeparator_c3 [308..309]
- │   │   │   │       │       │   │   │       │       │   │           └─ OptionalWhitespace [308..309]: " "
+ │   │   │   │       │       │   │   │       │       │   │       └─ OptionalWhitespace [308..309]: " "
  │   │   │   │       │       │   │   │       │       │   ├─ LuauAccessPath [309..315]
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAccessPath_begin 309
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAccessPath_content [309..315]
@@ -746,8 +701,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │           └─ LuauParenthetical_end_c2 317
  │   │   │   │       │       │   │   │       │       └─ LuauAlternatorArms_end [317..321]
  │   │   │   │       │       │   │   │       │           ├─ LuauAlternatorArms_end_c1 [317..318]
- │   │   │   │       │       │   │   │       │           │   └─ LuauAlternatorArms_end_c1 [317..318]
- │   │   │   │       │       │   │   │       │           │       └─ OptionalWhitespace [317..318]: " "
+ │   │   │   │       │       │   │   │       │           │   └─ OptionalWhitespace [317..318]: " "
  │   │   │   │       │       │   │   │       │           └─ LuauAlternatorArms_end_c2 [318..321]
  │   │   │   │       │       │   │   │       │               └─ LuauEndKeyword [318..321]: "end"
  │   │   │   │       │       │   │   │       └─ LuauSequentialAlternatorBlock_end 321
@@ -767,8 +721,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │   ├─ LuauConditionalAlternatorBlock_begin_c2 [324..329]
  │   │   │   │       │       │   │   │       │   │   └─ LuauControlKeyword [324..329]: "match"
  │   │   │   │       │       │   │   │       │   └─ LuauConditionalAlternatorBlock_begin_c3 [329..330]
- │   │   │   │       │       │   │   │       │       └─ LuauConditionalAlternatorBlock_begin_c3 [329..330]
- │   │   │   │       │       │   │   │       │           └─ OptionalWhitespace [329..330]: " "
+ │   │   │   │       │       │   │   │       │       └─ OptionalWhitespace [329..330]: " "
  │   │   │   │       │       │   │   │       ├─ LuauConditionalAlternatorBlock_content [330..359]
  │   │   │   │       │       │   │   │       │   ├─ LuauAlternatorHead [330..332]
  │   │   │   │       │       │   │   │       │   │   ├─ LuauAlternatorHead_begin 330
@@ -796,8 +749,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c1 332
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [332..333]: "|"
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [333..334]
- │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [333..334]
- │   │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [333..334]: " "
+ │   │   │   │       │       │   │   │       │       │   │   │   └─ OptionalWhitespace [333..334]: " "
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 [334..337]
  │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorKeyValue [334..337]
  │   │   │   │       │       │   │   │       │       │   │   │       ├─ LuauAlternatorKeyValue_c1 334
@@ -813,13 +765,11 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │                   │   └─ PunctuationStringSingleQuoteClose [336..337]: "'"
  │   │   │   │       │       │   │   │       │       │   │   │                   └─ LuauSingleQuotedString_end_c2 337
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 [337..338]
- │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c5 [337..338]
- │   │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [337..338]: " "
+ │   │   │   │       │       │   │   │       │       │   │   │   └─ OptionalWhitespace [337..338]: " "
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 [338..340]
  │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [338..340]: "=>"
  │   │   │   │       │       │   │   │       │       │   │   └─ LuauAlternatorSeparator_c7 [340..341]
- │   │   │   │       │       │   │   │       │       │   │       └─ LuauAlternatorSeparator_c7 [340..341]
- │   │   │   │       │       │   │   │       │       │   │           └─ OptionalWhitespace [340..341]: " "
+ │   │   │   │       │       │   │   │       │       │   │       └─ OptionalWhitespace [340..341]: " "
  │   │   │   │       │       │   │   │       │       │   ├─ LuauEmptyDivert [341..343]
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauEmptyDivert_c1 341
  │   │   │   │       │       │   │   │       │       │   │   └─ LuauEmptyDivert_c2 [341..343]
@@ -829,8 +779,7 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │   └─ ExtraWhitespace [343..344]: " "
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c2 [344..345]: "|"
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c3 [345..346]
- │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [345..346]
- │   │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [345..346]: " "
+ │   │   │   │       │       │   │   │       │       │   │   │   └─ OptionalWhitespace [345..346]: " "
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c4 [346..350]
  │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorKeyValue [346..350]
  │   │   │   │       │       │   │   │       │       │   │   │       ├─ LuauAlternatorKeyValue_c1 346
@@ -839,20 +788,17 @@ sparkdown [0..366]
  │   │   │   │       │       │   │   │       │       │   │   │               ├─ LuauNumericHex_c1 [346..350]: "0x10"
  │   │   │   │       │       │   │   │       │       │   │   │               └─ LuauNumericHex_c2 350
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c5 [350..351]
- │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorSeparator_c5 [350..351]
- │   │   │   │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [350..351]: " "
+ │   │   │   │       │       │   │   │       │       │   │   │   └─ OptionalWhitespace [350..351]: " "
  │   │   │   │       │       │   │   │       │       │   │   ├─ LuauAlternatorSeparator_c6 [351..353]
  │   │   │   │       │       │   │   │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [351..353]: "=>"
  │   │   │   │       │       │   │   │       │       │   │   └─ LuauAlternatorSeparator_c7 [353..354]
- │   │   │   │       │       │   │   │       │       │   │       └─ LuauAlternatorSeparator_c7 [353..354]
- │   │   │   │       │       │   │   │       │       │   │           └─ OptionalWhitespace [353..354]: " "
+ │   │   │   │       │       │   │   │       │       │   │       └─ OptionalWhitespace [353..354]: " "
  │   │   │   │       │       │   │   │       │       │   └─ LuauNumericDecimal [354..355]
  │   │   │   │       │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [354..355]: "2"
  │   │   │   │       │       │   │   │       │       │       └─ LuauNumericDecimal_c2 355
  │   │   │   │       │       │   │   │       │       └─ LuauAlternatorArms_end [355..359]
  │   │   │   │       │       │   │   │       │           ├─ LuauAlternatorArms_end_c1 [355..356]
- │   │   │   │       │       │   │   │       │           │   └─ LuauAlternatorArms_end_c1 [355..356]
- │   │   │   │       │       │   │   │       │           │       └─ OptionalWhitespace [355..356]: " "
+ │   │   │   │       │       │   │   │       │           │   └─ OptionalWhitespace [355..356]: " "
  │   │   │   │       │       │   │   │       │           └─ LuauAlternatorArms_end_c2 [356..359]
  │   │   │   │       │       │   │   │       │               └─ LuauEndKeyword [356..359]: "end"
  │   │   │   │       │       │   │   │       └─ LuauConditionalAlternatorBlock_end 359

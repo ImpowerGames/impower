@@ -69,56 +69,6 @@ describe("a layout's `slot` lists the layouts that show in it (I-3865)", () => {
     expect(reports(nested)).toEqual([]);
     expect(compile(nested).sparkle.layouts.menu.children[0].children).toMatchObject([{ kind: "slot" }, { tag: "text" }]);
   });
-
-  test("a `screen` with layouts joined by `in` compiles as it did, and its bare names are not reported", () => {
-    const text = `screen box {
-  panel {
-    slot
-  }
-  slot footer
-}
-
-layout home in box {
-  text "Home"
-}
-
-layout settings in box {
-  text "Settings"
-}
-
-scene start
-  [[open box]]
-  [[open box to settings using fade]]
-  [[open settings]]
-  [[close home]]
-  Hello.
-end
-`;
-    const program = compile(text);
-    const joined = (name: string, content: string) => ({
-      kind: "layout",
-      name,
-      screen: "box",
-      children: [{ kind: "element", tag: "text", classes: [], content: [{ kind: "literal", text: content }], props: {}, events: [], children: [] }],
-    });
-    expect(program.sparkle.screens.box).toEqual({
-      kind: "screen",
-      name: "box",
-      children: [
-        { kind: "element", tag: "panel", classes: [], props: {}, events: [], children: [{ kind: "slot" }] },
-        { kind: "slot", name: "footer" },
-      ],
-    });
-    expect(program.sparkle.layouts.home).toEqual(joined("home", "Home"));
-    expect(program.sparkle.layouts.settings).toEqual(joined("settings", "Settings"));
-    expect(program.chunks.table.directives).toEqual([
-      { kind: "layout", control: "open", target: "box", assets: [], clauses: {} },
-      { kind: "layout", control: "open", target: "box", to: ["settings"], assets: [], clauses: { using: "fade" } },
-      { kind: "layout", control: "open", target: "settings", assets: [], clauses: {} },
-      { kind: "layout", control: "close", target: "home", assets: [], clauses: {} },
-    ]);
-    expect(reports(text)).toEqual([]);
-  });
 });
 
 describe("what a list reports (I-3865)", () => {
@@ -186,12 +136,6 @@ describe("what a list reports (I-3865)", () => {
       component("  slot { home }"),
       ["warning { home }: A `slot` in a component takes no list: it is filled where the component is used"],
       component("  slot"),
-    ],
-    [
-      "a list in a `screen`",
-      story("  slot { home }", "screen box {\n  slot { audio | controls }\n}\n"),
-      ["warning { audio | controls }: A `slot` in a screen takes no list: to list the layouts that show in it, declare `box` with `layout`"],
-      story("  slot { home }", "screen box {\n  slot\n}\n"),
     ],
     ...["main", "loading", "ending"].map(
       (name) =>
@@ -279,7 +223,6 @@ describe("what a list reports (I-3865)", () => {
   test.each([
     ["component", component('  slot\n  { text "x" }'), "A `slot` takes a name and nothing else, as in `slot footer`"],
     ["component, after a line of parts", component('  slot\n  .big { text "x" }'), "A `slot` takes a name and nothing else, as in `slot footer`"],
-    ["screen", story("  slot { home }", 'screen box {\n  slot\n  { text "x" }\n}\n'), "A `slot` takes a name and nothing else, as in `slot footer`"],
     ["layout", story('  slot\n  { text "x" }'), `A \`slot\` in a layout takes its list and nothing else, ${EXAMPLE.replace("as", "as in")}`],
   ])("a block on the line after a `slot` is reported as ignored in a %s", (_, text, takes) => {
     expect(reports(text)).toContain(`warning { text "x" }: ${takes}, so this block is ignored.`);
