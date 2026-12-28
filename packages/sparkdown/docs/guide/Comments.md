@@ -5,7 +5,8 @@ A comment is a note to yourself that the game never shows. A script holds two la
 | Where the line sits | To comment out the line | After something on the line | Over a span |
 | --- | --- | --- | --- |
 | Story: the top level, a scene, a story `if` body, dialogue | `//` | `//` | `/* */` |
-| A story line that starts with a keyword, such as `if x then`, `else`, `for i = 1, 3 do`, `choose`, `until x`, `match x`, `label inn`, `done` or `end` | `//` | `//` | `/* */` around whole lines |
+| A story line that starts with a keyword, such as `if x then`, `else`, `for i = 1, 3 do`, `choose`, `label inn`, `done` or `end` | `//` | `//` | `/* */` around whole lines |
+| A story line that ends with the value of an `until`, a `match` or a `plural` | `//` | `--` | `/* */` around whole lines |
 | A statement on a story line, such as `& x = 1` or `store x = 1` | `//` | `--` | `/* */` around whole statements, `--[[ ]]` inside one |
 | The first line of a scene, a function or a `define` | `//` | `--` | `/* */` around the whole block |
 | Inside a function body, a `define` body or a table that runs over lines | `--` | `--` | `--[[ ]]` |
@@ -91,8 +92,6 @@ end
 ```
 
 This shows "You board the train." and "The whistle blows." A `--` or a `/* */` after a keyword is an error, and its message shows the comment written with `//`.
-
-On these lines `//` with a space after it starts a comment, so a division in the value of an `until`, a `match` or a `plural` is written without spaces or in brackets: `match gold//2` or `match (gold // 2)`.
 
 ### First lines of scenes, functions and defines
 

@@ -218,14 +218,11 @@ const isBlank = (from: number, to: number, read: ReadText): boolean => {
   return rest.trim() === "" || startsStoryComment(rest) || LUAU_COMMENT.test(rest);
 };
 
-function readHeldValue(from: number, lineTo: number, read: ReadText): Header | null {
-  const line = read(from, lineTo);
-  const comment = line.search(COMMENT_MARK);
-  const limit = comment < 0 ? lineTo : from + comment;
+function readHeldValue(from: number, limit: number, read: ReadText): Header | null {
   const written = read(from, limit);
   const value = readValue(from, limit, read);
-  if (isUnbalanced(written) || isUnbalanced(read(from, value.to)) || leavesBracket(value.to, limit, read)) return null;
-  if (read(value.to, limit).trim() !== "") return { to: value.to, complete: value.to > from };
+  if (COMMENT_MARK.test(written) || isUnbalanced(written) || isUnbalanced(read(from, value.to)) || leavesBracket(value.to, limit, read)) return null;
+  if (!isBlank(value.to, limit, read)) return { to: value.to, complete: value.to > from };
   return value.broken && endsAsSentence(written.trim()) ? { to: from, complete: false } : { to: limit, complete: true };
 }
 

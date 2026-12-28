@@ -60,12 +60,15 @@ const KEYWORDS: Record<string, Keyword> = {
 const NAMES = Object.keys(KEYWORDS);
 const placeOf = (lines: string[], written: string) => FIRST + lines.indexOf(written);
 
+const HOLDS_VALUE = ["until", "match", "plural"];
+const OTHERS = NAMES.filter((name) => !HOLDS_VALUE.includes(name));
+
 describe("a keyword's line in a scene ends after what belongs to the keyword (I-4534)", () => {
   test.each(NAMES)("`%s` alone on its line has no error", (name) => {
     expect(errorsIn(inScene(...KEYWORDS[name]!.lines((line) => line)))).toEqual([]);
   });
 
-  test.each(NAMES)("a comment after `%s` has no error", (name) => {
+  test.each(OTHERS)("a comment after `%s` has no error", (name) => {
     const { program } = compileScript(inScene(...KEYWORDS[name]!.lines((line) => `${line} // note`)));
     expect(allOf(program).filter(({ severity }) => severity! <= 2)).toEqual([]);
   });
@@ -90,7 +93,7 @@ describe("a keyword's line in a scene ends after what belongs to the keyword (I-
   });
 
   test.each(["/* note */", "-- note"])("`%s` after a keyword is an error that shows the `//` form", (comment) => {
-    for (const name of NAMES) {
+    for (const name of OTHERS) {
       const lines = KEYWORDS[name]!.lines((line) => `${line} ${comment}`);
       expect(errorsIn(inScene(...lines)), name).toEqual([expect.objectContaining({ text: comment, message: expect.stringContaining("Write it as `// note`.") })]);
     }
@@ -103,11 +106,23 @@ describe("a keyword's line in a scene ends after what belongs to the keyword (I-
   });
 });
 
+describe("a comment after the value of `until`, `match` or `plural` (I-4534)", () => {
+  test.each(HOLDS_VALUE)("`-- note` after `%s` and its value has no error", (name) => {
+    expect(errorsIn(inScene(...KEYWORDS[name]!.lines((line) => `${line} -- note`)))).toEqual([]);
+  });
+
+  test.each(HOLDS_VALUE.flatMap((name) => ["// note", "// some note", "/* note */"].map((comment) => [comment, name] as const)))("`%s` after `%s` and its value has no report of this rule", (comment, name) => {
+    const { program } = compileScript(inScene(...KEYWORDS[name]!.lines((line) => `${line} ${comment}`)));
+    expect(allOf(program).filter(({ code }) => code === KEYWORD_LINE_CODE)).toEqual([]);
+  });
+});
+
 describe("the value of an `until` or a `match` belongs to the keyword (I-4534)", () => {
   test.each([
     ["until n//2 == 0", ["repeat", "  Once.", "until n//2 == 0"]],
     ["match n//2", ["match n//2", "  | 0 => Zero.", "  | other => More.", "end"]],
     ["match (n // 2)", ["match (n // 2)", "  | 0 => Zero.", "  | other => More.", "end"]],
+    ["until n // 2 == 0", ["repeat", "  Once.", "until n // 2 == 0"]],
     ["until with a call over two lines", ["repeat", "  Once.", "until math.max(1,", "  n) == 1"]],
     ["match with a long string over two lines", ["match [[a", "b]]", "  | other => More.", "end"]],
     ["match with a bar in a string", ["match [[a | b]]", "  | other => More.", "end"]],
