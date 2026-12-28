@@ -155,6 +155,13 @@ test("a string that only names a test's case is not a quote", async () => {
   }
 });
 
+test("a snapshot's name is not a quote, and its value on the same line is", async () => {
+  const quote = "The tag before this one opens here.";
+  const snapshot = (name, value) => ({ ...TAG_TABLE, "packages/a/test/__snapshots__/tags.test.ts.snap": `exports[\`${name} 1\`] = \`"${value}"\`;\n` });
+  await passes(snapshot(quote, "b2"));
+  await refuses(snapshot("b2", quote), [/tags\.test\.ts\.snap:1 quotes the text of `stray-tag`/]);
+});
+
 test("a case's string that the test reads is a quote", async () => {
   for (const source of [
     `test.each([["b2", "${LABEL}"]])("%s", (_label, text) => { expect(message).toContain(text); });`,

@@ -6,6 +6,7 @@ const BLANK = /\{\{\w+\}\}/g;
 const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
 const RUN = 3;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+const SNAPSHOT_NAME = /^exports\[`.*?`\] = /;
 
 const wordsOf = (text) => text.match(WORD) ?? [];
 
@@ -79,7 +80,7 @@ function literalsInScript(file, source) {
   return literals;
 }
 
-const linesOf = (source) => source.split("\n").map((line, index) => ({ line: index + 1, full: plain(line), parts: [] }));
+const linesOf = (source) => source.split("\n").map((line, index) => ({ line: index + 1, full: plain(line.replace(SNAPSHOT_NAME, "")), parts: [] }));
 
 function probedTexts(texts) {
   const probed = new Map();
