@@ -67,12 +67,27 @@ export function unreadFields(contributed: readonly Definitions[], amendments: re
   return unread;
 }
 
+const nilsIn = (cleared: ClearedKeys): Struct =>
+  Object.fromEntries(Object.entries(cleared).map(([key, inner]) => [key, inner === true ? null : nilsIn(inner)]));
+
+function withHeldNils(merged: Struct, before: Struct, cleared: ClearedKeys): Struct {
+  const kept = { ...merged };
+  for (const [key, inner] of Object.entries(cleared)) {
+    const held = Object.hasOwn(before, key) ? before[key] : undefined;
+    const value = Object.hasOwn(kept, key) ? kept[key] : undefined;
+    if (inner === true || !isStructMap(held) || !isStructMap(value)) continue;
+    const name = held["$name"] === undefined ? null : hiddenFields(held);
+    setStructField(kept, key, name ? { ...name, ...inheritDefaults(value, nilsIn(inner)) } : withHeldNils(value, held, inner));
+  }
+  return kept;
+}
+
 function mergedAmendment(before: Struct, { type, struct, variables, cleared }: DefinitionAmendment): Struct {
   const existing = cleared ? withoutCleared(before, cleared) : before;
   const merged = variables
     ? withoutMarks(withLists(inheritDefaults(existing, withVariables(struct, variables), type === "style"), cleared))
     : withLists(inheritDefaults(existing, struct, type === "style"));
-  return { ...hiddenFields(existing), ...merged };
+  return { ...hiddenFields(existing), ...(cleared ? withHeldNils(merged, before, cleared) : merged) };
 }
 
 function amendedEntry(existing: Struct, amendment: DefinitionAmendment): Struct {

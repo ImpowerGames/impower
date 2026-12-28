@@ -593,3 +593,79 @@ end
     expect(told(COMPUTED + own + block("override hero.bob", "[block] = { label = nil }") + SCENE, context)).toEqual(["x, 1, n, 2; x, 1, n, 2; 0."]);
   });
 });
+
+describe("`nil` for a property of the definition that a property holds (I-4299)", () => {
+  const WEAPON = "define weapon {\n  power: any = 1\n  weight: any = 3\n  edge: any = { width = 1, length = 8 }\n  marks: any = { 1, 2 }\n}\n";
+  const WEAPONS = `${WEAPON}define weapon.axe {\n  power = 4\n  edge = { width = 2, length = 9 }\n}\ndefine weapon.bow { power = 2 }\n`;
+  const OWN = "define soldier { equipped = weapon.bow }\ndefine soldier.max { equipped = weapon.axe }\ndefine soldier.ann { equipped = weapon.axe }\n";
+  const INHERITED = "define soldier { equipped = weapon.axe }\ndefine soldier.max { }\ndefine soldier.ann { }\n";
+  const fields = (name: string) => `{${name}.power} {${name}.weight} {${name}.edge.width} {${name}.edge.length} {${name}.marks[1]}`;
+  const SCENE = `scene start\n  ${fields("soldier.max.equipped")} {soldier.max.equipped["$name"]}; ${fields("soldier.ann.equipped")}; ${fields("weapon.axe")}.\nend\n`;
+  const UNCHANGED = "4 3 2 9 1; 4 3 2 9 1.";
+  const equipped = (...items: string[]) => block("override soldier.max", ...items.map((item) => `equipped { ${item} }`));
+
+  test.for([
+    ["its own value", ["power = nil"], "nil 3 2 9 1 axe"],
+    ["a value it inherits", ["weight = nil"], "4 nil 2 9 1 axe"],
+    ["a value in a block of it", ["edge { width = nil }"], "4 3 nil 9 1 axe"],
+    ["a whole block of it", ["edge = nil"], "4 3 nil nil 1 axe"],
+    ["an item of its list, which is replaced whole", ["marks { [2] = nil }"], "4 3 2 9 nil axe"],
+    ["a value, beside a new one", ["power = nil, weight = 6"], "nil 6 2 9 1 axe"],
+  ] as const)("clears %s for that property only", ([, items, read], context) => {
+    const change = equipped(...items);
+    for (const text of [WEAPONS + OWN + change, change + OWN + WEAPONS, WEAPONS + INHERITED + change, change + INHERITED + WEAPONS]) {
+      const scene = items[0] === "edge = nil" ? SCENE.replaceAll("{soldier.max.equipped.edge.width} {soldier.max.equipped.edge.length}", "{soldier.max.equipped.edge} {soldier.max.equipped.edge}") : SCENE;
+      expect(told(text + scene, context)).toEqual([`${read}; ${UNCHANGED}`]);
+    }
+  });
+
+  test.for([
+    ["after a value for it", ["power = 9"], ["power = nil"], "nil 3 2 9 1 axe"],
+    ["before a value for it", ["power = nil"], ["power = 9"], "9 3 2 9 1 axe"],
+    ["before one for another", ["power = nil"], ["weight = nil"], "nil nil 2 9 1 axe"],
+    ["before a value for another", ["power = nil"], ["weight = 6"], "nil 6 2 9 1 axe"],
+  ] as const)("counts in written order, %s", ([, first, second, read], context) => {
+    for (const holders of [OWN, INHERITED]) {
+      expect(told(WEAPONS + holders + equipped(...first) + equipped(...second) + SCENE, context)).toEqual([`${read}; ${UNCHANGED}`]);
+    }
+  });
+
+  test("clears it for every definition that inherits the property, in an `override` of the kind", (context) => {
+    const change = block("override soldier", "equipped { power = nil }");
+    expect(told(WEAPONS + INHERITED + change + SCENE, context)).toEqual(["nil 3 2 9 1 axe; nil 3 2 9 1; 4 3 2 9 1."]);
+    expect(told(WEAPONS + OWN + change + SCENE, context)).toEqual([`4 3 2 9 1 axe; ${UNCHANGED}`]);
+  });
+
+  test("while `nil` for the property itself shows the inherited definition again", (context) => {
+    for (const first of ["", equipped("power = nil")]) {
+      expect(told(WEAPONS + OWN + first + block("override soldier.max", "equipped = nil") + SCENE, context)).toEqual([`2 3 1 8 1 bow; ${UNCHANGED}`]);
+    }
+  });
+
+  test("and what is written to the definition later still shows for the other properties", (context) => {
+    const later = block("override weapon.axe", "power = 5", "weight = 11");
+    expect(told(WEAPONS + OWN + equipped("power = nil") + later + SCENE, context)).toEqual(["nil 11 2 9 1 axe; 5 11 2 9 1; 5 11 2 9 1."]);
+  });
+
+  test("and the compiled context holds it as the story does", () => {
+    const held = { $type: "weapon", $name: "axe" };
+    for (const [items, changes] of [
+      [["power = nil"], { power: null }],
+      [["edge { width = nil }"], { edge: { width: null } }],
+      [["power = nil", "weight = nil"], { power: null, weight: null }],
+    ] as const) {
+      const { program } = compileScript(WEAPONS + OWN + items.map((item) => equipped(item)).join("") + SCENE);
+      expect(errorsOf(program)).toEqual([]);
+      expect(program.context?.["soldier"]?.["max"]?.["equipped"]).toEqual({ ...held, ...changes });
+      expect(live(program)["soldier"]!["max"]["equipped"]).toEqual({ ...held, ...changes });
+      expect(program.context?.["soldier"]?.["ann"]?.["equipped"]).toEqual(held);
+    }
+  });
+
+  test("and a loop over the copy or over a kind skips what is `nil`", (context) => {
+    const names = "function names(t)\n  local found = {}\n  for name in pairs(t) do\n    table.insert(found, name)\n  end\n  table.sort(found)\n  return table.concat(found, ' ')\nend\n";
+    const kind = "define hero { title = 'A', hp = 5 }\n" + block("override hero", "title = nil");
+    const scene = "scene start\n  {names(soldier.max.equipped)}; {names(hero)}; {next(hero)}.\nend\n";
+    expect(told(names + WEAPONS + OWN + equipped("power = nil, weight = 6") + kind + scene, context)).toEqual(["weight; hp; hp."]);
+  });
+});

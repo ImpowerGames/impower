@@ -25,6 +25,7 @@ import {
   inheritedEntries,
   inheritedEntry,
   isDeclaredUnder,
+  isDefinitionField,
   isDefinition,
   isMemberNamed,
   isUndeclared,
@@ -1663,6 +1664,9 @@ type IterStep = (
 
 const ITER_KEY_SNAPSHOT = "__iter_key_snapshot";
 
+const holdsValue = (map: ReadonlyMap<string, AbstractValue>, key: string): boolean =>
+  map.has(key) && !(map.get(key) instanceof NullValue);
+
 const BUILTIN_ITERATORS: Record<string, IterStep> = {
   pairs: (state, cursor, scratch, read) => {
     if (!(state instanceof ObjectValue)) return null;
@@ -1695,7 +1699,7 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
       const i = keys.indexOf(cstr);
       idx = i < 0 ? keys.length : i + 1;
     }
-    while (idx < keys.length && !map.has(keys[idx]!)) idx++;
+    while (idx < keys.length && !holdsValue(map, keys[idx]!)) idx++;
     if (idx >= keys.length) return null;
     const key = keys[idx]!;
     const value = map.get(key)! as AbstractValue;
@@ -2339,6 +2343,15 @@ const isPlainRecord = (value: AbstractValue): value is ObjectValue => isRecordTa
 const isChangedDefinition = (value: AbstractValue | undefined): boolean =>
   value instanceof ObjectValue && changedDefinitionOf(value) !== null;
 
+function dropNilsOfLists(changes: ObjectValue, levels: readonly AbstractValue[]): void {
+  for (const [key, change] of changes.value!) {
+    if (!isPlainRecord(change)) continue;
+    const held = entriesUnder(levels, key);
+    if (held.length === 0 || isMergeable(held[0])) dropNilsOfLists(change, held);
+    else for (const [item, value] of change.value!) if (value instanceof NullValue) change.value!.delete(item);
+  }
+}
+
 function changedDefinition(
   definition: ObjectValue,
   changes: ObjectValue,
@@ -2354,7 +2367,9 @@ function changedDefinition(
       if (held !== undefined) record.value!.set(key, held);
     }
     active.add(definition);
-    mergeEntries(record, copyRecords(changes) as ObjectValue, written, active, definitions);
+    const applied = copyRecords(changes) as ObjectValue;
+    dropNilsOfLists(applied, defineChain(definition));
+    mergeEntries(record, applied, written, active, definitions);
     active.delete(definition);
     copyStoreDefaults(defineChain(definition), record);
     record.metatable = changedDefinitionMeta(definition, changes);
@@ -2593,7 +2608,7 @@ function holdsCleared(target: ObjectValue, cleared: ClearedEntries): boolean {
   });
 }
 
-function clearEntries(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written): void {
+function clearEntries(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written, definitions: NamedDefinitions): void {
   for (const [key, inner] of cleared) {
     if (!inner) {
       setOwnField(target, key, new NullValue(), written);
@@ -2603,8 +2618,8 @@ function clearEntries(target: ObjectValue, given: ObjectValue, cleared: ClearedE
     if (!isMergeable(held) || !holdsCleared(held, inner)) continue;
     const kept = newRecord(held, held, held);
     const next = given.value!.get(key) as ObjectValue;
-    clearEntries(kept, next, inner, written);
-    if (!isRecordTable(kept)) fillMissingEntries(next, kept, written, new Set([next]));
+    clearEntries(kept, next, inner, written, definitions);
+    if (!isRecordTable(kept)) fillMissingEntries(next, kept, written, new Set([next]), definitions);
     setOwnField(target, key, kept, written);
   }
 }
@@ -2616,7 +2631,7 @@ function holdsOwnCleared(target: ObjectValue, cleared: ClearedEntries): boolean 
   });
 }
 
-function clearOwnEntries(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written): void {
+function clearOwnEntries(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written, definitions: NamedDefinitions): void {
   for (const [key, inner] of cleared) {
     const held = target.value!.get(key);
     if (held === undefined) continue;
@@ -2626,8 +2641,8 @@ function clearOwnEntries(target: ObjectValue, given: ObjectValue, cleared: Clear
     } else if (isRecordTable(held) && holdsOwnCleared(held, inner)) {
       const kept = newRecord(held, held, held);
       const next = given.value!.get(key) as ObjectValue;
-      clearOwnEntries(kept, next, inner, written);
-      if (!isRecordTable(kept)) fillMissingEntries(next, kept, written, new Set([next]));
+      clearOwnEntries(kept, next, inner, written, definitions);
+      if (!isRecordTable(kept)) fillMissingEntries(next, kept, written, new Set([next]), definitions);
       written(target);
       target.value!.set(key, kept);
     }
@@ -2650,12 +2665,12 @@ function holdsNothing(value: AbstractValue | undefined, inherited: readonly Abst
   return [...value.value!].every(([key, entry]) => holdsNothing(entry, entriesUnder(inherited, key)));
 }
 
-function clearOwnBlocks(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written): void {
+function clearOwnBlocks(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written, definitions: NamedDefinitions): void {
   const changed = [...cleared].flatMap(([key, inner]) => {
     const held = target.value!.get(key);
     return inner && isRecordTable(held) && holdsOwnCleared(held, inner) ? [key] : [];
   });
-  clearOwnEntries(target, given, cleared, written);
+  clearOwnEntries(target, given, cleared, written, definitions);
   const inherited = defineChain(target).slice(1);
   for (const key of changed) {
     if (holdsNothing(target.value!.get(key), entriesUnder(inherited, key))) target.value!.delete(key);
@@ -2665,6 +2680,40 @@ function clearOwnBlocks(target: ObjectValue, given: ObjectValue, cleared: Cleare
 function isEmptied(value: AbstractValue | undefined, cleared: ClearedEntries | null | undefined, held: readonly AbstractValue[]): boolean {
   if (!isRecordTable(value) || !cleared || !isMergeable(held[0])) return false;
   return [...value.value!].every(([key, entry]) => isEmptied(entry, cleared.get(key), entriesUnder(held, key)));
+}
+
+function withNils(changes: ObjectValue, cleared: ClearedEntries): ObjectValue {
+  for (const [key, inner] of cleared) {
+    if (inner) withNils(changes.value!.get(key) as ObjectValue, inner);
+    else changes.value!.set(key, new NullValue());
+  }
+  return changes;
+}
+
+function clearHeldDefinitions(
+  given: ObjectValue,
+  cleared: ClearedEntries,
+  levels: readonly AbstractValue[],
+  written: Written,
+  definitions: NamedDefinitions,
+): void {
+  for (const [key, inner] of cleared) {
+    if (!inner) continue;
+    const next = given.value!.get(key) as ObjectValue;
+    const under = entriesUnder(levels, key);
+    const at = under.findIndex(
+      (held) => isChangedDefinition(held) || levels.some((level) => isMergeable(level) && inheritedEntry(level, key) === held && isDefinitionField(level, held, key)),
+    );
+    if (at >= 0) {
+      const changes = [withNils(next, inner), ...under.slice(0, at)].reverse() as ObjectValue[];
+      const copy = changes.reduce((held, change) => mergedRecord(held, copyRecords(change) as ObjectValue, written, new Set(), definitions), under[at] as ObjectValue);
+      given.value!.set(key, copy);
+      cleared.delete(key);
+    } else {
+      clearHeldDefinitions(next, inner, under, written, definitions);
+      if (inner.size === 0) cleared.delete(key);
+    }
+  }
 }
 
 function dropEmptied(given: ObjectValue, cleared: ClearedEntries, target: ObjectValue): void {
@@ -4365,6 +4414,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const i = keys.indexOf(kStr);
       idx = i < 0 ? keys.length : i + 1;
     }
+    while (idx < keys.length && !holdsValue(map, keys[idx]!)) idx++;
     if (idx >= keys.length) return new NullValue();
     const nextKey = keys[idx]!;
     const nextValue = map.get(nextKey)!;
@@ -4537,11 +4587,12 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const root = kindName ? null : rootTableFor(story, name, tableArg);
     const target = kindName ? definedTable(story, kindName, name) : root;
     if (target && cleared) {
+      clearHeldDefinitions(tableArg, cleared, defineChain(target), written, story.namedDefinitions);
       if (kindName) {
-        clearOwnBlocks(target, tableArg, cleared, written);
+        clearOwnBlocks(target, tableArg, cleared, written, story.namedDefinitions);
         dropEmptied(tableArg, cleared, target);
       } else {
-        clearEntries(target, tableArg, cleared, written);
+        clearEntries(target, tableArg, cleared, written, story.namedDefinitions);
       }
     }
     const earlier = story.runAmendment(tableArg);
