@@ -827,8 +827,8 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
         (coordinator as any)._onTick?.(100);
       }
     };
-    await line({ menu: [{ control: "open", name: "menu" }] });
-    await line({ menu: [{ control: "close", name: "menu" }] });
+    await line([{ control: "open", name: "menu" }]);
+    await line([{ control: "close", name: "menu" }]);
     const effects = () => p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects);
     expect(effects().map((e: any) => e.presence)).toContain("hide");
     p.releaseReports(true);
