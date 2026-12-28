@@ -14,6 +14,7 @@ import {
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
+import { isLibraryFunctionName } from "../../../program/stdlib/libraryFunctionNames";
 import type { AmendMode } from "../../types/definitionTypes";
 import {
   DECLARATION_PLACEMENT_CODE,
@@ -134,6 +135,9 @@ function repeatSeverity(
   return isError ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
 }
 
+const isRefusedKindName = ({ kind, name }: DefinitionFact): boolean =>
+  name === KIND_DEFAULTS && isLibraryFunctionName(kind);
+
 const keepsProgramAmended = (fact: number, facts: readonly DefinitionFact[]): boolean =>
   facts[fact]!.name !== KIND_DEFAULTS &&
   facts[fact]!.droppedParent === undefined &&
@@ -171,7 +175,7 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
   facts: DEFINITION_HEADERS,
   check(_key, facts, read, place) {
     const [first, ...repeats] = facts.flatMap(({ amends }, fact) => (amends ? [] : [fact]));
-    if (first === undefined) return [];
+    if (first === undefined || isRefusedKindName(facts[first]!)) return [];
     const outcomes: GroupOutcome[] = isBuiltIn(read, facts[first]!)
       ? [redefinition(first, facts, "in the built-in definitions", DiagnosticSeverity.Warning)]
       : [];

@@ -380,7 +380,8 @@ export class ResumableTokenizer {
         const inner = this.dispatch(rule.rules ?? [], pos);
         this.state.exit(rule.id, pos);
         if (inner) {
-          if (rule.emit && inner.kind !== "repeated") {
+          const isCaptureRoot = candidates === this.rootRules;
+          if (rule.emit && !isCaptureRoot && inner.kind !== "repeated") {
             if (inner.kind === "leaf") {
               inner.matched = inner.matched.wrap(rule.node, Wrapping.FULL);
             } else {

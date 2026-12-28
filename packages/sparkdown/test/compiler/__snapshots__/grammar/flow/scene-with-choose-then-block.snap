@@ -24,8 +24,7 @@ sparkdown [0..88]
  │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [13..19]
  │   │   │   │   │   └─ LuauChooseKeyword [13..19]: "choose"
  │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 19
- │   │   │   │       └─ LuauSparkdownChooseBlock_begin_c3 19
- │   │   │   │           └─ OptionalWhitespace 19
+ │   │   │   │       └─ OptionalWhitespace 19
  │   │   │   ├─ LuauSparkdownChooseBlock_content [19..71]
  │   │   │   │   ├─ Newline [19..20]: "\n"
  │   │   │   │   ├─ Choice [20..28]
@@ -71,8 +70,7 @@ sparkdown [0..88]
  │   │   │   │       │   ├─ LuauSparkdownChooseThenClause_begin_c2 [41..45]
  │   │   │   │       │   │   └─ LuauThenKeyword [41..45]: "then"
  │   │   │   │       │   ├─ LuauSparkdownChooseThenClause_begin_c3 [45..46]
- │   │   │   │       │   │   └─ LuauSparkdownChooseThenClause_begin_c3 [45..46]
- │   │   │   │       │   │       └─ OptionalWhitespace [45..46]: " "
+ │   │   │   │       │   │   └─ OptionalWhitespace [45..46]: " "
  │   │   │   │       │   └─ LuauSparkdownChooseThenClause_begin_c4 [46..56]
  │   │   │   │       │       └─ Label [46..56]
  │   │   │   │       │           ├─ Label_c1 [46..47]
@@ -84,8 +82,7 @@ sparkdown [0..88]
  │   │   │   │       │           ├─ Label_c5 [55..56]
  │   │   │   │       │           │   └─ LabelEndMark [55..56]: ")"
  │   │   │   │       │           └─ Label_c6 56
- │   │   │   │       │               └─ Label_c6 56
- │   │   │   │       │                   └─ OptionalWhitespace 56
+ │   │   │   │       │               └─ OptionalWhitespace 56
  │   │   │   │       ├─ LuauSparkdownChooseThenClause_content [56..71]
  │   │   │   │       │   ├─ Newline [56..57]: "\n"
  │   │   │   │       │   ├─ ImplicitAction [57..70]
@@ -112,8 +109,7 @@ sparkdown [0..88]
  │   │   │   │       └─ LuauSparkdownChooseThenClause_end 71
  │   │   │   └─ LuauSparkdownChooseBlock_end [71..76]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [71..73]
- │   │   │       │   └─ LuauSparkdownChooseBlock_end_c1 [71..73]
- │   │   │       │       └─ OptionalWhitespace [71..73]: "  "
+ │   │   │       │   └─ OptionalWhitespace [71..73]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [73..76]
  │   │   │       │   └─ LuauEndKeyword [73..76]: "end"
  │   │   │       └─ LuauSparkdownChooseBlock_end_c3 76

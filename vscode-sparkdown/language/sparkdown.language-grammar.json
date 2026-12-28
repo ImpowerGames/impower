@@ -28280,7 +28280,7 @@
     },
     "LuauTableIndexDeclaration": {
       "brackets": true,
-      "begin": "(\\[)",
+      "begin": "(\\[(?!=*\\[))",
       "beginCaptures": {
         "1": {
           "patterns": [

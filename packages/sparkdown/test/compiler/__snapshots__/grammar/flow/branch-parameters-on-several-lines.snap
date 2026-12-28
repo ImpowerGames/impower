@@ -45,8 +45,7 @@ sparkdown [0..162]
          │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c1 30
          │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c2 [30..31]: ","
          │   │   │   │       │       │   │   └─ LuauCommaSeparator_c3 31
-         │   │   │   │       │       │   │       └─ LuauCommaSeparator_c3 31
-         │   │   │   │       │       │   │           └─ OptionalWhitespace 31
+         │   │   │   │       │       │   │       └─ OptionalWhitespace 31
          │   │   │   │       │       │   ├─ Newline [31..32]: "\n"
          │   │   │   │       │       │   ├─ ExtraWhitespace [32..36]: "    "
          │   │   │   │       │       │   └─ LuauFunctionParameter [36..41]: "spoon"

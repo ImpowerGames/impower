@@ -24,8 +24,7 @@ sparkdown [0..67]
              │   ├─ LuauSparkdownChooseBlock_begin_c2 [14..20]
              │   │   └─ LuauChooseKeyword [14..20]: "choose"
              │   └─ LuauSparkdownChooseBlock_begin_c3 20
-             │       └─ LuauSparkdownChooseBlock_begin_c3 20
-             │           └─ OptionalWhitespace 20
+             │       └─ OptionalWhitespace 20
              └─ LuauSparkdownChooseBlock_content [20..67]
                  ├─ Newline [20..21]: "\n"
                  └─ Choice [21..67]
