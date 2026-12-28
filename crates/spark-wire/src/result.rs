@@ -335,6 +335,58 @@ mod tests {
     }
 
     #[test]
+    fn a_run_that_an_error_ended_holds_its_last_beat_its_diagnostic_and_its_condition() {
+        let last = Beat {
+            parts: vec![StoryPart::Text {
+                text: b"Hi."[..].into(),
+            }],
+            tags: Vec::new(),
+            display: Vec::new(),
+        };
+        let result = RunResult {
+            stop: Stop::Ended {
+                ending: Some(Ending::Error),
+                last: Some(last),
+                address: None,
+                tunnel_return: true,
+            },
+            standing: ready(),
+            steps: 9,
+            diagnostics: vec![Diagnostic {
+                severity: Severity::Error,
+                message: "No.".to_owned(),
+                address: Some(at()),
+            }],
+            conditions: vec![ConditionTaken {
+                site: at(),
+                value: false,
+            }],
+            draws: 0,
+            ambient_reads: 0,
+        };
+
+        let last = [
+            1, 1, 0, 0, 0, 0, 3, 0, 0, 0, b'H', b'i', b'.', 0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        let diagnostics = [&[1, 0, 0, 0, 0, 3, 0, 0, 0, b'N', b'o', b'.', 1][..], &AT].concat();
+        let conditions = [&[1, 0, 0, 0][..], &AT, &[0]].concat();
+        assert_eq!(
+            run(&result),
+            [
+                &[3, 3][..],
+                &last,
+                &[0, 1],
+                &ready_bytes(),
+                &[9, 0, 0, 0, 0, 0, 0, 0],
+                &diagnostics,
+                &conditions,
+                &[0; 8]
+            ]
+            .concat()
+        );
+    }
+
+    #[test]
     fn a_run_that_ended_the_story_says_how_and_where() {
         let ended = |ending, address| RunResult {
             stop: Stop::Ended {

@@ -6,7 +6,7 @@ use spark_vm::{Host, LogLevel};
 /// Midnight UTC on 19 May 2026, in seconds since the Unix epoch.
 const UNIX_TIME: f64 = 1_779_148_800.0;
 
-/// The host of `corpus/README.md`: a fixed time, a clock and a local offset of 0, and nothing done with a printed line or a progress call.
+/// The host of `corpus/README.md` as far as this VM calls it: a fixed time, a clock and a local offset of 0, and nothing done with a progress call. That host keeps each printed line for its step's record. This one keeps none, and a record holds no `logged`, because no instruction this VM runs prints.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CorpusHost;
 

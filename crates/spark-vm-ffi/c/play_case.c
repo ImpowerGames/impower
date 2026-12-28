@@ -1,6 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 #include "spark_vm.h"
 
 enum { STOP_BEAT = 0, STOP_ENDED = 3, PART_TEXT = 0 };
@@ -99,6 +104,11 @@ int main(int argc, char **argv) {
   if (argc != 2) {
     fail("usage: play_case <program.bin>");
   }
+#ifdef _WIN32
+  if (_setmode(_fileno(stdout), _O_BINARY) == -1) {
+    fail("the output cannot be set to write each byte as it is");
+  }
+#endif
   size_t program_len = 0;
   uint8_t *program = read_file(argv[1], &program_len);
   SparkHost host = {NULL, host_log, host_unix_time, host_clock, host_local_offset, host_progress};

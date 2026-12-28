@@ -255,7 +255,7 @@ The boundary is two thin crates over the core: flat functions, 53-bit-safe gener
 
 ### The wire form
 
-`spark-wire` writes each result as one buffer, in the form that the module documentation of `crates/spark-wire/src/result.rs` lists field by field. `packages/sparkdown/src/rust-vm/wire.ts` reads that form for the wasm layer, and a C caller reads it for itself. The cases each side plays hold the two to each other: a field written in another order or width fails the case.
+`spark-wire` writes each result as one buffer, in the form that the module documentation of `crates/spark-wire/src/result.rs` lists field by field. `packages/sparkdown/src/rust-vm/wire.ts` reads that form for the wasm layer, and a C caller reads it for itself. The cases each side plays hold the two to each other: a field written in another order or width fails the case. The tests of `result.rs` write out the bytes of each result, and `packages/sparkdown/test/rust-vm/wire.test.ts` reads those same bytes, so the writer and the reader are also held to one set of examples where no case reaches yet, such as a diagnostic or a condition.
 
 ### The wasm layer
 
@@ -270,7 +270,7 @@ cargo build -p spark-vm-wasm --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir <folder> target/wasm32-unknown-unknown/debug/spark_vm_wasm.wasm
 ```
 
-`packages/sparkdown/test/rust-vm/wasmCase.test.ts` plays a corpus case through that build. It compiles the module with `WebAssembly.compile`, instantiates it, and replays the case with the TypeScript corpus runner. It runs when `SPARK_VM_WASM_DIR` names the folder, as the Rust workflow sets it, and is skipped where there is no build.
+`packages/sparkdown/test/rust-vm/wasmCase.test.ts` plays a corpus case through that build. It compiles the module with `WebAssembly.compile`, instantiates it, and replays the case with the TypeScript corpus runner. A case's records leave out what belongs to one build of the compiler, so the file also holds each run's whole result, its count of steps among it, and the host's progress calls to what the TypeScript VM gives for the same program. It runs when `SPARK_VM_WASM_DIR` names the folder, as the Rust workflow sets it, and is skipped where there is no build.
 
 ### The C ABI
 
@@ -284,7 +284,7 @@ wasm-bindgen --target web --out-dir <folder> target/wasm32-unknown-unknown/debug
 
 `crates/spark-corpus/ratchet/<area>.txt` lists the cases of an area that the VM passes, one name on each line, in order. The test fails when a listed case fails, and when a case passes that no list names. So a change that makes a case pass adds the case's name in the same pull request, and an area with no passing case has no list.
 
-The program reader accepts only the instructions the VM executes. It names any other as `ProgramError::UnknownInstruction`, and a program that runs declarations as `ProgramError::Declarations`, since no declaration is made of the instructions it accepts. A case whose program holds what the VM does not run therefore fails at its first step, and no case passes because an instruction was skipped.
+The program reader accepts only the instructions the VM executes. It names any other as `ProgramError::UnknownInstruction`, and a program that runs declarations as `ProgramError::Declarations`, since no declaration is made of the instructions it accepts. A case whose program holds what the VM does not run therefore fails at its first step, and no case passes because an instruction was skipped. Another test of the crate reads every program of the corpus and fails when the reader refuses one for any other reason, which holds the reader to every header, string table, symbol list and sequence the compiler writes.
 
 ## Behaviour
 
@@ -312,7 +312,7 @@ Each is settled in the slice named and recorded in this document.
 - The outside crates still to come. Candidates are `libm` (`no_std` math) for the core and the standard library, a JSON crate in `spark-vm` (or a minimal `no_std` JSON reader and writer in `spark_vm::save`) for save files, and `proptest` as a `dev-dependency` in `spark-corpus`. Each is checked and recorded when a slice first needs it.
 - Story text is a value of its own kind, `Text`, which copies out as the list of its parts. How it stands beside tables, which `type` says it is, is settled in I-3036 and I-3038.
 - A copy of a value reads 64 tables deep and leaves a table nested deeper out, so that no program can nest a copy past what a call stack holds. Where that limit falls for a `Value` and for a `Literal` is settled in I-3036.
-- The surface's `log` also gives the address of the instruction that printed and the warnings raised before the line, and the surface has a sixth host function, `toggleConsole`. `Host` carries neither. Settled in I-3044, which makes `print` and the console reach the host.
+- The surface's `log` also gives the address of the instruction that printed and the warnings raised before the line, and the surface has a sixth host function, `toggleConsole`. `Host` carries neither, and the corpus runner's host keeps no printed line, so its records hold no `logged`. Settled in I-3044, which makes `print` and the console reach the host.
 
 ## Review checklist
 
