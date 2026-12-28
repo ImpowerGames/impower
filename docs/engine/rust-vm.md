@@ -56,7 +56,7 @@ Modules hold one concept each:
 - `spark-wire`: `writer`, `result`, `failure`
 - `spark-vm-ffi`: `status`, `bytes`, `host`, `vm`
 - `spark-vm-wasm`: `host`, `vm`
-- `spark-corpus`: `case`, `play`, `record`, `compare`, `ratchet`, `host`, `error`
+- `spark-corpus`: `case`, `play`, `record`, `compare`, `ratchet`, `faulting`, `host`, `error`
 
 `lib.rs` holds only `mod` declarations and `pub use` re-exports. A module with children is `foo.rs` beside a `foo/` directory, never `mod.rs`. Bytes or a host that several test modules of one crate share are in that crate's `fixture` module, which is compiled for tests only.
 
@@ -286,7 +286,7 @@ The workflow compiles that program against the static library and plays three pr
 
 `spark-corpus` plays the cases of `corpus/` as `corpus/README.md` specifies. It reads a case's steps and expected records from its area's file and its packed program and positions from `corpus/build/`, performs each step, and compares each record. `cargo test -p spark-corpus` plays every case.
 
-The crate also gives a player in another language what to be held to, and its two examples write each out. `Case::played_text` is the text a case's records expect of a player that plays the story from its beginning to its end and shows text alone, and it gives none for a case whose steps are no such play. `faulting` is a program changed so that an error ends its story, kept only when the VM plays the changed program to that error.
+The crate also gives a player in another language what to be held to, and its two examples write each out. `Case::played_text` is the text a case's records expect of a player that plays the story from its beginning to its end and shows text alone, and it gives none for a case whose steps are no such play. `faulting` is a program changed so that an error ends its story, kept only when the change is what does it: no error ends the story of the program as it was, and one ends the story of the changed program.
 
 `crates/spark-corpus/ratchet/<area>.txt` lists the cases of an area that the VM passes, one name on each line, in order. The test fails when a listed case fails, and when a case passes that no list names. So a change that makes a case pass adds the case's name in the same pull request. An area with no passing case has no list: the test also fails for a list that names no case, and for a file among the lists that is the list of no area.
 

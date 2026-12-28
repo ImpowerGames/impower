@@ -1,6 +1,6 @@
 //! A program changed so that an error ends its story.
 //!
-//! [`faulting`] changes one instruction of a program, one that makes a table of two pairs, to take three, which is more than the stack holds, and the VM answers that with an error that ends the story. The ratchet lists name no case whose story an error ends, so a player in another language is held to this program for what it does with one. The change is made in the program's bytes, where the words of the instruction can also stand in a place that holds no instruction, so `faulting` keeps a change only when the VM plays the changed program to an error.
+//! [`faulting`] changes one instruction of a program, one that makes a table of two pairs, to take three, which is more than the stack holds, and the VM answers that with an error that ends the story. The ratchet lists name no case whose story an error ends, so a player in another language is held to this program for what it does with one. The change is made in the program's bytes, where the words of the instruction can also stand in a place that holds no instruction. So `faulting` keeps a change only when the change is what ends the story with an error: no error ends the story of the program as it was, and one ends the story of the changed program.
 
 use alloc::sync::Arc;
 
@@ -15,11 +15,14 @@ const MAKE_TABLE: [u8; 8] = [10, 0, 0, 0, 2, 0, 0, 0];
 /// Where those words hold the low byte of the number of pairs.
 const PAIRS: usize = 4;
 
-/// `program` with one instruction that makes a table of two pairs changed to take three: the first such change after which the VM makes a story of the program and an error ends that story.
+/// `program` with the words of an instruction that makes a table of two pairs changed, in one place, to those of one that takes three: the first such change that ends the story with an error.
 ///
-/// `None` when no such change does, as for a program the reader refuses and for one that makes no table of two pairs.
+/// `None` when no change does: for a program the reader refuses, for one that makes no table of two pairs, and for one whose story an error already ends, since no change is what ends that story.
 #[must_use]
 pub fn faulting(program: &[u8]) -> Option<Vec<u8>> {
+    if an_error_ends(program)? {
+        return None;
+    }
     let words = program.windows(MAKE_TABLE.len()).enumerate();
     let places = words.filter_map(|(at, words)| (words == MAKE_TABLE).then_some(at));
     let mut changes = places.filter_map(|at| {
@@ -27,21 +30,17 @@ pub fn faulting(program: &[u8]) -> Option<Vec<u8>> {
         *changed.get_mut(at.checked_add(PAIRS)?)? = 3;
         Some(changed)
     });
-    changes.find(|changed| an_error_ends(changed))
+    changes.find(|changed| an_error_ends(changed) == Some(true))
 }
 
-/// Whether the VM makes a story of `program` and an error ends it.
-fn an_error_ends(program: &[u8]) -> bool {
-    let Ok(program) = Program::from_bytes(program) else {
-        return false;
-    };
+/// Whether an error ends the story the VM makes of `program`, or `None` when the VM makes no story of it.
+fn an_error_ends(program: &[u8]) -> Option<bool> {
+    let program = Program::from_bytes(program).ok()?;
     let library = Arc::new(spark_stdlib::library());
-    let Ok((mut vm, _)) = Vm::new(Arc::new(program), library, CorpusHost) else {
-        return false;
-    };
+    let (mut vm, _) = Vm::new(Arc::new(program), library, CorpusHost).ok()?;
     loop {
         if let Stop::Ended { ending, .. } = vm.run().stop {
-            return ending == Some(Ending::Error);
+            return Some(ending == Some(Ending::Error));
         }
     }
 }
@@ -75,6 +74,14 @@ mod tests {
         words
             .filter_map(|(at, words)| (words == MAKE_TABLE).then_some(at))
             .collect()
+    }
+
+    /// Writes the instruction's words over a program's numbers section, where no instruction is, and says where that is.
+    fn plant(program: &mut [u8]) -> usize {
+        let offset = u32::from_le_bytes(program[NUMBERS..NUMBERS + 4].try_into().unwrap());
+        let numbers = usize::try_from(offset).unwrap();
+        program[numbers..numbers + MAKE_TABLE.len()].copy_from_slice(&MAKE_TABLE);
+        numbers
     }
 
     /// Where two programs of one length differ.
@@ -115,14 +122,21 @@ mod tests {
     fn the_instruction_s_words_where_no_instruction_is_are_passed_over() {
         let mut program = plain_line();
         let instruction = tables_made(&program)[0];
-        let offset = u32::from_le_bytes(program[NUMBERS..NUMBERS + 4].try_into().unwrap());
-        let numbers = usize::try_from(offset).unwrap();
-        program[numbers..numbers + MAKE_TABLE.len()].copy_from_slice(&MAKE_TABLE);
+        let numbers = plant(&mut program);
 
         let changed = faulting(&program).unwrap();
 
         assert_eq!(tables_made(&program), [numbers, instruction]);
         assert_eq!(differences(&program, &changed), [instruction + PAIRS]);
+    }
+
+    #[test]
+    fn a_program_whose_story_an_error_already_ends_gives_none() {
+        let mut faulted = faulting(&plain_line()).unwrap();
+        let numbers = plant(&mut faulted);
+
+        assert_eq!(tables_made(&faulted), [numbers]);
+        assert_eq!(faulting(&faulted), None);
     }
 
     #[test]
