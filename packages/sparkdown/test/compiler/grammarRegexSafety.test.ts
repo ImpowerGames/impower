@@ -108,12 +108,12 @@ describe("grammar regex safety (#280)", () => {
     const adj3 = "```a```".repeat(250);
 
     const cases: readonly (readonly [string, string, boolean, boolean, boolean])[] = [
-      ["unclosed block comments", `Alice (a: ${commentRep}`, true, false, false],
+      ["unclosed block comments", `Alice (a: ${commentRep}`, true, true, false],
       ["closed outer unclosed inner comments", `Alice (a: (${commentRep})`, false, false, false],
       ["closed brackets that hold colons", `Alice ${"(a:b) ".repeat(250)}`, false, false, true],
       ["unclosed brackets", `Alice ${"(a ".repeat(250)}`, false, false, false],
       ["unclosed brackets before a closed one and a colon", `Alice ${"(a ".repeat(250)}b): hi`, false, false, false],
-      ["empty block comments", `Alice (a: ${emptyCommentRep}`, true, false, false],
+      ["empty block comments", `Alice (a: ${emptyCommentRep}`, true, true, false],
       ["closed block comments bare directive", `Alice (a: ${commentRep}): hi`, false, false, true],
       ["1-bt + 4-bt unclosed", `Alice (\`${raw4}`, false, false, false],
       ["2-bt + 4-bt unclosed", `Alice (\`\`${raw4}`, false, false, false],
