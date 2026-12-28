@@ -36,3 +36,4 @@
 /corpus/build/
 
 /target/
+*.stackdump
