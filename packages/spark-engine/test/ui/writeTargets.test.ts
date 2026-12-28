@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { WriteTargets } from "../../src/game/modules/ui/channels/WriteTargets";
 import type { Retirement } from "../../src/game/modules/ui/compose/Presence";
 import { elementParts } from "./harness/elementParts";
+import { NO_SWAPS } from "./harness/noSwaps";
 
 function writeTargetsOf() {
   const { tree, root, add } = elementParts();
@@ -25,6 +26,7 @@ function writeTargetsOf() {
         return now.casts;
       },
     },
+    swaps: NO_SWAPS,
   });
   const texts = (name: string) => {
     const element = add(root, name);

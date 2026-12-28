@@ -55,7 +55,7 @@ import { DiagnosticSeverity, LIST_GAP_CODE, OUT_OF_RANGE_CODE, type Range, type 
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import { closeMatchOf } from "../../diagnostics/messageFormatting";
 import { isLuauName } from "../../syntax/ruleNames";
-import { isNamedByType, isRecursiveType, ITEM, knownDefinitionProperties, knownProperty, writesProperty } from "../tables/definitionProperties";
+import { isNamedByType, isRecursiveType, ITEM, knownDefinitionProperties, knownProperty, takesNewKeys, writesProperty } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
 import { LIST_GAP_MESSAGE, listGaps } from "./definitionLists";
@@ -476,7 +476,7 @@ class GivenToNew {
       if (field.kind === "pending") continue;
       const at = [...path, field.kind === "field" ? field.key : ITEM];
       if (field.kind === "field" && !knownProperty(known, type, field.key) && !isNamedByType(known, field.key)) {
-        this.unknownName(target, path, field.key, rangeOf(field));
+        if (!takesNewKeys(known)) this.unknownName(target, path, field.key, rangeOf(field));
         continue;
       }
       const value = listedKeyframes(type, at, field.value);

@@ -13,6 +13,7 @@ import { Story } from "../Story";
 import { VariableReference } from "../Variable/VariableReference";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
+import { VARIABLE_TARGET } from "../../../../../compiler/story/unsupportedConstructMessage";
 import { Op } from "../../../../../program/ProgramInstructions";
 
 export class DivertTarget extends Expression {
@@ -26,6 +27,8 @@ export class DivertTarget extends Expression {
   // than from an authored `-> target`. A function value is meant to be stored,
   // passed and called, so the misuse hint below does not apply to it.
   public isFunctionValue: boolean;
+
+  public isRefusedValue = false;
 
   constructor(divert: Divert, isFunctionValue = false) {
     super();
@@ -58,7 +61,7 @@ export class DivertTarget extends Expression {
       return;
     }
     if (this.divert.variableDivertName != null) {
-      emitter.unsupported(this.typeName);
+      emitter.unsupported(VARIABLE_TARGET);
     }
     const key = this.divert.programJumpKey;
     if (key !== null) {
@@ -90,8 +93,16 @@ export class DivertTarget extends Expression {
     return this.parent instanceof FunctionCall && this.parent.reportsTarget(this);
   }
 
+  get isReportedByHolder(): boolean {
+    return this.isRefusedValue || this.isReportedByCount;
+  }
+
   public override ResolveWith(context: Story): void {
     super.ResolveWith(context);
+
+    if (this.isRefusedValue) {
+      return;
+    }
 
     if (this.divert.isDone || this.divert.isEnd) {
       if (!this.isReportedByCount) {
@@ -166,7 +177,7 @@ export class DivertTarget extends Expression {
         foundUsage = true;
       }
 
-      if (badUsage && !this.isFunctionValue) {
+      if (badUsage && !this.isFunctionValue && this.divert.targetContent !== null) {
         // Luau-superset semantics: an authored `-> target` used as a
         // value in a non-call expression is only a hint that the user
         // forgot the `()`, so it is a warning rather than an error.
