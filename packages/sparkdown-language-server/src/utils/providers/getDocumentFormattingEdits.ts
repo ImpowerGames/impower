@@ -1694,7 +1694,17 @@ export const getFormatting = (
       }
       return false;
     };
-    const joinedHeaders: Span[] = [];
+    const joinedHeaders: (Span & { oneLine: boolean })[] = [];
+    const readJoined = (from: number, to: number) => {
+      let text = document.read(from, to);
+      for (const header of joinedHeaders) {
+        if (!header.oneLine || header.from < from || header.to > to) continue;
+        const start = header.from - from;
+        const end = header.to - from;
+        text = text.slice(0, start) + text.slice(start, end).replace(/[\r\n]/g, " ") + text.slice(end);
+      }
+      return text;
+    };
     const LOOP_CONTENT_NAMES = nodeNameSet([
       "LuauSparkdownForLoop_content",
       "LuauSparkdownWhileLoop_content",
@@ -1831,7 +1841,7 @@ export const getFormatting = (
         if (!inFormattingRange(span)) return;
         const formatted = formatHeaderOnOneLine(keyword, header.trim(), options);
         if (formatted == null) return;
-        joinedHeaders.push(span);
+        joinedHeaders.push({ ...span, oneLine: !formatted.includes("\n") });
         pushSpan(span, formatted + " ", "opener_join");
       },
     });
@@ -1880,6 +1890,12 @@ export const getFormatting = (
         const contentText = document.read(contentFrom, contentTo);
         if (!contentText.trim()) return;
         const isMultiline = contentText.includes("\n");
+        const joinedBraces = isMultiline ? oneLineTableBraces(tableNode, readJoined) : null;
+        if (joinedBraces) {
+          pushSpan({ from: contentFrom, to: contentFrom + contentText.search(/\S/) }, " ", "table_join");
+          pushSpan({ from: contentFrom + contentText.replace(/\s*,?\s*$/, "").length, to: contentTo }, " ", "table_join");
+          return;
+        }
         const lastNonWs = contentText.trimEnd().length - 1;
         const hasTrailingComma = contentText[lastNonWs] === ",";
         if (isMultiline) {
@@ -1928,6 +1944,7 @@ const PRECEDENCE: Record<string, number> = {
   crlf_normalize: 100,
   empty_block_compact: 100,
   opener_join: 110,
+  table_join: 110,
   elseif_join: 110,
   elseif_drop_end: 110,
   choice_mark: 100,

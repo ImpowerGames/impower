@@ -119,6 +119,15 @@ describe("a header reads the same wherever its line breaks were", { timeout: 60_
     },
   );
 
+  test.for(["{g = function () while x", "{ g = function () while x"])("a table on one line but for the header it holds: %s", (open) => {
+    for (const close of ["end end}", "end end, }"]) {
+      expectFormat(
+        inFunction(`t = ${open}`, `and y do n = 1 ${close}`),
+        inFunction("t = { g = function () while x and y do n = 1 end end }"),
+      );
+    }
+  });
+
   test("a range that holds part of a header leaves its lines alone", () => {
     const source = "function f()\n  while x\n    and y\n    and z do n = 1 end\nend\n";
     const range = { start: { line: 2, character: 0 }, end: { line: 3, character: 7 } };
