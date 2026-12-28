@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { File } from "../../src/compiler/types/programTypes";
 import { testCompiler, testStory } from "../engineUnderTest";
-
-const MESSAGE = "A variable must be initialized to a number, string, boolean, constant, or divert target.";
+import { reportText } from "../reportText";
 
 type Project = Record<string, string>;
 
@@ -43,7 +42,7 @@ function reading(program: any) {
     .flatMap(([uri, list]) =>
       (list as any[]).map((d) => {
         const { start, end } = d.range;
-        return `${uri} ${d.severity} ${start.line}:${start.character}-${end.line}:${end.character} ${d.message?.value ?? d.message}`;
+        return `${uri} ${d.severity} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText(d)}`;
       }),
     )
     .sort();
@@ -55,9 +54,7 @@ function reading(program: any) {
 
 type Reading = ReturnType<typeof reading>;
 
-const EARLY = "has no value yet here";
-
-const refusals = ({ diagnostics }: Reading) => diagnostics.filter((d) => d.includes(MESSAGE) || d.includes(EARLY)).length;
+const refusals = ({ diagnostics }: Reading) => diagnostics.filter((d) => / starting-value-/.test(d)).length;
 
 const cold = (project: Project): Reading =>
   quiet(() => {
@@ -198,6 +195,7 @@ describe("a store's line that names a store reads as a cold compile after edits 
   const A = "store a = 4\n";
   const B = "store b = a\n";
   const NOTE = lines("define note {", "  page = 1", "}");
+  const LINE = lines("override note {", "  declare line = 4", "}");
 
   test.each<[string, Project, Edit[], number[]]>([
     [
@@ -248,6 +246,33 @@ describe("a store's line that names a store reads as a cold compile after edits 
         { file: "main", find: "page = b", replace: "page = 1" },
       ],
       [0, 1, 0],
+    ],
+    [
+      "an override that gives the field it names, removed and written again",
+      { main: `store b = note.line\n${NOTE}${LINE}\n${SHOWS}` },
+      [
+        { file: "main", find: LINE, replace: "" },
+        { file: "main", find: NOTE, replace: `${NOTE}${LINE}` },
+      ],
+      [0, 1, 0],
+    ],
+    [
+      "an override of the field it names made to read it, then not",
+      { main: `store b = note.line\n${NOTE}${LINE}\n${SHOWS}` },
+      [
+        { file: "main", find: "line = 4", replace: "line = b" },
+        { file: "main", find: "line = b", replace: "line = 4" },
+      ],
+      [0, 1, 0],
+    ],
+    [
+      "the name it misses written as a scene, then as a store",
+      { main: `store b = place\n${OTHER}\n${SHOWS}` },
+      [
+        { file: "main", find: SHOWS, replace: `${SHOWS}scene place\n  Hi.\nend\n` },
+        { file: "main", find: "store b", replace: "store place = 1\nstore b" },
+      ],
+      [1, 1, 0],
     ],
     [
       "a function written into the field it names, then deleted",

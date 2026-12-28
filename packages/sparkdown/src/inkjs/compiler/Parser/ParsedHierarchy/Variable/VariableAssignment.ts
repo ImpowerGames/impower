@@ -18,12 +18,19 @@ import {
   SET_DECLARE,
   SET_INITIALIZE,
 } from "../../../../../program/ProgramInstructions";
+import { report } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import diagnostics from "./startingValues.diagnostics.ts";
 
-export const SET_BEFORE_STORES = "set before stores";
+export type StartingValueRefusal =
+  | "starting-value-not-found"
+  | "starting-value-not-defined"
+  | "starting-value-builtin"
+  | "starting-value-place"
+  | "starting-value-running";
 
 export interface StartingValue {
   readonly name: string;
-  readonly declaration: VariableAssignment;
+  readonly declarations: readonly VariableAssignment[];
 }
 
 export class VariableAssignment extends ParsedObject {
@@ -411,25 +418,23 @@ export class VariableAssignment extends ParsedObject {
       return;
     }
     const source = context.StartingValueNamedBy(reference);
-    if (source === SET_BEFORE_STORES) {
-      return;
-    }
+    const store = this.variableName;
     if (source === null) {
-      this.Error(
-        "A variable must be initialized to a number, string, boolean, constant, or divert target.",
-        reference.diagnosticSource,
-      );
+      const refusal = diagnostics[context.StartingValueRefusal(reference)];
+      this.Report(report(refusal, { name: reference.name, store }), reference.diagnosticSource);
       return;
     }
-    if (source.declaration === this) {
-      this.Error(`\`${source.name}\` cannot start with its own value`, reference.diagnosticSource);
+    const { name, declarations } = source;
+    if (declarations.includes(this)) {
+      this.Report(report(diagnostics["starting-value-of-itself"], { name }), reference.diagnosticSource);
       return;
     }
-    if (this.statementGlobals.includes(source.declaration) || !isSetBefore(source.declaration, this)) {
-      this.Error(
-        `\`${source.name}\` has no value yet here; declare \`${source.name}\` above \`${this.variableName}\``,
-        reference.diagnosticSource,
-      );
+    const isLate = (declaration: VariableAssignment) =>
+      this.statementGlobals.includes(declaration) || !isSetBefore(declaration, this);
+    const late = declarations.find(isLate);
+    if (late) {
+      const refusal = diagnostics[late.isDefineDeclaration ? "starting-value-built-later" : "starting-value-set-later"];
+      this.Report(report(refusal, { name, store }), reference.diagnosticSource);
     }
   }
 

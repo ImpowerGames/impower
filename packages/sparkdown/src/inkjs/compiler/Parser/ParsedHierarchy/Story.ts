@@ -33,7 +33,7 @@ import { Path } from "./Path";
 import { inSetupOrder } from "./Variable/SetupOrder";
 import { rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
-import { SET_BEFORE_STORES, type StartingValue, VariableAssignment } from "./Variable/VariableAssignment";
+import { type StartingValue, type StartingValueRefusal, VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
@@ -41,7 +41,7 @@ import { ClosureExpression } from "./Expression/ClosureExpression";
 import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
-import { defines } from "./Variable/definedFields";
+import { definitionIn, defines, writesField } from "./Variable/definedFields";
 import {
   type BuiltinDefinitions,
   definitionHoldsField,
@@ -49,8 +49,9 @@ import {
   isBuiltinDefinition,
 } from "./Variable/definitionFieldReads";
 import { ANY_FIELD, fieldKey, functionKey } from "../../../../program/fieldWrites";
-import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
+import { isStdLibConstantName, isStdLibFunctionName, isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
 import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
+import { KIND_DEFAULTS } from "../../../../compiler/syntax/amendSyntax";
 
 const hasUndeclaredMembers = (kind: string): boolean => isFileAssetType(kind) || kind === "style";
 
@@ -414,7 +415,7 @@ export class Story extends FlowBase {
 
   private DefinitionNamed(kind: string, name: string): VariableAssignment | null {
     const joined = `$${kind}_${name}`;
-    for (const key of [joined, `$${kind}_${joined}`, `$${joined}_${joined}`]) {
+    for (const key of [rootOverrideKey(joined), joined, `$${kind}_${joined}`, `$${joined}_${joined}`]) {
       const declaration = this.variableDeclarations.get(key);
       if (declaration && defines(declaration, kind, name)) return declaration;
     }
@@ -812,7 +813,7 @@ export class Story extends FlowBase {
     }
   }
 
-  public StartingValueNamedBy(reference: VariableReference): StartingValue | typeof SET_BEFORE_STORES | null {
+  public StartingValueNamedBy(reference: VariableReference): StartingValue | null {
     const path = reference.globalPath;
     const [name, member] = path;
     if (name === undefined || this.WritesField(functionKey(path.join(".")))) return null;
@@ -820,18 +821,56 @@ export class Story extends FlowBase {
       const variable = this.ResolveVariableWithName(name, reference);
       if (variable.found && !variable.isGlobal) return null;
     }
-    if (this.constants.has(name)) return SET_BEFORE_STORES;
+    if (this.constants.has(name)) return { name, declarations: [] };
     if (member !== undefined && this.HoldsDefinition(name, member)) {
-      if (path.length > 2 && !this.ReadsFieldAlong(path)) return null;
+      const amendments = this.AmendmentsWriting(name, member, path.slice(2));
+      if (path.length > 2 && amendments.length === 0 && !this.ReadsFieldAlong(path)) return null;
       const definition = this.DefinitionNamed(name, member);
-      return definition ? { name: `${name}.${member}`, declaration: definition } : SET_BEFORE_STORES;
+      return { name: `${name}.${member}`, declarations: definition ? [definition, ...amendments] : amendments };
     }
+    const declaration = this.variableDeclarations.get(rootOverrideKey(name)) ?? this.variableDeclarations.get(name);
+    if (!declaration?.isGlobalDeclaration) return null;
+    if (!declaration.isDefineDeclaration) return { name, declarations: [declaration] };
+    const amendments = this.AmendmentsWriting(name, null, path.slice(1));
+    const isHeld = member === undefined ? !declaration.isPreludeDeclaration : amendments.length > 0 || this.ReadsFieldAlong(path);
+    if (!isHeld) return null;
+    if (declaration.isPreludeDeclaration) return { name, declarations: amendments };
+    return declaration.expression ? { name, declarations: [declaration, ...amendments] } : null;
+  }
+
+  private AmendmentsWriting(kind: string, member: string | null, field: readonly string[]): VariableAssignment[] {
+    if (field.length === 0) return [];
+    const lineage = new Set([KIND_DEFAULTS]);
+    for (let name = member; name && !lineage.has(name); ) {
+      lineage.add(name);
+      const definition = this.DefinitionNamed(kind, name);
+      name = (definition && definitionIn(definition)?.parent) || null;
+    }
+    return this.amendments.filter(({ amends, expression }) => {
+      if (amends?.type !== kind || !lineage.has(amends.name)) return false;
+      const body = expression instanceof FunctionCall ? expression.args[0] : null;
+      return body instanceof ObjectExpression && writesField(body, field);
+    });
+  }
+
+  public StartingValueRefusal(reference: VariableReference): StartingValueRefusal {
+    const path = reference.globalPath;
+    const [name, member] = path;
+    if (name === undefined) return "starting-value-builtin";
+    const written = path.join(".");
+    if (this.WritesField(functionKey(written))) return "starting-value-running";
+    const variable = this.ResolveVariableWithName(name, reference);
+    if (variable.found && !variable.isGlobal) return "starting-value-running";
+    const flow = asOrNull(new Path(reference.pathIdentifiers).ResolveFromContext(reference), FlowBase);
+    if (flow) return flow.isFunction ? "starting-value-running" : "starting-value-place";
+    if (isStdLibFunctionName(written) || isStdLibConstantName(written)) return "starting-value-builtin";
     const declaration = this.variableDeclarations.get(name);
-    if (!declaration?.isGlobalDeclaration || declaration.isPreludeDeclaration) return null;
-    if (declaration.isDefineDeclaration && !(declaration.expression && (!member || this.ReadsFieldAlong(path)))) {
-      return null;
+    if (member === undefined) {
+      if (isStdLibNamespaceName(name) || declaration?.isPreludeDeclaration) return "starting-value-builtin";
+    } else if (hasUndeclaredMembers(name) && !this.HoldsDefinition(name, member)) {
+      return "starting-value-not-defined";
     }
-    return { name, declaration };
+    return declaration && !declaration.isGlobalDeclaration ? "starting-value-running" : "starting-value-not-found";
   }
 
   /** The story's globals in the order the story declared them (#705): each

@@ -14,7 +14,7 @@ function luauFirstError(source: string): string[] {
   return [`${begin.line}:${begin.column}-${end.line}:${end.column} ${error.message}`];
 }
 
-const SPARKDOWN_ONLY = /\n> |^A variable must be initialized/;
+const SPARKDOWN_ONLY = /\n> |^starting-value-/;
 
 function expectLuauReports(source: string, messages: readonly string[]) {
   const luau = officialSyntaxErrors(source.replace(/\bstore /g, "local ")).map(
@@ -372,12 +372,12 @@ describe("the reported layouts", () => {
     ["function f(t)\n  store x = 0xZ\n  2\nend", ["1:12-1:15 Malformed number", "2:2-2:3 Expected identifier when parsing expression, got '2'"]],
     ["function f(t)\n  store x = 0xZ --[[\n  ]] 2\nend", ["1:12-1:15 Malformed number", "2:5-2:6 Expected identifier when parsing expression, got '2'"]],
     ["function f(t)\n  store x = t.a.\n  return 1 +;\nend", [
-      "1:12-1:15 A variable must be initialized to a number, string, boolean, constant, or divert target.",
+      `1:12-1:15 ${coded("starting-value-running", { name: "t.a", store: "x" })}`,
       "2:2-2:8 Expected identifier, got 'return'",
       "2:12-2:13 Expected identifier when parsing expression, got ';'",
     ]],
     ["function f(t)\n  store x = t.a.\n  --[[c]] return 1 +;\nend", [
-      "1:12-1:15 A variable must be initialized to a number, string, boolean, constant, or divert target.",
+      `1:12-1:15 ${coded("starting-value-running", { name: "t.a", store: "x" })}`,
       "2:10-2:16 Expected identifier, got 'return'",
       "2:20-2:21 Expected identifier when parsing expression, got ';'",
     ]],

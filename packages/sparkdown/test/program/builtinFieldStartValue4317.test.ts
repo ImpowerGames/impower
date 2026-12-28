@@ -3,6 +3,7 @@ import { buildDefinesContext } from "../../src/compiler/context/buildContextFrom
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { Value } from "../../src/vm";
+import { coded, reportText } from "../reportText";
 import { compileScript, errorsOf, MAIN_URI, programSession } from "./programHarness";
 
 const SCENE = "scene start\n  hello\nend\n";
@@ -35,6 +36,10 @@ describe("a starting value that reads a built-in definition's field", () => {
       "rgb(1,2,3)",
     ],
     ["a store of a store of the definition", "store held = color.red\nstore c = held.value\n", RED],
+    ["a store of a field of the kind itself", "store c = synth.volume\n", 0.5],
+    ["a store of a field that a kind written again adds", "define color {\n  store shade = 1\n}\nstore c = color.shade\n", 1],
+    ["a store of a field that an override adds to the kind", "override color {\n  declare store shade = 1\n}\nstore c = color.shade\n", 1],
+    ["a store of a field that an override adds to a definition", "override color.red {\n  declare shade = 1\n}\nstore c = color.red.shade\n", 1],
     ["a table in a store", "store c = { a = color.red.value }\n", { a: RED }],
     ["a text in a store", 'store c = "{color.red.value}"\n', RED],
     ["a function the value calls", "function f()\n  return color.red.value\nend\nstore c = f()\n", RED],
@@ -65,6 +70,26 @@ describe("a starting value that reads a built-in definition's field", () => {
     expect(editor.reports).toEqual(player.reports);
     expect(startOf(editor.compiler)).toEqual(value);
     expect(startOf(player.compiler)).toEqual(value);
+  });
+
+  test.each<[name: string, source: string, error: string]>([
+    ["a built-in kind alone", "store c = color\n", coded("starting-value-builtin", { name: "color", store: "c" })],
+    [
+      "a definition of a kind of settings, written again to read the store",
+      "store c = framing.left\ndefine framing.left {\n  zoom = c\n}\n",
+      coded("starting-value-built-later", { name: "framing.left", store: "c" }),
+    ],
+    [
+      "a kind, written again to read the store",
+      "store c = color.shade\ndefine color {\n  store shade = c\n}\n",
+      coded("starting-value-built-later", { name: "color", store: "c" }),
+    ],
+  ])("refuses a store of %s, as the player's compile does", (_name, source, error) => {
+    const [editor, player] = both(source);
+    const errors = ({ program }: typeof editor) =>
+      Object.values(program.diagnostics ?? {}).flat().filter(({ severity }) => severity === 1).map(reportText);
+    expect(errors(editor)).toEqual([error]);
+    expect(errors(player)).toEqual([error]);
   });
 
   test.each([

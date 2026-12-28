@@ -1,15 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 
-const MESSAGE =
-  "A variable must be initialized to a number, string, boolean, constant, or divert target.";
-
 const uriOf = (name: string) => `file:///project/${name}.sd`;
-
-const messageOf = (diagnostic: any): string =>
-  typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message?.value;
 
 function diagnosticsOf(files: Record<string, string>) {
   const compiler = new SparkdownCompiler();
@@ -30,7 +25,7 @@ function diagnosticsOf(files: Record<string, string>) {
 }
 
 const initializerDiagnostics = (source: string) =>
-  (diagnosticsOf({ main: source })[URI] ?? []).filter((diagnostic: any) => messageOf(diagnostic) === MESSAGE);
+  (diagnosticsOf({ main: source })[URI] ?? []).filter(({ code }) => String(code).startsWith("starting-value-"));
 
 const errorsOf = (files: Record<string, string>): string[] =>
   Object.entries(diagnosticsOf(files)).flatMap(([uri, list]) =>
@@ -38,12 +33,13 @@ const errorsOf = (files: Record<string, string>): string[] =>
       .filter(({ severity }) => severity === 1)
       .map((diagnostic) => {
         const { start, end } = diagnostic.range;
-        return `${uri.split("/").at(-1)} ${start.line}:${start.character}-${end.line}:${end.character} ${messageOf(diagnostic)}`;
+        return `${uri.split("/").at(-1)} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText(diagnostic)}`;
       }),
   );
 
 describe("store initialized from another variable", () => {
-  const early = (source: string, store: string) => `\`${source}\` has no value yet here; declare \`${source}\` above \`${store}\``;
+  const early = (name: string, store: string) => coded("starting-value-set-later", { name, store });
+  const built = (name: string, store: string) => coded("starting-value-built-later", { name, store });
 
   test.each<[string, Record<string, string>, string]>([
     ["a store below", { main: "store b = a\nstore a = 1\n" }, `main.sd 0:10-0:11 ${early("a", "b")}`],
@@ -52,38 +48,49 @@ describe("store initialized from another variable", () => {
     ["a field of a store below", { main: "store b = a.x\nstore a = { x = 1 }\n" }, `main.sd 0:10-0:13 ${early("a", "b")}`],
     ["another name of its own line", { main: "store a, b = 1, a\n" }, `main.sd 0:16-0:17 ${early("a", "b")}`],
     ["a store of a script read later", { main: "store b = a\n", other: "store a = 1\n" }, `main.sd 0:10-0:11 ${early("a", "b")}`],
-    ["a define that reads it", { main: "store b = note\ndefine note {\n  page = b\n}\n" }, `main.sd 0:10-0:14 ${early("note", "b")}`],
+    ["a define that reads it", { main: "store b = note\ndefine note {\n  page = b\n}\n" }, `main.sd 0:10-0:14 ${built("note", "b")}`],
     [
       "a definition of a kind that reads it",
       { main: "store b = note.first\ndefine note {\n  page = 1\n}\ndefine note.first {\n  page = b\n}\n" },
-      `main.sd 0:10-0:20 ${early("note.first", "b")}`,
+      `main.sd 0:10-0:20 ${built("note.first", "b")}`,
     ],
-    ["itself", { main: "store b = b\n" }, "main.sd 0:10-0:11 `b` cannot start with its own value"],
+    [
+      "a field that an override fills from it",
+      { main: "store b = note.page\ndefine note {\n  page = 1\n}\noverride note {\n  page = b\n}\n" },
+      `main.sd 0:10-0:19 ${built("note", "b")}`,
+    ],
+    ["itself", { main: "store b = b\n" }, `main.sd 0:10-0:11 ${coded("starting-value-of-itself", { name: "b" })}`],
   ])("reports on a store initialized from %s, which takes its value later", (_, files, error) => {
     expect(errorsOf({ ...files, main: `${files["main"]}\nscene start\n  Hi.\nend\n` })).toEqual([error]);
   });
 
   const DOUBLE = "function double(x)\n  return x * 2\nend\n";
+  const NOTES = "define note {\n  page = 1\n}\ndefine note.first {\n  page = 1\n}\ndefine note.second {\n  page = 1\n}\n";
 
   test.each([
-    ["a name nothing declares", "store a = nope\n"],
-    ["a scene", "store a = start\nscene start\n  Hi.\nend\n"],
-    ["a function a table holds", "store t = {}\nfunction t.run(x)\n  return x\nend\nstore a = t.run\n"],
-    ["a nested function, by its path", "function outer()\n  function inner()\n    return 1\n  end\nend\nstore a = outer.inner\n"],
-    ["a nested function, by its name beside it", "function outer()\n  function inner()\n    return 1\n  end\n  store a = inner\nend\n"],
-    ["a nested function, by its name inside it", "function outer()\n  function inner()\n    store a = inner\n  end\nend\n"],
-    ["a local function, by its name inside it", "function outer()\n  local function inner()\n    store a = inner\n  end\nend\n"],
-    ["a builtin","store a = tostring\n"],
-    ["a method a table holds", "store t = {}\nfunction t:run()\n  return 1\nend\nstore a = t.run\n"],
-    ["a field a define does not hold", "define note {\n  page = 1\n}\nstore a = note.line\n"],
-    ["a definition a kind does not hold", "define note {\n  page = 1\n}\nstore a = note.last\n"],
-    ["a builtin kind", "store a = color\n"],
-    ["the globals table", "store a = _G\n"],
-    ["a name only a scene assigns", "store a = late\nscene start\n  & late = 1\nend\n"],
-    ["a parameter of a function's name", `${DOUBLE}function g(double)\n  store a = double\nend\n`],
-  ])("reports on a store initialized from %s", (_, source) => {
+    ["a name nothing declares", "store a = nope\n", "not-found", "nope"],
+    ["a scene", "store a = start\nscene start\n  Hi.\nend\n", "place", "start"],
+    ["a function a table holds", "store t = {}\nfunction t.run(x)\n  return x\nend\nstore a = t.run\n", "running", "t.run"],
+    ["a nested function, by its path", "function outer()\n  function inner()\n    return 1\n  end\nend\nstore a = outer.inner\n", "not-found", "outer.inner"],
+    ["a nested function, by its name beside it", "function outer()\n  function inner()\n    return 1\n  end\n  store a = inner\nend\n", "running", "inner"],
+    ["a nested function, by its name inside it", "function outer()\n  function inner()\n    store a = inner\n  end\nend\n", "running", "inner"],
+    ["a local function, by its name inside it", "function outer()\n  local function inner()\n    store a = inner\n  end\nend\n", "running", "inner"],
+    ["a builtin","store a = tostring\n", "builtin", "tostring"],
+    ["a method a table holds", "store t = {}\nfunction t:run()\n  return 1\nend\nstore a = t.run\n", "running", "t.run"],
+    ["a field a define does not hold", "define note {\n  page = 1\n}\nstore a = note.line\n", "not-found", "note.line"],
+    ["a definition a kind does not hold", "define note {\n  page = 1\n}\nstore a = note.last\n", "not-found", "note.last"],
+    ["a builtin kind", "store a = color\n", "builtin", "color"],
+    ["the globals table", "store a = _G\n", "builtin", "_G"],
+    ["a name only a scene assigns", "store a = late\nscene start\n  & late = 1\nend\n", "running", "late"],
+    ["a branch", "scene start\n  branch leaf\n    Hi.\n  end\nend\nstore a = start.leaf\n", "place", "start.leaf"],
+    ["a library", "store a = math\n", "builtin", "math"],
+    ["a function of a library", "store a = math.floor\n", "builtin", "math.floor"],
+    ["an image no script defines", "store a = image.hero\n", "not-defined", "image.hero"],
+    ["a field that an override gives another definition", `${NOTES}override note.first {\n  declare line = 2\n}\nstore a = note.second.line\n`, "not-found", "note.second.line"],
+    ["a parameter of a function's name", `${DOUBLE}function g(double)\n  store a = double\nend\n`, "running", "double"],
+  ])("reports on a store initialized from %s", (_, source, problem, name) => {
     const found = initializerDiagnostics(source);
-    expect(found).toHaveLength(1);
+    expect(found).toMatchObject([{ severity: 1, code: `starting-value-${problem}`, data: { values: { name, store: "a" } } }]);
     const { line, character } = found[0]!.range.start;
     expect(source.split("\n")[line]!.slice(0, character).trim()).toBe("store a =");
   });
