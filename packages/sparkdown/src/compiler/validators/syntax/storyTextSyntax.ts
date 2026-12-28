@@ -65,8 +65,7 @@ export const UNCLOSED_FRONT_MATTER: LocalSyntaxRule = {
   nodes: ["FrontMatter"],
   check(node) {
     if (findExplicitChild(node, "FrontMatter_end")) return [];
-    const begin = findExplicitChild(node, "FrontMatter_begin");
-    const dashes = begin && findExplicitChild(begin, "FrontMatter_begin_c1");
+    const dashes = findWithin(node, "FrontMatterOpen");
     return [
       validationDiagnostic(
         report(diagnostics["unclosed-front-matter"]),

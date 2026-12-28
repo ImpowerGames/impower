@@ -116,3 +116,17 @@ store s = @`*b _u_ ^c^ b* _u *b* /i/ u_ /i -s- ~~t~~ i/ ^c ::n:: _u_ c^ -s *b* s
   c */ (softly {f(")")} now) .. Hi. \ # tag
   end @ hud: // c
     | (sighs) > <wait=1> Hi `)` .. > (b)
+title: "My game" -- c
+  more: text /*
+-----  
+scene scene oops(a, b) x -- c
+branch b (a,
+  run "a b.luau"  # tag
+  run 'x' y "z
+  label done extra
+  -> load ->-> a.b(1, /* c
+  <- ^.a] more -- c
+  -> load
+  -> .^.x "s" # t
+store u = @`[[a ((b <c ->d *x [[y /i\`/ > _z_` .. [[z]]
+    * (a b) ( c ) (done) -> d ] {e} f
