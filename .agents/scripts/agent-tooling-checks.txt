@@ -61,6 +61,7 @@
 .agents/test/skills/ask-maintainer/maintainer-answer.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-fallback.test.mjs
 .agents/test/skills/ask-maintainer/maintainer-request.test.mjs
+.agents/test/skills/clean-worktrees/apply-lock.test.mjs
 .agents/test/skills/clean-worktrees/clean-worktrees.test.mjs
 .agents/test/skills/clean-worktrees/job-protection.test.mjs
 .agents/test/skills/context-loading.test.mjs
