@@ -640,6 +640,12 @@ a definition written below it. A `store` or `const` whose value reads a changed
 definition starts from the changed value, unless a `define` or a block needs the
 value of that `store` first or calls a function of the script.
 
+A block inside a definition, such as `stats { strength = 4 }` or
+`stats = { strength = 4 }`, has the fields that it writes and every other field from
+the same block of its parent and its kind, in a `define`, an `override`, a `replace`
+and in what `new` is given. A list and a table from a variable take the place of
+what was there. See [Tables](./RUNTIME.md#8-tables).
+
 Neither word is reserved. Each is a declaration only at the start of a line that
 goes on as such a header does: a target and then a `{` on the same line, whatever
 the braces hold, or a dotted target or a `layout` or `component` with a

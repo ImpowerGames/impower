@@ -1,4 +1,5 @@
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
+import { isReference } from "../types/mergedBlock";
 import { readEntryColor } from "../../morph/color";
 import { MORPH_DEFAULT_FRAME_RATE } from "../../morph/types";
 import {
@@ -258,14 +259,14 @@ export function restValueProblems(rest: unknown): { group?: string; key?: string
     if (text && group !== undefined && !text.includes(".")) return `rest { ${morphKey(group)} { state = "${text}" } }`;
     return undefined;
   };
-  if (!isRecord(rest) || "$type" in rest || "$name" in rest) {
+  if (!isRecord(rest) || isReference(rest)) {
     const fix = writtenState(rest);
     return [{ message: fix ? `\`rest\` is a block, not a value: write \`${fix}\`.` : REST_FORM }];
   }
   const problems: { group?: string; key?: string; missingState?: true; message: string }[] = [];
   for (const [group, container] of Object.entries(rest)) {
     if (group.startsWith("$")) continue;
-    if (!isRecord(container) || "$type" in container || "$name" in container) {
+    if (!isRecord(container) || isReference(container)) {
       const fix = writtenState(container, group);
       problems.push({ group, message: `\`${morphKey(group)} = …\` is not a pose. ${fix ? `Write \`${fix}\`.` : REST_FORM}` });
       continue;

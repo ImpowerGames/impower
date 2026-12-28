@@ -92,7 +92,7 @@ const MAP = 6;
 
 const MAIN = "file:///main.sd";
 
-const VERSION = 6;
+const VERSION = 7;
 const GENERATION = 1;
 const ROOT = 9;
 const SINCE = 5;
