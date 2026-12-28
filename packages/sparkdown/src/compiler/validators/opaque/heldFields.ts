@@ -44,7 +44,7 @@ type Written = { kind: "block"; fields: readonly ConfigField[] } | { kind: "give
 const isTableWritten = (value: AstExpr): boolean =>
   value instanceof AstExprGroup || value instanceof AstExprTypeAssertion ? isTableWritten(value.expr) : value instanceof AstExprTable;
 
-export const isListWritten = (fields: readonly ConfigField[]): boolean => fields.some((field) => field.kind === "item");
+const isListWritten = (fields: readonly ConfigField[]): boolean => fields.some((field) => field.kind === "item");
 
 const writtenValue = (value: ConfigValue): Written => {
   if (value.kind === "table") return isListWritten(value.fields) ? { kind: "other" } : { kind: "block", fields: value.fields };
