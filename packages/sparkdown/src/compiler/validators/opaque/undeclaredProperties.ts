@@ -38,7 +38,7 @@ export interface ProgramDefinitions extends DefinitionShapes {
   expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
   functionCounts(type: string, name: string, path: readonly string[]): ArgumentCounts | undefined;
   makerCounts(type: string, name: string): ArgumentCounts | undefined;
-  functionsWithSelf(): ReadonlySet<string>;
+  countsNamed(name: string): readonly ArgumentCounts[];
   givesFunctions(): boolean;
   ownerOf(type: string, name: string, path: readonly string[]): NamedIn | undefined;
   assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
@@ -70,7 +70,7 @@ export function programDefinitions(
     expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
     functionCounts: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? functionCounts(types, type, name, path) : undefined),
     makerCounts: (type, name) => (isType(type) && !isRecursiveType(view, type) ? makerCounts(types, type, name) : undefined),
-    functionsWithSelf: written.functionsWithSelf,
+    countsNamed: written.countsNamed,
     givesFunctions: written.givesFunctions,
     ownerOf: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? propertyOwner(view, type, name, path) : undefined),
     assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),

@@ -96,10 +96,12 @@ function definitionMembers({ tree, text, cache }: StoringDocument): readonly Def
   return found;
 }
 
-function functionsWithSelfIn(documents: readonly StoringDocument[]): ReadonlySet<string> {
-  const counted = documents.flatMap((document) => definitionMembers(document).flatMap(({ members }) => members.filter(({ counts }) => counts)));
-  const without = new Set(counted.flatMap(({ path, counts }) => (counts!.takesSelf ? [] : [path.at(-1)!])));
-  return new Set(counted.map(({ path }) => path.at(-1)!).filter((name) => !without.has(name)));
+function countsByNameIn(documents: readonly StoringDocument[]): ReadonlyMap<string, readonly ArgumentCounts[]> {
+  const found = new Map<string, ArgumentCounts[]>();
+  for (const { path, counts } of documents.flatMap((document) => definitionMembers(document).flatMap(({ members }) => members))) {
+    if (counts) found.set(path.at(-1)!, [...(found.get(path.at(-1)!) ?? []), counts]);
+  }
+  return found;
 }
 
 const placeOf = (name: string, amended: boolean): string => `${amended ? "override" : "define"} ${name}`;
@@ -171,13 +173,13 @@ export function writtenSignatures(
     const found = nearest && agreed(nearest, [MAKER]);
     return found !== undefined && !setsInit(type) && !isAssigned(type, [...chain, MAKER]) ? found : undefined;
   };
-  let selfTaking: ReadonlySet<string> | undefined;
+  let byName: ReadonlyMap<string, readonly ArgumentCounts[]> | undefined;
   return {
     functionAt: (type, name, chain, path) => functionAt(agreedType, type, name, chain, path),
     makerOf: (type, chain) => makerOf(agreedType, type, chain),
     countsAt: (type, name, chain, path) => functionAt(agreedCounts, type, name, chain, path),
     makerCounts: (type, chain) => makerOf(agreedCounts, type, chain),
-    functionsWithSelf: () => (selfTaking ??= functionsWithSelfIn(defining)),
+    countsNamed: (name) => (byName ??= countsByNameIn(defining)).get(name) ?? [],
     givesFunctions: () => defining.some((document) => definitionMembers(document).some(({ members }) => members.some(({ counts }) => counts))),
   };
 }

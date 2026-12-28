@@ -1,38 +1,46 @@
 import { describe, expect, test, vi } from "vitest";
-import { inScene, livingSession, reports, STRICT } from "./typeReports";
-import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { compileTyped, newTypeChecks } from "./compiledTypes";
+import { inScene, shown, STRICT, withoutUnused, written } from "./typeReports";
+import { compilerOf, edit, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 vi.setConfig({ testTimeout: 60000 });
 
+const told = (text: string, diagnostic: SparkDiagnostic): string => {
+  const { needed, given, called } = (diagnostic.data as { values?: Record<string, unknown> } | undefined)?.values ?? {};
+  return called === undefined ? shown(text, diagnostic) : [written(text, diagnostic), diagnostic.code, called, needed, given].filter((part) => part !== undefined).join(" | ");
+};
+
+const reports = async (text: string, files: Record<string, string> = {}): Promise<string[]> => {
+  const { program } = await compileTyped(compilerOf({ [MAIN]: text, ...files }), MAIN);
+  return withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => told(text, diagnostic));
+};
+
 const kind = (...body: string[]) => lines("define hero {", "  size = 1", ...body.map((line) => `  ${line}`), "}", "define hero.ann {}");
 const GREETER = kind("greet(name: string, other: string)", "  return 1", "end");
+const calls = (...written: string[]) => inScene(...written.map((call) => `& ${call}`));
+const FEW = "hero.ann:greet | too-few-arguments | greet | 2 | 1";
 const MODES: [string, string][] = [
   ["the default mode", ""],
   ["`strict`", STRICT],
 ];
 
-const said = (at: string, called: string, words: string) => `${at}: Function call to ${called} requires ${words}`;
-const greet = (at: string, words: string) => said(at, "`greet`", words);
-const calls = (...written: string[]) => inScene(...written.map((call) => `& ${call}`));
-const NONE = "but there weren't any passed to it";
-const COLON = "Did you mean `:` instead of `.`?";
-
 describe.each(MODES)("a wrong number of arguments in %s", (_, mode) => {
-  test.each<[string, string, string]>([
-    ['hero.ann:greet("a")', "hero.ann:greet", "2 arguments, but only got 1"],
-    ["hero.ann:greet()", "hero.ann:greet", `2 arguments, ${NONE}`],
-    ['hero.ann:greet("a", "b", "c")', "hero.ann:greet", "2 arguments, but got 3"],
-    ['hero:greet("a")', "hero:greet", "2 arguments, but only got 1"],
-    ['hero.ann.greet(hero.ann, "a")', "hero.ann.greet", "2 arguments after `self`, but only got 1"],
-    ["hero.ann.greet(hero.ann)", "hero.ann.greet", `2 arguments after \`self\`, ${NONE}`],
-    ['hero.ann.greet(hero.ann, "a", "b", "c")', "hero.ann.greet", "2 arguments after `self`, but got 3"],
-    ['hero.ann["greet"](hero.ann, "a")', 'hero.ann["greet"]', "2 arguments after `self`, but only got 1"],
-    ['hero.ann.greet("a")', "hero.ann.greet", `3 arguments with \`self\` first, but only got 1. ${COLON}`],
-    ['hero.ann.greet("a", "b")', "hero.ann.greet", `3 arguments with \`self\` first, but only got 2. ${COLON}`],
-    ["hero.ann.greet()", "hero.ann.greet", `3 arguments with \`self\` first, ${NONE}. ${COLON}`],
-    ['hero.ann.greet("a", "b", "c", "d")', "hero.ann.greet", "3 arguments with `self` first, but got 4"],
-  ])("is reported once for `%s`", async (call, at, words) => {
-    expect(await reports(mode + GREETER + calls(call))).toEqual([greet(at, words)]);
+  test.each<[string, string]>([
+    ['hero.ann:greet("a")', FEW],
+    ["hero.ann:greet()", "hero.ann:greet | missing-arguments | greet | 2"],
+    ['hero.ann:greet("a", "b", "c")', "hero.ann:greet | too-many-arguments | greet | 2 | 3"],
+    ['hero:greet("a")', "hero:greet | too-few-arguments | greet | 2 | 1"],
+    ['hero.ann.greet(hero.ann, "a")', "hero.ann.greet | too-few-arguments-with-self | greet | 3 | 2"],
+    ["hero.ann.greet(hero.ann)", "hero.ann.greet | too-few-arguments-with-self | greet | 3 | 1"],
+    ['hero.ann.greet(hero.ann, "a", "b", "c")', "hero.ann.greet | too-many-arguments-with-self | greet | 3 | 4"],
+    ['hero.ann["greet"](hero.ann, "a")', 'hero.ann["greet"] | too-few-arguments-with-self | greet | 3 | 2'],
+    ['hero.ann.greet("a")', "hero.ann.greet | too-few-arguments-without-self | greet | 3 | 1"],
+    ['hero.ann.greet("a", "b")', "hero.ann.greet | too-few-arguments-without-self | greet | 3 | 2"],
+    ["hero.ann.greet()", "hero.ann.greet | missing-self-and-arguments | greet | 3"],
+    ['hero.ann.greet("a", "b", "c", "d")', "hero.ann.greet | too-many-arguments-with-self | greet | 3 | 4"],
+  ])("is reported once for `%s`", async (call, expected) => {
+    expect(await reports(mode + GREETER + calls(call))).toEqual([expected]);
   });
 
   test.each<[string, string, string[]]>([
@@ -40,12 +48,11 @@ describe.each(MODES)("a wrong number of arguments in %s", (_, mode) => {
     ["greet = function(self, …)", "greet = function(self, name: string, other: string)", ["  return 1", "end"]],
     ["greet(…) without types", "greet(name, other)", ["  return 1", "end"]],
   ])("is reported where the function is written as `%s`", async (_form, header, rest) => {
-    expect(await reports(mode + kind(header, ...rest) + calls('hero.ann:greet("a")'))).toEqual([greet("hero.ann:greet", "2 arguments, but only got 1")]);
+    expect(await reports(mode + kind(header, ...rest) + calls('hero.ann:greet("a")'))).toEqual([FEW]);
   });
 
   test("is reported in every place that holds a call", async () => {
     const call = 'hero.ann:greet("a")';
-    const expected = [greet("hero.ann:greet", "2 arguments, but only got 1")];
     const places = [
       inScene(`Hi {${call}} there.`),
       inScene("choose", `  * One {${call}}`, "    One.", "end"),
@@ -55,64 +62,78 @@ describe.each(MODES)("a wrong number of arguments in %s", (_, mode) => {
       inScene("Hi.", "-> b", "branch b", `  & ${call}`, "end"),
       lines(`store s = ${call}`) + inScene("Hi {s}."),
       lines("function q()", `  local w = function() return ${call} end`, "  return w", "end") + inScene("Hi {q()}."),
-      kind("chain()", `  return ${call}`, "end").replaceAll("hero", "tool").replaceAll("tool.ann:greet", "hero.ann:greet") + inScene("Hi."),
+      lines("define tool {", "  size = 1", "  chain()", `    return ${call}`, "  end", "}") + inScene("Hi."),
     ];
-    for (const place of places) expect(await reports(mode + GREETER + place)).toEqual(expected);
+    for (const place of places) expect(await reports(mode + GREETER + place)).toEqual([FEW]);
   });
 
   test("is reported in the file that calls", async () => {
-    expect(await reports(mode + calls('hero.ann:greet("a")'), { [OTHER]: GREETER })).toEqual([greet("hero.ann:greet", "2 arguments, but only got 1")]);
+    expect(await reports(mode + calls('hero.ann:greet("a")'), { [OTHER]: GREETER })).toEqual([FEW]);
   });
 
   test("is reported through a local, a parameter of the kind's type, what `new` makes and a block", async () => {
     const definitions = GREETER + lines("define tool {", "  talk {", "    say = function(self, n: number) return n end", "  }", "}");
     const taking = lines("function take(h: hero)", '  h:greet("a")', '  h.greet(h, "a")', "end");
     const made = calls("local h = hero.ann", 'h:greet("a")', "local m = new hero()", 'm:greet("a")', 'new hero.ann():greet("a")', "tool.talk:say()");
-    expect((await reports(mode + definitions + taking + made)).sort()).toEqual(
-      [
-        greet("h:greet", "2 arguments, but only got 1"),
-        greet("h.greet", "2 arguments after `self`, but only got 1"),
-        greet("h:greet", "2 arguments, but only got 1"),
-        greet("m:greet", "2 arguments, but only got 1"),
-        greet("new hero.ann():greet", "2 arguments, but only got 1"),
-        said("tool.talk:say", "`say`", `1 argument, ${NONE}`),
-      ].sort(),
-    );
+    expect((await reports(mode + definitions + taking + made)).sort()).toEqual([
+      "h.greet | too-few-arguments-with-self | greet | 3 | 2",
+      "h:greet | too-few-arguments | greet | 2 | 1",
+      "h:greet | too-few-arguments | greet | 2 | 1",
+      "m:greet | too-few-arguments | greet | 2 | 1",
+      "new hero.ann():greet | too-few-arguments | greet | 2 | 1",
+      "tool.talk:say | missing-argument | say",
+    ]);
   });
 
   test("is reported for `new` by the nearest `init`", async () => {
     const definitions = kind("init(a: number, b: number)", "end") + lines("define hero.bob {", "  init = function(self)", "  end", "}");
     const made = calls("local a = new hero(1)", "local b = new hero(1, 2, 3)", "local c = new hero.ann()", "local d = new hero.bob(1)", "local e = new hero(1, 2)", "local f = new hero.bob()");
     expect(await reports(mode + definitions + made)).toEqual([
-      said("new hero", "`init` of `hero`", "2 arguments, but only got 1"),
-      said("new hero", "`init` of `hero`", "2 arguments, but got 3"),
-      said("new hero.ann", "`init` of `hero.ann`", `2 arguments, ${NONE}`),
-      said("new hero.bob", "`init` of `hero.bob`", "0 arguments, but got 1"),
+      "new hero | too-few-arguments | new hero | 2 | 1",
+      "new hero | too-many-arguments | new hero | 2 | 3",
+      "new hero.ann | missing-arguments | new hero.ann | 2",
+      "new hero.bob | too-many-arguments | new hero.bob | 0 | 1",
     ]);
   });
 
   test("gives what `new` makes to the first parameter of `init`, whatever its name", async () => {
     const definitions = kind("init = function(this, a: number)", "end") + lines("define box {", "  init = function()", "  end", "}");
-    expect(await reports(mode + definitions + calls("local a = new hero(1)", "local b = new hero()", "local c = new box()", "local d = new box(1)"))).toEqual([
-      said("new hero", "`init` of `hero`", `1 argument, ${NONE}`),
-      said("new box", "`init` of `box`", "0 arguments, but got 1"),
+    expect(await reports(mode + definitions + calls("local a = new hero(1)", "local b = new hero()", "local c = new box()", "local d = new box(1)", "local e = new hero(1, 2)"))).toEqual([
+      "new hero | missing-argument | new hero",
+      "new box | too-many-arguments | new box | 0 | 1",
+      "new hero | too-many-arguments-for-one | new hero | 2",
     ]);
   });
 
   test("says which dot or colon was meant", async () => {
-    const definitions = kind("wave()", "  return self.size", "end", "bare()", "  return 1", "end", "shout = function(who: string)", "  return who", "end");
-    expect(await reports(mode + definitions + calls("hero.ann.wave()", "hero.ann.bare()", 'hero.ann:shout("a")', "hero.ann.shout()", 'hero.ann.shout("a")'))).toEqual([
-      said("hero.ann.wave", "`wave`", `1 argument with \`self\` first, ${NONE}. ${COLON}`),
-      said("hero.ann:shout", "`shout`", "1 argument, but got 2, because `:` passes the value before it as the first argument. Did you mean `.` instead of `:`?"),
-      said("hero.ann.shout", "`shout`", `1 argument, ${NONE}`),
+    const definitions = kind("wave()", "  return self.size", "end", "shout = function(who: string)", "  return who", "end", "tell = function(who, what, how)", "  return who", "end", "none = function()", "  return 1", "end");
+    const wrong = calls("hero.ann.wave()", 'hero.ann:shout("a")', "hero.ann.shout()", 'hero.ann.shout("a")', "hero.ann:tell(1)", "hero.ann:tell(1, 2, 3)", "hero.ann.wave(hero.ann, 2)", "hero.ann:none()");
+    expect(await reports(mode + definitions + wrong)).toEqual([
+      "hero.ann.wave | missing-self | wave",
+      "hero.ann:shout | too-many-arguments-after-colon-for-one | shout | 2",
+      "hero.ann.shout | missing-argument | shout",
+      "hero.ann:tell | too-few-arguments-after-colon | tell | 3 | 2",
+      "hero.ann:tell | too-many-arguments-after-colon | tell | 3 | 4",
+      "hero.ann.wave | too-many-arguments-for-self | wave | 2",
+      "hero.ann:none | too-many-arguments-after-colon | none | 0 | 1",
     ]);
+  });
+
+  test.each([
+    ["does not name it", "return 1"],
+    ["names it in a comment", "return 1 -- not self"],
+    ["names it in text", 'return "self"'],
+    ["names a field", "return hero.ann.self"],
+    ["holds a function with a `self` of its own", "return function(self) return self end"],
+  ])("needs no hidden `self` where the function %s", async (_name, body) => {
+    expect((await reports(mode + kind("declare self = 1", "bare()", `  ${body}`, "end") + calls("hero.ann.bare()"))).filter((report) => report.includes("| bare"))).toEqual([]);
   });
 
   test("counts parameters that take `nil` as ones that may be left out", async () => {
     const definitions = lines("type Maybe = string?") + kind("greet(a: string, b: Maybe, c: any)", "  return 1", "end", "init(a: Maybe)", "end");
     expect(await reports(mode + definitions + calls('hero.ann:greet("a")', 'hero.ann:greet("a", "b", 3)', "local a = new hero()", "hero.ann:greet()", 'hero.ann:greet("a", "b", 3, 4)'))).toEqual([
-      greet("hero.ann:greet", `3 arguments, ${NONE}`),
-      greet("hero.ann:greet", "3 arguments, but got 4"),
+      "hero.ann:greet | missing-arguments | greet | 3",
+      "hero.ann:greet | too-many-arguments | greet | 3 | 4",
     ]);
   });
 });
@@ -138,6 +159,7 @@ describe("nothing is said in the default mode", () => {
     ["a parameter without a type", lines("function take(h)", '  h:greet("a")', "end") + inScene("Hi.")],
     ["a parameter whose type is the script's own", lines("type hero = { greet: (any, string) -> () }", "function take(h: hero)", '  h:greet("a")', "end") + inScene("Hi.")],
     ["a local with the kind's name", lines("function take(hero)", '  hero.ann:greet("a")', "end") + inScene("Hi.")],
+    ["a value of a local with the kind's name", calls("local hero = { ann = { greet = function(self) return 1 end } }", "local h = hero.ann", "h:greet()") + lines("function take(hero)", "  local h = hero.ann", "  h:greet()", "end")],
     ["`self`", lines("define hero.eve {", "  meet()", '    self:greet("a")', "  end", "}") + inScene("Hi.")],
   ])("for %s", async (_, script) => {
     expect(await reports(GREETER + script)).toEqual([]);
@@ -155,37 +177,47 @@ describe("nothing is said in the default mode", () => {
 
 describe("what only Luau counts in `strict`", () => {
   test("is told without the hidden `self`", async () => {
-    const definitions = kind("greet(name: string, other: string)", "  return 1", "end", "add(name: string, ...: number)", "  return 1", "end");
+    const definitions = kind("greet(name: string, other: string)", "  return 1", "end", "add(name: string, ...: number)", "  return 1", "end", "put(a: string, b: string, ...: number)", "  return 1", "end");
     const one = lines("function one()", '  return "a"', "end");
-    const script = one + calls("hero.ann:add()", "hero.ann.add(hero.ann)", "hero.ann:greet(one())", "local v = hero.ann", "v = hero", 'v:greet("a")');
+    const script = one + calls("hero.ann:add()", "hero.ann:put()", 'hero.ann:put("a")', "hero.ann:greet(one())", "local v = hero.ann", "v = hero", 'v:greet("a")');
     expect(await reports(STRICT + definitions + script)).toEqual([
-      said("hero.ann:add", "`add`", `at least 1 argument, ${NONE}`),
-      said("hero.ann.add", "`add`", `at least 1 argument after \`self\`, ${NONE}`),
-      greet("hero.ann:greet", "2 arguments, but only got 1"),
-      greet("v:greet", "2 arguments, but only got 1"),
+      "hero.ann:add | missing-argument-at-least | add",
+      "hero.ann:put | missing-arguments-at-least | put | 2",
+      "hero.ann:put | too-few-arguments-at-least | put | 2 | 1",
+      FEW,
+      "v:greet | too-few-arguments | greet | 2 | 1",
     ]);
+  });
+
+  test("keeps Luau's words for a table of the script whose function takes another number", async () => {
+    const script = calls("local v: { greet: () -> number } = { greet = function() return 1 end }", "v:greet()", "local w: { greet: (number) -> number } = { greet = function(x) return x end }", "w:greet(1)");
+    expect(await reports(STRICT + GREETER + script)).toEqual([expect.stringContaining("Function expects 0 arguments, but 1 is specified"), expect.stringContaining("Function expects 1 argument, but 2 are specified")]);
   });
 });
 
 test("an edit counts the calls again", async () => {
-  const wrong = greet("hero.ann:greet", "2 arguments, but only got 1");
-  const made = said("new hero", "`init` of `hero`", "2 arguments, but only got 1");
-  const session = livingSession({
+  const made = "new hero | too-few-arguments | new hero | 2 | 1";
+  const texts: Record<string, string> = {
     [MAIN]: calls('hero.ann:greet("a")', "local h = new hero(1)"),
     [OTHER]: lines("type Id = string") + kind("greet(name: string, other: Id)", "  return 1", "end", "init(a: number, b: Id)", "end") + lines("function late()", "  local none = 1", "end"),
-  });
-  expect((await session.step()).found).toEqual([made, wrong]);
+  };
+  const compiler = compilerOf(texts);
+  const checks = newTypeChecks();
+  const reported = async () => withoutUnused((await compileTyped(compiler, MAIN, checks)).program.diagnostics?.[MAIN]).map((diagnostic) => told(texts[MAIN]!, diagnostic));
+  expect(await reported()).toEqual([made, FEW]);
   const steps: [string, string, string[]][] = [
     ["type Id = string", "type Id = string?", []],
-    ["type Id = string?", "type Id = string", [made, wrong]],
+    ["type Id = string?", "type Id = string", [made, FEW]],
     ["other: Id", "other: any", [made]],
-    ["other: any", "other", [made, wrong]],
+    ["other: any", "other", [made, FEW]],
     ["local none = 1", "hero.ann.greet = late", [made]],
-    ["hero.ann.greet = late", "local none = 1", [made, wrong]],
-    ["b: Id", "b: any", [wrong]],
+    ["hero.ann.greet = late", "local none = 1", [made, FEW]],
+    ["b: Id", "b: any", [FEW]],
   ];
   for (const [from, to, expected] of steps) {
-    session.edit(OTHER, from, to);
-    expect((await session.step()).found).toEqual(expected);
+    edit(compiler, OTHER, from, to);
+    texts[OTHER] = texts[OTHER]!.replace(from, to);
+    expect(await reported()).toEqual(expected);
+    expect(await reports(texts[MAIN]!, { [OTHER]: texts[OTHER]! })).toEqual(expected);
   }
 });

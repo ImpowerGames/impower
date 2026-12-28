@@ -1,4 +1,5 @@
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { fileDeclarationsOf } from "../../lower/luau/fileDeclarations";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import type { LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
@@ -17,8 +18,9 @@ import {
   type AstExpr,
   type AstLocal,
 } from "../../typecheck/luau/Ast";
-import type { Range } from "../../types/diagnosticTypes";
+import type { Range, Reported } from "../../types/diagnosticTypes";
 import type { ArgumentCounts } from "../tables/definitionProperties";
+import diagnostics from "./definitionCalls.diagnostics.ts";
 import type { DefinedTarget } from "./definitionReadings";
 import { KindsNamed, type Locals, namesWrittenIn, NO_LOCALS, partsOf, rangeIn, type ReadPart, withoutGroups, writtenAs } from "./givenProperties";
 import type { ProgramDefinitions } from "./undeclaredProperties";
@@ -35,11 +37,12 @@ interface CallWords {
 export interface DefinitionCall extends CallWords {
   judged: Range;
   isReported: boolean;
+  mayTake?: readonly ArgumentCounts[];
 }
 
 export interface DefinitionCallWarning {
   range: Range;
-  message: string;
+  report: Reported;
 }
 
 export interface DefinitionCalls {
@@ -48,8 +51,7 @@ export interface DefinitionCalls {
 }
 
 interface Expected {
-  count: number;
-  isLeast: boolean;
+  needed: number;
   isTooFew: boolean;
 }
 
@@ -63,27 +65,43 @@ const LUAU_COUNT = /expects (at least )?(\d+) (?:to (\d+) )?arguments?, but (?:o
 
 const TAKES_MORE_VALUES = [AstExprCall, AstExprVarargs, AstExprIfElse, AstExprSparkdownConditionalAlternator, AstExprSparkdownSequentialAlternator];
 
-function countWords({ called, form, takesSelf, writesSelf }: CallWords, { count, isLeast, isTooFew }: Expected, given: number): string {
-  const selfIsApart = takesSelf && (form === "colon" || writesSelf);
-  const apart = selfIsApart ? 1 : 0;
-  const needed = count - apart;
-  const got = given - apart;
-  const place = !takesSelf || form !== "dot" ? "" : selfIsApart ? " after `self`" : " with `self` first";
-  const wanted = `${isLeast ? "at least " : ""}${needed} argument${needed === 1 ? "" : "s"}${place}`;
-  const passed = got === 0 ? "there weren't any passed to it" : `${isTooFew ? "only " : ""}got ${got}`;
-  const message = `Function call to ${called} requires ${wanted}, but ${passed}`;
-  if (form === "dot" && takesSelf && !writesSelf && isTooFew) return `${message}. Did you mean \`:\` instead of \`.\`?`;
-  if (form !== "colon" || takesSelf) return message;
-  const counted = `${message}, because \`:\` passes the value before it as the first argument`;
-  return isTooFew ? counted : `${counted}. Did you mean \`.\` instead of \`:\`?`;
+function plainReport(called: string, needed: number, given: number, isTooFew: boolean): Reported {
+  if (!isTooFew) return needed === 1 ? report(diagnostics["too-many-arguments-for-one"], { called, given }) : report(diagnostics["too-many-arguments"], { called, needed, given });
+  if (given > 0) return report(diagnostics["too-few-arguments"], { called, needed, given });
+  return needed === 1 ? report(diagnostics["missing-argument"], { called }) : report(diagnostics["missing-arguments"], { called, needed });
 }
 
-export function reworded(call: DefinitionCall, message: string): string {
+function atLeastReport(called: string, needed: number, given: number): Reported {
+  if (given > 0) return report(diagnostics["too-few-arguments-at-least"], { called, needed, given });
+  return needed === 1 ? report(diagnostics["missing-argument-at-least"], { called }) : report(diagnostics["missing-arguments-at-least"], { called, needed });
+}
+
+function dotReport(called: string, needed: number, given: number, isTooFew: boolean, writesSelf: boolean): Reported {
+  if (!isTooFew) return needed === 1 ? report(diagnostics["too-many-arguments-for-self"], { called, given }) : report(diagnostics["too-many-arguments-with-self"], { called, needed, given });
+  if (writesSelf) return report(diagnostics["too-few-arguments-with-self"], { called, needed, given });
+  if (given > 0) return report(diagnostics["too-few-arguments-without-self"], { called, needed, given });
+  return needed === 1 ? report(diagnostics["missing-self"], { called }) : report(diagnostics["missing-self-and-arguments"], { called, needed });
+}
+
+function passedReport(called: string, needed: number, given: number, isTooFew: boolean): Reported {
+  if (isTooFew) return report(diagnostics["too-few-arguments-after-colon"], { called, needed, given });
+  return needed === 1 ? report(diagnostics["too-many-arguments-after-colon-for-one"], { called, given }) : report(diagnostics["too-many-arguments-after-colon"], { called, needed, given });
+}
+
+function countReport({ called, form, takesSelf, writesSelf }: CallWords, { needed, isTooFew }: Expected, given: number): Reported {
+  if (form === "colon") return takesSelf ? plainReport(called, needed - 1, given - 1, isTooFew) : passedReport(called, needed, given, isTooFew);
+  return form === "dot" && takesSelf ? dotReport(called, needed, given, isTooFew, writesSelf) : plainReport(called, needed, given, isTooFew);
+}
+
+export function reworded(call: DefinitionCall, message: string): Reported | undefined {
   const found = LUAU_COUNT.exec(message);
-  if (!found) return message;
+  if (!found) return undefined;
   const [, atLeast, least, most, specified] = found;
+  const needed = Number(most ?? least);
   const given = specified === "none" ? 0 : Number(specified);
-  return countWords(call, { count: Number(most ?? least), isLeast: atLeast !== undefined, isTooFew: given < Number(least) }, given);
+  if (call.mayTake && !call.mayTake.some((counts) => counts.most === (atLeast ? undefined : needed))) return undefined;
+  if (!atLeast) return countReport(call, { needed, isTooFew: given < Number(least) }, given);
+  return call.form === "colon" && call.takesSelf && needed > 1 ? atLeastReport(call.called, needed - 1, given - 1) : undefined;
 }
 
 const keyRead = (expr: AstExpr): string | undefined => {
@@ -119,7 +137,7 @@ class CallReader {
     if (!counts) return;
     const judged = rangeIn(part, made.location);
     const range = { start: judged.start, end: rangeIn(part, made.definition!.location).end };
-    const words: CallWords = { called: `\`init\` of \`${writtenAs(target)}\``, form: "new", takesSelf: false, writesSelf: false };
+    const words: CallWords = { called: `new ${writtenAs(target)}`, form: "new", takesSelf: false, writesSelf: false };
     const afterMade = (count: number): number => Math.max(count - 1, 0);
     const passed = { ...counts, least: afterMade(counts.least), most: counts.most === undefined ? undefined : afterMade(counts.most) };
     this.count(words, passed, made.args, made.args.length, judged, range);
@@ -131,13 +149,14 @@ class CallReader {
     const form = func instanceof AstExprIndexName && func.op === ":" ? "colon" : "dot";
     const range = rangeIn(part, func.location);
     const counts = this.countsOf(func.expr, called, part.locals);
-    const words = { called: `\`${called}\``, form } as const;
+    const words = { called, form } as const;
     if (counts) {
       const { takesSelf } = counts;
       const writesSelf = form === "dot" && takesSelf && args[0] !== undefined && this.isSame(func.expr, args[0], part);
       this.count({ ...words, takesSelf, writesSelf }, counts, args, args.length + (form === "colon" ? 1 : 0), range, range);
-    } else if (form === "colon" && this.definitions.functionsWithSelf().has(called)) {
-      this.add({ ...words, takesSelf: true, writesSelf: false, judged: range, isReported: false });
+    } else if (form === "colon") {
+      const mayTake = this.definitions.countsNamed(called);
+      if (mayTake.length > 0 && mayTake.every(({ takesSelf }) => takesSelf)) this.add({ ...words, takesSelf: true, writesSelf: false, judged: range, isReported: false, mayTake });
     }
   }
 
@@ -185,7 +204,7 @@ class CallReader {
     const isTooMany = most !== undefined && given - (last instanceof AstExprVarargs ? 1 : 0) > most;
     const isReported = (isTooFew || isTooMany) && !this.errors.some((error) => rangesMeet(error, range));
     if (this.add({ ...words, judged, isReported }) && isReported) {
-      this.warnings.push({ range, message: countWords(words, { count: most ?? least, isLeast: most === undefined, isTooFew }, given) });
+      this.warnings.push({ range, report: countReport(words, { needed: most ?? least, isTooFew }, given) });
     }
   }
 

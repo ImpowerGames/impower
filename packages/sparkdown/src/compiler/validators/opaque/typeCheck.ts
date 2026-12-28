@@ -197,7 +197,7 @@ function unresolvedReads(
 
 const countedCalls = (program: SparkProgram, scriptUri: string): CountedCall[] =>
   (program.diagnostics?.[scriptUri] ?? []).flatMap(({ code, data, range }) =>
-    code === ARGUMENT_COUNT_CODE && data ? [{ called: (data as ArgumentCountData).called, range }] : [],
+    code === ARGUMENT_COUNT_CODE ? [{ called: (data as ArgumentCountData).called, range }] : [],
   );
 
 const sameRange = (one: Range, other: Range): boolean => rangeContains(one, other.start) && rangeContains(one, other.end) && rangeContains(other, one.start) && rangeContains(other, one.end);
@@ -270,8 +270,9 @@ function typeDiagnosticsOf(
       if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
       const call = COUNT_CODES.has(code) ? definitionCalls.find(({ judged }) => sameRange(judged, { start, end })) : undefined;
       if (call?.isReported) return [];
-      const reported = call
-        ? { message: reworded(call, wordedText(diagnostic)) }
+      const recounted = call && reworded(call, wordedText(diagnostic));
+      const reported = recounted
+        ? publishedReport(recounted, { uri, range: { start, end } })
         : !undeclared
         ? diagnostic.report
           ? publishedReport(diagnostic.report, { uri, range: { start, end } })
@@ -310,6 +311,8 @@ export function placeTypeDiagnostics(
 const reportedIn = ({ diagnostics }: SparkProgram, uri: string): Range[] =>
   (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
 
+const publish = (program: SparkProgram, uri: string, diagnostic: SparkDiagnostic): void => void ((program.diagnostics ??= {})[uri] ??= []).push(diagnostic);
+
 const scriptsIn = ({ documents }: TypeCheckHost, uris: readonly string[]) =>
   uris.flatMap((uri) => {
     const doc = documents.get(uri);
@@ -330,14 +333,7 @@ export function checkTypes(
     message,
     origin = "typecheck-mode",
   ) => {
-    ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-      range,
-      code,
-      severity: DiagnosticSeverity.Warning,
-      message,
-      source: LANGUAGE_NAME,
-      origin,
-    });
+    publish(program, scriptUri, { range, code, severity: DiagnosticSeverity.Warning, message, source: LANGUAGE_NAME, origin });
   };
   const userScripts = Object.keys(program.scripts).filter(
     (scriptUri) => scriptUri !== host.preludeUri,
@@ -389,7 +385,7 @@ export function checkTypes(
     given.set(input.uri, givenToNew.diagnostics);
     const calls = readDefinitionCalls(input, definitions, reported, stores.mayGiveName);
     definitionCalls.set(input.uri, calls.calls);
-    for (const { range, message } of calls.warnings) report(input.uri, range, ARGUMENT_COUNT_CODE, message, "definition-calls");
+    for (const { range, report } of calls.warnings) publish(program, input.uri, { range, ...publishedReport(report, { uri: input.uri, range }), source: LANGUAGE_NAME, origin: "definition-calls" });
     for (const { range, code, message } of [...values.warnings, ...givenToNew.warnings]) report(input.uri, range, code, message, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };

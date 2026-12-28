@@ -298,7 +298,7 @@ export interface WrittenSignatures {
   makerOf(type: string, chain: readonly string[]): string | undefined;
   countsAt(type: string, name: string, chain: readonly string[], path: readonly string[]): ArgumentCounts | undefined;
   makerCounts(type: string, chain: readonly string[]): ArgumentCounts | undefined;
-  functionsWithSelf(): ReadonlySet<string>;
+  countsNamed(name: string): readonly ArgumentCounts[];
   givesFunctions(): boolean;
 }
 
