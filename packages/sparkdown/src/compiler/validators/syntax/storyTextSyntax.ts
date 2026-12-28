@@ -8,17 +8,11 @@ import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { isLuauDocument } from "../../syntax/parser";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
 import storyTagDiagnostics from "../statement/storyTags.diagnostics.ts";
 import { statementReader } from "../viewReader";
+import diagnostics from "./storyTextSyntax.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
-
-const UNCLOSED_BLOCK_COMMENT_MESSAGE =
-  "This comment is missing its closing `*/`. Without it, the rest of the script is read as part of this comment.";
-
-const UNCLOSED_FRONT_MATTER_MESSAGE =
-  "This front matter is missing its closing `---`. Without it, the rest of the script is read as part of this front matter.";
 
 const HEADER_CONTENT: ReadonlySet<string> = nodeNameSet(["Scene_content", "Branch_content"]);
 
@@ -29,9 +23,11 @@ export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     const content = node.text().slice(1, -1);
     const tag = readStoryTag(content);
-    const problem = storyTagLevel(tag)?.problem;
-    if (problem) {
-      return [validationDiagnostic(problem, node.from, node.to, DiagnosticSeverity.Warning)];
+    const refused = storyTagLevel(tag)?.refused;
+    if (refused) {
+      const { value, least, inclusive, fallback } = refused;
+      const entry = diagnostics[inclusive ? "low-tag-level" : "zero-tag-level"];
+      return [validationDiagnostic(report(entry, { tag: tag.name, least, value, fallback }), node.from, node.to)];
     }
     if (!tag.known && (hasColonTagSyntax(content) || hasUnreadTagSyntax(content))) {
       const [, before, after] = /^([^:]*):(.*)$/s.exec(content) ?? [];
@@ -56,10 +52,9 @@ export const UNCLOSED_BLOCK_COMMENT: LocalSyntaxRule = {
     const opener = begin && findExplicitChild(begin, "SparkdownBlockComment_begin_c2");
     return [
       validationDiagnostic(
-        UNCLOSED_BLOCK_COMMENT_MESSAGE,
+        report(diagnostics["unclosed-block-comment"]),
         opener?.from ?? node.from,
         opener?.to ?? node.from + 2,
-        DiagnosticSeverity.Error,
       ),
     ];
   },
@@ -74,10 +69,9 @@ export const UNCLOSED_FRONT_MATTER: LocalSyntaxRule = {
     const dashes = begin && findExplicitChild(begin, "FrontMatter_begin_c1");
     return [
       validationDiagnostic(
-        UNCLOSED_FRONT_MATTER_MESSAGE,
+        report(diagnostics["unclosed-front-matter"]),
         dashes?.from ?? node.from,
         dashes?.to ?? node.from + 3,
-        DiagnosticSeverity.Error,
       ),
     ];
   },
@@ -92,14 +86,7 @@ export const HEADER_TRAILING_TEXT: LocalSyntaxRule = {
     if (!HEADER_CONTENT.has(parentName)) return [];
     const raw = node.text();
     const from = node.from + (raw.length - raw.trimStart().length);
-    const kind = parentName === "Scene_content" ? "scene" : "branch";
-    return [
-      validationDiagnostic(
-        `Unexpected text after the ${kind}'s header: \`${raw.trim()}\`. Only tags (\`# name\`) and a \`--\` comment can follow a ${kind}'s name and parameters on its line.`,
-        from,
-        node.to,
-        DiagnosticSeverity.Error,
-      ),
-    ];
+    const keyword = parentName === "Scene_content" ? "scene" : "branch";
+    return [validationDiagnostic(report(diagnostics["text-after-header"], { keyword, text: raw.trim() }), from, node.to)];
   },
 };
