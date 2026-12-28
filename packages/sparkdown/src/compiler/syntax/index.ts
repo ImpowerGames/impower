@@ -40,6 +40,7 @@ export * from "./storyBlocks";
 export * from "./streamProps";
 export * from "./styleConstants";
 export * from "./styleSyntax";
+export * from "./swapProp";
 export * from "./treeEdits";
 export * from "./storyTextEdit";
 export * from "./variantLayouts";

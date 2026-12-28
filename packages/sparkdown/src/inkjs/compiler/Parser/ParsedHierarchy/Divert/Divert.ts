@@ -709,7 +709,7 @@ export class Divert extends ParsedObject {
     if (
       capturedBy != null &&
       !this.isFunctionCall &&
-      !this.isReportedByCount &&
+      !this.isReportedByHolder &&
       (!(this.parent instanceof DivertTarget) ||
         this.missesFlowForBuiltin(context)) &&
       context.builtinGlobalNames.has(capturedBy)
@@ -777,7 +777,7 @@ export class Divert extends ParsedObject {
       if (isBuiltIn || isExternal) {
         // A scene or branch may share a builtin's name (`scene next`), and a
         // divert that found it goes there.
-        if (!this.isFunctionCall && !targetWasFound && !this.isReportedByCount) {
+        if (!this.isFunctionCall && !targetWasFound && !this.isReportedByHolder) {
           // Placed on the target's name, like `target not found` below: the
           // divert itself may have no position but its scene's.
           super.Error(
@@ -830,7 +830,7 @@ export class Divert extends ParsedObject {
         this.ReportUnknownCallee(this.target.firstComponent, context);
         return;
       }
-      if (this.isReportedByCount) {
+      if (this.isReportedByHolder) {
         return;
       }
       this.Error(
@@ -853,8 +853,8 @@ export class Divert extends ParsedObject {
     return meant !== null && !asOrNull(meant, FlowBase)?.isFunction;
   }
 
-  private get isReportedByCount(): boolean {
-    return this.parent instanceof DivertTarget && this.parent.isReportedByCount;
+  private get isReportedByHolder(): boolean {
+    return this.parent instanceof DivertTarget && this.parent.isReportedByHolder;
   }
 
   private get callsNoFunction(): boolean {

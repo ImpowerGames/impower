@@ -2719,7 +2719,7 @@ repository:
     patterns:
       - { include: "#LuauSparkleHandlerClosure" }
       - { include: "#LuauSparkleEventHandlerName" }
-      - { include: "#LuauSparkleValueCallee" }
+      - { include: "#LuauSparkleEventValueCallee" }
       - { include: "#LuauSparkleValueParens" }
       - { include: "#LuauExpression" }
       - { include: "#LuauSparkleElementInvalid" }
@@ -2760,19 +2760,18 @@ repository:
         patterns:
           - { include: "#RequiredWhitespace" }
 
-  # lookaround: LuauSparklePropWordColor, LuauSparklePropValueParens, LuauSparklePropValueBraces and LuauSparklePropValueRun read the word's first character, so the word's begin must leave it to them.
+  # lookaround: LuauSparklePropWordColor, LuauSparklePropValueParens and LuauSparklePropValueRun read the word's first character, so the word's begin must leave it to them.
   LuauSparklePropWord:
-    begin: (?=[^\s;}"])
+    begin: (?=[^\s;{}"])
     patterns:
       - { include: "#LuauSparklePropWordColor" }
       - { include: "#LuauSparklePropValueParens" }
-      - { include: "#LuauSparklePropValueBraces" }
       - { include: "#LuauSparkleValueComma" }
       - { include: "#LuauSparklePropValueRun" }
-    end: (?={{WS}}|[;}"]|{{SPARKLE_ENTRY_COMMA}})|$
+    end: (?={{WS}}|[;{}"]|{{SPARKLE_ENTRY_COMMA}})|$
 
   LuauSparklePropWordColor:
-    match: \G([#][0-9a-fA-F]{3,}|(?:rgb|hsl)a?[(][^\s;"}]*[)])
+    match: \G([#][0-9a-fA-F]{3,}|(?:rgb|hsl)a?[(][^\s;"{}]*[)])
     captures:
       1:
         patterns:
@@ -2811,6 +2810,11 @@ repository:
       2:
         patterns:
           - { include: "#ExtraWhitespace" }
+
+  # lookaround: LuauExpression's call would read this callee with a `{` after its arguments (`go<<number>>(1){`), which opens the element's block; the callee must leave the `<<` to LuauGenericsInstantiation and the `(` to LuauSparkleValueParens.
+  LuauSparkleEventValueCallee:
+    variantOf: LuauSparkleValueCallee
+    match: ({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(]|<<)
 
   LuauSparkleValueParens:
     tag: meta

@@ -10,7 +10,7 @@ import { sparkleAttributeName } from "../../syntax/braceBlocks";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { SPARKLE_EVENTS } from "../../syntax/sparkleEvents";
-import { STREAM_CHECKED_PROPS } from "../../syntax/streamProps";
+import { VALUE_CHECKED_PROPS } from "../../syntax/swapProp";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 
@@ -63,7 +63,7 @@ function hasOwnValueCheck(closure: NodeView): boolean {
   let attribute = closure.parent;
   while (attribute && !LUAU_SPARKLE_PROP_ATTRIBUTES.has(attribute.name)) attribute = attribute.parent;
   const name = attribute && sparkleAttributeName(attribute);
-  return !!name && STREAM_CHECKED_PROPS.has(name.text().trim());
+  return !!name && VALUE_CHECKED_PROPS.has(name.text().trim());
 }
 
 function isEmptyClosure(node: NodeView): boolean {

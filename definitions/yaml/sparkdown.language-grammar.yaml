@@ -1160,7 +1160,7 @@ variables:
   SPARKLE_ENTRY_COMMA: (?:[,](?:{{WS}}|$|[;}]))
   SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}=]|{{SPARKLE_ENTRY_COMMA}}|$)
   # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign, LuauSparkleElementStrayEqual and the element's end own the whitespace before a block, a stray `=` or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
-  _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
+  _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;{}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
   SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
   SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}}|{{SPARKLE_LINE_CALL}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
@@ -1670,7 +1670,7 @@ repository:
       - { include: "#Newline" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
-      - { include: "#ChoiceCue" }
+      - { include: "#ChoiceSpokenText" }
       - { include: "#ChoiceStartText" }
       - { include: "#ChoiceSuppression" }
       - { include: "#ExtraWhitespace" }
@@ -1679,8 +1679,32 @@ repository:
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
 
+  ChoiceSpokenText:
+    begin: \G({{WS}}*{{CHOICE_CUE_HEAD}}[:]{{WS}}+)
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#ChoiceCue" }
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#ChoiceDivertWhitespace" }
+      - { include: "#Divert" }
+      - { include: "#ChoiceStartText" }
+      - { include: "#ChoiceSpokenSuppression" }
+      - { include: "#ExtraWhitespace" }
+    end: (?=$)
+
+  ChoiceSpokenSuppression:
+    variantOf: ChoiceSuppression
+    replace:
+      ChoiceInnerText: ChoiceSpokenInnerText
+
+  ChoiceSpokenInnerText:
+    variantOf: ChoiceInnerText
+    contentName: string.display.dialogue.inline.sd string.display.text.chunk.sd
+
   ChoiceCue:
-    match: \G({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
+    match: ({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
     captures:
       1:
         patterns:
@@ -1753,6 +1777,8 @@ repository:
       1:
         tag: keyword
         name: punctuation.definition.template-expression.end.choice.suppression.sd
+    contentTag: special(string)
+    contentName: string.display.text.chunk.sd
     patterns:
       - { include: "#Carry" }
       - { include: "#ChoiceInnerTextContent" }
