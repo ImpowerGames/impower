@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { writeExclusive, readJson, alive, currentIdentity } from "../../scripts/review-job-store.mjs";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
+import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
 
 export const RECORD_VERSION = 2;
 export const pointerName = (repository, issue) => `${repository.replace(/[^A-Za-z0-9.-]+/g, "_")}-${issue}.json`;
@@ -33,22 +34,28 @@ export function acquire(file, identify = processIdentity) {
   return release;
 }
 
-const within = (child, parent) => { const rel = path.relative(path.resolve(parent), path.resolve(child)); return rel === "" || (Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel)); };
+const within = (child, parent) => { const rel = path.relative(path.resolve(parent), path.resolve(child)); return rel === "" || (Boolean(rel) && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)); };
+const physical = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
+const overlap = (a, b) => within(a, b) || within(b, a);
 
 export function recordFolderProblem(file, { issue, checkout }) {
   const dir = path.dirname(path.resolve(file));
   let owner = null;
   try { owner = readJson(path.join(dir, "owner.json")); } catch { owner = null; }
   if (owner?.issue !== issue) return `${dir} holds no owner.json naming #${issue}, so it is not the coordinator's private record folder`;
-  if (within(checkout, dir) || within(dir, checkout)) return `${dir} overlaps the checkout ${checkout}`;
+  if (overlap(checkout, dir) || overlap(physical(checkout), physical(dir))) return `${dir} overlaps the checkout ${checkout}`;
   return null;
 }
 
+const fold = (name) => (process.platform === "win32" ? name.toLowerCase() : name);
+const entryRetry = { delays: [250, 500, 1000], retryCodes: new Set(["EBUSY", "EPERM"]) };
+
 export function emptyRecordFolder(dir, removeDir, keep = []) {
+  const kept = new Set(["owner.json", ...keep].map(fold));
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "owner.json" || keep.includes(entry.name)) continue;
+    if (kept.has(fold(entry.name))) continue;
     const target = path.join(dir, entry.name);
     if (entry.isDirectory() && !entry.isSymbolicLink()) removeDir(target);
-    else fs.unlinkSync(target);
+    else removeTreeEntries(target, entryRetry);
   }
 }

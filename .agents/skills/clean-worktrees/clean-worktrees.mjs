@@ -2613,8 +2613,9 @@ function recordedWriters(record, ctx, deps) {
         if (alive === "unreadable") running.push(`its writer of #${number} may still run: the start time of pid ${handle.pid} cannot be read`);
         else if (alive) running.push(`its writer of #${number}, pid ${handle.pid}, is running on this host`);
       }
-      dirs.push(handle.launchDir, owner.resuming?.launchDir);
+      dirs.push(handle.launchDir);
     }
+    dirs.push(owner?.resuming?.launchDir);
     if (pending && here(pending.host) && typeof pending.artifactParent === "string" && pending.launchId) dirs.push(launchDirOf(pending, number));
     for (const dir of dirs.filter((d) => typeof d === "string" && path.isAbsolute(d))) {
       if (running.length > before) break;
@@ -2624,6 +2625,10 @@ function recordedWriters(record, ctx, deps) {
   }
   return running;
 }
+
+const physicalOr = (p, deps) => {
+  try { return physicalPath(p, deps); } catch { return path.resolve(p); }
+};
 
 function classifyRunPointer(named, parent, scan, deps, ctx, fresh = false) {
   const now = Date.parse(deps.now());
@@ -2650,6 +2655,12 @@ function classifyRunPointer(named, parent, scan, deps, ctx, fresh = false) {
   if (problem) keep.push(problem);
   try { if (deps.isLink(dir)) keep.push(`${dir} is a link`); }
   catch (err) { keep.push(`${dir} could not be read (${errorText(err)})`); }
+  const pointers = runPointers(ctx, deps);
+  const others = pointers.records.filter((p) => !samePath(p.pointer, named.pointer));
+  const pointed = pointerReason(dir, { ...pointers, records: others }) ?? pointerReason(physicalOr(dir, deps), { records: others.map((p) => ({ ...p, record: physicalOr(p.record, deps) })), unreadable: [] });
+  if (pointed) keep.push(pointed);
+  const { around } = nestingIn(dir, ctx, deps, fresh);
+  if (around) keep.push(`it is inside the worktree ${around}`);
   keep.push(...recordedWriters(record, ctx, deps));
   const using = commandLineReason(dir, deps, ctx);
   if (using) keep.push(using);
@@ -2668,7 +2679,7 @@ function removeRunPointer(named, parent, scan, gone, ctx, deps) {
   try {
     for (const file of pointerLocks(named, gone)) {
       try { releases.unshift(acquire(file)); }
-      catch (err) { throw err.code ? err : new Refusal(err.message); }
+      catch (err) { throw err.code && err.code !== "ENOENT" ? err : new Refusal(err.code ? `${file} went during cleanup` : err.message); }
     }
     const fresh = { ...ctx, processes: deps.processes?.() ?? ctx.processes };
     let now;
@@ -2681,10 +2692,14 @@ function removeRunPointer(named, parent, scan, gone, ctx, deps) {
       const file = path.basename(named.record);
       emptyRecordFolder(path.dirname(path.resolve(named.record)), deps.removeScratch, [file, `${file}.lock`]);
     }
-    deps.removeFile(named.pointer);
     if (!gone) deps.removeFile(named.record);
+    deps.removeFile(named.pointer);
   } finally {
-    for (const release of releases) release();
+    const stuck = [];
+    for (const release of releases) {
+      try { release(); } catch (err) { stuck.push(errorText(err)); }
+    }
+    if (stuck.length) deps.log(`a lock of ${named.pointer} could not be released (${stuck.join(", ")}); the next run names it`);
   }
 }
 
@@ -2731,13 +2746,17 @@ export async function cleanRunPointers(ctx, deps, apply, record) {
     const dir = path.dirname(path.resolve(named.record));
     const scan = absent ? null : await deps.scan(dir).catch(() => null);
     const verdict = classifyRunPointer(named, parent, scan, deps, ctx);
-    const locked = verdict.remove ? pointerLocks(named, Boolean(verdict.gone)).find((file) => !isGone(`${file}.lock`, deps)) : null;
+    const lockOf = (file) => {
+      if (!isGone(`${file}.lock.recovery`, deps)) return `recovery of ${file}.lock is in progress or was interrupted`;
+      return isGone(`${file}.lock`, deps) ? null : lockState(file);
+    };
+    const locked = verdict.remove ? pointerLocks(named, Boolean(verdict.gone)).map(lockOf).find(Boolean) : null;
     const facts = [
       `parent ${parent.state === "closed" ? `closed ${parent.closedAt}` : parent.state ?? `state unknown (${parent.err})`}`,
       `pointer of ${named.host ?? "an unrecorded host"} since ${named.since ?? "an unrecorded time"}`,
       `record ${named.record} ${absent ? "is gone" : "is there"}`,
     ];
-    settle(named.pointer, at ? `${at.repo}#${at.issue}` : path.basename(named.pointer), locked ? { remove: false, reason: lockState(locked) } : verdict, scan?.bytes ?? null, facts, () => removeRunPointer(named, parent, scan, Boolean(verdict.gone), ctx, deps));
+    settle(named.pointer, at ? `${at.repo}#${at.issue}` : path.basename(named.pointer), locked ? { remove: false, reason: locked } : verdict, scan?.bytes ?? null, facts, () => removeRunPointer(named, parent, scan, Boolean(verdict.gone), ctx, deps));
   }
   for (const { pointer, why } of unreadable) settle(pointer, path.basename(pointer), { remove: false, reason: `it could not be read (${why}); left for a person` }, null, []);
   log(`${n(rows.length, "coordinator pointer")}: ${removable} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}), ${rows.length - removable} kept.`);

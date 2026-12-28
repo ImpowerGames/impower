@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agent-tooling-timeout-ms: 300000
+// agent-tooling-timeout-ms: 600000
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -111,7 +111,27 @@ try {
   issues.set(105, closed(48));
   writePointer(105, gone, { hours: 2 });
 
+  fs.mkdirSync(path.join(mainRoot, ".tmp"));
+  const alias = path.join(scratch, "alias");
+  fs.symlinkSync(path.join(mainRoot, ".tmp"), alias, WIN ? "junction" : "dir");
+  const live = path.join(scratch, "live-worktree");
+  git(mainRoot, "worktree", "add", "-q", "-b", "feat/8-live", live, "origin/main");
+  const linkedDir = path.join(scratch, "records", "linked");
+  fs.mkdirSync(path.join(scratch, "real-123"), { recursive: true });
+  fs.mkdirSync(path.dirname(linkedDir), { recursive: true });
+  fs.symlinkSync(path.join(scratch, "real-123"), linkedDir, WIN ? "junction" : "dir");
+  const shared = path.join(scratch, "records", "124");
+
   const kept = {
+    121: [makeRun(121, { parent: closed(48), dir: path.join(alias, "record-121") }), /overlaps the checkout/],
+    122: [makeRun(122, { parent: closed(48), dir: path.join(live, "sub") }), /it is inside the worktree .*live-worktree/],
+    123: [makeRun(123, { parent: closed(48), dir: linkedDir }), /linked is a link/],
+    124: [makeRun(124, { parent: closed(48), dir: shared }), /acme_tickets-125\.json names its run record/],
+    125: [makeRun(125, { parent: open, dir: path.join(shared, "live") }), /its parent issue is open/],
+    126: [makeRun(126, { parent: closed(48) }), /its record is of acme\/tickets#999, another run/],
+    127: [makeRun(127, { parent: closed(48), tickets: { 900: { owner: { handle: { kind: "session", host: "OTHERHOST", id: "x" }, resuming: { launchDir: path.join(scratch, "resume-900-y") } } } } }), /its writer of #900 may still run: .*pid 4127 \(node\.exe\)/],
+    128: [makeRun(128, { parent: closed(48) }), /Process \d+ holds .*acme_tickets-128\.json\.lock/],
+    129: [makeRun(129, { parent: closed(48) }), /recovery of .*run\.json\.lock is in progress or was interrupted/],
     106: [makeRun(106, { parent: open }), /its parent issue is open; its record shows no published handoff/],
     107: [makeRun(107, { parent: open, handoff: { state: "ready", published: "2026-12-01T00:00:00.000Z" } }), /its parent issue is open; its record shows a handoff published 2026-12-01T00:00:00\.000Z/],
     108: [makeRun(108, { parent: closed(1) }), /its parent issue closed 1\.0 h ago, under the 24\.0 h/],
@@ -127,7 +147,11 @@ try {
     118: [makeRun(118, { parent: closed(48) }), /could not be read/],
     119: [makeRun(119, { parent: closed(48), tickets: { 900: { owner: null, pending: { host: os.hostname(), launchId: "abc", artifactParent: scratch } } } }), /its writer of #900 may still run: .*pid 4119 \(node\.exe\)/],
   };
+  fs.writeFileSync(kept[126][0].record, fs.readFileSync(kept[126][0].record, "utf8").replace('"issue":126', '"issue":999'));
+  fs.writeFileSync(`${pointerOf(128)}.lock`, JSON.stringify({ token: "t", identity: processIdentity(process.pid) }));
+  fs.writeFileSync(`${kept[129][0].record}.lock.recovery`, "{}");
   processes.push(
+    { pid: 4127, ppid: 1, name: "node.exe", cmd: `node "${path.join(scratch, "resume-900-y")}"` },
     { pid: 4110, ppid: 1, name: "tail.exe", cmd: `tail -f "${path.join(kept[110][0].dir, "logs", "big.log")}"` },
     { pid: 4115, ppid: 1, name: "node.exe", cmd: `node "${path.join(scratch, "launch-900-x")}"` },
     { pid: 4119, ppid: 1, name: "node.exe", cmd: `node "${path.join(scratch, "launch-900-abc")}"` },
@@ -182,7 +206,9 @@ try {
       assert.ok(fs.existsSync(pointerOf(n)) && fs.existsSync(record) && fs.existsSync(path.join(dir, "logs", "big.log")), `#${n} lost something`);
     }
     assert.ok(fs.existsSync(pointerOf(105)));
-    assert.deepEqual(fs.readdirSync(pointers).filter((f) => f.endsWith(".lock")), [], "a lock was left behind");
+    assert.deepEqual(fs.readdirSync(pointers).filter((f) => f.endsWith(".lock")), [path.basename(`${pointerOf(128)}.lock`)], "a lock was left behind, or another process's went");
+    fs.unlinkSync(`${pointerOf(128)}.lock`);
+    fs.writeFileSync(kept[128][0].record, "{");
     const after = machine();
     assert.ok([101, 102].every((n) => !after.read.includes(n)), "the next plan still reads a finished run");
     assert.ok([101, 102, 103, 104].every((n) => !after.diagnosed.includes(pointerOf(n))), "the next plan still reports a finished run");
@@ -225,6 +251,40 @@ try {
     assert.deepEqual([fs.existsSync(pointerOf(131)), fs.readdirSync(dir)], [false, ["owner.json"]]);
   });
 
+  await check("a record or pointer that cannot be deleted fails, and the next run lists and finishes it", async () => {
+    for (const [n, target] of [[134, (r) => r.record], [135, () => pointerOf(135)]]) {
+      const run = makeRun(n, { parent: closed(48) });
+      const blocked = target(run);
+      const r = await apply({ removeFile: (p) => { if (path.resolve(p) === path.resolve(blocked)) throw Object.assign(new Error("EBUSY: held"), { code: "EBUSY" }); liveDeps.removeFile(p); } });
+      assert.equal(r.status, 1, r.out);
+      assert.match(rowOf(r.out, n), /^failed\s.*EBUSY/);
+      assert.ok(fs.existsSync(pointerOf(n)), `#${n}'s pointer went before its record, so no run lists what is left`);
+      assert.match(rowOf((await apply()).out, n), /^removed\s/);
+      assert.deepEqual([fs.existsSync(pointerOf(n)), fs.readdirSync(run.dir)], [false, ["owner.json"]]);
+    }
+  });
+
+  await check("a record that goes or comes back while its pointer is being removed keeps the pointer, without a failure", async () => {
+    const going = makeRun(136, { parent: closed(48) });
+    let listed = 0;
+    const r = await apply({ processes: () => {
+      if (++listed === 2) fs.unlinkSync(going.record);
+      return { ok: true, list: [...processes] };
+    } });
+    assert.deepEqual([r.status, listed], [0, 2], r.out);
+    assert.match(rowOf(r.out, 136), /^kept\s.*its record changed during cleanup/);
+    const text = JSON.stringify({ version: 2 });
+    listed = 0;
+    const back = await apply({ processes: () => {
+      if (++listed === 2) fs.writeFileSync(going.record, text);
+      return { ok: true, list: [...processes] };
+    } });
+    assert.deepEqual([back.status, listed], [0, 2], back.out);
+    assert.match(rowOf(back.out, 136), /^kept\s/);
+    assert.equal(fs.readFileSync(going.record, "utf8"), text);
+    fs.unlinkSync(pointerOf(136));
+  });
+
   await check("a pointer that cannot be read is listed and stays, and so does a finished run while the processes cannot be listed", async () => {
     const { record } = makeRun(133, { parent: closed(48) });
     fs.writeFileSync(path.join(pointers, "acme_tickets-120.json"), "not json");
@@ -232,6 +292,8 @@ try {
     assert.match(r.out, /kept\s+acme_tickets-120\.json\s.*could not be read/);
     assert.match(rowOf(r.out, 133), /^kept\s.*processes on this machine could not be listed/);
     assert.ok(fs.existsSync(pointerOf(120)) && fs.existsSync(pointerOf(133)) && fs.existsSync(record));
+    const listed = await apply();
+    assert.match(rowOf(listed.out, 133), /^kept\s.*acme_tickets-120\.json could not be read/, "a run went though a pointer that cannot be read may name a record in its folder");
   });
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
