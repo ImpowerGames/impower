@@ -311,10 +311,31 @@ export function extractBlockBodyRange(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: SourceReader,
 ): { from: number; to: number } {
-  const fullText = ctx.read(nodeRef.from, nodeRef.to);
-  const firstNewline = fullText.indexOf("\n");
-  if (firstNewline === -1) return { from: nodeRef.to, to: nodeRef.to };
-  return { from: nodeRef.from + firstNewline + 1, to: nodeRef.to };
+  const { from: start, to, node } = nodeRef;
+  const fullText = ctx.read(start, to);
+  const lineEndFrom = (pos: number) => {
+    const newline = fullText.indexOf("\n", pos - start);
+    return newline === -1 ? to : start + newline;
+  };
+  let headEnd = lineEndFrom(start);
+  while (headEnd < to) {
+    const comment = blockCommentAround(node, headEnd);
+    if (!comment) return { from: headEnd + 1, to };
+    headEnd = lineEndFrom(comment.to);
+    if (hasBodyContent(node, comment.to, headEnd, ctx)) return { from: comment.to, to };
+  }
+  return { from: to, to };
+}
+
+function blockCommentAround(node: SyntaxNode, pos: number): SyntaxNode | null {
+  for (
+    let at: SyntaxNode | null = node.resolveInner(pos, 1);
+    at && at.from >= node.from && at.name !== node.name;
+    at = at.parent
+  ) {
+    if (at.name === "SparkdownBlockComment") return at;
+  }
+  return null;
 }
 
 export function leadingGlue(node: SyntaxNode): SyntaxNode | null {

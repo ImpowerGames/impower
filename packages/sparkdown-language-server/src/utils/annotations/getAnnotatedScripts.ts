@@ -1,4 +1,5 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { type LuauDocumentCache } from "@impower/sparkdown/src/compiler/typecheck";
 import { type Tree } from "@lezer/common";
 import { type AnnotatedScript } from "./getDeclarationScopes";
 
@@ -9,6 +10,7 @@ export const getAnnotatedScripts = (
     document(uri: string): { read(from: number, to: number): string } | undefined;
     annotations(uri: string): SparkdownAnnotations;
     tree(uri: string): Tree | undefined;
+    luauCache?(uri: string): LuauDocumentCache | undefined;
   },
 ): Map<string, AnnotatedScript> => {
   const scriptUris = programScripts ? Object.keys(programScripts) : [uri];
@@ -20,6 +22,7 @@ export const getAnnotatedScripts = (
         annotations: workspace.annotations(scriptUri),
         tree: workspace.tree(scriptUri),
         read: (from, to) => document.read(from, to),
+        luauCache: workspace.luauCache?.(scriptUri),
       });
     }
   }
