@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { askType } from "./luauCompletions";
-import { inScene, ITEM, STRICT } from "./typeReports";
+import { inScene, ITEM, reports, STRICT } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
@@ -131,6 +131,16 @@ describe("the type at a place (I-4230)", () => {
   it("covers the name that a story line's range is given for", async () => {
     const answer = await askType(inScene("local sword = 1", "The blade {¦sword + 1}."));
     expect(answer).toMatchObject({ status: "ok", range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } } });
+  }, LIMIT);
+
+  it("has none on a misspelt definition name, whose warning stays", async () => {
+    const misspelt = (line: string) => lines(ITEM, inScene(line));
+    const swrd = "swrd: Key `swrd` not found in table `item`. Did you mean `sword`?";
+    for (const line of ["Got {item.¦swrd}.", "Got {item.¦swrd.sharpness}.", "Got {new item.¦swrd()}.", "Got {item.¦swrd}, {item.sword.}."]) {
+      expect(["none", "*error-type*"], line).toContain(await typeAt(misspelt(line)));
+      expect(await reports(misspelt(line.replace("¦", ""))), line).toContain(swrd);
+    }
+    expect((await reports(misspelt("Got {item.swrd}."))).length).toBe(1);
   }, LIMIT);
 
   it("shows no name that Sparkdown or the checker makes up", async () => {
