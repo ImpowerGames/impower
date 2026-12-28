@@ -204,7 +204,7 @@ describe("the names among the completions (I-4050)", () => {
     const found = await sparkdownCompletions(text(...reads, "& f(x, ¦"));
     expect(found.entries["worn"]).toMatchObject({ kind: "binding", type: "any" });
     expect(without(found, "worn")).toEqual(await sparkdownCompletions(text("& f(x, ¦")));
-    expect(await askSparkdown(text(reads[0]!, "Hello {character.BOB.¦mood}."))).toEqual({ status: "none" });
+    expect(await askSparkdown(text(reads[0]!, "Hello {character.BOB.¦mood}."))).toMatchObject({ status: "ok", context: "property" });
   }, LIMIT);
 
   it.each([
@@ -282,7 +282,6 @@ describe("a store with an annotation (I-4050)", () => {
 describe("the places without a completion (I-4050)", () => {
   it.each([
     ["a story line", inScene(...VALUES, "Hello ¦")],
-    ["an expression in a story line", inScene(...VALUES, "Hello {x.¦}")],
     ["a blank line between story lines", inScene(...VALUES, "Hello.", "¦", "Hello.")],
     ["a comment", inFunction(...VALUES, "-- x.¦")],
     ["the end of a comment that follows a statement", inFunction(...VALUES, "local a = 1 -- x.¦")],
@@ -306,23 +305,20 @@ describe("the places without a completion (I-4050)", () => {
   };
   const STORY = [
     ["Hello ¦"],
-    ["Hello {x.¦}"],
     ["ANN: Hello ¦"],
-    ["* Go {x.¦}"],
     ["// x.¦"],
     ["/* x.¦ */"],
     ["-- x.¦"],
     ["Hello.", "¦", "Hello."],
-    ["local a = 1", "Hello {x.¦}"],
     ["local a = 1", "", "¦"],
   ];
 
-  it.each(Object.entries(BLOCKS))("the story of a scene's %s block has none, and its statements have theirs", async (_name, [opening, closing]) => {
+  it.each(Object.entries(BLOCKS))("the story of a scene's %s block has none, and its statements and the code in its braces have theirs", async (_name, [opening, closing]) => {
     const text = (...lines: string[]) => inScene(...VALUES, ...opening, ...lines, ...closing);
     const answers: unknown[] = [];
     for (const story of STORY) answers.push([story, await askSparkdown(text(...story))]);
     expect(answers).toEqual(STORY.map((story) => [story, { status: "none" }]));
-    for (const form of ["& x.¦", "local a = x.¦"]) {
+    for (const form of ["& x.¦", "local a = x.¦", "Hello {x.¦}", "* Go {x.¦}"]) {
       const { context, entries } = await sparkdownCompletions(text("Hello.", form, "Hello."));
       expect([form, context, Object.keys(entries)]).toEqual([form, "property", ["n", "y"]]);
     }

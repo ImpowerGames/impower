@@ -8,6 +8,7 @@ import { trimmedRange, type LineIndex } from "./luauLexUtils";
 import { DOUBLE_QUOTED_INTERPOLATION } from "./luauReadTypes";
 import { isSparkdownExpression, storyTextCodePath } from "./LuauUnitNodes";
 import { COMMENT_NODE } from "./readLuauUnits";
+import { storyPlace } from "./storyPlace";
 
 const STORY_BLOCK_CONTENT = /^LuauSparkdown(?:(?:If|Elseif|Else|Do|Choose)Block|(?:For|While|Repeat)Loop|ChooseThenClause)_content$/;
 
@@ -84,6 +85,10 @@ function latest(places: TokensAround[]): TokensAround | undefined {
   );
 }
 
+function isReadAt(node: SyntaxNodeLike, text: string, offset: number): boolean {
+  return !isInComment(node, text, offset) && !isInUnreadExpression(node, text, offset);
+}
+
 export function completionPlace(
   text: string,
   tree: Tree,
@@ -96,7 +101,9 @@ export function completionPlace(
   const column = Math.min(character, index.lineEnd(line) - start);
   const offset = start + column;
   const node: SyntaxNodeLike = tree.resolveInner(offset, -1);
-  if (isInComment(node, text, offset) || isInUnreadExpression(node, text, offset)) return undefined;
+  if (!isReadAt(node, text, offset)) return undefined;
+  const story = storyPlace(units, { line, character: column }, true);
+  if (story) return { unit: story.unit, cursor: { ...story.position, tokenBefore: story.position } };
   const places = units.filter(({ kind }) => kind !== "definition" && kind !== "definitionFunction").map((unit) => tokensAround(unit, index, offset));
   const place = places.find(({ unit }) => unit.kind === "file") ?? latest(places);
   if (!place) return undefined;

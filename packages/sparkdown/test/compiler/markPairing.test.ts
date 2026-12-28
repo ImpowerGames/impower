@@ -58,7 +58,7 @@ async function readingsOf(source: string, text: string) {
   const cursor = tree.cursor();
   do {
     const name = cursor.name;
-    if (/^Span(?:Open|Close)Mark$/.test(name) || /^Escape_c[135]$/.test(name) || /^SparkdownBlockComment(OnLine)?$/.test(name)) {
+    if (/^Span(?:Open|Close)Mark$/.test(name) || name === "EscapeMark" || /^SparkdownBlockComment(OnLine)?$/.test(name)) {
       for (let i = cursor.from; i < cursor.to; i++) hidden.add(i);
     }
   } while (cursor.next());

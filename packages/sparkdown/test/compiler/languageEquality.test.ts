@@ -66,6 +66,15 @@ const INCOMPLETE_HEADERS: Record<string, string> = {
   "define Person\n\nend\nHello\n": "Hello",
 };
 
+const STORY_FUNCTION_HEADERS = [
+  "function f()",
+  "function f(a, b)",
+  "function f<T>(a: T)",
+  "function a.b:c()",
+  "local function f()",
+  "function f(",
+];
+
 function withoutLuauMarks(ruleName: string) {
   const grammar = structuredClone(GRAMMAR_DEFINITION) as any;
   const unmark = (node: any) => {
@@ -101,6 +110,23 @@ describe("language at every cursor position: vscode-textmate and the tree reader
         expect(treeLanguagesPerPosition(source).slice(from, from + story.length)).toEqual([...story].map(() => STORY));
       });
     }
+  });
+
+  describe("whitespace that ends a function header's line reads as story, and the lines below as Luau (I-4684)", () => {
+    const cases = STORY_FUNCTION_HEADERS.flatMap((header) =>
+      [" ", "   ", "\t"].flatMap((whitespace) =>
+        ["", "\n  return 1\n", "\n   \n-- note\n  return 1\n"].map((below) => [header, whitespace, below]),
+      ),
+    );
+    test.each(cases)("%j, %j, %j", async (header, whitespace, below) => {
+      const source = header + whitespace + below;
+      const { divergences } = await compareLanguages(source);
+      expect(divergences, formatLanguageDivergences(source, divergences)).toEqual([]);
+      const languages = treeLanguagesPerPosition(source);
+      const headerEnd = header.length + whitespace.length;
+      expect(languages.slice(header.length, headerEnd)).toEqual([...whitespace].map(() => STORY));
+      expect(new Set(languages.slice(headerEnd + 1))).toEqual(new Set(below ? [LUAU] : []));
+    });
   });
 
   describe("an `&` after a value, and a structural word inside a marked rule (I-2038, I-2048)", () => {

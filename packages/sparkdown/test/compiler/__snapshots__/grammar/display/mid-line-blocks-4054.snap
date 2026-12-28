@@ -253,13 +253,15 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │   │   │       ├─ SparkdownBlockComment_begin [174..184]
  │   │   │   │   │   │       │   │   │       │   ├─ SparkdownBlockComment_begin_c1 [174..182]
  │   │   │   │   │   │       │   │   │       │   │   └─ OptionalWhitespace [174..182]: "        "
- │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [182..184]: "/*"
+ │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [182..184]
+ │   │   │   │   │   │       │   │   │       │       └─ BlockCommentOpen [182..184]: "/*"
  │   │   │   │   │   │       │   │   │       ├─ SparkdownBlockComment_content [184..216]
  │   │   │   │   │   │       │   │   │       │   ├─ SparkdownBlockCommentContent [184..191]: " A note"
  │   │   │   │   │   │       │   │   │       │   ├─ Newline [191..192]: "\n"
  │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockCommentContent [192..216]: "        over two lines. "
  │   │   │   │   │   │       │   │   │       └─ SparkdownBlockComment_end [216..218]
- │   │   │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [216..218]: "*/"
+ │   │   │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [216..218]
+ │   │   │   │   │   │       │   │   │               └─ BlockCommentClose [216..218]: "*/"
  │   │   │   │   │   │       │   │   └─ MidLineBlockCommentLines_end 218
  │   │   │   │   │   │       │   ├─ Newline [218..219]: "\n"
  │   │   │   │   │   │       │   └─ MidLineBlockLines [219..236]
@@ -1073,11 +1075,13 @@ sparkdown [0..1686]
  │   │   │   ├─ SparkdownBlockComment_begin [762..766]
  │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [762..764]
  │   │   │   │   │   └─ OptionalWhitespace [762..764]: "  "
- │   │   │   │   └─ SparkdownBlockComment_begin_c2 [764..766]: "/*"
+ │   │   │   │   └─ SparkdownBlockComment_begin_c2 [764..766]
+ │   │   │   │       └─ BlockCommentOpen [764..766]: "/*"
  │   │   │   ├─ SparkdownBlockComment_content [766..775]
  │   │   │   │   └─ SparkdownBlockCommentContent [766..775]: " A note. "
  │   │   │   └─ SparkdownBlockComment_end [775..777]
- │   │   │       └─ SparkdownBlockComment_end_c1 [775..777]: "*/"
+ │   │   │       └─ SparkdownBlockComment_end_c1 [775..777]
+ │   │   │           └─ BlockCommentClose [775..777]: "*/"
  │   │   ├─ BlockDialogue [777..798]
  │   │   │   ├─ BlockDialogue_begin [777..784]
  │   │   │   │   ├─ BlockDialogue_begin_c1 [777..778]
@@ -1420,11 +1424,13 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [986..996]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [986..994]
  │   │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [986..994]: "        "
- │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [994..996]: "/*"
+ │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [994..996]
+ │   │   │   │   │   │       │       │   │   │       └─ BlockCommentOpen [994..996]: "/*"
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_content [996..1005]
  │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockCommentContent [996..1005]: " A note. "
  │   │   │   │   │   │       │       │   │   └─ SparkdownBlockComment_end [1005..1007]
- │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1005..1007]: "*/"
+ │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1005..1007]
+ │   │   │   │   │   │       │       │   │           └─ BlockCommentClose [1005..1007]: "*/"
  │   │   │   │   │   │       │       │   ├─ BlockLineContinue [1007..1016]
  │   │   │   │   │   │       │       │   │   ├─ BlockLineContinue_begin [1007..1008]
  │   │   │   │   │   │       │       │   │   │   ├─ BlockLineContinue_begin_c1 [1007..1008]
@@ -1444,11 +1450,13 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [1017..1027]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1017..1025]
  │   │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [1017..1025]: "        "
- │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1025..1027]: "/*"
+ │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1025..1027]
+ │   │   │   │   │   │       │       │   │   │       └─ BlockCommentOpen [1025..1027]: "/*"
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_content [1027..1037]
  │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockCommentContent [1027..1037]: " Another. "
  │   │   │   │   │   │       │       │   │   └─ SparkdownBlockComment_end [1037..1039]
- │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1037..1039]: "*/"
+ │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1037..1039]
+ │   │   │   │   │   │       │       │   │           └─ BlockCommentClose [1037..1039]: "*/"
  │   │   │   │   │   │       │       │   ├─ SparkdownInlineComment [1039..1052]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownInlineComment_c1 [1039..1040]
  │   │   │   │   │   │       │       │   │   │   └─ OptionalWhitespace [1039..1040]: " "
@@ -1459,11 +1467,13 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [1053..1063]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1053..1061]
  │   │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [1053..1061]: "        "
- │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1061..1063]: "/*"
+ │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1061..1063]
+ │   │   │   │   │   │       │       │   │   │       └─ BlockCommentOpen [1061..1063]: "/*"
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_content [1063..1073]
  │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockCommentContent [1063..1073]: " A third. "
  │   │   │   │   │   │       │       │   │   └─ SparkdownBlockComment_end [1073..1075]
- │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1073..1075]: "*/"
+ │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1073..1075]
+ │   │   │   │   │   │       │       │   │           └─ BlockCommentClose [1073..1075]: "*/"
  │   │   │   │   │   │       │       │   ├─ BlockLineContinue [1075..1084]
  │   │   │   │   │   │       │       │   │   ├─ BlockLineContinue_begin [1075..1076]
  │   │   │   │   │   │       │       │   │   │   ├─ BlockLineContinue_begin_c1 [1075..1076]
@@ -1488,11 +1498,13 @@ sparkdown [0..1686]
  │   │   │   │   │   ├─ SparkdownBlockComment_begin [1085..1093]
  │   │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [1085..1091]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [1085..1091]: "      "
- │   │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [1091..1093]: "/*"
+ │   │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [1091..1093]
+ │   │   │   │   │   │       └─ BlockCommentOpen [1091..1093]: "/*"
  │   │   │   │   │   ├─ SparkdownBlockComment_content [1093..1104]
  │   │   │   │   │   │   └─ SparkdownBlockCommentContent [1093..1104]: " A fourth. "
  │   │   │   │   │   └─ SparkdownBlockComment_end [1104..1106]
- │   │   │   │   │       └─ SparkdownBlockComment_end_c1 [1104..1106]: "*/"
+ │   │   │   │   │       └─ SparkdownBlockComment_end_c1 [1104..1106]
+ │   │   │   │   │           └─ BlockCommentClose [1104..1106]: "*/"
  │   │   │   │   ├─ ImplicitAction [1106..1117]
  │   │   │   │   │   ├─ ImplicitAction_begin [1106..1107]
  │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [1106..1107]
@@ -1556,13 +1568,15 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [1131..1141]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1131..1139]
  │   │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [1131..1139]: "        "
- │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1139..1141]: "/*"
+ │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1139..1141]
+ │   │   │   │   │   │       │       │   │   │       └─ BlockCommentOpen [1139..1141]: "/*"
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_content [1141..1171]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockCommentContent [1141..1148]: " A note"
  │   │   │   │   │   │       │       │   │   │   ├─ Newline [1148..1149]: "\n"
  │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockCommentContent [1149..1171]: "        that goes on. "
  │   │   │   │   │   │       │       │   │   └─ SparkdownBlockComment_end [1171..1173]
- │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1171..1173]: "*/"
+ │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1171..1173]
+ │   │   │   │   │   │       │       │   │           └─ BlockCommentClose [1171..1173]: "*/"
  │   │   │   │   │   │       │       │   ├─ MidLineBlockCommentText [1173..1183]
  │   │   │   │   │   │       │       │   │   ├─ MidLineBlockCommentText_begin 1173
  │   │   │   │   │   │       │       │   │   ├─ MidLineBlockCommentText_content [1173..1183]
@@ -1610,13 +1624,15 @@ sparkdown [0..1686]
  │   │   │   │   │   ├─ SparkdownBlockComment_begin [1200..1208]
  │   │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [1200..1206]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [1200..1206]: "      "
- │   │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [1206..1208]: "/*"
+ │   │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [1206..1208]
+ │   │   │   │   │   │       └─ BlockCommentOpen [1206..1208]: "/*"
  │   │   │   │   │   ├─ SparkdownBlockComment_content [1208..1236]
  │   │   │   │   │   │   ├─ SparkdownBlockCommentContent [1208..1215]: " A note"
  │   │   │   │   │   │   ├─ Newline [1215..1216]: "\n"
  │   │   │   │   │   │   └─ SparkdownBlockCommentContent [1216..1236]: "      that goes on. "
  │   │   │   │   │   └─ SparkdownBlockComment_end [1236..1238]
- │   │   │   │   │       └─ SparkdownBlockComment_end_c1 [1236..1238]: "*/"
+ │   │   │   │   │       └─ SparkdownBlockComment_end_c1 [1236..1238]
+ │   │   │   │   │           └─ BlockCommentClose [1236..1238]: "*/"
  │   │   │   │   ├─ ImplicitAction [1238..1249]
  │   │   │   │   │   ├─ ImplicitAction_begin [1238..1239]
  │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [1238..1239]
@@ -1699,13 +1715,15 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │   │   │       ├─ SparkdownBlockComment_begin [1275..1285]
  │   │   │   │   │   │       │   │   │       │   ├─ SparkdownBlockComment_begin_c1 [1275..1283]
  │   │   │   │   │   │       │   │   │       │   │   └─ OptionalWhitespace [1275..1283]: "        "
- │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [1283..1285]: "/*"
+ │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [1283..1285]
+ │   │   │   │   │   │       │   │   │       │       └─ BlockCommentOpen [1283..1285]: "/*"
  │   │   │   │   │   │       │   │   │       ├─ SparkdownBlockComment_content [1285..1315]
  │   │   │   │   │   │       │   │   │       │   ├─ SparkdownBlockCommentContent [1285..1292]: " A note"
  │   │   │   │   │   │       │   │   │       │   ├─ Newline [1292..1293]: "\n"
  │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockCommentContent [1293..1315]: "        that goes on. "
  │   │   │   │   │   │       │   │   │       └─ SparkdownBlockComment_end [1315..1317]
- │   │   │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [1315..1317]: "*/"
+ │   │   │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [1315..1317]
+ │   │   │   │   │   │       │   │   │               └─ BlockCommentClose [1315..1317]: "*/"
  │   │   │   │   │   │       │   │   └─ MidLineBlockCommentLines_end 1317
  │   │   │   │   │   │       │   ├─ Newline [1317..1318]: "\n"
  │   │   │   │   │   │       │   └─ MidLineBlockLines [1318..1335]
@@ -1789,11 +1807,13 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [1365..1375]
  │   │   │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1365..1373]
  │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace [1365..1373]: "        "
- │   │   │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1373..1375]: "/*"
+ │   │   │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1373..1375]
+ │   │   │   │   │   │       │   │   │       └─ BlockCommentOpen [1373..1375]: "/*"
  │   │   │   │   │   │       │   │   ├─ SparkdownBlockComment_content [1375..1384]
  │   │   │   │   │   │       │   │   │   └─ SparkdownBlockCommentContent [1375..1384]: " A note. "
  │   │   │   │   │   │       │   │   └─ SparkdownBlockComment_end [1384..1386]
- │   │   │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [1384..1386]: "*/"
+ │   │   │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [1384..1386]
+ │   │   │   │   │   │       │   │           └─ BlockCommentClose [1384..1386]: "*/"
  │   │   │   │   │   │       │   ├─ TrailingWhitespace [1386..1388]: "  "
  │   │   │   │   │   │       │   ├─ Newline [1388..1389]: "\n"
  │   │   │   │   │   │       │   ├─ MidLineBlockCommentLines [1389..1446]
@@ -1803,22 +1823,26 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [1389..1399]
  │   │   │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [1389..1397]
  │   │   │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [1389..1397]: "        "
- │   │   │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [1397..1399]: "/*"
+ │   │   │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [1397..1399]
+ │   │   │   │   │   │       │   │   │   │   │       └─ BlockCommentOpen [1397..1399]: "/*"
  │   │   │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [1399..1429]
  │   │   │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockCommentContent [1399..1406]: " A note"
  │   │   │   │   │   │       │   │   │   │   │   ├─ Newline [1406..1407]: "\n"
  │   │   │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [1407..1429]: "        that goes on. "
  │   │   │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [1429..1431]
- │   │   │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [1429..1431]: "*/"
+ │   │   │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [1429..1431]
+ │   │   │   │   │   │       │   │   │   │           └─ BlockCommentClose [1429..1431]: "*/"
  │   │   │   │   │   │       │   │   │   └─ SparkdownBlockComment [1431..1446]
  │   │   │   │   │   │       │   │   │       ├─ SparkdownBlockComment_begin [1431..1434]
  │   │   │   │   │   │       │   │   │       │   ├─ SparkdownBlockComment_begin_c1 [1431..1432]
  │   │   │   │   │   │       │   │   │       │   │   └─ OptionalWhitespace [1431..1432]: " "
- │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [1432..1434]: "/*"
+ │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [1432..1434]
+ │   │   │   │   │   │       │   │   │       │       └─ BlockCommentOpen [1432..1434]: "/*"
  │   │   │   │   │   │       │   │   │       ├─ SparkdownBlockComment_content [1434..1444]
  │   │   │   │   │   │       │   │   │       │   └─ SparkdownBlockCommentContent [1434..1444]: " Another. "
  │   │   │   │   │   │       │   │   │       └─ SparkdownBlockComment_end [1444..1446]
- │   │   │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [1444..1446]: "*/"
+ │   │   │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [1444..1446]
+ │   │   │   │   │   │       │   │   │               └─ BlockCommentClose [1444..1446]: "*/"
  │   │   │   │   │   │       │   │   └─ MidLineBlockCommentLines_end 1446
  │   │   │   │   │   │       │   ├─ SparkdownInlineComment [1446..1459]
  │   │   │   │   │   │       │   │   ├─ SparkdownInlineComment_c1 [1446..1447]
@@ -1833,22 +1857,26 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [1460..1470]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1460..1468]
  │   │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [1460..1468]: "        "
- │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1468..1470]: "/*"
+ │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1468..1470]
+ │   │   │   │   │   │       │       │   │   │       └─ BlockCommentOpen [1468..1470]: "/*"
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_content [1470..1500]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockCommentContent [1470..1477]: " A note"
  │   │   │   │   │   │       │       │   │   │   ├─ Newline [1477..1478]: "\n"
  │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockCommentContent [1478..1500]: "        that goes on. "
  │   │   │   │   │   │       │       │   │   └─ SparkdownBlockComment_end [1500..1502]
- │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1500..1502]: "*/"
+ │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1500..1502]
+ │   │   │   │   │   │       │       │   │           └─ BlockCommentClose [1500..1502]: "*/"
  │   │   │   │   │   │       │       │   ├─ SparkdownBlockComment [1502..1517]
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [1502..1505]
  │   │   │   │   │   │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1502..1503]
  │   │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [1502..1503]: " "
- │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1503..1505]: "/*"
+ │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1503..1505]
+ │   │   │   │   │   │       │       │   │   │       └─ BlockCommentOpen [1503..1505]: "/*"
  │   │   │   │   │   │       │       │   │   ├─ SparkdownBlockComment_content [1505..1515]
  │   │   │   │   │   │       │       │   │   │   └─ SparkdownBlockCommentContent [1505..1515]: " Another. "
  │   │   │   │   │   │       │       │   │   └─ SparkdownBlockComment_end [1515..1517]
- │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1515..1517]: "*/"
+ │   │   │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1515..1517]
+ │   │   │   │   │   │       │       │   │           └─ BlockCommentClose [1515..1517]: "*/"
  │   │   │   │   │   │       │       │   ├─ MidLineBlockCommentText [1517..1527]
  │   │   │   │   │   │       │       │   │   ├─ MidLineBlockCommentText_begin 1517
  │   │   │   │   │   │       │       │   │   ├─ MidLineBlockCommentText_content [1517..1527]
@@ -1875,13 +1903,15 @@ sparkdown [0..1686]
  │   │   │   │   │   │       │       │       │   │   ├─ SparkdownBlockComment_begin [1527..1537]
  │   │   │   │   │   │       │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1527..1535]
  │   │   │   │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace [1527..1535]: "        "
- │   │   │   │   │   │       │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1535..1537]: "/*"
+ │   │   │   │   │   │       │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1535..1537]
+ │   │   │   │   │   │       │       │       │   │   │       └─ BlockCommentOpen [1535..1537]: "/*"
  │   │   │   │   │   │       │       │       │   │   ├─ SparkdownBlockComment_content [1537..1567]
  │   │   │   │   │   │       │       │       │   │   │   ├─ SparkdownBlockCommentContent [1537..1544]: " A note"
  │   │   │   │   │   │       │       │       │   │   │   ├─ Newline [1544..1545]: "\n"
  │   │   │   │   │   │       │       │       │   │   │   └─ SparkdownBlockCommentContent [1545..1567]: "        that goes on. "
  │   │   │   │   │   │       │       │       │   │   └─ SparkdownBlockComment_end [1567..1569]
- │   │   │   │   │   │       │       │       │   │       └─ SparkdownBlockComment_end_c1 [1567..1569]: "*/"
+ │   │   │   │   │   │       │       │       │   │       └─ SparkdownBlockComment_end_c1 [1567..1569]
+ │   │   │   │   │   │       │       │       │   │           └─ BlockCommentClose [1567..1569]: "*/"
  │   │   │   │   │   │       │       │       │   ├─ TrailingWhitespace [1569..1571]: "  "
  │   │   │   │   │   │       │       │       │   └─ Newline [1571..1572]: "\n"
  │   │   │   │   │   │       │       │       └─ MidLineBlockCommentText_end 1572

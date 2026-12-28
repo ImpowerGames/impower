@@ -3,17 +3,378 @@ variables:
     - '{{SPARKLE_HYPHEN_JOINED}}'
     - '{{SPARKLE_NAME}}'
 
+  WS: '[^\S\n\r]'
+
+  NL:
+    - \r\n
+    - \r
+    - \n
+
+  WORD: '[\p{L}\p{N}\p{Mn}]+'
+
+  SPACE_OR_LINE_END:
+    - $
+    - '{{WS}}'
+
+  # lookaround: Tag reads a run of `#` that whitespace or the line's end
+  # follows. A `#` before a word (`#x`) is display text (NOT_TAG_HASH), and only
+  # the character after the run tells the two apart.
+  TAG_START: '[#]+(?={{SPACE_OR_LINE_END}})'
+
+  EOL:
+    - $
+    - '{{WS}}*$'
+    - '{{WS}}*{{TAG_START}}.*$'
+
+  SPARKDOWN_BLOCK_COMMENT_START: '[/][*]'
+
+  # lookaround: SparkdownBlockComment's end reads the `*/`. A content token that began before it would take its `*` first, and no ordering lets an end that starts later win.
+  BLOCK_COMMENT_CHARACTER:
+    - '[^*\r\n]'
+    - '[*](?![/])'
+
+  BLOCK_COMMENT_CLOSED: '{{SPARKDOWN_BLOCK_COMMENT_START}}{{BLOCK_COMMENT_CHARACTER}}*[*][/]'
+
+  BLOCK_COMMENT_ON_LINE: '{{WS}}*{{BLOCK_COMMENT_CLOSED}}'
+
+  # lookaround: SparkdownBlockComment reads a comment opener with no `*/` after
+  # it on its line to a later line, and one with a `*/` as BLOCK_COMMENT_ON_LINE.
+  # Only the rest of the line tells them apart, and no later opener on the
+  # line is closed either.
+  BLOCK_COMMENT_RUNS_ON: '{{SPARKDOWN_BLOCK_COMMENT_START}}(?!{{BLOCK_COMMENT_CHARACTER}}*[*][/])'
+
+  # lookaround: SparkdownInlineComment opens only at a `//` that whitespace or
+  # the line's end follows; a `//` glued to a word is the TextChunk's text.
+  LINE_COMMENT_MARK: '[/]{2}(?={{SPACE_OR_LINE_END}})'
+
+  LINE_COMMENT_TO_END: '{{WS}}*{{LINE_COMMENT_MARK}}[^\r\n]*'
+
+  CHAIN: '[\\]'
+
+  DISPLAY_CHAIN_SEPARATOR:
+    - $
+    - '{{WS}}+'
+
+  DISPLAY_CHAIN_COMMENTS: '{{BLOCK_COMMENT_ON_LINE}}*{{LINE_COMMENT_TO_END}}?'
+
+  DISPLAY_CHAIN_END: '{{WS}}*{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}{{DISPLAY_CHAIN_COMMENTS}}{{EOL}}'
+
+  BREAK_MARK: '[>]'
+
+  GLUE_END_PART:
+    - $
+    - '{{TAG_START}}'
+    - '[/]{2}{{SPACE_OR_LINE_END}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+    - '{{BREAK_MARK}}'
+
+  # lookaround: Glue reads a `..` where its beat's text ends: at the line's end,
+  # a tag, a comment or a break, which the rules after it read. Rival:
+  # Punctuation, which reads a `..` between words as text.
+  GLUE_END: (?={{WS}}*{{GLUE_END_PART}})
+
+  # lookaround: as GLUE_END; a `..` after a dot is the end of an ellipsis
+  # (`...`), which Punctuation reads.
+  GLUE: (?<![.])[.][.]{{GLUE_END}}
+
+  ALTERNATOR_GLUE_PART:
+    - ^
+    - '{{WS}}'
+
+  # lookaround: the glued alternators' `..` stands alone, between whitespace or
+  # at an edge of the line. Rivals: LeadingGlue and Glue, which also read a `..`
+  # that touches a word, and Punctuation, which reads `a..b` and `...` as text.
+  ALTERNATOR_GLUE: (?<={{ALTERNATOR_GLUE_PART}})[.][.](?={{SPACE_OR_LINE_END}})
+
+  LUAU_SEQUENTIAL_MODIFIER_KEYWORDS:
+    words: [shuffle]
+
+  LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS:
+    words: [queue, cycle, chain]
+
+  LUAU_SHARED_SEQUENTIAL_HEAD:
+    - '{{LUAU_SEQUENTIAL_MODIFIER_KEYWORDS}}'
+    - '{{LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS}}'
+
+  LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD:
+    - match
+    - plural
+
+  INLINE_GLUED_SEQUENTIAL_MODIFIER: '{{LUAU_SEQUENTIAL_MODIFIER_KEYWORDS}}{{WS}}*'
+
+  # lookaround: as INLINE_GLUED_ALTERNATOR_START.
+  INLINE_GLUED_ALTERNATOR_HEAD:
+    - (?={{LUAU_SHARED_SEQUENTIAL_HEAD}}){{INLINE_GLUED_SEQUENTIAL_MODIFIER}}?{{LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS}}?{{WS}}*(?=[|])
+    - '{{LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD}}{{WS}}*(?=[(])'
+
+  # lookaround: `(?={{LUAU_SHARED_SEQUENTIAL_HEAD}})`, `(?=[|])` and
+  # `(?=[(])` repeat those begins' lookaheads, whose comments name the
+  # rival (`TextChunk` and `LeadingGlue`) and why no reordering, `end:` or
+  # tighter variable replaces them. A different test here would let
+  # `INLINE_LEADING_GLUE` take a `..` an alternator opens on, or refuse
+  # one no alternator takes.
+  INLINE_GLUED_ALTERNATOR_START: '{{WS}}*{{ALTERNATOR_GLUE}}{{WS}}+{{INLINE_GLUED_ALTERNATOR_HEAD}}'
+
+  # lookaround: LuauInterpolatedStringExpression reads an unclosed `{` to its
+  # capture's end; CHOICE_INTERPOLATION_UNIT refuses it, so it stays text. No
+  # `}` follows it, so no later brace on the line is a unit either, and the
+  # rules after one never ask again.
+  CHOICE_OPEN_BRACE: '[{](?![^\r\n]*?[}])'
+
+  SPAN_END_MARK:
+    - '{{BREAK_MARK}}'
+    - '{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}'
+    - '[-][>]'
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{BLOCK_COMMENT_RUNS_ON}}'
+    - '{{CHOICE_OPEN_BRACE}}'
+
+  # lookaround: where a styled span's text ends on its line. Rivals: Break,
+  # Carry, Chain, Divert, SparkdownInlineComment, a SparkdownBlockComment or a
+  # LuauInterpolatedStringExpression left open on its line, which would carry
+  # the span onto later lines, Glue, the glued alternator blocks, and
+  # Annotation, each of which ends the text a span reads. A span is a
+  # Scoped rule, and its parent's end is not tried while it is open, so no
+  # order or Switch split can stop it there; its own end stops before each of
+  # them.
+  SPAN_END:
+    - '{{EOL}}'
+    - '{{WS}}*{{SPAN_END_MARK}}'
+    - '{{WS}}*{{GLUE}}'
+    - '{{INLINE_GLUED_ALTERNATOR_START}}'
+
+  # lookaround: Raw's text runs to the line's end or a chain mark that ends the
+  # line; a `>`, a comment opener or a bar inside a code span is its text, so
+  # Raw stops at RAW_END where a styled span stops at SPAN_END.
+  RAW_END:
+    - '{{EOL}}'
+    - '{{DISPLAY_CHAIN_END}}'
+
+  RAW_CHARACTER_END:
+    - '[`]'
+    - '{{RAW_END}}'
+
+  # lookaround: Raw's closer and RAW_END, before which Raw's literal text stops;
+  # it takes a backtick only as a run of another length (RAW_OTHER_RUN).
+  RAW_CHARACTER: (?!{{RAW_CHARACTER_END}})[^\r\n]
+
+  BACKTICK_RUN_END:
+    - '[^`\r\n]'
+    - $
+
+  # lookaround: as CODE_SPAN_RUN_TEXT.
+  CODE_SPAN_OTHER_RUN: (?!\k<run>{{BACKTICK_RUN_END}})[`]+(?![`])
+
+  CODE_SPAN_BODY_PART:
+    - '{{RAW_CHARACTER}}'
+    - '{{CODE_SPAN_OTHER_RUN}}'
+
+  # lookaround: as CODE_SPAN_RUN_TEXT.
+  CODE_SPAN_TEXT: '{{CODE_SPAN_BODY_PART}}+\k<run>(?![`])'
+
+  # lookaround: as CODE_SPAN_RUN_TEXT.
+  CODE_SPAN_REST:
+    - '{{CODE_SPAN_TEXT}}'
+    - (?!{{CODE_SPAN_TEXT}})
+
+  # lookaround: a scan reads a code span as Raw does: from a backtick run that
+  # no backtick precedes to the next run of exactly its length (RAW_OTHER_RUN),
+  # so a mark, a `]`, an arrow or a comment opener inside it ends nothing, and a
+  # run with no such closer is text (Punctuation, ChoiceSpanMarkText). Only the
+  # run gives the closer's length, so CODE_SPAN labels the run and refers back
+  # to it. The closed reading is refused before the run is read as text, so the
+  # two stay disjoint and a later step cannot take a closed span's text apart.
+  CODE_SPAN_RUN_TEXT: (?<=[`])[`]+(?![`])
+
+  # lookaround: as CODE_SPAN_RUN_TEXT.
+  CODE_SPAN:
+    - (?<![`])(?<run>[`]+)(?![`]){{CODE_SPAN_REST}}
+    - '{{CODE_SPAN_RUN_TEXT}}'
+
+  SCAN_WORD: '{{WORD}}'
+
+  SCAN_COMMAND_CHARACTER: '[^<>()\[\]\\/\r\n]'
+
+  # lookaround: a span's scan reads a text command (TextCommand), an image
+  # command (ImageCommand) or an audio command (AudioCommand) whole when nothing
+  # in it could be read otherwise in a choice region: no bracket, which may end
+  # the region, no backslash, block comment opener (SparkdownBlockComment), nested
+  # command or parenthesis. TextCommand ends at the first `>` no `-` precedes.
+  SCAN_COMMAND_TEXT:
+    - '{{SCAN_COMMAND_CHARACTER}}'
+    - '[/](?![*])'
+
+  # lookaround: as SCAN_COMMAND_TEXT.
+  SCAN_TEXT_COMMAND: '[<](?!{{WS}}){{SCAN_COMMAND_TEXT}}*(?<![-])[>]'
+
+  SCAN_IMAGE_COMMAND: \[\[{{SCAN_COMMAND_TEXT}}*\]\]
+
+  SCAN_AUDIO_COMMAND: '[(][(]{{SCAN_COMMAND_TEXT}}*[)][)]'
+
+  TEXT_COMMAND_UNIT:
+    - '[\\][^\r\n]'
+    - '[^>\\\r\n]'
+
+  # lookaround: Divert takes the `>` of an arrow (`->`), which ends no command, as
+  # CHOICE_START_TEXT_COMMAND_WALK reads it. TextCommand is one Match that finds its own end, so
+  # no patterns order, Switch split or parent end reaches inside it. A unit that
+  # takes `-` only before a unit that is not a dash would say the same without a
+  # lookbehind, but backtracks over every run of dashes, quadratic in a run before
+  # a `>`, where this checks one character.
+  TEXT_COMMAND_NOT_ARROW: (?<![-])
+
+  TEXT_COMMAND_CONTENT:
+    - '{{TEXT_COMMAND_UNIT}}*?{{TEXT_COMMAND_NOT_ARROW}}'
+    - '{{TEXT_COMMAND_UNIT}}*[\\]'
+
+  # lookaround: TextCommand, ImageCommand and AudioCommand open where their
+  # closer follows, as these read them; a `<`, `[[` or `((` before none is text.
+  # Telling takes a search for the closer at each, as those rules make outside a
+  # span.
+  TEXT_COMMAND_AFTER_OPEN: (?!{{WS}}){{TEXT_COMMAND_CONTENT}}[>]
+
+  # lookaround: ImageCommand ends at the first `]]`, which its text leaves to it,
+  # and a Luau long string or comment of level 0 at its first `]]` too.
+  SPAN_DOUBLE_BRACKET_TEXT:
+    - '[^\]\r\n]'
+    - \](?!\])
+
+  # lookaround: AudioCommand ends at the first `))`, which its text leaves to it.
+  SPAN_DOUBLE_PAREN_TEXT:
+    - '[^)\r\n]'
+    - '[)](?![)])'
+
+  # lookaround: as TEXT_COMMAND_AFTER_OPEN.
+  SCAN_NOT_A_COMMAND:
+    - '[<](?!{{TEXT_COMMAND_AFTER_OPEN}})'
+    - \[(?!\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])
+    - '[(](?![(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)])'
+
+  # lookaround: a Luau long string or block comment of level 1 ends at its
+  # first `]=]` (LuauString, LuauComment), which its text leaves to it, as
+  # SPAN_DOUBLE_BRACKET_TEXT leaves a level 0 one its `]]`.
+  SCAN_LONG_TEXT_1:
+    - '[^\]\r\n]'
+    - \](?!=\])
+
+  # lookaround: as SCAN_LONG_TEXT_1, for level 2 and its `]==]`.
+  SCAN_LONG_TEXT_2:
+    - '[^\]\r\n]'
+    - \](?!==\])
+
+  # lookaround: as SCAN_LONG_TEXT_1, for level 3 and its `]===]`.
+  SCAN_LONG_TEXT_3:
+    - '[^\]\r\n]'
+    - \](?!===\])
+
+  SCAN_LONG_BRACKETS:
+    - \[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]
+    - \[=\[{{SCAN_LONG_TEXT_1}}*\]=\]
+    - \[==\[{{SCAN_LONG_TEXT_2}}*\]==\]
+    - \[===\[{{SCAN_LONG_TEXT_3}}*\]===\]
+
+  CHOICE_PLAIN_DOUBLE_QUOTED_PART:
+    - '[^"\\\r\n]'
+    - '[\\][^\r\n]'
+
+  CHOICE_PLAIN_DOUBLE_QUOTED: '["]{{CHOICE_PLAIN_DOUBLE_QUOTED_PART}}*["]'
+
+  CHOICE_PLAIN_SINGLE_QUOTED_PART:
+    - "[^'\\\\\\r\\n]"
+    - '[\\][^\r\n]'
+
+  CHOICE_PLAIN_SINGLE_QUOTED: "[']{{CHOICE_PLAIN_SINGLE_QUOTED_PART}}*[']"
+
+  CHOICE_PLAIN_STRING:
+    - '{{CHOICE_PLAIN_DOUBLE_QUOTED}}'
+    - '{{CHOICE_PLAIN_SINGLE_QUOTED}}'
+
+  SKIP_REGEX_PART:
+    - '[\\][^\r\n]'
+    - '[^/\\\r\n]'
+
+  SKIP_REGEX: '[@][/]{{SKIP_REGEX_PART}}+[/]'
+
+  # lookaround: LuauInterpolatedString reads a `{ }` in a backtick string as code, which may hold a backtick string of its own, so a `{` there is a step only with its `}` (SKIP_BACKTICK_CODE). A regex literal and a long bracket in that code hide a brace as they do outside it, so neither of their openers is a character here, and a string that holds one is not skipped.
+  SKIP_PLAIN_CODE:
+    - "[^{}@\\[\"'`\\r\\n]"
+    - '[@](?![/])'
+    - \[(?!=*\[)
+
+  SKIP_BACKTICK_TEXT:
+    - '[^`{\\\r\n]'
+    - '[\\][^\r\n]'
+
+  SKIP_PLAIN_BACKTICK_STRING: '[`]{{SKIP_BACKTICK_TEXT}}*[`]'
+
+  SKIP_PLAIN_TABLE: "[{][^{}@\\[\"'`\\r\\n]*[}]"
+
+  SKIP_BACKTICK_CODE_PART:
+    - '{{CHOICE_PLAIN_STRING}}'
+    - '{{SKIP_PLAIN_BACKTICK_STRING}}'
+    - '{{SKIP_PLAIN_TABLE}}'
+    - '{{SKIP_PLAIN_CODE}}'
+
+  SKIP_BACKTICK_CODE: '[{]{{SKIP_BACKTICK_CODE_PART}}*[}]'
+
+  SKIP_BACKTICK_PART:
+    - '{{SKIP_BACKTICK_TEXT}}'
+    - '{{SKIP_BACKTICK_CODE}}'
+
+  SKIP_BACKTICK_STRING: '[`]{{SKIP_BACKTICK_PART}}*[`]'
+
+  SKIP_QUOTED:
+    - '{{CHOICE_PLAIN_STRING}}'
+    - '{{SKIP_BACKTICK_STRING}}'
+
+  # lookaround: LuauMultilineString and LuauBlockComment read from a `[[`, a `[=[` or a higher level's opener to the closer of the same level, whose quotes and braces are text, so a closed one of level 0 to 3 is one step (SCAN_LONG_BRACKETS). One with no closer on the line takes the `}` too, and a level above 3 has no step, so nothing reads the `[` of either and the braces are not skipped. LuauRegexLiteral reads `@/…/` whole (SKIP_REGEX), so an `@/` that no `/` closes is no character either.
+  SKIP_BRACES_CHARACTER:
+    - '{{SKIP_QUOTED}}'
+    - '{{SKIP_REGEX}}'
+    - '{{SCAN_LONG_BRACKETS}}'
+    - '{{SKIP_PLAIN_CODE}}'
+
   SKIP_BRACES: '[{]{{SKIP_BRACES_PIECE}}*[}]'
 
   SKIP_BRACES_PIECE:
     - '{{SKIP_BRACES_CHARACTER}}'
     - '{{SKIP_BRACES}}'
 
+  # lookaround: LuauInterpolatedStringExpression opens at no `{}`, which is text.
+  SCAN_INTERPOLATION: (?![{][}]){{SKIP_BRACES}}
+
+  # lookaround: an escape (Escape, CHOICE_START_TEXT_ESCAPE and its siblings) is
+  # a backslash and the character after it, except a dash that begins an arrow,
+  # where a choice region's escape takes the backslash alone and the arrow ends
+  # the region (CHOICE_START_TEXT_END).
+  SPAN_SCAN_PIECE:
+    - '{{SCAN_WORD}}'
+    - '{{WS}}+'
+    - '[\\](?![-][>])[^\s]'
+    - '{{SCAN_INTERPOLATION}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - '{{SCAN_TEXT_COMMAND}}'
+    - '{{SCAN_IMAGE_COMMAND}}'
+    - '{{SCAN_AUDIO_COMMAND}}'
+    - '{{SCAN_NOT_A_COMMAND}}'
+
+  SPAN_SCAN_CHARACTER: '[^\r\n{<\[(]'
+
 repository:
+  Newline:
+    tag: content
+    name: punctuation.whitespace.newline.sd
+    match: '{{NL}}'
+
   ExtraWhitespace:
     tag: content
     name: punctuation.whitespace.extra.sd
     match: '{{WS}}+'
+
+  OptionalWhitespace:
+    tag: definition(content)
+    name: punctuation.whitespace.optional.sd
+    match: '{{WS}}*'
 
   PunctuationParenOpen:
     tag: keyword
@@ -29,3 +390,29 @@ repository:
     tag: definition(content)
     name: markup.raw.whitespace.separator.sd
     match: '{{WS}}+'
+
+  SparkdownBlockComment:
+    tag: blockComment
+    name: comment.block.sd
+    begin: '{{#OptionalWhitespace}}{{#BlockCommentOpen}}'
+    patterns: [Newline, SparkdownBlockCommentContent]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{#BlockCommentClose}}'
+
+  BlockCommentOpen:
+    tag: blockComment
+    name: punctuation.definition.comment.begin.sd
+    match: '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+
+  BlockCommentClose:
+    tag: blockComment
+    name: punctuation.definition.comment.end.sd
+    match: '[*][/]'
+
+  SparkdownBlockCommentContent:
+    tag: blockComment
+    name: comment.block.content.sd
+    match: '{{BLOCK_COMMENT_CHARACTER}}+'
+
+  SparkdownBlockCommentOnLine:
+    match: (?<#SparkdownBlockComment>{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}}.*?[*][/])

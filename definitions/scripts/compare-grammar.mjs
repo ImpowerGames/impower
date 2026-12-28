@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { patternForm } from "./compare-grammar/patternForm.ts";
 
 const base = process.argv[2];
 if (!base) {
@@ -35,6 +36,17 @@ const canonical = (value) => {
 
 const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
+const PATTERN_FIELDS = ["match", "begin", "end"];
+
+const withForms = (value, isPattern) => {
+  if (typeof value === "string") return isPattern ? patternForm(value) : value;
+  if (Array.isArray(value)) return value.map((item) => withForms(item, false));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withForms(item, PATTERN_FIELDS.includes(key))]));
+  }
+  return value;
+};
+
 const differingKeys = (a = {}, b = {}) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
     (key) => !same(a[key], b[key]),
@@ -49,11 +61,16 @@ for (const location of LOCATIONS) {
   delete after._generated_;
   const report = [];
   for (const section of ["repository", "variables"]) {
-    const keys = differingKeys(before[section], after[section]);
+    const written = differingKeys(before[section], after[section]);
+    const form = (grammar, key) => withForms(grammar[section]?.[key], section === "variables");
+    const keys = written.filter((key) => !same(form(before, key), form(after, key)));
     const count = Object.keys(after[section] ?? {}).length;
     report.push(
       `${section}: ${keys.length === 0 ? `same (${count} entries)` : `differ: ${keys.join(", ")}`}`,
     );
+    if (written.length > keys.length) {
+      report.push(`${section} with the same patterns, written with other brackets: ${written.length - keys.length}`);
+    }
     if (keys.length > 0) failed = true;
   }
   const rest = (grammar) =>

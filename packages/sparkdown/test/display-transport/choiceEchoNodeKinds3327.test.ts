@@ -178,6 +178,8 @@ const nestedSpan = (span: string, mark: string) => {
 
 const ONLY_INSIDE: Record<string, { option: string; parent: string }> = {
   Whitespace: { option: "[Say nothing] .. -> next", parent: "Glue" },
+  EscapeMark: { option: "[Say nothing] \\: -> next", parent: "Escape" },
+  SpanMarkText: { option: "[Say nothing] *now* -> next", parent: "ChoiceInnerBold" },
   ...Object.fromEntries(
     NESTED_MARKS.flatMap(([span, mark]) => {
       const { text, parent } = nestedSpan(span, mark);

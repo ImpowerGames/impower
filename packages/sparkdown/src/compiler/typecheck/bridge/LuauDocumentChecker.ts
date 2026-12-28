@@ -42,12 +42,14 @@ export interface LuauUnit {
   failureSubject?: string;
   withArms?: LuauUnit;
   story?: UnitStory;
+  forLists?: boolean;
 }
 
 export interface UnitStory {
   statements: StoryStatements;
   returns: readonly Position[];
   lines: number[];
+  unfinished: ReadonlySet<number>;
   key: string;
 }
 

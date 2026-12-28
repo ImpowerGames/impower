@@ -96,6 +96,8 @@ class PatternMeaning {
         return `(=${(this.begin ?? this).textOfGroup(node.index)})`;
       case "reference":
         return `(=${this.textOfGroup(this.labels.get(node.label))})`;
+      case "call":
+        return `call of ${node.name}`;
       default:
         throw new Error(`cannot read a ${node.type} of a built pattern`);
     }
