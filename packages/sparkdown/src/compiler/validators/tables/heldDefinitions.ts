@@ -4,7 +4,9 @@ import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
 import type { ProjectReadView } from "../contracts";
+import { DEFINED_ENTRY } from "../inputTables";
 import {
+  chainNames,
   isNamedByType,
   isRecursiveType,
   ITEM,
@@ -49,14 +51,27 @@ const inside = (read: ProjectReadView, level: Level, segment: string): Level => 
   return { ...level, path, known: knownDefinitionProperties(read, type, name, path, amends) };
 };
 
-const heldAt = (read: ProjectReadView, { type, name, path, known, isOpen }: Level): Level[] => {
-  if (isOpen) return [];
-  const value = path.includes(ITEM) ? undefined : path.reduce<unknown>(ownValue, read.entry(type, name));
-  const [kind, held] = [ownValue(value, "$type"), ownValue(value, "$name")];
-  return [
-    ...(typeof kind === "string" && typeof held === "string" ? [heldLevel(read, kind, held)] : []),
-    ...(known.written?.kinds ?? []).map((written) => heldLevel(read, written, KIND_DEFAULTS)),
-  ];
+const entriesOf = (read: ProjectReadView, { type, name, amends }: Level): unknown[] => {
+  const defined = amends ? undefined : read.get(DEFINED_ENTRY, [type, name]);
+  if (!defined) return [read.entry(type, name)];
+  const inherited = chainNames(read, type, name).filter((link) => link !== name);
+  return [defined, ...inherited.reverse().map((link) => read.entry(type, link))];
+};
+
+const definitionAt = (read: ProjectReadView, level: Level): Level | undefined => {
+  if (level.path.includes(ITEM)) return undefined;
+  for (const entry of entriesOf(read, level)) {
+    const value = level.path.reduce<unknown>(ownValue, entry);
+    const [type, name] = [ownValue(value, "$type"), ownValue(value, "$name")];
+    if (typeof type === "string" && typeof name === "string") return heldLevel(read, type, name);
+  }
+  return undefined;
+};
+
+const heldAt = (read: ProjectReadView, level: Level): Level[] => {
+  if (level.isOpen) return [];
+  const held = definitionAt(read, level);
+  return [...(held ? [held] : []), ...(level.known.written?.kinds ?? []).map((kind) => heldLevel(read, kind, KIND_DEFAULTS))];
 };
 
 export const levelsInside = (read: ProjectReadView, levels: readonly Level[], segment: string): Level[] => {

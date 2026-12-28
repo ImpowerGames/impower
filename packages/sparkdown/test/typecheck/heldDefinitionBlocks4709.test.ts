@@ -52,6 +52,11 @@ describe("a misspelt name in a block written over a property that holds a defini
       await inBothModes(kinds + bow + END, [unknown("blade", "weapon")]);
     });
 
+    test("a block in a `define` is held to what the property holds there, whatever an `override` gives it later", async () => {
+      const text = kinds + kim("equipped { blade = 1; powr = 2 }") + lines("override soldier.kim {", "  equipped = weapon.bow", "}");
+      await inBothModes(text + END, [unknown("powr", "weapon", "power")]);
+    });
+
     test("`declare` adds a name, also for what is built on the definition, and is not needed for one that is there", async () => {
       const added = kim("equipped {", "  declare edge = 2", "}") + lines("define soldier.bob as kim {", "  equipped { edge = 3 }", "}");
       await inBothModes(kinds + added + END, []);

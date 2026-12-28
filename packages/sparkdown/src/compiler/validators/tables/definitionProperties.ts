@@ -412,7 +412,7 @@ const typeWritten = (
   return [...found.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
 };
 
-const chainNames = (read: ProjectReadView, type: string, name: string): string[] => [...new Set([KIND_DEFAULTS, ...namesInChain(read, type, name)])];
+export const chainNames = (read: ProjectReadView, type: string, name: string): string[] => [...new Set([KIND_DEFAULTS, ...namesInChain(read, type, name)])];
 
 const isBuiltinAt = (read: ProjectReadView, type: string, chain: readonly string[], path: readonly string[]): boolean =>
   chain.some((name) => {
