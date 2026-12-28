@@ -136,6 +136,46 @@ describe("a name read or written through a property that holds a definition (I-4
     await inBothModes(typed + inScene("& item.sword.either.helth = 1"), [added("helth", "hero | foe", "health")]);
   });
 
+  describe("what only one definition of a kind declares is known", () => {
+    const bags = lines("define bag {", "  size = 1", "  grip { length = 1 }", "}", "define bag.big {", "  ...", "}", "define bag.small {", "  grip { ...", "  }", "}");
+    const over = (property: string) => lines("define item.axe {", `  ${property} { luck = 2 }`, "}");
+
+    test("an open mark, in a union and under a block, read or written", async () => {
+      const text = bags + HERO + item("plain = bag.big", "either: bag | hero = bag.big") + over("plain");
+      await inBothModes(text + inScene("Got {item.sword.plain.zz}, {item.sword.either.zz}, {item.axe.plain.zz}.", "& item.sword.either.zz = 1", "& item.axe.plain.zz = 1"), []);
+    });
+
+    test("a property and one in a block, in a union and under a block, read or written", async () => {
+      const kinds = lines("define tool {", "  grip { length = 1 }", "}", "define tool.saw {", "  grip { declare colour = 1 }", "  declare pet = foe.rat", "}") + FOE + HERO;
+      const text = kinds + item("plain = tool.saw", "either: tool | hero = tool.saw") + over("plain");
+      const paths = ["item.sword.plain", "item.sword.either", "item.axe.plain"];
+      await inBothModes(text + inScene(...paths.map((path) => `Got {${path}.grip.colour}, {${path}.pet.size}.`)), []);
+      await inBothModes(text + inScene(...paths.flatMap((path) => [`& ${path}.pet = foe.rat`])), []);
+      expect(await reports(text + inScene(...paths.map((path) => `Got {${path}.pet.sizz}.`)))).toEqual(Array(3).fill(missing("sizz", "foe", "size")));
+    });
+
+    test.each([
+      ["two written types", "declare extra: Near = { x = 1 }"],
+      ["a written type and none", "declare extra { x = 1 }"],
+    ])("a block that two definitions declare with %s", async (_, first) => {
+      const kinds = lines("type Near = { x: number }", "type Far = { y: number, z: number? }", "define hero {", "  health = 3", "}", "define hero.ann {", `  ${first}`, "}", "define hero.bob {", "  declare extra: Far = { y = 2 }", "}");
+      await inBothModes(kinds + item("leader: hero = hero.ann") + inScene("Got {item.sword.leader.extra.x}, {item.sword.leader.extra.y}, {item.sword.leader.extra.z}."), []);
+    });
+
+    test("a block over a property that names its own kind", async () => {
+      const kinds = lines("define hero {", "  health = 1", "  friend = hero.bob", "}", "define hero.bob {}", "define hero.ann {", "  friend { luck = 2 }", "}");
+      await inBothModes(kinds + item("leader = hero.ann") + inScene("Got {hero.ann.friend.luck}, {hero.ann.friend.friend.health}, {item.sword.leader.friend.luck}, {item.sword.leader.friend.friend.friend.health}."), []);
+      await inBothModes(kinds + item("leader = hero.ann") + inScene("Got {hero.ann.friend.zz}, {item.sword.leader.friend.zz}."), [missing("zz", "hero"), missing("zz", "hero")]);
+    });
+  });
+
+  test("a property that a kind and a written table both have, with different names in it", async () => {
+    const kinds = lines("define hero {", "  health = 1", "  friend = hero.bob", "  mood = nil", "}", "define hero.bob {}");
+    const text = kinds + item("either: hero | { friend: { size: number }, mood: { size: number } } = hero.bob");
+    expect(await reports(text + inScene("Got {item.sword.either.friend.size}, {item.sword.either.friend.health}, {item.sword.either.mood.zz}."))).toEqual([]);
+    expect(await reports(text + inScene("Got {item.sword.either.friend.zz}."))).toEqual([missing("zz", "hero")]);
+  });
+
   test("a kind with an open mark takes any name, and so does a property that starts as `nil`", async () => {
     const bag = lines("define bag {", "  size = 1", "  ...", "}", "define bag.big {}");
     await inBothModes(bag + item("typed: bag = bag.big", "plain = bag.big", "none = nil") + inScene("Got {item.sword.typed.zz}, {item.sword.plain.zz}, {item.sword.none.zz}."), []);

@@ -81,29 +81,42 @@ bool sameShape(const ShapeLevel& left, const ShapeLevel& right) {
     return std::equal(left.inner.begin(), left.inner.end(), right.inner.begin(), [](const auto& a, const auto& b) { return a.first == b.first && sameShape(a.second, b.second); });
 }
 
+void addLevel(ShapeLevel& all, const ShapeLevel& level);
+
+void addKey(ShapeLevel& all, const std::string& key, const std::string& type, const ShapeLevel* block) {
+    auto leaf = all.leaves.find(key);
+    auto inner = all.inner.find(key);
+    const bool isLeaf = leaf != all.leaves.end();
+    const bool isBlock = inner != all.inner.end();
+    if (!isLeaf && !isBlock) {
+        if (!block) all.leaves.emplace(key, type);
+        else {
+            ShapeLevel& added = all.inner[key];
+            added.type = type;
+            addLevel(added, *block);
+        }
+        return;
+    }
+    const std::string before = isLeaf ? leaf->second : inner->second.type;
+    const bool takesAny = (isLeaf && before.empty()) || (!block && type.empty());
+    const bool differs = before != type && ((isLeaf && !block) || (!before.empty() && !type.empty()));
+    if (takesAny || differs) {
+        all.inner.erase(key);
+        all.leaves[key].clear();
+        return;
+    }
+    if (isLeaf && !block) return;
+    all.leaves.erase(key);
+    ShapeLevel& joined = all.inner[key];
+    joined.type = before.empty() ? type : before;
+    if (block) addLevel(joined, *block);
+}
+
 void addLevel(ShapeLevel& all, const ShapeLevel& level) {
     all.keyed = all.keyed || level.keyed;
     all.open = all.open || level.open;
-    auto addLeaf = [&](const std::string& key, const std::string& type) {
-        auto block = all.inner.find(key);
-        const bool isBlock = block != all.inner.end();
-        if (isBlock && block->second.type == type && !type.empty()) return;
-        if (isBlock) all.inner.erase(block);
-        auto [leaf, isNew] = all.leaves.emplace(key, isBlock ? "" : type);
-        if (!isNew && leaf->second != type) leaf->second.clear();
-    };
-    for (const auto& [key, type] : level.leaves) addLeaf(key, type);
-    for (const auto& [key, inner] : level.inner) {
-        auto leaf = all.leaves.find(key);
-        if (leaf != all.leaves.end() && (leaf->second != inner.type || inner.type.empty())) {
-            leaf->second.clear();
-            continue;
-        }
-        if (leaf != all.leaves.end()) all.leaves.erase(leaf);
-        auto [block, isNew] = all.inner.try_emplace(key);
-        if (isNew) block->second.type = inner.type;
-        addLevel(block->second, inner);
-    }
+    for (const auto& [key, type] : level.leaves) addKey(all, key, type, nullptr);
+    for (const auto& [key, inner] : level.inner) addKey(all, key, inner.type, &inner);
     if (!level.items) return;
     if (!all.items) all.items = std::make_unique<ShapeLevel>();
     addLevel(*all.items, *level.items);
@@ -145,6 +158,7 @@ struct TableBuilder {
     std::function<TypeId(const HeldDefinition&)> heldTable = {};
     std::function<void()> fillHeldTables = {};
     std::vector<TypeId> named = {};
+    std::vector<HeldDefinition> joined = {};
     std::size_t writtenKeysLeft = 0;
     std::deque<PendingNames> pending = {};
 
@@ -312,19 +326,17 @@ struct TableBuilder {
         } else if (!table) names.unknown = true;
         else {
             names.tables.push_back(type);
-            if (const DefinitionLevel* level = definitionAt(type); level && level->path.size() == 1) addDefinition({level->type, level->path[0]}, names);
+            const DefinitionLevel* level = definitionAt(type);
+            if (level && level->path.size() == 1) {
+                names.definitions.push_back({level->type, level->path[0]});
+                names.unknown = names.unknown || !shapeOf || !shapeOf(names.definitions.back());
+                return;
+            }
             for (const auto& [key, property] : table->props) names.keys[key].push_back(property.readTy ? *property.readTy : builtins.anyType);
             auto number = table->indexer ? get<PrimitiveType>(follow(table->indexer->indexType)) : nullptr;
             if (number && number->type == PrimitiveType::Number) names.items.push_back(table->indexer->indexResultType);
             else if (table->indexer || table->state != TableState::Sealed) names.others.push_back(table->indexer ? table->indexer->indexResultType : builtins.anyType);
         }
-    }
-    void addDefinition(const HeldDefinition& definition, WrittenNames& names) {
-        names.definitions.push_back(definition);
-        const ShapeLevel* shape = shapeOf ? shapeOf(definition) : nullptr;
-        if (!shape) return;
-        for (const auto& [key, type] : shape->leaves) names.keys[key];
-        for (const auto& [key, inner] : shape->inner) names.keys[key];
     }
     void fillHeld(TypeId type, const ShapeLevel& shape) {
         writtenKeysLeft = kMostWrittenKeys;
@@ -339,7 +351,11 @@ struct TableBuilder {
         return names;
     }
     bool takesKeys(const WrittenNames& names) {
-        const std::size_t keys = 1 + names.keys.size() + names.methods.size();
+        std::size_t keys = 1 + names.keys.size() + names.methods.size();
+        for (const HeldDefinition& definition : names.definitions) {
+            const ShapeLevel* shape = shapeOf(definition);
+            keys += shape->leaves.size() + shape->inner.size();
+        }
         if (keys > writtenKeysLeft) return false;
         writtenKeysLeft -= keys;
         return true;
@@ -347,7 +363,12 @@ struct TableBuilder {
     TypeId withNames(const ShapeLevel& level, const std::vector<TypeId>& written) {
         if (written.empty()) return tableOf(level, false);
         WrittenNames names = namesOf(written);
-        return names.unknown || !takesKeys(names) ? builtins.anyType : tableOf(level, false, &names);
+        const bool repeats = std::any_of(names.definitions.begin(), names.definitions.end(), [&](const HeldDefinition& definition) { return std::count(joined.begin(), joined.end(), definition) > 1; });
+        if (names.unknown || repeats || !takesKeys(names)) return builtins.anyType;
+        joined.insert(joined.end(), names.definitions.begin(), names.definitions.end());
+        TypeId type = tableOf(level, false, &names);
+        joined.resize(joined.size() - names.definitions.size());
+        return type;
     }
     TypeId namesAlone(const std::string& key, const std::vector<TypeId>& written) {
         WrittenNames names = namesOf(written);
@@ -374,10 +395,13 @@ struct TableBuilder {
         named.clear();
     }
     std::vector<TypeId> writtenFor(const std::string& key, const std::string& type, const WrittenNames* names) {
-        if (!type.empty() && (type[0] == 'a' || type[0] == 'k')) return {annotated(type.substr(1))};
-        if (!names) return {};
+        std::vector<TypeId> written;
+        if (!type.empty() && (type[0] == 'a' || type[0] == 'k')) written.push_back(annotated(type.substr(1)));
+        if (!names || (!written.empty() && names->definitions.empty())) return written;
         auto found = names->keys.find(key);
-        return found != names->keys.end() ? found->second : names->others;
+        const std::vector<TypeId>& others = found != names->keys.end() ? found->second : names->others;
+        written.insert(written.end(), others.begin(), others.end());
+        return written;
     }
 
     TypeId tableOf(const ShapeLevel& level, bool isTyped, const WrittenNames* names = nullptr) {
@@ -386,10 +410,28 @@ struct TableBuilder {
         return type;
     }
     void fill(TypeId type, const ShapeLevel& level, bool isTyped, const WrittenNames* names) {
+        if (!names || names->definitions.empty()) return fillLevel(type, level, isTyped, names, {});
+        ShapeLevel all;
+        addLevel(all, level);
+        for (const HeldDefinition& definition : names->definitions) addLevel(all, *shapeOf(definition));
+        std::vector<std::string> added;
+        auto addNew = [&](const auto& entries) {
+            for (const auto& [key, entry] : entries)
+                if (!level.leaves.count(key) && !level.inner.count(key)) added.push_back(key);
+        };
+        addNew(all.leaves);
+        addNew(all.inner);
+        fillLevel(type, all, isTyped, names, std::move(added));
+    }
+    void fillLevel(TypeId type, const ShapeLevel& level, bool isTyped, const WrittenNames* names, std::vector<std::string> added) {
         TypeId any = builtins.anyType;
         TableType table;
         table.state = TableState::Sealed;
-        for (const auto& [key, type] : level.leaves) table.props[key] = isTyped ? Property::rw(typed(type, Use::Read), typed(type, Use::Write)) : Property::rw(namesAlone(key, writtenFor(key, type, names)), any);
+        const bool isJoined = names && !names->definitions.empty();
+        for (const auto& [key, type] : level.leaves) {
+            if (isTyped) table.props[key] = Property::rw(typed(type, Use::Read), typed(type, Use::Write));
+            else table.props[key] = Property::rw(isJoined && type.empty() ? any : namesAlone(key, writtenFor(key, type, names)), any);
+        }
         for (const auto& [key, inner] : level.inner) {
             if (!isTyped) table.props[key] = Property::rw(within(key, [&, &key = key, &inner = inner] { return withNames(inner, writtenFor(key, inner.type, names)); }), any);
             else if (!inner.type.empty()) table.props[key] = Property::rw(typed(inner.type, Use::Read), typed(inner.type, Use::Write));
@@ -399,6 +441,7 @@ struct TableBuilder {
         if (level.items) item = within(kItem, [&] { return isTyped ? tableOf(*level.items, true) : withNames(*level.items, names ? names->items : std::vector<TypeId>{}); });
         else if (names && !names->items.empty()) item = namesAlone(kItem, names->items);
         DefinitionLevel place = at;
+        place.added = std::move(added);
         if (names) {
             for (const auto& [kind, definition] : names->definitions) {
                 const std::string& named = definition == kDefaultsName ? kind : definition;
@@ -865,13 +908,16 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
         return site != indexed->sites.end() && site->second.called;
     };
-    auto mayHaveUnknown = [&](const TypeError& error) {
-        auto unknown = get<UnknownProperty>(error);
-        const std::vector<TypeId> holders = unknown ? optionsOf(unknown->table) : std::vector<TypeId>{};
-        return std::any_of(holders.begin(), holders.end(), [&](TypeId holder) {
+    auto isKeyOfSome = [&](const MissedKey& missed) {
+        const std::vector<TypeId> holders = optionsOf(missed.table);
+        auto hasKey = [&](TypeId holder) {
+            auto table = get<TableType>(follow(holder));
+            return table && table->props.count(missed.key) != 0;
+        };
+        return std::none_of(holders.begin(), holders.end(), hasKey) && std::any_of(holders.begin(), holders.end(), [&](TypeId holder) {
             const DefinitionLevel* level = levelOf(holder, true);
             const ShapeLevel* shape = level && level->path.size() == 1 ? shapeOf({level->type, level->path[0]}) : nullptr;
-            return shape && (shape->leaves.count(unknown->key) || shape->inner.count(unknown->key));
+            return shape && (shape->open || shape->leaves.count(missed.key) || shape->inner.count(missed.key));
         });
     };
     auto isReportedApart = [&](const TypeError& error) {
@@ -881,7 +927,7 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
                    std::any_of(options.begin(), options.end(), [&](TypeId option) { return isDefinitionFunction(option); });
         }
         auto missed = missedKey(error);
-        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isTableMethod(error, *missed) || mayHaveUnknown(error));
+        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isTableMethod(error, *missed) || isKeyOfSome(*missed));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
 }
