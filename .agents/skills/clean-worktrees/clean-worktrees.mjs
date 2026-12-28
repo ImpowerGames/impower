@@ -2478,7 +2478,10 @@ async function prefetchTicketStates(items, ctx, deps) {
   });
 }
 
-const DESKTOP_PROJECT = /^[0-9a-f]{16}$/;
+const DESKTOP_FOLDERS = [
+  { folder: /^[0-9a-f]{16}$/, session: /./, label: "a desktop app project folder" },
+  { folder: /^s$/, session: /^[0-9]{12}$/, label: "the desktop app's folder for the sessions of every project" },
+];
 const SESSION_ARTIFACT = /^(writer|launch|resume)-(\d+)-/;
 const worktreesRootOf = (ctx) => ctx.root ?? path.join(path.dirname(ctx.mainRoot), `${path.basename(ctx.mainRoot)}.worktrees`);
 const isGone = (p, deps) => {
@@ -2515,14 +2518,16 @@ export function sessionScratches(ctx, deps) {
   if (!tmpdir) return [];
   const sessions = [];
   const cli = sessionScratchRoot(ctx.mainRoot, tmpdir);
-  for (const session of deps.listDirs(cli)) sessions.push({ layout: "cli", root: cli, scratch: path.join(cli, session, "scratchpad") });
+  for (const session of deps.listDirs(cli)) sessions.push({ layout: "cli", label: "the CLI's checkout folder", root: cli, scratch: path.join(cli, session, "scratchpad") });
   const claude = path.join(tmpdir, "claude");
-  for (const project of deps.listDirs(claude).filter((name) => DESKTOP_PROJECT.test(name))) {
-    const root = path.join(claude, project);
-    for (const session of deps.listDirs(root)) {
+  for (const name of deps.listDirs(claude)) {
+    const kind = DESKTOP_FOLDERS.find(({ folder }) => folder.test(name));
+    if (!kind) continue;
+    const root = path.join(claude, name);
+    for (const session of deps.listDirs(root).filter((entry) => kind.session.test(entry))) {
       const scratch = path.join(root, session, "scratchpad");
       const worktrees = sessionArtifactDirs(scratch, deps).map((dir) => readOwner(dir, deps)?.worktree).filter((w) => typeof w === "string");
-      if (worktrees.some((w) => namesCheckout(w, ctx, deps))) sessions.push({ layout: "desktop", root, scratch });
+      if (worktrees.some((w) => namesCheckout(w, ctx, deps))) sessions.push({ layout: "desktop", label: kind.label, root, scratch });
     }
   }
   return sessions;
@@ -2678,7 +2683,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
     if (item.root !== shownRoot) {
       shownRoot = item.root;
       log("");
-      log(`session scratch under ${item.root} (${item.layout === "cli" ? "the CLI's checkout folder" : "a desktop app project folder"}):`);
+      log(`session scratch under ${item.root} (${item.label}):`);
     }
     const verdicts = [];
     const foreignOf = () => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);

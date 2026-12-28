@@ -55,7 +55,7 @@ describe("layout lifecycle ([[open/close LAYOUT]])", () => {
     expect(ui._mountedLayouts.has("hud")).toBe(false);
     h.reset();
     const beat = h.nextBeat();
-    expect(beat?.layout?.["hud"]?.[0]?.control).toBe("open");
+    expect(beat?.layout?.[0]?.control).toBe("open");
     await h.display(beat!, true);
     await flushMicrotasks();
     const names = createdNames(h);
@@ -92,7 +92,7 @@ describe("layout lifecycle ([[open/close LAYOUT]])", () => {
 
     h.reset();
     const closeBeat = h.nextBeat();
-    expect(closeBeat?.layout?.["hud"]?.[0]?.control).toBe("close");
+    expect(closeBeat?.layout?.[0]?.control).toBe("close");
     await h.display(closeBeat!, true);
     await flushMicrotasks();
     expect(h.snapshotFiltered("ui/destroy").length).toBeGreaterThan(0);
@@ -174,7 +174,7 @@ end
     const beat = h.nextBeat();
     expect(beat).toBeTruthy();
     expect(beat!.end).toBeGreaterThanOrEqual(1);
-    const ev = Object.values(beat!.layout ?? {})[0]?.[0] as any;
+    const ev = beat!.layout?.[0] as any;
     expect(ev?.control).toBe("open");
     expect(ev?.name).toBe("hud");
     expect(ev?.using).toBe("fade");
@@ -188,7 +188,7 @@ end
     h.jumpToFlow("start");
     h.reset();
     const beat = h.nextBeat();
-    const ev = Object.values(beat!.layout ?? {})[0]?.[0] as any;
+    const ev = beat!.layout?.[0] as any;
     expect(ev?.control).toBe("open");
     expect(ev?.name).toBe("hud");
     expect(ev?.with).toBeUndefined();
@@ -249,7 +249,7 @@ describe("opening a layout inside another ([[open <outer> to <inner>]])", () => 
     await drive(h);
     h.reset();
     const navBeat = h.nextBeat();
-    const ev = Object.values(navBeat!.layout ?? {})[0]?.[0] as any;
+    const ev = navBeat!.layout?.[0] as any;
     expect(ev).toEqual({ control: "open", name: "menu", to: ["settings"] });
   });
 

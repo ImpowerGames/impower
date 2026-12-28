@@ -22,10 +22,12 @@ import {verifyReviewerExecutable} from '../../scripts/native-reviewer.mjs';
 import {protectPrivatePath,reviewerEnvironment,nativeReviewerEnvironment,discardReviewerState,isSupportedCodexVersion,minimumFullAccessCodexVersion,reviewerHookEntry} from '../../scripts/reviewer-security.mjs';
 import {claudeClaimArgv,renderClaudeClaimCommand} from '../../scripts/claude-claim-proof.mjs';
 import {testShell} from '../../skills/drive-web-editor/redgreen.mjs';
+import {removeProbeCheckouts} from '../../scripts/reviewer-probe-cleanup.mjs';
 import {removeScratch} from '../../scripts/remove-scratch.mjs';
 import {testScratch} from '../../scripts/review-job-root.mjs';
 
 const scratch=testScratch('cross-provider',path.dirname(fileURLToPath(import.meta.url)));
+const probeCleanup=(directory,options)=>removeProbeCheckouts(directory,{...options,reservationRoot:path.join(scratch,'cleanup-reservations')});
 const committed=readRepos();
 const pinRepos=cutover=>{fs.mkdirSync(scratch,{recursive:true});const file=path.join(scratch,`repos-${cutover?'on':'off'}.json`);fs.writeFileSync(file,JSON.stringify({...committed,cutover}));return readRepos(file);};
 const OFF=pinRepos(false),ON=pinRepos(true);
@@ -355,14 +357,14 @@ const plan={worktree:repo,jobDir:path.join(scratch,'job'),head,base:head,pr:548,
     try{
       for(const mode of ['incomplete','malformed','stale-build']){doctorMode=mode;assert.throws(()=>nativeReviewerEnvironment(config.steps.check,launchDir,process.env,{worktree:repo}),/provisioning/);assert.equal(fs.existsSync(capture),false,'failed setup proof never reaches reviewer execution');}
       doctorMode='complete';authUnavailable=true;assert.throws(()=>nativeReviewerEnvironment(config.steps.check,launchDir,process.env,{worktree:repo}),/GitHub authentication/,'missing parent authentication refuses before native reviewer launch');authUnavailable=false;
-      await runHandoff(configFile,{jobRoot:scratch,slotRoot:path.join(scratch,'launcher-slots'),repos:ON});assert.equal(doctorCalls,5);assert.equal(authCalls,2);
+      await runHandoff(configFile,{probeCleanup,jobRoot:scratch,slotRoot:path.join(scratch,'launcher-slots'),repos:ON});assert.equal(doctorCalls,5);assert.equal(authCalls,2);
       assert.deepEqual(reportReads,[`repos/${ON.internal}/issues/comments/101`],'the report is read by id from the internal repository');
       const retry=structuredClone(config);
       retry.journal=retryJournal;
       const reportIndex=retry.steps.check.args.indexOf('--output-last-message');
       retry.steps.check.args[reportIndex+1]=path.join(path.dirname(retry.steps.check.args[reportIndex+1]),'retry-report.md');
       fs.writeFileSync(retryFile,JSON.stringify(retry));
-      await runHandoff(retryFile,{jobRoot:scratch,slotRoot:path.join(scratch,'launcher-slots'),repos:ON});
+      await runHandoff(retryFile,{probeCleanup,jobRoot:scratch,slotRoot:path.join(scratch,'launcher-slots'),repos:ON});
     }
     finally{childProcess.execFileSync=originalExec;childProcess.spawn=originalSpawn;syncBuiltinESMExports();for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
     const journal=readClaudeRows(config.journal),launch=journal.find(row=>row.event==='launching'),observed=readJson(capture);

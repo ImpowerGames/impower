@@ -426,11 +426,7 @@ export function createHarness(
         );
       }
       if (instructions.layout) {
-        await Promise.all(
-          Object.values(instructions.layout).map((events) =>
-            ui.applyLayoutInstructions(events as any, instant),
-          ),
-        );
+        await ui.applyLayoutInstructions(instructions.layout, instant);
       }
       ui.refreshLayouts();
       if (audioTriggerIds.length > 0) {

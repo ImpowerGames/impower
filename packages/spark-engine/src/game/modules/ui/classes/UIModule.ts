@@ -789,8 +789,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.catalog.tree.shownWith(name);
   }
 
-  forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[], restored = false): void {
-    this.parts.closedLayouts.forget(runs, restored);
+  forgetClosedLayouts(instructions: readonly LayoutInstruction[], restored = false): void {
+    this.parts.closedLayouts.forget(instructions, restored);
   }
 
   whenLayoutsSettled(): Promise<void> | null {

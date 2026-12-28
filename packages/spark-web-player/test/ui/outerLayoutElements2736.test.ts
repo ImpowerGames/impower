@@ -33,9 +33,7 @@ describe("an outer layout's shared element in the player", () => {
     h.jumpTo("start");
     const step = async () => {
       const beat = h.nextBeat()!;
-      for (const events of Object.values(beat.layout ?? {})) {
-        await h.game.module.ui.applyLayoutInstructions(events, true);
-      }
+      await h.game.module.ui.applyLayoutInstructions(beat.layout ?? [], true);
       await h.display(beat, true);
       await flushMicrotasks(20);
     };
