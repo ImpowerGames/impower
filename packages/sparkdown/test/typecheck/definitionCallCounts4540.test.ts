@@ -91,6 +91,14 @@ describe.each(MODES)("a wrong number of arguments in %s", (_, mode) => {
     ]);
   });
 
+  test("gives what `new` makes to the first parameter of `init`, whatever its name", async () => {
+    const definitions = kind("init = function(this, a: number)", "end") + lines("define box {", "  init = function()", "  end", "}");
+    expect(await reports(mode + definitions + calls("local a = new hero(1)", "local b = new hero()", "local c = new box()", "local d = new box(1)"))).toEqual([
+      said("new hero", "`init` of `hero`", `1 argument, ${NONE}`),
+      said("new box", "`init` of `box`", "0 arguments, but got 1"),
+    ]);
+  });
+
   test("says which dot or colon was meant", async () => {
     const definitions = kind("wave()", "  return self.size", "end", "bare()", "  return 1", "end", "shout = function(who: string)", "  return who", "end");
     expect(await reports(mode + definitions + calls("hero.ann.wave()", "hero.ann.bare()", 'hero.ann:shout("a")', "hero.ann.shout()", 'hero.ann.shout("a")'))).toEqual([

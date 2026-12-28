@@ -120,9 +120,9 @@ class CallReader {
     const judged = rangeIn(part, made.location);
     const range = { start: judged.start, end: rangeIn(part, made.definition!.location).end };
     const words: CallWords = { called: `\`init\` of \`${writtenAs(target)}\``, form: "new", takesSelf: false, writesSelf: false };
-    const beside = counts.takesSelf ? 1 : 0;
-    const passed = { ...counts, least: Math.max(counts.least - beside, 0), most: counts.most === undefined ? undefined : counts.most - beside };
-    if (passed.most === undefined || passed.most >= 0) this.count(words, passed, made.args, made.args.length, judged, range);
+    const afterMade = (count: number): number => Math.max(count - 1, 0);
+    const passed = { ...counts, least: afterMade(counts.least), most: counts.most === undefined ? undefined : afterMade(counts.most) };
+    this.count(words, passed, made.args, made.args.length, judged, range);
   }
 
   private readCall({ func, args }: AstExprCall, part: ReadPart): void {
