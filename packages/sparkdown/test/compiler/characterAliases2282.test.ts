@@ -59,13 +59,13 @@ describe("`aliases` on a character (#2282)", () => {
     ["a value that is not a string", `{ "STRANGER", 3 }`, "3", coded("unquoted-alias")],
     ["a value that is not a list", `"STRANGER"`, `"STRANGER"`, coded("unquoted-alias")],
     ["an empty alias", `{ "STRANGER", "" }`, `""`, coded("empty-alias")],
-    ["the character's own `name`", `{ "RAFFLES" }`, "RAFFLES", "`RAFFLES` already names this character"],
-    ["the character's own define name", `{ "raffles" }`, "raffles", "`raffles` already names this character"],
+    ["the character's own `name`", `{ "RAFFLES" }`, "RAFFLES", coded("alias-of-own-name", { alias: "RAFFLES" })],
+    ["the character's own define name", `{ "raffles" }`, "raffles", coded("alias-of-own-name", { alias: "raffles" })],
     ["another character's `name`", `{ "BUNNY" }`, "BUNNY", coded("alias-of-other-character", { alias: "BUNNY", character_other: "bunny", character: "raffles" })],
     ["another character's define name", `{ "bunny" }`, "bunny", coded("alias-of-other-character", { alias: "bunny", character_other: "bunny", character: "raffles" })],
   ])("%s is an error on the alias", (_label, aliases, text, message) => {
     const { diagnostics } = diagnosticsOf(RAFFLES(aliases) + scene(`  Hello.\n`));
-    expect(diagnostics).toEqual([{ message: expect.stringContaining(message), severity: 1, text }]);
+    expect(diagnostics).toEqual([{ message, severity: 1, text }]);
   });
 
   test("an escaped alias is checked by the name it spells", () => {

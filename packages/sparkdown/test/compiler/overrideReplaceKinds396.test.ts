@@ -497,7 +497,7 @@ describe("a header or body that cannot be used", () => {
   test("`as` is reported unless it is the parent the definition has", () => {
     const [message, ...rest] = messagesOf(compile(`${LAMP}\noverride ware.lamp as rug {\n  price = 6\n}\n`));
     expect(rest).toEqual([]);
-    expect(message).toContain("`as rug` does nothing here");
+    expect(message).toBe(coded("amend-parent", { parent: "rug", mode: "override", kind: "ware", name: "lamp" }));
     clean(`${LAMP}\noverride ware.rug as lamp {\n  price = 6\n}\n`);
   });
 

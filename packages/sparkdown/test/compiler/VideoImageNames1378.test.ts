@@ -30,7 +30,7 @@ const diagnostics = (program: ReturnType<typeof compile>) =>
     message: reportText(d),
   }));
 const naming = (program: ReturnType<typeof compile>, name: string) =>
-  diagnostics(program).filter((d) => d.message.includes(`\`${name}\``));
+  diagnostics(program).filter((d) => d.message.includes(`"name":"${name}"`));
 const referenceIdsAt = (text: string, needle: string) => {
   const documents = new SparkdownDocumentRegistry(["references"]);
   documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });

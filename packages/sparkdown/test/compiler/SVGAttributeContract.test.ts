@@ -36,7 +36,7 @@ describe("SVG attribute ingestion contract", () => {
     registry.add({file: {uri: "file:///portrait.svg", name: "portrait", ext: "svg", type: "image", attribute_vocabulary: {...buildAttributeVocabulary([{key: "x", name: "hat.on"}]), version: -1}}});
     const vocabulary = registry.get("file:///portrait.svg")?.attribute_vocabulary;
     expect(vocabulary?.groups).toEqual({});
-    expect(vocabulary?.diagnostics).toContainEqual(expect.objectContaining({code: "incompatible-attribute-vocabulary"}));
+    expect(vocabulary?.diagnostics).toContainEqual(expect.objectContaining({report: expect.objectContaining({code: "incompatible-attribute-vocabulary"})}));
   });
   it("diagnoses contradictory inherited conditions through unlabelled ancestors", () => {
     const vocabulary = buildAttributeVocabulary([{key: "a", name: "eyes.open"}, {key: "b", name: "details", parent: "a"}, {key: "c", name: "eyes.closed", parent: "b"}]);

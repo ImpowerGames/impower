@@ -202,7 +202,7 @@ const pictureOutcomes = (read: ProjectReadView, key: PictureLookKey, from: numbe
     }
     outcomes.push({
       ...validationDiagnostic(report, start, end),
-      ...(artwork ? { relatedInformation: [{ location: { uri: artwork, range: ZERO } }] } : {}),
+      relatedInformation: artwork ? [{ location: { uri: artwork, range: ZERO } }] : [],
     });
   }
   return outcomes;

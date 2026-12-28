@@ -123,7 +123,7 @@ describe.each(KINDS)("a definition built on $label", (kind) => {
           "  }",
           "}",
         ),
-      ).filter((text) => text.includes("property") || text.includes("Property")),
+      ).filter((text) => /propert|redundant-declare/i.test(text)),
     ).toEqual([]);
   });
 
@@ -547,7 +547,7 @@ describe("the built-in types", () => {
   });
 
   test("a hyphenated name inside a table is the level a `...` there opens", () => {
-    const opens = problems("define animation.mine {\n  timing = { my-parts = { power, ... } }\n}\n").filter((problem) => problem.startsWith("`...`"));
+    const opens = problems("define animation.mine {\n  timing = { my-parts = { power, ... } }\n}\n").filter((problem) => isCoded(problem, "open-mark-in-table", "open-mark-in-table-item"));
     expect(opens).toEqual([
       coded("open-mark-in-table", { name: "my-parts", block: "timing { [\"my-parts\"] { … } }" }),
     ]);
@@ -589,8 +589,8 @@ describe("the built-in types", () => {
     const mine = (body: string) => `${grid}define grid.mine {\n  ${body}\n}\n`;
     expect(problems(mine(`${key} = { zzqx = 2 }`))).toEqual([unknownInTable("zzqx", "grid `mine`", `${block} { … }`)]);
     expect(problems(mine(`${block} { declare zzqx = 2 }`))).toEqual([]);
-    const [opened] = problems(mine(`${key} = { ... }`)).filter((problem) => problem.startsWith("`...`"));
-    const written = /write `(.*)` without/.exec(opened!)![1]!;
+    const [opened] = problems(mine(`${key} = { ... }`)).filter((problem) => isCoded(problem, "open-mark-in-table", "open-mark-in-table-item"));
+    const written: string = JSON.parse(opened!.slice(opened!.indexOf("{"))).block;
     expect(errorsIn(mine(written.replace("…", "...")))).toEqual([]);
   });
 
@@ -606,8 +606,8 @@ describe("the built-in types", () => {
   });
 
   test("a computed key around a `...` stays as it was written", () => {
-    const [opened] = problems('define gadget.mine {\n  ["a" .. "b"] = { ... }\n}\n').filter((problem) => problem.startsWith("`...`"));
-    expect(opened).toContain('write `["a" .. "b"] { … }` without');
+    const [opened] = problems('define gadget.mine {\n  ["a" .. "b"] = { ... }\n}\n').filter((problem) => isCoded(problem, "open-mark-in-table", "open-mark-in-table-item"));
+    expect(opened).toBe(coded("open-mark-in-table", { name: '["a" .. "b"]', block: '["a" .. "b"] { … }' }));
   });
 
   test("a bracketed key with a letter outside ASCII is the same key in a table and in a block", () => {

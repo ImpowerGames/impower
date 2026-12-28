@@ -128,7 +128,7 @@ ${LISTS("page", "dialogue")}`;
         .replace("@note: Hello.", "Rain (softly) falls.")
         .concat('\noverride config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n');
     expect(reports(text("slot { tray }"))).toEqual([]);
-    expect(reports(text("slot { page }")).join()).toContain("which the `action` layout does not hold");
+    expect(reports(text("slot { page }")).join()).toContain(`${coded("write-outside-layout", { target: "speakerparen", layout: "action" })}`);
   });
 
   test.each([

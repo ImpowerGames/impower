@@ -10,6 +10,7 @@ function compileWithErrors(source: string) {
   const diagnostics = Object.values(program.diagnostics ?? {})
     .flat()
     .map((d) => ({
+      code: d.code,
       severity: d.severity,
       line: d.range.start.line,
       start: d.range.start.character,
@@ -206,7 +207,7 @@ define texteffect big_wave as wavy {
 define text_effect.foo {
 }
 `);
-    expect(unknownKind.errors.some((e) => e.message.includes("`text_effect` is not a builtin kind"))).toBe(true);
+    expect(unknownKind.errors.some((e) => e.code === "define-kind")).toBe(true);
   });
 
   test("rejects unsafe easing strings and variable references inside texteffect without letting raw values reach runtime", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { filterImage } from "../../src/compiler/syntax/imageResolution";
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 import { isUnresolved } from "../missingNames";
 
 const URI = "file:///main.sd";
@@ -42,7 +42,7 @@ describe("image attributes in scripts", () => {
   });
   it("warns about an unavailable attribute on its directive", () => {
     const program = compile("[[mia:look.nowhere]]");
-    const diagnostic = program.diagnostics?.[URI]?.find((diagnostic) => String(reportText(diagnostic)).includes('no attribute "look.nowhere"'));
+    const diagnostic = program.diagnostics?.[URI]?.find((diagnostic) => reportText(diagnostic) === coded("unknown-attribute", { attribute: "look.nowhere" }));
     expect(diagnostic).toBeDefined();
     expect(diagnostic?.range.start.line).toBe(0);
   });
@@ -52,7 +52,7 @@ describe("image attributes in scripts", () => {
       reportText(diagnostic),
     ).filter((message) => isUnresolved(message, "image")) ?? [];
     expect(missing.some((message) => message.includes("mia:look.far-left"))).toBe(false);
-    expect(missing.some((message) => message.includes("`missing`"))).toBe(true);
+    expect(missing.some((message) => message.includes('"name":"missing"'))).toBe(true);
   });
   it("recomputes a look after its ordered attributes change", () => {
     const program = compile("[[mia:happy]]");

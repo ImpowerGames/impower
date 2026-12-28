@@ -142,7 +142,7 @@ describe("the talking section of the portrait morphs guide chapter", () => {
     );
     expect(messages(text.replace("morph talk_gritted]]", "morph blink]]"))).toEqual([coded("morph-clause-not-speech", { name: "blink" })]);
     expect(messages(text.replace("morph talk_gritted]]", "morph talk_grin]]"))).toEqual([coded("morph-clause-unknown", { name: "talk_grin" })]);
-    expect(messages(text.replace("morph talk_gritted]]", "morph talk_smile]]"))).toEqual([expect.stringContaining("`talk_smile` plays on no image in this directive")]);
+    expect(messages(text.replace("morph talk_gritted]]", "morph talk_smile]]"))).toEqual([coded("morph-clause-unplayed", { name: "talk_smile" })]);
     expect(messages(text.replace("  default = true\n", ""))).toContainEqual(expect.stringContaining("none is marked `default = true`"));
   });
 

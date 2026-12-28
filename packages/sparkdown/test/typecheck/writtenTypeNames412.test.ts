@@ -46,7 +46,7 @@ describe("a block with a written type has the names of the type and of its value
     "type Box<T> = { value: T, extra: T? }",
     "type Tree = { size: number, left: Tree? }",
   );
-  const names = async (found: Promise<string[]>) => (await found).filter((report) => /: (?:Key|Cannot add) /.test(report));
+  const names = async (found: Promise<string[]>) => (await found).filter((report) => /: undeclared-(?:key|property)/.test(report));
   const block = (type: string, value: string) => (...body: string[]) =>
     reports(TYPES + lines("define hero {", "  health = 1", "}", "define hero.ann {}", "define item {", `  block: ${type} = ${value}`, "}", "define item.sword {}") + inScene(...body));
 

@@ -104,7 +104,7 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
 
   test("reports a name the library does not have, where nothing hides the library", () => {
     for (const [value, message] of [
-      ["math.pie", coded("unresolved-path", { path: "math.pie" })],
+      ["math.pie", refusedPath("math.pie")],
       ["math.floor", "Initial value must be a number, string, boolean, or reference"],
     ] as const) {
       const { program, valueErrors } = read([], value);
@@ -295,7 +295,7 @@ describe("a field of a definition or of its kind, in a definition of any other k
       errorsOf(compile([...WARES, "define tool { declare c = ware.lamp.extra }", "function _set()", `  ${write}`, "end"]));
     expect(errors("ware.lamp.extra = 4")).toEqual([]);
     expect(errors('ware.lamp["extra"] = 4')).toEqual([]);
-    expect(errors("ware.lamp.other = 4")).toEqual([[WARES.length, coded("unresolved-path", { path: "ware.lamp.extra" })]]);
+    expect(errors("ware.lamp.other = 4")).toEqual([[WARES.length, refusedPath("ware.lamp.extra")]]);
   });
 
   const readsBox = (box: string) =>
@@ -308,7 +308,7 @@ describe("a field of a definition or of its kind, in a definition of any other k
   });
 
   test("the kind's nested table does not lend a field to a list that replaces it", () => {
-    expect(errorsOf(readsBox("box = { 1 }"))).toEqual([[2, coded("unresolved-path", { path: "ware.lamp.box.deep" })]]);
+    expect(errorsOf(readsBox("box = { 1 }"))).toEqual([[2, refusedPath("ware.lamp.box.deep")]]);
   });
 });
 

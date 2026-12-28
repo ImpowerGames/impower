@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { evaluationName, replayEvaluation } from "../../src/compiler/validators/ProjectValidationRunner";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const PROJECT = `layout menu {
   slot { home | settings }
@@ -208,7 +208,7 @@ scene start
   Hello.
 end
 `;
-    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => report.includes("no `image`"));
+    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => isCoded(report, "style-image-holder"));
     expect(missing("badge")).toEqual([coded("style-image-holder", { target: "panel badge" })]);
     expect(missing("badge { image }")).toEqual([]);
   });
@@ -238,7 +238,7 @@ scene start
   Hello.
 end
 `;
-    const missing = ({ reports }: { reports: string[] }) => reports.filter((report) => report.includes("no `image`"));
+    const missing = ({ reports }: { reports: string[] }) => reports.filter((report) => isCoded(report, "style-image-holder"));
     const nested = project(text("panel"));
     expect(missing(nested.compile())).toEqual([]);
     const outside = "  panel {\n  }\n  slot { gallery }";

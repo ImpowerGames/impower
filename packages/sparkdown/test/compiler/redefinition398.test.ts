@@ -315,7 +315,7 @@ describe("the reports follow an edit as a cold compile gives them", () => {
     const mia = "define character.mia {\n}\n";
     const { edit } = session({ [MAIN_URI]: `${mia}${SCENE}`, [OTHER_URI]: "store a = 1\n" });
     expect(edit(OTHER_URI, "store a = 1\n", `store a = 1\n${mia}`)).toHaveLength(1);
-    expect(edit(MAIN_URI, mia, `\n\n${mia}`)[0]).toContain("line 3 of `main.sd`");
+    expect(edit(MAIN_URI, mia, `\n\n${mia}`)[0]).toMatch(/ redefinition-of-other-file .*"line":3,"path":"main\.sd"/);
     expect(edit(OTHER_URI, "character.mia", "character.zoe")).toEqual([]);
     expect(edit(OTHER_URI, "character.zoe", "color.red")).toHaveLength(1);
     expect(edit(MAIN_URI, "character.mia", "color.red")).toHaveLength(2);

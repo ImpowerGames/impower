@@ -118,10 +118,10 @@ const diagnostics = (program: ReturnType<typeof compile>) =>
 const coldDiagnostics = (text: string, files?: object[]) => diagnostics(compile(compilerFor(text, files)));
 
 const missing = (program: ReturnType<typeof compile>, name: string) =>
-  diagnostics(program).filter((d) => d.includes(`named \`${name}\``)).length;
+  diagnostics(program).filter((d) => d.includes(` unresolved-name {"name":"${name}"`)).length;
 
 const mentions = (program: ReturnType<typeof compile>, name: string) =>
-  diagnostics(program).filter((d) => d.includes(`\`${name}\``)).length;
+  diagnostics(program).filter((d) => d.includes(`"${name}"`)).length;
 
 describe("the reference validator's statements and items (#3387)", () => {
   it("evaluates only the statement an edit changed, and serves every other from its cache", () => {

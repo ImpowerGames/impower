@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const ROOT = "file:///proj/";
@@ -47,7 +48,7 @@ const openProject = (text: string, definitions?: string) => {
 
 const shown = (program: ReturnType<ReturnType<typeof openProject>["compile"]>) =>
   (program.diagnostics?.[URI] ?? [])
-    .map((d) => `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${typeof d.message === "string" ? d.message : d.message.value}`)
+    .map((d) => `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${reportText(d)}`)
     .sort();
 
 const fresh = (text: string) => shown(openProject(text).compile());
@@ -80,7 +81,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     const program = session.compile();
     expect(shown(program).filter((line) => line.includes("read only"))).toEqual([]);
     expect(shown(program)).toEqual(fresh(session.text()));
-    expect(shown(program).filter((line) => line.includes("could open"))).toHaveLength(2);
+    expect(shown(program).filter((line) => line.includes(" variant-layouts "))).toHaveLength(2);
   });
 
   test("an edit to one layout checks again only the variant claims that layout makes", () => {

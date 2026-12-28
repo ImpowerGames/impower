@@ -18,16 +18,9 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200">
 const BLINK = `define morph.blink {
   blend = "cut"
   keyframes {
-    (from) {
-      eyes {
-        state = "open"
-      }
-    }
-    (to) {
-      eyes {
-        state = "closed"
-      }
-    }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 `;
@@ -95,9 +88,9 @@ describe("a second definition is reported by the code of its severity (I-4578)",
 });
 
 test("a path that names nothing has one code where the program can be made and another where it can not (I-4578)", () => {
-  const WARE = "define ware { price = 1 }\n";
+  const WARE = 'define ware { price = 1 }\nlayout shop { text "x" }\n';
   const pathsIn = (text: string) => reportsOf(text).filter(({ code }) => /^(?:unresolved|refused)-path/.test(String(code)));
-  expect(leveled(pathsIn(`${WARE}scene start\n  {ware.prcie}\nend\n`))).toEqual([[DiagnosticSeverity.Warning, coded("unresolved-path", { path: "ware.prcie" })]]);
+  expect(leveled(pathsIn(`${WARE}function _f()\n  return layout.shop\nend\n${SCENE}`))).toEqual([[DiagnosticSeverity.Warning, coded("unresolved-path", { path: "layout.shop" })]]);
   expect(leveled(pathsIn(`${WARE}define tool { declare cost = ware.prcie }\n${SCENE}`))).toEqual([
     [DiagnosticSeverity.Error, coded("refused-path-with-match", { path: "ware.prcie", match: "ware.price" })],
   ]);

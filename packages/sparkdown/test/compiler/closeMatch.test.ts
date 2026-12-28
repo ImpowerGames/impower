@@ -103,7 +103,7 @@ const compilerFor = (text: string) => {
 
 const misspelling = (compiler: SparkdownCompiler, name: string) =>
   quiet(() => compiler.compile({ textDocument: { uri: URI } })).program.diagnostics?.[URI]?.find((d) =>
-    (typeof d.message === "string" ? d.message : d.message.value).endsWith(`named \`${name}\``),
+    d.code === "unresolved-name" && d.data?.values.name === name,
   );
 
 const positionAt = (text: string, offset: number) => {

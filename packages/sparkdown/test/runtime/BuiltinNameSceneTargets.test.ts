@@ -45,7 +45,7 @@ function messagesOf(program: { diagnostics?: Record<string, any[]> }) {
 function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .filter((d) => /builtin global/.test(reportText(d)))
+    .filter((d) => /builtin[ -]global/.test(reportText(d)))
     .map((d) => ({
       message: reportText(d),
       start: d.range.start,
@@ -474,7 +474,7 @@ scene there
 end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
-    const reports = all.filter((d) => /builtin global/.test(reportText(d)));
+    const reports = all.filter((d) => /builtin[ -]global/.test(reportText(d)));
     expect(reports.map((d) => [d.severity, d.range.start])).toEqual([
       [1, { line: 10, character: 7 }],
     ]);
@@ -498,7 +498,7 @@ scene there
 end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
-    const reports = all.filter((d) => /builtin global/.test(reportText(d)));
+    const reports = all.filter((d) => /builtin[ -]global/.test(reportText(d)));
     expect(reports.map((d) => [d.severity, d.range.start])).toEqual([
       [2, { line: 4, character: 5 }],
     ]);
@@ -523,7 +523,7 @@ end
 `;
     const all: any[] = Object.values(compileUnseeded(source).diagnostics ?? {}).flat();
     expect(
-      all.filter((d) => /builtin global/.test(reportText(d))).map((d) => d.severity),
+      all.filter((d) => /builtin[ -]global/.test(reportText(d))).map((d) => d.severity),
     ).toEqual([1]);
   });
 
@@ -882,7 +882,7 @@ end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
     const reports = all.filter((d) =>
-      /builtin global/.test(reportText(d)),
+      /builtin[ -]global/.test(reportText(d)),
     );
     expect(reports.map((d) => [d.severity, reportText(d)])).toEqual([
       [1, DIVERT_MESSAGE("game")],
@@ -909,7 +909,7 @@ end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
     const reports = all.filter((d) =>
-      /builtin global/.test(reportText(d)),
+      /builtin[ -]global/.test(reportText(d)),
     );
     expect(reports.map((d) => [d.severity, reportText(d)])).toEqual([
       [1, DIVERT_MESSAGE("game")],
@@ -930,7 +930,7 @@ end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
     const reports = all.filter((d) =>
-      /builtin global/.test(reportText(d)),
+      /builtin[ -]global/.test(reportText(d)),
     );
     expect(reports.map((d) => [d.severity, reportText(d)])).toEqual([
       [2, DIVERT_WARNING("game")],

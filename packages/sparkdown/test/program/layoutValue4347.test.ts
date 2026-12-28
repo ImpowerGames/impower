@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { OWN_KEYWORD_KINDS } from "../../src/compiler/syntax/defineSyntax";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
-import { refusedPath } from "../missingNames";
+import { refusedPath, unresolvedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
 
@@ -14,7 +14,7 @@ const messagesOf = (lines: string[], seedBuiltinsIntoStory = true) => {
   return [...errorsOf(program), ...warningsOf(program)];
 };
 
-const missing = (path: string, match?: string) => refusedPath(path, match);
+const missing = (path: string, match?: string) => unresolvedPath(path, match);
 
 const PLACES: [place: string, before: string[], write: (value: string) => string][] = [
   ["a kind's own block", [], (value) => `define tool { declare c = ${value} }`],

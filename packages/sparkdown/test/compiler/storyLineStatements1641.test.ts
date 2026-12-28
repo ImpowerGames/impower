@@ -12,7 +12,7 @@ const syntaxErrors = (source: string): string[] =>
     .flat()
     .filter((d) => d.severity === 1)
     .map(({ range: { start, end }, code, data, message }) => `${start.line}:${start.character}-${end.line}:${end.character} ${reportText({ code, message, data })}`)
-    .filter((error) => !/ (?:top-level-statement|(?:local-outside|store-inside|definition-inside|declaration-inside)-flow)\b|no scene named/.test(error))
+    .filter((error) => !/ (?:top-level-statement|(?:local-outside|store-inside|definition-inside|declaration-inside)-flow|no-start-scene)\b/.test(error))
     .sort();
 
 const shifted = (errors: string[], line: number, column: number): string[] =>
