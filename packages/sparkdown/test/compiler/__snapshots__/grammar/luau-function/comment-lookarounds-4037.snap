@@ -2381,6 +2381,7 @@ sparkdown [0..1253]
  │   │       │       │       │       └─ LuauPropertyAccessor_c4 [1164..1165]
  │   │       │       │       │           └─ LuauPropertyName [1164..1165]: "k"
  │   │       │       │       └─ LuauSparkdownExplicitChainedPropertyAccess_end 1165
+ │   │       │       │           └─ LuauSparkdownExplicitChainedPropertyAccess_end_c1 1165
  │   │       │       └─ LuauSparkdownAssignmentOperation_end 1165
  │   │       └─ LuauSparkdownVariableAssignment_end 1165
  │   └─ LuauSparkdownVariableDefinition_end 1165
@@ -2631,6 +2632,7 @@ sparkdown [0..1253]
  │   │   │   │       │       │       │           └─ LuauPropertyIndexer_end_c1 [1247..1248]
  │   │   │   │       │       │       │               └─ PunctuationBracketClose [1247..1248]: "]"
  │   │   │   │       │       │       └─ LuauSparkdownExplicitChainedPropertyAccess_end 1248
+ │   │   │   │       │       │           └─ LuauSparkdownExplicitChainedPropertyAccess_end_c1 1248
  │   │   │   │       │       └─ LuauSparkdownExplicitArithmeticOperation_end 1248
  │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 1248
  │   │   │   └─ LuauSparkdownExplicitStatement_end 1248

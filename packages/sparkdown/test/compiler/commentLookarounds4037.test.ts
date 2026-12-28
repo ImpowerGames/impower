@@ -208,7 +208,7 @@ const GLUED: [before: string, condition: string][] = [
 
 const BEFORE_COMMA = ["(t).k :: any", "(t)--[[c]].k :: any", "(t)[1] + 1", "(t)--[[c]][1] + 1", "5 - -- c\n    3"];
 
-describe("an operator after a member or a comment keeps the declaration open for a later `if` value (I-4037)", () => {
+describe("an operator after a member or a comment keeps the list going to a later `if` value (I-4037)", () => {
   const bodiesOf = (value: string) => [", ", " ,--[[c]]", ",\n    ", ", -- c\n    ", ",\n"].map((comma, i) =>
     `${i % 2 ? "  local v, w\n  v, w" : "  local v, w"} = ${value}${comma}if c then 1 else 2\n  if c then w += 6 end\n  return w`,
   );
@@ -223,6 +223,14 @@ describe("an operator after a member or a comment keeps the declaration open for
     const wrap = (list: string) => `  local n = 1\n  if c then local v, w = ${list}, if n == 1 then 1 else 2 else while n == 9 do n = 1 end end\n  return n`;
     const bodies = ["(t)--[[c]].k :: any", "(t).k :: any", "(t).k == 1", "(t)[1] + 1", "(t)[1] .. 's'"].map(wrap);
     expectValid(bodies);
+  });
+
+  test("and past a line that begins with an operator and ends in a comment", (context) => {
+    const bodies = ["5\n    - -- c\n    y", "5\n    + --[[c]]\n    y", "a\n    and -- c\n    y"].flatMap((value) =>
+      [" ,--[[c]]", ",\n    "].map((comma) => `  local y = 2\n  local v, w = ${value}${comma}if c then 1 else 2 y = 9\n  return w + y`),
+    );
+    expectValid(bodies);
+    expect(play(story(bodies), context)).toEqual(shown(bodies.map(() => 10)));
   });
 
   test("and the list has its value", (context) => {
