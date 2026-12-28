@@ -1,7 +1,10 @@
 import {
-  flowBlockHeader,
+  flowBlockHolding,
   isWhitespaceOrComment,
+  nodeBefore,
   sharedSparkdownParser,
+  statementsFrom,
+  topLevelNodes,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/compiler/types";
 import { parseSpeculatively } from "@impower/textmate-grammar-tree/src/tree/utils/parseSpeculatively";
@@ -18,7 +21,7 @@ const PROBE = "store a = 1";
 
 export const startSceneFixOf = (document: TextDocument, tree: Tree): TextEdit | undefined => {
   const text = document.getText();
-  const scenes = tree.topNode.getChildren("SceneBlock").map(flowBlockHeader);
+  const scenes = topLevelNodes(tree).filter((node) => node.name === "Scene");
   const names = scenes.map((scene) => {
     const name = getDescendent("SceneDeclarationName", scene);
     return name && text.slice(name.from, name.to);
@@ -56,7 +59,10 @@ const standsAtTopLevel = (
     tree,
     { fromA: at, toA: at, fromB: at, toB: at + inserted.length },
     text.slice(0, at) + inserted + text.slice(at),
-    (placed) => placed.topNode.childAfter(statement)?.from === statement,
+    (placed) => {
+      const node = statementsFrom(placed, statement + 1).next().value;
+      return node?.from === statement && !flowBlockHolding(node);
+    },
   );
 
 const placeAbove = (scene: SyntaxNode, text: string): number | undefined => {
@@ -64,10 +70,10 @@ const placeAbove = (scene: SyntaxNode, text: string): number | undefined => {
   if (text.slice(at, scene.from).trim()) {
     return undefined;
   }
-  let above = scene.parent!.parent!.prevSibling;
+  let above = nodeBefore(scene);
   while (above?.name === "Newline" && above.to === at) {
-    const ending = above.prevSibling;
-    const comment = ending?.name.endsWith("Whitespace") ? ending.prevSibling : ending;
+    const ending = nodeBefore(above);
+    const comment = ending?.name.endsWith("Whitespace") ? nodeBefore(ending) : ending;
     if (!comment?.name.endsWith("Comment")) {
       break;
     }
@@ -76,7 +82,7 @@ const placeAbove = (scene: SyntaxNode, text: string): number | undefined => {
       break;
     }
     at = start;
-    above = comment.prevSibling;
+    above = nodeBefore(comment);
   }
   return at;
 };

@@ -254,8 +254,17 @@ describe("the Add scene start quick fix", { timeout: 60000 }, () => {
     expect(errorsOf(project(fixed, defs).program)).toEqual([]);
   });
 
+  test("adds the scene below a header that lacks the word `scene`", () => {
+    const main = lines("start", "  Hi.", "end", "");
+    const fixed = applied(main);
+    expect(fixed).toBe(lines("start", "  Hi.", "end", "", "scene start", "  ", "end", ""));
+    const { program } = project(fixed);
+    expect((program.diagnostics?.[MAIN] ?? []).some((d) => d.code === "no-start-scene")).toBe(false);
+  });
+
   test.each<[what: string, header: string]>([
     ["no name", "scene"],
+    ["a colon before its name", "scene: start"],
     ["a name that is none", "scene 12ab"],
     ["a parameter list that never closes", "scene intro("],
   ])("writes a blank body above a first scene whose header has %s", (_what, header) => {
