@@ -558,14 +558,14 @@ export class PresenceTimeline {
   }
 
   retireLayout(element: Element, { pins, styled, effects, after, inside = [] }: LayoutDeparture): void {
+    const beat = this._composer.composingBeat();
     const holders: RetirementHolder[] = [
       ...(styled ? ["presence" as const] : []),
-      ...(effects.length > 0 ? ["beside" as const] : []),
+      ...(effects.length > 0 || (after && beat) ? ["beside" as const] : []),
       ...(inside.length > 0 ? ["inside" as const] : []),
     ];
-    const retiring = this.beginRetirement(element, { pins, holders, closes: true, moves: holders.length > 0 });
+    const retiring = this.beginRetirement(element, { pins, holders, closes: true, moves: styled || effects.length > 0 || inside.length > 0 });
     this.holdFor(retiring, inside);
-    const beat = this._composer.composingBeat();
     if (after && beat) {
       this.leaveAfter(beat, retiring, after, styled, effects);
       return;
