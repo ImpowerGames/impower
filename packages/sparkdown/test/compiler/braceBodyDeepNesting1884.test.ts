@@ -207,7 +207,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     ["an event's operators and a string", (d: number) => `button @click=${wrap(d, 'x .. "a,b" + 1')}`],
     ["a prop suffix", (d: number) => `text #x=${wrap(d, "1")}+2 .wide`],
     ["a prop with a comma inside it", (d: number) => `text #x=${wrap(d, "1")},red .wide`],
-    ["a prop with a braced suffix", (d: number) => `text #x=${wrap(d, "1")}+{a=1} .wide`],
+    ["a prop with a brace inside it and a suffix", (d: number) => `text #x=${wrap(d, "{a=1}")}+2 .wide`],
     ["a prop holding a backtick string with a brace", (d: number) => `text #x=${wrap(d, "`}`")}`],
     ["a prop holding a quoted closer", (d: number) => `text #x=${wrap(d, '")}"')}`],
   ])("%s lowers at depth seven as it does at depth one", (_, head) => {
