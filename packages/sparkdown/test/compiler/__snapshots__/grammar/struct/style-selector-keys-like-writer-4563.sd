@@ -1,0 +1,74 @@
+define style.card {
+  (@lang(@scope(card))) {
+    color = "red"
+  }
+  (@lang(@hover)) {
+    color = "red"
+  }
+  ([@scope(card)]) {
+    color = "red"
+  }
+  (([@scope(card)])) {
+    color = "red"
+  }
+  (@supports [selector(card)]) {
+    color = "red"
+  }
+  (@supports x:selector(card)) {
+    color = "red"
+  }
+  (@supports selector(a)(card)) {
+    color = "red"
+  }
+  (@supports 'selector(card)) {
+    color = "red"
+  }
+  (@is(--x)) {
+    color = "red"
+  }
+  (@is("--x")) {
+    color = "red"
+  }
+  (@nth_child(2n of --x)) {
+    color = "red"
+  }
+  (@nth_child(-n + 3 of card, icon)) {
+    color = "red"
+  }
+  (@is(a)(card)) {
+    color = "red"
+  }
+  (@is([x]card)) {
+    color = "red"
+  }
+  (&card) {
+    color = "red"
+  }
+  (@media a, @hover) {
+    color = "red"
+  }
+  (@container_size(sm) card) {
+    color = "red"
+  }
+  (@showing(@hover)) {
+    color = "red"
+  }
+  (@hover=@focus) {
+    color = "red"
+  }
+  (@hover=a,card) {
+    color = "red"
+  }
+  (@hover={ card }) {
+    color = "red"
+  }
+  (#x={ card }) {
+    color = "red"
+  }
+  (@nth_child( of card)) {
+    color = "red"
+  }
+  (@media \ , @hover) {
+    color = "red"
+  }
+}

@@ -2320,7 +2320,7 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  const selectorFunction = leftStack.find((node) => node.name === "SimpleSelectorFunction");
+  const selectorFunction = leftStack.find((node) => node.name === "SelectorValueFunction");
   const styleSelectorFunction = !!selectorFunction && !inPlainDefineKey(selectorFunction, read);
   const showingTyped = styleSelectorFunction
     ? SHOWING_ARGUMENT_BEFORE.exec(
@@ -3722,8 +3722,6 @@ const completionsAt = (
     (n) =>
       n.type.name === "BuiltinComponentName" ||
       n.type.name === "CustomComponentName" ||
-      n.type.name === "ComponentName" ||
-      n.type.name === "PropertyName" ||
       n.type.name === "SelectorPropertyNamePart",
   );
   if (

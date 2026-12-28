@@ -152,7 +152,7 @@ describe("a Unicode 15 letter or digit is no name in the tree, VS Code or the se
     expect(written(supports(NEW_DIGIT))).toContain(".card");
     expect(await componentsIn(source("éa"))).toBe("éa");
     expect(written("éa")).toBe(".éa");
-    expect(await componentsIn(source(`${NEW_LETTER}a`))).toBe("a");
+    expect(await componentsIn(source(`${NEW_LETTER}a`))).toBe("");
     expect(written(`${NEW_LETTER}a`)).not.toMatch(/^[.]/);
   });
 });

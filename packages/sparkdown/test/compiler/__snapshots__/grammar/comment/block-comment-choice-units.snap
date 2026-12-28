@@ -127,8 +127,10 @@ sparkdown [0..402]
  │   │   │   │   │   │       │   └─ SparkdownInlineComment [108..125]
  │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c1 [108..109]
  │   │   │   │   │   │       │       │   └─ OptionalWhitespace [108..109]: " "
- │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c2 [109..111]: "//"
- │   │   │   │   │   │       │       └─ SparkdownInlineComment_c3 [111..125]: " [secret] home"
+ │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c2 [109..111]
+ │   │   │   │   │   │       │       │   └─ LineCommentMark [109..111]: "//"
+ │   │   │   │   │   │       │       └─ SparkdownInlineComment_c3 [111..125]
+ │   │   │   │   │   │       │           └─ LineCommentText [111..125]: " [secret] home"
  │   │   │   │   │   │       └─ ChoiceStartText_end 125
  │   │   │   │   │   └─ Choice_end 125
  │   │   │   │   ├─ Newline [125..126]: "\n"
@@ -158,8 +160,10 @@ sparkdown [0..402]
  │   │   │   │   │   │       │   └─ SparkdownInlineComment [145..156]
  │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c1 [145..146]
  │   │   │   │   │   │       │       │   └─ OptionalWhitespace [145..146]: " "
- │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c2 [146..148]: "//"
- │   │   │   │   │   │       │       └─ SparkdownInlineComment_c3 [148..156]: " -> next"
+ │   │   │   │   │   │       │       ├─ SparkdownInlineComment_c2 [146..148]
+ │   │   │   │   │   │       │       │   └─ LineCommentMark [146..148]: "//"
+ │   │   │   │   │   │       │       └─ SparkdownInlineComment_c3 [148..156]
+ │   │   │   │   │   │       │           └─ LineCommentText [148..156]: " -> next"
  │   │   │   │   │   │       └─ ChoiceStartText_end 156
  │   │   │   │   │   └─ Choice_end 156
  │   │   │   │   ├─ Newline [156..157]: "\n"
@@ -211,7 +215,8 @@ sparkdown [0..402]
  │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 219
  │   │   │   │   │   │       │   └─ ChoiceInnerText [219..224]
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [219..220]
- │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [219..220]: "]"
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [219..220]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [219..220]: "]"
  │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [220..224]
  │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [220..224]
  │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [220..224]
