@@ -3,6 +3,7 @@ import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles }
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { errorsOf, MAIN_URI, programCompiler, scriptFiles, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 type Tables = Record<string, Record<string, any>>;
 
@@ -566,7 +567,7 @@ scene shop
   fin
 end
 `);
-      expect(errorsOf(program).map(([, message]) => message)).toContain(`${word} must be at the top level`);
+      expect(errorsOf(program).map(([, message]) => message)).toContain(coded("definition-inside-flow", { keyword: word }));
     }
   });
 
@@ -597,9 +598,9 @@ end
   describe("warns with the form to write and changes nothing", () => {
     const plain = compile(LAMP);
     const goesInBraces = (word: string, target: string) =>
-      `The body of this \`${word}\` goes in braces that open on its header line: \`${word} ${target} { … }\`.`;
+      coded("unbraced-amend-body", { mode: word, form: `${word} ${target} { … }` });
     const readPast = (read: string, form: string) =>
-      `cannot be read past \`${read}\`. Write \`${form} { … }\`, with its body inside the braces.`;
+      coded("unread-amend-header", { mode: read.split(" ")[0]!, header: read, form: `${form} { … }` });
 
     test.each([
       ["override ware lamp {\n  price = 9\n}", readPast("override ware", "override ware.lamp")],
@@ -613,18 +614,18 @@ end
       ["replace animation { target = 9 }", "`replace` takes one definition, not a whole kind. Write `replace animation.NAME { … }`"],
       ["replace waer {\n  price = 9\n}", "`waer` is not a known kind of definition. Did you mean `ware`? `replace` takes a definition, as `replace KIND.NAME { … }`"],
       ["replace zzqx { price = 9 }", "`zzqx` is not a known kind of definition. `replace` takes a definition, as `replace KIND.NAME { … }`"],
-      ["replace main {\n  stage\n}", "`main` is a layout. Write `replace layout main { … }`."],
-      ['replace tile { text "hi" }', "`tile` is a component. Write `replace component tile { … }`."],
-      ["override main { price = 9 }", "`main` is a layout, and a layout can't be merged. Use `replace layout main { … }`."],
-      ["override ware as lamp { prise = 9 }", "Write `override ware { … }`."],
+      ["replace main {\n  stage\n}", /^`main` is a layout\. .*`replace layout main \{ … \}`\.$/],
+      ['replace tile { text "hi" }', /^`tile` is a component\. .*`replace component tile \{ … \}`\.$/],
+      ["override main { price = 9 }", /^`main` is a layout, and a layout can't be merged\. .*`replace layout main \{ … \}`\.$/],
+      ["override ware as lamp { prise = 9 }", coded("parent-on-whole-kind", { kind: "ware" })],
       ["override ware.lapm", goesInBraces("override", "ware.lapm")],
-      ["override ware. { price = 9 }", "has no name after `ware.`: write `override ware.NAME { … }`."],
-      ["override ware. {\n  price = 9\n}", "has no name after `ware.`: write `override ware.NAME { … }`."],
-      ["override ware.lamp.size.deep {\n  price = 9\n}", "Write `override ware.lamp { size { deep { … } } }`."],
-      ["override ware as lamp {\n  price = 9\n}", "Write `override ware { … }`."],
-      ["override define ware.lamp { price = 9 }", "`override` takes the place of `define`. Write `override ware.lamp { … }`."],
-      ['replace layout { text "hi" }', "Write `replace layout NAME { … }`."],
-      ['replace layout {\n  text "hi"\n}', "Write `replace layout NAME { … }`."],
+      ["override ware. { price = 9 }", coded("unnamed-amendment", { mode: "override", kind: "ware" })],
+      ["override ware. {\n  price = 9\n}", coded("unnamed-amendment", { mode: "override", kind: "ware" })],
+      ["override ware.lamp.size.deep {\n  price = 9\n}", coded("path-in-amend-header", { mode: "override", kind: "ware", name: "lamp", blocks: "size { deep { … } }" })],
+      ["override ware as lamp {\n  price = 9\n}", coded("parent-on-whole-kind", { kind: "ware" })],
+      ["override define ware.lamp { price = 9 }", coded("define-in-amend-header", { mode: "override", target: "ware.lamp" })],
+      ['replace layout { text "hi" }', coded("misread-replace-header", { kind: "layout", name: "NAME" })],
+      ['replace layout {\n  text "hi"\n}', coded("misread-replace-header", { kind: "layout", name: "NAME" })],
       ["override ware.lamp", goesInBraces("override", "ware.lamp")],
       ["replace ware.lamp", goesInBraces("replace", "ware.lamp")],
       ["replace style.button\n{\n}", goesInBraces("replace", "style.button")],
@@ -632,7 +633,7 @@ end
     ])("%j", (block, message) => {
       const program = compile(`${LAMP}\n${block}\n`);
       expect(errorsOf(program)).toEqual([]);
-      expect(messagesOf(program)).toEqual([expect.stringContaining(message)]);
+      expect(messagesOf(program)).toEqual([typeof message === "string" ? expect.stringContaining(message) : expect.stringMatching(message)]);
       expect(program.context).toEqual(plain.context);
       expect(program.sparkle).toEqual(plain.sparkle);
       expect(live(program)).toEqual(live(plain));
@@ -705,7 +706,7 @@ end
       };
       const oneLine = readOf(`override ware { ${member} }`);
       expect(oneLine, member).toEqual(readOf(`override ware {\n  ${member}\n}`));
-      expect(oneLine.reports.join(), member).not.toContain("the top level holds declarations only");
+      expect(oneLine.reports.join(), member).not.toContain("top-level-statement");
     }
     expect(errorsOf(compile(`${LAMP}\noverride ware { @hover = 9 }\n`)).map(([, message]) => message)).toEqual([
       expect.stringContaining("Expected a field here"),
@@ -757,7 +758,7 @@ end
     ])("is one misplaced declaration when a brace does: %s", (line) => {
       const [word] = line.split(" ") as [string];
       const reports = reportsOf(line);
-      const misplaced = [4, `${word} must be at the top level`];
+      const misplaced = [4, coded("definition-inside-flow", { keyword: word })];
       expect(reports.filter(([, message]) => message === misplaced[1])).toEqual([misplaced]);
       const defined = reportsOf(line.replace(word, "define")).map(([, message]) => message);
       for (const [, message] of reports) expect([misplaced[1], ...defined]).toContain(message);

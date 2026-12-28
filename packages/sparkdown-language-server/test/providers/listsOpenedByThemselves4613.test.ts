@@ -78,7 +78,7 @@ describe.each([
     ["at the top of the script", "function blah()\n@1"],
     ["after a statement", inBody("f()\n@1")],
     ["after a block's `end`", inBody("do\n  end\n@1")],
-    ["in a block", inBody("if x then\n@1\n  end")],
+    ["in a nested block", inBody("if x then\n@1\n  end")],
     ["in a table", inBody("local t = {\n@1\n  }")],
     ["in a call", inBody("f(\n@1\n  )")],
     ["after `return`", inBody("return\n@1")],

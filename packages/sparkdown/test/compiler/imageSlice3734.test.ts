@@ -10,6 +10,7 @@ import {
   parseImageSliceWithVars,
   resolveImageSliceBands,
 } from "../../../sparkle-style-transformer/src/utils/imageSlice";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -48,7 +49,7 @@ end
     diagnostics: (program.diagnostics?.[URI] ?? []).map((d) => {
       const { start, end } = d.range;
       return {
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         severity: d.severity,
         text:
           start.line === end.line
@@ -280,9 +281,9 @@ define style.box {
       expect.arrayContaining([
         expect.stringContaining("-5"),
         expect.stringContaining("10px"),
-        expect.stringContaining("at most 4"),
-        expect.stringContaining('#image_slice="24 0 0 0"'),
-        expect.stringContaining('#image_slice="13.5 0 6.5 0"'),
+        expect.stringContaining("too-many-image-slices"),
+        coded("unquoted-image-slices", { value: "24 0 0 0" }),
+        coded("unquoted-image-slices", { value: "13.5 0 6.5 0" }),
         expect.stringContaining("calc(10px)"),
         expect.stringContaining("-10"),
         expect.stringContaining("12px"),
@@ -296,10 +297,10 @@ define style.box {
     );
     expect(diagnostics.map((d) => d.message).length).toBe(19);
     for (const d of diagnostics) {
-      expect(d.message).toContain("image_slice");
+      expect(d.message).toMatch(/^[a-z-]+-image-slices?\b|^unsupported-image-slice-unit\b/);
     }
     const messages = diagnostics.map((d) => d.message);
-    expect(messages.some((m) => m.includes('#image_slice="24 0 0 0"'))).toBe(true);
-    expect(messages.some((m) => m.includes('#image_slice="13.5 0 6.5 0"'))).toBe(true);
+    expect(messages).toContain(coded("unquoted-image-slices", { value: "24 0 0 0" }));
+    expect(messages).toContain(coded("unquoted-image-slices", { value: "13.5 0 6.5 0" }));
   });
 });

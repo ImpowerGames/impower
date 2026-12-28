@@ -4,6 +4,7 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { isOneLineStorySet } from "../../src/compiler/syntax/alternators";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { coded } from "../reportText";
 
 const SINGLE = "one-line set";
 const MULTI = "multi-line set";
@@ -145,7 +146,7 @@ describe("a one-line match or plural whose value is a name or a number", () => {
     expect(bareRun.errors).toEqual(play(scene(...bracketed), context).errors);
     expect(bareRun.errors).toEqual([
       `This one-line \`${bare[0]!.split(" ")[0]}\` is missing its closing \`end\` keyword at the end of its line.`,
-      "statement must be inside a scene or branch; the top level holds declarations only",
+      coded("top-level-statement"),
       "Expected <eof>, got 'end'",
     ]);
   });

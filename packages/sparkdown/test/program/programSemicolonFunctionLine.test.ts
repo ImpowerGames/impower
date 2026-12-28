@@ -18,6 +18,7 @@ import {
   recordedScript,
   storyBeats,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const MAIN = "file://proj/main.sd";
 const A = "file://proj/scripts/a.sd";
@@ -111,7 +112,7 @@ describe("a function written after a statement on a scene's line", () => {
     const text = inScene("& local a = 1; function g() return 2 end", "Value {g()}.");
     expect(errorsOf(builtWith(verifyBuilds, text))).toContainEqual([
       1,
-      "function declaration must be at the top level",
+      coded("declaration-inside-flow", { keyword: "function" }),
     ]);
   });
 });

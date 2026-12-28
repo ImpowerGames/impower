@@ -57,23 +57,29 @@ export function optionOffers(text, name) {
   });
 }
 
-export async function bundleBench(entry, outDir, mapDir) {
-  const require = createRequire(path.join(ROOT, "package.json"));
-  const esbuild = require("esbuild");
-  const outfile = path.join(outDir, path.basename(entry).replace(/\.ts$/, ".mjs"));
-  await esbuild.build({
-    entryPoints: [path.resolve(HERE, entry)],
-    outfile,
+export function bundleOptions() {
+  return {
     bundle: true,
     alias: workspaceAliases(),
     platform: "node",
     format: "esm",
     target: "node22",
     logLevel: "warning",
-    keepNames: Boolean(mapDir),
-    sourcemap: mapDir ? "external" : false,
     loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
     banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  };
+}
+
+export async function bundleBench(entry, outDir, mapDir) {
+  const require = createRequire(path.join(ROOT, "package.json"));
+  const esbuild = require("esbuild");
+  const outfile = path.join(outDir, path.basename(entry).replace(/\.ts$/, ".mjs"));
+  await esbuild.build({
+    ...bundleOptions(),
+    entryPoints: [path.resolve(HERE, entry)],
+    outfile,
+    keepNames: Boolean(mapDir),
+    sourcemap: mapDir ? "external" : false,
   });
   if (mapDir) {
     fs.mkdirSync(mapDir, { recursive: true });

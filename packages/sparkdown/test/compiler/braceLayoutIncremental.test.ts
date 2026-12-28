@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programContent } from "../programListing";
+import { reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -161,8 +162,8 @@ describe("deleting and retyping a block's closer in a layout or component body",
     const coldDeleted = coldCompile(deleted);
     expect(stable(afterDeleting)).toBe(stable(coldDeleted));
     expect(((coldDeleted.diagnostics as any)?.[URI] ?? []).some((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
-      return message.includes("is missing its closing");
+      const message = reportText(d);
+      return /^(?:unclosed-|This .* is missing its closing `)/.test(message);
     })).toBe(true);
 
     c.updateDocument({

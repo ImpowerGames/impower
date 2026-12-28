@@ -21,6 +21,7 @@ import {
   knownDefinitionProperties,
   knownProperty,
   leavesNamesToChecker,
+  mayComeFromFile,
   type NamedIn,
   propertyOwner,
   suggestedProperty,
@@ -107,6 +108,9 @@ export function undeclaredName(
   const problem = code === WRITE ? `Cannot add property \`${key}\` to ${type}` : `Key \`${key}\` not found in table \`${type}\``;
   return reported(problem, key, written !== key ? near : near.filter(isLuauName), written);
 }
+
+export const isFilePropertyOfKind = ({ type, path, key }: UndeclaredProperty): boolean =>
+  path.length === 1 && path[0] === KIND_DEFAULTS && mayComeFromFile(type, key);
 
 export function undeclaredProperty(
   { view }: ProgramDefinitions,

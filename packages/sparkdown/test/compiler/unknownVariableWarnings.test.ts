@@ -50,7 +50,7 @@ const reports = (text: string) =>
 
 describe("a `store` set to `...`", () => {
   test.each<[string, string, string]>([
-    ["at the top level", "store a4 = 4\nstore a5 = ...\n", "1:11-1:14"],
+    ["in top-level code", "store a4 = 4\nstore a5 = ...\n", "1:11-1:14"],
     ["in a function that takes `...`", "function f(...)\n  store a = ...\n  return 0\nend\n", "1:12-1:15"],
     ["in a function that takes none", "function f()\n  store a = ...\n  return 0\nend\n", "1:12-1:15"],
     ["with further names after it", "store a, b = ...\n", "0:13-0:16"],
@@ -82,12 +82,12 @@ describe("a `...` with no values to read", () => {
   });
 
   test.each<[string, string, string]>([
-    ["at the top level", "define character.kit {\n  name = ...\n}\n", "1:9-1:12"],
+    ["in top-level code", "define character.kit {\n  name = ...\n}\n", "1:9-1:12"],
     ["in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = ...\n  }\nend\n", "2:11-2:14"],
     ["in a function that takes none", "function f()\n  define character.kit {\n    name = ...\n  }\nend\n", "2:11-2:14"],
     ["in a function that takes none, in one that takes it", "function f(...)\n  local g = function()\n    define kit {\n      a = ...\n    }\n    return kit\n  end\n  return g()\nend\n", "3:10-3:13"],
     ["in a table in a table", "define kit {\n  foo = {a = {b = ...}}\n}\n", "1:18-1:21"],
-    ["in a block", "define kit {\n  foo {\n    a = ...\n  }\n}\n", "2:8-2:11"],
+    ["in a nested block", "define kit {\n  foo {\n    a = ...\n  }\n}\n", "2:8-2:11"],
     ["in parentheses", "define character.kit {\n  name = (...)\n}\n", "1:10-1:13"],
     ["in an operation", "define character.kit {\n  name = ... or 1\n}\n", "1:9-1:12"],
     ["in a style", "define style.kit {\n  color = ...\n}\n", "1:10-1:13"],
