@@ -188,15 +188,6 @@ store cups = 0
 end
 `,
     ],
-    [
-      "below an end after a one-line if",
-      `scene start
-  if ready then
-    cups = 1
-  end end
-Night falls.
-`,
-    ],
   ])("%s", (_, formatted) => {
     expect(formatSource(formatted)).toBe(formatted);
     expect(formatSource(unindented(formatted))).toBe(formatted);

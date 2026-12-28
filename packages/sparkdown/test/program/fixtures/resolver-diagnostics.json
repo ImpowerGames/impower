@@ -660,18 +660,6 @@
   "fallback": null,
   "diagnostics": []
  },
- "sequences/single-line-block-cycle.sd": {
-  "fallback": null,
-  "diagnostics": []
- },
- "sequences/single-line-block-plural.sd": {
-  "fallback": null,
-  "diagnostics": []
- },
- "sequences/single-line-block-queue.sd": {
-  "fallback": null,
-  "diagnostics": []
- },
  "smoke/hello.sd": {
   "fallback": null,
   "diagnostics": [

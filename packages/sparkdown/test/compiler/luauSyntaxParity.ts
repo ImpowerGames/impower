@@ -78,7 +78,7 @@ function storeReports(compiler: SparkdownCompiler, uri: string): Set<string> {
   const doc = compiler.documents.get(uri);
   if (!doc) return new Set();
   const relations = new Map<SparkDiagnostic, FastTierRelation>();
-  validationDiagnostics(uri, doc, compiler.documents.annotations(uri).validations, relations);
+  validationDiagnostics(uri, doc, compiler.documents.annotations(uri).validations, relations, compiler.documents.tree(uri));
   return new Set([...relations].filter(([, relation]) => relation.rule === STORE_SYNTAX.name).map(([d]) => describeDiagnostic(uri, d)));
 }
 
@@ -272,7 +272,7 @@ class PreSliceCompiler extends SparkdownCompiler {
       if (!doc) continue;
       const relations = new Map<SparkDiagnostic, FastTierRelation>();
       const rules = this._validation.scriptRuleDiagnostics(scriptUri);
-      const marks = [...validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations, relations), ...rules.diagnostics];
+      const marks = [...validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations, relations, this.documents.tree(scriptUri)), ...rules.diagnostics];
       for (const [diagnostic, relation] of rules.relations) relations.set(diagnostic, relation);
       const lowered = this._workspace.loweredStatements(scriptUri);
       const lowering = lowered ? loweringDiagnostics(scriptUri, doc, lowered).map((d): SparkDiagnostic => ({ ...d, origin: "parse" })) : [];

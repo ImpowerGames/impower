@@ -125,12 +125,12 @@ describe("the place after a closed block at the end of a document (I-4050)", () 
 
   it.each(Object.entries(CLOSED))("%s in a function or a scene that is not closed has the names Luau gives before its end", async (_name, block) => {
     for (const place of PLACES) {
-      const text = (header: string) => `${header}\n  local outer = 1\n  ${block}${place}`;
+      const text = (header: string, mark = "") => `${header}\n  local outer = 1\n  ${mark}${block}${place}`;
       const luau = bindings(await luauCompletions(`${text("function run()")}\nend\n`));
       if (place !== "¦") expect(luau).toContain("outer");
       expect(["function", place, bindings(await sparkdownCompletions(text("function run()")))]).toEqual(["function", place, luau]);
       if (!block.endsWith(";") && !place.endsWith("\n¦") && !place.endsWith("\n  ¦"))
-        expect(["scene", place, bindings(await sparkdownCompletions(text("scene start")))]).toEqual(["scene", place, luau.filter((name) => name !== "run")]);
+        expect(["scene", place, bindings(await sparkdownCompletions(text("scene start", "& ")))]).toEqual(["scene", place, luau.filter((name) => name !== "run")]);
     }
   }, LIMIT);
 });
