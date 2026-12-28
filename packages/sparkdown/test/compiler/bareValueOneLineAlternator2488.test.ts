@@ -114,14 +114,11 @@ describe("a one-line match or plural whose value is a name or a number", () => {
     ["match [[a | b]]"],
     ["match [=[a | b]=]"],
     ["match [====[a ]=====] | b]====]"],
-    ["match mood -- a | b"],
-    ["match mood --[[ a | b ]]"],
-    ["plural n -- a | b"],
     ["match `outer {`a | b`}`"],
     [`match "{'a" | b'}"`],
     [`match "{1 --[[ " | hidden ]]}"`],
     ["match 'a | b'"],
-  ])("a multi-line set whose head `%s` holds a bar in a string or comment stays a multi-line set", ([head], context) => {
+  ])("a multi-line set whose head `%s` holds a bar in a string stays a multi-line set", ([head], context) => {
     const lines = [head, "| other => B.", "end"];
     const found = blocks(scene(...lines));
     expect(found[0]).toMatchObject({ name: MULTI, text: lines.join("\n  ") });

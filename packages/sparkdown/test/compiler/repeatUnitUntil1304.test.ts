@@ -39,7 +39,7 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
 
   test.for([
     "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
-    "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
+    "store n = 0\nscene start\n  & repeat n = n + 1 until n > 3\n  Count {n}.\nend",
   ])("preserves completed loop output: %s", (text, context) => {
     const { story, errorMessages } = makeRuntimeStoryFromSource(text, context);
     expect(errorMessages).toEqual([]);
@@ -75,7 +75,7 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
     const { compiler, result } = read("---\ntypecheck: strict\n---\nscene start\n  repeat\n    local n: number = 1\n  until n + true > 3\n  Finished.\nend");
     const { program } = await withTypes(compiler, result.program);
     const diagnostics = program.diagnostics?.[URI] ?? [];
-    expect(diagnostics.some((diagnostic) => diagnostic.range.start.line === 4 &&
+    expect(diagnostics.some((diagnostic) => diagnostic.range.start.line === 6 &&
       String(typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value).includes("boolean"))).toBe(true);
   });
 

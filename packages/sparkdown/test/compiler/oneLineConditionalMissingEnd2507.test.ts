@@ -28,7 +28,7 @@ describe("a one-line match or plural missing its closing end", () => {
   });
 
   test("a one-line queue keeps its own message", (context) => {
-    expect(run(inArm("queue | A. | B."), context).diagnostics).toContain(SEQUENTIAL_MESSAGE);
+    expect(run(scene("queue", "  | queue | A. | B.", "end"), context).diagnostics).toContain(SEQUENTIAL_MESSAGE);
   });
 
   test.for([

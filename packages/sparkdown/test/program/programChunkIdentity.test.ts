@@ -216,30 +216,29 @@ describe("the statements a `done` leaves unreachable", () => {
   }
 });
 
-describe("a statement that shares its first line with another", () => {
+describe("a statement that shares its first line with a comment", () => {
   const filler = Array.from({ length: 6 }, (_, i) => `  Filler line ${i}.`);
   const text = [
     "scene start",
     ...filler,
     "  You see a door.",
-    "  label door_in_the_hall",
-    "  # t",
+    "  /* a note on the door */ The door is open.",
     "  After.",
     ...filler,
     "end",
     "",
   ].join("\n");
 
-  it("is emitted again when the statement before it on its line changes length", () => {
+  it("is emitted again when the comment before it on its line changes length", () => {
     const s = session({ [MAIN]: text });
     s.edit("Filler line 0.", "Filler line 0!");
-    const after = s.edit("door_in_the_hall", "door_in_hall");
-    expect(s.store.emittedLastBuild).toBe(2);
+    const after = s.edit("a note on the door", "a note");
+    expect(s.store.emittedLastBuild).toBe(1);
     const cold = programCompiler(
       {
         [MAIN]: text
           .replace("Filler line 0.", "Filler line 0!")
-          .replace("door_in_the_hall", "door_in_hall"),
+          .replace("a note on the door", "a note"),
       },
       { seedBuiltinsIntoStory: true },
     ).compile().program.chunks!;

@@ -675,7 +675,7 @@ describe.each(["match", "plural"])("the value keywords after `%s` are the ones t
     ["a function's statement on one line", (code) => `function f()\n  ${code} ${ON_THE_LINE}\nend\n`],
     ["a marked statement", (code) => `scene a\n  & ${code} ${ON_THE_LINE}\nend\n`],
     ["a story block", (code) => `scene a\n  ${code}\n    | 1 => One.\n    | other => Two.\n  end\nend\n`],
-    ["a story line", (code) => `scene a\n  ${code} | 1 => One. | other => Two. end\nend\n`],
+    ["an arm's line", (code) => `scene a\n  queue\n    | ${code} | 1 => One. | other => Two. end\n  end\nend\n`],
     ["a prop value", (code) => `layout hud {\n  field #value={${code} ${ON_THE_LINE}}\n}\n`],
     ["a prop value, on its own line", (code) => `layout hud {\n  field #value={\n    ${code}${BELOW}\n  }\n}\n`],
     ["an element's text", (code) => `layout hud {\n  text "a {${code} ${ON_THE_LINE}}"\n}\n`],

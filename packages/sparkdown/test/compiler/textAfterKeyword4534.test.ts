@@ -4,9 +4,8 @@ import { describe, expect, test } from "vitest";
 import { KEYWORD_LINE_CODE, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { FastTier } from "../../src/compiler/documents/FastTier";
-import { compileScript, MAIN_URI, programSession, storyRun } from "../program/programHarness";
+import { compileScript, MAIN_URI, programSession, recordedScript, storyRun, type RecordingContext } from "../program/programHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
-import { testStory } from "../engineUnderTest";
 import { GUIDE_DIR, guideExamples } from "./guideExamples";
 
 const messageOf = ({ message }: SparkDiagnostic) => (typeof message === "string" ? message : message.value);
@@ -27,10 +26,7 @@ const inScene = (...body: string[]) => [...PRELUDE, "scene start", ...body.map((
 
 const FIRST = PRELUDE.length + 1;
 
-const shownBy = (text: string) => {
-  const { program } = compileScript(text);
-  return storyRun(testStory(program.chunks!)).beats.map((beat) => beat.text.trimEnd());
-};
+const shownBy = (text: string, context: RecordingContext) => storyRun(recordedScript(text, context)).beats.map((beat) => beat.text.trimEnd());
 
 interface Keyword {
   lines: (written: (line: string) => string) => string[];
@@ -83,14 +79,14 @@ describe("a keyword's line in a scene ends after what belongs to the keyword (I-
     expect(errors[0]!.message).toMatch(/on the next line\.$|on a line of its own/);
   });
 
-  test.each(NAMES.filter((name) => KEYWORDS[name]!.prose))("a line of text that starts with `%s` is one error, and `\\` shows it", (name) => {
+  test.for(NAMES.filter((name) => KEYWORDS[name]!.prose))("a line of text that starts with `%s` is one error, and `\\` shows it", (name, context) => {
     const { prose } = KEYWORDS[name]!;
     const text = inScene("Before.", prose, "After.");
     expect(errorsIn(text)).toEqual([{ line: FIRST + 1, text: prose, message: expect.stringContaining(`To show this line as text, write \`\\${prose}\`.`) }]);
     expect(errorsIn(text)[0]!.message.startsWith(`\`${name}\` `)).toBe(true);
     const escaped = inScene("Before.", `\\${prose}`, "After.");
     expect(errorsIn(escaped)).toEqual([]);
-    expect(shownBy(escaped)).toEqual(["Before.", prose, "After."]);
+    expect(shownBy(escaped, context)).toEqual(["Before.", prose, "After."]);
   });
 
   test.each(["/* note */", "-- note"])("`%s` after a keyword is an error that shows the `//` form", (comment) => {
@@ -206,23 +202,21 @@ describe("the first word decides (I-4534)", () => {
     expect(first!.message).toMatch(new RegExp(`^\`${keyword}\` .*To show this line as text`));
   });
 
-  test("other words, and a keyword that is not first or not in lower case, are text", () => {
+  test("other words, and a keyword that is not first or not in lower case, are text", (context) => {
     const lines = ["ending on a high note.", "done_deal", "Done.", "End", "This is the end", "Hello. end", "then we left."];
     expect(errorsIn(inScene(...lines))).toEqual([]);
-    expect(shownBy(inScene(...lines))).toEqual(lines);
+    expect(shownBy(inScene(...lines), context)).toEqual(lines);
   });
 
   test("an assignment to a name that is spelled as a keyword is code", () => {
     expect(errorsIn("store done = 1\nstore label = { x = 1 }\nscene start\n  done = 2\n  label.x = 3\n  Hi {done} {label.x}.\nend\n")).toEqual([]);
   });
 
-  test("every line of a dialogue block or a `:` block is text", () => {
+  test.for(["GUIDE:", ":"])("every line of a block that `%s` opens is text", (head, context) => {
     const lines = ["do not go.", "if x then", "done with that.", "end of story."];
-    for (const head of ["GUIDE:", ":"]) {
-      const text = inScene(head, ...lines.map((line) => `  ${line}`), "After.");
-      expect(errorsIn(text), head).toEqual([]);
-      expect(shownBy(text), head).toEqual([lines.join("\n"), "After."]);
-    }
+    const text = inScene(head, ...lines.map((line) => `  ${line}`), "After.");
+    expect(errorsIn(text)).toEqual([]);
+    expect(shownBy(text, context)).toEqual([lines.join("\n"), "After."]);
   });
 
   test("a cue is no text, whatever its speaker is named", () => {
@@ -294,10 +288,10 @@ describe("the guide's chapter on keywords (I-4534)", () => {
     expect(readFileSync(join(GUIDE_DIR, "README.md"), "utf8")).toContain(`](./${CHAPTER})`);
   });
 
-  test("its examples have no error and show what it says", () => {
+  test("its examples have no error and show what it says", (context) => {
     const [first, escaped, cue] = guideExamples(CHAPTER).map(({ code }) => code);
     expect([first, escaped, cue].map((code) => errorsIn(code!))).toEqual([[], [], []]);
-    expect(shownBy(escaped!)).toEqual(["do not go.", "if you dare, come in.", "This is the end.", "Done."]);
-    expect(shownBy(cue!)).toEqual(["do not go."]);
+    expect(shownBy(escaped!, context)).toEqual(["do not go.", "if you dare, come in.", "This is the end.", "Done."]);
+    expect(shownBy(cue!, context)).toEqual(["do not go."]);
   });
 });

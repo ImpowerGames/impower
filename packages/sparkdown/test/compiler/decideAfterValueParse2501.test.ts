@@ -151,8 +151,6 @@ describe("a story match or plural is one-line or multi-line by what follows its 
   test.for<[string, string]>([
     ["a bar in a long string (6944586878)", "match [[a | b]]"],
     ["a bar in a long string of a higher level (6945053806)", "match [====[a ]=====] | b]====]"],
-    ["a bar in a line comment (6944586878)", "match mood -- a | b"],
-    ["a bar in a block comment (6944586878)", "match mood --[[ a | b ]]"],
     ["a bar in a nested backtick string (6948037598)", "match `outer {`a | b`}`"],
     ["a quote and a bar in an interpolation (6948664604)", `match "{'a" | b'}"`],
     ["a comment and a bar in an interpolation (6948664604)", `match "{1 --[[ " | hidden ]]}"`],

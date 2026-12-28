@@ -92,6 +92,8 @@ const LUAU_COMMENT = /^\s*--/;
 const COMMENT_MARK = /\/\/(?=\s|$)|\/\*/;
 const FOREIGN_COMMENT = /^(?:--|\/\*)/;
 const SENTENCE_END = /(?:[!?…]|(?<!\.)\.)["'”’)\]]*$/u;
+const endsAsSentence = (text: string): boolean => SENTENCE_END.test(text) && !/[([{]/.test(text);
+
 const LOOP_VARIABLE = String.raw`[^\s=,:]+(?:\s*:[^=]*?)?`;
 const LOOP_VARIABLES = new RegExp(String.raw`^\s*${LOOP_VARIABLE}(?:\s*,\s*${LOOP_VARIABLE})*\s*(?:=(?!=)|(?<=\s)in(?!\w))`);
 const LOOP_VARIABLES_BEGUN = new RegExp(String.raw`^\s*(?:${LOOP_VARIABLE}\s*(?:,\s*${LOOP_VARIABLE}\s*)*,?\s*)?$`);
@@ -222,9 +224,9 @@ function readHeldValue(from: number, lineTo: number, read: ReadText): Header | n
   const limit = comment < 0 ? lineTo : from + comment;
   const written = read(from, limit);
   const value = readValue(from, limit, read);
-  if (isUnbalanced(written) || leavesBracket(value.to, limit, read)) return null;
+  if (isUnbalanced(written) || isUnbalanced(read(from, value.to)) || leavesBracket(value.to, limit, read)) return null;
   if (read(value.to, limit).trim() !== "") return { to: value.to, complete: value.to > from };
-  return value.broken && SENTENCE_END.test(written.trim()) ? { to: from, complete: false } : { to: limit, complete: true };
+  return value.broken && endsAsSentence(written.trim()) ? { to: from, complete: false } : { to: limit, complete: true };
 }
 
 function conditionHeader(node: SyntaxNodeLike, from: number, closer: SyntaxNodeLike | null, read: ReadText): Header | null {
@@ -235,7 +237,7 @@ function conditionHeader(node: SyntaxNodeLike, from: number, closer: SyntaxNodeL
   if (closer) return { part, to: closer.to, complete: whole };
   const written = read(from, limit);
   if (isUnbalanced(written) || leavesBracket(value.to, limit, read) || /(?<!\w)(?:then|do)(?!\w)/.test(written)) return null;
-  const isProse = !isBlank(value.to, limit, read) || (value.broken && SENTENCE_END.test(written.trim()));
+  const isProse = !isBlank(value.to, limit, read) || (value.broken && endsAsSentence(written.trim()));
   return isProse && node.to > from ? { to: from, complete: false } : null;
 }
 

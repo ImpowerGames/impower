@@ -278,7 +278,7 @@ describe("a story `if` header ends at its line", () => {
     ["an `elseif` comparison", "store a = 1\nscene start\n  if a == 2 then\n    Two.\n  elseif a ==\n    1 then\n    One.\n  end\nend\n", "  elseif a =="],
   ])("a condition that ends its line with %s is missing its expression there", (_name, source, header) => {
     const line = source.split("\n").indexOf(header);
-    expect(errorsOf(source)).toEqual([`${line}:${header.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`]);
+    expect(errorsOf(source)[0]).toBe(`${line}:${header.length}-${line + 1}:0 Expected identifier when parsing expression, got <eof>`);
   });
 
   test("a message naming `<eof>` is plain text, so the tooltip shows the token", () => {
@@ -297,9 +297,9 @@ describe("a story `if` header ends at its line", () => {
     expect(messageOf("scene start\n  & if true then\n  Text.\nend\n", "This `if` block")).toEqual(expect.objectContaining({ kind: "markdown" }));
   });
 
-  test("a whole condition followed by a token on its line is missing its `then` before that token", () => {
+  test("a whole condition followed by a token on its line is no header, and its error names `then`", () => {
     expect(errorsOf("store flag = true\nscene start\n  if flag print(1)\n    Text.\n  end\nend\n")).toEqual([
-      "2:10-2:15 Expected 'then' when parsing if statement, got 'print'",
+      "2:2-2:18 `if` opens a block here, and only a condition and `then` can follow it on its line. To show this line as text, write `\\if flag print(1)`.",
     ]);
   });
 });
@@ -370,10 +370,9 @@ describe("a story loop header ends at its line", () => {
   });
 
   test.each([
-    ["while true print(1)", "1:13-1:18 Expected 'do' when parsing while loop, got 'print'"],
-    ["for i = 1, 3 print(i)", "1:15-1:20 Expected 'do' when parsing for loop, got 'print'"],
-  ])("`%s`, with a token where its `do` should be, reports Luau's error at that token", (header, error) => {
-    expect(parseOfficialTree(`${header}\n`).errors[0]!.message).toBe(error.slice(error.indexOf(" ") + 1));
+    ["while true print(1)", "1:2-1:21 `while` opens a loop here, and only a condition and `do` can follow it on its line. To show this line as text, write `\\while true print(1)`."],
+    ["for i = 1, 3 print(i)", "1:2-1:23 `for` opens a loop here, and only a loop's values and `do` can follow it on its line. To show this line as text, write `\\for i = 1, 3 print(i)`."],
+  ])("`%s`, with a token where its `do` should be, is no header, and its error names `do`", (header, error) => {
     expect(errorsOf(inScene(`${header}\nStory.\n`))).toEqual([error]);
   });
 

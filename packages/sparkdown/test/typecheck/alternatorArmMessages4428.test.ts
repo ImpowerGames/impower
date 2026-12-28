@@ -113,8 +113,8 @@ describe("an arm of an alternator gets the messages of an `if` body (I-4428)", {
 
   test("in blocks of one line, in story and in script", async () => {
     const strict = (line: string) => messages(true, inScene(line));
-    expect(await strict('queue\n  | A {half("x")}\n  | B\nend')).toEqual([mismatch('"x"')]);
-    expect(await strict('match 1 | 1 => A {half("x")} | other => B end')).toEqual([mismatch('"x"')]);
+    expect(await strict('queue\n  | queue | A {half("x")} | B end\nend')).toEqual([mismatch('"x"')]);
+    expect(await strict('queue\n  | match 1 | 1 => A {half("x")} | other => B end\nend')).toEqual([mismatch('"x"')]);
     expect(await strict('& queue | print(half("x")) | half("y") end')).toEqual([mismatch('"x"'), mismatch('"y"')]);
   });
 

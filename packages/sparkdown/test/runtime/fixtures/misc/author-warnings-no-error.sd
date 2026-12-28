@@ -1,3 +1,6 @@
 scene start
-  queue | a | TODO: b end
+  queue
+    | a
+    | TODO: b
+  end
 end

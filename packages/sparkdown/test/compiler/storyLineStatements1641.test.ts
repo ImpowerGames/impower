@@ -224,7 +224,7 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
 
 describe("a `;` after an alternator's `end` begins the next statement", () => {
   test.each([
-    ["on an option's line", "scene start\n  cycle\n  | cycle | a | b end; x = 3\n  | c\n  end\nend\n"],
+    ["on an option's line", "scene start\n  cycle\n  | cycle | a | b end ; x = 3\n  | c\n  end\nend\n"],
     ["on the last option's line", "scene start\n  if y then\n    x = 5\n    cycle\n    | a\n    | x = 1 end ; x = 3\n  end\nend\n"],
   ])("%s", (_name, source) => {
     expect(syntaxErrors(source)).toEqual([]);

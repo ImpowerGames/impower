@@ -100,9 +100,9 @@ const PRODUCERS: Record<string, [body: string, lines: number[]]> = {
     [5, 6, 7, 11, 12],
   ],
   "a load arrow": [`  -> load later`, [5, 6, 10, 11]],
-  "a single-line alternator": [
+  "an alternator whose first arm has a tag": [
     `  queue\n    | A # t\n    | B\n  end\n  After the alternator.`,
-    [5, 6, 7, 11, 12],
+    [5, 6, 7, 9, 10, 14, 15],
   ],
   "a bare {expr} line and a chain": [
     `  {1 + 2}\n  {1}{2}\n  After the expressions.`,

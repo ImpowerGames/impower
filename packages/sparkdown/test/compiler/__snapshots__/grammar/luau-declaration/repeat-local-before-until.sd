@@ -1,5 +1,7 @@
 store n = 0
 scene main
-  repeat n = n + 1 local z = 1 until true
+  queue
+    | repeat n = n + 1 local z = 1 until true
+  end
   Count {n}.
 end

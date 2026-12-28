@@ -265,12 +265,12 @@ describe("producers outside display statements", () => {
     expect(next!.tables).toEqual([{ target: "action", text: "Here." }]);
   });
 
-  test("a single-line block alternator arm, with its tag", () => {
+  test("an arm of a queue, with its tag", () => {
     const [step] = displayCallSteps(`scene start\n  queue\n    | A # t\n    | B\n  end\n  done\nend\n`, [
       ["A\n", ["t"]],
     ]);
     expect(step!.tags).toEqual(["t"]);
-    expect(step!.tables).toEqual([{ text: "A", tags: ["t"] }]);
+    expect(step!.tables).toEqual([{ target: "action", text: "A", tags: ["t"] }]);
   });
 
   test("a bare {expr} line", () => {

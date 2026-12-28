@@ -123,19 +123,19 @@ describe.each([
     HANG_GUARD_MS,
   );
 
-  const LOOPS = ["  local t = { 1 }", ...Array.from({ length: 500 }, () => "  for k, v in pairs(t) do\n  end")];
+  const loops = (mark: string) => ["  local t = { 1 }", ...Array.from({ length: 500 }, () => `  ${mark}for k, v in pairs(t) do end`)];
 
   test.each([
-    ["in a scene", inScene(LOOPS), "5:9-5:10"],
-    ["in a function", inFunction(LOOPS), "5:14-5:22"],
+    ["in a scene", inScene(loops("& ")), "5:11-5:12", "504:16-504:24"],
+    ["in a function", inFunction(loops("")), "5:14-5:22", "504:14-504:22"],
   ])(
     "an inference that stops at its size limit warns where it stopped and shows no unfinished type, %s (I-4177)",
-    async (_name, script, at) => {
+    async (_name, script, at, last) => {
       const reports = await new ScriptSweeper(seeded).reports(script);
       expect(faultsIn(script, reports)).toEqual([]);
       expect(written(reports)).toEqual([
         `${at} Type inference failed to complete, you may see some confusing types and type errors.`,
-        "504:14-504:22 Code is too complex to typecheck! Consider simplifying the code around this area",
+        `${last} Code is too complex to typecheck! Consider simplifying the code around this area`,
       ]);
     },
     HANG_GUARD_MS,
