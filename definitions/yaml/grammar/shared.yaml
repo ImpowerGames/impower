@@ -622,6 +622,60 @@ variables:
 
   TEXT_DIRECTIVE_CONTENT: '{{TEXT_DIRECTIVE_UNIT}}+'
 
+  FLOW_BEAT_KEYWORDS:
+    words: [scene, branch]
+
+  IDENTIFIER_START_CHAR: _\p{L}
+
+  IDENTIFIER_END_CHAR: 0-9_\p{L}-
+
+  IDENTIFIER_START: '[{{IDENTIFIER_START_CHAR}}]'
+
+  IDENTIFIER_END: '[{{IDENTIFIER_END_CHAR}}]*'
+
+  IDENTIFIER_AT_PART_START: '[@][0-9_\p{L}]'
+
+  IDENTIFIER_AT_PART: '{{IDENTIFIER_AT_PART_START}}{{IDENTIFIER_END}}'
+
+  IDENTIFIER_GOES_ON:
+    - '[{{IDENTIFIER_END_CHAR}}]'
+    - '{{IDENTIFIER_AT_PART_START}}'
+
+  # lookaround: a trailing `-` is left to what follows the name: the `--`
+  # of a comment (`LuauComment`), or the `-` of an arrow
+  # (`DivertMark`) or of an operation (`LuauArithmeticOperation`). The
+  # class must take `-` inside a name (`bg-color`), so it cannot refuse it.
+  IDENTIFIER: '{{IDENTIFIER_START}}{{IDENTIFIER_END}}{{IDENTIFIER_AT_PART}}*(?<![-])'
+
+  # lookaround: LuauCompareOperator reads `==`, so the assignment's `=` is
+  # one that no second `=` follows. Some lists of rules that read a comparison
+  # and an assignment try the assignment first, so order cannot decide it.
+  LUAU_ASSIGNMENT_OPERATORS:
+    - \+=
+    - -=
+    - \/=
+    - \/\/=
+    - \*=
+    - '%='
+    - \^=
+    - \.\.=
+    - =(?!=)
+
+  # lookaround: LuauReassignment reads a variable named `scene` or `branch`
+  # that a line assigns to (`scene = 1`), so such a line opens no scene or
+  # branch. A rule left open by a missing closer ends at this pattern, and only
+  # what follows the word tells the two lines apart.
+  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{EOK}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})
+
+  LUAU_CLOSING_WORD:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - end
+    - else
+    - elseif
+    - until
+
+  LUAU_CLOSER: '{{LUAU_CLOSING_WORD}}{{LUAU_NAME_END}}'
+
 repository:
   Newline:
     tag: content
@@ -770,3 +824,13 @@ repository:
     # LuauInterpolatedStringExpression the brace. A `#` before a letter is the tag's
     # text and one before a space is a marker, so no character class tells them apart.
     match: '[^\n{]+?(?={{TAG_TEXT_END}})'
+
+  PunctuationAccessor:
+    tag: separator
+    name: meta.template.expression.accessor.sd
+    match: '[.]'
+
+  Punctuation:
+    tag: content
+    name: markup.raw.punctuation.sd
+    match: .
