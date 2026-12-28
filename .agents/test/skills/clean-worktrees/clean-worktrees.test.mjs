@@ -2169,6 +2169,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"../../scripts/review-job-root.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "review-job-root.mjs")).href));
   text = text.replace('"../../../scripts/reviewer-slots.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "..", "scripts", "reviewer-slots.mjs")).href));
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
+  text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
   for (const [needle, replacement] of cuts) {
     assert.ok(text.includes(needle), `the fixture was not built: the script no longer contains ${JSON.stringify(needle)}`);
     text = text.replace(needle, () => replacement);
@@ -2193,7 +2194,7 @@ async function withTwoClones(label, mainFn, body) {
   };
   const gh = (args) => (/\/issues\/\d+$/.test(args[1]) ? { status: 0, out: "closed", err: "" } : { status: 1, out: "", err: "no such request" });
   const deps = {
-    ...liveDeps, tmpdir: () => temp, driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }),
+    ...liveDeps, tmpdir: () => temp, reviewerSlotRoot: () => path.join(base, "slots"), driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list: [] }),
     exec: (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.exec(cmd, args, ...rest)),
     execAsync: async (cmd, args, ...rest) => (cmd === "gh" ? gh(args) : liveDeps.execAsync(cmd, args, ...rest)),
   };
@@ -2788,6 +2789,8 @@ const env = {
   TEMP: scratchTemp,
   TMP: scratchTemp,
   TMPDIR: scratchTemp,
+  IMPOWER_SYSTEM_TMPDIR: scratchTemp,
+  ProgramData: path.join(scratch, "program-data"),
   IMPOWER_DRIVER_HOME: driverHome,
   GIT_AUTHOR_NAME: "check",
   GIT_AUTHOR_EMAIL: "check@example.invalid",
@@ -4151,6 +4154,8 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     TEMP: path.join(dscratch, "temp"),
     TMP: path.join(dscratch, "temp"),
     TMPDIR: path.join(dscratch, "temp"),
+    IMPOWER_SYSTEM_TMPDIR: path.join(dscratch, "temp"),
+    ProgramData: path.join(dscratch, "program-data"),
     IMPOWER_DRIVER_HOME: path.join(dscratch, "driver"),
     GIT_AUTHOR_NAME: "check",
     GIT_AUTHOR_EMAIL: "check@example.invalid",

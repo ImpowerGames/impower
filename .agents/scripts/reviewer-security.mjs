@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {checkProxyAuthTemplate} from './codex-proxy-auth.mjs';
 import {removeTreeEntries} from './link-safe-removal.mjs';
 import {systemTemp} from '../skills/drive-web-editor/worktree-temp.mjs';
 import {geminiLinuxFollowUp} from './reviewer-defaults.mjs';
+import {isProcessId,processIdentity} from '../../scripts/reviewer-slots.mjs';
 
 export const minimumCodexVersion='0.154.0';
 export const minimumFullAccessCodexVersion='0.159.0';
@@ -55,13 +57,24 @@ export function readCodexAuthSecret(permission,source=process.env) {
 }
 
 const secretHomePrefix='impower-codex-home-';
+const startMark=start=>createHash('sha256').update(start).digest('hex').slice(0,16);
+export const isSecretCodexHomeName=name=>name.startsWith(secretHomePrefix);
+export function secretCodexHomePrefix(launcher=processIdentity(process.pid)) {
+  if(!launcher)throw new Error('Launcher process identity unavailable; no Codex home created');
+  return `${secretHomePrefix}${launcher.pid}-${startMark(launcher.start)}-`;
+}
+export function secretCodexHomeLauncher(name) {
+  const match=/^(\d+)-([0-9a-f]{16})-[^-]+$/.exec(isSecretCodexHomeName(name)?name.slice(secretHomePrefix.length):'');
+  const pid=Number(match?.[1]);
+  return match&&isProcessId(pid)?{pid,isIdentity:identity=>identity?.pid===pid&&startMark(identity.start)===match[2]}:null;
+}
 const ownedCodexHomes=new WeakMap();
-export function removeSecretCodexHome(home) {
+export function removeSecretCodexHome(home,root=systemTemp()) {
   const resolved=typeof home==='string'?path.resolve(home):'';
   const name=path.basename(resolved);
   let parent='';
   try {parent=resolved?fs.realpathSync.native(path.dirname(resolved)):'';} catch {parent='';}
-  if(!resolved||!parent||parent!==fs.realpathSync.native(systemTemp())||!name.startsWith(secretHomePrefix)||name.length===secretHomePrefix.length||/[\\/]/.test(name))throw new Error(`Refusing to remove ${home}: not a secret route Codex home`);
+  if(!resolved||!parent||parent!==fs.realpathSync.native(root)||!name.startsWith(secretHomePrefix)||name.length===secretHomePrefix.length||/[\\/]/.test(name))throw new Error(`Refusing to remove ${home}: not a secret route Codex home`);
   removeTreeEntries(resolved,{delays:[250,1000,3000],force:true});
 }
 const ownedAgyHooks=new WeakMap();
@@ -161,7 +174,7 @@ function buildNativeReviewerEnvironment(step,privateDirectory,source,{worktree,r
   else if(step.nativeResult==='codex-jsonl'&&codexReviewMode(step)==='full-access') {
     const secret=step.permissions?.codexAuthEnv!==undefined;
     const auth=secret?readCodexAuthSecret(step.permissions,source):fs.readFileSync(path.join(validateCodexAuthHome(step.permissions,worktree),'auth.json'));
-    const home=fs.mkdtempSync(path.join(fs.realpathSync.native(systemTemp()),secretHomePrefix));
+    const home=fs.mkdtempSync(path.join(fs.realpathSync.native(systemTemp()),secretCodexHomePrefix()));
     ownedCodexHomes.set(env,home);
     protectPrivatePath(home);
     const fd=fs.openSync(path.join(home,'auth.json'),'wx',0o600);
