@@ -114,7 +114,7 @@ describe("a `{` right after a value with parentheses opens the element's block (
     for (const block of ['{ text "in" }', '{text "in"}', '{\n      text "in"\n    }', '{ card(gap) }']) {
       const glued = compile(`${head}${block}`);
       expect([block, glued]).toEqual([block, compile(`${head} ${block}`)]);
-      expect(glued.messages).not.toContain("Invalid syntax");
+      expect(glued.messages).not.toContain(coded("invalid-syntax"));
       const [element, after] = glued.layout.children[0].children;
       expect(element).toMatchObject(expected);
       expect(element.children).toHaveLength(1);
