@@ -211,9 +211,7 @@ const narrationAfterSpeech = async () => {
   const line = {
     end: 1,
     text: { told: letters("Two.") },
-    layout: {
-      narration: [{ control: "open", name: "talkbox", to: ["narration"] }],
-    },
+    layout: [{ control: "open", name: "talkbox", to: ["narration"] }],
   };
   return { h, speech, line };
 };
@@ -330,7 +328,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     const h = await open(MENU, ["main", "pause"]);
     const pause = layoutRoot(h, "pause");
     h.reset();
-    await play(h, { layout: { menu: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }] } });
+    await play(h, { layout: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }] });
     const settings = layoutRoot(h, "settings");
     const [first, ...later] = lineBatches(h);
     expect(animated([first])).toEqual(
@@ -351,10 +349,10 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     const bag = layoutRoot(h, "bag");
     h.reset();
     await play(h, {
-      layout: {
-        bag: [{ control: "close", name: "bag", ...twoSeconds }],
-        map: [{ control: "open", name: "map", ...twoSeconds }],
-      },
+      layout: [
+        { control: "close", name: "bag", ...twoSeconds },
+        { control: "open", name: "map", ...twoSeconds },
+      ],
     });
     const [first] = lineBatches(h);
     expect(animated([first]).map(({ element, names }) => [element, ...names])).toEqual(
@@ -373,7 +371,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     const h = await open(MENU, ["main", "pause"]);
     const menu = layoutRoot(h, "menu");
     h.reset();
-    await play(h, { layout: { menu: [{ control: "close", name: "menu", ...twoSeconds }] } });
+    await play(h, { layout: [{ control: "close", name: "menu", ...twoSeconds }] });
     expect(animated(h.messages)).toEqual([
       { request: expect.anything(), element: menu, names: ["fadeout"], lifts: true, removed: true },
     ]);
@@ -388,7 +386,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     ] as const) {
       const h = await open(MENU, ["main", "pause"]);
       const coordinator = await play(h, {
-        layout: { menu: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }] },
+        layout: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }],
       });
       expect(coordinator.shouldContinue()).toBe(0);
       await end(h, first);
@@ -404,7 +402,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     const h = await open(MENU, ["main", "save"]);
     const save = layoutRoot(h, "save");
     h.reset();
-    const coordinator = await play(h, { layout: { save: [{ control: "close", name: "save" }] } });
+    const coordinator = await play(h, { layout: [{ control: "close", name: "save" }] });
     expect(presences(h.messages)).toEqual([{ element: save, presence: "hide", lifts: true, removed: true }]);
     expect(coordinator.shouldContinue()).toBe(0);
     await finish(h, "hide");
@@ -421,7 +419,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
       const coordinator = await play(h, {
         end: 2,
         text: { said: letters("Now for the settings.") },
-        layout: { menu: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }] },
+        layout: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }],
       });
       if (during) {
         await end(h, "fadein");
@@ -441,9 +439,9 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
   test("a layout opened again while it still leaves is a new one, and only the old one is removed", async () => {
     const h = await open(MENU, ["main", "save"]);
     const old = layoutRoot(h, "save");
-    await play(h, { end: 1, text: { said: letters("One.") }, layout: { save: [{ control: "close", name: "save" }] } });
+    await play(h, { end: 1, text: { said: letters("One.") }, layout: [{ control: "close", name: "save" }] });
     h.reset();
-    await play(h, { end: 1, text: { said: letters("Two.") }, layout: { save: [{ control: "open", name: "save" }] } });
+    await play(h, { end: 1, text: { said: letters("Two.") }, layout: [{ control: "open", name: "save" }] });
     const again = layoutRoot(h, "save");
     expect(again).toBeDefined();
     expect(again).not.toBe(old);
@@ -459,10 +457,10 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     const menu = layoutRoot(h, "menu");
     h.reset();
     await play(h, {
-      layout: {
-        menu: [{ control: "close", name: "menu", ...twoSeconds }],
-        settings: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }],
-      },
+      layout: [
+        { control: "close", name: "menu", ...twoSeconds },
+        { control: "open", name: "menu", to: ["settings"], ...twoSeconds },
+      ],
     });
     const again = layoutRoot(h, "menu");
     expect(again).toBeDefined();
@@ -483,13 +481,13 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     await play(h, {
       end: 1,
       text: { said: letters("One.") },
-      layout: { menu: [{ control: "close", name: "menu", ...twoSeconds }] },
+      layout: [{ control: "close", name: "menu", ...twoSeconds }],
     });
     h.reset();
     await play(h, {
       end: 1,
       text: { said: letters("Two.") },
-      layout: { settings: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }] },
+      layout: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }],
     });
     const again = layoutRoot(h, "menu");
     expect(again).toBeDefined();

@@ -296,7 +296,7 @@ export class BeatQueueStore {
     const image = mergeRecordLists(a.image, b.image, prefix);
     if (image) a.image = image;
     orderLineStart(a);
-    const layout = mergeRecordLists(a.layout, b.layout, prefix);
+    const layout = mergeListField(a.layout, b.layout, prefix);
     if (layout) a.layout = layout;
     const load = mergeListField(a.load, b.load, prefix);
     if (load) a.load = load;
@@ -316,18 +316,8 @@ export class BeatQueueStore {
   joinLayoutBefore(beat: Instructions, earlier: Instructions): Instructions | undefined {
     const { layout, end, kind: _kind, source: _source, clears: _clears, ...rest } = earlier;
     if (!layout || Object.keys(rest).length > 0) return undefined;
-    const earlierKeys = Object.keys(layout);
-    const laterKeys = Object.keys(beat.layout ?? {});
-    const shared = earlierKeys.filter((key) => laterKeys.includes(key));
-    if (
-      shared.length > 1 ||
-      (shared.length === 1 && (earlierKeys.at(-1) !== shared[0] || laterKeys[0] !== shared[0]))
-    ) {
-      return undefined;
-    }
     const joined = structuredClone(beat);
     this.merge(joined, { layout, end }, true);
-    joined.layout = { ...layout, ...joined.layout };
     return joined;
   }
 
