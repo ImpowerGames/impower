@@ -268,6 +268,14 @@ describe("a block that has its fields from a written type only (I-4597)", () => 
   });
 });
 
+describe("a table that a scene gives to a block may be written afterwards (I-4597)", () => {
+  test.each(["{ [string]: any }", "{ [string]: number, strength: number }", "{ [string]: number } & { strength: number }"])("a block of the type %s", async (type) => {
+    const text = STRICT + lines(`define item { stats: ${type} = { strength = 3 } }`, "define item.axe { }") + inScene("& local own = { strength = 1 }", "& item.axe.stats = own", "& own.other = 2", "{item.axe.stats.other}");
+    expect(storyOf(text)).toEqual(["2"]);
+    expect(await reports(text)).toEqual([]);
+  });
+});
+
 describe("a definition in a function (I-4597)", () => {
   test("has the same reports for a kind with and without a written type", async () => {
     const found = [];

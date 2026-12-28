@@ -162,7 +162,7 @@ struct TableBuilder {
     PathTypes writes;
     std::function<bool(TypeId)> isDefinition;
     std::vector<TypeId> named = {};
-    std::map<std::pair<TypeId, bool>, TypeId> loose = {};
+    std::map<std::tuple<TypeId, bool, Use>, TypeId> loose = {};
     std::size_t writtenKeysLeft = 0;
     std::deque<PendingNames> pending = {};
 
@@ -241,7 +241,7 @@ struct TableBuilder {
             case '?':
                 if (use != Use::Read) options.push_back(builtins.nilType);
                 break;
-            case 'a': options.push_back(use == Use::Read ? annotated(rest) : loosened(annotated(rest))); break;
+            case 'a': options.push_back(use == Use::Read ? annotated(rest) : loosened(annotated(rest), nullptr, use)); break;
             case 'f': options.push_back(use == Use::Read ? functionAt(rest) : builtins.anyType); break;
             case 'l': options.push_back(listOf(rest)); break;
             case 'r':
@@ -279,11 +279,11 @@ struct TableBuilder {
         auto table = get<TableType>(follow(type));
         return table && !table->indexer && std::all_of(table->props.begin(), table->props.end(), [](const auto& entry) { return !entry.second.readTy || isOptional(*entry.second.readTy); });
     }
-    TypeId loosened(TypeId type, const HeldFields* held = nullptr) {
+    TypeId loosened(TypeId type, const HeldFields* held = nullptr, Use use = Use::Value) {
         type = follow(type);
         auto eachOf = [&](const std::vector<TypeId>& parts) {
             std::vector<TypeId> found;
-            for (TypeId part : parts) found.push_back(loosened(part, held));
+            for (TypeId part : parts) found.push_back(loosened(part, held, use));
             return found;
         };
         if (auto options = get<UnionType>(type)) return unionOf(eachOf(options->options));
@@ -295,7 +295,7 @@ struct TableBuilder {
         auto table = get<TableType>(type);
         if (!table || isDefinition(type)) return type;
         const bool isUniform = !held || held->all;
-        const std::pair<TypeId, bool> key{type, held != nullptr};
+        const std::tuple<TypeId, bool, Use> key{type, held != nullptr, use};
         if (auto found = loose.find(key); isUniform && found != loose.end()) return found->second;
         TypeId copy = tables.arena.addType(TableType{});
         if (isUniform) loose.emplace(key, copy);
@@ -304,11 +304,11 @@ struct TableBuilder {
         for (auto& [name, property] : next.props) {
             if (!property.readTy) continue;
             const HeldFields* inner = held ? held->at(name) : nullptr;
-            TypeId read = loosened(*property.readTy, inner);
+            TypeId read = loosened(*property.readTy, inner, use);
             const bool mayLack = held && (held->inPlace || (inner && (inner->all || takesEmpty(read))));
             property = Property::readonly(mayLack ? optional(read) : read);
         }
-        if (next.indexer) next.indexer = TableIndexer{next.indexer->indexType, loosened(next.indexer->indexResultType), true};
+        if (next.indexer && use != Use::Write) next.indexer = TableIndexer{next.indexer->indexType, loosened(next.indexer->indexResultType), true};
         *getMutable<TableType>(copy) = std::move(next);
         persist(copy);
         tables.wholes.push_back(copy);
