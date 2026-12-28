@@ -33,9 +33,12 @@ The build also carries two changes of our own, which no Luau release has. `OWN_P
 
 - `patches/sparkdown-type-function-properties.patch`, to `TypeFunctionRuntimeBuilder.cpp`: the copy of a table that a type function is given leaves out the three properties the checker puts on the table of a define's kind for itself (`kMakeName`, `kValueName` and `kNewName` in `unit-ast.cpp`). Without it, a script's type function that walks the properties of `typeof(item)` meets three names nobody wrote, and builds a wrong type from them.
 
-- `patches/sparkdown-tested-any-call.patch`, to `ConstraintSolver.cpp`, on top of the two backports: a call of a union with an error type in it is solved as a call of `any`. Luau reads `any` as `*error-type* | unknown`, so a test narrows it to `*error-type* | ~(false?)`. Without the patch, `strict` reports a call of such a value, the one use of it that Luau reports, and in both modes the call's result is `never`, which makes `strict` report correct code after it.
+- `patches/sparkdown-tested-any-call.patch`, to `ConstraintSolver.cpp`, on top of the two backports: a call of a union with an error type in it is solved as a call of `any`. Luau reads `any` as `*error-type* | unknown`, so a test narrows it to `*error-type* | ~(false?)`. Without the patch, `strict` reports a call of such a value, though it accepts an index, an operator, a loop or an argument with it, and in both modes the call's result is `never`, so `strict` also reports correct code after it. It is ours because Luau 0.751, like the pinned commit, solves such a call this way; `OverloadResolver::testFunctionOrUnion` in 0.751 marks its report of a union with `FIXME CLI-234745`. Dropping the report on our side would leave the result `never`.
 
-When the pin moves, carry these changes over to the new commit. The first stays needed at every release; the second until `test/typecheck/testedAnyCalls4494.test.ts` passes without it. If a name in `unit-ast.cpp` changes, change it in the patch too. `test/typecheck/checkerNames4453.test.ts` fails when a type function sees either name.
+When the pin moves, look at each change:
+
+- The type function properties are ours at every release: carry the patch over. `test/typecheck/checkerNames4453.test.ts` fails without it. If a name in `unit-ast.cpp` changes, change it in the patch too.
+- The call of a tested `any` is needed until a release solves it as a call of `any` itself. Build without the patch and run `test/typecheck/testedAnyCalls4494.test.ts`, which fails without it at the pinned commit: delete the patch and its entry in `OWN_PATCHES` when the file passes, and carry the patch over otherwise.
 
 `backend.js`, `backend.wasm`, `manifest.json` and `LICENSE.txt` belong together. Every loader verifies the artifact's hash before it compiles it.
 

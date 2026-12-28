@@ -4,8 +4,8 @@ A test for an any value narrows it to a union with an error type, such as
 *error-type* | ~(false?), since any is *error-type* | unknown. This solves a
 call of a union with an error type as a call of any: its result is any, its
 arguments learn nothing from it, and any is the callee that TypeChecker2 checks,
-which accepts it. Elsewhere Luau already reports nothing about a type that holds
-an error type.
+which accepts it. Luau itself accepts an index, an operator, a loop and an
+argument with such a value.
 
 Luau is distributed under the MIT License, in LICENSE.txt beside the built
 artifact. When the pinned commit moves, carry this change over to it, or delete
