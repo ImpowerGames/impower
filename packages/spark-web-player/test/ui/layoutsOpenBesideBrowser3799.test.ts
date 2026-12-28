@@ -34,9 +34,11 @@ const GREEN = "rgb(0, 128, 0)";
 
 const LONG = "This one goes on and on, so that its box has to grow well past the height it has for a few words. ".repeat(6).trim();
 
-const BUILTIN = ({ extra = "", lines = "", leave = "0.6s", arrive = "0.2s" } = {}) => `${PEOPLE}
-${words("dialogue", leave, arrive, GREEN)}
-${words("action", leave, arrive, RED)}
+type Written = Partial<Record<"extra" | "lines" | "leave" | "arrive" | "speech" | "narration", string>>;
+
+const BUILTIN = ({ extra = "", lines = "", leave = "0.6s", arrive = "0.2s", speech = arrive, narration = arrive }: Written = {}) => `${PEOPLE}
+${words("dialogue", leave, speech, GREEN)}
+${words("action", leave, narration, RED)}
 ${extra}
 
 scene start
@@ -163,6 +165,23 @@ const inPage = async (source: string, run: (page: Page) => Promise<void>, play =
     await context.close();
   }
 };
+
+const PARTS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+
+const pressInParts = (page: Page, selectors: string[], old: string, next: string) =>
+  call<{ moments: Moment[]; starts: number[] }>(page, "pressInParts", selectors, old, next, PARTS);
+
+const slowDown = (page: Page, ms: number) =>
+  page.evaluate((ms) => {
+    const work = () => {
+      const until = performance.now() + ms;
+      while (performance.now() < until) {
+        continue;
+      }
+      requestAnimationFrame(work);
+    };
+    requestAnimationFrame(work);
+  }, ms);
 
 const seenOf = (moments: Moment[], selector: string) => moments.map(({ seen }) => seen[selector]!);
 
@@ -303,7 +322,7 @@ define style.note {
 }
 
 define style.bubble {
-  transition = "layout 0.5s linear"
+  transition = "layout 60s linear"
 }
 
 scene start
@@ -317,8 +336,8 @@ end
 
 describe("in Chromium, a layout that opens stands beside the one it replaces (I-3799)", () => {
   test("the words of narration are at their place from their first frame while the box around them gets shorter, and the old name and words keep theirs", async () => {
-    await inPage(BUILTIN({ lines: TO_NARRATION }), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".textbox", ".speakername", ".dialogue", ".action"], 1100);
+    await inPage(BUILTIN({ lines: TO_NARRATION, leave: "60s", narration: "60s" }), async (page) => {
+      const { moments } = await pressInParts(page, [".textbox", ".speakername", ".dialogue", ".action"], ".dialogue", ".action");
       const before = moments[0]!.seen;
       const last = moments.at(-1)!.seen;
       expect(before[".textbox"]![0]!.height - last[".textbox"]![0]!.height).toBeGreaterThan(50);
@@ -326,15 +345,19 @@ describe("in Chromium, a layout that opens stands beside the one it replaces (I-
       stands(leaving(moments, ".speakername"), before[".speakername"]![0]!, "the old name");
       stands(leaving(moments, ".dialogue"), before[".dialogue"]![0]!, "the old words");
       stands(staying(after(moments, ".dialogue"), ".action"), last[".action"]![0]!, "the new words");
-      expect(both(moments, ".dialogue", ".action").length).toBeGreaterThan(3);
+      expect(both(moments, ".dialogue", ".action").length).toBeGreaterThanOrEqual(PARTS.length);
       expect(last[".dialogue"]).toEqual([]);
       expect(last[".speakername"]).toEqual([]);
     });
   }, 120_000);
 
-  test("the name and words of speech are at their place from their first frame while the box grows, and nothing in the old narration moves", async () => {
-    await inPage(BUILTIN({ lines: TO_SPEECH }), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".textbox", ".speakername", ".dialogue", ".action", ".action .text"], 1100);
+  test.each([
+    ["as fast as the page draws", 0],
+    ["on a page that needs 100 ms for each frame", 100],
+  ])("the name and words of speech are at their place from their first frame while the box grows, and nothing in the old narration moves, %s", async (_, busy) => {
+    await inPage(BUILTIN({ lines: TO_SPEECH, leave: "60s", speech: "60s" }), async (page) => {
+      await slowDown(page, busy);
+      const { moments } = await pressInParts(page, [".textbox", ".speakername", ".dialogue", ".action", ".action .text"], ".action", ".dialogue");
       const before = moments[0]!.seen;
       const last = moments.at(-1)!.seen;
       expect(last[".textbox"]![0]!.height - before[".textbox"]![0]!.height).toBeGreaterThan(50);
@@ -344,7 +367,7 @@ describe("in Chromium, a layout that opens stands beside the one it replaces (I-
       const line = after(moments, ".action");
       stands(staying(line, ".speakername"), last[".speakername"]![0]!, "the new name");
       stands(staying(line, ".dialogue"), last[".dialogue"]![0]!, "the new words");
-      expect(both(moments, ".action", ".dialogue").length).toBeGreaterThan(3);
+      expect(both(moments, ".action", ".dialogue").length).toBeGreaterThanOrEqual(PARTS.length);
       expect(last[".action"]).toEqual([]);
     });
   }, 120_000);
@@ -363,17 +386,17 @@ describe("in Chromium, a layout that opens stands beside the one it replaces (I-
   }, 120_000);
 
   test("in a box that glides to its new height, an old layout that covers the box keeps its own size", async () => {
-    const extra = `override style.textbox { transition = "layout 0.4s linear" }
+    const extra = `override style.textbox { transition = "layout 60s linear" }
 override style.layoutaction { position = "absolute" inset = "0" }`;
-    await inPage(BUILTIN({ lines: TO_SPEECH, extra }), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".textbox", ".layoutaction", ".action"], 1000);
+    await inPage(BUILTIN({ lines: TO_SPEECH, extra, leave: "60s", speech: "60s" }), async (page) => {
+      const { moments } = await pressInParts(page, [".textbox", ".layoutaction", ".action"], ".action", ".dialogue");
       const box = heights(moments, ".textbox");
       expect(box.at(-1)! - box[0]!).toBeGreaterThan(50);
-      expect(box.length).toBeGreaterThan(2);
+      expect(box.length).toBeGreaterThan(PARTS.length);
       for (const selector of [".layoutaction", ".action"]) {
         const [old] = moments[0]!.seen[selector]!;
         const sizes = leaving(moments, selector).map(({ width, height }) => Math.hypot(width - old!.width, height - old!.height));
-        expect(sizes.length).toBeGreaterThan(4);
+        expect(sizes.length).toBeGreaterThanOrEqual(PARTS.length);
         expect(Math.max(...sizes), selector).toBeLessThan(1);
       }
     });
@@ -469,10 +492,11 @@ end
   }, 120_000);
 
   test("a page of a menu and the page it was left for cross-fade in the same place", async () => {
-    await inPage(MENU("[[open menu to settings using fade over 0.6s wait]]"), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".paused", ".chosen"], 1100);
+    await inPage(MENU("[[open menu to settings using fade over 60s wait]]"), async (page) => {
+      const { moments, starts } = await pressInParts(page, [".paused", ".chosen"], ".paused", ".chosen");
       const crossing = both(moments, ".paused", ".chosen");
-      expect(crossing.length).toBeGreaterThan(10);
+      expect(crossing.length).toBeGreaterThanOrEqual(PARTS.length);
+      expect(starts).toEqual([starts[0], starts[0]]);
       for (const { seen } of crossing) {
         expect(Math.abs(seen[".paused"]![0]!.shown + seen[".chosen"]![0]!.shown - 1)).toBeLessThan(0.05);
         expect(short(seen[".chosen"]![0])).toBe(short(seen[".paused"]![0]));
@@ -486,11 +510,12 @@ end
     await inPage(
       OVER(`[[open save]]
 <speed=0>One.
-[[close save using fade over 0.6s]] [[open bag using fade over 0.6s]] <speed=0>Two.`),
+[[close save using fade over 60s]] [[open bag using fade over 60s]] <speed=0>Two.`),
       async (page) => {
-        const moments = await call<Moment[]>(page, "press", [".saved", ".carried"], 1100);
+        const { moments, starts } = await pressInParts(page, [".saved", ".carried"], ".saved", ".carried");
         const crossing = both(moments, ".saved", ".carried");
-        expect(crossing.length).toBeGreaterThan(10);
+        expect(crossing.length).toBeGreaterThanOrEqual(PARTS.length);
+        expect(starts).toEqual([starts[0], starts[0]]);
         for (const { seen } of crossing) {
           expect(Math.abs(seen[".saved"]![0]!.shown + seen[".carried"]![0]!.shown - 1)).toBeLessThan(0.05);
         }
@@ -536,12 +561,11 @@ end
 
   test("what opens beside a thread that finishes its reply before it closes is at its place from its first frame, and the reply still travels", async () => {
     await inPage(HANDSET, async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".note", ".outgoing", ".draft", ".handset"], 1500);
+      const { moments } = await pressInParts(page, [".note", ".outgoing", ".handset"], ".outgoing", ".note");
       const last = moments.at(-1)!.seen;
       stands(staying(moments, ".note"), last[".note"]![0]!, "the new layout");
       const travel = leaving(moments, ".outgoing").map(({ y }) => Math.round(y));
-      expect(travel.length).toBeGreaterThan(5);
-      expect(new Set(travel).size, travel.join(", ")).toBeGreaterThan(5);
+      expect(new Set(travel).size, travel.join(", ")).toBeGreaterThanOrEqual(PARTS.length);
       stands(leaving(moments, ".handset"), moments[0]!.seen[".handset"]![0]!, "the thread");
       expect(last[".handset"]).toEqual([]);
     });

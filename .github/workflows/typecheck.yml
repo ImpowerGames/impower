@@ -80,7 +80,7 @@ jobs:
         run: node --test packages/eslint-plugin-sparkdown-grammar/test/rules/*.test.ts
 
       - name: Lint the grammar
-        run: npx eslint --max-warnings 0 definitions/yaml/sparkdown.language-grammar.yaml definitions/yaml/sparkdown-luau.language-grammar.yaml
+        run: npx eslint --max-warnings 0 definitions/yaml/sparkdown.language-grammar.yaml definitions/yaml/sparkdown-luau.language-grammar.yaml definitions/yaml/grammar/*.yaml
 
       - name: Test the import boundary rules
         run: node --test test/eslint.config.test.mjs
@@ -93,6 +93,12 @@ jobs:
 
       - name: Check lowerer conventions
         run: node scripts/check-lowerer-conventions.mjs
+
+      - name: Test the diagnostic table check
+        run: node --test test/scripts/check-diagnostics.test.mjs
+
+      - name: Check diagnostic tables
+        run: npm run check:diagnostics
 
       - name: Typecheck
         run: npm run typecheck -- --jobs 2

@@ -1,0 +1,246 @@
+variables:
+  SELECTOR_FUNCTION_NAMES:
+    words: [has, not, is, where, host, host_context]
+
+  NTH_SELECTOR_FUNCTION_NAMES:
+    words: [nth_child, nth_last_child]
+
+  SELECTOR_AT_RULE_NAMES:
+    words: [container, layer, media, starting_style]
+
+  SELECTOR_WORD_CHAR: \p{L}\p{N}_-
+
+  SELECTOR_WORD_PART_START: '@[\p{L}\p{N}_]'
+
+  SELECTOR_WORD: '[{{SELECTOR_WORD_CHAR}}]+({{SELECTOR_WORD_PART_START}}[{{SELECTOR_WORD_CHAR}}]*)*'
+
+  SELECTOR_WORD_GOES_ON:
+    - '[{{SELECTOR_WORD_CHAR}}]'
+    - '{{SELECTOR_WORD_PART_START}}'
+
+repository:
+  SelectorPropertyNamePart:
+    patterns: [
+      ParenPropertyIdentifierString, BracketPropertyIdentifierString, BracePropertyIdentifierString, UnitValue,
+      NumericLiteral, BooleanLiteral, StringLiteral, SelectorOperator, SelectorScopeAtRule, SelectorSupportsAtRule,
+      SelectorAtRule, RecursiveSelectorFunction, NthSelectorFunction, SimpleSelectorFunction, StyleAttribute,
+      SelectorAttribute, LabelAttribute, SelectorPseudoClass, Separator
+    ]
+
+  SelectorScopeAtRule:
+    # lookaround: a longer state name that starts with the at-rule's name
+    # (`@scope_x`, `@scope_x(a)`, `@scope²(a)`) stays `SimpleSelectorFunction`'s or
+    # `UnassignedSelectorAttribute`'s, which must come after this rule since
+    # they also read `@scope(`. `stopBefore:` closes the prelude before an `@`
+    # that `SelectorAtRulePreludeText` leaves, so the key reads the state
+    # that follows.
+    begin: '{{#SelectorStateOperator}}(?<#SelectorStateName>scope)(?!{{SELECTOR_WORD_GOES_ON}})'
+    patterns: [RecursiveSelectorFunctionParameters, SelectorAtRulePreludeText]
+    applyEndPatternLast: true
+    stopBefore:
+      - '[)@]'
+      - $
+
+  SelectorSupportsAtRule:
+    # lookaround: as for `SelectorScopeAtRule`, a longer state name
+    # (`@supports_x`) stays `SimpleSelectorFunction`'s or
+    # `UnassignedSelectorAttribute`'s, and the prelude ends where
+    # `SelectorScopeAtRule`'s does.
+    begin: '{{#SelectorStateOperator}}(?<#SelectorStateName>supports)(?!{{SELECTOR_WORD_GOES_ON}})'
+    patterns: [SelectorSupportsAtRuleGroup, SelectorSupportsSelectorFunction, SelectorAtRulePreludeText]
+    applyEndPatternLast: true
+    stopBefore:
+      - '[)@]'
+      - $
+
+  SelectorSupportsAtRuleGroup:
+    brackets: true
+    begin: '{{#PunctuationParenOpen}}'
+    patterns: [
+      SelectorSupportsAtRuleGroup, SelectorSupportsSelectorFunction, SelectorAtRuleDeclarationValue, SelectorCssText
+    ]
+    end: '{{#PunctuationParenClose}}'
+    stopBefore: $
+
+  SelectorSupportsSelectorFunction:
+    # lookaround: `SelectorCssWord`, tried after this rule, reads a longer word
+    # holding `selector` (`selectorselector(card)`, `selectors(card)`) whole
+    # only when this rule declines at the word's start. The writer's
+    # `SELECTOR_FUNCTION_BEFORE` also counts an `@` as the edge of the
+    # function name, so a joined word ending in `@selector` opens it too
+    # (`foo@selector(card)`). Trying the word first would take every
+    # `selector(`, and taking the `(` here would copy the patterns of
+    # `RecursiveSelectorFunctionParameters`, which reads it.
+    begin: ({{#SelectorCssWord}}(?<#SelectorCssPunctuation>@))?(?<#SelectorCssWord>selector)(?=[(])
+    patterns: [RecursiveSelectorFunctionParameters]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - .
+
+  SelectorAtRule:
+    # lookaround: as for `SelectorScopeAtRule`, a longer state name
+    # (`@container_size(sm)`, `@media_x`) stays `SimpleSelectorFunction`'s or
+    # `UnassignedSelectorAttribute`'s. The prelude ends where
+    # `SelectorScopeAtRule`'s does.
+    begin: '{{#SelectorStateOperator}}(?<#SelectorStateName>{{SELECTOR_AT_RULE_NAMES}})(?!{{SELECTOR_WORD_GOES_ON}})'
+    patterns: [SelectorAtRuleGroup, SelectorAtRulePreludeText]
+    applyEndPatternLast: true
+    stopBefore:
+      - '[)@]'
+      - $
+
+  SelectorAtRuleGroup:
+    brackets: true
+    begin: '{{#PunctuationParenOpen}}'
+    patterns: [SelectorAtRuleGroup, SelectorAtRuleDeclarationValue, SelectorCssText]
+    end: '{{#PunctuationParenClose}}'
+    stopBefore: $
+
+  SelectorAtRuleDeclarationValue:
+    begin: (?<#SelectorCssPunctuation>:)
+    patterns: [SelectorAtRuleGroup, SelectorCssText]
+    applyEndPatternLast: true
+    stopBefore:
+      - '[)]'
+      - $
+
+  SelectorCssText:
+    patterns: [
+      SelectorCssEscape, LuauStructBlockKeyString, StringLiteral, Separator, PunctuationComma, SelectorCssWord,
+      SelectorCssPunctuation
+    ]
+
+  SelectorAtRulePreludeText:
+    patterns: [
+      SelectorCssEscape, LuauStructBlockKeyString, StringLiteral, Separator, PunctuationComma, SelectorCssWord,
+      SelectorAtRulePunctuation
+    ]
+
+  SelectorAtRulePunctuation:
+    # lookaround: an `@` before a name starts a state, which ends the prelude
+    # as in the writer, so the key's `SelectorAttribute` or
+    # `SimpleSelectorFunction` reads it; any other `@` is prelude text.
+    tag: operator
+    name: keyword.operator.css.sd
+    match:
+      - '[^\s(),@{{SELECTOR_WORD_CHAR}}]'
+      - '@(?![_\p{L}])'
+
+  SelectorCssEscape:
+    tag: escape
+    name: constant.character.escape.css.sd
+    match: '[\\][^\s{};"=\[]'
+
+  SelectorCssWord:
+    tag: string
+    name: string.unquoted.css.sd
+    match: '{{SELECTOR_WORD}}'
+
+  SelectorCssPunctuation:
+    tag: operator
+    name: keyword.operator.css.sd
+    match: '[^\s(){{SELECTOR_WORD_CHAR}}]'
+
+  SelectorPseudoClass:
+    match: (?<#SelectorPseudoClassOperator>:{1,2})(?<#SelectorPseudoClassName>[{{SELECTOR_WORD_CHAR}}]+)
+
+  SelectorPseudoClassOperator:
+    tag: function(name)
+    name: entity.name.function.attribute.name.view.sd
+    match: .+
+
+  SelectorPseudoClassName:
+    tag: function(name)
+    name: entity.name.function.attribute.name.view.sd
+    match: .+
+
+  SelectorOperator:
+    tag: keyword
+    name: keyword.other.selector.operator.sd
+    match:
+      - '>'
+      - '[+]'
+      - '~'
+      - '[*]'
+      - '&'
+      - '[\^]'
+
+  RecursiveSelectorFunction:
+    # lookaround: a state name with no `(` after it (`@has`) is
+    # `UnassignedSelectorAttribute`'s, which must come after this rule since it
+    # also reads the name before a `(`. `RecursiveSelectorFunctionParameters`
+    # reads the `(`, so the `begin:` leaves it.
+    begin: '{{#SelectorStateOperator}}(?<#SelectorStateName>{{SELECTOR_FUNCTION_NAMES}})(?=[(])'
+    patterns: [RecursiveSelectorFunctionParameters]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - .
+
+  SimpleSelectorFunction:
+    # lookaround: as for `RecursiveSelectorFunction`, a state name with no `(`
+    # after it stays `UnassignedSelectorAttribute`'s, and
+    # `SimpleSelectorFunctionParameters` reads the `(`.
+    begin: '{{#SelectorStateOperator}}(?<#LuauSparkleHyphenatedName|#SelectorStateName>{{SPARKLE_ANY_NAME}})?(?=[(])'
+    patterns: [SimpleSelectorFunctionParameters]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - .
+
+  NthSelectorFunction:
+    brackets: true
+    begin: '{{#SelectorStateOperator}}(?<#SelectorStateName>{{NTH_SELECTOR_FUNCTION_NAMES}}){{#PunctuationParenOpen}}{{#ExtraWhitespace}}?'
+    patterns: [LuauComment, NthSelectorOfList, SelectorPropertyNamePart, ParameterStringIdentifier, IllegalChar]
+    end: (?<#ExtraWhitespace>{{WS}}*){{#PunctuationParenClose}}
+    stopBefore: $
+
+  NthSelectorOfList:
+    begin: '{{#Separator}}{{#NthSelectorOfKeyword}}{{#Separator}}'
+    patterns: [LuauSparkleElementClass, SelectorPropertyNamePart, ComponentName, SelectorNameHyphen, PunctuationComma]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - .
+
+  SelectorNameHyphen:
+    match: -+
+
+  NthSelectorOfKeyword:
+    tag: keyword
+    name: keyword.other.selector.operator.sd
+    match: of
+
+  SelectorAttribute:
+    emit: true
+    patterns: [
+      AssignedBracedSelectorAttribute, AssignedQuotedSelectorAttribute, AssignedUnquotedSelectorAttribute,
+      UnassignedSelectorAttribute
+    ]
+
+  SelectorStateOperator:
+    tag: function(name)
+    name: entity.name.function.attribute.name.view.sd
+    match: '@'
+
+  SelectorStateName:
+    tag: function(name)
+    name: entity.name.function.attribute.name.view.sd
+    match: .+
+
+  RecursiveSelectorFunctionParameters:
+    brackets: true
+    begin: '{{#PunctuationParenOpen}}{{#ExtraWhitespace}}?'
+    patterns: [LuauSparkleElementClass, SelectorPropertyNamePart, ComponentName, PunctuationComma, IllegalChar]
+    end: (?<#ExtraWhitespace>{{WS}}*){{#PunctuationParenClose}}
+    stopBefore: $
+
+  SimpleSelectorFunctionParameters:
+    brackets: true
+    begin: '{{#PunctuationParenOpen}}{{#ExtraWhitespace}}?'
+    patterns: [
+      LuauStructBlockKeyString, ParameterStringIdentifier, SelectorCssWord, SelectorPropertyNamePart, IllegalChar
+    ]
+    end: (?<#ExtraWhitespace>{{WS}}*){{#PunctuationParenClose}}
+    stopBefore: $

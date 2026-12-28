@@ -2,6 +2,8 @@ import type { File } from "../compiler/types/programTypes";
 import { imageThingsOf, type ImagePicture } from "./imageFileName";
 import type { AttributeDiagnostic } from "./types";
 import { ATTRIBUTE_ROOT, buildAttributeVocabulary } from "./vocabulary";
+import { wordedCode } from "../compiler/diagnostics/wordedDiagnostics";
+import { CONFLICTING_DEFAULTS_CODE } from "./types";
 
 const leafOf = (path: string) => {
   const leaf = path.slice(path.lastIndexOf("/") + 1);
@@ -23,7 +25,10 @@ const conflictingDefaults = (
   const marked = layers.filter((layer) => layer.default && layer.groups.includes(diagnostic.group!));
   const files = marked.map((layer) => keys.get(layer.key)!);
   return marked.map((layer) => ({
-    ...diagnostic,
+    code: CONFLICTING_DEFAULTS_CODE,
+    severity: "warning",
+    group: diagnostic.group,
+    folder: diagnostic.folder,
     path: layer.key,
     message: `Picture "${picture.name}" marks more than one default for ${diagnostic.group}: ${files.join(", ")}. Keep default on one of them.`,
   }));
@@ -78,7 +83,7 @@ export const createBesideImageDefinitions = (
         groups: layer.parsed.conditions.map((condition) => condition.group),
       }));
       vocabulary.diagnostics = vocabulary.diagnostics.flatMap((diagnostic) =>
-        diagnostic.code === "conflicting-defaults" && diagnostic.path === ATTRIBUTE_ROOT
+        wordedCode(diagnostic) === CONFLICTING_DEFAULTS_CODE && diagnostic.path === ATTRIBUTE_ROOT
           ? conflictingDefaults(picture, keys, diagnostic, layers)
           : [diagnostic],
       );

@@ -5,6 +5,7 @@
 #include "Luau/TypePack.h"
 #include "Luau/VisitType.h"
 #include <algorithm>
+#include <deque>
 #include <functional>
 #include <iterator>
 #include <sstream>
@@ -90,6 +91,15 @@ struct WrittenNames {
     std::set<std::string> methods;
 };
 constexpr std::size_t kMostNestedNames = 8;
+constexpr std::size_t kMostWrittenKeys = 2500;
+constexpr std::size_t kMostWrittenKeysOfKind = 100000;
+
+struct PendingNames {
+    TypeId table;
+    DefinitionLevel at;
+    WrittenNames names;
+    std::vector<TypeId> within;
+};
 
 struct TableBuilder {
     using Annotation = std::function<std::optional<TypeId>(const std::string&, const std::string&)>;
@@ -102,6 +112,8 @@ struct TableBuilder {
     PathTypes writes;
     std::function<bool(TypeId)> isDefinition;
     std::vector<TypeId> named = {};
+    std::size_t writtenKeysLeft = 0;
+    std::deque<PendingNames> pending = {};
 
     template<class Build> auto within(const std::string& segment, Build build) {
         at.path.push_back(segment);
@@ -271,20 +283,39 @@ struct TableBuilder {
         for (TypeId type : written) addNames(type, names, seen);
         return names;
     }
+    bool takesKeys(const WrittenNames& names) {
+        const std::size_t keys = 1 + names.keys.size() + names.methods.size();
+        if (keys > writtenKeysLeft) return false;
+        writtenKeysLeft -= keys;
+        return true;
+    }
     TypeId withNames(const ShapeLevel& level, const std::vector<TypeId>& written) {
         if (written.empty()) return tableOf(level, false);
         WrittenNames names = namesOf(written);
-        return names.unknown ? builtins.anyType : tableOf(level, false, &names);
+        return names.unknown || !takesKeys(names) ? builtins.anyType : tableOf(level, false, &names);
     }
     TypeId namesAlone(const std::string& key, const std::vector<TypeId>& written) {
         WrittenNames names = namesOf(written);
         const bool repeats = std::any_of(names.tables.begin(), names.tables.end(), [&](TypeId table) { return std::find(named.begin(), named.end(), table) != named.end(); });
-        if (names.unknown || names.tables.empty() || repeats || at.path.size() > kMostNestedNames) return builtins.anyType;
-        const std::size_t outer = named.size();
-        named.insert(named.end(), names.tables.begin(), names.tables.end());
-        TypeId type = within(key, [&] { return tableOf(ShapeLevel{}, false, &names); });
-        named.resize(outer);
+        if (names.unknown || names.tables.empty() || repeats || at.path.size() > kMostNestedNames || !takesKeys(names)) return builtins.anyType;
+        TypeId type = tables.arena.addType(TableType{});
+        std::vector<TypeId> inside = named;
+        inside.insert(inside.end(), names.tables.begin(), names.tables.end());
+        DefinitionLevel place = at;
+        place.path.push_back(key);
+        pending.push_back({type, std::move(place), std::move(names), std::move(inside)});
         return type;
+    }
+    void nameLevels() {
+        const DefinitionLevel outer = at;
+        for (; !pending.empty(); pending.pop_front()) {
+            PendingNames& next = pending.front();
+            at = std::move(next.at);
+            named = std::move(next.within);
+            fill(next.table, ShapeLevel{}, false, &next.names);
+        }
+        at = outer;
+        named.clear();
     }
     std::vector<TypeId> writtenFor(const std::string& key, const std::string& type, const WrittenNames* names) {
         if (!type.empty() && type[0] == 'a') return {annotated(type.substr(1))};
@@ -293,6 +324,11 @@ struct TableBuilder {
     }
 
     TypeId tableOf(const ShapeLevel& level, bool isTyped, const WrittenNames* names = nullptr) {
+        TypeId type = tables.arena.addType(TableType{});
+        fill(type, level, isTyped, names);
+        return type;
+    }
+    void fill(TypeId type, const ShapeLevel& level, bool isTyped, const WrittenNames* names) {
         TypeId any = builtins.anyType;
         TableType table;
         table.state = TableState::Sealed;
@@ -318,14 +354,16 @@ struct TableBuilder {
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
         if (isTyped) table.name = name();
-        TypeId type = tables.arena.addType(std::move(table));
+        *getMutable<TableType>(type) = std::move(table);
         tables.levels.emplace(type, std::move(place));
-        return type;
     }
 
     void withoutTypes(const ShapeLevel& root) {
+        const std::size_t share = std::min(kMostWrittenKeys, kMostWrittenKeysOfKind / (root.inner.size() + 1));
         auto made = [&](const std::string& name, const ShapeLevel& level) {
+            writtenKeysLeft = share;
             TypeId type = within(name, [&] { return tableOf(level, false); });
+            nameLevels();
             getMutable<TableType>(type)->props[kMakeName] = Property::readonly(type);
             return type;
         };

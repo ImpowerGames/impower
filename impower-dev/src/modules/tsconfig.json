@@ -25,6 +25,8 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "allowJs": true
   },
   // The browser env declaration sits a level up because both projects read

@@ -13,7 +13,8 @@
     "eslint-plugin-yml": ">=1.14.0"
   },
   "dependencies": {
-    "@lezer/highlight": "^1.2.0"
+    "@lezer/highlight": "^1.2.0",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@types/eslint": "^9.6.0",
