@@ -344,7 +344,7 @@ describe("a block for a held definition that another definition is given", () =>
     ["the parent gives after", [STONES, GEMS, HOLDS, MAX, KIM, CAPTAIN]],
     ["the parent gives, with the kinds last", [HOLDS, CAPTAIN, MAX, KIM, GEMS, STONES]],
     ["an override gives the kind, with the kinds last", [HOLDS, "override soldier { held { gem = stone.sapphire } }", "define soldier.captain { }", MAX, KIM, GEMS, STONES]],
-    ["a parent gives that a replace leaves without a store", [HOLDS.replace("store ", ""), "define soldier.captain { store held { gem = stone.ruby } }", MAX, KIM, GEMS, STONES, "replace soldier.captain { held { gem = stone.sapphire } }"]],
+    ["a parent gives that a replace leaves without a store", [HOLDS.replace("store ", ""), MAX, KIM, "define soldier.captain { store held { gem = stone.ruby } }", "replace soldier.captain { held { gem = stone.sapphire } }", GEMS, STONES]],
   ])("is one table with a block for the other definition that %s", ([, definitions], context) => {
     const body = [
       "{knight.kim.gem == soldier.max.held.gem} {knight.kim.held == soldier.max.held} {knight.kim.gem['$name']} {knight.kim.gem.cut} {knight.kim.gem.hue}",
