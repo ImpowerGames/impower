@@ -7,7 +7,7 @@ import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/programTypes";
 import type { DefineBinding, StyleOrigins } from "../types/programTypes";
-import { DiagnosticSeverity, type AssetCollision, type SparkDiagnostic } from "../types/diagnosticTypes";
+import { DiagnosticSeverity, type AssetCollision, type PlainText, type SparkDiagnostic, type Worded } from "../types/diagnosticTypes";
 import { sameContextEntry } from "../syntax/contextEntries";
 import { getContextEntry } from "../syntax/contextEntries";
 import { LANGUAGE_NAME } from "../types/documentTypes";
@@ -19,6 +19,7 @@ import type { DefinitionAmendment } from "../types/definitionTypes";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { styleOriginsOf } from "./styleOrigins";
+import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
 type Diagnostics = { [uri: string]: SparkDiagnostic[] };
@@ -153,12 +154,16 @@ const bindingsSignature = (bindings: ContextSources["bindings"]): string => {
 const ownTable = (context: Context, type: string): { [name: string]: any } | undefined =>
   Object.hasOwn(context, type) ? context[type] : undefined;
 
-const fileWarning = (message: string): SparkDiagnostic => ({
-  range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-  severity: DiagnosticSeverity.Warning,
-  message: { kind: "markdown", value: message },
-  source: LANGUAGE_NAME,
-});
+const fileWarning = (worded: { uri: string } & Worded<{ message: PlainText }>): SparkDiagnostic => {
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+  return {
+    range,
+    ...(worded.report
+      ? publishedReport(worded.report, { uri: worded.uri, range })
+      : { severity: DiagnosticSeverity.Warning, message: { kind: "markdown", value: worded.message } }),
+    source: LANGUAGE_NAME,
+  };
+};
 
 const FONT_KEYS = ["font_family", "font_weight", "font_style", "font_stretch", "font_display"];
 const NO_KEYS: readonly string[] = [];
@@ -598,11 +603,11 @@ export class IncrementalContextBuilder {
         if (beside.fresh) run.evaluated.add(`layeredimage/${name}`);
       }
     }
-    for (const { uri, message } of beside.derived.value.diagnostics) run.warn(uri, fileWarning(message));
+    for (const diagnostic of beside.derived.value.diagnostics) run.warn(diagnostic.uri, fileWarning(diagnostic));
     const rasterImages = raster.derived.value;
     addGenerated("raster", rasterImages.images);
     for (const diagnostic of rasterImages.diagnostics) {
-      if (!isDefined("layeredimage", diagnostic.folder)) run.warn(diagnostic.uri, fileWarning(diagnostic.message));
+      if (!isDefined("layeredimage", diagnostic.folder)) run.warn(diagnostic.uri, fileWarning(diagnostic));
     }
     const overridden = (name: string) => isDefined("layeredimage", name) || isDefined("image", name);
     for (const { name, firstUri, otherUri } of rasterImages.collisions) {
@@ -664,7 +669,7 @@ export class IncrementalContextBuilder {
           ...entry,
           attribute_vocabulary: {
             ...vocabulary,
-            diagnostics: [...vocabulary.diagnostics.filter((diagnostic) => diagnostic.code !== "rare-attribute-option"), ...own],
+            diagnostics: [...vocabulary.diagnostics.filter((diagnostic) => wordedCode(diagnostic) !== "rare-attribute-option"), ...own],
           },
         }));
         if (Object.hasOwn(layered, name) && layered[name] === entry) layered[name] = adjusted;

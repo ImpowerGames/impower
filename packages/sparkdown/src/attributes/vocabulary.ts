@@ -5,6 +5,7 @@ import type {
   AttributeLayerInput,
   AttributeVocabulary,
 } from "./types";
+import { CONFLICTING_DEFAULTS_CODE } from "./types";
 
 export const ATTRIBUTE_VOCABULARY_VERSION = 3;
 export const ATTRIBUTE_ROOT = "$root";
@@ -74,7 +75,7 @@ export const buildAttributeVocabulary = (
     for (const [group, options] of Object.entries(scope.defaults)) {
       if (options.length > 1)
         vocabulary.diagnostics.push({
-          code: "conflicting-defaults",
+          code: CONFLICTING_DEFAULTS_CODE,
           path,
           severity: "warning",
           group,

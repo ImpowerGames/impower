@@ -30,8 +30,9 @@ import {
   parseMorphSpan,
   parseMorphSpread,
 } from "./morphSchema";
-import type { MorphBody, MorphIssue } from "./readMorphBody";
+import type { MorphBody } from "./readMorphBody";
 import type { UnreadPath } from "./unreadFields";
+import type { MorphProblem } from "../syntax/morphPoseStates";
 
 export type Span = { from: number; to: number };
 export type Where = "root" | "timing" | "replay" | "layer" | "keyframe" | "container" | "clip" | "paint";
@@ -54,7 +55,7 @@ export interface MorphValidationContext {
   readonly driven: Map<string, string[]>;
   readonly edges: Set<string>;
   readonly start: Map<string, string>;
-  push(span: Span | undefined | null, message: string, severity?: MorphIssue["severity"]): void;
+  push(span: Span | undefined | null, ...problem: MorphProblem): void;
   src(obj: unknown): StructSource | undefined;
   keySpan(obj: unknown, key: string): SourceSpan | undefined;
   valueSpan(obj: unknown, key: string): SourceSpan | undefined;

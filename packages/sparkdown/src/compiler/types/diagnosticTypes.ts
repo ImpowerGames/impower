@@ -245,6 +245,31 @@ export interface MarkupContent {
   value: string;
 }
 
+export type DiagnosticLevel = "error" | "warning" | "information" | "hint";
+
+export type BlankValue = string | number | readonly string[];
+
+export type BlankValues = Readonly<Record<string, BlankValue>>;
+
+declare const reported: unique symbol;
+
+export interface Reported {
+  readonly [reported]: true;
+  readonly code: string;
+  readonly severity: DiagnosticLevel;
+  readonly message: MarkupContent;
+  readonly values: BlankValues;
+  readonly note?: string;
+}
+
+export type UnconvertedText = string | MarkupContent;
+
+export type PlainText = Extract<UnconvertedText, string>;
+
+export type Worded<Unconverted extends object> =
+  | ({ report: Reported } & { [Field in keyof Unconverted]?: undefined })
+  | ({ report?: undefined } & Unconverted);
+
 export interface SparkDiagnostic {
   range: Range;
   severity?: DiagnosticSeverity;
@@ -276,23 +301,25 @@ export const mapScope = <A, B>({ within, spans, sameWords }: SuppressionScope<A>
   ...(sameWords ? { sameWords: sameWords.map(place) } : {}),
 });
 
+export interface RelatedPlace {
+  location: Location;
+  message?: PlainText;
+}
+
 export type Outcome =
-  | {
+  | ({
       kind: "diagnostic";
       from: number;
       to: number;
-      code: string;
-      severity: DiagnosticSeverity;
-      message: string | MarkupContent;
       supersedes?: readonly string[];
       onlySuperseding?: true;
       keepsSupersededSeverity?: true;
       suppressedBy?: readonly string[];
       suppressedAt?: SuppressionScope;
-      relatedInformation?: DiagnosticRelatedInformation[];
+      relatedInformation?: RelatedPlace[];
       tags?: DiagnosticTag[];
-      data?: unknown;
-    }
+      data?: object;
+    } & Worded<{ code: string; severity: DiagnosticSeverity; message: UnconvertedText }>)
   | { kind: "suppress"; from: number; to: number; code: string }
   | { kind: "color"; from: number; to: number };
 
@@ -303,49 +330,42 @@ export interface PlacedOutcome {
   outcome: Outcome;
 }
 
-export interface RuleDiagnostic {
-  severity: DiagnosticSeverity;
-  message: string | MarkupContent;
+export type RuleDiagnostic = {
   rule?: string;
   supersedes?: readonly string[];
   suppressedBy?: readonly string[];
   suppressedAt?: SuppressionScope;
   tags?: DiagnosticTag[];
-  data?: unknown;
+  data?: object;
   messageLinesAbove?: number;
-}
+} & Worded<{ severity: DiagnosticSeverity; message: UnconvertedText }>;
 
 export interface AnnotatedRangeValue<T> extends RangeValue {
   type: T;
 }
 
-export interface ValidationMark {
-  message?: string;
+export type ValidationMark = { rule?: RuleDiagnostic } & Worded<{
+  message?: PlainText;
   severity?: "error" | "warning" | "info";
   code?: string;
-  rule?: RuleDiagnostic;
-}
+}>;
 
-export interface InkDiagnostic {
-  message: string;
-  code?: string;
-  severity: ErrorType;
+export type InkDiagnostic = {
   source: SourceMetadata | null;
   tags?: number[];
   messageLinesInChunk?: true;
-}
+} & Worded<{ message: PlainText; code?: string; severity: ErrorType }>;
 
 export interface LoweredBlockLike {
   diagnostics?: InkDiagnostic[];
   onlyDeclares?: boolean;
 }
 
-export interface LuauSyntaxDiagnostic {
+export type LuauSyntaxDiagnostic = {
   start: Position;
   end: Position;
-  message: string;
   ofString?: true;
-}
+} & Worded<{ message: PlainText }>;
 
 export type PassWorkUnit =
   | "statements"

@@ -6,6 +6,7 @@ import type { SparkdownAnalysis } from "../../src/compiler/typecheck/bridge/Spar
 import { analyzedState, DEADLINE, disposeAnalyses, newAnalysis, newCompiler } from "../analysis-backend/analysisSession";
 import { checkWithOfficialLuau, closeOfficialSession } from "../luau-conformance/officialCheck";
 import type { PortedCase, PortedCheck } from "../luau-conformance/typecheck/portedCases";
+import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
@@ -67,7 +68,9 @@ async function shipped(analysis: SparkdownAnalysis, uri: string, source: string)
   const { documents, names, definitionNames } = analyzedState(newCompiler({ [uri]: HEADER + source }), [uri]);
   const result = await analysis.check(documents, names, DEADLINE, undefined, definitionNames);
   if (result.status !== "ok") return [`${result.status} ${result.message ?? ""}`];
-  return result.documents[0]!.diagnostics.map(({ start, code, message }) => written(start.line - HEADER_LINES, start.character, code, message));
+  return result.documents[0]!.diagnostics.map((diagnostic) =>
+    written(diagnostic.start.line - HEADER_LINES, diagnostic.start.character, wordedCode(diagnostic), wordedText(diagnostic)),
+  );
 }
 
 function plain(source: string): string[] {

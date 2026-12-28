@@ -18,6 +18,7 @@ import {
   type FastTierDiagnostics,
   type FastTierRelation,
 } from "./fastTierDiagnostics";
+import { publishedDataField, publishedPlaces, wordingOf } from "./wordedDiagnostics";
 
 export interface LuauSyntaxTier {
   fastTier: ReadonlyMap<string, FastTierDiagnostics>;
@@ -47,24 +48,27 @@ interface ReconcileEntry {
 const isSupersededBy = ({ outcome: { supersedes }, range }: DiagnosticOutcome, d: SparkDiagnostic): boolean =>
   typeof d.code === "string" && !!supersedes?.includes(d.code) && rangesStartTogether(d.range, range);
 
-const severityAmong = (placed: DiagnosticOutcome, earlier: readonly SparkDiagnostic[]): DiagnosticSeverity =>
-  placed.outcome.keepsSupersededSeverity
-    ? Math.min(placed.outcome.severity, ...earlier.flatMap((d) => (isSupersededBy(placed, d) ? [d.severity ?? DiagnosticSeverity.Error] : [])))
-    : placed.outcome.severity;
+const severityAmong = (placed: DiagnosticOutcome, earlier: readonly SparkDiagnostic[]): DiagnosticSeverity => {
+  const { severity } = wordingOf(placed.outcome);
+  return placed.outcome.keepsSupersededSeverity
+    ? Math.min(severity, ...earlier.flatMap((d) => (isSupersededBy(placed, d) ? [d.severity ?? DiagnosticSeverity.Error] : [])))
+    : severity;
+};
 
-const diagnosticOf = ({ uri, range, validator, outcome }: DiagnosticOutcome, severity: DiagnosticSeverity): SparkDiagnostic => ({
-  range,
-  severity,
-  ...(outcome.code ? { code: outcome.code } : {}),
-  message: typeof outcome.message === "string" ? outcome.message : { ...outcome.message },
-  ...(outcome.data !== undefined ? { data: structuredClone(outcome.data) } : {}),
-  ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
-  relatedInformation: outcome.relatedInformation
-    ? outcome.relatedInformation.map((info) => ({ ...info }))
-    : [{ location: { uri, range }, message: "" }],
-  source: LANGUAGE_NAME,
-  origin: validator as DiagnosticOrigin,
-});
+const diagnosticOf = ({ uri, range, validator, outcome }: DiagnosticOutcome, severity: DiagnosticSeverity): SparkDiagnostic => {
+  const { code, message } = wordingOf(outcome);
+  return {
+    range,
+    severity,
+    ...(code ? { code } : {}),
+    message: typeof message === "string" ? message : { ...message },
+    ...publishedDataField(outcome.data, outcome.report),
+    ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
+    relatedInformation: publishedPlaces(outcome.relatedInformation, { uri, range }, outcome.report),
+    source: LANGUAGE_NAME,
+    origin: validator as DiagnosticOrigin,
+  };
+};
 
 function groupOutcomesByUri(outcomes: readonly PlacedOutcome[]): Map<string, PlacedOutcome[]> {
   const byUri = new Map<string, PlacedOutcome[]>();
@@ -102,9 +106,7 @@ function buildReconcileEntries(
       };
     }),
     ...left.map((p): ReconcileEntry => ({
-      code: p.outcome.code,
-      severity: p.outcome.severity,
-      message: p.outcome.message,
+      ...wordingOf(p.outcome),
       range: p.range,
       fast: false,
       held: false,
@@ -189,7 +191,7 @@ function reconcileUri(
     typeof code === "string" && suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range));
   const earlier = (diagnostics[uri] ?? []).filter((d) => d.origin === FAST_TIER_ORIGIN || !withdrawn(d.code, d.range));
   const applies = (q: DiagnosticOutcome) => !q.outcome.onlySuperseding || earlier.some((d) => isSupersededBy(q, d));
-  const left = raised.filter((q) => !withdrawn(q.outcome.code, q.range) && applies(q));
+  const left = raised.filter((q) => !withdrawn(wordingOf(q.outcome).code, q.range) && applies(q));
   const entries = buildReconcileEntries(earlier, left, fast, relations);
   const reported = resolveReportedEntries(entries, relations);
   const kept = earlier.filter((_, i) => reported[i] !== false);

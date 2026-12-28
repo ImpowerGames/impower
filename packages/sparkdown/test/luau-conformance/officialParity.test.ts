@@ -10,6 +10,7 @@ import {
 } from "../analysis-backend/analysisSession";
 import { checkWithOfficialLuau, closeOfficialSession } from "./officialCheck";
 import type { LuauMode } from "./typecheckTestHarness";
+import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 vi.setConfig({ testTimeout: 60000 });
 afterEach(async () => {
@@ -75,14 +76,14 @@ async function integrated(
     types[`${line}:${character}`] = found?.type ?? undefined;
   }
   return {
-    diagnostics: document!.diagnostics.map(({ start, end, code, message }) =>
+    diagnostics: document!.diagnostics.map((diagnostic) =>
       diagnosticLine(
-        start.line - HEADER_LINES,
-        start.character,
-        end.line - HEADER_LINES,
-        end.character,
-        code,
-        message,
+        diagnostic.start.line - HEADER_LINES,
+        diagnostic.start.character,
+        diagnostic.end.line - HEADER_LINES,
+        diagnostic.end.character,
+        wordedCode(diagnostic),
+        wordedText(diagnostic),
       ),
     ),
     types,
