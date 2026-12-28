@@ -81,6 +81,19 @@ try {
   assert.match(decide(`Set-Location '${pad}'; git clone ${url}`, "powershell", main) ?? "", /is refused/, "a clone after moving in PowerShell");
   assert.match(decide(`git clone "$SOURCE" '${pad}/copy'`, "bash", main) ?? "", /source cannot be read/, "a clone whose source is a variable");
   assert.match(decide(`git clone ${url} "$TARGET"`, "bash", main) ?? "", /destination cannot be read/, "a clone whose destination is a variable");
+  for (const shell of ["bash", "powershell"]) {
+    for (const cwd of [main, pad]) {
+      assert.match(decide(`git -C '${main}' worktree add --detach "$TARGET" origin/main`, shell, cwd) ?? "", /refused/, `${shell}: a worktree whose destination is a variable, from ${cwd}`);
+      assert.match(decide(`git -C "$MAIN" worktree add --detach '${pad}/copy' origin/main`, shell, cwd) ?? "", /refused/, `${shell}: a worktree of a repository named by a variable, from ${cwd}`);
+      assert.match(decide(`git --git-dir="$GITDIR" worktree add --detach '${pad}/copy' origin/main`, shell, cwd) ?? "", /refused/, `${shell}: a worktree of a Git directory named by a variable, from ${cwd}`);
+      assert.match(decide(`git clone "$SOURCE" '${pad}/copy'`, shell, cwd) ?? "", /source cannot be read/, `${shell}: a clone whose source is a variable, from ${cwd}`);
+    }
+    assert.match(decide(`git --git-dir='${main}/.git' worktree add --detach '${pad}/copy' origin/main`, shell, pad) ?? "", /is refused/, `${shell}: a worktree of a named Git directory`);
+    assert.match(decide(`gh repo clone ${code} '${writer}/copy' -- --separate-git-dir='${pad}/gitdir'`, shell, main) ?? "", /is refused/, `${shell}: gh forwarding a Git directory in a scratchpad`);
+    assert.equal(decide(`gh repo clone ${code} '${writer}/copy' -- --depth 1`, shell, main), null, `${shell}: gh forwarding other options`);
+  }
+  assert.match(decide(`GIT_DIR='${main}/.git' git worktree add --detach '${pad}/copy' origin/main`, "bash", pad) ?? "", /refused/, "a worktree of the repository GIT_DIR names");
+  assert.equal(decide(`git -C '${other}' worktree add --detach '${pad}/copy' HEAD`, "bash", pad), null, "a worktree of another repository");
   assert.equal(decide(`echo git clone ${url}`, "bash", main), null, "a command that only prints the words");
   console.log("PASS: copies of the repository are refused where clean-worktrees would not remove them, in Bash and PowerShell, and accepted where it would");
 

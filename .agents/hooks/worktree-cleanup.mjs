@@ -525,7 +525,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
       if (["rm", "rmdir", "rd", "remove-item", "del", "erase"].includes(name)) emit({ kind: "delete", targets: pathArguments(args, argumentShell, command) });
       if (name === "git" || name === "gh") {
         const copy = copyOperation(name, setupArguments(args, argumentShell, command).operands, literalReader(argumentShell, command));
-        if (copy) emit({ kind: "copy", targets: [], copy });
+        if (copy) emit({ kind: "copy", targets: [], copy: /\bGIT_(?:COMMON_)?DIR\b/i.test(command) ? { ...copy, gitDir: null } : copy });
       }
       if (name === "git") {
         let k = 0;
@@ -665,12 +665,8 @@ function judge(command, shell, cwd, git) {
     }
   }
   for (const op of ops) { const reason = inspect(op, git); if (reason) return refusal(reason, op); }
-  const known = () => {
-    try { git(cwd, ["rev-parse", "--show-toplevel"]); return true; }
-    catch (error) { return !error.outsideRepository; }
-  };
   for (const op of found) {
-    const reason = op.kind === "copy" ? copyReason(op.copy, { cwds: op.latestCwds, locationError: op.locationError, known }, git) : null;
+    const reason = op.kind === "copy" ? copyReason(op.copy, { cwds: op.latestCwds, locationError: op.locationError }, git) : null;
     if (reason) return reason;
   }
   return null;

@@ -24,6 +24,7 @@ try {
     git(base, "init", "-q", seed);
     fs.writeFileSync(path.join(seed, ".gitignore"), "ignored/\n");
     fs.writeFileSync(path.join(seed, "file.txt"), `${path.basename(bare)}\n`);
+    fs.writeFileSync(path.join(seed, "caf\u00e9.txt"), "one\n");
     git(seed, "add", ".");
     git(seed, "commit", "-q", "-m", "one");
     git(seed, "remote", "add", "origin", bare);
@@ -103,6 +104,10 @@ try {
   clone("a change git was told not to look at", /git was told not to look at file\.txt/, {}, (repo) => {
     git(repo, "update-index", "--assume-unchanged", "file.txt");
     fs.appendFileSync(path.join(repo, "file.txt"), "hidden\n");
+  });
+  clone("a change git was told to skip, in a file whose name git quotes", /git was told not to look at caf\u00e9\.txt/, {}, (repo) => {
+    git(repo, "update-index", "--skip-worktree", "caf\u00e9.txt");
+    fs.appendFileSync(path.join(repo, "caf\u00e9.txt"), "hidden\n");
   });
   const slow = clone("a status that does not answer in time", /its status could not be read \(no answer in time\)/);
   const uncounted = clone("a commit count that does not answer in time", /could not be told \(no answer in time\)/);

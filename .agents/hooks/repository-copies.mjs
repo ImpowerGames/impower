@@ -48,7 +48,11 @@ export function copyOperation(program, tokens, read) {
     const end = tokens.findIndex((token) => token.text === "--");
     const { operands } = readOptions(tokens.slice(2, end < 0 ? undefined : end), read, GH_CLONE);
     if (!operands.length) return null;
-    return { form: "clone", gh: true, bases: [], source: read(operands[0], 0, false), destinations: [operands[1] ? read(operands[1]) : undefined] };
+    const passed = end < 0 ? [] : tokens.slice(end + 1), forwarded = readOptions(passed, read, CLONE).values;
+    const target = operands[1] ?? (passed[0]?.text.startsWith("-") ? undefined : passed[0]);
+    const destinations = [target ? read(target) : undefined];
+    if ("--separate-git-dir" in forwarded) destinations.push(forwarded["--separate-git-dir"]);
+    return { form: "clone", gh: true, bases: [], source: read(operands[0], 0, false), destinations };
   }
   const bases = [];
   let gitDir, at = 0;
@@ -194,17 +198,19 @@ function baseOf(copy, cwd, locationError) {
 }
 
 function worktreeReason(copy, base, git) {
-  if (base === null || copy.destination === null || copy.gitDir === null) return null;
-  const repo = repositoryAt(copy.gitDir === undefined ? base : path.resolve(base, copy.gitDir), git);
+  const from = copy.gitDir === undefined ? base : copy.gitDir === null || (base === null && !path.isAbsolute(copy.gitDir)) ? null : path.resolve(base ?? "", copy.gitDir);
+  if (from === null) return "git worktree add is refused, because which repository it is for cannot be read from the command, and it may be this one: name the repository with git -C and a quoted absolute path, without a variable or GIT_DIR.";
+  const repo = repositoryAt(from, git);
   if (!repo || !isCopy(repo, git)) return null;
-  const destination = path.resolve(base, copy.destination);
+  if (copy.destination === null || (base === null && !path.isAbsolute(copy.destination))) return `git worktree add is refused, because where it would put the worktree cannot be read from the command: write the destination as a quoted absolute path. For a check of merged main or another commit, use ${worktreeRoute(repo.main, "<name>")}.`;
+  const destination = path.resolve(base ?? "", copy.destination);
   if (inJobFolder(destination, git)) return null;
   const why = outsideReason({ path: destination, branch: branchOf(copy, destination, repo, git) }, { mainRoot: repo.main, root: `${repo.main}.worktrees` });
   if (!why) return null;
   return `git worktree add at ${destination} is refused, because clean-worktrees would not remove it there: it is ${why}. For a ticket, use git worktree add -b <type>/<N>-<slug> ${quoted(path.join(`${repo.main}.worktrees`, "<type>", "<N>-<slug>"))} origin/main. For a check of merged main or another commit, use ${worktreeRoute(repo.main, path.basename(destination), copy.commit ?? undefined)}.`;
 }
 
-function cloneReason(copy, base, known, git) {
+function cloneReason(copy, base, git) {
   const kind = sourceKind(copy.source, base, git, { gh: copy.gh });
   if (kind === "other") return null;
   const derived = copy.source?.replace(/[\\/]+$/, "").replace(/[\\/]\.git$/, "").replace(/\.git$/, "").split(/[\\/:]/).at(-1) || null;
@@ -214,7 +220,6 @@ function cloneReason(copy, base, known, git) {
     return base === null ? path.resolve(target) : path.resolve(base, target);
   });
   if (places.every((place) => place !== null && (inJobFolder(place, git) || inWriterDirectory(place)))) return null;
-  if (kind === "unknown" && !known) return null;
   const main = repositoryAt(sourceCheckout, git)?.main ?? sourceCheckout;
   const what = kind === "unknown"
     ? "A clone whose source cannot be read from the command is refused, because it may be this repository: write the source and the destination as quoted literal text"
@@ -225,11 +230,11 @@ function cloneReason(copy, base, known, git) {
   return `${what}. To check merged main or another commit, use a worktree: ${worktreeRoute(main, name)}. A clone of this repository goes only in a directory writer-artifacts.mjs allocated (writer-<N>-<suffix>, with its owner.json) or in a review-job or filer-job folder.`;
 }
 
-export function copyReason(copy, { cwds, locationError, known }, git) {
+export function copyReason(copy, { cwds, locationError }, git) {
   try {
     for (const cwd of cwds) {
       const base = baseOf(copy, cwd, locationError);
-      const reason = copy.form === "worktree" ? worktreeReason(copy, base, git) : cloneReason(copy, base, known(), git);
+      const reason = copy.form === "worktree" ? worktreeReason(copy, base, git) : cloneReason(copy, base, git);
       if (reason) return reason;
     }
     return null;

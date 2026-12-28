@@ -1616,7 +1616,7 @@ function ownWork(repo, dir, ctx, deps) {
   const runs = git("its configuration", "config", "--file", path.join(gitDir, "config"), "--no-includes", "--name-only", "--list").split(/\r?\n/).find((key) => LEADS_ELSEWHERE.test(key));
   if (runs) return `whose configuration sets ${runs}, which can run a program or point git at other files, so git was not run on its files`;
   if (git("its status", "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")) return "which has uncommitted or untracked files";
-  const unchecked = git("its index", "ls-files", "-v").split(/\r?\n/).find((line) => /^[a-z] /.test(line) || (/^S /.test(line) && deps.exists(path.join(repo, line.slice(2)))));
+  const unchecked = git("its index", "ls-files", "-v", "-z").split("\0").find((line) => /^[a-z] /.test(line) || (/^S /.test(line) && deps.exists(path.join(repo, line.slice(2)))));
   if (unchecked) return `in which git was told not to look at ${unchecked.slice(2)} for changes`;
   const refs = git("its refs", "for-each-ref", "--format=%(objectname) %(refname)").split(/\r?\n/).filter((line) => line && !/ refs\/remotes\//.test(line)).map((line) => line.split(" ")[0]);
   const head = git("its HEAD", "rev-parse", "--verify", "HEAD");
