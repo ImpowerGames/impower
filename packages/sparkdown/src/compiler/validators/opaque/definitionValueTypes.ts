@@ -260,6 +260,13 @@ export interface CheckedDocument {
   cache: LuauDocumentCache;
 }
 
+interface ValueSurroundings {
+  isTopLevel: boolean;
+  localTypes: ReadonlySet<string>;
+  nilIsNoValue: boolean;
+  statement?: StatementPlace;
+}
+
 class DefinitionValues {
   private readonly found: CheckedValue[] = [];
 
@@ -268,10 +275,7 @@ class DefinitionValues {
     private readonly target: DefinedTarget,
     private readonly document: CheckedDocument,
     private readonly places: ValuePlaces,
-    private readonly isTopLevel: boolean,
-    private readonly localTypes: ReadonlySet<string>,
-    private readonly nilIsNoValue = false,
-    private readonly statement?: StatementPlace,
+    private readonly around: ValueSurroundings,
   ) {}
 
   unit(): LuauUnit[] {
@@ -317,11 +321,11 @@ class DefinitionValues {
   }
 
   private isLocal(type: AstType): boolean {
-    return this.readsLocals(type) || [...typeNamesIn(type)].some((name) => this.localTypes.has(name));
+    return this.readsLocals(type) || [...typeNamesIn(type)].some((name) => this.around.localTypes.has(name));
   }
 
   private readsLocals(node: AstExpr | AstType): boolean {
-    return !this.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
+    return !this.around.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
   }
 
   private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | "kind" | undefined, isOpen: boolean, isInList: boolean): void {
@@ -399,7 +403,7 @@ class DefinitionValues {
     const mayTakeTable = isUntyped || (writtenType(expected.written) !== undefined && !takesNoTable(expected));
     if (!mayTakeTable || literalType(expr) !== undefined || this.storeValue(expr)?.type !== undefined) return typeAt(this.target.type, expected);
     const declaredIn = this.typedIn(expected);
-    const held = this.document.definitions.held.placeOf(this.statement, this.target, path, expr, { ...expected, declaredIn });
+    const held = this.document.definitions.held.placeOf(this.around.statement, this.target, path, expr, { ...expected, declaredIn });
     if (held) return typeAt(this.target.type, { ...expected, declaredIn, path: held });
     return isUntyped ? this.wholeType(expected) : typeAt(this.target.type, expected);
   }
@@ -445,9 +449,9 @@ class DefinitionValues {
     const isText = mayBeText && takesText(expected);
     const annotation = writtenType(expected.written);
     const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
-    const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.statement, expr);
+    const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.around.statement, expr);
     const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : isEmpty ? new AstExprTable(expr.location, []) : withSettledParts(expr, keepsWords);
-    const mayBeNil = (this.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
+    const mayBeNil = (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
     const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
     const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
     this.add(value, type);
@@ -499,7 +503,7 @@ class DefinitionValues {
   }
 
   private isReplaced(path: readonly string[]): boolean {
-    return this.document.definitions.held.isReplaced(this.statement, this.target, path);
+    return this.document.definitions.held.isReplaced(this.around.statement, this.target, path);
   }
 
   private hasNamedFields(path: readonly string[]): boolean {
@@ -563,7 +567,7 @@ function placesOf({ movedBy: { offset, lines } }: PlacedReading, { text, cache }
 
 export function givenValuesUnits({ target, fields, failureSubject, ...places }: GivenProperties, document: CheckedDocument): LuauUnit[] {
   const reading: CheckedReading = { fields, annotations: new Map(), openAnnotations: [], amends: true, readsNumbers: false };
-  return new DefinitionValues(reading, target, document, places, true, new Set(), true).unit().map((unit) => ({ ...unit, failureSubject }));
+  return new DefinitionValues(reading, target, document, places, { isTopLevel: true, localTypes: new Set(), nilIsNoValue: true }).unit().map((unit) => ({ ...unit, failureSubject }));
 }
 
 function warningsIn(reading: PlacedReading, target: DefinedTarget, { text, errors, cache, definitions }: CheckedDocument, schemas: Schemas): DefinitionWarning[] {
@@ -606,8 +610,8 @@ export function readDefinitionValues(
     if (!target || isRefused || !definitions.isType(target.type)) return [];
     warnings.push(...warningsIn(reading, target, document, schemas));
     if (target.type === SYNTH_TYPE && errors.some(({ start }) => start.line === reading.line + reading.movedBy.lines)) return [];
-    const localTypes = typesNamedAround(define, text);
-    return new DefinitionValues(reading, target, document, placesOf(reading, document), isStatement(define), localTypes, false, { uri, from: define.from, replaces: reading.replaces }).unit();
+    const around = { isTopLevel: isStatement(define), localTypes: typesNamedAround(define, text), nilIsNoValue: false, statement: { uri, from: define.from, replaces: reading.replaces } };
+    return new DefinitionValues(reading, target, document, placesOf(reading, document), around).unit();
   });
   return { units: found, kindValues, warnings };
 }

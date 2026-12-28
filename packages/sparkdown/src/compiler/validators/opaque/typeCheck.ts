@@ -302,6 +302,11 @@ export function placeTypeDiagnostics(
 const reportedIn = ({ diagnostics }: SparkProgram, uri: string): Range[] =>
   (diagnostics?.[uri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
 
+const otherNamesOf = ({ context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} }: SparkProgram) => {
+  const holders = [context, functionLocations, sceneLocations, knotLocations];
+  return (name: string): boolean => holders.some((names) => Object.hasOwn(names, name));
+};
+
 export function checkTypes(
   host: TypeCheckHost,
   program: SparkProgram,
@@ -341,8 +346,7 @@ export function checkTypes(
     const tree = host.documents.tree(scriptUri);
     return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
   });
-  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
-  const isOtherName = (name: string) => [context, functionLocations, sceneLocations, knotLocations].some((names) => Object.hasOwn(names, name));
+  const isOtherName = otherNamesOf(program);
   const stores = readStoreFields(scripts, isOtherName);
   const definitions = programDefinitions(
     program,
