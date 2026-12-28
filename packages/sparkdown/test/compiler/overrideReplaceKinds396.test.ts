@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildDefinesContext, overlayStructs } from "../../src/compiler/context/buildContextFromStory";
+import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { errorsOf, MAIN_URI, programCompiler, scriptFiles, warningsOf } from "../program/programHarness";
@@ -163,7 +163,7 @@ define style.parcel {
         warnings: messagesOf(program),
         compiled: written(compiled[name]),
         live: written(own[name]),
-        shown: written((overlayStructs(compiled, own) as Tables)[name]),
+        shown: written(mergedStyles(compiledStylesOf(program), declaredStylesOf(new ChunkStore().runtimeDefines(program.chunks!)) ?? {})[name]),
       };
     };
     const VARIABLE = "color = tint";
