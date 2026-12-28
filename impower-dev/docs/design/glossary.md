@@ -299,6 +299,7 @@ The suggestion list opens as you type: a panel with a preview side on desktop, a
 | `Suggestions` | aria-label of the list (panel and chip row) | folio-language-ui.js:299, folio-language-ui.js:308 |  |
 | `Close suggestions` | aria-label of the chip row's close button | folio-language-ui.js:304 | compact widths only |
 | `Enter or Tab adds it · Esc closes` | footer of the desktop panel | folio-language-ui.js:313 |  |
+| `Enter starts a new line · Esc closes` | footer of the desktop panel while the highlighted suggestion is the word already typed | packages/codemirror-vscode-lsp-client/src/suggestions.ts |  |
 | `Backdrop` | preview caption under a picture suggestion | folio-language-ui.js:222 | or `Portrait` |
 | `Portrait` | preview caption under a picture suggestion | folio-language-ui.js:222 |  |
 | `Listen to ` | aria-label of a sound suggestion's play button: this text + the sound's name | folio-language-ui.js:226 |  |

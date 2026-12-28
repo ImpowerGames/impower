@@ -36,6 +36,7 @@ export {
   type ColorValue,
 } from "./colorValue";
 export {
+  chooseCompletion,
   completionChanges,
   completionPreview,
   serverCompletions,
