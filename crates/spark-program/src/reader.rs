@@ -1,10 +1,11 @@
 //! Reading the packed bytes of a program with every length and offset checked.
 //!
-//! A [`Reader`] is a cursor over one part of a file. Every read first checks that the part still holds the bytes it takes, and a read that would pass the part's end is [`ProgramError::Truncated`], so no read reaches outside its part and none can panic. Every number is little-endian, and a position is counted from the start of the file, which is what the format aligns to. A reader holds its part to the format's shapes as it reads them: padding is zero, an id is in range, a text is UTF-8, a byte string holds a byte above `7f`, a list starts at its first entry, a keyed section removes no key and lists its keys in ascending order, and a part holds no byte after its last field.
+//! A [`Reader`] is a cursor over one part of a file. Every read first checks that the part still holds the bytes it takes, and a read that would pass the part's end is [`ProgramError::Truncated`], so no read reaches outside its part and none can panic. Every number is little-endian, and a position is counted from the start of the file, which is what the format aligns to. A reader holds its part to the format's shapes as it reads them: padding is zero, an id is in range, a text is UTF-8, a byte string holds a byte above `7f`, NaN has one form, a list starts after the entries its table holds, a keyed section lists its keys in ascending order and gives no record of a key it removes, and a part holds no byte after its last field.
 
 use alloc::vec::Vec;
 
 use crate::error::{Part, ProgramError};
+use crate::symbol::SymbolId;
 
 /// The size of a `u32` or an `i32` in a file.
 pub(crate) const WORD: usize = 4;
@@ -21,22 +22,32 @@ const BODY_ALIGNMENT: usize = 4;
 /// The bit of a string's length that says its bytes are a byte string and not a text.
 const BYTE_STRING: u32 = 1 << 31;
 
+/// The bits of the one NaN a file holds.
+const NAN: u64 = 0x7ff8_0000_0000_0000;
+
 /// A string of a string table. A text and a byte string of the same bytes are two strings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Packed<'bytes> {
+pub(crate) enum Packed<B> {
     /// A text: its bytes are UTF-8.
-    Text(&'bytes [u8]),
+    Text(B),
     /// A byte string: any bytes, one of them above `7f`.
-    Bytes(&'bytes [u8]),
+    Bytes(B),
 }
 
-impl<'bytes> Packed<'bytes> {
+impl<B> Packed<B> {
     /// The string's bytes.
-    pub(crate) const fn bytes(self) -> &'bytes [u8] {
+    pub(crate) const fn get(&self) -> &B {
         match self {
             Self::Text(bytes) | Self::Bytes(bytes) => bytes,
         }
     }
+}
+
+/// What a keyed section says of a program's records: the keys that leave it, and a reader over the body of each record that joins it or takes the place of the one its key held. The keys of each ascend, and no key is in both.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Changes<'bytes> {
+    pub(crate) removed: Vec<u32>,
+    pub(crate) records: Vec<(u32, Reader<'bytes>)>,
 }
 
 /// A cursor over the bytes of one part of a packed program.
@@ -150,6 +161,80 @@ impl<'bytes> Reader<'bytes> {
         Ok(id)
     }
 
+    /// Takes a number of 64 bits.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::Nan`] for a NaN in another form than the one a file holds, and [`ProgramError::Truncated`] when the part has fewer than eight bytes left.
+    pub(crate) fn f64(&mut self) -> Result<f64, ProgramError> {
+        let start = self.clone();
+        let bytes = self.bytes(2 * WORD)?;
+        let bytes = <[u8; 2 * WORD]>::try_from(bytes).map_err(|_| start.truncated(2 * WORD))?;
+        let number = f64::from_le_bytes(bytes);
+        if number.is_nan() && number.to_bits() != NAN {
+            return Err(ProgramError::Nan {
+                part: self.part,
+                at: start.at,
+            });
+        }
+        Ok(number)
+    }
+
+    /// Takes the id of one of a program's `symbols` symbols, or -1 for none, in the record with the key `key`.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::UnknownSymbol`] for any other number, and [`ProgramError::Truncated`] when the part has fewer than four bytes left.
+    pub(crate) fn symbol_or_none(
+        &mut self,
+        key: u32,
+        symbols: usize,
+    ) -> Result<Option<SymbolId>, ProgramError> {
+        let symbol = self.i32()?;
+        match u32::try_from(symbol) {
+            Ok(id) if (id as usize) < symbols => Ok(Some(SymbolId::new(id))),
+            Err(_) if symbol == NO_ID => Ok(None),
+            _ => Err(ProgramError::UnknownSymbol {
+                part: self.part,
+                key,
+                symbol,
+            }),
+        }
+    }
+
+    /// Takes the id of one of a program's `symbols` symbols, in the record with the key `key`.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::UnknownSymbol`] for any other number, and [`ProgramError::Truncated`] when the part has fewer than four bytes left.
+    pub(crate) fn symbol(&mut self, key: u32, symbols: usize) -> Result<SymbolId, ProgramError> {
+        let part = self.part;
+        self.symbol_or_none(key, symbols)?
+            .ok_or(ProgramError::UnknownSymbol {
+                part,
+                key,
+                symbol: NO_ID,
+            })
+    }
+
+    /// Takes the index of one of a chunk's `blocks` blocks, or -1 for none, in the record with the key `key`.
+    ///
+    /// # Errors
+    ///
+    /// [`ProgramError::UnknownBlock`] for any other number, and [`ProgramError::Truncated`] when the part has fewer than four bytes left.
+    pub(crate) fn block(&mut self, key: u32, blocks: u32) -> Result<Option<u32>, ProgramError> {
+        let block = self.i32()?;
+        match u32::try_from(block) {
+            Ok(index) if index < blocks => Ok(Some(index)),
+            Err(_) if block == NO_ID => Ok(None),
+            _ => Err(ProgramError::UnknownBlock {
+                part: self.part,
+                key,
+                block,
+            }),
+        }
+    }
+
     /// Takes a count of entries that are each at least `entry_bytes` long.
     ///
     /// # Errors
@@ -186,7 +271,7 @@ impl<'bytes> Reader<'bytes> {
     /// # Errors
     ///
     /// [`ProgramError::Text`] when a text's bytes are no text, [`ProgramError::ByteString`] when a byte string holds no byte above `7f`, [`ProgramError::Padding`] when a byte of the padding is not zero, and [`ProgramError::Truncated`] when the part ends inside the string or its padding.
-    pub(crate) fn packed_string(&mut self) -> Result<Packed<'bytes>, ProgramError> {
+    pub(crate) fn packed_string(&mut self) -> Result<Packed<&'bytes [u8]>, ProgramError> {
         let len = self.u32()?;
         if len & BYTE_STRING == 0 {
             return self.text_of(len as usize).map(Packed::Text);
@@ -219,21 +304,23 @@ impl<'bytes> Reader<'bytes> {
         })
     }
 
-    /// Takes a list: the entries a program holds of a table that only grows, each read by `entry`, up to the end of the part.
+    /// Takes a list: the entries added to a table that only grows and holds `held`, each read by `entry`, up to the end of the part.
     ///
     /// # Errors
     ///
-    /// [`ProgramError::ListBase`] when the list starts at another entry than its first, whatever `entry` returns, [`ProgramError::Truncated`] when the part cannot hold the entries it counts, each of which is at least `entry_bytes` long, and [`ProgramError::TrailingBytes`] when the part goes on after the last entry.
+    /// [`ProgramError::ListBase`] when the list starts at another entry than the one after those the table holds, whatever `entry` returns, [`ProgramError::Truncated`] when the part cannot hold the entries it counts, each of which is at least `entry_bytes` long, and [`ProgramError::TrailingBytes`] when the part goes on after the last entry.
     pub(crate) fn list<T>(
         mut self,
+        held: usize,
         entry_bytes: usize,
         mut entry: impl FnMut(&mut Self) -> Result<T, ProgramError>,
     ) -> Result<Vec<T>, ProgramError> {
         let base = self.u32()?;
-        if base != 0 {
+        if base as usize != held {
             return Err(ProgramError::ListBase {
                 part: self.part,
                 base,
+                held,
             });
         }
         let count = self.count(entry_bytes)?;
@@ -245,34 +332,31 @@ impl<'bytes> Reader<'bytes> {
         Ok(entries)
     }
 
-    /// Takes a keyed section: every record's key, in ascending order, with a reader over its body, up to the end of the part.
+    /// Takes a keyed section: the keys it removes, and every record's key with a reader over its body, up to the end of the part.
     ///
     /// # Errors
     ///
-    /// [`ProgramError::Removed`] when the section removes a key, [`ProgramError::IdOutOfRange`] for a key past the largest id, [`ProgramError::KeysOutOfOrder`] when a key does not ascend, [`ProgramError::Padding`] when a byte of the padding after a record is not zero, [`ProgramError::Truncated`] when the part ends inside its directory or a record, and [`ProgramError::TrailingBytes`] when it goes on after the last record.
-    pub(crate) fn records(mut self) -> Result<Vec<(u32, Self)>, ProgramError> {
-        let removed = self.count(WORD)?;
-        if removed != 0 {
-            return Err(ProgramError::Removed {
-                part: self.part,
-                count: removed,
-            });
-        }
+    /// [`ProgramError::RemovedAndGiven`] when the section removes a key it holds a record of, [`ProgramError::IdOutOfRange`] for a key past the largest id, [`ProgramError::KeysOutOfOrder`] when a key does not ascend, [`ProgramError::Padding`] when a byte of the padding after a record is not zero, [`ProgramError::Truncated`] when the part ends inside its directory or a record, and [`ProgramError::TrailingBytes`] when it goes on after the last record.
+    pub(crate) fn changes(mut self) -> Result<Changes<'bytes>, ProgramError> {
+        let removals = self.count(WORD)?;
         let count = self.count(2 * WORD)?;
-        let mut directory = Vec::with_capacity(count);
-        let mut before = None;
+        let mut removed = Vec::with_capacity(removals);
+        for _ in 0..removals {
+            let key = self.id()?;
+            self.ascends(removed.last().copied(), key)?;
+            removed.push(key);
+        }
+        let mut directory: Vec<(u32, u32)> = Vec::with_capacity(count);
         for _ in 0..count {
             let key = self.id()?;
-            let size = self.u32()?;
-            if let Some(after) = before.filter(|after| key <= *after) {
-                return Err(ProgramError::KeysOutOfOrder {
+            self.ascends(directory.last().map(|(key, _)| *key), key)?;
+            if removed.binary_search(&key).is_ok() {
+                return Err(ProgramError::RemovedAndGiven {
                     part: self.part,
                     key,
-                    after,
                 });
             }
-            before = Some(key);
-            directory.push((key, size));
+            directory.push((key, self.u32()?));
         }
         let mut records = Vec::with_capacity(count);
         for (key, size) in directory {
@@ -280,7 +364,19 @@ impl<'bytes> Reader<'bytes> {
             self.align()?;
         }
         self.finish()?;
-        Ok(records)
+        Ok(Changes { removed, records })
+    }
+
+    /// Checks that `key` stands after the key `before`.
+    fn ascends(&self, before: Option<u32>, key: u32) -> Result<(), ProgramError> {
+        match before.filter(|before| key <= *before) {
+            None => Ok(()),
+            Some(after) => Err(ProgramError::KeysOutOfOrder {
+                part: self.part,
+                key,
+                after,
+            }),
+        }
     }
 
     /// Checks that the part holds no byte after what was read.
@@ -371,9 +467,11 @@ fn is_text(bytes: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use alloc::vec;
+    use alloc::vec::Vec;
 
     use super::{Packed, Reader, is_text};
     use crate::error::{Part, ProgramError};
+    use crate::fixture::words;
 
     #[test]
     fn numbers_are_read_least_significant_byte_first() {
@@ -515,7 +613,7 @@ mod tests {
     fn a_byte_string_is_read_by_its_length_without_the_mark() {
         let mut reader = Reader::new(&[1, 0, 0, 0x80, 0xff, 0, 0, 0], Part::Strings);
 
-        assert_eq!(reader.packed_string(), Ok(Packed::Bytes(&[0xff])));
+        assert_eq!(reader.packed_string(), Ok(Packed::Bytes(&[0xff][..])));
         assert_eq!(reader.left(), 0);
     }
 
@@ -540,24 +638,36 @@ mod tests {
     }
 
     #[test]
-    fn a_list_is_its_entries_from_the_first() {
-        let list = [0, 0, 0, 0, 2, 0, 0, 0, 7, 0, 0, 0, 9, 0, 0, 0];
+    fn nan_has_one_form() {
+        let number = |bits: u64| Reader::new(&bits.to_le_bytes(), Part::Numbers).f64();
 
-        assert_eq!(
-            Reader::new(&list, Part::Symbols).list(4, Reader::u32),
-            Ok(vec![7, 9])
-        );
+        assert!(number(0x7ff8_0000_0000_0000).unwrap().is_nan());
+        assert_eq!(number(0xfff0_0000_0000_0000), Ok(f64::NEG_INFINITY));
+        for bits in [0xfff8_0000_0000_0000, 0x7ff8_0000_0000_0001] {
+            assert_eq!(
+                number(bits),
+                Err(ProgramError::Nan {
+                    part: Part::Numbers,
+                    at: 0
+                })
+            );
+        }
     }
 
     #[test]
-    fn a_list_that_starts_past_its_first_entry_is_an_update_s() {
-        let list = [3, 0, 0, 0, 0, 0, 0, 0];
+    fn a_list_is_the_entries_after_those_its_table_holds() {
+        let list = [3, 0, 0, 0, 2, 0, 0, 0, 7, 0, 0, 0, 9, 0, 0, 0];
 
         assert_eq!(
-            Reader::new(&list, Part::Strings).list(4, Reader::u32),
+            Reader::new(&list, Part::Symbols).list(3, 4, Reader::u32),
+            Ok(vec![7, 9])
+        );
+        assert_eq!(
+            Reader::new(&list, Part::Strings).list(0, 4, Reader::u32),
             Err(ProgramError::ListBase {
                 part: Part::Strings,
-                base: 3
+                base: 3,
+                held: 0
             })
         );
     }
@@ -567,13 +677,23 @@ mod tests {
         let list = [0, 0, 0, 0, 1, 0, 0, 0, 7, 0, 0, 0, 9, 0, 0, 0];
 
         assert_eq!(
-            Reader::new(&list, Part::Symbols).list(4, Reader::u32),
+            Reader::new(&list, Part::Symbols).list(0, 4, Reader::u32),
             Err(ProgramError::TrailingBytes {
                 part: Part::Symbols,
                 at: 12,
                 left: 4
             })
         );
+    }
+
+    /// The keys a keyed section of `words` removes, and the keys it gives a record of.
+    fn keys(section: &[i32]) -> Result<(Vec<u32>, Vec<u32>), ProgramError> {
+        Reader::new(&words(section), Part::Chunks)
+            .changes()
+            .map(|changes| {
+                let given = changes.records.into_iter().map(|(key, _)| key);
+                (changes.removed, given.collect())
+            })
     }
 
     #[test]
@@ -583,9 +703,10 @@ mod tests {
             9, 0, 0,
         ];
 
-        let records = Reader::new(&section, Part::Sequences).records().unwrap();
+        let changes = Reader::new(&section, Part::Sequences).changes().unwrap();
 
-        let mut read = records
+        let mut read = changes
+            .records
             .into_iter()
             .map(|(key, mut body)| (key, body.left(), body.u32()));
         assert_eq!(read.next(), Some((3, 4, Ok(7))));
@@ -594,44 +715,35 @@ mod tests {
     }
 
     #[test]
-    fn keys_that_do_not_ascend_are_refused() {
-        let section = [
-            0, 0, 0, 0, 2, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0,
-        ];
-
+    fn a_keyed_section_removes_keys_and_gives_records_of_others() {
+        assert_eq!(keys(&[2, 1, 3, 9, 5, 0]), Ok((vec![3, 9], vec![5])));
         assert_eq!(
-            Reader::new(&section, Part::Chunks)
-                .records()
-                .map(|records| records.len()),
-            Err(ProgramError::KeysOutOfOrder {
+            keys(&[1, 1, 5, 5, 0]),
+            Err(ProgramError::RemovedAndGiven {
                 part: Part::Chunks,
-                key: 5,
-                after: 5
+                key: 5
             })
         );
     }
 
     #[test]
-    fn a_keyed_section_of_a_program_removes_no_key_and_ends_with_its_last_record() {
-        let removes = [1, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0];
-        let goes_on = [
-            0, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 9, 9, 0, 0, 0, 0, 0, 0,
-        ];
-        let lengths = |section: &[u8]| {
-            Reader::new(section, Part::Chunks)
-                .records()
-                .map(|records| records.len())
-        };
+    fn keys_that_do_not_ascend_are_refused() {
+        for section in [&[0, 2, 5, 0, 5, 0][..], &[2, 0, 5, 5]] {
+            assert_eq!(
+                keys(section),
+                Err(ProgramError::KeysOutOfOrder {
+                    part: Part::Chunks,
+                    key: 5,
+                    after: 5
+                })
+            );
+        }
+    }
 
+    #[test]
+    fn a_keyed_section_ends_with_its_last_record() {
         assert_eq!(
-            lengths(&removes),
-            Err(ProgramError::Removed {
-                part: Part::Chunks,
-                count: 1
-            })
-        );
-        assert_eq!(
-            lengths(&goes_on),
+            keys(&[0, 1, 3, 2, 9, 0]),
             Err(ProgramError::TrailingBytes {
                 part: Part::Chunks,
                 at: 20,
