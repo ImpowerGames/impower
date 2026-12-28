@@ -37,8 +37,8 @@ function compile(source: string) {
 const errors = (source: string) =>
   compile(source).diags.filter((d) => d.severity === 1);
 
-const MISSING_CLOSE = /^This \w+ is missing its closing `}`/;
-const UNREADABLE = /^This \w+ header cannot be read past/;
+const MISSING_CLOSE = /\bThis \w+ is missing its closing `}`/;
+const UNREADABLE = /\bThis \w+ header cannot be read past/;
 
 const FORMS = [
   { kind: "layout", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },

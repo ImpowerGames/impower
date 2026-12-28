@@ -8,7 +8,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 import { statementHolding } from "../../src/compiler/syntax/cstTraversal";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -130,7 +130,7 @@ describe("a store declaration's syntax errors (#3452)", () => {
     expect(reportsIn(program, MAIN).map(({ message }) => message)).toContain("Expected identifier when parsing expression, got 'end'");
   });
 
-  const UNCLOSED = "This function is missing its closing `end` keyword.";
+  const UNCLOSED = coded("unclosed-function", { keyword: "function" });
 
   test.each<[string, string[], string[]]>([
     ["an if expression with no else", ["store x = if a then 1"], ["0:10 Expected 'else' when parsing if then else expression"]],
@@ -161,7 +161,7 @@ describe("a store declaration's syntax errors (#3452)", () => {
   ])("leave out what the compile already says, and nothing else: %s", (_, declared, expected) => {
     const { diagnostics } = project({ [MAIN]: lines(...declared, ...START) }).compile();
     const errors = (diagnostics?.[MAIN] ?? []).filter((d) => d.severity === DiagnosticSeverity.Error);
-    const found = errors.map((d) => `${d.range.start.line}:${d.range.start.character} ${wordsOf(d.message)}`.replace(/(keyword\.) Without it.*/, "$1"));
+    const found = errors.map((d) => `${d.range.start.line}:${d.range.start.character} ${reportText(d)}`);
     expect(found.sort()).toEqual([...expected].sort());
   });
 });

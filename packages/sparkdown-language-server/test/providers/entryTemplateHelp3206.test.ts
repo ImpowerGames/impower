@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { TEMPLATE_ELEMENT_DESCRIPTION } from "../../src/utils/providers/streamElementHelp";
 import { compileProject, complete } from "./completionHarness";
-import { coded, reportText } from "@impower/sparkdown/test/reportText";
+import { limitInsideTemplate, propOutsideStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
+import { coded, messageText, reportText } from "@impower/sparkdown/test/reportText";
 
 const URI = "file:///proj/main.sd";
 
@@ -83,10 +84,10 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
       "limits this template to lines labelled `receive`",
     );
     expect((await hoverAt(source, "#variant=left"))?.value).toBe(
-      coded("limit-inside-template", { prop: "variant" }),
+      messageText(limitInsideTemplate("variant").message),
     );
     expect((await hoverAt(source, "#variant=right"))?.value).toContain(
-      coded("prop-outside-stream-template", { prop: "variant" }),
+      messageText(propOutsideStreamTemplate("variant").message),
     );
     const plain = (await hoverAt(source, "#variant=shout"))?.value;
     expect(plain).toContain("limits this element to lines labelled `shout`");

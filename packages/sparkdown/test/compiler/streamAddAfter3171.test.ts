@@ -33,7 +33,7 @@ function warnings(source: string): string[] {
       const message = reportText(d);
       return `${d.range.start.line + 1}:${d.range.start.character}: ${message}`;
     })
-    .filter((line) => line.includes("`#add`"));
+    .filter((line) => /: (?:invalid-template-add$|\S+ \{"prop":"add"\}$)/.test(line));
 }
 
 const VALUE =

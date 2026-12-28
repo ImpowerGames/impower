@@ -301,9 +301,7 @@ ${block}`);
   });
 
   test("a path target", () => {
-    const [message, ...rest] = price("override ware.lamp.size");
-    expect(rest).toEqual([]);
-    expect(message).toContain("override ware.lamp { size { … } }");
+    expect(price("override ware.lamp.size")).toEqual([coded("path-in-amend-header", { mode: "override", kind: "ware", name: "lamp", blocks: "size { … }" })]);
   });
 
   test("replace on a kind", () => {

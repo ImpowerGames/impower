@@ -236,7 +236,7 @@ describe("the guide's streams and the attributes the engine sets", () => {
     const withProp = (name: string) =>
       layout("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
     const unrecognized = (name: string) =>
-      reports(withProp(name)).filter((line) => line.includes(`| Unrecognized prop \`#${name}\``));
+      reports(withProp(name)).filter((line) => line.includes(`| unknown-prop {"prop":"${name}"`));
     for (const name of ["data_stream_stack", "data_stream_reserved"]) {
       expect(unrecognized(name), name).toHaveLength(1);
     }

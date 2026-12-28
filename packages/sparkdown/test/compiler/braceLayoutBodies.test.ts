@@ -800,7 +800,7 @@ layout after {
         .sort((a, b) => (a[1] as number) - (b[1] as number)),
     ).toEqual([
       [coded("invalid-syntax"), 2, "-"],
-      [expect.stringMatching(/^A line in a layout or component is an element or a control block:/), 3, ":"],
+      [coded("unread-layout-line"), 3, ":"],
       [coded("invalid-syntax"), 4, "{"],
     ]);
   });

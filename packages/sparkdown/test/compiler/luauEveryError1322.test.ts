@@ -280,7 +280,7 @@ describe("a store declaration's value keeps Luau's first error", () => {
 
   test("a function value a store leaves open", () => {
     const errors = sparkdownErrors("store f = function()\n  local x = 1\n");
-    expect(errors).toEqual([expect.stringMatching(/^0:10-0:20 This function is missing its closing `end` keyword\./)]);
+    expect(errors).toEqual([`0:10-0:20 ${coded("unclosed-function", { keyword: "function" })}`]);
   });
 });
 

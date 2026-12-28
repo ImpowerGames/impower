@@ -3,7 +3,7 @@ import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
 import { loadOfficialLuau } from "./officialLuau";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 let official: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => {
@@ -68,7 +68,13 @@ function readDiags(program: {
   return diags;
 }
 
-const MISSING_END = /^unclosed-(?:function|statement-block|loop|one-line-alternator)\b|^(?:Scene|Branch) is missing its closing `end`/;
+const MISSING_END = /^unclosed-(?:function|statement-block|loop|one-line-alternator)\b/;
+
+const missingEndOf = (kind: string): string => {
+  const [, keyword, form] = /^`(\w+)` (block|loop)$/.exec(kind) ?? [];
+  if (!keyword) return coded("unclosed-function", { keyword: kind });
+  return coded(form === "block" ? "unclosed-statement-block" : "unclosed-loop", { keyword });
+};
 
 const lineStarts = (diags: Diag[]) =>
   diags
@@ -85,7 +91,6 @@ const missingEndErrors = (diags: Diag[]) =>
   diags.filter(
     (d) =>
       d.severity === 1 &&
-      d.message.startsWith("This ") &&
       MISSING_END.test(d.message),
   );
 
@@ -209,7 +214,7 @@ describe("Luau block without `end`", () => {
       const errs = missingEndErrors(diags);
       expect(errs).toHaveLength(1);
       expect(errs[0]).toMatchObject({ startLine: 0, endLine: 0 });
-      expect(errs[0]!.message).toContain(`This ${kind} is missing`);
+      expect(errs[0]!.message).toBe(missingEndOf(kind));
     },
   );
 
@@ -491,7 +496,7 @@ describe("Luau block without `end`", () => {
       );
       expect(errs).toHaveLength(1);
       expect(errs[0]).toMatchObject({ startLine: 0, endLine: 0 });
-      expect(errs[0]!.message).toContain(`This ${kind} is missing`);
+      expect(errs[0]!.message).toBe(missingEndOf(kind));
     },
   );
 
@@ -631,7 +636,7 @@ describe("Luau block without `end`", () => {
       );
       const line = lines.indexOf("store f = function()");
       expect(errs).toHaveLength(1);
-      expect(errs[0]!.message).toContain("This function is missing");
+      expect(errs[0]!.message).toBe(missingEndOf("function"));
       expect(errs[0]).toMatchObject({ startLine: line, endLine: line });
     },
   );
@@ -684,7 +689,7 @@ describe("Luau block without `end`", () => {
       context,
     ).diags.filter((d) => d.severity === 1);
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`until`");
+    expect(errs[0]!.message).toBe("unclosed-repeat-loop");
     expect(errs[0]).toMatchObject({ startLine: 1, endLine: 1 });
   });
 
@@ -740,7 +745,7 @@ describe("Luau block without `end`", () => {
       context,
     ).diags.filter((d) => d.severity === 1);
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("This `if` block is missing");
+    expect(errs[0]!.message).toBe(missingEndOf("`if` block"));
     expect(errs[0]).toMatchObject({ startLine: 2, endLine: 2 });
   });
 

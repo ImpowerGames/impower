@@ -2,7 +2,8 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { accept, completeAt } from "./braceCompletionHarness";
-import { coded } from "@impower/sparkdown/test/reportText";
+import { propOnCastTemplate, propOutsideStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
+import { messageText } from "@impower/sparkdown/test/reportText";
 
 let version = 0;
 
@@ -113,7 +114,7 @@ describe("`#add` in the editor (I-3171)", () => {
 
   test("hover over `#add` on an element that is not a stream template says where it applies", async () => {
     const hover = await hoverAt("layout phone {\n  strip #add=after { text }\n}\n", "add=");
-    expect(hover?.value).toBe(coded("prop-outside-stream-template", { prop: "add" }));
+    expect(hover?.value).toBe(messageText(propOutsideStreamTemplate("add").message));
   });
 
   test("hover over `#add` on a stream template in a component describes the prop", async () => {
@@ -127,7 +128,7 @@ describe("`#add` in the editor (I-3171)", () => {
       "add=",
     );
     expect(hover?.value).toBe(
-      coded("stream-prop-on-cast-template", { prop: "add" }),
+      messageText(propOnCastTemplate("add").message),
     );
   });
 });

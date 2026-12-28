@@ -3,7 +3,8 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { accept, completeAt } from "./braceCompletionHarness";
-import { coded } from "@impower/sparkdown/test/reportText";
+import { propOnCastTemplate, propOutsideStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
+import { messageText } from "@impower/sparkdown/test/reportText";
 
 let version = 0;
 
@@ -108,7 +109,7 @@ describe("`#from` in the editor (I-3197)", () => {
   test("hover over `#from` on a cast template says it has no effect there", async () => {
     const hover = await hoverAt("layout main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  stage { }\n}\n", "from=");
     expect(hover?.value).toBe(
-      coded("stream-prop-on-cast-template", { prop: "from" }),
+      messageText(propOnCastTemplate("from").message),
     );
   });
 
@@ -120,6 +121,6 @@ describe("`#from` in the editor (I-3197)", () => {
 
   test("hover over `#from` on an element that is not a stream template says where it applies", async () => {
     const hover = await hoverAt("layout phone {\n  strip #from=strip { text }\n}\n", "from=");
-    expect(hover?.value).toBe(coded("prop-outside-stream-template", { prop: "from" }));
+    expect(hover?.value).toBe(messageText(propOutsideStreamTemplate("from").message));
   });
 });

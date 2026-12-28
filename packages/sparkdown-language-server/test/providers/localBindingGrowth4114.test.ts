@@ -21,11 +21,11 @@ interface Shape {
 }
 
 const SHAPES: Record<string, Shape> = {
-  "a name used many times at the top level": {
+  "a name used many times in top-level code": {
     source: (count) => `local target = 0\n${repeat(count, () => "target = target + 1\nLine.\n\n")}`,
     found: (count) => 1 + 2 * count,
   },
-  "a name used once at the top level": {
+  "a name used once in top-level code": {
     source: (count) =>
       `local target = 0\nother = target\n${repeat(count, (i) => `local y${i} = ${i}\nLine ${i}.\n\n`)}`,
     found: () => 2,
