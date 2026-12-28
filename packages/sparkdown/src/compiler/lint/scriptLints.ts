@@ -20,7 +20,7 @@ const kept = new WeakMap<Tree, LuauScriptLints>();
 
 export function scriptLints(
   uri: string,
-  document: LintDocument,
+  document: Pick<LintDocument, "read">,
   tree: Tree,
   defineReader: DefineReader,
   counter?: PassWorkCounter,
