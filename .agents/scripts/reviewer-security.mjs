@@ -219,6 +219,7 @@ export function nativeCodexArgs(step,writable) {
   return [...args.slice(0,-1),'--add-dir',fs.realpathSync.native(writable),args.at(-1)];
 }
 
+const aclTimeout=15000,aclAttempts=2;
 export function protectPrivatePath(file,{verifyOnly=false}={}) {
   if(process.platform!=='win32') {
     if(!verifyOnly)fs.chmodSync(file,fs.statSync(file).isDirectory()?0o700:0o600);
@@ -226,10 +227,20 @@ export function protectPrivatePath(file,{verifyOnly=false}={}) {
     return;
   }
   const script=`$ErrorActionPreference='Stop'; $p=$env:IMPOWER_PRIVATE_ACL_PATH; $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; $directory=(Get-Item -LiteralPath $p).PSIsContainer; if($env:IMPOWER_PRIVATE_ACL_VERIFY -ne '1') { if($directory){$acl=[System.Security.AccessControl.DirectorySecurity]::new();$rule=[System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')}else{$acl=[System.Security.AccessControl.FileSecurity]::new();$rule=[System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','Allow')}; $acl.SetAccessRuleProtection($true,$false); $acl.SetOwner($sid); $acl.AddAccessRule($rule); if($directory){[System.IO.Directory]::SetAccessControl($p,$acl)}else{[System.IO.File]::SetAccessControl($p,$acl)} }; $acl=Get-Acl -LiteralPath $p; if(!$acl.AreAccessRulesProtected){throw 'Inherited ACL'}; if($acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){throw 'Unexpected owner'}; $rules=@($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])); if($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid.Value -or $rules[0].AccessControlType -ne 'Allow' -or (($rules[0].FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -ne [System.Security.AccessControl.FileSystemRights]::FullControl)){throw 'Non-owner access'}; Write-Output 'owner-only'`;
-  try {
-    const env={...process.env,IMPOWER_PRIVATE_ACL_PATH:file,IMPOWER_PRIVATE_ACL_VERIFY:verifyOnly?'1':'0'};
-    for(const key of Object.keys(env))if(key.toUpperCase()==='PSMODULEPATH')delete env[key];
-    const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:15000,stdio:['ignore','pipe','pipe'],env}).trim();
-    if(result!=='owner-only')throw new Error('ACL verification failed');
-  }catch{throw new Error('Cannot establish owner-only private storage ACL');}
+  const env={...process.env,IMPOWER_PRIVATE_ACL_PATH:file,IMPOWER_PRIVATE_ACL_VERIFY:verifyOnly?'1':'0'};
+  for(const key of Object.keys(env))if(key.toUpperCase()==='PSMODULEPATH')delete env[key];
+  for(let attempt=1;;attempt++){
+    let result;
+    try{result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:aclTimeout,stdio:['ignore','pipe','pipe'],env}).trim();}
+    catch(error){
+      if(error.code==='ETIMEDOUT'){
+        if(attempt<aclAttempts)continue;
+        throw new Error(`PowerShell timed out after ${aclTimeout/1000} seconds on each of ${aclAttempts} attempts, so owner-only access to private storage was not confirmed; the machine may be overloaded`,{cause:error});
+      }
+      const reported=String(error.stderr??'').split(/\r?\n/).map(line=>line.trim()).find(Boolean);
+      throw new Error(`Cannot establish owner-only private storage ACL: ${reported??error.code??`PowerShell exited with ${error.status??error.signal}`}`,{cause:error});
+    }
+    if(result!=='owner-only')throw new Error('Cannot establish owner-only private storage ACL: PowerShell did not confirm it');
+    return;
+  }
 }

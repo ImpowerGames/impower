@@ -110,6 +110,7 @@
 .agents/test/skills/portability.test.mjs
 .agents/test/skills/references/record-blockers.test.mjs
 .agents/test/skills/resolve-issue/landing-pad.test.sh
+.agents/test/skills/resolve-issue/writer-artifacts-failure.test.mjs
 .agents/test/skills/resolve-issue/writer-artifacts.test.mjs
 .agents/test/skills/review-feature-experience/interface-exercise.test.mjs
 .agents/test/skills/review-pr/approval.test.mjs
