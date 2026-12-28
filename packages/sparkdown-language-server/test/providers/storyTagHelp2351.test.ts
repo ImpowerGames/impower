@@ -85,7 +85,9 @@ describe("story tag hover (I-2351)", () => {
     expect(bold?.value).toContain("`</b>` ends `<b>`");
     expect(bold?.value).toContain("Shows the text in bold.");
     const speed = await hoverIn("Say <speed=2>word</speed> now", "</speed>", 2);
-    expect(speed?.value).toContain("`</speed>` does nothing");
+    expect(speed?.value).toContain("`</speed>` ends `<speed>`.");
+    const wait = await hoverIn("Say <wait=2>word</wait> now", "</wait>", 2);
+    expect(wait?.value).toContain("`</wait>` does nothing");
   });
 
   it("names the tag that styling marks are short for", async () => {
@@ -153,8 +155,13 @@ describe("story tag completion (I-2351)", () => {
     });
   });
 
-  it("offers only the tag that starts with a slash after </", () => {
-    expect(complete("scene start\n  Say <!>word</@0\nend\n").labels).toEqual(["/!"]);
+  it("offers only the tags that start with a slash after </", () => {
+    const closing = ALL_TAGS.filter((tag) => helpOf(tag).closes && !helpOf(tag).closedBy).map((tag) => `/${tag}`);
+    expect(closing).toEqual(expect.arrayContaining(["/pitch", "/speed", "/b", "/wavy"]));
+    for (const typed of ["</@0", "</pi@0"]) {
+      const { labels } = complete(`scene start\n  Say <!>word${typed}\nend\n`);
+      expect([...labels].sort(), typed).toEqual(["/!", ...closing].sort());
+    }
   });
 
   it("offers no tag in a Luau region, a comment, a cue or raw text", () => {
