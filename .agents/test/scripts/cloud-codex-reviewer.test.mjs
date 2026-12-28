@@ -359,7 +359,7 @@ try {
     assert.equal(fs.existsSync(path.join(cleanupReservationRoot,'guard.json')),false,'Exact cleanup guard was released');
     refill();
     fs.writeFileSync(path.join(cleanupReservationRoot,'guard.json'),'abandoned-or-unknown');
-    assert.throws(()=>removeProbeCheckouts(directory),/transaction unavailable/);
+    assert.throws(()=>removeProbeCheckouts(directory,{guardDelays:[]}),/transaction unavailable/);
     assert.equal(fs.readFileSync(sentinel,'utf8'),'untouched');
     assert.equal(fs.readFileSync(path.join(cleanupReservationRoot,'guard.json'),'utf8'),'abandoned-or-unknown','Cleanup never recovers a guard');
     fs.unlinkSync(path.join(cleanupReservationRoot,'guard.json'));
