@@ -6,9 +6,11 @@ import { MotionEndedMessage } from "../classes/messages/MotionEndedMessage";
 import { SpeechMessage } from "../classes/messages/SpeechMessage";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
+import type { SwapGroups } from "../compose/SwapGroups";
 import type { UIContext } from "../media/PictureResolver";
 
 export interface BeatPlaybackPort {
+  swaps(): Pick<SwapGroups, "entered" | "idle">;
   context(): UIContext | undefined;
   emit(message: NotificationMessage<string, unknown>): Promise<unknown>;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
@@ -39,7 +41,13 @@ export class BeatPlayback {
   }
 
   async motionEnded(): Promise<void> {
-    await this._port.emitSettled(MotionEndedMessage.type.request({}));
+    const { swaps } = this._port;
+    let entered: number;
+    do {
+      entered = swaps().entered;
+      await this._port.emitSettled(MotionEndedMessage.type.request({}));
+      await swaps().idle();
+    } while (swaps().entered !== entered);
   }
 
   showsMovieStill(): boolean {

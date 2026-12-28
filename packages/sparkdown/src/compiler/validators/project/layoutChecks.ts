@@ -2,6 +2,7 @@ import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
 import { componentUseWarnings } from "../../syntax/componentUses";
+import { swapPlaceWarnings } from "../../syntax/swapProp";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
@@ -113,6 +114,12 @@ export const COMPONENT_USES: ProjectCheck<SparkleRootKey> = {
   keys: sparkleRoots,
   check: (key, read) =>
     componentUseWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
+};
+
+export const SWAP_PLACES: ProjectCheck<SparkleRootKey> = {
+  name: "swap-places",
+  keys: sparkleRoots,
+  check: (key, read) => swapPlaceWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
 };
 
 export const ENTRY_TEMPLATES: ProjectCheck<SparkleRootKey> = {

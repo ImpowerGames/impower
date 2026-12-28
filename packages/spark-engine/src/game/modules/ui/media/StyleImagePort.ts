@@ -75,6 +75,7 @@ export interface StyleImagePort<B extends LineBeat> extends StyleBendPort<B> {
   context(): UIContext | undefined;
   replaying(): boolean;
   keepsLook(element: Element): boolean;
+  waitsWith(element: Element): object | undefined;
   pictureEmptied(element: Element, emptied?: readonly string[]): boolean;
   showingClaims(settled: boolean): ReadonlyMap<string, number>;
   noteBending(elements: readonly Element[]): void;

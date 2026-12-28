@@ -455,11 +455,24 @@ export class BeatMotions {
       }
       anyMoved = anyMoved || (results ?? []).some(moved);
     }
-    if (beat.waitsForMotion) {
-      this.releaseHeld(beat, this.clockFrom(beat, [], anyMoved ? this.leadTime() : beat.time));
+    if (beat.waitsForMotion && !(await this.releaseAfterGroups(beat, anyMoved))) {
+      return;
     }
     await words;
     this.closeWait(beat);
+  }
+
+  protected async releaseAfterGroups(beat: BeatWait, anyMoved: boolean): Promise<boolean> {
+    const entering = this._port.groupsEntered();
+    if (entering) {
+      await Promise.race([entering, beat.settling]);
+      if (this._beat !== beat) {
+        this.releaseExits(beat);
+        return false;
+      }
+    }
+    this.releaseHeld(beat, this.clockFrom(beat, [], anyMoved || entering ? this.leadTime() : beat.time));
+    return true;
   }
 
   protected async openWords(beat: BeatWait, entered: Promise<void>, turned?: Promise<unknown>): Promise<void> {
