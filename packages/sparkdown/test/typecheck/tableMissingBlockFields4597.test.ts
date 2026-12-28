@@ -343,9 +343,35 @@ describe("a definition that adds to a block of its kind is still one of that kin
   });
 
   test("a definition of another kind, or a table without the block's fields, is still reported", async () => {
-    const start = lines("define hero { grip { length = 1 } }", "define hero.ann { }", `define tool { ${GRIP}, ${ITEMS} }`, "define tool.saw { grip { declare colour = 3 }, steps { { x = 1, declare y = 2 } } }", "function use(t: tool): number", "  return 1", "end");
-    expect((await reports(start + lines("define item { a: tool = hero.ann, b: typeof(tool.saw) = tool.base }") + inScene("Hi."))).map((report) => report.split(":")[0]).sort()).toEqual(["hero.ann", "tool.base"]);
+    const start = lines("define hero { grip { length = 1 } }", "define hero.ann { }", `define tool { ${GRIP}, ${ITEMS} }`, "define tool.base { }", "define tool.saw { grip { declare colour = 3 }, steps { { x = 1, declare y = 2 } } }", "function use(t: tool): number", "  return 1", "end");
+    expect((await reports(start + lines("define item { a: tool = hero.ann, b: typeof(tool.saw) = tool.base }") + inScene("Hi."))).map((report) => report.trim()).sort()).toEqual(["hero.ann: Expected this to be 'tool', but got 'hero';", "tool.base: Expected this to be 'tool', but got 'tool';"]);
     expect((await reports(STRICT + start + inScene("& local n = use(hero.ann)", "& local list: { { x: string } } = tool.saw.steps"))).map((report) => report.split(":")[0])).toEqual(["hero.ann", "tool.saw.steps"]);
+  });
+
+  test.each<[string, kind: string, band: string, saw: string]>([
+    ["a value", "name = 1", "declare tag: number | string = 1", "declare tag: number = 1"],
+    ["a value in a block", GRIP, "grip { declare tag: number | string = 1 }", "grip { declare tag: number = 1 }"],
+    ["a value in an item", ITEMS, "steps { { x = 1, declare tag: number | string = 1 } }", "steps { { x = 1, declare tag: number = 1 } }"],
+    ["the open names", "name = 1", "...: number | string", "...: number"],
+    ["the open names in a block", GRIP, "grip { ...: number | string }", "grip { ...: number }"],
+    ["a definition", "name = 1", "declare tag = hero.ann", "declare tag = 1"],
+    ["a table with a written type", "name = 1", "declare tag: { x: number } = { x = 1 }", "declare tag: { x: number, y: number } = { x = 1, y = 2 }"],
+    ["a list with a written type", "name = 1", "declare tag: { number | string } = { 1 }", "declare tag: { number } = { 1 }"],
+  ])("two definitions that give %s other types are still reported", async (_name, kind, band, saw) => {
+    const text = lines("define hero { name = 1 }", "define hero.ann { }", `define tool { ${kind} }`, `define tool.band { ${band} }`, `define tool.saw { ${saw} }`, "define item { a: tool = tool.saw, b: typeof(tool.band) = tool.saw }") + inScene("& local either: { tool } = { tool.band, tool.saw }");
+    for (const mode of ["", STRICT]) expect((await reports(mode + text)).map((report) => report.trim())).toEqual(["tool.saw: Expected this to be 'tool', but got 'tool';"]);
+  });
+
+  test("a value of another type in a block or an item is still reported where a scene keeps the other definition's, in strict", async () => {
+    const start = lines(`define tool { ${GRIP}, ${ITEMS} }`, "define tool.band { grip { declare tag: number | string = 1 }, steps { { x = 1, declare tag: number | string = 1 } } }", "define tool.saw { grip { declare tag: number = 1 }, steps { { x = 1, declare tag: number = 1 } } }");
+    const found = await reports(STRICT + start + inScene("& local grips = { tool.band.grip }", "& grips[1] = tool.saw.grip", "& tool.band.steps[1] = tool.saw.steps[1]"));
+    expect(found.map((report) => report.split(":")[0])).toEqual(["tool.saw.grip", "tool.saw.steps[1]"]);
+  });
+
+  test("a block whose name in quotes reads as the path of another is another place, in strict", async () => {
+    const start = lines('define tool { grip { deep { one = 1 } }, ["grip.deep"] { one: number | string = 1 } }', "define tool.base { }");
+    const found = await reports(STRICT + start + inScene('& local quoted: typeof(tool.base["grip.deep"]) = tool.base.grip.deep'));
+    expect(found.map((report) => report.split(":")[0])).toEqual(["tool.base.grip.deep"]);
   });
 
   test("a name that no item has is still reported", async () => {
