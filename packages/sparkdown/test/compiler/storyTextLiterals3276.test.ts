@@ -43,7 +43,7 @@ const diagnosticsAt = (source: string, written: string) => {
   const from = source.split("\n")[line]!.indexOf(written);
   return (compile(source).diagnostics?.[URI] ?? [])
     .filter((d) => d.range.start.line === line && d.range.start.character >= from)
-    .map((d) => ({ message: messageOf(d), severity: d.severity, length: d.range.end.character - d.range.start.character }));
+    .map((d) => ({ code: d.code, values: d.data?.values, message: messageOf(d), severity: d.severity, length: d.range.end.character - d.range.start.character }));
 };
 
 const typeErrors = async (lines: string[]): Promise<string[]> => {
@@ -56,9 +56,7 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     const literal = diagnosticsAt("store t = @`A <b2>word</b2>.`\nscene start\n  Hi.\nend\n", "<b2>");
     const line = diagnosticsAt("scene start\n  A <b2>word</b2>.\nend\n", "<b2>");
     expect(literal).toEqual(line);
-    expect(literal.map((d) => d.message)).toContain(
-      "Unknown tag `<b2>`; the player removes it from the text and does nothing else",
-    );
+    expect(literal).toContainEqual(expect.objectContaining({ code: "unknown-tag", values: { tag: "b2" } }));
   });
 
   test("a directive's problems inside the literal are those it has in a line", () => {

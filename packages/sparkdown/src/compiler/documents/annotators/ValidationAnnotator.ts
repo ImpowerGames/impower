@@ -1,11 +1,11 @@
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { withWordedLines } from "../../diagnostics/wordedDiagnostics";
 import { isTopLevelNode } from "../../syntax/cstTraversal";
 import { configDefineBodyKindAround } from "../../syntax/defineSyntax";
 import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
-import { DiagnosticSeverity, type RuleDiagnostic } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, type RuleDiagnostic, type UnconvertedText, type ValidationMark } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { type LexedAhead, lexedAheadAt, LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace } from "../../validators/contracts";
@@ -32,12 +32,7 @@ import {
 
 export type { RuleDiagnostic };
 
-export interface Diagnostic {
-  code?: string;
-  message?: string;
-  severity?: "info" | "warning" | "error";
-  rule?: RuleDiagnostic;
-}
+export type Diagnostic = ValidationMark;
 
 export interface ValidationAnnotatorConfig {
   rules?: readonly LocalSyntaxRule[];
@@ -76,20 +71,25 @@ const MARK_SEVERITY: Readonly<Record<number, Diagnostic["severity"]>> = {
 
 const spanFrom = ({ from, to }: OutcomeSpan, start: number): OutcomeSpan => ({ from: from - start, to: to - start });
 
-export const ruleMark = (name: string, outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic => ({
-  code: outcome.code,
-  message: typeof outcome.message === "string" ? outcome.message : outcome.message.value,
-  severity: MARK_SEVERITY[outcome.severity] ?? "warning",
-  rule: {
-    severity: outcome.severity,
-    message: typeof outcome.message === "string" ? outcome.message : { ...outcome.message },
+const textOf = (message: UnconvertedText): string => (typeof message === "string" ? message : message.value);
+
+export function ruleMark(name: string, outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic {
+  const relations = {
     ...(outcome.data !== undefined ? { data: outcome.data } : {}),
     ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
     ...(outcome.supersedes ? { supersedes: outcome.supersedes } : {}),
     ...(outcome.suppressedBy ? { rule: name, suppressedBy: outcome.suppressedBy } : {}),
     ...(outcome.suppressedAt ? { suppressedAt: mapScope(outcome.suppressedAt, (span) => spanFrom(span, outcome.from)) } : {}),
-  },
-});
+  };
+  if (outcome.report) return { report: outcome.report, rule: { report: outcome.report, ...relations } };
+  const { code, severity, message } = outcome;
+  return {
+    code,
+    message: textOf(message),
+    severity: MARK_SEVERITY[severity] ?? "warning",
+    rule: { severity, message: typeof message === "string" ? message : { ...message }, ...relations },
+  };
+}
 
 interface ValidationAnnotatorSnapshot extends SparkdownAnnotatorSnapshot {
   cutIslands: readonly HeldSpan[];
@@ -239,12 +239,14 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   protected placedMark(rule: string, outcome: Extract<Outcome, { kind: "diagnostic" }>, statementFrom: number): Diagnostic {
     const mark = ruleMark(rule, outcome);
-    const { message } = mark.rule!;
-    if (typeof message !== "string" || withMessageLines(message, () => 0) === message) return mark;
+    const written = mark.rule!;
+    if (withWordedLines(written, () => 0) === written) return mark;
     const line = this.text!.lineAt(statementFrom + outcome.from).number;
     const first = this.text!.lineAt(statementFrom).number;
-    const relative = withMessageLines(message, (n) => n - first + 1);
-    return { ...mark, message: relative, rule: { ...mark.rule!, message: relative, messageLinesAbove: line - first } };
+    const relative: RuleDiagnostic = { ...withWordedLines(written, (n) => n - first + 1), messageLinesAbove: line - first };
+    return relative.report
+      ? { report: relative.report, rule: relative }
+      : { code: mark.code, severity: mark.severity, message: textOf(relative.message), rule: relative };
   }
 
   protected applyRules(annotations: Range<SparkdownAnnotation<Diagnostic>>[], nodeRef: SparkdownSyntaxNodeRef): void {

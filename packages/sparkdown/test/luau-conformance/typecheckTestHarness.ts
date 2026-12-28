@@ -48,6 +48,7 @@ import { nodeNameSet } from "../../src/compiler/syntax/ruleNames";
 import { diagnosticMessage } from "./diagnosticTestHarness";
 import type { OfficialDefinitionLoad, OfficialSession } from "./officialCheck";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";
 
@@ -860,7 +861,8 @@ function syntaxDiagnosticsOf(
   documents
     .annotations(wrapped.uri)
     .validations.between(wrapped.offset, snippetEnd, (from, to, value) => {
-      if (value.type.message) report(from, to, value.type.message);
+      const message = wordedText(value.type);
+      if (message) report(from, to, message);
     });
   for (const d of compilerDiagnostics) {
     if (d.code !== "SyntaxError" || !d.range) continue;

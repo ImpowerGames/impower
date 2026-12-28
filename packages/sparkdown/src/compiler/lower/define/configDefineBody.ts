@@ -2,7 +2,7 @@ import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
-import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { withWordedLines } from "../../diagnostics/wordedDiagnostics";
 import { findChildByName, findFrom, isErrorNode } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
@@ -345,11 +345,7 @@ function placed(diagnostic: InkDiagnostic, ctx: LowerContext): InkDiagnostic {
   const at = makeSource(from, to, ctx);
   if (!diagnostic.messageLinesInChunk) return { ...diagnostic, source: at };
   const shift = source.startLineNumber - at.startLineNumber;
-  return {
-    ...diagnostic,
-    source: at,
-    message: withMessageLines(diagnostic.message, (line) => line - shift),
-  };
+  return { ...withWordedLines(diagnostic, (line) => line - shift), source: at };
 }
 
 function namedFunctionOf(node: SyntaxNodeLike): SyntaxNodeLike | null {
