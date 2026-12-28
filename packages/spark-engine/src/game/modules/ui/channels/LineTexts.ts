@@ -6,7 +6,7 @@ import type { BeatWait } from "../compose/Composition";
 import type { UIContext } from "../media/PictureResolver";
 import type { StyleImageController } from "../media/StyleImageController";
 import { showingName } from "../navigation/layoutPaths";
-import { sameLabels, type LineLabels, type LineText, type UIStateStore } from "../state/UIStateStore";
+import { sameLabels, withoutPassed, type CurrentLine, type LineLabels, type LineText, type UIStateStore } from "../state/UIStateStore";
 import type { LiveClears } from "../utils/liveClears";
 
 export interface LineTextParts {
@@ -34,14 +34,20 @@ export class LineTexts {
     if (!system?.composeBeats || this._port.replaying() || system.simulating || !store.state.styleConditions) {
       styleImages.noteStyleConditions();
     }
-    const targets = Object.keys(instructions.text ?? {});
-    if (!targets.some((target) => !instructions.choices?.includes(target))) {
+    const targets = Object.keys(instructions.text ?? {}).filter((target) => !instructions.choices?.includes(target));
+    if (targets.length === 0) {
+      if (store.state.line?.passed) {
+        store.state.line = withoutPassed(store.state.line);
+      }
       return;
     }
-    const line: LineLabels = {};
+    const line: CurrentLine = {};
     if (instructions.variant) line.variant = instructions.variant;
     if (instructions.speaker?.character) line.speaker = instructions.speaker.character;
-    if (instructions.passedLayouts) line.passed = [...instructions.passedLayouts];
+    if (instructions.passedLayouts) {
+      line.passed = [...instructions.passedLayouts];
+      line.targets = targets;
+    }
     if (line.variant || line.speaker) {
       store.state.line = line;
     } else {
@@ -61,12 +67,12 @@ export class LineTexts {
     }
   }
 
-  held(target: string, line: LineLabels, unmarked: boolean, showings: readonly string[] = this._port.showings()): boolean {
+  held(target: string, line: LineLabels, unmarked: boolean, layouts?: readonly string[]): boolean {
     const sparkle = this._port.sparkle();
     if (target.includes(" ") || !sparkle?.layouts) {
       return true;
     }
-    return showings.some((showing) =>
+    return (layouts ?? this._port.showings().filter((showing) => !line.passed?.includes(showing))).some((showing) =>
       foldLayoutTree(
         sparkle,
         showingName(showing),

@@ -307,8 +307,11 @@ export const showingNames = (program: SparkProgram | undefined): Set<string> => 
     ...Object.values(program?.context?.["layout"] ?? {}).map(structElementNames),
   ];
   return new Set(
-    [...layoutNames(program), ...elements.flatMap(({ named }) => named), ...elements.flatMap(({ content }) => content)].filter(
-      (name) => !name.startsWith("$"),
-    ),
+    [
+      ...layoutNames(program),
+      ...elements.flatMap(({ named }) => named),
+      ...elements.flatMap(({ content }) => content),
+      ...Object.keys(program?.sparkle?.layouts ?? {}).flatMap((layout) => [...layoutKinds(program?.sparkle, layout)]),
+    ].filter((name) => !name.startsWith("$")),
   );
 };

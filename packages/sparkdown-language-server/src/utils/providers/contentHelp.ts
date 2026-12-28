@@ -38,7 +38,7 @@ export const CONTENT_ELEMENT_DESCRIPTION = [
 ].join("\n\n");
 
 export const KIND_PROP_DOCUMENTATION = [
-  "`#kind=NAME` says which kind of line this `content` or this stream's `template` takes: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own that lines are written to with `@NAME:`. On a cast's `template`, it only names the kind for a `content` inside that writes none.",
+  "`#kind=NAME` says which kind of line this `content` or `template` takes: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own that lines are written to with `@NAME:`.",
   "Without `#kind`, a `content` takes the kind of the `template` it is in, or else the kind its layout is named after. On any other element, `#kind` has no effect.",
   GUIDE_LINK,
 ].join("\n\n");
@@ -65,12 +65,12 @@ export const takesKindAt = (
   read: (from: number, to: number) => string,
   program: SparkProgram | undefined,
 ): boolean => {
-  const [own = "", owner] = enclosingElementNames(stack, read);
+  const [own = ""] = enclosingElementNames(stack, read);
   const components = program?.sparkle?.components ?? {};
   const component = Object.hasOwn(components, own) ? components[own] : undefined;
   return (
     own === CONTENT_TAG ||
-    (own === TEMPLATE_TAG && owner !== "cast") ||
+    own === TEMPLATE_TAG ||
     (component !== undefined && outerElements(component, components).reached.some(takesKindProp))
   );
 };

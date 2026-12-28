@@ -5,6 +5,8 @@ import {
   isTemplated,
   limitsLine,
   templateSignature,
+  isContent,
+  kindOf,
   writtenName,
   layoutCasts,
   layoutStreams,
@@ -77,7 +79,8 @@ const readsScope = (prop: PropValue): boolean =>
     ? (prop.binding.params?.length ?? 0) > 0
     : prop.kind === "content" && prop.content.some((part) => part.kind === "binding" && (part.binding.params?.length ?? 0) > 0);
 
-const nameOf = (node: ElementNode): string => [node.tag, ...node.classes].join(" ");
+const nameOf = (node: ElementNode, around: string): string =>
+  isContent(node) ? writtenName(node, around) : [node.tag, ...node.classes, kindOf(node) ?? []].flat().join(" ");
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((item, index) => item === b[index]);
@@ -227,7 +230,7 @@ export class ClearPlaces {
       layouts: new Set<string>(),
       prop,
       name: writtenName(node, around),
-      fullName: nameOf(node),
+      fullName: nameOf(node, around),
       ...(owner === undefined ? {} : { owner }),
       ...(template ? { template } : {}),
       limited: limitsLine(node),

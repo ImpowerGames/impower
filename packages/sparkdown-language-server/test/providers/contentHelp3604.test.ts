@@ -72,6 +72,7 @@ describe("completion for `content` and `#kind` (I-3604)", { timeout: 60_000 }, (
     ["in quotes", 'layout log {\n  content #kind="@0"\n}\n', ["log"]],
     ["on a line that continues it", "layout log {\n  content\n    #kind=@0\n}\n", ["log"]],
     ["on a template", "layout log {\n  stream {\n    template.bubble #kind=@0 { text }\n  }\n}\n", []],
+    ["on a cast's template", "layout log {\n  cast {\n    template.actor #kind=@0 { content { text } }\n  }\n}\n", []],
     ["on a component made of a content", "layout log {\n  said #kind=@0\n}\n", ["log"]],
     ["in a component", "component shown {\n  content #kind=@0\n}\n", []],
     ["in a style's selector", "define style.log {\n  (>> content) {\n    (#kind=@0) { opacity = 1 }\n  }\n}\n", []],
@@ -105,9 +106,14 @@ describe("completion for `content` and `#kind` (I-3604)", { timeout: 60_000 }, (
     expect(offers("layout log {\n  content #ki@0\n}\n")).toBe(true);
     expect(offers("layout log {\n  said #ki@0\n}\n")).toBe(true);
     expect(offers("layout log {\n  stream {\n    template #ki@0 { text }\n  }\n}\n")).toBe(true);
-    expect(offers("layout log {\n  cast {\n    template #ki@0 { image }\n  }\n}\n")).toBe(false);
+    expect(offers("layout log {\n  cast {\n    template #ki@0 { content { text } }\n  }\n}\n")).toBe(true);
     expect(offers("layout log {\n  frame #ki@0\n}\n")).toBe(false);
     expect(offers("layout log {\n  panel #ki@0\n}\n")).toBe(false);
+  });
+
+  test("offers the kinds that content takes in `@showing`, also where a component's use names one", () => {
+    const { labels } = completing("layout shelf {\n  said #kind=parcel\n}\n\ndefine style.log {\n  (@showing(@0)) { opacity = 1 }\n}\n");
+    expect(labels).toEqual(expect.arrayContaining(["note", "memo", "parcel"]));
   });
 
   test("offers the kinds that content takes as the target of `write`", () => {

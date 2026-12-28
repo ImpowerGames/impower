@@ -181,6 +181,33 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     }
   });
 
+  test("a content in a cast takes no other kind's words by its class, and a `#clear` that is computed empties it", async () => {
+    const cast = (template: string) => story(`store wipe = true\n\nlayout phone {\n  cast {\n    ${template}\n  }\n}\n`, "[[open phone]]\nMARA: One.\nTOM: Two.");
+    const classed = await played(cast("template { dialogue { text } content.dialogue #kind=action { text } }"), ["One."]);
+    expect(classed["One."]!.words["phone"]).toEqual(["One."]);
+    for (const template of [
+      "template { dialogue #clear={wipe} { text } }",
+      "template { content #kind=dialogue #clear={wipe} { text } }",
+      "template #kind=dialogue #clear={wipe} { text }",
+    ]) {
+      expect((await played(cast(template), ["Two."]))["Two."]!.words["phone"], template).toEqual(["Two."]);
+    }
+    for (const [template, words] of [
+      ["template #kind=dialogue { text }", ["One.", "Two."]],
+      ["template #kind=dialogue { box { text } }", ["One.", "Two."]],
+      ["template #kind=dialogue { box { content { text } } }", ["One.", "Two."]],
+      ["template #kind=action { text }", undefined],
+    ] as const) {
+      const source = cast(template);
+      const h = await playTo(await started(source), "Two.");
+      expect(stepOf(h).words["phone"], template).toEqual(words);
+      expect(stepOf(await started(source, h.game.saveHere()!.data)).words["phone"], `${template}, loaded`).toEqual(words);
+      expect(drawnInLayouts(await previewed(source, "Two."))["phone"]?.filter((text) => !NAMES.has(text)), `${template}, preview`).toEqual(words);
+    }
+    const other = await played(cast("template { dialogue { text } content.dialogue #kind=action #clear={wipe} { text } }"), ["Two."]);
+    expect(other["Two."]!.words["phone"]).toEqual(["One.", "Two."]);
+  });
+
   test("the function that writes to a kind reaches the content", async () => {
     const h = await started(story("layout note {\n  content { text }\n}\n", "[[open note]]\n(write note Written.)\nMARA: Speech."));
     await playTo(h, "Speech.");
@@ -407,6 +434,42 @@ describe("a bracketed word takes a line to the author's layout limited to it (I-
     expect(drawnInLayouts(h)).toEqual(both);
     expect({ way: "loaded", words: drawnInLayouts(await started(source, h.game.saveHere()!.data)) }).toEqual({ way: "loaded", words: both });
     expect({ way: "previewed", words: drawnInLayouts(await previewed(source, "Answered.")) }).toEqual({ way: "previewed", words: both });
+  });
+
+  test("and only that line's own words pass the held text box, not what a script writes beside or after it", async () => {
+    const box = "replace layout textbox {\n  note { text }\n  slot { dialogue | action }\n}\n";
+    const beside = await played(story(`${box}\n${limited("duel", ["left"])}`, "[[open textbox]]\nMARA [left]: Taken. (write note Side.)"), ["Taken. "]);
+    expect(beside["Taken. "]!.words).toEqual({ textbox: ["Side."], duel: ["Taken. "] });
+    const h = await started(story(limited("duel", ["left"]), "[[open textbox]]\nMARA [left]: Taken."));
+    await playTo(h, "Taken.");
+    const beat = new Coordinator(h.game, { end: 0, writes: { dialogue: [{ control: "show", text: "Written." }] } } as never);
+    beat.onUpdate({ deltaMS: 100 } as never);
+    await flushMicrotasks(40);
+    expect(stepOf(h).words).toEqual({ duel: ["Written."], dialogue: ["Written."] });
+    const source = story(limited("duel", ["left"]), "[[open textbox]]\nMARA [left]: Taken.\n(write dialogue Written.)\n@note: Noted.");
+    const following = await playTo(await started(source), "Noted.");
+    const loaded = await started(source, following.game.saveHere()!.data);
+    const written = { dialogue: ["Written."] };
+    expect({ played: stepOf(following).words, loaded: stepOf(loaded).words }).toEqual({ played: written, loaded: written });
+  });
+
+  test("and a layout the line passed keeps none of its words in the saved game", async () => {
+    const defs = `replace layout dialogue {
+  content #clear { text }
+  content.echo #kind=dialogue #variant=left { text }
+}
+
+layout note {
+  content { text }
+}
+
+layout duel {
+  content #kind=dialogue #variant=left #clear { text }
+}
+`;
+    const h = await started(story(defs, "[[open duel]]\n[[open textbox]]\nMARA [left]: Taken.\n@note: Noted."));
+    await playTo(h, "Noted.");
+    expect(h.game.module.ui.state.lineText).toBeUndefined();
   });
 
   test("in the text box when the author's own text box lists it", async () => {

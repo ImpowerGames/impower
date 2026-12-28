@@ -8,7 +8,7 @@ import { WriteTextMessage } from "../classes/messages/WriteTextMessage";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
-import { sameLabels, type LineText, type UIState, type UIStateStore } from "../state/UIStateStore";
+import { lineAt, sameLabels, type LineText, type UIState, type UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { PresentedText } from "../types/Presented";
 import { TEXT_REASONS, type TextClearReason, type TextReason, type TextWriteReason } from "../types/TextReason";
@@ -198,7 +198,7 @@ export class TextChannel {
   }
 
   #notePassed(target: string): void {
-    const passed = this._state.line?.passed;
+    const passed = lineAt(this._state.line, target)?.passed;
     if (passed) {
       setOwnEntry((this._state.textPassed ??= {}), target, [...passed]);
     } else {
@@ -258,7 +258,7 @@ export class TextChannel {
       complete: instant,
       current: sequence,
       currentShown: shown,
-      line: this._state.line,
+      line: lineAt(this._state.line, target),
     });
   }
 
@@ -296,7 +296,7 @@ export class TextChannel {
     this._state.text ??= {};
     this.#append(ownList(this._state.text, target), sequence);
     this.#notePassed(target);
-    const line = this._state.line;
+    const line = lineAt(this._state.line, target);
     if (line) {
       this._state.lineText ??= {};
       const written = ownList(this._state.lineText, target);
@@ -431,7 +431,7 @@ export class TextChannel {
     const staying = (el: Element) => !sequence || !this._timeline.insideLeavingRoot(el);
     const elements = this._tree.textElements(target).filter(staying);
     const admitted = sequence
-      ? this._tree.lineTargets(target, this._state.line).filter(
+      ? this._tree.lineTargets(target, lineAt(this._state.line, target)).filter(
           (el) =>
             staying(el) &&
             (holdsWords(sequence) ||

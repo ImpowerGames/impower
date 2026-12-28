@@ -199,14 +199,11 @@ ${START}`;
     expect(holdsLine(compile(source).sparkle, "phone", "my-note", {})).toBe(true);
   });
 
-  test("#kind on a cast's template that holds no content to read it", () => {
-    const cast = (inside: string) =>
-      found(`component said {\n  box { content { text } }\n}\n\ncomponent troupe {\n  cast {\n    template #kind=dialogue { slot }\n  }\n}\n\nlayout stage {\n  cast {\n    template.actor #kind=dialogue { ${inside} }\n  }\n}\n${START}`);
-    const marked = [{ code: "kind-prop-cast", at: "13 #kind=dialogue" }];
-    expect(cast("portrait { image }")).toEqual(marked);
-    expect(cast("content #kind=action { text }")).toEqual(marked);
-    expect(cast("content { text }")).toEqual([]);
-    expect(cast("frame { said }")).toEqual([]);
+  test("but not #kind on a cast's template, which takes lines as a stream's does", () => {
+    const cast = (kind: string) =>
+      found(`layout stage {\n  cast {\n    template.actor #kind=${kind} { text }\n  }\n}\n${START}`).map(({ code }) => code);
+    expect(cast("dialogue")).toEqual([]);
+    expect(cast("dialogue,action")).toEqual(["kind-prop-value"]);
   });
 
   test("a line written to no element and to no content of that kind", () => {

@@ -312,7 +312,7 @@ export class CastChannel {
   ): void {
     const { tree, clears, styleImages, image, text } = this._parts;
     const elements = tree
-      .entryTargets(collectNodes(view.group), write.target, "all")
+      .entryTargets(collectNodes(view.group), write.target, write.kind === "text" ? "line" : "all")
       .filter(
         (el) => !write.only || clears.emptiedCast(entry, `${write.kind}|${write.target}`, el) === (write.only === "marked"),
       );

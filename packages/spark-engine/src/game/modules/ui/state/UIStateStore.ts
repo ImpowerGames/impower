@@ -13,8 +13,22 @@ export interface LineLabels {
   passed?: string[];
 }
 
+export interface CurrentLine extends LineLabels {
+  targets?: string[];
+}
+
 export const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
+
+export const withoutPassed = ({ passed, targets, ...labels }: CurrentLine): LineLabels => labels;
+
+export const lineAt = (line: CurrentLine | undefined, target: string): LineLabels | undefined => {
+  if (!line?.passed) {
+    return line;
+  }
+  const labels = withoutPassed(line);
+  return line.targets?.includes(target) ? { ...labels, passed: line.passed } : labels;
+};
 
 export interface LineText extends LineLabels {
   text: TextState[];
@@ -51,7 +65,7 @@ export interface UIState {
   text?: Record<string, TextState[]>;
   writtenTexts?: Record<string, true>;
   lineText?: Record<string, LineText[]>;
-  line?: LineLabels;
+  line?: CurrentLine;
   textLine?: number;
   textPassed?: Record<string, string[]>;
   textWritten?: Record<string, number>;

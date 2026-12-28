@@ -177,13 +177,15 @@ export function changesTextLayout(
   const events = layoutEvents(instructions);
   const before = ui.showingsAfter([]);
   const after = ui.showingsAfter(events);
-  const passed = instructions.passedLayouts ?? [];
-  const holds = (showings: readonly string[], target: string) =>
-    showings.some((showing) => !passed.includes(showing) && ui.layoutHolds(showingName(showing), [target]));
+  const words = beatTargets(instructions);
+  const holds = (showings: readonly string[], target: string) => {
+    const passed = (words.includes(target) && instructions.passedLayouts) || [];
+    return showings.some((showing) => !passed.includes(showing) && ui.layoutHolds(showingName(showing), [target]));
+  };
   const closing = ui.showingsClosedBy(events);
   const closed = before.filter((showing) => closing.has(showing) || !after.includes(showing));
   const targets = [
-    ...beatTargets(instructions),
+    ...words,
     ...Object.keys(instructions.writes ?? {}).map(elementName),
   ];
   return targets.some(

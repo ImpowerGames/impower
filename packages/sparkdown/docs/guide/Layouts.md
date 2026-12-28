@@ -136,7 +136,7 @@ define style.phone {
 }
 ```
 
-`#kind` takes one written name, and works only on a `content` and on a `template`. A value that is not one name, such as `#kind=dialogue,action`, gets a warning and counts as unwritten: write a `content` for each kind. On any other element `#kind` does nothing, and the editor warns "`#kind` has no effect here. It names the lines that a `content` or a `template` takes." A cast's `template` takes no lines itself, so there `#kind` only gives a `content` inside it its kind, and the editor warns when no `content` needs one. When a line is written to a name that nothing takes, such as `@note:` with no `note` anywhere, the editor suggests the layout to write.
+`#kind` takes one written name, and works only on a `content` and on a `template`. A value that is not one name, such as `#kind=dialogue,action`, gets a warning and counts as unwritten: write a `content` for each kind. On any other element `#kind` does nothing, and the editor warns "`#kind` has no effect here. It names the lines that a `content` or a `template` takes." When a line is written to a name that nothing takes, such as `@note:` with no `note` anywhere, the editor suggests the layout to write.
 
 #### Keeping the box on screen
 
