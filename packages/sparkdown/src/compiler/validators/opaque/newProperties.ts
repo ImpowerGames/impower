@@ -8,7 +8,7 @@ import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile, sharedSparkdownParser } from "../../syntax/parser";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
-import { luauOffsetPosition, luauPositionOffset, nextLuauToken, readLuauExpression, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
+import { luauOffsetPosition, luauPositionOffset, readLuauExpression, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
 import { stringText } from "../../typecheck/bridge/readLuauWrites";
 import { AstExprConstantString, AstExprGroup, AstExprSparkdownNew, AstExprTable, TableItemKind, type AstExpr, type AstExprTableItem } from "../../typecheck/luau/Ast";
 import type { Location } from "../../typecheck/luau/Location";
@@ -62,6 +62,8 @@ const REST_OF_NAME = /^[\p{L}\p{N}_@]*/u;
 const STARTS_WITH_DIGIT = /^\p{N}/u;
 
 const NAME_LENGTH_READ = 256;
+
+const FIRST_LENGTH_READ = 256;
 
 const isTrivia = ({ name }: SyntaxNode): boolean => name === "ExtraWhitespace" || name === "Newline" || name.endsWith("Comment");
 
@@ -139,8 +141,15 @@ function isSeparated({ item, table }: TableEntry, from: number, text: string): b
   return tokens.some(({ text }) => text === "," || text === ";");
 }
 
+function tokenAfter(from: number, text: string, length = FIRST_LENGTH_READ): string | undefined {
+  const to = Math.min(from + length, text.length);
+  const [token] = readLuauTrivia(text, from, to).tokens;
+  if (to === text.length || (token && token.to < to)) return token?.text;
+  return tokenAfter(from, text, length * 4);
+}
+
 function placedProperty(to: number, text: string): string {
-  const next = nextLuauToken(to, text)?.text;
+  const next = tokenAfter(to, text);
   if (next === "=") return `${PLACED} `;
   return `${PLACED} = 1${next === undefined || ENDS_PROPERTY.has(next) ? "" : ","} `;
 }

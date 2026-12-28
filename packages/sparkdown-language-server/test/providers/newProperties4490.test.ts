@@ -98,6 +98,7 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["before an entry with a key in brackets, without a comma", 'local a = new item { ¦ ["sharp"] = 2 }', UNWRITTEN],
     ["above another entry, further in", "local a = new item {\n      ¦\n    sharp = 2,\n  }", UNWRITTEN],
     ["above another entry, with a comment between", "local a = new item {\n    ¦ -- the axe\n    sharp = 2,\n  }", UNWRITTEN],
+    ["above another entry, with a long comment between", `local a = new item {\n    ¦ --[[${" the axe".repeat(200)} ]]\n    sharp = 2,\n  }`, UNWRITTEN],
     ["the middle of a name, before other entries", 'local a = new item { sh¦arp = 2, title = "Axe", tags = {} }', ["sharp", "timing", "layers"]],
     ["the middle of a name, above another entry", 'local a = new item {\n    sh¦arp = 2,\n    title = "Axe",\n  }', ["sharp", "timing", "layers", "tags"]],
     ["the middle of a name in a nested block", "local a = new item { timing = { du¦ration = 1, delay = 2 } }", ["duration"]],
@@ -144,6 +145,19 @@ describe("property names inside new KIND { … } (I-4490)", () => {
     ["a value of a definition, beside a function with a local of the kind's name", "function other()\n  local item = 1\nend\ndefine tool {\n  held = new item { ¦ }\n}\n"],
   ])("in %s", (_name, code) => {
     expect(offered(ITEM + code).sort()).toEqual([...NAMES].sort());
+  });
+
+  const EDITED = 'new item { sh¦arp = 2, title = "Axe" }';
+  const WITHOUT_TITLE = NAMES.filter((name) => name !== "title");
+  test.each<[string, string, string[]]>([
+    ["an apostrophe", inScene(`It's {(${EDITED}).sharp}.`), WITHOUT_TITLE],
+    ["an apostrophe, before another entry", "scene start\n  It's {(new item { ¦ sharp = 2 }).sharp}.", UNWRITTEN],
+    ["two hyphens", inScene(`Wait -- {(${EDITED}).sharp}!`), WITHOUT_TITLE],
+    ["an open quote", inScene(`She said "Hi {(${EDITED}).sharp}"`), WITHOUT_TITLE],
+    ["two open brackets in an earlier scene", `scene intro\n  [Note: [[draft]\nend\n${inFunction(`local a = ${EDITED}`)}`, WITHOUT_TITLE],
+    ["two open brackets in an earlier scene, before another entry", `scene intro\n  [Note: [[draft]\nend\n${inFunction("local a = new item { ¦ sharp = 2 }")}`, UNWRITTEN],
+  ])("the names written after the cursor, when the story has %s", (_name, code, names) => {
+    expect(offered(ITEM + code).sort()).toEqual([...names].sort());
   });
 
   test("in a `.luau` file", () => {
