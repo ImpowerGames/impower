@@ -35,6 +35,7 @@ constexpr char kNextPart = '\x02';
 constexpr char kNextHeld = '\x03';
 constexpr char kHeldAt = '\x04';
 const std::string kLevelMark = "\x01level ";
+const std::string kPlaceMark = "\x01place ";
 const std::set<std::string> kTableMethods = {"at", "clone", "concat", "difference", "every", "find", "insert", "intersection", "ipairs", "keys", "len", "max", "min", "pairs", "random", "remove", "reverse", "some", "sort", "sortby", "sub", "union", "values"};
 
 std::vector<std::string> split(const std::string& text, char separator) {
@@ -719,7 +720,10 @@ struct TableBuilder {
         if ((names && !names->others.empty()) || (item && level.open)) table.indexer = TableIndexer{any, any};
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
-        if (isTyped) table.name = name();
+        if (isTyped) {
+            table.name = name();
+            table.tags.push_back(kPlaceMark + at.type + (at.path.size() > 1 ? kNextPart + pathInside() : ""));
+        }
         mark(table, std::move(place));
         *getMutable<TableType>(type) = std::move(table);
     }

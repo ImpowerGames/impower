@@ -277,6 +277,111 @@ describe("a table that a scene gives to a block may be written afterwards (I-459
   });
 });
 
+describe("a definition that adds to a block of its kind is still one of that kind (I-4597)", () => {
+  const TAKERS = lines(
+    "store cond = true",
+    "define item { a: tool = tool.saw, b: tool | hero = tool.band, c: tool? = tool.saw }",
+    "define box { a = tool.base, list: { tool } = { tool.saw, tool.band }, gear { t: tool = tool.saw } }",
+    "define box.one { a = tool.saw, gear { t = tool.band } }",
+    "override box.one { a = tool.band }",
+    "define box.two { list = { tool.saw } }",
+    "define box.three { gear = { t = tool.saw } }",
+    "define pair { a: typeof(tool.saw) = tool.band }",
+    "function use(t: tool): number",
+    "  return 1",
+    "end",
+    "function give(): tool",
+    "  return tool.saw",
+    "end",
+    "store held: tool = give()",
+  );
+  const BODY = [
+    "& local made = new box { a = tool.saw, gear = { t = tool.band } }",
+    "& local one: tool = tool.saw",
+    "& one = tool.band",
+    "& local other: { tool } = { tool.saw, new tool.band { } }",
+    "& local either: tool | hero = if cond then tool.saw else tool.base",
+    "& local list = { tool.saw }",
+    "& list[1] = tool.band",
+    "& local same: typeof(tool.saw) = tool.band",
+    "& held = tool.band",
+    "& box.one.a = tool.saw",
+    "& box.one.gear = { t = tool.saw }",
+  ];
+  const FN = "function(n: number): number return n * 2 end";
+  const GRIP = "grip { length = 1, deep { one = 1 } }";
+  const ITEMS = "steps { { x = 1 }, { x = 2 } }";
+
+  test.each<[string, kind: string, defines: string[], reads: string, story: string]>([
+    ["a value", GRIP, ["define tool.saw { grip { declare colour = 3 } }", "define tool.band as saw { }"], "{tool.band.grip.length} {tool.band.grip.colour}", "1 3"],
+    ["a value, in a definition made from another", GRIP, ["define tool.saw { grip { declare colour = 3 } }", "define tool.band as saw { grip { declare edge = 4 } }"], "{tool.band.grip.colour} {tool.band.grip.edge}", "3 4"],
+    ["a value, in an override", GRIP, ["define tool.saw { }", "override tool.saw { grip { declare colour = 3 } }", "define tool.band as saw { }"], "{tool.band.grip.colour}", "3"],
+    ["a value, in a replace", GRIP, ["define tool.saw { }", "replace tool.saw { grip { declare colour = 3 } }", "define tool.band as saw { }"], "{tool.band.grip.colour}", "3"],
+    ["a value, in an override of the kind", GRIP, ["override tool { grip { declare colour = 3 } }", "define tool.saw { grip { declare edge = 4 } }", "define tool.band as saw { }"], "{tool.band.grip.colour} {tool.band.grip.edge}", "3 4"],
+    ["a value with a type, and a value that is nil", GRIP, ["define tool.saw { grip { declare colour: string? = nil, declare edge = nil } }", "define tool.band { grip { declare edge = nil, declare colour: string? = nil } }"], "{tool.saw.grip.length} {tool.saw.grip.edge}", "1 nil"],
+    ["a function and a definition", GRIP, [`define tool.saw { grip { declare twice = ${FN}, declare owner = hero.ann } }`, "define tool.band as saw { }"], "{tool.band.grip.twice(4)}", "8"],
+    ["a block", GRIP, ["define tool.saw { grip { declare inner { two = 2 } } }", "define tool.band as saw { grip { inner { declare three = 3 } } }"], "{tool.band.grip.inner.two} {tool.band.grip.inner.three}", "2 3"],
+    ["a value in a block of the block", GRIP, ["define tool.saw { grip { deep { declare two = 2 } } }", "define tool.band as saw { }"], "{tool.band.grip.deep.one} {tool.band.grip.deep.two}", "1 2"],
+    ["any name", GRIP, ["define tool.saw { grip { ... } }", "define tool.band as saw { grip { deep { ... } } }"], "{tool.band.grip.length}", "1"],
+    ["a value in a block that only the definition has", GRIP, ["define tool.saw { declare gear { teeth = 5 } }", "define tool.band as saw { gear { declare edge = 4 } }"], "{tool.band.gear.teeth} {tool.band.gear.edge}", "5 4"],
+    ["a value in an item", ITEMS, ["define tool.saw { steps { { x = 3, declare y = 4 } } }", "define tool.band as saw { }"], "{tool.band.steps[1].x} {tool.band.steps[1].y}", "3 4"],
+    ["a value in an item, in a definition made from another", ITEMS, ["define tool.saw { }", "define tool.band as saw { steps { { x = 3, declare y = 4 } } }"], "{tool.saw.steps[1].x} {tool.band.steps[1].y}", "1 4"],
+    ["a block in an item", ITEMS, ["define tool.saw { steps { { x = 3, declare inner { y = 4 } } } }", "define tool.band as saw { }"], "{tool.band.steps[1].inner.y}", "4"],
+  ])("%s", async (_name, kind, defines, reads, story) => {
+    const start = lines("define hero { name = 1 }", "define hero.ann { }", `define tool { ${kind} }`, "define tool.base { }", ...defines);
+    expect(storyOf(start + inScene(reads))).toEqual([story]);
+    const text = start + TAKERS + inScene(...BODY, reads);
+    expect(await reports(text)).toEqual([]);
+    expect(await reports(STRICT + text)).toEqual([]);
+  });
+
+  test("a scene's assignment still needs what the kind and the definition have in the block, in strict", async () => {
+    const start = lines(`define tool { ${GRIP} }`, "define tool.saw { grip { declare colour = 3 }, declare gear { teeth = 5 } }", "store whole = { length = 2, colour = 3, deep = { one = 3 } }", "store long = { length = 2, deep = { one = 3 } }");
+    const text = start + inScene("& tool.saw.grip = whole", "& tool.saw.grip = long", "& tool.saw.gear = { }", "{tool.saw.grip.colour} {tool.saw.gear.teeth}");
+    expect(storyOf(text)).toEqual(["nil nil"]);
+    expect((await reports(STRICT + text)).map((report) => report.split(":")[0])).toEqual(["long", "{ }"]);
+  });
+
+  test("a definition of another kind, or a table without the block's fields, is still reported", async () => {
+    const start = lines("define hero { grip { length = 1 } }", "define hero.ann { }", `define tool { ${GRIP}, ${ITEMS} }`, "define tool.base { }", "define tool.saw { grip { declare colour = 3 }, steps { { x = 1, declare y = 2 } } }", "function use(t: tool): number", "  return 1", "end");
+    expect((await reports(start + lines("define item { a: tool = hero.ann, b: typeof(tool.saw) = tool.base }") + inScene("Hi."))).map((report) => report.trim()).sort()).toEqual(["hero.ann: Expected this to be 'tool', but got 'hero';", "tool.base: Expected this to be 'tool', but got 'tool';"]);
+    expect((await reports(STRICT + start + inScene("& local n = use(hero.ann)", "& local list: { { x: string } } = tool.saw.steps"))).map((report) => report.split(":")[0])).toEqual(["hero.ann", "tool.saw.steps"]);
+  });
+
+  test.each<[string, kind: string, band: string, saw: string]>([
+    ["a value", "name = 1", "declare tag: number | string = 1", "declare tag: number = 1"],
+    ["a value in a block", GRIP, "grip { declare tag: number | string = 1 }", "grip { declare tag: number = 1 }"],
+    ["a value in an item", ITEMS, "steps { { x = 1, declare tag: number | string = 1 } }", "steps { { x = 1, declare tag: number = 1 } }"],
+    ["the open names", "name = 1", "...: number | string", "...: number"],
+    ["the open names in a block", GRIP, "grip { ...: number | string }", "grip { ...: number }"],
+    ["a definition", "name = 1", "declare tag = hero.ann", "declare tag = 1"],
+    ["a table with a written type", "name = 1", "declare tag: { x: number } = { x = 1 }", "declare tag: { x: number, y: number } = { x = 1, y = 2 }"],
+    ["a list with a written type", "name = 1", "declare tag: { number | string } = { 1 }", "declare tag: { number } = { 1 }"],
+  ])("two definitions that give %s other types are still reported", async (_name, kind, band, saw) => {
+    const text = lines("define hero { name = 1 }", "define hero.ann { }", `define tool { ${kind} }`, `define tool.band { ${band} }`, `define tool.saw { ${saw} }`, "define item { a: tool = tool.saw, b: typeof(tool.band) = tool.saw }") + inScene("& local either: { tool } = { tool.band, tool.saw }");
+    for (const mode of ["", STRICT]) expect((await reports(mode + text)).map((report) => report.trim())).toEqual(["tool.saw: Expected this to be 'tool', but got 'tool';"]);
+  });
+
+  test("a value of another type in a block or an item is still reported where a scene keeps the other definition's, in strict", async () => {
+    const start = lines(`define tool { ${GRIP}, ${ITEMS} }`, "define tool.band { grip { declare tag: number | string = 1 }, steps { { x = 1, declare tag: number | string = 1 } } }", "define tool.saw { grip { declare tag: number = 1 }, steps { { x = 1, declare tag: number = 1 } } }");
+    const found = await reports(STRICT + start + inScene("& local grips = { tool.band.grip }", "& grips[1] = tool.saw.grip", "& tool.band.steps[1] = tool.saw.steps[1]"));
+    expect(found.map((report) => report.split(":")[0])).toEqual(["tool.saw.grip", "tool.saw.steps[1]"]);
+  });
+
+  test("a block whose name in quotes reads as the path of another is another place, in strict", async () => {
+    const start = lines('define tool { grip { deep { one = 1 } }, ["grip.deep"] { one: number | string = 1 } }', "define tool.base { }");
+    const found = await reports(STRICT + start + inScene('& local quoted: typeof(tool.base["grip.deep"]) = tool.base.grip.deep'));
+    expect(found.map((report) => report.split(":")[0])).toEqual(["tool.base.grip.deep"]);
+  });
+
+  test("a name that no item has is still reported", async () => {
+    const text = lines(`define tool { ${ITEMS} }`, "define tool.saw { steps { { x = 3, declare width = 4 } } }") + inScene("{tool.saw.steps[1].width} {tool.saw.steps[1].widht}");
+    const found = await reports(text);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^widht: .*Did you mean .*width/);
+  });
+});
+
 describe("a definition in a function (I-4597)", () => {
   test("has the same reports for a kind with and without a written type", async () => {
     const found = [];

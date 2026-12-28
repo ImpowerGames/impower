@@ -11,7 +11,7 @@ mod play;
 mod ratchet;
 mod record;
 
-pub use case::{Area, Case, Step, areas, program};
+pub use case::{Area, Case, PackedUpdate, Step, areas, program, updates};
 pub use compare::Difference;
 pub use error::CorpusError;
 pub use faulting::faulting;

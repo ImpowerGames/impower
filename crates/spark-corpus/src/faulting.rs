@@ -56,8 +56,11 @@ mod tests {
     use crate::case::program;
     use crate::host::CorpusHost;
 
-    /// Where a program's header holds the offset of its numbers section, which the reader does not read.
-    const NUMBERS: usize = 44;
+    /// Where a program's directory holds the offset of its chunks section.
+    const CHUNKS: usize = 108;
+
+    /// The byte of a chunk at which its fingerprint begins, which the reader takes as it is written.
+    const FINGERPRINT: usize = 24;
 
     /// The packed program of a scene that shows one line of plain text and ends.
     fn plain_line() -> Vec<u8> {
@@ -76,12 +79,17 @@ mod tests {
             .collect()
     }
 
-    /// Writes the instruction's words over a program's numbers section, where no instruction is, and says where that is.
+    /// Writes the instruction's words over the fingerprint of a program's first chunk, where no instruction is, and says where that is.
     fn plant(program: &mut [u8]) -> usize {
-        let offset = u32::from_le_bytes(program[NUMBERS..NUMBERS + 4].try_into().unwrap());
-        let numbers = usize::try_from(offset).unwrap();
-        program[numbers..numbers + MAKE_TABLE.len()].copy_from_slice(&MAKE_TABLE);
-        numbers
+        let word = |at: usize| {
+            let word = u32::from_le_bytes(program[at..at + 4].try_into().unwrap());
+            usize::try_from(word).unwrap()
+        };
+        let chunks = word(CHUNKS);
+        let first = chunks + 8 + 8 * word(chunks + 4);
+        let fingerprint = first + FINGERPRINT;
+        program[fingerprint..fingerprint + MAKE_TABLE.len()].copy_from_slice(&MAKE_TABLE);
+        fingerprint
     }
 
     /// Where two programs of one length differ.
@@ -122,20 +130,20 @@ mod tests {
     fn the_instruction_s_words_where_no_instruction_is_are_passed_over() {
         let mut program = plain_line();
         let instruction = tables_made(&program)[0];
-        let numbers = plant(&mut program);
+        let planted = plant(&mut program);
 
         let changed = faulting(&program).unwrap();
 
-        assert_eq!(tables_made(&program), [numbers, instruction]);
+        assert_eq!(tables_made(&program), [planted, instruction]);
         assert_eq!(differences(&program, &changed), [instruction + PAIRS]);
     }
 
     #[test]
     fn a_program_whose_story_an_error_already_ends_gives_none() {
         let mut faulted = faulting(&plain_line()).unwrap();
-        let numbers = plant(&mut faulted);
+        let planted = plant(&mut faulted);
 
-        assert_eq!(tables_made(&faulted), [numbers]);
+        assert_eq!(tables_made(&faulted), [planted]);
         assert_eq!(faulting(&faulted), None);
     }
 
