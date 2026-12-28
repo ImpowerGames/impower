@@ -175,6 +175,49 @@ describe("speaker names and dialogue", () => {
     expect(styleAt("Hello", "color")).toBe("var(--syntax-dialogue)");
     expect(styleAt("MAYA", "color")).toBe("var(--syntax-speaker)");
   });
+
+  it("draw the text after the `]` of an option with a cue as dialogue, and leave its menu text and code", () => {
+    const doc = [
+      "scene intro",
+      "  choose",
+      "    * MAYA: Wait[ now] outside *with* {count} .. queue | friends | others .. today /* aside */ again // note",
+      "    * MAYA: Read .. queue | aloud | along .. [it]",
+      "    * Leave[] without .. queue | words | sound ..",
+      "  end",
+      "end",
+    ].join("\n");
+    mount({ ...ALL_OFF_APPEARANCE, tintedDialogue: true }, doc);
+    const colorOf = (text: string) => getComputedStyle(innermostAt(doc.indexOf(text))).getPropertyValue("color");
+    for (const text of ["outside", "with*", "friends", "others", "today", "again"]) {
+      expect(colorOf(text), text).toBe("var(--syntax-dialogue)");
+    }
+    for (const text of ["Wait", "now", "count", "queue", "aside", "note", "aloud", "it]", "without", "words"]) {
+      expect(colorOf(text), text).not.toBe("var(--syntax-dialogue)");
+    }
+  });
+
+  it.each([
+    ["a dialogue line", (text: string) => `  MAYA: ${text}`],
+    ["a dialogue block", (text: string) => `  MAYA:\n    ${text}`],
+    ["an option with a cue, after the ']'", (text: string) => `  choose\n    * MAYA: Wait[] ${text}\n  end`],
+  ])("give the marks and comments in %s the colours they have on a story line", (_place, place) => {
+    const marksIn = (line: string, text: string) => {
+      const doc = `scene intro\n${line}\nend`;
+      mount({ ...ALL_OFF_APPEARANCE, tintedDialogue: true }, doc);
+      const from = doc.indexOf(text);
+      const colors = ["..", ">>", "#", "/*", "aside", "//"]
+        .filter((mark) => text.includes(mark))
+        .map((mark) => [mark, getComputedStyle(innermostAt(from + text.indexOf(mark))).getPropertyValue("color")]);
+      view?.destroy();
+      view = undefined;
+      return colors;
+    };
+    for (const text of ["now..", "now ..", "now.. # calm", "now // note", "now >>", "now *in /* aside */ here* .."]) {
+      const story = marksIn(`  ${text}`, text);
+      expect(story.length, text).toBeGreaterThan(0);
+      expect(marksIn(place(text), text), text).toEqual(story);
+    }
+  });
 });
 
 describe("each appearance option toggles its rendering", () => {
