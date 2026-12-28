@@ -1,3 +1,4 @@
+import type { CreateVm } from "../../src/vm";
 import { caseIdOf, type CorpusCase, type Exemption, type Plain, type StepRecord } from "./caseFormat";
 import { CasePlayer, type CaseSource } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
@@ -25,8 +26,9 @@ const plainOf = (record: StepRecord): Plain => record as unknown as Plain;
 export const replayCase = (
   corpusCase: CorpusCase,
   source: CaseSource = new CaseProgram(corpusCase.project, corpusCase.edits),
+  createVm?: CreateVm,
 ): void => {
-  const player = new CasePlayer(source, corpusCase.saves);
+  const player = new CasePlayer(source, corpusCase.saves, createVm);
   corpusCase.steps.forEach((step, index) => {
     const difference = firstDifference(
       plainOf(corpusCase.expected[index]!),

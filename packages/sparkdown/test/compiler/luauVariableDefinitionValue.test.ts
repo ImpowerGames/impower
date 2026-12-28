@@ -24,7 +24,7 @@ describe("LuauVariableDefinitionValue", () => {
   });
 });
 
-const SEPARATOR_STOP = "|(?=(?:[^\\S\\n\\r])*[|])";
+const SEPARATOR_STOP = "|(?=[^\\S\\n\\r]*[|])";
 const CLOSERS = "[,;)\\]}])";
 const NARRATIVE_CLOSERS = "[,;)\\]}&])";
 const ASSIGNMENT_CLOSERS = CLOSERS.replace("}", "}|");
@@ -39,7 +39,7 @@ describe("the two declaration rules", () => {
   test("share their begin but for the modifier's shape and the comments after it, and their captures but for the comment; the Luau one ends before a `|`, and the narrative one before an `&` and the next statement on its line", () => {
     const luau = repository["LuauVariableDefinition"]!;
     const narrative = repository["LuauSparkdownVariableDefinition"]!;
-    const ws = "((?:[^\\S\\n\\r])*)";
+    const ws = "([^\\S\\n\\r]*)";
     const start = "(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)";
     const end = "(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))";
     expect(luau.begin!.startsWith(`${ws}((?:local${end}|(?:(?:(?:store|const)${end})(?:(?=`)).toBe(true);
@@ -80,7 +80,7 @@ describe("the narrative assignment rules", () => {
     expect(afterComment).toBeGreaterThan(0);
     const lineEnd = "|(?!\\G)$";
     expect(luau.end!).toContain(lineEnd);
-    const luauEnd = luau.end!.replace(lineEnd, "").replace("(?=^|(?:", "(?=^|$|(?:");
+    const luauEnd = luau.end!.replace(lineEnd, "").replace("(?=^|[^", "(?=^|$|[^");
     expect(luauEnd.startsWith(`${narrativeEnd.slice(0, afterComment)}|(?<=^`)).toBe(true);
   });
 
@@ -100,7 +100,7 @@ describe("the narrative assignment rules", () => {
     const sameLineEnds = narrativeEnd.slice(at + lineEnds.length, closers);
     const luauGroup = `${narrativeEnd.slice(0, at)}(?=${sameLineEnds}${ASSIGNMENT_CLOSERS}`;
     expect(luau.end!.slice(0, luauGroup.length)).toBe(luauGroup);
-    const laterLineToken = `|(?<=^(?:[^\\S\\n\\r])*)(?!${/\(\?=(.*)\)$/.exec(luau.begin!)![1]})`;
+    const laterLineToken = `|(?<=^[^\\S\\n\\r]*)(?!${/\(\?=(.*)\)$/.exec(luau.begin!)![1]})`;
     expect(luau.end!.slice(luauGroup.length)).toContain(laterLineToken);
     expect(narrativeEnd).not.toContain(laterLineToken);
     expect(luau.end!.endsWith(narrativeEnd.slice(closers + NARRATIVE_ASSIGNMENT_CLOSERS.length))).toBe(true);

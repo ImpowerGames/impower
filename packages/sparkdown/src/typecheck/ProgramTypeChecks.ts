@@ -264,9 +264,9 @@ export class ProgramTypeChecks {
       ask: async (analysis, limits) => {
         const found = await analysis.queryType(uri, version, position, typeLength(maxLength), limits);
         if (!found) return undefined;
-        const { status, message, type, truncated, range } = found;
+        const { status, message, type, truncated, written, range } = found;
         if (status !== "ok") return { failed: message ?? status };
-        return type === null ? undefined : { answer: { type, truncated, range } };
+        return type === null ? undefined : { answer: { type, truncated, written, range } };
       },
     });
   }

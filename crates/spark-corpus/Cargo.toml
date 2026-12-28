@@ -9,6 +9,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+serde_json.workspace = true
 spark-program.workspace = true
 spark-stdlib.workspace = true
 spark-vm.workspace = true

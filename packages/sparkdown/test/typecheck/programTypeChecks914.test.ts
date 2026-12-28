@@ -66,6 +66,7 @@ describe("the type check of a program, apart from its compile (I-914)", () => {
       status: "ok",
       type: "number",
       truncated: false,
+      written: false,
       range: { start: { line: 5, character: 8 }, end: { line: 5, character: 12 } },
     });
     expect(await checks.typeAt(at(1, 3, 8))).toEqual({ status: "none" });

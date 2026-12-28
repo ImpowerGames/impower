@@ -1,0 +1,3 @@
+a-line-that-begins-with-an-ellipsis-is-text-and-joins-nothing
+in-a-block-body-where-the-line-break-stays-5b0bcca1
+inline-in-a-block-body-and-in-a-dialogue-block-3

@@ -23,7 +23,7 @@ export const readTopicSources = () =>
   readGrammarTopics(YAML_DIR).map(({ source }) => source as Record<string, Record<string, unknown> | undefined>);
 
 export function withoutDivertStop(end: string): string {
-  const arrow = "(?=(?:[^\\S\\n\\r])*[-][>])";
+  const arrow = "(?=[^\\S\\n\\r]*[-][>])";
   const at = end.indexOf(arrow);
   const start = end.lastIndexOf("|(?:(?<=", at);
   if (at < 0 || start < 0 || end.includes(arrow, at + 1)) throw new Error("the rule has no single stop before a divert");

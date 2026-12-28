@@ -38,7 +38,7 @@ override gadget.phone.size.deep {
   else %:
   ::done::
   @ target:
-screen menu{
+layout menu{
 include foo.sd
     + Go *a*/ b
 component box {}

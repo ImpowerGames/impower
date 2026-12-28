@@ -225,6 +225,24 @@ describe("the story and Luau configs divide their entries by the syntax each ser
   });
 });
 
+describe("both configs read a name as one word wherever its underscores sit (I-4614)", () => {
+  it.each([
+    ["margin_", ["margin_"]],
+    ["foo__ max__speed", ["foo__", "max__speed"]],
+    ["_speed __index", ["_speed", "__index"]],
+    ["for _, v in max_", ["for", "_", "v", "in", "max_"]],
+    ["_so there_", ["_so", "there_"]],
+    ["don't rock'n'roll", ["don't", "rock'n'roll"]],
+    ["the dogs' bowl", ["the", "dogs", "bowl"]],
+    ["_Bob_'s hat", ["_Bob_", "s", "hat"]],
+  ])("in `%s`", (text, words) => {
+    for (const { wordPattern } of Object.values(SPARKDOWN_LANGUAGE_CONFIGS)) {
+      const pattern = new RegExp(wordPattern.pattern, `g${wordPattern.flags}`);
+      expect(text.match(pattern)).toEqual(words);
+    }
+  });
+});
+
 describe("sparkdownLanguageFor", () => {
   it.each([
     ["file:///main.sd", "sparkdown"],

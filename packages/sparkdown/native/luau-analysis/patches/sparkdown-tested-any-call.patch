@@ -1,0 +1,48 @@
+Sparkdown's own change to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98. It is
+not in any Luau release; 0.751 reads such a call as the pinned commit does.
+A test for an any value narrows it to a union with an error type, such as
+*error-type* | ~(false?), since any is *error-type* | unknown. This solves a
+call of a union with an error type as a call of any: its result is any, its
+arguments learn nothing from it, and any is the callee that TypeChecker2 checks,
+which accepts it. Luau itself accepts an index, an operator, a loop and an
+argument with such a value.
+
+Luau is distributed under the MIT License, in LICENSE.txt beside the built
+artifact. When the pinned commit moves, carry this change over to it, or delete
+it when `if f then f() end` with `f: any` is accepted without it.
+
+diff --git a/Analysis/src/ConstraintSolver.cpp b/Analysis/src/ConstraintSolver.cpp
+index dde1069..943d394 100644
+--- a/Analysis/src/ConstraintSolver.cpp
++++ b/Analysis/src/ConstraintSolver.cpp
+@@ -1684,6 +1684,14 @@ void ConstraintSolver::fillInDiscriminantTypes(NotNull<const Constraint> constra
+     }
+ }
+ 
++static bool hasErrorSuppressingOption(TypeId ty)
++{
++    const UnionType* options = get<UnionType>(ty);
++    return options && std::any_of(begin(options), end(options), [](TypeId option) {
++        return is<AnyType, ErrorType>(follow(option));
++    });
++}
++
+ bool ConstraintSolver::tryDispatch(const FunctionCallConstraint& c, NotNull<const Constraint> constraint)
+ {
+     TypeId fn = follow(c.fn);
+@@ -1709,6 +1717,15 @@ bool ConstraintSolver::tryDispatch(const FunctionCallConstraint& c, NotNull<cons
+         return true;
+     }
+ 
++    if (hasErrorSuppressingOption(fn))
++    {
++        bind(constraint, c.result, builtinTypes->anyTypePack);
++        fillInDiscriminantTypes(constraint, c.discriminantTypes);
++        if (c.callSite)
++            (*c.astOverloadResolvedTypes)[c.callSite] = builtinTypes->anyType;
++        return true;
++    }
++
+     if (get<NeverType>(fn))
+     {
+         bind(constraint, c.result, builtinTypes->neverTypePack);

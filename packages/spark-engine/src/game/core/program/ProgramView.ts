@@ -1,5 +1,12 @@
 import { ownEntry, setOwnEntry } from "../utils/ownEntry";
-import { buildDefinesContext, builtinBeneath, overlayStructs } from "@impower/sparkdown/src/compiler/context";
+import {
+  buildDefinesContext,
+  compiledStylesOf,
+  declaredStylesOf,
+  mergedStyles,
+  shownStyleOrigins,
+  type DeclaredStyles,
+} from "@impower/sparkdown/src/compiler/context";
 import type {
   ProgramAddress,
   ProgramLocator,
@@ -75,11 +82,12 @@ export class ProgramView {
 
   protected _definesContextBuilt = false;
 
-  protected _declaredStyles?: Record<string, unknown>;
+  protected _declaredStyles?: DeclaredStyles;
 
   protected _overlaidStyles?: {
     compiled: Record<string, unknown> | undefined;
-    declared: Record<string, unknown>;
+    origins: StyleOrigins | undefined;
+    declared: DeclaredStyles;
     styles: Record<string, unknown>;
   };
 
@@ -248,36 +256,23 @@ export class ProgramView {
   }
 
   protected styles(): Record<string, unknown> | undefined {
-    const compiled = this._program.styles;
+    const { styles: compiled, styleOrigins: origins } = this._program;
     const declared = this._declaredStyles;
     if (!declared) {
       this._overlaidStyles = undefined;
       return compiled;
     }
     const cached = this._overlaidStyles;
-    if (cached && cached.compiled === compiled && cached.declared === declared) {
+    if (cached && cached.compiled === compiled && cached.origins === origins && cached.declared === declared) {
       return cached.styles;
     }
-    const styles = overlayStructs(compiled, declared);
-    this._overlaidStyles = { compiled, declared, styles };
+    const styles = mergedStyles(compiledStylesOf(this._program), declared);
+    this._overlaidStyles = { compiled, origins, declared, styles };
     return styles;
   }
 
   styleOrigins(): StyleOrigins {
-    const compiled = this._program.styleOrigins ?? { builtin: {}, authored: this._program.styles ?? {} };
-    const declared = this._declaredStyles;
-    if (!declared) {
-      return compiled;
-    }
-    const authored = overlayStructs(compiled.authored, declared);
-    return {
-      builtin: builtinBeneath(compiled.builtin, authored),
-      authored: Object.fromEntries(
-        Object.keys(this.styles() ?? {})
-          .filter((name) => Object.hasOwn(authored, name))
-          .map((name) => [name, authored[name]]),
-      ),
-    };
+    return shownStyleOrigins(compiledStylesOf(this._program), this._declaredStyles);
   }
 
   protected assignRuntimeDefines(
@@ -299,10 +294,9 @@ export class ProgramView {
         "spark-engine: the runtime story carries no builtin defines — was the program compiled without `seedBuiltinsIntoStory`? Builtin types (colors, synths, typewriters, …) will be missing from the game context.",
       );
     }
-    const { style, ...others } = runtime;
-    this._declaredStyles = style;
-    for (const [type, structs] of Object.entries(others)) {
-      setOwnEntry(context, type, structs);
+    this._declaredStyles = declaredStylesOf(defines);
+    for (const [type, structs] of Object.entries(runtime)) {
+      if (type !== "style") setOwnEntry(context, type, structs);
     }
     this._definesContextBuilds++;
     this._definesContextBuilt = true;
