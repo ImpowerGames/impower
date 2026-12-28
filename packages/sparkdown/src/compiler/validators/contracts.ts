@@ -97,6 +97,7 @@ export interface ScriptFacts {
 export interface ScriptPlace {
   node(): NodeView;
   documentText(): string;
+  noteRead(from: number, to: number): void;
   luauCache?: LuauDocumentCache;
 }
 

@@ -11,7 +11,10 @@ scene knot
     end
     label gather
     gather
-    chain | -> knot.stitch.choice | second time round end
+    chain
+      | -> knot.stitch.choice
+      | second time round
+    end
     fin
   end
 end

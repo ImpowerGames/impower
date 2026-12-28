@@ -84,8 +84,12 @@ const onArmOfBlock = (line: string) =>
   ["scene start", "  queue", "    | One.", `    ${line}`, "    | Three.", "  end", "end", ...TARGETS].join("\n");
 const ARM_LINE = 3;
 
+const QUEUE_ARM_LINE = 3;
+
 const place = (line: string) =>
-  line.startsWith("|")
+  line.startsWith("queue\n")
+    ? { text: onStoryLine(line), at: QUEUE_ARM_LINE }
+    : line.startsWith("|")
     ? { text: onArmOfBlock(line), at: ARM_LINE }
     : line.startsWith("+") || line.startsWith("*")
     ? { text: onChoiceLine(line), at: CHOICE_LINE }
@@ -193,7 +197,7 @@ describe("text after a divert's target is reported on that text", () => {
 
 const ARM_FORMS = (arm: string) => [
   `| ${arm}`,
-  `queue | One. | ${arm} | Three. end`,
+  `queue\n  | One.\n  | ${arm}\n  | Three.\nend`,
   `Go .. queue|One.|${arm}|Three. .. on.`,
 ];
 
