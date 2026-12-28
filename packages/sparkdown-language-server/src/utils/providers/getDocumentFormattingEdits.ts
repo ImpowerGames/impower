@@ -1845,11 +1845,12 @@ export const resolveFormattingConflicts = (
 
   const folds = edits.filter((e) => FOLD_EDITS.has(e.type));
   if (folds.length > 0) {
-    edits = edits.filter(
-      (e) =>
-        FOLD_EDITS.has(e.type) ||
-        !folds.some((fold) => start(e) >= start(fold) && start(e) < end(fold) && end(e) <= end(fold)),
-    );
+    let next = 0;
+    edits = edits.filter((e) => {
+      while (next < folds.length && start(folds[next]!) <= start(e)) next += 1;
+      const fold = folds[next - 1];
+      return !fold || FOLD_EDITS.has(e.type) || start(e) >= end(fold) || end(e) > end(fold);
+    });
   }
 
   const unionInto = (
