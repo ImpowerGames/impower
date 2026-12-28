@@ -62,9 +62,6 @@ const textOf = ({ message }: SparkDiagnostic): string => (typeof message === "st
 const isReadByLuau = (diagnostic: SparkDiagnostic): boolean =>
   READING_CODES.has(diagnostic.code) || (diagnostic.code === LOWERING_CODE && LUAU_READING.test(textOf(diagnostic)));
 
-const KEEPS_BLOCKS =
-  /^(?:done|fin|label)(?!.*(?<![\p{L}\p{N}_])(?:choose|if|elseif|else|for|while|do|repeat|queue|cycle|chain|shuffle|match|plural|end|until)(?![\p{L}\p{N}_]))/u;
-
 function isSceneHeader(line: number, document: DiagnosticDocument, tree: Tree | undefined): boolean {
   const text = document.getLineText(line);
   if (!SCENE_WORD.test(text)) return false;
